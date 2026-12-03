@@ -267,6 +267,7 @@ func _talk(current:Dictionary)->void:
     dialogue.configure(str(pages[0].speaker),str(pages[0].text),[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate());dialogue.cue.connect(host.sound.play)
     dialogue.set_meta("campaign_page",0)
+    dialogue.set_meta("campaign_event_id",journey.current_id())
     var expected:String=journey.token()
     dialogue.closed.connect(host._close)
     dialogue.advanced.connect(func():

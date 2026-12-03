@@ -115,7 +115,9 @@ func _apply_audio_preferences() -> void:
 	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(master,0.0001)));AudioServer.set_bus_mute(index,master<=0.0)
 	sound.set_volumes(preferences.values.music,preferences.values.sfx,preferences.values.get("ambience",preferences.values.sfx))
 func _apply_preference(key:String,_value:Variant) -> void:
-	if key=="language" and is_instance_valid(_street_road):_street_road.locale=str(_value)
+	if key=="language":
+		if is_instance_valid(_street_road):_street_road.locale=str(_value)
+		_refresh_language_dialogue()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":
 		if is_instance_valid(modal) and modal.get("interaction_sensitivity") != null:modal.interaction_sensitivity=float(_value)
@@ -129,6 +131,13 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if start!=null:start.text=_tr("开始新旅程","New journey")
 		if resume!=null:resume.text=_tr("继续","Continue")
 		if options!=null:options.text=_tr("设置","Settings")
+
+func _refresh_language_dialogue() -> void:
+	if not is_instance_valid(modal):return
+	if modal.get_meta("campaign_event_id","")=="":return
+	if campaign==null or not campaign.active():return
+	_close()
+	campaign.open_current.call_deferred()
 func _flush_display_preferences()->void:
 	_display_apply_queued=false
 	if is_inside_tree():_apply_display_preferences()
