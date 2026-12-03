@@ -477,3 +477,11 @@ Final dialogue-integrated clarity package fb8db2d: 838 checks passed, including 
 ## 2026-11-19 — Walk restart continuity
 
 Fixed a second-click jump during the stop-settle window by preserving the current source pose phase and footstep distance until authored idle is reached. Candidate evidence: 101 final walker checks, 60 turn checks, 13 render checks and 78 postcard checks passed; restart probe preserved pose 9 and phase 1.56393195382452. The supplied 12-frame walk and five turn frames remain unchanged.
+
+## 2026-12-03 — Audio comfort mix
+
+Balanced the three water contact recordings at playback and added a gentle effects-bus compressor so paper, shutter, door and water cues keep their attack without sharp level jumps. Source recordings remain unchanged. Audio smoke 63/0, settings persistence 20/0, scene transition 22/0 and interaction coverage 3/0. Dummy-driver checks cover routing and persistence. Native listening remains open. See [AUDIO_COMFORT_20261203.md](docs/testing/AUDIO_COMFORT_20261203.md).
+## 2026-12-04 — Pelican Post global acceptance review
+
+Current `main` source `758f512bf72f2e64379877eed4de1e726abc62ae` passes the complete `tools/check.ps1 -GpuChecks` suite, including source integrity, core headless models, OpenGL3 input/render suites, Settings water feedback, map interaction and campaign language refresh. The native review was attempted but the Windows desktop was locked, so no native pass is claimed. Audio listening and novice clarity remain open. Full evidence is in [PELICAN_GLOBAL_REVIEW_20261204.md](docs/testing/PELICAN_GLOBAL_REVIEW_20261204.md).
+

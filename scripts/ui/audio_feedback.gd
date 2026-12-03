@@ -84,6 +84,7 @@ func _ready() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	_add_sfx_comfort_compressor()
 	music = AudioStreamPlayer.new()
 	music.bus = MUSIC_BUS
 	add_child(music)
@@ -329,7 +330,7 @@ func play_water_touch(point:Vector2,strength:float=1.0,body_contact:bool=false)-
 		var pan:=AudioEffectPanner.new();pan.pan=float(side-1)*0.3;AudioServer.add_bus_effect(index,pan)
 	bus=pan_bus
 	# Keep direct water contacts quiet beside the original guitar.
-	_spawn("water",file,-18.0+linear_to_db(lerpf(0.35,1.0,value)),bus,_rng.randf_range(0.96,1.04))
+	_spawn("water",file,_water_gain(file,-18.0)+linear_to_db(lerpf(0.35,1.0,value)),bus,_rng.randf_range(0.96,1.04))
 
 
 func _play_settings_water_touch(point:Vector2,value:float,body_contact:bool)->void:
@@ -376,7 +377,33 @@ func _play_settings_water_touch(point:Vector2,value:float,body_contact:bool)->vo
 		AudioServer.add_bus_effect(index,pan)
 	# Original CC0 samples are retained; this route removes the brittle high end
 	# and sits six decibels below the former setting beside the original guitar.
-	_spawn("water",file,-24.0+linear_to_db(lerpf(0.35,1.0,value)),bus,_rng.randf_range(0.97,1.02))
+	_spawn("water",file,_water_gain(file,-24.0)+linear_to_db(lerpf(0.35,1.0,value)),bus,_rng.randf_range(0.97,1.02))
+
+
+func _water_gain(file:String,base:float)->float:
+	# The supplied water recordings have the same peak but different energy.
+	# Trim the shorter, denser takes so a random contact does not jump in loudness.
+	match file:
+		"water_touch_2.wav":return base-3.0
+		"water_touch_3.wav":return base-6.0
+		_:return base
+
+
+func _add_sfx_comfort_compressor()->void:
+	var index:=AudioServer.get_bus_index(SFX_BUS)
+	if index<0:return
+	for effect_index:int in AudioServer.get_bus_effect_count(index):
+		if AudioServer.get_bus_effect(index,effect_index) is AudioEffectCompressor:return
+	# Keep transient detail while taking the edge off stacked paper, shutter and
+	# water contacts. This is a bus-level safety net, not a replacement for
+	# per-sample balancing above.
+	var comfort:=AudioEffectCompressor.new()
+	comfort.threshold=-14.0
+	comfort.ratio=2.0
+	comfort.attack_us=9000.0
+	comfort.release_ms=180.0
+	comfort.gain=0.0
+	AudioServer.add_bus_effect(index,comfort)
 
 
 func _clean_shots() -> void:

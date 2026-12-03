@@ -19,6 +19,14 @@ func _run() -> void:
 		var stream: AudioStream = audio._stream(filename)
 		check(stream != null and stream.get_length() > 25.0, "recorded ambience decodes: " + filename)
 	check(audio._beds.size() == 4, "four independently mixed beds have their own players")
+	var effects_bus: int = AudioServer.get_bus_index(Sound.SFX_BUS)
+	var has_comfort_compressor := false
+	for effect_index: int in range(AudioServer.get_bus_effect_count(effects_bus)):
+		if AudioServer.get_bus_effect(effects_bus, effect_index) is AudioEffectCompressor:
+			has_comfort_compressor = true
+	check(has_comfort_compressor, "effects bus has a gentle transient compressor")
+	check(audio._water_gain("water_touch_1.wav", -18.0) > audio._water_gain("water_touch_2.wav", -18.0), "denser water take is trimmed below the light take")
+	check(audio._water_gain("water_touch_2.wav", -18.0) > audio._water_gain("water_touch_3.wav", -18.0), "short water contact is trimmed below the medium take")
 	var signatures: Array[String] = []
 	for id: String in ["post_office", "community_center", "bus_stop", "lookout", "residential", "chess_stall", "tarot_shop"]:
 		audio.set_location(id,600,false)
