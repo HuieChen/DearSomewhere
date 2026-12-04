@@ -22,10 +22,9 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     host.campaign.journey.path="user://qa/indirect-clue-flow/five-days.json"
     check(host.campaign.journey.new_journey(),"journey created")
-    var item:Dictionary=host.campaign.journey.event("grandmother")
     var step:Dictionary=host.campaign.journey.current_step("grandmother")
-    var lead:String=host.campaign._lead_for(item,step)
-    check(lead=="信封底下还压着一张旧便签。上面只写着：先看信，再问人。","event lead is concrete")
+    var lead:String=host.campaign.journey_note(step,false)
+    check(lead=="到柜台找 Mossner。","first note matches the approved field guide")
     check(not lead.contains("邮局"),"event lead avoids location answer")
     check(not lead.contains("答案"),"event lead avoids generated meta language")
     host.campaign.journey.state.intro_seen=true
@@ -39,11 +38,19 @@ func run()->void:
     if satchel!=null:
         for label:Label in satchel.find_children("*","Label",true,false):joined+=label.text+"\n"
         for body:RichTextLabel in satchel.find_children("*","RichTextLabel",true,false):joined+=body.text+"\n"
-    check(joined.contains("信封底下还压着一张旧便签"),"satchel shows a physical lead")
+    check(joined.contains(lead),"satchel and the field card agree on the next action")
+    check(satchel.find_child("CampaignNext",true,false).text=="找 Mossner 说话","mailbag action names the resident")
     check(not joined.contains("这不是答案"),"satchel avoids meta instruction")
     check(not joined.contains("外婆留给 Anne 的信"),"satchel hides event title")
     check(not joined.contains("信封正反面"),"satchel hides step title")
     check(not joined.contains("邮局工作桌"),"satchel hides target location")
+    host.campaign.journey.state.events.grandmother.step=1
+    host.campaign.satchel()
+    var inspection_bag: Control = host.modal
+    var inspection_note: String = host.campaign.journey_note(host.campaign.journey.current_step(),false)
+    var inspection_copy := inspection_bag.find_children("*","RichTextLabel",true,false)[0] as RichTextLabel
+    check(inspection_copy.text==inspection_note and inspection_copy.text.contains("背面"),"mailbag advances to the envelope note instead of repeating the opener")
+    check(inspection_bag.find_child("CampaignNext",true,false).text=="拿起来看","mailbag exposes the inspection action")
     host._dismiss_modal(true)
     host.campaign.journal()
     await process_frame

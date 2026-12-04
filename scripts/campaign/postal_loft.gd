@@ -9,14 +9,15 @@ var sound:Node
 func configure(value:Node)->void:
     controller=value;sound=controller.host.sound;name="PostalSecondFloor"
     mouse_filter=MOUSE_FILTER_STOP
-    UI.label(self,"邮局 · 二楼",Rect2(80,50,500,60),30,Color("5d6355"))
-    var down:=UI.button(self,"↓ 一楼",Rect2(80,780,220,60),func():controller.host._change_scene(func():controller.host._post_office_room(1);controller.persist()))
+    UI.label(self,controller.host._tr("邮局 · 二楼","Post office · Upstairs"),Rect2(80,50,500,60),30,Color("5d6355"))
+    var down:=UI.button(self,controller.host._tr("↓ 一楼","↓ Downstairs"),Rect2(80,780,220,60),func():controller.host._change_scene(func():controller.host._post_office_room(1);controller.persist()))
     down.name="LoftDownstairs"
     var bed:=UI.button(self,"",BED,func():
         if controller.journey.can_sleep():controller._sleep()
-        else:controller.host._say("先把今天的信和桌上的东西收好。"))
-    bed.name="CampaignSleep";bed.tooltip_text="睡觉 · 明天再继续";_invisible(bed)
-    UI.label(self,"休息",Rect2(1195,725,180,50),25,Color("5d6355"))
+        elif controller.journey.day_complete():controller.host._say(controller.host._tr("桌上带回来的东西还没看完。","There’s still something on the desk to look through."))
+        else:controller.host._say(controller.host._tr("今天还有信没送完。","There’s still mail to deliver today.")))
+    bed.name="CampaignSleep";bed.tooltip_text=controller.host._tr("睡一会儿，明天再送。","Get some sleep. The mail can wait until morning.");_invisible(bed)
+    UI.label(self,controller.host._tr("休息","Rest"),Rect2(1195,725,180,50),25,Color("5d6355"))
     var day:int=controller.journey.state.day
     var tonight:bool=controller.journey.day_complete()
     var index:int=day-1 if tonight else maxi(0,day-2)

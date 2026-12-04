@@ -11,6 +11,7 @@ const FAMILIES={"community_center":"community","food_truck":"community","market"
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici"}
 const JOURNEY_NOTES := {
+    "grandmother:0": ["到柜台找 Mossner。", "Find Mossner at the counter."],
     "grandmother:1": ["把信封翻过来，看看背面写了什么。", "Turn the envelope over. Is there anything on the back?"],
     "grandmother:2": ["再看看信封上的名字。这封信该给谁？", "Check the name on the envelope. Who should get this letter?"],
     "grandmother:3": ["找个地方，把外婆的信读完。", "Find a spot to read Grandma’s letter."],
@@ -77,52 +78,53 @@ const JOURNEY_NOTES := {
     "somewhere:0": ["轮到我写一封信了。", "My turn to write a letter."],
     "somewhere:1": ["把自己的信折好，装进信封。", "Fold my letter and put it in an envelope."]
 }
-const EVENT_LEADS={
-    "grandmother":{"zh":"信封底下还压着一张旧便签。上面只写着：先看信，再问人。","en":"An old note is tucked under the envelope. It says: read the letter before asking around."},
-    "mayor":{"zh":"回执边上沾着一小撮狗毛，爪印落在名字下面。","en":"A little dog hair is stuck to the receipt. The paw print sits below the name."},
-    "offer":{"zh":"外封的 Congratulations 很醒目。名字印得没错，内容却不是入职。","en":"The word Congratulations is loud on the envelope. The name is right, but it is not a job offer."},
-    "portfolio":{"zh":"文件夹里还缺最后一页。简历的名字那一行，被人用手压平了。","en":"The folder is still missing its last page. Someone has pressed the name line flat."},
-    "xanni":{"zh":"照片边角卷了。外婆站在最后一排，旁边的人笑得有点歪。","en":"The photo has a curled corner. Your grandmother is in the back row, next to someone with a crooked smile."},
-    "music_found":{"zh":"长椅下面还留着一小段音乐。有人刚把贺卡落在这里。","en":"A short tune is still playing under the bench. Someone has just left the card behind."},
-    "returned_mayor":{"zh":"退件上盖了三次章，最后一次压过了地址。","en":"The returned mail has three stamps. The last one covers part of the address."},
-    "cat_letter":{"zh":"封口有两种爪印。信封没有署名，字却写得很整齐。","en":"There are two kinds of paw marks on the seal. The envelope is unsigned, but the writing is neat."},
-    "food_application":{"zh":"信里列了小鱼干、薯条和面包边。收件人一栏只画了几只爪子。","en":"The list asks for fish treats, fries, and bread ends. The recipient line has only paw marks."},
-    "theo":{"zh":"生日卡上的日期改过两次。字很小，笔压却很重。","en":"The date on the birthday card was changed twice. The writing is small and pressed hard."},
-    "recipe":{"zh":"菜谱缺了一行。南星知道那道味道。","en":"One line is missing from the recipe. Nanxing knows that taste."},
-    "tarot_damage":{"zh":"包裹从侧边裂开，里面的牌没有散出来。","en":"The parcel split along one side. The cards inside stayed put."},
-    "war_letter":{"zh":"旧地址还在用。寄件人的称呼换过一遍。","en":"The old address is still being used. The sender changed the way they signed it."},
-    "cici_forward":{"zh":"这封信又回来了。转寄栏里留着同一个人的笔迹。","en":"The letter has come back again. The forwarding line is in the same handwriting."},
-    "future_self":{"zh":"外婆给未来写信，日期只写了“以后”。","en":"Your grandmother wrote to the future. The date only says “later.”"},
-    "blank":{"zh":"空信封也占着格位。封口没有拆过。","en":"The empty envelope still has a slot. Its seal has not been opened."},
-    "maya_fracture":{"zh":"两份记录都写着同一天，结论却不一样。","en":"Both records carry the same date. Their conclusions do not match."},
-    "anonymous":{"zh":"三封无署名信的纸张不一样，折痕却很像。","en":"The three unsigned letters use different paper, but the folds are alike."},
-    "maya_truth":{"zh":"标题已经印出来，正文被留在未刊的那一页。","en":"The headline was printed. The body was left on the page that never ran."},
-    "old_quarrel":{"zh":"这场争吵隔了很久才寄出来。收件地址写得很慢。","en":"The argument was mailed long after it happened. The address was written slowly."},
-    "maya_private":{"zh":"这封信没有走公开地址。信纸边上写着“请勿转交”。","en":"This letter did not use a public address. The edge says “do not forward.”"},
-    "visible":{"zh":"申请表有两格没填。写满的经历反而被划掉了一行。","en":"Two boxes on the application are blank. One full line has been crossed out."},
-    "solmere":{"zh":"信写给 Solmere，没有写要谁回信。","en":"The letter is addressed to Solmere. It does not say who should answer."},
-    "rae":{"zh":"旧信夹着一段旋律，纸边有演出场地的折痕。","en":"A melody is tucked into the old letter. The paper is folded where the venue was written."},
-    "radio":{"zh":"收音机缺一个小零件。桌上留着等它响的便签。","en":"The radio is missing a small part. A note on the desk says to wait for it."},
-    "dog_gift":{"zh":"礼盒里只差一件。南星会认得那件东西。","en":"The gift box is missing one thing. Nanxing will know it."},
-    "music_home":{"zh":"会响的卡片没人签名。第一句旋律却很熟。","en":"The musical card is unsigned. Its first few notes are familiar."},
-    "cover_letter":{"zh":"求职信有几句太标准。删掉后，剩下的才像她自己。","en":"A few lines in the cover letter sound too standard. What remains sounds like her."},
-    "last_letter":{"zh":"最后一封信只写了日期，没有催回信。","en":"The last letter has only a date. It does not ask for a reply."},
-    "performance":{"zh":"录音停在掌声之前。有人把整晚保存下来了。","en":"The recording stops just before the applause. Someone kept the whole night."},
-    "somewhere":{"zh":"信纸最下面空着一行。那一行留给你自己。","en":"There is one blank line at the bottom. It is yours."}
-}
-const KIND_LEADS={
-    "talk":{"zh":"先听人把话说完。","en":"Let them finish."},
-    "inspect":{"zh":"信封两面都有东西。","en":"There is something on both sides."},
-    "read":{"zh":"读完再动手。","en":"Read it before touching anything."},
-    "choice":{"zh":"两个办法都像办法。先看看手里那件东西。","en":"Both options look possible. Check what is in your hand."},
-    "sort":{"zh":"先把这些放在一起，看日期。","en":"Put these together first. Check the dates."},
-    "pack":{"zh":"别硬塞。先让大件进去。","en":"Do not force it. Put the larger piece in first."},
-    "sequence":{"zh":"顺序会影响纸面留下什么。","en":"The order changes what stays on the paper."},
-    "order":{"zh":"四步都在桌上，按你看到的顺序做。","en":"All four steps are on the desk. Follow what you see."},
-    "cook":{"zh":"味道和记录要一起对。","en":"Check the taste against the note."},
-    "listen":{"zh":"先听完整一遍。","en":"Listen all the way through once."},
-    "strike":{"zh":"删掉一句，看看剩下的像不像她。","en":"Cross out one line. See if the rest sounds like her."},
-    "write":{"zh":"先留空，想清楚再写。","en":"Leave it blank for now."}
+const CONVERSATION_NOTES := {
+    "mayor:1": ["带公函找 cici，问问南星在哪儿。", "Take the letter to cici and ask where to find Nanxing."],
+    "offer:1": ["把那封印着 Congratulations 的信拿给周晓六。", "Take the envelope marked ‘Congratulations’ to Xiaoliu."],
+    "portfolio:0": ["去找周晓六拿要寄出的材料。", "Pick up the application materials from Xiaoliu."],
+    "xanni:0": ["去唱片店找 Xanni，问问外婆以前来不来。", "Ask Xanni if Grandma used to visit the record shop."],
+    "music_found:2": ["跟 Mossner 说一声，贺卡已经收好了。", "Let Mossner know the card’s been put away."],
+    "returned_mayor:1": ["把退回来的公函给 cici 看看。", "Show cici the letter that came back."],
+    "cat_letter:1": ["问问楼边的邻居，谁认得信封上的爪印。", "Ask the neighbours if they recognise the paw print."],
+    "cat_letter:5": ["把信交给那个孩子，让她自己拿给猫。", "Give the letter to the child so she can take it to her cat."],
+    "food_application:1": ["拿着菜单碎片去菜摊找 Siri。", "Take the menu scrap to Siri at the market."],
+    "food_application:2": ["跟到树下棋摊，给 Arthur 看看这张清单。", "Show Arthur the list at the chess table."],
+    "food_application:3": ["把食物清单交给餐车的咸鱼。", "Hand the food list to Xianyu at the food truck."],
+    "theo:0": ["到唱片柜边问 Theo，在等什么样的信。", "Ask Theo by the record shelves what mail he’s expecting."],
+    "theo:3": ["拿着找到的信回唱片店，请 Theo 认一认。", "Take the letter back to Theo and ask him to check it."],
+    "recipe:0": ["去餐车问咸鱼，那张菜谱缺了什么。", "Ask Xianyu what’s missing from the recipe."],
+    "recipe:3": ["让咸鱼尝尝刚做的这一份。", "Let Xianyu taste the batch I just made."],
+    "tarot_damage:2": ["把包裹的检查记录拿给夏透明看。", "Show Xia Touming what I wrote down about the parcel."],
+    "war_letter:2": ["带上艾琳的信，到棋摊找 Arthur。", "Take Eileen’s letter to Arthur at the chess table."],
+    "cici_forward:2": ["把理好的转递标签拿给 cici，核对新地址。", "Show cici the forwarding labels and check the new address."],
+    "blank:2": ["把信交给餐车旁的尘缘。", "Give the letter to Chenyuan by the food truck."],
+    "maya_fracture:1": ["把两份演出资料拿给 Maya，听听她怎么记得那天。", "Show Maya the two accounts and ask what she remembers."],
+    "anonymous:1": ["观景台有面望远镜。去问问宇星晴认不认得信封。", "Ask Yu Xingqing at the lookout if the envelope looks familiar."],
+    "anonymous:2": ["带第二封信去找 Theo，问问唱片柜边的那场争论。", "Ask Theo about the argument by the record shelves."],
+    "anonymous:3": ["到菜摊问问冥冥，平时是谁最早来开门。", "Ask Mingming who opens the market stall in the morning."],
+    "maya_truth:0": ["到书店找 Maya，问她愿不愿意再谈那场演出。", "Ask Maya if she’d like to talk about the performance again."],
+    "old_quarrel:1": ["拿着退回的旧信去棋摊找闹闹。", "Take the returned letter to Naonao at the chess table."],
+    "old_quarrel:3": ["再问闹闹一句，这封旧信还要不要寄。", "Ask Naonao if the old letter should still be delivered."],
+    "old_quarrel:7": ["把收好的旧信带去唱片店，交给 Xanni。", "Take the old letter to Xanni at the record shop."],
+    "maya_private:0": ["去书店找 Maya，看看她有什么要寄。", "See what Maya wants to send from the bookshop."],
+    "visible:2": ["把 Visible 的申请交给 cici。", "Hand Visible’s application to cici."],
+    "solmere:1": ["先把写给小镇的信拿给 cici 读。", "Let cici read the letter to the town first."],
+    "solmere:2": ["路过唱片店，也给 Xanni 看看这封信。", "Stop by the record shop and show the letter to Xanni."],
+    "solmere:3": ["下一站是书店，把信给 Maya 看看。", "Stop at the bookshop and let Maya read the letter."],
+    "solmere:4": ["把信带到餐车，给咸鱼读一读。", "Take the letter to the food truck for Xianyu to read."],
+    "solmere:5": ["走到树下，让 Arthur 也看看这封信。", "Take the letter over to Arthur at the chess table."],
+    "rae:2": ["到栏杆边找 Rae，把外婆的信交给她。", "Find Rae by the railing and hand her Grandma’s letter."],
+    "radio:0": ["到棋摊问 Arthur，修好的收音机寄到哪一格了。", "Ask Arthur where the repair shop sent his radio."],
+    "radio:3": ["把修好的收音机带去棋摊，交还 Arthur。", "Take the repaired radio back to Arthur at the chess table."],
+    "dog_gift:0": ["去社区中心找 cici，问问南星的礼盒还缺什么。", "Ask cici what’s still needed for Nanxing’s gift box."],
+    "dog_gift:4": ["把礼盒带回社区中心，交给 cici 和南星。", "Bring the gift box to cici and Nanxing at the community centre."],
+    "music_home:0": ["到观景台问宇星晴，认不认得贺卡的曲子。", "Ask Yu Xingqing at the lookout if the tune sounds familiar."],
+    "music_home:2": ["把会唱歌的贺卡带到塔罗店，交给夏透明。", "Take the musical card to Xia Touming at the tarot shop."],
+    "cover_letter:0": ["去找周晓六，听听她想在求职信里写什么。", "Ask Xiaoliu what she wants her cover letter to say."],
+    "cover_letter:2": ["把改过的求职信拿给周晓六，再读一遍。", "Read the revised cover letter through with Xiaoliu."],
+    "last_letter:0": ["回柜台找 Mossner，看看有没有留给我的信。", "Check with Mossner at the counter for any letters he’s kept for me."],
+    "performance:0": ["去栏杆边找 Rae，问问演出的录音。", "Find Rae by the railing and ask about the recording."],
+    "somewhere:2": ["信寄出去了。在柜台边再待一会儿。", "My letter’s been sent. Stay by the counter a moment longer."]
 }
 var host:Control
 var journey:RefCounted=State.new()
@@ -168,8 +170,9 @@ func journey_note(current: Dictionary, english: bool) -> String:
     var language_index := 1 if english else 0
     if current.get("handoff_item","")=="bone" and not journey.bone_given():
         return "Bring Nanxing the bone at the community center." if english else "把骨头带到社区中心，交给南星。"
-    var specific: Array = JOURNEY_NOTES.get(journey.token(), [])
-    if not specific.is_empty():return specific[language_index]
+    var token: String = journey.token()
+    var note: Array = JOURNEY_NOTES.get(token, CONVERSATION_NOTES.get(token, []))
+    if not note.is_empty():return note[language_index]
     var kind := str(current.kind)
     if kind == "talk":
         var speaker := str(current.get("speaker", ""))
@@ -394,32 +397,42 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if not next.is_empty() and at(next.place):
         open_current.call_deferred()
     elif journey.state.finished:
-        host._sheet("Dear Somewhere","自己的信已经寄出。小镇还开着门，照片和本子都可以慢慢看。",[])
-    elif journey.day_complete():host._say("桌面已经空出一块。楼上还留着一盏灯，去看看吧。")
-    else:host._say(_ambient_arrival(next))
+        host._sheet("Dear Somewhere",journey_rest_note(),[])
+    elif journey.day_complete():
+        host._say(journey_rest_note())
+    else:
+        host._say(journey_note(next,host.preferences.values.language=="en"))
     return ""
 
-func _ambient_arrival(next:Dictionary)->String:
-    if next.is_empty():return "邮袋里还压着一页没有折好的纸。"
-    var item:Dictionary=journey.event(journey.current_id())
-    var lead:String=_lead_for(item,next)
-    var language:String="en" if is_instance_valid(host) and is_instance_valid(host.preferences) and host.preferences.values.language=="en" else "zh"
-    return lead+("\n\nOne small mark is still on the map." if language=="en" else "\n\n地图上还留着一个小标记。")
+func journey_rest_note()->String:
+    if journey.state.finished:
+        return host._tr("这一趟送完了。路上的事都记在本子里。","My rounds are done. I’ve written them down in my journal.")
+    if at("post_office"):
+        return host._tr("从右边房间上二楼，看看今天带回了什么。","Go upstairs from the workroom and look through what I brought back.")
+    return host._tr("今天的信送完了。回邮局楼上歇一会儿。","Today’s mail is done. Time to head back upstairs at the post office.")
 
-func _lead_for(item:Dictionary,step:Dictionary)->String:
-    var language:String="en" if is_instance_valid(host) and is_instance_valid(host.preferences) and host.preferences.values.language=="en" else "zh"
-    var id:String=str(item.get("id",journey.current_id()))
-    var event_lead:Dictionary=EVENT_LEADS.get(id,{})
-    if id=="mayor":
-        if step.kind=="purchase":
-            return host._tr("餐车有南星爱吃的骨头。买好后，带回社区中心。","The food truck sells the bones Nanxing likes. Bring one back to the community center.")
-        if step.get("handoff_item","")=="bone":
-            return host._tr("等南星吃到骨头，就可以请他在回执上留下爪印。","Give Nanxing a bone, then ask him to leave a paw print on the receipt.")
-    if event_lead.has(language):return str(event_lead[language])
-    var kind:String=str(step.get("kind","inspect"))
-    var kind_lead:Dictionary=KIND_LEADS.get(kind,{})
-    if kind_lead.has(language):return str(kind_lead[language])
-    return "有一处细节还没有和手里的纸对上。" if language=="zh" else "One detail still does not match the paper in your hand."
+func _satchel_action(current:Dictionary)->String:
+    if not at(current.place):return host._tr("看地图","Open map")
+    if current.get("handoff_item","")=="bone" and not journey.bone_given():
+        return host._tr("把骨头交给南星","Give Nanxing a bone")
+    match str(current.kind):
+        "talk":
+            var who := str(current.speaker)
+            if who=="Anne":return host._tr("在柜台边待一会儿","Stay a moment")
+            return host._tr("找 %s 说话" % who,"Talk to %s" % EN_SPEAKERS.get(who,who))
+        "inspect":return host._tr("拿起来看","Take a closer look")
+        "read":return host._tr("展开信纸","Read the letter")
+        "sort", "order":return host._tr("摊开核对","Lay it out")
+        "choice":return host._tr("想想怎么处理","Decide what to do")
+        "sequence":return host._tr("放到手边","Set it on the table")
+        "pack":return host._tr("装进去","Pack it up")
+        "strike":return host._tr("摊开原稿","Open the draft")
+        "sound":return host._tr("去看看贺卡","Look at the card")
+        "cook":return host._tr("试做一份","Make a small batch")
+        "listen":return host._tr("听录音","Listen to the recording")
+        "write":return host._tr("拿张信纸","Take a sheet of paper")
+        "purchase":return host._tr("买骨头","Buy bones")
+    return host._tr("接着做","Continue")
 
 func satchel()->void:
     if not active():return
@@ -435,52 +448,44 @@ func satchel()->void:
     var header:String = host._tr("第 %d 日 · 邮袋","Day %d · Mailbag") % int(journey.state.day)
     UI.label(paper,header,Rect2(42,28,590,60),30)
     var close:=UI.button(paper,"×",Rect2(647,20,48,56),host._dismiss_modal.bind(true));close.name="CloseBag"
-    var copy:String = host._tr("桌面已经空出一块。楼上那扇门还没有关上。","There’s room on the desk again. The upstairs door is still open.")
-    if journey.state.finished:
-        copy = host._tr("这段记录已经写进本子。小镇还在原来的地方。","It’s all in the journal now. The town is right where you left it.")
-    if not current.is_empty():
-        var item:Dictionary=journey.event(journey.current_id())
-        copy=_lead_for(item,current)
+    var copy:String = journey_rest_note() if current.is_empty() else journey_note(current,host.preferences.values.language=="en")
     UI.body(paper,copy,Rect2(42,116,628,140 if journey.bone_count()>0 else 260),27)
     if journey.bone_count()>0:
         BoneTrade.item_row(paper,Rect2(42,266,400,96),journey.bone_count()).name="BagBones"
     if not current.is_empty():
         var here := at(current.place)
-        var caption:String = host._tr("展开这页","Open this page") if here else host._tr("摊开地图","Unfold the map")
-        if here and current.kind=="purchase":
-            caption=host._tr("买骨头","Buy bones")
-        elif here and current.get("handoff_item","")=="bone" and not journey.bone_given():
-            caption=host._tr("把骨头交给南星","Give Nanxing a bone")
-        var action:=UI.button(paper,caption,Rect2(42,416,628,64),open_current if here else host._map)
+        var action:=UI.button(paper,_satchel_action(current),Rect2(42,416,628,64),open_current if here else host._map)
         action.name="CampaignNext"
-    elif not journey.state.finished and host.view=="post_office_room":
-        UI.button(paper,host._tr("上二楼","Go upstairs"),Rect2(42,416,628,64),open_attic).name="CampaignNext"
+    elif not journey.state.finished:
+        var here := at("post_office")
+        var caption: String = host._tr("上二楼","Go upstairs") if here else host._tr("看地图","Open map")
+        UI.button(paper,caption,Rect2(42,416,628,64),open_attic if here else host._map).name="CampaignNext"
     UI.button(paper,host._tr("照片","Photos"),Rect2(42,500,300,62),func():host._bag_photos_visible=true;host._bag())
     UI.button(paper,host._tr("录音","Recordings"),Rect2(370,500,300,62),host._bag_recordings)
 
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
     var paper:=UI.panel(root,Rect2(300,100,1000,700),Color("faf3e5"))
-    UI.label(paper,"小镇手记",Rect2(45,25,850,60),31)
+    UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(45,25,850,60),31)
     UI.button(paper,"×",Rect2(905,20,60,58),host._dismiss_modal.bind(true))
     var text:=""
     for entry:Dictionary in journey.state.journal:
-        text+="第 %d 日 · %s\n%s\n\n"%[int(entry.day),entry.title,entry.text]
+        text+=host._tr("第 %d 日 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),entry.title,entry.text]
     var full_records:=""
-    for key:String in journey.state.evidence:
-        var record:String=str(journey.state.evidence[key])
-        full_records+=key+"\n"+record+"\n\n"
+    for value: Variant in journey.state.evidence.values():
+        var record := str(value)
+        full_records+=record+"\n\n"
         text+="· "+_journal_excerpt(record)+"\n"
-    if text.is_empty():text="还没有记下新的事情。"
+    if text.is_empty():text=host._tr("路上遇到的人和收到的信，会记在这里。","The people I meet and the letters I receive go here.")
     UI.body(paper,text,Rect2(45,105,905,450),25)
     if not full_records.is_empty():
-        UI.button(paper,"摊开原始记录",Rect2(730,594,220,60),func():host._sheet("原始记录",full_records,[]))
+        UI.button(paper,host._tr("翻看信件记录","Read the notes"),Rect2(730,594,220,60),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
     if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
-        UI.button(paper,"匿名信 · 支线",Rect2(45,594,280,60),func():
+        UI.button(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,594,280,60),func():
             if journey.select("anonymous"):mount();satchel())
     if journey.state.evidence.has("performance"):
-        UI.button(paper,"演出录音",Rect2(340,594,230,60),replay_recording)
-    UI.button(paper,"回到今日的信",Rect2(45,650,905,48),func():journey.state.selected="";journey.save();mount();satchel())
+        UI.button(paper,host._tr("听演出录音","Hear the recording"),Rect2(340,594,230,60),replay_recording)
+    UI.button(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(45,650,905,48),func():journey.state.selected="";journey.save();mount();satchel())
 
 func _journal_excerpt(value:String)->String:
     var one_line:String=value.replace("\n"," ").strip_edges()

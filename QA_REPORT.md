@@ -532,3 +532,7 @@ Short lines accept a click on the printed area. With gradual text enabled the fi
 On Windows, actual mouse clicks on the Chinese text took Mossner and Anne through four turns to the front of the first envelope. After integrating the concurrent journey-notes update, the final PCK passed 50 dialogue input checks across Chinese and English and three sizes, 476 content checks, and a GPU boot. The packaged English opening reached the envelope through five printed pages. An initial English probe used incorrect pointer coordinates and assumed one page per turn. The passing run used transformed window coordinates and tracked speakers across page breaks. Sound timing was checked at the shared input handler. Listening and full-game playthrough remain outside this pass.
 
 Integrated Windows build 597e342 passed 481 package content checks, 50 dialogue input checks and the English first-letter handoff. PCK SHA-256: a333251af9f6cec3d4df43f3101f7aa3ccac6f4303d3babf4536ec2820fcf421.
+
+## 2026-12-04 — Remaining journey guidance
+
+The mailbag and field card share the note for the current step. The approved Mossner line is the first of 112 task-specific notes. Talk prompts name the resident and their part in the delivery. The mailbag button describes the action it opens, including purchase, handoff, and the return upstairs. The diary, legacy route, and physical paper interaction prompts use the same direct phrasing.

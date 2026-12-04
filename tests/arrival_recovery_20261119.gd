@@ -24,7 +24,7 @@ func run()->void:
     host._apply_preference("language","en")
     verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._title.text=="Post office" and host.tutorial_card._body.text.contains("counter") and host.tutorial_card._hint.text=="B · Bag","live language change localizes the campaign guide")
     host.campaign.satchel()
-    verify(node("CampaignNext").text=="Open this page","bag uses the same language as the field guide")
+    verify(node("CampaignNext").text=="Talk to Mossner","the English mailbag action names the person in the field guide")
     host._close();await host._save_to_title();await settle()
     await click("ContinueShift");await wait_ready()
     verify(host.view=="post_office_room","continue restores the postal interior")

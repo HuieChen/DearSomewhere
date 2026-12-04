@@ -357,14 +357,20 @@ func _tutorial_step()->Dictionary:
 		return _campaign_tutorial_step()
 	var first:Dictionary=core.state.cases.case01
 	if not first.physical.inspected_front:
-		return {"step":"邮差手册 · 1 / 4","title":"先取出第一封信","body":"打开邮袋，拿出旧地址来信，再点信封查看正面。","hint":"点目标走近；阅读和查看不会消耗时间。"}
+		var in_bag: bool = first.owner == "courier"
+		return {"step":_tr("邮差手记 · 1 / 4","Field notes · 1 / 4"),"title":_tr("第一封信","The first letter"),
+			"body":_tr("从邮袋拿出那封信，看看信封上写了什么。","Take the letter from my bag and check the envelope.") if in_bag else _tr("到邮局的邮件箱取信，看看信封上写了什么。","Pick up the letter from the post office mail box and check the envelope."),
+			"hint":_tr("B · 邮袋","B · Bag") if in_bag else _tr("M · 地图","M · Map") if view=="world" else ""}
 	if str(first.disposition).is_empty():
-		if view=="post_office_room":
-			return {"step":"邮差手册 · 2 / 4","title":"带着问题去查地址","body":"打开地图，前往社区中心或棋摊，核对旧街名的现址。","hint":"地图可预览路程；走近纸签标记后点击调查。"}
-		return {"step":"邮差手册 · 2 / 4","title":"带着问题去查地址","body":_objective(),"hint":"走近目标后点击；不要凭名字直接猜收件人。"}
+		var note := _tr("这封信写的是旧街名。去社区中心查查改名记录。","The envelope has an old street name. Check the records at the community centre.")
+		if core.has_evidence("ceramic_17") or core.has_evidence("street_renaming"):
+			note = _tr("把旧门牌、街名和信封对一对，再去问问住户。","Compare the old house number, street name, and envelope, then ask the resident.")
+		return {"step":_tr("邮差手记 · 2 / 4","Field notes · 2 / 4"),"title":_tr("信上的旧地址","The old address"),"body":note,"hint":_tr("M · 地图","M · Map") if view!="world" else _tr("J · 本子","J · Journal")}
 	if core.resolution_view("case01").is_empty():
-		return {"step":"邮差手册 · 3 / 4","title":"回邮局完成处理单","body":"回到邮局，把这封信放上工作桌，写下去向，再盖章登记。","hint":"处理单记录你的判断；实物去向和纸面记录要分开完成。"}
-	return {"step":"邮差手册 · 4 / 4","title":"继续下一封待办来信","body":"打开邮袋，选择下一封信；本子会保留已经核对过的记录。","hint":"按 B 打开邮袋，M 查看地图，J 查看本子。"}
+		return {"step":_tr("邮差手记 · 3 / 4","Field notes · 3 / 4"),"title":_tr("邮局的处理单","The post office slip"),
+			"body":_tr("回工作桌，把信的去向记在处理单上。","Return to the desk and note where the letter ended up."),"hint":_tr("M · 地图","M · Map") if view=="world" else ""}
+	return {"step":_tr("邮差手记 · 4 / 4","Field notes · 4 / 4"),"title":_tr("下一封待送的信","The next letter"),
+		"body":_tr("第一封已经记好了。看看邮袋里还有哪封待送。","The first letter is filed. Check the bag for the next one."),"hint":_tr("B · 邮袋","B · Bag")}
 
 func _campaign_tutorial_step()->Dictionary:
 	var day := int(campaign.journey.state.day)
@@ -372,12 +378,10 @@ func _campaign_tutorial_step()->Dictionary:
 	var current:Dictionary = campaign.journey.current_step()
 	if current.is_empty():
 		if campaign.journey.state.finished:
-			return {"step":header,"title":_tr("小镇手记","Town journal"),"body":_tr("这一趟送完了。路上的事都记在本子里。","My rounds are done. I’ve written them down in my journal."),"hint":_tr("J · 本子","J · Journal")}
+			return {"step":header,"title":_tr("小镇手记","Town journal"),"body":campaign.journey_rest_note(),"hint":_tr("J · 本子","J · Journal")}
 		var back_at_office: bool = campaign.at("post_office")
-		var night_body := _tr("从右边房间上二楼，看看今天带回了什么。","Go upstairs from the workroom and look through what I brought back.")
-		if not back_at_office:
-			night_body = _tr("今天的信送完了。回邮局楼上歇一会儿。","Today’s mail is done. Time to head back upstairs at the post office.")
-		return {"step":header,"title":_tr("回邮局","Back to the post office"),"body":night_body,"hint":"" if back_at_office else _tr("M · 地图","M · Map")}
+		var title := _tr("邮局二楼","Upstairs") if back_at_office else _tr("回邮局","Back to the post office")
+		return {"step":header,"title":title,"body":campaign.journey_rest_note(),"hint":"" if back_at_office else _tr("M · 地图","M · Map")}
 	var place := str(current.place)
 	var names:Array = PaperMap.DESTINATION_NAMES[place]
 	var at_destination:bool = campaign.at(place)

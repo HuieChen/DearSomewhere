@@ -67,7 +67,7 @@ func _build()->void:
         "strike":_strikes()
         "write":_writing()
         "sound":
-            UI.body(area,"贺卡的声音就在这里。卡片没有署名，先带回邮局。",Rect2(30,85,950,200),27)
+            UI.body(area,controller.host._tr("贺卡一合上，音乐就停了。上面没写名字，带回邮局看看。","The music stops when I close the card. There’s no name, so I’ll take it back to the post office."),Rect2(30,85,950,200),27)
             answer.found=true;finish_button.text="拿起贺卡"
         "listen":_listening()
 
@@ -133,7 +133,7 @@ func _ordering()->void:
 func _packing()->void:
     pieces.clear()
     if not answer.has("positions"):answer.positions={}
-    UI.label(area,"把物件放进箱内；选中后可旋转。",Rect2(0,0,1000,42),21)
+    UI.label(area,controller.host._tr("把东西一件件放进去。放不下时，转个方向试试。","Fit the pieces in one at a time. Turn a piece if it doesn’t fit."),Rect2(0,0,1000,42),21)
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("dfd7bd"));grid.name="PackingBox"
     for y:int in step.rows:
         for x:int in step.columns:
@@ -173,7 +173,7 @@ func _input(input:InputEvent)->void:
         drag_item="";sound.play("snap");_persist();_build();get_viewport().set_input_as_handled()
 
 func _rotate()->void:
-    if selected_item.is_empty():notice.text="先选中一件物品。";return
+    if selected_item.is_empty():notice.text=controller.host._tr("先挑一样东西，再转个方向。","Pick a piece to turn first.");return
     var pos:Array=answer.positions.get(selected_item,[-1,-1,false]);pos[2]=not bool(pos[2])
     answer.positions[selected_item]=pos;sound.play("tool");_persist();_build()
 
@@ -230,7 +230,7 @@ func _listening()->void:
     sound.recorder_focus=true
     tree_exiting.connect(func():if is_instance_valid(sound):sound.recorder_focus=false)
     UI.label(area,"演出录音",Rect2(370,70,400,70),32)
-    UI.body(area,"Rae 留存的那一晚。",Rect2(310,165,600,80),26)
+    UI.body(area,controller.host._tr("Rae 把那晚的演出录了下来。坐在这儿听一会儿吧。","Rae recorded the show that night. Stay a while and listen."),Rect2(310,165,600,80),26)
     var play:=UI.button(area,"播放 / 暂停",Rect2(340,290,360,74),func():
         if not playing:
             if audio.get_playback_position()==0.0:audio.play()
