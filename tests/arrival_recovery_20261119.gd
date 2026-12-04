@@ -7,9 +7,14 @@ func run()->void:
     host.core.save_path=base+"legacy.json"
     host.campaign.journey.path=base+"campaign.json"
     host.preferences.path=base+"preferences.json"
+    host.preferences.values.language="zh"
+    host._apply_preference("language","zh")
     await settle()
     await click("NewShift")
     verify(host.busy and is_instance_valid(node("OpeningCinematic")),"the opening locks the world while the cover dissolves")
+    var visible_deadline:=Time.get_ticks_msec()+5000
+    while is_instance_valid(node("OpeningCinematic")) and not node("OpeningCinematic").visible and Time.get_ticks_msec()<visible_deadline:await process_frame
+    verify(is_instance_valid(node("OpeningCinematic")) and node("OpeningCinematic").visible,"the opening becomes visible before skip input")
     await key(KEY_ESCAPE);await wait_ready()
     verify(not host.busy and not is_instance_valid(node("SceneTransition")),"skipping the opening finishes both fades and releases input")
     verify(host.view=="post_office_room","new journey opens the supplied postal interior")
@@ -18,12 +23,14 @@ func run()->void:
     verify(host.campaign.journey.token()=="grandmother:0","direct arrival leaves the first authored task pending")
     await settle(.4)
     verify(host.modal!=null and host.modal.name=="CampaignConversation","Mossner conversation opens after the postal scene loads")
+    verify(is_instance_valid(host.modal) and host.modal._right_portrait==null,"the rejected old Mossner portrait is absent from the postal opening")
+    await shot("postal_opening_clean")
     await key(KEY_ESCAPE)
     verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._body.text.contains("Mossner") and host.tutorial_card._body.text.contains("柜台"),"the active journey note identifies the person and place")
     host.preferences.values.language="en"
     host._apply_preference("language","en")
     verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._title.text=="Post office" and host.tutorial_card._body.text.contains("counter") and host.tutorial_card._hint.text=="B · Bag","live language change localizes the campaign guide")
-    host.campaign.satchel()
+    await key(KEY_B)
     verify(node("CampaignNext").text=="Talk to Mossner","the English mailbag action names the person in the field guide")
     host._close();await host._save_to_title();await settle()
     await click("ContinueShift");await wait_ready()

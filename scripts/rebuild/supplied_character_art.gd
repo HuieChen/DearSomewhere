@@ -1,7 +1,7 @@
 extends RefCounted
 ## Exact supplied PNGs; atlas bounds omit only distant paint marks.
 const MANIFEST = "res://assets/authoring/cast_20261119/provenance.json"
-const PORTRAITS = {"Mossner":"mossner_portrait", "Monssner":"mossner_portrait", "周晓六":"zhou_portrait", "Xiaoliu":"zhou_portrait", "宇星晴":"yu_portrait", "Yu Xingqing":"yu_portrait", "BEETMAN":"beetman_portrait", "南星":"nanxing_smile"}
+const PORTRAITS = {"周晓六":"zhou_portrait", "Xiaoliu":"zhou_portrait", "宇星晴":"yu_portrait", "Yu Xingqing":"yu_portrait", "BEETMAN":"beetman_portrait", "南星":"nanxing_smile"}
 const CHIBIS = {"周晓六":"zhou_chibi", "宇星晴":"yu_chibi"}
 const SPEAKER_ALIASES = {"Xiaoliu":"周晓六", "Yu Xingqing":"宇星晴", "Nanxing":"南星"}
 static var entries:Dictionary = {}
