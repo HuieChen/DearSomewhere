@@ -12,6 +12,7 @@ var sound: Node
 var locale: String
 var wants_playback := false
 var at_end := false
+var paused_at := 0.0
 var motion: Tween
 
 func configure(feedback: Node, language: String) -> void:
@@ -50,7 +51,7 @@ func _refresh_button() -> void:
         button.text = _tr("暂停","Pause")
     elif at_end:
         button.text = _tr("再听一遍","Listen again")
-    elif player.playing:
+    elif paused_at > 0.0 or player.playing:
         button.text = _tr("接着听","Resume")
     else:
         button.text = _tr("听 Rae 的录音","Play Rae’s recording")
@@ -60,20 +61,21 @@ func _toggle() -> void:
         return
     if wants_playback:
         wants_playback = false
-        sound.play("recorder_stop")
+        sound.play("story_tape_pause")
         _ramp_to(SILENCE,0.14).finished.connect(func():
             if not wants_playback and player.playing:
-                player.stream_paused = true)
+                paused_at = player.get_playback_position()
+                player.stop()
+                progress.value = paused_at
+                _refresh_button())
     else:
         wants_playback = true
         at_end = false
-        sound.play("recorder_start")
+        sound.play("story_tape_play")
         sound.focus_story_recording(player)
-        if player.playing:
-            player.stream_paused = false
-        else:
+        if not player.playing:
             player.volume_db = SILENCE
-            player.play()
+            player.play(paused_at)
         _ramp_to(LISTEN_GAIN,0.42)
     _refresh_button()
 
@@ -85,22 +87,24 @@ func _ramp_to(level: float, seconds: float) -> Tween:
     return motion
 
 func silence() -> void:
-    if player == null or not player.playing or player.stream_paused:
+    if player == null or not player.playing:
         return
     button.disabled = true
     wants_playback = false
     await _ramp_to(SILENCE,0.14).finished
     player.stop()
+    paused_at = 0.0
     button.disabled = false
     progress.value = 0.0
     _refresh_button()
 
 func _finished() -> void:
+    paused_at = 0.0
     wants_playback = false
     at_end = true
     progress.value = progress.max_value
     _refresh_button()
 
 func _process(_delta: float) -> void:
-    if player != null and player.playing and not player.stream_paused:
+    if player != null and player.playing:
         progress.value = player.get_playback_position()

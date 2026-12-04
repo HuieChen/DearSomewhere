@@ -230,6 +230,8 @@ func mount()->void:
     supplied_actor=null
     if host.view=="world":_mount_supplied_actor()
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
+        if journey.state.events.radio.done:
+            host._street_road.field_sound.enable_arthur_radio()
         if host._street_road.world.get_node_or_null("ArthurChess")==null:
             var board:=UI.button(host._street_road.world,"对弈",Rect2(570,598,140,55),func():
                 if host.busy or is_instance_valid(host.modal):return
@@ -347,6 +349,14 @@ func open_current(during_passage:bool=false)->void:
         return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
+    _hide_story_hint(paper)
+
+func _hide_story_hint(overlay:Control)->void:
+    var hint:Control=host.tutorial_card
+    if journey.current_id() not in CLOSING_STORY_EVENTS or not is_instance_valid(hint) or not hint.visible:return
+    hint.hide()
+    overlay.tree_exiting.connect(func():
+        if is_instance_valid(hint):hint.show())
 
 func _talk(current:Dictionary)->void:
     host._close()
@@ -389,6 +399,7 @@ func _talk(current:Dictionary)->void:
     var portrait:String=str(portraits.get(current.speaker,""))
     dialogue.configure(str(pages[0].speaker),str(pages[0].text),[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate());dialogue.cue.connect(host.sound.play)
+    if not current.get("ambient",false):_hide_story_hint(dialogue)
     dialogue.set_meta("campaign_page",0)
     var expected:=""
     if not current.get("ambient",false):
@@ -429,7 +440,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     return ""
 
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
-    host._close()
+    if not in_passage:host._close()
     mount()
     if not next.is_empty() and at(next.place):
         if in_passage:open_current(true)

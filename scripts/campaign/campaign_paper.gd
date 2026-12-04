@@ -359,7 +359,9 @@ func _add_recording(rect:Rect2)->void:
 
 func _listening()->void:
     var sleeve:=UI.panel(area,Rect2(212,35,612,390),Color("f2e7d3"))
-    var title:=UI.label(sleeve,controller.host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),Rect2(34,86,544,74),27,Color("60776c"))
+    var recorder_art:=UI.texture(sleeve,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(250,21,112,85))
+    recorder_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    var title:=UI.label(sleeve,controller.host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),Rect2(34,130,544,58),27,Color("60776c"))
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     _add_recording(Rect2(325,240,386,68))
     answer.kept=true

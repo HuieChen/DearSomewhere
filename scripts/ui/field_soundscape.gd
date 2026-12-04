@@ -36,11 +36,16 @@ func _ready()->void:
 			_add("tram",Vector2(6500,520)*1.5,"tram_pass.wav",false,-24.0,1350.0,8.0)
 		"coastal":
 			_add("shore_wind",Vector2(road.world.size.x*.75,540),"wind_bed.ogg",true,-28.0,2400.0,0)
+func enable_arthur_radio()->void:
+	if road.family!="postal" or sources.any(func(source:Dictionary)->bool:return source.id=="arthur_radio"):return
+	_add("arthur_radio",Vector2(755,663),"res://assets/audio/afternoon.wav",true,-27.0,390.0,0.0)
+
 func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay:float)->void:
+	var path:=file if file.begins_with("res://") else ROOT+file
 	var stream:AudioStream
-	if file.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(ROOT+file)
-	elif file.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(ROOT+file)
-	else:stream=AudioStreamOggVorbis.load_from_file(ROOT+file)
+	if path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
+	elif path.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(path)
+	else:stream=AudioStreamOggVorbis.load_from_file(path)
 	if stream==null:return
 	if loop:
 		if stream is AudioStreamWAV:stream.loop_mode=AudioStreamWAV.LOOP_FORWARD;stream.loop_end=int(stream.get_length()*stream.mix_rate)
@@ -77,6 +82,7 @@ func _process(delta:float)->void:
 		player.volume_db=linear_to_db(maxf(.00001,float(source.gain)))
 		source.pan.pan=clampf(offset.x/1100.0,-.78,.78)
 		source.filter.cutoff_hz=lerpf(1800.0,12000.0,alignment) if focused else 10000.0
+		if source.id=="arthur_radio":source.filter.cutoff_hz=minf(source.filter.cutoff_hz,2700.0)
 		if not source.loop and not player.playing and _clock>=source.next:
 			if attenuation>.06 and desired>0.00001:
 				player.pitch_scale=_rng.randf_range(.96,1.04) if source.id in ["birds","chess","book_pages","food_truck"] else 1.0

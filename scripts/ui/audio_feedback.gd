@@ -17,6 +17,8 @@ const POOLS := {
 	"camera": ["camera_shutter_soft.wav"],
 	"recorder_start": ["tool_metal.wav"],
 	"recorder_stop": ["wood_piece.wav"],
+	"story_tape_play": ["wood_piece.wav"],
+	"story_tape_pause": ["paper_1.wav"],
 	"repair": ["paper_slide.wav", "paper_3.wav"],
 	"stamp": ["stamp_1.wav", "stamp_2.wav"],
 	"deliver": ["paper_3.wav", "paper_1.wav"],
@@ -231,6 +233,7 @@ func play(kind: String = "paper") -> void:
 	elif kind == "dog":gain=-17.0
 	elif kind == "camera":gain=-14.0
 	elif kind in ["recorder_start","recorder_stop"]:gain=-25.0
+	elif kind in ["story_tape_play","story_tape_pause"]:gain=-29.0
 	elif kind == "title_hover":gain=-30.0
 	if settings_cue:gain=-18.0 if kind=="paper" else -22.0
 	# Match the denser recording to the other paper variants; retain the source.
