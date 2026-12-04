@@ -47,6 +47,7 @@ var indoors: bool = false
 var minute: int = 540
 var _quiet: bool = false
 var recorder_focus:=false
+var opening_music_duck:=false
 var recorder_playback:=false
 var _playback_duck:=1.0
 var positional_field:=false
@@ -436,6 +437,7 @@ func _process(delta: float) -> void:
 	# Keep the supplied guitar running across title, Settings and the journey.
 	# Only its gain changes; entering the cover must not restart or stack a loop.
 	if location_id == "title" and not _quiet:target_music=db_to_linear(-15.0)
+	if opening_music_duck:target_music*=0.18
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
 	_playback_duck=lerpf(_playback_duck,.05 if recorder_playback else 1.0,1.0-exp(-delta*10.0))

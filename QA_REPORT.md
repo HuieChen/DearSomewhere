@@ -481,6 +481,10 @@ Fixed a second-click jump during the stop-settle window by preserving the curren
 ## 2026-12-03 — Audio comfort mix
 
 Balanced the three water contact recordings at playback and added a gentle effects-bus compressor so paper, shutter, door and water cues keep their attack without sharp level jumps. Source recordings remain unchanged. Audio smoke 63/0, settings persistence 20/0, scene transition 22/0 and interaction coverage 3/0. Dummy-driver checks cover routing and persistence. Native listening remains open. See [AUDIO_COMFORT_20261203.md](docs/testing/AUDIO_COMFORT_20261203.md).
+
+## 2026-12-04 — Transition continuity
+
+Shared scene dissolves, opening skip and audio handoff, post-office foreground, Settings return focus and camera/recorder transitions were checked with isolated saves and the exported package. See [the transition report](docs/testing/TRANSITION_POLISH_20261204.md) for the individual results and remaining native checks.
 ## 2026-12-04 — Pelican Post global acceptance review
 
 The integrated source through `dea5d83` passes the complete `tools/check.ps1 -GpuChecks` suite at `test-results/check-20261204-135441`. Map GPU review passed 124/0, and the camera/recorder journey-card overlap correction passed 23/0 and 46/0. The native review was attempted but the Windows desktop was locked, so no native pass is claimed. Audio listening, novice clarity and complete global art convergence remain open. Full evidence is in [PELICAN_GLOBAL_REVIEW_20261204.md](docs/testing/PELICAN_GLOBAL_REVIEW_20261204.md).

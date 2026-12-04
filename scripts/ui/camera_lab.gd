@@ -3,6 +3,7 @@ const LabShader=preload("res://scripts/ui/camera_lab.gdshader")
 const FontArt=preload("res://assets/fonts/DearRounded.tres")
 const ToolUI=preload("res://scripts/ui/field_tool_ui.gd")
 const Paper=preload("res://scripts/ui/paper_ui.gd")
+const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 # Original artistic recipes, inspired by instant/negative film characteristics.
 # name zh/en, warmth, saturation, contrast, fade, grain, vignette
 const RECIPES=[
@@ -31,13 +32,14 @@ var recipe:=0
 var picker:OptionButton
 var focus_point:=Vector2(.5,.5)
 var recipe_label:Label
-var preview_cards:Array[TextureRect]=[]
+var scene_copy:BackBufferCopy
 var advanced:VBoxContainer
-var preview_busy:=false
 func _init(camera:Control):
  owner=camera
  effect=ColorRect.new();effect.name="CameraColorPreview";effect.mouse_filter=Control.MOUSE_FILTER_IGNORE;effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  material=ShaderMaterial.new();material.shader=LabShader;effect.material=material;owner.add_child(effect);owner.move_child(effect,0)
+ scene_copy=BackBufferCopy.new();scene_copy.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
+ owner.add_child(scene_copy);owner.move_child(scene_copy,0)
 func t(zh:String,en:String)->String:return en if owner.locale=="en" else zh
 func build(canvas:Control):
  toggle=owner._button(t("胶片与调色","Film & light"),ToolUI.FIRST_ACTION,20);toggle.name="CameraLabToggle"
@@ -54,7 +56,13 @@ func build(canvas:Control):
  var cards=HBoxContainer.new();cards.add_theme_constant_override("separation",8);strip.add_child(cards)
  for i in RECIPES.size():
   var card=Button.new();card.custom_minimum_size=Vector2(70,62);card.tooltip_text=t(RECIPES[i][0],RECIPES[i][1]);cards.add_child(card);skin_button(card)
-  var picture=TextureRect.new();picture.position=Vector2(3,4);picture.size=Vector2(64,54);picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;picture.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(picture);preview_cards.append(picture)
+  var picture:=ColorRect.new();picture.position=Vector2(3,4);picture.size=Vector2(64,54);picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var preview_material:=ShaderMaterial.new();preview_material.shader=LabShader
+  preview_material.set_shader_parameter("live",false);preview_material.set_shader_parameter("thumbnail",true)
+  var recipe_settings:Array=RECIPES[i]
+  for pair in [["warmth",recipe_settings[2]],["saturation",recipe_settings[3]],["contrast",recipe_settings[4]],["fade",recipe_settings[5]],["grain",recipe_settings[6]],["vignette",recipe_settings[7]],["tint",.28 if i==4 else 0.0]]:
+   preview_material.set_shader_parameter(pair[0],pair[1])
+  picture.material=preview_material;card.add_child(picture)
   card.pressed.connect(func():select_recipe(i,true))
  advanced=VBoxContainer.new();advanced.add_theme_constant_override("separation",6)
  for spec in [["exposure","曝光 EV","Exposure EV",-2.0,2.0,.1],["warmth","冷暖","Warmth",-1.0,1.0,.05],["tint","绿 / 洋红","Tint",-1.0,1.0,.05],["saturation","饱和度","Saturation",0.0,1.6,.05],["grain","颗粒","Grain",0.0,1.0,.05],["aperture","光圈 · 模拟景深","Aperture · simulated",1.4,8.0,.2]]:
@@ -75,29 +83,11 @@ func build(canvas:Control):
  panel.hide();toggle.pressed.connect(_toggle_panel)
  apply()
 func _toggle_panel():
- var was_visible:bool=panel.visible
  panel.visible=not panel.visible;owner._stop_pan()
- if panel.visible:refresh_previews()
- elif was_visible:
-  # Hiding a focused panel clears the viewport focus owner on some Godot
-  # versions; return focus to the control that opened the panel.
+ scene_copy.copy_mode=BackBufferCopy.COPY_MODE_VIEWPORT if panel.visible else BackBufferCopy.COPY_MODE_DISABLED
+ if panel.visible:Presentation.fade_in(panel)
+ else:
   toggle.call_deferred("grab_focus")
-func refresh_previews():
- if preview_busy or owner.capture_busy:return
- preview_busy=true
- owner.hide()
- await RenderingServer.frame_post_draw
- if not is_instance_valid(owner):return
- var pixels:Image=owner.get_viewport().get_texture().get_image()
- owner.show();preview_busy=false
- if pixels==null:return
- pixels.resize(256,144,Image.INTERPOLATE_LANCZOS)
- var texture=ImageTexture.create_from_image(pixels)
- for i in preview_cards.size():
-  var m=ShaderMaterial.new();m.shader=LabShader;m.set_shader_parameter("live",false)
-  var r=RECIPES[i]
-  for pair in [["warmth",r[2]],["saturation",r[3]],["contrast",r[4]],["fade",r[5]],["grain",r[6]],["vignette",r[7]],["tint",.28 if i==4 else 0.0],["aperture",8.0]]:m.set_shader_parameter(pair[0],pair[1])
-  preview_cards[i].texture=texture;preview_cards[i].material=m
 func label(text:String,px:int)->Label:
  var node=Label.new();node.text=text;node.add_theme_font_override("font",FontArt);node.add_theme_font_size_override("font_size",px);node.add_theme_color_override("font_color",Color("665240"));return node
 func display_value(key:String,v:float)->String:return "f/%.1f"%v if key=="aperture" else ("%+.1f"%v if key=="exposure" else "%d"%roundi(v*100))
@@ -116,7 +106,9 @@ func focus_at(point:Vector2):
  focus_point=point.clamp(Vector2.ZERO,Vector2.ONE);material.set_shader_parameter("focus_point",focus_point)
 func set_review(active:bool):
  effect.visible=not active
- if active:panel.hide()
+ if active:
+  panel.hide()
+  scene_copy.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
  toggle.visible=not active
 func render(pixels:Image)->Image:
  var viewport=SubViewport.new();viewport.disable_3d=true;viewport.size=pixels.get_size();viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;owner.add_child(viewport)

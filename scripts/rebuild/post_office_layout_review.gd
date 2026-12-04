@@ -18,6 +18,7 @@ var navigation_allowed: Callable
 var canvas: Control
 var image: TextureRect
 var previous_image: TextureRect
+var previous_counter: TextureRect
 var next_arrow: Button
 var previous_arrow: Button
 var close_button: Button
@@ -115,6 +116,7 @@ func _ready() -> void:
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(canvas)
 	previous_image = _image_node("PreviousRoom")
+	previous_counter = _image_node("PreviousCounterForeground")
 	image = _image_node("AuthoredRoom")
 	room_index = clampi(room_index, 0, 1)
 	image.texture = _textures[room_index]
@@ -175,31 +177,44 @@ func show_room(index: int) -> void:
 	if transitioning or index == room_index or index < 0 or index > 1: return
 	if navigation_allowed.is_valid() and not navigation_allowed.call(): return
 	transitioning = true
+	var used_keyboard_focus := next_arrow.has_focus() or previous_arrow.has_focus()
 	postcard_rack.hide()
 	next_arrow.disabled = true
 	previous_arrow.disabled = true
 	previous_image.texture = image.texture
+	previous_counter.texture = counter_foreground.texture if counter_foreground.visible else null
 	image.texture = _textures[index]
 	if is_instance_valid(counter_foreground):
 		counter_foreground.texture = _counter_textures[index]
 		counter_foreground.visible = index == 0
+		counter_foreground.modulate.a = 0.0
 	image.modulate.a = 0.0
 	room_index = index
-	_transition = create_tween()
-	_transition.tween_property(image, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_transition.tween_callback(func():
-		previous_image.texture = null
-		transitioning = false
-		next_arrow.disabled = false
-		previous_arrow.disabled = false
-		next_arrow.visible = room_index == 0
-		previous_arrow.visible = room_index == 1
-		postcard_rack.visible = room_index == 0
-		room_changed.emit(room_index))
+	_transition = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_transition.tween_property(image, "modulate:a", 1.0, 0.22)
+	_transition.tween_property(counter_foreground, "modulate:a", 1.0, 0.22)
+	_transition.chain().tween_callback(_settle_room.bind(used_keyboard_focus))
+
+func _settle_room(restore_focus:bool)->void:
+	previous_image.texture = null
+	previous_counter.texture = null
+	image.modulate.a = 1.0
+	counter_foreground.modulate.a = 1.0
+	transitioning = false
+	next_arrow.disabled = false
+	previous_arrow.disabled = false
+	next_arrow.visible = room_index == 0
+	previous_arrow.visible = room_index == 1
+	postcard_rack.visible = room_index == 0
+	if restore_focus:
+		var target := next_arrow if room_index == 0 else previous_arrow
+		target.grab_focus()
+	room_changed.emit(room_index)
 
 func _request_close() -> void:
-	if _transition != null: _transition.kill()
-	transitioning = false
+	if transitioning:
+		_transition.kill()
+		_settle_room(false)
 	close_requested.emit()
 
 func _unhandled_key_input(event: InputEvent) -> void:

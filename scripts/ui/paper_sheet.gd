@@ -9,7 +9,7 @@ var _heading:Label
 var _width:=860.0
 var _rounded_actions:=false
 
-func configure(title:String,copy:String,actions:Array,close_action:Callable,rounded_actions:bool=false)->void:
+func configure(title:String,copy:String,actions:Array,close_action:Callable,rounded_actions:bool=false,focus_on_open:bool=true)->void:
 	_rounded_actions=rounded_actions
 	name="PaperSheet"
 	_width=660.0 if copy.is_empty() else 860.0
@@ -40,7 +40,7 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,roun
 		_actions.append(button)
 	_layout()
 	_layout.call_deferred()
-	_focus_primary.call_deferred()
+	if focus_on_open:_focus_primary.call_deferred()
 	preload("res://scripts/ui/paper_presentation.gd").enter.call_deferred(self)
 
 func _layout()->void:

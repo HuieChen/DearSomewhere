@@ -1,5 +1,6 @@
 extends Control
 signal closed
+signal closing
 signal return_title_requested
 signal quit_requested
 signal cue(kind:String)
@@ -377,6 +378,7 @@ func request_close() -> void:
 	_save()
 	_closing=true;get_viewport().set_input_as_handled();cue.emit("paper")
 	_close_options()
+	closing.emit()
 	if is_instance_valid(_entrance):_entrance.kill()
 	for control:Control in controls.values():
 		control.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.focus_mode=Control.FOCUS_NONE

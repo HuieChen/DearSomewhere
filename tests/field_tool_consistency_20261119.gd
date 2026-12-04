@@ -45,6 +45,7 @@ func run():
 		check(format.scale.is_equal_approx(Vector2.ONE),locale+" focus loss clears the held press")
 		await press(format,false);await create_timer(.15).timeout
 		camera.lab.toggle.grab_focus();camera.lab._toggle_panel();await create_timer(.15).timeout
+		check(camera.is_visible_in_tree() and camera.lab.scene_copy.copy_mode==BackBufferCopy.COPY_MODE_VIEWPORT,locale+" film previews use a live scene copy with the viewfinder still visible")
 		await key(KEY_ESCAPE);await create_timer(.25).timeout
 		check(is_instance_valid(game.modal) and game.modal==camera,locale+" Escape from film panel keeps camera open")
 		if not is_instance_valid(camera):game._camera();camera=game.modal

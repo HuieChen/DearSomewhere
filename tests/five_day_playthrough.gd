@@ -32,7 +32,8 @@ func key(code:Key)->void:
     event=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=false;Input.parse_input_event(event)
     await settle()
 func wait_ready()->void:
-    var limit:=Time.get_ticks_msec()+9000
+    var opening_active:=is_instance_valid(node("OpeningCinematic"))
+    var limit:=Time.get_ticks_msec()+(35000 if opening_active else 9000)
     while (host.busy or host.campaign.opening) and Time.get_ticks_msec()<limit:await process_frame
     await settle(.4)
 func shot(label:String)->void:

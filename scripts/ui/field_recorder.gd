@@ -210,6 +210,7 @@ func _set_library_visible(visible:bool)->bool:
 		return true
 	_release_movement()
 	library.get_parent().visible=visible
+	if visible:preload("res://scripts/ui/paper_presentation.gd").fade_in(library.get_parent())
 	library_button.text=t("收起列表","Hide list") if visible else t("录音列表","Recordings")
 	if is_instance_valid(road) and is_instance_valid(road.courier):
 		road.courier.manual_enabled=not visible

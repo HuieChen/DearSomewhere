@@ -291,6 +291,10 @@ func _tool_shortcut(code:Key)->bool:
 func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+		var postal_room:=stage.get_node_or_null("PostOfficeInterior") if is_instance_valid(stage) and view=="post_office_room" else null
+		if is_instance_valid(postal_room) and postal_room.transitioning:
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode==KEY_F11:
 			preferences.set_value("display_mode","windowed" if get_window().mode==Window.MODE_FULLSCREEN else "fullscreen")
 			preferences.save_settings()
@@ -437,7 +441,7 @@ func _title() -> void:
 	logo_fade.parallel().tween_property(logo,"modulate:a",1.0,.85)
 	_title_action_pending=false
 	var start:=_cover_button("start","NewShift",Rect2(Vector2(425,1542)*logical_scale,Vector2(1832,495)*logical_scale),_tr("开始新旅程","Start"),_start)
-	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("继续旅程","Continue"),_resume,not core.has_save() and not campaign.journey.has_save())
+	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("继续旅程","Continue"),func():_change_scene(_resume),not core.has_save() and not campaign.journey.has_save())
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	if resume.disabled:resume.tooltip_text=_tr("还没有旅程记录","No saved journey yet")
@@ -536,23 +540,19 @@ func _fresh() -> void:
 	UI.place(opening,self,Rect2(0,0,1600,900))
 	opening.visible=false
 	opening.dialogue_reveal.connect(_opening_reveal_dialogue)
-	var fade:=preload("res://scripts/ui/scene_passage.gd").new()
-	fade.sound=sound
-	fade.locale=preferences.values.language
-	UI.place(fade,self,Rect2(0,0,1600,900))
+	var fade:=_make_scene_passage(false,false)
 	await fade.cover(false)
 	if not is_inside_tree():return
 	campaign.begin_arrival()
 	opening.move_to_front()
 	opening.visible=true
-	opening.start_sequence()
 	fade.move_to_front()
-	await get_tree().process_frame
-	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+	opening.completed.connect(_finish_opening.bind(opening), CONNECT_ONE_SHOT)
+	opening.start_sequence(fade)
 	await fade.uncover(false)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
-	opening.move_to_front()
-	await opening.completed
+
+func _finish_opening(opening:Control)->void:
 	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
 	busy=false
 	_briefing_pending=false
@@ -567,7 +567,7 @@ func _opening_reveal_dialogue()->void:
 		campaign.open_current()
 		if is_instance_valid(modal) and modal.name=="CampaignConversation":
 			modal.set_meta("opening_conversation",true)
-	if _window_close_deferred:_close_window_after_save.call_deferred()
+	busy=true
 
 func _begin_briefing() -> void:
 	# The supervisor speaks from the other side of the counter. No invented portrait.
@@ -590,8 +590,9 @@ func _begin_briefing() -> void:
 	briefing.closed.connect(_finish_briefing)
 
 func _finish_briefing() -> void:
-	_briefing_pending=false;busy=false;_close();_post_office_room()
-	if _window_close_deferred:_close_window_after_save.call_deferred()
+	_briefing_pending=false
+	busy=false
+	_change_scene(_post_office_room)
 
 func _resume() -> void:
 	if campaign.journey.has_save():
@@ -783,6 +784,7 @@ func _recorder()->void:
 		return _tr(names[0],names[1])
 	recorder.sound=sound;modal=recorder
 	UI.place(recorder,self,Rect2(0,0,1600,900))
+	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
 	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","TutorialCard"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
@@ -814,6 +816,7 @@ func _camera()->void:
 	camera.reset_provider=_photo_composition.reset
 	modal=camera
 	UI.place(camera,self,Rect2(0,0,1600,900))
+	PaperPresentation.fade_in(camera)
 	camera.closed.connect(_close)
 	camera.actor_visibility_changed.connect(func(visible:bool):if is_instance_valid(walker):walker.visible=visible)
 	camera.photo_saved.connect(func(_path:String):_bag_photos_visible=true)
@@ -1026,7 +1029,7 @@ func _counter() -> void:
 	desk.handbook_requested.connect(_counter_reference_books)
 	desk.registry_requested.connect(_registry)
 	desk.archive_requested.connect(_archive_box)
-	desk.depart_requested.connect(func():_post_office_room(1))
+	desk.depart_requested.connect(func():_change_scene(_post_office_room.bind(1)))
 	desk.cue.connect(sound.play)
 	_hud("post_office",false)
 	if not carried.is_empty():_refresh_selected_letter()
@@ -1187,15 +1190,19 @@ func _dismiss_modal(user_feedback:bool=false)->void:
 
 func _overlay(animate:bool=true) -> Control:
 	_close()
-	modal=Control.new()
-	UI.place(modal,self,Rect2(0,0,1600,900))
-	modal.set_meta("paper_overlay",true)
+	modal=_mount_paper_overlay()
 	if animate:PaperPresentation.fade_in(modal)
-	var shade:=ColorRect.new()
-	shade.color=Color(0.10,0.16,0.17,0.22)
-	UI.place(shade,modal,Rect2(0,0,1600,900))
 	_hide_courier_for_closeup()
 	return modal
+
+func _mount_paper_overlay()->Control:
+	var root:=Control.new()
+	UI.place(root,self,Rect2(0,0,1600,900))
+	root.set_meta("paper_overlay",true)
+	var shade:=ColorRect.new()
+	shade.color=Color(0.10,0.16,0.17,0.22)
+	UI.place(shade,root,Rect2(0,0,1600,900))
+	return root
 
 func _sheet(title:String, copy:String, actions:Array,rounded_actions:bool=false) -> Control:
 	var root:=_overlay()
@@ -1657,25 +1664,31 @@ func _visit_map_destination(destination:String)->void:
 func _change_scene(build:Callable)->void:
 	if busy or not build.is_valid():return
 	busy=true
-	_close()
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
-	var fade:=preload("res://scripts/ui/scene_passage.gd").new()
-	fade.sound=sound
-	fade.locale=preferences.values.language
-	fade.set_loading_enabled(false)
-	UI.place(fade,self,Rect2(0,0,1600,900))
+	var fade:=_make_scene_passage(false)
 	await fade.cover(false)
 	if not is_inside_tree():
 		busy=false
 		return
+	_close()
 	build.call()
-	fade.set_progress(0.78)
+	fade.move_to_front()
 	await fade.uncover(false)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
 	busy=false
 	if is_instance_valid(walker):walker.manual_enabled=view=="world"
+	if view=="title":_focus_title_default()
 	set_meta("completed_scene_changes",int(get_meta("completed_scene_changes",0))+1)
 	if _window_close_deferred:_close_window_after_save.call_deferred()
+
+func _make_scene_passage(show_loading:bool,guard_input:bool=true)->Control:
+	var fade:=preload("res://scripts/ui/scene_passage.gd").new()
+	fade.sound=sound
+	fade.guard_input=guard_input
+	fade.locale=preferences.values.language
+	fade.set_loading_enabled(show_loading)
+	UI.place(fade,self,Rect2(0,0,1600,900))
+	return fade
 func _walk_cost(origin:String,destination:String) -> int:
 	return 30 if "lookout" in [origin,destination] or (origin=="tarot_shop" and destination=="post_office") or (destination=="tarot_shop" and origin=="post_office") else 15
 
@@ -1693,12 +1706,8 @@ func _depart(id:String,minutes:int,_map:Control=null) -> void:
 		walker.manual_enabled=false
 		walker.walk_to(walker.foot+Vector2(82 if LOCATIONS.find(id)>LOCATIONS.find(str(core.state.location)) else -82,0))
 		await get_tree().create_timer(0.28).timeout
-	var fade:=preload("res://scripts/ui/scene_passage.gd").new()
-	fade.sound=sound
-	fade.locale=preferences.values.language
 	var show_loading:=minutes > 15
-	fade.set_loading_enabled(show_loading)
-	UI.place(fade,self,Rect2(0,0,1600,900))
+	var fade:=_make_scene_passage(show_loading)
 	await fade.cover(show_loading)
 	fade.set_progress(0.42)
 	var error:String=core.travel(id,minutes)
@@ -1728,14 +1737,29 @@ func _settings_page(return_to_pause:bool=true) -> void:
 	settings.water_audio.connect(sound.play_water_touch)
 	sound.settings_music(true)
 	sound.play("paper")
+	if return_pause:
+		settings.closing.connect(func():
+			var pause_underlay:=_mount_paper_overlay()
+			move_child(pause_underlay,settings.get_index())
+			settings.set_meta("pause_underlay",pause_underlay)
+			_build_pause_sheet(pause_underlay,false))
+		settings.tree_exiting.connect(func():
+			var abandoned:Control=settings.get_meta("pause_underlay") if settings.has_meta("pause_underlay") else null
+			if is_instance_valid(abandoned):abandoned.queue_free())
 	settings.closed.connect(func():
+		var pause_underlay:Control=settings.get_meta("pause_underlay") if settings.has_meta("pause_underlay") else null
+		if is_instance_valid(pause_underlay):settings.remove_meta("pause_underlay")
 		_close()
-		if return_pause:_pause(true))
+		if is_instance_valid(pause_underlay):
+			modal=pause_underlay
+			_hide_courier_for_closeup()
+			modal.get_node("PaperSheet/SheetAction_1").grab_focus.call_deferred()
+		elif return_pause:_pause(true))
 	_update_preference_save_notice()
 
 func _save_to_title() -> void:
 	# Returning to the title honors the same progress/draft safeguards as Quit.
-	if _prepare_quit():_title()
+	if _prepare_quit():await _change_scene(_title)
 
 func _request_quit()->void:
 	if busy or _window_close_pending:return
@@ -1768,11 +1792,22 @@ func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=tru
 
 func _pause(return_from_settings:bool=false) -> void:
 	if busy:return
-	var paper:=_sheet(_tr("暂歇一会儿","Pause"),"",[[_tr("回到场景","Resume"),_dismiss_modal],[_tr("设置","Settings"),_settings_page],[_tr("保存并回到封面","Save and title"),_save_to_title],[_tr("退出游戏","Quit game"),_request_quit]])
+	var paper:=_build_pause_sheet(_overlay(),not return_from_settings)
 	if return_from_settings:
 		# The previous pause sheet was replaced. Restore its logical opener after
 		# the new sheet's default focus callback, including a changed UI language.
 		paper.get_node("SheetAction_1").grab_focus.call_deferred()
+
+func _build_pause_sheet(root:Control,focus_on_open:bool)->Control:
+	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
+	root.add_child(paper)
+	paper.configure(_tr("暂歇一会儿","Pause"),"",[
+		[_tr("回到场景","Resume"),_dismiss_modal],
+		[_tr("设置","Settings"),_settings_page],
+		[_tr("保存并回到封面","Save and title"),_save_to_title],
+		[_tr("退出游戏","Quit game"),_request_quit]
+	],_dismiss_modal.bind(true),false,focus_on_open)
+	return paper
 
 func _ending() -> void:
 	_counter()

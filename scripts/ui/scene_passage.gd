@@ -48,6 +48,7 @@ var progress := 0.0:
 var _display_progress := 0.0
 var _covered_at := 0
 var sound: Node
+var guard_input := false
 var _frames: Array[Texture2D] = []
 var _frame_time := 0.0
 var _paper: TextureRect
@@ -115,6 +116,9 @@ func _process(delta: float) -> void:
     _display_progress=move_toward(_display_progress,progress,delta*0.9)
     _refresh_caption()
 
+func _input(_event:InputEvent)->void:
+    if guard_input:get_viewport().set_input_as_handled()
+
 func _notification(what: int) -> void:
     if what == NOTIFICATION_RESIZED:
         _layout()
@@ -171,6 +175,7 @@ func cover(show_loading: bool = true) -> void:
         # Freeze the current scene, build the destination behind it, then blend
         # the two scenes. This avoids a light-colored flash on every doorway.
         coverage = 0.0
+        _snapshot.texture=null
         await get_tree().process_frame
         if DisplayServer.get_name() != "headless":
             await RenderingServer.frame_post_draw

@@ -403,6 +403,8 @@ func _set_review_active(active:bool)->void:
 	for button:Button in _composition_buttons:button.focus_mode=Control.FOCUS_NONE if active else Control.FOCUS_ALL
 	var was_active:=_review.visible
 	_review.visible=active
+	if active and not was_active:
+		preload("res://scripts/ui/paper_presentation.gd").fade_in(_review)
 	_update_review_controls()
 	# These buttons remain drawn underneath the paper, but must not take Tab
 	# focus or keyboard activation through the nested review surface.
@@ -428,11 +430,12 @@ func take_photo()->void:
 	cue.emit("camera")
 	_status("")
 	hide()
-	await RenderingServer.frame_post_draw
-	if not is_inside_tree():return
 	var pixels:Image
 	if capture_provider.is_valid():pixels=await capture_provider.call()
-	else:pixels=get_viewport().get_texture().get_image()
+	else:
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree():return
+		pixels=get_viewport().get_texture().get_image()
 	if not is_inside_tree() or _closing:return
 	show()
 	if pixels==null or pixels.is_empty():_capture_failed(_t("没有拍到，再试一次","Could not capture. Try again."));return

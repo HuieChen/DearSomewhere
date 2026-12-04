@@ -109,7 +109,7 @@ func resume()->bool:
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
     if not journey.state.get("intro_seen",false):
-        begin_arrival();open_current.call_deferred();return true
+        begin_arrival();open_current.call_deferred(true);return true
     if journey.state.get("view")=="postal_loft":_build_loft()
     elif journey.state.get("view","post_office_room")=="world":
         var destination:String=journey.state.location
@@ -215,8 +215,8 @@ func intercept_actor(id:String)->bool:
         return true
     return false
 
-func open_current()->void:
-    if host.busy or opening:return
+func open_current(during_passage:bool=false)->void:
+    if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return

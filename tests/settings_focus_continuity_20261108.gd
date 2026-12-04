@@ -63,7 +63,10 @@ func run():
 		page.controls.music.grab_focus();var volume:float=game.preferences.values.music
 		await key(KEY_LEFT)
 		check(game.preferences.values.music<volume,locale+" slider responds after selector teardown")
-		await key(KEY_ESCAPE);await settle()
+		await key(KEY_ESCAPE)
+		var pause_underlay:Control=page.get_meta("pause_underlay",null) if is_instance_valid(page) else null
+		check(is_instance_valid(pause_underlay) and pause_underlay.get_index()<page.get_index(),locale+" pause is already behind the outgoing Settings page")
+		await settle()
 		var focused:=root.gui_get_focus_owner()
 		check(focused!=null and focused.name=="SheetAction_1",locale+" returns to Settings opener")
 		check(not game.preferences.dirty,locale+" keyboard volume is saved before return")

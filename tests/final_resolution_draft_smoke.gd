@@ -40,7 +40,7 @@ func _run()->void:
 	await _fill("ResolutionNote",note+" 已再次确认。")
 	await _click("Close")
 	_check(not is_instance_valid(game.modal),"real close returns to the counter after saving")
-	game._save_to_title();await process_frame
+	await game._save_to_title();await process_frame
 	_check(game.view=="title","save and return to title succeeds with the retained draft")
 	await _click("ContinueShift");game._counter();game._resolution("case01");await process_frame
 	_check(game.modal.export_draft().note.ends_with("已再次确认。"),"continue preserves last closed draft")

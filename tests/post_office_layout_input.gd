@@ -37,7 +37,9 @@ func _run() -> void:
 		_check(room.room_index == 0 and room.next_arrow.visible and not room.previous_arrow.visible, "starts at counter with right passage")
 		_check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(room.next_arrow.get_global_rect()), "right passage remains in frame")
 		await _shot("counter_" + str(dimensions.x))
-		for i: int in 6: await _click(room.next_arrow)
+		await _click(room.next_arrow)
+		_check(room.previous_counter.texture==room._counter_textures[0],"outgoing counter remains visible at the start of the dissolve")
+		for i: int in 5: await _click(room.next_arrow)
 		await create_timer(0.23).timeout
 		_check(room.room_index == 1 and not room.transitioning, "rapid pointer clicks settle in right workroom")
 		_check(not room.counter_foreground.visible, "workroom hides counter-room layers")
@@ -64,6 +66,7 @@ func _run() -> void:
 	room.show_room(1)
 	room._request_close()
 	_check(not room.transitioning, "close interrupts transition safely")
+	_check(room.image.modulate.a==1.0 and room.previous_image.texture==null,"interruption settles the new room without an old frame")
 	room.queue_free()
 	await _settle()
 	room = Review.new()

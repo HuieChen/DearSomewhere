@@ -41,6 +41,7 @@ var _video: VideoStreamPlayer
 var _soundtrack: AudioStreamPlayer
 var _ocean_tail: AudioStreamPlayer
 var _skip_button: Button
+var _handoff_cover: Control
 
 
 func _ready() -> void:
@@ -106,16 +107,22 @@ func _ready() -> void:
 
 
 func _input(event:InputEvent) -> void:
+	if not is_visible_in_tree():return
+	if _revealed:
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		_request_skip()
 		get_viewport().set_input_as_handled()
 
 
-func start_sequence() -> void:
+func start_sequence(handoff_cover:Control=null) -> void:
+	_handoff_cover=handoff_cover
 	if _video.stream == null:
 		push_error("The supplied opening video could not be loaded.")
-		_reveal_and_finish()
+		await _reveal_and_finish()
 		return
+	if is_instance_valid(feedback):feedback.opening_music_duck=true
 	_video.play()
 	_soundtrack = AudioStreamPlayer.new()
 	_soundtrack.name = "OpeningSoundtrack"
@@ -140,7 +147,7 @@ func start_sequence() -> void:
 		outro.tween_property(_roll, "modulate:a", 0.0, 0.48)
 		outro.tween_property(_copy, "modulate:a", 0.0, 0.38)
 		outro.tween_property(_logo, "modulate:a", 1.0, 0.85).set_delay(0.06)
-		await outro.finished
+		await _wait_for_motion(outro)
 		await _wait_or_skip(1.20)
 	if is_instance_valid(_skip_button):
 		_skip_button.hide()
@@ -151,14 +158,14 @@ func _show_beat(index:int, lines:Array, duration:float) -> void:
 	var fade_out := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	fade_out.tween_property(_copy, "modulate:a", 0.0, 0.20)
 	fade_out.tween_property(_roll, "modulate", Color(BEAT_TINTS[index].r, BEAT_TINTS[index].g, BEAT_TINTS[index].b, 0.98), 0.72)
-	await fade_out.finished
+	await _wait_for_motion(fade_out)
 	if _skip_requested:
 		return
 	_copy.text = "\n".join(lines)
 	_copy.modulate.a = 0.0
 	var fade_in := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	fade_in.tween_property(_copy, "modulate:a", 1.0, 0.34)
-	await fade_in.finished
+	await _wait_for_motion(fade_in)
 	await _wait_or_skip(maxf(0.0, duration - 1.06))
 	if index == 4 and not _skip_requested and feedback != null:
 		feedback.play("paper")
@@ -169,8 +176,14 @@ func _wait_or_skip(seconds:float) -> void:
 	while not _skip_requested and float(Time.get_ticks_msec() - started) / 1000.0 < seconds:
 		await get_tree().process_frame
 
+func _wait_for_motion(motion:Tween)->void:
+	while motion.is_running() and not _skip_requested:
+		await get_tree().process_frame
+	if _skip_requested and motion.is_running():motion.kill()
+
 
 func _request_skip() -> void:
+	if _skip_requested or _revealed:return
 	_skip_requested = true
 	if feedback != null:
 		feedback.play("paper")
@@ -191,9 +204,13 @@ func _start_ocean_tail() -> void:
 	_ocean_tail.play(1.0)
 	var rise:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	rise.tween_property(_ocean_tail,"volume_db",-25.0,0.65)
+	if is_instance_valid(_soundtrack) and _soundtrack.playing:
+		rise.parallel().tween_property(_soundtrack,"volume_db",-45.0,0.65)
 
 
 func _reveal_and_finish() -> void:
+	while is_instance_valid(_handoff_cover) and _handoff_cover.coverage>0.002:
+		await get_tree().process_frame
 	if not _revealed:
 		_revealed = true
 		dialogue_reveal.emit()
@@ -204,4 +221,8 @@ func _reveal_and_finish() -> void:
 	if is_instance_valid(_ocean_tail) and _ocean_tail.playing:
 		final_fade.tween_property(_ocean_tail, "volume_db", -60.0, 0.72)
 	await final_fade.finished
+	if is_instance_valid(feedback):feedback.opening_music_duck=false
 	completed.emit()
+
+func _exit_tree()->void:
+	if is_instance_valid(feedback):feedback.opening_music_duck=false
