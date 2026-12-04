@@ -55,7 +55,7 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",focus)
     return button
 
-func configure(owner_node:Node,room_view:bool=false)->void:
+func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->void:
     controller=owner_node
     small=room_view
     mouse_filter=MOUSE_FILTER_IGNORE if small else MOUSE_FILTER_STOP
@@ -66,7 +66,14 @@ func configure(owner_node:Node,room_view:bool=false)->void:
         if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
             pending.append(id)
     for i in pending.size():
-        _letter(pending[i],i,pending.size())
+        var letter:=_letter(pending[i],i,pending.size())
+        if from_mossner:
+            var rest:=letter.position
+            letter.position+=Vector2(-26,-118-i*9)
+            var deal:=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+            deal.tween_property(letter,"position",rest,.31).set_delay(.055*i)
+            letter.set_meta("arrival_tween",deal)
+    if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
     if small:return
     var close:=bare(UI.paper_action(self,"×",Rect2(1460,745,74,62),request_close))
     close.name="DeskClose"
@@ -74,7 +81,7 @@ func configure(owner_node:Node,room_view:bool=false)->void:
         var text:String=controller.host._tr("桌上的信已经收好了。","The mail is off the desk.")
         UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func _letter(id:String,index:int,total:int)->void:
+func _letter(id:String,index:int,total:int)->Button:
     var btn:=Button.new()
     btn.name="DeskLetter_"+id
     btn.flat=true
@@ -118,6 +125,8 @@ func _letter(id:String,index:int,total:int)->void:
         if lifting or controller.host.busy:return
         if small and is_instance_valid(controller.host.modal):return
         lifting=true
+        if btn.has_meta("arrival_tween"):
+            (btn.get_meta("arrival_tween") as Tween).kill()
         btn.z_index=1
         var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
         lift.tween_property(btn,"scale",Vector2(1.10,1.15),.16)
@@ -128,6 +137,7 @@ func _letter(id:String,index:int,total:int)->void:
         lifting=false
         controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
+    return btn
 
 func request_close()->void:
     controller.host._close(true)

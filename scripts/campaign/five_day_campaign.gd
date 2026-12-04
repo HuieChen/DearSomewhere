@@ -150,6 +150,7 @@ var music:AudioStreamPlayer
 var tune_clock:=0.0
 var tune_note:=0
 var opening:=false
+var hand_over_batch:=false
 var supplied_actor:TextureRect
 
 func has_mail_to_present()->bool:
@@ -187,7 +188,8 @@ func _show_pile()->void:
     host.modal=desk
     UI.place(desk,host,Rect2(0,0,1600,900))
     DailyDesk.counter(desk)
-    desk.configure(self)
+    desk.configure(self,false,hand_over_batch)
+    hand_over_batch=false
     hide_journey_note_for_closeup()
 
 func pick_desk_letter(id:String)->void:
@@ -236,6 +238,7 @@ func _finish_briefing()->void:
         journey.state.briefings=previous
         host._show_save_problem(localized_error(journey.last_error))
         return
+    hand_over_batch=true
     mount()
     _show_pile()
 
@@ -650,6 +653,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
         host.sound.play("snap")
     elif not quiet_story and expected!="grandmother:2":
         host.sound.play("deliver")
+    if expected=="grandmother:0":hand_over_batch=true
     sync_time()
     host._save()
     var next:Dictionary=journey.current_step()
@@ -750,11 +754,14 @@ func _bag_letters(bag:Control)->void:
         letter.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(letter,bag,Rect2(279+i*55,279+i*7,155,78))
         letter.rotation=-.10+float(i)*.049
-        var stock:=ColorRect.new();stock.color=Color("f7e8ca");stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        UI.place(stock,letter,Rect2(2,2,151,74))
-        var cut:=AtlasTexture.new();cut.atlas=DailyDesk.ENVELOPE;cut.region=Rect2(19,56,1621,841)
-        var art:=UI.texture(letter,"",Rect2(0,0,155,78));art.texture=cut;art.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        UI.label(letter,label,Rect2(10,28,136,38),15,Color("4d4138"))
+        if id=="grandmother":
+            var cut:=AtlasTexture.new();cut.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
+            cut.region=Rect2(165,490,1170,850)
+            var mail:=UI.texture(letter,"",Rect2(0,0,155,78));mail.texture=cut;mail.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        else:
+            var role:=AuthoredMail.sealed_for(id)
+            AuthoredMail.place(letter,role,Rect2(0,0,155,78))
+            if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
         letter.pressed.connect(func():
             if not journey.select(id):
                 host._show_save_problem(localized_error(journey.last_error));return
