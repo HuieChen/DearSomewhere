@@ -53,8 +53,9 @@ void vertex() {
 void fragment() {
     vec4 texel = texture(TEXTURE, UV);
     if (all(greaterThan(UV, lettering_bounds.xy)) && all(lessThan(UV, lettering_bounds.zw))) {
-        float pigment = smoothstep(0.015, 0.06, texel.g - texel.r) * smoothstep(0.49, 0.63, texel.g);
-        texel.rgb = mix(texel.rgb, vec3(0.994), pigment);
+        if (texel.g > 0.56) {
+            texel.rgb = vec3(0.994);
+        }
     }
     COLOR = texel * paper_tint;
 }

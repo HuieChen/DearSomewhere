@@ -24,6 +24,10 @@ func click_at(point:Vector2)->void:
     await settle()
 func click(id:String)->bool:
     var button:=node(id)
+    for attempt in 8:
+        if is_instance_valid(button) and button.is_visible_in_tree():break
+        await settle(.25)
+        button=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
     await click_at(button.get_global_rect().get_center());return true
 func key(code:Key)->void:
@@ -44,6 +48,10 @@ func travel(place:String)->bool:
     if host.campaign.at(place):return true
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await key(KEY_M)
+    if node("Map_"+place)==null:
+        await wait_ready()
+        host._map()
+        await settle(.4)
     if not await click("Map_"+place):return false
     await wait_ready()
     if place=="post_office":await key(KEY_E);await wait_ready()
@@ -153,6 +161,7 @@ func run()->void:
                 if current.get("handoff_item","")=="bone" and not journey.bone_given():
                     await click("GiveBone")
                     await click("BoneHandoffContinue")
+                    await wait_ready()
                 var chosen:String=current.get("correct",current.options[0].id)
                 if token.begins_with("cat_letter:"):chosen="open"
                 if token=="old_quarrel:2":chosen="edit"
