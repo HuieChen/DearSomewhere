@@ -16,6 +16,10 @@ const INSPECTION = Rect2(0, 0, 777, 395)
 const FRAME_SIZE = Vector2(214, 214)
 const INK = Color("453d37")
 
+var inspect_rect:Rect2=INSPECTION
+var tray_rect:Rect2=TRAY
+var move_rect:=Rect2(0,0,1015,395)
+var key_rect:Rect2=OBJECT
 var lens: Control
 var dock: TextureButton
 var note: Label
@@ -74,7 +78,12 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         finding = spread[clampi(int(seen.back()),0,1)].note
     _refresh_note()
 
-func configure_reader(en: bool) -> void:
+func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=TRAY)->void:
+    inspect_rect=paper_bounds
+    tray_rect=tool_bounds
+    if paper_bounds!=INSPECTION:
+        key_rect=paper_bounds
+        move_rect=paper_bounds.merge(tool_bounds)
     english = en
     mouse_filter = MOUSE_FILTER_IGNORE
     _add_tool()
@@ -89,7 +98,7 @@ func _add_tool() -> void:
     dock.focus_mode = FOCUS_ALL
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     dock.accessibility_name = "Magnifier" if english else "放大镜"
-    UI.place(dock, self, TRAY)
+    UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(queue_redraw)
     dock.focus_exited.connect(queue_redraw)
@@ -198,7 +207,7 @@ func _draw() -> void:
     draw_line(Vector2(780, 7), Vector2(780, 385), Color("cabfa8"), 1.5, true)
     draw_line(Vector2(809, 209), Vector2(1003, 209), Color("c9bba1"), 1.5, true)
     if is_instance_valid(dock) and dock.has_focus() and not lens.visible:
-        draw_rect(TRAY.grow(-3), Color("806b48"), false, 2)
+        draw_rect(tray_rect.grow(-3), Color("806b48"), false, 2)
 
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -206,7 +215,7 @@ func _dock_input(event: InputEvent) -> void:
         pointer_down = true
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
-        _carry(INSPECTION.get_center())
+        _carry(inspect_rect.get_center())
         dock.accept_event()
 
 func _carry(point: Vector2) -> void:
@@ -267,19 +276,19 @@ func _input(event: InputEvent) -> void:
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
     if event is InputEventMouseMotion and carrying:
-        _move_lens(point.clamp(Vector2.ZERO, Vector2(1015,395)))
+        _move_lens(point.clamp(move_rect.position,move_rect.end))
     elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
             _return_lens()
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
-        elif TRAY.has_point(point):
+        elif tray_rect.has_point(point):
             if event.pressed:
                 var was_parked := not carrying
                 _return_lens()
                 if was_parked: return
             pointer_down = false
-        elif not INSPECTION.has_point(point):
+        elif not inspect_rect.has_point(point):
             _return_lens()
             return # Navigation, close, or finish still receives this same click.
         elif carrying and (event.pressed or pointer_down):
@@ -300,5 +309,5 @@ func _input(event: InputEvent) -> void:
             KEY_ENTER, KEY_SPACE: _place_lens(lens.position + FRAME_SIZE * Loupe.CENTER)
             _: return
         if direction != Vector2.ZERO:
-            _move_lens((lens.position + FRAME_SIZE * Loupe.CENTER + direction * 18).clamp(OBJECT.position, OBJECT.end))
+            _move_lens((lens.position + FRAME_SIZE * Loupe.CENTER + direction * 18).clamp(key_rect.position,key_rect.end))
         get_viewport().set_input_as_handled()

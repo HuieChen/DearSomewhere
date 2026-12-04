@@ -3,10 +3,12 @@ extends Control
 signal finished
 signal cue(kind: String)
 
+const ZH_HAND=preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
+const EN_HAND=preload("res://assets/fonts/Caveat.ttf")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
-const ENVELOPE := Rect2(288, 96, 460, 298)
-const FOLDED := Rect2(358, 110, 320, 207)
-const OPEN := Rect2(303, -78, 430, 556)
+const ENVELOPE := Rect2(204, 84, 628, 407)
+const FOLDED := Rect2(320, 107, 396, 256)
+const OPEN := Rect2(204, -106, 628, 812)
 const PAPER := Rect2(317, 93, 880, 1138)
 const FRONT := Rect2(PAPER.position, Vector2(PAPER.size.x, PAPER.size.y * .5))
 const BACK := Rect2(PAPER.position + Vector2.DOWN * FRONT.size.y, FRONT.size)
@@ -27,7 +29,7 @@ func configure(next_phase: Phase) -> void:
     phase = next_phase
     if phase == Phase.INSIDE:
         envelope = Seal.new()
-        envelope.lift = 1.0
+        envelope.flap = 1.0
         envelope.mouse_filter = MOUSE_FILTER_IGNORE
         envelope.show_behind_parent = true
         add_child(envelope)
@@ -39,7 +41,7 @@ func configure(next_phase: Phase) -> void:
 func _pose(value: float) -> void:
     progress = value
     if envelope:
-        envelope.position = ENVELOPE.position + Vector2.DOWN * (160.0 * value)
+        envelope.position = ENVELOPE.position + Vector2.DOWN * (195.0 * value)
         envelope.modulate.a = 1.0 - smoothstep(.77, 1.0, value)
     queue_redraw()
 
