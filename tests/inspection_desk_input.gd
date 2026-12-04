@@ -66,15 +66,20 @@ func run() -> void:
                     cancel.pressed = true
                     Input.parse_input_event(cancel)
                     await process_frame
-                var capture: bool = not evidence.is_empty() and page_index == 0 and story.id in ["grandmother","offer","theo","radio"]
-                if capture: await shot(str(story.id)+"-before")
+                var physical: bool = index == 0 and story.id in ["cat_letter","tarot_damage"]
+                if physical:
+                    var specimen := node("EvidenceObject")
+                    verify(specimen != null and specimen.get_global_rect().has_point(node("InspectMark").get_global_rect().get_center()), "damage is on the actual object")
+                var tag := str(story.id) if not physical else "%s-%d" % [story.id, page_index]
+                var capture: bool = not evidence.is_empty() and (physical or (page_index == 0 and story.id in ["grandmother","offer","theo","radio"]))
+                if capture: await shot(tag+"-before")
                 await inspect_detail()
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
                 verify(desk.note.text == desk.finding, "entry records observed detail")
                 verify(desk.note.get_line_count() <= 6, "note fits side paper")
                 if capture:
-                    await shot(str(story.id)+"-after")
-                    print("LENS_CENTER ",story.id," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
+                    await shot(tag+"-after")
+                    print("LENS_CENTER ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
             verify(not paper.finish_button.disabled, "all examined "+str(story.id))
             paper.request_close()
     verify(count == Paper.InspectionPages.data.size(), "every catalog entry has exactly one material treatment")

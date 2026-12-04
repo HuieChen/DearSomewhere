@@ -11,6 +11,11 @@ const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Cast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
+const EVIDENCE = {
+    "paw_seal": [preload("res://assets/ui/inspection/paw_seal.png"), Rect2(290,113,145,125), Rect2(92,28,49,54)],
+    "parcel_dent": [preload("res://assets/ui/inspection/parcel_dent.png"), Rect2(137,26,454,300), Rect2(43,213,94,76)],
+    "bent_case": [preload("res://assets/ui/inspection/bent_case.png"), Rect2(246,18,240,327), Rect2(181,12,50,61)],
+}
 const OBJECT = Rect2(22, 15, 730, 365)
 const TRAY = Rect2(802, 4, 192, 139)
 const INSPECTION = Rect2(0, 0, 777, 395)
@@ -146,7 +151,7 @@ func _paper(record: Dictionary) -> void:
         edge.mouse_filter = MOUSE_FILTER_IGNORE
         UI.place(edge, sheet, Rect2(0,0,730,365))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
-    else:
+    elif kind != "object":
         var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("f5e6ca") if kind=="programme" else Color("fff9e9"))
         stock.mouse_filter = MOUSE_FILTER_IGNORE
     var side := 66.0 if kind != "kraft" else 112.0
@@ -156,6 +161,16 @@ func _paper(record: Dictionary) -> void:
         side = 330.0
     if not authored.is_empty():
         pass
+    elif record.has("detail"):
+        var specimen: Array = EVIDENCE[record.detail]
+        var object_box: Rect2 = specimen[1]
+        var detail_box: Rect2 = specimen[2]
+        var object := _image(sheet, specimen[0], object_box)
+        object.name = "EvidenceObject"
+        object.accessibility_description = record.ink[1 if english else 0]
+        mark = Rect2(OBJECT.position + object_box.position + detail_box.position, detail_box.size)
+        if kind == "envelope":
+            UI.label(sheet, record.header[1 if english else 0], Rect2(side,52,550,48),20,INK)
     elif kind == "string":
         # Button and string on the user's closed envelope; no new seal overlaid.
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
@@ -183,8 +198,11 @@ func _paper(record: Dictionary) -> void:
 
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var art_box := Rect2(5, 29, 340, 303)
-    AuthoredMail.place(sheet, role, art_box)
+    var art := AuthoredMail.place(sheet, role, art_box)
     if role == "cat_closed":
+        var specimen: TextureRect = art.get_child(0)
+        specimen.name = "EvidenceObject"
+        specimen.accessibility_description = record.ink[1 if english else 0]
         mark = Rect2(OBJECT.position + art_box.get_center() - Vector2(55, 47), Vector2(130, 94))
         return
     var reference_paper := UI.panel(sheet, Rect2(357, 27, 367, 308), Color("fff6e5"))
