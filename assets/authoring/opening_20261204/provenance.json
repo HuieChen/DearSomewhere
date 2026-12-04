@@ -18,6 +18,10 @@
     "duration_seconds": 20.866667,
     "transform": "3x RealESRGAN upscale; original frame cadence, duration and scene order retained, with no interpolated or removed frames."
   },
+  "closing_still": {
+    "file": "desk_last_frame.webp",
+    "source": "Lossless RGB extraction of frame 517 (zero-based), the last lit frame of solmere_opening.ogv before the cut to black at frame 518."
+  },
   "runtime_audio": {
     "file": "solmere_opening_embedded_audio.ogg",
     "sha256": "e136d9409704ca09f9bb30f88b0e94752c3f98530fe215827d84df8e08bccc0b",

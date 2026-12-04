@@ -76,6 +76,7 @@ def selection(retained_paths=()):
         *('res://assets/authoring/opening_cover_20261204/elements/' + name + '.png'
           for name in ('logo', 'start', 'chapter', 'setting', 'exit')),
         'res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png',
+        'res://assets/authoring/opening_20261204/desk_last_frame.webp',
         'res://assets/authoring/opening_20261204/solmere_opening.ogv',
         'res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg',
     })

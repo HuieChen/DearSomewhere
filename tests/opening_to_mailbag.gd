@@ -28,6 +28,11 @@ func run()->void:
     var movie_seen:=false
     var loft_seen:=false
     var resumed:=false
+    var desk_pages: Dictionary = {}
+    var desk_sampled := false
+    var title_sampled := false
+    var paper_on_black := false
+    var last_frame_had_paper := false
     var story_seen:Dictionary={}
     var paper_samples:Array[String]=[]
     host.sound.cue_played.connect(func(kind:String,sample:String):
@@ -47,6 +52,22 @@ func run()->void:
         var copy:=node("OpeningMemoryText") as Label
         var music:=root.find_child("OriginalOpeningMusic",true,false) as AudioStreamPlayer
         if is_instance_valid(video) and is_instance_valid(copy):
+            var desk := node("ClosingDeskStill") as TextureRect
+            var title := node("OpeningEndTitle") as TextureRect
+            var scroll := node("RestoredScroll") as TextureRect
+            var final_pages: Array = host.get_node("OpeningCinematic").EN_LINES[-1] if english else host.get_node("OpeningCinematic").ZH_LINES[-1]
+            if copy.text in final_pages and copy.modulate.a > 0.8:
+                desk_pages[copy.text] = true
+            if video.stream_position >= 17.27 and scroll.modulate.a > 0.5 and not desk.visible:
+                paper_on_black = true
+            if desk.visible and copy.text == final_pages[-1] and copy.modulate.a > 0.9 and not desk_sampled:
+                last_frame_had_paper = scroll.modulate.a > 0.9
+                desk_sampled = true
+                await shot("closing-desk")
+            if title.modulate.a > 0.95 and not title_sampled:
+                title_sampled = true
+                verify(scroll.modulate.a < 0.02 and copy.modulate.a < 0.02 and desk.modulate.a < 0.02,"the desk, paper and ink have dissolved before the title settles")
+                await shot("end-title")
             if is_instance_valid(music):
                 var sea:=root.find_child("TitleCardSea",true,false) as AudioStreamPlayer
                 var phase:="loft" if video.paused else ("resumed" if loft_seen else "film")
@@ -71,6 +92,8 @@ func run()->void:
             elif loft_seen and not resumed and not video.paused and music.playing and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
+    verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
+    verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
     verify(movie_seen and loft_seen and resumed,"movie decodes, supplied score plays, loft replaces the movie, music and frames resume")
     verify(fade_in_seen and fade_out_seen and resuming_fade_seen,"the score fades on entry, yields to the loft and fades back in")
     verify(sea_during_loft and absf(last_movie_position-resume_position)<1.0,"the loft carries the surf and the score resumes at its earlier position")

@@ -5,7 +5,7 @@ signal completed
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const EN_LINES: Array = [
-	["Solmere. Sea at the end of every street. I knew most of the faces I passed.", "There was a bookstore on the corner that smelled of rain and old paper. I read the first pages of books I never bought."],
+	["Solmere. Sea at the end of every street. I knew most of the faces I passed.", "There was a bookstore on the corner that smelled of rain and old paper,\nand I read the first pages of books I never bought."],
 	["Lights out, one by one. Then just the sound of the sea.\nI walked home. That was the day done."],
 	["Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.", "I'd read a while, look at the water, read again, and the afternoon just went."],
 	["Up on the hill, I stood at the railing with her. Wind in our hair. Neither of us sat.\nShe pointed past the water, said she'd get there someday. The sun took forever going down."],
@@ -14,7 +14,7 @@ const EN_LINES: Array = [
 	["Years later. That post office desk. My hands on the wood. I almost remembered something.", "Window. Counter. Chair by the door. Paper down, paper up. Nothing.", "Back at the old desk. Elbow in the worn groove. And that was where I finally wrote something."]
 ]
 const ZH_LINES: Array = [
-	["Solmere。每条街尽头都是海。路上的人，我大多叫得出名字。", "街角有间书店，有雨和旧纸的气味。我只读那些没买走的书的第一页。"],
+	["Solmere。每条街尽头都是海。路上的人，我大多叫得出名字。", "街角有间书店，有雨和旧纸的气味，\n我只读那些没买走的书的第一页。"],
 	["灯一盏一盏灭掉。然后只剩海的声音。\n我走回家。一天就这么过去了。"],
 	["有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。", "我读一会儿，看看海，再读一会儿，下午就这么过去了。"],
 	["山坡上，我和她站在栏杆边。风吹着头发。谁也没坐。\n她指着海那边，说总有一天要去。太阳迟迟不落。"],
@@ -22,8 +22,12 @@ const ZH_LINES: Array = [
 	["我还能看见自己坐在那张书桌前。笔沙沙地写。信封推到一边。\n手边有花就夹一朵。没有就折个纸角。我给很多人写过信。从没多想。"],
 	["多年后。那张邮局桌前。我的手搁在木头上。我差点想起什么。", "窗边。柜台。门旁椅子。信纸放下，拿起。都不行。", "回到旧书桌。手肘搁进磨出的凹痕。就在那里，我终于写下了点什么。"]
 ]
-const VIDEO_BEAT_SECONDS := [3.72, 1.78, 2.00, 4.50, 2.00, 6.866667]
-const LOFT_BEAT_SECONDS := 9.0
+# Seconds on the authored 30 fps film, excluding the inserted loft memory.
+const FILM_PAGE_ENDS := [[1.60, 3.72], [5.50], [], [7.92], [11.33], [14.15]]
+const LAST_SCENE := 6
+const DESK_HOLD_FROM := 17.0
+const DESK_FRAME := preload("res://assets/authoring/opening_20261204/desk_last_frame.webp")
+const TITLE_ART := preload("res://assets/authoring/opening_cover_20261204/elements/logo.png")
 const LOFT_SCENE_INDEX := 2
 const BEAT_TINTS := [
 	Color(1.0, 0.98, 0.91),
@@ -42,6 +46,12 @@ var _revealed := false
 var _roll: TextureRect
 var _copy: Label
 var _loft_scene: TextureRect
+var _desk_hold: TextureRect
+var _end_title: TextureRect
+var _page_ink: Tween
+var _scene_tint: Tween
+var _reading_at_desk := false
+var _closing_title := false
 var _video: VideoStreamPlayer
 var _music: AudioStreamPlayer
 var _ocean_tail: AudioStreamPlayer
@@ -81,6 +91,13 @@ func _ready() -> void:
 	_loft_scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_loft_scene.modulate.a = 0.0
 	UI.place(_loft_scene, self, Rect2(0, 0, 1600, 900))
+	_desk_hold = TextureRect.new()
+	_desk_hold.name = "ClosingDeskStill"
+	_desk_hold.texture = DESK_FRAME
+	_desk_hold.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_desk_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_desk_hold.hide()
+	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
 	_roll = TextureRect.new()
 	_roll.name = "RestoredScroll"
 	_roll.texture = load("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
@@ -105,6 +122,14 @@ func _ready() -> void:
 	_copy.add_theme_constant_override("line_spacing", 4)
 	_copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.place(_copy, self, Rect2(175, 636, 1250, 220))
+	_end_title = TextureRect.new()
+	_end_title.name = "OpeningEndTitle"
+	_end_title.texture = TITLE_ART
+	_end_title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_end_title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_end_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_end_title.modulate.a = 0.0
+	UI.place(_end_title, self, Rect2(500, 300, 600, 300))
 	_skip_button = Button.new()
 	_skip_button.name = "SkipOpening"
 	_skip_button.text = "跳过  ›" if locale != "en" else "Skip  ›"
@@ -144,78 +169,118 @@ func start_sequence(handoff_cover:Control=null) -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 	var lines:Array = EN_LINES if locale == "en" else ZH_LINES
-	for index:int in range(VIDEO_BEAT_SECONDS.size()):
+	for scene: int in range(LAST_SCENE):
 		if _skip_requested:
 			break
-		if index == LOFT_SCENE_INDEX:
-			await _show_loft_interlude(lines[LOFT_SCENE_INDEX])
-			if _skip_requested:break
-		var story_index:int=index if index<LOFT_SCENE_INDEX else index+1
-		await _show_story_beat(story_index,lines[story_index],VIDEO_BEAT_SECONDS[index])
+		if scene == LOFT_SCENE_INDEX:
+			await _show_loft_interlude(lines[scene])
+			continue
+		for page: int in range(lines[scene].size()):
+			if _skip_requested:
+				break
+			_turn_page(scene, lines[scene][page], page == 0)
+			var until: float = FILM_PAGE_ENDS[scene][page]
+			while not _skip_requested and _video.is_playing() and _video.stream_position < until:
+				await get_tree().process_frame
 	if not _skip_requested:
-		while _video.is_playing() and not _skip_requested:
-			await get_tree().process_frame
+		await _read_at_desk(lines[LAST_SCENE])
 	if is_instance_valid(_skip_button):
 		_skip_button.hide()
 	await _reveal_and_finish()
 
 
-func _show_loft_interlude(pages:Array)->void:
-	_video.paused=true
-	var resume_position:float=_music.get_playback_position()
-	var music_out:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	music_out.tween_property(_music,"volume_db",-60.0,0.55)
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_video) or _closing_title:
+		return
+	var position_seconds := _video.stream_position
+	# The source dips to black between the night lookout and the writing desk.
+	var visibility := 1.0
+	if not _video.paused and position_seconds >= 11.0 and position_seconds < 11.85:
+		visibility = 1.0 - smoothstep(11.0, 11.33, position_seconds) + smoothstep(11.42, 11.85, position_seconds)
+	_roll.self_modulate.a = visibility
+	_copy.self_modulate.a = visibility
+	# The last live frame is followed by black at frame 518. Keep its exact desk
+	# composition under the closing lines, including on a slow rendering frame.
+	if _reading_at_desk and (position_seconds >= DESK_HOLD_FROM or not _video.is_playing()):
+		_desk_hold.show()
+
+
+func _show_loft_interlude(pages: Array) -> void:
+	_video.paused = true
+	var resume_position := _music.get_playback_position()
+	var music_out := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	music_out.tween_property(_music, "volume_db", -60.0, 0.55)
 	_start_ocean_tail()
+	_turn_page(LOFT_SCENE_INDEX, pages[0], true)
 	await _wait_for_motion(music_out)
+	if _skip_requested:
+		return
 	_music.stop()
-	await _show_story_beat(LOFT_SCENE_INDEX,pages,LOFT_BEAT_SECONDS)
-	if _skip_requested:return
+	await _wait_or_skip(_reading_seconds(pages[0]) - 0.55)
+	if _skip_requested:
+		return
+	_turn_page(LOFT_SCENE_INDEX, pages[1], false)
+	await _wait_or_skip(_reading_seconds(pages[1]))
+	if _skip_requested:
+		return
 	_music.play(resume_position)
-	_video.paused=false
-	var music_in:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	music_in.tween_property(_music,"volume_db",-5.0,0.85)
+	_video.paused = false
+	var music_in := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	music_in.tween_property(_music, "volume_db", -5.0, 0.85)
 	if is_instance_valid(_ocean_tail) and _ocean_tail.playing:
-		music_in.parallel().tween_property(_ocean_tail,"volume_db",-60.0,0.85)
-	music_in.finished.connect(func():
-		if is_instance_valid(_ocean_tail) and _ocean_tail.playing:_ocean_tail.stop())
+		music_in.parallel().tween_property(_ocean_tail, "volume_db", -60.0, 0.85)
+		music_in.finished.connect(_ocean_tail.stop)
 
 
-func _show_story_beat(index:int,pages:Array,duration:float)->void:
-	var page_duration:float=duration/float(maxi(1,pages.size()))
-	for page_index:int in range(pages.size()):
-		if _skip_requested:return
-		await _show_scroll_page(index,str(pages[page_index]),page_duration,page_index==0)
+func _reading_seconds(copy: String) -> float:
+	var units := copy.replace("\n", " ").split(" ", false).size() if locale == "en" else copy.replace("\n", "").length()
+	var rate := 3.4 if locale == "en" else 6.4
+	return maxf(3.0, 0.55 + units / rate)
 
 
-func _show_scroll_page(index:int,copy:String,duration:float,scene_change:bool)->void:
-	if is_instance_valid(feedback):feedback.play("paper",-5.0)
-	var fade_out := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	fade_out.tween_property(_copy,"modulate:a",0.0,0.20)
-	if scene_change:
-		fade_out.tween_property(_roll,"modulate",Color(BEAT_TINTS[index].r,BEAT_TINTS[index].g,BEAT_TINTS[index].b,0.98),0.72)
-		fade_out.tween_property(_loft_scene,"modulate:a",1.0 if index==LOFT_SCENE_INDEX else 0.0,0.72)
-	await _wait_for_motion(fade_out)
-	if _skip_requested:return
-	_copy.text=copy
-	_copy.modulate.a=0.0
-	var ending_music:Tween
-	if index==6 and page_index_is_last(index,copy):
-		_start_ocean_tail()
-		if _music.playing:
-			ending_music=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			ending_music.tween_property(_music,"volume_db",-40.0,0.70)
-	var fade_in:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	fade_in.tween_property(_copy,"modulate:a",1.0,0.34)
-	await _wait_for_motion(fade_in)
-	if _skip_requested:return
-	var transition_time:float=1.06 if scene_change else 0.54
-	await _wait_or_skip(maxf(0.0,duration-transition_time))
-	if is_instance_valid(ending_music):await _wait_for_motion(ending_music)
+func _turn_page(scene: int, copy: String, new_scene: bool) -> void:
+	if is_instance_valid(feedback):
+		feedback.play("paper", -5.0)
+	if new_scene:
+		if _scene_tint:
+			_scene_tint.kill()
+		_scene_tint = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var tint: Color = BEAT_TINTS[scene]
+		tint.a = 0.98
+		_scene_tint.tween_property(_roll, "modulate", tint, 0.65)
+		_scene_tint.tween_property(_loft_scene, "modulate:a", 1.0 if scene == LOFT_SCENE_INDEX else 0.0, 0.65)
+	if _page_ink:
+		_page_ink.kill()
+	_page_ink = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not _copy.text.is_empty():
+		_page_ink.tween_property(_copy, "modulate:a", 0.0, 0.14)
+	else:
+		_copy.modulate.a = 0.0
+	_page_ink.tween_callback(_copy.set_text.bind(copy))
+	_page_ink.tween_property(_copy, "modulate:a", 1.0, 0.30)
 
 
-func page_index_is_last(index:int,copy:String)->bool:
-	var lines:Array=EN_LINES if locale=="en" else ZH_LINES
-	return index==6 and not lines[6].is_empty() and copy==str(lines[6][-1])
+func _read_at_desk(pages: Array) -> void:
+	_reading_at_desk = true
+	for index: int in range(pages.size()):
+		_turn_page(LAST_SCENE, pages[index], index == 0)
+		if index == 1:
+			_start_ocean_tail()
+			if _music.playing:
+				var tail := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				tail.tween_property(_music, "volume_db", -60.0, 1.2)
+		await _wait_or_skip(_reading_seconds(pages[index]))
+		if _skip_requested:
+			return
+	_closing_title = true
+	var dissolve := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	dissolve.tween_property(_desk_hold, "modulate:a", 0.0, 0.85)
+	dissolve.tween_property(_video, "modulate:a", 0.0, 0.85)
+	dissolve.tween_property(_roll, "modulate:a", 0.0, 0.85)
+	dissolve.tween_property(_copy, "modulate:a", 0.0, 0.70)
+	dissolve.tween_property(_end_title, "modulate:a", 1.0, 0.85).set_delay(0.25)
+	await _wait_for_motion(dissolve)
+	await _wait_or_skip(1.10)
 
 
 func _wait_or_skip(seconds:float) -> void:
@@ -267,7 +332,8 @@ func _reveal_and_finish() -> void:
 		final_fade.tween_property(_ocean_tail, "volume_db", -60.0, 0.95)
 	if is_instance_valid(_handoff_cover):
 		await _handoff_cover.cover(true,-5.0)
-	await final_fade.finished
+	if final_fade.is_running():
+		await final_fade.finished
 	if _video.is_playing():_video.stop()
 	if is_instance_valid(_music):_music.stop()
 	if is_instance_valid(_handoff_cover):

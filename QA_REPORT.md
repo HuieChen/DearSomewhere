@@ -1,3 +1,11 @@
+## 2026-12-05 — Opening scrolls and final desk
+
+Frame 517 is the last lit frame of the supplied opening. The older timed overlay continued above the black tail starting at frame 518. Film captions now use the movie playhead. The loft and the final desk allow reading time based on the selected language. The three final pages finish on the original desk, then the desk and paper dissolve into the supplied title logo before the loading animation.
+
+The Windows package passed 25 opening-to-mailbag checks per language, including all eleven pages, the original music before and after the loft, the visible desk under the final line, the cleared paper at the title, Mossner's bubble and the first letter. Both runs recorded 16 paper cues. The separate Windows release executable cold-start check clicked Start, Skip and Mossner and exited with code 0. The package inspector checked 492 items and the GPU startup check passed. The English scripted harness reported three resources still in use on teardown. Audio levels were measured in the engine. No headphone listening or device-independent frame-rate measurement was performed.
+
+PCK SHA-256 `247383f6e836994de6c55eadf41fcf22b09aa750fc6704999fdb5bef9aaabef5`.
+
 ## 2026-12-05 — Functional audit and dialogue save recovery
 
 Reproduced and fixed last-page save rejection leaving dialogue locked, and rapid Enter crossing into the first letter during Mossner's handover. The isolated bilingual regression passed 44 checks; a native Windows window confirmed failed save, retained page and successful same-page retry. Chinese five-day input passed 814 checks on the source baseline; continuity/attic/time/chess passed 183, settings failure input 91, and camera/recorder/map/media checks are recorded separately. The first English full-route attempt exhausted system-wide memory and is **not** a pass. Final source integration and package verification are coordinated separately. [Coverage, fixes and limitations](docs/testing/FUNCTIONAL_AUDIT_20261205.md).
