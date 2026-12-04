@@ -61,7 +61,7 @@ func configure(next_core: Node, language: String = "") -> void:
 	if not language.is_empty(): locale = "en" if language.begins_with("en") else "zh"
 	_closed = false
 	visible = true
-	_view = core.dossier_view() if is_instance_valid(core) else {"known_people": {}, "observations": [], "draft": {}, "confirmed": {}}
+	_view = core.dossier_view(locale) if is_instance_valid(core) else {"known_people": {}, "observations": [], "draft": {}, "confirmed": {}}
 	draft_claims = _view.draft.get("claims", {}).duplicate(true)
 	selected_sources.clear()
 	for id: String in _view.draft.get("sources", []): selected_sources.append(id)
@@ -171,7 +171,7 @@ func _rebuild() -> void:
 	add_child(_canvas)
 	_left_page = _leaf("LeftPaperSafeArea", LEFT_SAFE)
 	_right_page = _leaf("RightPaperSafeArea", RIGHT_SAFE)
-	if is_instance_valid(core): _view = core.dossier_view()
+	if is_instance_valid(core): _view = core.dossier_view(locale)
 	if _view.is_empty(): _view = {"known_people": {}, "observations": [], "draft": {}, "confirmed": {}}
 	var close := _button("Close", "×", Rect2(173,109,56,56), _close, 38)
 	close.position = Vector2(1464,16)

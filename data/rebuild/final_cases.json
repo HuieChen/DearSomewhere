@@ -257,6 +257,7 @@
       "source": "community_notice",
       "knowledge_owner": "community_notice",
       "text": "After the seawall reconstruction, Old Quay Lane was renamed Bay Steps.",
+      "text_zh": "海堤重修以后，Old Quay Lane 改名为 Bay Steps。",
       "location": "community_center",
       "public_or_private": "public",
       "validity_time": {
@@ -274,6 +275,7 @@
       "source": "residential_wall",
       "knowledge_owner": "residential_wall",
       "text": "An old ceramic 17 remains beside the current 9 Bay Steps address.",
+      "text_zh": "Bay Steps 现在的 9 号旁边，还留着一块写着 17 的旧瓷门牌。",
       "location": "residential",
       "public_or_private": "public",
       "validity_time": {
@@ -308,6 +310,7 @@
       "source": "elsie_moran",
       "knowledge_owner": "elsie_moran",
       "text": "Elsie confirms this is her home and that Old Quay Lane is its old street name.",
+      "text_zh": "Elsie 说她就住在这里。这条街从前叫 Old Quay Lane。",
       "location": "residential",
       "public_or_private": "voluntary",
       "validity_time": {
@@ -325,6 +328,7 @@
       "source": "mira_home",
       "knowledge_owner": "mira_home",
       "text": "Mira is not at home.",
+      "text_zh": "Mira 不在家。",
       "location": "residential",
       "public_or_private": "public",
       "validity_time": {
@@ -340,6 +344,7 @@
       "source": "chenyuan",
       "knowledge_owner": "chenyuan",
       "text": "She had the community-center keys when I saw her. And the telescope case. So… not home.",
+      "text_zh": "我碰见她的时候，她拿着社区中心的钥匙。对，还有那个望远镜箱。她这会儿应该不在家。",
       "location": "bus_stop",
       "public_or_private": "voluntary",
       "validity_time": {
@@ -355,6 +360,7 @@
       "source": "equipment_checkout_sheet",
       "knowledge_owner": "equipment_checkout_sheet",
       "text": "Mira Vale — folding telescope — event location: Lookout. Return pending.",
+      "text_zh": "借用人 Mira Vale。折叠望远镜，活动地点 Lookout，尚未归还。",
       "location": "community_center",
       "public_or_private": "public",
       "validity_time": {
@@ -374,6 +380,7 @@
       "source": "equipment_checkout_sheet",
       "knowledge_owner": "equipment_checkout_sheet",
       "text": "Mira Vale — folding telescope — returned 15:05 — event location: Lookout.",
+      "text_zh": "借用人 Mira Vale。折叠望远镜，活动地点 Lookout，15:05 已归还。",
       "location": "community_center",
       "public_or_private": "public",
       "validity_time": {
@@ -393,6 +400,7 @@
       "source": "public_bus_timetable",
       "knowledge_owner": "public_bus_timetable",
       "text": "The last hill shuttle must be compared with the current clock and the 17:30 hand-delivery note.",
+      "text_zh": "把末班上山车的时间和现在的钟点对一对。信上还写着「17:30 亲交」。",
       "location": "bus_stop",
       "public_or_private": "public",
       "validity_time": {
@@ -408,6 +416,7 @@
       "source": "local_service_guide",
       "knowledge_owner": "local_service_guide",
       "text": "Trusted local handoff is allowed when the carrier has an appropriate route and no recipient signature is required.",
+      "text_zh": "当地有可信的人正好顺路，且邮件无需收件人签名时，可以托他转交。",
       "location": "post_office",
       "public_or_private": "public",
       "validity_time": {
@@ -440,6 +449,7 @@
       "source": "current_resident_list",
       "knowledge_owner": "current_resident_list",
       "text": "Rose Court 3C is currently assigned to another resident.",
+      "text_zh": "Rose Court 的 3C 现在登记在另一位住户名下。",
       "location": "residential",
       "public_or_private": "public",
       "validity_time": {
@@ -457,6 +467,7 @@
       "source": "public_volunteer_roster",
       "knowledge_owner": "public_volunteer_roster",
       "text": "June Arlen — Observatory volunteer — approved local mail cubby: Community Center.",
+      "text_zh": "June Arlen，天文台志愿者。登记的本地收信处是社区中心的信格。",
       "location": "community_center",
       "public_or_private": "public",
       "validity_time": {
@@ -476,6 +487,7 @@
       "source": "chenyuan",
       "knowledge_owner": "chenyuan",
       "text": "June still comes through here, but she hasn’t lived at Rose Court in ages.",
+      "text_zh": "June 还会从这儿经过。可她早就不住 Rose Court 了。",
       "location": "bus_stop",
       "public_or_private": "voluntary",
       "validity_time": {
@@ -493,6 +505,7 @@
       "source": "case04_envelope_back",
       "knowledge_owner": "case04_envelope_back",
       "text": "HV / HOLD under the old sorting mark.",
+      "text_zh": "旧分拣记号的下面写着「HV / HOLD」。",
       "location": "",
       "public_or_private": "physical",
       "validity_time": {
@@ -510,6 +523,7 @@
       "source": "community_archive_photo",
       "knowledge_owner": "community_archive_photo",
       "text": "Old summer music night: Mira Vale, June Arlen, and other participants.",
+      "text_zh": "那年夏天的音乐之夜。照片里有 Mira Vale、June Arlen，还有其他几个人。",
       "location": "community_center",
       "public_or_private": "public",
       "validity_time": {
@@ -530,6 +544,7 @@
       "source": "current_volunteer_board",
       "knowledge_owner": "current_volunteer_board",
       "text": "Sea Watch Weekend volunteers include Mira Vale and June Arlen.",
+      "text_zh": "海岸观测周末的志愿者名单上，有 Mira Vale 和 June Arlen。",
       "location": "community_center",
       "public_or_private": "public",
       "validity_time": {
@@ -550,6 +565,7 @@
       "source": "chenyuan",
       "knowledge_owner": "chenyuan",
       "text": "They weren’t friends for a long time. That’s not a secret. They started talking again this spring. I wouldn’t call it fixed. I’d call it… less broken.",
+      "text_zh": "她们有好长一阵子不来往，大家都知道。今年春天，两个人才又说上了话。算是和好了？我说不好。大概就是……没从前那么僵了。",
       "location": "bus_stop",
       "public_or_private": "voluntary",
       "validity_time": {
@@ -567,6 +583,7 @@
       "source": "old_desk_ledger",
       "knowledge_owner": "old_desk_ledger",
       "text": "HOLD — HV. Not Return, Unknown, or Damaged.",
+      "text_zh": "HOLD 旁注着 HV。这一栏没勾退回、去向不明或损坏。",
       "location": "post_office",
       "public_or_private": "public",
       "validity_time": {
@@ -584,6 +601,7 @@
       "source": "old_desk_ledger",
       "knowledge_owner": "old_desk_ledger",
       "text": "HV / HOLD repeats on several unresolved entries, including the recorded Case04 item.",
+      "text_zh": "好几笔悬而未决的邮件旁都写着「HV / HOLD」。第四件旧邮件也在里面。",
       "location": "post_office",
       "public_or_private": "public",
       "validity_time": {
@@ -620,6 +638,7 @@
       "source": "official_procedure_guide",
       "knowledge_owner": "official_procedure_guide",
       "text": "The official procedure categories do not include HV.",
+      "text_zh": "正式的处置码一栏里没有 HV。",
       "location": "post_office",
       "public_or_private": "public",
       "validity_time": {
@@ -637,6 +656,7 @@
       "source": "old_desk_ledger",
       "knowledge_owner": "old_desk_ledger",
       "text": "Two entries later returned to Desk B for review; one records Case04.",
+      "text_zh": "有两笔记录后来回到了 B 号台复核，其中一笔是第四件旧邮件。",
       "location": "post_office",
       "public_or_private": "public",
       "validity_time": {

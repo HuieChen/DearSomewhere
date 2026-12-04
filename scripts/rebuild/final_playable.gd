@@ -1596,7 +1596,7 @@ func _resolution(id:String) -> void:
 				for field:String in visible[side][key]:facts.append({"label":"外标签修复记录","text":str(visible[side][key][field]),"source":"亲手查看的标签"})
 			else:facts.append({"label":names.get(key,key),"text":str(visible[side][key]),"source":"信封正面" if side=="front" else "信封背面"})
 	var relevant:Array=core.case_data(id).get("clues",[])
-	var dossier:Dictionary=core.dossier_view()
+	var dossier:Dictionary=core.dossier_view("zh")
 	for fact:Dictionary in dossier.observations:
 		if fact.id in relevant:facts.append({"label":"现场记录","text":str(fact.text),"source":str(fact.source)})
 	var action:String=item.disposition

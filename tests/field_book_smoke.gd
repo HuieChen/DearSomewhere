@@ -174,6 +174,8 @@ func _run() -> void:
 			await _select_id("chenyuan")
 			_check(_all_text(book).contains("First conversation" if language == "en" else "首次交谈"), "person headings follow locale at " + str(dimensions))
 			_check(book.find_child("KnownPortrait",true,false) != null, "locale retains actual encountered portrait")
+			var testimony := "June still comes through here" if language == "en" else "June 还会从这儿经过"
+			_check((_find("PersonNotes") as RichTextLabel).text.contains(testimony), "the same witnessed words follow the reading language")
 			_assert_layout()
 			await _shot("field_book_person_%s_%d" % [language, dimensions.x])
 			await _click("Tab1")

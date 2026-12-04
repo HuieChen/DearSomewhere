@@ -104,13 +104,14 @@ func known_person_label(id: String) -> String:
 	return str(catalog.people.get(id, "尚未确认身份")) if id in state.known_names else "尚未确认身份"
 
 
-func dossier_view() -> Dictionary:
+func dossier_view(language: String = "en") -> Dictionary:
 	var view := {"known_people": {}, "observations": [], "draft": state.archive_draft.duplicate(true), "confirmed": {}}
 	for id: String in state.known_names: view.known_people[id] = catalog.people[id]
 	for id: String in state.evidence:
 		var fact: Dictionary = state.evidence[id].duplicate(true)
 		fact.id = id
-		fact.text = clue_data(id).text
+		var clue := clue_data(id)
+		fact.text = clue.get("text_zh", clue.text) if language == "zh" else clue.text
 		view.observations.append(fact)
 	if state.ending.get("archive_context") == "recorded": view.confirmed = state.archive_draft.claims.duplicate(true)
 	return view
