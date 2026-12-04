@@ -184,8 +184,13 @@ func _input(event:InputEvent)->void:
 			_sync_pointer_hover(event.position)
 			_keyboard_navigation=false
 			queue_redraw()
-	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		_keyboard_navigation=false
+		if not event.pressed and is_instance_valid(_pressed_destination) and not is_instance_valid(_hotspot_at(event.position)):
+			# Releasing off the landmark explicitly cancels that click.
+			_pressed_destination=null
+			_hovered_destination=null
+			_pointer_in_gap=false
 		queue_redraw()
 func _process(delta:float)->void:
 	_hub_phase=fmod(_hub_phase+delta,TAU)
