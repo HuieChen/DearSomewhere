@@ -12,7 +12,7 @@ const BONE_MATTE = preload("res://scripts/campaign/bone_matte.gdshader")
 const ROW_SOURCE := Rect2(499,429,923,222)
 const QUANTITY_SLOT := Rect2(662,38,231,146)
 const PURCHASE_PAPER := Color("f4ebd8")
-const HANDOFF_PAPER := Color("e6efeb")
+const HANDOFF_PAPER := Color("eef5ed")
 const GOLD_INK := Color("e3e2c7")
 
 var campaign:Node
@@ -31,7 +31,8 @@ func configure(controller:Node,at_truck:bool)->void:
     expected_token = campaign.journey.token()
     purchase = at_truck
     mouse_filter = Control.MOUSE_FILTER_STOP
-    for control:Control in [campaign.host.tutorial_card,campaign.target,campaign.supplied_actor]:
+    campaign.hide_journey_note_for_closeup()
+    for control:Control in [campaign.target,campaign.supplied_actor]:
         if is_instance_valid(control) and control.visible:
             campaign.host._closeup_hidden_residents.append(weakref(control))
             control.hide()
@@ -44,9 +45,6 @@ func _render(success:bool)->void:
     sheet = Control.new()
     sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(sheet,self,Rect2(0,0,1600,900))
-    var close := UI.button(sheet,"×",Rect2(1498,44,52,52),campaign.host._dismiss_modal.bind(true))
-    close.name = "CloseBoneTrade"
-    close.accessibility_name = _tr("关闭","Close")
     if purchase:
         _stand("Chef", "chef_source.jpg", Vector2(1370,855), 546, 0.44, 43)
         _purchase_controls()
@@ -77,6 +75,7 @@ func _purchase_controls()->void:
     item.name = "PurchaseItem"
     item.self_modulate = PURCHASE_PAPER
     amount = item.get_node("ItemQuantity")
+    amount.add_theme_font_size_override("font_size",27)
     var stepper := amount.get_rect().get_center() + card.position
     decrease = UI.button(sheet,"−",Rect2(stepper+Vector2(-68,-21),Vector2(42,42)),_change_quantity.bind(-1))
     increase = UI.button(sheet,"+",Rect2(stepper+Vector2(26,-21),Vector2(42,42)),_change_quantity.bind(1))
@@ -88,7 +87,7 @@ func _purchase_controls()->void:
     increase.accessibility_name = _tr("增加一根","One more bone")
     _change_quantity(0)
     _dialogue(_tr("咸鱼","Xianyu"),_tr("给南星的？小骨头就行。你要几根？","For Nanxing? A small bone will do. How many would you like?"))
-    var buy := UI.button(sheet,_tr("买下","Buy"),Rect2(1082,765,196,48),_confirm)
+    var buy := UI.paper_action(sheet,_tr("买下","Buy"),Rect2(1061,765,196,49),_confirm,true)
     buy.name = "BuyBones"
     buy.grab_focus()
 
@@ -99,7 +98,7 @@ func _handoff_controls()->void:
     _caption(row,_tr("骨头","Bone"),Rect2(0,0,203,106),25).name = "BoneName"
     _bone(row,Rect2(233,23,154,60)).name = "BoneInSlot"
     _dialogue(_tr("南星","Nanxing"),_tr("南星闻了闻你的邮袋，尾巴摇了起来。","Nanxing sniffs your bag. His tail starts to wag."))
-    var give := UI.button(sheet,_tr("交给南星","Give to Nanxing"),Rect2(1082,765,196,48),_confirm)
+    var give := UI.paper_action(sheet,_tr("交给南星","Give to Nanxing"),Rect2(1061,765,196,49),_confirm,true)
     give.name = "GiveBone"
     give.disabled = campaign.journey.bone_count()<1
     if give.disabled:
@@ -122,10 +121,16 @@ func _success_controls()->void:
     next.grab_focus()
 
 func _dialogue(speaker:String,line:String)->void:
-    UI.painted_paper(sheet,Rect2(250,711,1100,162))
-    UI.label(sheet,speaker,Rect2(308,725,320,34),22)
-    UI.label(sheet,line,Rect2(308,763,730,57),23)
-    notice = UI.label(sheet,"",Rect2(308,828,990,29),18,Color("903a29"))
+    var paper := UI.stationery(sheet,Rect2(250,714,1100,154),Color("fff9ef") if purchase else Color("f8fff7"))
+    paper.name = "TradeDialoguePaper"
+    var close := UI.paper_action(sheet,"×",Rect2(1270,729,52,45),campaign.host._dismiss_modal.bind(true))
+    close.name = "CloseBoneTrade"
+    close.accessibility_name = _tr("关闭","Close")
+    var tag_tone := Color("e0caa7") if purchase else Color("cfdfce")
+    var name_slip := UI.paper_slip(sheet,Rect2(301,694,142,42),tag_tone)
+    _caption(name_slip,speaker,Rect2(0,0,142,42),22)
+    UI.label(sheet,line,Rect2(306,754,716,60),24)
+    notice = UI.label(sheet,"",Rect2(306,819,960,29),18,Color("903a29"))
 
 func _change_quantity(delta:int)->void:
     quantity = clampi(quantity+delta,1,State.MAX_BONE_QUANTITY)

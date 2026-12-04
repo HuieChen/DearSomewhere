@@ -341,7 +341,7 @@ func open_current(during_passage:bool=false)->void:
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     if current.kind=="talk":_talk(current);return
     if current.kind=="purchase" or (current.get("handoff_item","")=="bone" and not journey.bone_given()):
-        var root:Control = host._overlay(false)
+        var root:Control = host._overlay(false,0.10)
         root.name = "CampaignBoneTrade"
         var trade := BoneTrade.new()
         UI.place(trade,root,Rect2(0,0,1600,900))
@@ -482,34 +482,41 @@ func _satchel_action(current:Dictionary)->String:
         "purchase":return host._tr("买骨头","Buy bones")
     return host._tr("接着做","Continue")
 
+func hide_journey_note_for_closeup()->void:
+    var guide:Control = host.tutorial_card
+    if is_instance_valid(guide) and guide.visible:
+        host._closeup_hidden_residents.append(weakref(guide))
+        guide.hide()
+
 func satchel()->void:
     if not active():return
     var current:Dictionary=journey.current_step()
-    var root:Control=host._overlay();root.name="CampaignSatchel"
+    var root:Control=host._overlay(true,0.15);root.name="CampaignSatchel"
+    hide_journey_note_for_closeup()
     var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
     bag.texture=load("res://assets/authoring/backpack_20261204/backpack_open_cw90.png") as Texture2D
     bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(bag,root,Rect2(18,24,910,850))
-    var paper:=UI.panel(root,Rect2(825,105,715,690),Color("faf3e5"))
-    paper.add_theme_stylebox_override("panel",preload("res://scripts/ui/paper_presentation.gd").backing(Color("faf3e5")))
+    var paper:=UI.stationery(root,Rect2(850,165,650,570))
+    paper.name="MailbagNote"
     var header:String = host._tr("第 %d 日 · 邮袋","Day %d · Mailbag") % int(journey.state.day)
-    UI.label(paper,header,Rect2(42,28,590,60),30)
-    var close:=UI.button(paper,"×",Rect2(647,20,48,56),host._dismiss_modal.bind(true));close.name="CloseBag"
+    UI.label(paper,header,Rect2(48,40,500,52),30)
+    var close:=UI.paper_action(paper,"×",Rect2(548,35,54,52),host._dismiss_modal.bind(true));close.name="CloseBag"
     var copy:String = journey_rest_note() if current.is_empty() else journey_note(current,host.preferences.values.language=="en")
-    UI.body(paper,copy,Rect2(42,116,628,140 if journey.bone_count()>0 else 260),27)
+    UI.body(paper,copy,Rect2(48,112,554,137 if journey.bone_count()>0 else 252),27)
     if journey.bone_count()>0:
-        BoneTrade.item_row(paper,Rect2(42,266,400,96),journey.bone_count()).name="BagBones"
+        BoneTrade.item_row(paper,Rect2(48,256,380,91),journey.bone_count()).name="BagBones"
     if not current.is_empty():
         var here := at(current.place)
-        var action:=UI.button(paper,_satchel_action(current),Rect2(42,416,628,64),open_current if here else host._map)
+        var action:=UI.paper_action(paper,_satchel_action(current),Rect2(48,383,554,60),open_current if here else host._map,true)
         action.name="CampaignNext"
     elif not journey.state.finished:
         var here := at("post_office")
         var caption: String = host._tr("上二楼","Go upstairs") if here else host._tr("看地图","Open map")
-        UI.button(paper,caption,Rect2(42,416,628,64),open_attic if here else host._map).name="CampaignNext"
-    UI.button(paper,host._tr("照片","Photos"),Rect2(42,500,300,62),func():host._bag_photos_visible=true;host._bag())
-    UI.button(paper,host._tr("录音","Recordings"),Rect2(370,500,300,62),host._bag_recordings)
+        UI.paper_action(paper,caption,Rect2(48,383,554,60),open_attic if here else host._map,true).name="CampaignNext"
+    UI.paper_action(paper,host._tr("照片","Photos"),Rect2(48,468,266,54),func():host._bag_photos_visible=true;host._bag())
+    UI.paper_action(paper,host._tr("录音","Recordings"),Rect2(336,468,266,54),host._bag_recordings)
 
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"

@@ -36,15 +36,29 @@ func configure(owner_node:Node,data:Dictionary)->void:
     for key:String in ["seen","strikes"]:
         if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
     name="CampaignPaper"
-    var shade:=ColorRect.new();shade.color=Color(0.08,0.13,0.16,0.28)
+    controller.hide_journey_note_for_closeup()
+    var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
+    var bounds := Rect2(230,90,1140,720)
+    if compact_choice:
+        var height:float = 224+step.options.size()*75
+        bounds = Rect2(388,(900-height)*0.5,824,height)
+    var shade:=ColorRect.new()
+    shade.color=Color(0.10,0.16,0.17,0.16)
     UI.place(shade,self,Rect2(0,0,1600,900))
-    surface=UI.panel(self,Rect2(230,90,1140,720),Color("faf3e5"))
-    surface.add_theme_stylebox_override("panel",Presentation.backing(Color("faf3e5")))
-    title_label=UI.label(surface,_localized(step,"title"),Rect2(52,27,920,54),30,Color("435b57"))
-    var close:=UI.button(surface,"×",Rect2(1040,22,64,58),request_close);close.name="CampaignClose"
-    area=Control.new();UI.place(area,surface,Rect2(52,106,1036,490))
-    notice=UI.label(surface,"",Rect2(52,594,1000,44),20,Color("a34c48"));notice.name="CampaignNotice"
-    finish_button=UI.button(surface,_localized(step,"finish","收好"),Rect2(800,648,280,48),_submit)
+    if expected_token in ["grandmother:2","grandmother:3"]:
+        surface=UI.panel(self,bounds,Color("faf3e5"))
+        surface.add_theme_stylebox_override("panel",Presentation.backing(Color("faf3e5")))
+    else:
+        surface=UI.stationery(self,bounds)
+        surface.name="CampaignStationery"
+    title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
+    var close:=UI.paper_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
+    close.name="CampaignClose"
+    area=Control.new()
+    UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
+    notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),20,Color("a34c48"))
+    notice.name="CampaignNotice"
+    finish_button=UI.paper_action(surface,_localized(step,"finish","收好"),Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
     _build()
     if expected_token!="grandmother:3":
@@ -113,9 +127,11 @@ func _pages()->void:
         if expected_token=="grandmother:3":
             document.add_theme_constant_override("line_separation",5)
     var nav_y:=488 if expected_token=="grandmother:3" else 411
-    var prev:=UI.button(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
-    UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
-    var next:=UI.button(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    var prev:=UI.paper_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
+    var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
+    count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    var next:=UI.paper_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
 func _comparison(pages:Array)->void:
@@ -139,7 +155,7 @@ func _choices()->void:
         return
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.button(area,_localized(option,"label"),Rect2(65,28+i*99,906,76),func():answer.choice=option.id;_submit())
+        var button:=UI.paper_action(area,_localized(option,"label"),Rect2(0,8+i*75,area.size.x,58),func():answer.choice=option.id;_submit())
         button.name="Choice_"+str(option.id)
 
 func _first_envelope()->void:
@@ -207,7 +223,7 @@ func _sequence()->void:
     if actions.size()<step.actions.size():
         # Only the currently possible physical operation is offered.
         var next:String=str(step.actions[actions.size()])
-        var button:=UI.button(area,str(labels[actions.size()]),Rect2(260,336,510,76),func():
+        var button:=UI.paper_action(area,str(labels[actions.size()]),Rect2(270,336,496,58),func():
             actions.append(next);answer.actions=actions;sound.play("stamp" if next.contains("邮票") or next.contains("签") else "flip");_persist();_build())
         button.name="SequenceAction"
     elif own_letter:

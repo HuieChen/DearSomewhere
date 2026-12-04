@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[sub_resource type="Shader" id="Shader_grain"]
+code = "shader_type canvas_item;
+render_mode unshaded;
+void fragment() {
+	vec2 position = (UV - REGION_RECT.xy) / REGION_RECT.zw;
+	vec2 edge = min(position, vec2(1.0) - position);
+	vec2 fade = smoothstep(vec2(0.0), vec2(0.14), edge);
+	COLOR.a *= fade.x * fade.y;
+}"
+
+[resource]
+shader = SubResource("Shader_grain")

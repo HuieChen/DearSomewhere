@@ -75,6 +75,11 @@ def selection(retained_paths=()):
         'res://assets/authoring/opening_20261204/solmere_opening_audio.ogg',
     })
     paths.update({
+        'res://assets/authoring/quickbar_20261106/nameplate.png',
+        'res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png',
+        'res://scripts/ui/stationery_grain_material.tres',
+    })
+    paths.update({
         'res://assets/authoring/nanxing_bone_20261204/' + filename
         for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
     })

@@ -1194,19 +1194,19 @@ func _dismiss_modal(user_feedback:bool=false)->void:
 	PaperPresentation.leave(modal,func():
 		if is_instance_valid(modal) and modal.get_instance_id()==expected_id:_close())
 
-func _overlay(animate:bool=true) -> Control:
+func _overlay(animate:bool=true,shade_alpha:float=0.22) -> Control:
 	_close()
-	modal=_mount_paper_overlay()
+	modal=_mount_paper_overlay(shade_alpha)
 	if animate:PaperPresentation.fade_in(modal)
 	_hide_courier_for_closeup()
 	return modal
 
-func _mount_paper_overlay()->Control:
+func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	var root:=Control.new()
 	UI.place(root,self,Rect2(0,0,1600,900))
 	root.set_meta("paper_overlay",true)
 	var shade:=ColorRect.new()
-	shade.color=Color(0.10,0.16,0.17,0.22)
+	shade.color=Color(0.10,0.16,0.17,shade_alpha)
 	UI.place(shade,root,Rect2(0,0,1600,900))
 	return root
 

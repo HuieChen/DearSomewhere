@@ -95,7 +95,12 @@ func _run_route(locale:String)->void:
 
     await key(KEY_B)
     verify(node("BagBones")!=null and node("ItemQuantity").text=="× 2","mailbag shows actual quantity")
+    verify(node("MailbagNote")!=null and node("MailbagNote").get_rect().size.y<=570,"mailbag uses a compact paper note")
+    verify(not host.tutorial_card.visible,"world note clears the mailbag composition")
+    await shot(locale+"_mailbag")
     await key(KEY_ESCAPE)
+    await settle(.25)
+    verify(host.tutorial_card.visible,"closing the bag restores the world note")
     if not await travel("community_center"):
         return
     await key(KEY_E)
@@ -128,6 +133,9 @@ func _run_route(locale:String)->void:
     verify(restored.load_journey() and restored.bone_given() and restored.bone_count()==1,"handoff consumes exactly one and survives reload")
     verify(not journey.give_bone(journey.token(),"community_center"),"repeat submission rejected")
     await click("BoneHandoffContinue")
+    var receipt := node("CampaignStationery")
+    verify(receipt!=null and receipt.size.y<400,"paw-print choice uses a short centered paper slip")
+    await shot(locale+"_receipt")
     await click("Choice_cici")
     verify(journey.token()=="mayor:4","wrong signer leaves receipt pending")
     await click("Choice_paw")

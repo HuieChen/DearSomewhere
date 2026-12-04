@@ -80,6 +80,9 @@ func _run() -> void:
 	for filename:String in ["bone.jpg","quantity.png","handoff.png","submitted.png","complete.png"]:
 		var art_path := "res://assets/authoring/nanxing_bone_20261204/"+filename
 		_check(ResourceLoader.exists(art_path) and load(art_path) is Texture2D,"supplied Nanxing UI texture decodes: "+filename)
+	for art_path:String in ["res://assets/authoring/quickbar_20261106/nameplate.png","res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png"]:
+		_check(load(art_path) is Texture2D,"paper stock source decodes: "+art_path.get_file())
+	_check(load("res://scripts/ui/stationery_grain_material.tres") is ShaderMaterial,"paper grain material decodes")
 	var main: Variant = load("res://scenes/final_slice.tscn")
 	_check(main is PackedScene, "release entry decodes as PackedScene")
 	if main is PackedScene:

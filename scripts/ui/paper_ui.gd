@@ -10,6 +10,10 @@ const TEAL = Color("5f847b")
 const MUTED = Color("7e877d")
 const CORAL = Color("b86f5e")
 const PAINTED_PAPER = preload("res://assets/ui/confirmation_20261109/rounded_paper.png")
+const LABEL_PAPER := preload("res://assets/authoring/quickbar_20261106/nameplate.png")
+const LABEL_REGION := Rect2(550,387,820,306)
+const NOTEBOOK_PAPER := preload("res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png")
+const NOTEBOOK_GRAIN := Rect2(456,410,1970,364)
 
 static func place(node: Control, parent: Node, rect: Rect2) -> Control:
 	parent.add_child(node)
@@ -52,6 +56,67 @@ static func painted_paper(parent:Node,rect:Rect2)->TextureRect:
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	place(paper,parent,rect)
 	return paper
+
+# Use the same paper cut as the game's hand-drawn HUD labels. On large
+# sheets, keep the corners at their original proportions.
+static func stationery(parent:Node,rect:Rect2,tone:Color=Color.WHITE)->Control:
+	var sheet := Control.new()
+	place(sheet,parent,rect)
+	var paper := NinePatchRect.new()
+	paper.name = "PaperStock"
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.texture = LABEL_PAPER
+	paper.region_rect = LABEL_REGION
+	paper.self_modulate = tone
+	for edge:Side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		paper.set_patch_margin(edge,46)
+	place(paper,sheet,Rect2(Vector2.ZERO,rect.size))
+	var grain := texture(sheet,"",Rect2(24,23,rect.size.x-48,rect.size.y-46))
+	grain.name = "PaperGrain"
+	var atlas := AtlasTexture.new()
+	atlas.atlas = NOTEBOOK_PAPER
+	atlas.region = NOTEBOOK_GRAIN
+	atlas.filter_clip = true
+	grain.texture = atlas
+	grain.stretch_mode = TextureRect.STRETCH_SCALE
+	grain.self_modulate.a = 0.16
+	# Fade the sampled fibers at the edge of the inner patch.
+	grain.material = preload("res://scripts/ui/stationery_grain_material.tres")
+	return sheet
+
+static func paper_slip(parent:Node,rect:Rect2,tone:Color)->TextureRect:
+	var slip := texture(parent,"",rect)
+	var atlas := AtlasTexture.new()
+	atlas.atlas = LABEL_PAPER
+	atlas.region = LABEL_REGION
+	atlas.filter_clip = true
+	slip.texture = atlas
+	slip.self_modulate = tone
+	slip.stretch_mode = TextureRect.STRETCH_SCALE
+	return slip
+
+static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,primary:bool=false)->Button:
+	var action := button(parent,text,rect,callback)
+	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
+		var slip := StyleBoxTexture.new()
+		slip.texture = LABEL_PAPER
+		slip.region_rect = LABEL_REGION
+		slip.modulate_color = Color("d5e4d7") if primary else Color("f0e4cd")
+		if state == "hover":
+			slip.modulate_color = Color("e2ecdf")
+		elif state in ["pressed","hover_pressed"]:
+			slip.modulate_color = Color("c4d7c6")
+		elif state == "disabled":
+			slip.modulate_color = Color(0.90,0.87,0.80,0.55)
+		slip.content_margin_left = 8
+		slip.content_margin_right = 8
+		slip.content_margin_top = 0
+		slip.content_margin_bottom = 0
+		action.add_theme_stylebox_override(state,slip)
+	var focus := style(Color.TRANSPARENT,Color("7b6544"),6)
+	focus.set_border_width_all(2)
+	action.add_theme_stylebox_override("focus",focus)
+	return action
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()
