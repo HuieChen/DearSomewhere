@@ -746,3 +746,7 @@ The field-book GPU suite passed 1,667 checks across three sizes and both languag
 - Source checks passed the bilingual Nanxing purchase, selection and delivery path (224 checks) and two-size keyboard inventory and album navigation (34 checks). The exact Windows EXE opened the original Anne envelope in the centered inventory and returned to the postal mail desk when clicked.
 - Final package: 493 content checks, 26 contour checks, graphics boot exit 0. The first workspace export had an incomplete ZIP while using the system temp drive. A later draft lacked the newly selected feather shader, then the initial smoke check checked Shader against Texture2D. The audited final pack includes the shader and passes its resource-type check.
 
+# Camera exposure recovery — 2026-12-05
+
+The actual published camera reproduced loss of the accepted exposure after a failed PNG write and a recipe/render race. The scoped correction retains one exposure for shutter/C or close retry, keeps failed-save status visible, freezes capture metadata, protects application quit and publishes only a complete PNG. The original print-ejection design is unchanged. Candidate checks: bilingual recovery 42/0, existing album review 66/0, Chinese and English host recovery 10/0 each, successful capture/WM-close 6/0; native C/Esc/thumbnail/exit inspected. Corrupt-image diagnostics, pre-existing host resource warnings, failed QA adapters and final-package work remain explicitly distinguished in [the evidence record](docs/testing/CAMERA_SAVE_RECOVERY_20261205.md).
+

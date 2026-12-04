@@ -29,6 +29,7 @@ var _held_pan:Dictionary={}
 var _composition_buttons:Array[Button]=[]
 var capture_busy:=false
 var _capture_pending_save:=false
+var _pending_capture:Dictionary={}
 var _close_after_capture:=false
 var gallery_paths:Array[String]=[]
 var last_photo_path:=""
@@ -268,7 +269,7 @@ func _save_caption()->bool:
 	if not _write_caption(path,_caption_editor.text):
 		_caption_notice.text=_t("文字还没保存，请再试一次","Note not saved. Please try again.");return false
 	_caption_original=_caption_editor.text;_caption_dirty=false;_caption_notice.text="";caption_saved.emit(path,_caption_editor.text);return true
-func checkpoint_for_quit()->bool:return not _album_busy and not _capture_pending_save and _save_caption()
+func checkpoint_for_quit()->bool:return not _album_busy and not _capture_pending_save and _pending_capture.is_empty() and _save_caption()
 func wait_for_pending_save()->void:
 	while _album_busy or _capture_pending_save:await pending_save_finished
 
@@ -426,6 +427,9 @@ func take_photo()->void:
 	if _review.visible:return
 	capture_busy=true;_capture_pending_save=true;shutter.disabled=true
 	_stop_pan()
+	if not _pending_capture.is_empty():
+		_save_pending_photo()
+		return
 	# Sound follows the accepted shutter, not disk-write completion.
 	cue.emit("camera")
 	_status("")
@@ -440,39 +444,62 @@ func take_photo()->void:
 	show()
 	if pixels==null or pixels.is_empty():_capture_failed(_t("没有拍到，再试一次","Could not capture. Try again."));return
 	var original:Image=pixels.duplicate()
+	# Freeze the recipe beside the material snapshot, before its render yields.
+	var settings:Dictionary=lab.metadata().duplicate(true) if lab!=null else {}
+	var captured_location:=location_caption
+	var captured_format:=instant_format
 	if lab!=null:pixels=await lab.render(pixels)
-	if instant_format:
+	if captured_format:
 		var side:=mini(pixels.get_width(),roundi(pixels.get_height()*852.0/900.0))
 		pixels=pixels.get_region(Rect2i((pixels.get_width()-side)/2,(pixels.get_height()-side)/2,side,side))
-	var directory_error:=DirAccess.make_dir_recursive_absolute(save_directory)
-	if directory_error!=OK:_capture_failed(_t("照片没能保存，请重试","Could not save photo. Try again."));return
 	var stamp:=Time.get_datetime_string_from_system().replace(":","").replace("-","").replace("T","_")
 	var stem:="DearSomewhere_"+stamp+"_"+str(Time.get_ticks_msec())
+	_pending_capture={"pixels":pixels,"original":original,"camera":settings,"location":captured_location,"stem":stem}
+	_save_pending_photo()
+
+func _save_pending_photo()->bool:
+	var retry_message:=_t("照片未保存，按快门重试保存","Photo not saved. Press shutter to retry saving.")
+	var directory_error:=DirAccess.make_dir_recursive_absolute(save_directory)
+	if directory_error!=OK or not DirAccess.dir_exists_absolute(save_directory):
+		_capture_failed(retry_message);return false
+	var pixels:Image=_pending_capture.pixels
+	var original:Image=_pending_capture.original
+	var stem:String=_pending_capture.stem
 	var path:=save_directory.path_join(stem+".png")
 	var suffix:=0
 	while FileAccess.file_exists(path):suffix+=1;path=save_directory.path_join(stem+"_"+str(suffix)+".png")
-	if pixels.save_png(path)!=OK:_capture_failed(_t("照片没能保存，请重试","Could not save photo. Try again."));return
+	# Only a complete PNG enters the album; interrupted writes stay invisible.
+	var temporary:=path+".tmp"
+	if pixels.save_png(temporary)!=OK or DirAccess.rename_absolute(temporary,path)!=OK:
+		if FileAccess.file_exists(temporary):DirAccess.remove_absolute(temporary)
+		_capture_failed(retry_message);return false
 	var original_dir:=save_directory.path_join("originals")
-	var original_path:=original_dir.path_join(stem+".png")
+	var original_path:=original_dir.path_join(path.get_file())
 	var original_saved:bool=DirAccess.make_dir_recursive_absolute(original_dir)==OK and original.save_png(original_path)==OK
-	var metadata_saved:=Metadata.write(path+".json",{"version":2,"caption":"","favorite":false,"location":location_caption,"original":original_path if original_saved else "","camera":lab.metadata() if lab!=null else {}})
+	var metadata_saved:=Metadata.write(path+".json",{"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"original":original_path if original_saved else "","camera":_pending_capture.camera})
+	_pending_capture.clear()
+	shutter.tooltip_text=_t("拍照 · C","Take photo · C")
 
 	last_photo_path=path;gallery_paths.append(path);_refresh_count();_refresh_thumbnail();photo_saved.emit(path)
 	_finish_capture_save()
-	if _closing or not is_inside_tree():return
+	if _closing or not is_inside_tree():return true
 	capture_busy=false;shutter.disabled=false
 	_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (_t("已保存","Saved") if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))
 	_develop(ImageTexture.create_from_image(pixels))
+	return true
 
 func _capture_failed(message:String)->void:
-	capture_busy=false;shutter.disabled=false;shutter.grab_focus();_status(message)
+	capture_busy=false;shutter.disabled=false;shutter.grab_focus()
+	if not _pending_capture.is_empty():shutter.tooltip_text=_t("重试保存 · C","Retry save · C")
+	_status(message,not _pending_capture.is_empty())
 	_finish_capture_save()
 func _finish_capture_save()->void:
 	# An accepted shutter needs two rendered frames before its raw PNG exists.
 	# Back/quit waits for those frames, not for the decorative print animation.
 	_capture_pending_save=false;pending_save_finished.emit()
 	if _close_after_capture:
-		_close_after_capture=false;capture_busy=false;_request_close()
+		_close_after_capture=false
+		if _pending_capture.is_empty():capture_busy=false;_request_close()
 func _develop(texture:Texture2D)->void:
 	if _animation and _animation.is_valid():_animation.kill()
 	var square:=texture.get_width()<=texture.get_height()*1.1
@@ -508,13 +535,13 @@ func _toggle_favorite()->void:
 		_caption_notice.text=_t("未保存，请重试","Not saved. Retry.");return
 	_caption_notice.text="";_refresh_favorite();cue.emit("paper")
 
-func _status(message:String)->void:
+func _status(message:String,persistent:bool=false)->void:
 	status_label.text=message;status_label.visible=not message.is_empty()
 	if _status_timer==null:
 		_status_timer=Timer.new();_status_timer.one_shot=true;_status_timer.wait_time=3.2;add_child(_status_timer)
 		_status_timer.timeout.connect(func():status_label.text="";status_label.hide())
 	_status_timer.stop()
-	if not message.is_empty():_status_timer.start()
+	if not message.is_empty() and not persistent:_status_timer.start()
 
 func request_close()->void:
 	# Host Escape follows the same nested review/back path as local Escape.
@@ -529,6 +556,9 @@ func _request_close()->void:
 	if _closing:return
 	if _capture_pending_save:_close_after_capture=true;return
 	if _album_busy:_close_after_album=true;return
+	if not _pending_capture.is_empty():
+		capture_busy=true;_capture_pending_save=true;shutter.disabled=true
+		if not _save_pending_photo() or _closing:return
 	if not _save_caption():return
 	_closing=true
 	if _animation and _animation.is_valid():_animation.kill()
