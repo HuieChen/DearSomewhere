@@ -65,7 +65,8 @@ def selection(retained_paths=()):
             raise ValueError(f'Selected post-office artwork differs from its approved export: {role}')
     # 2026-12-04 user supplied layered title/backpack and opening-film adoption.
     # These are loaded dynamically and do not enter the static source closure.
-    paths.update({'res://assets/ui/inspection/loupe.png', 'res://assets/ui/inspection/envelope.png'})
+    paths.update({'res://assets/ui/inspection/loupe.png', 'res://assets/ui/inspection/envelope.png',
+                  'res://assets/authoring/postal_loft_20261205/loft.png'})
     paths.update('res://assets/ui/inspection/' + name + '.png' for name in ('paw_seal', 'parcel_dent', 'bent_case'))
     paths.update({
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
