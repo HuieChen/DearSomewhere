@@ -105,6 +105,8 @@ func run()->void:
     if node("SkipOpening")!=null:
         await settle(.65)
         node("SkipOpening").pressed.emit()
+    var dialogue_deadline:=Time.get_ticks_msec()+12000
+    while node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
