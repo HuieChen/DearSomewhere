@@ -377,18 +377,17 @@ func mount()->void:
             UI.place(pile,host.stage,Rect2(277,624,1600,900));pile.scale=Vector2(.59,.23)
             pile.z_index=2
             pile.configure(self,true)
-            pile.visible=host.post_office_room_index==0
-            var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
-            if interior!=null:interior.room_changed.connect(func(index:int):
-                if is_instance_valid(pile):pile.visible=index==0)
         var old:Node=host.stage.get_node_or_null("AtticEntry")
-        if old!=null:old.queue_free()
+        if old!=null:
+            host.stage.remove_child(old)
+            old.queue_free()
         if journey.state.evidence.has("attic_key"):
             var attic:=UI.button(host.stage,host._tr("↑ 二楼","↑ Upstairs"),Rect2(1330,113,170,54),open_attic)
             attic.name="AtticEntry";attic.z_index=3
-            attic.visible=host.post_office_room_index==1
-            var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
-            if room!=null:room.room_changed.connect(func(index:int):attic.visible=index==1)
+        var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
+        if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
+            interior.room_changed.connect(_show_room_objects)
+        _show_room_objects(host.post_office_room_index)
         return
     var current:Dictionary=journey.current_step()
     if current.is_empty() or host.view!="world":return
@@ -401,6 +400,12 @@ func mount()->void:
     target.name="CampaignInteract";target.z_index=3
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position+Vector2(supplied_actor.size.x*.5-70,-65)
+
+func _show_room_objects(index:int)->void:
+    var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
+    var attic:=host.stage.get_node_or_null("AtticEntry") as Control
+    if pile!=null:pile.visible=index==0
+    if attic!=null:attic.visible=index==1
 
 func _interaction_label(current:Dictionary)->String:
     match journey.token():

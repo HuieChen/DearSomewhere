@@ -67,7 +67,13 @@ func open_current()->bool:
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
         if current.kind=="talk" and host.view=="world":
-            await key(KEY_E)
+            # A nearby resident may answer E with their own greeting.
+            var resident := node("CampaignInteract")
+            if not verify(is_instance_valid(resident), "scheduled conversation at "+str(current.place)):return false
+            resident.grab_focus()
+            await key(KEY_ENTER)
+            var arrival_deadline:=Time.get_ticks_msec()+9000
+            while not is_instance_valid(host.modal) and Time.get_ticks_msec()<arrival_deadline:await process_frame
         else:
             await key(KEY_B)
             if node("CampaignNext")==null:
@@ -166,7 +172,10 @@ func run()->void:
             "talk":
                 var attempts:=0
                 while journey.token()==token and attempts<80:
-                    attempts+=1;await click("AdvanceDialogue");await settle(.3)
+                    attempts+=1
+                    if not verify(is_instance_valid(node("AdvanceDialogue")), "dialogue opened for "+token+" (surface "+str(host.modal.name if is_instance_valid(host.modal) else "none")+")"):break
+                    await key(KEY_SPACE)
+                    await settle(.3)
             "read","inspect":
                 if current.get("folio","") == "comparison":
                     for index in 2:

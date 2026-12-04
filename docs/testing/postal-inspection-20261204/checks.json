@@ -1,0 +1,17 @@
+{
+  "runtime": "32ac11e5938bf11f77ab44ebce6f310f61ea229e",
+  "passed_checks": {
+    "zh": 270,
+    "en": 270,
+    "first": 48,
+    "route": 762,
+    "private_mail_round": 39
+  },
+  "failed_checks": 0,
+  "route_last_step": "somewhere:2",
+  "route_engine_diagnostics": {
+    "outdoor_walker_shader": 5,
+    "room_changed_freed_closure": 2
+  },
+  "novice_playtest": "pending"
+}

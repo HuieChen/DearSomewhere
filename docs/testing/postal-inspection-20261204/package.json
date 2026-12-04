@@ -1,0 +1,21 @@
+{
+  "runtime_git_sha": "32ac11e5938bf11f77ab44ebce6f310f61ea229e",
+  "source_repository": "https://github.com/HuieChen/DearSomewhere",
+  "windows_exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "pck_sha256": "56821c9e192f6016982e31ab923854f86a7575b22b994a5a3136b54da37d3e69",
+  "inventory_entries": 1628,
+  "raw_files": 316,
+  "native_inspection": {
+    "display": [
+      1280,
+      720
+    ],
+    "launch": "Default Windows EXE entry, isolated day-one Continue save, keyboard E and OS mouse input",
+    "mail": "offer",
+    "collected": true,
+    "actual_saved_step": 1,
+    "observed_faces": [
+      0
+    ]
+  }
+}
