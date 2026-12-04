@@ -652,7 +652,7 @@ func _world(arrival:String="") -> void:
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",Vector2(11920,850),210.0,Rect2i(308,367,1386,2033)]]:
-		if road.family!=figure[0]:continue
+		if road.family!=figure[0] or not campaign.resident_present(str(figure[1])):continue
 		var pixels:=Image.load_from_file("res://assets/authoring/neighbours_20261109/"+figure[2])
 		pixels.generate_mipmaps()
 		var atlas:=AtlasTexture.new();atlas.atlas=ImageTexture.create_from_image(pixels);atlas.region=figure[5];atlas.filter_clip=true
@@ -689,7 +689,7 @@ func _world(arrival:String="") -> void:
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
-		if resident.family!=road.family:continue
+		if resident.family!=road.family or not campaign.resident_present(character_id):continue
 		var actor=preload("res://scripts/rebuild/food_truck_resident.gd").new()
 		actor.name="Resident_"+character_id
 		actor.character_id=character_id
@@ -1009,7 +1009,7 @@ func _inspect_postcard(card:Dictionary,origin:Rect2,room:Control)->void:
 	sound.play("paper")
 
 func _counter() -> void:
-	if campaign.active():campaign.open_current();return
+	if campaign.active():campaign.open_desk();return
 	_new_stage("counter")
 	sound.play("door")
 	sound.set_location("post_office",int(core.state.minute),true)
@@ -1652,6 +1652,7 @@ func _map() -> void:
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return
+	if campaign.active() and not campaign.remember_map_guess(destination):return
 	sound.play("paper")
 	var location:=destination
 	match destination:
