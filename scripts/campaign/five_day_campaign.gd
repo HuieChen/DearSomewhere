@@ -735,6 +735,34 @@ func _resume_from_bag()->void:
         return
     open_current()
 
+func _bag_letters(bag:Control)->void:
+    var held:Array[String]=[]
+    for id:String in journey.state.events:
+        var progress:Dictionary=journey.state.events[id]
+        if progress.get("collected",false) and not progress.done:held.append(id)
+    for i in held.size():
+        var id:String=held[i]
+        var words:Array=DailyDesk.LABELS[id]
+        var label:String=words[1 if host.preferences.values.language=="en" else 0]
+        var letter:=Button.new();letter.name="BagLetter_"+id
+        letter.flat=true;DailyDesk.bare(letter)
+        letter.accessibility_name=label if not label.is_empty() else host._tr("无名信封","Unmarked envelope")
+        letter.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        UI.place(letter,bag,Rect2(279+i*55,279+i*7,155,78))
+        letter.rotation=-.10+float(i)*.049
+        var stock:=ColorRect.new();stock.color=Color("f7e8ca");stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.place(stock,letter,Rect2(2,2,151,74))
+        var cut:=AtlasTexture.new();cut.atlas=DailyDesk.ENVELOPE;cut.region=Rect2(19,56,1621,841)
+        var art:=UI.texture(letter,"",Rect2(0,0,155,78));art.texture=cut;art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.label(letter,label,Rect2(10,28,136,38),15,Color("4d4138"))
+        letter.pressed.connect(func():
+            if not journey.select(id):
+                host._show_save_problem(localized_error(journey.last_error));return
+            mount()
+            var selected:Dictionary=journey.current_step()
+            if selected.place=="post_office" and at("post_office"):open_current()
+            else:satchel())
+
 func satchel()->void:
     if not active():return
     var current:Dictionary=journey.current_step()
@@ -745,6 +773,7 @@ func satchel()->void:
     bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(bag,root,Rect2(18,24,910,850))
+    _bag_letters(bag)
     var count:int = journey.bone_count()
     if count>0:
         BoneTrade._bone(bag,Rect2(197,414,94,43)).name="BagBones"
