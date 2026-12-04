@@ -1,0 +1,89 @@
+extends "res://tests/five_day_playthrough.gd"
+## Actual production receipt, real routed keys/clicks and isolated checkpoint saves.
+## Close routes must acknowledge once even before the arrival animation finishes.
+
+func run()->void:
+    root.unfocusable=true
+    root.size=Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1600,900)
+    DirAccess.make_dir_recursive_absolute(evidence)
+    for locale:String in ["zh","en"]:
+        await run_locale(locale)
+    print("DELIVERY_RECEIPT_INPUT checks=%d failures=%d"%[checks,errors.size()])
+    FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors}))
+    quit(0 if errors.is_empty() else 1)
+
+func run_locale(locale:String)->void:
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    var prefix:="user://qa/receipt-input/"+str(Time.get_ticks_usec())+"/"
+    host.core.save_path=prefix+"legacy.json"
+    host.preferences.path=prefix+"preferences.json"
+    host.preferences.values.language=locale
+    host.preferences.values.text_speed="instant"
+    var journey=host.campaign.journey
+    journey.path=prefix+"campaign.json"
+    if not verify(journey.new_journey(),"new isolated "+locale+" journey"):
+        host.queue_free();await process_frame;return
+    while journey.token()!="mayor:4":
+        var step:Dictionary=journey.current_step()
+        if not verify(journey.submit(journey.token(),Solutions.solve(step),step.place).is_empty(),"checkpoint step "+journey.token()):
+            host.queue_free();await process_frame;return
+    verify(journey.give_bone("mayor:4","community_center"),"bone is handed over separately")
+    journey.state.intro_seen=true
+    journey.state.view="world"
+    journey.state.location="community_center"
+    var checkpoint:Dictionary=journey.state.duplicate(true)
+    var cues:Array[String]=[]
+    host.sound.cue_played.connect(func(kind:String,_sample:String):
+        if kind=="stamp":cues.append(kind))
+    for method:String in ["keyboard_signature","cross","continue","escape"]:
+        host._close()
+        journey.state=checkpoint.duplicate(true)
+        journey.path=prefix+method+".json"
+        verify(journey.save() and host.campaign.resume(),"resume "+locale+" "+method)
+        await wait_ready()
+        cues.clear()
+        if method=="keyboard_signature":
+            host.campaign.open_current()
+            await settle(.2)
+            var choice:=node("Choice_paw") as Button
+            if not verify(choice!=null,"keyboard signature choice exists"):
+                continue
+            choice.grab_focus()
+            await key(KEY_ENTER)
+            verify(node("DeliveryReceipt")!=null,"one Enter signs without also putting the receipt away")
+            await key(KEY_ESCAPE)
+        else:
+            verify(host.campaign.complete("mayor:4",{"choice":"paw"},"community_center").is_empty(),"saved signing opens receipt "+method)
+            # Deliberately act before the 190ms arrival/stamp, using production input.
+            if method=="escape":await key(KEY_ESCAPE)
+            else:await click("CloseDeliveryReceipt" if method=="cross" else "DeliveryContinue")
+        await settle(.35)
+        verify(cues.size()==1,"exactly one acknowledgement stamp after "+locale+" "+method)
+        verify(node("DeliveryReceipt")==null,"receipt put away through "+method)
+        verify(journey.token()=="mayor:5" and not journey.state.events.mayor.done and journey.bone_count()==1,"putting away keeps signed-but-unfiled state "+method)
+        var restored=load("res://scripts/campaign/five_day_state.gd").new()
+        restored.path=journey.path
+        verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty() and restored.token()=="mayor:5","closed receipt survives fresh load "+method)
+        verify(is_instance_valid(host.walker) and host.walker.manual_enabled,"walking resumes after "+method)
+    await host._save_to_title()
+    await settle(.2)
+    await click("ContinueShift")
+    await wait_ready()
+    verify(journey.token()=="mayor:5" and node("DeliveryReceipt")==null,"Continue restores pending filing without replaying delivery")
+    await key(KEY_B)
+    verify(node("SignedReceiptStatus")!=null,"reloaded bag keeps the signed receipt")
+    await key(KEY_ESCAPE)
+    if await open_current():
+        for i in 3:
+            await click("SequenceAction")
+        await click("CampaignFinish")
+        verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file the signed receipt after a real title/Continue round trip")
+        verify(cues.size()==1 and node("DeliveryReceipt")==null,"filing after restart does not repeat delivery feedback")
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    await process_frame

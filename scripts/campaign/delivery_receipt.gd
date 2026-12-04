@@ -171,6 +171,11 @@ func _local(record: Dictionary, field: String) -> String:
 func _tr(zh: String, en: String) -> String:
     return host._tr(zh, en)
 
+func _unhandled_key_input(event: InputEvent) -> void:
+    if event.is_action_pressed("ui_cancel", false, true):
+        get_viewport().set_input_as_handled()
+        _acknowledge()
+
 func _acknowledge() -> void:
     if accepted:
         return
