@@ -15,6 +15,12 @@ func run()->void:
     verify(host.campaign.journey.token()=="grandmother:0","direct arrival leaves the first authored task pending")
     await settle(.4)
     verify(host.modal!=null and host.modal.name=="CampaignConversation","Mossner conversation opens after the postal scene loads")
+    verify(host.tutorial_card._body.text.contains("邮袋"),"the active campaign guide points to the current page")
+    host.preferences.values.language="en"
+    host._apply_preference("language","en")
+    verify(host.tutorial_card._title.text=="Post office" and host.tutorial_card._hint.text=="B · Bag","live language change localizes the campaign guide")
+    host.campaign.satchel()
+    verify(node("CampaignNext").text=="Open this page","bag uses the same language as the field guide")
     host._close();host._save_to_title();await settle()
     await click("ContinueShift");await wait_ready()
     verify(host.view=="post_office_room","continue restores the postal interior")

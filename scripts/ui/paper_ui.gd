@@ -1,11 +1,15 @@
 class_name PaperUI
 extends RefCounted
 
-const INK = Color("4f3847")
+# Shared paper-instrument palette. These colours are deliberately quieter than
+# the authored blue Settings page, so field tools read as the same hand-made
+# objects without competing with the scene artwork.
+const INK = Color("4f4a43")
 const PAPER = Color("fff1df")
-const TEAL = Color("0059ae")
-const MUTED = Color("7c7378")
-const CORAL = Color("bc416b")
+const TEAL = Color("5f847b")
+const MUTED = Color("7e877d")
+const CORAL = Color("b86f5e")
+const PAINTED_PAPER = preload("res://assets/ui/confirmation_20261109/rounded_paper.png")
 
 static func place(node: Control, parent: Node, rect: Rect2) -> Control:
 	parent.add_child(node)
@@ -18,7 +22,13 @@ static func style(color: Color, border: Color = Color.TRANSPARENT, radius: int =
 	s.bg_color = color
 	s.border_color = border
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(radius)
+	# Slightly uneven corners keep native controls from looking like a stock
+	# rounded-card kit while remaining stable at all three target resolutions.
+	s.corner_radius_top_left = radius
+	s.corner_radius_top_right = maxi(radius - 2, 0)
+	s.corner_radius_bottom_right = radius + 1
+	s.corner_radius_bottom_left = maxi(radius - 1, 0)
+	s.anti_aliasing = true
 	s.content_margin_left = 16
 	s.content_margin_right = 16
 	s.content_margin_top = 8
@@ -30,6 +40,18 @@ static func panel(parent: Node, rect: Rect2, color: Color = PAPER) -> Panel:
 	p.add_theme_stylebox_override("panel", style(color, Color("d8d3bf")))
 	place(p, parent, rect)
 	return p
+
+static func painted_paper(parent:Node,rect:Rect2)->TextureRect:
+	var paper := TextureRect.new()
+	var art := AtlasTexture.new()
+	art.atlas = PAINTED_PAPER
+	art.region = Rect2(32,130,2108,464)
+	art.filter_clip = true
+	paper.texture = art
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place(paper,parent,rect)
+	return paper
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()
@@ -52,22 +74,22 @@ static func body(parent: Node, text: String, rect: Rect2, font_size: int = 23) -
 	place(l, parent, rect)
 	return l
 
-# Approved Settings reference: cream surface, blue type, restrained rounding.
+# Paper controls use the same ink in all interactive states.
 const ACTION_PAPER = Color("fff9ee")
-const ACTION_INK = Color("0059ae")
-const ACTION_HOVER = Color("eaf3f8")
-const ACTION_PRESSED = Color("dcebf4")
+const ACTION_INK = Color("3e5f5a")
+const ACTION_HOVER = Color("e8f0e8")
+const ACTION_PRESSED = Color("d9e5dc")
 const ACTION_FONT = preload("res://assets/fonts/DearRounded.tres")
 
 static func apply_button_style(button:BaseButton, embedded:bool=false)->void:
 	button.add_theme_font_override("font",ACTION_FONT)
 	button.add_theme_constant_override("outline_size",0)
 	button.add_theme_color_override("font_color",ACTION_INK)
-	button.add_theme_color_override("font_hover_color",Color("0874c2"))
-	button.add_theme_color_override("font_pressed_color",Color("004d96"))
-	button.add_theme_color_override("font_hover_pressed_color",Color("004d96"))
+	button.add_theme_color_override("font_hover_color",ACTION_INK)
+	button.add_theme_color_override("font_pressed_color",ACTION_INK)
+	button.add_theme_color_override("font_hover_pressed_color",ACTION_INK)
 	button.add_theme_color_override("font_focus_color",ACTION_INK)
-	button.add_theme_color_override("font_disabled_color",Color("8b9eab"))
+	button.add_theme_color_override("font_disabled_color",Color("747f74"))
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
 		var fill:Color=ACTION_PAPER
 		if embedded:fill=Color.TRANSPARENT
@@ -79,7 +101,7 @@ static func apply_button_style(button:BaseButton, embedded:bool=false)->void:
 		box.content_margin_left=8;box.content_margin_right=8
 		box.content_margin_top=0;box.content_margin_bottom=0
 		button.add_theme_stylebox_override(state,box)
-	var focus:=style(Color.TRANSPARENT,Color("75add1"),14)
+	var focus:=style(Color.TRANSPARENT,CORAL,14)
 	focus.set_border_width_all(2)
 	focus.content_margin_left=0;focus.content_margin_right=0
 	focus.content_margin_top=0;focus.content_margin_bottom=0
@@ -92,7 +114,7 @@ static func apply_button_style(button:BaseButton, embedded:bool=false)->void:
 		menu.add_theme_font_size_override("font_size",21)
 		menu.add_theme_color_override("font_color",ACTION_INK)
 		menu.add_theme_color_override("font_hover_color",ACTION_INK)
-		menu.add_theme_stylebox_override("panel",style(ACTION_PAPER,Color("dcebf4"),14))
+		menu.add_theme_stylebox_override("panel",style(ACTION_PAPER,ACTION_PRESSED,14))
 		menu.add_theme_stylebox_override("hover",style(ACTION_HOVER,Color.TRANSPARENT,8))
 
 static func button(parent: Node, text: String, rect: Rect2, callback: Callable, primary: bool = false) -> Button:

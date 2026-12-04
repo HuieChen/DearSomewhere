@@ -144,7 +144,7 @@ func _ready()->void:
 		var focus_atlas:=AtlasTexture.new();focus_atlas.atlas=texture;focus_atlas.region=Rect2(638,285,388,262);focus_atlas.filter_clip=true
 		_focus_marks=TextureRect.new();_focus_marks.name="FocusMarks";_focus_marks.texture=focus_atlas;_focus_marks.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;_focus_marks.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		_place(_focus_marks,canvas,Rect2(645,345,310,209))
-	var heading:=_label(_t("相机","Camera"),ToolUI.TITLE,30)
+	var heading:=ToolUI.heading(canvas,_t("相机","Camera"))
 	heading.name="CameraHeading"
 	_format_button=_button(_t("横向照片  ⇄  R","Landscape  ⇄  R"),ToolUI.STATUS,20)
 	_format_button.name="PhotoFormat";_format_button.tooltip_text=_t("切换相纸 · R","Switch format · R");_format_button.pressed.connect(_toggle_format)

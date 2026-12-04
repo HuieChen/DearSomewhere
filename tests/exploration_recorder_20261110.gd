@@ -24,6 +24,7 @@ func run():
 	var baseline_buses:=AudioServer.bus_count
 	game._recorder();await create_timer(.5).timeout
 	var recorder=game.modal;var field=game._street_road.field_sound
+	check(not game.tutorial_card.visible,"Recorder hides the journey card over recording controls")
 	# This offscreen flow calls _focus_lost explicitly below. Desktop focus
 	# changes outside the fixture must not interrupt its timed recording/playback.
 	# Actual native focus delivery remains a separate window acceptance check.
@@ -114,6 +115,7 @@ func run():
 	recorder.library.get_parent().show();await process_frame;await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out+"recorder_library.png")
 	recorder.request_close();await process_frame;await process_frame
 	check(not game.sound.recorder_focus and not game.sound.recorder_playback,"Closing restores sound modes")
+	check(game.tutorial_card.visible,"Closing recorder restores the journey card")
 	await create_timer(.35).timeout
 	check(not game.sound.music.stream_paused and game.sound._music_gain>0.0,"Closing smoothly resumes the same guitar")
 	check(AudioServer.get_bus_effect_count(AudioServer.get_bus_index("SolmereAmbience"))==base_effects,"Recorder effects removed without affecting existing bus")

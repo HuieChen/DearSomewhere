@@ -14,17 +14,24 @@ const FRAME_PATHS := [
     "res://assets/authoring/loading_20261114/frame_05.png",
 ]
 const PAPER_TEXTURE_PATH := "res://assets/authoring/loading_20261114/paper_texture.png"
-const FONT := preload("res://assets/fonts/Caveat.ttf")
+const Paper := preload("res://scripts/ui/paper_ui.gd")
+const LOADING_LATIN := preload("res://assets/fonts/Caveat.ttf")
+const LOADING_CHINESE := preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
 static var frame_cache:Array[Texture2D] = []
 static func warm_cache()->void:
     if not frame_cache.is_empty():return
     for path in FRAME_PATHS:
-        var pixels:=Image.load_from_file(path)
-        if pixels!=null and not pixels.is_empty():
+        var pixels := Image.new()
+        if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
             pixels.convert(Image.FORMAT_RGBA8)
             pixels.generate_mipmaps()
             frame_cache.append(ImageTexture.create_from_image(pixels))
-var locale := "zh"
+
+var locale := "en":
+    set(value):
+        locale = value
+        _apply_caption_font()
+        _refresh_caption()
 
 var loading_enabled := true:
     set(value):
@@ -89,13 +96,13 @@ func _ready() -> void:
     _art.texture = _frames[0] if not _frames.is_empty() else null
     _caption = Label.new()
     _caption.name = "LoadingCaption"
-    _caption.text = "Loading 0%"
-    _caption.add_theme_font_override("font",FONT)
-    _caption.add_theme_color_override("font_color",Color("0059ae"))
+    _caption.add_theme_color_override("font_color",Paper.INK)
     _caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     _caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_caption)
+    _apply_caption_font()
+    _refresh_caption()
     _layout()
     _sync_visibility()
     queue_redraw()
@@ -126,9 +133,18 @@ func _layout() -> void:
     _caption.size = Vector2(400,56)*unit
     _caption.add_theme_font_size_override("font_size",roundi(36*unit))
 
+func _apply_caption_font() -> void:
+    if not is_instance_valid(_caption):
+        return
+    var font := FontVariation.new()
+    font.base_font = LOADING_CHINESE if locale == "zh" else LOADING_LATIN
+    font.fallbacks = [Paper.ACTION_FONT]
+    _caption.add_theme_font_override("font",font)
+
 func _refresh_caption() -> void:
     if is_instance_valid(_caption):
-        _caption.text = "Loading %d%%" % roundi(_display_progress*100.0)
+        var percent:=roundi(_display_progress*100.0)
+        _caption.text = ("加载中 %d%%" % percent) if locale=="zh" else ("Loading %d%%" % percent)
 
 func _sync_visibility() -> void:
     var shown := coverage > 0.002
@@ -167,6 +183,7 @@ func cover(show_loading: bool = true) -> void:
     _covered_at=Time.get_ticks_msec()
     _display_progress=0.0
     progress = 0.12
+    _refresh_caption()
     if is_instance_valid(sound):
         sound.play("flip")
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -179,7 +196,8 @@ func uncover(show_loading: bool = true) -> void:
     if show_loading:
         # Finish the visible progress continuously before revealing gameplay.
         # Do not jump from a low percentage to 100 on the first fade-out frame.
-        while _display_progress<0.999:
+        var started:=Time.get_ticks_msec()
+        while _display_progress<0.999 and Time.get_ticks_msec()-started<4000:
             await get_tree().process_frame
         _display_progress=1.0;_refresh_caption()
         var settle:=maxf(0.10,1.0-float(Time.get_ticks_msec()-_covered_at)/1000.0)

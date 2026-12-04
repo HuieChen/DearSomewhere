@@ -118,6 +118,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 	if key=="language":
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		_refresh_language_dialogue()
+		_refresh_tutorial_card()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":
 		if is_instance_valid(modal) and modal.get("interaction_sensitivity") != null:modal.interaction_sensitivity=float(_value)
@@ -344,6 +345,8 @@ func _say(message:String) -> void:
 	_refresh_tutorial_card()
 
 func _tutorial_step()->Dictionary:
+	if campaign.active():
+		return _campaign_tutorial_step()
 	var first:Dictionary=core.state.cases.case01
 	if not first.physical.inspected_front:
 		return {"step":"邮差手册 · 1 / 4","title":"先取出第一封信","body":"打开邮袋，拿出旧地址来信，再点信封查看正面。","hint":"点目标走近；阅读和查看不会消耗时间。"}
@@ -354,6 +357,22 @@ func _tutorial_step()->Dictionary:
 	if core.resolution_view("case01").is_empty():
 		return {"step":"邮差手册 · 3 / 4","title":"回邮局完成处理单","body":"回到邮局，把这封信放上工作桌，写下去向，再盖章登记。","hint":"处理单记录你的判断；实物去向和纸面记录要分开完成。"}
 	return {"step":"邮差手册 · 4 / 4","title":"继续下一封待办来信","body":"打开邮袋，选择下一封信；本子会保留已经核对过的记录。","hint":"按 B 打开邮袋，M 查看地图，J 查看本子。"}
+
+func _campaign_tutorial_step()->Dictionary:
+	var day := int(campaign.journey.state.day)
+	var header := _tr("第 %d 日 · 邮差手记", "Day %d · Field notes") % day
+	var current:Dictionary = campaign.journey.current_step()
+	if current.is_empty():
+		if campaign.journey.state.finished:
+			return {"step":header,"title":_tr("小镇手记","Town journal"),"body":_tr("按 J 翻看这趟邮路留下的记录。","Press J to look back through your rounds."),"hint":""}
+		return {"step":header,"title":_tr("回邮局","Back to the post office"),"body":_tr("去邮局右侧房间，从那里上二楼。","Head upstairs from the room on the right."),"hint":_tr("M · 地图","M · Map")}
+	var place := str(current.place)
+	var names:Array = PaperMap.DESTINATION_NAMES[place]
+	var at_destination:bool = campaign.at(place)
+	var body := _tr("翻开邮袋，展开手上这页。","Open your bag and turn to the current page.")
+	if not at_destination:
+		body = _tr("在地图上选这个地点，带上手里的信。","Find this stop on the map and take the letter with you.")
+	return {"step":header,"title":_tr(names[0],names[1]),"body":body,"hint":_tr("B · 邮袋","B · Bag") if at_destination else _tr("M · 地图","M · Map")}
 
 func _tutorial_card()->void:
 	if view not in ["world","post_office_room","counter"]:return
@@ -509,10 +528,8 @@ func _fresh() -> void:
 	await fade.cover(true)
 	if not is_inside_tree():return
 	campaign.begin_arrival()
-	# The supplied loading card only covers the scene change. Reveal the room
-	# as soon as it is ready instead of holding the player on a progress meter.
-	fade.set_progress(1.0)
-	await fade.uncover(false)
+	# Finish the visible loading progress and fade over the prepared room.
+	await fade.uncover(true)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
 	busy=false
 	_briefing_pending=false
@@ -734,7 +751,7 @@ func _recorder()->void:
 	recorder.sound=sound;modal=recorder
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint"]:
+	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","TutorialCard"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -771,7 +788,7 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","TutorialCard"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -1114,6 +1131,7 @@ func _close(user_feedback:bool=false) -> void:
 	if is_instance_valid(walker):
 		walker.manual_enabled=view=="world"
 		if view=="world":walker.show()
+	_refresh_tutorial_card()
 	_update_preference_save_notice()
 
 func _dismiss_modal(user_feedback:bool=false)->void:

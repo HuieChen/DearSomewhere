@@ -53,6 +53,9 @@ func run() -> void:
     check(is_equal_approx(overlay.progress, 0.65) and overlay._caption.text!="Loading 65%", "reported progress does not jump the visible caption")
     await create_timer(0.8).timeout
     check(overlay._caption.text=="Loading 65%", "caption catches up continuously to reported progress")
+    overlay.locale="zh"
+    check(overlay._caption.text=="加载中 65%", "loading caption follows the saved Chinese locale")
+    overlay.locale="en"
     check(overlay.find_child("SuppliedWaveLoadingBar",true,false)==null, "no wave distortion or progress strip remains")
     check(overlay._paper.texture != null, "approved paper background restored")
     if DisplayServer.get_name() != "headless":

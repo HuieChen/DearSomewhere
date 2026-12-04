@@ -62,14 +62,11 @@ func _ready()->void:
 	_page=Control.new();UI.place(_page,self,Rect2(0,0,1600,900));_page.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var surface:=Control.new();surface.name="RecordingWalkSurface";UI.place(surface,_page,Rect2(0,0,1600,900));surface.mouse_default_cursor_shape=Control.CURSOR_CROSS;surface.gui_input.connect(_aim_input)
 	# Match the camera's small actions and edge anchors; leave the panorama clear.
-	var instrument:=Control.new();instrument.name="RecorderDock";UI.place(instrument,_page,ToolUI.STATUS);instrument.mouse_filter=Control.MOUSE_FILTER_STOP
-	instrument.draw.connect(func():
-		var paper:=StyleBoxFlat.new();paper.bg_color=UI.ACTION_PAPER;paper.set_corner_radius_all(14)
-		instrument.draw_style_box(paper,Rect2(Vector2.ZERO,instrument.size)))
-	var style:=StyleBoxFlat.new();style.bg_color=UI.ACTION_PAPER;style.set_corner_radius_all(18)
-	ToolUI.label(_page,t("录音机","Recorder"),ToolUI.TITLE,30).name="RecorderHeading"
+	var style := UI.style(UI.ACTION_PAPER,Color("d8c8aa"),14)
+	ToolUI.heading(_page,t("录音机","Recorder")).name="RecorderHeading"
 	location_label=ToolUI.label(_page,location_caption,ToolUI.LOCATION,22)
 	location_label.name="RecordingLocation"
+	UI.painted_paper(_page,ToolUI.STATUS).name="RecorderDock"
 	clock_label=label("00:00",Rect2(770,69,72,30),20)
 	mode_label=label(t("监听","MONITOR"),Rect2(665,69,99,30),18)
 	status=ToolUI.label(_page,"",Rect2(1030,794,450,38),18);status.clip_text=true;status.tooltip_text=""

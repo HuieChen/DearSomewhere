@@ -2,7 +2,7 @@ extends RefCounted
 ## Shared camera/recorder scale and placement on the 1600x900 stage.
 const Paper=preload("res://scripts/ui/paper_ui.gd")
 const FONT=preload("res://assets/fonts/DearRounded.tres")
-const TITLE:=Rect2(80,60,300,42)
+const TITLE:=Rect2(80,60,154,42)
 const STATUS:=Rect2(640,65,320,38)
 const FIRST_ACTION:=Rect2(90,124,210,38)
 const SECOND_ACTION:=Rect2(316,124,190,38)
@@ -10,6 +10,13 @@ const CLOSE:=Rect2(1496,48,48,46)
 const TRIGGER:=Rect2(756,732,88,88)
 const TRIGGER_HINT:=Rect2(755,831,90,26)
 const LOCATION:=Rect2(270,800,430,38)
+
+static func heading(parent:Node,text:String)->Label:
+	Paper.painted_paper(parent,TITLE.grow_individual(10,7,10,10))
+	var title := label(parent,text,TITLE,29,HORIZONTAL_ALIGNMENT_CENTER)
+	title.add_theme_color_override("font_color",Paper.INK)
+	title.remove_theme_color_override("font_shadow_color")
+	return title
 
 static func button(parent:Node,text:String,rect:Rect2,font_size:int=20)->Button:
 	var value:=Button.new();value.text=text

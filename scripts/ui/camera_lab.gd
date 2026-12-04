@@ -2,6 +2,7 @@ extends RefCounted
 const LabShader=preload("res://scripts/ui/camera_lab.gdshader")
 const FontArt=preload("res://assets/fonts/DearRounded.tres")
 const ToolUI=preload("res://scripts/ui/field_tool_ui.gd")
+const Paper=preload("res://scripts/ui/paper_ui.gd")
 # Original artistic recipes, inspired by instant/negative film characteristics.
 # name zh/en, warmth, saturation, contrast, fade, grain, vignette
 const RECIPES=[
@@ -41,7 +42,7 @@ func t(zh:String,en:String)->String:return en if owner.locale=="en" else zh
 func build(canvas:Control):
  toggle=owner._button(t("胶片与调色","Film & light"),ToolUI.FIRST_ACTION,20);toggle.name="CameraLabToggle"
  panel=PanelContainer.new();panel.name="CameraLabPanel";panel.position=Vector2(64,188);panel.size=Vector2(390,0);panel.mouse_filter=Control.MOUSE_FILTER_STOP
- var style=StyleBoxFlat.new();style.bg_color=Color("fff9ee");style.set_corner_radius_all(18);style.content_margin_left=20;style.content_margin_right=20;style.content_margin_top=16;style.content_margin_bottom=16
+ var style=Paper.style(Paper.ACTION_PAPER,Color("d8c8aa"),14);style.content_margin_left=20;style.content_margin_right=20;style.content_margin_top=16;style.content_margin_bottom=16
  panel.add_theme_stylebox_override("panel",style);canvas.add_child(panel)
  var scroll=ScrollContainer.new();scroll.custom_minimum_size=Vector2(350,500);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;panel.add_child(scroll)
  var stack=VBoxContainer.new();stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stack.add_theme_constant_override("separation",10);scroll.add_child(stack)
@@ -130,6 +131,6 @@ func skin_button(button:Button):
 func skin_slider(slider:HSlider):
  var rail=StyleBoxFlat.new();rail.bg_color=Color("dac9a9");rail.set_corner_radius_all(4);rail.content_margin_top=3;rail.content_margin_bottom=3
  slider.add_theme_stylebox_override("slider",rail)
- var fill=rail.duplicate();fill.bg_color=Color("0059ae")
+ var fill=rail.duplicate();fill.bg_color=Paper.TEAL
  slider.add_theme_stylebox_override("grabber_area",fill);slider.add_theme_stylebox_override("grabber_area_highlight",fill)
 

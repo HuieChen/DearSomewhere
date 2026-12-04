@@ -32,6 +32,7 @@ func run()->void:
 	var player:Vector2=game.walker.foot
 	game._camera();await create_timer(.3).timeout
 	var camera:Control=game.modal
+	check(not game.tutorial_card.visible,"Camera hides the journey card over composition controls")
 	await frame("camera_before")
 	await move(Vector2(600,400),Vector2.ZERO);await mouse(Vector2(600,400),true)
 	await move(Vector2(760,400),Vector2(160,0));await mouse(Vector2(760,400),false)
@@ -75,6 +76,7 @@ func run()->void:
 	check((world.position+world.size*world.scale).is_equal_approx(Vector2(1600,900)),"bottom-right bound prevents empty scene")
 	camera.reset_provider.call();check(world.position==original and world.scale==Vector2.ONE,"reset restores opening composition")
 	camera.zoom_provider.call(.3);camera.request_close();await process_frame
+	check(game.tutorial_card.visible,"Closing camera restores the journey card")
 	check(world.position.is_equal_approx(original) and world.scale==Vector2.ONE,"close restores walking camera")
 	check(not game._street_road.photo_composition_active and game.walker.manual_enabled,"walking restored after camera closes")
 	game._post_office_room();await create_timer(.25).timeout;game._camera();await process_frame

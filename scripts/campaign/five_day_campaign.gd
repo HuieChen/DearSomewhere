@@ -325,19 +325,25 @@ func satchel()->void:
     var root:Control=host._overlay();root.name="CampaignSatchel"
     var paper:=UI.panel(root,Rect2(350,185,900,530),Color("faf3e5"))
     paper.add_theme_stylebox_override("panel",preload("res://scripts/ui/paper_presentation.gd").backing(Color("faf3e5")))
-    UI.label(paper,"第 %d 日 · 邮袋"%int(journey.state.day),Rect2(45,30,700,54),30)
+    var header:String = host._tr("第 %d 日 · 邮袋","Day %d · Mailbag") % int(journey.state.day)
+    UI.label(paper,header,Rect2(45,30,700,54),30)
     UI.button(paper,"×",Rect2(800,20,60,58),host._dismiss_modal.bind(true))
-    var copy:="桌面已经空出一块。楼上那扇门还没有关上。" if not journey.state.finished else "这段记录已经写进本子。小镇还在原来的地方。"
+    var copy:String = host._tr("桌面已经空出一块。楼上那扇门还没有关上。","There’s room on the desk again. The upstairs door is still open.")
+    if journey.state.finished:
+        copy = host._tr("这段记录已经写进本子。小镇还在原来的地方。","It’s all in the journal now. The town is right where you left it.")
     if not current.is_empty():
         var item:Dictionary=journey.event(journey.current_id())
         copy=_lead_for(item,current)
     UI.body(paper,copy,Rect2(45,115,800,240),27)
     if not current.is_empty():
-        var action:=UI.button(paper,"展开这页" if at(current.place) else "摊开地图",Rect2(45,389,350,62),open_current if at(current.place) else host._map)
+        var here := at(current.place)
+        var caption:String = host._tr("展开这页","Open this page") if here else host._tr("摊开地图","Unfold the map")
+        var action:=UI.button(paper,caption,Rect2(45,389,350,62),open_current if here else host._map)
         action.name="CampaignNext"
-    elif not journey.state.finished and host.view=="post_office_room":UI.button(paper,"上二楼",Rect2(45,389,350,62),open_attic).name="CampaignNext"
-    UI.button(paper,"照片",Rect2(455,389,170,62),func():host._bag_photos_visible=true;host._bag())
-    UI.button(paper,"录音",Rect2(660,389,180,62),host._bag_recordings)
+    elif not journey.state.finished and host.view=="post_office_room":
+        UI.button(paper,host._tr("上二楼","Go upstairs"),Rect2(45,389,350,62),open_attic).name="CampaignNext"
+    UI.button(paper,host._tr("照片","Photos"),Rect2(455,389,170,62),func():host._bag_photos_visible=true;host._bag())
+    UI.button(paper,host._tr("录音","Recordings"),Rect2(660,389,180,62),host._bag_recordings)
 
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
