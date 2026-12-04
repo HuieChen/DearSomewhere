@@ -35,14 +35,13 @@ func run()->void:
 		var dialog:=Dialogue.new();dialog.size=Vector2(1600,900);dialog.authored_text_enabled=true;root.add_child(dialog)
 		dialog.configure(speaker,"……",[],"courier_source.jpg","")
 		await create_timer(.35).timeout
-		var original := Cast.texture(Cast.portrait_key(speaker)) as AtlasTexture
-		var cropped := dialog._right_portrait.texture as AtlasTexture
-		check(cropped.atlas==original.atlas and cropped.region.position==original.region.position and cropped.region.size.y<original.region.size.y,"real dialogue crops the original to its hips: "+speaker)
-		check(dialog._right_portrait.get_rect().end.y>dialog._leaf.position.y,"portrait meets the dialogue paper: "+speaker)
+		var original := Cast.texture(Cast.portrait_key(speaker))
+		check(dialog._right_portrait.texture==original,"dialogue uses the complete supplied portrait: "+speaker)
+		check(dialog._right_portrait.get_rect().end.y>dialog._leaf.position.y,"portrait extends behind the paper: "+speaker)
 		check(dialog._right_portrait.material==null,"original colors retained "+speaker)
 		await shot(Cast.PORTRAITS[speaker])
 		dialog.set_line("Anne","……");await create_timer(.2).timeout
-		check(dialog._right_portrait.texture==cropped,"listener retains their crop for player reply "+speaker)
+		check(dialog._right_portrait.texture==original,"listener retains the original portrait for player reply "+speaker)
 		dialog.queue_free();await process_frame
 	var bindings:Dictionary=CampaignArt.get_binding("portraits",{})
 	for speaker:String in ["咸鱼","cici","冥冥","Arthur","Rae","Maya","Theo","Xanni"]:
@@ -53,9 +52,9 @@ func run()->void:
 		await create_timer(.32).timeout
 		var anne:TextureRect=dialog._left_portrait
 		var villager:TextureRect=dialog._right_portrait
-		check(is_instance_valid(villager) and villager.has_meta("hip_fraction"),"authored portrait uses the hip-height framing: "+speaker)
+		check(is_instance_valid(villager) and villager.position.x>dialog._leaf.get_rect().get_center().x,"authored portrait stands at the right: "+speaker)
 		if is_instance_valid(villager):
-			check(is_equal_approx(anne.get_rect().end.y,villager.get_rect().end.y),"both portrait crops meet the same paper edge: "+speaker)
+			check(anne.get_index()<dialog._leaf.get_index() and villager.get_index()<dialog._leaf.get_index(),"both portraits are drawn behind the paper: "+speaker)
 		await shot("dialogue_"+speaker)
 		dialog.queue_free();await process_frame
 	for id:String in WorldCast.RESIDENTS:
@@ -93,6 +92,19 @@ func run()->void:
 	check(is_instance_valid(host._street_road.world.find_child("BEETMAN",true,false)),"BEETMAN is at the canned-food stall")
 	check(is_instance_valid(host._street_road.world.find_child("Siri",true,false)),"raccoon is at the canned-food stall")
 	await shot("canned_food_stall_cast")
+	host.campaign.journey.state.clear()
+	host.core.state.location="community_center"
+	host._world("grocery")
+	host._resident_conversation("grocer",0)
+	await create_timer(.5).timeout
+	var grocery_dialogue=host.modal
+	check(grocery_dialogue is Dialogue,"grocery encounter uses the ordinary dialogue renderer")
+	if grocery_dialogue is Dialogue:
+		var leaf:AtlasTexture=grocery_dialogue._leaf.texture
+		check(leaf.region==Rect2(90,192,2624,745),"grocery uses the original stacked leaf crop")
+		check(grocery_dialogue._left_portrait.get_rect()==Rect2(60,278,420,1040),"Anne's exact original dialogue slot")
+		check(grocery_dialogue._right_portrait.get_rect()==Rect2(1005,270,560,1040),"the grocer's exact original dialogue slot")
+		await shot("original_grocery_dialogue")
 	host._post_office_room(0);await create_timer(.35).timeout
 	check(not is_instance_valid(host.stage.find_child("MossnerPostalActor",true,false)),"Mossner is not placed on the post-office desk")
 	await shot("post_office_mossner")
