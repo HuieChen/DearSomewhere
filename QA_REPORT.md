@@ -1,3 +1,7 @@
+## 2026-12-04 — Postal dialogue characters restored
+
+The clean room artwork no longer suppresses the conversational cast. Anne and the supplied Mossner portrait appear in the standard slots behind the original dialogue paper. The corrected GPU arrival run passed 22 checks with bilingual and 1280/1920/2560 captures; the supplied-cast run passed 97 checks. A native Windows review confirmed Start, skip, both characters, Anne's reply and the visible close cross. Four resources are still reported at fixture teardown, with no script errors. [Correction and evidence](docs/testing/POSTAL_DIALOGUE_CAST_20261204.md).
+
 ## 2026-12-04 — Postal observation on the authored wooden counter
 
 Windows player `32ac11e` was built with the official Godot 4.7.2 release template. Its inventory contains 1,628 entries, including 316 verified raw resources. In the default player at 1280×720, a day-one Continue save opened the morning pile. An OS mouse click picked up Xiaoliu’s original red mailer. Another pair of clicks placed the loupe directly over the contact lettering printed on the article. The on-disk save first recorded that observation and then advanced only Xiaoliu’s event after putting the letter away. The copy of the save used for this check was isolated. [Morning pile](docs/testing/postal-inspection-20261204/morning-pile.jpg) · [Xiaoliu’s exterior](docs/testing/postal-inspection-20261204/private-envelope.jpg) · [Package identity](docs/testing/postal-inspection-20261204/package.json)
