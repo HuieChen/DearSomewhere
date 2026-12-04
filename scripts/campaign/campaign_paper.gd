@@ -3,6 +3,7 @@ extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
+const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 var controller:Node
 var sound:Node
 var step:Dictionary
@@ -10,6 +11,7 @@ var answer:Dictionary={}
 var expected_token:String
 var event_id:String
 var surface:Control
+var title_label:Label
 var area:Control
 var notice:Label
 var finish_button:Button
@@ -38,14 +40,15 @@ func configure(owner_node:Node,data:Dictionary)->void:
     UI.place(shade,self,Rect2(0,0,1600,900))
     surface=UI.panel(self,Rect2(230,90,1140,720),Color("faf3e5"))
     surface.add_theme_stylebox_override("panel",Presentation.backing(Color("faf3e5")))
-    UI.label(surface,_localized(step,"title"),Rect2(52,27,920,54),30,Color("435b57"))
+    title_label=UI.label(surface,_localized(step,"title"),Rect2(52,27,920,54),30,Color("435b57"))
     var close:=UI.button(surface,"×",Rect2(1040,22,64,58),request_close);close.name="CampaignClose"
     area=Control.new();UI.place(area,surface,Rect2(52,106,1036,490))
     notice=UI.label(surface,"",Rect2(52,594,1000,44),20,Color("a34c48"));notice.name="CampaignNotice"
     finish_button=UI.button(surface,_localized(step,"finish","收好"),Rect2(800,648,280,48),_submit)
     finish_button.name="CampaignFinish"
     _build()
-    Presentation.enter(surface)
+    if expected_token!="grandmother:3":
+        Presentation.enter(surface)
 
 func _localized(data:Dictionary,key:String,fallback:String="")->String:
     if controller.host.preferences.values.language=="en":
@@ -78,9 +81,17 @@ func _pages()->void:
     if page not in seen:seen.append(page)
     answer.seen=seen;answer.page=page
     var text_rect:=Rect2(36,22,964,360)
+    if expected_token=="grandmother:3":
+        var paper:=FirstSheet.new()
+        UI.place(paper,area,Rect2(Vector2.ZERO,area.size))
+        paper.configure(FirstSheet.Phase.READING)
+        text_rect=FirstSheet.OPEN.grow(-28)
     if expected_token=="grandmother:1" and page==1:
         var back:=UI.texture(area,"",Rect2(0,0,480,359))
-        back.texture=Art.texture("envelope")
+        var image:=AtlasTexture.new()
+        image.atlas=Art.texture("grandmother_closed")
+        image.region=FirstSheet.Seal.CLOSED_IMAGE
+        back.texture=image
         text_rect=Rect2(495,105,493,240)
     if step.get("gives",{}).has("mayor_identity") and page==0:
         var portrait:=TextureRect.new();portrait.name="MayorPhotograph"
@@ -89,10 +100,14 @@ func _pages()->void:
         portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
         UI.place(portrait,area,Rect2(45,0,330,395))
         text_rect=Rect2(420,95,570,260)
-    UI.body(area,str(pages[page]),text_rect,28).name="CampaignDocument"
-    var prev:=UI.button(area,"←",Rect2(294,411,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
-    UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,410,140,48),22)
-    var next:=UI.button(area,"→",Rect2(640,411,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
+    document.name="CampaignDocument"
+    if expected_token=="grandmother:3":
+        document.add_theme_constant_override("line_separation",5)
+    var nav_y:=488 if expected_token=="grandmother:3" else 411
+    var prev:=UI.button(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
+    UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
+    var next:=UI.button(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
 func _page(direction:int)->void:
@@ -109,16 +124,15 @@ func _choices()->void:
         button.name="Choice_"+str(option.id)
 
 func _first_envelope()->void:
+    var handling:String=answer.get("handling","sealed")
+    if handling in ["inside","folded"]:
+        _handle_first_sheet(handling)
+        return
     var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
     seal.name="FirstLetterSeal"
-    UI.place(seal,area,Rect2(288,80,460,321))
+    UI.place(seal,area,FirstSheet.ENVELOPE)
     seal.paper_lifted.connect(func():sound.play("flip"))
-    seal.opened.connect(func():
-        answer.choice="anne"
-        _submit()
-        if not locked:
-            seal.opening=false
-            seal.lift=0.0)
+    seal.opened.connect(_save_handling.bind("inside"))
     # The same release is available by mouse click or keyboard, without dragging.
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
@@ -129,6 +143,34 @@ func _first_envelope()->void:
                 answer.choice=option.id
                 _submit())
         button.name="Choice_"+str(option.id)
+
+func _save_handling(next:String)->void:
+    var previous:String=answer.get("handling","sealed")
+    answer.handling=next
+    if not _persist():
+        answer.handling=previous
+    else:
+        notice.text=""
+    _build()
+
+func _handle_first_sheet(handling:String)->void:
+    title_label.text=controller.host._tr("第一封信","The first letter")
+    var sheet:=FirstSheet.new()
+    sheet.name="FirstLetterSheet"
+    UI.place(sheet,area,Rect2(Vector2.ZERO,area.size))
+    var inside:=handling=="inside"
+    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED)
+    sheet.cue.connect(sound.play)
+    if inside:
+        sheet.finished.connect(_save_handling.bind("folded"))
+    else:
+        sheet.finished.connect(func():
+            answer.choice="anne"
+            _submit()
+            if not locked:_build())
+    var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
+    var action:=UI.button(area,caption,Rect2(370,425,296,50),sheet.advance)
+    action.name="DrawLetter" if inside else "UnfoldLetter"
 
 func _sequence()->void:
     var actions:Array=answer.get("actions",[])

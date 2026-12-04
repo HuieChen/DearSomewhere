@@ -1,16 +1,18 @@
 extends Control
-## The flap and seal share the original envelope pixels and the fold at its top edge.
+## The original button-and-string envelope, registered around its stitched pocket.
 signal opened
 signal paper_lifted
 
 const Art = preload("res://scripts/campaign/campaign_art.gd")
-# Tight bounds of the envelope on the authored 1492 × 1054 transparent canvas.
-const SOURCE = Rect2(151, 116, 1185, 831)
-const SEAL = Vector2(.509, .45)
-const FLAP = [Vector2(.001,.002), Vector2(.996,.014), Vector2(.611,.472),
-    Vector2(.597,.547), Vector2(.563,.599), Vector2(.526,.618),
-    Vector2(.481,.618), Vector2(.442,.586), Vector2(.414,.537), Vector2(.408,.466)]
-var art: Texture2D = Art.texture("envelope")
+# Keep the flap hinge and stitched pocket registered in both 1500 px source canvases.
+const BODY := Rect2(210, 551, 1080, 700)
+const CLOSED_IMAGE := Rect2(165, 490, 1170, 850)
+const OPEN_IMAGE := Rect2(190, 267, 1115, 1040)
+const MOUTH_Y := 730.0
+const BUTTON := Vector2(769, 750)
+const STRING_END := Vector2(1044, 820)
+var art: Texture2D = Art.texture("grandmother_closed")
+var open_art: Texture2D = Art.texture("grandmother_opened")
 var lift := 0.0:
     set(value):
         lift = value
@@ -25,7 +27,10 @@ func _ready() -> void:
     mouse_default_cursor_shape = CURSOR_POINTING_HAND
 
 func _has_point(point: Vector2) -> bool:
-    return ((point / size - SEAL) / Vector2(.13,.19)).length_squared() <= 1.0
+    var pixel := BODY.position + point / size * BODY.size
+    var tail := Geometry2D.get_closest_point_to_segment(pixel, BUTTON, STRING_END)
+    var loop := Geometry2D.get_closest_point_to_segment(pixel, BUTTON, Vector2(770, 990))
+    return pixel.distance_to(tail) <= 34.0 or pixel.distance_to(loop) <= 74.0
 
 func _gui_input(event: InputEvent) -> void:
     if opening:
@@ -80,31 +85,16 @@ func open_seal() -> void:
     motion.tween_callback(opened.emit)
 
 func _draw() -> void:
-    if art == null:
-        return
-    draw_texture_rect_region(art, Rect2(Vector2.ZERO, size), SOURCE)
-    if lift <= .001:
-        return
-    var base := PackedVector2Array()
-    var folded := PackedVector2Array()
-    var uv := PackedVector2Array()
-    var kraft_uv := PackedVector2Array()
-    var hinge := cos(lift * PI * .72)
-    for point: Vector2 in FLAP:
-        base.append(point * size)
-        var crease := lerpf(.002, .014, point.x)
-        folded.append(Vector2(point.x, crease + (point.y - crease) * hinge) * size)
-        uv.append((SOURCE.position + point * SOURCE.size) / art.get_size())
-        # Sample an unmarked part of the same envelope below the moving wax.
-        var kraft := Vector2(.65,.36) + point * Vector2(.24,.33)
-        kraft_uv.append((SOURCE.position + kraft * SOURCE.size) / art.get_size())
-    draw_polygon(base, PackedColorArray([Color.WHITE]), kraft_uv, art)
-    draw_colored_polygon(PackedVector2Array([base[0], base[1], Vector2(.511,.52)*size]), Color("7e5a3e"))
-    # The folded cream sheet is visible only inside the mouth of the envelope.
-    draw_colored_polygon(PackedVector2Array([Vector2(.08,.066)*size, Vector2(.915,.08)*size,
-        Vector2(.515,.50)*size]), Color("f6e8cb"))
-    if absf(hinge) > .008:
-        if hinge > 0:
-            draw_polygon(folded, PackedColorArray([Color.WHITE]), uv, art)
-        else:
-            draw_polygon(folded, PackedColorArray([Color(.89,.86,.82)]), kraft_uv, art)
+    var ratio := size / BODY.size
+    if lift > 0.0 and open_art:
+        var lip := (MOUTH_Y - BODY.position.y) * ratio.y
+        var top := Rect2(OPEN_IMAGE.position, Vector2(OPEN_IMAGE.size.x, MOUTH_Y - OPEN_IMAGE.position.y))
+        var bottom := Rect2(top.position.x, MOUTH_Y, top.size.x, OPEN_IMAGE.end.y - MOUTH_Y)
+        var left := (top.position.x - BODY.position.x) * ratio.x
+        var height := top.size.y * ratio.y * smoothstep(0.0, 1.0, lift)
+        draw_texture_rect_region(open_art, Rect2(left, lip, bottom.size.x * ratio.x, bottom.size.y * ratio.y), bottom)
+        if height > 0.1:
+            draw_texture_rect_region(open_art, Rect2(left, lip - height, top.size.x * ratio.x, height), top)
+    if lift < 1.0 and art:
+        var destination := Rect2((CLOSED_IMAGE.position - BODY.position) * ratio, CLOSED_IMAGE.size * ratio)
+        draw_texture_rect_region(art, destination, CLOSED_IMAGE, Color(1, 1, 1, 1.0 - smoothstep(0.05, 0.82, lift)))

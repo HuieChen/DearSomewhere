@@ -29,7 +29,21 @@ add(1,'grandmother','外婆留给 Anne 的信',[
     talk('post_office','Mossner','柜台右边是工作桌。今天先从写给你的这封信开始。','遇到地址不清的信，先看信封，再去问人。拿不准就带回来，不必急着作决定。'),
     inspect('post_office','信封正反面','收件人：Anne。收件地址：Solmere 邮局。','背面写着外婆的名字。封口完整；这是留给 Anne 本人的信。'),
     sort('post_office','这封信交给谁？',[('anne','Anne，本人拆阅'),('return','按旧信退回')],'anne'),
-    read('post_office','第一封信','Anne：\n\n你到了。桌上的东西也许和你记忆里不太一样。找不到的时候就问 Mossner。','本子留在抽屉里。里面有镇上的地址，也有我随手记下的小事。先从今天开始吧。\n\n外婆',gives={'notebook':'外婆的本子：周四留了一行约定，没有写名字。'})
+    read('post_office','第一封信',
+        '亲爱的 Anne：\n\n不知道你收到这封信的时候，那里是什么天气。Solmere 最近一直是晴天，下午的海风很舒服。街角的餐车每天都停在老地方，老板还是那么爱聊天。有时候我只是想买个三明治，她却总能一边给我装袋，一边聊起最近镇上发生的趣事。',
+        '我在这里认识了不少新朋友。他们大多比我年轻得多，有些甚至能当我的孙辈了。不过这倒不是什么坏事。他们总有各种新鲜的想法，也会拉着我去尝试一些以前没做过的事情。我发现，和不同年龄的人待在一起，还挺有意思的。最近的日子过得很充实，也很开心。',
+        '前几天我去了车站，发现那棵柠檬树又结了不少果子。我摘了一些，准备做点柠檬酱。要是你来的时候还有剩，我一定给你留一罐。',
+        '说起来，你最近怎么样？我猜你可能又有不少事情要忙。Anne，别总是把自己逼得太紧。有些事情不必急着想明白，也不用因为身边的人都在往前走，就觉得自己也必须马上找到方向。',
+        '生活又不是一场比赛，偶尔停下来也没什么不好。多睡一会儿，出去散散步，或者花一个下午去做一件没有什么目的但你真正喜欢的事情。我希望你能有这样的时间。',
+        '如果有一天你想换个地方待一阵子，不妨来 Solmere 走走。这里的海边到了傍晚很好看，太阳落下去的时候，整片海都会变成金色。\n\n我还有很多故事想讲给你听。\n\n等你来。\n\n爱你的，\n外婆',
+        pages_en=[
+            'Dear Anne,\n\nI wonder what the weather’s like where you are as you read this. It’s been sunny in Solmere, with a lovely sea breeze in the afternoons. The food truck still parks on the same corner every day. The owner’s as chatty as ever. Sometimes I just go for a sandwich, and while she’s bagging it up, she tells me all the funny things that have happened around town.',
+            'I’ve made quite a few friends here. Most are much younger than I am. A few are young enough to be my grandchildren. I rather like it. They’re always coming up with ideas and taking me along to try things I’ve never done before. I’ve found I enjoy having people of all ages around me. My days have been full lately, and I’m happy.',
+            'I went by the station the other day. That lemon tree was heavy with fruit again, so I picked some to make marmalade. If there’s any left when you come, I’ll be sure to save you a jar.',
+            'How have you been, dear? I expect you’ve got plenty to keep you busy again. Anne, go easy on yourself. Some things take time to figure out. And just because the people around you seem to be getting on with things, you needn’t feel you have to find your way all at once.',
+            'Life isn’t a race. It’s all right to stop for a bit. Sleep in, go for a walk, or spend an afternoon doing something for the simple reason that you love it. I hope you get some time like that.',
+            'If you ever feel like a change of scene, come and stay in Solmere for a while. The shore is lovely in the evening. When the sun goes down, the whole sea turns gold.\n\nI have so many more stories to tell you.\n\nI’ll be waiting for you.\n\nWith love,\nGrandma',
+        ], gives={'notebook':'外婆的本子：周四留了一行约定，没有写名字。'})
 ], '外婆把本子留给我。第一封信写的是我的名字。')
 add(1,'mayor','镇长的签收',[
     inspect('post_office','正式公函','收件人：南星镇长。送达地点：社区中心。需收取正式回执。'),

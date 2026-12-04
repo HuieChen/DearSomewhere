@@ -129,6 +129,12 @@ func run()->void:
                 if token.begins_with("cat_letter:"):chosen="open"
                 if token=="old_quarrel:2":chosen="edit"
                 await click("Choice_"+chosen)
+                if token=="grandmother:2":
+                    await settle(.45)
+                    await click("DrawLetter")
+                    await settle(.5)
+                    await click("UnfoldLetter")
+                    await settle(.4)
             "sequence":
                 for action in current.actions:await click("SequenceAction")
                 await click("CampaignFinish")
