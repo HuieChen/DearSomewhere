@@ -42,6 +42,45 @@ func prepare(event:Dictionary,index:int)->void:
     journey.state.events[event.id]={"step":index,"done":false,"work":{},"choices":{}}
     journey.state.flags={}
 
+func check_complete_story(language:String)->void:
+    var solver=load("res://tests/five_day_state_smoke.gd")
+    var journey=host.campaign.journey
+    journey.path="user://qa/bilingual/story-"+language+".json"
+    host.preferences.set_value("language",language)
+    check(journey.new_journey(),"fresh "+language+" story")
+    var count:=0
+    while not journey.state.finished and count<160:
+        count+=1
+        if journey.day_complete():
+            var day:int=journey.state.day
+            for index:int in journey.catalog.nights[day-1].objects.size():
+                check(journey.inspect_attic(index),"read attic objects before day "+str(day+1))
+            check(journey.sleep(),"finish day "+str(day)+" in "+language)
+            continue
+        var step:Dictionary=journey.current_step()
+        if step.is_empty():break
+        var token:String=journey.token()
+        var answer:Dictionary=solver.solve(step,1)
+        if step.kind=="write":
+            answer.text=host._tr("我想再走一段。","I think I'll walk a little farther.")
+        if step.get("handoff_item","")=="bone":
+            check(journey.give_bone(token,step.place),"give Nanxing a bone in "+language)
+        if step.kind=="talk":
+            host.campaign._talk(step)
+            var modal=host.modal
+            var spoken:RichTextLabel=modal.get_node("SpokenLine")
+            check(not spoken.get_parsed_text().strip_edges().is_empty(),token+" rendered in "+language)
+            if language=="en":scan_english(modal,token)
+            await process_frame
+            await process_frame
+            await process_frame
+            host._close()
+        var error:String=journey.submit(token,answer,step.place)
+        check(error.is_empty(),language+" "+token+": "+error)
+        if not error.is_empty():break
+    check(journey.state.finished and int(journey.state.day)==5,language+" story reaches the ending")
+    print("BILINGUAL_STORY ",language," steps=",count," finished=",journey.state.finished)
+
 func run()->void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -92,6 +131,9 @@ func run()->void:
                 await process_frame
             elif step.kind!="purchase" and step.get("handoff_item","")!="bone":
                 host.preferences.set_value("language","zh")
+                if id=="war_letter:1" and not captures.is_empty():
+                    host.core.state.location="post_office"
+                    host._post_office_room()
                 var paper:=Paper.new()
                 host.modal=paper
                 host.add_child(paper)
@@ -104,6 +146,7 @@ func run()->void:
                         paper._page(1)
                         scan_english(paper,id)
                     if id=="war_letter:1" and not captures.is_empty():
+                        await create_timer(.45).timeout
                         await RenderingServer.frame_post_draw
                         root.get_texture().get_image().save_png(captures.path_join("eileen-en.png"))
                     host.preferences.set_value("language","zh")
@@ -143,6 +186,9 @@ func run()->void:
         await process_frame
         await process_frame
         host._close()
+    if "--qa-through-story" in OS.get_cmdline_user_args():
+        await check_complete_story("zh")
+        await check_complete_story("en")
     host.sound.shutdown()
     host.queue_free()
     await process_frame
