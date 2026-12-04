@@ -1,0 +1,34 @@
+{
+  "runtime_source_commit": "b54868613ed6c37d045832810bdd9b97ab24911c",
+  "pck_sha256": "509152d0d67bee17bb8a87e6bca59afcd4781a6bf6fae5c033b58256e7f69002",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "frozen_package": "C:/Users/22416/Documents/Codex/Deliveries/DearSomewhere-b548686",
+  "receipt_input_checks": 110,
+  "assertion_failures": [],
+  "script_errors": [],
+  "error_lines": [],
+  "native_source_commit": "be8ddd185b27947c280defbd9342b16eb707ba4f",
+  "native_enter_to_escape_ms": 74,
+  "native_escape_to_stamp_ms": 3,
+  "native_stamp_count": 1,
+  "native_signed_step": 5,
+  "native_filing_done": false,
+  "verified_locations": [
+    {
+      "path": "C:\\Users\\22416\\Documents\\Codex\\2026-11-05\\new-chat\\outputs\\DearSomewhere-Latest",
+      "pck_sha256": "509152d0d67bee17bb8a87e6bca59afcd4781a6bf6fae5c033b58256e7f69002",
+      "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562"
+    },
+    {
+      "path": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest",
+      "pck_sha256": "509152d0d67bee17bb8a87e6bca59afcd4781a6bf6fae5c033b58256e7f69002",
+      "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562"
+    },
+    {
+      "path": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest-20261119",
+      "pck_sha256": "509152d0d67bee17bb8a87e6bca59afcd4781a6bf6fae5c033b58256e7f69002",
+      "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562"
+    }
+  ],
+  "scope": "Focused receipt regression and native interaction; no new full manual five-day or subjective audio listening claim."
+}

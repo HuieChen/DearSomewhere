@@ -31,3 +31,11 @@ The sound check concerns trigger consistency: an already saved acknowledgement g
 ## Boundaries
 
 Role passes are sequential work by the same agent, not independent reviews or new agents. Relevant current responsibilities were read; imported approval/model/delegation text remains inactive under project instructions. Studio impact reported no affected CORE story and no state change. CORE-BOOK is not completed by this repair. Full manual five-day play, novice clarity and subjective listening remain separate.
+
+## Final scoped delivery
+
+The coordinator froze this repair's final integrated package at runtime `b54868613ed6c37d045832810bdd9b97ab24911c`, including the subsequent morning-animation unlock and journal language corrections. The package is `C:/Users/22416/Documents/Codex/Deliveries/DearSomewhere-b548686/`. Its PCK SHA-256 is `509152d0d67bee17bb8a87e6bca59afcd4781a6bf6fae5c033b58256e7f69002`.
+
+The actual final PCK was independently tested again: **110 checks / 0 failures**, with no SCRIPT ERROR, ERROR or crash lines. Thus the earlier seven-resource fixture diagnostic was not reproduced in this final run; it remains in the earlier evidence rather than being erased. The native-observed receipt, campaign controller and paper component source is unchanged between `be8ddd1` and this final bundle.
+
+All three existing Latest PCKs and EXEs were independently rehashed and match the frozen package. Exact paths and hashes are in [the final release receipt](delivery-close-20261205/final-release.json). The separately announced subsequent manuscript/character ownership work is another release; this receipt repair is closed against the identified package, without waiting for or claiming acceptance of that later work.
