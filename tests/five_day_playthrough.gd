@@ -80,7 +80,15 @@ func run()->void:
     host.preferences.path="user://qa/five-day-input/"+stamp+"/preferences.json"
     host.preferences.values.text_speed="instant"
     await settle(.3)
-    await click("NewShift");await wait_ready()
+    await click("NewShift")
+    var arrival_deadline := Time.get_ticks_msec() + 35000
+    while not is_instance_valid(node("ReadDialogue")) and Time.get_ticks_msec() < arrival_deadline:
+        var film := node("OpeningCinematic")
+        if is_instance_valid(film):
+            await key(KEY_ESCAPE)
+        else:
+            await process_frame
+    await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
     if not errors.is_empty():

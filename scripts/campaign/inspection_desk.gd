@@ -88,7 +88,7 @@ func _add_tool() -> void:
     dock.texture_filter = TEXTURE_FILTER_LINEAR
     dock.focus_mode = FOCUS_ALL
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    dock.tooltip_text = "Magnifier" if english else "放大镜"
+    dock.accessibility_name = "Magnifier" if english else "放大镜"
     UI.place(dock, self, TRAY)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(queue_redraw)
@@ -197,7 +197,7 @@ func _draw() -> void:
         return
     draw_line(Vector2(780, 7), Vector2(780, 385), Color("cabfa8"), 1.5, true)
     draw_line(Vector2(809, 209), Vector2(1003, 209), Color("c9bba1"), 1.5, true)
-    if is_instance_valid(dock) and dock.has_focus():
+    if is_instance_valid(dock) and dock.has_focus() and not lens.visible:
         draw_rect(TRAY.grow(-3), Color("806b48"), false, 2)
 
 func _dock_input(event: InputEvent) -> void:
@@ -212,7 +212,8 @@ func _dock_input(event: InputEvent) -> void:
 func _carry(point: Vector2) -> void:
     carrying = true
     lens.show()
-    dock.modulate.a = 0.32
+    dock.modulate.a = 0.16
+    queue_redraw()
     _move_lens(point)
     set_process_input(true)
     tool_lifted.emit()
@@ -252,6 +253,7 @@ func _return_lens() -> void:
     pointer_down = false
     lens.hide()
     dock.modulate.a = 1
+    queue_redraw()
     set_process_input(false)
 
 func _notification(what: int) -> void:
