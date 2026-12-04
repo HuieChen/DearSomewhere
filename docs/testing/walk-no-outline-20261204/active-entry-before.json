@@ -1,0 +1,31 @@
+{
+  "checks": 26,
+  "failures": [
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 1.0, 0.25, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 1.0, 0.5, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 1.0, 0.95, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 0.2, 0.25, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 0.2, 0.5, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 0.2, 0.95, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 1.0, 0.25, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 1.0, 0.5, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 1.0, 0.95, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 0.2, 0.25, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 0.2, 0.5, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(1.0, 1.0, 1.0, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 0.2, 0.95, 0.50196078419685]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 1.0, 0.25, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 1.0, 0.5, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 1.0, 0.95, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 0.2, 0.25, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 0.2, 0.5, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.9686, 0.9412, 0.8745, 1.0), 0.2, 0.95, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 1.0, 0.25, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 1.0, 0.5, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 1.0, 0.95, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 0.2, 0.25, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 0.2, 0.5, 0.38431373238564]",
+    "Transparent next pose cannot darken current contour: [(0.62, 0.66, 0.82, 1.0), (0.5176, 0.7843, 0.8902, 1.0), 0.2, 0.95, 0.38431373238564]"
+  ],
+  "method": "Actual production shader on GPU; known premultiplied swatches and original twelve walk poses between frames; no gait/source edits",
+  "worst_transparent_contour_delta": 0.501960784196854
+}

@@ -1,0 +1,13 @@
+{
+  "source_commit": "7a763138aca8e0e1d9bff51c5ae21ae20a8e8073",
+  "fix_commit": "7456432",
+  "verified_main": "63133fcec7ae7a1a7d53e277776f5808669536aa",
+  "pack_sha256": "87a603d390c2ca256fb57e732a2954e50b8d9150019910226f25e97985eb9418",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "entry_updated": "2026-12-04",
+  "replaced_package": "9e29fac557bf414f2770630469739db6ebcf5846731892f729b9cbd028dcd9c1",
+  "save_after_close_sha256": "73ca7f6f42d6aaf230abbd460f886cc3af32071dd369cb91c79e3b6e485a0c74",
+  "package_checks": 476,
+  "walk_contour_checks": 26,
+  "backup_directory": "D:/Codex-build-cache/walk-no-outline-20261204/active-entry-backup"
+}
