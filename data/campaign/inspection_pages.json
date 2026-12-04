@@ -1,0 +1,697 @@
+{
+  "grandmother:1": {
+    "title": [
+      "外婆的信封",
+      "Grandma’s envelope"
+    ],
+    "pages": [
+      {
+        "material": "kraft",
+        "header": [
+          "索尔梅尔邮局　留交",
+          "Solmere Post Office · Hold for collection"
+        ],
+        "ink": [
+          "Anne 亲收",
+          "For Anne, in person"
+        ],
+        "note": [
+          "写的是我的名字。外婆把信留在了邮局。",
+          "That’s my name. Grandma left it here for me."
+        ]
+      },
+      {
+        "material": "string",
+        "header": [
+          "",
+          ""
+        ],
+        "ink": [
+          "",
+          ""
+        ],
+        "note": [
+          "线还绕在扣子上。Mossner 把信原样留给了我。",
+          "The thread is still wound round the button. Mossner kept it just as she left it."
+        ]
+      }
+    ]
+  },
+  "mayor:0": {
+    "title": [
+      "需签收的公函",
+      "A signature requested"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "公务邮件",
+          "Official post"
+        ],
+        "ink": [
+          "南星镇长　亲收\n社区中心",
+          "Mayor Nanxing\nCommunity Centre"
+        ],
+        "note": [
+          "回执要带回来。先去社区中心问问谁签字。",
+          "They want the receipt back. I’ll ask at the community centre who signs."
+        ]
+      }
+    ]
+  },
+  "mayor:2": {
+    "title": [
+      "社区中心值班台",
+      "At the duty desk"
+    ],
+    "pages": [
+      {
+        "material": "portrait",
+        "header": [
+          "镇长室 · 照片题签",
+          "Mayor’s office · Photo caption"
+        ],
+        "ink": [
+          "南星",
+          "Nanxing"
+        ],
+        "note": [
+          "照片上是一只金毛。名牌上写着南星。",
+          "A golden retriever. The name under the photograph is Nanxing."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "社区中心　签收存根",
+          "Community centre · Delivery stub"
+        ],
+        "ink": [
+          "签收：南星\n签记：右前爪",
+          "Received by Nanxing\nMark: right forepaw"
+        ],
+        "note": [
+          "这里给爪印留了位置。",
+          "There’s a space on the receipt for a paw print."
+        ]
+      }
+    ]
+  },
+  "offer:0": {
+    "title": [
+      "给周晓六的信",
+      "An envelope for Xiaoliu"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "Congratulations!",
+          "Congratulations!"
+        ],
+        "ink": [
+          "周晓六　海阶居民楼\nExclusive Offer",
+          "Zhou Xiaoliu · Sea Steps Flats\nExclusive Offer"
+        ],
+        "note": [
+          "信上是晓六的名字。等她自己拆吧。",
+          "Xiaoliu’s name is on it. She can tell me what it is if she wants."
+        ]
+      }
+    ]
+  },
+  "xanni:1": {
+    "title": [
+      "唱片柜边的合照",
+      "A photo from the record counter"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "唱片店相册　照片背注",
+          "Record shop album · On the back"
+        ],
+        "ink": [
+          "她非要把那张唱片举起来。\n你看，旁边那位都笑歪了。",
+          "She insisted on holding up that record.\nLook at the person beside her, doubled over laughing."
+        ],
+        "note": [
+          "外婆举着唱片，旁边的人笑得歪向一侧。",
+          "Grandma had a record in her hands. The person next to her was laughing."
+        ]
+      }
+    ]
+  },
+  "music_found:1": {
+    "title": [
+      "待认领的贺卡",
+      "The unclaimed card"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "贺卡 · 合页",
+          "Music card · Hinge"
+        ],
+        "ink": [
+          "发声片　／　合上即停",
+          "Sound strip · Stops when closed"
+        ],
+        "note": [
+          "声音是从合页里传出来的。",
+          "The music comes from inside the fold."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "贺卡 · 外页",
+          "Card · Outside"
+        ],
+        "ink": [
+          "收件人　________",
+          "For __________"
+        ],
+        "note": [
+          "收件人那一行是空的。先留在柜台。",
+          "The name line is blank. I’ll leave it at the counter for now."
+        ]
+      }
+    ]
+  },
+  "returned_mayor:0": {
+    "title": [
+      "回到邮局的公函",
+      "Back in the mail"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "退回　／　社区中心",
+          "Returned · Community centre"
+        ],
+        "ink": [
+          "收件人　████\n签记　右前爪",
+          "Addressee  ████\nSigned with a right forepaw"
+        ],
+        "note": [
+          "名字被涂掉了，爪印还在。",
+          "The name is crossed out. The paw print is still there."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "昨日存根",
+          "Yesterday’s stub"
+        ],
+        "ink": [
+          "南星　／　本人签收",
+          "Nanxing · Received in person"
+        ],
+        "note": [
+          "昨天的存根上也有南星的签记。",
+          "Yesterday’s receipt bears Nanxing’s mark, too."
+        ]
+      }
+    ]
+  },
+  "cat_letter:0": {
+    "title": [
+      "无名的信",
+      "No name on the envelope"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "收件人　________",
+          "For __________"
+        ],
+        "ink": [
+          "封蜡印样　·　猫爪\n蜡沿粘着几根浅色短毛",
+          "Seal impression · Cat’s paw\nPale hairs caught along the edge"
+        ],
+        "note": [
+          "蜡边的毛还粘着。信封上找不到名字。",
+          "Pale hairs cling to the wax. I can’t find a name on the envelope."
+        ]
+      }
+    ]
+  },
+  "food_application:0": {
+    "title": [
+      "申请袋里的碎纸",
+      "Scraps in the application pouch"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "餐车菜单　／　残页",
+          "Food truck menu · Torn edge"
+        ],
+        "ink": [
+          "午餐申请\n附件：食物清单",
+          "Lunch request\nEnclosed: list of food"
+        ],
+        "note": [
+          "菜单只剩一角，收件地址那半边不在。",
+          "Just a corner of the menu. The part with the address is gone."
+        ]
+      }
+    ]
+  },
+  "theo:1": {
+    "title": [
+      "积压件索引",
+      "Backlog index"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "待取件　／　北岸与南港",
+          "Unclaimed mail · North Shore and South Harbour"
+        ],
+        "note": [
+          "寄件地、日期、信封颜色都对得上。",
+          "The origin, the week and the envelope colour all match."
+        ],
+        "reference": [
+          "Theo 的取件条",
+          "Theo’s claim slip",
+          "「北岸寄的。上周，浅绿色的信封。」",
+          "“From North Shore. Last week. A pale green envelope.”"
+        ],
+        "rows": [
+          [
+            "A　北岸 · 上周 · 浅绿 · Theo",
+            "A   North Shore · last week · pale green · Theo",
+            "寄件地、日期、信封颜色都对得上。",
+            "The origin, the week and the envelope colour all match."
+          ],
+          [
+            "B　北岸 · 月初 · 灰 · 退件",
+            "B   North Shore · early this month · grey · returned",
+            "这一件是月初的灰色退件。",
+            "A grey return from earlier in the month."
+          ],
+          [
+            "C　南港 · 上周 · 浅绿 · Théo 商店",
+            "C   South Harbour · last week · pale green · Théo’s shop",
+            "同样是浅绿色，这封却是寄给南港商店的。",
+            "Also pale green, but addressed to the shop in South Harbour."
+          ]
+        ],
+        "match": 0
+      }
+    ]
+  },
+  "recipe:1": {
+    "title": [
+      "菜摊的食材牌",
+      "At the produce stall"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "今日供应",
+          "Today at the stall"
+        ],
+        "ink": [
+          "甜菜 · 甜根　　柠檬 · 酸汁\n罗勒 · 香草　　盐　　面包",
+          "Beet · sweet root       Lemon · tart juice\nBasil · herb       Salt       Bread"
+        ],
+        "note": [
+          "甜味和酸味各有来处，罗勒是添香的。",
+          "The beet is sweet, the lemon sour. The basil is there for its scent."
+        ]
+      }
+    ]
+  },
+  "tarot_damage:0": {
+    "title": [
+      "当面验件",
+      "Checking the parcel"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "外箱检视单",
+          "Outer carton"
+        ],
+        "ink": [
+          "箱角　压凹\n封条　完整",
+          "Corner: dented\nSeal: intact"
+        ],
+        "note": [
+          "外箱瘪了一角，封条没有断。",
+          "A corner of the carton is crushed. The seal hasn’t broken."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "内件检视单",
+          "Inner wrapping"
+        ],
+        "ink": [
+          "牌盒边缘　弯折\n内袋与牌面　完好",
+          "Case edge: bent\nInner bag and cards: intact"
+        ],
+        "note": [
+          "弯的是牌盒。牌和内袋都完好。",
+          "The case is bent. The inner wrapping and the cards are fine."
+        ]
+      }
+    ]
+  },
+  "war_letter:0": {
+    "title": [
+      "艾琳的旧信",
+      "Eileen’s old letter"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "寄件人　艾琳",
+          "From Eileen"
+        ],
+        "ink": [
+          "致原任职者　／　旧址停用\n邮员可开封核实收件人身份。",
+          "For the former officeholder · Address retired\nPostal staff may open to verify the recipient."
+        ],
+        "note": [
+          "艾琳把许可写在了外封上。",
+          "Eileen wrote her permission on the outside."
+        ]
+      }
+    ]
+  },
+  "cici_forward:0": {
+    "title": [
+      "转递标签",
+      "Forwarding labels"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "转递登记 · 自下而上的旧标签",
+          "Forwarding register · Labels in order"
+        ],
+        "ink": [
+          "地址不详 → 补录旧址 → 已迁出\n新址确认人　cici",
+          "Address unknown → Former address added → Moved\nNew address confirmed by cici"
+        ],
+        "note": [
+          "最上面一层是 cici 刚补的新地址。",
+          "The label on top is the new address cici supplied."
+        ]
+      }
+    ]
+  },
+  "blank:0": {
+    "title": [
+      "夹着车票的信",
+      "An envelope with a ticket stub"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "随信夹件　／　旧车票一角",
+          "Enclosed with the envelope · Old ticket stub"
+        ],
+        "ink": [
+          "给餐车前戴耳机的那个人。\n买完吃的，还会站一会儿。",
+          "For the one with headphones at the food truck.\nYou stay a while after you’ve bought your lunch."
+        ],
+        "note": [
+          "写信的人记住了对方吃完午饭也不急着走。",
+          "The sender noticed how they linger at the food truck."
+        ]
+      }
+    ]
+  },
+  "maya_fracture:0": {
+    "title": [
+      "演出留档",
+      "The show archive"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "旧节目单",
+          "Old programme"
+        ],
+        "ink": [
+          "演出人员　Maya",
+          "Performers · Maya"
+        ],
+        "note": [
+          "节目单上有 Maya 的名字。",
+          "Maya’s name is in the programme."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "原访谈　／　刊印本",
+          "Interview notes / Printed version"
+        ],
+        "ink": [
+          "「报酬一直没给，家里等着买药。」\n刊印：「她缺少勇气。」",
+          "“They hadn’t paid me. We needed medicine at home.”\nIn print: “She lacked courage.”"
+        ],
+        "note": [
+          "印出来的那句话，少了药钱的事。",
+          "The printed line leaves out the money for medicine."
+        ]
+      }
+    ]
+  },
+  "anonymous:0": {
+    "title": [
+      "三封无名信",
+      "Three letters without names"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "分拣笺　／　抄自外封",
+          "Sorting slip · Copied from the envelopes"
+        ],
+        "ink": [
+          "① 带望远镜去观景台的人\n② 在唱片柜边争论快慢的人\n③ 一早为菜摊开门的人",
+          "1   Takes binoculars to the lookout\n2   Argues about tempo at the record counter\n3   Opens the produce stall each morning"
+        ],
+        "note": [
+          "三个地址，写的都是人的习惯。",
+          "Three addresses, each one written as somebody’s habit."
+        ]
+      }
+    ]
+  },
+  "maya_truth:1": {
+    "title": [
+      "两份访谈",
+      "Two versions of the interview"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "访谈原稿",
+          "Interview transcript"
+        ],
+        "ink": [
+          "他们扣下了报酬。家里没有药了。",
+          "They withheld my pay. We were out of medicine at home."
+        ],
+        "note": [
+          "Maya 说了她为什么要走。",
+          "Maya gave a reason for leaving."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "公开刊印版",
+          "Published interview"
+        ],
+        "ink": [
+          "「她缺少勇气。」",
+          "“She lacked courage.”"
+        ],
+        "note": [
+          "那一整段到了纸上，就剩这几个字。",
+          "That whole passage came down to three words in print."
+        ]
+      }
+    ]
+  },
+  "old_quarrel:0": {
+    "title": [
+      "二十年前的退件",
+      "An old returned letter"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "退件 · 演出旧件",
+          "Returned · Show correspondence"
+        ],
+        "ink": [
+          "寄：闹闹\n收：Xanni",
+          "From Naonao\nTo Xanni"
+        ],
+        "note": [
+          "闹闹寄给 Xanni 的信，退回以后一直留着。",
+          "A letter from Naonao to Xanni, kept all this time after it came back."
+        ]
+      }
+    ]
+  },
+  "solmere:0": {
+    "title": [
+      "写给小镇的信",
+      "A letter to the town"
+    ],
+    "pages": [
+      {
+        "material": "envelope",
+        "header": [
+          "致 Solmere",
+          "To Solmere"
+        ],
+        "ink": [
+          "谢谢那天伸手帮忙的各位。\n这封信，请大家传着读。",
+          "To everyone who lent a hand that day: thank you.\nPlease pass this letter around."
+        ],
+        "note": [
+          "写信的人把传阅许可也写下来了。",
+          "The sender specifically asked for this one to be passed around."
+        ]
+      }
+    ]
+  },
+  "rae:0": {
+    "title": [
+      "周四的约定",
+      "The Thursday appointment"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "手记　／　演出索引",
+          "Notebook / Show index"
+        ],
+        "ink": [
+          "周四　________\n节目单与索引：同一演出期",
+          "Thursday  __________\nProgramme and index: same run of shows"
+        ],
+        "note": [
+          "日期对上了，手记里还是没有名字。",
+          "The dates line up. There’s still no name in the notebook."
+        ]
+      },
+      {
+        "material": "slip",
+        "header": [
+          "谈话摘记",
+          "Notes from two conversations"
+        ],
+        "ink": [
+          "Theo：她听歌的习惯。\nRae：想把那场演出录下来。",
+          "Theo recalled her listening habits.\nRae wanted to keep a recording of the show."
+        ],
+        "note": [
+          "记得她怎样听歌，和留下她的声音，是两件事。",
+          "Remembering how she listened and wanting to keep her sound are two different things."
+        ]
+      }
+    ]
+  },
+  "radio:1": {
+    "title": [
+      "包裹架索引",
+      "Parcel shelf index"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "邮局　／　包裹架",
+          "Post office · Shelves"
+        ],
+        "note": [
+          "修好的收音机。今晚下棋时，Arthur 又能听上了。",
+          "The repaired radio is here, addressed to Arthur."
+        ],
+        "reference": [
+          "Arthur 的取件条",
+          "Arthur’s pickup slip",
+          "「维修店说寄回来了。西区 B 架，十七号。」",
+          "“The shop sent it back. West side, shelf B, number seventeen.”"
+        ],
+        "rows": [
+          [
+            "西 A–17　工具",
+            "West A–17    Tools",
+            "同在西区，架号差了一个字母。",
+            "Right wing, different shelf."
+          ],
+          [
+            "西 B–17　Arthur · 修复收音机",
+            "West B–17    Arthur · Repaired radio",
+            "修好的收音机。今晚下棋时，Arthur 又能听上了。",
+            "The repaired radio is here, addressed to Arthur."
+          ],
+          [
+            "东 B–17　衣物",
+            "East B–17    Clothing",
+            "十七号，B 架。不过这是东区。",
+            "Seventeen, shelf B. This one is in the east wing."
+          ]
+        ],
+        "match": 1
+      }
+    ]
+  },
+  "music_home:1": {
+    "title": [
+      "贺卡的折角",
+      "The folded corner"
+    ],
+    "pages": [
+      {
+        "material": "slip",
+        "header": [
+          "待认领贺卡　／　制作细节",
+          "Unclaimed card · Making notes"
+        ],
+        "ink": [
+          "合页内的发声片\n向里折起的一角",
+          "Sound strip inside the hinge\nOne corner folded inward"
+        ],
+        "note": [
+          "宇星晴哼得出那段旋律，也认得折角的做法。",
+          "Yuxingqing knows the tune and recognises how the corner was folded."
+        ]
+      }
+    ]
+  }
+}

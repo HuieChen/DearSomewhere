@@ -2,6 +2,8 @@
 
 2026-12-04 delivery feedback correction: the supplied completion tick belongs to successful letter delivery, never to giving Nanxing a bone. Keep bone handoff, recipient signature and receipt filing as distinct stages. Display the tick only after validated recipient acknowledgement has saved successfully. Give delivery a visible stationery receipt, the actual addressee, a brief ink-stamp cue and a clear next action; retain failed-save retry, repeated-click safety, Esc/× and old saves. Preserve the supplied UI bitmap bytes, using their original tick as a teal-ink runtime crop.
 
+2026-12-04 direct dialogue correction: restore the supplied grocery dialogue screenshot as the presentation reference. Ordinary conversation uses the layered notebook leaf with its rolled right corner, original name slip and original right/left slots for the full portraits. The paper sits in front of the figures. This replaces the dialogue hip-crop framing below. Street height and item controls retain their current scope.
+
 2026-12-04 direct scope correction: keep the user's supplied dialogue panel, item/reference artwork and character originals. Apply the UI style work to the supplemental paper, controls and placeholders that were added during implementation. Gameplay may frame and size the original character drawings.
 
 2026-12-04 direct character framing: show dialogue portraits from crown to approximately the hips, with their lower edge tucked behind the dialogue paper. In the street, Anne is slightly shorter than the named cast. Cici, the mayor’s assistant, is the exception and is shorter than Anne. Use Nanxing’s supplied non-dialogue cutout for his normal street appearance.
@@ -114,4 +116,3 @@ The latest direct request authorizes a new continuous three-letter session (esti
 # 2026-11-18 · Current five-day campaign request
 
 “你先帮我把游戏流程跑通 后续我会替换美术素材”; “你先做”; “以及要按流程做出天色变化”; “游戏性和体验感要很强”; “阁楼是在邮局的二楼”; opening should reference The Granny Detective Society and other gentle/emotional games, reuse existing artwork and transition naturally. Implement and verify the five-day route before further art replacement. Continue the standing requirement to preserve concurrent work, push validated changes to GitHub main and synchronize both Latest playable entries.
-
