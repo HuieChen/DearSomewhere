@@ -136,14 +136,16 @@ func _dialogue(speaker:String,line:String)->void:
     var speaker_at := Dialogue.paper_point(frame,Dialogue.SPEAKER_CENTER)
     var name_label := _caption(sheet,speaker,Rect2(speaker_at-Vector2(63,17),Vector2(126,34)),23)
     name_label.name = "TradeSpeaker"
-    var line_at := Dialogue.paper_point(frame,Vector2(250,210))
-    var body := UI.body(sheet,line,Rect2(line_at,Vector2(824,82)),28)
+    var line_at := Dialogue.paper_point(frame,Vector2(250,198))
+    var body := UI.body(sheet,line,Rect2(line_at,Vector2(824,100)),28)
     body.name = "TradeLine"
     body.selection_enabled = false
     body.scroll_active = false
     body.mouse_filter = Control.MOUSE_FILTER_IGNORE
     Handwriting.apply(body,name_label,"咸鱼" if purchase else "南星",line)
-    notice = _caption(sheet,"",Rect2(line_at.x,780,824,27),18)
+    body.add_theme_font_size_override("normal_font_size",26)
+    body.add_theme_constant_override("line_separation",6)
+    notice = _caption(sheet,"",Rect2(line_at.x,787,824,24),18)
     notice.add_theme_color_override("font_color",Color("903a29"))
 
 func _paper_action(caption:String,callback:Callable)->Button:
