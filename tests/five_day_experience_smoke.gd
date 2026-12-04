@@ -11,6 +11,8 @@ func seed_until(event_id:String)->void:
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():journey.inspect_attic(i)
             journey.sleep();continue
         var current:Dictionary=journey.current_step()
+        if current.get("handoff_item","")=="bone":
+            if not verify(journey.give_bone(journey.token(),current.place),"fixture bone handoff"):return
         var error:String=journey.submit(journey.token(),Solutions.solve(current),current.place)
         if not verify(error.is_empty(),"fixture checkpoint "+journey.token()):break
     host.campaign.sync_time()

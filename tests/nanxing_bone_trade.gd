@@ -1,0 +1,130 @@
+extends "res://tests/five_day_playthrough.gd"
+
+const Journey = preload("res://scripts/campaign/five_day_state.gd")
+const NATIVE_PATH := "user://qa/nanxing/native_five_days.json"
+
+func _seed(journey:RefCounted)->bool:
+    if not journey.new_journey():
+        return false
+    while journey.token()!="mayor:3":
+        var current:Dictionary = journey.current_step()
+        if current.is_empty() or not journey.submit(journey.token(),Solutions.solve(current),current.place).is_empty():
+            return false
+    journey.state["intro_seen"] = true
+    journey.state["view"] = "world"
+    journey.state["location"] = "food_truck"
+    return journey.save()
+
+func run()->void:
+    var native := "--seed-native" in OS.get_cmdline_user_args()
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):
+            evidence = arg.trim_prefix("--qa-out=")+"/"
+    if native:
+        var journey := Journey.new()
+        journey.path = NATIVE_PATH
+        quit(0 if _seed(journey) else 1)
+        return
+    DirAccess.make_dir_recursive_absolute(evidence)
+    root.title = "Dear Somewhere · Nanxing QA"
+    root.size = Vector2i(1600,900)
+    root.unfocusable = true
+    root.content_scale_size = Vector2i(1600,900)
+    for locale:String in ["zh","en"]:
+        await _run_route(locale)
+        if not errors.is_empty():
+            break
+    print("NANXING_BONE checks=%d failures=%d"%[checks,errors.size()])
+    FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors}))
+    quit(0 if errors.is_empty() else 1)
+
+func _run_route(locale:String)->void:
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    host.preferences.values.language = locale
+    var save_base := "user://qa/nanxing/"+str(Time.get_ticks_usec())
+    host.preferences.path = save_base+"/preferences.json"
+    host.core.save_path = save_base+"/legacy.json"
+    var journey:RefCounted = host.campaign.journey
+    journey.path = save_base+"/campaign.json"
+
+    if not verify(_seed(journey),"seed through the authored lead-in"):
+        return
+    for invalid:Variant in [0,10,1.5,"2"]:
+        verify(not journey.submit(journey.token(),{"quantity":invalid},"food_truck").is_empty(),"invalid quantity rejected")
+    verify(host.campaign.resume(),"resume real truck scene")
+    await wait_ready()
+    if not verify(host.campaign.at("food_truck"),"start beside the truck"):
+        return
+    await click("CampaignInteract")
+    await settle(.65)
+    if not verify(node("BuyBones")!=null,"truck hotspot opens purchase controls"):
+        return
+    verify(node("ItemQuantity").text=="× 1" and node("BoneDecrease").disabled,"starts at one")
+    await click("BoneIncrease")
+    verify(node("ItemQuantity").text=="× 2","quantity increments")
+    await click("BoneDecrease")
+    verify(node("ItemQuantity").text=="× 1","quantity decrements")
+    await click("CloseBoneTrade")
+    await settle(.3)
+    verify(journey.bone_count()==0 and journey.token()=="mayor:3","closing purchase leaves inventory untouched")
+    await key(KEY_E)
+    await click("BoneIncrease")
+    if locale=="zh":
+        for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+            root.size=dimensions
+            await settle(.12)
+            var stage_bounds := Rect2(0,0,1600,900)
+            verify(stage_bounds.encloses(node("PurchaseItem").get_global_rect()) and stage_bounds.encloses(node("BuyBones").get_global_rect()),"purchase layout fits "+str(dimensions))
+    await shot(locale+"_purchase")
+    await click("BuyBones")
+    if not verify(journey.bone_count()==2 and journey.token()=="mayor:4","purchase stores exactly the selected quantity"):
+        return
+    var old_save := Journey.new()
+    old_save.path = save_base+"/legacy-campaign.json"
+    old_save.state = journey.state.duplicate(true)
+    old_save.state.events.mayor.choices["3"] = {"heard":true}
+    verify(old_save.save() and old_save.load_journey() and old_save.bone_count()==1,"old dialogue-only save retains its one bone")
+
+    await key(KEY_B)
+    verify(node("BagBones")!=null and node("ItemQuantity").text=="× 2","mailbag shows actual quantity")
+    await key(KEY_ESCAPE)
+    if not await travel("community_center"):
+        return
+    await key(KEY_E)
+    if not verify(node("GiveBone")!=null,"Nanxing at the community center requests the handoff"):
+        return
+    await shot(locale+"_handoff")
+    await key(KEY_ESCAPE)
+    await settle(.3)
+    verify(journey.bone_count()==2 and not journey.bone_given(),"escaping the handoff preserves both bones")
+    await key(KEY_E)
+    var valid_path:String = journey.path
+    journey.path = "res://project.godot/not-a-directory/failed-bone.json"
+    await click("GiveBone")
+    verify(journey.bone_count()==2 and not journey.bone_given(),"failed handoff write keeps both bones and permits retry")
+    journey.path = valid_path
+    await click("GiveBone")
+    verify(node("SubmissionRays")!=null and node("SubmittedBone")!=null,"submitted bone centered in authored feedback")
+    await shot(locale+"_success")
+    var restored := Journey.new()
+    restored.path=journey.path
+    verify(restored.load_journey() and restored.bone_given() and restored.bone_count()==1,"handoff consumes exactly one and survives reload")
+    verify(not journey.give_bone(journey.token(),"community_center"),"repeat submission rejected")
+    await click("BoneHandoffContinue")
+    await click("Choice_cici")
+    verify(journey.token()=="mayor:4","wrong signer leaves receipt pending")
+    await click("Choice_paw")
+    verify(journey.token()=="mayor:5" and journey.bone_count()==1,"paw print continues to archive")
+    if not await open_current():
+        return
+    for i in 3:
+        await click("SequenceAction")
+    await click("CampaignFinish")
+    verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file signed receipt and finish mayor letter")
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    await process_frame

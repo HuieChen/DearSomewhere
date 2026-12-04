@@ -170,29 +170,33 @@
           }
         },
         {
-          "kind": "talk",
+          "kind": "purchase",
           "place": "food_truck",
-          "title": "咸鱼",
-          "speaker": "咸鱼",
-          "lines": [
-            "是给南星送信？带这根骨头去吧。等他坐好再摊开回执。"
-          ],
+          "title": "买骨头",
+          "item": "bone",
+          "max_quantity": 9,
           "gives": {
-            "bone": "咸鱼给南星的骨头。"
+            "bone": "在餐车买了给南星的骨头。"
           }
         },
         {
           "kind": "sort",
           "place": "community_center",
           "title": "交付公函",
+          "title_en": "Deliver the official letter",
+          "handoff_item": "bone",
+          "retry": "回执要由收件人签下。南星用爪印。",
+          "retry_en": "The recipient needs to sign. Nanxing uses a paw print.",
           "options": [
             {
               "id": "cici",
-              "label": "请 cici 代签镇长名字"
+              "label": "请 cici 代签镇长名字",
+              "label_en": "Ask cici to sign for the mayor"
             },
             {
               "id": "paw",
-              "label": "让南星留下爪印"
+              "label": "让南星留下爪印",
+              "label_en": "Let Nanxing sign with his paw"
             }
           ],
           "correct": "paw",
@@ -205,10 +209,17 @@
           "kind": "sequence",
           "place": "post_office",
           "title": "归档回执",
+          "title_en": "File the receipt",
+          "finish_en": "File it",
           "actions": [
             "展开回执",
             "核对爪印",
             "放入今日夹页"
+          ],
+          "actions_en": [
+            "Unfold the receipt",
+            "Check the paw print",
+            "Slip it into today's folder"
           ],
           "gives": {
             "receipt": "第一日公函：已由南星本人爪印签收。"

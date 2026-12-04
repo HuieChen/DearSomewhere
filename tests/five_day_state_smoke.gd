@@ -9,6 +9,7 @@ func check(value:bool,label:String)->void:
 static func solve(step:Dictionary,variant:int=0)->Dictionary:
     match str(step.kind):
         "talk":return {"heard":true}
+        "purchase":return {"quantity":2}
         "read","inspect":return {"seen":range(step.pages.size())}
         "sort":return {"choice":step.correct}
         "choice":return {"choice":step.options[variant%step.options.size()].id}
@@ -72,6 +73,12 @@ func run()->void:
             check(resumed.token()==expected,"resume same step")
             # JSON restores number arrays as floats; validate resumed strike/pack data.
             answer=resumed.work(resumed.current_id()).answer
+            if current.get("handoff_item","")=="bone":
+                check(not resumed.submit(expected,answer,current.place).is_empty(),"paw print requires the handoff")
+                check(resumed.bone_count()==2,"purchased quantity survives reload")
+                check(not resumed.give_bone(expected,"food_truck"),"handoff rejects wrong location")
+                check(resumed.give_bone(expected,current.place),"give one bone")
+                check(not resumed.give_bone(expected,current.place) and resumed.bone_count()==1,"double handoff does not consume a second bone")
             var result:String=resumed.submit(expected,answer,current.place)
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break

@@ -118,7 +118,13 @@ func run()->void:
             "read","inspect":
                 for page in current.pages.size()-1:await click("PageNext")
                 await click("CampaignFinish")
+            "purchase":
+                await click("BoneIncrease")
+                await click("BuyBones")
             "choice","sort":
+                if current.get("handoff_item","")=="bone" and not journey.bone_given():
+                    await click("GiveBone")
+                    await click("BoneHandoffContinue")
                 var chosen:String=current.get("correct",current.options[0].id)
                 if token.begins_with("cat_letter:"):chosen="open"
                 if token=="old_quarrel:2":chosen="edit"

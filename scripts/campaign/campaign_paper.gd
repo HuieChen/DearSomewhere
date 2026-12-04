@@ -38,14 +38,19 @@ func configure(owner_node:Node,data:Dictionary)->void:
     UI.place(shade,self,Rect2(0,0,1600,900))
     surface=UI.panel(self,Rect2(230,90,1140,720),Color("faf3e5"))
     surface.add_theme_stylebox_override("panel",Presentation.backing(Color("faf3e5")))
-    UI.label(surface,str(step.title),Rect2(52,27,920,54),30,Color("435b57"))
+    UI.label(surface,_localized(step,"title"),Rect2(52,27,920,54),30,Color("435b57"))
     var close:=UI.button(surface,"×",Rect2(1040,22,64,58),request_close);close.name="CampaignClose"
     area=Control.new();UI.place(area,surface,Rect2(52,106,1036,490))
     notice=UI.label(surface,"",Rect2(52,594,1000,44),20,Color("a34c48"));notice.name="CampaignNotice"
-    finish_button=UI.button(surface,str(step.get("finish","收好")),Rect2(800,648,280,48),_submit)
+    finish_button=UI.button(surface,_localized(step,"finish","收好"),Rect2(800,648,280,48),_submit)
     finish_button.name="CampaignFinish"
     _build()
     Presentation.enter(surface)
+
+func _localized(data:Dictionary,key:String,fallback:String="")->String:
+    if controller.host.preferences.values.language=="en":
+        return str(data.get(key+"_en",data.get(key,fallback)))
+    return str(data.get(key,fallback))
 
 func _clear_area()->void:
     for child in area.get_children():area.remove_child(child);child.queue_free()
@@ -93,7 +98,7 @@ func _choices()->void:
     finish_button.visible=false
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.button(area,str(option.label),Rect2(65,28+i*99,906,76),func():answer.choice=option.id;_submit())
+        var button:=UI.button(area,_localized(option,"label"),Rect2(65,28+i*99,906,76),func():answer.choice=option.id;_submit())
         button.name="Choice_"+str(option.id)
 
 func _sequence()->void:
@@ -101,15 +106,16 @@ func _sequence()->void:
     var envelope:=UI.texture(area,"",Rect2(200,0,630,290));envelope.texture=Art.texture("envelope")
     envelope.rotation=-.02+float(actions.size())*.008
     envelope.pivot_offset=envelope.size*.5
-    var description:String="" if actions.is_empty() else str(actions[-1])+" · 已完成"
+    var labels:Array = step.actions_en if controller.host.preferences.values.language=="en" and step.has("actions_en") else step.actions
+    var description:String="" if actions.is_empty() else str(labels[actions.size()-1])+controller.host._tr(" · 已完成"," · Done")
     UI.label(area,description,Rect2(260,284,700,45),23,Color("52766b"))
     if actions.size()<step.actions.size():
         # Only the currently possible physical operation is offered.
         var next:String=str(step.actions[actions.size()])
-        var button:=UI.button(area,next,Rect2(260,336,510,76),func():
+        var button:=UI.button(area,str(labels[actions.size()]),Rect2(260,336,510,76),func():
             actions.append(next);answer.actions=actions;sound.play("stamp" if next.contains("邮票") or next.contains("签") else "flip");_persist();_build())
         button.name="SequenceAction"
-    else:UI.label(area,"已整理好",Rect2(380,336,300,60),28,Color("52766b"))
+    else:UI.label(area,controller.host._tr("已整理好","Ready to file"),Rect2(380,336,300,60),28,Color("52766b"))
     finish_button.disabled=actions.size()!=step.actions.size()
 
 func _ordering()->void:
@@ -254,4 +260,6 @@ func _submit()->void:
     if locked:return
     locked=true
     var error:String=controller.complete(expected_token,answer,str(step.place))
-    if not error.is_empty():notice.text=error;locked=false;return
+    if not error.is_empty():
+        notice.text = _localized(step,"retry",error) if error==step.get("retry","") else error
+        locked = false

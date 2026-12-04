@@ -3,6 +3,7 @@ extends RefCounted
 ## irreversible failure: every document route remains completable.
 const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
+const MAX_BONE_QUANTITY := 9
 var catalog:Dictionary = {}
 var state:Dictionary = {}
 var path := "user://final_v2/five_days.json"
@@ -73,6 +74,29 @@ func remember(id:String,key:String,value:Variant)->bool:
     if save():return true
     state=before;return false
 
+func bone_given()->bool:
+    return active() and (bool(state.flags.get("mayor_bone_given",false)) or int(state.events.mayor.step)>=5)
+
+func bone_count()->int:
+    if not active() or not state.evidence.has("bone"):
+        return 0
+    # Saves from the conversation-only route received exactly one bone.
+    var purchase:Dictionary = state.events.mayor.choices.get("3",{})
+    var received := clampi(int(purchase.get("quantity",1)),1,MAX_BONE_QUANTITY)
+    return received - (1 if bone_given() else 0)
+
+func give_bone(expected_token:String,place:String)->bool:
+    if token()!=expected_token or expected_token!="mayor:4" or place!="community_center":
+        return false
+    if bone_given() or bone_count()<1 or not state.evidence.has("mayor_identity"):
+        return false
+    var before:Dictionary = state.flags.duplicate(true)
+    state.flags["mayor_bone_given"] = true
+    if save():
+        return true
+    state.flags = before
+    return false
+
 func submit(expected_token:String,answer:Dictionary,place:String)->String:
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
@@ -80,6 +104,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if str(step.get("place","post_office"))!=place:return "先到信件所指的地点，再完成这一步。"
     for clue:String in step.get("requires",[]):
         if not state.evidence.has(clue):return "还有记录尚未核对，可以在本子里查看。"
+    if step.get("handoff_item","")=="bone" and not bone_given():return "先把骨头交给南星。"
     var error:=validate(step,answer)
     if not error.is_empty():return error
     var before:=state.duplicate(true)
@@ -108,6 +133,10 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             var seen:Array=answer.get("seen",[]).map(func(value:Variant):return int(value))
             for i in step.get("pages",[]).size():
                 if i not in seen:return "还有一页没有看过。"
+        "purchase":
+            var quantity:Variant = answer.get("quantity",0)
+            if not (quantity is int or quantity is float) or quantity<1 or quantity>MAX_BONE_QUANTITY or quantity!=floorf(float(quantity)):
+                return "请选择 1 到 %d 根骨头。"%MAX_BONE_QUANTITY
         "talk":
             if not answer.get("heard",false):return "先听完这段交谈。"
         "choice","sort":

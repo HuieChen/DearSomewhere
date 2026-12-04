@@ -1,6 +1,7 @@
 extends Node
 const State=preload("res://scripts/campaign/five_day_state.gd")
 const Paper=preload("res://scripts/campaign/campaign_paper.gd")
+const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
 const Arrival=preload("res://scripts/rebuild/street_arrival.gd")
@@ -15,7 +16,8 @@ const JOURNEY_NOTES := {
     "grandmother:3": ["找个地方，把外婆的信读完。", "Find a spot to read Grandma’s letter."],
     "mayor:0": ["桌上那封公函，先看看是寄给谁的。", "Check who the official letter on the desk is for."],
     "mayor:2": ["问过 cici 了，再到值班台核对签收记录。", "I’ve spoken to cici. Now check the receipt at the front desk."],
-    "mayor:4": ["带着公函回值班台，核对好再交出去。", "Take the letter back to the front desk and check it before handing it over."],
+    "mayor:3": ["去餐车买根骨头，带回去给南星。", "Pick up a bone at the food truck for Nanxing."],
+    "mayor:4": ["摊开回执，请南星按个爪印。", "Unfold the receipt for Nanxing’s paw print."],
     "mayor:5": ["把签好的回执放进今天的夹页。", "File the signed receipt with today’s mail."],
     "offer:0": ["这封信印着 Congratulations。看看是写给谁的。", "This one says ‘Congratulations.’ Who’s it for?"],
     "portfolio:1": ["把简历、作品集和附件装在一起。", "Pack the résumé, portfolio, and inserts together."],
@@ -164,6 +166,8 @@ func active()->bool:return journey.active()
 
 func journey_note(current: Dictionary, english: bool) -> String:
     var language_index := 1 if english else 0
+    if current.get("handoff_item","")=="bone" and not journey.bone_given():
+        return "Bring Nanxing the bone at the community center." if english else "把骨头带到社区中心，交给南星。"
     var specific: Array = JOURNEY_NOTES.get(journey.token(), [])
     if not specific.is_empty():return specific[language_index]
     var kind := str(current.kind)
@@ -242,11 +246,13 @@ func mount()->void:
     if host._street_road.family!=FAMILIES.get(place,""):return
     var label:="交谈" if current.kind=="talk" else "查看"
     if current.kind=="sound":label="拾起贺卡"
+    if current.kind=="purchase":label=host._tr("买骨头","Buy bones")
+    elif current.get("handoff_item","")=="bone":label=host._tr("南星","Nanxing")
     target=UI.button(host._street_road.world,label,Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
         host.walker.walk_to(Vector2(_anchor(place),872),open_current))
     target.name="CampaignInteract";target.z_index=3
-    if is_instance_valid(supplied_actor) and SuppliedCast.CHIBIS.has(str(current.get("speaker",""))):
+    if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position+Vector2(supplied_actor.size.x*.5-70,-65)
 
 func _mount_supplied_actor()->void:
@@ -288,6 +294,9 @@ func _unhandled_key_input(event:InputEvent)->void:
 func intercept_actor(id:String)->bool:
     if not active():return false
     var current:Dictionary=journey.current_step()
+    if current.get("kind")=="purchase" and id=="chef" and at(current.place):
+        open_current()
+        return true
     if current.get("kind")=="talk" and str(current.speaker)==ACTORS.get(id,"") and at(current.place):
         open_current();return true
     var greetings:Dictionary={"chef":"今天的锅还热着。你先忙，想吃点东西时再过来。","community":"柜台还开着。要核对收件信息，可以把信封拿过来。","bookseller":"我在整理书。你想坐一会儿也可以。","lookout":"今天能看见很远的海面。","grocer":"菜还新鲜，晚点收摊。","TarotGuest":"卡片先放在这里。你慢慢走。","Siri":"Siri 看了看你，把尾巴收回菜筐旁。","Naonao":"棋摊那边还有空位。"}
@@ -304,6 +313,13 @@ func open_current(during_passage:bool=false)->void:
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     if current.kind=="talk":_talk(current);return
+    if current.kind=="purchase" or (current.get("handoff_item","")=="bone" and not journey.bone_given()):
+        var root:Control = host._overlay(false)
+        root.name = "CampaignBoneTrade"
+        var trade := BoneTrade.new()
+        UI.place(trade,root,Rect2(0,0,1600,900))
+        trade.configure(self,current.kind=="purchase")
+        return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
 
@@ -394,6 +410,11 @@ func _lead_for(item:Dictionary,step:Dictionary)->String:
     var language:String="en" if is_instance_valid(host) and is_instance_valid(host.preferences) and host.preferences.values.language=="en" else "zh"
     var id:String=str(item.get("id",journey.current_id()))
     var event_lead:Dictionary=EVENT_LEADS.get(id,{})
+    if id=="mayor":
+        if step.kind=="purchase":
+            return host._tr("餐车有南星爱吃的骨头。买好后，带回社区中心。","The food truck sells the bones Nanxing likes. Bring one back to the community center.")
+        if step.get("handoff_item","")=="bone":
+            return host._tr("等南星吃到骨头，就可以请他在回执上留下爪印。","Give Nanxing a bone, then ask him to leave a paw print on the receipt.")
     if event_lead.has(language):return str(event_lead[language])
     var kind:String=str(step.get("kind","inspect"))
     var kind_lead:Dictionary=KIND_LEADS.get(kind,{})
@@ -420,10 +441,16 @@ func satchel()->void:
     if not current.is_empty():
         var item:Dictionary=journey.event(journey.current_id())
         copy=_lead_for(item,current)
-    UI.body(paper,copy,Rect2(42,116,628,260),27)
+    UI.body(paper,copy,Rect2(42,116,628,140 if journey.bone_count()>0 else 260),27)
+    if journey.bone_count()>0:
+        BoneTrade.item_row(paper,Rect2(42,266,400,96),journey.bone_count()).name="BagBones"
     if not current.is_empty():
         var here := at(current.place)
         var caption:String = host._tr("展开这页","Open this page") if here else host._tr("摊开地图","Unfold the map")
+        if here and current.kind=="purchase":
+            caption=host._tr("买骨头","Buy bones")
+        elif here and current.get("handoff_item","")=="bone" and not journey.bone_given():
+            caption=host._tr("把骨头交给南星","Give Nanxing a bone")
         var action:=UI.button(paper,caption,Rect2(42,416,628,64),open_current if here else host._map)
         action.name="CampaignNext"
     elif not journey.state.finished and host.view=="post_office_room":
