@@ -7,6 +7,11 @@ const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const Desk = preload("res://scripts/campaign/inspection_desk.gd")
 const InspectionPages = preload("res://data/campaign/inspection_pages.json")
+const STORY_PAPER_SIZES:={
+    "performance:1":Vector2(704,402),
+    "somewhere:0":Vector2(1056,637),
+    "somewhere:1":Vector2(848,490)
+}
 var controller:Node
 var sound:Node
 var step:Dictionary
@@ -41,7 +46,10 @@ func configure(owner_node:Node,data:Dictionary)->void:
     controller.hide_journey_note_for_closeup()
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
     var bounds := Rect2(230,90,1140,720)
-    if compact_choice:
+    if STORY_PAPER_SIZES.has(expected_token):
+        var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
+        bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
+    elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
     var shade:=ColorRect.new()
@@ -60,11 +68,53 @@ func configure(owner_node:Node,data:Dictionary)->void:
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
     notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),20,Color("a34c48"))
     notice.name="CampaignNotice"
-    finish_button=UI.paper_action(surface,_localized(step,"finish","收好"),Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
+    var finish_label:=_localized(step,"finish","收好")
+    if expected_token=="somewhere:1":
+        finish_label=controller.host._tr("放进发信格","Post the letter")
+    finish_button=UI.paper_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
+    if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     _build()
     if expected_token!="grandmother:3":
         Presentation.enter(surface)
+
+func _configure_story_paper()->void:
+    var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
+    title_label.position=Vector2(32,24)
+    title_label.size=Vector2(paper_size.x-130,53)
+    var close:=surface.get_node("CampaignClose") as Button
+    close.position=Vector2(paper_size.x-74,23)
+    close.size=Vector2(46,46)
+    close.pivot_offset=close.size*.5
+    var layout_height:=paper_size.y-171
+    area.position=Vector2(32,90)
+    area.size=Vector2(paper_size.x-64,paper_size.y-90 if expected_token=="somewhere:1" else layout_height)
+    notice.position=Vector2(32,paper_size.y-68)
+    notice.size=Vector2(paper_size.x-320,44)
+    finish_button.position=Vector2(paper_size.x-282,paper_size.y-66)
+    finish_button.size=Vector2(250,46)
+    finish_button.pivot_offset=finish_button.size*.5
+    var hotspot:Control=controller.target
+    if is_instance_valid(hotspot) and hotspot.visible:
+        controller.host._closeup_hidden_residents.append(weakref(hotspot))
+        hotspot.hide()
+
+func _caption(parent:Control,words:String,rect:Rect2,font_size:int,ink:Color,center:bool=false)->Label:
+    var label:=Label.new()
+    label.text=words
+    label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if center else HORIZONTAL_ALIGNMENT_LEFT
+    label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    label.add_theme_color_override("font_color",ink)
+    label.add_theme_font_size_override("font_size",font_size)
+    UI.place(label,parent,rect)
+    return label
+
+func _paper_insert(parent:Control,rect:Rect2,paint:Color)->Panel:
+    var result:=UI.panel(parent,rect,paint)
+    result.add_theme_stylebox_override("panel",UI.style(paint,Color("e1cfad"),12))
+    return result
 
 func _localized(data:Dictionary,key:String,fallback:String="")->String:
     if controller.host.preferences.values.language=="en":
@@ -143,7 +193,13 @@ func _inspection() -> void:
     else:
         var record: Dictionary = pages[page].duplicate(true)
         if folio == "programme":
-            record.ink = [printed[page],printed[page]]
+            record.material = "programme"
+            var sections:PackedStringArray = str(printed[page]).split("\n\n",true,1)
+            if page==0 and sections.size()==2:
+                record.header = [sections[0],sections[0]]
+                record.ink = [sections[1],sections[1]]
+            else:
+                record.ink = [printed[page],printed[page]]
         desk.configure(record, page in seen, english)
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
@@ -227,15 +283,13 @@ func _handle_first_sheet(handling:String)->void:
     action.name="DrawLetter" if inside else "UnfoldLetter"
 
 func _sequence()->void:
+    if expected_token=="somewhere:1":
+        _own_envelope()
+        return
     var actions:Array=answer.get("actions",[])
     var envelope:=UI.texture(area,"",Rect2(200,0,630,290));envelope.texture=Art.texture("envelope")
     envelope.rotation=-.02+float(actions.size())*.008
     envelope.pivot_offset=envelope.size*.5
-    var own_letter:=expected_token=="somewhere:1"
-    if own_letter and not actions.is_empty():
-        var settle:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-        envelope.position.y=9.0
-        settle.tween_property(envelope,"position:y",0.0,.2)
     var labels:Array = step.actions_en if controller.host.preferences.values.language=="en" and step.has("actions_en") else step.actions
     var description:String="" if actions.is_empty() else str(labels[actions.size()-1])+controller.host._tr(" · 已完成"," · Done")
     UI.label(area,description,Rect2(260,284,700,45),23,Color("52766b"))
@@ -245,16 +299,67 @@ func _sequence()->void:
         var button:=UI.paper_action(area,str(labels[actions.size()]),Rect2(270,336,496,58),func():
             actions.append(next);answer.actions=actions;sound.play("stamp" if next.contains("邮票") or next.contains("签") else "flip");_persist();_build())
         button.name="SequenceAction"
-    elif own_letter:
-        var draft:Dictionary=controller.journey.state.events.somewhere.choices.get("0",{})
-        var recipients:Dictionary=controller.journey.event("somewhere").steps[0]
-        var index:int=recipients.recipients.find(str(draft.get("recipient","")))
-        var to:String=_recipient_label(recipients,index) if index>=0 else str(draft.get("recipient","Somewhere"))
-        var address:=UI.label(area,controller.host._tr("寄给 ","To ")+to,Rect2(260,330,510,65),28,Color("52766b"))
-        address.name="EnvelopeAddress"
-        address.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     else:UI.label(area,controller.host._tr("已整理好","Ready to file"),Rect2(380,336,300,60),28,Color("52766b"))
     finish_button.disabled=actions.size()!=step.actions.size()
+
+func _own_envelope()->void:
+    var actions:Array=answer.get("actions",[])
+    var draft:Dictionary=controller.journey.state.events.somewhere.choices.get("0",{})
+    var recipients:Dictionary=controller.journey.event("somewhere").steps[0]
+    var index:int=recipients.recipients.find(str(draft.get("recipient","")))
+    var to:String=_recipient_label(recipients,index) if index>=0 else str(draft.get("recipient","Somewhere"))
+    var center:=area.size.x*.5
+    var count:=actions.size()
+
+    if count<3:
+        var note_height:float=[230.0,138.0,149.0][count]
+        var note_y:float=[20.0,69.0,28.0][count]
+        var note:=_paper_insert(area,Rect2(center-182,note_y,364,note_height),Color("fff7e6"))
+        note.name="PreparedLetter"
+        if count==0:
+            var excerpt:=UI.body(note,str(draft.get("text","")),Rect2(30,30,304,174),22)
+            excerpt.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            excerpt.scroll_active=false
+        if count==2:
+            var pocket:=_paper_insert(area,Rect2(center-222,105,444,179),Color("ead2a9"))
+            pocket.name="EnvelopePocket"
+            var crease:=Line2D.new()
+            crease.width=2.0
+            crease.default_color=Color("c4a57a")
+            crease.antialiased=true
+            crease.points=PackedVector2Array([Vector2(6,173),Vector2(221,60),Vector2(438,173)])
+            pocket.add_child(crease)
+        var motion:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        note.position.y+=14 if count==1 else -10
+        note.modulate.a=.82
+        motion.tween_property(note,"position:y",note_y,.22)
+        motion.parallel().tween_property(note,"modulate:a",1.0,.22)
+    else:
+        var envelope:=UI.texture(area,"",Rect2(center-245,4,490,287))
+        envelope.name="PreparedEnvelope"
+        envelope.texture=Art.texture("envelope")
+        envelope.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        if count==4:
+            var tag:=_paper_insert(area,Rect2(center-104,204,208,52),Color("fff2d8"))
+            var address:=_caption(tag,controller.host._tr("寄给 ","To ")+to,Rect2(10,0,188,52),19,Color("614d3c"),true)
+            address.name="EnvelopeAddress"
+            tag.modulate.a=0.0
+            create_tween().tween_property(tag,"modulate:a",1.0,.22)
+
+    finish_button.visible=count==step.actions.size()
+    if count>=step.actions.size():
+        finish_button.grab_focus.call_deferred()
+        return
+    var labels:Array=step.actions_en if controller.host.preferences.values.language=="en" else step.actions
+    var caption:String=controller.host._tr("写上收件人","Write the address") if count==3 else str(labels[count])
+    var button:=UI.paper_action(area,caption,Rect2(finish_button.position-area.position,finish_button.size),func():
+        actions.append(step.actions[count])
+        answer.actions=actions
+        if not _persist():actions.pop_back();return
+        sound.play("stamp" if count==2 else "flip")
+        _build(),true)
+    button.name="SequenceAction"
+    button.grab_focus.call_deferred()
 
 func _ordering()->void:
     var chosen:Array=answer.get("actions",[])
@@ -351,11 +456,21 @@ func _recipient_label(data:Dictionary,index:int)->String:
     return str(names[index])
 
 func _writing()->void:
-    UI.label(area,controller.host._tr("收件人","To"),Rect2(20,0,140,50),24)
+    var main_width:=area.size.x-284
+    var sidebar_x:=main_width+22.0
+    var sidebar_width:=area.size.x-sidebar_x
+    var sidebar:=_paper_insert(area,Rect2(sidebar_x,4,sidebar_width,area.size.y-8),Color("f1e3ca"))
+    _caption(sidebar,controller.host._tr("收件人","To"),Rect2(18,23,sidebar_width-36,36),22,Color("634f3a")).name="RecipientCaption"
     recipient=OptionButton.new()
     recipient.name="LetterRecipient"
-    UI.place(recipient,area,Rect2(160,0,360,52))
+    UI.place(recipient,sidebar,Rect2(16,65,sidebar_width-32,50))
     UI.apply_button_style(recipient)
+    UI.apply_stationery_action(recipient,false)
+    var popup:=recipient.get_popup()
+    popup.add_theme_stylebox_override("panel",UI.style(Color("fff5e3"),Color("d6c3a0"),10))
+    popup.add_theme_font_override("font",UI.ACTION_FONT)
+    popup.add_theme_color_override("font_color",UI.ACTION_INK)
+    popup.add_theme_constant_override("v_separation",9)
     for i:int in step.recipients.size():
         recipient.add_item(_recipient_label(step,i))
     var previous:String=str(answer.get("recipient",step.recipients[0]))
@@ -364,27 +479,58 @@ func _writing()->void:
     recipient.item_selected.connect(func(index:int):
         answer.recipient=step.recipients[index]
         sound.play("paper")
-        draft_save.start())
+        _draft_changed())
+
     editor=TextEdit.new()
     editor.name="LetterText"
     editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
     editor.add_theme_font_override("font",UI.ACTION_FONT)
-    editor.add_theme_font_size_override("font_size",27)
-    editor.add_theme_color_override("font_color",Color("435b57"))
-    editor.add_theme_stylebox_override("normal",UI.style(Color("fffaf0"),Color("d4cdbb"),3))
+    editor.add_theme_font_size_override("font_size",26)
+    editor.add_theme_color_override("font_color",Color("534739"))
+    editor.add_theme_color_override("font_placeholder_color",Color("887863"))
+    var stationery:=UI.style(Color("fff9eb"),Color("d9c7a7"),8)
+    stationery.content_margin_left=28
+    stationery.content_margin_right=28
+    stationery.content_margin_top=24
+    stationery.content_margin_bottom=24
+    editor.add_theme_stylebox_override("normal",stationery)
+    var outline:=UI.style(Color.TRANSPARENT,Color("af9e7e"),8)
+    outline.draw_center=false
+    editor.add_theme_stylebox_override("focus",outline)
     editor.placeholder_text=controller.host._tr("写一句也好。","A line or two will do.")
     editor.text=str(answer.get("text",""))
-    UI.place(editor,area,Rect2(20,75,990,326))
+    UI.place(editor,area,Rect2(0,4,main_width,area.size.y-8))
     draft_save=Timer.new()
     draft_save.wait_time=.8
     draft_save.one_shot=true
-    draft_save.timeout.connect(_persist)
+    draft_save.timeout.connect(_save_draft)
     add_child(draft_save)
     editor.text_changed.connect(func():
         answer.text=editor.text
-        draft_save.start())
+        _draft_changed())
+    finish_button.disabled=editor.text.strip_edges().is_empty() or editor.text.length()>2000
+    editor.grab_focus.call_deferred()
+    if not editor.text.is_empty() and editor.text.length()<=2000:_show_draft_status(true)
     if controller.journey.state.evidence.has("performance"):
-        _add_recording(Rect2(20,417,310,68))
+        _caption(sidebar,controller.host._tr("Rae 的录音","Rae’s recording"),Rect2(18,161,sidebar_width-36,40),22,Color("634f3a"))
+        _add_recording(Rect2(sidebar_x+16,211,sidebar_width-32,72))
+
+func _draft_changed()->void:
+    finish_button.disabled=editor.text.strip_edges().is_empty() or editor.text.length()>2000
+    if editor.text.length()>2000:
+        notice.text=controller.host._tr("这张信纸最多能写两千字。","This page can hold up to 2,000 characters.")
+        notice.add_theme_color_override("font_color",Color("a34c48"))
+    else:
+        _show_draft_status(false)
+    draft_save.start()
+
+func _save_draft()->void:
+    if _persist() and editor.text.length()<=2000:
+        _show_draft_status(true)
+
+func _show_draft_status(saved:bool)->void:
+    notice.text=controller.host._tr("草稿已保存","Draft saved") if saved else ""
+    notice.add_theme_color_override("font_color",Color("65725b"))
 
 func _add_recording(rect:Rect2)->void:
     recording=StoryRecording.new()
@@ -393,18 +539,20 @@ func _add_recording(rect:Rect2)->void:
     recording.configure(sound,controller.host.preferences.values.language)
 
 func _listening()->void:
-    var sleeve:=UI.panel(area,Rect2(212,35,612,390),Color("f2e7d3"))
-    var recorder_art:=UI.texture(sleeve,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(250,21,112,85))
-    recorder_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    var title:=UI.label(sleeve,controller.host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),Rect2(34,130,544,58),27,Color("60776c"))
-    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    _add_recording(Rect2(325,240,386,68))
+    var inset:=_paper_insert(area,Rect2(0,10,area.size.x,area.size.y-22),Color("f0e1c6"))
+    var player_art:=UI.texture(inset,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(24,22,144,124))
+    player_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    UI.label(inset,controller.host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),Rect2(184,27,inset.size.x-205,40),24,Color("634f3a"))
+    UI.label(inset,controller.host._tr("吉他演奏","Guitar recording"),Rect2(184,77,inset.size.x-205,33),20,Color("74634d"))
+    _add_recording(Rect2(184,131,inset.size.x-206,72))
     answer.kept=true
     finish_button.text=controller.host._tr("收进本子","Keep the recording")
 
 func _persist()->bool:
     var success:bool=controller.journey.remember(event_id,"answer",answer)
-    if not success:notice.text=controller.journey.last_error
+    if not success:
+        notice.text=controller.journey.last_error
+        notice.add_theme_color_override("font_color",Color("a34c48"))
     return success
 
 func checkpoint_for_quit()->bool:return _persist()

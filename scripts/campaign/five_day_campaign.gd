@@ -582,13 +582,17 @@ func open_chess()->void:
 func replay_recording()->void:
     var root:Control=host._overlay()
     root.name="SavedRaeRecording"
-    var sleeve:=UI.panel(root,Rect2(486,264,628,372),Color("faf3e5"))
-    var title:=UI.label(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(36,48,510,54),30)
-    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    var close:=UI.button(sleeve,"×",Rect2(550,24,54,54),host._dismiss_modal.bind(true))
+    var sleeve:=UI.stationery(root,Rect2(448,294,704,312))
+    UI.label(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(32,26,548,46),30,Color("435b57"))
+    var close:=UI.paper_action(sleeve,"×",Rect2(630,23,46,46),host._dismiss_modal.bind(true))
     close.name="CloseRaeRecording"
+    var inset:=UI.panel(sleeve,Rect2(32,89,640,191),Color("f0e1c6"))
+    inset.add_theme_stylebox_override("panel",UI.style(Color("f0e1c6"),Color("e1cfad"),12))
+    var recorder_art:=UI.texture(inset,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(24,28,144,124))
+    recorder_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    UI.label(inset,host._tr("吉他演奏","Guitar recording"),Rect2(184,30,426,38),24,Color("634f3a"))
     var recording:=StoryRecording.new()
-    UI.place(recording,sleeve,Rect2(120,173,388,68))
+    UI.place(recording,inset,Rect2(184,90,434,72))
     recording.configure(host.sound,host.preferences.values.language)
 
 func _process(delta:float)->void:

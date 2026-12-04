@@ -59,9 +59,20 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     for i in 2:
         var paper := UI.panel(self, Rect2(12 + 376*i, 22, 360, 335),
                 Color("fff9ed") if i == 0 else Color("f1e8d6"))
-        UI.label(paper,titles[i],Rect2(25,32,310,55),22,INK).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-        var ink := UI.body(paper,str(texts[i]),Rect2(25,104,310,171),23)
+        var header := UI.panel(paper,Rect2(18,20,324,52),Color("e9d6b7"))
+        header.add_theme_stylebox_override("panel",UI.style(Color("e9d6b7"),Color("dfccaa"),9))
+        header.mouse_filter = MOUSE_FILTER_IGNORE
+        var title := Label.new()
+        title.name = "ComparisonHeading"
+        title.text = titles[i]
+        title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        title.mouse_filter = MOUSE_FILTER_IGNORE
+        title.add_theme_font_size_override("font_size",22)
+        title.add_theme_color_override("font_color",INK)
+        UI.place(title,header,Rect2(14,0,296,52))
+        var ink := UI.body(paper,str(texts[i]),Rect2(25,101,310,206),23)
         ink.name = "ComparisonText"+str(i)
+        ink.scroll_active = false
         var region := Rect2(paper.position + ink.position, ink.size)
         spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
     _add_tool()
@@ -123,7 +134,7 @@ func _paper(record: Dictionary) -> void:
         UI.place(edge, sheet, Rect2(0,0,730,365))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
     else:
-        var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("fff9e9"))
+        var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("f5e6ca") if kind=="programme" else Color("fff9e9"))
         stock.mouse_filter = MOUSE_FILTER_IGNORE
     var side := 66.0 if kind != "kraft" else 112.0
     if kind == "portrait":
@@ -134,7 +145,7 @@ func _paper(record: Dictionary) -> void:
         # Button and string on the user's closed envelope; no new seal overlaid.
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
     else:
-        var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,52,580,64), 20, Color("71675c"))
+        var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,40 if kind=="programme" else 52,580,74 if kind=="programme" else 64), 24 if kind=="programme" else 20, Color("71675c"))
         heading.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         if record.has("rows"):
             _ledger(sheet, record)
