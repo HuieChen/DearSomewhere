@@ -66,6 +66,10 @@ def selection(retained_paths=()):
         'res://assets/authoring/opening_20261204/solmere_opening.ogv',
         'res://assets/authoring/opening_20261204/solmere_opening_audio.ogg',
     })
+    paths.update({
+        'res://assets/authoring/nanxing_bone_20261204/' + filename
+        for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
+    })
     # Upstream runtime types also refer to each other by class_name. Include
     # their resource graph explicitly instead of relying only on quoted paths.
     for addon in ('phantom_camera', 'dialogue_manager'):

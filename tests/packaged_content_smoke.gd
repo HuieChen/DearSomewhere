@@ -77,6 +77,9 @@ func _run() -> void:
 	for helper:String in ["mail_imprint","physical_envelope"]:
 		_check(load("res://scripts/rebuild/"+helper+".gd") is Script,"physical envelope helper decodes from the actual package: "+helper)
 	_check(manifest.get("style_lock","")=="SOLMERE_PELICAN_PIXEL_20261018","actual package selects the latest globally requested visual style")
+	for filename:String in ["bone.jpg","quantity.png","handoff.png","submitted.png","complete.png"]:
+		var art_path := "res://assets/authoring/nanxing_bone_20261204/"+filename
+		_check(ResourceLoader.exists(art_path) and load(art_path) is Texture2D,"supplied Nanxing UI texture decodes: "+filename)
 	var main: Variant = load("res://scenes/final_slice.tscn")
 	_check(main is PackedScene, "release entry decodes as PackedScene")
 	if main is PackedScene:
