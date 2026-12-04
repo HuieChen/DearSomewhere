@@ -74,3 +74,4 @@ func final_receipt():
 	check(game._window_close_pending, "host uses orderly shutdown after successful recovery")
 	FileAccess.open(output.path_join("receipt.json"), FileAccess.WRITE).store_string(JSON.stringify({"checks": checks, "failures": failures, "locale": "en" if english else "zh"}, "  "))
 	print("HOST_PHOTO_SAVE_RECOVERY ", checks, " checks / ", failures.size(), " failures")
+	if not failures.is_empty(): quit(1)
