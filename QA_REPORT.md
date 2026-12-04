@@ -693,3 +693,9 @@ The food-truck purchase and Nanxing handoff use the supplied conversation leaf, 
 
 The integrated route passed 226 input and layout checks in both languages, including text padding at 1280×720, 1920×1080 and 2560×1440, the pink envelope, the paw-print receipt and rejected saves. The regular postal conversation suite passed 22 checks. The packaging pass reuses hash-checked staged resources after the fresh engine export confirmed that only the compiled trade script differed from the audited inventory. A full export and a first pack retry ran out of disk space before the final package was verified.
 
+## 2026-12-05 — Consistent immediate receipt dismissal
+
+Fixed an input-route inconsistency: Escape during the signed slip's entrance used the host's generic dismissal and could remove it before the one stamp event. The receipt now consumes its own cancel action and uses the same idempotent acknowledgement as its cross and Keep receipt button. Original pink mail, paper, tick and paw artwork remain selected.
+
+The actual baseline PCK reproduced the two language failures. The repaired candidate passed 106 receipt-input and 226 full bone/signature/filing checks, plus 488 package and 26 walk-alpha checks. After integrating physical filing, source and exact `be8ddd1` PCK each passed 110 receipt-input checks. A real Windows Enter→Escape pair 74ms apart triggered the one stamp 3ms after Escape and retained the signed/unfiled record. The first package attempt's out-of-memory crash and the automated fixture's seven exit-resource warnings are retained, not counted as zero-warning acceptance. Later global bundles keep their own source/package identity. See [scope, passes and retained limitations](docs/testing/DELIVERY_RECEIPT_CLOSE_20261205.md).
+
