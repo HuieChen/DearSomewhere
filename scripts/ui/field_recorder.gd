@@ -146,9 +146,9 @@ func _unhandled_key_input(event:InputEvent)->void:
 	if get_viewport().gui_get_focus_owner()==title_edit and key!=KEY_ESCAPE:return
 	if event.pressed and not event.echo:
 		if key==KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
 			if library.get_parent().visible:_toggle_library()
 			else:request_close()
-			get_viewport().set_input_as_handled()
 		elif key==KEY_R:toggle_recording();get_viewport().set_input_as_handled()
 		elif key==KEY_P:toggle_playback();get_viewport().set_input_as_handled()
 		elif key==KEY_H:visual_hint.button_pressed=not visual_hint.button_pressed;get_viewport().set_input_as_handled()
