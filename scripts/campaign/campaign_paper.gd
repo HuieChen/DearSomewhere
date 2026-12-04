@@ -5,6 +5,7 @@ const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
+const State=preload("res://scripts/campaign/five_day_state.gd")
 const Desk = preload("res://scripts/campaign/inspection_desk.gd")
 const InspectionPages = preload("res://data/campaign/inspection_pages.json")
 var controller:Node
@@ -422,5 +423,8 @@ func _submit()->void:
     if is_instance_valid(draft_save):draft_save.stop()
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
-        notice.text = _localized(step,"retry",error) if error==step.get("retry","") else error
+        if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
+            notice.text=controller.host._tr("签收还没有保存，请再试一次。","The acknowledgement wasn't saved. Please try again.")
+        else:
+            notice.text = _localized(step,"retry",error) if error==step.get("retry","") else error
         locked = false
