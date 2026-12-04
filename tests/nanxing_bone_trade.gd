@@ -106,6 +106,9 @@ func _run_route(locale:String)->void:
     var neighbour := node("NanxingWorld")
     var cici := node("community")
     verify(neighbour!=null and neighbour.size.y>host.walker.actor_height and cici!=null and cici.size.y<host.walker.actor_height,"street heights place Anne between Cici and Nanxing")
+    verify(cici.global_position.y>host.walker.foot.y-host.walker.actor_height,"Cici appears shorter after floor placement")
+    verify(Rect2(0,0,1600,900).encloses(neighbour.get_global_rect()),"the arrival camera shows the entire mayor")
+    await shot(locale+"_community_cast")
     await key(KEY_E)
     if not verify(node("GiveBone")!=null,"Nanxing at the community center requests the handoff"):
         return

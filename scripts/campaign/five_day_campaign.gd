@@ -7,6 +7,7 @@ const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
 const Arrival=preload("res://scripts/rebuild/street_arrival.gd")
+const AuthoredCast=preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","residential":"海阶居民楼","food_truck":"餐车","record_store":"唱片店","market":"菜摊","chess_stall":"树下棋摊","tarot_shop":"塔罗店","bookstore":"书店","lookout":"观景台"}
 const FAMILIES={"community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
@@ -278,7 +279,7 @@ func _mount_supplied_actor()->void:
         key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_world")
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
     if (key.is_empty() and not arthur_at_chess) or host._street_road.family!=FAMILIES.get(place,""):return
-    var height:float=preload("res://scripts/rebuild/authored_cast.gd").NEIGHBOUR_WORLD_HEIGHT
+    var height:float=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
     if key.begins_with("nanxing"):
         var actor:=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
         if is_instance_valid(actor) and actor.get_meta("world_art","nanxing_world")!=key:
@@ -287,7 +288,7 @@ func _mount_supplied_actor()->void:
             actor.queue_free()
             actor=null
         if not is_instance_valid(actor):
-            actor=host._add_supplied_world_actor(host._street_road,key,"NanxingWorld",Vector2(2360,850),height)
+            actor=host._add_supplied_world_actor(host._street_road,key,"NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,height)
             actor.set_meta("world_art",key)
         supplied_actor=actor
         return

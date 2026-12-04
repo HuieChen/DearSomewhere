@@ -16,6 +16,7 @@ const ResolutionSlip = preload("res://scripts/rebuild/resolution_slip.gd")
 const SceneDialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 const Preferences = preload("res://scripts/ui/game_preferences.gd")
 const SettingsPage = preload("res://scripts/ui/coastal_settings.gd")
+const AuthoredCast = preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const TutorialCard = preload("res://scripts/rebuild/tutorial_card.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
@@ -638,7 +639,7 @@ func _world(arrival:String="") -> void:
 	road.post_office_requested.connect(func():
 		_change_scene(func():core.state.location="post_office";_post_office_room();_save()))
 	road.courier.z_index=2
-	var street_height:float = preload("res://scripts/rebuild/authored_cast.gd").NEIGHBOUR_WORLD_HEIGHT
+	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",Vector2(11920,850),210.0,Rect2i(308,367,1386,2033)]]:
@@ -666,8 +667,8 @@ func _world(arrival:String="") -> void:
 	if str(core.state.location)=="food_truck":
 		_add_supplied_world_actor(road,"beetman_portrait","BEETMAN",Vector2(12580,850),street_height)
 	if str(core.state.location)=="community_center":
-		_add_supplied_world_actor(road,"nanxing_world","NanxingWorld",Vector2(2360,850),street_height)
-	var cast:Dictionary=preload("res://scripts/rebuild/authored_cast.gd").RESIDENTS
+		_add_supplied_world_actor(road,"nanxing_world","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
+	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
 		if resident.family!=road.family:continue
@@ -726,7 +727,7 @@ func _resident_conversation(character_id:String,index:int)->void:
 	if index>=2:
 		if is_instance_valid(modal) and modal is SceneDialogue:modal.finish()
 		return
-	var resident:Dictionary=preload("res://scripts/rebuild/authored_cast.gd").RESIDENTS[character_id]
+	var resident:Dictionary=AuthoredCast.RESIDENTS[character_id]
 	var speaker:String=_tr(resident.zh,resident.en) if index==0 else _tr("你","You")
 	if is_instance_valid(modal) and modal is SceneDialogue and modal.get_meta("resident_id","")==character_id:
 		modal.set_meta("resident_page",index)

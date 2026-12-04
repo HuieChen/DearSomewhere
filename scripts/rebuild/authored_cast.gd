@@ -1,9 +1,10 @@
 extends RefCounted
 const PLAYER_NAME:="Anne"
 const COURIER_WORLD_HEIGHT:=295.0
-const CICI_WORLD_HEIGHT:=273.0
+const CICI_WORLD_HEIGHT:=258.0
 const NEIGHBOUR_WORLD_HEIGHT:=312.0
 const CHEF_WORLD_HEIGHT:=325.0
+const NANXING_WORLD_FOOT:=Vector2(3225,850)
 const NAMES:={"Siri":"Siri","TarotGuest":"夏透明","record_clerk":"Xanni","bookseller":"Maya","Naonao":"闹闹","lookout":"Rae","chef":"咸鱼","FoodTruckGuest":"尘缘","grocer":"冥冥","community":"cici"}
 static func speaker_name(value:String)->String:
 	if value in ["你","You","主角","Anne"]:return PLAYER_NAME
