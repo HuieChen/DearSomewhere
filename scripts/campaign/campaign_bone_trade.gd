@@ -7,7 +7,6 @@ const BONE = preload("res://assets/authoring/nanxing_bone_20261204/bone.jpg")
 const QUANTITY = preload("res://assets/authoring/nanxing_bone_20261204/quantity.png")
 const HANDOFF = preload("res://assets/authoring/nanxing_bone_20261204/handoff.png")
 const SUBMITTED = preload("res://assets/authoring/nanxing_bone_20261204/submitted.png")
-const COMPLETE = preload("res://assets/authoring/nanxing_bone_20261204/complete.png")
 const BONE_MATTE = preload("res://scripts/campaign/bone_matte.gdshader")
 const ROW_SOURCE := Rect2(499,429,923,222)
 const QUANTITY_SLOT := Rect2(662,38,231,146)
@@ -38,7 +37,7 @@ func configure(controller:Node,at_truck:bool)->void:
             control.hide()
     _render(false)
 
-func _render(success:bool)->void:
+func _render(bone_given:bool)->void:
     if is_instance_valid(sheet):
         remove_child(sheet)
         sheet.queue_free()
@@ -51,8 +50,8 @@ func _render(success:bool)->void:
     else:
         _figure("Courier","courier_source.jpg",427.0)
         _figure("Nanxing","supplied/nanxing_smile",1142.0)
-        if success:
-            _success_controls()
+        if bone_given:
+            _bone_given_controls()
         else:
             _handoff_controls()
 
@@ -100,17 +99,17 @@ func _handoff_controls()->void:
     else:
         give.grab_focus()
 
-func _success_controls()->void:
+func _bone_given_controls()->void:
     var rays := _art(sheet,SUBMITTED,Rect2(499,250,922,554),Rect2(600,218,400,240))
     rays.name = "SubmissionRays"
     rays.self_modulate = GOLD_INK
     _bone(sheet,Rect2(678,287,244,102)).name = "SubmittedBone"
-    var next := UI.button(sheet,"",Rect2(721,477,158,54),campaign.open_current)
+    var prompt:=UI.stationery(sheet,Rect2(520,441,560,156))
+    prompt.name="BoneReceiptPrompt"
+    var next := UI.paper_action(prompt,_tr("摊开回执 →","Unfold receipt →"),Rect2(130,67,300,58),campaign.open_current,true)
     next.name = "BoneHandoffContinue"
     next.accessibility_name = _tr("已交给南星，继续签收","Bone given. Continue to the receipt.")
-    UI.apply_button_style(next,true)
-    var mark := _art(next,COMPLETE,Rect2(506,359,860,293),Rect2(2,2,154,50))
-    mark.self_modulate = GOLD_INK
+    UI.label(prompt,_tr("骨头已交出 · 公函待签收","Bone given · Letter not yet signed"),Rect2(24,8,512,40),20,UI.INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     _dialogue(_tr("南星","Nanxing"),_tr("南星叼住骨头，坐了下来。现在可以摊开回执了。","Nanxing takes the bone and sits. You can unfold the receipt now."))
     next.grab_focus()
 
@@ -139,7 +138,7 @@ func _confirm()->void:
         if error.is_empty():
             return
     elif campaign.at("community_center") and campaign.journey.give_bone(expected_token,"community_center"):
-        campaign.host.sound.play("deliver")
+        campaign.host.sound.play("paper")
         _render(true)
         return
     notice.text = _tr("这一步没有保存。请重试。","This step could not be saved. Please try again.")

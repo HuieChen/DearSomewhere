@@ -4,6 +4,7 @@ const Paper=preload("res://scripts/campaign/campaign_paper.gd")
 const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const CLOSING_STORY_EVENTS:=["maya_fracture","maya_truth","maya_private","rae","last_letter","performance","somewhere"]
 const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
+const DeliveryReceipt=preload("res://scripts/campaign/delivery_receipt.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
 const Arrival=preload("res://scripts/rebuild/street_arrival.gd")
@@ -435,11 +436,20 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if expected=="somewhere:1":
         host.sound.play("snap")
     elif not quiet_story and expected!="grandmother:2":
-        host.sound.play("deliver")
+        host.sound.play("paper")
     sync_time()
     host._save()
     var next:Dictionary=journey.current_step()
-    if quiet_story:
+    var delivery:Dictionary=journey.delivery_record(expected)
+    if not delivery.is_empty():
+        host._close();mount()
+        var root:Control=host._overlay(false,0.16)
+        root.name="DeliveryAcknowledgement"
+        var receipt:=DeliveryReceipt.new()
+        UI.place(receipt,root,Rect2(0,0,1600,900))
+        receipt.configure(host,delivery)
+        receipt.acknowledged.connect(func():_show_next_step(next))
+    elif quiet_story:
         host._change_scene(func():_show_next_step(next,true))
     else:
         _show_next_step(next)
@@ -513,6 +523,8 @@ func satchel()->void:
     UI.body(paper,copy,Rect2(48,112,554,137 if journey.bone_count()>0 else 252),27)
     if journey.bone_count()>0:
         BoneTrade.item_row(paper,Rect2(48,256,380,91),journey.bone_count()).name="BagBones"
+    if journey.current_id()=="mayor" and not journey.delivery_record("mayor:4").is_empty():
+        UI.label(paper,host._tr("已签收 · 回执待归档","Signed · Receipt awaiting filing"),Rect2(48,350,554,26),18,UI.TEAL).name="SignedReceiptStatus"
     if not current.is_empty():
         var here := at(current.place)
         var action:=UI.paper_action(paper,_satchel_action(current),Rect2(48,383,554,60),open_current if here else host._map,true)
@@ -530,6 +542,10 @@ func journal()->void:
     UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(45,25,850,60),31)
     UI.button(paper,"×",Rect2(905,20,60,58),host._dismiss_modal.bind(true))
     var text:=""
+    for completed:String in State.DELIVERY_MILESTONES:
+        var receipt:Dictionary=journey.delivery_record(completed)
+        if not receipt.is_empty():
+            text+=host._tr("投递回执 · %s\n%s\n\n","Delivered · %s\n%s\n\n")%[receipt.recipient_en if host.preferences.values.language=="en" else receipt.recipient,receipt.proof_en if host.preferences.values.language=="en" else receipt.proof]
     for entry:Dictionary in journey.state.journal:
         text+=host._tr("第 %d 日 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),entry.title,entry.text]
     var full_records:=""

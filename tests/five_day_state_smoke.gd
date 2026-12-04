@@ -79,9 +79,13 @@ func run()->void:
                 check(not resumed.give_bone(expected,"food_truck"),"handoff rejects wrong location")
                 check(resumed.give_bone(expected,current.place),"give one bone")
                 check(not resumed.give_bone(expected,current.place) and resumed.bone_count()==1,"double handoff does not consume a second bone")
+            if expected in State.DELIVERY_MILESTONES:
+                check(resumed.delivery_record(expected).is_empty(),"no delivery before recipient acknowledgement "+expected)
             var result:String=resumed.submit(expected,answer,current.place)
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
+            if expected in State.DELIVERY_MILESTONES:
+                check(not resumed.delivery_record(expected).is_empty(),"committed recipient acknowledgement records delivery "+expected)
             check(not resumed.submit(expected,answer,current.place).is_empty(),"double completion blocked")
             state=resumed
         check(state.state.finished and int(state.state.day)==5,"all five days reach ending")

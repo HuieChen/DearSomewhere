@@ -135,7 +135,8 @@ func _run_route(locale:String)->void:
     var rays := node("SubmissionRays") as Control
     var submitted := node("SubmittedBone") as Control
     verify(rays!=null and submitted!=null and rays.get_global_rect().get_center().is_equal_approx(submitted.get_global_rect().get_center()),"submitted bone centers inside the authored rays")
-    verify(is_equal_approx(node("BoneHandoffContinue").get_global_rect().get_center().x,800.0),"success check shares the centered axis")
+    verify(is_equal_approx(node("BoneHandoffContinue").get_global_rect().get_center().x,800.0),"receipt action shares the centered axis")
+    verify(node("DeliveryCheck")==null and journey.delivery_record("mayor:4").is_empty(),"giving a bone never shows the imported delivery check")
     await shot(locale+"_success")
     var restored := Journey.new()
     restored.path=journey.path
@@ -146,15 +147,34 @@ func _run_route(locale:String)->void:
     verify(receipt!=null and receipt.size.y<400,"paw-print choice uses a short centered paper slip")
     await shot(locale+"_receipt")
     await click("Choice_cici")
-    verify(journey.token()=="mayor:4","wrong signer leaves receipt pending")
+    verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null,"wrong signer leaves receipt pending without success feedback")
+    valid_path=journey.path
+    journey.path="res://project.godot/not-a-directory/failed-receipt.json"
+    await click("Choice_paw")
+    verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null and journey.delivery_record("mayor:4").is_empty(),"failed signing save shows no delivered check and remains retryable")
+    journey.path=valid_path
     await click("Choice_paw")
     verify(journey.token()=="mayor:5" and journey.bone_count()==1,"paw print continues to archive")
+    verify(node("DeliveryReceipt")!=null and node("DeliveryCheck")!=null and not journey.state.events.mayor.done,"saved signature shows delivery feedback before filing completes")
+    verify(node("DeliveryRecipient").text.contains("Nanxing" if locale=="en" else "南星"),"receipt names the actual recipient")
+    verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty(),"signature and delivered status survive a fresh load")
+    verify(not journey.submit("mayor:4",{"choice":"paw"},"community_center").is_empty(),"rapid duplicate signature cannot advance or issue a second receipt")
+    for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+        root.size=dimensions;await settle(.2)
+        var bounds:=Rect2(0,0,1600,900)
+        verify(bounds.encloses(node("DeliveryReceiptPaper").get_global_rect()) and not node("DeliveryContinue").get_global_rect().intersects(node("DeliveryNextStep").get_global_rect()),"delivery receipt fits and text clears actions at "+locale+str(dimensions))
+        await shot(locale+"_delivered_"+str(dimensions.x))
+    await click("CloseDeliveryReceipt")
+    await key(KEY_B)
+    verify(node("SignedReceiptStatus")!=null and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
+    await key(KEY_ESCAPE);await settle(.3)
     if not await open_current():
         return
     for i in 3:
         await click("SequenceAction")
     await click("CampaignFinish")
     verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file signed receipt and finish mayor letter")
+    verify(node("DeliveryReceipt")==null,"filing never repeats the delivery celebration")
     host.sound.shutdown()
     host.queue_free()
     await process_frame

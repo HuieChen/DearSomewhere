@@ -8,7 +8,10 @@ var errors:Array[String]=[]
 var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
 var helper:SceneTree
 var screenshot_events:Dictionary={}
-func _initialize()->void:run.call_deferred()
+func _initialize()->void:
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=")+"/"
+    run.call_deferred()
 func verify(value:bool,label:String)->bool:
     checks+=1
     if not value:errors.append(label);push_error(label)
@@ -49,6 +52,8 @@ func travel(place:String)->bool:
     if place=="post_office":await key(KEY_E);await wait_ready()
     return verify(host.campaign.at(place),"map arrives at "+place)
 func open_current()->bool:
+    if node("DeliveryContinue")!=null:
+        await click("DeliveryContinue")
     var current:Dictionary=host.campaign.journey.current_step()
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
@@ -171,6 +176,9 @@ func run()->void:
                     await process_frame
                 await click("CampaignFinish")
         await settle(.4)
+        if node("DeliveryContinue")!=null:
+            verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
+            await click("DeliveryContinue")
         if not verify(journey.token()!=token,"input completes "+token):
             await shot("failure_"+token.replace(":","_"));break
         # Inspect the stored step after every interaction, without changing live state.

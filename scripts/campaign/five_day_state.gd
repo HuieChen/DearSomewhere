@@ -4,6 +4,19 @@ extends RefCounted
 const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const MAX_BONE_QUANTITY := 9
+# Explicit recipient acknowledgements. Buying/giving supplies and filing a
+# receipt are separate operations and must never imply delivery.
+const DELIVERY_MILESTONES := {
+    "mayor:4":{"recipient":"南星","recipient_en":"Nanxing","item":"正式公函","item_en":"Official letter","proof":"南星已留下爪印。","proof_en":"Signed with Nanxing’s paw print.","next":"回邮局归档回执。","next_en":"Return to the post office to file the receipt."},
+    "offer:1":{"recipient":"周晓六","recipient_en":"Xiaoliu"},
+    "theo:3":{"recipient":"Theo","recipient_en":"Theo"},
+    "blank:2":{"recipient":"尘缘","recipient_en":"Chenyuan"},
+    "visible:2":{"recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange"},
+    "rae:2":{"recipient":"Rae","recipient_en":"Rae"},
+    "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio"},
+    "dog_gift:4":{"recipient":"南星","recipient_en":"Nanxing","item":"礼盒","item_en":"Gift parcel"},
+    "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card"}
+}
 var catalog:Dictionary = {}
 var state:Dictionary = {}
 var path := "user://final_v2/five_days.json"
@@ -76,6 +89,22 @@ func remember(id:String,key:String,value:Variant)->bool:
 
 func bone_given()->bool:
     return active() and (bool(state.flags.get("mayor_bone_given",false)) or int(state.events.mayor.step)>=5)
+
+func delivery_record(completed_token:String)->Dictionary:
+    if not active() or not DELIVERY_MILESTONES.has(completed_token):return {}
+    var id:=completed_token.get_slice(":",0)
+    var index:=int(completed_token.get_slice(":",1))
+    var progress:Dictionary=state.events.get(id,{})
+    # Derive from the committed answer so old saves need no format migration.
+    # A bone flag alone, a wrong signer or an uncommitted step gives no check.
+    if int(progress.get("step",0))<=index or not progress.get("choices",{}).has(str(index)):return {}
+    var record:Dictionary=DELIVERY_MILESTONES[completed_token].duplicate(true)
+    record["token"]=completed_token
+    record["item"]=record.get("item",event(id).get("title","信件"))
+    record["item_en"]=record.get("item_en","Letter")
+    record["proof"]=record.get("proof","收件人已收下。")
+    record["proof_en"]=record.get("proof_en","Received by the addressee.")
+    return record
 
 func bone_count()->int:
     if not active() or not state.evidence.has("bone"):
