@@ -383,7 +383,7 @@ func mount()->void:
         if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
         if _morning_seen():
             var pile:=DailyDesk.new();pile.name="CounterMailPile"
-            UI.place(pile,host.stage,Rect2(277,624,1600,900));pile.scale=Vector2(.59,.23)
+            UI.place(pile,host.stage,Rect2(0,0,1600,900))
             pile.z_index=2
             pile.configure(self,true)
         var old:Node=host.stage.get_node_or_null("AtticEntry")

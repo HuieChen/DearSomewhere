@@ -51,16 +51,13 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     reference = record.get("reference", [])
     _paper(record)
     _add_tool()
-    var label := UI.label(self, "Field notes" if en else "观察手记", Rect2(809,169,210,38), 22, MailDesk.INK)
-    label.add_theme_font_override("font", UI.ACTION_FONT)
-    note = UI.label(self, "", Rect2(809,214,200,153), 19, MailDesk.INK)
-    note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-    note.name = "ObservationNote"
+    _mount_notes()
     if not reference.is_empty():
-        var tab := UI.button(self, reference[1 if en else 0], Rect2(796,358,227,47),func():
+        var tab := UI.button(self, reference[1 if en else 0], Rect2(805,352,219,47),func():
             showing_reference = not showing_reference
             _refresh_note())
         MailDesk.bare(tab)
+        tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
         tab.name = "ComparisonSlip"
         tab.tooltip_text = "Compare with the register" if en else "与登记簿核对"
     _refresh_note()
@@ -89,14 +86,19 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         var region := Rect2(paper.position + ink.position, ink.size)
         spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
     _add_tool()
-    UI.label(self,"Field notes" if en else "观察手记",Rect2(809,169,210,38),22,MailDesk.INK)
-    note = UI.label(self,"",Rect2(809,214,200,153),19,MailDesk.INK)
-    note.name = "ObservationNote"
-    note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+    _mount_notes()
     if not seen.is_empty():
         found = true
         finding = spread[clampi(int(seen.back()),0,1)].note
     _refresh_note()
+
+func _mount_notes() -> void:
+    var heading := UI.label(self, "Field notes" if english else "观察手记", Rect2(805,158,219,31), 23, Color("efd1a2"))
+    heading.autowrap_mode = TextServer.AUTOWRAP_OFF
+    note = UI.label(self, "", Rect2(805,203,219,137), 20, MailDesk.INK)
+    note.name = "ObservationNote"
+    note.add_theme_constant_override("line_spacing", 5)
+    note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=TRAY)->void:
     inspect_rect=paper_bounds

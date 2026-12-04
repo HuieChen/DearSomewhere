@@ -16,6 +16,12 @@ func run()->void:
     j.new_journey();host.core.new_game();j.state.intro_seen=true;j.state.events.grandmother.step=1;j.save()
     host._post_office_room(0);await settle(.3)
     verify(host.stage.has_node("CounterMailPile/DeskLetter_offer"),"morning mail is already visible in the room")
+    var far_letter := host.stage.get_node("CounterMailPile/DeskLetter_offer") as Control
+    var near_letter := host.stage.get_node("CounterMailPile/DeskLetter_mayor") as Control
+    verify(near_letter.scale.x>far_letter.scale.x and near_letter.scale.y>far_letter.scale.y,"mail closer to the front edge is larger along both tabletop axes")
+    for prop:Control in [far_letter,near_letter,host.stage.get_node("CounterMailPile/CounterMagnifier")]:
+        var prop_bounds := prop.get_global_rect()
+        verify(Rect2(495,640,685,183).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
     if not evidence.is_empty():await shot("room")
     if not await click("CounterMagnifier"):quit(1);return
     var glass:=node("InspectionLoupe")
@@ -27,6 +33,8 @@ func run()->void:
     host.campaign.open_desk();await settle()
     var pile:Control=host.modal
     verify(pile.name=="DailyMailDesk" and pile.get_node("DeskLetter_grandmother").rotation!=pile.get_node("DeskLetter_offer").rotation,"individual envelopes on a shared counter")
+    var personal := pile.get_node("DeskLetter_grandmother") as Button
+    verify(personal.scale==Vector2.ONE and personal.get_node("AnneEnvelopeArt").stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"close tabletop keeps the personal envelope's original proportions")
     if not evidence.is_empty():await shot("stack")
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)

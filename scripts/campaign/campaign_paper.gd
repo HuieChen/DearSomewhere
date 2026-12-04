@@ -107,6 +107,12 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     if on_counter:
         title_label.add_theme_color_override("font_color",MailDesk.INK)
         notice.add_theme_color_override("font_color",MailDesk.INK)
+        if str(step.kind)=="inspect" and not at_letter_desk:
+            finish_button.position=area.position+Vector2(805,440)
+            finish_button.size=Vector2(220,48)
+            finish_button.pivot_offset=finish_button.size*.5
+            finish_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+            close.position.y=finish_button.position.y
         if at_letter_desk:
             title_label.position=Vector2(307,10)
             title_label.visible=expected_token!="grandmother:3"
