@@ -43,3 +43,44 @@ static func portrait(file:String)->TextureRect:
 	material.set_shader_parameter("matte",texture(file.trim_suffix(".jpg")+"_mask.png",false))
 	node.material=material
 	return node
+
+## Retain the original image and sample from crown to hips for speaking figures.
+const HIP_FRACTION := {
+	"CHAR_courier":0.62, "courier_source.jpg":0.62, "chef_source.jpg":0.59,
+	"cast/chef_portrait.png":0.59, "cast/community_portrait.png":0.65,
+	"cast/record_clerk_portrait.png":0.54, "cast/resident_portrait.png":0.61,
+	"supplied/mossner_portrait":0.57, "supplied/zhou_portrait":0.60,
+	"supplied/yu_portrait":0.55, "supplied/beetman_portrait":0.59,
+	"supplied/nanxing_smile":0.73, "supplied/nanxing_neutral":0.73,
+	"supplied/nanxing_happy":0.73,
+}
+
+static func crop_to_hips(portrait:TextureRect,key:String)->void:
+	var source := portrait.texture
+	if source == null:return
+	var crop := AtlasTexture.new()
+	var rect := Rect2(Vector2.ZERO,source.get_size())
+	if source is AtlasTexture:
+		crop.atlas = source.atlas
+		rect = source.region
+	else:
+		crop.atlas = source
+	var fraction:float = HIP_FRACTION.get(key,0.59)
+	rect.size.y = roundf(rect.size.y * fraction)
+	crop.region = rect
+	crop.filter_clip = true
+	portrait.texture = crop
+	portrait.set_meta("hip_fraction",fraction)
+
+static func fit_dialogue_portrait(portrait:TextureRect,key:String,center:float,paper_edge:float)->void:
+	if not is_instance_valid(portrait) or portrait.texture == null:return
+	var height := 420.0
+	if key in ["CHAR_courier","courier_source.jpg"]:
+		height = 380.0
+	elif "community_portrait" in key:
+		height = 351.0
+	var art_size := portrait.texture.get_size()
+	var ratio := art_size.x/art_size.y
+	height = minf(height,minf(paper_edge-60.0,382.0/ratio))
+	portrait.size = Vector2(height*ratio,height)
+	portrait.position = Vector2(center-portrait.size.x*0.5,paper_edge-height)

@@ -144,7 +144,7 @@ func _ready()->void:
   UI.place(fountain,world,Rect2(fountain_rect.position*1.5,fountain_rect.size*1.5))
   fountain.modulate={"morning":Color(0.97,0.97,1.0),"noon":Color.WHITE,"sunset":Color(1.0,0.87,0.72),"night":Color(0.45,0.47,0.72)}[period]
  courier=Walker.new()
- courier.actor_height=295
+ courier.actor_height=preload("res://scripts/rebuild/authored_cast.gd").COURIER_WORLD_HEIGHT
  # Non-destructive actor-only light tint, matched to the supplied time variants.
  var actor_light={"morning":Color(0.94,0.98,1.0),"noon":Color(1.0,0.99,0.94),"sunset":Color(1.0,0.88,0.79),"night":Color(0.62,0.69,0.91)}
  courier.modulate=actor_light[period]

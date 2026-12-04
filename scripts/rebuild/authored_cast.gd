@@ -1,5 +1,9 @@
 extends RefCounted
 const PLAYER_NAME:="Anne"
+const COURIER_WORLD_HEIGHT:=295.0
+const CICI_WORLD_HEIGHT:=273.0
+const NEIGHBOUR_WORLD_HEIGHT:=312.0
+const CHEF_WORLD_HEIGHT:=325.0
 const NAMES:={"Siri":"Siri","TarotGuest":"夏透明","record_clerk":"Xanni","bookseller":"Maya","Naonao":"闹闹","lookout":"Rae","chef":"咸鱼","FoodTruckGuest":"尘缘","grocer":"冥冥","community":"cici"}
 static func speaker_name(value:String)->String:
 	if value in ["你","You","主角","Anne"]:return PLAYER_NAME
@@ -7,12 +11,12 @@ static func speaker_name(value:String)->String:
 	return value
 ## The user's location assignments. Positions are in the current street's world space.
 const RESIDENTS = {
-	"chef":{"family":"community","foot":Vector2(12260,840),"height":350.0,"zh":"咸鱼","en":"咸鱼"},
-	"community":{"family":"community","foot":Vector2(3450,850),"height":290.0,"zh":"cici","en":"cici"},
-	"grocer":{"family":"community","foot":Vector2(6660,850),"height":300.0,"zh":"冥冥","en":"冥冥"},
-	"resident":{"family":"residential","foot":Vector2(3450,850),"height":310.0,"zh":"Arthur","en":"Arthur"},
-	"lookout":{"family":"residential","foot":Vector2(6750,850),"height":310.0,"zh":"Rae","en":"Rae"},
-	"bookseller":{"family":"postal","foot":Vector2(5890,850),"height":310.0,"zh":"Maya","en":"Maya"},
-	"guitarist":{"family":"coastal","foot":Vector2(3370,850),"height":310.0,"zh":"吉他手","en":"Guitarist"},
-	"record_clerk":{"family":"coastal","foot":Vector2(3730,850),"height":310.0,"zh":"Xanni","en":"Xanni"}
+	"chef":{"family":"community","foot":Vector2(12260,840),"height":CHEF_WORLD_HEIGHT,"zh":"咸鱼","en":"咸鱼"},
+	"community":{"family":"community","foot":Vector2(3450,850),"height":CICI_WORLD_HEIGHT,"zh":"cici","en":"cici"},
+	"grocer":{"family":"community","foot":Vector2(6660,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"冥冥","en":"冥冥"},
+	"resident":{"family":"residential","foot":Vector2(3450,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"Arthur","en":"Arthur"},
+	"lookout":{"family":"residential","foot":Vector2(6750,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"Rae","en":"Rae"},
+	"bookseller":{"family":"postal","foot":Vector2(5890,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"Maya","en":"Maya"},
+	"guitarist":{"family":"coastal","foot":Vector2(3370,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"吉他手","en":"Guitarist"},
+	"record_clerk":{"family":"coastal","foot":Vector2(3730,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"Xanni","en":"Xanni"}
 }

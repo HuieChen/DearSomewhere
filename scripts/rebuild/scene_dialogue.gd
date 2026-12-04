@@ -143,11 +143,17 @@ func _sync_supplied_portrait()->void:
 		_right_portrait.material=null
 		_right_portrait.name=key
 	else:
-		_right_portrait=_image(key,Rect2(1005,230,560,1040),true)
+		_right_portrait=_image(key,Rect2(),true)
 		move_child(_right_portrait,1)
-	if _speaker=="南星":
-		_right_portrait.position=Vector2(1110,160);_right_portrait.size=Vector2(450,720)
+	Authored.crop_to_hips(_right_portrait,key)
+	_fit_figures_to_paper()
 	_sync_scene_light()
+
+func _fit_figures_to_paper()->void:
+	var edge := _leaf.position.y+20.0
+	Authored.fit_dialogue_portrait(_left_portrait,_left_art,459.0,edge)
+	Authored.fit_dialogue_portrait(_right_portrait,_right_art,1125.0,edge)
+
 func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
 	if Authored.is_character(key):
 		var portrait:=Authored.portrait(key)
@@ -168,15 +174,17 @@ func _render() -> void:
 	var shade:=ColorRect.new();shade.name="ConversationShade";shade.color=Color(0.25,0.22,0.18,0.09)
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(shade,self,Rect2(0,0,1600,900))
-	if not _left_art.is_empty():_left_portrait=_image(_left_art,Rect2(60,238,420,1040) if Authored.is_character(_left_art) else Rect2(35,140,450,720),true)
-	if not _right_art.is_empty():_right_portrait=_image(_right_art,Rect2(1005,230,560,1040) if Authored.is_character(_right_art) else Rect2(1160,140,420,720),true)
-	if _right_art.begins_with("supplied/nanxing"):
-		_right_portrait.position=Vector2(1110,160);_right_portrait.size=Vector2(450,720)
-	if is_instance_valid(_right_portrait) and "community" in _right_art:
-		_right_portrait.position=Vector2(1061,270)
-		_right_portrait.size=Vector2(448,832)
+	_left_portrait=null
+	_right_portrait=null
+	if not _left_art.is_empty():
+		_left_portrait=_image(_left_art,Rect2(),true)
+		Authored.crop_to_hips(_left_portrait,_left_art)
+	if not _right_art.is_empty():
+		_right_portrait=_image(_right_art,Rect2(),true)
+		Authored.crop_to_hips(_right_portrait,_right_art)
 	_sync_scene_light()
 	_leaf=_image("dialogue_notebook",Rect2(290,900-PAPER_HEIGHT,1030,PAPER_HEIGHT));_leaf.name="DialogueLeaf"
+	_fit_figures_to_paper()
 	var paper_tone:=ShaderMaterial.new();paper_tone.shader=preload("res://scripts/rebuild/dialogue_paper_tone.gdshader");_leaf.material=paper_tone
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
 	_close_button.name="CloseDialogue"
@@ -267,6 +275,7 @@ func _fit_spoken_line(spoken) -> void:
 	# the measured glyph height so the full paragraph remains visible.
 	var height:=maxf(PAPER_HEIGHT,clampf(float(spoken.get_content_height())/0.48+120.0,230.0,700.0))
 	_leaf.position.y=900-height;_leaf.size.y=height
+	_fit_figures_to_paper()
 	_align_paper_controls()
 	spoken.position=_paper_point(Vector2(250,210))
 	spoken.size=Vector2(2100,360)/PAPER_SOURCE_SIZE*_leaf.size

@@ -59,7 +59,7 @@ static func painted_paper(parent:Node,rect:Rect2)->TextureRect:
 
 # Use the same paper cut as the game's hand-drawn HUD labels. On large
 # sheets, keep the corners at their original proportions.
-static func stationery(parent:Node,rect:Rect2,tone:Color=Color.WHITE)->Control:
+static func stationery(parent:Node,rect:Rect2)->Control:
 	var sheet := Control.new()
 	place(sheet,parent,rect)
 	var paper := NinePatchRect.new()
@@ -67,7 +67,6 @@ static func stationery(parent:Node,rect:Rect2,tone:Color=Color.WHITE)->Control:
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.texture = LABEL_PAPER
 	paper.region_rect = LABEL_REGION
-	paper.self_modulate = tone
 	for edge:Side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 		paper.set_patch_margin(edge,46)
 	place(paper,sheet,Rect2(Vector2.ZERO,rect.size))
@@ -83,17 +82,6 @@ static func stationery(parent:Node,rect:Rect2,tone:Color=Color.WHITE)->Control:
 	# Fade the sampled fibers at the edge of the inner patch.
 	grain.material = preload("res://scripts/ui/stationery_grain_material.tres")
 	return sheet
-
-static func paper_slip(parent:Node,rect:Rect2,tone:Color)->TextureRect:
-	var slip := texture(parent,"",rect)
-	var atlas := AtlasTexture.new()
-	atlas.atlas = LABEL_PAPER
-	atlas.region = LABEL_REGION
-	atlas.filter_clip = true
-	slip.texture = atlas
-	slip.self_modulate = tone
-	slip.stretch_mode = TextureRect.STRETCH_SCALE
-	return slip
 
 static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,primary:bool=false)->Button:
 	var action := button(parent,text,rect,callback)

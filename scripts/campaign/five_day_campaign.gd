@@ -10,7 +10,7 @@ const Arrival=preload("res://scripts/rebuild/street_arrival.gd")
 const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","residential":"海阶居民楼","food_truck":"餐车","record_store":"唱片店","market":"菜摊","chess_stall":"树下棋摊","tarot_shop":"塔罗店","bookstore":"书店","lookout":"观景台"}
 const FAMILIES={"community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
-const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹"}
+const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","guitarist":"Theo","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici"}
 const JOURNEY_NOTES := {
     "grandmother:0": ["到柜台找 Mossner。", "Find Mossner at the counter."],
@@ -225,7 +225,7 @@ func mount()->void:
     if not active():return
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
     target=null
-    if is_instance_valid(supplied_actor):
+    if is_instance_valid(supplied_actor) and supplied_actor.name=="SuppliedCampaignActor":
         supplied_actor.get_parent().remove_child(supplied_actor);supplied_actor.queue_free()
     supplied_actor=null
     if host.view=="world":_mount_supplied_actor()
@@ -275,15 +275,22 @@ func _mount_supplied_actor()->void:
     var place:String=str(current.place)
     if host._street_road.family=="community":
         place="community_center"
-        key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_smile")
+        key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_world")
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
     if (key.is_empty() and not arthur_at_chess) or host._street_road.family!=FAMILIES.get(place,""):return
+    var height:float=preload("res://scripts/rebuild/authored_cast.gd").NEIGHBOUR_WORLD_HEIGHT
     if key.begins_with("nanxing"):
-        var existing:=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
-        if is_instance_valid(existing):
-            existing.texture=SuppliedCast.texture(key)
-            supplied_actor=existing
-            return
+        var actor:=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
+        if is_instance_valid(actor) and actor.get_meta("world_art","nanxing_world")!=key:
+            host._street_road.ambient_figures.erase(actor)
+            actor.get_parent().remove_child(actor)
+            actor.queue_free()
+            actor=null
+        if not is_instance_valid(actor):
+            actor=host._add_supplied_world_actor(host._street_road,key,"NanxingWorld",Vector2(2360,850),height)
+            actor.set_meta("world_art",key)
+        supplied_actor=actor
+        return
     supplied_actor=TextureRect.new();supplied_actor.name="SuppliedCampaignActor"
     if arthur_at_chess:
         supplied_actor.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/resident_chibi.png")
@@ -292,10 +299,8 @@ func _mount_supplied_actor()->void:
     supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
     supplied_actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-    var height:=240.0 if key.begins_with("nanxing") else 310.0
     var dims:Vector2=supplied_actor.texture.get_size()*height/supplied_actor.texture.get_height()
-    var offset:=210.0 if key.begins_with("nanxing") else -240.0
-    UI.place(supplied_actor,host._street_road.world,Rect2(Vector2(_anchor(place)+offset-dims.x*.5,850-height),dims))
+    UI.place(supplied_actor,host._street_road.world,Rect2(Vector2(_anchor(place)-240.0-dims.x*.5,850-height),dims))
     supplied_actor.modulate=host.walker.modulate
     supplied_actor.z_index=1
     host._street_road.ambient_figures.append(supplied_actor)
@@ -396,7 +401,7 @@ func _talk(current:Dictionary)->void:
     dialogue.light_source=host.walker;host.modal=dialogue
     UI.place(dialogue,host,Rect2(0,0,1600,900))
     var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
-    var portrait:String=str(portraits.get(current.speaker,""))
+    var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
     dialogue.configure(str(pages[0].speaker),str(pages[0].text),[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate());dialogue.cue.connect(host.sound.play)
     if not current.get("ambient",false):_hide_story_hint(dialogue)

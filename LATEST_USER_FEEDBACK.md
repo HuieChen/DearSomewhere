@@ -1,5 +1,9 @@
 # Latest user feedback — authoritative order
 
+2026-12-04 direct scope correction: keep the user's supplied dialogue panel, item/reference artwork and character originals. Apply the UI style work to the supplemental paper, controls and placeholders that were added during implementation. Gameplay may frame and size the original character drawings.
+
+2026-12-04 direct character framing: show dialogue portraits from crown to approximately the hips, with their lower edge tucked behind the dialogue paper. In the street, Anne is slightly shorter than the named cast. Cici, the mayor’s assistant, is the exception and is shorter than Anne. Use Nanxing’s supplied non-dialogue cutout for his normal street appearance.
+
 2026-12-04 direct UI art direction: use Dear Somewhere’s own hand-painted visual language for campaign UI. Reuse the game's accepted paper and label silhouettes, sample the source grain conservatively, and compose each focus in the actual gameplay frame. Pelican Post’s inset dialogue and inventory are references for keeping the scene visible, centering the current object and grouping a compact action with it. Preserve supplied character/item art and use distinct warm or cool paper accents where the location calls for them.
 
 2026-12-04 direct art reference: use the full-width post office approved in the second thumbnail. It shows the left counter, blue window and parcels, the postcard carousel and telephone, and the office with typewriter and shelving on the right. Retain the requested no-clock treatment. The first thumbnail is retired. Review the entire source when comparing scene versions, then check both runtime views separately.

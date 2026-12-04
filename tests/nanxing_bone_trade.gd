@@ -103,6 +103,9 @@ func _run_route(locale:String)->void:
     verify(host.tutorial_card.visible,"closing the bag restores the world note")
     if not await travel("community_center"):
         return
+    var neighbour := node("NanxingWorld")
+    var cici := node("community")
+    verify(neighbour!=null and neighbour.size.y>host.walker.actor_height and cici!=null and cici.size.y<host.walker.actor_height,"street heights place Anne between Cici and Nanxing")
     await key(KEY_E)
     if not verify(node("GiveBone")!=null,"Nanxing at the community center requests the handoff"):
         return
@@ -111,7 +114,10 @@ func _run_route(locale:String)->void:
     var bone_icon := node("BoneInSlot")
     verify(item_card.size.x<=440 and is_equal_approx(item_card.get_global_rect().get_center().x,800.0),"handoff is compact and centered in the scene")
     verify(absf(bone_name.get_rect().get_center().y-bone_icon.get_rect().get_center().y)<1.0,"label and bone share a center line")
-    verify(node("Courier").get_rect().end.y >= 850 and node("Nanxing").get_rect().end.y >= 830,"portrait feet reach the street floor")
+    var anne := node("Courier")
+    var nanxing := node("Nanxing")
+    var leaf := node("TradeDialoguePaper")
+    verify(anne.has_meta("hip_fraction") and nanxing.has_meta("hip_fraction") and anne.get_rect().end.y>leaf.position.y and nanxing.get_rect().end.y>leaf.position.y,"dialogue portraits tuck both hip crops behind the paper")
     await shot(locale+"_handoff")
     await key(KEY_ESCAPE)
     await settle(.3)

@@ -2,6 +2,8 @@ extends SceneTree
 const Cast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
 const Host=preload("res://scripts/rebuild/final_playable.gd")
+const WorldCast=preload("res://scripts/rebuild/authored_cast.gd")
+const CampaignArt=preload("res://scripts/campaign/campaign_art.gd")
 var checks:=0
 var failures:Array[String]=[]
 var out:="D:/Codex-build-cache/cast-20261119/art"
@@ -33,12 +35,32 @@ func run()->void:
 		var dialog:=Dialogue.new();dialog.size=Vector2(1600,900);dialog.authored_text_enabled=true;root.add_child(dialog)
 		dialog.configure(speaker,"……",[],"courier_source.jpg","")
 		await create_timer(.35).timeout
-		check(dialog._right_portrait.texture==Cast.texture(Cast.portrait_key(speaker)),"real dialogue selects supplied portrait "+speaker)
+		var original := Cast.texture(Cast.portrait_key(speaker)) as AtlasTexture
+		var cropped := dialog._right_portrait.texture as AtlasTexture
+		check(cropped.atlas==original.atlas and cropped.region.position==original.region.position and cropped.region.size.y<original.region.size.y,"real dialogue crops the original to its hips: "+speaker)
+		check(dialog._right_portrait.get_rect().end.y>dialog._leaf.position.y,"portrait meets the dialogue paper: "+speaker)
 		check(dialog._right_portrait.material==null,"original colors retained "+speaker)
 		await shot(Cast.PORTRAITS[speaker])
 		dialog.set_line("Anne","……");await create_timer(.2).timeout
-		check(dialog._right_portrait.texture==Cast.texture(Cast.portrait_key(speaker)),"listener retained for player reply "+speaker)
+		check(dialog._right_portrait.texture==cropped,"listener retains their crop for player reply "+speaker)
 		dialog.queue_free();await process_frame
+	var bindings:Dictionary=CampaignArt.get_binding("portraits",{})
+	for speaker:String in ["咸鱼","cici","冥冥","Arthur","Rae","Maya","Theo","Xanni"]:
+		var dialog:=Dialogue.new()
+		dialog.size=Vector2(1600,900);dialog.authored_text_enabled=true
+		root.add_child(dialog)
+		dialog.configure(speaker,"……",[],"courier_source.jpg",str(bindings.get(speaker,"")))
+		await create_timer(.32).timeout
+		var anne:TextureRect=dialog._left_portrait
+		var villager:TextureRect=dialog._right_portrait
+		check(is_instance_valid(villager) and villager.has_meta("hip_fraction"),"authored portrait uses the hip-height framing: "+speaker)
+		if is_instance_valid(villager):
+			check(is_equal_approx(anne.get_rect().end.y,villager.get_rect().end.y),"both portrait crops meet the same paper edge: "+speaker)
+		await shot("dialogue_"+speaker)
+		dialog.queue_free();await process_frame
+	for id:String in WorldCast.RESIDENTS:
+		var height:float=WorldCast.RESIDENTS[id].height
+		check(height<WorldCast.COURIER_WORLD_HEIGHT if id=="community" else height>WorldCast.COURIER_WORLD_HEIGHT,"world height order for "+id)
 	back.queue_free();await process_frame
 	var host:=Host.new();host.size=Vector2(1600,900);root.add_child(host)
 	host.core.save_path="user://qa/cast-20261119/legacy.json"
@@ -55,13 +77,17 @@ func run()->void:
 			check(is_instance_valid(host.campaign.supplied_actor),"story encounter shows chibi "+str(step.speaker))
 			await shot("world_"+Cast.CHIBIS[step.speaker])
 			break
-	for pair:Array in [["mayor","nanxing_smile"],["returned_mayor","nanxing_neutral"],["dog_gift","nanxing_happy"]]:
+	for pair:Array in [["mayor","nanxing_world"],["returned_mayor","nanxing_neutral"],["dog_gift","nanxing_happy"]]:
 		for id:String in host.campaign.journey.state.events:host.campaign.journey.state.events[id].done=true
 		var event:Dictionary=host.campaign.journey.event(pair[0])
 		host.campaign.journey.state.day=event.day;host.campaign.journey.state.selected=event.id
 		host.campaign.journey.state.events[event.id]={"step":0,"done":false,"work":{},"choices":{}}
 		host.core.state.location="community_center";host._world("community_center")
-		check(host.campaign.supplied_actor.texture==Cast.texture(pair[1]),"Nanxing story expression "+pair[0])
+		if pair[1]=="nanxing_world":
+			check(host.campaign.supplied_actor.texture is ImageTexture,"the mayor uses the dedicated world drawing")
+		else:
+			check(host.campaign.supplied_actor.texture==Cast.texture(pair[1]),"Nanxing story expression "+pair[0])
+		check(host.campaign.supplied_actor.size.y>host.walker.actor_height,"Nanxing's world sprite is taller than Anne")
 		await shot("world_"+pair[1])
 	host.core.state.location="food_truck";host._world("food_truck");await create_timer(.35).timeout
 	check(is_instance_valid(host._street_road.world.find_child("BEETMAN",true,false)),"BEETMAN is at the canned-food stall")

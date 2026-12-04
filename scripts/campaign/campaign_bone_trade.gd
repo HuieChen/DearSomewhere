@@ -12,7 +12,7 @@ const BONE_MATTE = preload("res://scripts/campaign/bone_matte.gdshader")
 const ROW_SOURCE := Rect2(499,429,923,222)
 const QUANTITY_SLOT := Rect2(662,38,231,146)
 const PURCHASE_PAPER := Color("f4ebd8")
-const HANDOFF_PAPER := Color("eef5ed")
+const HANDOFF_PAPER := Color("e6efeb")
 const GOLD_INK := Color("e3e2c7")
 
 var campaign:Node
@@ -46,28 +46,22 @@ func _render(success:bool)->void:
     sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(sheet,self,Rect2(0,0,1600,900))
     if purchase:
-        _stand("Chef", "chef_source.jpg", Vector2(1370,855), 546, 0.44, 43)
+        _figure("Chef","chef_source.jpg",1142.0)
         _purchase_controls()
     else:
-        _stand("Courier", "courier_source.jpg", Vector2(157,856), 485, 0.43, 42)
-        _stand("Nanxing", "supplied/nanxing_smile", Vector2(1411,846), 348, 0.48, 71)
+        _figure("Courier","courier_source.jpg",427.0)
+        _figure("Nanxing","supplied/nanxing_smile",1142.0)
         if success:
             _success_controls()
         else:
             _handoff_controls()
 
-func _stand(node_name:String,key:String,feet:Vector2,height:float,foot_fraction:float,shadow_radius:float)->void:
-    var shadow := Control.new()
-    shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    UI.place(shadow,sheet,Rect2(feet,Vector2.ZERO))
-    shadow.draw.connect(func():
-        shadow.draw_set_transform(Vector2.ZERO,0.0,Vector2(1,0.16))
-        shadow.draw_circle(Vector2.ZERO,shadow_radius,Color(0.26,0.20,0.14,0.13),true,-1,true)
-        shadow.draw_circle(Vector2.ZERO,shadow_radius*0.76,Color(0.26,0.20,0.14,0.10),true,-1,true))
+func _figure(node_name:String,key:String,center:float)->void:
     var portrait := Portrait.portrait(key)
-    var width := height*float(portrait.texture.get_width())/portrait.texture.get_height()
     portrait.name = node_name
-    UI.place(portrait,sheet,Rect2(feet-Vector2(width*foot_fraction,height),Vector2(width,height)))
+    UI.place(portrait,sheet,Rect2())
+    Portrait.crop_to_hips(portrait,key)
+    Portrait.fit_dialogue_portrait(portrait,key,center,735.0)
 
 func _purchase_controls()->void:
     var card := Rect2(220,268,536,129)
@@ -121,16 +115,14 @@ func _success_controls()->void:
     next.grab_focus()
 
 func _dialogue(speaker:String,line:String)->void:
-    var paper := UI.stationery(sheet,Rect2(250,714,1100,154),Color("fff9ef") if purchase else Color("f8fff7"))
+    var paper := UI.painted_paper(sheet,Rect2(250,711,1100,162))
     paper.name = "TradeDialoguePaper"
     var close := UI.paper_action(sheet,"×",Rect2(1270,729,52,45),campaign.host._dismiss_modal.bind(true))
     close.name = "CloseBoneTrade"
     close.accessibility_name = _tr("关闭","Close")
-    var tag_tone := Color("e0caa7") if purchase else Color("cfdfce")
-    var name_slip := UI.paper_slip(sheet,Rect2(301,694,142,42),tag_tone)
-    _caption(name_slip,speaker,Rect2(0,0,142,42),22)
-    UI.label(sheet,line,Rect2(306,754,716,60),24)
-    notice = UI.label(sheet,"",Rect2(306,819,960,29),18,Color("903a29"))
+    UI.label(sheet,speaker,Rect2(308,725,320,34),22)
+    UI.label(sheet,line,Rect2(308,763,730,57),23)
+    notice = UI.label(sheet,"",Rect2(308,828,990,29),18,Color("903a29"))
 
 func _change_quantity(delta:int)->void:
     quantity = clampi(quantity+delta,1,State.MAX_BONE_QUANTITY)

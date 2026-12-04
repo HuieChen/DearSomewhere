@@ -3,11 +3,13 @@ extends RefCounted
 const MANIFEST = "res://assets/authoring/cast_20261119/provenance.json"
 const PORTRAITS = {"Mossner":"mossner_portrait", "Monssner":"mossner_portrait", "周晓六":"zhou_portrait", "宇星晴":"yu_portrait", "BEETMAN":"beetman_portrait", "南星":"nanxing_smile"}
 const CHIBIS = {"周晓六":"zhou_chibi", "宇星晴":"yu_chibi"}
+const SPEAKER_ALIASES = {"Xiaoliu":"周晓六", "Yu Xingqing":"宇星晴", "Nanxing":"南星"}
 static var entries:Dictionary = {}
 static var cache:Dictionary = {}
 
 static func portrait_key(speaker:String)->String:
-	return "supplied/"+str(PORTRAITS[speaker]) if PORTRAITS.has(speaker) else ""
+	var name:String=SPEAKER_ALIASES.get(speaker,speaker)
+	return "supplied/"+str(PORTRAITS[name]) if PORTRAITS.has(name) else ""
 
 static func texture(key:String)->Texture2D:
 	key=key.trim_prefix("supplied/")
