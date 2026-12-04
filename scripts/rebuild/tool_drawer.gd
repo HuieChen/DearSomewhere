@@ -58,7 +58,14 @@ func paint(canvas: CanvasItem) -> void:
 		Art.paint(canvas, "drawer_open", Rect2(1095, 888 - visible_height, 450, visible_height))
 	if opened:
 		for id: String in tools:
-			if id != missing_tool:Art.paint(canvas, id, tool_rect(id), Color.WHITE, true)
+			if id == missing_tool: continue
+			if id == "magnifier":
+				var slot := tool_rect(id)
+				var side := minf(slot.size.x, slot.size.y)
+				canvas.draw_texture_rect(preload("res://assets/ui/inspection/loupe.png"),
+						Rect2(slot.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side), false)
+			else:
+				Art.paint(canvas, id, tool_rect(id), Color.WHITE, true)
 	if amount<=0.03:Art.paint(canvas,"drawer_front",Rect2(1085,814,468,44))
 	elif opened:
 		var material:Texture2D=Art.texture("drawer_open")

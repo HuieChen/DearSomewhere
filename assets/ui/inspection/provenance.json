@@ -1,0 +1,20 @@
+{
+  "generator": "Built-in ImageGen",
+  "assets": {
+    "loupe.png": {
+      "prompt": "Single original illustrated magnifying glass prop for an intimate coastal letter-reading game. Clean, smooth gently rounded continuous outlines as if drawn with a vector pen at high resolution. Absolutely no pixel art, no stair-step edges. Single thin dark cocoa outline. A slender simple ochre brass circular rim (large clear aperture) and a short solid muted sea-green handle pointing diagonally down-right. One tiny flat warm cream rim accent. Minimal silhouette, 3–4 uniform matte color blocks, no shading gradients, texture, speckles, scratches, ornament, rivets, text, shadow, shine on glass or extra objects. Viewed perfectly face-on so the aperture is a circle. The entire inside of the rim is a completely empty transparent hole for a game lens shader. Outside also genuine alpha transparency. Entire object centered on a square canvas with a small margin. High-quality smooth 2D storybook game inventory art.",
+      "aperture_center_pixels": [
+        522,
+        513
+      ],
+      "aperture_radii_pixels": [
+        361,
+        368
+      ]
+    },
+    "envelope.png": {
+      "prompt": "Game prop asset, one blank cream postal envelope FRONT, horizontal 1.75:1 proportion. Direct orthographic straight-on front view, all four straight edges and corners visible. A smooth high resolution hand drawn clean outline in warm brown, large unbroken warm ivory face, only a tiny muted coral rectangular postage stamp with a very simple cream seashell silhouette in the upper-right corner, a faint single flat warm shadow under the lower paper edge. Broad plain color blocks, quiet Solmere seaside postal stationery. No pixel art, no visible texture, no gradients, no extra text, handwriting, lines, postmarks, flaps, wax seal, borders, stationery, decoration, scenery or cast shadow. Transparent outside. Landscape transparent canvas, envelope fills canvas with narrow margins. The center and lower half must be absolutely blank for real runtime handwriting.",
+      "usage": "The printed border and stamp sit over opaque cream paper."
+    }
+  }
+}

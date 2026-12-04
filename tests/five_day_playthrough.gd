@@ -65,6 +65,10 @@ func drag_piece(id:String,destination:Vector2)->void:
     await process_frame
     var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
+func inspect_detail() -> void:
+    await click("LoupeDock")
+    await click_at(node("InspectMark").get_global_rect().get_center())
+
 func run()->void:
     root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere five-day route QA"
@@ -116,8 +120,14 @@ func run()->void:
                 while journey.token()==token and attempts<80:
                     attempts+=1;await click("AdvanceDialogue");await settle(.3)
             "read","inspect":
-                if current.get("folio","")!="comparison":
-                    for page in current.pages.size()-1:await click("PageNext")
+                if current.get("folio","") == "comparison":
+                    for index in 2:
+                        await click("LoupeDock")
+                        await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
+                else:
+                    for index in current.pages.size():
+                        if index > 0: await click("PageNext")
+                        if kind == "inspect": await inspect_detail()
                 await click("CampaignFinish")
             "purchase":
                 await click("BoneIncrease")

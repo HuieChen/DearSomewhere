@@ -5,6 +5,8 @@ const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
+const Desk = preload("res://scripts/campaign/inspection_desk.gd")
+const InspectionPages = preload("res://data/campaign/inspection_pages.json")
 var controller:Node
 var sound:Node
 var step:Dictionary
@@ -75,7 +77,8 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     match str(step.kind):
-        "read","inspect":_pages()
+        "read":_pages()
+        "inspect":_inspection()
         "choice","sort":_choices()
         "pack":_packing()
         "sequence":_sequence()
@@ -90,42 +93,24 @@ func _build()->void:
 
 func _pages()->void:
     var pages:Array=step.get("pages_en",step.pages) if controller.host.preferences.values.language=="en" else step.pages
-    if step.get("folio","")=="comparison":
-        _comparison(pages)
-        return
     page=clampi(int(answer.get("page",0)),0,pages.size()-1)
     var seen:Array=answer.get("seen",[])
     if page not in seen:seen.append(page)
     answer.seen=seen;answer.page=page
-    var text_rect:=Rect2(36,22,964,360)
+    var text_rect:=Rect2(36,22,724,360)
     if expected_token=="grandmother:3":
         var paper:=FirstSheet.new()
         UI.place(paper,area,Rect2(Vector2.ZERO,area.size))
         paper.configure(FirstSheet.Phase.READING)
         text_rect=FirstSheet.OPEN.grow(-28)
-    if expected_token=="grandmother:1" and page==1:
-        var back:=UI.texture(area,"",Rect2(0,0,480,359))
-        var image:=AtlasTexture.new()
-        image.atlas=Art.texture("grandmother_closed")
-        image.region=FirstSheet.Seal.CLOSED_IMAGE
-        back.texture=image
-        text_rect=Rect2(495,105,493,240)
-    if step.get("gives",{}).has("mayor_identity") and page==0:
-        var portrait:=TextureRect.new();portrait.name="MayorPhotograph"
-        portrait.texture=preload("res://scripts/rebuild/supplied_character_art.gd").texture("nanxing_smile")
-        portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        UI.place(portrait,area,Rect2(45,0,330,395))
-        text_rect=Rect2(420,95,570,260)
-    if step.get("folio","")=="programme":
-        var sheet:=UI.panel(area,Rect2(115,0,806,366),Color("fff7e8"))
-        sheet.rotation=-.012
-        UI.body(sheet,str(pages[page]),Rect2(58,50,688,274),27).name="CampaignDocument"
-    else:
-        var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
-        document.name="CampaignDocument"
-        if expected_token=="grandmother:3":
-            document.add_theme_constant_override("line_separation",5)
+    var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
+    document.name="CampaignDocument"
+    if expected_token=="grandmother:3":
+        document.add_theme_constant_override("line_separation",5)
+    var lens := Desk.new()
+    UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
+    lens.configure_reader(controller.host.preferences.values.language == "en")
+    lens.tool_lifted.connect(func():sound.play("tool"))
     var nav_y:=488 if expected_token=="grandmother:3" else 411
     var prev:=UI.paper_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
     var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
@@ -134,16 +119,50 @@ func _pages()->void:
     var next:=UI.paper_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
-func _comparison(pages:Array)->void:
-    var titles: Array[String] = [controller.host._tr("未刊出的原稿","The original draft"),controller.host._tr("刊出的文字","As printed")]
-    var pigments: Array[Color] = [Color("fff9ed"),Color("efe8dc")]
-    for i:int in range(2):
-        var paper:=UI.panel(area,Rect2(14+i*517,35,490,364),pigments[i])
-        paper.rotation=-.012 if i==0 else .012
-        UI.label(paper,titles[i],Rect2(36,38,420,48),24,Color("60776c"))
-        UI.body(paper,str(pages[i]),Rect2(36,120,420,200),27).name="ComparisonText"+str(i)
-    answer.seen=[0,1]
-    answer.page=0
+func _inspection() -> void:
+    var english: bool = controller.host.preferences.values.language == "en"
+    var entry: Dictionary = InspectionPages.data[expected_token]
+    var pages: Array = entry.pages
+    page = clampi(int(answer.get("page", 0)), 0, pages.size() - 1)
+    answer.page = page
+    var seen: Array = answer.get("seen", [])
+    answer.seen = seen
+    title_label.text = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
+    var desk := Desk.new()
+    UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
+    var folio: String = step.get("folio","")
+    var printed: Array = step.get("pages_en",step.pages) if english else step.pages
+    if folio == "comparison":
+        desk.configure_comparison(printed, pages, seen, english)
+        desk.spread_examined.connect(func(index: int):
+            if index not in seen:
+                seen.append(index)
+                sound.play("paper")
+                _persist()
+            finish_button.disabled = seen.size() < pages.size())
+    else:
+        var record: Dictionary = pages[page].duplicate(true)
+        if folio == "programme":
+            record.ink = [printed[page],printed[page]]
+        desk.configure(record, page in seen, english)
+    desk.tool_lifted.connect(func(): sound.play("tool"))
+    desk.examined.connect(func():
+        if page not in seen:
+            seen.append(page)
+        sound.play("paper")
+        _persist()
+        finish_button.disabled = seen.size() < pages.size())
+    if pages.size() > 1 and folio != "comparison":
+        var prev := UI.paper_action(area, "←", Rect2(180,411,100,50),func():_page(-1))
+        prev.name = "PagePrevious"
+        prev.disabled = page == 0
+        var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
+        pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        var next := UI.paper_action(area, "→", Rect2(450,411,100,50),func():_page(1))
+        next.name = "PageNext"
+        next.disabled = page == pages.size()-1
+    finish_button.text = _localized(step,"finish","Put away" if english else "收好")
+    finish_button.disabled = seen.size() < pages.size()
 
 func _page(direction:int)->void:
     answer.page=page+direction;sound.play("flip");_build()

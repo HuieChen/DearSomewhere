@@ -47,8 +47,9 @@ var _magnifier := false
 var _magnifier_held := false
 var _magnifier_at := Vector2(950,380)
 var _magnifier_offset := Vector2.ZERO
-var _lens: ColorRect
-var _glass_sprite: TextureRect
+const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
+const GLASS_SIZE := Vector2(146,146)
+var _lens: Control
 var _presentation_from := Rect2()
 var _presentation := 1.0
 var _rejection := 0.0
@@ -123,25 +124,16 @@ func _ensure_art() -> void:
 
 func _ensure_lens() -> void:
 	if is_instance_valid(_lens):return
-	_lens=ColorRect.new();_lens.name="PhysicalMagnifyingGlass";_lens.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var shader:=Shader.new()
-	shader.code="shader_type canvas_item; uniform sampler2D screen_texture : hint_screen_texture, filter_linear; uniform vec2 lens_center; uniform float radius=52.0; void fragment(){vec2 p=FRAGCOORD.xy-lens_center; if(length(p)>radius){COLOR=vec4(0.0);}else{vec2 uv=(lens_center+p/1.85)*SCREEN_PIXEL_SIZE; COLOR=textureLod(screen_texture,uv,0.0);}}"
-	var material:=ShaderMaterial.new();material.shader=shader;_lens.material=material
+	_lens = Loupe.new()
+	_lens.name = "PhysicalMagnifyingGlass"
 	add_child(_lens)
-	_glass_sprite=TextureRect.new();_glass_sprite.name="MagnifyingGlassFrame";_glass_sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	_glass_sprite.texture=Art.texture("magnifier");_glass_sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	_glass_sprite.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	add_child(_glass_sprite);_update_lens()
+	_update_lens()
 
 func _update_lens() -> void:
-	if not is_instance_valid(_lens):return
-	_lens.visible=_magnifier
-	_glass_sprite.visible=_magnifier
-	_glass_sprite.position=_magnifier_at*_fit;_glass_sprite.size=Vector2(146,204)*_fit
-	_lens.position=(_magnifier_at+Vector2(10,11))*_fit
-	_lens.size=Vector2(88,88)*_fit
-	_lens.material.set_shader_parameter("lens_center",global_position+(_magnifier_at+Vector2(53.55,55.15))*_fit)
-	_lens.material.set_shader_parameter("radius",42.5*_fit)
+	if not is_instance_valid(_lens): return
+	_lens.visible = _magnifier
+	_lens.position = _magnifier_at * _fit
+	_lens.size = GLASS_SIZE * _fit
 
 func _resize() -> void:
 	_fit=maxf(0.1,minf(size.x/1600.0,size.y/900.0))
@@ -220,7 +212,7 @@ func _return_to_bag() -> void:
 	_presentation_motion.tween_callback(func():cue.emit("paper");closed.emit())
 
 func get_workbench_snapshot() -> Dictionary:
-	return {"case_id":case_id,"physical":model.export_state(),"held":_drag,"tool":_tool,"reading":_reading,"amending":_amending,"drawer":drawer.snapshot(),"magnifier_active":_magnifier,"magnifier_held":_magnifier_held,"magnifier_rect":Rect2(_magnifier_at,Vector2(146,204)),"presentation":_presentation,"motion":{"flip":_flip_progress,"lift":_lift,"zoom_target":_zoom_goal,"returning":_returning,"counter_retained":retain_counter_surface,"text_layout_builds":_text_layout_builds},"art":Art.readiness(["BG_workroom","envelope_front","envelope_back","letter_paper","drawer_open","drawer_front","magnifier","opener","restorer","press","eraser","sealer","repair_label","protector","envelope_flap","attachment_photo","replacement_strip"])}
+	return {"case_id":case_id,"physical":model.export_state(),"held":_drag,"tool":_tool,"reading":_reading,"amending":_amending,"drawer":drawer.snapshot(),"magnifier_active":_magnifier,"magnifier_held":_magnifier_held,"magnifier_rect":Rect2(_magnifier_at,GLASS_SIZE),"presentation":_presentation,"motion":{"flip":_flip_progress,"lift":_lift,"zoom_target":_zoom_goal,"returning":_returning,"counter_retained":retain_counter_surface,"text_layout_builds":_text_layout_builds},"art":Art.readiness(["BG_workroom","envelope_front","envelope_back","letter_paper","drawer_open","drawer_front","magnifier","opener","restorer","press","eraser","sealer","repair_label","protector","envelope_flap","attachment_photo","replacement_strip"])}
 
 func reader_toggle_rect() -> Rect2:
 	return Rect2(Vector2(882,90)*_fit,Vector2(169,29)*_fit)
@@ -323,13 +315,13 @@ func _gui_input(event: InputEvent) -> void:
 			_reading_original=not _reading_original
 			body_reader.text=core.source_body_text(case_id) if _reading_original else core.body_text(case_id)
 			accept_event();queue_redraw();return
-		if _magnifier and Rect2(_magnifier_at,Vector2(146,204)).has_point(canvas):
+		if _magnifier and Rect2(_magnifier_at,GLASS_SIZE).has_point(canvas):
 			_magnifier_held=true;_magnifier_offset=canvas-_magnifier_at;accept_event();return
 		var drawer_pick:String=drawer.press(canvas)
 		if drawer_pick=="drawer":queue_redraw();accept_event();return
 		if not drawer_pick.is_empty():
 			if drawer_pick=="magnifier":
-				_take_tool("hand");_magnifier=true;_magnifier_held=true;_magnifier_at=canvas-Vector2(53.55,55.15);_magnifier_offset=Vector2(53.55,55.15);cue.emit("tool");_update_lens()
+				_take_tool("hand");_magnifier=true;_magnifier_held=true;_magnifier_at=canvas-(GLASS_SIZE * Loupe.CENTER);_magnifier_offset=(GLASS_SIZE * Loupe.CENTER);cue.emit("tool");_update_lens()
 			else:
 				if _reading:_close_reading()
 				_take_tool(drawer_pick)

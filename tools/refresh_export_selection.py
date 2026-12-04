@@ -65,6 +65,7 @@ def selection(retained_paths=()):
             raise ValueError(f'Selected post-office artwork differs from its approved export: {role}')
     # 2026-12-04 user supplied layered title/backpack and opening-film adoption.
     # These are loaded dynamically and do not enter the static source closure.
+    paths.update({'res://assets/ui/inspection/loupe.png', 'res://assets/ui/inspection/envelope.png'})
     paths.update({
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
         'res://assets/authoring/opening_cover_20261204/scroll_overlay_upscaled.png',
@@ -169,6 +170,7 @@ def refreshed_source(source):
     patterns.extend(['addons/phantom_camera/LICENSE', 'addons/dialogue_manager/LICENSE', 'data/dialogue/chef_zh.dialogue', 'data/dialogue/chef_en.dialogue'])
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
+    patterns.append('data/campaign/inspection_pages.json')
     patterns.extend(['assets/authoring/cast_20261119/*.png', 'assets/authoring/cast_20261119/provenance.json'])
     # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
     patterns.extend(['assets/authoring/opening_20261204/solmere_opening.ogv',

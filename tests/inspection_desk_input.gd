@@ -1,0 +1,81 @@
+extends "res://tests/five_day_playthrough.gd"
+## Exercise every observation page with the production paper, optics and campaign catalog.
+const Paper = preload("res://scripts/campaign/campaign_paper.gd")
+
+func run() -> void:
+    var en := "--english" in OS.get_cmdline_user_args()
+    root.unfocusable = true
+    root.size = Vector2i(1280,720) if en else Vector2i(1920,1080)
+    if "--large" in OS.get_cmdline_user_args(): root.size = Vector2i(2560,1440)
+    root.content_scale_size = Vector2i(1600,900)
+    evidence = OS.get_environment("DEAR_INSPECTION_FRAMES")
+    if not evidence.is_empty(): DirAccess.make_dir_recursive_absolute(evidence)
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    var path := "user://qa/inspection/%s/" % Time.get_ticks_usec()
+    host.core.save_path = path+"legacy.json"
+    host.preferences.path = path+"preferences.json"
+    host.preferences.values.language = "en" if en else "zh"
+    var journey = host.campaign.journey
+    journey.path = path+"campaign.json"
+    journey.new_journey()
+    host._post_office_room(1)
+    await settle(.5)
+    var count := 0
+    for story: Dictionary in journey.catalog.events:
+        for index in story.steps.size():
+            var step: Dictionary = story.steps[index]
+            if step.kind != "inspect": continue
+            count += 1
+            host._close()
+            journey.state.day = int(story.day)
+            for dependency in story.get("after", []): journey.state.events[dependency].done = true
+            journey.state.selected = story.id
+            journey.state.events[story.id].step = index
+            var paper := Paper.new()
+            host.modal = paper
+            host.add_child(paper)
+            paper.size = Vector2(1600,900)
+            paper.configure(host.campaign, step)
+            await settle(.3)
+            for page_index in step.pages.size():
+                if step.get("folio","") == "comparison":
+                    await click("LoupeDock")
+                    await click_at(node("ComparisonText"+str(page_index)).get_global_rect().get_center())
+                    verify(page_index in paper.answer.seen, "independent comparison sheet")
+                    continue
+                if page_index > 0: await click("PageNext")
+                var dock := node("LoupeDock")
+                if not verify(dock != null, "loupe on "+str(story.id)): break
+                var desk = dock.get_parent()
+                verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")
+                if desk.other_rows.size() > 0:
+                    await click("ComparisonSlip")
+                    verify(desk.showing_reference and not desk.note.text.is_empty(), "claim slip opens")
+                    await click("LoupeDock")
+                    await click_at(desk.get_global_transform() * desk.other_rows[0].rect.get_center())
+                    verify(not desk.found and desk.note.text == desk.other_rows[0].note, "wrong entry reports its own details")
+                    var cancel := InputEventMouseButton.new()
+                    cancel.button_index = MOUSE_BUTTON_RIGHT
+                    cancel.pressed = true
+                    Input.parse_input_event(cancel)
+                    await process_frame
+                var capture: bool = not evidence.is_empty() and page_index == 0 and story.id in ["grandmother","offer","theo","radio"]
+                if capture: await shot(str(story.id)+"-before")
+                await inspect_detail()
+                verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
+                verify(desk.note.text == desk.finding, "entry records observed detail")
+                verify(desk.note.get_line_count() <= 6, "note fits side paper")
+                if capture:
+                    await shot(str(story.id)+"-after")
+                    print("LENS_CENTER ",story.id," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
+            verify(not paper.finish_button.disabled, "all examined "+str(story.id))
+            paper.request_close()
+    verify(count == Paper.InspectionPages.data.size(), "every catalog entry has exactly one material treatment")
+    print("INSPECTION_DESK ",count," stations · checks=",checks," failures=",errors.size())
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
