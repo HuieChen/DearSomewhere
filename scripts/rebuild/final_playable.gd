@@ -1318,7 +1318,10 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		paper.add_theme_stylebox_override("panel",PaperPresentation.backing(Color("f7efdc")))
 		paper.name="BagPhotoGallery"
 		UI.label(paper,_tr("照片","Photos"),Rect2(48,30,720,54),32)
-		UI.button(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,230,46),func():_bag_photos_visible=false;_bag("",false,campaign.active())).name="BackToBag"
+		var previous_id := ""
+		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
+			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
+		UI.button(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,230,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
 		UI.button(paper,"×",Rect2(paper_size.x-82,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
 		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var places:Array[String]=[""]
@@ -1430,11 +1433,22 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 				if str(_bag_entries[index].get("id",""))==focus_letter:focus_index=index;break
 		_bag_selected_index=mini(focus_index,_bag_entries.size()-1)
 		_bag_select_entry(_bag_selected_index,false)
-		if _bag_selected_index<_bag_slots.size():scroll.ensure_control_visible.call_deferred(_bag_slots[_bag_selected_index])
+		if _bag_selected_index<_bag_slots.size():
+			var slot_button: Button = _bag_slots[_bag_selected_index]
+			_restore_inventory_focus.call_deferred(root.get_instance_id(),slot_button.get_instance_id())
+			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
+		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.get_node("CloseBag").get_instance_id())
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=_tr("新的信件、照片、录音和现场记录会放在左侧格子里。","New letters, photos, recordings and field notes will appear in the slots on the left.")
 	if feedback:sound.play("paper")
+
+func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
+	if not is_instance_valid(modal) or modal.get_instance_id() != bag_id:
+		return
+	var item := instance_from_id(item_id) as Control
+	if is_instance_valid(item) and modal.is_ancestor_of(item):
+		item.grab_focus()
 
 func _collect_bag_entries()->Array[Dictionary]:
 	var entries:Array[Dictionary]=[]
@@ -1466,7 +1480,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var front:Dictionary=core.case_view(id).get("front",{})
 			var recipient:String=str(front.get("recipient",_tr("待阅读信件","Unread letter")))
 			entries.append({"kind":"letter","id":id,"label":recipient,"description":_tr("收件人：","To: ")+recipient,"front":front})
-	for observation:Dictionary in core.dossier_view().get("observations",[]):
+	for observation:Dictionary in core.dossier_view(preferences.values.language).get("observations",[]):
 		var id:String=str(observation.get("id",""));if id.is_empty():continue
 		entries.append({"kind":"evidence","id":id,"label":str(observation.get("title",_tr("现场记录","Field note"))),"description":str(observation.get("text",_tr("已经记下的现场观察。","An observation recorded in the field.")))})
 	for path:String in FieldCamera.photo_paths(_photo_directory()):
@@ -1476,6 +1490,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 		var place:String=str(data.get("location","")).strip_edges()
 		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
 	var record_directory:String=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
+	if not DirAccess.dir_exists_absolute(record_directory):return entries
 	var files:=DirAccess.get_files_at(record_directory)
 	files.sort()
 	for file:String in files:

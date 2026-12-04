@@ -71,12 +71,13 @@ def selection(retained_paths=()):
     paths.update('res://assets/ui/inspection/' + name + '.png' for name in ('paw_seal', 'parcel_dent', 'bent_case'))
     paths.update({
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
-        'res://assets/authoring/opening_cover_20261204/scroll_overlay_upscaled.png',
+        'res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png',
+        'res://assets/authoring/opening_cover_20261205/loft_bedroom.png',
         *('res://assets/authoring/opening_cover_20261204/elements/' + name + '.png'
           for name in ('logo', 'start', 'chapter', 'setting', 'exit')),
-        'res://assets/authoring/backpack_20261204/backpack_open_cw90.png',
+        'res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png',
         'res://assets/authoring/opening_20261204/solmere_opening.ogv',
-        'res://assets/authoring/opening_20261204/solmere_opening_audio.ogg',
+        'res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg',
     })
     paths.update({
         'res://assets/authoring/quickbar_20261106/nameplate.png',
@@ -183,7 +184,7 @@ def refreshed_source(source):
     patterns.extend(['assets/authoring/cast_20261119/*.png', 'assets/authoring/cast_20261119/provenance.json'])
     # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
     patterns.extend(['assets/authoring/opening_20261204/solmere_opening.ogv',
-                     'assets/authoring/opening_20261204/solmere_opening_audio.ogg'])
+                     'assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg'])
     patterns.extend('assets/authoring/grandmother_letter/' + role + '.png' for role in ('closed', 'opened', 'sheet', 'cord_layers'))
     patterns.extend(['data/campaign/five_days.json', 'data/campaign/presentation.json', 'assets/authoring/letter01_20261004/envelope_back.png'])
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])

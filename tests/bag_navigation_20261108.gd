@@ -35,27 +35,36 @@ func run():
 		game.preferences.set_value("language",locale);root.size=Vector2i(1280,720) if locale=="zh" else Vector2i(1920,1080)
 		game._bag_photos_visible=false
 		var opener:Control=game.stage.find_child("OpenBag",true,false);opener.grab_focus();await key(KEY_ENTER);await settle()
-		await tab("BagPhotosTab")
-		check(root.gui_get_focus_owner().name=="BagPhotosTab",locale+" switched tab retains focus")
-		pocket().scroll_vertical=400;await settle()
-		var page_id:int=game.modal.get_instance_id()
-		for repeat:int in 3:
+		var first := game.modal.find_child("BagPhotoItem_*",true,false) as Button
+		if first == null: check(false,locale+" inventory contains the submitted photos");quit(1);return
+		var slots: Array[Node] = game.modal.find_children("BagPhotoItem_*","Button",true,false)
+		check(slots.size()==20,locale+" inventory lists every photo")
+		var last: Button = slots.back()
+		var last_slot_name := last.name
+		var page_id: int = game.modal.get_instance_id()
+		await tab(last.name)
+		var title: String = game.modal.find_child("BagItemTitle",true,false).text
+		check(not title.is_empty() and root.gui_get_focus_owner()==last,locale+" selection gives the focused item a caption")
+		for repeat: int in 3:
 			await key(KEY_ENTER);await settle()
-			check(game.modal.get_instance_id()==page_id,locale+" repeated active tab does not rebuild")
-			check(pocket().scroll_vertical==400,locale+" repeated active tab keeps scroll")
-		await tab("BagLettersTab")
-		check(root.gui_get_focus_owner().name=="BagLettersTab",locale+" letters focus retained")
-		await tab("BagPhotosTab")
-		check(pocket().scroll_vertical==400,locale+" tab round trip keeps photo position")
-		await RenderingServer.frame_post_draw
-		check(root.get_texture().get_image().save_png(out+locale+"_photos.png")==OK,locale+" render evidence")
+			check(game.modal.get_instance_id()==page_id and root.gui_get_focus_owner()==last,locale+" reselecting a photo keeps the inventory and focus")
+			check(game.modal.find_child("BagItemTitle",true,false).text==title,locale+" selected item remains stable")
+		await tab("BagSelectedItemPreview")
+		check(game.modal.get("gallery_only")==true,locale+" open the selected print from the preview")
 		await key(KEY_ESCAPE);await settle()
-		check(root.gui_get_focus_owner()==opener,locale+" bag closes to opener")
-		await key(KEY_ENTER);await settle()
-		check(pocket().scroll_vertical==400,locale+" reopened bag keeps photo position")
-		# A delayed tab focus must not reach a subsequently opened map.
-		game._switch_bag_tab(false);game._map();await settle()
-		check(game.modal.name=="MapInspection" and game.modal.is_ancestor_of(root.gui_get_focus_owner()),locale+" rapid replacement preserves new modal focus")
+		check(pocket()!=null and pocket().find_children("BagPhoto_*","Button",true,false).size()==20,locale+" returning from the print exposes the real album")
+		var remembered: int=pocket().scroll_vertical
+		var print_focus: Control=root.gui_get_focus_owner()
+		check(print_focus!=null and print_focus.has_meta("photo_path"),locale+" the gallery focuses the print just closed")
+		await tab("BackToBag")
+		check(root.gui_get_focus_owner()!=null and root.gui_get_focus_owner().name==last_slot_name,locale+" inventory restores keyboard navigation")
+		game._bag_photos_visible=true;game._bag();await settle()
+		check(pocket().scroll_vertical==remembered,locale+" the gallery restores the last visible row")
+		await key(KEY_ESCAPE);await settle()
+		var returned:Control=game.stage.find_child("OpenBag",true,false)
+		check(returned!=null and root.gui_get_focus_owner()==returned,locale+" closing the gallery restores quickbar focus")
+		game._bag_photos_visible=false;game._bag();game._map();await settle()
+		check(game.modal.name=="MapInspection" and game.modal.is_ancestor_of(root.gui_get_focus_owner()),locale+" deferred bag focus never steals map focus")
 		await key(KEY_ESCAPE);await settle()
 	# Only generated QA photos are removed. A shorter album must clamp the old scroll.
 	for i:int in range(4,20):DirAccess.remove_absolute(directory.path_join("DearSomewhere_bag_%02d.png"%i))
@@ -66,8 +75,8 @@ func run():
 	for i:int in 4:DirAccess.remove_absolute(directory.path_join("DearSomewhere_bag_%02d.png"%i))
 	game._bag();await settle()
 	check(game.modal.find_child("EmptyPhotoPocket",true,false)!=null,"empty album has its existing message")
-	await tab("BagLettersTab");await tab("BagPhotosTab")
-	check(root.gui_get_focus_owner().name=="BagPhotosTab","empty album tab remains operable")
+	await tab("BackToBag")
+	check(root.gui_get_focus_owner().name=="CloseBag","empty bag keeps its close control reachable")
 	game.sound.shutdown();await create_timer(.6).timeout
 	game.queue_free();await process_frame;await process_frame
 	FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"method":"Isolated saves and generated QA photos, offscreen GPU and engine keyboard input; no native player acceptance."},"\t"))

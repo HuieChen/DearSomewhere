@@ -75,11 +75,11 @@ func open_current()->bool:
             while not is_instance_valid(host.modal) and Time.get_ticks_msec()<arrival_deadline:await process_frame
         else:
             await key(KEY_B)
-            if node("CampaignNext")==null:
+            if node("BagSelectedItemPreview")==null:
                 await wait_ready()
                 host._bag()
                 await settle(.4)
-            if not await click("CampaignNext"):return false
+            if not await click("BagLettersTab") or not await click("BagSelectedItemPreview"):return false
     await settle(.4)
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
@@ -180,7 +180,9 @@ func run()->void:
         await settle(.65)
         node("SkipOpening").pressed.emit()
     var dialogue_deadline:=Time.get_ticks_msec()+12000
-    while node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
+    while node("OpeningMossnerBubble")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
+    if node("OpeningMossnerBubble")!=null:
+        await click("OpeningMossnerBubble")
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)

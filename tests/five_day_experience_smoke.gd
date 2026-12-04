@@ -29,6 +29,7 @@ func run()->void:
     await click("NewShift")
     if node("SkipOpening")!=null:await click("SkipOpening")
     await wait_ready()
+    if node("OpeningMossnerBubble") != null: await click("OpeningMossnerBubble")
     if not verify(host.view=="post_office_room" and node("ReadDialogue")!=null,"new shift reaches the postal conversation"):
         quit(1);return
     var token: String = host.campaign.journey.token()
@@ -95,7 +96,7 @@ func run()->void:
     await click("Cutout_star")
     host.modal.editor.text="写到一半，明天再接着写。";host.modal.editor.text_changed.emit()
     await key(KEY_ESCAPE);await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
-    await key(KEY_B);await click("CampaignNext")
+    await key(KEY_B);await click("BagLettersTab");await click("BagSelectedItemPreview")
     verify(host.modal.editor.text=="写到一半，明天再接着写。","unsent letter draft survives Continue")
     verify(host.modal.answer.get("cutout","") == "star" and node("LetterCutout") != null, "collage survives Continue")
     verify(not host.campaign.journey.state.finished,"draft is not a posted letter")
