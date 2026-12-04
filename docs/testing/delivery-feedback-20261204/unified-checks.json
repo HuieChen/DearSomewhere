@@ -1,0 +1,38 @@
+{
+  "source_commit": "f9f9f77a3bc2d9044397691d60882cab12faeebb",
+  "pck_sha256": "b8ba27ce1cf7ed032dc27f22d617ee1296c095beea0aca0fef41be4267f9a487",
+  "state": {
+    "checks": 3596,
+    "failures": []
+  },
+  "nanxing": {
+    "checks": 171,
+    "failures": []
+  },
+  "private_round": {
+    "failures": [],
+    "zh_checks": 43,
+    "en_checks": 52
+  },
+  "resolutions": [
+    "1280x720",
+    "1920x1080",
+    "2560x1440"
+  ],
+  "native": {
+    "saved_signature_choice": "paw",
+    "saved_mayor_done": false,
+    "paw_print_accepted": true,
+    "scope": "Real Windows pointer and keyboard input, exact final PCK, isolated checkpoint save; not a full manual five-day route or a human listening session.",
+    "saved_mayor_step": 5,
+    "original_leaf_envelope_and_tick_observed": true,
+    "wrong_signer_rejected": true,
+    "window_title": "Dear Somewhere - Delivery review f9f9f77 (DEBUG)",
+    "script_or_shader_errors": [],
+    "put_away_then_bag_status_observed": true
+  },
+  "limits": [
+    "Audio trigger count is tested; subjective listening remains pending.",
+    "CORE-BOOK is not completed by this delivery repair."
+  ]
+}

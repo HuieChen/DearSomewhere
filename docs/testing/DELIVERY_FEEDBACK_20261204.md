@@ -25,9 +25,9 @@ Actual PCK tests use isolated APPDATA, LOCALAPPDATA and QA saves. External harne
 
 | Check | Result / provenance |
 | --- | --- |
-| State transitions and recipient milestones | 3,596 checks, no failures; PCK from `59a031b` |
-| Bone purchase → one bone consumed → invalid signer → failed save → saved paw print → acknowledgement → return and filing | 171 checks, no failures in both locales; final runtime receipt is recorded in `delivery-feedback-20261204/checks.json` |
-| Counter pickup, private envelope, wrong destination, showing the item, correct recipient, second morning and reload | Chinese 39 / English 48 checks, no failures; PCK from `59a031b` |
+| State transitions and recipient milestones | 3,596 checks, no failures; final PCK from `f9f9f77` |
+| Bone purchase → one bone consumed → invalid signer → failed save → saved paw print → acknowledgement → return and filing | 171 checks, no failures in both locales; [final runtime receipt](delivery-feedback-20261204/unified-checks.json) |
+| Counter pickup, private envelope, wrong destination, showing the item, correct recipient, second morning and reload | Chinese 43 / English 52 checks, no failures; final PCK from `f9f9f77`, including the desk magnifier |
 | Package contents and official release startup | 486 checks, no failures; final PCK receipt linked below |
 | Clean walking transition alpha | 26 checks, no failures, zero unexpected dark pigment |
 | Layout | Chinese and English at 1280×720, 1920×1080 and 2560×1440; actual text ink clears the existing continue arrow |
@@ -39,7 +39,7 @@ The fixture checks the stamp event itself: zero delivery stamps for bone handoff
 
 Chinese and English render captures were inspected. The envelope and tick have no supplemental backing. The original portrait slots, name slip, rolled notebook edge and close/continue controls remain legible. The supplied source bitmaps were not edited.
 
-A separate Windows native session used the actual `ab2951f` PCK, identified by its review window title. A real pointer click on the wrong signer kept the receipt pending and showed the retry line. Clicking Nanxing's paw-print choice displayed the envelope/tick on the original dialogue leaf. Escape put it away; opening the bag showed signed delivery with filing still pending. This native observation precedes the later postal-room integration; it is not a claim of a full native five-day playthrough of every later build.
+A Windows native session used the exact final `f9f9f77` PCK, identified by its review window title and independently checked file hash. A real pointer click on the wrong signer kept the receipt pending and showed the retry line. Clicking Nanxing's paw-print choice displayed the envelope/tick on the original dialogue leaf. Closing it and opening the bag showed signed delivery with filing still pending. The isolated on-disk save independently confirmed step 5, `done=false` and the saved paw-print choice. No script or shader errors were reported. This is a targeted native interaction, not a full manual five-day playthrough. The earlier `ab2951f` native session is retained as prior evidence.
 
 ## Audio pass and limits
 
@@ -49,10 +49,18 @@ Earlier evidence is retained outside the repository. An initial full-backed rece
 
 CORE-BOOK remains `NOT_COMPLETE`: this scoped delivery repair does not satisfy its unrelated book criteria, and no independent reviewers, novice-player study or completed listening session are invented. No story handoff advances the board. Private archive checks and a new full manual five-day playthrough remain separate.
 
-## Package identity
+## Earlier frozen candidate
 
 Frozen tested runtime: `0de47ca9294775a3a25a1c1550026ce1021e32d8`. Final PCK SHA-256: `6a98c257e66ad8a5182d1bb933b9510c08c005a2286a57aa574402092744861a`.
 
 The latest official selected-resource ZIP was exported anew. Its dependency inventory is identical to the previous official export; only the expected compiled campaign controller changed. All 316 explicit raw source files were rehashed. Unchanged staged resources were reused by content hash to avoid duplicating a large asset tree on nearly full drives. The existing packer verified every one of 1,631 entries after writing the complete PCK. No old evidence directory was modified. See [package receipt](delivery-feedback-20261204/package.json).
 
-This frozen package is a scoped verified candidate. Later public postal portrait/magnifier changes and two Latest locations are coordinated with the shared release owner; their final source commit and PCK must be recorded separately, rather than relabelling this candidate as a newer build.
+This remains the earlier scoped candidate and is not relabelled as the later unified release.
+
+## Unified publication acceptance — 2026-12-05
+
+The shared release owner exported runtime `f9f9f77a3bc2d9044397691d60882cab12faeebb`, including the restored postal portraits and desk magnifier. Its frozen PCK was tested directly at `C:/Users/22416/Documents/Codex/Deliveries/Grandma-letter-02/Mail-rounds/DearSomewhere.pck`. SHA-256: `b8ba27ce1cf7ed032dc27f22d617ee1296c095beea0aca0fef41be4267f9a487`.
+
+All rows in the QA table were repeated on this exact PCK, including the state suite, both physical private-mail routes, the entire bone/signature/filing route, content verification and clean-walk checks. The targeted native pointer observation was also repeated. Chinese and English captures in this evidence directory are from this final PCK.
+
+Both normal Latest locations and the still-used dated Latest were independently rehashed after copying; every PCK and EXE matches. The [unified package receipt](delivery-feedback-20261204/unified-package.json) records the exact paths. The later documentation commit does not change this runtime or the frozen package identity. Sound listening, unrelated book criteria and a new full manual five-day playthrough remain pending as stated above.
