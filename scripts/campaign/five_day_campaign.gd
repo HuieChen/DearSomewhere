@@ -181,7 +181,11 @@ func open_desk()->void:
         return
     _show_pile()
 
-func _show_pile()->void:
+func take_counter_loupe()->void:
+    if host.busy or is_instance_valid(host.modal):return
+    _show_pile(true)
+
+func _show_pile(take_loupe:=false)->void:
     host._close()
     var desk:=DailyDesk.new()
     desk.name="DailyMailDesk"
@@ -189,6 +193,11 @@ func _show_pile()->void:
     UI.place(desk,host,Rect2(0,0,1600,900))
     DailyDesk.counter(desk)
     desk.configure(self,false,hand_over_batch)
+    var tool:=Paper.Desk.new()
+    UI.place(tool,desk,Rect2(Vector2.ZERO,desk.size))
+    tool.configure_reader(host.preferences.values.language=="en",DailyDesk.MAIL_SURFACE,DailyDesk.LOUPE_REST)
+    tool.tool_lifted.connect(func():host.sound.play("tool"))
+    if take_loupe:tool.take_from_tray()
     hand_over_batch=false
     hide_journey_note_for_closeup()
 

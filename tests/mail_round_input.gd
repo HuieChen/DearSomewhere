@@ -17,6 +17,13 @@ func run()->void:
     host._post_office_room(0);await settle(.3)
     verify(host.stage.has_node("CounterMailPile/DeskLetter_offer"),"morning mail is already visible in the room")
     if not evidence.is_empty():await shot("room")
+    if not await click("CounterMagnifier"):quit(1);return
+    var glass:=node("InspectionLoupe")
+    if not verify(is_instance_valid(glass) and glass.is_visible_in_tree(),"pick up the tool directly from the room"):quit(1);return
+    var address:=host.modal.get_node("DeskLetter_offer") as Control
+    await click_at(address.get_global_rect().get_center())
+    verify(glass.is_visible_in_tree() and not j.state.events.offer.get("collected",false),"magnify the stack before choosing a letter")
+    await click("DeskClose")
     host.campaign.open_desk();await settle()
     var pile:Control=host.modal
     verify(pile.name=="DailyMailDesk" and pile.get_node("DeskLetter_grandmother").rotation!=pile.get_node("DeskLetter_offer").rotation,"individual envelopes on a shared counter")
