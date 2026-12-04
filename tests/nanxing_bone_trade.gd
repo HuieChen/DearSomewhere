@@ -72,6 +72,8 @@ func _run_route(locale:String)->void:
     var count_center:Vector2 = node("ItemQuantity").get_global_rect().get_center()
     var stepper_center:Vector2 = (node("BoneDecrease").get_global_rect().get_center()+node("BoneIncrease").get_global_rect().get_center())*0.5
     verify(purchase_card.size.x<=550 and count_center.is_equal_approx(stepper_center),"compact purchase rows center the quantity between its buttons")
+    var slot_safe_area:Rect2=node("ItemQuantity").get_global_rect().grow(-6)
+    verify(slot_safe_area.encloses(node("BoneDecrease").get_global_rect()) and slot_safe_area.encloses(node("BoneIncrease").get_global_rect()),"quantity buttons sit inside the painted inset with breathing room")
     verify(not node("CampaignInteract").visible,"the street prompt is hidden during purchase")
     await click("BoneIncrease")
     verify(node("ItemQuantity").text=="× 2","quantity increments")
@@ -82,12 +84,12 @@ func _run_route(locale:String)->void:
     verify(journey.bone_count()==0 and journey.token()=="mayor:3","closing purchase leaves inventory untouched")
     await key(KEY_E)
     await click("BoneIncrease")
-    if locale=="zh":
-        for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
-            root.size=dimensions
-            await settle(.12)
-            var stage_bounds := Rect2(0,0,1600,900)
-            verify(stage_bounds.encloses(node("PurchaseItem").get_global_rect()) and stage_bounds.encloses(node("BuyBones").get_global_rect()),"purchase layout fits "+str(dimensions))
+    for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+        root.size=dimensions
+        await settle(.12)
+        var stage_bounds := Rect2(0,0,1600,900)
+        verify(stage_bounds.encloses(node("PurchaseItem").get_global_rect()) and stage_bounds.encloses(node("BuyBones").get_global_rect()),"purchase layout fits "+str(dimensions))
+        _verify_trade_text("BuyBones")
     await shot(locale+"_purchase")
     await click("BuyBones")
     if not verify(journey.bone_count()==2 and journey.token()=="mayor:4","purchase stores exactly the selected quantity"):
@@ -143,6 +145,7 @@ func _run_route(locale:String)->void:
     verify(anne.get_rect()==Dialogue.ANNE_PORTRAIT and nanxing.get_rect()==Dialogue.resident_bounds("supplied/nanxing_smile") and anne.get_index()<leaf.get_index() and nanxing.get_index()<leaf.get_index(),"dialogue portraits use the original slots behind the leaf")
     verify(leaf.texture==DialogueArt.texture("paper_dialogue.png",false),"handoff uses the same supplied conversation leaf")
     verify(node("GiveBone").get_global_rect().has_point(Dialogue.paper_point(Dialogue.PAPER_RECT,Dialogue.CONTINUE_CENTER)),"the painted arrow activates the handoff")
+    _verify_trade_text("GiveBone")
     await shot(locale+"_handoff")
     await key(KEY_ESCAPE)
     await settle(.3)
@@ -161,6 +164,7 @@ func _run_route(locale:String)->void:
     var submitted := node("SubmittedBone") as Control
     verify(rays!=null and submitted!=null and rays.get_global_rect().get_center().is_equal_approx(submitted.get_global_rect().get_center()),"submitted bone centers inside the authored rays")
     verify(node("TradeDialoguePaper").get_global_rect().encloses(node("BoneHandoffContinue").get_global_rect()) and not node("TradeLine").get_global_rect().intersects(node("BoneHandoffContinue").get_global_rect()),"receipt action uses the original dialogue paper without another backing card")
+    _verify_trade_text("BoneHandoffContinue")
     verify(node("DeliveryCheck")==null and journey.delivery_record("mayor:4").is_empty(),"giving a bone never shows the imported delivery check")
     verify(stamp_cues.is_empty(),"bone handoff has no delivery stamp cue")
     await shot(locale+"_success")
@@ -221,3 +225,16 @@ func _run_route(locale:String)->void:
     host.queue_free()
     await process_frame
     await process_frame
+
+func _verify_trade_text(action_name:String)->void:
+    var leaf := node("TradeDialoguePaper").get_global_rect()
+    var speaker := node("TradeSpeaker") as Label
+    var text := node("TradeLine") as RichTextLabel
+    var action := node(action_name) as Button
+    var speaker_font := speaker.get_theme_font("font")
+    var ink_width := speaker_font.get_string_size(speaker.text,HORIZONTAL_ALIGNMENT_LEFT,-1,speaker.get_theme_font_size("font_size")).x
+    verify(ink_width<=speaker.size.x-16 and is_equal_approx(speaker.get_global_rect().get_center().x,Dialogue.paper_point(leaf,Dialogue.SPEAKER_CENTER).x),"speaker name is centered with padding on the original name slip")
+    verify(leaf.grow(-32).encloses(text.get_global_rect()) and text.get_content_height()<=text.size.y and text.get_global_rect().end.y<action.global_position.y,"wrapped dialogue fits inside the original paper and clears the action")
+    var action_font := action.get_theme_font("font")
+    var action_width := action_font.get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
+    verify(action_width<=action.size.x-36 and leaf.grow(-32).encloses(action.get_global_rect()),"centered action retains horizontal and bottom padding")

@@ -12,6 +12,7 @@ const SUBMITTED = preload("res://assets/authoring/nanxing_bone_20261204/submitte
 const BONE_MATTE = preload("res://scripts/campaign/bone_matte.gdshader")
 const ROW_SOURCE := Rect2(499,429,923,222)
 const QUANTITY_SLOT := Rect2(662,38,231,146)
+const HANDOFF_SLOT := Rect2(425,38,456,146)
 const PURCHASE_PAPER := Color("f4ebd8")
 const HANDOFF_PAPER := Color("f0ebe0")
 const GOLD_INK := Color("e3e2c7")
@@ -71,13 +72,15 @@ func _purchase_controls()->void:
     amount = item.get_node("ItemQuantity")
     amount.add_theme_font_size_override("font_size",27)
     var stepper := amount.get_rect().get_center() + card.position
-    decrease = Dialogue.paper_button(sheet,"−",Rect2(stepper+Vector2(-68,-21),Vector2(42,42)))
-    increase = Dialogue.paper_button(sheet,"+",Rect2(stepper+Vector2(26,-21),Vector2(42,42)))
+    var offset := amount.size.x*.30
+    var button_size := Vector2(34,42)
+    decrease = Dialogue.paper_button(sheet,"−",Rect2(stepper-Vector2(offset,0)-button_size*.5,button_size))
+    increase = Dialogue.paper_button(sheet,"+",Rect2(stepper+Vector2(offset,0)-button_size*.5,button_size))
     for button:Button in [decrease,increase]:
         button.add_theme_font_size_override("font_size",21)
         button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
         button.add_theme_color_override("font_disabled_color",Color("997f64"))
-        button.size=Vector2(42,42)
+        button.size=button_size
     decrease.pressed.connect(_change_quantity.bind(-1))
     increase.pressed.connect(_change_quantity.bind(1))
     decrease.name = "BoneDecrease"
@@ -94,8 +97,10 @@ func _handoff_controls()->void:
     var row := _art(sheet,HANDOFF,ROW_SOURCE,Rect2(580,287,440,106))
     row.name = "HandoffItem"
     row.self_modulate = HANDOFF_PAPER
-    _caption(row,_tr("骨头","Bone"),Rect2(0,0,203,106),25).name = "BoneName"
-    _bone(row,Rect2(233,23,154,60)).name = "BoneInSlot"
+    var inset := row.size/ROW_SOURCE.size
+    var slot := Rect2(HANDOFF_SLOT.position*inset,HANDOFF_SLOT.size*inset)
+    _caption(row,_tr("骨头","Bone"),Rect2(16,slot.position.y,slot.position.x-32,slot.size.y),25).name = "BoneName"
+    _bone(row,slot.grow_individual(-18,-7,-18,-7)).name = "BoneInSlot"
     _dialogue(_tr("南星","Nanxing"),_tr("南星闻了闻你的邮袋，尾巴摇了起来。","Nanxing sniffs your bag. His tail starts to wag."))
     var give := _paper_action(_tr("交给南星","Give to Nanxing"),_confirm)
     give.name = "GiveBone"
@@ -129,10 +134,10 @@ func _dialogue(speaker:String,line:String)->void:
     close.add_theme_font_size_override("font_size",31)
     close.pressed.connect(campaign.host._dismiss_modal.bind(true))
     var speaker_at := Dialogue.paper_point(frame,Dialogue.SPEAKER_CENTER)
-    var name_label := _caption(sheet,speaker,Rect2(speaker_at-Vector2(77.5,19),Vector2(155,38)),23)
+    var name_label := _caption(sheet,speaker,Rect2(speaker_at-Vector2(63,17),Vector2(126,34)),23)
     name_label.name = "TradeSpeaker"
     var line_at := Dialogue.paper_point(frame,Vector2(250,210))
-    var body := UI.body(sheet,line,Rect2(line_at,Vector2(824,100)),28)
+    var body := UI.body(sheet,line,Rect2(line_at,Vector2(824,82)),28)
     body.name = "TradeLine"
     body.selection_enabled = false
     body.scroll_active = false
