@@ -1,3 +1,9 @@
+## 2026-12-04 — Authored mailbag pockets
+
+Removed the campaign mailbag's supplemental side sheet and stock card. The supplied bag artwork is the inventory surface, with bone art and the saved count in its upper pocket and working photo and recording controls in the lower pockets. The recording library consumes Escape before closing and reopening the bag.
+
+The integrated Windows OpenGL source run passed 133 checks in Chinese and English from the food truck through Nanxing's receipt, including the photo and recording round trips. Both rendered mailbag captures were inspected. The first capture exposed the count below the stitched edge. A subsequent run caught the recorder processing Escape after leaving the tree. The final rerun covered both corrections. Package verification is tracked separately from this source run.
+
 ## 2026-12-04 — Arthur dialogue copy revision
 
 Revised the Chinese and English turns in Arthur's existing residential and chess-table conversations after feedback that the first pass sounded unnatural. A structural comparison confirmed identical campaign data outside the localized text. The exported PCK passed 61 targeted native-window checks, including final dialogue data byte identity and rendered residential dialogue in both languages. Both captures were inspected at 1280×720.
