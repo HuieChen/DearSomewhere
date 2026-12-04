@@ -28,6 +28,9 @@ void fragment() {
 	float blend=clamp(pose_blend,0.0,1.0)*upper;
 	vec3 current_rgb=painted.rgb/max(painted.a,0.0001);
 	vec3 next_rgb=following.rgb/max(following.a,0.0001);
-	vec3 rgb=mix(current_rgb,next_rgb,blend);
+	// Keep the current silhouette. An uncovered pixel in the following pose
+	// has no pigment to contribute; mixing its transparent black into the
+	// current colour restores a dark rim around hair, skin and clothing.
+	vec3 rgb=mix(current_rgb,next_rgb,blend*following.a);
 	COLOR=vec4(character_pigment(rgb,item_tint.rgb),painted.a)*item_tint;
 }

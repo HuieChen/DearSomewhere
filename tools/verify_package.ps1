@@ -62,12 +62,22 @@ try {
             throw "Actual packaged shader code differs from current source: $taskShaderName"
         }
     }
+    # Exercise the packaged renderer between source poses. Static pose checks
+    # alone missed transparent-next-frame black pigment during interpolation.
+    $taskWalkOut=Join-Path $taskRun 'walk-transition-alpha'
+    Invoke-PackageProbe 'walk-transition-alpha' $taskEngine @('--audio-driver','Dummy','--rendering-driver','opengl3','--position=-12000,-12000','--main-pack',$taskPack,'--script',(Join-Path $taskRepo 'tests/walk_transition_alpha_20261204.gd'),'--',"--out=$taskWalkOut")
+    $taskWalkReceipt=Join-Path $taskWalkOut 'receipt.json'
+    if (-not (Test-Path -LiteralPath $taskWalkReceipt)) { throw 'Packaged walk renderer did not write its result.' }
+    $taskWalk=Get-Content -LiteralPath $taskWalkReceipt -Raw | ConvertFrom-Json
+    if ($taskWalk.failures.Count -ne 0 -or $taskWalk.checks -ne 26) { throw 'Packaged walk contour regression failed.' }
     Invoke-PackageProbe 'release-gpu-boot' $taskExecutable @('--audio-driver','Dummy','--rendering-driver','opengl3','--position=-12000,-12000','--quit-after','120')
     @{
         executable_sha256=(Get-FileHash -LiteralPath $taskExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
         pck_sha256=(Get-FileHash -LiteralPath $taskPack -Algorithm SHA256).Hash.ToLowerInvariant()
         packaged_content_checks=$taskContent.checks
         packaged_content_failures=$taskContent.failures
+        walk_contour_checks=$taskWalk.checks
+        walk_transparent_contour_delta=$taskWalk.worst_transparent_contour_delta
         packaged_no_focus=$taskContent.packaged_no_focus
         expected_shader_sha256=$taskShaderHashes
         observed_shader_sha256=$taskContent.observed_shader_sha256

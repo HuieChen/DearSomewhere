@@ -104,7 +104,7 @@ try {
             throw 'Owned GPU QA override bytes do not match the exact startup flag.'
         }
         Write-Host 'GPU fixtures started native FLAG_NO_FOCUS; no OS UI injection. Temporary QA override only; production project.godot is unchanged.'
-        foreach ($taskSuite in @('display_preferences_input','pointer_window_focus_input','game_identity_input','coastal_layout_input','settings_art_edges_input','settings_save_failure_input','audio_shutdown_input','notebook_dialogue_input','lemon_matte_render','lemon_press_input','lemon_press_gui_input','lemon_companion_input','coastal_settings_input','coastal_physics_input','water_field_input','water_feedback_input','settings_manipulation_input')) {
+        foreach ($taskSuite in @('display_preferences_input','pointer_window_focus_input','game_identity_input','walk_transition_alpha_20261204','coastal_layout_input','settings_art_edges_input','settings_save_failure_input','audio_shutdown_input','notebook_dialogue_input','lemon_matte_render','lemon_press_input','lemon_press_gui_input','lemon_companion_input','coastal_settings_input','coastal_physics_input','water_field_input','water_feedback_input','settings_manipulation_input')) {
             Invoke-TaskGodot $taskSuite @('--script',"res://tests/$taskSuite.gd",'--resolution','1600x900','--audio-driver','Dummy') -Gpu
         }
         Write-Host 'Automated GPU checks completed; native window-close harness is kept as a separate diagnostic because it requires an interactive desktop close handshake.'

@@ -1,5 +1,7 @@
 # Latest user feedback — authoritative order
 
+2026-12-04 direct correction: the already approved courier walk must remain free of black matte fringes. Newly opened builds regressed after upper-body interpolation blended transparent next-pose black into the current silhouette. Preserve the accepted source frames, pose order, cadence, anchors and movement; correct pigment contribution using the next pose's alpha coverage. Validate intermediate poses and the actual exported PCK, not only exact source-frame timestamps. Future releases must pass `tests/walk_transition_alpha_20261204.gd` through `tools/verify_package.ps1`.
+
 2026-11-17 direct follow-up: recorder and camera must use one UI system with matching compact buttons, typography, positions and spacing. The door highlight is rejected entirely; clicking the whole doorway should start exiting immediately, without a handle animation or dwell delay. This supersedes the restrained handle-light proposal below.
 
 2026-11-16 direct screenshot corrections: shrink the visible camera controls (format, film/colour, character visibility, close, composition controls and shutter) while preserving the approved cream/blue style and paper ejection. The postal door handle feedback looks too stiff: remove the broad straight glow and circular end spots, keeping any light inside the supplied painted handle. Original scene pixels remain unchanged.
