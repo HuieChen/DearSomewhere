@@ -388,7 +388,7 @@ func _tutorial_card()->void:
 	if is_instance_valid(old):old.queue_free()
 	tutorial_card=TutorialCard.new();tutorial_card.name="TutorialCard"
 	var step:=_tutorial_step()
-	UI.place(tutorial_card,stage,Rect2(42,118,560,166))
+	UI.place(tutorial_card,stage,Rect2(Vector2(42,128),TutorialCard.CARD_SIZE))
 	tutorial_card.configure(str(step.step),str(step.title),str(step.body),str(step.hint))
 	tutorial_card.z_index=2
 

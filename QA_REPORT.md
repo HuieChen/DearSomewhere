@@ -485,6 +485,10 @@ Balanced the three water contact recordings at playback and added a gentle effec
 ## 2026-12-04 — Transition continuity
 
 Shared scene dissolves, opening skip and audio handoff, post-office foreground, Settings return focus and camera/recorder transitions were checked with isolated saves and the exported package. See [the transition report](docs/testing/TRANSITION_POLISH_20261204.md) for the individual results and remaining native checks.
+
+## 2026-12-04 — Journey hint card
+
+The hint now uses the cream shell and warm inset panels of the supplied quantity reference. The wide section holds the current stop and instructions, while the smaller section holds the shortcut. GPU render checks covered Chinese and English at 1280, 1920 and 2560 widths, plus the longer legacy hint and body copy.
 ## 2026-12-04 — Pelican Post global acceptance review
 
 The integrated source through `dea5d83` passes the complete `tools/check.ps1 -GpuChecks` suite at `test-results/check-20261204-135441`. Map GPU review passed 124/0, and the camera/recorder journey-card overlap correction passed 23/0 and 46/0. The native review was attempted but the Windows desktop was locked, so no native pass is claimed. Audio listening, novice clarity and complete global art convergence remain open. Full evidence is in [PELICAN_GLOBAL_REVIEW_20261204.md](docs/testing/PELICAN_GLOBAL_REVIEW_20261204.md).
