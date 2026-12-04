@@ -557,3 +557,11 @@ A separate Windows window loaded the integrated PCK at the sealed envelope. Drag
 ## 2026-12-04 · Evening mementos
 
 Rewrote the eight existing loft mementos in Chinese and English, including localized object titles and the put-back action. The four nights retain their existing items, open/close behavior, save schema, and rest conditions. The exact exported PCK passed 249 scripted Godot GPU input and layout checks at 1280×720, 1920×1080, and 2560×1440, including dismissal, put-back, reload, and the rest gate. Arthur dialogue regression passed 58 checks on the integrated pack. The package inspector and official EXE boot passed. Independent first-time reading and listening judgments were not assessed.
+
+## 2026-12-04 · Grandma’s first letter
+
+The first delivery after Mossner's conversation uses the supplied closed button-and-string envelope, the open pocket and the stationery. An upward pull releases the closure. The exposed edge draws out the folded sheet, and a downward pull unfolds it. A click or focused keyboard action also completes each motion. The reading view uses six pages in each language. Joining the six Chinese pages reproduces the supplied message character for character, including paragraph breaks and the signature.
+
+Runtime commit `5d7bb00` includes Arthur's dialogue update `e5ec545`. The exported PCK passed 227 routed Godot assertions across Chinese dragging at 1600×900 and 2560×1440, Chinese clicking at 1920×1080 and English keyboard input at 1280×720. The checks cover short pulls, dismissal, saved handling after reload, text fitting on every page, the signature and the notebook grant. In a separate 1600×900 Windows session, native mouse messages drove the final PCK through the three physical gestures, all six pages and the notebook handoff. GPU frames show the three supplied objects and the printed letter. The release executable booted and 481 package content checks passed. Sound uses the existing paper-slide and unfolding cues. Listening and first-time-player feedback remain unassessed.
+
+Windows PCK SHA-256 `b4a72bcb9f92e57251839c805acdbf54c2dd0a82a4b45b88df3f487ce865bd27`.
