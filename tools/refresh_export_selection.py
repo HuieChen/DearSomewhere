@@ -77,6 +77,7 @@ def selection(retained_paths=()):
     })
     paths.update({
         'res://assets/authoring/quickbar_20261106/nameplate.png',
+        'res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v2.png',
         'res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png',
         'res://scripts/ui/stationery_grain_material.tres',
     })
@@ -175,7 +176,7 @@ def refreshed_source(source):
     # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
     patterns.extend(['assets/authoring/opening_20261204/solmere_opening.ogv',
                      'assets/authoring/opening_20261204/solmere_opening_audio.ogg'])
-    patterns.extend('assets/authoring/grandmother_letter/' + role + '.png' for role in ('closed', 'opened', 'sheet'))
+    patterns.extend('assets/authoring/grandmother_letter/' + role + '.png' for role in ('closed', 'opened', 'sheet', 'cord_layers'))
     patterns.extend(['data/campaign/five_days.json', 'data/campaign/presentation.json', 'assets/authoring/letter01_20261004/envelope_back.png'])
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])
     patterns.append('assets/authoring/courier_walk_20261110/walk.json')

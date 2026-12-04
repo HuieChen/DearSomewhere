@@ -9,6 +9,8 @@ const MUSIC_BUS := "SolmereMusic"
 const SFX_BUS := "SolmereFoley"
 const AMBIENT_BUS := "SolmereAmbience"
 const POOLS := {
+	"cord_friction": ["cord_friction.wav"],
+	"cord_release": ["cord_release.wav"],
 	"title_hover": ["paper_1.wav", "paper_2.wav"],
 	"paper": ["paper_1.wav", "paper_2.wav", "paper_3.wav"],
 	"flip": ["paper_unfold.wav", "paper_2.wav"],
@@ -224,6 +226,8 @@ func play(kind: String = "paper") -> void:
 	if kind == "step": gain = -20.0
 	elif kind == "bell": gain = -23.0
 	elif kind in ["snap", "tool", "repair"]: gain = -18.0
+	elif kind == "cord_friction": gain = -15.0
+	elif kind == "cord_release": gain = -16.0
 	elif kind == "stamp": gain = -14.0
 	elif kind == "door":gain=-18.0
 	elif kind == "door_close":gain=-19.0

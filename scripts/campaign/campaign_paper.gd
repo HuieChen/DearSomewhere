@@ -12,6 +12,7 @@ const STORY_PAPER_SIZES:={
     "somewhere:0":Vector2(1056,637),
     "somewhere:1":Vector2(848,490)
 }
+var at_letter_desk:=false
 var controller:Node
 var sound:Node
 var step:Dictionary
@@ -46,7 +47,9 @@ func configure(owner_node:Node,data:Dictionary)->void:
     controller.hide_journey_note_for_closeup()
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
     var bounds := Rect2(230,90,1140,720)
-    if STORY_PAPER_SIZES.has(expected_token):
+    at_letter_desk=expected_token in ["grandmother:1","grandmother:2","grandmother:3"]
+    if at_letter_desk:bounds=Rect2(58,26,1484,848)
+    elif STORY_PAPER_SIZES.has(expected_token):
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif compact_choice:
@@ -55,12 +58,10 @@ func configure(owner_node:Node,data:Dictionary)->void:
     var shade:=ColorRect.new()
     shade.color=Color(0.10,0.16,0.17,0.16)
     UI.place(shade,self,Rect2(0,0,1600,900))
-    if expected_token in ["grandmother:2","grandmother:3"]:
-        surface=UI.panel(self,bounds,Color("faf3e5"))
-        surface.add_theme_stylebox_override("panel",Presentation.backing(Color("faf3e5")))
-    else:
-        surface=UI.stationery(self,bounds)
-        surface.name="CampaignStationery"
+    surface=UI.stationery(self,bounds)
+    surface.name="CampaignStationery"
+    if at_letter_desk:
+        surface.get_node("PaperStock").self_modulate=Color("b8c6ae")
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
     var close:=UI.paper_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
     close.name="CampaignClose"
@@ -74,8 +75,19 @@ func configure(owner_node:Node,data:Dictionary)->void:
     finish_button=UI.paper_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
+    if at_letter_desk:
+        title_label.text=controller.host._tr("外婆的信","Grandma’s letter")
+        area.position=Vector2(124,134)
+        area.size=Vector2(1360,685)
+        if expected_token=="grandmother:1":
+            area.position=Vector2(155,147)
+            area.size=Vector2(1036,490)
+            area.scale=Vector2(1.18,1.18)
+        notice.position=Vector2(1092,555)
+        notice.size=Vector2(320,74)
+        finish_button.position=Vector2(1092,722)
     _build()
-    if expected_token!="grandmother:3":
+    if not at_letter_desk:
         Presentation.enter(surface)
 
 func _configure_story_paper()->void:
@@ -143,30 +155,63 @@ func _build()->void:
 
 func _pages()->void:
     var pages:Array=step.get("pages_en",step.pages) if controller.host.preferences.values.language=="en" else step.pages
+    if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
+        # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
+        var previous:Array=answer.get("seen",[])
+        var mapped:Array=[]
+        for group in 2:
+            var first:=group*3
+            if first in previous and first+1 in previous and first+2 in previous:
+                mapped.append(group)
+        answer.seen=mapped
+        answer.page=0 if int(answer.get("page",0))<3 else 1
+        answer.layout_version=2
     page=clampi(int(answer.get("page",0)),0,pages.size()-1)
     var seen:Array=answer.get("seen",[])
     if page not in seen:seen.append(page)
     answer.seen=seen;answer.page=page
-    var text_rect:=Rect2(36,22,724,360)
     if expected_token=="grandmother:3":
-        var paper:=FirstSheet.new()
-        UI.place(paper,area,Rect2(Vector2.ZERO,area.size))
-        paper.configure(FirstSheet.Phase.READING)
-        text_rect=FirstSheet.OPEN.grow(-28)
-    var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
+        _read_first_letter(pages,seen)
+        return
+    var document:=UI.body(area,str(pages[page]),Rect2(36,22,724,360),28)
     document.name="CampaignDocument"
-    if expected_token=="grandmother:3":
-        document.add_theme_constant_override("line_separation",5)
     var lens := Desk.new()
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
     lens.configure_reader(controller.host.preferences.values.language == "en")
     lens.tool_lifted.connect(func():sound.play("tool"))
-    var nav_y:=488 if expected_token=="grandmother:3" else 411
+    var nav_y:=411
     var prev:=UI.paper_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
     var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
     count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     var next:=UI.paper_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    finish_button.disabled=seen.size()<pages.size()
+
+func _letter_loupe(object_bounds:Rect2)->void:
+    var lens:=Desk.new()
+    UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
+    lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(974,0,198,145))
+    lens.tool_lifted.connect(func():sound.play("tool"))
+
+func _read_first_letter(pages:Array,seen:Array)->void:
+    var english:bool=controller.host.preferences.values.language=="en"
+    var paper:=FirstSheet.new()
+    UI.place(paper,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
+    paper.configure(FirstSheet.Phase.READING)
+    var rect:=FirstSheet.OPEN.grow_individual(-38,-35,-38,-36)
+    var document:=UI.body(area,str(pages[page]),rect,26 if english else 24)
+    document.name="CampaignDocument"
+    document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
+    document.add_theme_color_override("default_color",Color("423a34"))
+    document.add_theme_constant_override("line_separation",2 if english else 3)
+    document.scroll_active=false
+    _letter_loupe(FirstSheet.OPEN)
+    var prev:=UI.paper_action(area,"←",Rect2(969,187,74,50),_page.bind(-1))
+    prev.name="PagePrevious";prev.disabled=page==0
+    var next:=UI.paper_action(area,"→",Rect2(1174,187,74,50),_page.bind(1))
+    next.name="PageNext";next.disabled=page==pages.size()-1
+    var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(1045,187,126,50),25,Color("463d37"))
+    count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
 
 func _inspection() -> void:
@@ -241,12 +286,13 @@ func _first_envelope()->void:
     var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
-    seal.paper_lifted.connect(func():sound.play("flip"))
+    seal.cue.connect(sound.play)
+    _letter_loupe(FirstSheet.ENVELOPE.grow(22))
     seal.opened.connect(_save_handling.bind("inside"))
     # The same release is available by mouse click or keyboard, without dragging.
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.button(area,_localized(option,"label"),Rect2(120+i*412,425,385,50),func():
+        var button:=UI.paper_action(area,_localized(option,"label"),Rect2(970,189+i*73,285,55),func():
             if seal.opening:return
             if option.id=="anne":seal.open_seal()
             else:
@@ -264,10 +310,9 @@ func _save_handling(next:String)->void:
     _build()
 
 func _handle_first_sheet(handling:String)->void:
-    title_label.text=controller.host._tr("第一封信","The first letter")
     var sheet:=FirstSheet.new()
     sheet.name="FirstLetterSheet"
-    UI.place(sheet,area,Rect2(Vector2.ZERO,area.size))
+    UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
     sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED)
     sheet.cue.connect(sound.play)
@@ -279,7 +324,8 @@ func _handle_first_sheet(handling:String)->void:
             _submit()
             if not locked:_build())
     var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
-    var action:=UI.button(area,caption,Rect2(370,425,296,50),sheet.advance)
+    _letter_loupe(FirstSheet.ENVELOPE.grow(40) if inside else FirstSheet.FOLDED)
+    var action:=UI.paper_action(area,caption,Rect2(970,189,285,55),sheet.advance)
     action.name="DrawLetter" if inside else "UnfoldLetter"
 
 func _sequence()->void:
