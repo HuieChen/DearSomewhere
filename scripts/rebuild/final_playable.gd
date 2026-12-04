@@ -137,8 +137,12 @@ func _refresh_language_dialogue() -> void:
 	if not is_instance_valid(modal):return
 	if modal.get_meta("campaign_event_id","")=="":return
 	if campaign==null or not campaign.active():return
+	var previous_stage:WeakRef=weakref(stage)
 	_close()
-	campaign.open_current.call_deferred()
+	var reopen := func():
+		if is_instance_valid(stage) and stage == previous_stage.get_ref() and not is_instance_valid(modal):
+			campaign.open_current()
+	reopen.call_deferred()
 func _flush_display_preferences()->void:
 	_display_apply_queued=false
 	if is_inside_tree():_apply_display_preferences()
