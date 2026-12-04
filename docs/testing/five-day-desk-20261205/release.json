@@ -1,0 +1,298 @@
+{
+  "postal_rooms": 48,
+  "uninterrupted_opening": {
+    "zh": {
+      "audio_bus_peak_db": {
+        "film": -10.397837638855,
+        "loft": -10.5735540390015,
+        "paper": -24.2794895172119,
+        "resumed": -7.71781301498413
+      },
+      "checks": 22,
+      "failures": [],
+      "music_position_after_loft": 10.4083442687988,
+      "music_position_before_loft": 10.405442237854,
+      "paper_cues": 16
+    },
+    "en": {
+      "audio_bus_peak_db": {
+        "film": -10.0915851593018,
+        "loft": -16.2267532348633,
+        "paper": -23.7185592651367,
+        "resumed": -7.91154432296753
+      },
+      "checks": 22,
+      "failures": [],
+      "music_position_after_loft": 6.41451263427734,
+      "music_position_before_loft": 6.31873035430908,
+      "paper_cues": 16
+    }
+  },
+  "runtime_source_commit": "03e8de771882ee925c8dca3ec1765a7df1c73062",
+  "pck_sha256": "9c439289450fb6008d50c0a3196333056ae3b521b913beeecf65878faa2c09e6",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "cases": {
+    "zh": {
+      "outcome": "FIVE_DAY_INPUT checks=958 failures=0",
+      "checks": 958,
+      "failures": 0
+    },
+    "en": {
+      "outcome": "FIVE_DAY_INPUT checks=1034 failures=0",
+      "checks": 1034,
+      "failures": 0
+    },
+    "retry": {
+      "outcome": "RETRY: 44 checks, 0 failures",
+      "checks": 44,
+      "failures": 0
+    },
+    "rae": {
+      "outcome": "RAE_LOOKOUT checks=524 failures=0",
+      "checks": 524,
+      "failures": 0
+    },
+    "recipients-zh": {
+      "outcome": "AUTHORED_RECIPIENTS checks=25 failures=0",
+      "checks": 25,
+      "failures": 0
+    },
+    "recipients-en": {
+      "outcome": "AUTHORED_RECIPIENTS checks=27 failures=0",
+      "checks": 27,
+      "failures": 0
+    },
+    "inspection-zh": {
+      "outcome": "INSPECTION_DESK 23 stations · checks=304 failures=0",
+      "checks": 304,
+      "failures": 0
+    },
+    "inspection-en": {
+      "outcome": "INSPECTION_DESK 23 stations · checks=304 failures=0",
+      "checks": 304,
+      "failures": 0
+    },
+    "experience": {
+      "outcome": "FIVE_DAY_EXPERIENCE checks=185 failures=0",
+      "checks": 185,
+      "failures": 0
+    },
+    "receipt": {
+      "outcome": "DELIVERY_RECEIPT_INPUT checks=112 failures=0",
+      "checks": 112,
+      "failures": 0
+    },
+    "hands-zh": {
+      "outcome": "LETTER_HANDLING 21 checks / 0 failures",
+      "checks": 21,
+      "failures": 0
+    },
+    "hands-en": {
+      "outcome": "LETTER_HANDLING 21 checks / 0 failures",
+      "checks": 21,
+      "failures": 0
+    },
+    "bone": {
+      "outcome": "NANXING_BONE checks=222 failures=0",
+      "checks": 222,
+      "failures": 0
+    },
+    "state": {
+      "outcome": "FIVE_DAY_STATE checks=3588 failures=0",
+      "checks": 3588,
+      "failures": 0
+    },
+    "lang": {
+      "outcome": "BILINGUAL_CAMPAIGN talks=47 checks=1996 failures=0",
+      "checks": 1996,
+      "failures": 0
+    },
+    "residents": {
+      "outcome": "SUPPLIED_RESIDENTS 36 / 0",
+      "checks": 36,
+      "failures": 0
+    },
+    "alpha": {
+      "outcome": "NATIVE_ALPHA 12 frames, 25778 edge samples, 0 failures",
+      "checks": 12,
+      "failures": 0
+    },
+    "walk": {
+      "outcome": "WALK_RENDER 13 / 0",
+      "checks": 13,
+      "failures": 0
+    },
+    "clues": {
+      "outcome": "PASS",
+      "checks": 21,
+      "failures": 0
+    },
+    "photo": {
+      "outcome": "PASS",
+      "checks": 28,
+      "failures": 0
+    },
+    "recorder": {
+      "outcome": "PASS",
+      "checks": 46,
+      "failures": 0
+    },
+    "bag": {
+      "outcome": "BAG_NAVIGATION 34 checks / 0 failures",
+      "checks": 34,
+      "failures": 0
+    },
+    "map": {
+      "outcome": "MAP_INPUT_MODALITY 44 checks / 0 failures",
+      "checks": 44,
+      "failures": 0
+    },
+    "settings": {
+      "outcome": "COASTAL SETTINGS: 108 checks / 0 failures",
+      "checks": 108,
+      "failures": 0
+    },
+    "save": {
+      "outcome": "SETTINGS SAVE FAILURE INPUT: 91 checks / 0 failures",
+      "checks": 91,
+      "failures": 0
+    },
+    "audio": {
+      "outcome": "AUDIO_INTERACTION_COVERAGE 3 / 0",
+      "checks": 3,
+      "failures": 0
+    },
+    "visual-zh": {
+      "outcome": "PAPER_RENDER failures=0",
+      "checks": null,
+      "failures": 0
+    },
+    "visual-en": {
+      "outcome": "PAPER_RENDER failures=0",
+      "checks": null,
+      "failures": 0
+    }
+  },
+  "package": {
+    "entries": 1652,
+    "verified_raw": 317,
+    "gpu_boot_frames": 120,
+    "package_checks": 492,
+    "contour_checks": 26
+  },
+  "source_docx_sha256": "18acd0e0c74481cee5a00553e5b0f001fd1d208b0e26382a86e8c902afbfde50",
+  "known_diagnostics": {
+    "zh": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 8 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "en": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 7 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "retry": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 6 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "rae": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 7 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "inspection-zh": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 7 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "inspection-en": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 5 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "hands-zh": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 4 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "hands-en": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 4 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "bone": {
+      "injected_failure_log_lines": 1,
+      "exit_diagnostics": [
+        "ERROR: 6 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "state": {
+      "injected_failure_log_lines": 1,
+      "exit_diagnostics": []
+    },
+    "lang": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 6 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "recorder": {
+      "injected_failure_log_lines": 1,
+      "exit_diagnostics": []
+    },
+    "save": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 5 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "audio": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 5 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "visual-zh": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 4 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    "visual-en": {
+      "injected_failure_log_lines": 0,
+      "exit_diagnostics": [
+        "ERROR: 4 resources still in use at exit (run with --verbose for details)."
+      ]
+    }
+  },
+  "latest_package_copies_reread": 3,
+  "journal_native": {
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "widths": [
+      1280,
+      1920,
+      2560
+    ],
+    "save_reopen": true,
+    "focus_loss_restore": true,
+    "checks": 1625
+  },
+  "studio_handoff": "NOT_COMPLETE",
+  "manual_followup": [
+    "audition on speakers/headphones",
+    "first-time player and emotional-response playtest"
+  ]
+}
