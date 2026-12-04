@@ -24,9 +24,12 @@ func configure(value:Node)->void:
     var objects:Array=controller.journey.catalog.nights[index].objects
     for i:int in objects.size():
         var object:Dictionary=objects[i]
+        var title: String = controller.host._tr(str(object.title),str(object.get("title_en",object.title)))
+        var reading: String = controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
+        var put_back: String = controller.host._tr("放回原处","Put it back")
         var rect:=Rect2(210+i*290,580,235,145)
-        var button:=UI.button(self,str(object.title),rect,func():
-            controller.host._sheet(str(object.title),str(object.text),[["放回原处",func():
+        var button:=UI.button(self,title,rect,func():
+            controller.host._sheet(title,reading,[[put_back,func():
                 if tonight and not controller.journey.inspect_attic(i):controller.host._show_save_problem(controller.journey.last_error);return
                 controller.host._close();queue_redraw()]]))
         button.name="AtticObject_"+str(i)

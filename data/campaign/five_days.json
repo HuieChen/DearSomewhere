@@ -2296,11 +2296,15 @@
       "objects": [
         {
           "title": "合照",
-          "text": "照片里的外婆站在唱片柜前。我从来没和她一起逛过那里。"
+          "title_en": "A photograph",
+          "text": "外婆站在唱片柜前。我把照片拿近了一点，才想起来，我从没跟她一起逛过唱片店。",
+          "text_en": "Grandma is standing by the record shelves. I held the photo closer. I’d never been to a record shop with her."
         },
         {
           "title": "周四的本子",
-          "text": "「周四」旁边留了一道墨迹，没有名字。暂时还不知道是谁。"
+          "title_en": "The Thursday note",
+          "text": "「周四」后面拖着一道墨迹。我把本子朝灯下挪了挪，还是看不出是谁。",
+          "text_en": "A smear of ink trails after ‘Thursday’. I moved the notebook under the lamp. I still couldn’t make out a name."
         }
       ]
     },
@@ -2309,11 +2313,15 @@
       "objects": [
         {
           "title": "另一张照片",
-          "text": "外婆也有不想留在原地的日子。照片背面的日期，和 Theo 说的那段时间接近。"
+          "title_en": "Another photograph",
+          "text": "把照片翻过来，背面的日期离 Theo 说的那阵子不远。那时候她也想过走。她没跟我说起过。",
+          "text_en": "I turned the photo over. The date is close to the time Theo told me about. She’d thought about leaving, too. She’d never told me about that."
         },
         {
-          "title": "没有写完的页",
-          "text": "本子里有出走的计划，也有划掉的日期。不能只凭周四就认定是 Arthur。"
+          "title": "划掉的日子",
+          "title_en": "Crossed-out dates",
+          "text": "想走的日子，写上了，又划掉。今天听到的事让我想起 Arthur。可本子上还是只有一个「周四」。",
+          "text_en": "The dates she meant to leave were written down, then crossed out. What I heard today made me think of Arthur. But the notebook still only says ‘Thursday’."
         }
       ]
     },
@@ -2322,11 +2330,15 @@
       "objects": [
         {
           "title": "叠好的信",
-          "text": "不同年纪的愿望，被她叠回同一个信封。"
+          "title_en": "Folded letters",
+          "text": "几张信纸收在同一个信封里。我把它们摊开，又顺着旧折痕，一张张折回去。",
+          "text_en": "Several letters shared one envelope. I laid them out, then folded them back along their old creases, one at a time."
         },
         {
           "title": "节目单",
-          "text": "Maya 的名字还在节目单上。今天听到的话没有因为回家就变轻。"
+          "title_en": "The programme",
+          "text": "以前翻到这样的节目单，我总先找外婆的名字。今天翻到 Maya 那一行，我停了一会儿。",
+          "text_en": "I used to look for Grandma’s name first on programmes like this. Today I stopped at the line with Maya’s name."
         }
       ]
     },
@@ -2335,11 +2347,15 @@
       "objects": [
         {
           "title": "Rae 的合照",
-          "text": "有些事情，只属于照片里的两个人。信的内容不在这里。"
+          "title_en": "The photo with Rae",
+          "text": "照片里，Rae 和外婆站在一起。我看了她们一会儿，把照片翻回正面，留在桌上。",
+          "text_en": "Rae and Grandma are standing together in the photo. I looked at them for a while, then set the photo face up on the desk."
         },
         {
           "title": "留出的空位",
-          "text": "旧照片旁边留着空位，明天还可以放进新的东西。"
+          "title_en": "A space on the desk",
+          "text": "照片放回去了，旁边还空着一块。今晚就让它空着吧。",
+          "text_en": "The photo is back in its place. There’s still a little room beside it. I’ll leave it that way tonight."
         }
       ]
     },
