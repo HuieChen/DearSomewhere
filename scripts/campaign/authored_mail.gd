@@ -3,6 +3,7 @@ extends RefCounted
 ## of rectangular stationery can be levelled without resampling source files.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
+const LEAF_MATTE = preload("res://scripts/campaign/mail_leaf_matte.gdshader")
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const ENVELOPES = {
     "offer:0": "zhou_ad", "cat_letter:0": "cat_closed",
@@ -67,6 +68,10 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     shape.uv = pixels
     shape.texture = source
     shape.antialiased = true
+    if role in ["cans_closed", "cans_open", "cans_insert"]:
+        var matte := ShaderMaterial.new()
+        matte.shader = LEAF_MATTE
+        shape.material = matte
     frame.add_child(shape)
     if role == "music_open":
         var crease_start := padding + (Vector2(114, 589) - source_area.position) * ratio
