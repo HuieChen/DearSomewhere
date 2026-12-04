@@ -3,6 +3,8 @@ extends Button
 ## visual so the hit rectangle stays still during hover, focus and press.
 signal paper_hovered
 var art:TextureRect
+var translated_ink:Label
+var blank_ink:ShaderMaterial
 var _motion:Tween
 var _hovered:=false
 var _held:=false
@@ -31,6 +33,52 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 	button_down.connect(func():_held=true;_refresh())
 	button_up.connect(func():_held=false;_refresh())
 	_arm.call_deferred()
+
+func localize(locale:String, label:String, is_exit:bool=false)->void:
+	text=label
+	tooltip_text=label
+	if locale!="zh":
+		art.material=null
+		if is_instance_valid(translated_ink):translated_ink.hide()
+		return
+	if not is_instance_valid(translated_ink):
+		var shader:=Shader.new()
+		shader.code="""
+shader_type canvas_item;
+uniform vec4 lettering_bounds;
+varying vec4 paper_tint;
+void vertex() {
+    paper_tint = COLOR;
+}
+void fragment() {
+    vec4 texel = texture(TEXTURE, UV);
+    if (all(greaterThan(UV, lettering_bounds.xy)) && all(lessThan(UV, lettering_bounds.zw))) {
+        if (texel.g > 0.56) {
+            texel.rgb = vec3(0.994);
+        }
+    }
+    COLOR = texel * paper_tint;
+}
+"""
+		blank_ink=ShaderMaterial.new()
+		blank_ink.shader=shader
+		blank_ink.set_shader_parameter("lettering_bounds",Vector4(0.08,0.18,0.75,0.79) if is_exit else Vector4(0.13,0.13,0.83,0.77))
+		translated_ink=Label.new()
+		translated_ink.name="LocalizedInk"
+		translated_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		translated_ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		translated_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		translated_ink.add_theme_color_override("font_color",Color("5c9fae"))
+		translated_ink.add_theme_font_size_override("font_size",31 if is_exit else 44)
+		art.add_child(translated_ink)
+		translated_ink.size=Vector2(art.size.x*.72,art.size.y*.68)
+		translated_ink.position=Vector2(art.size.x*(.07 if is_exit else .13),art.size.y*.10)
+		if is_exit:
+			translated_ink.pivot_offset=translated_ink.size*.5
+			translated_ink.rotation=-.16
+	art.material=blank_ink
+	translated_ink.text=label
+	translated_ink.show()
 
 func _pointer_entered()->void:
 	if disabled:return

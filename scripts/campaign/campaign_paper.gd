@@ -73,7 +73,7 @@ func configure(owner_node:Node,data:Dictionary)->void:
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
     notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),20,Color("a34c48"))
     notice.name="CampaignNotice"
-    var finish_label:=_localized(step,"finish","收好")
+    var finish_label:=_localized(step,"finish",_tr("收好","Put away"))
     if expected_token=="somewhere:1":
         finish_label=controller.host._tr("放进发信格","Post the letter")
     finish_button=UI.paper_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
@@ -131,6 +131,28 @@ func _paper_insert(parent:Control,rect:Rect2,paint:Color)->Panel:
     var result:=UI.panel(parent,rect,paint)
     result.add_theme_stylebox_override("panel",UI.style(paint,Color("e1cfad"),12))
     return result
+func _tr(zh:String,en:String)->String:
+    return controller.host._tr(zh,en)
+
+func _labels(key:String)->Array:
+    return step.get(key+"_en",step[key]) if controller.host.preferences.values.language=="en" else step[key]
+
+func _selected_labels(key:String,selected:Array)->String:
+    var labels:=_labels(key)
+    var shown:=PackedStringArray()
+    for value:Variant in selected:
+        var index:int=step[key].find(value)
+        if index>=0:shown.append(str(labels[index]))
+    return " → ".join(shown)
+
+func refresh_language()->void:
+    if locked:return
+    drag_item=""
+    title_label.text=_localized(step,"title")
+    finish_button.text=_tr("放进发信格","Post the letter") if expected_token=="somewhere:1" else _localized(step,"finish",_tr("收好","Put away"))
+    finish_button.visible=true
+    notice.text=""
+    _build()
 
 func _localized(data:Dictionary,key:String,fallback:String="")->String:
     if controller.host.preferences.values.language=="en":
@@ -157,7 +179,7 @@ func _build()->void:
         "listen":_listening()
 
 func _pages()->void:
-    var pages:Array=step.get("pages_en",step.pages) if controller.host.preferences.values.language=="en" else step.pages
+    var pages:Array=_labels("pages")
     if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
         # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
         var previous:Array=answer.get("seen",[])
@@ -441,7 +463,7 @@ func _sequence()->void:
     AuthoredMail.place(area,role,Rect2(200,0,630,276))
     if expected_token in ["portfolio:2","cover_letter:3"]:
         AuthoredMail.place(area,"zhou_address",Rect2(720,100,215,140))
-    var labels:Array = step.actions_en if controller.host.preferences.values.language=="en" and step.has("actions_en") else step.actions
+    var labels:Array=_labels("actions")
     var description:String="" if actions.is_empty() else str(labels[actions.size()-1])+controller.host._tr(" · 已完成"," · Done")
     UI.label(area,description,Rect2(260,284,700,45),23,Color("52766b"))
     if actions.size()<step.actions.size():
@@ -516,11 +538,11 @@ func _ordering()->void:
     for slot:int in ordering.size():
         var index:int=ordering[slot]
         var text:String=step.actions[index]
-        var button:=UI.button(area,text,Rect2(30+slot*250,25,230,105),func():chosen.append(text);answer.actions=chosen;_persist();_build())
+        var button:=UI.button(area,str(_labels("actions")[index]),Rect2(30+slot*250,25,230,105),func():chosen.append(text);answer.actions=chosen;_persist();_build())
         button.name="Order_"+str(index);button.disabled=text in chosen
-    UI.label(area," → ".join(PackedStringArray(chosen)),Rect2(30,190,970,110),25)
-    UI.button(area,"重新排列",Rect2(360,365,290,60),func():answer.actions=[];_persist();_build()).name="OrderReset"
-    finish_button.text="按这个顺序贴好";finish_button.disabled=chosen.size()!=step.actions.size()
+    UI.label(area,_selected_labels("actions",chosen),Rect2(30,190,970,110),25)
+    UI.button(area,_tr("重新排列","Start over"),Rect2(360,365,290,60),func():answer.actions=[];_persist();_build()).name="OrderReset"
+    finish_button.text=_tr("按这个顺序贴好","Attach in this order");finish_button.disabled=chosen.size()!=step.actions.size()
 
 func _packing()->void:
     pieces.clear()
@@ -539,14 +561,14 @@ func _packing()->void:
         var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
         var tray:Array=[Vector2(0,70),Vector2(150,70),Vector2(0,315)] if str(step.items[0].id)=="cv" else [Vector2(0,70),Vector2(0,170),Vector2(150,170)]
         var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else tray[i]
-        var piece:=UI.button(area,str(item.label),Rect2(at,dimensions*cell_size-Vector2.ONE*6),func():selected_item=item.id)
+        var piece:=UI.button(area,_localized(item,"label"),Rect2(at,dimensions*cell_size-Vector2.ONE*6),func():selected_item=item.id)
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.add_theme_stylebox_override("normal",UI.style(Color("faf3e5"),Color("8e9f8b"),6))
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
-    var rotate:=UI.button(area,"旋转 ↻",Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
-    var reset:=UI.button(area,"取出重放",Rect2(620,412,210,54),func():answer.positions={};_persist();_build());reset.name="PackReset"
-    finish_button.text="装好了"
+    var rotate:=UI.button(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
+    var reset:=UI.button(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():answer.positions={};_persist();_build());reset.name="PackReset"
+    finish_button.text=_tr("装好了","Done packing")
 
 func _piece_input(input:InputEvent,id:String)->void:
     if input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_LEFT and input.pressed:
@@ -576,24 +598,24 @@ func _cooking()->void:
     var selected:Array=answer.get("ingredients",[])
     for i:int in step.ingredients.size():
         var ingredient:String=step.ingredients[i]
-        var button:=UI.button(area,("✓ " if ingredient in selected else "")+ingredient,Rect2(20+i*202,20,184,65),func():
+        var button:=UI.button(area,("✓ " if ingredient in selected else "")+str(_labels("ingredients")[i]),Rect2(20+i*202,20,184,65),func():
             if ingredient in selected:selected.erase(ingredient)
             else:selected.append(ingredient)
             answer.ingredients=selected;answer.actions=[];_persist();_build())
         button.name="Ingredient_"+str(i)
     var actions:Array=answer.get("actions",[])
-    UI.label(area," → ".join(PackedStringArray(actions)),Rect2(80,140,920,70),27)
+    UI.label(area,_selected_labels("actions",actions),Rect2(80,140,920,70),27)
     if actions.size()<step.actions.size():
         var action:String=step.actions[actions.size()]
-        var button:=UI.button(area,action,Rect2(300,270,420,74),func():actions.append(action);answer.actions=actions;sound.play("tool");_persist();_build())
+        var button:=UI.button(area,str(_labels("actions")[actions.size()]),Rect2(300,270,420,74),func():actions.append(action);answer.actions=actions;sound.play("tool");_persist();_build())
         button.name="CookAction"
-    UI.button(area,"重新试做",Rect2(380,400,260,54),func():answer.actions=[];_persist();_build()).name="CookReset"
-    finish_button.text="尝一口";finish_button.disabled=actions.size()!=step.actions.size()
+    UI.button(area,_tr("重新试做","Start over"),Rect2(380,400,260,54),func():answer.actions=[];_persist();_build()).name="CookReset"
+    finish_button.text=_tr("尝一口","Taste it");finish_button.disabled=actions.size()!=step.actions.size()
 
 func _strikes()->void:
     var strikes:Array=answer.get("strikes",[])
     for i:int in step.sentences.size():
-        var button:=UI.button(area,str(step.sentences[i]),Rect2(20,15+i*100,990,78),func():
+        var button:=UI.button(area,str(_labels("sentences")[i]),Rect2(20,15+i*100,990,78),func():
             if i in strikes:strikes.erase(i)
             else:strikes.append(i)
             answer.strikes=strikes;_persist();_build())
@@ -601,13 +623,14 @@ func _strikes()->void:
         if i in strikes:
             var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
             UI.place(line,button,Rect2(18,38,950,2))
-    finish_button.text="保留现在的文字"
+    finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
     return str(names[index])
 
 func _writing()->void:
+    if is_instance_valid(draft_save):draft_save.queue_free()
     var main_width:=area.size.x-284
     var sidebar_x:=main_width+22.0
     var sidebar_width:=area.size.x-sidebar_x
@@ -703,7 +726,7 @@ func _listening()->void:
 func _persist()->bool:
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
-        notice.text=controller.journey.last_error
+        notice.text=controller.localized_error(controller.journey.last_error)
         notice.add_theme_color_override("font_color",Color("a34c48"))
     return success
 
@@ -722,5 +745,5 @@ func _submit()->void:
     if is_instance_valid(draft_save):draft_save.stop()
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
-        notice.text = _localized(step,"retry",error) if error==step.get("retry","") else error
+        notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)
         locked = false

@@ -200,8 +200,10 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     lines.name = "DocumentInk"
     lines.scroll_active = false
     lines.mouse_filter = MOUSE_FILTER_IGNORE
+    var font := lines.get_theme_font("normal_font")
+    var measured := font.get_multiline_string_size(ink, HORIZONTAL_ALIGNMENT_LEFT, lines.size.x, 21)
     var origin := OBJECT.position + reference_paper.position + lines.position
-    mark = Rect2(origin - Vector2(5, 5), Vector2(337, 139))
+    mark = Rect2(origin - Vector2(5, 5), (measured + Vector2(14, 18)).min(lines.size))
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
     for index in record.rows.size():
@@ -209,11 +211,18 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var box := Rect2(55, 113 + index * 64, 620, 54)
         var line := UI.label(sheet, row[1 if english else 0], box, 20, INK)
         line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-        var hit := Rect2(OBJECT.position + box.position, box.size)
+        var hit := _printed_area(line)
         if index == int(record.match):
             mark = hit
         else:
             other_rows.append({"rect":hit,"note":row[3 if english else 2]})
+
+func _printed_area(line: Label) -> Rect2:
+    var font := line.get_theme_font("font")
+    var measured := font.get_multiline_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT,
+            line.size.x, line.get_theme_font_size("font_size"))
+    var footprint := (measured + Vector2(14, 18)).min(line.size)
+    return Rect2(OBJECT.position + line.position - Vector2(5, 5), footprint)
 
 func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), fit := false) -> TextureRect:
     var image := TextureRect.new()

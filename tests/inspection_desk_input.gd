@@ -52,6 +52,10 @@ func run() -> void:
                 var desk = dock.get_parent()
                 verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")
                 if desk.other_rows.size() > 0:
+                    var margin := Vector2(desk.OBJECT.position.x + 655, desk.mark.get_center().y)
+                    await click("LoupeDock")
+                    await click_at(desk.get_global_transform() * margin)
+                    verify(not desk.found and not page_index in paper.answer.seen, "blank margin next to register entry")
                     await click("ComparisonSlip")
                     verify(desk.showing_reference and not desk.note.text.is_empty(), "claim slip opens")
                     await click("LoupeDock")
