@@ -16,10 +16,11 @@ func verify(value:bool,label:String)->bool:
 func node(id:String)->Control:return root.find_child(id,true,false) as Control
 func settle(seconds:float=.25)->void:await create_timer(seconds).timeout
 func click_at(point:Vector2)->void:
-    var move:=InputEventMouseMotion.new();move.position=point;move.global_position=point;Input.parse_input_event(move)
-    var down:=InputEventMouseButton.new();down.position=point;down.global_position=point;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
+    var window_point:Vector2=root.get_final_transform()*point
+    var move:=InputEventMouseMotion.new();move.position=window_point;move.global_position=window_point;Input.parse_input_event(move)
+    var down:=InputEventMouseButton.new();down.position=window_point;down.global_position=window_point;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
     await process_frame
-    var up:=InputEventMouseButton.new();up.position=point;up.global_position=point;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
+    var up:=InputEventMouseButton.new();up.position=window_point;up.global_position=window_point;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
 func click(id:String)->bool:
     var button:=node(id)
@@ -55,7 +56,8 @@ func open_current()->bool:
     await settle(.4)
     return true
 func drag_piece(id:String,destination:Vector2)->void:
-    var source:Vector2=node("Pack_"+id).get_global_rect().get_center()
+    var source:Vector2=root.get_final_transform()*node("Pack_"+id).get_global_rect().get_center()
+    destination=root.get_final_transform()*destination
     var down:=InputEventMouseButton.new();down.position=source;down.global_position=source;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
     await process_frame
     var move:=InputEventMouseMotion.new();move.position=destination;move.global_position=destination;move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
@@ -75,6 +77,9 @@ func run()->void:
     await settle(.3)
     await click("NewShift");await wait_ready()
     await shot("arrival")
+    verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
+    if not errors.is_empty():
+        host.queue_free();await process_frame;quit(1);return
     # New journeys open directly in the supplied postal interior. Keep the
     # legacy branch so archived fixtures with the old prologue remain readable.
     if node("PrologueSkip")!=null:
@@ -132,10 +137,10 @@ func run()->void:
                 for item:Dictionary in current.items:
                     var piece:=node("Pack_"+str(item.id))
                     # Select via press near the uncovered top edge, never through overlapping tray pieces.
-                    var start:Vector2=piece.global_position+Vector2(20,15)
+                    var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))
                     var down:=InputEventMouseButton.new();down.position=start;down.global_position=start;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
                     await process_frame
-                    var destination:Vector2=node("PackingBox").global_position+Vector2(positions[item.id][0],positions[item.id][1])*70+Vector2(20,15)
+                    var destination:Vector2=root.get_final_transform()*(node("PackingBox").global_position+Vector2(positions[item.id][0],positions[item.id][1])*70+Vector2(20,15))
                     var move:=InputEventMouseMotion.new();move.position=destination;move.global_position=destination;move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
                     await process_frame
                     var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(up)
