@@ -31,14 +31,14 @@ func run()->void:
 		check(tex.atlas.get_image().get_pixel(0,0).a<0.01,"transparent source "+key)
 	check(Cast.texture("nanxing_smile").region==Cast.texture("nanxing_neutral").region and Cast.texture("nanxing_happy").region==Cast.texture("nanxing_smile").region,"expressions share exact anchor and scale")
 	var back:=ColorRect.new();back.color=Color("e7dfc9");back.size=Vector2(1600,900);root.add_child(back)
-	check(Cast.portrait_key("Mossner").is_empty() and Cast.portrait_key("Monssner").is_empty(),"rejected old postal portrait is not selected")
+	check(Cast.portrait_key("Mossner")=="supplied/mossner_portrait" and Cast.portrait_key("Monssner")=="supplied/mossner_portrait","both Mossner spellings resolve to the supplied transparent portrait")
 	var opening_dialog:=Dialogue.new();opening_dialog.size=Vector2(1600,900);opening_dialog.authored_text_enabled=true;root.add_child(opening_dialog)
-	opening_dialog.configure("Mossner","……",[],"","")
+	opening_dialog.configure("Mossner","……",[],"courier_source.jpg","")
 	await create_timer(.35).timeout
-	check(opening_dialog._left_portrait==null and opening_dialog._right_portrait==null,"Mossner dialogue uses the clean postal scene without old full-height figures")
+	check(is_instance_valid(opening_dialog._left_portrait) and is_instance_valid(opening_dialog._right_portrait),"Mossner and Anne both appear during their conversation")
 	await shot("post_office_dialogue_clean")
 	opening_dialog.queue_free();await process_frame
-	for speaker:String in ["周晓六","宇星晴","BEETMAN","南星"]:
+	for speaker:String in ["Mossner","周晓六","宇星晴","BEETMAN","南星"]:
 		var dialog:=Dialogue.new();dialog.size=Vector2(1600,900);dialog.authored_text_enabled=true;root.add_child(dialog)
 		dialog.configure(speaker,"……",[],"courier_source.jpg","")
 		await create_timer(.35).timeout

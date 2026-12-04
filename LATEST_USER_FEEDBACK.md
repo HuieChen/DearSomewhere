@@ -1,5 +1,7 @@
 # Latest user feedback — authoritative order
 
+2026-12-04 direct postal character correction: “你既然有对话，肯定就有人物啊，为什么没有弄上人物啊？” The approved clean two-room painting does not mean empty dialogue. Show Anne and the supplied Mossner portrait in the standard left/right dialogue slots, behind the original notebook paper. Keep both visible during replies and Chinese/English changes. This supersedes the earlier implementation and checks requiring null postal portraits; keep the approved room asset and left/right navigation.
+
 2026-12-04 shared desk correction: pick up the envelope on the actual wood surface. Keep the supplied letter art, preserve clear space around tools and remove the extra green or cream full-panel backing. Private mail is examined from the outside; evidence supports a provisional destination, and presenting the mail starts its specific conversation when the resident is available. Reserve the receipt checkmark for a confirmed, saved delivery. Giving a bone has its own reaction.
 
 2026-12-04 direct postal observation and art direction: follow the hand-drawn letter-left, tools-right layout and Genuine Article object inspection, evidence notes and source comparison throughout the postal investigation. Use clean shapes, smooth contours and little detail for the new artwork. Pelican Post remains the reference for delivery and the lives of town residents.
