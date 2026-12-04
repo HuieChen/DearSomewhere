@@ -1,3 +1,9 @@
+## 2026-12-05 — Postal counter perspective and guidance
+
+Room-view mail and the magnifier now use the painted counter's depth and individual object transforms. The close camera retains the sealed envelope's source aspect ratio and only extends the empty wood between the authored edges. Keyboard focus brightens the selected envelope with no floating underline. The field guide uses a single authored paper label and the inspection controls sit with their notes.
+
+The Windows OpenGL mail round passed 48 checks in Chinese and 57 in English, including prop bounds, depth scaling, close-up artwork aspect, magnifying, wrong-resident handoff and the second morning. Both room and tabletop captures were reviewed. The separate opening check passed 22 checks and the Chinese first-letter pickup and seal passed 48 on rerun after a competing import interrupted the first fixture.
+
 ## 2026-12-04 — Postal dialogue characters restored
 
 The clean room artwork no longer suppresses the conversational cast. Anne and the supplied Mossner portrait appear in the standard slots behind the original dialogue paper. The corrected GPU arrival run passed 22 checks with bilingual and 1280/1920/2560 captures; the supplied-cast run passed 97 checks. A native Windows review confirmed Start, skip, both characters, Anne's reply and the visible close cross. Four resources are still reported at fixture teardown, with no script errors. [Correction and evidence](docs/testing/POSTAL_DIALOGUE_CAST_20261204.md).
