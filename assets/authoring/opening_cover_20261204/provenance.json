@@ -1,0 +1,83 @@
+{
+  "created_from_user_supplied_layers": true,
+  "cover": {
+    "canvas_source_px": [
+      7262,
+      4085
+    ],
+    "runtime_canvas_px": [
+      3200,
+      1800
+    ],
+    "source_files": {
+      "background": {
+        "file": "source_background.png",
+        "sha256": "9304101427f6c6a8d3257f1f1008bf799a8d667fa3cd57d935e726bf3e9df690"
+      },
+      "title_overlay": {
+        "file": "source_title_overlay.png",
+        "sha256": "e8e478dbaabf351257af65d4782921e87566d0c486ea8301afed78cc8ed150cc"
+      }
+    },
+    "element_source_bounds": {
+      "logo": [
+        307,
+        267,
+        2832,
+        1419
+      ],
+      "start": [
+        425,
+        1542,
+        2257,
+        2037
+      ],
+      "chapter": [
+        425,
+        2284,
+        2257,
+        2779
+      ],
+      "setting": [
+        425,
+        3016,
+        2257,
+        3511
+      ],
+      "exit": [
+        6522,
+        3616,
+        7202,
+        4033
+      ]
+    },
+    "element_paths": {
+      "logo": "elements/logo.png",
+      "start": "elements/start.png",
+      "chapter": "elements/chapter.png",
+      "setting": "elements/setting.png",
+      "exit": "elements/exit.png"
+    },
+    "composition": "Layered in Godot. Base art stays stationary; title lettering and four supplied paper tags are separate animated, accessible hit targets."
+  },
+  "backpack": {
+    "source_file": "source_backpack_open.png",
+    "source_sha256": "72a3a8245d897c33abf880dc8502f8fbffeb9db520f928b61ba8bd36b8a36b8d",
+    "transform": "clockwise 90 degrees, then cropped to original alpha bounds; colors and shapes untouched",
+    "runtime_file": "assets/authoring/backpack_20261204/backpack_open_cw90.png",
+    "runtime_dimensions_px": [
+      770,
+      811
+    ]
+  },
+  "scroll": {
+    "source_file": "source_scroll_photo.jpg",
+    "source_sha256": "780e1576655a547040e4b0ecf59db5997581699444bc5796966057a9533abaa2",
+    "transform": "white matte removed by warm-chroma alpha recovery; crop; 3x Lanczos upscale; restrained unsharp mask",
+    "runtime_file": "scroll_overlay_upscaled.png",
+    "runtime_dimensions_px": [
+      2700,
+      474
+    ]
+  }
+}

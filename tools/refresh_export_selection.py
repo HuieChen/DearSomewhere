@@ -55,6 +55,17 @@ def selection(retained_paths=()):
              'res://scripts/rebuild/field_observation.gd',
              'res://assets/fonts/SolmereSans.ttf',
              'res://assets/fonts/Caveat.ttf', room_path}
+    # 2026-12-04 user supplied layered title/backpack and opening-film adoption.
+    # These are loaded dynamically and do not enter the static source closure.
+    paths.update({
+        'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
+        'res://assets/authoring/opening_cover_20261204/scroll_overlay_upscaled.png',
+        *('res://assets/authoring/opening_cover_20261204/elements/' + name + '.png'
+          for name in ('logo', 'start', 'chapter', 'setting', 'exit')),
+        'res://assets/authoring/backpack_20261204/backpack_open_cw90.png',
+        'res://assets/authoring/opening_20261204/solmere_opening.ogv',
+        'res://assets/authoring/opening_20261204/solmere_opening_audio.ogg',
+    })
     # Upstream runtime types also refer to each other by class_name. Include
     # their resource graph explicitly instead of relying only on quoted paths.
     for addon in ('phantom_camera', 'dialogue_manager'):
@@ -142,6 +153,9 @@ def refreshed_source(source):
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
     patterns.extend(['assets/authoring/cast_20261119/*.png', 'assets/authoring/cast_20261119/provenance.json'])
+    # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
+    patterns.extend(['assets/authoring/opening_20261204/solmere_opening.ogv',
+                     'assets/authoring/opening_20261204/solmere_opening_audio.ogg'])
     patterns.extend(['data/campaign/five_days.json', 'data/campaign/presentation.json', 'assets/authoring/letter01_20261004/envelope_back.png'])
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])
     patterns.append('assets/authoring/courier_walk_20261110/walk.json')

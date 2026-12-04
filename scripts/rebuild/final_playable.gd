@@ -379,7 +379,7 @@ func _campaign_tutorial_step()->Dictionary:
 	return {"step":header,"title":_tr(names[0],names[1]),"body":body,"hint":_tr("B · 邮袋","B · Bag") if at_destination else _tr("M · 地图","M · Map")}
 
 func _tutorial_card()->void:
-	if view not in ["world","post_office_room","counter"]:return
+	if _briefing_pending or view not in ["world","post_office_room","counter"]:return
 	var old:=stage.get_node_or_null("TutorialCard")
 	if is_instance_valid(old):old.queue_free()
 	tutorial_card=TutorialCard.new();tutorial_card.name="TutorialCard"
@@ -417,48 +417,49 @@ func _title() -> void:
 	PhysicalArt.reload_manifest()
 	var cover:=TextureRect.new()
 	cover.name="UserCoverArt"
-	var cover_image:=Image.new()
-	if cover_image.load("res://assets/display_user/dear_somewhere_cover_USER_20261024.png")==OK:
-		cover.texture=ImageTexture.create_from_image(cover_image)
-	else:
-		push_error("Could not read the supplied Dear Somewhere cover image.")
+	cover.texture=load("res://assets/authoring/opening_cover_20261204/cover_background_2x.png") as Texture2D
 	cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode=TextureRect.STRETCH_SCALE
 	cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(cover,stage,Rect2(0,0,1600,900))
-	# Exact 2026-11-08 background + transparent ink layers. Coordinates below
-	# use the user's 2048 x 1152 composition, mapped into our logical viewport.
-	var ink_image:=Image.load_from_file("res://assets/authoring/title_20261108/lettering.png")
-	var ink:=ImageTexture.create_from_image(ink_image)
-	var source_scale:=Vector2(ink_image.get_size())/Vector2(2048,1152)
+	# The supplied transparent lettering is cropped into separate, full-resolution
+	# layers so the painted background stays still while each paper tag can respond.
 	var logo:=TextureRect.new();logo.name="AuthoredTitle"
-	var logo_atlas:=AtlasTexture.new();logo_atlas.atlas=ink
-	logo_atlas.region=Rect2(Vector2.ZERO,Vector2(2048,430)*source_scale);logo_atlas.filter_clip=true
-	logo.texture=logo_atlas;logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_SCALE
+	logo.texture=load("res://assets/authoring/opening_cover_20261204/elements/logo.png") as Texture2D
+	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_SCALE
 	logo.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(logo,stage,Rect2(0,0,1600,430.0/1.28))
+	var logical_scale:=Vector2(1600.0/7262.0,900.0/4085.0)
+	var logo_box:=Rect2(Vector2(307,267)*logical_scale,Vector2(2525,1152)*logical_scale)
+	UI.place(logo,stage,logo_box)
+	logo.position.y+=12.0;logo.modulate.a=0.0
+	var logo_fade:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	logo_fade.tween_property(logo,"position:y",logo.position.y-12.0,.85)
+	logo_fade.parallel().tween_property(logo,"modulate:a",1.0,.85)
 	_title_action_pending=false
-	var start:=_cover_button(ink,source_scale,"NewShift",Rect2(70,430,600,155),_tr("开始新旅程","Start"),_start)
-	var resume:=_cover_button(ink,source_scale,"ContinueShift",Rect2(70,589,600,145),_tr("继续旅程","Continue"),_resume,not core.has_save() and not campaign.journey.has_save())
-	var options:=_cover_button(ink,source_scale,"OpenSettings",Rect2(70,734,600,152),_tr("设置","Settings"),_settings_page)
+	var start:=_cover_button("start","NewShift",Rect2(Vector2(425,1542)*logical_scale,Vector2(1832,495)*logical_scale),_tr("开始新旅程","Start"),_start)
+	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("继续旅程","Continue"),_resume,not core.has_save() and not campaign.journey.has_save())
+	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
+	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	if resume.disabled:resume.tooltip_text=_tr("还没有旅程记录","No saved journey yet")
-	# A quiet secondary action below the three original painted paper strips.
-	var exit_button:=UI.button(stage,_tr("退出游戏","Quit game"),Rect2(84,716,410,58),_request_quit)
-	exit_button.name="QuitGame"
-	exit_button.add_theme_font_size_override("font_size",25)
-	exit_button.mouse_entered.connect(func():sound.play("title_hover"))
-	var menu:Array=[start,options,exit_button] if resume.disabled else [start,resume,options,exit_button]
+	var menu:Array=[start,resume,options,exit_button]
 	for i:int in range(menu.size()):
 		menu[i].focus_neighbor_top=menu[i].get_path_to(menu[posmod(i-1,menu.size())])
 		menu[i].focus_neighbor_bottom=menu[i].get_path_to(menu[(i+1)%menu.size()])
 		menu[i].focus_previous=menu[i].focus_neighbor_top
 		menu[i].focus_next=menu[i].focus_neighbor_bottom
+		menu[i].modulate.a=0.0
+		var target_y:float=menu[i].position.y
+		menu[i].position.y+=10.0
+		var item_fade:=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		item_fade.tween_property(menu[i],"position:y",target_y,.48).set_delay(.12+float(i)*.09)
+		item_fade.parallel().tween_property(menu[i],"modulate:a",1.0,.48).set_delay(.12+float(i)*.09)
 	_focus_title_default.call_deferred()
 
-func _cover_button(ink:Texture2D,source_scale:Vector2,id:String,area:Rect2,label:String,action:Callable,unavailable:bool=false)->Button:
+func _cover_button(element:String,id:String,area:Rect2,label:String,action:Callable,unavailable:bool=false)->Button:
 	var button:=CoverPaperButton.new();button.name=id;button.disabled=unavailable
-	UI.place(button,stage,Rect2(area.position/1.28,area.size/1.28))
-	button.configure(ink,Rect2(area.position*source_scale,area.size*source_scale),label)
+	UI.place(button,stage,area)
+	var texture:=load("res://assets/authoring/opening_cover_20261204/elements/%s.png"%element) as Texture2D
+	button.configure(texture,Rect2(Vector2.ZERO,texture.get_size()),label)
 	button.tooltip_text=label
 	button.paper_hovered.connect(func():sound.play("title_hover"))
 	button.pressed.connect(func():_activate_title_action(action))
@@ -470,7 +471,9 @@ func _activate_title_action(action:Callable)->void:
 	# Let the release spring be visible and coalesce rapid clicks before a
 	# scene change. Existing action handlers provide the confirmation paper cue.
 	await get_tree().create_timer(.10).timeout
-	if view=="title" and not is_instance_valid(modal):action.call()
+	if view=="title" and not is_instance_valid(modal):
+		sound.play("flip")
+		action.call()
 	_title_action_pending=false
 
 func _focus_title_default()->void:
@@ -522,22 +525,48 @@ func _fresh() -> void:
 		_briefing_pending=false
 		_show_save_problem(_tr("暂时无法准备新旅程，请稍后重试。","The new journey could not be prepared. Please try again."),draft_error)
 		return
-	# Keep a short authored loading passage, then land directly in the supplied
-	# postal interior, where the authored Mossner conversation opens next.
+	# Freeze the cover, prepare the first postal room underneath it, then dissolve
+	# into the supplied opening film. The first playable exchange remains Mossner.
 	busy=true
+	var opening:=preload("res://scripts/ui/opening_cinematic.gd").new()
+	opening.name="OpeningCinematic"
+	opening.z_index=200
+	opening.locale=preferences.values.language
+	opening.feedback=sound
+	UI.place(opening,self,Rect2(0,0,1600,900))
+	opening.visible=false
+	opening.dialogue_reveal.connect(_opening_reveal_dialogue)
 	var fade:=preload("res://scripts/ui/scene_passage.gd").new()
 	fade.sound=sound
 	fade.locale=preferences.values.language
 	UI.place(fade,self,Rect2(0,0,1600,900))
-	await fade.cover(true)
+	await fade.cover(false)
 	if not is_inside_tree():return
 	campaign.begin_arrival()
-	# Finish the visible loading progress and fade over the prepared room.
-	await fade.uncover(true)
+	opening.move_to_front()
+	opening.visible=true
+	opening.start_sequence()
+	fade.move_to_front()
+	await get_tree().process_frame
+	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+	await fade.uncover(false)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
+	opening.move_to_front()
+	await opening.completed
+	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
 	busy=false
 	_briefing_pending=false
-	campaign.open_current.call_deferred()
+	if _window_close_deferred:_close_window_after_save.call_deferred()
+
+func _opening_reveal_dialogue()->void:
+	# Build the Mossner exchange under the fading title card so the handoff has
+	# no blank stop between the cinematic and the first playable conversation.
+	_briefing_pending=false
+	busy=false
+	if campaign.active():
+		campaign.open_current()
+		if is_instance_valid(modal) and modal.name=="CampaignConversation":
+			modal.set_meta("opening_conversation",true)
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
 func _begin_briefing() -> void:
@@ -1098,6 +1127,7 @@ func _hide_courier_for_closeup() -> void:
 
 func _close(user_feedback:bool=false) -> void:
 	_modal_dismissing_id=0
+	var opening_conversation:bool=is_instance_valid(modal) and bool(modal.get_meta("opening_conversation",false))
 	if is_instance_valid(_modal_input_shield):
 		remove_child(_modal_input_shield)
 		_modal_input_shield.queue_free()
@@ -1135,7 +1165,8 @@ func _close(user_feedback:bool=false) -> void:
 	if is_instance_valid(walker):
 		walker.manual_enabled=view=="world"
 		if view=="world":walker.show()
-	_refresh_tutorial_card()
+	if opening_conversation:_tutorial_card()
+	else:_refresh_tutorial_card()
 	_update_preference_save_notice()
 
 func _dismiss_modal(user_feedback:bool=false)->void:

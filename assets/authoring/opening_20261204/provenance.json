@@ -1,0 +1,40 @@
+{
+  "created_from_user_supplied_movie": true,
+  "sources": [
+    {
+      "file": "c932aba258cd8a68c2e1e0beb883c84f.mp4",
+      "sha256": "c496761a02a734417037c84cd6b3920749b1aa1e3f7c4655f9844af6de41e830",
+      "used_for": ["Theora opening video", "extracted synchronized sound"]
+    },
+    {
+      "file": "34cace616e3af1ec8f555bce16ebc314.mp4",
+      "sha256": "cefe35e3d4c9547b4433d3c00acf117309a4ddcc941687aa453ecd6e95fbab12",
+      "used_for": ["visual reference for scroll placement and opacity"]
+    }
+  ],
+  "runtime": {
+    "video": {
+      "file": "solmere_opening.ogv",
+      "sha256": "6063ff1a8dc03a24cba846a980b293656805dd4a57764fdedf56a17afd98a012",
+      "codec": "Theora in Ogg",
+      "dimensions_px": [1280, 720],
+      "duration_seconds": 24.833333,
+      "transform": "User supplied HEVC MP4 transcoded to 30 fps Theora; picture slowed to 0.83x."
+    },
+    "sound": {
+      "file": "solmere_opening_audio.ogg",
+      "sha256": "4f5bdf741dff9c8c712e2b7dd1a77d2ca1fe65a7ba34705291006d3996ec6752",
+      "codec": "Vorbis in Ogg",
+      "sample_rate_hz": 44100,
+      "channels": 1,
+      "duration_seconds": 25.100907,
+      "transform": "Extracted from the supplied no-scroll video and time-stretched to match the slowed picture."
+    }
+  },
+  "reused_project_sound_effects": [
+    "assets/audio/foley/paper_unfold.wav via AudioFeedback flip",
+    "assets/audio/foley/paper_1.wav, paper_2.wav, or paper_3.wav via AudioFeedback paper",
+    "assets/audio/foley/sea_bed.ogg as a low ocean tail"
+  ],
+  "note": "Original user videos remain outside the project and are not included in the runtime package."
+}

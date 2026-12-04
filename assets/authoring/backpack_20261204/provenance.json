@@ -1,0 +1,10 @@
+{
+  "source_file": "source_backpack_open.png",
+  "source_sha256": "72a3a8245d897c33abf880dc8502f8fbffeb9db520f928b61ba8bd36b8a36b8d",
+  "transform": "clockwise 90 degrees, then cropped to original alpha bounds; colors and shapes untouched",
+  "runtime_file": "assets/authoring/backpack_20261204/backpack_open_cw90.png",
+  "runtime_dimensions_px": [
+    770,
+    811
+  ]
+}
