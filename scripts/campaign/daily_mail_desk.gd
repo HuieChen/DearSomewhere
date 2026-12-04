@@ -5,7 +5,7 @@ const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office_counter_foreground.png")
-const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
+const FirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
 const INK := Color("fff0cf")
 const LOUPE_REST := Rect2(1330, 516, 155, 155)
 const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
@@ -33,6 +33,20 @@ const LABELS := {
 var controller:Node
 var small:=false
 var lifting:=false
+
+class DeskLetter extends Button:
+    var face:Control
+    var shadow:Control
+    var hover_motion:Tween
+    var picked_up:=false
+
+    func rest_pose()->void:
+        if picked_up:return
+        if hover_motion: hover_motion.kill()
+        var raised:=has_focus() or is_hovered()
+        hover_motion=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+        hover_motion.tween_property(face,"position:y",-5.0 if raised else 0.0,.12)
+        hover_motion.tween_property(shadow,"position",Vector2(3,7) if raised else Vector2(2,4),.12)
 
 static func counter(parent:Control)->void:
     var wood:=NinePatchRect.new()
@@ -75,8 +89,9 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         var state:Dictionary=controller.journey.state.events[id]
         if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
             pending.append(id)
+    var batch:Array=BATCHES[day-1]
     for i in pending.size():
-        var letter:=_letter(pending[i],i,pending.size())
+        var letter:=_letter(pending[i],batch.find(pending[i]),batch.size())
         if from_mossner:
             var rest:=letter.position
             letter.position+=Vector2(-26,-118-i*9)
@@ -107,9 +122,10 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func _letter(id:String,index:int,total:int)->Button:
-    var btn:=Button.new()
+    var btn:=DeskLetter.new()
     btn.name="DeskLetter_"+id
     btn.flat=true
+    bare(btn)
     btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     btn.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     var english:bool=controller.host.preferences.values.language=="en"
@@ -126,12 +142,15 @@ func _letter(id:String,index:int,total:int)->Button:
     if small:
         btn.scale=_counter_scale(y)
         btn.rotation=atan(tan(btn.rotation)*btn.scale.y/btn.scale.x)
+    var face:=Control.new()
+    face.name="LetterFace"
+    face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(face,btn,Rect2(0,0,w,h))
     var shadow:Control
-    var face:Control
     if id == "grandmother":
         var atlas := AtlasTexture.new()
         atlas.atlas = Art.texture("grandmother_closed")
-        atlas.region = Rect2(165,490,1170,850)
+        atlas.region = FirstSeal.BODY.grow(3)
         atlas.filter_clip = true
         var cut := TextureRect.new()
         cut.name = "AnneEnvelopeArt"
@@ -140,32 +159,40 @@ func _letter(id:String,index:int,total:int)->Button:
         cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         shadow = cut.duplicate() as TextureRect
-        shadow.self_modulate = Color(0.11,0.065,0.035,.34)
-        UI.place(shadow,btn,Rect2(3,7,w,h))
-        UI.place(cut,btn,Rect2(0,0,w,h))
-        face = cut
+        UI.place(shadow,btn,Rect2(2,4,w,h))
+        UI.place(cut,face,Rect2(0,0,w,h))
         var image_width := atlas.get_width()*h/atlas.get_height()
         var address_x := (w-image_width)*.5+image_width*.11
-        UI.label(btn,"Anne",Rect2(address_x,151,170,41),25,Color("4d4138")).add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
+        UI.label(face,"Anne",Rect2(address_x,151,170,41),27,Color("51422e")).add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
     else:
         var role := AuthoredMail.sealed_for(id)
-        shadow = AuthoredMail.place(btn,role,Rect2(3,7,w,h))
-        shadow.modulate = Color(0.11,0.065,0.035,.34)
-        face = AuthoredMail.place(btn,role,Rect2(0,0,w,h))
+        shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
+        AuthoredMail.place(face,role,Rect2(0,0,w,h))
         if role == "ordinary_closed" and not ink.is_empty():
-            var label := UI.label(btn,ink,Rect2(57,37,300,44),23,Color("4d4138"))
+            var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
-    btn.focus_entered.connect(func():face.modulate=Color(1.14,1.10,1.03))
-    btn.focus_exited.connect(func():face.modulate=Color.WHITE)
+    shadow.name="ContactShadow"
+    btn.move_child(shadow,0)
+    shadow.modulate=Color(.16,.09,.04,.31)
+    # Keep focus on the paper itself in both pointer and keyboard navigation.
+    btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    btn.face=face
+    btn.shadow=shadow
+    btn.mouse_entered.connect(btn.rest_pose)
+    btn.mouse_exited.connect(btn.rest_pose)
+    btn.focus_entered.connect(btn.rest_pose)
+    btn.focus_exited.connect(btn.rest_pose)
     btn.pressed.connect(func():
         if lifting or controller.host.busy:return
         if small and is_instance_valid(controller.host.modal):return
         lifting=true
+        btn.picked_up=true
+        if btn.hover_motion:btn.hover_motion.kill()
         if btn.has_meta("arrival_tween"):
             (btn.get_meta("arrival_tween") as Tween).kill()
         btn.z_index=1
         var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-        lift.tween_property(btn,"scale",btn.scale*1.10,.16)
+        lift.tween_property(btn,"scale",btn.scale*1.085,.16)
         lift.tween_property(btn,"position:y",btn.position.y-(9 if small else 22),.16)
         lift.tween_property(btn,"rotation",0.0,.16)
         lift.tween_property(shadow,"position",Vector2(7,15),.16)

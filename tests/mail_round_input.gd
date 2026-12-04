@@ -18,6 +18,7 @@ func run()->void:
     verify(host.stage.has_node("CounterMailPile/DeskLetter_offer"),"morning mail is already visible in the room")
     var far_letter := host.stage.get_node("CounterMailPile/DeskLetter_offer") as Control
     var near_letter := host.stage.get_node("CounterMailPile/DeskLetter_mayor") as Control
+    var mayor_slot:=near_letter.position
     verify(near_letter.scale.x>far_letter.scale.x and near_letter.scale.y>far_letter.scale.y,"mail closer to the front edge is larger along both tabletop axes")
     for prop:Control in [far_letter,near_letter,host.stage.get_node("CounterMailPile/CounterMagnifier")]:
         var prop_bounds := prop.get_global_rect()
@@ -34,11 +35,13 @@ func run()->void:
     var pile:Control=host.modal
     verify(pile.name=="DailyMailDesk" and pile.get_node("DeskLetter_grandmother").rotation!=pile.get_node("DeskLetter_offer").rotation,"individual envelopes on a shared counter")
     var personal := pile.get_node("DeskLetter_grandmother") as Button
-    verify(personal.scale==Vector2.ONE and personal.get_node("AnneEnvelopeArt").stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"close tabletop keeps the personal envelope's original proportions")
+    verify(personal.scale==Vector2.ONE and personal.get_node("LetterFace/AnneEnvelopeArt").stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"close tabletop keeps the personal envelope's original proportions")
     if not evidence.is_empty():await shot("stack")
+    verify(pile.get_node("DeskLetter_mayor").find_child("Authored_cici_closed",true,false)!=null,"Nanxing’s pink envelope is on the first morning counter")
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)
     if not verify(j.token()=="offer:0" and j.state.events.offer.collected,"Anne can pick a different letter first"):quit(1);return
+    verify(host.stage.get_node("CounterMailPile/DeskLetter_mayor").position==mayor_slot,"taking one envelope leaves its neighbour in place")
     verify(node("FirstLetterSeal")==null and node("CampaignDocument")==null,"private letter has no opening or manuscript")
     if not evidence.is_empty():await shot("outside")
     await inspect_detail()
@@ -64,6 +67,11 @@ func run()->void:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
         await click("ReadDialogue")
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
+    var delivered:=node("DeliveredEnvelope")
+    verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Xiaoliu's original red envelope")
+    var check:=node("DeliveryCheck")
+    verify(check!=null and node("DeliveryReceiptPaper").get_global_rect().encloses(check.get_global_rect()) and not node("DeliveryNextStep").get_global_rect().intersects(check.get_global_rect()),"the check is on the delivery slip and clear of its writing")
+    if not evidence.is_empty():await shot("signed")
     host._close()
     j.state.day=2;j.state.selected="";j.state.minute=540
     host._post_office_room(0)
@@ -75,6 +83,7 @@ func run()->void:
     verify(host.modal.name=="DailyMailDesk" and host.modal.has_node("DeskLetter_cat_letter"),"the paw-sealed and returned letters arrived together")
     verify(host.modal.has_node("DeskLetter_food_application") and not host.modal.has_node("DeskLetter_offer"),"each morning has its actual inventory")
     verify(not host.campaign.resident_present("lookout") and not host.campaign.resident_present("resident"),"Rae is away and Arthur has left his home")
+    verify(host.modal.get_node("DeskLetter_returned_mayor").find_child("Authored_cici_closed",true,false)!=null,"the returned official letter keeps its original pink envelope")
     var restored=load("res://scripts/campaign/five_day_state.gd").new();restored.path=j.path
     verify(restored.load_journey() and restored.state.events.offer.done and restored.state.briefings.get("2",false),"handoff and delivery survive restart")
     print("MAIL_ROUND ",checks," checks / ",errors.size()," failures")

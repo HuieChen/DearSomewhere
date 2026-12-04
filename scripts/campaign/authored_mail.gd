@@ -21,6 +21,8 @@ static func sealed_for(event: String) -> String:
     return inspection(event + ":0", 0, "envelope")
 
 static func inspection(token: String, page: int, material: String) -> String:
+    if token in ["mayor:0", "returned_mayor:0"] and material == "envelope":
+        return "cici_closed"
     var role: Variant = ENVELOPES.get(token, "")
     if role is Array:
         return role[mini(page, role.size() - 1)]

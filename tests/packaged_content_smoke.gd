@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_require_shader_hashes()
+	_check(load("res://scripts/campaign/paw_imprint.gdshader") is Shader,"signed receipt paw ink loads from the shipped package")
 	packaged_no_focus=bool(ProjectSettings.get_setting("display/window/size/no_focus",false))
 	_check(not packaged_no_focus,"actual player package does not contain the QA no-focus startup override")
 	for path:String in ["res://assets/fonts/DynaPuff-OFL.txt","res://assets/fonts/ZCOOLKuaiLe-OFL.txt","res://assets/fonts/LilitaOne-OFL.txt","res://assets/fonts/NotoSansSC-OFL.txt","res://assets/fonts/ChillRoundF-OFL.txt","res://assets/fonts/settings-font-provenance.json","res://assets/audio/foley/WATER_CC0.txt","res://assets/audio/foley/water-provenance.json","res://assets/audio/SETTINGS_MUSIC_CC0.txt","res://assets/audio/settings-music-provenance.json","res://third_party/webgl-water/LICENSE-MIT.txt"]:

@@ -7,15 +7,15 @@ const MAX_BONE_QUANTITY := 9
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
 const DELIVERY_MILESTONES := {
-    "mayor:4":{"recipient":"南星","recipient_en":"Nanxing","item":"正式公函","item_en":"Official letter","proof":"南星已留下爪印。","proof_en":"Signed with Nanxing’s paw print.","next":"回邮局归档回执。","next_en":"Return to the post office to file the receipt."},
-    "offer:1":{"recipient":"周晓六","recipient_en":"Xiaoliu"},
-    "theo:3":{"recipient":"Theo","recipient_en":"Theo"},
-    "blank:2":{"recipient":"尘缘","recipient_en":"Chenyuan"},
-    "visible:2":{"recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange"},
-    "rae:2":{"recipient":"Rae","recipient_en":"Rae"},
-    "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio"},
-    "dog_gift:4":{"recipient":"南星","recipient_en":"Nanxing","item":"礼盒","item_en":"Gift parcel"},
-    "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card"}
+    "mayor:4":{"recipient":"南星","recipient_en":"Nanxing","item":"粉色公函","item_en":"Official letter","proof":"南星把右前爪按在了回执上。","proof_en":"Nanxing pressed his right forepaw onto the receipt.","next":"回邮局归档回执。","next_en":"Return to the post office to file the receipt."},
+    "offer:1":{"recipient":"周晓六","recipient_en":"Xiaoliu","item":"红色广告单","item_en":"Red flyer","proof":"晓六收下广告单，说正好拿去垫桌脚。","proof_en":"Xiaoliu took the flyer. She has a wobbly table it’ll fit under."},
+    "theo:3":{"recipient":"Theo","recipient_en":"Theo","item":"生日卡","item_en":"Birthday card","proof":"Theo 收下了生日卡，想留着自己拆。","proof_en":"Theo took the birthday card to open himself."},
+    "blank:2":{"recipient":"尘缘","recipient_en":"Chenyuan","item":"空白信","item_en":"Blank letter","proof":"尘缘收下了。没什么可写的时候，他们也会寄信。","proof_en":"Chenyuan took the letter. They write even when there’s nothing to say."},
+    "visible:2":{"recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange","item":"音乐交流申请","item_en":"Music exchange application","proof":"cici 留下申请，说交流组会给 Visible 回信。","proof_en":"cici took the application. The music group will write back to Visible."},
+    "rae:2":{"recipient":"Rae","recipient_en":"Rae","item":"外婆写给 Rae 的信","item_en":"Grandma’s letter to Rae","proof":"Rae 认出了外婆的字，想自己拆信。","proof_en":"Rae recognised Grandma’s handwriting and wanted to open it herself."},
+    "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
+    "dog_gift:4":{"recipient":"南星","recipient_en":"Nanxing","item":"南星的礼盒","item_en":"Nanxing’s gift box","proof":"礼盒交到了南星那里，合照也装在里面。","proof_en":"Nanxing got his gift box, with the group photo tucked inside."},
+    "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card","proof":"夏透明接过贺卡，打开来听。","proof_en":"Xia Touming opened the card to listen."}
 }
 var catalog:Dictionary = {}
 var state:Dictionary = {}

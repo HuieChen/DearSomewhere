@@ -22,6 +22,7 @@ func run()->void:
     var cord_cues:Array[String]=[]
     host.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind.begins_with("cord_"):cord_cues.append(kind))
+    await settle(.4)
     await click("NewShift")
     await settle(.8)
     var film=root.find_child("OpeningCinematic",true,false)

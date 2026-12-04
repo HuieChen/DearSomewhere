@@ -288,14 +288,27 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     corner.pressed.connect(func():
         if page+1<pages.size():_page(1)
         else:_submit())
-    var prev:=_action(area,"←",Rect2(969,187,74,50),_page.bind(-1))
+    var footer:=Vector2(FirstSheet.OPEN.get_center().x,FirstSheet.OPEN.end.y-49)
+    var prev:=_folio_arrow("‹",footer+Vector2(-92,0),-1)
     prev.name="PagePrevious";prev.disabled=page==0
-    var next:=_action(area,"→",Rect2(1174,187,74,50),_page.bind(1))
+    var next:=_folio_arrow("›",footer+Vector2(39,0),1)
     next.name="PageNext";next.disabled=page==pages.size()-1
-    var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(1045,187,126,50),25,Color("463d37"))
-    count.add_theme_color_override("font_color",MailDesk.INK)
+    var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(40,0),Vector2(80,40)),23,Color("65523e"))
+    count.add_theme_font_override("font",FirstSheet.EN_HAND)
     count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
+
+func _folio_arrow(glyph:String,at:Vector2,direction:int)->Button:
+    var arrow:=_action(area,glyph,Rect2(at,Vector2(53,40)),_page.bind(direction))
+    arrow.accessibility_name=_tr("上一页","Previous page") if direction<0 else _tr("下一页","Next page")
+    arrow.add_theme_font_override("font",FirstSheet.EN_HAND)
+    arrow.add_theme_font_size_override("font_size",31)
+    arrow.add_theme_constant_override("outline_size",0)
+    for state in ["font_color","font_focus_color","font_hover_color","font_pressed_color","font_hover_pressed_color"]:
+        arrow.add_theme_color_override(state,Color("4e3c2c"))
+    arrow.add_theme_color_override("font_disabled_color",Color("8e7c6366"))
+    return arrow
 
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := Rect2(30, 3, 720, 397)
@@ -456,10 +469,11 @@ func _choices()->void:
     if expected_token=="grandmother:2":
         _first_envelope()
         return
-    if expected_token in ["rae:1", "blank:1"]:
-        var role := "rae_closed" if expected_token == "rae:1" else "cloth_closed"
+    var with_envelope := expected_token in ["rae:1", "blank:1", "mayor:4"]
+    if with_envelope:
+        var role := AuthoredMail.sealed_for(event_id)
         AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12))
-    var button_width := 443.0 if expected_token in ["rae:1", "blank:1"] else area.size.x
+    var button_width := 443.0 if with_envelope else area.size.x
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
         var button:=_action(area,_localized(option,"label"),Rect2(0,8+i*75,button_width,58),func():answer.choice=option.id;_submit())
