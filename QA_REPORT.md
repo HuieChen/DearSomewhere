@@ -639,3 +639,14 @@ The completion check is reserved for a successfully saved recipient acknowledgem
 
 The frozen integrated PCK passed 171 targeted Chinese/English checks across three resolutions, 486 package checks and 26 clean-walk alpha checks. A prior integrated candidate passed 3,596 state checks and the actual counter-to-recipient route in both languages (39 / 48 checks). A native pointer session observed wrong-signature retry, paw-print success and signed-but-unfiled bag status. Event checks verify a single stamp after saved acceptance. Human listening and a new full manual five-day playthrough remain separate. The older experience fixture's direct-paper assumption is recorded as obsolete rather than counted as a pass. See [scope, reference, failures and package identity](docs/testing/DELIVERY_FEEDBACK_20261204.md).
 
+
+## 2026-12-05 Shared Windows build with the morning cast and counter magnifier
+
+Mossner and Anne appear together during the handoff in the approved two-room interior. The loose magnifier sits beside the incoming stack in both the room and the close-up. The player can lift it from the room, look over the addresses before taking anything, then pick an individual article. The confirmed-delivery acknowledgement is included in this same build.
+
+Runtime source f9f9f77a3bc2d9044397691d60882cab12faeebb. The final PCK SHA-256 is b8ba27ce1cf7ed032dc27f22d617ee1296c095beea0aca0fef41be4267f9a487. The EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562. Godot checked all 1,631 packed entries. The package inspector passed 486 content checks, 26 walking-contour checks and the Windows release GPU boot.
+
+The packaged mouse-driven five-day route reached the ending in Chinese and English with 780 and 846 assertions. The counter-to-addressee route contributed 96 more checks across both languages. The five-morning test passed 26 checks for the actual piles, the bag and rereading. The optical input fixture passed 224 checks at 23 stations. The first-letter input matrix passed 192 checks. Anne's supplied Chinese text matched exactly when the two pages were joined. A separate Windows client input run reached the second handwritten page and notebook. The 14.13-second gameplay capture begins with both speakers, then shows the arriving stack, short pull, release, extraction and page turn with the game audio.
+
+The versioned delivery and three live launch folders were read back after installation. Each PCK and SOURCE_VERSION record identifies the same runtime. The active targets are the 11-05/new-chat Latest folder and both the Latest and Latest-20261119 folders under 11-02/wo-2. Prior binaries and metadata retain independent rollback records.
+
