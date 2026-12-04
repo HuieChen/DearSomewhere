@@ -85,6 +85,10 @@ static func stationery(parent:Node,rect:Rect2)->Control:
 
 static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,primary:bool=false)->Button:
 	var action := button(parent,text,rect,callback)
+	apply_stationery_action(action,primary)
+	return action
+
+static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
 		var slip := StyleBoxTexture.new()
 		slip.texture = LABEL_PAPER
@@ -104,7 +108,6 @@ static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,pr
 	var focus := style(Color.TRANSPARENT,Color("7b6544"),6)
 	focus.set_border_width_all(2)
 	action.add_theme_stylebox_override("focus",focus)
-	return action
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()

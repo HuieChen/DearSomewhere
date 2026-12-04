@@ -1,6 +1,7 @@
 extends Control
 ## Incoming mail and the inspection camera both look down at the actual post-office counter.
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office_counter_foreground.png")
 const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
@@ -89,18 +90,27 @@ func _letter(id:String,index:int,total:int)->void:
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
     btn.rotation=[-.085,.058,-.043,.091][index%4]
-    var tex:Texture2D=Art.texture("grandmother_closed") if id=="grandmother" else ENVELOPE
-    var region:=Rect2(165,490,1170,850) if id=="grandmother" else Rect2(19,56,1621,841)
-    var atlas:=AtlasTexture.new();atlas.atlas=tex;atlas.region=region;atlas.filter_clip=true
-    var cut:=TextureRect.new();cut.texture=atlas
-    cut.mouse_filter=MOUSE_FILTER_IGNORE;cut.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    var shadow:=cut.duplicate() as TextureRect
-    shadow.self_modulate=Color(0.11,0.065,0.035,.34)
-    UI.place(shadow,btn,Rect2(3,7,w,h))
-    UI.place(cut,btn,Rect2(0,0,w,h))
-    if not ink.is_empty() and id!="grandmother":
-        var label:=UI.label(btn,ink,Rect2(45,80,325,60),29,Color("4d4138"))
-        label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    if id == "grandmother":
+        var atlas := AtlasTexture.new()
+        atlas.atlas = Art.texture("grandmother_closed")
+        atlas.region = Rect2(165,490,1170,850)
+        atlas.filter_clip = true
+        var cut := TextureRect.new()
+        cut.texture = atlas
+        cut.mouse_filter = MOUSE_FILTER_IGNORE
+        cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        var shadow := cut.duplicate() as TextureRect
+        shadow.self_modulate = Color(0.11,0.065,0.035,.34)
+        UI.place(shadow,btn,Rect2(3,7,w,h))
+        UI.place(cut,btn,Rect2(0,0,w,h))
+    else:
+        var role := AuthoredMail.sealed_for(id)
+        var shadow := AuthoredMail.place(btn,role,Rect2(3,7,w,h))
+        shadow.modulate = Color(0.11,0.065,0.035,.34)
+        AuthoredMail.place(btn,role,Rect2(0,0,w,h))
+        if role == "ordinary_closed" and not ink.is_empty():
+            var label := UI.label(btn,ink,Rect2(57,37,300,44),23,Color("4d4138"))
+            label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
     btn.pressed.connect(func():controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
 

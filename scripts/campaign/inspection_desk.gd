@@ -10,6 +10,7 @@ const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Cast = preload("res://scripts/rebuild/supplied_character_art.gd")
+const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
 const EVIDENCE = {
     "paw_seal": [preload("res://assets/ui/inspection/paw_seal.png"), Rect2(290,113,145,125), Rect2(92,28,49,54)],
@@ -70,9 +71,20 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     for i in 2:
         var paper := UI.panel(self, Rect2(12 + 376*i, 22, 360, 335),
                 Color("fff9ed") if i == 0 else Color("f1e8d6"))
-        UI.label(paper,titles[i],Rect2(25,32,310,55),22,INK).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-        var ink := UI.body(paper,str(texts[i]),Rect2(25,104,310,171),23)
+        var header := UI.panel(paper,Rect2(18,20,324,52),Color("e9d6b7"))
+        header.add_theme_stylebox_override("panel",UI.style(Color("e9d6b7"),Color("dfccaa"),9))
+        header.mouse_filter = MOUSE_FILTER_IGNORE
+        var title := Label.new()
+        title.name = "ComparisonHeading"
+        title.text = titles[i]
+        title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        title.mouse_filter = MOUSE_FILTER_IGNORE
+        title.add_theme_font_size_override("font_size",22)
+        title.add_theme_color_override("font_color",INK)
+        UI.place(title,header,Rect2(14,0,296,52))
+        var ink := UI.body(paper,str(texts[i]),Rect2(25,101,310,206),23)
         ink.name = "ComparisonText"+str(i)
+        ink.scroll_active = false
         var region := Rect2(paper.position + ink.position, ink.size)
         spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
     _add_tool()
@@ -120,7 +132,10 @@ func _paper(record: Dictionary) -> void:
     UI.place(sheet, self, OBJECT)
     sheet.mouse_filter = MOUSE_FILTER_IGNORE
     var kind: String = record.get("material", "slip")
-    if kind == "string":
+    var authored: String = record.get("authored_mail", "")
+    if not authored.is_empty():
+        _authored_paper(sheet, record, authored)
+    elif kind == "string":
         _image(sheet, Art.texture("grandmother_closed"), Rect2(0,0,730,365), Seal.CLOSED_IMAGE, true)
     elif kind == "kraft":
         _image(sheet, Art.texture("grandmother_opened"), Rect2(65,0,594,362), Rect2(235,320,1030,595))
@@ -139,14 +154,16 @@ func _paper(record: Dictionary) -> void:
         UI.place(edge, sheet, Rect2(0,0,730,365))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
     elif kind != "object":
-        var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("fff9e9"))
+        var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("f5e6ca") if kind=="programme" else Color("fff9e9"))
         stock.mouse_filter = MOUSE_FILTER_IGNORE
     var side := 66.0 if kind != "kraft" else 112.0
     if kind == "portrait":
         var pic := _image(sheet, Cast.texture("nanxing_smile"), Rect2(25,15,290,331), Rect2(), true)
         pic.name = "MayorPhotograph"
         side = 330.0
-    if record.has("detail"):
+    if not authored.is_empty():
+        pass
+    elif record.has("detail"):
         var specimen: Array = EVIDENCE[record.detail]
         var object_box: Rect2 = specimen[1]
         var detail_box: Rect2 = specimen[2]
@@ -160,20 +177,53 @@ func _paper(record: Dictionary) -> void:
         # Button and string on the user's closed envelope; no new seal overlaid.
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
     else:
-        var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,52,580,64), 20, Color("71675c"))
+        var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,40 if kind=="programme" else 52,580,74 if kind=="programme" else 64), 24 if kind=="programme" else 20, Color("71675c"))
         heading.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         if record.has("rows"):
             _ledger(sheet, record)
         else:
             var width := 330.0 if kind == "portrait" else 550.0
-            var lines := UI.label(sheet, record.ink[1 if english else 0], Rect2(side,149,width,164), 26, INK)
+            var ink: String = record.ink[1 if english else 0]
+            var lines := UI.body(sheet, ink, Rect2(side,149,width,178), 26)
             lines.name = "DocumentInk"
-            lines.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-            mark = _printed_area(lines)
+            lines.scroll_active = false
+            lines.mouse_filter = MOUSE_FILTER_IGNORE
+            lines.add_theme_color_override("default_color", INK)
+            var measured := lines.get_theme_font("normal_font").get_multiline_string_size(ink,
+                    HORIZONTAL_ALIGNMENT_LEFT, width, 26)
+            var footprint := Vector2(minf(width, measured.x + 14), minf(178, measured.y + 18))
+            mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
     var detail := Control.new()
     detail.name = "InspectMark"
     detail.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(detail, self, mark)
+
+func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
+    var art_box := Rect2(5, 29, 340, 303)
+    var art := AuthoredMail.place(sheet, role, art_box)
+    if role == "cat_closed":
+        var specimen: TextureRect = art.get_child(0)
+        specimen.name = "EvidenceObject"
+        specimen.accessibility_description = record.ink[1 if english else 0]
+        mark = Rect2(OBJECT.position + art_box.get_center() - Vector2(55, 47), Vector2(130, 94))
+        return
+    var reference_paper := UI.panel(sheet, Rect2(357, 27, 367, 308), Color("fff6e5"))
+    reference_paper.mouse_filter = MOUSE_FILTER_IGNORE
+    var language := 1 if english else 0
+    var heading := UI.body(reference_paper, record.header[language], Rect2(20, 16, 327, 66), 19)
+    heading.scroll_active = false
+    heading.mouse_filter = MOUSE_FILTER_IGNORE
+    var ink: String = record.ink[language]
+    if role == "food_closed":
+        ink += "\n" + ("One small bag of fries." if english else "薯条一小袋。")
+    var lines := UI.body(reference_paper, ink, Rect2(20, 89, 327, 194), 21)
+    lines.name = "DocumentInk"
+    lines.scroll_active = false
+    lines.mouse_filter = MOUSE_FILTER_IGNORE
+    var font := lines.get_theme_font("normal_font")
+    var measured := font.get_multiline_string_size(ink, HORIZONTAL_ALIGNMENT_LEFT, lines.size.x, 21)
+    var origin := OBJECT.position + reference_paper.position + lines.position
+    mark = Rect2(origin - Vector2(5, 5), (measured + Vector2(14, 18)).min(lines.size))
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
     for index in record.rows.size():

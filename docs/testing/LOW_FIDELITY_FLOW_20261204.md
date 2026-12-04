@@ -1,0 +1,34 @@
+# Low-fidelity flow alignment — 2026-12-04
+
+The user's hand-drawn low-fidelity diagram is the structural reference for the whole game; only its first delivery loop is drawn in detail. The original JPEG remains outside the repository and unchanged (SHA-256 `bf3b24ef731dd16a2b46f921858d612c7cc6d3afb588b9480bcf2389265d4c1c`). Blank boxes are reusable future mail and place branches, not empty screens or a literal fixed count of letters.
+
+## Diagram to playable route
+
+| Diagram node | Current playable equivalent | Return rule |
+| --- | --- | --- |
+| Title and opening card | Plain Dear Somewhere cover, opening sequence, postal arrival | Skip/Esc reaches the same saved arrival and Mossner exchange. |
+| Postal hub with several envelope branches | The approved two-room postal scene; desk and mailbag expose the current available letter or work item | Closing paper returns to the same room and unfinished state. Later letters reuse this route as story milestones unlock them. |
+| Letter close-up | Campaign paper modes for envelope inspection, reading, sorting, repair/sequence and other physical work | × and Esc put the work away without completing it. Progress is saved per step. |
+| Town hub with several location branches | Continuous coastal street and map destinations | Exit/return to the post office preserves the current task and time milestone. No blank destination branch is exposed. |
+| Resident encounter and task subpanels | In-world actor, notebook dialogue and the relevant object/document operation | Dialogue or task closes to the same place; a completed action advances the authored dependency only once. |
+| Return to hub and next encounter | The repeated postal → town → resident → postal loop across five days | Night work goes upstairs from the postal right room; sleep starts the next morning. |
+
+The first day's authored chain is Mossner → grandmother's first letter → mayor identity and address inquiry → food-truck clue → postal resolution → Offer and packing → Xanni's photo → evening music card → post office. The remaining four days reuse the same hubs and modal return rules, with their own gated events. The diagram does not authorize presenting all future letters at once or inventing destinations.
+
+## Pelican Post reference and adaptation
+
+The [creator's page](https://drewg8.itch.io/pelican-post) describes a recurring rhythm of delivering mail, talking to residents, helping them and discovering interactions around town. The [official Steam demo page](https://store.steampowered.com/app/4803200/Pelican_Post_Demo/) describes three days of deliveries and community encounters. We use that public description as a pacing reference: a clear postal starting point, a short reason to visit a person, a visible local action, and a comfortable route back. This is a design inference from the official descriptions, not a claim to have completed Pelican Post or a plan to copy its town, story or assets.
+
+## Scene identity correction
+
+The user marked the clean two-room postal painting as correct and the version with the green-haired figure as wrong. Runtime room art remains `assets/authoring/post_office_20261120/post_office_base_no_clock.png`, with its separate counter foreground. The old figure was supplied as a dialogue portrait through `scripts/rebuild/supplied_character_art.gd`, not baked into this room. The opening also placed a full-height courier portrait over the left half. Both portraits are suppressed for Mossner's postal exchange, leaving the approved room visible behind the dialogue paper. Original source files and provenance remain untouched. The opening render was inspected after the change.
+
+## Verification and limits
+
+- Postal room layout: 48/0 at 1280×720, 1920×1080 and 2560×1440, including right/left passage, cross, Esc and transition interruption (`D:/Codex-build-cache/lowfi-20261204/r9/postal/results.json` and the preceding r6 result).
+- Opening recovery: 17/0 after merging the restored original dialogue renderer, including skip, scene arrival, absence of both old portraits, actual B shortcut, language switch and Continue (`D:/Codex-build-cache/lowfi-20261204/r9/arrival.stdout.log`).
+- Supplied cast: 93/0, including unchanged original asset hashes, clean Mossner dialogue and a routed grocery encounter. The fixture now places Anne near the clicked grocer after its direct district jump, then waits for the real approach (`D:/Codex-build-cache/lowfi-20261204/r9/cast-world/receipt.json`).
+- Five-day routed input: 733/0 after the opening portrait cleanup and the epilogue integration (`D:/Codex-build-cache/lowfi-20261204/r6/full-route.stdout.log`), including the day-one loop and the ending. Later collaborators' changes remain separately verified in their own reports; this number is not a claim about those later commits.
+- Experience checkpoints: 175/0 for interrupted mail, night clock, second-floor return and Continue (`D:/Codex-build-cache/lowfi-20261204/r6/experience.stdout.log`).
+
+The route is mechanically traversable, but these are engine-input tests, not a first-player comfort study. The approved postal scene and the rejected green figure are separate decisions. The layout and story still need a human first-player comfort pass after the other ongoing interface and copy changes settle.

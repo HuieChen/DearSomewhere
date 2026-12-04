@@ -1,0 +1,103 @@
+extends RefCounted
+## Draw the unchanged source rasters through their own silhouettes. The UVs
+## of rectangular stationery can be levelled without resampling source files.
+const UI = preload("res://scripts/ui/paper_ui.gd")
+const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
+const LEAF_MATTE = preload("res://scripts/campaign/mail_leaf_matte.gdshader")
+const ROOT = "res://assets/authoring/campaign_mail_20261204/"
+const ENVELOPES = {
+    "offer:0": "zhou_ad", "cat_letter:0": "cat_closed",
+    "food_application:0": "food_closed", "war_letter:0": "war_closed",
+    "cici_forward:0": ["cici_closed", "cici_open"],
+    "rae:0": "rae_closed", "blank:0": "cloth_closed",
+    "music_home:1": "music_open"
+}
+
+static func sealed_for(event: String) -> String:
+    if event == "music_home":
+        return "music_folded"
+    if event == "somewhere":
+        return "collage_closed"
+    return inspection(event + ":0", 0, "envelope")
+
+static func inspection(token: String, page: int, material: String) -> String:
+    var role: Variant = ENVELOPES.get(token, "")
+    if role is Array:
+        return role[mini(page, role.size() - 1)]
+    if role == "" and material == "envelope":
+        return "ordinary_closed"
+    return role
+
+static func place(parent: Control, role: String, box: Rect2) -> Control:
+    var entry: Dictionary = CATALOG.data[role]
+    var source := load(ROOT + str(entry.file)) as Texture2D
+    var frame := Control.new()
+    frame.name = "Authored_" + role
+    frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    UI.place(frame, parent, box)
+    frame.set_meta("authored_role", role)
+    if entry.has("crop"):
+        var c: Array = entry.crop
+        var crop := AtlasTexture.new()
+        crop.atlas = source
+        crop.region = Rect2(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+        crop.filter_clip = true
+        var art := TextureRect.new()
+        art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        art.texture = crop
+        UI.place(art, frame, Rect2(Vector2.ZERO, box.size))
+        return frame
+
+    var pixels := PackedVector2Array()
+    for point: Array in entry.outline:
+        pixels.append(Vector2(point[0], point[1]))
+    var source_area := Rect2(pixels[0], Vector2.ZERO)
+    for point in pixels:
+        source_area = source_area.expand(point)
+    var dimensions := source_area.size
+    if entry.get("straighten", false):
+        dimensions = Vector2((pixels[0].distance_to(pixels[1]) + pixels[3].distance_to(pixels[2])) * 0.5,
+                (pixels[0].distance_to(pixels[3]) + pixels[1].distance_to(pixels[2])) * 0.5)
+    var ratio := minf(box.size.x / dimensions.x, box.size.y / dimensions.y)
+    var padding := (box.size - dimensions * ratio) * 0.5
+    var vertices := PackedVector2Array()
+    if entry.get("straighten", false):
+        var end := padding + dimensions * ratio
+        vertices = PackedVector2Array([padding, Vector2(end.x, padding.y), end, Vector2(padding.x, end.y)])
+    else:
+        for point in pixels:
+            vertices.append(padding + (point - source_area.position) * ratio)
+    var shape := Polygon2D.new()
+    shape.polygon = vertices
+    shape.uv = pixels
+    shape.texture = source
+    shape.antialiased = true
+    if role in ["cans_closed", "cans_open", "cans_insert"]:
+        var matte := ShaderMaterial.new()
+        matte.shader = LEAF_MATTE
+        shape.material = matte
+    frame.add_child(shape)
+    if role == "music_open":
+        var crease_start := padding + (Vector2(114, 589) - source_area.position) * ratio
+        var crease_end := padding + (Vector2(956, 543) - source_area.position) * ratio
+        _crease(frame, crease_start, crease_end)
+    return frame
+
+static func _crease(parent: Control, start: Vector2, end: Vector2) -> void:
+    # The original folded cover runs across the disc at this angle.
+    var ridge := Line2D.new()
+    ridge.name = "PaperFold"
+    ridge.width = 2.6
+    ridge.antialiased = true
+    ridge.default_color = Color(0.28, 0.23, 0.19, 0.21)
+    ridge.points = PackedVector2Array([start, end])
+    parent.add_child(ridge)
+    var edge := Line2D.new()
+    edge.width = 1.3
+    edge.antialiased = true
+    edge.default_color = Color(1.0, 0.98, 0.92, 0.31)
+    edge.points = PackedVector2Array([start + Vector2(0, 1.5), end + Vector2(0, 1.5)])
+    parent.add_child(edge)

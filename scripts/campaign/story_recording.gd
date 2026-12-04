@@ -28,6 +28,7 @@ func configure(feedback: Node, language: String) -> void:
     button = Button.new()
     button.name = "ListenToggle"
     UI.apply_button_style(button)
+    UI.apply_stationery_action(button,true)
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     UI.place(button,self,Rect2(0,0,size.x,48))
     button.pressed.connect(_toggle)
@@ -39,9 +40,17 @@ func configure(feedback: Node, language: String) -> void:
     progress.show_percentage = false
     progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
     progress.max_value = player.stream.get_length() if player.stream else 1.0
-    progress.add_theme_stylebox_override("background",UI.style(Color("e7d9c2"),Color.TRANSPARENT,4))
-    progress.add_theme_stylebox_override("fill",UI.style(Color("829f91"),Color.TRANSPARENT,4))
-    UI.place(progress,self,Rect2(12,58,size.x-24,6))
+    var track:=UI.style(Color("ddcaac"),Color.TRANSPARENT,5)
+    var played:=UI.style(Color("6d9581"),Color.TRANSPARENT,5)
+    for box:StyleBoxFlat in [track,played]:
+        box.set_border_width_all(0)
+        box.content_margin_left=0
+        box.content_margin_right=0
+        box.content_margin_top=0
+        box.content_margin_bottom=0
+    progress.add_theme_stylebox_override("background",track)
+    progress.add_theme_stylebox_override("fill",played)
+    UI.place(progress,self,Rect2(4,59,size.x-8,8))
 
 func _tr(zh: String, en: String) -> String:
     return en if locale == "en" else zh
@@ -54,7 +63,7 @@ func _refresh_button() -> void:
     elif paused_at > 0.0 or player.playing:
         button.text = _tr("接着听","Resume")
     else:
-        button.text = _tr("听 Rae 的录音","Play Rae’s recording")
+        button.text = _tr("播放","Play")
 
 func _toggle() -> void:
     if player.stream == null:
