@@ -40,6 +40,9 @@ func run() -> void:
             paper.size = Vector2(1600,900)
             paper.configure(host.campaign, step)
             await settle(.3)
+            var counter := paper.find_child("PostalCounter", true, false) as NinePatchRect
+            verify(counter != null and counter.texture != null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"), "mail lies on the supplied wooden counter")
+            verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
             for page_index in step.pages.size():
                 if step.get("folio","") == "comparison":
                     await click("LoupeDock")
