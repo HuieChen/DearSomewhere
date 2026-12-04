@@ -60,13 +60,22 @@ func open_current()->bool:
     var current:Dictionary=host.campaign.journey.current_step()
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
-        await key(KEY_B)
-        if node("CampaignNext")==null:
-            await wait_ready()
-            host._bag()
-            await settle(.4)
-        if not await click("CampaignNext"):return false
+        if current.kind=="talk" and host.view=="world":
+            await key(KEY_E)
+        else:
+            await key(KEY_B)
+            if node("CampaignNext")==null:
+                await wait_ready()
+                host._bag()
+                await settle(.4)
+            if not await click("CampaignNext"):return false
     await settle(.4)
+    if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
+        var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
+        if not verify(letter!=null,"current letter on the counter"):return false
+        await click_at(letter.get_global_transform()*Vector2(69,120))
+        await settle(.4)
+    if node("PresentEnvelope")!=null:await click("PresentEnvelope")
     return true
 func drag_piece(id:String,destination:Vector2)->void:
     var source:Vector2=root.get_final_transform()*node("Pack_"+id).get_global_rect().get_center()
@@ -134,11 +143,17 @@ func run()->void:
             var day:int=journey.state.day
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
+            for speech in 10:
+                if node("ReadDialogue")==null:break
+                await click("ReadDialogue")
+            if host.modal!=null and host.modal.name=="DailyMailDesk" and journey.current_step().place!="post_office":
+                await key(KEY_ESCAPE)
             continue
         var token:String=journey.token()
         var current:Dictionary=journey.current_step()
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
         if not await open_current():break
+        if journey.token()!=token:continue
         var kind:String=current.kind
         if not screenshot_events.has(kind):await shot("mode_"+kind);screenshot_events[kind]=true
         match kind:
@@ -167,13 +182,11 @@ func run()->void:
                 var chosen:String=current.get("correct",current.options[0].id)
                 if token.begins_with("cat_letter:"):chosen="open"
                 if token=="old_quarrel:2":chosen="edit"
-                await click("Choice_"+chosen)
                 if token=="grandmother:2":
-                    await settle(.45)
-                    await click("DrawLetter")
-                    await settle(.5)
-                    await click("UnfoldLetter")
-                    await settle(.4)
+                    node("FirstLetterSeal").grab_focus();await key(KEY_ENTER);await settle(.45)
+                    node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
+                    node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
+                else:await click("Choice_"+chosen)
             "sequence":
                 for action in current.actions:await click("SequenceAction")
                 await click("CampaignFinish")
