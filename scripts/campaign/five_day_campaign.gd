@@ -182,7 +182,11 @@ func open_desk()->void:
         return
     _show_pile()
 
-func _show_pile()->void:
+func take_counter_loupe()->void:
+    if host.busy or is_instance_valid(host.modal):return
+    _show_pile(true)
+
+func _show_pile(take_loupe:=false)->void:
     host._close()
     var desk:=DailyDesk.new()
     desk.name="DailyMailDesk"
@@ -190,6 +194,11 @@ func _show_pile()->void:
     UI.place(desk,host,Rect2(0,0,1600,900))
     DailyDesk.counter(desk)
     desk.configure(self,false,hand_over_batch)
+    var tool:=Paper.Desk.new()
+    UI.place(tool,desk,Rect2(Vector2.ZERO,desk.size))
+    tool.configure_reader(host.preferences.values.language=="en",DailyDesk.MAIL_SURFACE,DailyDesk.LOUPE_REST)
+    tool.tool_lifted.connect(func():host.sound.play("tool"))
+    if take_loupe:tool.take_from_tray()
     hand_over_batch=false
     hide_journey_note_for_closeup()
 
@@ -592,10 +601,9 @@ func _talk(current:Dictionary)->void:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
-    # Mossner speaks across the existing counter. The approved postal panorama
-    # already establishes the location; old full-height portraits obscure it.
-    var postal_mossner:bool=host.view=="post_office_room" and str(current.speaker)=="Mossner"
-    dialogue.configure(first.speaker,first.text,[],"" if postal_mossner else "courier_source.jpg","" if postal_mossner else portrait)
+    # The approved room painting and the conversational cast are separate layers.
+    # Keep Anne and the resident visible through replies and language changes.
+    dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
     dialogue.cue.connect(host.sound.play)
     if not current.get("ambient",false):_hide_story_hint(dialogue)

@@ -21,6 +21,8 @@ The [creator's page](https://drewg8.itch.io/pelican-post) describes a recurring 
 
 ## Scene identity correction
 
+**Latest correction:** the user explicitly requires characters during dialogue. The earlier removal of both figures was an incorrect interpretation of their scene feedback. Anne and the original transparent Mossner portrait are now restored to the standard dialogue slots, with the notebook leaf in front and the approved two-room painting behind. Replies and language changes retain both characters. See `POSTAL_DIALOGUE_CAST_20261204.md` for the current evidence; the earlier absence assertions below are historical and superseded.
+
 The user marked the clean two-room postal painting as correct and the version with the green-haired figure as wrong. Runtime room art remains `assets/authoring/post_office_20261120/post_office_base_no_clock.png`, with its separate counter foreground. The old figure was supplied as a dialogue portrait through `scripts/rebuild/supplied_character_art.gd`, not baked into this room. The opening also placed a full-height courier portrait over the left half. Both portraits are suppressed for Mossner's postal exchange, leaving the approved room visible behind the dialogue paper. Original source files and provenance remain untouched. The opening render was inspected after the change.
 
 ## Verification and limits

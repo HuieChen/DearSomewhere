@@ -297,6 +297,9 @@ func _dock_input(event: InputEvent) -> void:
         _carry(inspect_rect.get_center())
         dock.accept_event()
 
+func take_from_tray() -> void:
+    _carry(tray_rect.get_center())
+
 func _carry(point: Vector2) -> void:
     carrying = true
     lens.show()

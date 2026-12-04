@@ -2,10 +2,13 @@ extends Control
 ## Incoming mail and the inspection camera both look down at the actual post-office counter.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
+const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office_counter_foreground.png")
 const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
 const INK := Color("fff0cf")
+const LOUPE_REST := Rect2(1330, 516, 155, 155)
+const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
 const BATCHES := [
     ["grandmother","mayor","offer"],
     ["returned_mayor","cat_letter","food_application"],
@@ -74,7 +77,17 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
             deal.tween_property(letter,"position",rest,.31).set_delay(.055*i)
             letter.set_meta("arrival_tween",deal)
     if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
-    if small:return
+    if small:
+        var tool:=TextureButton.new()
+        tool.name="CounterMagnifier"
+        tool.texture_normal=Loupe.FRAME
+        tool.ignore_texture_size=true
+        tool.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+        tool.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        tool.accessibility_name=controller.host._tr("拿起放大镜","Pick up the magnifier")
+        UI.place(tool,self,LOUPE_REST)
+        tool.pressed.connect(controller.take_counter_loupe)
+        return
     var close:=bare(UI.paper_action(self,"×",Rect2(1460,745,74,62),request_close))
     close.name="DeskClose"
     if pending.is_empty():
