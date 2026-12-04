@@ -13,7 +13,7 @@ The user's hand-drawn low-fidelity diagram is the structural reference for the w
 | Resident encounter and task subpanels | In-world actor, notebook dialogue and the relevant object/document operation | Dialogue or task closes to the same place; a completed action advances the authored dependency only once. |
 | Return to hub and next encounter | The repeated postal → town → resident → postal loop across five days | Night work goes upstairs from the postal right room; sleep starts the next morning. |
 
-The first day's authored chain is Mossner → grandmother's first letter → mayor identity and address inquiry → food-truck clue → postal resolution → Offer and packing → Xanni's photo → evening music card → post office. The remaining four days reuse the same hubs and modal return rules, with their own gated events. The diagram does not authorize presenting all future letters at once or inventing destinations.
+Mossner sets Anne’s letter and the two outgoing items on the first morning’s counter. Players choose which envelope to pick up and can carry several errands while exploring. The mayor inquiry, food-truck errand, Xiaoliu’s materials, Xanni’s photo and the evening music card retain their own story prerequisites. Letters entrusted in the street enter play at the encounter. The current daily inventory, permissions and NPC schedule are in [the five-day counter and delivery flow](../柜台到收件人_五日流程.md).
 
 ## Pelican Post reference and adaptation
 

@@ -45,8 +45,8 @@ func run()->void:
     verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null,"approaching offers a physical handoff before story dialogue")
     if not evidence.is_empty():await shot("present")
     await click("PresentEnvelope")
-    for i in 18:
-        if j.token()!="offer:1":break
+    for page in 64:
+        if j.token()!="offer:1" or node("ReadDialogue")==null:break
         await click("ReadDialogue")
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
     host._close()

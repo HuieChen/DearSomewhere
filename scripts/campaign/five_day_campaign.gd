@@ -373,7 +373,7 @@ func mount()->void:
         if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
         if _morning_seen():
             var pile:=DailyDesk.new();pile.name="CounterMailPile"
-            UI.place(pile,host.stage,Rect2(124,624,1600,900));pile.scale=Vector2(.59,.23)
+            UI.place(pile,host.stage,Rect2(277,624,1600,900));pile.scale=Vector2(.59,.23)
             pile.z_index=2
             pile.configure(self,true)
             pile.visible=host.post_office_room_index==0
@@ -531,6 +531,10 @@ func open_current(during_passage:bool=false)->void:
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,0.0)
     root.name="ShowCarriedLetter"
+    hide_journey_note_for_closeup()
+    if is_instance_valid(target) and target.visible:
+        host._closeup_hidden_residents.append(weakref(target))
+        target.hide()
     var item:=Button.new()
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
