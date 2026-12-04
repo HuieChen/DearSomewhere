@@ -93,6 +93,7 @@ func run()->void:
 	check(is_instance_valid(host._street_road.world.find_child("Siri",true,false)),"raccoon is at the canned-food stall")
 	await shot("canned_food_stall_cast")
 	host.campaign.journey.state.clear()
+	host.core.state.minute=720
 	host.core.state.location="community_center"
 	host._world("grocery")
 	host._resident_conversation("grocer",0)
@@ -102,9 +103,13 @@ func run()->void:
 	if grocery_dialogue is Dialogue:
 		var leaf:AtlasTexture=grocery_dialogue._leaf.texture
 		check(leaf.region==Rect2(90,192,2624,745),"grocery uses the original stacked leaf crop")
-		check(grocery_dialogue._left_portrait.get_rect()==Rect2(60,278,420,1040),"Anne's exact original dialogue slot")
-		check(grocery_dialogue._right_portrait.get_rect()==Rect2(1005,270,560,1040),"the grocer's exact original dialogue slot")
+		check(grocery_dialogue._left_portrait.get_rect().is_equal_approx(Rect2(60,278,420,1040)),"Anne's original dialogue slot")
+		var grocer_rect:Rect2=grocery_dialogue._right_portrait.get_rect()
+		check(grocer_rect.is_equal_approx(Rect2(1005,270,560,1040)),"the grocer's original dialogue slot, measured "+str(grocer_rect))
+		check(is_instance_valid(host.tutorial_card) and not host.tutorial_card.visible,"world note stays out of the original composition")
 		await shot("original_grocery_dialogue")
+		host._close()
+		check(host.tutorial_card.visible,"closing the dialogue restores the world note")
 	host._post_office_room(0);await create_timer(.35).timeout
 	check(not is_instance_valid(host.stage.find_child("MossnerPostalActor",true,false)),"Mossner is not placed on the post-office desk")
 	await shot("post_office_mossner")

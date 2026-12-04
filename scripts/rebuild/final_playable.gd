@@ -36,7 +36,10 @@ var walker: Control
 var modal: Control:
 	set(value):
 		modal=value
-		if is_instance_valid(modal):modal.z_index=maxi(100,modal.z_index)
+		if is_instance_valid(modal):
+			modal.z_index=maxi(100,modal.z_index)
+			if modal is SceneDialogue and is_instance_valid(campaign):
+				campaign.hide_journey_note_for_closeup()
 var status: Label
 var _street_road:Control
 var clock: Label
