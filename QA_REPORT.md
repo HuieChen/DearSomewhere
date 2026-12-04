@@ -515,3 +515,12 @@ Fixed transparent-next-pose black pigment entering the retained current silhouet
 
 The user's still-open transition package was the pre-fix fbe2ae2 build and reproduced 24/26 contour failures. Closed it through the native title bar, backed up the package/save, replaced that same launch entry with the verified clean-walk PCK, then reopened with the same userdata and resumed the existing tarot street. Save hashes match. Actual updated-entry regression passes 26/26 with zero transparent-contour colour delta; native rightward walking was observed. A second newly opened dialogue package also passes 26/26. See the entry follow-up in WALK_NO_OUTLINE_20261204.md. Continuous leftward native input remains incomplete.
 
+
+## 2026-12-04 Nanxing trade and approved post office
+
+- The first candidate omitted five preloaded trade textures from the PCK. The selected-resource gate now requires those textures and the packaged-content fixture loads them.
+- Source route passed 103 checks in Chinese and English. It exercised the shop hotspot, quantity bounds and adjustment, opening and cancelling, old save compatibility, bag stock, travel, one-time handoff, rollback on failed writes, paw print and archiving. The receipt includes compact, centered item controls and grounded portraits. Rendering checks include 1280, 1920 and 2560 game widths.
+- The confirmed postal panorama uses the saved PSD composite with the complete dial phone and both rooms. The clock patch uses the same PSD's previously extracted blank wall. Pixel comparison limited the changes to the clock region and confirmed that the aligned foreground reproduces the same flattened image.
+- Postal navigation passed 48/48 at the three tested sizes. The captured counter and workroom show the same approved panorama and both triangle controls.
+- The official Windows build passed 481 packaged content checks, 26 walk contour checks and the release GPU boot. Native Chinese input went from the restaurant to a two-bone purchase, carried stock in the bag, gave one to Nanxing from the bag, checked the success feedback, used the paw print and archived the receipt in the post office. Both interior directions were clicked and the next letter opened. The E shortcut was exercised by the source fixture; native submission used the bag.
+
