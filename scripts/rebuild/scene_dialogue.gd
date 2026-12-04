@@ -14,10 +14,13 @@ const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const WORDS := Color("493c30")
 const ACCENT := Color("217b87")
 const CHOICES_PER_PAGE := 4
-const PAPER_SOURCE_SIZE:=Vector2(2583,731)
-const PAPER_HEIGHT:=1030.0*731.0/2583.0
-const SPEAKER_CENTER:=Vector2(470,72)
-const CONTINUE_CENTER:=Vector2(1330,575)
+const PAPER_SOURCE_SIZE:=Vector2(Authored.DIALOGUE_PAPER_AREA.size)
+const PAPER_HEIGHT:=1030.0*PAPER_SOURCE_SIZE.y/PAPER_SOURCE_SIZE.x
+const SPEAKER_CENTER:=Vector2(437,93.5)
+const CONTINUE_CENTER:=Vector2(1301,595)
+const CLOSE_CENTER:=Vector2(2440,170)
+const ANNE_PORTRAIT:=Rect2(60,278,420,1040)
+const RESIDENT_PORTRAIT:=Rect2(1005,270,560,1040)
 var _speaker := ""
 const SPOKEN_TEXT := "……"
 var authored_text_enabled := false
@@ -156,27 +159,27 @@ func _sync_supplied_portrait()->void:
 	var key:=_portrait_for(_speaker)
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
-	var bounds:=Rect2(1005,230,560,1040)
+	var bounds:=_resident_bounds(key)
 	var index:=1
 	if is_instance_valid(_right_portrait):
-		bounds=_right_portrait.get_rect()
 		index=_right_portrait.get_index()
 		remove_child(_right_portrait)
 		_right_portrait.queue_free()
 	_right_portrait=_image(key,bounds,true)
 	move_child(_right_portrait,index)
-	Authored.crop_to_hips(_right_portrait,key)
-	_fit_figures_to_paper()
 	_sync_scene_light()
 
-func _fit_figures_to_paper()->void:
-	var edge := _leaf.position.y+20.0
-	Authored.fit_dialogue_portrait(_left_portrait,_left_art,459.0,edge)
-	Authored.fit_dialogue_portrait(_right_portrait,_right_art,1125.0,edge)
+func _resident_bounds(key:String)->Rect2:
+	if key.begins_with("supplied/nanxing"):
+		return Rect2(1110,160,450,720)
+	if "community" in key:
+		return Rect2(1061,270,448,832)
+	return RESIDENT_PORTRAIT if Authored.is_character(key) else Rect2(1160,180,420,720)
 
 func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
 	if Authored.is_character(key):
 		var portrait:=Authored.portrait(key)
+		portrait.material=null
 		portrait.name=key
 		UI.place(portrait,self,rect)
 		return portrait
@@ -191,21 +194,18 @@ func _render() -> void:
 	z_index=100 # Entire dialogue must remain in front of the world actor layer.
 	for child in get_children():remove_child(child);child.queue_free()
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	var shade:=ColorRect.new();shade.name="ConversationShade";shade.color=Color(0.25,0.22,0.18,0.09)
+	var shade:=ColorRect.new();shade.name="ConversationShade";shade.color=Color(0.12,0.17,0.19,0.18)
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(shade,self,Rect2(0,0,1600,900))
 	_left_portrait=null
 	_right_portrait=null
 	if not _left_art.is_empty():
-		_left_portrait=_image(_left_art,Rect2(),true)
-		Authored.crop_to_hips(_left_portrait,_left_art)
+		var bounds := ANNE_PORTRAIT if Authored.is_character(_left_art) else Rect2(35,180,450,720)
+		_left_portrait=_image(_left_art,bounds,true)
 	if not _right_art.is_empty():
-		_right_portrait=_image(_right_art,Rect2(),true)
-		Authored.crop_to_hips(_right_portrait,_right_art)
+		_right_portrait=_image(_right_art,_resident_bounds(_right_art),true)
 	_sync_scene_light()
 	_leaf=_image("dialogue_notebook",Rect2(290,900-PAPER_HEIGHT,1030,PAPER_HEIGHT));_leaf.name="DialogueLeaf"
-	_fit_figures_to_paper()
-	var paper_tone:=ShaderMaterial.new();paper_tone.shader=preload("res://scripts/rebuild/dialogue_paper_tone.gdshader");_leaf.material=paper_tone
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
 	_close_button.name="CloseDialogue"
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -263,7 +263,7 @@ func _paper_point(source_point:Vector2)->Vector2:
 func _align_paper_controls()->void:
 	# Coordinates are registered to the supplied image after its transparent crop.
 	_speaker_label.position=_paper_point(SPEAKER_CENTER)-_speaker_label.size*.5
-	_close_button.position=_paper_point(Vector2(2400,165))-_close_button.size*.5
+	_close_button.position=_paper_point(CLOSE_CENTER)-_close_button.size*.5
 	var next:=get_node_or_null(advance_name) as Button
 	if next!=null:next.position=_paper_point(CONTINUE_CENTER)-next.size*.5
 
@@ -297,7 +297,6 @@ func _fit_spoken_line(spoken) -> void:
 	# the measured glyph height so the full paragraph remains visible.
 	var height:=maxf(PAPER_HEIGHT,clampf(float(spoken.get_content_height())/0.48+120.0,230.0,700.0))
 	_leaf.position.y=900-height;_leaf.size.y=height
-	_fit_figures_to_paper()
 	_align_paper_controls()
 	spoken.position=_paper_point(Vector2(250,210))
 	spoken.size=Vector2(2100,360)/PAPER_SOURCE_SIZE*_leaf.size

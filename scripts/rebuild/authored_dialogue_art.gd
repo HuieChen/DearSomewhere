@@ -1,6 +1,8 @@
 extends RefCounted
 const BASE="res://assets/authoring/dialogue_20261104/"
 const CAST_BASE="res://assets/authoring/cast_20261105/"
+const DIALOGUE_PAPER_FILE := "res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v2.png"
+const DIALOGUE_PAPER_AREA := Rect2i(90,192,2624,745)
 const REPLACEMENTS={"chef_source.jpg":"chef_portrait.png","chef_chibi_source.jpg":"chef_chibi.png","courier_source.jpg":"courier_portrait.png","cast/record_clerk_chibi.png":"record_clerk_source_20261105.png"}
 static var cache:Dictionary={}
 static func is_character(file:String)->bool:
@@ -10,13 +12,13 @@ static func texture(file:String, crop:bool=true)->Texture2D:
 	var key:=file+str(crop)
 	if cache.has(key):return cache[key]
 	var path:String=CAST_BASE+REPLACEMENTS[file] if REPLACEMENTS.has(file) else (CAST_BASE+file.trim_prefix("cast/") if file.begins_with("cast/") else BASE+file)
-	if file=="paper_dialogue.png":path="res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png"
+	if file=="paper_dialogue.png":path=DIALOGUE_PAPER_FILE
 	var pixels:=Image.load_from_file(path)
 	if pixels==null:return null
 	pixels.generate_mipmaps()
 	var tex:=ImageTexture.create_from_image(pixels)
 	var bounds:=pixels.get_used_rect()
-	if file=="paper_dialogue.png":bounds=Rect2i(200,225,2583,731)
+	if file=="paper_dialogue.png":bounds=DIALOGUE_PAPER_AREA
 	if file=="cast/record_clerk_chibi.png":
 		# Main subject only; omit the original file's isolated far-right paint fleck.
 		# This is an atlas sample. The supplied PNG bytes remain unchanged.
@@ -44,7 +46,7 @@ static func portrait(file:String)->TextureRect:
 	node.material=material
 	return node
 
-## Retain the original image and sample from crown to hips for speaking figures.
+## The transaction close-up keeps its separately framed character cutouts.
 const HIP_FRACTION := {
 	"CHAR_courier":0.62, "courier_source.jpg":0.62, "chef_source.jpg":0.59,
 	"cast/chef_portrait.png":0.59, "cast/community_portrait.png":0.65,
