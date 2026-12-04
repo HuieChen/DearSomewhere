@@ -10,6 +10,10 @@ const SUBMITTED = preload("res://assets/authoring/nanxing_bone_20261204/submitte
 const COMPLETE = preload("res://assets/authoring/nanxing_bone_20261204/complete.png")
 const BONE_MATTE = preload("res://scripts/campaign/bone_matte.gdshader")
 const ROW_SOURCE := Rect2(499,429,923,222)
+const QUANTITY_SLOT := Rect2(662,38,231,146)
+const PURCHASE_PAPER := Color("f4ebd8")
+const HANDOFF_PAPER := Color("e6efeb")
+const GOLD_INK := Color("e3e2c7")
 
 var campaign:Node
 var expected_token:String
@@ -27,13 +31,10 @@ func configure(controller:Node,at_truck:bool)->void:
     expected_token = campaign.journey.token()
     purchase = at_truck
     mouse_filter = Control.MOUSE_FILTER_STOP
-    var guide:Control = campaign.host.tutorial_card
-    if is_instance_valid(guide) and guide.visible:
-        campaign.host._closeup_hidden_residents.append(weakref(guide))
-        guide.hide()
-    if not purchase and is_instance_valid(campaign.supplied_actor) and campaign.supplied_actor.visible:
-        campaign.host._closeup_hidden_residents.append(weakref(campaign.supplied_actor))
-        campaign.supplied_actor.hide()
+    for control:Control in [campaign.host.tutorial_card,campaign.target,campaign.supplied_actor]:
+        if is_instance_valid(control) and control.visible:
+            campaign.host._closeup_hidden_residents.append(weakref(control))
+            control.hide()
     _render(false)
 
 func _render(success:bool)->void:
@@ -43,45 +44,62 @@ func _render(success:bool)->void:
     sheet = Control.new()
     sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(sheet,self,Rect2(0,0,1600,900))
-    var close := UI.button(sheet,"×",Rect2(1486,47,60,60),campaign.host._dismiss_modal.bind(true))
+    var close := UI.button(sheet,"×",Rect2(1498,44,52,52),campaign.host._dismiss_modal.bind(true))
     close.name = "CloseBoneTrade"
     close.accessibility_name = _tr("关闭","Close")
     if purchase:
-        UI.place(Portrait.portrait("chef_source.jpg"),sheet,Rect2(905,89,570,730))
+        _stand("Chef", "chef_source.jpg", Vector2(1370,855), 546, 0.44, 43)
         _purchase_controls()
     else:
-        UI.place(Portrait.portrait("courier_source.jpg"),sheet,Rect2(25,146,455,690))
-        UI.place(Portrait.portrait("supplied/nanxing_smile"),sheet,Rect2(1060,270,490,480))
+        _stand("Courier", "courier_source.jpg", Vector2(157,856), 485, 0.43, 42)
+        _stand("Nanxing", "supplied/nanxing_smile", Vector2(1411,846), 348, 0.48, 71)
         if success:
             _success_controls()
         else:
             _handoff_controls()
 
+func _stand(node_name:String,key:String,feet:Vector2,height:float,foot_fraction:float,shadow_radius:float)->void:
+    var shadow := Control.new()
+    shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(shadow,sheet,Rect2(feet,Vector2.ZERO))
+    shadow.draw.connect(func():
+        shadow.draw_set_transform(Vector2.ZERO,0.0,Vector2(1,0.16))
+        shadow.draw_circle(Vector2.ZERO,shadow_radius,Color(0.26,0.20,0.14,0.13),true,-1,true)
+        shadow.draw_circle(Vector2.ZERO,shadow_radius*0.76,Color(0.26,0.20,0.14,0.10),true,-1,true))
+    var portrait := Portrait.portrait(key)
+    var width := height*float(portrait.texture.get_width())/portrait.texture.get_height()
+    portrait.name = node_name
+    UI.place(portrait,sheet,Rect2(feet-Vector2(width*foot_fraction,height),Vector2(width,height)))
+
 func _purchase_controls()->void:
-    var row := Rect2(124,241,715,172)
-    item_row(sheet,row,quantity).name = "PurchaseItem"
-    var item:Control = sheet.get_node("PurchaseItem")
+    var card := Rect2(220,268,536,129)
+    var item := item_row(sheet,card,quantity)
+    item.name = "PurchaseItem"
+    item.self_modulate = PURCHASE_PAPER
     amount = item.get_node("ItemQuantity")
-    amount.add_theme_font_size_override("font_size",29)
-    decrease = UI.button(sheet,"−",Rect2(638,305,40,46),_change_quantity.bind(-1))
-    increase = UI.button(sheet,"+",Rect2(767,305,40,46),_change_quantity.bind(1))
+    var stepper := amount.get_rect().get_center() + card.position
+    decrease = UI.button(sheet,"−",Rect2(stepper+Vector2(-68,-21),Vector2(42,42)),_change_quantity.bind(-1))
+    increase = UI.button(sheet,"+",Rect2(stepper+Vector2(26,-21),Vector2(42,42)),_change_quantity.bind(1))
+    UI.apply_button_style(decrease,true)
+    UI.apply_button_style(increase,true)
     decrease.name = "BoneDecrease"
     increase.name = "BoneIncrease"
     decrease.accessibility_name = _tr("减少一根","One fewer bone")
     increase.accessibility_name = _tr("增加一根","One more bone")
     _change_quantity(0)
     _dialogue(_tr("咸鱼","Xianyu"),_tr("给南星的？小骨头就行。你要几根？","For Nanxing? A small bone will do. How many would you like?"))
-    var buy := UI.button(sheet,_tr("买下","Buy"),Rect2(1060,737,265,55),_confirm)
+    var buy := UI.button(sheet,_tr("买下","Buy"),Rect2(1082,765,196,48),_confirm)
     buy.name = "BuyBones"
     buy.grab_focus()
 
 func _handoff_controls()->void:
-    var row := _art(sheet,HANDOFF,ROW_SOURCE,Rect2(470,243,660,159))
+    var row := _art(sheet,HANDOFF,ROW_SOURCE,Rect2(580,287,440,106))
     row.name = "HandoffItem"
-    _caption(row,_tr("骨头","Bone"),Rect2(20,35,276,87),28)
-    _bone(row,Rect2(340,34,260,92)).name = "BoneInSlot"
+    row.self_modulate = HANDOFF_PAPER
+    _caption(row,_tr("骨头","Bone"),Rect2(0,0,203,106),25).name = "BoneName"
+    _bone(row,Rect2(233,23,154,60)).name = "BoneInSlot"
     _dialogue(_tr("南星","Nanxing"),_tr("南星闻了闻你的邮袋，尾巴摇了起来。","Nanxing sniffs your bag. His tail starts to wag."))
-    var give := UI.button(sheet,_tr("交给南星","Give to Nanxing"),Rect2(1060,737,265,55),_confirm)
+    var give := UI.button(sheet,_tr("交给南星","Give to Nanxing"),Rect2(1082,765,196,48),_confirm)
     give.name = "GiveBone"
     give.disabled = campaign.journey.bone_count()<1
     if give.disabled:
@@ -90,20 +108,24 @@ func _handoff_controls()->void:
         give.grab_focus()
 
 func _success_controls()->void:
-    _art(sheet,SUBMITTED,Rect2(499,250,922,554),Rect2(500,135,600,360)).name = "SubmissionRays"
-    _bone(sheet,Rect2(603,244,394,143)).name = "SubmittedBone"
-    var next := UI.button(sheet,"",Rect2(676,525,248,86),campaign.open_current)
+    var rays := _art(sheet,SUBMITTED,Rect2(499,250,922,554),Rect2(600,218,400,240))
+    rays.name = "SubmissionRays"
+    rays.self_modulate = GOLD_INK
+    _bone(sheet,Rect2(678,287,244,102)).name = "SubmittedBone"
+    var next := UI.button(sheet,"",Rect2(721,477,158,54),campaign.open_current)
     next.name = "BoneHandoffContinue"
     next.accessibility_name = _tr("已交给南星，继续签收","Bone given. Continue to the receipt.")
-    _art(next,COMPLETE,Rect2(506,359,860,293),Rect2(2,2,244,82))
+    UI.apply_button_style(next,true)
+    var mark := _art(next,COMPLETE,Rect2(506,359,860,293),Rect2(2,2,154,50))
+    mark.self_modulate = GOLD_INK
     _dialogue(_tr("南星","Nanxing"),_tr("南星叼住骨头，坐了下来。现在可以摊开回执了。","Nanxing takes the bone and sits. You can unfold the receipt now."))
     next.grab_focus()
 
 func _dialogue(speaker:String,line:String)->void:
-    UI.painted_paper(sheet,Rect2(188,657,1224,196))
-    UI.label(sheet,speaker,Rect2(260,679,320,38),23)
-    UI.label(sheet,line,Rect2(260,728,758,74),24)
-    notice = UI.label(sheet,"",Rect2(260,803,1060,40),19,Color("903a29"))
+    UI.painted_paper(sheet,Rect2(250,711,1100,162))
+    UI.label(sheet,speaker,Rect2(308,725,320,34),22)
+    UI.label(sheet,line,Rect2(308,763,730,57),23)
+    notice = UI.label(sheet,"",Rect2(308,828,990,29),18,Color("903a29"))
 
 func _change_quantity(delta:int)->void:
     quantity = clampi(quantity+delta,1,State.MAX_BONE_QUANTITY)
@@ -133,15 +155,19 @@ static func item_row(parent:Node,rect:Rect2,count:int)->TextureRect:
     var row := _art(parent,QUANTITY,ROW_SOURCE,rect)
     var scale_from_source := rect.size/ROW_SOURCE.size
     _bone(row,Rect2(Vector2(114,46)*scale_from_source,Vector2(350,130)*scale_from_source)).name = "BoneInSlot"
-    var counter := _caption(row,"× %d"%count,Rect2(Vector2(662,38)*scale_from_source,Vector2(231,146)*scale_from_source),24)
+    var counter := _caption(row,"× %d"%count,Rect2(QUANTITY_SLOT.position*scale_from_source,QUANTITY_SLOT.size*scale_from_source),24)
     counter.name = "ItemQuantity"
     return row
 
 static func _caption(parent:Node,value:String,rect:Rect2,font_size:int)->Label:
-    var label := UI.label(parent,value,rect,font_size)
+    var label := Label.new()
+    label.text = value
+    label.add_theme_font_size_override("font_size",font_size)
+    label.add_theme_color_override("font_color",UI.INK)
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    label.autowrap_mode = TextServer.AUTOWRAP_OFF
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(label,parent,rect)
     return label
 
 static func _bone(parent:Node,rect:Rect2)->TextureRect:

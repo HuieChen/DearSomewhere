@@ -1,5 +1,9 @@
 # Latest user feedback — authoritative order
 
+2026-12-04 direct art reference: use the full-width post office approved in the second thumbnail. It shows the left counter, blue window and parcels, the postcard carousel and telephone, and the office with typewriter and shelving on the right. Retain the requested no-clock treatment. The first thumbnail is retired. Review the entire source when comparing scene versions, then check both runtime views separately.
+
+2026-12-04 direct UI feedback for Nanxing's first delivery: compare with the scale and hierarchy of Pelican Post's gameplay scenes. Keep the purchase quantity centered between its controls, the bone and label vertically aligned on the item card, and the submission prop centered in its decorative marks. Adapt paper and accent colors to the food truck and community center. Keep dialogue figures grounded and use natural triangular navigation arrows in the post office.
+
 2026-12-04 direct reference scope: all game details may use Pelican Post's actual gameplay as a reference, including UI, interaction feedback, sound timing and local animation. Keep Dear Somewhere's supplied assets and the already approved clean-edged courier walk as explicit project decisions. Reference study does not authorize restoring the rejected black contour.
 
 2026-12-04 direct correction: the already approved courier walk must remain free of black matte fringes. Newly opened builds regressed after upper-body interpolation blended transparent next-pose black into the current silhouette. Preserve the accepted source frames, pose order, cadence, anchors and movement; correct pigment contribution using the next pose's alpha coverage. Validate intermediate poses and the actual exported PCK, not only exact source-frame timestamps. Future releases must pass `tests/walk_transition_alpha_20261204.gd` through `tools/verify_package.ps1`.

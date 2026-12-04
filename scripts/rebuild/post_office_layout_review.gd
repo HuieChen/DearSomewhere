@@ -66,18 +66,19 @@ class SceneArrow extends Button:
 		_idle_phase = fposmod(_idle_phase + delta * TAU / 3.2, TAU)
 		queue_redraw()
 
-	func _brush_curve(start: Vector2, control_a: Vector2, control_b: Vector2, end: Vector2, ink: Color, width: float) -> void:
-		# Smooth, slightly tapered painted strokes, evaluated at fixed positions.
-		# No random jitter or moving contour noise at small display sizes.
-		var previous := start
-		for index in range(1,25):
-			var t := float(index) / 24.0
-			var point := start.bezier_interpolate(control_a,control_b,end,t)
-			var weight := width * (0.78 + 0.22 * sin(PI * t))
-			draw_line(previous,point,ink,weight,true)
-			draw_circle(point,weight*0.5,ink,true,-1,true)
-			previous = point
-		draw_circle(start,width*0.39,ink,true,-1,true)
+	func _painted_triangle(ink:Color) -> void:
+		# Slightly rounded corners and a quiet edge keep the paper marker legible
+		# over both the sunny counter and the shadowed workroom.
+		var points := PackedVector2Array([
+			Vector2(-13,-16),Vector2(-9,-18),Vector2(15,-4),
+			Vector2(18,-1),Vector2(17,3),Vector2(-9,18),
+			Vector2(-13,16),
+		])
+		for index:int in points.size():
+			points[index].x *= direction
+		draw_colored_polygon(points,ink)
+		points.append(points[0])
+		draw_polyline(points,Color(0.35,0.26,0.18,0.77*ink.a),1.7,true)
 
 	func _draw() -> void:
 		var drift := sin(_idle_phase) * 1.2 * (1.0-_hover_amount) if not is_close else 0.0
@@ -90,10 +91,7 @@ class SceneArrow extends Button:
 			_stroke(PackedVector2Array([Vector2(-9,-9),Vector2(9,9)]),ink,4.4)
 			_stroke(PackedVector2Array([Vector2(9,-9),Vector2(-9,9)]),ink,4.4)
 		else:
-			var flip := Vector2(float(direction),1.0)
-			_brush_curve(Vector2(-20,3)*flip,Vector2(-10,-1)*flip,Vector2(6,-2)*flip,Vector2(17,0)*flip,ink,4.6)
-			_brush_curve(Vector2(4,-13)*flip,Vector2(7,-8)*flip,Vector2(12,-2)*flip,Vector2(17,0)*flip,ink,4.8)
-			_brush_curve(Vector2(17,0)*flip,Vector2(13,3)*flip,Vector2(7,9)*flip,Vector2(2,12)*flip,ink,4.8)
+			_painted_triangle(ink)
 		if has_focus() and not disabled:
 			_stroke(PackedVector2Array([Vector2(-4,25),Vector2(4,25)]),ink,2.0)
 

@@ -63,6 +63,11 @@ func _run_route(locale:String)->void:
     if not verify(node("BuyBones")!=null,"truck hotspot opens purchase controls"):
         return
     verify(node("ItemQuantity").text=="× 1" and node("BoneDecrease").disabled,"starts at one")
+    var purchase_card := node("PurchaseItem")
+    var count_center:Vector2 = node("ItemQuantity").get_global_rect().get_center()
+    var stepper_center:Vector2 = (node("BoneDecrease").get_global_rect().get_center()+node("BoneIncrease").get_global_rect().get_center())*0.5
+    verify(purchase_card.size.x<=550 and count_center.is_equal_approx(stepper_center),"compact purchase rows center the quantity between its buttons")
+    verify(not node("CampaignInteract").visible,"the street prompt is hidden during purchase")
     await click("BoneIncrease")
     verify(node("ItemQuantity").text=="× 2","quantity increments")
     await click("BoneDecrease")
@@ -96,6 +101,12 @@ func _run_route(locale:String)->void:
     await key(KEY_E)
     if not verify(node("GiveBone")!=null,"Nanxing at the community center requests the handoff"):
         return
+    var item_card := node("HandoffItem")
+    var bone_name := node("BoneName")
+    var bone_icon := node("BoneInSlot")
+    verify(item_card.size.x<=440 and is_equal_approx(item_card.get_global_rect().get_center().x,800.0),"handoff is compact and centered in the scene")
+    verify(absf(bone_name.get_rect().get_center().y-bone_icon.get_rect().get_center().y)<1.0,"label and bone share a center line")
+    verify(node("Courier").get_rect().end.y >= 850 and node("Nanxing").get_rect().end.y >= 830,"portrait feet reach the street floor")
     await shot(locale+"_handoff")
     await key(KEY_ESCAPE)
     await settle(.3)
@@ -107,7 +118,10 @@ func _run_route(locale:String)->void:
     verify(journey.bone_count()==2 and not journey.bone_given(),"failed handoff write keeps both bones and permits retry")
     journey.path = valid_path
     await click("GiveBone")
-    verify(node("SubmissionRays")!=null and node("SubmittedBone")!=null,"submitted bone centered in authored feedback")
+    var rays := node("SubmissionRays") as Control
+    var submitted := node("SubmittedBone") as Control
+    verify(rays!=null and submitted!=null and rays.get_global_rect().get_center().is_equal_approx(submitted.get_global_rect().get_center()),"submitted bone centers inside the authored rays")
+    verify(is_equal_approx(node("BoneHandoffContinue").get_global_rect().get_center().x,800.0),"success check shares the centered axis")
     await shot(locale+"_success")
     var restored := Journey.new()
     restored.path=journey.path
