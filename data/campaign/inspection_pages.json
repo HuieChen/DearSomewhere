@@ -31,7 +31,7 @@
           ""
         ],
         "note": [
-          "线还绕在扣子上。Mossner 把信原样留给了我。",
+          "线还绕在扣子上。\nMossner 把信原样留给了我。",
           "The thread is still wound round the button. Mossner kept it just as she left it."
         ]
       }
@@ -228,6 +228,7 @@
     "pages": [
       {
         "material": "envelope",
+        "detail": "paw_seal",
         "header": [
           "收件人　________",
           "For __________"
@@ -342,7 +343,8 @@
     ],
     "pages": [
       {
-        "material": "slip",
+        "material": "object",
+        "detail": "parcel_dent",
         "header": [
           "外箱检视单",
           "Outer carton"
@@ -357,7 +359,8 @@
         ]
       },
       {
-        "material": "slip",
+        "material": "object",
+        "detail": "bent_case",
         "header": [
           "内件检视单",
           "Inner wrapping"

@@ -38,7 +38,8 @@
               "zh": "收件人是我，没错。让我看看……",
               "en": "It's addressed to me, all right. Let's see..."
             }
-          ]
+          ],
+          "title_en": "Mossner"
         },
         {
           "kind": "inspect",
@@ -83,29 +84,26 @@
           "title_en": "The first letter",
           "finish_en": "Put the letter away",
           "pages_en": [
-            "Dear Anne,\n\nI wonder what the weather’s like where you are as you read this. It’s been sunny in Solmere, with a lovely sea breeze in the afternoons. The food truck still parks on the same corner every day. The owner’s as chatty as ever. Sometimes I just go for a sandwich, and while she’s bagging it up, she tells me all the funny things that have happened around town.",
-            "I’ve made quite a few friends here. Most are much younger than I am. A few are young enough to be my grandchildren. I rather like it. They’re always coming up with ideas and taking me along to try things I’ve never done before. I’ve found I enjoy having people of all ages around me. My days have been full lately, and I’m happy.",
-            "I went by the station the other day. That lemon tree was heavy with fruit again, so I picked some to make marmalade. If there’s any left when you come, I’ll be sure to save you a jar.",
-            "How have you been, dear? I expect you’ve got plenty to keep you busy again. Anne, go easy on yourself. Some things take time to figure out. And just because the people around you seem to be getting on with things, you needn’t feel you have to find your way all at once.",
-            "Life isn’t a race. It’s all right to stop for a bit. Sleep in, go for a walk, or spend an afternoon doing something for the simple reason that you love it. I hope you get some time like that.",
-            "If you ever feel like a change of scene, come and stay in Solmere for a while. The shore is lovely in the evening. When the sun goes down, the whole sea turns gold.\n\nI have so many more stories to tell you.\n\nI’ll be waiting for you.\n\nWith love,\nGrandma"
+            "Dear Anne,\n\nI wonder what the weather’s like where you are as you read this. It’s been sunny in Solmere, with a lovely sea breeze in the afternoons. The food truck still parks on the same corner every day. The owner’s as chatty as ever. Sometimes I just go for a sandwich, and while she’s bagging it up, she tells me all the funny things that have happened around town.\n\nI’ve made quite a few friends here. Most are much younger than I am. A few are young enough to be my grandchildren. I rather like it. They’re always coming up with ideas and taking me along to try things I’ve never done before. I’ve found I enjoy having people of all ages around me. My days have been full lately, and I’m happy.\n\nI went by the station the other day. That lemon tree was heavy with fruit again, so I picked some to make marmalade. If there’s any left when you come, I’ll be sure to save you a jar.",
+            "How have you been, dear? I expect you’ve got plenty to keep you busy again. Anne, go easy on yourself. Some things take time to figure out. And just because the people around you seem to be getting on with things, you needn’t feel you have to find your way all at once.\n\nLife isn’t a race. It’s all right to stop for a bit. Sleep in, go for a walk, or spend an afternoon doing something for the simple reason that you love it. I hope you get some time like that.\n\nIf you ever feel like a change of scene, come and stay in Solmere for a while. The shore is lovely in the evening. When the sun goes down, the whole sea turns gold.\n\nI have so many more stories to tell you.\n\nI’ll be waiting for you.\n\nWith love,\nGrandma"
           ],
           "pages": [
-            "亲爱的 Anne：\n\n不知道你收到这封信的时候，那里是什么天气。Solmere 最近一直是晴天，下午的海风很舒服。街角的餐车每天都停在老地方，老板还是那么爱聊天。有时候我只是想买个三明治，她却总能一边给我装袋，一边聊起最近镇上发生的趣事。",
-            "我在这里认识了不少新朋友。他们大多比我年轻得多，有些甚至能当我的孙辈了。不过这倒不是什么坏事。他们总有各种新鲜的想法，也会拉着我去尝试一些以前没做过的事情。我发现，和不同年龄的人待在一起，还挺有意思的。最近的日子过得很充实，也很开心。",
-            "前几天我去了车站，发现那棵柠檬树又结了不少果子。我摘了一些，准备做点柠檬酱。要是你来的时候还有剩，我一定给你留一罐。",
-            "说起来，你最近怎么样？我猜你可能又有不少事情要忙。Anne，别总是把自己逼得太紧。有些事情不必急着想明白，也不用因为身边的人都在往前走，就觉得自己也必须马上找到方向。",
-            "生活又不是一场比赛，偶尔停下来也没什么不好。多睡一会儿，出去散散步，或者花一个下午去做一件没有什么目的但你真正喜欢的事情。我希望你能有这样的时间。",
-            "如果有一天你想换个地方待一阵子，不妨来 Solmere 走走。这里的海边到了傍晚很好看，太阳落下去的时候，整片海都会变成金色。\n\n我还有很多故事想讲给你听。\n\n等你来。\n\n爱你的，\n外婆"
+            "亲爱的 Anne：\n\n不知道你收到这封信的时候，那里是什么天气。Solmere 最近一直是晴天，下午的海风很舒服。街角的餐车每天都停在老地方，老板还是那么爱聊天。有时候我只是想买个三明治，她却总能一边给我装袋，一边聊起最近镇上发生的趣事。\n\n我在这里认识了不少新朋友。他们大多比我年轻得多，有些甚至能当我的孙辈了。不过这倒不是什么坏事。他们总有各种新鲜的想法，也会拉着我去尝试一些以前没做过的事情。我发现，和不同年龄的人待在一起，还挺有意思的。最近的日子过得很充实，也很开心。\n\n前几天我去了车站，发现那棵柠檬树又结了不少果子。我摘了一些，准备做点柠檬酱。要是你来的时候还有剩，我一定给你留一罐。",
+            "说起来，你最近怎么样？我猜你可能又有不少事情要忙。Anne，别总是把自己逼得太紧。有些事情不必急着想明白，也不用因为身边的人都在往前走，就觉得自己也必须马上找到方向。\n\n生活又不是一场比赛，偶尔停下来也没什么不好。多睡一会儿，出去散散步，或者花一个下午去做一件没有什么目的但你真正喜欢的事情。我希望你能有这样的时间。\n\n如果有一天你想换个地方待一阵子，不妨来 Solmere 走走。这里的海边到了傍晚很好看，太阳落下去的时候，整片海都会变成金色。\n\n我还有很多故事想讲给你听。\n\n等你来。\n\n爱你的，\n外婆"
           ],
           "gives": {
             "notebook": "外婆的本子：周四留了一行约定，没有写名字。"
+          },
+          "gives_en": {
+            "notebook": "Grandma's notebook mentions a Thursday meeting but doesn't name the other person."
           }
         }
       ],
       "memory": "外婆把本子留给我。第一封信写的是我的名字。",
       "after": [],
-      "minute": 540
+      "minute": 540,
+      "title_en": "Grandma's letter to Anne",
+      "memory_en": "Grandma left me the notebook. The first letter had my name on it."
     },
     {
       "id": "mayor",
@@ -118,6 +116,10 @@
           "title": "正式公函",
           "pages": [
             "收件人：南星镇长。送达地点：社区中心。需收取正式回执。"
+          ],
+          "title_en": "Official letter",
+          "pages_en": [
+            "To Mayor Nanxing, Community Center. A signed receipt is required."
           ]
         },
         {
@@ -180,7 +182,8 @@
               "en": "Then he may not feel like signing. It's not that he can't. He just doesn't feel like it. The food truck has bones. A small one will do.",
               "speaker_en": "cici"
             }
-          ]
+          ],
+          "title_en": "cici"
         },
         {
           "kind": "inspect",
@@ -192,6 +195,14 @@
           ],
           "gives": {
             "mayor_identity": "南星是金毛；cici 办理社区事务，南星用爪印签收。"
+          },
+          "title_en": "The front desk",
+          "pages_en": [
+            "Mayor's photo: a golden retriever wearing a tag that reads “Nanxing.”",
+            "Delivery stub: Nanxing. Signature: right front paw print."
+          ],
+          "gives_en": {
+            "mayor_identity": "Nanxing is a golden retriever. cici runs community business. Nanxing signs with his paw."
           }
         },
         {
@@ -202,6 +213,10 @@
           "max_quantity": 9,
           "gives": {
             "bone": "在餐车买了给南星的骨头。"
+          },
+          "title_en": "Buy a bone",
+          "gives_en": {
+            "bone": "A bone for Nanxing from the food truck."
           }
         },
         {
@@ -248,6 +263,9 @@
           ],
           "gives": {
             "receipt": "第一日公函：已由南星本人爪印签收。"
+          },
+          "gives_en": {
+            "receipt": "Day one: Nanxing signed for the official letter with his paw."
           }
         }
       ],
@@ -255,7 +273,9 @@
       "after": [
         "grandmother"
       ],
-      "minute": 600
+      "minute": 600,
+      "title_en": "The mayor's receipt",
+      "memory_en": "Nanxing is the mayor. The signature on his receipt is a paw print."
     },
     {
       "id": "offer",
@@ -268,6 +288,10 @@
           "title": "一封 Offer",
           "pages": [
             "收件人：周晓六。地址：海阶居民楼。\n外封印着 Congratulations / Exclusive Offer。"
+          ],
+          "title_en": "A job offer",
+          "pages_en": [
+            "To Zhou Xiaoliu, Sea Steps Apartments. The envelope says “Congratulations” and “Exclusive Offer.”"
           ]
         },
         {
@@ -361,14 +385,17 @@
               "en": "This table's been wobbling forever. The ad's just right for the leg—at least it's good for something.",
               "speaker_en": "Xiaoliu"
             }
-          ]
+          ],
+          "title_en": "Xiaoliu"
         }
       ],
       "memory": "周晓六收到的是软件折扣信。她还在做作品集。",
       "after": [
         "mayor"
       ],
-      "minute": 720
+      "minute": 720,
+      "title_en": "Congratulations",
+      "memory_en": "Xiaoliu got a software discount. She's still working on her portfolio."
     },
     {
       "id": "portfolio",
@@ -382,7 +409,15 @@
           "speaker": "周晓六",
           "lines": [
             "这些要寄出去。简历别折到名字，附件放在文件夹旁边就行。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "周晓六",
+              "zh": "这些要寄出去。简历别折到名字，附件放在文件夹旁边就行。",
+              "en": "These are ready to go. Just don't fold the résumé through my name. The attachments can go beside the folder."
+            }
+          ],
+          "title_en": "Xiaoliu"
         },
         {
           "kind": "pack",
@@ -395,21 +430,25 @@
               "id": "cv",
               "label": "简历",
               "w": 2,
-              "h": 3
+              "h": 3,
+              "label_en": "Résumé"
             },
             {
               "id": "portfolio",
               "label": "作品集",
               "w": 3,
-              "h": 3
+              "h": 3,
+              "label_en": "Portfolio"
             },
             {
               "id": "attachments",
               "label": "附件",
               "w": 1,
-              "h": 2
+              "h": 2,
+              "label_en": "Attachments"
             }
-          ]
+          ],
+          "title_en": "Application envelope"
         },
         {
           "kind": "sequence",
@@ -420,6 +459,13 @@
             "放进外封",
             "封口",
             "贴邮票"
+          ],
+          "title_en": "Mail the application",
+          "actions_en": [
+            "Close the folder",
+            "Slip it into the envelope",
+            "Seal it",
+            "Add a stamp"
           ]
         }
       ],
@@ -427,7 +473,9 @@
       "after": [
         "offer"
       ],
-      "minute": 840
+      "minute": 840,
+      "title_en": "Xiaoliu's application",
+      "memory_en": "The application is packed. There's more than one way to fit everything in."
     },
     {
       "id": "xanni",
@@ -509,7 +557,8 @@
               "zh": "这张照片你拿着。她挑唱片时很有主意，跟别人吵起音乐来可不客气。",
               "en": "Keep this photo. She had very definite opinions when she chose a record, and she did not pull her punches in an argument about music."
             }
-          ]
+          ],
+          "title_en": "Xanni"
         },
         {
           "kind": "inspect",
@@ -520,6 +569,13 @@
           ],
           "gives": {
             "xanni_photo": "Xanni 给我的唱片店合照。"
+          },
+          "title_en": "The photo on the counter",
+          "pages_en": [
+            "Grandma stands by the record bins with an album in her hand. The person beside her is laughing so hard they're leaning sideways."
+          ],
+          "gives_en": {
+            "xanni_photo": "The record shop photo Xanni gave me."
           }
         }
       ],
@@ -527,7 +583,9 @@
       "after": [
         "portfolio"
       ],
-      "minute": 975
+      "minute": 975,
+      "title_en": "The record shop photo",
+      "memory_en": "The grandmother Xanni knew was a little different from the one I remember."
     },
     {
       "id": "music_found",
@@ -541,6 +599,10 @@
           "text": "声音从路边的长椅附近传来。",
           "gives": {
             "music_card": "路边捡到一张会响的贺卡，未写收件人。"
+          },
+          "title_en": "A musical card by the road",
+          "gives_en": {
+            "music_card": "A musical card found by the road, with no one named on it."
           }
         },
         {
@@ -550,6 +612,11 @@
           "pages": [
             "卡上没有收件人。合页内藏着发声片；合起后音乐停了。",
             "先放在待认领格，不替它猜一个主人。"
+          ],
+          "title_en": "The unclaimed card",
+          "pages_en": [
+            "No name on the card. There's a little sound chip in the fold. The music stops when the card shuts.",
+            "Leave it in the unclaimed tray until someone comes looking for it."
           ]
         },
         {
@@ -562,6 +629,17 @@
           ],
           "gives": {
             "attic_key": "阁楼可以使用；每天收工后可上楼整理遗物、睡觉。"
+          },
+          "turns": [
+            {
+              "speaker": "Mossner",
+              "zh": "这张旧照片也是你外婆留下的。楼上的东西可以慢慢看，床也已经收拾好了。",
+              "en": "Your grandmother left this old photo, too. Take your time looking through the things upstairs. I've made the bed."
+            }
+          ],
+          "title_en": "Mossner",
+          "gives_en": {
+            "attic_key": "The attic is open. After work I can sort through Grandma's things and sleep there."
           }
         }
       ],
@@ -569,7 +647,9 @@
       "after": [
         "xanni"
       ],
-      "minute": 1185
+      "minute": 1185,
+      "title_en": "A sound on the way home",
+      "memory_en": "The card is in the unclaimed tray. The room upstairs is ready."
     },
     {
       "id": "returned_mayor",
@@ -586,6 +666,11 @@
           ],
           "requires": [
             "receipt"
+          ],
+          "title_en": "Returned mail",
+          "pages_en": [
+            "The same letter is back. It still bears Nanxing's paw print, but the recipient's name has been blacked out.",
+            "Yesterday's receipt shows he signed for it himself. This can't be marked unclaimed."
           ]
         },
         {
@@ -615,7 +700,8 @@
               "en": "Nanxing, is it the event you dislike, or being told what your life ought to look like?",
               "speaker_en": "cici"
             }
-          ]
+          ],
+          "title_en": "cici"
         },
         {
           "kind": "choice",
@@ -624,14 +710,17 @@
           "options": [
             {
               "id": "decline",
-              "label": "谢绝配对安排，询问能否参加普通活动"
+              "label": "谢绝配对安排，询问能否参加普通活动",
+              "label_en": "Decline the pairing and ask about other activities"
             },
             {
               "id": "ask",
-              "label": "说明意愿，先询问活动是否接纳狗"
+              "label": "说明意愿，先询问活动是否接纳狗",
+              "label_en": "Ask whether dogs can take part"
             }
           ],
-          "flag": "mayor_reply"
+          "flag": "mayor_reply",
+          "title_en": "Reply for Nanxing"
         },
         {
           "kind": "sequence",
@@ -641,12 +730,20 @@
             "将回函装入",
             "封口",
             "贴邮票"
+          ],
+          "title_en": "Mail the reply",
+          "actions_en": [
+            "Put the reply in the envelope",
+            "Seal it",
+            "Add a stamp"
           ]
         }
       ],
       "memory": "退信也是表达意愿。我们问了活动是否欢迎狗。",
       "after": [],
-      "minute": 540
+      "minute": 540,
+      "title_en": "The mayor's returned letter",
+      "memory_en": "Sending a letter back can be an answer in itself. We asked whether dogs could come."
     },
     {
       "id": "cat_letter",
@@ -659,6 +756,10 @@
           "title": "没有名字的信",
           "pages": [
             "信封粘着浅色毛，封蜡有一枚猫爪印。没有清楚的收件人名字。"
+          ],
+          "title_en": "A letter with no name",
+          "pages_en": [
+            "Pale hairs cling to the envelope. There's a cat's paw print in the wax, but no clear name."
           ]
         },
         {
@@ -668,7 +769,27 @@
           "speaker": "邻居",
           "lines": [
             "这边的小孩常用猫爪印作记号。她家的猫最近总往隔壁跑。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "邻居",
+              "zh": "这边的小孩常用猫爪印作记号。她家的猫最近总往隔壁跑。",
+              "en": "The kid around here uses a cat's paw print as a signature. Her cat's been going next door a lot lately."
+            },
+            {
+              "speaker": "邻居",
+              "zh": "豆包？\n它又干什么了？",
+              "en": "Doubao? What's he done now?",
+              "source_id": "c08_0692"
+            },
+            {
+              "speaker": "邻居",
+              "zh": "它每天下午三点去，是因为年糕先把豆包的玩具藏在自己窝里。\n豆包只是去拿回来。",
+              "en": "He goes over there at three because Niangao hid his toy in her bed. He's just trying to get it back.",
+              "source_id": "c08_0696"
+            }
+          ],
+          "title_en": "Neighbor"
         },
         {
           "kind": "choice",
@@ -677,14 +798,17 @@
           "options": [
             {
               "id": "outside",
-              "label": "凭爪印和主人核对，不拆信"
+              "label": "凭爪印和主人核对，不拆信",
+              "label_en": "Check the paw print with the owner"
             },
             {
               "id": "open",
-              "label": "私下打开，再重新封好"
+              "label": "私下打开，再重新封好",
+              "label_en": "Open it in private and reseal it"
             }
           ],
-          "flag": "cat_open"
+          "flag": "cat_open",
+          "title_en": "Check who it's for"
         },
         {
           "kind": "read",
@@ -696,7 +820,11 @@
           "when": {
             "key": "cat_open",
             "value": "open"
-          }
+          },
+          "title_en": "The folded note",
+          "pages_en": [
+            "You don't come over anymore. Do you like the treats next door better?\n\n—For my cat"
+          ]
         },
         {
           "kind": "sequence",
@@ -710,7 +838,13 @@
           "when": {
             "key": "cat_open",
             "value": "open"
-          }
+          },
+          "title_en": "Reseal the envelope",
+          "actions_en": [
+            "Fold the note as it was",
+            "Put it back in the envelope",
+            "Reseal it"
+          ]
         },
         {
           "kind": "talk",
@@ -726,15 +860,43 @@
             "lines": [
               "封口怎么动过？这是我写给它的。下次请先问我。",
               "信我收下了。"
+            ],
+            "turns": [
+              {
+                "speaker": "小孩",
+                "zh": "封口怎么动过？这是我写给它的。下次请先问我。",
+                "en": "Why's the seal been opened? I wrote it for my cat. Ask me first next time."
+              },
+              {
+                "speaker": "小孩",
+                "zh": "信我收下了。",
+                "en": "I'll take it."
+              }
             ]
-          }
+          },
+          "turns": [
+            {
+              "speaker": "小孩",
+              "zh": "原来它把信弄到邮筒里去了。给我就好，我会自己拿给它。",
+              "en": "So that's where it went. Give it here. I'll take it to my cat myself."
+            },
+            {
+              "speaker": "小孩",
+              "zh": "写得很正式。\n我还用了火漆。年糕按的。",
+              "en": "It's very official. I even used sealing wax. Niangao stamped it.",
+              "source_id": "c08_0678"
+            }
+          ],
+          "title_en": "Child"
         }
       ],
       "memory": "猫爪印和邻居的话对应上了。信归还给写信的小孩。",
       "after": [
         "returned_mayor"
       ],
-      "minute": 630
+      "minute": 630,
+      "title_en": "The paw-print seal",
+      "memory_en": "The paw print and the neighbour's story matched. The letter went back to the child who wrote it."
     },
     {
       "id": "food_application",
@@ -747,6 +909,10 @@
           "title": "申请袋",
           "pages": [
             "袋里有一张食物清单和餐车菜单的碎片；尾页缺了收件地址。"
+          ],
+          "title_en": "The request bag",
+          "pages_en": [
+            "Inside are a list of food and a scrap of the food truck's menu. The address is missing from the last page."
           ]
         },
         {
@@ -756,7 +922,15 @@
           "speaker": "Siri",
           "lines": [
             "Siri 把菜单碎片推过来，转身跑向树下棋摊。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "Siri",
+              "zh": "Siri 把菜单碎片推过来，转身跑向树下棋摊。",
+              "en": "Siri nudges the menu scrap towards you, then trots off to the chess stall."
+            }
+          ],
+          "title_en": "Siri"
         },
         {
           "kind": "talk",
@@ -811,7 +985,11 @@
               "zh": "把清单交给咸鱼吧。",
               "en": "Take the list to Xianyu."
             }
-          ]
+          ],
+          "title_en": "Arthur",
+          "gives_en": {
+            "arthur_thursday": "Arthur is at the chess table on Thursdays. The notebook gives no name for the meeting."
+          }
         },
         {
           "kind": "talk",
@@ -820,14 +998,24 @@
           "speaker": "咸鱼",
           "lines": [
             "这张清单是它们的。海鸥那份也在里面。菜单背面是我写的，不是收件地址。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "咸鱼",
+              "zh": "这张清单是它们的。海鸥那份也在里面。菜单背面是我写的，不是收件地址。",
+              "en": "That's their list, all right. The gull's bit is on there too. I wrote on the back of the menu. That's no address."
+            }
+          ],
+          "title_en": "Xianyu"
         }
       ],
       "memory": "食物申请交给餐车。周四的约定还不能凭 Arthur 猜定。",
       "after": [
         "cat_letter"
       ],
-      "minute": 720
+      "minute": 720,
+      "title_en": "The animals' request for food",
+      "memory_en": "The food truck has the request. Arthur is at the chess stall on Thursdays, but that doesn't settle who Grandma meant to meet."
     },
     {
       "id": "theo",
@@ -841,7 +1029,15 @@
           "speaker": "Theo",
           "lines": [
             "我在等一张生日卡。是上周从北岸寄的，浅绿色信封。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "Theo",
+              "zh": "我在等一张生日卡。是上周从北岸寄的，浅绿色信封。",
+              "en": "I'm waiting for a birthday card. North Shore, last week. Pale green envelope."
+            }
+          ],
+          "title_en": "Theo"
         },
         {
           "kind": "inspect",
@@ -849,6 +1045,10 @@
           "title": "积压件索引",
           "pages": [
             "A：北岸，上周，浅绿色，Theo。\nB：北岸，本月初，灰色，退件。\nC：南港，上周，浅绿，Théo 商店。"
+          ],
+          "title_en": "Unclaimed mail index",
+          "pages_en": [
+            "A: North Shore, last week, pale green, Theo.\nB: North Shore, early this month, grey, returned.\nC: South Harbour, last week, pale green, Théo's shop."
           ]
         },
         {
@@ -858,18 +1058,22 @@
           "options": [
             {
               "id": "a",
-              "label": "A · 北岸 / 上周 / Theo"
+              "label": "A · 北岸 / 上周 / Theo",
+              "label_en": "A · North Shore / Last week / Theo"
             },
             {
               "id": "b",
-              "label": "B · 北岸 / 本月初"
+              "label": "B · 北岸 / 本月初",
+              "label_en": "B · North Shore / Early this month"
             },
             {
               "id": "c",
-              "label": "C · 南港 / Théo 商店"
+              "label": "C · 南港 / Théo 商店",
+              "label_en": "C · South Harbour / Théo's shop"
             }
           ],
-          "correct": "a"
+          "correct": "a",
+          "title_en": "Which item belongs to Theo?"
         },
         {
           "kind": "talk",
@@ -882,6 +1086,34 @@
           ],
           "gives": {
             "theo_photo": "Theo 的照片：外婆也有与人争论音乐的日子。"
+          },
+          "turns": [
+            {
+              "speaker": "Theo",
+              "zh": "就是这封。我自己拆吧。",
+              "en": "That's the one. Can I open it now, or does the post office have to witness major life events?"
+            },
+            {
+              "speaker": "Theo",
+              "zh": "她写了“祝你生日快乐”，然后画了一只猫。\n我姑妈一直觉得任何卡片加一只猫都会更好。",
+              "en": "She wrote “Happy Birthday” and drew a cat. My aunt thinks a cat makes any card better.",
+              "source_id": "c10_0141"
+            },
+            {
+              "speaker": "Theo",
+              "zh": "她吵完会请我喝一杯。然后继续说我错。\n她这个人，不太让人赢。",
+              "en": "After we'd argued, she'd buy me a drink. Then she'd tell me I was still wrong. She didn't let you win much.",
+              "source_id": "c10_0153"
+            },
+            {
+              "speaker": "Theo",
+              "zh": "你外婆坚持那首歌该慢一点，我总嫌慢。可我们还会一起听。照片背面有当时的日期。",
+              "en": "Your grandmother always wanted that song a little slower. I thought it dragged. We still listened to it together. The date's on the back of the photo."
+            }
+          ],
+          "title_en": "Theo",
+          "gives_en": {
+            "theo_photo": "Theo's photo. Grandma and Theo used to argue about music."
           }
         }
       ],
@@ -889,7 +1121,9 @@
       "after": [
         "food_application"
       ],
-      "minute": 825
+      "minute": 825,
+      "title_en": "Theo's birthday card",
+      "memory_en": "Theo got his card. He and Grandma didn't always like the same things."
     },
     {
       "id": "recipe",
@@ -903,7 +1137,15 @@
           "speaker": "咸鱼",
           "lines": [
             "BEETMAN 寄来的配方只写了一半：甜根茎、酸味果汁、少量香草。先去菜摊核对。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "咸鱼",
+              "zh": "BEETMAN 寄来的配方只写了一半：甜根茎、酸味果汁、少量香草。先去菜摊核对。",
+              "en": "BEETMAN sent me half a recipe. A sweet root, some sour juice, a little herb. See what they've got at the market, will you?"
+            }
+          ],
+          "title_en": "Xianyu"
         },
         {
           "kind": "inspect",
@@ -914,6 +1156,13 @@
           ],
           "gives": {
             "ingredients": "配方对应甜菜、柠檬和罗勒。"
+          },
+          "title_en": "What's at the market today",
+          "pages_en": [
+            "Beetroot: a sweet root vegetable.\nLemon: sour juice.\nBasil: a herb.\nSalt: seasoning.\nBread: a staple."
+          ],
+          "gives_en": {
+            "ingredients": "The recipe calls for beetroot, lemon and basil."
           }
         },
         {
@@ -940,6 +1189,20 @@
           ],
           "requires": [
             "ingredients"
+          ],
+          "title_en": "Make a small batch",
+          "actions_en": [
+            "Chop",
+            "Add to the pan",
+            "Stir",
+            "Serve"
+          ],
+          "ingredients_en": [
+            "Beetroot",
+            "Lemon",
+            "Basil",
+            "Salt",
+            "Bread"
           ]
         },
         {
@@ -949,14 +1212,48 @@
           "speaker": "咸鱼",
           "lines": [
             "味道对上了。余下的我来，今天菜单上可以添这一项。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "咸鱼",
+              "zh": "味道对上了。余下的我来，今天菜单上可以添这一项。",
+              "en": "That's the taste. I'll take it from here. We can put this on the menu today."
+            },
+            {
+              "speaker": "BEETMAN",
+              "zh": "怎么样，我说这食材绝了吧？",
+              "en": "Well? I told you those ingredients were something special.",
+              "source_id": "c11_0308"
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "绝是绝，就是有点绝人。你这萝卜能不能别在锅里哭？我炒个菜跟哄小孩似的。",
+              "en": "Special, all right. Could you get that radish to stop crying in the pan? I was cooking dinner, not babysitting.",
+              "source_id": "c11_0309"
+            },
+            {
+              "speaker": "BEETMAN",
+              "zh": "它哭是因为我给它讲了个冷笑话。",
+              "en": "It cried because I told it a bad joke.",
+              "source_id": "c11_0310"
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "哦，那它比我坚强。",
+              "en": "Then it's holding up better than I am.",
+              "source_id": "c11_0311"
+            }
+          ],
+          "title_en": "Xianyu"
         }
       ],
       "memory": "菜摊的食材和 BEETMAN 的配方对上了。试做成功。",
       "after": [
         "theo"
       ],
-      "minute": 930
+      "minute": 930,
+      "title_en": "A new dish at the food truck",
+      "memory_en": "The market ingredients matched BEETMAN's recipe. The first batch worked."
     },
     {
       "id": "tarot_damage",
@@ -970,6 +1267,11 @@
           "pages": [
             "外箱一角压凹，封条仍完整。",
             "牌盒边缘压弯；内袋未破，牌面未发现折损。"
+          ],
+          "title_en": "Check the parcel together",
+          "pages_en": [
+            "One corner of the outer box is dented. The seal is still intact.",
+            "The card box is bent along one edge. The inner sleeve hasn't torn, and the cards aren't creased."
           ]
         },
         {
@@ -979,18 +1281,22 @@
           "options": [
             {
               "id": "all",
-              "label": "全部报废"
+              "label": "全部报废",
+              "label_en": "Contents unusable"
             },
             {
               "id": "box",
-              "label": "外箱与牌盒受损，牌面完好"
+              "label": "外箱与牌盒受损，牌面完好",
+              "label_en": "Outer box and card box damaged, cards intact"
             },
             {
               "id": "none",
-              "label": "未见任何损坏"
+              "label": "未见任何损坏",
+              "label_en": "No damage found"
             }
           ],
-          "correct": "box"
+          "correct": "box",
+          "title_en": "Record the damage"
         },
         {
           "kind": "talk",
@@ -999,14 +1305,24 @@
           "speaker": "夏透明",
           "lines": [
             "这样记就好。盒子和里面的东西不是一回事，谢谢你一起检查。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "夏透明",
+              "zh": "这样记就好。盒子和里面的东西不是一回事，谢谢你一起检查。",
+              "en": "That'll do. The box is one thing, what's inside is another. Thanks for checking with me."
+            }
+          ],
+          "title_en": "Xia Touming"
         }
       ],
       "memory": "破损登记写的是实际看到的损坏。",
       "after": [
         "recipe"
       ],
-      "minute": 1020
+      "minute": 1020,
+      "title_en": "The damaged parcel",
+      "memory_en": "The report records the damage we actually saw."
     },
     {
       "id": "war_letter",
@@ -1019,6 +1335,10 @@
           "title": "年代久远的信",
           "pages": [
             "寄件人：艾琳。收件人姓名旁附着旧职务，地址已经停用。外封附注：邮员可开封核实转交身份。"
+          ],
+          "title_en": "The old letter",
+          "pages_en": [
+            "From Eileen. An old job title sits beside the recipient's name, and the address is no longer in use. The envelope authorizes postal staff to open it to confirm who it's for."
           ]
         },
         {
@@ -1031,6 +1351,14 @@
           ],
           "gives": {
             "war_identity": "艾琳信中的救援者：当年十九岁；旧称呼与 Arthur 相符。"
+          },
+          "title_en": "Eileen's letter",
+          "pages_en": [
+            "On the day we left, you were nineteen and I was seven. You got me somewhere safe. I've never forgotten that.",
+            "I'm old now, too. I've wanted for years to thank you properly. If this letter finds you, please accept my very belated thanks.\n\nEileen"
+          ],
+          "gives_en": {
+            "war_identity": "The person who rescued Eileen was nineteen. The old title matches Arthur."
           }
         },
         {
@@ -1214,12 +1542,15 @@
               "en": "…All right.",
               "source_id": "c13_0209"
             }
-          ]
+          ],
+          "title_en": "Arthur"
         }
       ],
       "memory": "信送到了 Arthur 手里。外婆周四约见的人另有其人。",
       "after": [],
-      "minute": 540
+      "minute": 540,
+      "title_en": "A letter for Arthur at an old address",
+      "memory_en": "The letter reached Arthur. Grandma's Thursday meeting was with someone else."
     },
     {
       "id": "cici_forward",
@@ -1232,6 +1563,10 @@
           "title": "转递标签",
           "pages": [
             "最早：地址不详。\n后来：补填旧住所。\n再后来：收件人搬离。\n最新：cici 提供了有效新地址。"
+          ],
+          "title_en": "Forwarding labels",
+          "pages_en": [
+            "First: address unknown.\nLater: old address added.\nAfter that: recipient moved.\nLatest: cici supplied a current address."
           ]
         },
         {
@@ -1243,6 +1578,13 @@
             "补填旧住所",
             "收件人搬离",
             "粘贴最新地址"
+          ],
+          "title_en": "Put the forwarding labels in order",
+          "actions_en": [
+            "Address unknown",
+            "Add the old address",
+            "Recipient moved",
+            "Attach the current address"
           ]
         },
         {
@@ -1271,14 +1613,17 @@
               "en": "Thanks. Addresses change, and circumstances change, but the record should stay clear.",
               "speaker_en": "cici"
             }
-          ]
+          ],
+          "title_en": "cici"
         }
       ],
       "memory": "转递件按时间理顺，最新地址露在外侧。",
       "after": [
         "war_letter"
       ],
-      "minute": 660
+      "minute": 660,
+      "title_en": "A letter returned more than once",
+      "memory_en": "The forwarding labels are in order, with the current address on top."
     },
     {
       "id": "future_self",
@@ -1293,6 +1638,12 @@
             "年轻时：我想有自己的工作，也想有钱到远一点的地方去。",
             "中年时：每天都有必须先做的事。家人很重要，可我也想有一点自己的时间。",
             "晚年时：想再学鼓，和朋友见面，看看海，也许还能去旅行。"
+          ],
+          "title_en": "The nested letters",
+          "pages_en": [
+            "When I was young: I want a job of my own and enough money to go somewhere farther away.",
+            "In middle age: There's always something I have to do first. My family matters to me. I still want a little time of my own.",
+            "Now that I'm older: I'd like to take up the drums again, see my friends, go down to the sea. I might even take a trip."
           ]
         },
         {
@@ -1303,6 +1654,12 @@
             "叠回年轻时的纸",
             "包入中年信纸",
             "放回晚年信封"
+          ],
+          "title_en": "Put the letters back in order",
+          "actions_en": [
+            "Fold the first letter",
+            "Wrap it in the middle letter",
+            "Return them to the last envelope"
           ]
         }
       ],
@@ -1310,7 +1667,9 @@
       "after": [
         "cici_forward"
       ],
-      "minute": 780
+      "minute": 780,
+      "title_en": "Grandma's letters to herself",
+      "memory_en": "Grandma wanted different things at different ages. They were all in the letters she wrote herself."
     },
     {
       "id": "blank",
@@ -1323,6 +1682,10 @@
           "title": "信封里的线索",
           "pages": [
             "随信夹着一角旧车票。外封写：给总在餐车前戴耳机、买完吃的还会站一会儿的人。"
+          ],
+          "title_en": "The envelope's clues",
+          "pages_en": [
+            "There's a corner of an old ticket inside. The envelope reads: “For the person who wears headphones at the food truck and stays a little while after buying something.”"
           ]
         },
         {
@@ -1332,14 +1695,17 @@
           "options": [
             {
               "id": "chen",
-              "label": "尘缘 · 戴耳机的常客"
+              "label": "尘缘 · 戴耳机的常客",
+              "label_en": "Chenyuan · the regular with headphones"
             },
             {
               "id": "chef",
-              "label": "咸鱼 · 餐车主人"
+              "label": "咸鱼 · 餐车主人",
+              "label_en": "Xianyu · the food truck owner"
             }
           ],
-          "correct": "chen"
+          "correct": "chen",
+          "title_en": "Confirm the recipient"
         },
         {
           "kind": "talk",
@@ -1349,14 +1715,35 @@
           "lines": [
             "是我们说好的。就算没什么可写，也可以寄一封来。",
             "空着也没关系。我知道他还记得。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "尘缘",
+              "zh": "是我们说好的。就算没什么可写，也可以寄一封来。",
+              "en": "That's our agreement. Even when we have nothing to say, we can send a letter."
+            },
+            {
+              "speaker": "尘缘",
+              "zh": "空着也没关系。我知道他还记得。",
+              "en": "It can be blank. I know she still thinks of me."
+            },
+            {
+              "speaker": "尘缘",
+              "zh": "不是，这是最省事的一句“我还记得你”",
+              "en": "It's the quickest way to say “I still remember you.”",
+              "source_id": "c17_0522"
+            }
+          ],
+          "title_en": "Chenyuan"
         }
       ],
       "memory": "空白不是漏写。那是尘缘和朋友之间的约定。",
       "after": [
         "future_self"
       ],
-      "minute": 900
+      "minute": 900,
+      "title_en": "A blank letter",
+      "memory_en": "The empty page was part of an agreement between Chenyuan and a friend."
     },
     {
       "id": "maya_fracture",
@@ -1405,14 +1792,17 @@
               "zh": "嗯。她后来给我写过信。我今天先把节目单收起来吧。",
               "en": "Yes. She wrote to me later. I think I’ll put the programme away for today."
             }
-          ]
+          ],
+          "title_en": "Maya"
         }
       ],
       "memory": "旧节目单上有 Maya 的名字。她留下了刊出前的那一页。",
       "after": [
         "blank"
       ],
-      "minute": 1050
+      "minute": 1050,
+      "title_en": "Maya's old programme",
+      "memory_en": "Maya still has the paragraph the published interview left out."
     },
     {
       "id": "anonymous",
@@ -1425,6 +1815,10 @@
           "title": "按习惯写的地址",
           "pages": [
             "第一封：给常带望远镜到观景台的人。\n第二封：给常在唱片柜边争论快慢的人。\n第三封：给一早为菜摊开门的人。"
+          ],
+          "title_en": "Addresses written as habits",
+          "pages_en": [
+            "First: for the person who brings binoculars up to the lookout.\nSecond: for the person who argues about tempo by the record bins.\nThird: for the first person to open up the produce stall in the morning."
           ]
         },
         {
@@ -1434,7 +1828,27 @@
           "speaker": "宇星晴",
           "lines": [
             "望远镜说的是我。这封我拿着，剩下的请继续核对。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "宇星晴",
+              "zh": "哟，稀客呀～今天怎么想着来这看云？",
+              "en": "Well, look who it is. Come to watch the clouds?",
+              "source_id": "c16_0456"
+            },
+            {
+              "speaker": "宇星晴",
+              "zh": "望远镜说的是我。这封我拿着，剩下的请继续核对。",
+              "en": "The binoculars? That's me, all right. I'll take this one. Better check the others, too."
+            },
+            {
+              "speaker": "宇星晴",
+              "zh": "说得也是哈。",
+              "en": "Fair enough.",
+              "source_id": "c16_0462"
+            }
+          ],
+          "title_en": "Yu Xingqing"
         },
         {
           "kind": "talk",
@@ -1443,7 +1857,15 @@
           "speaker": "Theo",
           "lines": [
             "听音乐争快慢？大概真是我。让我看看信封。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "Theo",
+              "zh": "听音乐争快慢？大概真是我。让我看看信封。",
+              "en": "Arguing about tempo by the record bins? That's probably me. Let me see the envelope."
+            }
+          ],
+          "title_en": "Theo"
         },
         {
           "kind": "talk",
@@ -1452,7 +1874,15 @@
           "speaker": "冥冥",
           "lines": [
             "每天最早到菜摊的是我。谢谢你跑一趟。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "冥冥",
+              "zh": "每天最早到菜摊的是我。谢谢你跑一趟。",
+              "en": "I'm the first one at the market every morning. Thanks for coming all this way."
+            }
+          ],
+          "title_en": "Mingming"
         }
       ],
       "memory": "三封按日常习惯寻人的信都送到了。",
@@ -1460,7 +1890,9 @@
         "maya_fracture"
       ],
       "optional": true,
-      "minute": 900
+      "minute": 900,
+      "title_en": "Three unsigned letters",
+      "memory_en": "All three letters found the people they described."
     },
     {
       "id": "maya_truth",
@@ -1487,7 +1919,8 @@
               "zh": "两张都在。她后来写信说，是她删的。你可以看原稿，那封信我自己收着。",
               "en": "Both copies are there. She wrote later and said she’d cut it. You can read the draft. I’ll keep the letter to myself."
             }
-          ]
+          ],
+          "title_en": "Maya"
         },
         {
           "kind": "inspect",
@@ -1528,7 +1961,9 @@
       ],
       "memory": "Maya 把原稿给我看了。合上之前，她用手把折角压了压。",
       "after": [],
-      "minute": 540
+      "minute": 540,
+      "title_en": "What didn't make it into print",
+      "memory_en": "Maya let me see the original interview. The later letter stays with her."
     },
     {
       "id": "old_quarrel",
@@ -1541,6 +1976,10 @@
           "title": "一封旧退件",
           "pages": [
             "寄件人：闹闹。收件人：Xanni。内容关乎二十年前的一次演出。"
+          ],
+          "title_en": "An old returned letter",
+          "pages_en": [
+            "From Naonao, to Xanni. It's about a show twenty years ago."
           ]
         },
         {
@@ -1550,7 +1989,21 @@
           "speaker": "闹闹",
           "lines": [
             "那次我们为缺席和报酬吵过。后来已经和好了。信竟然还在。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "闹闹",
+              "zh": "那次我们为缺席和报酬吵过。后来已经和好了。信竟然还在。",
+              "en": "We fought over who didn't show and what we got paid. Made up years ago. I can't believe the letter's still here."
+            },
+            {
+              "speaker": "闹闹",
+              "zh": "是的，那是几年前我和Xanni产生矛盾的时候，写给她的一封信。过去这么久我已经记不清我具体写了什么，我只记得那时我实在太生气了，在那封信里也有些口不择言。",
+              "en": "Yes, I wrote it to Xanni when we fell out. I can't remember exactly what I wrote. I just remember how angry I was. I'm sure I said things I shouldn't have.",
+              "source_id": "c20_0777"
+            }
+          ],
+          "title_en": "Naonao"
         },
         {
           "kind": "choice",
@@ -1559,22 +2012,27 @@
           "options": [
             {
               "id": "intact",
-              "label": "完整交给 Xanni"
+              "label": "完整交给 Xanni",
+              "label_en": "Deliver it intact to Xanni"
             },
             {
               "id": "contact",
-              "label": "先征询闹闹"
+              "label": "先征询闹闹",
+              "label_en": "Ask Naonao first"
             },
             {
               "id": "hold",
-              "label": "先留在待处理格"
+              "label": "先留在待处理格",
+              "label_en": "Leave it in the holding tray"
             },
             {
               "id": "edit",
-              "label": "私自打开并划改"
+              "label": "私自打开并划改",
+              "label_en": "Open it and cross out lines"
             }
           ],
-          "flag": "quarrel_route"
+          "flag": "quarrel_route",
+          "title_en": "What to do with the letter"
         },
         {
           "kind": "talk",
@@ -1587,7 +2045,15 @@
           "when": {
             "key": "quarrel_route",
             "value": "contact"
-          }
+          },
+          "turns": [
+            {
+              "speaker": "闹闹",
+              "zh": "给她吧。她现在看见，大概会想起当年的我们。",
+              "en": "Give it to her. It'll probably remind her what we were like then."
+            }
+          ],
+          "title_en": "Naonao"
         },
         {
           "kind": "choice",
@@ -1596,13 +2062,15 @@
           "options": [
             {
               "id": "resume",
-              "label": "现在继续转交"
+              "label": "现在继续转交",
+              "label_en": "Deliver it now"
             }
           ],
           "when": {
             "key": "quarrel_route",
             "value": "hold"
-          }
+          },
+          "title_en": "The holding tray"
         },
         {
           "kind": "strike",
@@ -1617,7 +2085,13 @@
           "when": {
             "key": "quarrel_route",
             "value": "edit"
-          }
+          },
+          "title_en": "Keep a record of the crossings-out",
+          "sentences_en": [
+            "Why didn't you show up that day?",
+            "You never said a word about the money.",
+            "I don't want to see you again."
+          ]
         },
         {
           "kind": "sequence",
@@ -1631,7 +2105,13 @@
           "when": {
             "key": "quarrel_route",
             "value": "edit"
-          }
+          },
+          "title_en": "Reseal the letter",
+          "actions_en": [
+            "Fold the letter",
+            "Put it back in the original envelope",
+            "Seal the flap"
+          ]
         },
         {
           "kind": "talk",
@@ -1647,15 +2127,37 @@
             "lines": [
               "这些线是谁划的？这是我们之间的信。",
               "我会收下，但请不要替我们删掉那时候的话。"
+            ],
+            "turns": [
+              {
+                "speaker": "Xanni",
+                "zh": "这些线是谁划的？这是我们之间的信。",
+                "en": "Who crossed these out? This was between the two of us."
+              },
+              {
+                "speaker": "Xanni",
+                "zh": "我会收下，但请不要替我们删掉那时候的话。",
+                "en": "I'll keep it. Please leave what we said back then alone."
+              }
             ]
-          }
+          },
+          "turns": [
+            {
+              "speaker": "Xanni",
+              "zh": "我们后来都说开了。旧信也可以留着，不必假装那场争吵没有发生。",
+              "en": "We talked it through years ago. We can keep the letter. There's no need to pretend we never had the fight."
+            }
+          ],
+          "title_en": "Xanni"
         }
       ],
       "memory": "旧争吵的信送到了。是否改动，留在信上，也留在收信人的反应里。",
       "after": [
         "maya_truth"
       ],
-      "minute": 660
+      "minute": 660,
+      "title_en": "An argument twenty years late",
+      "memory_en": "The letter reached Xanni. What happened along the way shows in the letter and in how she took it."
     },
     {
       "id": "maya_private",
@@ -1706,7 +2208,8 @@
                 "en": "Of course. I’ll take it back to the post office."
               }
             ]
-          }
+          },
+          "title_en": "Maya"
         },
         {
           "kind": "sequence",
@@ -1733,7 +2236,9 @@
       "after": [
         "old_quarrel"
       ],
-      "minute": 750
+      "minute": 750,
+      "title_en": "Maya's private letter",
+      "memory_en": "Maya's letter is on its way. She'd already written the address."
     },
     {
       "id": "visible",
@@ -1747,6 +2252,11 @@
           "pages": [
             "Visible：我想参加社区的音乐交流。我还年轻，正在写说唱。",
             "我不知道该写哪个部门。若投错，请邮局核实后转交负责音乐交流的人。"
+          ],
+          "title_en": "A request with forwarding instructions",
+          "pages_en": [
+            "From Visible: I'd like to join the community music exchange. I'm still young, and I write rap.",
+            "I don't know which department to address this to. If I've sent it to the wrong place, please check and pass it to whoever runs the exchange."
           ]
         },
         {
@@ -1756,18 +2266,22 @@
           "options": [
             {
               "id": "music",
-              "label": "社区音乐交流"
+              "label": "社区音乐交流",
+              "label_en": "Community music exchange"
             },
             {
               "id": "tax",
-              "label": "税务"
+              "label": "税务",
+              "label_en": "Tax office"
             },
             {
               "id": "repair",
-              "label": "道路维修"
+              "label": "道路维修",
+              "label_en": "Road maintenance"
             }
           ],
-          "correct": "music"
+          "correct": "music",
+          "title_en": "Which programme should receive it?"
         },
         {
           "kind": "talk",
@@ -1776,14 +2290,24 @@
           "speaker": "cici",
           "lines": [
             "音乐交流这边收。联系方式写得清楚，我们会回信给 Visible。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "cici",
+              "zh": "音乐交流这边收。联系方式写得清楚，我们会回信给 Visible。",
+              "en": "The music exchange can take this. They've left us a way to get in touch. We'll write back to Visible."
+            }
+          ],
+          "title_en": "cici"
         }
       ],
       "memory": "Visible 的申请交到了社区音乐交流项目。",
       "after": [
         "maya_private"
       ],
-      "minute": 840
+      "minute": 840,
+      "title_en": "Visible's request",
+      "memory_en": "Visible's request reached the community music exchange."
     },
     {
       "id": "solmere",
@@ -1796,6 +2320,10 @@
           "title": "写给小镇的信",
           "pages": [
             "收件人：Solmere。信中向一起帮忙的居民道谢；附注允许公开传阅。"
+          ],
+          "title_en": "A letter to the whole town",
+          "pages_en": [
+            "To Solmere. The writer thanks the neighbours who pitched in and says the letter can be shared publicly."
           ]
         },
         {
@@ -1805,7 +2333,27 @@
           "speaker": "cici",
           "lines": [
             "写给整个镇子的啊。让我读一下，再带给其他人。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "cici",
+              "zh": "写给整个镇子的啊。让我读一下，再带给其他人。",
+              "en": "For the whole town? Let me have a look, then I'll take it round."
+            },
+            {
+              "speaker": "闹闹",
+              "zh": "那可是我最喜欢的唱片之一！看来那张唱片找到了更喜欢它的人！",
+              "en": "That was one of my favourite records! Sounds like it found someone who loves it even more.",
+              "source_id": "c23_0817"
+            },
+            {
+              "speaker": "冥冥",
+              "zh": "我记得我是送了一本关于失眠的书，小孩子应该也会有睡眠的烦恼吧",
+              "en": "I gave them a book about insomnia. Children have trouble sleeping too, surely? Don't they?",
+              "source_id": "c23_0818"
+            }
+          ],
+          "title_en": "cici"
         },
         {
           "kind": "talk",
@@ -1814,7 +2362,15 @@
           "speaker": "Xanni",
           "lines": [
             "我记得那次大家一起帮忙。谢谢你带来。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "Xanni",
+              "zh": "我记得那次大家一起帮忙。谢谢你带来。",
+              "en": "I remember everyone pitching in that day. Thanks for bringing it."
+            }
+          ],
+          "title_en": "Xanni"
         },
         {
           "kind": "talk",
@@ -1823,7 +2379,15 @@
           "speaker": "Maya",
           "lines": [
             "放在大家能读到的地方吧。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "Maya",
+              "zh": "放在大家能读到的地方吧。",
+              "en": "Leave it somewhere everyone can read it."
+            }
+          ],
+          "title_en": "Maya"
         },
         {
           "kind": "talk",
@@ -1832,7 +2396,15 @@
           "speaker": "咸鱼",
           "lines": [
             "我读完了。Arthur 还在树下，带给他看看。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "咸鱼",
+              "zh": "我读完了。Arthur 还在树下，带给他看看。",
+              "en": "I've read it. Arthur's still under the tree. Take it over to him."
+            }
+          ],
+          "title_en": "Xianyu"
         },
         {
           "kind": "talk",
@@ -1854,7 +2426,8 @@
               "en": "Oh, a board and stones. Maybe one of the kids at school will get good at five-in-a-row. Send them my way if they do.",
               "source_id": "c23_0820"
             }
-          ]
+          ],
+          "title_en": "Arthur"
         },
         {
           "kind": "sequence",
@@ -1863,6 +2436,11 @@
           "actions": [
             "摊平信纸",
             "固定在公开栏"
+          ],
+          "title_en": "The public noticeboard",
+          "actions_en": [
+            "Smooth out the letter",
+            "Pin it to the noticeboard"
           ]
         }
       ],
@@ -1870,7 +2448,9 @@
       "after": [
         "visible"
       ],
-      "minute": 930
+      "minute": 930,
+      "title_en": "To Solmere",
+      "memory_en": "The letter went round the town and ended up on the post office noticeboard."
     },
     {
       "id": "rae",
@@ -1948,14 +2528,21 @@
               "zh": "这张照片你拿去吧。我那儿还有一段那晚录的，明天给你带一份。",
               "en": "Take this photo with you. I’ve still got a recording from that night. I’ll bring you a copy tomorrow."
             }
-          ]
+          ],
+          "title_en": "Rae",
+          "gives_en": {
+            "rae_photo": "Rae and Grandma in a photograph. Rae read the letter in private.",
+            "recording_promised": "Rae will have the recording ready on the fifth day."
+          }
         }
       ],
       "memory": "Rae 收下了写给她的信，也留了一张合照给我。",
       "after": [
         "solmere"
       ],
-      "minute": 1050
+      "minute": 1050,
+      "title_en": "Grandma's letter to Rae",
+      "memory_en": "Rae opened Grandma's letter herself. She gave me the photo and said she'd bring the recording tomorrow."
     },
     {
       "id": "radio",
@@ -1976,7 +2563,8 @@
               "zh": "修好了，店里已经寄回来了。你帮我看看西区 B 架，17 号。",
               "en": "The shop fixed it and sent it back. Could you look on shelf B in the west section? Number seventeen."
             }
-          ]
+          ],
+          "title_en": "Arthur"
         },
         {
           "kind": "inspect",
@@ -1984,6 +2572,10 @@
           "title": "包裹架索引",
           "pages": [
             "西区 B 架 17：Arthur，修复收音机。\n西区 A 架 17：工具。\n东区 B 架 17：衣物。"
+          ],
+          "title_en": "Parcel shelf index",
+          "pages_en": [
+            "West B17: Arthur, repaired radio.\nWest A17: tools.\nEast B17: clothes."
           ]
         },
         {
@@ -1993,18 +2585,22 @@
           "options": [
             {
               "id": "wb17",
-              "label": "西区 B 架 17"
+              "label": "西区 B 架 17",
+              "label_en": "West B17"
             },
             {
               "id": "wa17",
-              "label": "西区 A 架 17"
+              "label": "西区 A 架 17",
+              "label_en": "West A17"
             },
             {
               "id": "eb17",
-              "label": "东区 B 架 17"
+              "label": "东区 B 架 17",
+              "label_en": "East B17"
             }
           ],
-          "correct": "wb17"
+          "correct": "wb17",
+          "title_en": "Which shelf is it on?"
         },
         {
           "kind": "talk",
@@ -2106,14 +2702,20 @@
               "en": "She only said it once. I remembered.",
               "source_id": "c25_0239"
             }
-          ]
+          ],
+          "title_en": "Arthur",
+          "gives_en": {
+            "radio_repaired": "Arthur's radio is back at the chess stall."
+          }
         }
       ],
       "memory": "收音机回到棋摊。架位和号码一起才能找到包裹。",
       "after": [
         "rae"
       ],
-      "minute": 1185
+      "minute": 1185,
+      "title_en": "Arthur's radio",
+      "memory_en": "The radio is back at the chess stall. The shelf and the number mattered."
     },
     {
       "id": "dog_gift",
@@ -2127,7 +2729,15 @@
           "speaker": "cici",
           "lines": [
             "回信到了，活动欢迎南星参加。给他的礼盒也请你帮忙。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "cici",
+              "zh": "回信到了，活动欢迎南星参加。给他的礼盒也请你帮忙。",
+              "en": "They wrote back! Nanxing can come. Will you give me a hand with his gift box?"
+            }
+          ],
+          "title_en": "cici"
         },
         {
           "kind": "choice",
@@ -2136,14 +2746,17 @@
           "options": [
             {
               "id": "garden",
-              "label": "院子里的合照"
+              "label": "院子里的合照",
+              "label_en": "The photo in the garden"
             },
             {
               "id": "desk",
-              "label": "办公桌旁的合照"
+              "label": "办公桌旁的合照",
+              "label_en": "The photo by the desk"
             }
           ],
-          "flag": "dog_photo"
+          "flag": "dog_photo",
+          "title_en": "Pick a group photo"
         },
         {
           "kind": "pack",
@@ -2156,21 +2769,25 @@
               "id": "bone",
               "label": "骨头",
               "w": 3,
-              "h": 1
+              "h": 1,
+              "label_en": "Bone"
             },
             {
               "id": "toy",
               "label": "玩具",
               "w": 2,
-              "h": 2
+              "h": 2,
+              "label_en": "Toy"
             },
             {
               "id": "frame",
               "label": "相框",
               "w": 3,
-              "h": 2
+              "h": 2,
+              "label_en": "Frame"
             }
-          ]
+          ],
+          "title_en": "Nanxing's gift box"
         },
         {
           "kind": "sequence",
@@ -2180,6 +2797,12 @@
             "合盖",
             "绕好纸带",
             "贴收件签"
+          ],
+          "title_en": "Wrap the gift",
+          "actions_en": [
+            "Close the lid",
+            "Wrap the paper band",
+            "Add the name tag"
           ]
         },
         {
@@ -2189,12 +2812,22 @@
           "speaker": "cici",
           "lines": [
             "刚好装下。南星，合照可不能当玩具咬。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "cici",
+              "zh": "刚好装下。南星，合照可不能当玩具咬。",
+              "en": "Just fits! Nanxing, the photo's for looking at. No chewing."
+            }
+          ],
+          "title_en": "cici"
         }
       ],
       "memory": "南星会参加活动。骨头、玩具和相框装进了礼盒。",
       "after": [],
-      "minute": 540
+      "minute": 540,
+      "title_en": "Nanxing's gift",
+      "memory_en": "Nanxing can go to the event. His gift box fit the bone, the toy and the frame."
     },
     {
       "id": "music_home",
@@ -2212,7 +2845,20 @@
           ],
           "requires": [
             "music_card"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "宇星晴",
+              "zh": "你说的那段旋律，我做过一张会响的卡。是准备送给夏透明的。",
+              "en": "That tune you mentioned? I made a card that plays it. It was for Xia Touming."
+            },
+            {
+              "speaker": "宇星晴",
+              "zh": "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
+              "en": "I had my binoculars with me that day. I must've lost the card while I was packing up. She's at the tarot shop."
+            }
+          ],
+          "title_en": "Yu Xingqing"
         },
         {
           "kind": "inspect",
@@ -2220,6 +2866,10 @@
           "title": "待认领的卡",
           "pages": [
             "熟悉的旋律与宇星晴哼出的调子相同。折角和制作方式也对得上。"
+          ],
+          "title_en": "The unclaimed card",
+          "pages_en": [
+            "The tune is the same one Yu Xingqing hummed. The folded corner and the way the card was made match, too."
           ]
         },
         {
@@ -2233,6 +2883,28 @@
           ],
           "gives": {
             "music_delivered": "宇星晴做的音乐贺卡，已交给夏透明。"
+          },
+          "turns": [
+            {
+              "speaker": "夏透明",
+              "zh": "原来是给我的。我打开听听。",
+              "en": "So it was for me. Let's hear it."
+            },
+            {
+              "speaker": "夏透明",
+              "zh": "居然还是这个调子。行吧，我收下了。",
+              "en": "Same tune after all this time. All right, I'll keep it.",
+              "source_id": "c27_0374"
+            },
+            {
+              "speaker": "夏透明",
+              "zh": "谢谢你一直替它找主人。",
+              "en": "Thanks for seeing it all the way here."
+            }
+          ],
+          "title_en": "Xia Touming",
+          "gives_en": {
+            "music_delivered": "Yu Xingqing's musical card has reached Xia Touming."
           }
         }
       ],
@@ -2240,7 +2912,9 @@
       "after": [
         "dog_gift"
       ],
-      "minute": 660
+      "minute": 660,
+      "title_en": "The musical card finds its owner",
+      "memory_en": "The card I found on the first evening reached Xia Touming."
     },
     {
       "id": "cover_letter",
@@ -2254,7 +2928,15 @@
           "speaker": "周晓六",
           "lines": [
             "我想投设计岗位。想让人看到我做过什么，不想全是「充满热情」。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "周晓六",
+              "zh": "我想投设计岗位。想让人看到我做过什么，不想全是「充满热情」。",
+              "en": "I'm applying for a design job. I want them to see what I've made. I can't just fill a page with “I'm passionate.”"
+            }
+          ],
+          "title_en": "Xiaoliu"
         },
         {
           "kind": "strike",
@@ -2266,7 +2948,14 @@
             "附件里有三组作品和制作过程。",
             "我愿意无条件奉献全部时间。"
           ],
-          "flag": "cover_edits"
+          "flag": "cover_edits",
+          "title_en": "Edit the cover letter together",
+          "sentences_en": [
+            "I am endlessly passionate about your company.",
+            "I designed the visuals for a community event.",
+            "I've attached three projects with notes on how I made them.",
+            "I am willing to devote every hour of my time, no matter what."
+          ]
         },
         {
           "kind": "talk",
@@ -2276,7 +2965,20 @@
           "lines": [
             "让我最后读一遍。嗯，留下作品和过程，这样更像我。",
             "就用我确认过的这份吧。"
-          ]
+          ],
+          "turns": [
+            {
+              "speaker": "周晓六",
+              "zh": "让我最后读一遍。嗯，留下作品和过程，这样更像我。",
+              "en": "Let me read it through once more. Yeah. The work and how I made it. That sounds like me."
+            },
+            {
+              "speaker": "周晓六",
+              "zh": "就用我确认过的这份吧。",
+              "en": "Let's send this one."
+            }
+          ],
+          "title_en": "Xiaoliu"
         },
         {
           "kind": "sequence",
@@ -2287,6 +2989,13 @@
             "附上作品索引",
             "封口",
             "贴邮票"
+          ],
+          "title_en": "Mail the approved draft",
+          "actions_en": [
+            "Insert the approved draft",
+            "Add the portfolio index",
+            "Seal it",
+            "Add a stamp"
           ]
         }
       ],
@@ -2294,7 +3003,9 @@
       "after": [
         "music_home"
       ],
-      "minute": 780
+      "minute": 780,
+      "title_en": "Xiaoliu's cover letter",
+      "memory_en": "Xiaoliu read and approved the letter before it went out. It's up to her what comes next."
     },
     {
       "id": "last_letter",
@@ -2326,7 +3037,8 @@
               "zh": "坐吧。那盏灯亮着。",
               "en": "Take a seat. The lamp’s on."
             }
-          ]
+          ],
+          "title_en": "Mossner"
         },
         {
           "kind": "read",
@@ -2370,7 +3082,9 @@
       "after": [
         "cover_letter"
       ],
-      "minute": 960
+      "minute": 960,
+      "title_en": "Grandma's last letter",
+      "memory_en": "Mossner kept Grandma's letter in the drawer until I'd had time to settle in."
     },
     {
       "id": "performance",
@@ -2405,7 +3119,8 @@
               "zh": "这份就是给你的。",
               "en": "That copy’s yours."
             }
-          ]
+          ],
+          "title_en": "Rae"
         },
         {
           "kind": "listen",
@@ -2416,14 +3131,19 @@
             "performance": "Rae 的录音副本收在本子里，写信时也可以重听。"
           },
           "title_en": "The recording from that night",
-          "can_keep": true
+          "can_keep": true,
+          "gives_en": {
+            "performance": "Rae's recording is in the journal and can be played again."
+          }
         }
       ],
       "memory": "Rae 给了我那晚的录音。拷贝收在本子里。",
       "after": [
         "last_letter"
       ],
-      "minute": 1050
+      "minute": 1050,
+      "title_en": "Rae's recording",
+      "memory_en": "Rae brought the recording to the lookout. I listened by the railing."
     },
     {
       "id": "somewhere",
@@ -2482,14 +3202,17 @@
               "zh": "天还没全黑。出去走走吧。",
               "en": "It’s not quite dark yet. I think I’ll go for a walk."
             }
-          ]
+          ],
+          "title_en": "Anne"
         }
       ],
       "memory": "我写了一封自己的信，放进了发信格。",
       "after": [
         "performance"
       ],
-      "minute": 1155
+      "minute": 1155,
+      "title_en": "Dear Somewhere",
+      "memory_en": "I left a letter of my own at the post office."
     }
   ],
   "nights": [

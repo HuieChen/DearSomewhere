@@ -8,6 +8,9 @@ const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const State=preload("res://scripts/campaign/five_day_state.gd")
 const Desk = preload("res://scripts/campaign/inspection_desk.gd")
 const InspectionPages = preload("res://data/campaign/inspection_pages.json")
+const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
+var on_counter:=false
+var at_letter_desk:=false
 var controller:Node
 var sound:Node
 var step:Dictionary
@@ -42,30 +45,78 @@ func configure(owner_node:Node,data:Dictionary)->void:
     controller.hide_journey_note_for_closeup()
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
     var bounds := Rect2(230,90,1140,720)
+    at_letter_desk=expected_token in ["grandmother:1","grandmother:2","grandmother:3"]
+    if at_letter_desk:bounds=Rect2(58,26,1484,848)
     if compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    var shade:=ColorRect.new()
-    shade.color=Color(0.10,0.16,0.17,0.16)
-    UI.place(shade,self,Rect2(0,0,1600,900))
-    if expected_token in ["grandmother:2","grandmother:3"]:
-        surface=UI.panel(self,bounds,Color("faf3e5"))
-        surface.add_theme_stylebox_override("panel",Presentation.backing(Color("faf3e5")))
+    on_counter=at_letter_desk or str(step.kind) in ["inspect","read"]
+    if on_counter:
+        MailDesk.counter(self)
+        surface=Control.new()
+        UI.place(surface,self,bounds)
     else:
+        var shade:=ColorRect.new()
+        shade.color=Color(0.10,0.16,0.17,0.16)
+        UI.place(shade,self,Rect2(0,0,1600,900))
         surface=UI.stationery(self,bounds)
-        surface.name="CampaignStationery"
+    surface.name="CampaignStationery"
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
-    var close:=UI.paper_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
+    var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
     close.name="CampaignClose"
     area=Control.new()
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
     notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),20,Color("a34c48"))
     notice.name="CampaignNotice"
-    finish_button=UI.paper_action(surface,_localized(step,"finish","收好"),Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
+    finish_button=_action(surface,_localized(step,"finish",_tr("收好","Put away")),Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
+    if at_letter_desk:
+        title_label.text=controller.host._tr("外婆的信","Grandma’s letter")
+        area.position=Vector2(124,134)
+        area.size=Vector2(1360,685)
+        if expected_token=="grandmother:1":
+            area.position=Vector2(155,147)
+            area.size=Vector2(1036,490)
+            area.scale=Vector2(1.18,1.18)
+        notice.position=Vector2(1092,555)
+        notice.size=Vector2(320,74)
+        finish_button.position=Vector2(1092,722)
+    if on_counter:
+        title_label.add_theme_color_override("font_color",MailDesk.INK)
+        notice.add_theme_color_override("font_color",MailDesk.INK)
+        if at_letter_desk:
+            title_label.position=Vector2(307,10)
+            title_label.visible=expected_token!="grandmother:3"
     _build()
-    if expected_token!="grandmother:3":
+    if not on_counter:
         Presentation.enter(surface)
+
+func _action(parent:Node,caption:String,box:Rect2,callback:Callable,primary:bool=false)->Button:
+    if on_counter:return MailDesk.bare(UI.button(parent,caption,box,callback))
+    return UI.paper_action(parent,caption,box,callback,primary)
+
+func _tr(zh:String,en:String)->String:
+    return controller.host._tr(zh,en)
+
+func _labels(key:String)->Array:
+    return step.get(key+"_en",step[key]) if controller.host.preferences.values.language=="en" else step[key]
+
+func _selected_labels(key:String,selected:Array)->String:
+    var labels:=_labels(key)
+    var shown:=PackedStringArray()
+    for value:Variant in selected:
+        var index:int=step[key].find(value)
+        if index>=0:shown.append(str(labels[index]))
+    return " → ".join(shown)
+
+func refresh_language()->void:
+    if locked:return
+    drag_item=""
+    title_label.text=_localized(step,"title")
+    finish_button.text=_localized(step,"finish",_tr("收好","Put away"))
+    finish_button.visible=true
+    notice.text=""
+    _build()
 
 func _localized(data:Dictionary,key:String,fallback:String="")->String:
     if controller.host.preferences.values.language=="en":
@@ -89,35 +140,81 @@ func _build()->void:
         "write":_writing()
         "sound":
             UI.body(area,controller.host._tr("贺卡一合上，音乐就停了。上面没写名字，带回邮局看看。","The music stops when I close the card. There’s no name, so I’ll take it back to the post office."),Rect2(30,85,950,200),27)
-            answer.found=true;finish_button.text="拿起贺卡"
+            answer.found=true;finish_button.text=_tr("拿起贺卡","Pick up the card")
         "listen":_listening()
 
 func _pages()->void:
-    var pages:Array=step.get("pages_en",step.pages) if controller.host.preferences.values.language=="en" else step.pages
+    var pages:Array=_labels("pages")
+    if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
+        # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
+        var previous:Array=answer.get("seen",[])
+        var mapped:Array=[]
+        for group in 2:
+            var first:=group*3
+            if first in previous and first+1 in previous and first+2 in previous:
+                mapped.append(group)
+        answer.seen=mapped
+        answer.page=0 if int(answer.get("page",0))<3 else 1
+        answer.layout_version=2
     page=clampi(int(answer.get("page",0)),0,pages.size()-1)
     var seen:Array=answer.get("seen",[])
     if page not in seen:seen.append(page)
     answer.seen=seen;answer.page=page
-    var text_rect:=Rect2(36,22,724,360)
     if expected_token=="grandmother:3":
-        var paper:=FirstSheet.new()
-        UI.place(paper,area,Rect2(Vector2.ZERO,area.size))
-        paper.configure(FirstSheet.Phase.READING)
-        text_rect=FirstSheet.OPEN.grow(-28)
-    var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
+        _read_first_letter(pages,seen)
+        return
+    UI.stationery(area,Rect2(8,0,768,395)).mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var document:=UI.body(area,str(pages[page]),Rect2(36,22,724,360),28)
     document.name="CampaignDocument"
-    if expected_token=="grandmother:3":
-        document.add_theme_constant_override("line_separation",5)
     var lens := Desk.new()
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
     lens.configure_reader(controller.host.preferences.values.language == "en")
     lens.tool_lifted.connect(func():sound.play("tool"))
-    var nav_y:=488 if expected_token=="grandmother:3" else 411
-    var prev:=UI.paper_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
+    var nav_y:=411
+    var prev:=_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
     var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
+    count.add_theme_color_override("font_color",MailDesk.INK)
     count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    var next:=UI.paper_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    var next:=_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    finish_button.disabled=seen.size()<pages.size()
+
+func _letter_loupe(object_bounds:Rect2)->void:
+    var lens:=Desk.new()
+    UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
+    lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(974,0,198,145))
+    lens.tool_lifted.connect(func():sound.play("tool"))
+
+func _read_first_letter(pages:Array,seen:Array)->void:
+    var english:bool=controller.host.preferences.values.language=="en"
+    var paper:=FirstSheet.new()
+    UI.place(paper,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
+    paper.configure(FirstSheet.Phase.READING)
+    var rect:=FirstSheet.OPEN.grow_individual(-38,-35,-38,-36)
+    var document:=UI.body(area,str(pages[page]),rect,26 if english else 24)
+    document.name="CampaignDocument"
+    document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
+    document.add_theme_color_override("default_color",Color("423a34"))
+    document.add_theme_constant_override("line_separation",2 if english else 3)
+    document.scroll_active=false
+    _letter_loupe(FirstSheet.OPEN)
+    var corner:=Button.new()
+    corner.name="LetterCorner"
+    corner.flat=true
+    MailDesk.bare(corner)
+    corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    corner.accessibility_name=_tr("翻到背面","Turn the sheet over") if page==0 else _tr("把信收好","Put the letter away")
+    UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(118,108),Vector2(118,108)))
+    corner.pressed.connect(func():
+        if page+1<pages.size():_page(1)
+        else:_submit())
+    var prev:=_action(area,"←",Rect2(969,187,74,50),_page.bind(-1))
+    prev.name="PagePrevious";prev.disabled=page==0
+    var next:=_action(area,"→",Rect2(1174,187,74,50),_page.bind(1))
+    next.name="PageNext";next.disabled=page==pages.size()-1
+    var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(1045,187,126,50),25,Color("463d37"))
+    count.add_theme_color_override("font_color",MailDesk.INK)
+    count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
 
 func _inspection() -> void:
@@ -154,12 +251,13 @@ func _inspection() -> void:
         _persist()
         finish_button.disabled = seen.size() < pages.size())
     if pages.size() > 1 and folio != "comparison":
-        var prev := UI.paper_action(area, "←", Rect2(180,411,100,50),func():_page(-1))
+        var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
+        pagination.add_theme_color_override("font_color",MailDesk.INK)
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        var next := UI.paper_action(area, "→", Rect2(450,411,100,50),func():_page(1))
+        var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
@@ -175,7 +273,7 @@ func _choices()->void:
         return
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.paper_action(area,_localized(option,"label"),Rect2(0,8+i*75,area.size.x,58),func():answer.choice=option.id;_submit())
+        var button:=_action(area,_localized(option,"label"),Rect2(0,8+i*75,area.size.x,58),func():answer.choice=option.id;_submit())
         button.name="Choice_"+str(option.id)
 
 func _first_envelope()->void:
@@ -186,12 +284,13 @@ func _first_envelope()->void:
     var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
-    seal.paper_lifted.connect(func():sound.play("flip"))
+    seal.cue.connect(sound.play)
+    _letter_loupe(FirstSheet.ENVELOPE.grow(22))
     seal.opened.connect(_save_handling.bind("inside"))
     # The same release is available by mouse click or keyboard, without dragging.
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.button(area,_localized(option,"label"),Rect2(120+i*412,425,385,50),func():
+        var button:=_action(area,_localized(option,"label"),Rect2(970,189+i*73,285,55),func():
             if seal.opening:return
             if option.id=="anne":seal.open_seal()
             else:
@@ -209,10 +308,9 @@ func _save_handling(next:String)->void:
     _build()
 
 func _handle_first_sheet(handling:String)->void:
-    title_label.text=controller.host._tr("第一封信","The first letter")
     var sheet:=FirstSheet.new()
     sheet.name="FirstLetterSheet"
-    UI.place(sheet,area,Rect2(Vector2.ZERO,area.size))
+    UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
     sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED)
     sheet.cue.connect(sound.play)
@@ -224,7 +322,8 @@ func _handle_first_sheet(handling:String)->void:
             _submit()
             if not locked:_build())
     var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
-    var action:=UI.button(area,caption,Rect2(370,425,296,50),sheet.advance)
+    _letter_loupe(FirstSheet.ENVELOPE.grow(40) if inside else FirstSheet.FOLDED)
+    var action:=_action(area,caption,Rect2(970,189,285,55),sheet.advance)
     action.name="DrawLetter" if inside else "UnfoldLetter"
 
 func _sequence()->void:
@@ -237,13 +336,13 @@ func _sequence()->void:
         var settle:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
         envelope.position.y=9.0
         settle.tween_property(envelope,"position:y",0.0,.2)
-    var labels:Array = step.actions_en if controller.host.preferences.values.language=="en" and step.has("actions_en") else step.actions
+    var labels:Array=_labels("actions")
     var description:String="" if actions.is_empty() else str(labels[actions.size()-1])+controller.host._tr(" · 已完成"," · Done")
     UI.label(area,description,Rect2(260,284,700,45),23,Color("52766b"))
     if actions.size()<step.actions.size():
         # Only the currently possible physical operation is offered.
         var next:String=str(step.actions[actions.size()])
-        var button:=UI.paper_action(area,str(labels[actions.size()]),Rect2(270,336,496,58),func():
+        var button:=_action(area,str(labels[actions.size()]),Rect2(270,336,496,58),func():
             actions.append(next);answer.actions=actions;sound.play("stamp" if next.contains("邮票") or next.contains("签") else "flip");_persist();_build())
         button.name="SequenceAction"
     elif own_letter:
@@ -263,11 +362,11 @@ func _ordering()->void:
     for slot:int in ordering.size():
         var index:int=ordering[slot]
         var text:String=step.actions[index]
-        var button:=UI.button(area,text,Rect2(30+slot*250,25,230,105),func():chosen.append(text);answer.actions=chosen;_persist();_build())
+        var button:=UI.button(area,str(_labels("actions")[index]),Rect2(30+slot*250,25,230,105),func():chosen.append(text);answer.actions=chosen;_persist();_build())
         button.name="Order_"+str(index);button.disabled=text in chosen
-    UI.label(area," → ".join(PackedStringArray(chosen)),Rect2(30,190,970,110),25)
-    UI.button(area,"重新排列",Rect2(360,365,290,60),func():answer.actions=[];_persist();_build()).name="OrderReset"
-    finish_button.text="按这个顺序贴好";finish_button.disabled=chosen.size()!=step.actions.size()
+    UI.label(area,_selected_labels("actions",chosen),Rect2(30,190,970,110),25)
+    UI.button(area,_tr("重新排列","Start over"),Rect2(360,365,290,60),func():answer.actions=[];_persist();_build()).name="OrderReset"
+    finish_button.text=_tr("按这个顺序贴好","Attach in this order");finish_button.disabled=chosen.size()!=step.actions.size()
 
 func _packing()->void:
     pieces.clear()
@@ -283,14 +382,14 @@ func _packing()->void:
         var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
         var tray:Array=[Vector2(0,70),Vector2(150,70),Vector2(0,315)] if str(step.items[0].id)=="cv" else [Vector2(0,70),Vector2(0,170),Vector2(150,170)]
         var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else tray[i]
-        var piece:=UI.button(area,str(item.label),Rect2(at,dimensions*cell_size-Vector2.ONE*6),func():selected_item=item.id)
+        var piece:=UI.button(area,_localized(item,"label"),Rect2(at,dimensions*cell_size-Vector2.ONE*6),func():selected_item=item.id)
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.add_theme_stylebox_override("normal",UI.style(Color("faf3e5"),Color("8e9f8b"),6))
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
-    var rotate:=UI.button(area,"旋转 ↻",Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
-    var reset:=UI.button(area,"取出重放",Rect2(620,412,210,54),func():answer.positions={};_persist();_build());reset.name="PackReset"
-    finish_button.text="装好了"
+    var rotate:=UI.button(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
+    var reset:=UI.button(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():answer.positions={};_persist();_build());reset.name="PackReset"
+    finish_button.text=_tr("装好了","Done packing")
 
 func _piece_input(input:InputEvent,id:String)->void:
     if input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_LEFT and input.pressed:
@@ -320,24 +419,24 @@ func _cooking()->void:
     var selected:Array=answer.get("ingredients",[])
     for i:int in step.ingredients.size():
         var ingredient:String=step.ingredients[i]
-        var button:=UI.button(area,("✓ " if ingredient in selected else "")+ingredient,Rect2(20+i*202,20,184,65),func():
+        var button:=UI.button(area,("✓ " if ingredient in selected else "")+str(_labels("ingredients")[i]),Rect2(20+i*202,20,184,65),func():
             if ingredient in selected:selected.erase(ingredient)
             else:selected.append(ingredient)
             answer.ingredients=selected;answer.actions=[];_persist();_build())
         button.name="Ingredient_"+str(i)
     var actions:Array=answer.get("actions",[])
-    UI.label(area," → ".join(PackedStringArray(actions)),Rect2(80,140,920,70),27)
+    UI.label(area,_selected_labels("actions",actions),Rect2(80,140,920,70),27)
     if actions.size()<step.actions.size():
         var action:String=step.actions[actions.size()]
-        var button:=UI.button(area,action,Rect2(300,270,420,74),func():actions.append(action);answer.actions=actions;sound.play("tool");_persist();_build())
+        var button:=UI.button(area,str(_labels("actions")[actions.size()]),Rect2(300,270,420,74),func():actions.append(action);answer.actions=actions;sound.play("tool");_persist();_build())
         button.name="CookAction"
-    UI.button(area,"重新试做",Rect2(380,400,260,54),func():answer.actions=[];_persist();_build()).name="CookReset"
-    finish_button.text="尝一口";finish_button.disabled=actions.size()!=step.actions.size()
+    UI.button(area,_tr("重新试做","Start over"),Rect2(380,400,260,54),func():answer.actions=[];_persist();_build()).name="CookReset"
+    finish_button.text=_tr("尝一口","Taste it");finish_button.disabled=actions.size()!=step.actions.size()
 
 func _strikes()->void:
     var strikes:Array=answer.get("strikes",[])
     for i:int in step.sentences.size():
-        var button:=UI.button(area,str(step.sentences[i]),Rect2(20,15+i*100,990,78),func():
+        var button:=UI.button(area,str(_labels("sentences")[i]),Rect2(20,15+i*100,990,78),func():
             if i in strikes:strikes.erase(i)
             else:strikes.append(i)
             answer.strikes=strikes;_persist();_build())
@@ -345,13 +444,14 @@ func _strikes()->void:
         if i in strikes:
             var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
             UI.place(line,button,Rect2(18,38,950,2))
-    finish_button.text="保留现在的文字"
+    finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
     return str(names[index])
 
 func _writing()->void:
+    if is_instance_valid(draft_save):draft_save.queue_free()
     UI.label(area,controller.host._tr("收件人","To"),Rect2(20,0,140,50),24)
     recipient=OptionButton.new()
     recipient.name="LetterRecipient"
@@ -405,7 +505,7 @@ func _listening()->void:
 
 func _persist()->bool:
     var success:bool=controller.journey.remember(event_id,"answer",answer)
-    if not success:notice.text=controller.journey.last_error
+    if not success:notice.text=controller.localized_error(controller.journey.last_error)
     return success
 
 func checkpoint_for_quit()->bool:return _persist()
@@ -426,5 +526,5 @@ func _submit()->void:
         if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("签收还没有保存，请再试一次。","The acknowledgement wasn't saved. Please try again.")
         else:
-            notice.text = _localized(step,"retry",error) if error==step.get("retry","") else error
+            notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)
         locked = false

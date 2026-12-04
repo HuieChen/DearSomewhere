@@ -66,6 +66,7 @@ def selection(retained_paths=()):
     # 2026-12-04 user supplied layered title/backpack and opening-film adoption.
     # These are loaded dynamically and do not enter the static source closure.
     paths.update({'res://assets/ui/inspection/loupe.png', 'res://assets/ui/inspection/envelope.png'})
+    paths.update('res://assets/ui/inspection/' + name + '.png' for name in ('paw_seal', 'parcel_dent', 'bent_case'))
     paths.update({
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
         'res://assets/authoring/opening_cover_20261204/scroll_overlay_upscaled.png',
@@ -176,7 +177,7 @@ def refreshed_source(source):
     # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
     patterns.extend(['assets/authoring/opening_20261204/solmere_opening.ogv',
                      'assets/authoring/opening_20261204/solmere_opening_audio.ogg'])
-    patterns.extend('assets/authoring/grandmother_letter/' + role + '.png' for role in ('closed', 'opened', 'sheet'))
+    patterns.extend('assets/authoring/grandmother_letter/' + role + '.png' for role in ('closed', 'opened', 'sheet', 'cord_layers'))
     patterns.extend(['data/campaign/five_days.json', 'data/campaign/presentation.json', 'assets/authoring/letter01_20261004/envelope_back.png'])
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])
     patterns.append('assets/authoring/courier_walk_20261110/walk.json')

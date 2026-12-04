@@ -1,3 +1,9 @@
+## 2026-12-04 — Authored mailbag pockets
+
+Removed the campaign mailbag's supplemental side sheet and stock card. The supplied bag artwork is the inventory surface, with bone art and the saved count in its upper pocket and working photo and recording controls in the lower pockets. The recording library consumes Escape before closing and reopening the bag.
+
+The integrated Windows OpenGL source run passed 133 checks in Chinese and English from the food truck through Nanxing's receipt, including the photo and recording round trips. Both rendered mailbag captures were inspected. The first capture exposed the count below the stitched edge. A subsequent run caught the recorder processing Escape after leaving the tree. The final rerun covered both corrections. Package verification is tracked separately from this source run.
+
 ## 2026-12-04 — Arthur dialogue copy revision
 
 Revised the Chinese and English turns in Arthur's existing residential and chess-table conversations after feedback that the first pass sounded unnatural. A structural comparison confirmed identical campaign data outside the localized text. The exported PCK passed 61 targeted native-window checks, including final dialogue data byte identity and rendered residential dialogue in both languages. Both captures were inspected at 1280×720.
@@ -582,3 +588,13 @@ The integrated Windows PCK passed 162 routed checks in Chinese and English with 
 - The grocery reference matched the archived v2 notebook texture, with the doubled paper edge, rolled lower-right corner, speaker slip and painted down arrow. Restore its historical crop and on-paper control positions. Restore the archived left and right portrait slots and the foreground paper layer. The source artwork is unchanged.
 - The production grocery interaction was opened by clicking the actual grocer and waiting for the approach. The Windows PCK scene fixture passed 95 checks including original paper bounds, portrait placement and restoration of the journey note on close. The dialogue input suite passed 50 checks in both languages at three viewport sizes. Nanxing's transaction fixture passed 117 checks.
 - The packaged resource audit includes the original v2 file's SHA-256 and atlas crop. Initial ZIP exports could not move Godot's shared temporary archive across drives. A separate temporary directory on the export drive resolved the error. The native release process reached the title screen. Its later minimize and input activity interrupted further native observation, so grocery interaction evidence comes from the actual PCK fixture.
+
+## 2026-12-04 — Bilingual campaign, missing dialogue, and live language switching
+
+All 47 campaign conversation entrances now have Chinese and English text, including conditional dialogue. Source turns for BEETMAN, Theo, the raccoon, the gull, and other supporting speakers are presented at the existing story beats. Campaign step order, locations, puzzle conditions, and option IDs were compared against main and preserved. Concurrent stationery, inspection, portraits, and epilogue changes are retained.
+
+The merged source completed the five-day story in Chinese and English, 109 steps per language and 1,993 assertions with no failures. Four state/save variants passed 3,524 assertions. The English routed Windows run reached the ending with 790 checks. Chinese routed attempts hit input/arrival fixture issues before completing; the complete Chinese journey was verified by the scripted campaign path. Earlier attempts are retained in the local QA logs.
+
+The exact exported Windows PCK passed 1,489 focused checks, covering every story conversation, original branch variants, resident interactions, the same-page language swap, and rendered letter and mechanism controls. Reviewed the localized title and Eileen letter at 1280x720. The final export used an isolated temporary directory on the same volume after a cross-volume export failure. Windows PCK SHA-256: 4ee069856aa91ba4f3a5f6279a83d2a64ba7ad4a76d3ce732c19dbb14d648d0b.
+
+Final publication receipt: runtime commit 0ba9822 incorporates the original dialogue composition and the new two-page first-letter manuscript and cord interaction. The Chinese and English scripted stories each reached the ending in 109 steps, with 1,961 assertions total and no failures. The final Windows PCK passed 1,457 focused OpenGL assertions and the release EXE booted successfully. Final PCK SHA-256: c943078a21a5e7b34ebd3230720b15147f979a9ae7b5b0a075be883916630da7.

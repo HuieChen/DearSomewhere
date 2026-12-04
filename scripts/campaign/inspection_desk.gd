@@ -4,18 +4,28 @@ signal spread_examined(index: int)
 signal examined
 signal tool_lifted
 
+const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Cast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
+const EVIDENCE = {
+    "paw_seal": [preload("res://assets/ui/inspection/paw_seal.png"), Rect2(290,113,145,125), Rect2(92,28,49,54)],
+    "parcel_dent": [preload("res://assets/ui/inspection/parcel_dent.png"), Rect2(137,26,454,300), Rect2(43,213,94,76)],
+    "bent_case": [preload("res://assets/ui/inspection/bent_case.png"), Rect2(246,18,240,327), Rect2(181,12,50,61)],
+}
 const OBJECT = Rect2(22, 15, 730, 365)
 const TRAY = Rect2(802, 4, 192, 139)
 const INSPECTION = Rect2(0, 0, 777, 395)
 const FRAME_SIZE = Vector2(214, 214)
 const INK = Color("453d37")
 
+var inspect_rect:Rect2=INSPECTION
+var tray_rect:Rect2=TRAY
+var move_rect:=Rect2(0,0,1015,395)
+var key_rect:Rect2=OBJECT
 var lens: Control
 var dock: TextureButton
 var note: Label
@@ -39,15 +49,16 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     reference = record.get("reference", [])
     _paper(record)
     _add_tool()
-    var label := UI.label(self, "Field notes" if en else "观察手记", Rect2(809,169,210,38), 22, INK)
+    var label := UI.label(self, "Field notes" if en else "观察手记", Rect2(809,169,210,38), 22, MailDesk.INK)
     label.add_theme_font_override("font", UI.ACTION_FONT)
-    note = UI.label(self, "", Rect2(809,214,200,153), 19, INK)
+    note = UI.label(self, "", Rect2(809,214,200,153), 19, MailDesk.INK)
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
     note.name = "ObservationNote"
     if not reference.is_empty():
         var tab := UI.button(self, reference[1 if en else 0], Rect2(796,358,227,47),func():
             showing_reference = not showing_reference
             _refresh_note())
+        MailDesk.bare(tab)
         tab.name = "ComparisonSlip"
         tab.tooltip_text = "Compare with the register" if en else "与登记簿核对"
     _refresh_note()
@@ -65,8 +76,8 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         var region := Rect2(paper.position + ink.position, ink.size)
         spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
     _add_tool()
-    UI.label(self,"Field notes" if en else "观察手记",Rect2(809,169,210,38),22,INK)
-    note = UI.label(self,"",Rect2(809,214,200,153),19,INK)
+    UI.label(self,"Field notes" if en else "观察手记",Rect2(809,169,210,38),22,MailDesk.INK)
+    note = UI.label(self,"",Rect2(809,214,200,153),19,MailDesk.INK)
     note.name = "ObservationNote"
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
     if not seen.is_empty():
@@ -74,7 +85,12 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         finding = spread[clampi(int(seen.back()),0,1)].note
     _refresh_note()
 
-func configure_reader(en: bool) -> void:
+func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=TRAY)->void:
+    inspect_rect=paper_bounds
+    tray_rect=tool_bounds
+    if paper_bounds!=INSPECTION:
+        key_rect=paper_bounds
+        move_rect=paper_bounds.merge(tool_bounds)
     english = en
     mouse_filter = MOUSE_FILTER_IGNORE
     _add_tool()
@@ -89,7 +105,7 @@ func _add_tool() -> void:
     dock.focus_mode = FOCUS_ALL
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     dock.accessibility_name = "Magnifier" if english else "放大镜"
-    UI.place(dock, self, TRAY)
+    UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(queue_redraw)
     dock.focus_exited.connect(queue_redraw)
@@ -122,7 +138,7 @@ func _paper(record: Dictionary) -> void:
         edge.mouse_filter = MOUSE_FILTER_IGNORE
         UI.place(edge, sheet, Rect2(0,0,730,365))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
-    else:
+    elif kind != "object":
         var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("fff9e9"))
         stock.mouse_filter = MOUSE_FILTER_IGNORE
     var side := 66.0 if kind != "kraft" else 112.0
@@ -130,7 +146,17 @@ func _paper(record: Dictionary) -> void:
         var pic := _image(sheet, Cast.texture("nanxing_smile"), Rect2(25,15,290,331), Rect2(), true)
         pic.name = "MayorPhotograph"
         side = 330.0
-    if kind == "string":
+    if record.has("detail"):
+        var specimen: Array = EVIDENCE[record.detail]
+        var object_box: Rect2 = specimen[1]
+        var detail_box: Rect2 = specimen[2]
+        var object := _image(sheet, specimen[0], object_box)
+        object.name = "EvidenceObject"
+        object.accessibility_description = record.ink[1 if english else 0]
+        mark = Rect2(OBJECT.position + object_box.position + detail_box.position, detail_box.size)
+        if kind == "envelope":
+            UI.label(sheet, record.header[1 if english else 0], Rect2(side,52,550,48),20,INK)
+    elif kind == "string":
         # Button and string on the user's closed envelope; no new seal overlaid.
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
     else:
@@ -143,11 +169,7 @@ func _paper(record: Dictionary) -> void:
             var lines := UI.label(sheet, record.ink[1 if english else 0], Rect2(side,149,width,164), 26, INK)
             lines.name = "DocumentInk"
             lines.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-            # Match the printed lines, including their actual wrapped height.
-            var measured := lines.get_theme_font("font").get_multiline_string_size(lines.text,
-                    HORIZONTAL_ALIGNMENT_LEFT, width, 26)
-            var footprint := Vector2(minf(width, measured.x + 14), minf(164, measured.y + 18))
-            mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
+            mark = _printed_area(lines)
     var detail := Control.new()
     detail.name = "InspectMark"
     detail.mouse_filter = MOUSE_FILTER_IGNORE
@@ -159,11 +181,18 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var box := Rect2(55, 113 + index * 64, 620, 54)
         var line := UI.label(sheet, row[1 if english else 0], box, 20, INK)
         line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-        var hit := Rect2(OBJECT.position + box.position, box.size)
+        var hit := _printed_area(line)
         if index == int(record.match):
             mark = hit
         else:
             other_rows.append({"rect":hit,"note":row[3 if english else 2]})
+
+func _printed_area(line: Label) -> Rect2:
+    var font := line.get_theme_font("font")
+    var measured := font.get_multiline_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT,
+            line.size.x, line.get_theme_font_size("font_size"))
+    var footprint := (measured + Vector2(14, 18)).min(line.size)
+    return Rect2(OBJECT.position + line.position - Vector2(5, 5), footprint)
 
 func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), fit := false) -> TextureRect:
     var image := TextureRect.new()
@@ -193,12 +222,12 @@ func _refresh_note() -> void:
         note.text = "Place the lens over a detail on the paper." if english else "把放大镜移到纸上的细节处，再放下。"
 
 func _draw() -> void:
-    if not is_instance_valid(note):
-        return
-    draw_line(Vector2(780, 7), Vector2(780, 385), Color("cabfa8"), 1.5, true)
-    draw_line(Vector2(809, 209), Vector2(1003, 209), Color("c9bba1"), 1.5, true)
-    if is_instance_valid(dock) and dock.has_focus() and not lens.visible:
-        draw_rect(TRAY.grow(-3), Color("806b48"), false, 2)
+    if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
+    var tex:Texture2D=Loupe.FRAME
+    var frame:=tex.get_size()*minf(tray_rect.size.x/tex.get_width(),tray_rect.size.y/tex.get_height())
+    draw_texture_rect(tex,Rect2(tray_rect.get_center()-frame*.5+Vector2(3,5),frame),false,Color(.12,.07,.03,.42))
+    if dock.has_focus():
+        draw_line(tray_rect.position+Vector2(18,tray_rect.size.y),tray_rect.end-Vector2(18,0),MailDesk.INK,2,true)
 
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -206,13 +235,13 @@ func _dock_input(event: InputEvent) -> void:
         pointer_down = true
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
-        _carry(INSPECTION.get_center())
+        _carry(inspect_rect.get_center())
         dock.accept_event()
 
 func _carry(point: Vector2) -> void:
     carrying = true
     lens.show()
-    dock.modulate.a = 0.16
+    dock.modulate.a = 0.0
     queue_redraw()
     _move_lens(point)
     set_process_input(true)
@@ -267,19 +296,19 @@ func _input(event: InputEvent) -> void:
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
     if event is InputEventMouseMotion and carrying:
-        _move_lens(point.clamp(Vector2.ZERO, Vector2(1015,395)))
+        _move_lens(point.clamp(move_rect.position,move_rect.end))
     elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
             _return_lens()
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
-        elif TRAY.has_point(point):
+        elif tray_rect.has_point(point):
             if event.pressed:
                 var was_parked := not carrying
                 _return_lens()
                 if was_parked: return
             pointer_down = false
-        elif not INSPECTION.has_point(point):
+        elif not inspect_rect.has_point(point):
             _return_lens()
             return # Navigation, close, or finish still receives this same click.
         elif carrying and (event.pressed or pointer_down):
@@ -300,5 +329,5 @@ func _input(event: InputEvent) -> void:
             KEY_ENTER, KEY_SPACE: _place_lens(lens.position + FRAME_SIZE * Loupe.CENTER)
             _: return
         if direction != Vector2.ZERO:
-            _move_lens((lens.position + FRAME_SIZE * Loupe.CENTER + direction * 18).clamp(OBJECT.position, OBJECT.end))
+            _move_lens((lens.position + FRAME_SIZE * Loupe.CENTER + direction * 18).clamp(key_rect.position,key_rect.end))
         get_viewport().set_input_as_handled()

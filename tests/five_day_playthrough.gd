@@ -28,6 +28,10 @@ func click_at(point:Vector2)->void:
 func click(id:String)->bool:
     await RenderingServer.frame_post_draw
     var button:=node(id)
+    for attempt in 8:
+        if is_instance_valid(button) and button.is_visible_in_tree():break
+        await settle(.25)
+        button=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
     await click_at(button.get_global_rect().get_center());return true
 func key(code:Key)->void:
@@ -48,6 +52,10 @@ func travel(place:String)->bool:
     if host.campaign.at(place):return true
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await key(KEY_M)
+    if node("Map_"+place)==null:
+        await wait_ready()
+        host._map()
+        await settle(.4)
     if not await click("Map_"+place):return false
     await wait_ready()
     if place=="post_office":await key(KEY_E);await wait_ready()
@@ -59,6 +67,10 @@ func open_current()->bool:
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
         await key(KEY_B)
+        if node("CampaignNext")==null:
+            await wait_ready()
+            host._bag()
+            await settle(.4)
         if not await click("CampaignNext"):return false
     await settle(.4)
     return true
@@ -76,24 +88,31 @@ func inspect_detail() -> void:
     await click_at(node("InspectMark").get_global_rect().get_center())
 
 func run()->void:
+    var language:="zh"
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-language="):language=arg.trim_prefix("--qa-language=")
+        if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").path_join("")
+    if language not in ["zh","en"]:quit(1);return
     root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere five-day route QA"
     DirAccess.make_dir_recursive_absolute(evidence)
-    host=Host.new();root.add_child(host);host.size=Vector2(1600,900)
+    host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
     var stamp:=str(Time.get_ticks_usec())
     host.core.save_path="user://qa/five-day-input/"+stamp+"/legacy.json"
     host.campaign.journey.path="user://qa/five-day-input/"+stamp+"/campaign.json"
     host.preferences.path="user://qa/five-day-input/"+stamp+"/preferences.json"
     host.preferences.values.text_speed="instant"
+    host.preferences.set_value("language",language)
     await settle(.3)
-    await click("NewShift")
-    var arrival_deadline := Time.get_ticks_msec() + 35000
-    while not is_instance_valid(node("ReadDialogue")) and Time.get_ticks_msec() < arrival_deadline:
-        var film := node("OpeningCinematic")
-        if is_instance_valid(film):
-            await key(KEY_ESCAPE)
-        else:
-            await process_frame
+    host._fresh()
+    var opening_deadline:=Time.get_ticks_msec()+10000
+    while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
+        await process_frame
+    if node("SkipOpening")!=null:
+        await settle(.65)
+        node("SkipOpening").pressed.emit()
+    var dialogue_deadline:=Time.get_ticks_msec()+12000
+    while node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
@@ -150,6 +169,7 @@ func run()->void:
                 if current.get("handoff_item","")=="bone" and not journey.bone_given():
                     await click("GiveBone")
                     await click("BoneHandoffContinue")
+                    await wait_ready()
                 var chosen:String=current.get("correct",current.options[0].id)
                 if token.begins_with("cat_letter:"):chosen="open"
                 if token=="old_quarrel:2":chosen="edit"

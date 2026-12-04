@@ -2,6 +2,10 @@
 
 2026-12-04 delivery feedback correction: the supplied completion tick belongs to successful letter delivery, never to giving Nanxing a bone. Keep bone handoff, recipient signature and receipt filing as distinct stages. Display the tick only after validated recipient acknowledgement has saved successfully. Give delivery a visible stationery receipt, the actual addressee, a brief ink-stamp cue and a clear next action; retain failed-save retry, repeated-click safety, Esc/× and old saves. Preserve the supplied UI bitmap bytes, using their original tick as a teal-ink runtime crop.
 
+2026-12-04 shared desk correction: pick up the envelope on the actual wood surface. Keep the supplied letter art, preserve clear space around tools and remove the extra green or cream full-panel backing. Private mail is examined from the outside; evidence supports a provisional destination, and presenting the mail starts its specific conversation when the resident is available. Reserve the receipt checkmark for a confirmed, saved delivery. Giving a bone has its own reaction.
+
+2026-12-04 direct postal observation and art direction: follow the hand-drawn letter-left, tools-right layout and Genuine Article object inspection, evidence notes and source comparison throughout the postal investigation. Use clean shapes, smooth contours and little detail for the new artwork. Pelican Post remains the reference for delivery and the lives of town residents.
+
 2026-12-04 direct dialogue correction: restore the supplied grocery dialogue screenshot as the presentation reference. Ordinary conversation uses the layered notebook leaf with its rolled right corner, original name slip and original right/left slots for the full portraits. The paper sits in front of the figures. This replaces the dialogue hip-crop framing below. Street height and item controls retain their current scope.
 
 2026-12-04 direct scope correction: keep the user's supplied dialogue panel, item/reference artwork and character originals. Apply the UI style work to the supplemental paper, controls and placeholders that were added during implementation. Gameplay may frame and size the original character drawings.

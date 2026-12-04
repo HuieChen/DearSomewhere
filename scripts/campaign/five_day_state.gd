@@ -45,6 +45,8 @@ func event(id:String)->Dictionary:
 func available(id:String)->bool:
     var item:=event(id)
     if not active() or item.is_empty() or int(item.day)>int(state.day):return false
+    # The morning pile can be handled in any order. Stories collected out in town keep their authored prerequisites.
+    if state.events[id].get("collected",false) and int(item.day)==int(state.day):return true
     for dependency:String in item.get("after",[]):
         if not state.events.get(dependency,{}).get("done",false):return false
     return true
@@ -74,6 +76,19 @@ func select(id:String)->bool:
     var previous:=str(state.selected);state.selected=id
     if save():return true
     state.selected=previous;return false
+
+func collect_mail(id:String,batch:Array)->bool:
+    if not active() or id not in batch or not state.events.has(id):return false
+    if state.events[id].done:return false
+    var before:=state.duplicate(true)
+    state.events[id].collected=true
+    state.selected=id
+    if save():return true
+    state=before
+    return false
+
+func record_guess(destination:String)->bool:
+    return remember(current_id(),"hypothesis",destination)
 
 func work(id:String)->Dictionary:
     return state.events[id].work.get(str(int(state.events[id].step)),{}).duplicate(true)
@@ -134,7 +149,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     for clue:String in step.get("requires",[]):
         if not state.evidence.has(clue):return "还有记录尚未核对，可以在本子里查看。"
     if step.get("handoff_item","")=="bone" and not bone_given():return "先把骨头交给南星。"
-    var error:=validate(step,answer)
+    var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
+    var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
     var before:=state.duplicate(true)
     var progress:Dictionary=state.events[id]

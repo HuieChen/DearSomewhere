@@ -19,6 +19,9 @@ func run()->void:
     host.preferences.values.language="en" if english else "zh"
     host.preferences.values.text_speed="instant"
     var journey=host.campaign.journey
+    var cord_cues:Array[String]=[]
+    host.sound.cue_played.connect(func(kind:String,_sample:String):
+        if kind.begins_with("cord_"):cord_cues.append(kind))
     await click("NewShift")
     await settle(.8)
     var film=root.find_child("OpeningCinematic",true,false)
@@ -29,40 +32,12 @@ func run()->void:
         if not await click("ReadDialogue"):break
     if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
         quit(1);return
-    var dock := node("LoupeDock")
-    var mark := node("InspectMark")
-    verify(node("CampaignFinish").disabled, "an unread address is not evidence")
-    await click("LoupeDock")
-    await click_at(mark.global_position - Vector2(47,46))
-    verify(host.modal.answer.seen.is_empty(), "blank paper records nothing")
-    await key(KEY_ESCAPE)
-    host.campaign.open_current()
-    await settle()
-    mark = node("InspectMark")
-    dock = node("LoupeDock")
-    await gesture(dock.get_global_rect().get_center(), true)
-    await move_held(mark.get_global_rect().get_center())
-    await gesture(mark.get_global_rect().get_center(), false)
-    verify(host.modal.answer.seen == [0], "placing the lens on Anne's name records the address")
-    await key(KEY_ESCAPE)
-    host.campaign.open_current()
-    await settle()
-    verify(host.modal.answer.seen == [0], "address note survives putting the envelope away")
-    await click("PageNext")
-    verify(node("CampaignFinish").disabled, "turning the envelope alone does not inspect its fastening")
-    if english:
-        node("LoupeDock").grab_focus()
-        await key(KEY_ENTER)
-        var glass := node("InspectionLoupe")
-        var target := node("InspectMark").get_global_rect().get_center()
-        var at: Vector2 = glass.global_position + glass.size * glass.CENTER
-        for i in roundi(absf(target.x-at.x)/18): await key(KEY_RIGHT if target.x>at.x else KEY_LEFT)
-        for i in roundi(absf(target.y-at.y)/18): await key(KEY_DOWN if target.y>at.y else KEY_UP)
-        await key(KEY_ENTER)
-    else:
-        await inspect_detail()
-    verify(not node("CampaignFinish").disabled, "both surfaces observed before filing")
-    await click("CampaignFinish")
+    verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
+    verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
+    var personal:=host.modal.get_node("DeskLetter_grandmother") as Control
+    await click_at(personal.get_global_transform()*Vector2(75,120))
+    verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.collected,"taking my own letter exposes the cord")
+    verify(not is_instance_valid(host.modal.get_node_or_null("CampaignStationery/PaperStock")),"there is no card underneath the object")
     await click("Choice_return")
     verify(journey.token()=="grandmother:2","returning does not open Grandma’s seal")
     var seal=node("FirstLetterSeal")
@@ -75,9 +50,12 @@ func run()->void:
     await gesture(fastener, true)
     await move_held(fastener+Vector2(0,-35))
     verify(float(seal.get("lift"))>.15,"paper follows a short pull")
+    verify(seal.cord_art!=null and seal.bend<0.0 and seal.flap==0.0,"winding flexes while the flap remains seated")
+    verify(cord_cues==["cord_friction"],"a moving cord sounds once on contact")
     await gesture(fastener+Vector2(0,-35),false)
     await settle()
     verify(is_zero_approx(float(seal.get("lift"))) and journey.token()=="grandmother:2","short pull rests without opening")
+    verify(absf(seal.bend)<.006 and not seal.armed and "cord_release" not in cord_cues,"short pull settles quietly")
     await gesture(fastener,true)
     await move_held(fastener+Vector2(0,-95))
     await key(KEY_ESCAPE)
@@ -88,6 +66,7 @@ func run()->void:
     seal=node("FirstLetterSeal")
     verify(is_zero_approx(float(seal.get("lift"))),"sealed on reentry")
     fastener=seal.get_global_transform()*(seal.size*Vector2(.518,.283))
+    cord_cues.clear()
     if tap:
         await click_at(fastener)
     elif english:
@@ -95,10 +74,12 @@ func run()->void:
         await key(KEY_ENTER)
     else:
         await gesture(fastener,true)
-        await move_held(fastener+Vector2(0,-110))
+        var direction:=Vector2(120,-22) if "--large" in OS.get_cmdline_user_args() else Vector2(0,-110)
+        await move_held(fastener+direction)
         verify(float(seal.get("lift"))>.54 and journey.token()=="grandmother:2","long pull waits for release")
-        await gesture(fastener+Vector2(0,-110),false)
+        await gesture(fastener+direction,false)
     await settle(.65)
+    verify(cord_cues==["cord_friction","cord_release"],"rubbing precedes a single release on every input route")
     if not verify(journey.token()=="grandmother:2" and node("DrawLetter")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
         quit(1);return
     var sheet=node("FirstLetterSheet")
@@ -153,9 +134,10 @@ func run()->void:
     verify(document.text.begins_with("Dear Anne," if english else "亲爱的 Anne："),"letter opens in chosen language")
     var step:Dictionary=journey.current_step()
     var pages:Array=step.pages_en if english else step.pages
+    verify(pages.size()==2,"the complete letter occupies two sheets")
     for page_index in pages.size():
         if page_index > 0:
-            await click("PageNext")
+            await click("LetterCorner")
         document=node("CampaignDocument")
         verify(document.text==pages[page_index],"complete text on page %d" % (page_index+1))
         verify(document.get_content_height()<=document.size.y,"page %d fits the stationery" % (page_index+1))
