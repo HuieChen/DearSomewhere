@@ -4,6 +4,7 @@ signal spread_examined(index: int)
 signal examined
 signal tool_lifted
 
+const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
@@ -48,15 +49,16 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     reference = record.get("reference", [])
     _paper(record)
     _add_tool()
-    var label := UI.label(self, "Field notes" if en else "观察手记", Rect2(809,169,210,38), 22, INK)
+    var label := UI.label(self, "Field notes" if en else "观察手记", Rect2(809,169,210,38), 22, MailDesk.INK)
     label.add_theme_font_override("font", UI.ACTION_FONT)
-    note = UI.label(self, "", Rect2(809,214,200,153), 19, INK)
+    note = UI.label(self, "", Rect2(809,214,200,153), 19, MailDesk.INK)
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
     note.name = "ObservationNote"
     if not reference.is_empty():
         var tab := UI.button(self, reference[1 if en else 0], Rect2(796,358,227,47),func():
             showing_reference = not showing_reference
             _refresh_note())
+        MailDesk.bare(tab)
         tab.name = "ComparisonSlip"
         tab.tooltip_text = "Compare with the register" if en else "与登记簿核对"
     _refresh_note()
@@ -74,8 +76,8 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         var region := Rect2(paper.position + ink.position, ink.size)
         spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
     _add_tool()
-    UI.label(self,"Field notes" if en else "观察手记",Rect2(809,169,210,38),22,INK)
-    note = UI.label(self,"",Rect2(809,214,200,153),19,INK)
+    UI.label(self,"Field notes" if en else "观察手记",Rect2(809,169,210,38),22,MailDesk.INK)
+    note = UI.label(self,"",Rect2(809,214,200,153),19,MailDesk.INK)
     note.name = "ObservationNote"
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
     if not seen.is_empty():
@@ -220,12 +222,12 @@ func _refresh_note() -> void:
         note.text = "Place the lens over a detail on the paper." if english else "把放大镜移到纸上的细节处，再放下。"
 
 func _draw() -> void:
-    if not is_instance_valid(note):
-        return
-    draw_line(Vector2(780, 7), Vector2(780, 385), Color("cabfa8"), 1.5, true)
-    draw_line(Vector2(809, 209), Vector2(1003, 209), Color("c9bba1"), 1.5, true)
-    if is_instance_valid(dock) and dock.has_focus() and not lens.visible:
-        draw_rect(tray_rect.grow(-3), Color("806b48"), false, 2)
+    if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
+    var tex:Texture2D=Loupe.FRAME
+    var frame:=tex.get_size()*minf(tray_rect.size.x/tex.get_width(),tray_rect.size.y/tex.get_height())
+    draw_texture_rect(tex,Rect2(tray_rect.get_center()-frame*.5+Vector2(3,5),frame),false,Color(.12,.07,.03,.42))
+    if dock.has_focus():
+        draw_line(tray_rect.position+Vector2(18,tray_rect.size.y),tray_rect.end-Vector2(18,0),MailDesk.INK,2,true)
 
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -239,7 +241,7 @@ func _dock_input(event: InputEvent) -> void:
 func _carry(point: Vector2) -> void:
     carrying = true
     lens.show()
-    dock.modulate.a = 0.16
+    dock.modulate.a = 0.0
     queue_redraw()
     _move_lens(point)
     set_process_input(true)

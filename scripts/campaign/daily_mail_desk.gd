@@ -1,0 +1,109 @@
+extends Control
+## Incoming mail and the inspection camera both look down at the actual post-office counter.
+const UI = preload("res://scripts/ui/paper_ui.gd")
+const Art = preload("res://scripts/campaign/campaign_art.gd")
+const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office_counter_foreground.png")
+const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
+const INK := Color("fff0cf")
+const BATCHES := [
+    ["grandmother","mayor","offer"],
+    ["returned_mayor","cat_letter","food_application"],
+    ["war_letter","cici_forward","future_self","blank"],
+    ["old_quarrel","visible","solmere"],
+    ["music_home"]
+]
+# Only the marks visible from the outside are written on the unstamped pile.
+const LABELS := {
+    "grandmother":["Anne","Anne"], "mayor":["回执附后","Receipt enclosed"],
+    "offer":["周晓六  亲收","For Xiaoliu"], "returned_mayor":["退回件","Returned"],
+    "cat_letter":["",""], "food_application":["食物申请","Food request"],
+    "war_letter":["旧址转交","Please forward"], "cici_forward":["再次转递","Forward again"],
+    "future_self":["给将来的我","For my future self"], "blank":["",""],
+    "old_quarrel":["旧退件","Undelivered"], "visible":["Visible","Visible"],
+    "solmere":["致 Solmere","To Solmere"],"music_home":["音乐贺卡","Musical card"]
+}
+var controller:Node
+var small:=false
+
+static func counter(parent:Control)->void:
+    var wood:=NinePatchRect.new()
+    wood.name="PostalCounter"
+    wood.texture=COUNTER
+    # Only the empty work surface extends. The parcel, rotary dial and front edge keep their proportions.
+    wood.region_rect=Rect2(460,1076,1980,264)
+    wood.set_patch_margin(SIDE_TOP,192)
+    wood.set_patch_margin(SIDE_BOTTOM,40)
+    var zoom:=1600.0/1980.0
+    UI.place(wood,parent,Rect2(Vector2.ZERO,Vector2(1600,900)/zoom))
+    wood.scale=Vector2.ONE*zoom
+    wood.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+static func bare(button:Button)->Button:
+    for state:String in ["normal","pressed","hover","hover_pressed","disabled"]:
+        button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+    for state:String in ["font_color","font_focus_color","font_hover_color","font_pressed_color","font_hover_pressed_color"]:
+        button.add_theme_color_override(state,INK if state=="font_color" else Color.WHITE)
+    button.add_theme_color_override("font_disabled_color",Color("ad917b"))
+    button.add_theme_color_override("font_outline_color",Color("513425"))
+    button.add_theme_constant_override("outline_size",3)
+    var focus:=StyleBoxFlat.new()
+    focus.bg_color=Color.TRANSPARENT
+    focus.border_color=INK
+    focus.border_width_bottom=2
+    button.add_theme_stylebox_override("focus",focus)
+    return button
+
+func configure(owner_node:Node,room_view:bool=false)->void:
+    controller=owner_node
+    small=room_view
+    mouse_filter=MOUSE_FILTER_IGNORE
+    var day:int=controller.journey.state.day
+    var pending:Array=[]
+    for id:String in BATCHES[day-1]:
+        var state:Dictionary=controller.journey.state.events[id]
+        if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
+            pending.append(id)
+    for i in pending.size():
+        _letter(pending[i],i,pending.size())
+    if small:return
+    var close:=bare(UI.paper_action(self,"×",Rect2(1450,40,74,62),request_close))
+    close.name="DeskClose"
+    if pending.is_empty():
+        var text:String=controller.host._tr("桌上的信已经收好了。","The mail is off the desk.")
+        UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+func _letter(id:String,index:int,total:int)->void:
+    var btn:=Button.new()
+    btn.name="DeskLetter_"+id
+    btn.flat=true
+    bare(btn)
+    btn.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    var english:bool=controller.host.preferences.values.language=="en"
+    var ink:String=LABELS[id][1 if english else 0]
+    btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
+    var spacing:=minf(250,700.0/maxi(total-1,1))
+    var x:=800.0-(total-1)*spacing*.5+index*spacing
+    var w:=445.0
+    var h:=242.0
+    var y:float=377.0+[0,82,-29,69][index%4]
+    UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
+    btn.pivot_offset=Vector2(w,h)*.5
+    btn.rotation=[-.085,.058,-.043,.091][index%4]
+    var tex:Texture2D=Art.texture("grandmother_closed") if id=="grandmother" else ENVELOPE
+    var region:=Rect2(165,490,1170,850) if id=="grandmother" else Rect2(19,56,1621,841)
+    var atlas:=AtlasTexture.new();atlas.atlas=tex;atlas.region=region;atlas.filter_clip=true
+    var cut:=TextureRect.new();cut.texture=atlas
+    cut.mouse_filter=MOUSE_FILTER_IGNORE;cut.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    var shadow:=cut.duplicate() as TextureRect
+    shadow.self_modulate=Color(0.11,0.065,0.035,.34)
+    UI.place(shadow,btn,Rect2(3,7,w,h))
+    UI.place(cut,btn,Rect2(0,0,w,h))
+    if not ink.is_empty() and id!="grandmother":
+        var label:=UI.label(btn,ink,Rect2(45,80,325,60),29,Color("4d4138"))
+        label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    btn.pressed.connect(func():controller.pick_desk_letter(id))
+    if small:btn.focus_mode=Control.FOCUS_NONE
+
+func request_close()->void:
+    controller.host._close(true)
+
