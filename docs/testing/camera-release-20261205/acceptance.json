@@ -1,0 +1,142 @@
+{
+  "passed": true,
+  "runtime_source_commit": "50d38b7bb18265808d12b84febf624374603251b",
+  "version": {
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhere.pck": "247383f6e836994de6c55eadf41fcf22b09aa750fc6704999fdb5bef9aaabef5",
+    "DearSomewhereUpdate.zip": "aa421bba79deee0ee4121fd8042a2fc23b61a21f06c0bce9d4ecc23f6bdede62",
+    "dear_update_mount.gd": "cf184ce44d43ad80a856ee38d046afe0bcb1ddd7c6b6cff1ca2c712c8774df48",
+    "override.cfg": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736"
+  },
+  "effective_source_files_verified": 13,
+  "checks": {
+    "content": {
+      "checks": 493,
+      "failures": []
+    },
+    "camera": {
+      "checks": 42,
+      "failures": []
+    },
+    "hardened-close-zh": {
+      "checks": 10,
+      "failures": []
+    },
+    "hardened-close-en": {
+      "checks": 10,
+      "failures": []
+    },
+    "normal-close": {
+      "checks": 6,
+      "failures": []
+    },
+    "review": {
+      "checks": 66,
+      "failures": []
+    },
+    "photo": {
+      "checks": 28,
+      "failures": []
+    },
+    "puzzle-zh": {
+      "checks": 35,
+      "failures": []
+    },
+    "puzzle-en": {
+      "checks": 35,
+      "failures": []
+    },
+    "bag": {
+      "checks": 34,
+      "failures": []
+    },
+    "story-zh": {
+      "checks": 959,
+      "failures": []
+    },
+    "story-en": {
+      "checks": 1035,
+      "failures": []
+    }
+  },
+  "assertion_total": 2753,
+  "native_cold_launch": {
+    "exit": 0,
+    "window": [
+      1280,
+      720
+    ],
+    "os_input": [
+      "Start",
+      "Skip",
+      "Mossner",
+      "window close"
+    ],
+    "captures_rgb_stddev": {
+      "cover": [
+        46.99,
+        36.62,
+        56.09
+      ],
+      "film": [
+        60.72,
+        65.02,
+        58.98
+      ],
+      "room": [
+        57.06,
+        59.13,
+        63.74
+      ],
+      "dialogue": [
+        59.57,
+        47.35,
+        47.72
+      ]
+    },
+    "errors": []
+  },
+  "native_exposure_and_exit": {
+    "exit": 0,
+    "method": "Win32 key and WM_CLOSE messages to the released EXE from its cover using fresh isolated app data",
+    "steps": [
+      "Start",
+      "Skip",
+      "C opens camera",
+      "C exposes while directory is blocked",
+      "Esc",
+      "WM_CLOSE retained the window",
+      "restore photos directory",
+      "C retries",
+      "exactly one decoded photo on disk",
+      "Esc then WM_CLOSE exits"
+    ],
+    "print": "DearSomewhere_20261205_044425_14544.png",
+    "size": [
+      1280,
+      720
+    ],
+    "photo_count": 1,
+    "isolated": true
+  },
+  "close_fixture_commit": "35918dbb3ee91d60449468081c5dbb131bc8c8ce",
+  "known_engine_diagnostics": {
+    "review": {
+      "engine_error_lines": 11,
+      "reason": "intentional corrupt print recovery"
+    },
+    "puzzle-zh": {
+      "engine_error_lines": 1,
+      "reason": "engine shutdown retained six resources"
+    },
+    "puzzle-en": {
+      "engine_error_lines": 1,
+      "reason": "engine shutdown retained six resources"
+    }
+  },
+  "limitations": [
+    "The bilingual five-day suites use simulated input. The Windows native input pass covers the opening and camera recovery.",
+    "The engine logged existing image-import fallback warnings during broad fixtures.",
+    "Headphone listening and first-time player feedback on pacing were not assessed by these checks."
+  ]
+}
