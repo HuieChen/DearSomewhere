@@ -9,6 +9,72 @@ const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","
 const FAMILIES={"community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici"}
+const JOURNEY_NOTES := {
+    "grandmother:1": ["把信封翻过来，看看背面写了什么。", "Turn the envelope over. Is there anything on the back?"],
+    "grandmother:2": ["再看看信封上的名字。这封信该给谁？", "Check the name on the envelope. Who should get this letter?"],
+    "grandmother:3": ["找个地方，把外婆的信读完。", "Find a spot to read Grandma’s letter."],
+    "mayor:0": ["桌上那封公函，先看看是寄给谁的。", "Check who the official letter on the desk is for."],
+    "mayor:2": ["问过 cici 了，再到值班台核对签收记录。", "I’ve spoken to cici. Now check the receipt at the front desk."],
+    "mayor:4": ["带着公函回值班台，核对好再交出去。", "Take the letter back to the front desk and check it before handing it over."],
+    "mayor:5": ["把签好的回执放进今天的夹页。", "File the signed receipt with today’s mail."],
+    "offer:0": ["这封信印着 Congratulations。看看是写给谁的。", "This one says ‘Congratulations.’ Who’s it for?"],
+    "portfolio:1": ["把简历、作品集和附件装在一起。", "Pack the résumé, portfolio, and inserts together."],
+    "portfolio:2": ["材料齐了。把信封好，贴上邮票。", "Everything’s packed. Seal the envelope and put a stamp on it."],
+    "xanni:1": ["唱片店柜台上有张合照，走近看看。", "Take a closer look at the photo on the record shop counter."],
+    "music_found:0": ["长椅底下有音乐声。去看看是什么。", "There’s music coming from under the bench. Go take a look."],
+    "music_found:1": ["看看贺卡上有没有名字，再找个地方收好。", "Check the card for a name before putting it away."],
+    "returned_mayor:0": ["昨天那封公函又回来了。把回执找出来看看。", "Yesterday’s letter came back. Find the receipt and have a look."],
+    "returned_mayor:2": ["答应替南星回信了。想想这封信该怎么写。", "I said I’d help Nanxing reply. What should the letter say?"],
+    "returned_mayor:3": ["把给南星写好的回函装进信封。", "Put the reply I wrote for Nanxing in an envelope."],
+    "cat_letter:0": ["这封信没写名字。先看看封蜡上压了什么。", "There’s no name on this one. Take a look at the seal."],
+    "cat_letter:2": ["邻居的话听过了。还有办法认出这封信吗？", "I’ve asked the neighbour. Is there another way to identify the letter?"],
+    "cat_letter:3": ["里头有张折起来的纸，把它摊开看看。", "There’s a folded piece of paper inside. Unfold it and have a look."],
+    "cat_letter:4": ["沿着原来的折痕收好信纸，再封回去。", "Fold the paper along its old creases and seal it back up."],
+    "food_application:0": ["把申请袋里的清单和纸片摊开看看。", "Lay out the list and the scrap of paper from the bag."],
+    "theo:1": ["翻翻积压件的索引，看看那张生日卡还在不在。", "Check the backlog for Theo’s birthday card."],
+    "theo:2": ["索引上有几件长得很像。哪一件才是 Theo 等的？", "A few entries look alike. Which one is Theo waiting for?"],
+    "recipe:1": ["看看菜摊上有什么，再回餐车试做。", "See what’s at the market before heading back to cook."],
+    "recipe:2": ["跟着菜谱，先做一小份尝尝。", "Follow the recipe and make a small batch to taste."],
+    "tarot_damage:0": ["先看外箱和封条，再看看里头的牌。", "Check the box and seal, then look at the cards inside."],
+    "tarot_damage:1": ["把亲眼看到的损坏记下来。", "Write down the damage I actually saw."],
+    "war_letter:0": ["这封信的地址很旧了。看看外封上还有什么。", "That address is old. See what else is on the envelope."],
+    "war_letter:1": ["把艾琳的信读完，再想想该去问谁。", "Read Eileen’s letter before deciding who to ask."],
+    "cici_forward:0": ["信封上叠着几张转递标签，逐张看看。", "Several forwarding labels overlap. Look at them one by one."],
+    "cici_forward:1": ["摊开几张转递标签，看看哪张最早。", "Lay out the forwarding labels and see which came first."],
+    "future_self:0": ["几页信纸套在一起。慢慢展开，一页一页读。", "The letters are tucked inside one another. Unfold and read them in order."],
+    "future_self:1": ["顺着折痕，一层层把信纸收回去。", "Follow the folds and tuck the pages back in order."],
+    "blank:0": ["信封里夹着一小件东西，先拿出来看看。", "Something small is tucked inside. Take a look."],
+    "blank:1": ["看看餐车前的来客，谁和信封上写的对得上？", "Look at the people by the food truck. Who fits the note?"],
+    "maya_fracture:0": ["翻翻书店那份演出资料，记下日期。", "Look through the show notes at the bookshop and note the date."],
+    "anonymous:0": ["这三封信都没署名。看看地址那一栏写了什么。", "None of the three letters is signed. Check what each says for the address."],
+    "maya_truth:1": ["把两份记录摆在一起，看看哪几句没印出来。", "Set the two accounts side by side. Which lines were left out?"],
+    "maya_truth:2": ["听过 Maya 的话了。想想我能怎么回应。", "I’ve heard Maya out. What can I say in return?"],
+    "old_quarrel:0": ["这封旧信又回到柜台了。看看是谁寄的。", "An old letter is back on the counter. Check who sent it."],
+    "old_quarrel:2": ["听过闹闹的说法，再决定这封信怎么办。", "I’ve heard Naonao’s side. Decide what to do with the letter."],
+    "old_quarrel:4": ["信还在待处理格里。想好再拿出来。", "The letter’s still in the hold tray. Take a moment before picking it up."],
+    "old_quarrel:5": ["看看原信上的话，决定哪几句要划掉。", "Read the original and decide which lines to cross out."],
+    "old_quarrel:6": ["把信纸折回去，放进原来的信封。", "Fold the pages and put them back in their original envelope."],
+    "maya_private:1": ["把 Maya 的信收好，只处理外面的信封。", "Put Maya’s letter away and handle the outer envelope."],
+    "visible:0": ["读读 Visible 的申请，看看想参加什么。", "Read Visible’s application. What are they hoping to join?"],
+    "visible:1": ["带着申请去社区中心，找能接这份申请的人。", "Take the application to the community centre and find who handles it."],
+    "solmere:0": ["信封上写的是 Solmere。看看信里怎么说。", "The envelope says Solmere. See what the letter says."],
+    "solmere:6": ["把写给小镇的信贴到邮局的公开栏。", "Pin the letter to the town on the post office noticeboard."],
+    "rae:0": ["把本子里的「周四」和旧节目单放在一起看看。", "Compare the Thursday note in the journal with the old programme."],
+    "rae:1": ["带着外婆的信去观景台，再核对一下那次约定。", "Take Grandma’s letter to the lookout and check the details of that meeting."],
+    "radio:1": ["翻翻包裹架的索引，找 Arthur 的收音机。", "Check the parcel index for Arthur’s radio."],
+    "radio:2": ["记下索引上的位置，再去架子上取。", "Note the shelf in the index before getting the parcel."],
+    "dog_gift:1": ["挑张合照，想想哪张放进礼盒里合适。", "Choose a photo to go in the gift box."],
+    "dog_gift:2": ["把骨头、玩具和相框放进礼盒。", "Fit the bone, toy, and frame into the gift box."],
+    "dog_gift:3": ["礼盒装好了。系上纸带，贴好收件签。", "The box is packed. Wrap the paper band around it and add the tag."],
+    "music_home:1": ["把待认领的贺卡打开，听听是不是刚才那首。", "Open the unclaimed card. Is it the tune I just heard?"],
+    "cover_letter:1": ["和周晓六一起读求职信，看看哪几句可以删。", "Read the letter with Xiaoliu and see which lines could go."],
+    "cover_letter:3": ["把确认过的稿子和作品索引一起寄出去。", "Send the final draft with the portfolio index."],
+    "last_letter:1": ["信上写着我的名字。找个安静的地方读。", "My name’s on the envelope. Find somewhere quiet to read it."],
+    "last_letter:2": ["读完了。想把外婆这封信收在哪儿呢？", "I’ve read it. Where do I want to keep Grandma’s letter?"],
+    "performance:1": ["在栏杆边，听完 Rae 留下的那段录音。", "Listen to Rae’s recording by the railing."],
+    "somewhere:0": ["轮到我写一封信了。", "My turn to write a letter."],
+    "somewhere:1": ["把自己的信折好，装进信封。", "Fold my letter and put it in an envelope."]
+}
 const EVENT_LEADS={
     "grandmother":{"zh":"信封底下还压着一张旧便签。上面只写着：先看信，再问人。","en":"An old note is tucked under the envelope. It says: read the letter before asking around."},
     "mayor":{"zh":"回执边上沾着一小撮狗毛，爪印落在名字下面。","en":"A little dog hair is stuck to the receipt. The paw print sits below the name."},
@@ -95,6 +161,21 @@ func setup(value:Control)->void:
     music.stream=load("res://assets/audio/foley/bell.wav")
 
 func active()->bool:return journey.active()
+
+func journey_note(current: Dictionary, english: bool) -> String:
+    var language_index := 1 if english else 0
+    var specific: Array = JOURNEY_NOTES.get(journey.token(), [])
+    if not specific.is_empty():return specific[language_index]
+    var kind := str(current.kind)
+    if kind == "talk":
+        var speaker := str(current.get("speaker", ""))
+        if speaker == "Mossner":return "Find Mossner at the counter." if english else "到柜台找 Mossner。"
+        if speaker == "Anne":return "Take a moment to think about the letter I sent." if english else "想一想刚寄出去的那封信。"
+        if speaker == "邻居":return "Ask around. Someone here might recognise the envelope." if english else "问问附近的邻居，谁认得这个信封。"
+        if speaker == "小孩":return "Talk to the child about the letter." if english else "找那个孩子，说说这封信的事。"
+        var person := str(EN_SPEAKERS.get(speaker, speaker)) if english else speaker
+        return ("Have a word with %s." if english else "去找 %s 说说话。") % person
+    return "Check what’s left to do on this page." if english else "翻翻手边的记录，看看还剩哪件事。"
 func persist()->bool:
     if not active():return true
     journey.state.location=host._nearest_landmark() if host.view=="world" else "post_office"

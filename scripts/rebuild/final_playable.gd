@@ -372,14 +372,16 @@ func _campaign_tutorial_step()->Dictionary:
 	var current:Dictionary = campaign.journey.current_step()
 	if current.is_empty():
 		if campaign.journey.state.finished:
-			return {"step":header,"title":_tr("小镇手记","Town journal"),"body":_tr("按 J 翻看这趟邮路留下的记录。","Press J to look back through your rounds."),"hint":""}
-		return {"step":header,"title":_tr("回邮局","Back to the post office"),"body":_tr("去邮局右侧房间，从那里上二楼。","Head upstairs from the room on the right."),"hint":_tr("M · 地图","M · Map")}
+			return {"step":header,"title":_tr("小镇手记","Town journal"),"body":_tr("这一趟送完了。路上的事都记在本子里。","My rounds are done. I’ve written them down in my journal."),"hint":_tr("J · 本子","J · Journal")}
+		var back_at_office: bool = campaign.at("post_office")
+		var night_body := _tr("从右边房间上二楼，看看今天带回了什么。","Go upstairs from the workroom and look through what I brought back.")
+		if not back_at_office:
+			night_body = _tr("今天的信送完了。回邮局楼上歇一会儿。","Today’s mail is done. Time to head back upstairs at the post office.")
+		return {"step":header,"title":_tr("回邮局","Back to the post office"),"body":night_body,"hint":"" if back_at_office else _tr("M · 地图","M · Map")}
 	var place := str(current.place)
 	var names:Array = PaperMap.DESTINATION_NAMES[place]
 	var at_destination:bool = campaign.at(place)
-	var body := _tr("翻开邮袋，展开手上这页。","Open your bag and turn to the current page.")
-	if not at_destination:
-		body = _tr("在地图上选这个地点，带上手里的信。","Find this stop on the map and take the letter with you.")
+	var body: String = campaign.journey_note(current, preferences.values.language == "en")
 	return {"step":header,"title":_tr(names[0],names[1]),"body":body,"hint":_tr("B · 邮袋","B · Bag") if at_destination else _tr("M · 地图","M · Map")}
 
 func _tutorial_card()->void:

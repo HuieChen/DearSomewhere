@@ -489,6 +489,10 @@ Shared scene dissolves, opening skip and audio handoff, post-office foreground, 
 ## 2026-12-04 — Journey hint card
 
 The hint now uses the cream shell and warm inset panels of the supplied quantity reference. The wide section holds the current stop and instructions, while the smaller section holds the shortcut. GPU render checks covered Chinese and English at 1280, 1920 and 2560 widths, plus the longer legacy hint and body copy.
+
+## 2026-12-04 — Five-day journey notes
+
+The guide names the person, object, or task at each current stop. The journal and end-of-day notes follow the same voice. The [Pelican Post developer reference](https://drewg8.itch.io/pelican-post) informed the character-first approach. Dear Somewhere’s Chinese and English notes use its own residents and objects. At 1280×720 the live card fit all 228 localized task, evening, and completed states. The production arrival and live language-switch suite passed 15 checks.
 ## 2026-12-04 — Pelican Post global acceptance review
 
 The integrated source through `dea5d83` passes the complete `tools/check.ps1 -GpuChecks` suite at `test-results/check-20261204-135441`. Map GPU review passed 124/0, and the camera/recorder journey-card overlap correction passed 23/0 and 46/0. The native review was attempted but the Windows desktop was locked, so no native pass is claimed. Audio listening, novice clarity and complete global art convergence remain open. Full evidence is in [PELICAN_GLOBAL_REVIEW_20261204.md](docs/testing/PELICAN_GLOBAL_REVIEW_20261204.md).

@@ -19,10 +19,10 @@ func run()->void:
     await settle(.4)
     verify(host.modal!=null and host.modal.name=="CampaignConversation","Mossner conversation opens after the postal scene loads")
     await key(KEY_ESCAPE)
-    verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._body.text.contains("邮袋"),"closing the opening conversation hands off to the active campaign guide")
+    verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._body.text.contains("Mossner") and host.tutorial_card._body.text.contains("柜台"),"the active journey note identifies the person and place")
     host.preferences.values.language="en"
     host._apply_preference("language","en")
-    verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._title.text=="Post office" and host.tutorial_card._hint.text=="B · Bag","live language change localizes the campaign guide")
+    verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._title.text=="Post office" and host.tutorial_card._body.text.contains("counter") and host.tutorial_card._hint.text=="B · Bag","live language change localizes the campaign guide")
     host.campaign.satchel()
     verify(node("CampaignNext").text=="Open this page","bag uses the same language as the field guide")
     host._close();await host._save_to_title();await settle()
