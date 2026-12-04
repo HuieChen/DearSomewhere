@@ -256,8 +256,11 @@ func run()->void:
                     node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
                 else:await click("Choice_"+chosen)
             "sequence":
-                for action in current.actions:await click("SequenceAction")
-                await click("CampaignFinish")
+                for index in current.actions.size() + (1 if token == "somewhere:1" else 0):
+                    await click("SequenceTarget")
+                    verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
+                    await click("SequenceAction")
+                    await click("SequenceTarget")
             "order":
                 await click("Order_2")
                 await click("Attached_2")

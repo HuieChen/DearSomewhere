@@ -40,7 +40,7 @@ func configure(value: Node) -> void:
         var object: Dictionary = objects[i]
         var title: String = controller.host._tr(str(object.title), str(object.get("title_en", object.title)))
         var reading: String = controller.host._tr(str(object.text), str(object.get("text_en", object.text)))
-        _hotspot("AtticObject_" + str(i), title, OBJECTS[index][i], _read.bind(title, reading, i, tonight))
+        _hotspot("AtticObject_" + str(i), title, OBJECTS[index][i], _read.bind(title, reading, i, tonight, OBJECTS[index][i]))
 
 func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> void:
     var button := Button.new()
@@ -55,14 +55,56 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> voi
     UI.place(button, self, bounds)
     button.pressed.connect(action)
 
-func _read(title: String, reading: String, index: int, tonight: bool) -> void:
-    var put_back: String = controller.host._tr("放回原处", "Put it back")
-    controller.host.sound.play("paper")
-    controller.host._sheet(title, reading, [[put_back, func():
+func _read(title: String, reading: String, index: int, tonight: bool, bounds: Rect2) -> void:
+    var root: Control = controller.host._overlay(false,0.0)
+    root.name = "LoftObjectView"
+    root.clip_contents = true
+    var room := UI.texture(root,str(Art.get_binding("loft_background")),ROOM)
+    room.mouse_filter = MOUSE_FILTER_IGNORE
+    var zoom := 1.85
+    var point := bounds.get_center()
+    var corner := Vector2(800,330)-point*zoom
+    corner = corner.clamp(ROOM.size*(1.0-zoom),Vector2.ZERO)
+    var motion := root.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(room,"scale",Vector2.ONE*zoom,.34)
+    motion.parallel().tween_property(room,"position",corner,.34)
+    var gradient := Gradient.new()
+    gradient.set_color(0,Color(0.13,0.095,0.08,0))
+    gradient.set_color(1,Color(0.13,0.095,0.08,.92))
+    var shade := GradientTexture2D.new()
+    shade.gradient=gradient
+    shade.fill_from=Vector2(.5,0)
+    shade.fill_to=Vector2(.5,.8)
+    var lower := TextureRect.new()
+    lower.texture=shade
+    lower.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    lower.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(lower,root,Rect2(0,519,1600,381))
+    var words := UI.label(root,reading,Rect2(186,650,1228,175),28,Color("fff4df"))
+    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    words.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    words.mouse_filter=MOUSE_FILTER_IGNORE
+    var put_back: String = controller.host._tr("放回原处","Put it back")
+    var object := Button.new()
+    object.name="SheetAction_0"
+    object.accessibility_name=title+" · "+put_back
+    object.tooltip_text=put_back
+    object.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    preload("res://scripts/campaign/daily_mail_desk.gd").bare(object)
+    UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
+    object.pressed.connect(func():
+        if object.disabled:return
         if tonight and not controller.journey.inspect_attic(index):
             controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
             return
-        controller.host._close()]])
+        object.disabled=true
+        controller.host.sound.play("paper")
+        controller.host._close())
+    object.grab_focus()
+    var close := UI.button(root,"×",Rect2(1470,38,68,60),controller.host._close)
+    preload("res://scripts/campaign/daily_mail_desk.gd").bare(close)
+    close.accessibility_name=controller.host._tr("回到房间","Back to the room")
+    controller.host.sound.play("paper")
 
 func _rest() -> void:
     if controller.journey.can_sleep():

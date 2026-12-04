@@ -1,0 +1,111 @@
+extends "res://tests/five_day_playthrough.gd"
+
+func run() -> void:
+    var english := "--qa-language=en" in OS.get_cmdline_user_args()
+    root.size = Vector2i(1280,720) if english else Vector2i(1600,900)
+    root.content_scale_size = Vector2i(1600,900)
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    host.preferences.values.language = "en" if english else "zh"
+    var campaign = host.campaign
+    var state = campaign.journey
+    state.path = "user://desk/letter.json"
+    state.new_journey()
+    verify(campaign._resident_after_work("bookseller").is_empty(),"Maya does not remember unsent mail")
+    state.state.events.maya_private.done = true
+    verify(campaign._resident_after_work("bookseller").size()==3,"Maya has a life after the private letter")
+    state.state.day = 5
+    state.state.minute = 1195
+    state.state.events.last_letter.done = true
+    verify(campaign.resident_present("bookseller") and campaign._chess_open(),"Maya and Arthur can still be visited after the last personal letter")
+    state.state.events.maya_private.done = false
+    host._post_office_room(1)
+    state.state.day = 4
+    state.state.selected = "maya_private"
+    state.state.events.maya_private.collected = true
+    state.state.events.maya_private.step = 1
+    var paper: Control = _desk()
+    verify(not paper.finish_button.visible,"no extra confirmation on the counter")
+    await click("SequenceTarget")
+    verify(paper.answer.get("actions",[]).is_empty(),"touching an empty target does nothing")
+    await _drag_to(Vector2(100,810))
+    verify(paper.answer.get("actions",[]).is_empty(),"letting go outside returns the paper")
+    await _drag_to(node("SequenceTarget").get_global_rect().get_center())
+    verify(paper.answer.get("actions",[]).size()==1,"folding the original crease advances once")
+    await key(KEY_ESCAPE)
+    paper = _desk()
+    verify(paper.answer.get("actions",[]).size()==1,"the same fold survives closing the desk")
+    var hand: Control = node("LetterHandling")
+    verify(hand.find_children("*","RichTextLabel",true,false).is_empty(),"Maya's private words stay inside")
+    await shot("maya_folded")
+    node("SequenceAction").grab_focus()
+    await key(KEY_ENTER)
+    verify(root.gui_get_focus_owner()==node("SequenceTarget"),"keyboard pickup brings the second handhold into focus")
+    await key(KEY_ENTER)
+    verify(paper.answer.get("actions",[]).size()==2,"keyboard inserts the folded sheet")
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await shot("maya_postage")
+    await _drag_to(node("SequenceTarget").get_global_rect().get_center())
+    verify(state.state.events.maya_private.done,"attaching the stamp sends the private letter")
+    await wait_ready()
+    host._close()
+    state.state.selected="radio"
+    state.state.events.radio.collected=true
+    state.state.events.radio.step=2
+    paper=_desk()
+    await settle(.45)
+    await click("Choice_wa17")
+    verify(state.token()=="radio:2" and not paper.notice.text.is_empty(),"a wrong shelf address leaves the parcel retrievable")
+    await shot("radio_shelf")
+    await click("Choice_wb17")
+    verify(state.token()=="radio:3","the correct parcel is ready to return to Arthur")
+    host._close()
+    state.state.day=1
+    state.state.selected="portfolio"
+    state.state.events.portfolio.collected=true
+    state.state.events.portfolio.step=1
+    paper=_desk()
+    node("Pack_cv").grab_focus()
+    await key(KEY_ENTER)
+    verify(root.gui_get_focus_owner()==node("PackingBox"),"keyboard pickup moves focus to the box floor")
+    await key(KEY_RIGHT)
+    await key(KEY_ENTER)
+    verify(paper.answer.positions.get("cv",[])==[1,0,false],"a keyboard-only player can place the first item")
+    print("LETTER_HANDLING ",checks," checks / ",errors.size()," failures")
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
+
+func _desk() -> Control:
+    var page := preload("res://scripts/campaign/campaign_paper.gd").new()
+    host.modal = page
+    host.add_child(page)
+    page.size = Vector2(1600,900)
+    page.configure(host.campaign,host.campaign.journey.current_step())
+    return page
+
+func _drag_to(destination: Vector2) -> void:
+    var source: Vector2 = root.get_final_transform()*node("SequenceAction").get_global_rect().get_center()
+    var end := root.get_final_transform()*destination
+    var press := InputEventMouseButton.new()
+    press.position = source
+    press.global_position = source
+    press.button_index = MOUSE_BUTTON_LEFT
+    press.pressed = true
+    Input.parse_input_event(press)
+    await process_frame
+    var motion := InputEventMouseMotion.new()
+    motion.position = end
+    motion.global_position = end
+    motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(motion)
+    await process_frame
+    var release := InputEventMouseButton.new()
+    release.position = end
+    release.global_position = end
+    release.button_index = MOUSE_BUTTON_LEFT
+    Input.parse_input_event(release)
+    await settle(.3)

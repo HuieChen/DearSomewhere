@@ -2,6 +2,7 @@
 No download, model invocation, source art editing, or publication occurs here.
 """
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import json
 import re
 import hashlib
@@ -210,7 +211,15 @@ def refreshed_source(source):
 def main():
     preset = ROOT / 'export_presets.cfg'
     source, paths = refreshed_source(preset.read_text(encoding='utf-8-sig'))
-    preset.write_text(source, encoding='utf-8')
+    # Leave the last usable selection in place if the disk fills during export.
+    if preset.read_text(encoding='utf-8-sig') != source:
+        with NamedTemporaryFile(dir=preset.parent, prefix='export-selection-', delete=False) as handle:
+            temporary = Path(handle.name)
+        try:
+            temporary.write_text(source, encoding='utf-8')
+            temporary.replace(preset)
+        finally:
+            temporary.unlink(missing_ok=True)
     print(f'Selected {len(paths)} resources from reviewed art, explicit courier-video override, current entry, fonts and licensed audio.')
     print('This updates packaging scope only; it does not prove all runtime roles are present or playable.')
 

@@ -2525,6 +2525,26 @@
             },
             {
               "speaker": "Rae",
+              "zh": "纸都叫我捏皱了。你外婆以前看见，准要拿本书给我压一宿。",
+              "en": "I’ve crumpled the paper. Your grandma would have stuck it under a book overnight."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "在我家她用字典。吃早饭还得绕开桌上那一摞。",
+              "en": "At home she used dictionaries. You had to eat breakfast around the stack."
+            },
+            {
+              "speaker": "Rae",
+              "zh": "在我那儿用的是乐谱。第二天两个人到处找谱子。",
+              "en": "At my place it was sheet music. Next morning we’d both be tearing the place apart looking for it."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我一直以为只有我家那张桌子这样。",
+              "en": "I thought that only happened at our table."
+            },
+            {
+              "speaker": "Rae",
               "zh": "这张照片你拿去吧。我那儿还有一段那晚录的，明天给你带一份。",
               "en": "Take this photo with you. I’ve still got a recording from that night. I’ll bring you a copy tomorrow."
             }
@@ -2600,7 +2620,9 @@
             }
           ],
           "correct": "wb17",
-          "title_en": "Which shelf is it on?"
+          "title_en": "Which shelf is it on?",
+          "retry": "这格对不上。再比一比取件单上的区、架号和编号。",
+          "retry_en": "This shelf doesn’t match. Check the district, shelf, and number on the slip."
         },
         {
           "kind": "talk",
@@ -3279,8 +3301,8 @@
         {
           "title": "留出的空位",
           "title_en": "A space on the desk",
-          "text": "照片放回去了，旁边还空着一块。今晚就让它空着吧。",
-          "text_en": "The photo is back in its place. There’s still a little room beside it. I’ll leave it that way tonight."
+          "text": "我把照片往旁边挪，好给 Maya 的节目单留块地方。刚才在楼下，我还在替外婆想，她当时为什么要删那句话。想到一半，水烧开了。我给自己倒了一杯。",
+          "text_en": "I moved the photo over to make room for Maya’s programme. Downstairs I’d been trying to think of a reason Grandma might have cut that line. The kettle boiled before I got very far. I poured myself a cup."
         }
       ]
     },

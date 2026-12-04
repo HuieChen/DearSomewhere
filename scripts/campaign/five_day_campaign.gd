@@ -258,6 +258,7 @@ func resident_present(id:String)->bool:
     var day:=int(journey.state.day)
     var minute:=int(journey.state.get("minute",540))
     var who:String=str(current.get("speaker",""))
+    if day==5 and journey.state.events.last_letter.done and id=="bookseller":return true
     if id=="resident":return day==1 and minute<960
     if ACTORS.get(id,"-")==who:return true
     match id:
@@ -363,6 +364,7 @@ func mount()->void:
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
     target=null
     if is_instance_valid(supplied_actor) and supplied_actor.name=="SuppliedCampaignActor":
+        if host.view=="world" and is_instance_valid(host._street_road):host._street_road.ambient_figures.erase(supplied_actor)
         supplied_actor.get_parent().remove_child(supplied_actor);supplied_actor.queue_free()
     supplied_actor=null
     if host.view=="world":
@@ -394,6 +396,7 @@ func mount()->void:
             old.queue_free()
         if journey.state.evidence.has("attic_key"):
             var attic:=UI.button(host.stage,host._tr("↑ 二楼","↑ Upstairs"),Rect2(1330,113,170,54),open_attic)
+            DailyDesk.bare(attic)
             attic.name="AtticEntry";attic.z_index=3
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
@@ -409,8 +412,13 @@ func mount()->void:
         if host.busy or is_instance_valid(host.modal):return
         host.walker.walk_to(Vector2(_anchor(place),872),open_current))
     target.name="CampaignInteract";target.z_index=3
+    DailyDesk.bare(target)
+    target.accessibility_name=label
+    target.tooltip_text=label
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
-        target.position=supplied_actor.position+Vector2(supplied_actor.size.x*.5-70,-65)
+        target.position=supplied_actor.position
+        target.size=supplied_actor.size
+        target.text=""
 
 func _show_room_objects(index:int)->void:
     var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
@@ -440,15 +448,21 @@ func refresh_stage_language()->void:
 
 func _mount_supplied_actor()->void:
     var current:Dictionary=journey.current_step()
-    if current.is_empty():return
+    var evening: bool = int(journey.state.day)==5 and journey.state.events.last_letter.done
+    if current.is_empty() and not evening:return
     var speaker:String=str(current.get("speaker",""))
     var key:String=str(SuppliedCast.CHIBIS.get(speaker,""))
-    var place:String=str(current.place)
-    if host._street_road.family=="community":
+    var place:String=str(current.get("place",""))
+    var family: String=host._street_road.family
+    var visiting_xiaoliu := evening and family=="residential" and key.is_empty()
+    if visiting_xiaoliu:
+        key="zhou_chibi"
+        place="residential"
+    if family=="community":
         place="community_center"
         key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_world")
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
-    if host._street_road.family=="postal" and int(journey.state.day)>=2 and int(journey.state.get("minute",540)) in range(600,1081) and key.is_empty():
+    if host._street_road.family=="postal" and int(journey.state.day)>=2 and (evening or int(journey.state.get("minute",540)) in range(600,1081)) and key.is_empty():
         arthur_at_chess=true;place="chess_stall"
     if (key.is_empty() and not arthur_at_chess) or host._street_road.family!=FAMILIES.get(place,""):return
     var height:float=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
@@ -477,6 +491,19 @@ func _mount_supplied_actor()->void:
     supplied_actor.modulate=host.walker.modulate
     supplied_actor.z_index=1
     host._street_road.ambient_figures.append(supplied_actor)
+    if visiting_xiaoliu:
+        var talk := DailyDesk.bare(Button.new())
+        talk.name="XiaoliuAtWork"
+        talk.accessibility_name=host._tr("周晓六","Xiaoliu")
+        talk.tooltip_text=talk.accessibility_name
+        talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
+        talk.pressed.connect(func():
+            if host.busy or is_instance_valid(host.modal):return
+            host.walker.walk_to(Vector2(_anchor("residential")-105,872),func():
+                _talk({"speaker":"周晓六","ambient":true,"turns":[
+                    {"speaker":"周晓六","zh":"借我挡一下风。刚把第一页放到最后，那张纸就想自己走了。","en":"Block the wind for me a second? I moved the first page to the back and now it’s trying to leave altogether."},
+                    {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]})))
 
 func _unhandled_key_input(event:InputEvent)->void:
     if not active() or host.busy or is_instance_valid(host.modal):return
@@ -512,6 +539,11 @@ func intercept_actor(id:String)->bool:
             if str(current.speaker)==ACTORS.get(id,"") or (id=="BEETMAN" and journey.token()=="recipe:3"):
                 open_current()
                 return true
+    if active():
+        var turns := _resident_after_work(id)
+        if not turns.is_empty():
+            _talk({"speaker":ACTORS[id],"ambient":true,"turns":turns})
+            return true
     if AMBIENT.has(id):
         var greeting:Array=AMBIENT[id]
         _talk({"speaker":ACTORS[id],"ambient":true,"turns":[
@@ -519,6 +551,36 @@ func intercept_actor(id:String)->bool:
         ]})
         return true
     return false
+
+func _resident_after_work(id: String) -> Array:
+    var events: Dictionary = journey.state.events
+    match id:
+        "chef":
+            if events.solmere.done:
+                return [{"speaker":"咸鱼","zh":"Arthur 借走我的夹子，说要夹一张信纸。你看我现在怎么翻鱼。","en":"Arthur borrowed my tongs to hold a sheet of paper flat. Now watch me turn this fish."},
+                    {"speaker":"Anne","zh":"用两把勺？","en":"With two spoons?"},
+                    {"speaker":"咸鱼","zh":"嘘。快翻过去了。","en":"Shh. Nearly got it."}]
+        "bookseller":
+            if events.maya_private.done:
+                return [{"speaker":"Maya","zh":"伸一下手。就托住最底下那本。","en":"Give me a hand? Just hold the bottom book."},
+                    {"speaker":"Anne","zh":"这本？","en":"This one?"},
+                    {"speaker":"Maya","zh":"嗯。好了。谢谢你，Anne。","en":"Mm. There we go. Thanks, Anne."}]
+        "guitarist":
+            if events.theo.done:
+                return [{"speaker":"Theo","zh":"你把这一段再哼一次。我总把最后一个音唱早。","en":"Hum that bit again, would you? I keep coming in early on the last note."},
+                    {"speaker":"Anne","zh":"我也不知道该在哪儿进。","en":"I don’t know when it comes in either."},
+                    {"speaker":"Theo","zh":"那正好。咱俩各唱各的，我听听哪个顺耳。","en":"Perfect. You do yours, I’ll do mine. Let’s hear which one works."}]
+        "TarotGuest":
+            if events.music_home.done:
+                return [{"speaker":"夏透明","zh":"我合上了，脑子里还在响。等宇星晴来，我倒要问问，怎么就偏挑了这个调子。","en":"I closed the card and it’s still playing in my head. Next time I see Yu Xingqing I’m asking why it had to be that tune."}]
+        "lookout":
+            if events.performance.done:
+                return [{"speaker":"Anne","zh":"刚才我连咳嗽都忍着。忘了这是录下来的。","en":"I was holding in a cough just now. I forgot it was a recording."},
+                    {"speaker":"Rae","zh":"我也这样。一放，手就去找琴弦了。","en":"I do that too. Soon as it starts, my fingers go looking for the strings."},
+                    {"speaker":"Rae","zh":"你走里面。靠栏杆这块木板，一踩就溅一裤脚的水。","en":"Take the inside. Step on that board by the rail and you’ll get a trouser leg full of water."},
+                    {"speaker":"Anne","zh":"你怎么知道？","en":"How do you know?"},
+                    {"speaker":"Rae","zh":"你看我这只袜子。","en":"Look at my sock."}]
+    return []
 
 func open_current(during_passage:bool=false)->void:
     if (host.busy and not during_passage) or opening:return
@@ -586,7 +648,7 @@ func _talk(current:Dictionary)->void:
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
-    if journey.token()=="grandmother:0" and not current.get("ambient",false):
+    if not current.get("ambient",false) and journey.token()=="grandmother:0":
         turns=turns.duplicate()
         turns.append({"speaker":"Mossner","zh":"你的信和今天要送的两封都在桌上。拿起来看看吧。跑完可以在镇上走走，想休息了就回来上楼。","en":"Your letter’s on the counter with the two for today’s round. Pick one up. When you’re done, take a walk around town, or come back and head upstairs."})
     var variant:Dictionary=current.get("variants",{})
@@ -968,6 +1030,7 @@ func _sleep()->void:
 func _chess_open() -> bool:
     var current: Dictionary = journey.current_step()
     var minute := int(journey.state.get("minute",540))
+    if int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
     return (current.get("speaker","")=="Arthur" and current.get("place","")=="chess_stall") or (minute>=600 and minute<=1080)
 
 func open_chess()->void:

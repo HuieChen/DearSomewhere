@@ -215,10 +215,10 @@ func _run_route(locale:String)->void:
         return
     for i in 3:
         await click("SequenceAction")
+        await click("SequenceTarget")
         var archive:=node("CampaignPaper")
-        verify(archive!=null and archive.expected_token=="mayor:5" and archive.answer.get("actions",[]).size()==i+1,"filing action records "+str(i+1)+" in "+locale)
+        if i < 2:verify(archive!=null and archive.expected_token=="mayor:5" and archive.answer.get("actions",[]).size()==i+1,"filing action records "+str(i+1)+" in "+locale)
         if not errors.is_empty():await shot(locale+"_archive_failure")
-    await click("CampaignFinish")
     verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file signed receipt and finish mayor letter")
     verify(node("DeliveryReceipt")==null,"filing never repeats the delivery celebration")
     host.sound.shutdown()
