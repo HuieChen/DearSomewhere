@@ -28,3 +28,18 @@ static func texture(key:String)->Texture2D:
 	atlas.region=Rect2(r[0],r[1],r[2],r[3]);atlas.filter_clip=true
 	cache[key]=atlas
 	return atlas
+
+## The world renders just the registered subject, at its original pixel size.
+## Crop before mip generation so visiting a street again doesn't decode the whole sheet.
+static func world_texture(path: String, region := Rect2i()) -> Texture2D:
+	var key := "%s|%s" % [path,region]
+	if cache.has(key):return cache[key]
+	var image := Image.load_from_file(path)
+	if image == null or image.is_empty():return null
+	if region.has_area():
+		image = image.get_region(region)
+	image.generate_mipmaps()
+	var result := ImageTexture.create_from_image(image)
+	result.set_meta("source_region",region)
+	cache[key] = result
+	return result

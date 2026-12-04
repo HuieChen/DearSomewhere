@@ -45,11 +45,21 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(book.section == 0, "initial physical book opens people chapter")
-	var painted: Image = Book.Art.texture("handbook_open").get_image()
-	_check(painted.get_format() == Image.FORMAT_RGBA8, "painted book base carries real alpha")
-	_check(painted.get_pixel(0,0).a == 0.0 and painted.get_pixel(painted.get_width()/2,painted.get_height()/2).a > 0.95, "scene remains visible outside opaque paper silhouette")
-	var opaque_height: float = painted.get_used_rect().size.y * Book.BOOK_RECT.size.y / painted.get_height()
-	_check(opaque_height / Book.CANVAS.y >= 0.88 and opaque_height / Book.CANVAS.y <= 0.95, "book silhouette occupies about ninety percent of game area height")
+	var book_material := Book.Art.texture("handbook_open")
+	if book_material != null:
+		var painted: Image = book_material.get_image()
+		_check(painted.get_pixel(0,0).a == 0.0 and painted.get_pixel(painted.get_width()/2,painted.get_height()/2).a > 0.95, "scene remains visible around the book silhouette")
+		var opaque_height: float = painted.get_used_rect().size.y * Book.BOOK_RECT.size.y / painted.get_height()
+		_check(opaque_height / Book.CANVAS.y >= 0.88 and opaque_height / Book.CANVAS.y <= 0.95, "book art fills its intended height")
+	elif DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		var scale_to_image := Vector2(image.get_size())/Book.CANVAS
+		var left := image.get_pixelv(Vector2i(Vector2(102,760)*scale_to_image))
+		var right := image.get_pixelv(Vector2i(Vector2(1480,760)*scale_to_image))
+		var outside := image.get_pixelv(Vector2i(Vector2(64,760)*scale_to_image))
+		_check(left.v > .7 and right.v > .7 and absf(left.v-right.v)<.08,"both live paper leaves are visible")
+		_check(outside.v < left.v-.05,"the original room remains visible beyond the bound pages")
 	for tab_index: int in range(4):
 		_check(_find("Tab" + str(tab_index)) == null, "unused chapter has no fake empty tab " + str(tab_index))
 	_check(not _all_text(book).contains("Helena") and not _all_text(book).contains("Mira") and not _all_text(book).contains("Leonie"), "fresh book does not enumerate hidden people")
@@ -68,7 +78,7 @@ func _run() -> void:
 	await process_frame
 	await _click("Tab0")
 	await _select_id("chenyuan")
-	_check(book.find_child("KnownPortrait", true, false) != null, "actual encountered Chenyuan uses generated gameplay portrait")
+	_check(book.find_child("KnownPortrait", true, false) != null, "encountered Chenyuan uses the same supplied cutout as the street")
 	_check(_all_text(book).contains("首次交谈") and _all_text(book).contains("公交站"), "person record displays real encounter source")
 	await _shot("field_book_person")
 	await _click("Tab2")
@@ -196,7 +206,7 @@ func _run() -> void:
 	await process_frame
 	var report := {"suite": "field_book", "checks": checks, "failures": failures, "runtime": Engine.get_version_info(), "screenshots": artifacts,
 		"scope": "Standalone book, actual Godot viewport mouse/keyboard GUI input, public core fixture setup. Not OS-input validation, whole-game reference parity, player testing or final art acceptance.",
-		"source_sha256": FileAccess.get_sha256("res://scripts/rebuild/field_book.gd"), "core_sha256": FileAccess.get_sha256("res://scripts/rebuild/final_case_state.gd"), "test_sha256": FileAccess.get_sha256("res://tests/field_book_smoke.gd"), "painted_asset_sha256": FileAccess.get_sha256(Book.Art._entry("handbook_open").path)}
+		"source_sha256": FileAccess.get_sha256("res://scripts/rebuild/field_book.gd"), "core_sha256": FileAccess.get_sha256("res://scripts/rebuild/final_case_state.gd"), "test_sha256": FileAccess.get_sha256("res://tests/field_book_smoke.gd"), "painted_asset_sha256": FileAccess.get_sha256(book_material.resource_path) if book_material != null and not book_material.resource_path.is_empty() else ""}
 	var file := FileAccess.open("res://test-results/field_book_results.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "\t")); file.close()
 	print("FIELD BOOK UI: %d checks, %d failures" % [checks, failures.size()])

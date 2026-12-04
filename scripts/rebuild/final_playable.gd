@@ -653,14 +653,13 @@ func _world(arrival:String="") -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",Vector2(11920,850),210.0,Rect2i(308,367,1386,2033)]]:
 		if road.family!=figure[0]:continue
-		var pixels:=Image.load_from_file("res://assets/authoring/neighbours_20261109/"+figure[2])
-		pixels.generate_mipmaps()
-		var atlas:=AtlasTexture.new();atlas.atlas=ImageTexture.create_from_image(pixels);atlas.region=figure[5];atlas.filter_clip=true
-		var neighbour:=TextureRect.new();neighbour.name=figure[1];neighbour.texture=atlas
+		var subject := SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/"+figure[2],figure[5])
+		if subject == null:continue
+		var neighbour:=TextureRect.new();neighbour.name=figure[1];neighbour.texture=subject
 		neighbour.set_meta("campaign_resident",str(figure[1]))
 		neighbour.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;neighbour.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		neighbour.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var dims:Vector2=atlas.get_size()*float(figure[4])/atlas.get_height()
+		var dims:Vector2=subject.get_size()*float(figure[4])/subject.get_height()
 		UI.place(neighbour,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
 		neighbour.modulate=walker.modulate
 		road.ambient_figures.append(neighbour)
@@ -717,9 +716,7 @@ func _add_supplied_world_actor(road:Control,key:String,actor_name:String,foot:Ve
 	actor.name=actor_name
 	if key=="nanxing_world":
 		# Keep this non-dialogue world cutout independent from dialogue atlas bounds.
-		var pixels:=Image.load_from_file("res://assets/authoring/cast_20261119/nanxing_world.png")
-		pixels.generate_mipmaps()
-		actor.texture=ImageTexture.create_from_image(pixels)
+		actor.texture=SuppliedCast.world_texture("res://assets/authoring/cast_20261119/nanxing_world.png")
 	else:
 		actor.texture=SuppliedCast.texture(key)
 	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

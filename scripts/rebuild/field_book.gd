@@ -8,6 +8,8 @@ const CANVAS := Vector2(1600, 900)
 const FONT = preload("res://assets/fonts/DearRounded.tres")
 const HAND = preload("res://assets/fonts/DearRounded.tres")
 const Art = preload("res://scripts/rebuild/physical_art.gd")
+const WRITING_PAPER = preload("res://assets/authoring/campaign_mail_20261204/cici_sheet.jpg")
+const PAPER_REGION := Rect2(282,42,518,794)
 const BOOK_RECT := Rect2(30,52,1540,798)
 # Insets follow the opaque paper silhouette, not the outer leather cover.
 # Every live record is clipped to one leaf; the gutter is never a text column.
@@ -135,17 +137,17 @@ func _draw() -> void:
 		for index: int in _available_sections():
 			Art.paint(self,"book_index_tab",painted_tab_rect(index))
 	else:
-		# The provenance gate may intentionally omit a book bitmap. Keep the
-		# actual writing readable on plain paper without enabling rejected art.
-		var paper := StyleBoxFlat.new()
-		paper.bg_color = PAPER
-		paper.border_color = Color("#D6CFBE")
-		paper.set_border_width_all(1)
-		paper.set_corner_radius_all(4)
-		draw_style_box(paper, Rect2(92,127,690,674))
-		draw_style_box(paper, Rect2(802,127,690,674))
+		# Both leaves come from the same submitted blank sheet. Its crease stays fixed as pages turn.
+		draw_rect(Rect2(89,137,1404,670),Color("a78c6f"))
+		draw_texture_rect_region(WRITING_PAPER,Rect2(92,127,697,674),PAPER_REGION,Color("faf3e8"))
+		draw_texture_rect_region(WRITING_PAPER,Rect2(789,127,703,674),PAPER_REGION)
+		for i: int in 9:
+			var shade := Color(.32,.23,.16,.13*(1.0-i/9.0))
+			draw_rect(Rect2(786-i*2,128,2,672),shade)
+			draw_rect(Rect2(789+i*2,128,2,672),shade)
+		draw_line(Vector2(789,129),Vector2(789,799),Color("ad9679"),2,true)
 		for index: int in _available_sections():
-			draw_style_box(paper, painted_tab_rect(index))
+			draw_texture_rect_region(WRITING_PAPER,painted_tab_rect(index),PAPER_REGION,Color("f2e2c2"))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -332,8 +334,13 @@ func _draw_person() -> void:
 	var encounters: Dictionary = core.get("state").get("encounters", {})
 	var encountered := encounters.has(selected_id)
 	var portrait_rect := Rect2(322,263,316,326)
-	# Only an encountered resident receives their generated gameplay portrait.
-	var source: Texture2D = Art.texture(str(PORTRAITS[selected_id])) if PORTRAITS.has(selected_id) and encountered else null
+	# Use the same submitted cutout that the player actually encountered in town.
+	var source: Texture2D
+	if encountered and selected_id=="chenyuan":
+		source=preload("res://scripts/rebuild/supplied_character_art.gd").world_texture(
+			"res://assets/authoring/neighbours_20261109/hoodie_guest.png",Rect2i(1514,155,380,771))
+	elif encountered and PORTRAITS.has(selected_id):
+		source=Art.texture(str(PORTRAITS[selected_id]))
 	if source != null:
 		var portrait := TextureRect.new()
 		portrait.name = "KnownPortrait"
@@ -514,7 +521,9 @@ func _draw_turning_leaf() -> void:
 	var width_scale := cos(_turn_progress * PI)
 	_turn_surface.draw_set_transform(Vector2(790,76),0,Vector2(width_scale,1.0))
 	var material:Texture2D=Art.texture("handbook_open")
-	if material!=null:_turn_surface.draw_texture_rect_region(material,Rect2(0,0,640,730),Rect2(material.get_width()*0.5,material.get_height()*0.08,material.get_width()*0.46,material.get_height()*0.85),Color.WHITE)
+	if material==null:
+		_turn_surface.draw_texture_rect_region(WRITING_PAPER,Rect2(0,51,697,674),PAPER_REGION,Color("f6f0e5"))
+	else:_turn_surface.draw_texture_rect_region(material,Rect2(0,0,640,730),Rect2(material.get_width()*0.5,material.get_height()*0.08,material.get_width()*0.46,material.get_height()*0.85),Color.WHITE)
 	_turn_surface.draw_set_transform(Vector2.ZERO)
 
 
