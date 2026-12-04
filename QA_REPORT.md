@@ -524,3 +524,11 @@ The user's still-open transition package was the pre-fix fbe2ae2 build and repro
 - Postal navigation passed 48/48 at the three tested sizes. The captured counter and workroom show the same approved panorama and both triangle controls.
 - The official Windows build passed 481 packaged content checks, 26 walk contour checks and the release GPU boot. Native Chinese input went from the restaurant to a two-bone purchase, carried stock in the bag, gave one to Nanxing from the bag, checked the success feedback, used the paw print and archived the receipt in the post office. Both interior directions were clicked and the next letter opened. The E shortcut was exercised by the source fixture; native submission used the bag.
 
+
+## 2026-12-04 — Reading the dialogue paper
+
+Short lines accept a click on the printed area. With gradual text enabled the first click reveals the line and the next turns the page. Overflow keeps its scroll area. The printed arrow and keyboard use the same page-turn action and sound. Focus navigation skips the pointer-only reading area.
+
+On Windows, actual mouse clicks on the Chinese text took Mossner and Anne through four turns to the front of the first envelope. After integrating the concurrent journey-notes update, the final PCK passed 50 dialogue input checks across Chinese and English and three sizes, 476 content checks, and a GPU boot. The packaged English opening reached the envelope through five printed pages. An initial English probe used incorrect pointer coordinates and assumed one page per turn. The passing run used transformed window coordinates and tracked speakers across page breaks. Sound timing was checked at the shared input handler. Listening and full-game playthrough remain outside this pass.
+
+Final Windows PCK SHA-256: c6aeeb0ccd52ec69d1e8bdb7a3967f7b5b3b09dda43def02be7e4ea17c0c5b1b.

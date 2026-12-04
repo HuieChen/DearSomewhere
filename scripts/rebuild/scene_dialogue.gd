@@ -209,6 +209,11 @@ func _render() -> void:
 			if choice_navigation_words:next_page.add_theme_font_size_override("font_size",20)
 			next_page.pressed.connect(func():_choice_page+=1;cue.emit("flip");_render())
 	else:
+		var reading_area:=_text_button("",Rect2())
+		reading_area.name="ReadDialogue"
+		reading_area.focus_mode=Control.FOCUS_NONE
+		reading_area.hide()
+		reading_area.pressed.connect(_advance)
 		_spoken=RichTextLabel.new();_spoken.name="SpokenLine";_spoken.text=_authored_text if authored_text_enabled else SPOKEN_TEXT;_spoken.scroll_active=true
 		_spoken.add_theme_color_override("default_color",WORDS)
 		_spoken.add_theme_font_size_override("normal_font_size",26)
@@ -237,7 +242,7 @@ func _align_paper_controls()->void:
 func _focus_paper() -> void:
 	var items:Array=[]
 	for child in get_children():
-		if child is Button:items.append(child)
+		if child is Button and child.focus_mode!=Control.FOCUS_NONE:items.append(child)
 	for i:int in items.size():
 		items[i].focus_next=items[i].get_path_to(items[(i+1)%items.size()])
 		items[i].focus_previous=items[i].get_path_to(items[(i-1+items.size())%items.size()])
@@ -266,6 +271,12 @@ func _fit_spoken_line(spoken) -> void:
 	spoken.position=_paper_point(Vector2(250,210))
 	spoken.size=Vector2(2100,360)/PAPER_SOURCE_SIZE*_leaf.size
 	spoken.scroll_active=float(spoken.get_content_height())>spoken.size.y
+	# Short passages turn like a paper page. Longer passages keep native scrolling.
+	var reading_area:=get_node("ReadDialogue") as Button
+	reading_area.position=spoken.position
+	reading_area.size=spoken.size
+	reading_area.visible=not spoken.scroll_active
+	spoken.mouse_filter=Control.MOUSE_FILTER_STOP if spoken.scroll_active else Control.MOUSE_FILTER_IGNORE
 func _text_button(text:String,rect:Rect2) -> Button:
 	var button:=Button.new();button.text=text;button.flat=true
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND

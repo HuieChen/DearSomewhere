@@ -41,6 +41,27 @@ func _run()->void:
 	await _key(KEY_SPACE)
 	await _key(KEY_SPACE)
 	_check(advanced==1,"a line advances once through actual keyboard input")
+	dialogue.authored_text_enabled=true
+	for dimensions in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+		root.size=dimensions
+		for language in ["zh","en"]:
+			dialogue.locale=language
+			dialogue.set_text_rate(1.0)
+			dialogue.configure("Mossner","你来了？这是你外婆写给你的信。" if language=="zh" else "This letter is from your grandmother.")
+			await create_timer(.25).timeout
+			var reading:Button=dialogue.get_node("ReadDialogue")
+			var ink:RichTextLabel=dialogue.get_node("SpokenLine")
+			_check(reading.visible and reading.get_rect()==ink.get_rect(),"reading target follows printed text "+language+str(dimensions))
+			var before:=advanced
+			await _click("ReadDialogue")
+			_check(ink.visible_characters==-1 and advanced==before,"first press reveals this line only")
+			await _click("ReadDialogue")
+			_check(advanced==before+1,"next press turns exactly one page")
+	dialogue.set_text_rate(0)
+	dialogue.configure("Mossner","A long letter.\n".repeat(80))
+	await create_timer(.25).timeout
+	_check(dialogue.get_node("SpokenLine").scroll_active and not dialogue.get_node("ReadDialogue").visible,"overflowing text keeps its scroll input")
+	dialogue.locale="zh"
 	dialogue.configure("测试住户","仍在现场。",choices)
 	await create_timer(.4).timeout
 	await _key(KEY_ESCAPE)
