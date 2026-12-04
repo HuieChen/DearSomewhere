@@ -80,7 +80,10 @@ func run_locale(locale:String)->void:
     if await open_current():
         for i in 3:
             await click("SequenceAction")
-        await click("CampaignFinish")
+            if node("SequenceTarget")!=null:
+                await click("SequenceTarget")
+        if node("CampaignFinish")!=null:
+            await click("CampaignFinish")
         verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file the signed receipt after a real title/Continue round trip")
         verify(cues.size()==1 and node("DeliveryReceipt")==null,"filing after restart does not repeat delivery feedback")
     host.sound.shutdown()
