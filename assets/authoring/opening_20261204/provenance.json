@@ -1,40 +1,44 @@
 {
-  "created_from_user_supplied_movie": true,
-  "sources": [
-    {
-      "file": "c932aba258cd8a68c2e1e0beb883c84f.mp4",
-      "sha256": "c496761a02a734417037c84cd6b3920749b1aa1e3f7c4655f9844af6de41e830",
-      "used_for": ["Theora opening video", "extracted synchronized sound"]
-    },
-    {
-      "file": "34cace616e3af1ec8f555bce16ebc314.mp4",
-      "sha256": "cefe35e3d4c9547b4433d3c00acf117309a4ddcc941687aa453ecd6e95fbab12",
-      "used_for": ["visual reference for scroll placement and opacity"]
-    }
-  ],
-  "runtime": {
-    "video": {
-      "file": "solmere_opening.ogv",
-      "sha256": "6063ff1a8dc03a24cba846a980b293656805dd4a57764fdedf56a17afd98a012",
-      "codec": "Theora in Ogg",
-      "dimensions_px": [1280, 720],
-      "duration_seconds": 24.833333,
-      "transform": "User supplied HEVC MP4 transcoded to 30 fps Theora; picture slowed to 0.83x."
-    },
-    "sound": {
-      "file": "solmere_opening_audio.ogg",
-      "sha256": "4f5bdf741dff9c8c712e2b7dd1a77d2ca1fe65a7ba34705291006d3996ec6752",
-      "codec": "Vorbis in Ogg",
-      "sample_rate_hz": 44100,
-      "channels": 1,
-      "duration_seconds": 25.100907,
-      "transform": "Extracted from the supplied no-scroll video and time-stretched to match the slowed picture."
-    }
+  "source": {
+    "file": "c932aba258cd8a68c2e1e0beb883c84f.mp4",
+    "sha256": "c496761a02a734417037c84cd6b3920749b1aa1e3f7c4655f9844af6de41e830",
+    "measured_dimensions_px": [1280, 720],
+    "frame_rate_fps": 30,
+    "frame_count": 626,
+    "note": "The supplied attachment measured 720p; the runtime video is upscaled to 4K as requested. The source remains external and unchanged."
   },
-  "reused_project_sound_effects": [
-    "assets/audio/foley/paper_unfold.wav via AudioFeedback flip",
-    "assets/audio/foley/paper_1.wav, paper_2.wav, or paper_3.wav via AudioFeedback paper",
-    "assets/audio/foley/sea_bed.ogg as a low ocean tail"
-  ],
-  "note": "Original user videos remain outside the project and are not included in the runtime package."
+  "runtime_video": {
+    "file": "solmere_opening.ogv",
+    "sha256": "a69bb4b79ea959b86ac1556b38d15035e4b2fffb3ab9d647dfb00a8ed0bc95a1",
+    "bytes": 55819375,
+    "codec": "Theora in Ogg",
+    "dimensions_px": [3840, 2160],
+    "frame_rate_fps": 30,
+    "frame_count": 626,
+    "duration_seconds": 20.866667,
+    "transform": "3x RealESRGAN upscale; original frame cadence, duration and scene order retained, with no interpolated or removed frames."
+  },
+  "runtime_audio": {
+    "file": "solmere_opening_embedded_audio.ogg",
+    "sha256": "e136d9409704ca09f9bb30f88b0e94752c3f98530fe215827d84df8e08bccc0b",
+    "bytes": 164517,
+    "codec": "Vorbis",
+    "sample_rate_hz": 44100,
+    "channels": 1,
+    "duration_seconds": 20.799274,
+    "transform": "Copied without re-encoding from the soundtrack embedded in the 4K runtime video. The video container also retains its original embedded audio track."
+  },
+  "opening_sequence": {
+    "order": [
+      "Title start",
+      "Supplied video: bookstore day and night",
+      "User-supplied loft reading image and text",
+      "Supplied video resumes: viewpoint, letter writing and post office",
+      "Existing loading animation",
+      "Post office scene with Mossner's in-world prompt"
+    ],
+    "text": "Chinese and English remain separate and follow the selected game language. Text is centered on the scroll and longer passages use separate scroll turns.",
+    "music": "The original soundtrack fades in and out. It is briefly faded down around the inserted loft memory, while quiet sea ambience carries the pause; the soundtrack resumes from the matching video timestamp.",
+    "paper_sfx": "Soft paper cues play on scroll changes and opening/loading handoffs."
+  }
 }

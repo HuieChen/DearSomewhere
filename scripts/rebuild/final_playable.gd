@@ -21,6 +21,8 @@ const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const TutorialCard = preload("res://scripts/rebuild/tutorial_card.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
+const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
+const CampaignBoneTrade = preload("res://scripts/campaign/campaign_bone_trade.gd")
 const LOCATIONS = ["post_office","community_center","bus_stop","lookout","residential","chess_stall","tarot_shop"]
 const NAMES = {"post_office":"邮局","community_center":"社区中心","bus_stop":"海岸电车站","lookout":"观景台","residential":"海阶居民楼","chess_stall":"树下棋摊","tarot_shop":"塔罗店"}
 const PEOPLE = {"post_office":[],"community_center":["june_arlen","community_clerk"],"bus_stop":["chenyuan"],"lookout":["mira_vale"],"residential":["elsie_moran"],"chess_stall":["chenyuan"],"tarot_shop":[]}
@@ -72,11 +74,20 @@ var _bag_photos_visible:=false
 var _photo_place_filter:=""
 var _photo_favorites_only:=false
 var _bag_photo_scroll:=0
+var _bag_entries:Array[Dictionary]=[]
+var _bag_slots:Array[Button]=[]
+var _bag_selected_index:=0
+var _bag_preview_icon:TextureRect
+var _bag_preview_fallback:Control
+var _bag_title_label:Label
+var _bag_note_label:Label
+var _bag_photo_texture_cache:Dictionary={}
 var _photo_thumbnails:Dictionary={}
 var _photo_thumbnail_order:Array[String]=[]
 var _title_action_pending:=false
 var _modal_dismissing_id:=0
 var _modal_input_shield:Control
+var _opening_passage:Control
 
 func _ready() -> void:
 	get_tree().auto_accept_quit=false
@@ -552,40 +563,119 @@ func _fresh() -> void:
 	busy=true
 	var opening:=preload("res://scripts/ui/opening_cinematic.gd").new()
 	opening.name="OpeningCinematic"
-	opening.z_index=200
+	opening.z_index=220
+	opening.modulate.a=0.0
 	opening.locale=preferences.values.language
 	opening.feedback=sound
 	UI.place(opening,self,Rect2(0,0,1600,900))
 	opening.visible=false
 	opening.dialogue_reveal.connect(_opening_reveal_dialogue)
 	var fade:=_make_scene_passage(false,false)
-	await fade.cover(false)
+	# Start's pressed-paper release supplies the quiet cue before the film handoff.
+	await fade.cover(false,-5.0)
 	if not is_inside_tree():return
+	_opening_passage=fade
 	campaign.begin_arrival()
 	opening.move_to_front()
 	opening.visible=true
-	fade.move_to_front()
 	opening.completed.connect(_finish_opening.bind(opening), CONNECT_ONE_SHOT)
 	opening.start_sequence(fade)
-	await fade.uncover(false)
-	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
+	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+	var entrance:=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	entrance.tween_property(opening,"modulate:a",1.0,0.66)
+	entrance.tween_property(fade,"coverage",0.0,0.66)
+	await entrance.finished
+	if is_instance_valid(fade):fade.set_loading_enabled(true)
 
 func _finish_opening(opening:Control)->void:
 	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
+	if is_instance_valid(_opening_passage):
+		remove_child(_opening_passage);_opening_passage.queue_free()
+	_opening_passage=null
 	busy=false
 	_briefing_pending=false
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
 func _opening_reveal_dialogue()->void:
-	# Build the Mossner exchange under the fading title card so the handoff has
-	# no blank stop between the cinematic and the first playable conversation.
+	# The loading paper reveals the postal room first. Let the character's small
+	# in-world bubble invite the player before opening the regular dialogue.
 	_briefing_pending=false
 	busy=false
-	if campaign.active():
-		campaign.open_current()
-		if is_instance_valid(modal) and modal.name=="CampaignConversation":
-			modal.set_meta("opening_conversation",true)
-	busy=true
+	_mount_opening_mossner()
+
+func _mount_opening_mossner()->void:
+	if not campaign.active() or int(campaign.journey.state.get("intro_turn",0))!=2:return
+	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
+	if not is_instance_valid(room) or room.room_index!=0 or not is_instance_valid(room.canvas):return
+	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
+	var actor:=TextureRect.new()
+	actor.name="OpeningMossner"
+	actor.texture=load("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
+	if actor.texture==null:
+		actor.queue_free()
+		return
+	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var actor_height:=420.0
+	var actor_size:=actor.texture.get_size()*actor_height/actor.texture.get_height()
+	# The cutout has transparent space under the visible trousers.
+	var counter_stance:=Vector2(PostOfficeInterior.DESIGN.x*.5,852)
+	var actor_layer:=Control.new()
+	actor_layer.name="OpeningMossnerLayer"
+	actor_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	actor_layer.clip_contents=true
+	# The foreground atlas includes a strip of wall above the painted wood.
+	# Clip to the wood edge at the center of the confirmed counter instead.
+	var tabletop_y:=1012.0*PostOfficeInterior.DESIGN.y/1440.0
+	UI.place(actor_layer,room.canvas,Rect2(0,0,PostOfficeInterior.DESIGN.x,tabletop_y))
+	room.canvas.move_child(actor_layer,room.counter_foreground.get_index()+1)
+	UI.place(actor,actor_layer,Rect2(counter_stance-Vector2(actor_size.x*.5,actor_height),actor_size))
+	var bubble:=TextureButton.new()
+	bubble.name="OpeningMossnerBubble"
+	bubble.texture_normal=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
+	bubble.ignore_texture_size=true
+	bubble.stretch_mode=TextureButton.STRETCH_SCALE
+	bubble.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	bubble.focus_mode=Control.FOCUS_ALL
+	bubble.z_index=8
+	var click_mask:=BitMap.new()
+	click_mask.create_from_image_alpha(bubble.texture_normal.get_image(),0.1)
+	bubble.texture_click_mask=click_mask
+	var bubble_position:=actor.position+Vector2(actor.size.x+14.0,5.0)
+	UI.place(bubble,room.canvas,Rect2(bubble_position,Vector2(104,69)))
+	var shadow:=TextureRect.new()
+	shadow.texture=bubble.texture_normal
+	shadow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	shadow.stretch_mode=TextureRect.STRETCH_SCALE
+	shadow.modulate=Color(0.18,0.24,0.26,0.32)
+	shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	shadow.show_behind_parent=true
+	UI.place(shadow,bubble,Rect2(3,4,104,69))
+	var cue:=Label.new()
+	cue.text="..."
+	cue.add_theme_color_override("font_color",Color("4a3a32"))
+	cue.add_theme_font_size_override("font_size",27)
+	cue.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	cue.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(cue,bubble,Rect2(12,8,80,43))
+	bubble.mouse_entered.connect(func():
+		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		motion.tween_property(bubble,"position:y",bubble.position.y-4.0,0.14))
+	bubble.mouse_exited.connect(func():
+		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		motion.tween_property(bubble,"position:y",bubble_position.y,0.16))
+	bubble.pressed.connect(_open_mossner_guide)
+	room.room_changed.connect(func(index:int):
+		actor_layer.visible=index==0
+		bubble.visible=index==0)
+
+func _open_mossner_guide()->void:
+	if busy or is_instance_valid(modal) or not campaign.active():return
+	sound.play("paper")
+	campaign.open_current()
 
 func _begin_briefing() -> void:
 	# The supervisor speaks from the other side of the counter. No invented portrait.
@@ -1214,55 +1304,35 @@ func _sheet(title:String, copy:String, actions:Array,rounded_actions:bool=false)
 	paper.configure(title,copy,actions,_dismiss_modal.bind(true),rounded_actions)
 	return paper
 
-func _bag(focus_letter:String="",feedback:bool=true) -> void:
+func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
 	if busy:return
-	if campaign.active() and not _bag_photos_visible:campaign.satchel();return
+	if campaign.active() and not _bag_photos_visible and not campaign_mode:campaign.satchel();return
 	if not focus_letter.is_empty():_bag_photos_visible=false
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name=="MailBag"
 	var root:=_overlay(not rebuilding_bag)
-	root.name="MailBag"
-	var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
-	var letters:Array[String]=[]
-	for id:String in core.CASE_IDS:
-		var item:Dictionary=core.case_state(id)
-		if item.available and item.owner=="courier" and str(item.disposition).is_empty():letters.append(id)
-	var columns:=mini(3,letters.size())
-	var paper_size:=Vector2(maxf(660.0,columns*354.0+50.0),330.0 if letters.is_empty() else 412.0+228.0*floori(float(letters.size()-1)/3.0))
-	if _bag_photos_visible:paper_size=Vector2(1112,660)
-	var paper_rect:=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-	var paper:=UI.panel(root,paper_rect,Color("f7efdc"))
-	paper.add_theme_stylebox_override("panel",PaperPresentation.backing(Color("f7efdc")))
-	paper.name="BagPaper"
-	UI.label(paper,_tr("背包","Bag"),Rect2(48,35,paper_size.x-250,56),32)
-	UI.button(paper,"×",Rect2(paper_size.x-82,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
-	var satchel:=_sprite(paper,"satchel",Rect2(paper_size.x-210,14,90,98),true)
-	satchel.name="OpenSatchelArtwork"
-	var letter_tab:=UI.button(paper,_tr("信件 ","Letters ")+str(letters.size()),Rect2(48,98,180,42),_switch_bag_tab.bind(false))
-	letter_tab.name="BagLettersTab"
-	var photo_tab:=UI.button(paper,_tr("照片 ","Photos ")+str(photos.size()),Rect2(244,98,180,42),_switch_bag_tab.bind(true))
-	photo_tab.name="BagPhotosTab"
-	var recordings:=UI.button(paper,_tr("录音","Recordings"),Rect2(444,98,180,42),_bag_recordings)
-	recordings.name="BagRecordingsTab"
-	var selected_tab:Button=photo_tab if _bag_photos_visible else letter_tab
-	selected_tab.add_theme_color_override("font_color",UI.TEAL)
-	var selected_line:=StyleBoxFlat.new()
-	selected_line.bg_color=Color.TRANSPARENT
-	selected_line.border_color=UI.TEAL
-	selected_line.border_width_bottom=3
-	selected_tab.add_theme_stylebox_override("normal",selected_line)
+	root.name="CampaignSatchel" if campaign_mode else "MailBag"
 	if _bag_photos_visible:
+		var paper_size:=Vector2(1112,660)
+		var paper_rect:=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
+		var paper:=UI.panel(root,paper_rect,Color("f7efdc"))
+		paper.add_theme_stylebox_override("panel",PaperPresentation.backing(Color("f7efdc")))
+		paper.name="BagPhotoGallery"
+		UI.label(paper,_tr("照片","Photos"),Rect2(48,30,720,54),32)
+		UI.button(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,230,46),func():_bag_photos_visible=false;_bag("",false,campaign.active())).name="BackToBag"
+		UI.button(paper,"×",Rect2(paper_size.x-82,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
+		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var places:Array[String]=[""]
 		for path:String in photos:
 			var place:String=FieldCamera.photo_metadata(path).get("location","")
 			if not place.is_empty() and place not in places:places.append(place)
 		var place_picker:=OptionButton.new();place_picker.name="PhotoPlaceFilter";place_picker.add_theme_font_size_override("font_size",20)
 		UI.apply_button_style(place_picker)
-		UI.place(place_picker,paper,Rect2(646,98,242,42));place_picker.add_item(_tr("全部地点","All places"))
+		UI.place(place_picker,paper,Rect2(620,92,242,46));place_picker.add_item(_tr("全部地点","All places"))
 		for i in range(1,places.size()):place_picker.add_item(places[i])
 		if _photo_place_filter not in places:_photo_place_filter=""
 		place_picker.select(places.find(_photo_place_filter))
 		place_picker.item_selected.connect(func(index:int):_photo_place_filter=places[index];_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoPlaceFilter",true,false).grab_focus.call_deferred())
-		var favorite_filter:=UI.button(paper,_tr("仅收藏","Favorites"),Rect2(900,98,164,42),func():_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
+		var favorite_filter:=UI.button(paper,_tr("仅收藏","Favorites"),Rect2(880,92,164,46),func():_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
 		favorite_filter.name="PhotoFavoriteFilter";favorite_filter.toggle_mode=true;favorite_filter.button_pressed=_photo_favorites_only
 		var filtered:Array[String]=[]
 		for path:String in photos:
@@ -1271,38 +1341,222 @@ func _bag(focus_letter:String="",feedback:bool=true) -> void:
 		_bag_photo_grid(paper,filtered)
 		if feedback:sound.play("paper")
 		return
-	var index:=0
-	var inset_x:=(paper_size.x-(columns*354.0-46.0))*.5
-	for id:String in letters:
-		var at:=paper_rect.position+Vector2(inset_x+(index%3)*354,160+floori(float(index)/3.0)*228)
-		var source:=Rect2(at,Vector2(308,190))
-		var mail:=_icon(root,"letter","",source,func():
-			carried=id
-			_refresh_selected_letter()
-			_workbench(id,source))
-		mail.name="Envelope_"+id
-		if id==focus_letter:mail.grab_focus.call_deferred()
-		# If an older generated prop is rejected by the source-art gate, retain
-		# a readable paper surface instead of an invisible but clickable letter.
-		if mail.texture_normal==null:
-			var envelope:=UI.panel(mail,Rect2(Vector2.ZERO,source.size),Color("fff7e5"))
-			envelope.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		var front:Dictionary=core.case_view(id).get("front",{})
-		var caption:=str(front.get("recipient",_tr("信件 ","Letter ")+id.right(2)))
-		var addressee:=UI.label(mail,caption,Rect2(24,56,260,70),23)
-		addressee.clip_text=true
-		if front.is_empty():UI.label(mail,_tr("尚未查看正面","Front not yet inspected"),Rect2(24,132,260,38),19,Color("73665c"))
-		var selection:=ColorRect.new();selection.color=Color("9c4e3a");selection.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		UI.place(selection,mail,Rect2(12,source.size.y+5,source.size.x-24,2));selection.hide()
-		mail.focus_entered.connect(selection.show)
-		mail.focus_exited.connect(func():if not mail.is_hovered():selection.hide())
-		mail.mouse_entered.connect(selection.show)
-		mail.mouse_exited.connect(func():if not mail.has_focus():selection.hide())
-		index+=1
-	if index==0:
-		var empty:=UI.label(paper,_tr("信袋里暂时没有待送的信。","No letters to deliver right now."),Rect2(48,164,paper_size.x-96,84),25,Color("73665c"))
-		empty.name="EmptyMailBag";empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+	_bag_entries=_collect_bag_entries()
+	_bag_slots.clear()
+	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
+	bag.texture=load("res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png") as Texture2D
+	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(bag,root,Rect2(387,15,826,870))
+	UI.button(root,"×",Rect2(1242,27,58,58),_dismiss_modal.bind(true)).name="CloseBag"
+	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus=true;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
+	UI.place(scroll,root,Rect2(519,421,300,236))
+	var grid:=GridContainer.new();grid.name="BagItemSlots";grid.columns=2
+	grid.add_theme_constant_override("h_separation",17);grid.add_theme_constant_override("v_separation",7)
+	scroll.add_child(grid)
+	var named_campaign_letter:=false
+	var named_campaign_photo:=false
+	var named_campaign_recording:=false
+	for index:int in range(maxi(4,_bag_entries.size())):
+		var slot:=Button.new();slot.name="BagSlot_%02d"%index;slot.custom_minimum_size=Vector2(133,114)
+		slot.focus_mode=Control.FOCUS_ALL;slot.flat=true
+		var entry:Dictionary=_bag_entries[index] if index<_bag_entries.size() else {}
+		if not entry.is_empty():
+			match str(entry.get("kind","")):
+				"bone":slot.name="BagBones"
+				"photo":
+					slot.name="SatchelPhotos" if campaign_mode and not named_campaign_photo else "BagPhotoItem_%02d"%index
+					named_campaign_photo=named_campaign_photo or campaign_mode
+				"recording":
+					slot.name="SatchelRecordings" if campaign_mode and not named_campaign_recording else "BagRecordingItem_%02d"%index
+					named_campaign_recording=named_campaign_recording or campaign_mode
+				"campaign","campaign_letter":
+					slot.name="BagLettersTab" if campaign_mode and not named_campaign_letter else "BagCampaignItem_%02d"%index
+					named_campaign_letter=named_campaign_letter or campaign_mode
+				"letter":slot.name="BagLetterItem_%02d"%index
+				"evidence","campaign_evidence":slot.name="BagEvidenceItem_%02d"%index
+		_bag_style_slot(slot,index==_bag_selected_index and not entry.is_empty())
+		grid.add_child(slot);_bag_slots.append(slot)
+		if entry.is_empty():slot.disabled=true;continue
+		var icon_texture:=_bag_entry_texture(entry,true)
+		if icon_texture!=null:
+			var icon:=TextureRect.new();icon.name="ItemIcon";icon.texture=icon_texture
+			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			UI.place(icon,slot,Rect2(8,5,117,70))
+		else:
+			var icon:=BagItemIcon.new();icon.name="ItemIcon";icon.kind=str(entry.get("kind","evidence"));icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			UI.place(icon,slot,Rect2(8,5,117,70))
+		var caption:=Label.new();caption.text=str(entry.get("label",""));caption.clip_text=true
+		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		caption.add_theme_font_override("font",UI.ACTION_FONT);caption.add_theme_font_size_override("font_size",15)
+		caption.add_theme_color_override("font_color",Color("624c37"));caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(caption,slot,Rect2(4,76,125,30))
+		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
+		slot.pressed.connect(_bag_select_entry.bind(index))
+		slot.mouse_entered.connect(_bag_slot_hover.bind(index,true))
+		slot.mouse_exited.connect(_bag_slot_hover.bind(index,false))
+		slot.focus_entered.connect(_bag_slot_hover.bind(index,true))
+		slot.focus_exited.connect(_bag_slot_hover.bind(index,false))
+	var preview:=Button.new();preview.name="BagSelectedItemPreview";preview.flat=true;preview.focus_mode=Control.FOCUS_ALL
+	preview.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:preview.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	UI.place(preview,root,Rect2(843,428,190,220));preview.pressed.connect(_bag_open_selected)
+	_bag_preview_icon=TextureRect.new();_bag_preview_icon.name="SelectedItemArtwork"
+	_bag_preview_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;_bag_preview_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_bag_preview_icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;_bag_preview_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(_bag_preview_icon,preview,Rect2(0,0,190,220))
+	_bag_preview_fallback=BagItemIcon.new();_bag_preview_fallback.name="SelectedItemFallback"
+	_bag_preview_fallback.mouse_filter=Control.MOUSE_FILTER_IGNORE;UI.place(_bag_preview_fallback,preview,Rect2(0,0,190,220))
+	preview.mouse_entered.connect(func():
+		var motion:=preview.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		motion.tween_property(preview,"scale",Vector2(1.025,1.025),0.12))
+	preview.mouse_exited.connect(func():
+		var motion:=preview.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		motion.tween_property(preview,"scale",Vector2.ONE,0.15))
+	_bag_title_label=UI.label(root,"",Rect2(485,704,620,36),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
+	_bag_note_label=UI.label(root,"",Rect2(485,742,650,82),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if not _bag_entries.is_empty():
+		var focus_index:=0
+		if not focus_letter.is_empty():
+			for index:int in _bag_entries.size():
+				if str(_bag_entries[index].get("id",""))==focus_letter:focus_index=index;break
+		_bag_selected_index=mini(focus_index,_bag_entries.size()-1)
+		_bag_select_entry(_bag_selected_index,false)
+		if _bag_selected_index<_bag_slots.size():scroll.ensure_control_visible.call_deferred(_bag_slots[_bag_selected_index])
+	else:
+		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
+		_bag_note_label.text=_tr("新的信件、照片、录音和现场记录会放在左侧格子里。","New letters, photos, recordings and field notes will appear in the slots on the left.")
 	if feedback:sound.play("paper")
+
+func _collect_bag_entries()->Array[Dictionary]:
+	var entries:Array[Dictionary]=[]
+	if campaign.active():
+		var current_id:String=campaign.journey.current_id()
+		var current:Dictionary=campaign.journey.current_step()
+		if not current_id.is_empty() and not current.is_empty():
+			var event:Dictionary=campaign.journey.event(current_id)
+			entries.append({"kind":"campaign","id":current_id,"label":str(event.get("title_en" if preferences.values.language=="en" else "title",_tr("今日的信","Today's letter"))),"description":campaign.journey_note(current,preferences.values.language=="en"),"event":event,"step":current})
+		for id:Variant in campaign.journey.state.get("events",{}):
+			var progress:Dictionary=campaign.journey.state.events[id]
+			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
+			var words:Array=preload("res://scripts/campaign/daily_mail_desk.gd").LABELS.get(str(id),[])
+			var label:String=str(words[1 if preferences.values.language=="en" else 0]) if not words.is_empty() else str(campaign.journey.event(str(id)).get("title",id))
+			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":_tr("仍在邮袋里的信件。","A letter still being carried in the bag.")})
+		var bone_count:int=campaign.journey.bone_count()
+		if bone_count>0:
+			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count,"description":_tr("餐车买来的小骨头。把它带到社区中心，交给南星。","A small bone from the food truck. Bring it to the community center for Nanxing.")})
+		for key:Variant in campaign.journey.state.get("evidence",{}):
+			var id:=str(key)
+			if id=="bone":continue
+			var value:Variant=campaign.journey.state.evidence[key]
+			var title:String=str(value.get("title",id.replace("_"," "))) if value is Dictionary else id.replace("_"," ")
+			var note:String=str(value.get("text",value.get("description",_tr("已经记录下来的线索。","A clue already recorded.")))) if value is Dictionary else str(value)
+			entries.append({"kind":"campaign_evidence","id":"campaign:"+id,"label":title,"description":note})
+	for id:String in core.CASE_IDS:
+		var state:Dictionary=core.case_state(id)
+		if state.get("available",false) and state.get("owner","")=="courier" and str(state.get("disposition","")).is_empty():
+			var front:Dictionary=core.case_view(id).get("front",{})
+			var recipient:String=str(front.get("recipient",_tr("待阅读信件","Unread letter")))
+			entries.append({"kind":"letter","id":id,"label":recipient,"description":_tr("收件人：","To: ")+recipient,"front":front})
+	for observation:Dictionary in core.dossier_view().get("observations",[]):
+		var id:String=str(observation.get("id",""));if id.is_empty():continue
+		entries.append({"kind":"evidence","id":id,"label":str(observation.get("title",_tr("现场记录","Field note"))),"description":str(observation.get("text",_tr("已经记下的现场观察。","An observation recorded in the field.")))})
+	for path:String in FieldCamera.photo_paths(_photo_directory()):
+		var data:Dictionary=FieldCamera.photo_metadata(path)
+		var label:String=str(data.get("caption","")).strip_edges()
+		if label.is_empty():label=_tr("照片","Photo")
+		var place:String=str(data.get("location","")).strip_edges()
+		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
+	var record_directory:String=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
+	var files:=DirAccess.get_files_at(record_directory)
+	files.sort()
+	for file:String in files:
+		if not file.get_extension().to_lower() in ["wav","ogg"]:continue
+		var path:String=record_directory.path_join(file)
+		entries.append({"kind":"recording","id":path,"path":path,"label":file.get_basename(),"description":_tr("现场录音，点击后可在录音机里回听。","Field recording. Open the recorder to listen again.")})
+	return entries
+
+func _bag_style_slot(slot:Button,selected:bool,hovered:bool=false)->void:
+	var base:=StyleBoxFlat.new()
+	base.bg_color=Color("f3e4c7",0.24 if selected else (0.13 if hovered else 0.0))
+	base.border_color=Color(0,0,0,0);base.set_border_width_all(0)
+	base.set_corner_radius_all(29);base.anti_aliasing=true
+	base.content_margin_left=3;base.content_margin_right=3;base.content_margin_top=3;base.content_margin_bottom=3
+	for state:String in ["normal","disabled"]:slot.add_theme_stylebox_override(state,base)
+	var hover:=base.duplicate() as StyleBoxFlat;hover.bg_color=Color("f7edda",0.20)
+	slot.add_theme_stylebox_override("hover",hover);slot.add_theme_stylebox_override("focus",hover)
+	var pressed:=base.duplicate() as StyleBoxFlat;pressed.bg_color=Color("e7cfaa",0.30);slot.add_theme_stylebox_override("pressed",pressed)
+
+func _bag_slot_hover(index:int,inside:bool)->void:
+	if index<0 or index>=_bag_slots.size():return
+	var slot:Button=_bag_slots[index]
+	if is_instance_valid(slot):_bag_style_slot(slot,index==_bag_selected_index,inside)
+
+func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
+	var kind:String=str(entry.get("kind",""))
+	if kind=="photo":
+		var path:String=str(entry.get("path",""))
+		var cache_key:=path+("#thumbnail" if thumbnail else "#preview")
+		if _bag_photo_texture_cache.has(cache_key):return _bag_photo_texture_cache[cache_key]
+		var image:=Image.new()
+		if image.load(ProjectSettings.globalize_path(path))==OK:
+			var maximum:=Vector2i(170,132) if thumbnail else Vector2i(540,440)
+			var ratio:=minf(float(maximum.x)/image.get_width(),float(maximum.y)/image.get_height())
+			image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)),Image.INTERPOLATE_LANCZOS)
+			var texture:=ImageTexture.create_from_image(image);_bag_photo_texture_cache[cache_key]=texture;return texture
+	if kind=="bone":
+		var texture:=AtlasTexture.new()
+		texture.atlas=load("res://assets/authoring/nanxing_bone_20261204/bone.jpg") as Texture2D
+		texture.region=Rect2(234,408,630,263);texture.filter_clip=true
+		return texture
+	return null
+
+func _bag_select_entry(index:int,feedback:bool=true)->void:
+	if index<0 or index>=_bag_entries.size():return
+	_bag_selected_index=index
+	var entry:Dictionary=_bag_entries[index]
+	_bag_title_label.text=str(entry.get("label",_tr("物品","Item")))
+	_bag_note_label.text=str(entry.get("description",_tr("没有更多说明。","No further notes.")))
+	_bag_preview_icon.texture=_bag_entry_texture(entry,false)
+	_bag_preview_icon.visible=_bag_preview_icon.texture!=null
+	_bag_preview_fallback.visible=not _bag_preview_icon.visible
+	_bag_preview_fallback.kind=str(entry.get("kind","evidence"));_bag_preview_fallback.queue_redraw()
+	_bag_preview_icon.modulate.a=0.0;_bag_preview_icon.scale=Vector2(0.94,0.94);_bag_preview_icon.pivot_offset=_bag_preview_icon.size*.5
+	var tween:=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_bag_preview_icon,"modulate:a",1.0,0.18);tween.tween_property(_bag_preview_icon,"scale",Vector2.ONE,0.20)
+	for slot_index:int in _bag_slots.size():_bag_style_slot(_bag_slots[slot_index],slot_index==index)
+	if feedback:sound.play("paper")
+
+func _bag_open_selected()->void:
+	if _bag_selected_index<0 or _bag_selected_index>=_bag_entries.size():return
+	var entry:Dictionary=_bag_entries[_bag_selected_index]
+	match str(entry.get("kind","")):
+		"letter":
+			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),Rect2(519,421,133,114))
+		"photo":_bag_photo_album(str(entry.path))
+		"recording":_bag_recordings()
+		"evidence","campaign_evidence":
+			if str(entry.id).begins_with("campaign:"):campaign.journal()
+			else:_observe(str(entry.id))
+		"campaign","bone":
+			var step:Dictionary=entry.get("step",campaign.journey.current_step())
+			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
+			else:_map()
+		"campaign_letter":
+			if not campaign.journey.select(str(entry.id)):
+				_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
+			campaign.mount()
+			var step:Dictionary=campaign.journey.current_step()
+			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
+			else:_map()
 
 func _bag_recordings()->void:
 	_close();_recorder()

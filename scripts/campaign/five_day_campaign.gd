@@ -904,53 +904,8 @@ func _bag_letters(bag:Control)->void:
 
 func satchel()->void:
     if not active():return
-    var current:Dictionary=journey.current_step()
-    var root:Control=host._overlay(true,0.15);root.name="CampaignSatchel"
     hide_journey_note_for_closeup()
-    var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
-    bag.texture=load("res://assets/authoring/backpack_20261204/backpack_open_cw90.png") as Texture2D
-    bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(bag,root,Rect2(18,24,910,850))
-    _bag_letters(bag)
-    var count:int = journey.bone_count()
-    if count>0:
-        BoneTrade._bone(bag,Rect2(197,414,94,43)).name="BagBones"
-        BoneTrade._caption(bag,"× %d" % count,Rect2(186,460,119,32),21).name="ItemQuantity"
-    var photos := _satchel_button(bag,host._tr("照片","Photos"),Rect2(188,528,115,92),func():
-        host._bag_photos_visible=true
-        host._bag())
-    photos.name="SatchelPhotos"
-    var recordings := _satchel_button(bag,host._tr("录音","Recordings"),Rect2(335,528,115,92),host._bag_recordings)
-    recordings.name="SatchelRecordings"
-    recordings.add_theme_font_size_override("font_size",18)
-
-    var note:=UI.place(Control.new(),root,Rect2(885,310,595,256))
-    note.name="MailbagNote"
-    var header:String = host._tr("第 %d 日 · 邮袋","Day %d · Mailbag") % int(journey.state.day)
-    var title := UI.label(note,header,Rect2(0,0,595,52),31,UI.PAPER)
-    title.add_theme_color_override("font_outline_color",Color("3b342c"))
-    title.add_theme_constant_override("outline_size",4)
-    var copy:String = journey_rest_note() if current.is_empty() else journey_note(current,host.preferences.values.language=="en")
-    var signed_receipt:bool=journey.current_id()=="mayor" and not journey.delivery_record("mayor:4").is_empty()
-    if signed_receipt:copy=host._tr("已签收 · 回执待归档\n","Signed · Receipt awaiting filing\n")+copy
-    var instructions := UI.body(note,copy,Rect2(0,66,595,110),26)
-    if signed_receipt:instructions.name="SignedReceiptStatus"
-    instructions.add_theme_color_override("default_color",UI.PAPER)
-    instructions.add_theme_color_override("font_outline_color",Color("3b342c"))
-    instructions.add_theme_constant_override("outline_size",4)
-    var action:Button
-    if not current.is_empty():
-        var here := at(current.place)
-        action=_satchel_button(note,_satchel_action(current),Rect2(0,184,595,54),_resume_from_bag if here else host._map,true)
-    elif not journey.state.finished:
-        var here := at("post_office")
-        var caption: String = host._tr("上二楼","Go upstairs") if here else host._tr("看地图","Open map")
-        action=_satchel_button(note,caption,Rect2(0,184,595,54),open_attic if here else host._map,true)
-    if action!=null:
-        action.name="CampaignNext"
-        action.alignment=HORIZONTAL_ALIGNMENT_LEFT
-    _satchel_button(root,"×",Rect2(1470,63,54,52),host._dismiss_modal.bind(true),true).name="CloseBag"
+    host._bag("",true,true)
 
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"

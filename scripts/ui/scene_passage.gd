@@ -169,7 +169,7 @@ func set_loading_enabled(enabled: bool) -> void:
 func set_progress(value: float) -> void:
     progress = value
 
-func cover(show_loading: bool = true) -> void:
+func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0) -> void:
     set_loading_enabled(show_loading)
     if not show_loading:
         # Freeze the current scene, build the destination behind it, then blend
@@ -190,12 +190,12 @@ func cover(show_loading: bool = true) -> void:
     progress = 0.12
     _refresh_caption()
     if is_instance_valid(sound):
-        sound.play("flip")
+        sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     motion.tween_property(self, "coverage", 1.0, 0.38)
     await motion.finished
 
-func uncover(show_loading: bool = true) -> void:
+func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0) -> void:
     set_loading_enabled(show_loading)
     progress = 1.0
     if show_loading:
@@ -210,6 +210,8 @@ func uncover(show_loading: bool = true) -> void:
     await get_tree().process_frame
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
+    if is_instance_valid(sound):
+        sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     motion.tween_property(self, "coverage", 0.0, 0.50 if show_loading else 0.38)
     await motion.finished

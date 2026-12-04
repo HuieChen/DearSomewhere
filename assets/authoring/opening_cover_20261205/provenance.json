@@ -1,0 +1,11 @@
+{
+  "source": {
+    "file": "cf5828c1beec3eb21fd65c8406fb8f11.png",
+    "sha256": "702aa0234992e0a5760dcdca42657f362ad92e5b4ae411ff3ac05dd728b03eb3",
+    "dimensions_px": [2560, 1440],
+    "note": "User-supplied loft bedroom scene, copied unchanged for the opening memory card."
+  },
+  "runtime_file": "loft_bedroom.png",
+  "runtime_dimensions_px": [2560, 1440],
+  "transform": "None"
+}

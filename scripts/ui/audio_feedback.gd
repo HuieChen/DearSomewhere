@@ -195,7 +195,7 @@ func set_volumes(music_level: float, effects_level: float, ambient_level: float 
 			AudioServer.set_bus_mute(index, muted or float(pair[1]) <= 0.0)
 
 
-func play(kind: String = "paper") -> void:
+func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if muted or _shutdown_complete: return
 	if kind in ["cat","dog","camera"] and _sfx_volume<=0.0:return
 	var settings_cue:bool=_settings_feedback_mode and kind in ["paper","snap"]
@@ -242,6 +242,7 @@ func play(kind: String = "paper") -> void:
 	if settings_cue:gain=-18.0 if kind=="paper" else -22.0
 	# Match the denser recording to the other paper variants; retain the source.
 	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
+	gain+=gain_offset_db
 	_spawn(kind, str(variants[index]), gain, SFX_BUS, _rng.randf_range(0.98, 1.02) if kind=="step" else _rng.randf_range(0.97, 1.03))
 
 
