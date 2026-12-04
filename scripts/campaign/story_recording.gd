@@ -1,0 +1,106 @@
+extends Control
+
+const UI := preload("res://scripts/ui/paper_ui.gd")
+const Art := preload("res://scripts/campaign/campaign_art.gd")
+const LISTEN_GAIN := -2.0
+const SILENCE := -60.0
+
+var player: AudioStreamPlayer
+var button: Button
+var progress: ProgressBar
+var sound: Node
+var locale: String
+var wants_playback := false
+var at_end := false
+var motion: Tween
+
+func configure(feedback: Node, language: String) -> void:
+    sound = feedback
+    locale = language
+    player = AudioStreamPlayer.new()
+    player.stream = load(str(Art.get_binding("performance_audio"))) as AudioStream
+    player.bus = AudioFeedback.MUSIC_BUS
+    player.volume_db = SILENCE
+    player.finished.connect(_finished)
+    add_child(player)
+
+    button = Button.new()
+    button.name = "ListenToggle"
+    UI.apply_button_style(button)
+    button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    UI.place(button,self,Rect2(0,0,size.x,48))
+    button.pressed.connect(_toggle)
+    button.disabled = player.stream == null
+    _refresh_button()
+
+    progress = ProgressBar.new()
+    progress.name = "RecordingProgress"
+    progress.show_percentage = false
+    progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    progress.max_value = player.stream.get_length() if player.stream else 1.0
+    progress.add_theme_stylebox_override("background",UI.style(Color("e7d9c2"),Color.TRANSPARENT,4))
+    progress.add_theme_stylebox_override("fill",UI.style(Color("829f91"),Color.TRANSPARENT,4))
+    UI.place(progress,self,Rect2(12,58,size.x-24,6))
+
+func _tr(zh: String, en: String) -> String:
+    return en if locale == "en" else zh
+
+func _refresh_button() -> void:
+    if wants_playback:
+        button.text = _tr("暂停","Pause")
+    elif at_end:
+        button.text = _tr("再听一遍","Listen again")
+    elif player.playing:
+        button.text = _tr("接着听","Resume")
+    else:
+        button.text = _tr("听 Rae 的录音","Play Rae’s recording")
+
+func _toggle() -> void:
+    if player.stream == null:
+        return
+    if wants_playback:
+        wants_playback = false
+        sound.play("recorder_stop")
+        _ramp_to(SILENCE,0.14).finished.connect(func():
+            if not wants_playback and player.playing:
+                player.stream_paused = true)
+    else:
+        wants_playback = true
+        at_end = false
+        sound.play("recorder_start")
+        sound.focus_story_recording(player)
+        if player.playing:
+            player.stream_paused = false
+        else:
+            player.volume_db = SILENCE
+            player.play()
+        _ramp_to(LISTEN_GAIN,0.42)
+    _refresh_button()
+
+func _ramp_to(level: float, seconds: float) -> Tween:
+    if motion != null and motion.is_valid():
+        motion.kill()
+    motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(player,"volume_db",level,seconds)
+    return motion
+
+func silence() -> void:
+    if player == null or not player.playing or player.stream_paused:
+        return
+    button.disabled = true
+    wants_playback = false
+    await _ramp_to(SILENCE,0.14).finished
+    player.stop()
+    button.disabled = false
+    progress.value = 0.0
+    _refresh_button()
+
+func _finished() -> void:
+    wants_playback = false
+    at_end = true
+    progress.value = progress.max_value
+    _refresh_button()
+
+func _process(_delta: float) -> void:
+    if player != null and player.playing and not player.stream_paused:
+        progress.value = player.get_playback_position()

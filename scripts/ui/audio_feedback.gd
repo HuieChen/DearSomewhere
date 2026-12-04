@@ -47,6 +47,7 @@ var indoors: bool = false
 var minute: int = 540
 var _quiet: bool = false
 var recorder_focus:=false
+var _story_recording: WeakRef
 var opening_music_duck:=false
 var recorder_playback:=false
 var _playback_duck:=1.0
@@ -414,8 +415,13 @@ func _clean_shots() -> void:
 	_shots = alive
 
 
+func focus_story_recording(player: AudioStreamPlayer) -> void:
+	_story_recording = weakref(player)
+
 func _process(delta: float) -> void:
 	if _shutdown_complete:return
+	var recording := (_story_recording.get_ref() as AudioStreamPlayer) if _story_recording else null
+	var story_listening := is_instance_valid(recording) and recording.is_inside_tree() and recording.playing and not recording.stream_paused
 	_elapsed += delta
 	for file: String in _beds:
 		var current: float = float(_bed_gains[file])
@@ -438,11 +444,13 @@ func _process(delta: float) -> void:
 	# Only its gain changes; entering the cover must not restart or stack a loop.
 	if location_id == "title" and not _quiet:target_music=db_to_linear(-15.0)
 	if opening_music_duck:target_music*=0.18
+	if story_listening:target_music*=0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
-	_playback_duck=lerpf(_playback_duck,.05 if recorder_playback else 1.0,1.0-exp(-delta*10.0))
+	var ambient_focus := .05 if recorder_playback else (.50 if story_listening else 1.0)
+	_playback_duck=lerpf(_playback_duck,ambient_focus,1.0-exp(-delta*(6.0 if story_listening or recorder_playback else 3.5)))
 	if ambient_index>=0:AudioServer.set_bus_volume_db(ambient_index,linear_to_db(maxf(.0001,_ambience_volume*_playback_duck)))
-	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus else lerpf(_music_gain, target_music, 1.0 - exp(-delta * 1.3))
+	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus else lerpf(_music_gain, target_music, 1.0 - exp(-delta * (8.0 if story_listening else 1.3)))
 	if music:
 		music.stream_paused=recorder_focus and _music_gain<=0.0
 		music.volume_db=linear_to_db(maxf(_music_gain,0.0001))

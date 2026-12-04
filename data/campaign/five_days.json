@@ -1361,16 +1361,24 @@
     {
       "id": "maya_fracture",
       "day": 3,
-      "title": "Maya 留下的另一份记录",
+      "title": "Maya 的那份节目单",
       "steps": [
         {
           "kind": "inspect",
           "place": "bookstore",
-          "title": "演出资料",
+          "title": "旧节目单",
           "pages": [
-            "旧节目单和照片：Maya 曾参加演出。",
-            "原始访谈提到：报酬被扣，家里急需药钱。\n公开版只剩：「她缺少勇气。」"
-          ]
+            "周四晚场\n旧节目单 · 书店留存\n\nMaya 的名字印在上面。节目单里夹着一份访谈，有一角已经折软了。",
+            "「演出方扣了我的报酬。家里等着买药，我那晚得先走。」\n\n后来印出来的那一句是「她缺少勇气。」"
+          ],
+          "pages_en": [
+            "Thursday Evening\nAn old programme · Bookshop copy\n\nMaya’s name is printed here. A folded interview is tucked into the programme.",
+            "“They held back my pay. Someone at home needed medicine. I had to leave that night.”\n\nOnly one line appeared in print: “She lacked courage.”"
+          ],
+          "title_en": "The old programme",
+          "finish": "把节目单放回去",
+          "finish_en": "Put the programme back",
+          "folio": "programme"
         },
         {
           "kind": "talk",
@@ -1378,12 +1386,29 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "那是你外婆写的。你可以喜欢她，可被删掉的事情确实发生过。",
-            "我以前也替她解释过。今天先说到这里吧。"
+            "折角那张是我的。刊出来以后，我又找了好几遍，买药那句真的没了。",
+            "嗯。她后来给我写过信。我今天先把节目单收起来吧。"
+          ],
+          "turns": [
+            {
+              "speaker": "Maya",
+              "zh": "折角那张是我的。刊出来以后，我又找了好几遍，买药那句真的没了。",
+              "en": "The one with the folded corner is mine. After it came out, I went through it a few times. The bit about the medicine was gone."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "是我外婆改的吗？",
+              "en": "Did my grandma change it?"
+            },
+            {
+              "speaker": "Maya",
+              "zh": "嗯。她后来给我写过信。我今天先把节目单收起来吧。",
+              "en": "Yes. She wrote to me later. I think I’ll put the programme away for today."
+            }
           ]
         }
       ],
-      "memory": "我看到了原始访谈与公开版本的差别。Maya 不必立即原谅。",
+      "memory": "旧节目单上有 Maya 的名字。她留下了刊出前的那一页。",
       "after": [
         "blank"
       ],
@@ -1448,36 +1473,60 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "你想看她后来寄给我的信，可以。先把两份访谈放在一起。"
+            "昨天收得太急。来，把节目单翻到背面。",
+            "两张都在。她后来写信说，是她删的。你可以看原稿，那封信我自己收着。"
+          ],
+          "turns": [
+            {
+              "speaker": "Maya",
+              "zh": "昨天收得太急。来，把节目单翻到背面。",
+              "en": "I put it away in a hurry yesterday. Here, turn the programme over."
+            },
+            {
+              "speaker": "Maya",
+              "zh": "两张都在。她后来写信说，是她删的。你可以看原稿，那封信我自己收着。",
+              "en": "Both copies are there. She wrote later and said she’d cut it. You can read the draft. I’ll keep the letter to myself."
+            }
           ]
         },
         {
           "kind": "inspect",
           "place": "bookstore",
-          "title": "并排核对",
+          "title": "原稿和刊出的那一句",
           "pages": [
-            "原稿：演出方扣下报酬，家中缺药。离开是当时必须作出的选择。",
-            "公开稿：删掉处境，只留下「缺少勇气」。\n后来来信承认了删改，却不能替 Maya 决定是否释怀。"
-          ]
+            "演出方扣了我的报酬。家里等着买药，我那晚得先走。",
+            "她缺少勇气。"
+          ],
+          "pages_en": [
+            "They held back my pay. Someone at home needed medicine. I had to leave that night.",
+            "She lacked courage."
+          ],
+          "folio": "comparison",
+          "title_en": "The draft and the printed line",
+          "finish": "把两份都还给 Maya",
+          "finish_en": "Give both copies back"
         },
         {
           "kind": "choice",
           "place": "bookstore",
-          "title": "Anne 的回应",
+          "title": "把纸还给 Maya",
           "options": [
             {
               "id": "listen",
-              "label": "先听 Maya 说完"
+              "label": "你要是还想说，我在听。",
+              "label_en": "If there’s more you want to say, I’m listening."
             },
             {
               "id": "acknowledge",
-              "label": "承认删改造成了伤害"
+              "label": "删掉那句以后，意思就全变了。",
+              "label_en": "Taking that line out changed what it meant."
             }
           ],
-          "flag": "maya_response"
+          "flag": "maya_response",
+          "title_en": "Back to Maya"
         }
       ],
-      "memory": "喜欢外婆，不等于替她改掉伤害别人的事实。",
+      "memory": "Maya 把原稿给我看了。合上之前，她用手把折角压了压。",
       "after": [],
       "minute": 540
     },
@@ -1619,8 +1668,45 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "请帮我把这封寄出去。收件信息在外面，里面的内容不用看。"
-          ]
+            "Anne，这封也能帮我寄一下吗？地址我已经写好了。"
+          ],
+          "turns": [
+            {
+              "speaker": "Maya",
+              "zh": "Anne，这封也能帮我寄一下吗？地址我已经写好了。",
+              "en": "Anne, could you post this one for me too? I’ve already put the address on."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "好，我带回邮局。",
+              "en": "Of course. I’ll take it back to the post office."
+            }
+          ],
+          "variants": {
+            "flag": "maya_response",
+            "value": "listen",
+            "lines": [
+              "先前你坐着听我说了半天。这回我自己写了几句。",
+              "帮我寄一下好吗？地址在外头。"
+            ],
+            "turns": [
+              {
+                "speaker": "Maya",
+                "zh": "先前你坐着听我说了半天。这回我自己写了几句。",
+                "en": "You sat with me a long while yesterday. This time I wrote a few lines myself."
+              },
+              {
+                "speaker": "Maya",
+                "zh": "帮我寄一下好吗？地址在外头。",
+                "en": "Would you post it for me? The address is on the outside."
+              },
+              {
+                "speaker": "Anne",
+                "zh": "好，我带回邮局。",
+                "en": "Of course. I’ll take it back to the post office."
+              }
+            ]
+          }
         },
         {
           "kind": "sequence",
@@ -1631,10 +1717,19 @@
             "装入信封",
             "封口",
             "贴邮票"
-          ]
+          ],
+          "title_en": "Leave the letter sealed",
+          "actions_en": [
+            "Fold along the old crease",
+            "Slip it into the envelope",
+            "Seal it",
+            "Add the stamp"
+          ],
+          "finish": "把信寄出去",
+          "finish_en": "Post the letter"
         }
       ],
-      "memory": "Maya 的信已经寄出。正文始终没有打开。",
+      "memory": "我替 Maya 寄了信。她把地址写在外面。",
       "after": [
         "old_quarrel"
       ],
@@ -1787,14 +1882,21 @@
           "place": "post_office",
           "title": "核对周四的约定",
           "pages": [
-            "本子记着周四；唱片店的索引与节目单指向同一段演出时期。",
-            "Theo 记得外婆听歌的习惯。Rae 曾说想留下那场演出的录音。"
+            "外婆的本子写着「周四」。唱片店的索引指向同一场演出，Maya 的节目单上也是周四晚场。",
+            "我记得 Rae 说过，想把那晚的声音留下来。信封先别拆，拿给她看看。"
           ],
           "requires": [
             "notebook",
             "xanni_photo",
             "theo_photo"
-          ]
+          ],
+          "pages_en": [
+            "Grandma wrote ‘Thursday’ in her notebook. The record-shop index points to the same show, and Maya’s programme says Thursday evening.",
+            "I remember Rae saying she wanted to keep a recording of that night. I’ll take her the envelope, still sealed."
+          ],
+          "title_en": "Which Thursday?",
+          "finish": "把这些记下来",
+          "finish_en": "Keep these notes"
         },
         {
           "kind": "sort",
@@ -1803,14 +1905,19 @@
           "options": [
             {
               "id": "rae",
-              "label": "向 Rae 核对这段共同经历"
+              "label": "拿给 Rae，请她认一认。",
+              "label_en": "Show Rae the envelope."
             },
             {
               "id": "arthur",
-              "label": "把周四直接认作 Arthur"
+              "label": "周四是 Arthur 下棋的日子，交给他。",
+              "label_en": "Thursday is Arthur’s chess day. Give it to him."
             }
           ],
-          "correct": "rae"
+          "correct": "rae",
+          "title_en": "Who should get the letter?",
+          "retry": "Arthur 说过没赴过这个约。再想想谁留了录音。",
+          "retry_en": "Arthur said he never went to the meeting. Who kept the recording?"
         },
         {
           "kind": "talk",
@@ -1818,17 +1925,33 @@
           "title": "Rae",
           "speaker": "Rae",
           "lines": [
-            "是写给我的。谢谢，我想自己打开。",
-            "我们也曾想去很远的地方。后来并不是每件事都照着想法发生。",
-            "这张合照给你。演出的录音我整理一下，明天你再来。"
+            "是她的字。你先在栏杆边等我一下，好吗？我想自己拆。",
+            "这张照片你拿去吧。我那儿还有一段那晚录的，明天给你带一份。"
           ],
           "gives": {
             "rae_photo": "Rae 与外婆的合照；Rae 自己读了那封信，正文没有公开。",
             "recording_promised": "Rae 会在第五日交出演出录音。"
-          }
+          },
+          "turns": [
+            {
+              "speaker": "Rae",
+              "zh": "是她的字。你先在栏杆边等我一下，好吗？我想自己拆。",
+              "en": "That’s her handwriting. Could you wait by the railing? I’d like to open it myself."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "好。",
+              "en": "Of course."
+            },
+            {
+              "speaker": "Rae",
+              "zh": "这张照片你拿去吧。我那儿还有一段那晚录的，明天给你带一份。",
+              "en": "Take this photo with you. I’ve still got a recording from that night. I’ll bring you a copy tomorrow."
+            }
+          ]
         }
       ],
-      "memory": "信由 Rae 自己打开。她和外婆的关系不是我的猜谜答案。",
+      "memory": "Rae 收下了写给她的信，也留了一张合照给我。",
       "after": [
         "solmere"
       ],
@@ -2184,7 +2307,25 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "这是她早先交给我的。她只说，等你安顿下来，再交给你。"
+            "Anne，抽屉里还有一封给你的。我答应她，等你在这里住惯一点，再拿出来。",
+            "坐吧。那盏灯亮着。"
+          ],
+          "turns": [
+            {
+              "speaker": "Mossner",
+              "zh": "Anne，抽屉里还有一封给你的。我答应她，等你在这里住惯一点，再拿出来。",
+              "en": "Anne, there’s one more letter for you in the drawer. I promised her I’d wait until you’d settled in a little."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我在这儿读，可以吗？",
+              "en": "Do you mind if I read it here?"
+            },
+            {
+              "speaker": "Mossner",
+              "zh": "坐吧。那盏灯亮着。",
+              "en": "Take a seat. The lamp’s on."
+            }
           ]
         },
         {
@@ -2192,10 +2333,18 @@
           "place": "post_office",
           "title": "给 Anne",
           "pages": [
-            "记得你小时候拿着柠檬，酸得皱起脸还不肯放下。后来你长大了，我们说话也越来越短。",
-            "你说忙，我也说都好。有些话不是不想说，只是总想着还有下一次。",
-            "你不用把我的日子再过一遍。也不用急着告诉我你已经想清楚了。\n\n外婆"
-          ]
+            "Anne：\n\n你小时候，柠檬酸得你连眼睛都睁不开，还是不肯吐出来。你现在还那样吗？上次你回来太匆忙，我忘了问。",
+            "后来你在电话里说「我有点忙」，我就说「那先挂吧」。有一回挂了以后，我还举着听筒。也没有别的事，就是想跟你多说两句。",
+            "你在那边要是住得惯，就多住几天。桌上要是还有柠檬，记得切开看看。我也想不起放了多久。\n\n外婆"
+          ],
+          "pages_en": [
+            "Anne,\n\nWhen you were little, a lemon could make you screw your eyes shut and you still wouldn’t spit it out. Do you still do that? I forgot to ask the last time you came home. You were in such a hurry.",
+            "Later you’d say ‘I’m a bit busy’ on the phone, and I’d say ‘I’ll let you go, then.’ Once I kept the receiver in my hand after we hung up. There wasn’t anything else. I just wanted to talk to you a little longer.",
+            "If you feel at home there, stay a few more days. If there’s a lemon on the table, cut it open and see. I can’t remember how long it’s been there.\n\nGrandma"
+          ],
+          "title_en": "For Anne",
+          "finish": "把信纸折回去",
+          "finish_en": "Fold the letter back up"
         },
         {
           "kind": "choice",
@@ -2204,17 +2353,20 @@
           "options": [
             {
               "id": "bag",
-              "label": "随身留着"
+              "label": "收进邮袋，带在身上。",
+              "label_en": "Keep it in my mailbag."
             },
             {
               "id": "attic",
-              "label": "和阁楼的遗物放在一起"
+              "label": "留在阁楼，和照片放在一起。",
+              "label_en": "Leave it upstairs with the photos."
             }
           ],
-          "flag": "last_letter_place"
+          "flag": "last_letter_place",
+          "title_en": "Where shall I keep it?"
         }
       ],
-      "memory": "外婆留下这封信时，不知道我这几天会经历什么。",
+      "memory": "外婆最后还问我，家里的柠檬是不是还在。",
       "after": [
         "cover_letter"
       ],
@@ -2223,7 +2375,7 @@
     {
       "id": "performance",
       "day": 5,
-      "title": "留存的演出",
+      "title": "Rae 留下的录音",
       "steps": [
         {
           "kind": "talk",
@@ -2231,23 +2383,43 @@
           "title": "Rae",
           "speaker": "Rae",
           "lines": [
-            "录音整理好了。可以坐在这里听，不急着回去。"
+            "我带来了。你贴着栏杆听，风小一点。",
+            "这份就是给你的。"
           ],
           "requires": [
             "recording_promised"
+          ],
+          "turns": [
+            {
+              "speaker": "Rae",
+              "zh": "我带来了。你贴着栏杆听，风小一点。",
+              "en": "I brought it. Come over by the railing. The wind’s quieter there."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我可以带回去再听吗？",
+              "en": "Can I take it with me and listen again?"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "这份就是给你的。",
+              "en": "That copy’s yours."
+            }
           ]
         },
         {
           "kind": "listen",
           "place": "lookout",
-          "title": "听一段演出录音",
+          "title": "那晚的录音",
           "seconds": 12,
           "gives": {
-            "performance": "听过 Rae 留下的演出录音；可在本子中重听。"
-          }
+            "performance": "Rae 的录音副本收在本子里，写信时也可以重听。"
+          },
+          "title_en": "The recording from that night",
+          "can_keep": true
         }
       ],
-      "memory": "Rae 把录音交给了我。演出并不完美，但那时的人都在里面。",
+      "memory": "Rae 给了我那晚的录音。拷贝收在本子里。",
       "after": [
         "last_letter"
       ],
@@ -2261,37 +2433,59 @@
         {
           "kind": "write",
           "place": "post_office",
-          "title": "写给某处",
+          "title": "写一封自己的信",
           "recipients": [
             "外婆",
             "未来的自己",
             "陌生人",
             "Somewhere"
-          ]
+          ],
+          "title_en": "A letter of my own",
+          "recipients_en": [
+            "Grandma",
+            "My future self",
+            "A stranger",
+            "Somewhere"
+          ],
+          "finish": "把信纸折起来",
+          "finish_en": "Fold the letter"
         },
         {
           "kind": "sequence",
           "place": "post_office",
-          "title": "寄出自己的信",
+          "title": "信封",
           "actions": [
             "折好信纸",
             "放进信封",
             "封口",
             "写下 Dear Somewhere"
-          ]
+          ],
+          "title_en": "The envelope",
+          "actions_en": [
+            "Fold the letter",
+            "Slip it into the envelope",
+            "Seal it",
+            "Write the address"
+          ],
+          "finish": "放进发信格",
+          "finish_en": "Put it in the outgoing slot"
         },
         {
           "kind": "talk",
           "place": "post_office",
           "title": "Anne",
           "speaker": "Anne",
-          "lines": [
-            "这封信，写给某处。",
-            "镇上的一天还在继续。我也可以再出去走走。"
+          "lines": [],
+          "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "天还没全黑。出去走走吧。",
+              "en": "It’s not quite dark yet. I think I’ll go for a walk."
+            }
           ]
         }
       ],
-      "memory": "我寄出了自己的信。旅程结束后，小镇仍然可以自由探索。",
+      "memory": "我写了一封自己的信，放进了发信格。",
       "after": [
         "performance"
       ],

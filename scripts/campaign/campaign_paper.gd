@@ -4,6 +4,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
+const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 var controller:Node
 var sound:Node
 var step:Dictionary
@@ -22,9 +23,8 @@ var drag_origin:=Vector2.ZERO
 var pieces:Dictionary={}
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
-var audio:AudioStreamPlayer
-var elapsed:=0.0
-var playing:=false
+var recording:Control
+var draft_save:Timer
 var editor:TextEdit
 var recipient:OptionButton
 var locked:=false
@@ -76,6 +76,9 @@ func _build()->void:
 
 func _pages()->void:
     var pages:Array=step.get("pages_en",step.pages) if controller.host.preferences.values.language=="en" else step.pages
+    if step.get("folio","")=="comparison":
+        _comparison(pages)
+        return
     page=clampi(int(answer.get("page",0)),0,pages.size()-1)
     var seen:Array=answer.get("seen",[])
     if page not in seen:seen.append(page)
@@ -100,15 +103,31 @@ func _pages()->void:
         portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
         UI.place(portrait,area,Rect2(45,0,330,395))
         text_rect=Rect2(420,95,570,260)
-    var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
-    document.name="CampaignDocument"
-    if expected_token=="grandmother:3":
-        document.add_theme_constant_override("line_separation",5)
+    if step.get("folio","")=="programme":
+        var sheet:=UI.panel(area,Rect2(115,0,806,366),Color("fff7e8"))
+        sheet.rotation=-.012
+        UI.body(sheet,str(pages[page]),Rect2(58,50,688,274),27).name="CampaignDocument"
+    else:
+        var document:=UI.body(area,str(pages[page]),text_rect,22 if expected_token=="grandmother:3" else 28)
+        document.name="CampaignDocument"
+        if expected_token=="grandmother:3":
+            document.add_theme_constant_override("line_separation",5)
     var nav_y:=488 if expected_token=="grandmother:3" else 411
     var prev:=UI.button(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
     UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
     var next:=UI.button(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
+
+func _comparison(pages:Array)->void:
+    var titles: Array[String] = [controller.host._tr("未刊出的原稿","The original draft"),controller.host._tr("刊出的文字","As printed")]
+    var pigments: Array[Color] = [Color("fff9ed"),Color("efe8dc")]
+    for i:int in range(2):
+        var paper:=UI.panel(area,Rect2(14+i*517,35,490,364),pigments[i])
+        paper.rotation=-.012 if i==0 else .012
+        UI.label(paper,titles[i],Rect2(36,38,420,48),24,Color("60776c"))
+        UI.body(paper,str(pages[i]),Rect2(36,120,420,200),27).name="ComparisonText"+str(i)
+    answer.seen=[0,1]
+    answer.page=0
 
 func _page(direction:int)->void:
     answer.page=page+direction;sound.play("flip");_build()
@@ -177,6 +196,11 @@ func _sequence()->void:
     var envelope:=UI.texture(area,"",Rect2(200,0,630,290));envelope.texture=Art.texture("envelope")
     envelope.rotation=-.02+float(actions.size())*.008
     envelope.pivot_offset=envelope.size*.5
+    var own_letter:=expected_token=="somewhere:1"
+    if own_letter and not actions.is_empty():
+        var settle:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        envelope.position.y=9.0
+        settle.tween_property(envelope,"position:y",0.0,.2)
     var labels:Array = step.actions_en if controller.host.preferences.values.language=="en" and step.has("actions_en") else step.actions
     var description:String="" if actions.is_empty() else str(labels[actions.size()-1])+controller.host._tr(" · 已完成"," · Done")
     UI.label(area,description,Rect2(260,284,700,45),23,Color("52766b"))
@@ -186,6 +210,14 @@ func _sequence()->void:
         var button:=UI.button(area,str(labels[actions.size()]),Rect2(260,336,510,76),func():
             actions.append(next);answer.actions=actions;sound.play("stamp" if next.contains("邮票") or next.contains("签") else "flip");_persist();_build())
         button.name="SequenceAction"
+    elif own_letter:
+        var draft:Dictionary=controller.journey.state.events.somewhere.choices.get("0",{})
+        var recipients:Dictionary=controller.journey.event("somewhere").steps[0]
+        var index:int=recipients.recipients.find(str(draft.get("recipient","")))
+        var to:String=_recipient_label(recipients,index) if index>=0 else str(draft.get("recipient","Somewhere"))
+        var address:=UI.label(area,controller.host._tr("寄给 ","To ")+to,Rect2(260,330,510,65),28,Color("52766b"))
+        address.name="EnvelopeAddress"
+        address.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     else:UI.label(area,controller.host._tr("已整理好","Ready to file"),Rect2(380,336,300,60),28,Color("52766b"))
     finish_button.disabled=actions.size()!=step.actions.size()
 
@@ -279,43 +311,59 @@ func _strikes()->void:
             UI.place(line,button,Rect2(18,38,950,2))
     finish_button.text="保留现在的文字"
 
+func _recipient_label(data:Dictionary,index:int)->String:
+    var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
+    return str(names[index])
+
 func _writing()->void:
-    UI.label(area,"收件人",Rect2(20,0,140,50),24)
-    recipient=OptionButton.new();UI.place(recipient,area,Rect2(160,0,360,52));UI.apply_button_style(recipient)
-    for value:String in step.recipients:recipient.add_item(value)
+    UI.label(area,controller.host._tr("收件人","To"),Rect2(20,0,140,50),24)
+    recipient=OptionButton.new()
+    recipient.name="LetterRecipient"
+    UI.place(recipient,area,Rect2(160,0,360,52))
+    UI.apply_button_style(recipient)
+    for i:int in step.recipients.size():
+        recipient.add_item(_recipient_label(step,i))
     var previous:String=str(answer.get("recipient",step.recipients[0]))
-    recipient.select(maxi(0,step.recipients.find(previous)));answer.recipient=recipient.get_item_text(recipient.selected)
-    recipient.item_selected.connect(func(index:int):answer.recipient=recipient.get_item_text(index);sound.play("paper"))
-    editor=TextEdit.new();editor.name="LetterText";editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-    editor.add_theme_font_size_override("font_size",27);editor.add_theme_color_override("font_color",Color("435b57"))
+    recipient.select(maxi(0,step.recipients.find(previous)))
+    answer.recipient=step.recipients[recipient.selected]
+    recipient.item_selected.connect(func(index:int):
+        answer.recipient=step.recipients[index]
+        sound.play("paper")
+        draft_save.start())
+    editor=TextEdit.new()
+    editor.name="LetterText"
+    editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+    editor.add_theme_font_override("font",UI.ACTION_FONT)
+    editor.add_theme_font_size_override("font_size",27)
+    editor.add_theme_color_override("font_color",Color("435b57"))
     editor.add_theme_stylebox_override("normal",UI.style(Color("fffaf0"),Color("d4cdbb"),3))
-    editor.placeholder_text="Dear Somewhere,\n";editor.text=str(answer.get("text",""))
-    UI.place(editor,area,Rect2(20,80,990,360))
-    editor.text_changed.connect(func():answer.text=editor.text)
-    finish_button.text="写好了"
+    editor.placeholder_text=controller.host._tr("写一句也好。","A line or two will do.")
+    editor.text=str(answer.get("text",""))
+    UI.place(editor,area,Rect2(20,75,990,326))
+    draft_save=Timer.new()
+    draft_save.wait_time=.8
+    draft_save.one_shot=true
+    draft_save.timeout.connect(_persist)
+    add_child(draft_save)
+    editor.text_changed.connect(func():
+        answer.text=editor.text
+        draft_save.start())
+    if controller.journey.state.evidence.has("performance"):
+        _add_recording(Rect2(20,417,310,68))
+
+func _add_recording(rect:Rect2)->void:
+    recording=StoryRecording.new()
+    recording.name="StoryRecording"
+    UI.place(recording,area,rect)
+    recording.configure(sound,controller.host.preferences.values.language)
 
 func _listening()->void:
-    elapsed=0.0
-    audio=AudioStreamPlayer.new();audio.stream=load(str(Art.get_binding("performance_audio")));audio.bus="SolmereMusic";audio.volume_db=-7
-    add_child(audio)
-    sound.recorder_focus=true
-    tree_exiting.connect(func():if is_instance_valid(sound):sound.recorder_focus=false)
-    UI.label(area,"演出录音",Rect2(370,70,400,70),32)
-    UI.body(area,controller.host._tr("Rae 把那晚的演出录了下来。坐在这儿听一会儿吧。","Rae recorded the show that night. Stay a while and listen."),Rect2(310,165,600,80),26)
-    var play:=UI.button(area,"播放 / 暂停",Rect2(340,290,360,74),func():
-        if not playing:
-            if audio.get_playback_position()==0.0:audio.play()
-            else:audio.stream_paused=false
-        else:audio.stream_paused=true
-        playing=not playing;sound.play("recorder_start" if playing else "recorder_stop"))
-    play.name="ListenToggle";finish_button.disabled=true;finish_button.text="收下录音"
-
-func _process(delta:float)->void:
-    if str(step.get("kind",""))=="listen" and playing and is_instance_valid(audio):
-        if not audio.playing:audio.play()
-        elapsed+=delta;answer.elapsed=elapsed
-        notice.text="%d:%02d"%[int(elapsed)/60,int(elapsed)%60]
-        finish_button.disabled=elapsed<float(step.seconds)
+    var sleeve:=UI.panel(area,Rect2(212,35,612,390),Color("f2e7d3"))
+    var title:=UI.label(sleeve,controller.host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),Rect2(34,86,544,74),27,Color("60776c"))
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    _add_recording(Rect2(325,240,386,68))
+    answer.kept=true
+    finish_button.text=controller.host._tr("收进本子","Keep the recording")
 
 func _persist()->bool:
     var success:bool=controller.journey.remember(event_id,"answer",answer)
@@ -325,11 +373,16 @@ func _persist()->bool:
 func checkpoint_for_quit()->bool:return _persist()
 func request_close()->void:
     if locked:return
-    if checkpoint_for_quit():controller.host._close(true)
+    if not checkpoint_for_quit():return
+    locked=true
+    if is_instance_valid(recording):await recording.silence()
+    if controller.host.modal==self:controller.host._close(true)
 
 func _submit()->void:
     if locked:return
     locked=true
+    if is_instance_valid(recording):await recording.silence()
+    if is_instance_valid(draft_save):draft_save.stop()
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
         notice.text = _localized(step,"retry",error) if error==step.get("retry","") else error

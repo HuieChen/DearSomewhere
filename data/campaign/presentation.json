@@ -4,7 +4,7 @@
   "grandmother_opened": "res://assets/authoring/grandmother_letter/opened.png",
   "grandmother_sheet": "res://assets/authoring/grandmother_letter/sheet.png",
   "loft_background": "",
-  "performance_audio": "res://assets/audio/user_guitar_loop.wav",
+  "performance_audio": "res://assets/audio/rae_performance_excerpt.wav",
   "portraits": {
     "咸鱼": "cast/chef_portrait.png",
     "cici": "cast/community_portrait.png",
@@ -14,5 +14,5 @@
     "冥冥": "cast/grocer_portrait.png",
     "Arthur": "cast/resident_portrait.png"
   },
-  "notes": "Loft geometry is a functional placeholder. Performance uses the existing guitar as a temporary recording. Replace these bindings independently of story/save IDs. Source image bytes remain unchanged."
+  "notes": "Loft geometry is a functional placeholder. Rae’s excerpt is a small-room mix derived from the game’s supplied guitar, not an archival concert or a newly recorded drummer. Replace these bindings independently of story/save IDs. Source image bytes remain unchanged."
 }

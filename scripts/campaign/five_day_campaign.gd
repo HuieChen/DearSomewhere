@@ -1,6 +1,8 @@
 extends Node
 const State=preload("res://scripts/campaign/five_day_state.gd")
 const Paper=preload("res://scripts/campaign/campaign_paper.gd")
+const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
+const CLOSING_STORY_EVENTS:=["maya_fracture","maya_truth","maya_private","rae","last_letter","performance","somewhere"]
 const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
@@ -48,7 +50,7 @@ const JOURNEY_NOTES := {
     "future_self:1": ["顺着折痕，一层层把信纸收回去。", "Follow the folds and tuck the pages back in order."],
     "blank:0": ["信封里夹着一小件东西，先拿出来看看。", "Something small is tucked inside. Take a look."],
     "blank:1": ["看看餐车前的来客，谁和信封上写的对得上？", "Look at the people by the food truck. Who fits the note?"],
-    "maya_fracture:0": ["翻翻书店那份演出资料，记下日期。", "Look through the show notes at the bookshop and note the date."],
+    "maya_fracture:0": ["到书店翻翻 Maya 留下的节目单。", "Look through Maya’s programme at the bookshop."],
     "anonymous:0": ["这三封信都没署名。看看地址那一栏写了什么。", "None of the three letters is signed. Check what each says for the address."],
     "maya_truth:1": ["把两份记录摆在一起，看看哪几句没印出来。", "Set the two accounts side by side. Which lines were left out?"],
     "maya_truth:2": ["听过 Maya 的话了。想想我能怎么回应。", "I’ve heard Maya out. What can I say in return?"],
@@ -74,7 +76,7 @@ const JOURNEY_NOTES := {
     "cover_letter:3": ["把确认过的稿子和作品索引一起寄出去。", "Send the final draft with the portfolio index."],
     "last_letter:1": ["信上写着我的名字。找个安静的地方读。", "My name’s on the envelope. Find somewhere quiet to read it."],
     "last_letter:2": ["读完了。想把外婆这封信收在哪儿呢？", "I’ve read it. Where do I want to keep Grandma’s letter?"],
-    "performance:1": ["在栏杆边，听完 Rae 留下的那段录音。", "Listen to Rae’s recording by the railing."],
+    "performance:1": ["在栏杆边听一会儿。录音也可以带回去。", "Listen by the railing, or take the copy home."],
     "somewhere:0": ["轮到我写一封信了。", "My turn to write a letter."],
     "somewhere:1": ["把自己的信折好，装进信封。", "Fold my letter and put it in an envelope."]
 }
@@ -251,6 +253,11 @@ func mount()->void:
     if current.kind=="sound":label="拾起贺卡"
     if current.kind=="purchase":label=host._tr("买骨头","Buy bones")
     elif current.get("handoff_item","")=="bone":label=host._tr("南星","Nanxing")
+    match journey.token():
+        "maya_fracture:0":label=host._tr("看节目单","Programme")
+        "maya_truth:1":label=host._tr("看两份记录","Both copies")
+        "rae:1":label=host._tr("核对信封","Check envelope")
+        "performance:1":label=host._tr("听录音","Recording")
     target=UI.button(host._street_road.world,label,Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
         host.walker.walk_to(Vector2(_anchor(place),872),open_current))
@@ -306,6 +313,12 @@ func intercept_actor(id:String)->bool:
         return true
     if not active():return false
     var current:Dictionary=journey.current_step()
+    var token:String=journey.token()
+    var maya_materials:=id=="bookseller" and token in ["maya_fracture:0","maya_truth:1","maya_truth:2"]
+    var rae_materials:=id=="lookout" and token in ["rae:1","performance:1"]
+    if (maya_materials or rae_materials) and at(str(current.place)):
+        open_current()
+        return true
     if current.get("kind")=="purchase" and id=="chef" and at(current.place):
         open_current()
         return true
@@ -340,10 +353,11 @@ func _talk(current:Dictionary)->void:
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var lines:Array=current.lines.duplicate()
     var variant:Dictionary=current.get("variants",{})
-    if not variant.is_empty() and journey.state.flags.get(variant.flag)==variant.value:lines=variant.lines.duplicate()
+    var use_variant:bool=not variant.is_empty() and journey.state.flags.get(variant.flag)==variant.value
+    if use_variant:lines=variant.lines.duplicate()
     # Use the retained authored notebook renderer and the correct available portrait.
     var pages:Array=[]
-    var turns:Array=current.get("turns",[])
+    var turns:Array=variant.get("turns",current.get("turns",[])) if use_variant else current.get("turns",[])
     if turns.is_empty():
         if host.preferences.values.language=="en":
             turns.append({"speaker":str(current.speaker),"speaker_en":str(EN_SPEAKERS.get(str(current.speaker),current.speaker)),"zh":"","en":"No words have been written here yet."})
@@ -400,21 +414,32 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if not at(place):return "请回到这封信所对应的地点。"
     var error:String=journey.submit(expected,answer,place)
     if not error.is_empty():return error
-    if expected!="grandmother:2":
+    var quiet_story:=expected.get_slice(":",0) in CLOSING_STORY_EVENTS
+    if expected=="somewhere:1":
+        host.sound.play("snap")
+    elif not quiet_story and expected!="grandmother:2":
         host.sound.play("deliver")
-    host._close();mount()
     sync_time()
     host._save()
     var next:Dictionary=journey.current_step()
+    if quiet_story:
+        host._change_scene(func():_show_next_step(next,true))
+    else:
+        _show_next_step(next)
+    return ""
+
+func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
+    host._close()
+    mount()
     if not next.is_empty() and at(next.place):
-        open_current.call_deferred()
+        if in_passage:open_current(true)
+        else:open_current.call_deferred()
     elif journey.state.finished:
-        host._sheet("Dear Somewhere",journey_rest_note(),[])
+        return
     elif journey.day_complete():
         host._say(journey_rest_note())
     else:
         host._say(journey_note(next,host.preferences.values.language=="en"))
-    return ""
 
 func journey_rest_note()->String:
     if journey.state.finished:
@@ -531,12 +556,16 @@ func open_chess()->void:
     host.modal=board;UI.place(board,host,Rect2(0,0,1600,900));board.configure(self)
 
 func replay_recording()->void:
-    var page:Control=host._sheet("演出录音","Rae 留存的那一晚。",[])
-    var player:=AudioStreamPlayer.new();player.stream=load(str(preload("res://scripts/campaign/campaign_art.gd").get_binding("performance_audio")))
-    player.bus="SolmereMusic";player.volume_db=-7;page.add_child(player);player.play()
-    host.sound.recorder_focus=true
-    page.tree_exiting.connect(func():host.sound.recorder_focus=false)
-    player.finished.connect(player.play)
+    var root:Control=host._overlay()
+    root.name="SavedRaeRecording"
+    var sleeve:=UI.panel(root,Rect2(486,264,628,372),Color("faf3e5"))
+    var title:=UI.label(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(36,48,510,54),30)
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var close:=UI.button(sleeve,"×",Rect2(550,24,54,54),host._dismiss_modal.bind(true))
+    close.name="CloseRaeRecording"
+    var recording:=StoryRecording.new()
+    UI.place(recording,sleeve,Rect2(120,173,388,68))
+    recording.configure(host.sound,host.preferences.values.language)
 
 func _process(delta:float)->void:
     if not active() or host.view!="world" or not is_instance_valid(host.walker):return

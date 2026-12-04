@@ -169,7 +169,8 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             if selected!=expected:return "味道还没对上，再看看菜摊记录，可以重新试做。"
             if answer.get("actions",[])!=step.actions:return "这一份还没有完成。"
         "listen":
-            if float(answer.get("elapsed",0))<float(step.seconds):return "录音还在播放。"
+            if not (step.get("can_keep",false) and answer.get("kept",false)==true):
+                if float(answer.get("elapsed",0))<float(step.seconds):return "录音还在播放。"
         "strike":
             for index:Variant in answer.get("strikes",[]):
                 if not (index is int or index is float) or float(index)!=float(int(index)) or int(index)<0 or int(index)>=step.sentences.size():return "划改位置无效。"
