@@ -66,7 +66,10 @@ var _hover_dwell:=0.0
 var _pointer_still:=0.0
 const HOVER_DWELL:=0.26
 const EXIT_GRACE:=0.30
+const HOVER_GAP_GRACE:=0.16
 var _press_amount:=0.0
+var _pointer_in_gap:=false
+var _pointer_gap_elapsed:=0.0
 var points:Array[Vector2]=[]
 var current_destination:=""
 var current_index:=0
@@ -80,6 +83,17 @@ func _sync_pointer_hover(viewport_point:Vector2)->void:
 	# into another building. Resolve against the current screen position so a
 	# stale signal cannot restore the previous destination caption.
 	var resolved:=_hotspot_at(viewport_point)
+	if not is_instance_valid(resolved):
+		# Keep a valid target through a very short empty strip between hit areas.
+		# The process loop clears it after the grace window if the pointer really
+		# left the map, while a new landmark immediately replaces it.
+		if not _pointer_in_gap:
+			_pointer_in_gap=is_instance_valid(_hovered_destination)
+			_pointer_gap_elapsed=0.0
+		_keyboard_navigation=false
+		return
+	_pointer_in_gap=false
+	_pointer_gap_elapsed=0.0
 	if resolved==_hovered_destination:return
 	_hovered_destination=resolved
 	_last_pointer_position=viewport_point
@@ -176,12 +190,18 @@ func _input(event:InputEvent)->void:
 func _process(delta:float)->void:
 	_hub_phase=fmod(_hub_phase+delta,TAU)
 	_pointer_still+=delta
+	if _pointer_in_gap and is_instance_valid(_hovered_destination):
+		_pointer_gap_elapsed+=delta
+		if _pointer_gap_elapsed>=HOVER_GAP_GRACE:
+			_hovered_destination=null
+			_pointer_in_gap=false
+			queue_redraw()
 	var selected:Button=_pressed_destination if is_instance_valid(_pressed_destination) else (_focused_destination if _keyboard_navigation else _hovered_destination)
 	var immediate:=_keyboard_navigation or is_instance_valid(_pressed_destination)
 	if selected!=_pending_caption:
 		_pending_caption=selected;_hover_dwell=0.0
 	else:_hover_dwell+=delta
-	var ready:=immediate or (_hover_dwell>=(HOVER_DWELL if is_instance_valid(selected) else EXIT_GRACE) and _pointer_still>=.10)
+	var ready:=immediate or (_hover_dwell>=(HOVER_DWELL if is_instance_valid(selected) else EXIT_GRACE) and (not is_instance_valid(selected) or _pointer_still>=.10))
 	# Keep the old label anchored through flyovers; relocate only while invisible.
 	if ready and selected!=_caption_target:
 		_caption_alpha=move_toward(_caption_alpha,0.0,delta/.10)

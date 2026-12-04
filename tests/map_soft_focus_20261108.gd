@@ -14,7 +14,9 @@ func _initialize()->void:
 	var isolated:=false
 	for arg:String in OS.get_cmdline_user_args():
 		if arg.begins_with("--final-save=user://qa/"):isolated=true
-		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=").trim_suffix("/")+"/"
+		if arg.begins_with("--qa-out="):
+			var requested:=arg.trim_prefix("--qa-out=").trim_suffix("/")
+			out=requested+"/" if requested.is_absolute_path() else ProjectSettings.globalize_path(requested)+"/"
 	if not isolated:push_error("Isolated --final-save required");quit(1);return
 	run.call_deferred()
 func check(ok:bool,label:String)->void:
@@ -82,6 +84,24 @@ func run()->void:
 		check(map._caption.position.y>0 and map._caption.position.y+map._caption.size.y<map.size.y and map._caption.position.distance_to(button.position)<350,id+" caption stays beside selected landmark inside parchment")
 		check(map._caption.focus_mode==Control.FOCUS_NONE and map._caption.mouse_filter==Control.MOUSE_FILTER_IGNORE,id+" caption does not intercept navigation")
 	var community:Button=map.get_node("Map_community_center")
+	await move(community.get_global_rect().get_center());await settle()
+	await move(Vector2(20,20));await settle(.08)
+	check(map._hovered_destination==community,"Short empty crossing keeps the last stable landmark target")
+	await settle(.18)
+	check(map._hovered_destination==null,"Leaving the map clears the target after the hover grace window")
+	await move(community.get_global_rect().get_center());await settle()
+	for step:int in 12:
+		await move(Vector2(20+step*2,20));await settle(.02)
+	check(map._hovered_destination==null,"Continuous motion through empty space cannot restart the exit grace")
+	for step:int in 24:
+		await move(Vector2(80+step*5,20));await settle(.02)
+	check(map._caption.modulate.a==0.0,"Old caption fades during continuous pointer motion outside landmarks")
+	var grocery:Button=map.get_node("Map_grocery")
+	await move(community.get_global_rect().get_center());await settle()
+	await move(Vector2(20,20));await move(grocery.get_global_rect().get_center())
+	check(map._hovered_destination==grocery,"Entering grocery during grace immediately resolves grocery")
+	await settle()
+	check(map._caption.text=="杂货店","Grocery caption replaces the previous landmark after dwell")
 	await move(community.get_global_rect().get_center());await settle()
 	var focused:Image=await frame("community_focus")
 	var resting_caption_y:float=map._caption.position.y
