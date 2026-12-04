@@ -107,7 +107,13 @@ func _run_route(locale:String)->void:
         await click("BagBones")
         verify(node("BagItemTitle").text.contains("2"),"selecting the bone shows the actual quantity")
         verify(not node("BagItemDescription").text.is_empty(),"selected bone has its handover note")
-        verify(node("BagSelectedItemPreview").visible,"the selected bone is shown on the right page")
+        var preview := node("BagSelectedItemPreview") as Control
+        verify(preview.visible and preview.get_global_rect().get_center().is_equal_approx(Vector2(800,450)),"the selected bone is centered on the game canvas")
+        var frame := node("SelectedItemArtwork") as Control
+        var bone := frame.get_child(0) as TextureRect
+        var source := bone.texture as AtlasTexture
+        verify(source.atlas == preload("res://scripts/campaign/campaign_bone_trade.gd").BONE and bone.material != null,"the bag uses the supplied bone and removes its white matte")
+        await shot("bone-in-centered-backpack")
     verify(not host.tutorial_card.visible,"world note clears the backpack")
     verify(node("SatchelRecordings")==null and node("SatchelPhotos")==null,"empty photo and recording collections add no items")
     await shot(locale+"_mailbag")

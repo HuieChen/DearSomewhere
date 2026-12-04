@@ -18,6 +18,7 @@ func _run() -> void:
 	_check(load("res://scripts/campaign/paw_imprint.gdshader") is Shader,"signed receipt paw ink loads from the shipped package")
 	for art_path: String in [
 		"res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png",
+		"res://scripts/ui/backpack_feathers.gdshader",
 		"res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png",
 		"res://assets/authoring/opening_cover_20261205/loft_bedroom.png"
 	]:

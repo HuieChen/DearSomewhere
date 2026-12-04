@@ -34,10 +34,7 @@ func configure(value: Control, record: Dictionary) -> void:
     paper = Control.new()
     paper.name = "DeliveryReceiptPaper"
     UI.place(paper, self, CARD)
-    # Turn the original sheet across the grain, retaining all four uneven edges.
-    var stock := _cutout(paper, Art.texture("grandmother_sheet"), Rect2(315, 90, 884, 1136),
-            Rect2(CARD.size.x, 0, CARD.size.y, CARD.size.x))
-    stock.rotation = PI * .5
+    _receipt_stock(paper, CARD.size)
     var title := _ink(_tr("送达成功", "Delivered"), Rect2(65, 37, 580, 64), 48, INK)
     title.name = "DeliveryHeading"
     _rule(Vector2(68, 114), Vector2(805, 114))
@@ -72,12 +69,8 @@ func configure(value: Control, record: Dictionary) -> void:
     proof.add_theme_constant_override("line_separation", 2)
 
     if event == "mayor":
-        paw = _cutout(paper, PAW, Rect2(150, 190, 500, 430), Rect2(696, 160, 74, 64))
+        paw = paw_art(paper, Rect2(696, 160, 74, 64))
         paw.name = "NanxingPawPrint"
-        paw.rotation = -.11
-        var pad_ink := ShaderMaterial.new()
-        pad_ink.shader = PAW_INK
-        paw.material = pad_ink
         paw.modulate.a = 0
     var next := _local(record, "next")
     if not next.is_empty():
@@ -114,7 +107,31 @@ func _stamp() -> void:
         settle.tween_property(impression, "modulate:a", 1.0, .09)
         settle.tween_property(impression, "scale", Vector2.ONE, .15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-func _cutout(parent: Control, image: Texture2D, region: Rect2, box: Rect2) -> TextureRect:
+static func inventory_art(parent: Control, box: Rect2) -> Control:
+    var art := Control.new()
+    art.mouse_filter = MOUSE_FILTER_IGNORE
+    var factor := minf(box.size.x / CARD.size.x, box.size.y / CARD.size.y)
+    var dimensions := CARD.size * factor
+    UI.place(art, parent, Rect2(box.get_center() - dimensions * .5, dimensions))
+    _receipt_stock(art, dimensions)
+    paw_art(art, Rect2(dimensions * Vector2(.56, .31), Vector2(147, 126) * factor))
+    return art
+
+static func _receipt_stock(parent: Control, dimensions: Vector2) -> void:
+    # Turn the original sheet across the grain, retaining all four uneven edges.
+    var stock := _cutout(parent, Art.texture("grandmother_sheet"), Rect2(315, 90, 884, 1136),
+            Rect2(dimensions.x, 0, dimensions.y, dimensions.x))
+    stock.rotation = PI * .5
+
+static func paw_art(parent: Control, box: Rect2) -> TextureRect:
+    var print_art := _cutout(parent, PAW, Rect2(150, 190, 500, 430), box)
+    print_art.rotation = -.11
+    var ink := ShaderMaterial.new()
+    ink.shader = PAW_INK
+    print_art.material = ink
+    return print_art
+
+static func _cutout(parent: Control, image: Texture2D, region: Rect2, box: Rect2) -> TextureRect:
     var crop := AtlasTexture.new()
     crop.atlas = image
     crop.region = region

@@ -22,6 +22,13 @@ const TutorialCard = preload("res://scripts/rebuild/tutorial_card.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
 const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
+const BagFeathers = preload("res://scripts/ui/backpack_feathers.gdshader")
+const BagMail = preload("res://scripts/campaign/authored_mail.gd")
+const BagCampaignArt = preload("res://scripts/campaign/campaign_art.gd")
+const BagFirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
+const BagReceipt = preload("res://scripts/campaign/delivery_receipt.gd")
+const AuthoredQuickbar = preload("res://scripts/rebuild/authored_quickbar.gd")
+const BAG_PREVIEW := Rect2(698, 346, 204, 208)
 const CampaignBoneTrade = preload("res://scripts/campaign/campaign_bone_trade.gd")
 const LOCATIONS = ["post_office","community_center","bus_stop","lookout","residential","chess_stall","tarot_shop"]
 const NAMES = {"post_office":"邮局","community_center":"社区中心","bus_stop":"海岸电车站","lookout":"观景台","residential":"海阶居民楼","chess_stall":"树下棋摊","tarot_shop":"塔罗店"}
@@ -77,8 +84,7 @@ var _bag_photo_scroll:=0
 var _bag_entries:Array[Dictionary]=[]
 var _bag_slots:Array[Button]=[]
 var _bag_selected_index:=0
-var _bag_preview_icon:TextureRect
-var _bag_preview_fallback:Control
+var _bag_preview_art:Control
 var _bag_title_label:Label
 var _bag_note_label:Label
 var _bag_photo_texture_cache:Dictionary={}
@@ -1352,21 +1358,24 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	bag.texture=load("res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png") as Texture2D
 	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(bag,root,Rect2(387,15,826,870))
-	UI.button(root,"×",Rect2(1242,27,58,58),_dismiss_modal.bind(true)).name="CloseBag"
+	var feathers := ShaderMaterial.new()
+	feathers.shader = BagFeathers
+	bag.material = feathers
+	UI.place(bag,root,Rect2(277,-47,783,824))
+	UI.button(root,"×",Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	scroll.follow_focus=true;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
-	UI.place(scroll,root,Rect2(519,421,300,236))
+	UI.place(scroll,root,Rect2(402,339,287,225))
 	var grid:=GridContainer.new();grid.name="BagItemSlots";grid.columns=2
-	grid.add_theme_constant_override("h_separation",17);grid.add_theme_constant_override("v_separation",7)
+	grid.add_theme_constant_override("h_separation",16);grid.add_theme_constant_override("v_separation",7)
 	scroll.add_child(grid)
 	var named_campaign_letter:=false
 	var named_campaign_photo:=false
 	var named_campaign_recording:=false
 	for index:int in range(maxi(4,_bag_entries.size())):
-		var slot:=Button.new();slot.name="BagSlot_%02d"%index;slot.custom_minimum_size=Vector2(133,114)
+		var slot:=Button.new();slot.name="BagSlot_%02d"%index;slot.custom_minimum_size=Vector2(126,108)
 		slot.focus_mode=Control.FOCUS_ALL;slot.flat=true
 		var entry:Dictionary=_bag_entries[index] if index<_bag_entries.size() else {}
 		if not entry.is_empty():
@@ -1386,21 +1395,13 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		_bag_style_slot(slot,index==_bag_selected_index and not entry.is_empty())
 		grid.add_child(slot);_bag_slots.append(slot)
 		if entry.is_empty():slot.disabled=true;continue
-		var icon_texture:=_bag_entry_texture(entry,true)
-		if icon_texture!=null:
-			var icon:=TextureRect.new();icon.name="ItemIcon";icon.texture=icon_texture
-			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			UI.place(icon,slot,Rect2(8,5,117,70))
-		else:
-			var icon:=BagItemIcon.new();icon.name="ItemIcon";icon.kind=str(entry.get("kind","evidence"));icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			UI.place(icon,slot,Rect2(8,5,117,70))
+		_bag_place_entry_art(slot,entry,Rect2(9,7,108,65),true).name="ItemIcon"
 		var caption:=Label.new();caption.text=str(entry.get("label",""));caption.clip_text=true
 		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		caption.add_theme_font_override("font",UI.ACTION_FONT);caption.add_theme_font_size_override("font_size",15)
 		caption.add_theme_color_override("font_color",Color("624c37"));caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		UI.place(caption,slot,Rect2(4,76,125,30))
+		UI.place(caption,slot,Rect2(5,73,116,26))
 		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
 		slot.pressed.connect(_bag_select_entry.bind(index))
 		slot.mouse_entered.connect(_bag_slot_hover.bind(index,true))
@@ -1410,23 +1411,21 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var preview:=Button.new();preview.name="BagSelectedItemPreview";preview.flat=true;preview.focus_mode=Control.FOCUS_ALL
 	preview.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:preview.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	UI.place(preview,root,Rect2(843,428,190,220));preview.pressed.connect(_bag_open_selected)
-	_bag_preview_icon=TextureRect.new();_bag_preview_icon.name="SelectedItemArtwork"
-	_bag_preview_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;_bag_preview_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_bag_preview_icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;_bag_preview_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(_bag_preview_icon,preview,Rect2(0,0,190,220))
-	_bag_preview_fallback=BagItemIcon.new();_bag_preview_fallback.name="SelectedItemFallback"
-	_bag_preview_fallback.mouse_filter=Control.MOUSE_FILTER_IGNORE;UI.place(_bag_preview_fallback,preview,Rect2(0,0,190,220))
-	preview.mouse_entered.connect(func():
-		var motion:=preview.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		motion.tween_property(preview,"scale",Vector2(1.025,1.025),0.12))
-	preview.mouse_exited.connect(func():
-		var motion:=preview.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		motion.tween_property(preview,"scale",Vector2.ONE,0.15))
-	_bag_title_label=UI.label(root,"",Rect2(485,704,620,36),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	UI.place(preview,root,BAG_PREVIEW);preview.pressed.connect(_bag_open_selected)
+	_bag_preview_art=Control.new()
+	_bag_preview_art.name="SelectedItemArtwork"
+	_bag_preview_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(_bag_preview_art,preview,Rect2(Vector2.ZERO,BAG_PREVIEW.size))
+	_bag_preview_art.pivot_offset=BAG_PREVIEW.size*.5
+	_bag_title_label=UI.label(root,"",Rect2(369,613,522,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
-	_bag_note_label=UI.label(root,"",Rect2(485,742,650,82),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	_bag_note_label=UI.label(root,"",Rect2(369,653,522,70),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_bag_note_label.clip_text=true
+	_bag_note_label.max_lines_visible=3
 	if not _bag_entries.is_empty():
 		var focus_index:=0
 		if not focus_letter.is_empty():
@@ -1439,6 +1438,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			_restore_inventory_focus.call_deferred(root.get_instance_id(),slot_button.get_instance_id())
 			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
+		preview.hide()
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.get_node("CloseBag").get_instance_id())
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=_tr("新的信件、照片、录音和现场记录会放在左侧格子里。","New letters, photos, recordings and field notes will appear in the slots on the left.")
@@ -1557,12 +1557,61 @@ func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 			var ratio:=minf(float(maximum.x)/image.get_width(),float(maximum.y)/image.get_height())
 			image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)),Image.INTERPOLATE_LANCZOS)
 			var texture:=ImageTexture.create_from_image(image);_bag_photo_texture_cache[cache_key]=texture;return texture
-	if kind=="bone":
-		var texture:=AtlasTexture.new()
-		texture.atlas=load("res://assets/authoring/nanxing_bone_20261204/bone.jpg") as Texture2D
-		texture.region=Rect2(234,408,630,263);texture.filter_clip=true
-		return texture
+	if kind=="letter":
+		var envelope:=PhysicalArt.texture("envelope_front")
+		return envelope if envelope!=null else BagCampaignArt.texture("envelope")
+	var quickbar_id:=""
+	if kind=="recording" or entry.get("id")=="campaign:performance":
+		quickbar_id="recorder"
+	elif kind in ["evidence","campaign_evidence"]:
+		quickbar_id="book"
+	if not quickbar_id.is_empty():
+		return AuthoredQuickbar.artwork(quickbar_id)
 	return null
+
+func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail:bool)->Control:
+	var kind:=str(entry.get("kind",""))
+	if kind=="bone":
+		return CampaignBoneTrade._bone(parent,bounds)
+	var id:=str(entry.get("id",""))
+	match id:
+		"campaign:mayor_identity":
+			var side:=minf(bounds.size.x,bounds.size.y)*.81
+			var stamp:=BagReceipt.paw_art(parent,Rect2(bounds.get_center()-Vector2.ONE*side*.5,Vector2.ONE*side))
+			stamp.rotation=0
+			return stamp
+		"campaign:receipt":
+			return BagReceipt.inventory_art(parent,bounds)
+		"campaign:music_card","campaign:music_delivered":
+			return BagMail.place(parent,"music_folded",bounds)
+	var texture:Texture2D
+	if kind in ["campaign","campaign_letter"]:
+		if id=="grandmother":
+			var atlas:=AtlasTexture.new()
+			atlas.atlas=BagCampaignArt.texture("grandmother_closed")
+			atlas.region=BagFirstSeal.BODY.grow(3)
+			atlas.filter_clip=true
+			texture=atlas
+		elif id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
+			return BagReceipt.inventory_art(parent,bounds)
+		elif id in ["radio","dog_gift"]:
+			texture=preload("res://assets/ui/inspection/parcel_dent.png")
+		else:
+			return BagMail.place(parent,BagMail.sealed_for(id),bounds)
+	else:
+		texture=_bag_entry_texture(entry,thumbnail)
+	if texture==null:
+		var icon:=BagItemIcon.new()
+		icon.kind=kind
+		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		return UI.place(icon,parent,bounds)
+	var art:=TextureRect.new()
+	art.texture=texture
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return UI.place(art,parent,bounds)
 
 func _bag_select_entry(index:int,feedback:bool=true)->void:
 	if index<0 or index>=_bag_entries.size():return
@@ -1570,13 +1619,13 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	var entry:Dictionary=_bag_entries[index]
 	_bag_title_label.text=str(entry.get("label",_tr("物品","Item")))
 	_bag_note_label.text=str(entry.get("description",_tr("没有更多说明。","No further notes.")))
-	_bag_preview_icon.texture=_bag_entry_texture(entry,false)
-	_bag_preview_icon.visible=_bag_preview_icon.texture!=null
-	_bag_preview_fallback.visible=not _bag_preview_icon.visible
-	_bag_preview_fallback.kind=str(entry.get("kind","evidence"));_bag_preview_fallback.queue_redraw()
-	_bag_preview_icon.modulate.a=0.0;_bag_preview_icon.scale=Vector2(0.94,0.94);_bag_preview_icon.pivot_offset=_bag_preview_icon.size*.5
-	var tween:=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_bag_preview_icon,"modulate:a",1.0,0.18);tween.tween_property(_bag_preview_icon,"scale",Vector2.ONE,0.20)
+	_bag_preview_art.get_parent().tooltip_text=_bag_note_label.text
+	for art:Node in _bag_preview_art.get_children():
+		_bag_preview_art.remove_child(art)
+		art.queue_free()
+	var artwork:=_bag_place_entry_art(_bag_preview_art,entry,Rect2(Vector2.ZERO,BAG_PREVIEW.size).grow(-10),false)
+	artwork.modulate.a=0.0
+	artwork.create_tween().tween_property(artwork,"modulate:a",1.0,.16)
 	for slot_index:int in _bag_slots.size():_bag_style_slot(_bag_slots[slot_index],slot_index==index)
 	if feedback:sound.play("paper")
 
@@ -1585,7 +1634,7 @@ func _bag_open_selected()->void:
 	var entry:Dictionary=_bag_entries[_bag_selected_index]
 	match str(entry.get("kind","")):
 		"letter":
-			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),Rect2(519,421,133,114))
+			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),BAG_PREVIEW)
 		"photo":_bag_photo_album(str(entry.path))
 		"recording":_bag_recordings()
 		"evidence","campaign_evidence":

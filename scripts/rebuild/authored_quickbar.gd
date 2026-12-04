@@ -27,6 +27,15 @@ static func _icon_texture(id:String)->Texture2D:
 	_icon_textures[id]=texture
 	return texture
 
+static func artwork(id:String,padding:float=0.0)->Texture2D:
+	var source:=_icon_texture(id)
+	if source==null:return null
+	var atlas:=AtlasTexture.new()
+	atlas.atlas=source
+	atlas.region=REGIONS[IDS.find(id)].grow(padding)
+	atlas.filter_clip=true
+	return atlas
+
 static func nameplate_texture()->Texture2D:
 	if _nameplate==null:
 		var pixels:=Image.new()
@@ -51,12 +60,10 @@ func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	for i in range(IDS.size()):
 		var id:String=IDS[i]
-		var atlas:=AtlasTexture.new()
 		var region:Rect2=REGIONS[i]
 		var padding:=ceilf(EXTRA_EDGE[id]*maxf(region.size.x,region.size.y)/60.0)+2
-		atlas.atlas=_icon_texture(id);atlas.region=region.grow(padding);atlas.filter_clip=true
 		var button:=PaperButton.new()
-		button.name=NAMES[i];button.texture_normal=atlas;button.size=Vector2(80,108)
+		button.name=NAMES[i];button.texture_normal=artwork(id,padding);button.size=Vector2(80,108)
 		button.nameplate_texture=nameplate_texture()
 		button.source_content_size=region.size;button.outline_extra=EXTRA_EDGE[id]
 		button.focus_mode=Control.FOCUS_ALL;button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR

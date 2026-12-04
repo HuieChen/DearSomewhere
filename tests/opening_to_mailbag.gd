@@ -129,6 +129,11 @@ func run()->void:
     await key(KEY_B)
     var bag:=node("OpenedBackpackArtwork") as TextureRect
     verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()>=4,"the illustrated backpack opens after the first real dialogue")
+    var preview := node("BagSelectedItemPreview") as Control
+    verify(preview != null and preview.get_global_rect().get_center().is_equal_approx(Vector2(800,450)),"letter preview is centered on the game canvas")
+    var artwork := node("SelectedItemArtwork") as Control
+    var envelope := artwork.get_child(0).get("texture") as AtlasTexture if artwork.get_child_count() == 1 else null
+    verify(envelope != null and envelope.atlas == preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed"),"Anne's bag uses the same sealed letter as the desk")
     if node("BagLettersTab")!=null:
         await click("BagLettersTab")
         verify(not node("BagItemTitle").text.is_empty() and not node("BagItemDescription").text.is_empty(),"letter selected in the bag has a title and note")
