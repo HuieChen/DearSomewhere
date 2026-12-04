@@ -664,3 +664,20 @@ The second-floor entrance now opens the supplied 2560 × 1440 painting. Photo, n
 The exact exported PCK retained all original illustration pixels. Its Windows OpenGL run passed 121 Chinese and English checks across 1280, 1920 and 2560 pixel viewports, using the actual stair, keepsake, close, return and rest controls. Early rest, closing without recording, reloading a loft save, day-five limits and returning downstairs were covered. The existing package inspection and official Windows executable GPU boot also passed.
 
 Runtime commit f025768199ff9083b197175593f3b897157cfb49. PCK SHA-256 db8ac64bfdce4d5b494c527d485e5d81b66a6304382a96cd91349fa69b1df8b7. Package contents 486 checks, clean-walk alpha 26 checks. The attic remains in the original indoor audio context.
+
+## 2026-12-05 · Sorting desk, postal evidence and signed delivery
+
+The shared Windows release was exported from `451c40c2321e19e0015836cf658335cd0a26d7d9` on top of the public five-day interaction changes. The [five-page design study with in-game screenshots](design/ux/POSTAL_INSPECTION_STUDIES_20261205.pdf) shows the ordinary counter, the student's flyer, hairs at the wax rim, the two matching postal rings, raking light, and the signed pink letter. The normal room and its optional tabletop close-up use the authored postal room and counter.
+
+| Actual package check | Result |
+| --- | --- |
+| All 23 observation stations, including premature use of the lens, mismatched edges, correct paper gestures, persisted preparation, factual notes and foley | 302 checks in Chinese and 302 in English, zero failures |
+| Counter pickup, remaining stack positions, a mistaken destination, a different witness, handover, receipt and the next morning | 54 Chinese and 64 English checks, zero failures |
+| Nanxing’s bone, failed and repeated signing, the signed pink letter, the journal, and return to file the slip | 183 checks, zero failures across two languages and three display sizes |
+| All nine delivery slips and their text boundaries | 126 layout checks across both languages, zero failures |
+| First personal letter, cord, extraction, folding and reading | 48 Chinese and 49 English checks, zero failures |
+| Export inventory and Windows release template | 1,637 entries reread, 488 packaged-content checks, 26 contour checks, clean GPU startup |
+
+Native Windows pointer input selected the returned letter from the normal room, tried the glass before joining the stamp, dragged the fragment into registration and read the joined mark with the loupe. A separate native session rejected cici as signer, accepted the paw, displayed the pink original, closed the receipt and independently read the saved paw choice. Each used isolated user data. The package, both current Latest folders and the dated Latest have matching binaries and source manifests.
+
+PCK SHA-256 `309a1b04edb156a695a42a3604019bdf2079616794814425d331a0a06b232e11`. EXE SHA-256 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`. Earlier trial packages with a missing export dependency or a material-tween warning were superseded. Audio checks cover production cue selection, timing and repeat suppression. Subjective listening and first-time-player puzzle difficulty remain open.

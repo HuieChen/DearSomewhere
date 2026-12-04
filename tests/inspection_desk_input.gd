@@ -14,6 +14,10 @@ func run() -> void:
     host.allow_display_changes = false
     root.add_child(host)
     host.size = Vector2(1600,900)
+    var foley:Array[String]=[]
+    host.sound.cue_played.connect(func(kind:String,sample:String):
+        if kind in ["tool","snap","paper"]:
+            foley.append(kind+":"+sample.get_file()))
     var path := "user://qa/inspection/%s/" % Time.get_ticks_usec()
     host.core.save_path = path+"legacy.json"
     host.preferences.path = path+"preferences.json"
@@ -70,6 +74,7 @@ func run() -> void:
                     Input.parse_input_event(cancel)
                     await process_frame
                 var trace=node("EnvelopeTrace")
+                foley.clear()
                 if is_instance_valid(trace) and trace.kind in ["raking","postmark"]:
                     await click("LoupeDock")
                     await click_at(node("InspectMark").get_global_rect().get_center())
@@ -77,6 +82,7 @@ func run() -> void:
                     var handle:Vector2=trace.handle.get_global_rect().get_center()
                     await slide_on_desk(handle,handle+Vector2(3,-3))
                     verify(not trace.ready_to_read and paper.finish_button.disabled,"a mismatched tear or shallow tilt leaves the paper open")
+                    verify(not foley.has("snap:paper_slide.wav"),"wrong alignment does not play the fitted-paper cue")
                 var physical: bool = index == 0 and story.id in ["cat_letter","tarot_damage"]
                 if physical:
                     var specimen := node("EvidenceObject")
@@ -85,6 +91,11 @@ func run() -> void:
                 var capture: bool = not evidence.is_empty() and (physical or (page_index == 0 and story.id in ["grandmother","offer","theo","radio","blank","returned_mayor","mayor"]))
                 if capture: await shot(tag+"-before")
                 await inspect_detail()
+                if is_instance_valid(trace):
+                    verify(foley.any(func(s:String):return s.begins_with("tool:")) and foley.any(func(s:String):return s.begins_with("paper:")),"the glass and note have their own sounds")
+                    if trace.kind in ["raking","postmark"]:
+                        verify(foley.count("snap:paper_slide.wav")==1,"the paper settles exactly once using its slide recording")
+                        verify(page_index in journey.work(story.id).get("answer",{}).get("prepared_pages",[]),"the solved physical arrangement survives closing the page")
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
                 verify(desk.note.text == desk.finding, "entry records observed detail")
                 verify(desk.note.get_line_count() <= 6, "note fits side paper")
