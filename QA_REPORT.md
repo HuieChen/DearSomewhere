@@ -505,3 +505,8 @@ Bounded map gap grace and continuous-motion dismissal now pass 124 packaged chec
 
 Replaced the cover composition, added the supplied bilingual opening film with the restored 98%-opacity scroll and per-scene tint, and rotated/enlarged the backpack. The new Start transition now covers the tutorial hint until the Mossner/Anne exchange is ready. Godot 4.7.2 build checks passed; fresh English and Chinese package runs reached the opening dialogue, and the English run reached the first letter and displayed the upright backpack. Runtime sound assets and cue routing are included, but human listening acceptance remains pending. The full first-letter delivery loop and independent art/UX review were not re-accepted. See [OPENING_COVER_FLOW_20261204.md](docs/testing/OPENING_COVER_FLOW_20261204.md).
 
+
+## 2026-12-04 — Walking contour regression
+
+Fixed transparent-next-pose black pigment entering the retained current silhouette during upper-body interpolation. Reproduced 24/26 failures before the fix; all 26 pass afterward with zero transparent-contour colour delta, including the final PCK. Movement 101, render 13, turn 60 and native-alpha 12 frames/25,778 samples pass. Source art, gait timing and movement parameters remain unchanged. Both GPU source checks and package verification now enforce the regression. The actual PCK passes 476 content assertions. Continuous native walking input was interrupted; no new hand-feel/listening acceptance is claimed. See [WALK_NO_OUTLINE_20261204.md](docs/testing/WALK_NO_OUTLINE_20261204.md).
+
