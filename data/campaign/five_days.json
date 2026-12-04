@@ -1260,18 +1260,18 @@
           "title": "当面检查包裹",
           "pages": [
             "外箱一角压凹，封口有两层胶带。",
-            "牌盒折角。夏透明在场同意清点；实物比装箱单少一张。"
+            "盒角折了，说明书压在底下。夏透明同意当面清点。"
           ],
           "title_en": "Check the parcel together",
           "pages_en": [
             "One corner is crushed. The seam has two layers of tape.",
-            "The case has a bent corner. With Xia here, the count comes up one card short."
+            "The case has a bent corner. The booklet is underneath. Xia Touming agrees to check the contents together."
           ]
         },
         {
           "kind": "sort",
           "place": "tarot_shop",
-          "title": "填写损坏情况",
+          "title": "和夏透明一起清点牌盒",
           "options": [
             {
               "id": "all",
@@ -1290,7 +1290,8 @@
             }
           ],
           "correct": "box",
-          "title_en": "Record the damage"
+          "title_en": "Check the deck with Xia Touming",
+          "desk_work": "inventory"
         },
         {
           "kind": "talk",
@@ -1556,30 +1557,31 @@
           "place": "post_office",
           "title": "转递标签",
           "pages": [
-            "最早：地址不详。\n后来：补填旧住所。\n再后来：收件人搬离。\n最新：转寄登记为河西路 17 号，2 单元。"
+            "最早的标签说门牌没填，后来补过一次。迁出登记压在最上面的退件签下。"
           ],
           "title_en": "Forwarding labels",
           "pages_en": [
-            "First: address unknown.\nLater: old address added.\nAfter that: recipient moved.\nLatest: forwarding record: 17 Hexi Road, Unit 2."
+            "The first label lacked a house number. Someone added it later. The move notice lies under the return label."
           ]
         },
         {
           "kind": "order",
           "place": "post_office",
-          "title": "依时间整理转递标签",
+          "title": "这封信该往哪扇门送？",
           "actions": [
             "地址不详",
             "补填旧住所",
             "收件人搬离",
             "粘贴最新地址"
           ],
-          "title_en": "Put the forwarding labels in order",
+          "title_en": "Which entrance takes this letter?",
           "actions_en": [
             "Address unknown",
             "Add the old address",
             "Recipient moved",
             "Attach the current address"
-          ]
+          ],
+          "desk_work": "forward"
         },
         {
           "kind": "talk",

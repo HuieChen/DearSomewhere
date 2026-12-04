@@ -256,6 +256,9 @@ func run()->void:
                     node("FirstLetterSeal").grab_focus();await key(KEY_ENTER);await settle(.45)
                     node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
                     node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
+                elif current.get("desk_work","") == "inventory":
+                    for slot in [1,6,1,7,1]:await click("CardSlot_"+str(slot))
+                    await click("CampaignFinish")
                 else:await click("Choice_"+chosen)
             "sequence":
                 for index in current.actions.size() + (1 if token == "somewhere:1" else 0):
@@ -264,10 +267,9 @@ func run()->void:
                     await click("SequenceAction")
                     await click("SequenceTarget")
             "order":
-                await click("Order_2")
-                await click("Attached_2")
-                verify(not node("Order_2").disabled, "lifted forwarding label returns to the pile")
-                for i in current.actions.size():await click("Order_"+str(i))
+                await click("PeelStub")
+                await click("Register_2")
+                await click("Door_2")
                 await click("CampaignFinish")
             "cook":
                 for i in 3:await click("Ingredient_"+str(i))

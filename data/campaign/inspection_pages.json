@@ -410,12 +410,12 @@
           "Inner wrapping"
         ],
         "ink": [
-          "盒角弯折。清点比装箱单少一张。",
-          "Bent card case. Count: one card short of the packing list."
+          "牌盒折角，说明书压在底下。",
+          "Bent corner. Booklet underneath."
         ],
         "note": [
-          "盒角压弯。清点比装箱单少一张，原因待查。",
-          "Bent case. One card short of the packing list. Cause unknown."
+          "牌还叠在盒里。夏透明把装箱单也递了过来。",
+          "The cards are still stacked. Xia Touming hands over the packing slip."
         ]
       }
     ]
@@ -452,16 +452,16 @@
       {
         "material": "slip",
         "header": [
-          "转递登记 · 自下而上的旧标签",
-          "Forwarding register · Labels in order"
+          "退件签 · 迁出",
+          "Return label · Moved"
         ],
         "ink": [
-          "旧址缺门牌 → 补齐 → 迁出\n转寄：河西路 17 号，2 单元",
-          "Missing number → Added → Moved\nForward: 17 Hexi Road, Unit 2"
+          "门牌后补   /   旧址迁出",
+          "Number added   /   Moved away"
         ],
         "note": [
-          "转寄登记上写着河西路 17 号，2 单元。",
-          "The forwarding record says 17 Hexi Road, Unit 2."
+          "几层签都还在。最上面一张压住了迁址凭条。",
+          "The old labels are intact. The top one covers the forwarding stub."
         ]
       }
     ]

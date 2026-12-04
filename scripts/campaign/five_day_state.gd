@@ -208,6 +208,9 @@ static func packing_error(step: Dictionary, item: Dictionary, pos: Array, positi
     return ""
 
 func validate(step:Dictionary,answer:Dictionary)->String:
+    if step.has("desk_work"):
+        if not preload("res://scripts/campaign/postal_reconciliation_rules.gd").discrepancy(step.desk_work,answer).is_empty():
+            return "记录还对不上，再看看信封上的信息。"
     match str(step.kind):
         "read","inspect":
             var seen:Array=answer.get("seen",[]).map(func(value:Variant):return int(value))

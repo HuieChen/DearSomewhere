@@ -5,6 +5,7 @@ const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const KitchenPiece = preload("res://scripts/campaign/kitchen_piece.gd")
 const BoneArt = preload("res://scripts/campaign/campaign_bone_trade.gd")
+const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd")
 const LetterHandling = preload("res://scripts/campaign/letter_handling.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const PostcardRack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
@@ -67,6 +68,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         answer={"seen":[0,1],"page":0,"layout_version":2}
     for key:String in ["seen","strikes"]:
         if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
+    if step.has("desk_work"):
+        answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
     controller.hide_journey_note_for_closeup()
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
@@ -76,11 +79,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     elif STORY_PAPER_SIZES.has(expected_token) and str(step.kind)!="sequence":
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-    elif expected_token=="radio:2":bounds=Rect2(230,90,1140,720)
+    elif expected_token=="radio:2" or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=at_letter_desk or expected_token=="radio:2" or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=at_letter_desk or step.has("desk_work") or expected_token=="radio:2" or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -145,11 +148,20 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         if at_letter_desk:
             title_label.position=Vector2(307,10)
             title_label.visible=expected_token!="grandmother:3"
-    if str(step.kind) in ["cook","write","order","pack","strike"]:
+    if step.has("desk_work") or str(step.kind) in ["cook","write","order","pack","strike"]:
         close.position=Vector2(bounds.size.x-74,24)
         notice.position=Vector2(35,bounds.size.y-90)
         notice.size=Vector2(bounds.size.x-335,72)
         if str(step.kind) == "cook":title_label.hide()
+    if step.has("desk_work"):
+        surface.position = Vector2(155,52)
+        area.position = Vector2(15,104)
+        area.scale = Vector2(1.22,1.22)
+        title_label.position = Vector2(18,15)
+        finish_button.position = Vector2(965,716)
+        notice.position = Vector2(22,706)
+        notice.size = Vector2(900,73)
+        close.position = Vector2(1216,15)
     if str(step.kind) == "sequence":
         title_label.hide()
         close.position = Vector2(1080,580)
@@ -233,13 +245,15 @@ func _clear_area()->void:
 
 func _build()->void:
     _clear_area()
+    if step.has("desk_work"):
+        _reconciliation()
+        return
     match str(step.kind):
         "read":_pages()
         "inspect":_inspection()
         "choice","sort":_choices()
         "pack":_packing()
         "sequence":_sequence()
-        "order":_ordering()
         "cook":_cooking()
         "strike":_strikes()
         "write":_writing()
@@ -652,60 +666,40 @@ func _sequence() -> void:
             _build())
     if count > 0: hand.from_piece.grab_focus()
 
-func _forward_label(index: int, attached: bool, bounds: Rect2, chosen: Array) -> void:
-    var action: String = step.actions[index]
-    var button := Button.new()
-    var words: String = _labels("actions")[index]
-    button.name = ("Attached_" if attached else "Order_")+str(index)
-    button.tooltip_text = words
-    button.accessibility_name = words
-    button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    var paper := StyleBoxFlat.new()
-    paper.bg_color = Color("efdbad") if not attached else Color("f5e8ca")
-    paper.corner_radius_top_left = 1
-    paper.corner_radius_bottom_right = 3
-    paper.shadow_size = 2
-    paper.shadow_offset = Vector2(1,2)
-    for state: String in ["normal","hover","pressed","hover_pressed"]:
-        button.add_theme_stylebox_override(state,paper)
-    button.text = words
-    button.add_theme_font_override("font", UI.ACTION_FONT)
-    button.add_theme_font_size_override("font_size",19)
-    for state: String in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
-        button.add_theme_color_override(state,Color("514638"))
-    button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    UI.place(button,area,bounds)
-    button.rotation = [-.018,.013,-.011,.019][index] if not attached else 0.0
-    button.pressed.connect(func():
-        var updated := chosen.duplicate()
-        if attached:updated.erase(action)
-        else:updated.append(action)
-        answer.actions=updated
-        notice.text=""
-        if _persist():sound.play("paper")
-        else:answer.actions=chosen
-        _build())
+func _reconciliation() -> void:
+    var job: String = step.desk_work
+    var board := Reconciliation.new()
+    board.name = "Reconciliation"
+    UI.place(board,area,Rect2(Vector2.ZERO,area.size))
+    board.configure(job,answer,controller.host.preferences.values.language=="en")
+    board.revised.connect(func(changes: Dictionary, cue: String, focus_name: String):
+        var previous := answer.duplicate(true)
+        var had_focus := get_viewport().gui_get_focus_owner() != null
+        answer.merge(changes,true)
+        if _persist():
+            sound.play(cue)
+            notice.text = ""
+        else:answer = previous
+        _build()
+        var target := area.find_child(focus_name,true,false) as Control
+        if had_focus and target:target.grab_focus())
+    finish_button.text = _tr("贴上转寄签","Attach forwarding label") if job=="forward" else _tr("登记缺件","File shortage")
+    finish_button.disabled = (int(answer.get("entry",-1))<0 or int(answer.get("door",-1))<0) if job=="forward" else int(answer.get("gap",-1))<0
 
-func _ordering() -> void:
-    var chosen: Array = answer.get("actions",[])
-    var ordering := [2,0,3,1]
-    AuthoredMail.place(area,"cici_closed",Rect2(184,122,659,325))
-    for slot: int in ordering.size():
-        var index: int = ordering[slot]
-        if step.actions[index] not in chosen:
-            _forward_label(index,false,Rect2(10+slot*254,18,231,65),chosen)
-    for slot: int in chosen.size():
-        var index: int = step.actions.find(chosen[slot])
-        if index >= 0:
-            _forward_label(index,true,Rect2(325+(slot%2)*196,201+floori(slot/2.0)*76,186,61),chosen)
-    var reset := _action(area,_tr("揭下所有标签","Lift all labels"),Rect2(338,423,340,48),func():
-        answer.actions=[]
-        if not _persist():answer.actions=chosen
-        _build())
-    reset.name="OrderReset"
-    reset.visible=not chosen.is_empty()
-    finish_button.text=_tr("按这个顺序转寄","Forward in this order")
-    finish_button.disabled=chosen.size()!=step.actions.size()
+func _check_work() -> bool:
+    var job: String = step.desk_work
+    var reason := Reconciliation.Rules.discrepancy(job,answer)
+    match reason:
+        "stub":notice.text=_tr("簿上的凭号和退件签下面那一联对不上。","The reference differs from the stub under the return label.")
+        "early":notice.text=_tr("信上的重投日期还没到这一行的生效日。","This entry takes effect after the dispatch date.")
+        "expired":notice.text=_tr("重投以前，同一凭号还有一次迁址。","The same reference changed address again before dispatch.")
+        "door":notice.text=_tr("看一下簿上写的是靠河的门，还是靠巷的门。","Check which entrance faces the river and which faces the lane.")
+        "sort":notice.text=_tr("还有牌和它所在的花色或点数对不上。","A card still differs from the suit or rank marked on its space.")
+        "gap":notice.text=_tr("在清单上点一下缺的那张牌的位置。","Mark the missing card’s space on the slip.")
+    if not reason.is_empty():return false
+    if job=="forward":answer.actions=step.actions.duplicate()
+    else:answer.choice="box"
+    return true
 
 func _packing()->void:
     pieces.clear()
@@ -1169,6 +1163,7 @@ func request_close()->void:
 func _submit()->void:
     if locked:return
     if kept_letter:request_close();return
+    if step.has("desk_work") and not _check_work():return
     locked=true
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()

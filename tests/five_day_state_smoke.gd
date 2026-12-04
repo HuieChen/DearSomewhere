@@ -7,6 +7,8 @@ func check(value:bool,label:String)->void:
     checks+=1
     if not value:failures.append(label);push_error(label)
 static func solve(step:Dictionary,variant:int=0)->Dictionary:
+    if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
+    if step.get("desk_work","")=="forward":return {"entry":2,"door":2,"actions":step.actions.duplicate()}
     match str(step.kind):
         "talk":return {"heard":true}
         "purchase":return {"quantity":2}

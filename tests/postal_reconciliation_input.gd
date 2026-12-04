@@ -1,0 +1,92 @@
+extends "res://tests/five_day_playthrough.gd"
+const Work = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
+const Journey = preload("res://scripts/campaign/five_day_state.gd")
+
+func open_job(id: String) -> void:
+    var j = host.campaign.journey
+    j.state.day = j.event(id).day
+    j.state.selected = id
+    j.state.events[id].collected = true
+    j.state.events[id].step = 1
+    if not await travel(j.current_step().place):return
+    host.campaign.open_current()
+    await settle(.3)
+
+func run() -> void:
+    var en := "--english" in OS.get_cmdline_user_args()
+    root.size = Vector2i(1600,900) if en else Vector2i(1280,720)
+    root.content_scale_size = Vector2i(1600,900)
+    evidence = OS.get_environment("DEAR_INSPECTION_FRAMES")
+    if evidence.is_empty():evidence = OS.get_user_data_dir()+"/reconciliation-evidence/"
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    var folder := "user://qa/reconciliation/"+str(Time.get_ticks_usec())+"/"
+    host.core.save_path = folder+"legacy.json"
+    host.preferences.path = folder+"preferences.json"
+    host.preferences.values.language = "en" if en else "zh"
+    var j = host.campaign.journey
+    j.path = folder+"journey.json"
+    j.new_journey()
+    host._post_office_room(1)
+    await settle(.4)
+    await open_job("cici_forward")
+    verify(node("CampaignFinish").disabled,"empty forwarding label cannot file")
+    await click("PeelStub")
+    await click("Door_2")
+    for row in [0,1,3]:
+        await click("Register_"+str(row))
+        await click("CampaignFinish")
+        verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"wrong forwarding record stays editable: "+str(row))
+    await click("Register_2")
+    await click("Door_1")
+    await click("CampaignFinish")
+    verify(j.token()=="cici_forward:1","right record with wrong entrance stays open")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    host.campaign.open_current()
+    await settle(.3)
+    verify(host.modal.answer.entry==2 and host.modal.answer.door==1 and host.modal.answer.peeled,"reopening preserves the marked record, corner and door")
+    node("Door_2").grab_focus()
+    await key(KEY_ENTER)
+    await shot("forward")
+    await click("CampaignFinish")
+    verify(j.token()=="cici_forward:2","forwarded to the authored address")
+    await settle(.6)
+    if is_instance_valid(host.modal):host._close()
+    await open_job("tarot_damage")
+    if not is_instance_valid(node("CardSlot_7")):
+        verify(false,"inventory opens")
+        quit(1)
+        return
+    await click("CardSlot_7")
+    await click("CampaignFinish")
+    verify(j.token()=="tarot_damage:1" and not node("CampaignNotice").text.is_empty(),"a visible opening alone cannot prove the missing rank")
+    await click("CardSlot_1")
+    await click("CardSlot_6")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    host.campaign.open_current()
+    await settle(.3)
+    verify(host.modal.answer.cards[6]=="m6" and host.modal.answer.cards[1]=="m7","a swapped card survives dismissal")
+    await click("CardSlot_1")
+    node("CardSlot_7").grab_focus()
+    await key(KEY_ENTER)
+    await click("CardSlot_1")
+    await shot("inventory")
+    await click("CampaignFinish")
+    verify(j.token()=="tarot_damage:2","report filed without changing the parcel’s owner")
+    var restored = Journey.new()
+    restored.path = j.path
+    restored.load_journey()
+    verify(restored.state.events.tarot_damage.choices["1"].gap == 1,"missing rank restored from disk")
+    verify(restored.state.events.cici_forward.choices["1"].door == 2,"forwarded entrance restored from disk")
+    var forward: Dictionary = j.event("cici_forward").steps[1]
+    verify(Work.discrepancy("forward",Work.initial("forward",{"actions":forward.actions},forward))=="","completed old labels survive migration")
+    verify(Work.initial("forward",{"actions":[forward.actions[0]]},forward).peeled,"old in-progress labels preserve handled state")
+    print("POSTAL_RECONCILIATION checks=",checks," failures=",errors)
+    host.sound.shutdown()
+    quit(0 if errors.is_empty() else 1)
+
