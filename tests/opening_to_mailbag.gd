@@ -1,0 +1,124 @@
+extends "res://tests/five_day_playthrough.gd"
+
+func _initialize()->void:
+    evidence="user://qa/opening-to-mailbag-evidence-"+str(Time.get_ticks_usec())+"/"
+    super._initialize()
+
+func run()->void:
+    root.unfocusable = true
+    root.size = Vector2i(1600,900)
+    root.content_scale_size = Vector2i(1600,900)
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    var profile := "user://qa/opening-mailbag/"+str(Time.get_ticks_usec())+"/"
+    host.core.save_path = profile+"legacy.json"
+    host.campaign.journey.path = profile+"journey.json"
+    host.preferences.path = profile+"preferences.json"
+    var english:bool="--english" in OS.get_cmdline_user_args()
+    host.preferences.values.language="en" if english else "zh"
+    host.preferences.values.text_speed="instant"
+    await settle(.9)
+    if not await click("NewShift"):
+        quit(1)
+        return
+    var deadline:=Time.get_ticks_msec()+80000
+    var movie_seen:=false
+    var loft_seen:=false
+    var resumed:=false
+    var story_seen:Dictionary={}
+    var paper_samples:Array[String]=[]
+    host.sound.cue_played.connect(func(kind:String,sample:String):
+        if kind=="paper":paper_samples.append(sample))
+    var sound_peaks:Dictionary={"film":-200.0,"loft":-200.0,"resumed":-200.0,"paper":-200.0}
+    var fade_in_seen:=false
+    var fade_out_seen:=false
+    var resuming_fade_seen:=false
+    var sea_during_loft:=false
+    var last_movie_position:=0.0
+    var resume_position:=-1.0
+    var ambient_bus:=AudioServer.get_bus_index("SolmereAmbience")
+    var paper_bus:=AudioServer.get_bus_index("SolmereFoley")
+    while Time.get_ticks_msec()<deadline:
+        var video:=node("SuppliedOpeningVideo") as VideoStreamPlayer
+        var loft:=node("LoftMemoryScene") as TextureRect
+        var copy:=node("OpeningMemoryText") as Label
+        var music:=root.find_child("OriginalOpeningMusic",true,false) as AudioStreamPlayer
+        if is_instance_valid(video) and is_instance_valid(copy):
+            if is_instance_valid(music):
+                var sea:=root.find_child("TitleCardSea",true,false) as AudioStreamPlayer
+                var phase:="loft" if video.paused else ("resumed" if loft_seen else "film")
+                sound_peaks[phase]=maxf(sound_peaks[phase],AudioServer.get_bus_peak_volume_left_db(ambient_bus,0))
+                sound_peaks.paper=maxf(sound_peaks.paper,AudioServer.get_bus_peak_volume_left_db(paper_bus,0))
+                if phase=="film" and music.playing:
+                    last_movie_position=music.get_playback_position()
+                    if music.volume_db>-52 and music.volume_db<-9:fade_in_seen=true
+                if phase=="loft":
+                    if music.playing and music.volume_db<-9:fade_out_seen=true
+                    if not music.playing and is_instance_valid(sea) and sea.playing:sea_during_loft=true
+                if phase=="resumed" and music.playing:
+                    if resume_position<0:resume_position=music.get_playback_position()
+                    if music.volume_db>-52 and music.volume_db<-9:resuming_fade_seen=true
+            if copy.modulate.a>.75 and not copy.text.is_empty():story_seen[copy.text]=true
+            if not movie_seen and video.stream_position>.5 and music.playing and copy.modulate.a>.75:
+                movie_seen=true
+                await shot("opening-film")
+            elif not loft_seen and loft.modulate.a>.95 and video.paused and copy.modulate.a>.85:
+                loft_seen=true
+                await shot("loft-memory")
+            elif loft_seen and not resumed and not video.paused and music.playing and video.stream_position>6.0:resumed=true
+        if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
+        await process_frame
+    verify(movie_seen and loft_seen and resumed,"movie decodes, supplied score plays, loft replaces the movie, music and frames resume")
+    verify(fade_in_seen and fade_out_seen and resuming_fade_seen,"the score fades on entry, yields to the loft and fades back in")
+    verify(sea_during_loft and absf(last_movie_position-resume_position)<1.0,"the loft carries the surf and the score resumes at its earlier position")
+    verify(sound_peaks.film>-90 and sound_peaks.loft>-90 and sound_peaks.resumed>-90,"ambient bus carries audio through every scene")
+    verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
+    verify(story_seen.size()==11,"all eleven scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
+    if not verify(node("OpeningMossner")!=null and node("OpeningMossnerBubble")!=null,"the actual opening reveals the chibi and its interaction"):
+        quit(1)
+        return
+    var actor := node("OpeningMossner") as TextureRect
+    var bubble := node("OpeningMossnerBubble") as TextureButton
+    var counter := node("CounterForeground")
+    var cue := bubble.get_children().back() as Label
+    verify(absf(actor.get_rect().get_center().x-960.0)<.1 and actor.size.y>=400,"actor is centered and enlarged on the 1920 room canvas")
+    verify(actor.get_index()<counter.get_index() and actor.position.y<750.0 and actor.get_rect().end.y>750.0,"the real desk foreground occludes the enlarged figure")
+    verify(actor.position.y>230.0,"head stays lower than the top of the door")
+    verify(not actor.get_rect().intersects(bubble.get_rect()) and absf(cue.get_rect().get_center().x-bubble.size.x*.5)<.1,"bubble clears the silhouette and centers the cue")
+    for viewport:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+        root.size = viewport
+        await settle(.18)
+        verify(absf(actor.get_global_rect().get_center().x-800.0)<1.0 and actor.is_visible_in_tree(),"actor stays centered in "+str(viewport))
+        await shot("mossner_"+str(viewport.x))
+    await click("OpeningMossnerBubble")
+    await settle(.45)
+    verify(node("DialogueLeaf")!=null,"the speech bubble opens the regular dialogue")
+    for page in 90:
+        if node("AdvanceDialogue")==null:break
+        await key(KEY_SPACE)
+        await settle(.12)
+    await wait_ready()
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE)
+    await settle(.45)
+    await key(KEY_B)
+    var bag:=node("OpenedBackpackArtwork") as TextureRect
+    verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()>=4,"the illustrated backpack opens after the first real dialogue")
+    if node("BagLettersTab")!=null:
+        await click("BagLettersTab")
+        verify(not node("BagItemTitle").text.is_empty() and not node("BagItemDescription").text.is_empty(),"letter selected in the bag has a title and note")
+        await shot("bag-after-opening")
+        await click("BagSelectedItemPreview")
+        verify(node("CampaignSatchel")==null,"opening the selected item returns to the current letter")
+    else:verify(false,"first letter remains selectable")
+    print("OPENING_TO_MAILBAG checks=%d failures=%d"%[checks,errors.size()])
+    var result := FileAccess.open(evidence+"receipt.json",FileAccess.WRITE)
+    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"music_position_before_loft":last_movie_position,"music_position_after_loft":resume_position}))
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
+
