@@ -1,0 +1,1 @@
+{"audio_driver":"Dummy","checks":46,"failures":[],"focus_method":"Offscreen timed flow isolates native focus delivery; _focus_lost is explicitly exercised. Native window focus acceptance is separate.","recording":"user://qa/recordings/Recording_20261204T141206_9823098.wav"}

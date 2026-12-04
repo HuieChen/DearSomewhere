@@ -1,0 +1,27 @@
+{
+  "runtime_commit": "7b243134ce2833725f154d85826cf5630aa8c009",
+  "package_directory": "test-results/DearSomewhere-7b24313",
+  "pck_sha256": "1bf57b160198b1ad357515c096ed56e52b2efc4f864df8e706d9f4c63d6cdc51",
+  "checks": {
+    "map": 124,
+    "recorder": 46,
+    "package": 476,
+    "field_tools": 26
+  },
+  "expected_recording_write_errors": 2,
+  "native_observed": [
+    "Grocery pointer resolves to grocery label",
+    "Leaving landmark clears label",
+    "Escape closes map",
+    "Mouse reopens map",
+    "Map close button returns to room",
+    "Window title-bar close exits without script or resource-leak errors"
+  ],
+  "native_method": "Godot 4.7.2 editor loads actual release PCK; Windows input; isolated data",
+  "source_identity": "Four key packaged scripts match current committed source after CRLF normalization",
+  "open_findings": [
+    "Forced --quit-after bypasses normal audio shutdown and retains 20 instances and 3 resources",
+    "Shared-tool fixture retains 3 resources at exit",
+    "Listening and complete visual/player acceptance remain open"
+  ]
+}

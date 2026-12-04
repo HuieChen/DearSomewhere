@@ -1,0 +1,86 @@
+{
+  "checks": 124,
+  "failures": [],
+  "measurements": {
+    "bookstore": {
+      "changed_samples": 757,
+      "darker_samples": 72,
+      "outside_samples": 0,
+      "total_lift": 512.329412311316
+    },
+    "bus_stop": {
+      "changed_samples": 744,
+      "darker_samples": 190,
+      "outside_samples": 0,
+      "total_lift": 239.023526340723
+    },
+    "chess_stall": {
+      "changed_samples": 741,
+      "darker_samples": 111,
+      "outside_samples": 0,
+      "total_lift": 423.04313133657
+    },
+    "community_center": {
+      "changed_samples": 758,
+      "darker_samples": 213,
+      "outside_samples": 0,
+      "total_lift": 394.25488910079
+    },
+    "food_truck": {
+      "changed_samples": 772,
+      "darker_samples": 113,
+      "outside_samples": 0,
+      "total_lift": 401.423523291945
+    },
+    "grocery": {
+      "changed_samples": 758,
+      "darker_samples": 215,
+      "outside_samples": 0,
+      "total_lift": 316.345090895891
+    },
+    "lookout": {
+      "changed_samples": 754,
+      "darker_samples": 104,
+      "outside_samples": 0,
+      "total_lift": 424.274504929781
+    },
+    "market": {
+      "changed_samples": 758,
+      "darker_samples": 406,
+      "outside_samples": 0,
+      "total_lift": 139.894111782312
+    },
+    "post_office": {
+      "changed_samples": 0,
+      "darker_samples": 0,
+      "outside_samples": 0,
+      "total_lift": 0.0
+    },
+    "record_store": {
+      "changed_samples": 769,
+      "darker_samples": 190,
+      "outside_samples": 0,
+      "total_lift": 518.647047519684
+    },
+    "residential": {
+      "changed_samples": 767,
+      "darker_samples": 166,
+      "outside_samples": 0,
+      "total_lift": 367.494111314416
+    },
+    "statue": {
+      "changed_samples": 752,
+      "darker_samples": 132,
+      "outside_samples": 0,
+      "total_lift": 418.647056892514
+    },
+    "tarot_shop": {
+      "changed_samples": 758,
+      "darker_samples": 75,
+      "outside_samples": 0,
+      "total_lift": 704.835298076272
+    }
+  },
+  "method": "Actual production Host offscreen GPU; unchanged source-art pixels during all hover/press states, real input and bilingual responsive captures. No OS-input or user aesthetic acceptance implied.",
+  "source_map_sha256": "3ace307814071c4bb8990a6eb52b28f70cfcbaa9806f9b20a167dd53cc67d815"
+}

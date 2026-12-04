@@ -1,0 +1,6 @@
+{
+  "scripts/rebuild/final_paper_map.gd": "84bd2c37f36a5857f311679a63e431264376348a1e8b79e7a5dd2c4dc4914c22",
+  "scripts/rebuild/final_playable.gd": "5191e28a3a1cd6bdbc07c483364c989b8da535eea51fa9b794d31e16414b275a",
+  "scripts/ui/audio_feedback.gd": "2d53ac5c4deeb069b2f06392199777d2b01863f800e89cfbe939e7ee4e55207d",
+  "scripts/ui/field_tool_ui.gd": "2625851f1d6ff4ce96785a67b1ae3d40da47bdf16cdccdd843834690a60d97cf"
+}

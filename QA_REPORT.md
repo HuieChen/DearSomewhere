@@ -485,3 +485,7 @@ Balanced the three water contact recordings at playback and added a gentle effec
 
 The integrated source through `dea5d83` passes the complete `tools/check.ps1 -GpuChecks` suite at `test-results/check-20261204-135441`. Map GPU review passed 124/0, and the camera/recorder journey-card overlap correction passed 23/0 and 46/0. The native review was attempted but the Windows desktop was locked, so no native pass is claimed. Audio listening, novice clarity and complete global art convergence remain open. Full evidence is in [PELICAN_GLOBAL_REVIEW_20261204.md](docs/testing/PELICAN_GLOBAL_REVIEW_20261204.md).
 
+
+## 2026-12-04 map pointer and release-resource review
+
+Bounded map gap grace and continuous-motion dismissal now pass 124 packaged checks. Final integrated PCK also passes 46 recorder, 26 shared-tool and 476 package assertions. Added missing current postal textures to export selection and refreshed stale package assertions from existing runtime contracts. The final `7b24313` PCK also passed native grocery-label, departure, Escape, reopen and close-button checks. Normal native window close emitted no resource-leak errors. Forced --quit-after and a shared-tool fixture retain shutdown warnings; listening and broad aesthetic acceptance remain open. See [MAP_POINTER_POLISH_20261204.md](docs/testing/MAP_POINTER_POLISH_20261204.md).
