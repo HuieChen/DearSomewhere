@@ -39,7 +39,16 @@ func run()->void:
         for label:Label in satchel.find_children("*","Label",true,false):joined+=label.text+"\n"
         for body:RichTextLabel in satchel.find_children("*","RichTextLabel",true,false):joined+=body.text+"\n"
     check(joined.contains(lead),"satchel and the field card agree on the next action")
-    check(satchel.find_child("CampaignNext",true,false).text=="找 Mossner 说话","mailbag action names the resident")
+    var bag_note:=satchel.find_child("BagItemDescription",true,false) as Label
+    check(bag_note!=null and bag_note.text.contains("Mossner"),"the selected letter names the resident in its own note")
+    var first_title:=satchel.find_child("BagItemTitle",true,false) as Label
+    check(first_title!=null and first_title.text=="Anne","the player sees the name visible on the first envelope")
+    for locale:String in ["zh","en"]:
+        host.preferences.values.language=locale
+        var forward_title:String=host._bag_mail_label("war_letter",host.campaign.journey.event("war_letter"))
+        check(forward_title==("Please forward" if locale=="en" else "旧址转交") and not forward_title.contains("Arthur"),"the forwarding label preserves the mystery in "+locale)
+        check(not host._bag_mail_label("cat_letter",host.campaign.journey.event("cat_letter")).is_empty(),"the unnamed envelope has a physical item name in "+locale)
+    host.preferences.values.language="zh"
     check(not joined.contains("这不是答案"),"satchel avoids meta instruction")
     check(not joined.contains("外婆留给 Anne 的信"),"satchel hides event title")
     check(not joined.contains("信封正反面"),"satchel hides step title")
@@ -48,9 +57,14 @@ func run()->void:
     host.campaign.satchel()
     var inspection_bag: Control = host.modal
     var inspection_note: String = host.campaign.journey_note(host.campaign.journey.current_step(),false)
-    var inspection_copy := inspection_bag.find_children("*","RichTextLabel",true,false)[0] as RichTextLabel
-    check(inspection_copy.text==inspection_note and inspection_copy.text.contains("背面"),"mailbag advances to the envelope note instead of repeating the opener")
-    check(inspection_bag.find_child("CampaignNext",true,false).text=="拿起来看","mailbag exposes the inspection action")
+    var inspection_copy := inspection_bag.find_child("BagItemDescription",true,false) as Label
+    check(is_instance_valid(inspection_copy) and inspection_copy.text==inspection_note and inspection_copy.text.contains("背面"),"mailbag advances to the envelope note instead of repeating the opener")
+    var preview:=inspection_bag.find_child("BagSelectedItemPreview",true,false) as Button
+    check(is_instance_valid(preview) and not preview.disabled,"the selected envelope can be picked up")
+    if is_instance_valid(preview):
+        preview.pressed.emit()
+        await process_frame
+        check(host.modal!=inspection_bag and host.modal!=null,"picking up the envelope opens the current mail task")
     host._dismiss_modal(true)
     host.campaign.journal()
     await process_frame

@@ -1462,6 +1462,16 @@ const BAG_NOTE_TITLES := {
 	"performance":["演出录音","The concert recording"]
 }
 
+func _bag_mail_label(id:String,event:Dictionary)->String:
+	const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
+	var english:bool=preferences.values.language=="en"
+	if id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
+		return _tr("有爪印的回执","Paw-signed receipt")
+	if Desk.LABELS.has(id):
+		var marking:String=Desk.LABELS[id][1 if english else 0]
+		return marking if not marking.is_empty() else _tr("信封","Envelope")
+	return str(event.get("title_en" if english else "title",_tr("邮件","Mail")))
+
 func _collect_bag_entries()->Array[Dictionary]:
 	var entries:Array[Dictionary]=[]
 	if campaign.active():
@@ -1472,12 +1482,11 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var description:String=campaign.journey_note(current,preferences.values.language=="en")
 			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
 				description=_tr("已签收 · 回执待归档","Signed · Receipt awaiting filing")+"\n"+description
-			entries.append({"kind":"campaign","id":current_id,"label":str(event.get("title_en" if preferences.values.language=="en" else "title",_tr("今日的信","Today's letter"))),"description":description,"event":event,"step":current})
+			entries.append({"kind":"campaign","id":current_id,"label":_bag_mail_label(current_id,event),"description":description,"event":event,"step":current})
 		for id:Variant in campaign.journey.state.get("events",{}):
 			var progress:Dictionary=campaign.journey.state.events[id]
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
-			var words:Array=preload("res://scripts/campaign/daily_mail_desk.gd").LABELS.get(str(id),[])
-			var label:String=str(words[1 if preferences.values.language=="en" else 0]) if not words.is_empty() else str(campaign.journey.event(str(id)).get("title",id))
+			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":_tr("仍在邮袋里的信件。","A letter still being carried in the bag.")})
 		var bone_count:int=campaign.journey.bone_count()
 		if bone_count>0:
