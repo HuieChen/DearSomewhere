@@ -8,7 +8,8 @@
     "Xanni": "cast/record_clerk_portrait.png",
     "Maya": "cast/bookseller_portrait.png",
     "Rae": "cast/lookout_portrait.png",
-    "冥冥": "cast/grocer_portrait.png"
+    "冥冥": "cast/grocer_portrait.png",
+    "Arthur": "cast/resident_portrait.png"
   },
   "notes": "Loft geometry is a functional placeholder. Performance uses the existing guitar as a temporary recording. Replace these bindings independently of story/save IDs. Source image bytes remain unchanged."
 }

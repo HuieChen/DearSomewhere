@@ -1,3 +1,9 @@
+## 2026-12-04 — Arthur dialogue
+
+The residential interaction identifies Arthur and uses the supplied resident portrait. Bilingual turns are bound to the existing food application, Eileen letter handoff, public letter and radio scenes. Arthur appears at the chess table for his story steps. The campaign keeps its existing step order and completion conditions.
+
+The final PCK passed 58 targeted checks in a Windows Godot OpenGL window with isolated saves. These cover both locales, five story entry points, the next speaker in the Eileen handoff, and closing without advancing. Both rendered residential dialogue captures were inspected at 1280×720. An earlier capture used a short wait before advancing the opening animation. The final fixture waits for entry and verifies readiness. A full manual five-day playthrough remains pending.
+
 ## 2026-11-17 — Supplied dialogue and individual handwriting
 
 Bound 441 spoken source records to Anne and eight confirmed NPCs; enabled the independent Xanni and 尘缘 chats while preserving chapter gates. Added 17 speaker handwriting profiles with licensed font provenance, stable ink variation and complete-page pagination. Source and final PCK each pass 636 scoped checks. Native Windows clicking, speaker/font switching and Escape return were observed before the final concurrent art merge; final integrated PCK verification is recorded separately. Missing chapters, unmapped actors and remaining campaign integration are explicit. See [SUPPLIED_DIALOGUE_HANDWRITING_20261117.md](docs/testing/SUPPLIED_DIALOGUE_HANDWRITING_20261117.md).

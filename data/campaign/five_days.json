@@ -761,7 +761,49 @@
           ],
           "gives": {
             "arthur_thursday": "Arthur 周四在棋摊；本子里没写约见者的名字。"
-          }
+          },
+          "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "这份食物申请，是它们写的？",
+              "en": "Did they put in this request for food?"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "算认识吧。它只认两样：吃的，还有我。",
+              "en": "I suppose I know it. It knows two things: food and me.",
+              "source_id": "c09_0397"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "它经常来你这儿？",
+              "en": "Does it come by often?",
+              "source_id": "c09_0399"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "也不算常来。饿了，或者闯祸了，就来找我。数周四来得最勤。",
+              "en": "Not that often. Just when it's hungry or in trouble. Thursdays, mostly.",
+              "source_id": "c09_0400"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "周四……是什么特别的日子吗？外婆手记里也写过“周四棋摊，老地方”",
+              "en": "What's special about Thursday? Grandma wrote, 'Thursday, the chess table. Same place.'",
+              "source_id": "c09_0401"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "也没什么特别的。我周四常在这附近。过去是，现在也是，以后大概也一样。它就是这么认识我的。",
+              "en": "Nothing special. I'm usually here on Thursdays. Always have been. I expect I will be for a while yet. That's how we got to know each other.",
+              "source_id": "c09_0402"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "把清单交给咸鱼吧。",
+              "en": "Take the list to Xianyu."
+            }
+          ]
         },
         {
           "kind": "talk",
@@ -994,6 +1036,176 @@
           ],
           "requires": [
             "war_identity"
+          ],
+          "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "这封信是给你的。",
+              "en": "This letter is for you.",
+              "source_id": "c13_0178"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "给我的？",
+              "en": "For me?",
+              "source_id": "c13_0179"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "旧地址对不上。我拆开确认了收件人。\n……抱歉。",
+              "en": "The old address didn’t match. I opened it to check who it was for. …I’m sorry.",
+              "source_id": "c13_0180"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "邮局有邮局的规矩。\n你先坐。",
+              "en": "The post office has its rules. Sit down a minute.",
+              "source_id": "c13_0181"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "是艾琳？",
+              "en": "Eileen?",
+              "source_id": "c13_0183"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "嗯。",
+              "en": "Mm.",
+              "source_id": "c13_0184"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "信里说，你当年带她离开。",
+              "en": "The letter says you took her away that winter.",
+              "source_id": "c13_0185"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "那年冬天很冷。她母亲把她交给我，说让我们先走，她随后来接。艾琳那时七岁，一路上都不肯牵我的手。",
+              "en": "It was cold that winter. Her mother left her with me. She told us to go on ahead and said she’d come for her later. Eileen was seven. Wouldn’t take my hand the whole way.",
+              "source_id": "c13_0186"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "她后来怪你。",
+              "en": "She blamed you afterward.",
+              "source_id": "c13_0187"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "怪了很多年。\n她成年以后知道了真相，才开始写信。",
+              "en": "For years. She found out what happened when she grew up. That’s when she started writing.",
+              "source_id": "c13_0188"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "你们一直有联系？",
+              "en": "Did you keep in touch?",
+              "source_id": "c13_0189"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "断断续续。她写得不多，我回得也不快。有些话，早几年写和晚几年写，意思就不一样了。",
+              "en": "On and off. She didn’t write much. I wasn’t quick to answer. Some things come out differently if you give them a few years.",
+              "source_id": "c13_0190"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "……她晚年还在写。",
+              "en": "She was still writing about it when she was old.",
+              "source_id": "c13_0191"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "说明她到最后也没把这件事放下。",
+              "en": "I suppose she never did put it down.",
+              "source_id": "c13_0192"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "Arthur，你认识我外婆吗？",
+              "en": "Arthur, did you know my grandmother?",
+              "source_id": "c13_0194"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "见过。认识。",
+              "en": "I’d met her. I knew who she was.",
+              "source_id": "c13_0195"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "只是这样？",
+              "en": "That’s all?",
+              "source_id": "c13_0196"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "不熟。",
+              "en": "We weren’t close.",
+              "source_id": "c13_0197"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "可是镇上的人说，你以前……",
+              "en": "But people in town said you used to…",
+              "source_id": "c13_0199"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "镇上的人什么都说。\n我见过她，认识她。不熟。\n有些认识，不需要更深。",
+              "en": "People in town say all sorts of things. I’d met her. I knew her. We weren’t close. You can know someone without it going any further.",
+              "source_id": "c13_0200"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "……我明白了。",
+              "en": "…I see.",
+              "source_id": "c13_0201"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "你外婆的事，我帮不了你。\n但这封信，谢谢你送来。\n至少它没有停在邮局里。",
+              "en": "I can’t help you with your grandmother. But thank you for bringing the letter. At least it didn’t spend the rest of its days at the post office.",
+              "source_id": "c13_0202"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "艾琳她……后来过得好吗？",
+              "en": "Did Eileen… have a good life afterward?",
+              "source_id": "c13_0203"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "她信里没写。\n她只写了当年。\n人老了，有时候先想说的不是“我过得好不好”，是“我终于知道当时发生了什么”。",
+              "en": "She didn’t say. She only wrote about that winter. When you get old, sometimes the first thing you want to say is, ‘I finally know what happened.’ How you’ve been doing can wait.",
+              "source_id": "c13_0204"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "知道以后呢？",
+              "en": "And once you know?",
+              "source_id": "c13_0205"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "知道不等于不疼。\n但至少不用再怪错人。",
+              "en": "It can still hurt. But at least you don’t have to blame the wrong person anymore.",
+              "source_id": "c13_0206"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "你先回去吧。棋摊还要开。今天还没人输给我。",
+              "en": "You go on. I still have to open the chess table. Nobody’s lost to me yet today.",
+              "source_id": "c13_0208"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "……好。",
+              "en": "…All right.",
+              "source_id": "c13_0209"
+            }
           ]
         }
       ],
@@ -1526,6 +1738,19 @@
           "speaker": "Arthur",
           "lines": [
             "嗯。读过的人也可以再读一次，别收进只有邮员能打开的柜子。"
+          ],
+          "turns": [
+            {
+              "speaker": "Arthur",
+              "zh": "嗯。读过的人也可以再读一次，别收进只有邮员能打开的柜子。",
+              "en": "Mm. People who’ve read it can read it again. Don’t lock it away in a cupboard only the post can open."
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "一套五子棋！学校里说不定真能出个高手。要是能跟我下一盘就好了。",
+              "en": "A five-in-a-row set! That ought to turn out some good players at the school. I wouldn’t mind a game with one of them.",
+              "source_id": "c23_0820"
+            }
           ]
         },
         {
@@ -1613,6 +1838,13 @@
           "speaker": "Arthur",
           "lines": [
             "维修店说寄回来了。包裹号西区 B 架 17。"
+          ],
+          "turns": [
+            {
+              "speaker": "Arthur",
+              "zh": "维修店说寄回来了。西区，B 架，17 号。",
+              "en": "The repair shop says they sent it back. West section, shelf B, number seventeen."
+            }
           ]
         },
         {
@@ -1653,7 +1885,97 @@
           ],
           "gives": {
             "radio_repaired": "Arthur 的收音机已经送回棋摊。"
-          }
+          },
+          "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "是这个。有点重。",
+              "en": "Here it is. It’s heavier than I thought."
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "嗯。修好的收音机。",
+              "en": "Mm. My radio, all fixed up.",
+              "source_id": "c25_0220"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "你寄去修的？",
+              "en": "Did you send it off to be fixed?",
+              "source_id": "c25_0221"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "不是。是别人帮忙送去修的。我原来那台坏了很久，窗边太安静。",
+              "en": "Someone else took care of it. My old one was out for ages. The window was too quiet.",
+              "source_id": "c25_0222"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "你常坐窗边？",
+              "en": "Do you sit by the window much?",
+              "source_id": "c25_0223"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "有时候。\n棋盘旁边有点声音，棋子落下才像有人接。",
+              "en": "Sometimes. A little sound by the board, and it feels like someone’s there to answer when you put a stone down.",
+              "source_id": "c25_0224"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "……你一个人下棋的时候？",
+              "en": "…Even when you’re playing by yourself?",
+              "source_id": "c25_0225"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "一个人下棋也得有点动静。\n不然输赢都没人知道。",
+              "en": "Especially then. Otherwise nobody knows who won.",
+              "source_id": "c25_0226"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "能响了。今晚下棋有东西听了。你要路过，就听一下。要是有杂音，别以为是邮局又送错了。",
+              "en": "There it goes. I’ll have a bit of company at the board tonight. Have a listen if you’re passing. If it crackles, don’t go thinking the post office brought the wrong parcel."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "好。",
+              "en": "All right.",
+              "source_id": "c25_0233"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "你外婆以前说过，邮局的人最常听见别人生活里的声音。\n信纸响，拆封响，收到和没收到，都不一样。",
+              "en": "Your grandmother used to say that people at the post office hear all the little sounds of other people’s lives. Paper rustles, a seal breaks. Getting a letter sounds different from never getting one.",
+              "source_id": "c25_0235"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "她说过这种话？",
+              "en": "She said that?",
+              "source_id": "c25_0236"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "见过，认识。不熟。\n但这句话我记住了。",
+              "en": "I’d met her. I knew her. We weren’t close. But I remembered that.",
+              "source_id": "c25_0237"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "……你刚才还说你们不熟。",
+              "en": "…You just said you weren’t close.",
+              "source_id": "c25_0238"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "不熟也可以记住一句话。\n有些人不熟，话倒是很熟。",
+              "en": "You don’t have to be close to remember something someone said. Sometimes the words stay with you longer than the person.",
+              "source_id": "c25_0239"
+            }
+          ]
         }
       ],
       "memory": "收音机回到棋摊。架位和号码一起才能找到包裹。",

@@ -10,7 +10,7 @@ const RESIDENTS = {
 	"chef":{"family":"community","foot":Vector2(12260,840),"height":350.0,"zh":"咸鱼","en":"咸鱼"},
 	"community":{"family":"community","foot":Vector2(3450,850),"height":290.0,"zh":"cici","en":"cici"},
 	"grocer":{"family":"community","foot":Vector2(6660,850),"height":300.0,"zh":"冥冥","en":"冥冥"},
-	"resident":{"family":"residential","foot":Vector2(3450,850),"height":310.0,"zh":"居民","en":"Resident"},
+	"resident":{"family":"residential","foot":Vector2(3450,850),"height":310.0,"zh":"Arthur","en":"Arthur"},
 	"lookout":{"family":"residential","foot":Vector2(6750,850),"height":310.0,"zh":"Rae","en":"Rae"},
 	"bookseller":{"family":"postal","foot":Vector2(5890,850),"height":310.0,"zh":"Maya","en":"Maya"},
 	"guitarist":{"family":"coastal","foot":Vector2(3370,850),"height":310.0,"zh":"吉他手","en":"Guitarist"},

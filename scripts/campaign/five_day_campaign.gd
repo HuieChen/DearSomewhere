@@ -255,7 +255,7 @@ func mount()->void:
         if host.busy or is_instance_valid(host.modal):return
         host.walker.walk_to(Vector2(_anchor(place),872),open_current))
     target.name="CampaignInteract";target.z_index=3
-    if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("handoff_item","")=="bone"):
+    if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position+Vector2(supplied_actor.size.x*.5-70,-65)
 
 func _mount_supplied_actor()->void:
@@ -267,7 +267,8 @@ func _mount_supplied_actor()->void:
     if host._street_road.family=="community":
         place="community_center"
         key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_smile")
-    if key.is_empty() or host._street_road.family!=FAMILIES.get(place,""):return
+    var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
+    if (key.is_empty() and not arthur_at_chess) or host._street_road.family!=FAMILIES.get(place,""):return
     if key.begins_with("nanxing"):
         var existing:=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
         if is_instance_valid(existing):
@@ -275,7 +276,10 @@ func _mount_supplied_actor()->void:
             supplied_actor=existing
             return
     supplied_actor=TextureRect.new();supplied_actor.name="SuppliedCampaignActor"
-    supplied_actor.texture=SuppliedCast.texture(key)
+    if arthur_at_chess:
+        supplied_actor.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/resident_chibi.png")
+    else:
+        supplied_actor.texture=SuppliedCast.texture(key)
     supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
     supplied_actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -295,6 +299,11 @@ func _unhandled_key_input(event:InputEvent)->void:
             get_viewport().set_input_as_handled();open_current()
 
 func intercept_actor(id:String)->bool:
+    if id=="resident":
+        _talk({"speaker":"Arthur","lines":[],"ambient":true,"turns":[
+            {"speaker":"Arthur","zh":"棋摊还要开。今天还没人输给我。","en":"I still have to open the chess table. Nobody's lost to me yet today."}
+        ]})
+        return true
     if not active():return false
     var current:Dictionary=journey.current_step()
     if current.get("kind")=="purchase" and id=="chef" and at(current.place):
@@ -367,8 +376,10 @@ func _talk(current:Dictionary)->void:
     dialogue.configure(str(pages[0].speaker),str(pages[0].text),[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate());dialogue.cue.connect(host.sound.play)
     dialogue.set_meta("campaign_page",0)
-    dialogue.set_meta("campaign_event_id",journey.current_id())
-    var expected:String=journey.token()
+    var expected:=""
+    if not current.get("ambient",false):
+        dialogue.set_meta("campaign_event_id",journey.current_id())
+        expected=journey.token()
     dialogue.closed.connect(host._close)
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
