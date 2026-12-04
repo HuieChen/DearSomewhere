@@ -66,6 +66,7 @@ def selection(retained_paths=()):
     # 2026-12-04 user supplied layered title/backpack and opening-film adoption.
     # These are loaded dynamically and do not enter the static source closure.
     paths.update({'res://assets/ui/inspection/loupe.png', 'res://assets/ui/inspection/envelope.png'})
+    paths.update('res://assets/ui/inspection/' + name + '.png' for name in ('paw_seal', 'parcel_dent', 'bent_case'))
     paths.update({
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
         'res://assets/authoring/opening_cover_20261204/scroll_overlay_upscaled.png',
