@@ -1,0 +1,7 @@
+{
+  "entry": "D:/Codex-build-cache/dialogue-reading-20261204/playable/DearSomewhere.exe",
+  "pck_sha256": "0d604df6f76adbee34ceae5c662edd57a097cdf0aae8a47a3de32fa14d170d40",
+  "checks": 26,
+  "failures": [],
+  "method": "Actual PCK walk transition alpha GPU regression; no source fallback"
+}

@@ -510,3 +510,8 @@ Replaced the cover composition, added the supplied bilingual opening film with t
 
 Fixed transparent-next-pose black pigment entering the retained current silhouette during upper-body interpolation. Reproduced 24/26 failures before the fix; all 26 pass afterward with zero transparent-contour colour delta, including the final PCK. Movement 101, render 13, turn 60 and native-alpha 12 frames/25,778 samples pass. Source art, gait timing and movement parameters remain unchanged. Both GPU source checks and package verification now enforce the regression. The actual PCK passes 476 content assertions. Continuous native walking input was interrupted; no new hand-feel/listening acceptance is claimed. See [WALK_NO_OUTLINE_20261204.md](docs/testing/WALK_NO_OUTLINE_20261204.md).
 
+
+## 2026-12-04 — Running entry synchronization
+
+The user's still-open transition package was the pre-fix fbe2ae2 build and reproduced 24/26 contour failures. Closed it through the native title bar, backed up the package/save, replaced that same launch entry with the verified clean-walk PCK, then reopened with the same userdata and resumed the existing tarot street. Save hashes match. Actual updated-entry regression passes 26/26 with zero transparent-contour colour delta; native rightward walking was observed. A second newly opened dialogue package also passes 26/26. See the entry follow-up in WALK_NO_OUTLINE_20261204.md. Continuous leftward native input remains incomplete.
+

@@ -1,0 +1,6 @@
+{
+  "checks": 26,
+  "failures": [],
+  "method": "Actual production shader on GPU; known premultiplied swatches and original twelve walk poses between frames; no gait/source edits",
+  "worst_transparent_contour_delta": 0.0
+}
