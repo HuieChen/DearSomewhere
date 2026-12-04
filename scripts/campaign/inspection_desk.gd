@@ -9,6 +9,7 @@ const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Cast = preload("res://scripts/rebuild/supplied_character_art.gd")
+const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
 const OBJECT = Rect2(22, 15, 730, 365)
 const TRAY = Rect2(802, 4, 192, 139)
@@ -124,7 +125,10 @@ func _paper(record: Dictionary) -> void:
     UI.place(sheet, self, OBJECT)
     sheet.mouse_filter = MOUSE_FILTER_IGNORE
     var kind: String = record.get("material", "slip")
-    if kind == "string":
+    var authored: String = record.get("authored_mail", "")
+    if not authored.is_empty():
+        _authored_paper(sheet, record, authored)
+    elif kind == "string":
         _image(sheet, Art.texture("grandmother_closed"), Rect2(0,0,730,365), Seal.CLOSED_IMAGE, true)
     elif kind == "kraft":
         _image(sheet, Art.texture("grandmother_opened"), Rect2(65,0,594,362), Rect2(235,320,1030,595))
@@ -150,7 +154,9 @@ func _paper(record: Dictionary) -> void:
         var pic := _image(sheet, Cast.texture("nanxing_smile"), Rect2(25,15,290,331), Rect2(), true)
         pic.name = "MayorPhotograph"
         side = 330.0
-    if kind == "string":
+    if not authored.is_empty():
+        pass
+    elif kind == "string":
         # Button and string on the user's closed envelope; no new seal overlaid.
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
     else:
@@ -160,18 +166,42 @@ func _paper(record: Dictionary) -> void:
             _ledger(sheet, record)
         else:
             var width := 330.0 if kind == "portrait" else 550.0
-            var lines := UI.label(sheet, record.ink[1 if english else 0], Rect2(side,149,width,164), 26, INK)
+            var ink: String = record.ink[1 if english else 0]
+            var lines := UI.body(sheet, ink, Rect2(side,149,width,178), 26)
             lines.name = "DocumentInk"
-            lines.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-            # Match the printed lines, including their actual wrapped height.
-            var measured := lines.get_theme_font("font").get_multiline_string_size(lines.text,
+            lines.scroll_active = false
+            lines.mouse_filter = MOUSE_FILTER_IGNORE
+            lines.add_theme_color_override("default_color", INK)
+            var measured := lines.get_theme_font("normal_font").get_multiline_string_size(ink,
                     HORIZONTAL_ALIGNMENT_LEFT, width, 26)
-            var footprint := Vector2(minf(width, measured.x + 14), minf(164, measured.y + 18))
+            var footprint := Vector2(minf(width, measured.x + 14), minf(178, measured.y + 18))
             mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
     var detail := Control.new()
     detail.name = "InspectMark"
     detail.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(detail, self, mark)
+
+func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
+    var art_box := Rect2(5, 29, 340, 303)
+    AuthoredMail.place(sheet, role, art_box)
+    if role == "cat_closed":
+        mark = Rect2(OBJECT.position + art_box.get_center() - Vector2(55, 47), Vector2(130, 94))
+        return
+    var reference_paper := UI.panel(sheet, Rect2(357, 27, 367, 308), Color("fff6e5"))
+    reference_paper.mouse_filter = MOUSE_FILTER_IGNORE
+    var language := 1 if english else 0
+    var heading := UI.body(reference_paper, record.header[language], Rect2(20, 16, 327, 66), 19)
+    heading.scroll_active = false
+    heading.mouse_filter = MOUSE_FILTER_IGNORE
+    var ink: String = record.ink[language]
+    if role == "food_closed":
+        ink += "\n" + ("One small bag of fries." if english else "薯条一小袋。")
+    var lines := UI.body(reference_paper, ink, Rect2(20, 89, 327, 194), 21)
+    lines.name = "DocumentInk"
+    lines.scroll_active = false
+    lines.mouse_filter = MOUSE_FILTER_IGNORE
+    var origin := OBJECT.position + reference_paper.position + lines.position
+    mark = Rect2(origin - Vector2(5, 5), Vector2(337, 139))
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
     for index in record.rows.size():

@@ -85,6 +85,10 @@ def selection(retained_paths=()):
         'res://assets/authoring/nanxing_bone_20261204/' + filename
         for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
     })
+    mail = ROOT / 'assets/authoring/campaign_mail_20261204'
+    for artwork in sorted(mail.iterdir()):
+        if artwork.suffix in {'.jpg', '.png'}:
+            paths.add('res://' + artwork.relative_to(ROOT).as_posix())
     # Upstream runtime types also refer to each other by class_name. Include
     # their resource graph explicitly instead of relying only on quoted paths.
     for addon in ('phantom_camera', 'dialogue_manager'):
@@ -172,6 +176,7 @@ def refreshed_source(source):
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
     patterns.append('data/campaign/inspection_pages.json')
+    patterns.append('assets/authoring/campaign_mail_20261204/catalog.json')
     patterns.extend(['assets/authoring/cast_20261119/*.png', 'assets/authoring/cast_20261119/provenance.json'])
     # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
     patterns.extend(['assets/authoring/opening_20261204/solmere_opening.ogv',
