@@ -30,7 +30,7 @@ func configure(value:Node)->void:
         var rect:=Rect2(210+i*290,580,235,145)
         var button:=UI.button(self,title,rect,func():
             controller.host._sheet(title,reading,[[put_back,func():
-                if tonight and not controller.journey.inspect_attic(i):controller.host._show_save_problem(controller.journey.last_error);return
+                if tonight and not controller.journey.inspect_attic(i):controller.host._show_save_problem(controller.localized_error(controller.journey.last_error));return
                 controller.host._close();queue_redraw()]]))
         button.name="AtticObject_"+str(i)
         button.rotation=-.035 if i==0 else .025

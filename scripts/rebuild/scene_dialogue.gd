@@ -30,6 +30,8 @@ var choice_navigation_words := false
 var _left_art := ""
 var _right_art := ""
 var locale := "zh"
+var refresh_language:Callable
+var speaker_portraits:Dictionary={}
 var advance_name := "AdvanceDialogue"
 var _leaf: TextureRect
 var _speaker_label: Label
@@ -54,24 +56,34 @@ func _sync_scene_light()->void:
 	light.a=1.0
 	for portrait in [_left_portrait,_right_portrait]:
 		if is_instance_valid(portrait):portrait.modulate=light
-func set_line(speaker:String,_line:String)->void:
-	speaker=Cast.speaker_name(speaker)
-	# Keep the cast and paper alive; only the ink changes between sentences.
+func _replace_ink(speaker:String, line:String, instant:bool)->void:
+	_speaker=Cast.speaker_name(speaker,locale)
+	_speaker_label.text=_speaker
+	_authored_text=line
+	_sync_supplied_portrait()
+	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT)
+	_reveal=0.0
+	_spoken.visible_characters=-1 if instant or _text_rate<=0.0 else 0
+	_fit_spoken_line.call_deferred(_spoken)
+	_speaker_emphasis()
+
+func set_line(speaker:String,line:String)->void:
 	if _closing:return
 	_locked=true
 	if is_instance_valid(_line_transition):_line_transition.kill()
 	_line_transition=create_tween()
 	_line_transition.tween_property(_spoken,"modulate:a",0.0,0.06)
-	_line_transition.tween_callback(func():
-		_speaker=speaker;_speaker_label.text=speaker;_authored_text=_line
-		_sync_supplied_portrait()
-		Handwriting.apply(_spoken,_speaker_label,_speaker,_line if authored_text_enabled else SPOKEN_TEXT)
-		_reveal=0.0;_spoken.visible_characters=0 if _text_rate>0.0 else -1
-		_fit_spoken_line.call_deferred(_spoken)
-		_speaker_emphasis()
-	)
+	_line_transition.tween_callback(_replace_ink.bind(speaker,line,false))
 	_line_transition.tween_property(_spoken,"modulate:a",1.0,0.10)
 	_line_transition.tween_callback(func():_locked=false)
+
+func set_line_immediately(speaker:String,line:String)->void:
+	if _closing or not is_instance_valid(_spoken):return
+	if is_instance_valid(_line_transition):_line_transition.kill()
+	_spoken.modulate.a=1.0
+	_replace_ink(speaker,line,true)
+	_locked=false
+
 func configure_managed_chef(index:int=0)->void:
 	# Only the opened food-truck encounter uses this graph. The renderer keeps
 	# its intentionally masked copy; no hidden narrative is unlocked here.
@@ -84,7 +96,7 @@ func configure_managed_chef(index:int=0)->void:
 	set_meta("chef_page",int(line.index))
 	set_meta("dialogue_backend","DialogueManager 4.2.0")
 	if not _presented:configure(str(line.speaker),str(line.text),[],"courier_source.jpg","chef_source.jpg")
-	else:set_line(str(line.speaker),str(line.text))
+	else:set_line_immediately(str(line.speaker),str(line.text))
 func _advance_managed()->void:
 	_locked=true
 	var serial:=_managed_serial
@@ -100,8 +112,11 @@ func _speaker_emphasis()->void:
 	if is_instance_valid(_left_portrait):t.tween_property(_left_portrait,"self_modulate",Color.WHITE if player_speaks else Color(0.94,0.94,0.93),0.16)
 	if is_instance_valid(_right_portrait):t.tween_property(_right_portrait,"self_modulate",Color(0.94,0.94,0.93) if player_speaks else Color.WHITE,0.16)
 func _enter_dialogue()->void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	var tree:=get_tree()
+	if tree==null:return
+	await tree.process_frame
+	await tree.process_frame
+	if not is_inside_tree():return
 	if _closing:return
 	_transition=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_transition.tween_property(self,"modulate:a",1.0,0.24)
@@ -121,10 +136,10 @@ func finish()->void:
 	_transition.tween_property(self,"modulate:a",0.0,0.18)
 	_transition.tween_callback(func():closed.emit())
 func configure(speaker: String, _line: String, choices: Array = [], left_art: String = "", right_art: String = "") -> void:
-	speaker=Cast.speaker_name(speaker)
+	speaker=Cast.speaker_name(speaker,locale)
 	_speaker=speaker;_authored_text=_line;_choices=choices.duplicate(true)
 	_left_art=left_art;_right_art=right_art
-	var supplied_key:=SuppliedCast.portrait_key(speaker)
+	var supplied_key:=_portrait_for(speaker)
 	if not supplied_key.is_empty():_right_art=supplied_key
 	# Keep the player on the left regardless of the current speaker.
 	if _right_art in ["courier_source.jpg", "CHAR_courier"]:
@@ -134,17 +149,22 @@ func configure(speaker: String, _line: String, choices: Array = [], left_art: St
 	if not _presented:
 		_presented=true;_entering=true;modulate.a=0.0
 		_enter_dialogue.call_deferred()
+func _portrait_for(speaker:String)->String:
+	return str(speaker_portraits.get(speaker,SuppliedCast.portrait_key(speaker)))
+
 func _sync_supplied_portrait()->void:
-	var key:=SuppliedCast.portrait_key(_speaker)
+	var key:=_portrait_for(_speaker)
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
+	var bounds:=Rect2(1005,230,560,1040)
+	var index:=1
 	if is_instance_valid(_right_portrait):
-		_right_portrait.texture=SuppliedCast.texture(key)
-		_right_portrait.material=null
-		_right_portrait.name=key
-	else:
-		_right_portrait=_image(key,Rect2(),true)
-		move_child(_right_portrait,1)
+		bounds=_right_portrait.get_rect()
+		index=_right_portrait.get_index()
+		remove_child(_right_portrait)
+		_right_portrait.queue_free()
+	_right_portrait=_image(key,bounds,true)
+	move_child(_right_portrait,index)
 	Authored.crop_to_hips(_right_portrait,key)
 	_fit_figures_to_paper()
 	_sync_scene_light()
@@ -268,7 +288,9 @@ func _process(delta:float) -> void:
 	_spoken.visible_characters=mini(int(_reveal),_spoken.get_total_character_count())
 	if _spoken.visible_characters>=_spoken.get_total_character_count():_spoken.visible_characters=-1
 func _fit_spoken_line(spoken) -> void:
-	await get_tree().process_frame
+	var tree:=get_tree()
+	if tree==null:return
+	await tree.process_frame
 	if not is_instance_valid(spoken) or _showing_choices:return
 	# Actual wrapped glyph bounds drive the paper height, not character-count guesses.
 	# The text rectangle is a fraction of the paper image. Size the paper from

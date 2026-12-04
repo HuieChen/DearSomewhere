@@ -15,10 +15,10 @@ func configure(value:Node)->void:
     controller=value;sound=controller.host.sound;name="ArthurBoard"
     var shade:=ColorRect.new();shade.color=Color(0.1,0.16,0.17,.25);UI.place(shade,self,Rect2(0,0,1600,900))
     UI.panel(self,Rect2(370,80,850,740),Color("f2e8cf"))
-    UI.label(self,"树下 · 五子棋",Rect2(430,105,600,65),30)
+    UI.label(self,controller.host._tr("树下 · 五子棋","Five in a row"),Rect2(430,105,600,65),30)
     UI.button(self,"×",Rect2(1130,100,60,60),request_close)
     caption=UI.label(self,"",Rect2(440,732,610,55),23)
-    UI.button(self,"再下一盘",Rect2(1030,730,160,55),_reset).name="ChessReset"
+    UI.button(self,controller.host._tr("再下一盘","Play again"),Rect2(1030,730,160,55),_reset).name="ChessReset"
     moves=controller.journey.state.get("chess",[]).duplicate(true)
     _restore()
     for y in 9:
@@ -69,10 +69,10 @@ func _opponent()->void:
     if best.x>=0:_commit(best,2)
     thinking=false;_refresh()
 func _refresh()->void:
-    if is_instance_valid(caption):caption.text="Arthur 在想下一步。" if thinking else "轮到你 · 黑子先行，连成五子"
-    if result==1:caption.text="你连成了五子。Arthur 点点头。"
-    elif result==2:caption.text="Arthur 连成了五子。再下一盘也不迟。"
-    elif result==3:caption.text="棋盘满了，这盘算和棋。"
+    if is_instance_valid(caption):caption.text=controller.host._tr("Arthur 在想下一步。","Arthur is thinking.") if thinking else controller.host._tr("轮到你 · 黑子先行，连成五子","Your turn. Black goes first. Make a line of five.")
+    if result==1:caption.text=controller.host._tr("你连成了五子。Arthur 点点头。","Five in a row. Arthur nods.")
+    elif result==2:caption.text=controller.host._tr("Arthur 连成了五子。再下一盘也不迟。","Arthur has five. There's time for another game.")
+    elif result==3:caption.text=controller.host._tr("棋盘满了，这盘算和棋。","The board is full. It's a draw.")
     queue_redraw()
 func _reset()->void:
     if thinking:return

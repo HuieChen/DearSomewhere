@@ -118,6 +118,7 @@ func _apply_audio_preferences() -> void:
 func _apply_preference(key:String,_value:Variant) -> void:
 	if key=="language":
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
+		if campaign!=null:campaign.refresh_stage_language()
 		_refresh_language_dialogue()
 		_refresh_tutorial_card()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
@@ -129,21 +130,26 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if not _display_apply_queued:
 			_display_apply_queued=true;_flush_display_preferences.call_deferred()
 	elif key=="language" and view=="title":
-		var start:=stage.find_child("NewShift",true,false);var resume:=stage.find_child("ContinueShift",true,false);var options:=stage.find_child("OpenSettings",true,false)
-		if start!=null:start.text=_tr("开始新旅程","New journey")
-		if resume!=null:resume.text=_tr("继续","Continue")
-		if options!=null:options.text=_tr("设置","Settings")
+		_refresh_cover_language()
+
+func _refresh_cover_language()->void:
+	if not is_instance_valid(stage):return
+	var names:Dictionary={"NewShift":["开始","Start"],"ContinueShift":["继续","Continue"],"OpenSettings":["设置","Settings"],"QuitGame":["退出","Exit"]}
+	for id:String in names:
+		var button=stage.get_node_or_null(id)
+		if button==null:continue
+		button.localize(preferences.values.language,_tr(names[id][0],names[id][1]),id=="QuitGame")
+		if id=="ContinueShift" and button.disabled:button.tooltip_text=_tr("还没有旅程记录","No saved journey yet")
 
 func _refresh_language_dialogue() -> void:
 	if not is_instance_valid(modal):return
-	if modal.get_meta("campaign_event_id","")=="":return
-	if campaign==null or not campaign.active():return
-	var previous_stage:WeakRef=weakref(stage)
-	_close()
-	var reopen := func():
-		if is_instance_valid(stage) and stage == previous_stage.get_ref() and not is_instance_valid(modal):
-			campaign.open_current()
-	reopen.call_deferred()
+	if modal is SceneDialogue:
+		if modal._closing:return
+		modal.locale=preferences.values.language
+		if modal.refresh_language.is_valid():modal.refresh_language.call()
+	elif modal.has_method("refresh_language"):
+		modal.refresh_language()
+
 func _flush_display_preferences()->void:
 	_display_apply_queued=false
 	if is_inside_tree():_apply_display_preferences()
@@ -224,7 +230,7 @@ func _prepare_quit() -> bool:
 		return false
 	if campaign.active():
 		if campaign.persist():return true
-		_show_save_problem(campaign.journey.last_error)
+		_show_save_problem(campaign.localized_error(campaign.journey.last_error))
 		return false
 	if not _save_resolution_drafts():return false
 	if not core.save_game():
@@ -408,7 +414,7 @@ func _save() -> void:
 	if (campaign.persist() if campaign.active() else core.save_game()):
 		var stale_notice:=get_node_or_null("SaveFailureNotice")
 		if is_instance_valid(stale_notice):remove_child(stale_notice);stale_notice.queue_free()
-	elif campaign.active():_show_save_problem(campaign.journey.last_error)
+	elif campaign.active():_show_save_problem(campaign.localized_error(campaign.journey.last_error))
 	if is_instance_valid(sound):sound.set_time_of_day(int(core.state.minute))
 	if is_instance_valid(_street_road):_street_road.transition_time_of_day(float(core.state.minute))
 
@@ -451,7 +457,7 @@ func _title() -> void:
 	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("继续旅程","Continue"),func():_change_scene(_resume),not core.has_save() and not campaign.journey.has_save())
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
-	if resume.disabled:resume.tooltip_text=_tr("还没有旅程记录","No saved journey yet")
+	_refresh_cover_language()
 	var menu:Array=[start,resume,options,exit_button]
 	for i:int in range(menu.size()):
 		menu[i].focus_neighbor_top=menu[i].get_path_to(menu[posmod(i-1,menu.size())])
@@ -509,7 +515,7 @@ func _stage_plan(id:String) -> Dictionary:
 func _start() -> void:
 	if busy:return
 	if campaign.journey.has_save():
-		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("当前五日旅程会另存为备份，然后从第一天开始。","The current five-day journey will be backed up before starting again."),[["开始新旅程",func():await _fresh()]])
+		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("当前五日旅程会另存为备份，然后从第一天开始。","The current five-day journey will be backed up before starting again."),[[_tr("开始新旅程","Start over"),func():await _fresh()]])
 		return
 	await _fresh()
 
@@ -519,9 +525,9 @@ func _fresh() -> void:
 		var old_path:String=ProjectSettings.globalize_path(campaign.journey.path)
 		if not FileAccess.file_exists(old_path):old_path+=".bak"
 		var backup_error:=DirAccess.copy_absolute(old_path,old_path+".before-new-"+str(Time.get_unix_time_from_system()))
-		if backup_error!=OK:_show_save_problem("旧旅程未能备份，暂未开始新旅程。");return
+		if backup_error!=OK:_show_save_problem(_tr("旧旅程未能备份，暂未开始新旅程。","The previous journey could not be backed up. A new one hasn’t been started."));return
 	core.new_game()
-	if not campaign.journey.new_journey():_show_save_problem(campaign.journey.last_error);return
+	if not campaign.journey.new_journey():_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 	carried=""
 	_tray_opened=false
 	_briefing_pending=true
@@ -654,7 +660,7 @@ func _world(arrival:String="") -> void:
 		UI.place(neighbour,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
 		neighbour.modulate=walker.modulate
 		road.ambient_figures.append(neighbour)
-		if figure[1]=="FoodTruckGuest":
+		if figure[1] in ["FoodTruckGuest","Naonao","TarotGuest","Siri"]:
 			var actor_id:String=figure[1]
 			var talk:=Button.new();talk.name="Talk_Supplied_Chenyuan" if actor_id=="FoodTruckGuest" else "Talk_Supplied_"+actor_id;talk.flat=true
 			talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -665,7 +671,16 @@ func _world(arrival:String="") -> void:
 				if road.can_walk():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
 	if str(core.state.location)=="food_truck":
-		_add_supplied_world_actor(road,"beetman_portrait","BEETMAN",Vector2(12580,850),street_height)
+		var beetman:=_add_supplied_world_actor(road,"beetman_portrait","BEETMAN",Vector2(12580,850),street_height)
+		var talk:=Button.new()
+		talk.name="Talk_Supplied_BEETMAN"
+		talk.flat=true
+		talk.z_index=2
+		talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		for state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		UI.place(talk,road.world,Rect2(beetman.position,beetman.size))
+		talk.pressed.connect(func():
+			if road.can_walk():walker.walk_to(Vector2(12420,872),func():_supplied_conversation("BEETMAN")))
 	if str(core.state.location)=="community_center":
 		_add_supplied_world_actor(road,"nanxing_world","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	var cast:Dictionary=AuthoredCast.RESIDENTS
@@ -721,33 +736,8 @@ func _look_at(text:String) -> void:
 	line.advanced.connect(_close)
 	line.closed.connect(_close)
 
-func _resident_conversation(character_id:String,index:int)->void:
-	if index==0 and campaign.intercept_actor(character_id):return
-	if index==0 and _supplied_conversation(character_id):return
-	if index>=2:
-		if is_instance_valid(modal) and modal is SceneDialogue:modal.finish()
-		return
-	var resident:Dictionary=AuthoredCast.RESIDENTS[character_id]
-	var speaker:String=_tr(resident.zh,resident.en) if index==0 else _tr("你","You")
-	if is_instance_valid(modal) and modal is SceneDialogue and modal.get_meta("resident_id","")==character_id:
-		modal.set_meta("resident_page",index)
-		modal.set_line(speaker,"……")
-		return
-	_close()
-	_hide_courier_for_closeup()
-	var dialogue:=SceneDialogue.new()
-	dialogue.light_source=walker
-	dialogue.locale=preferences.values.language
-	dialogue.set_meta("resident_id",character_id)
-	dialogue.set_meta("resident_page",index)
-	modal=dialogue
-	UI.place(dialogue,self,Rect2(0,0,1600,900))
-	dialogue.configure(speaker,"……",[],"courier_source.jpg","cast/"+character_id+"_portrait.png")
-	dialogue.set_text_rate(preferences.text_rate())
-	dialogue.cue.connect(sound.play)
-	sound.play("paper")
-	dialogue.closed.connect(_close)
-	dialogue.advanced.connect(func():_resident_conversation(character_id,int(dialogue.get_meta("resident_page"))+1))
+func _resident_conversation(character_id:String,_index:int)->void:
+	if _supplied_conversation(character_id):return
 
 func _hud(_id:String, show_carried:bool=true) -> void:
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
@@ -1856,6 +1846,7 @@ func _chef_conversation(index:int)->void:
 	_hide_courier_for_closeup()
 	var dialogue:=SceneDialogue.new();dialogue.light_source=walker;modal=dialogue
 	dialogue.set_meta("chef_page",index)
+	dialogue.refresh_language=func():dialogue.configure_managed_chef(int(dialogue.get_meta("chef_page",index)))
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
 	dialogue.locale=preferences.values.language
 	dialogue.cue.connect(sound.play)
@@ -1878,6 +1869,17 @@ func _supplied_conversation(actor_id:String)->bool:
 	dialogue.locale=preferences.values.language
 	dialogue.set_meta("supplied_actor",actor_id)
 	dialogue.set_meta("supplied_page",0)
+	dialogue.refresh_language=func():
+		var previous:Dictionary=lines[int(dialogue.get_meta("supplied_page"))]
+		var localized:Array=preload("res://scripts/rebuild/supplied_dialogue.gd").ambient_lines(actor_id,dialogue.locale)
+		var index:int=0
+		for candidate:int in localized.size():
+			if localized[candidate].source_turn==previous.source_turn:
+				index=candidate
+				break
+		lines.assign(localized)
+		dialogue.set_meta("supplied_page",index)
+		dialogue.set_line_immediately(str(lines[index].speaker),str(lines[index].text))
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
 	var portrait:="cast/record_clerk_portrait.png" if actor_id=="record_clerk" else ""

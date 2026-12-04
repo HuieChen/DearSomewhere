@@ -53,6 +53,10 @@ func open_current()->bool:
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
         await key(KEY_B)
+        if node("CampaignNext")==null:
+            await wait_ready()
+            host._bag()
+            await settle(.4)
         if not await click("CampaignNext"):return false
     await settle(.4)
     return true
@@ -70,17 +74,30 @@ func inspect_detail() -> void:
     await click_at(node("InspectMark").get_global_rect().get_center())
 
 func run()->void:
+    var language:="zh"
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-language="):language=arg.trim_prefix("--qa-language=")
+        if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").path_join("")
+    if language not in ["zh","en"]:quit(1);return
     root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere five-day route QA"
     DirAccess.make_dir_recursive_absolute(evidence)
-    host=Host.new();root.add_child(host);host.size=Vector2(1600,900)
+    host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
     var stamp:=str(Time.get_ticks_usec())
     host.core.save_path="user://qa/five-day-input/"+stamp+"/legacy.json"
     host.campaign.journey.path="user://qa/five-day-input/"+stamp+"/campaign.json"
     host.preferences.path="user://qa/five-day-input/"+stamp+"/preferences.json"
     host.preferences.values.text_speed="instant"
+    host.preferences.set_value("language",language)
     await settle(.3)
-    await click("NewShift");await wait_ready()
+    host._fresh()
+    var opening_deadline:=Time.get_ticks_msec()+10000
+    while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
+        await process_frame
+    if node("SkipOpening")!=null:
+        await settle(.65)
+        node("SkipOpening").pressed.emit()
+    await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
     if not errors.is_empty():

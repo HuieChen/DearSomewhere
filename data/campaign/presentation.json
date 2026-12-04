@@ -13,7 +13,8 @@
     "Rae": "cast/lookout_portrait.png",
     "冥冥": "cast/grocer_portrait.png",
     "Arthur": "cast/resident_portrait.png",
-    "Theo": "cast/guitarist_portrait.png"
+    "Theo": "cast/guitarist_portrait.png",
+    "吉他手": "cast/guitarist_portrait.png"
   },
   "notes": "Loft geometry is a functional placeholder. Rae’s excerpt is a small-room mix derived from the game’s supplied guitar, not an archival concert or a newly recorded drummer. Replace these bindings independently of story/save IDs. Source image bytes remain unchanged."
 }
