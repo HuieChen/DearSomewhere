@@ -49,6 +49,8 @@ func _has_point(point:Vector2)->bool:
 
 func _gui_input(event:InputEvent)->void:
     if opening:return
+    if event.is_action_pressed("ui_accept"):
+        open_seal();accept_event();return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed:
             _stop_motion()

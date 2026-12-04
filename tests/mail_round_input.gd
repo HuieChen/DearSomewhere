@@ -1,0 +1,68 @@
+extends "res://tests/five_day_playthrough.gd"
+## Trace a real private delivery, including a mistaken hunch and a second morning.
+func run()->void:
+    root.unfocusable=true
+    root.size=Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
+    evidence=OS.get_environment("MAIL_EVIDENCE")
+    if not evidence.is_empty():DirAccess.make_dir_recursive_absolute(evidence)
+    host=Host.new();host.allow_display_changes=false;root.add_child(host)
+    host.size=Vector2(1600,900)
+    var j=host.campaign.journey
+    var prefix:="user://qa/mail-round/%s/"%Time.get_ticks_usec()
+    host.core.save_path=prefix+"world.json";j.path=prefix+"story.json";host.preferences.path=prefix+"prefs.json"
+    host.preferences.values.text_speed="instant"
+    host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    j.new_journey();host.core.new_game();j.state.intro_seen=true;j.state.events.grandmother.step=1;j.save()
+    host._post_office_room(0);await settle(.3)
+    verify(host.stage.has_node("CounterMailPile/DeskLetter_offer"),"morning mail is already visible in the room")
+    if not evidence.is_empty():await shot("room")
+    host.campaign.open_desk();await settle()
+    var pile:Control=host.modal
+    verify(pile.name=="DailyMailDesk" and pile.get_node("DeskLetter_grandmother").rotation!=pile.get_node("DeskLetter_offer").rotation,"individual envelopes on a shared counter")
+    if not evidence.is_empty():await shot("stack")
+    var selected:Control=pile.get_node("DeskLetter_offer")
+    await click_at(selected.get_global_rect().get_center());await settle(.45)
+    if not verify(j.token()=="offer:0" and j.state.events.offer.collected,"Anne can pick a different letter first"):quit(1);return
+    verify(node("FirstLetterSeal")==null and node("CampaignDocument")==null,"private letter has no opening or manuscript")
+    if not evidence.is_empty():await shot("outside")
+    await inspect_detail()
+    verify(host.modal.answer.seen==[0],"magnifying the outside records its lettering")
+    await click("CampaignFinish")
+    verify(j.token()=="offer:1" and j.state.events.grandmother.step==1,"only the letter Anne handled advances")
+    if not await travel("food_truck"):quit(1);return
+    verify(host.modal==null and j.work("offer").get("hypothesis","")=="food_truck","travel records a hunch without starting speech")
+    host.campaign.intercept_actor("chef");await settle()
+    await click("PresentEnvelope");await settle()
+    verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
+    for reply in 4:
+        if node("ReadDialogue")==null:break
+        await click("ReadDialogue")
+    verify(j.token()=="offer:1" and not j.state.events.offer.done,"wrong person cannot sign for it")
+    if not await travel("residential"):quit(1);return
+    verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
+    await key(KEY_E);await settle()
+    verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null,"approaching offers a physical handoff before story dialogue")
+    if not evidence.is_empty():await shot("present")
+    await click("PresentEnvelope")
+    for page in 64:
+        if j.token()!="offer:1" or node("ReadDialogue")==null:break
+        await click("ReadDialogue")
+    verify(j.state.events.offer.done,"addressee confirms the sealed item")
+    host._close()
+    j.state.day=2;j.state.selected="";j.state.minute=540
+    host._post_office_room(0)
+    host.campaign.open_desk();await settle()
+    verify(node("ReadDialogue")!=null,"Mossner hands out the next morning's pile")
+    for i in 12:
+        if node("ReadDialogue")==null:break
+        await click("ReadDialogue")
+    verify(host.modal.name=="DailyMailDesk" and host.modal.has_node("DeskLetter_cat_letter"),"the paw-sealed and returned letters arrived together")
+    verify(host.modal.has_node("DeskLetter_food_application") and not host.modal.has_node("DeskLetter_offer"),"each morning has its actual inventory")
+    verify(not host.campaign.resident_present("lookout") and not host.campaign.resident_present("resident"),"Rae is away and Arthur has left his home")
+    var restored=load("res://scripts/campaign/five_day_state.gd").new();restored.path=j.path
+    verify(restored.load_journey() and restored.state.events.offer.done and restored.state.briefings.get("2",false),"handoff and delivery survive restart")
+    print("MAIL_ROUND ",checks," checks / ",errors.size()," failures")
+    host.sound.shutdown();host.queue_free();await process_frame;await process_frame
+    quit(0 if errors.is_empty() else 1)
+

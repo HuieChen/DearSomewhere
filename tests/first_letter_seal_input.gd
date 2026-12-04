@@ -38,7 +38,8 @@ func run()->void:
     await click_at(personal.get_global_transform()*Vector2(75,120))
     verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.collected,"taking my own letter exposes the cord")
     verify(not is_instance_valid(host.modal.get_node_or_null("CampaignStationery/PaperStock")),"there is no card underneath the object")
-    await click("Choice_return")
+    await key(KEY_ESCAPE)
+    host.campaign.open_current();await settle()
     verify(journey.token()=="grandmother:2","returning does not open Grandma’s seal")
     var seal=node("FirstLetterSeal")
     if not verify(is_instance_valid(seal),"button and string present"):
@@ -70,7 +71,7 @@ func run()->void:
     if tap:
         await click_at(fastener)
     elif english:
-        node("Choice_anne").grab_focus()
+        seal.grab_focus()
         await key(KEY_ENTER)
     else:
         await gesture(fastener,true)
@@ -80,7 +81,7 @@ func run()->void:
         await gesture(fastener+direction,false)
     await settle(.65)
     verify(cord_cues==["cord_friction","cord_release"],"rubbing precedes a single release on every input route")
-    if not verify(journey.token()=="grandmother:2" and node("DrawLetter")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
+    if not verify(journey.token()=="grandmother:2" and node("FirstLetterSheet")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
         quit(1);return
     var sheet=node("FirstLetterSheet")
     verify(sheet.paper != null,"authored stationery loaded")
@@ -94,9 +95,9 @@ func run()->void:
     verify_saved_handling(journey,"inside")
     await key(KEY_ESCAPE)
     host.campaign.open_current();await settle()
-    verify(node("DrawLetter")!=null and node("FirstLetterSeal")==null,"opened seal stays open on reentry")
+    verify(node("FirstLetterSheet")!=null and node("FirstLetterSeal")==null,"opened seal stays open on reentry")
     if english:
-        node("DrawLetter").grab_focus()
+        node("FirstLetterSheet").grab_focus()
         await key(KEY_ENTER)
     elif tap:
         await click_at(tip)
@@ -105,7 +106,7 @@ func run()->void:
         await move_held(tip+Vector2(0,-115))
         await gesture(tip+Vector2(0,-115),false)
     await settle(.65)
-    if not verify(node("UnfoldLetter")!=null and node("CampaignDocument")==null and journey.work("grandmother").answer.handling=="folded","drawing out leaves a closed fold"):
+    if not verify(node("FirstLetterSheet")!=null and node("CampaignDocument")==null and journey.work("grandmother").answer.handling=="folded","drawing out leaves a closed fold"):
         quit(1);return
     verify_saved_handling(journey,"folded")
     await key(KEY_ESCAPE)
@@ -119,7 +120,7 @@ func run()->void:
     await settle()
     verify(is_zero_approx(float(sheet.progress)) and node("CampaignDocument")==null,"unfinished fold closes without showing text")
     if english:
-        node("UnfoldLetter").grab_focus()
+        node("FirstLetterSheet").grab_focus()
         await key(KEY_ENTER)
     elif tap:
         await click_at(fold)

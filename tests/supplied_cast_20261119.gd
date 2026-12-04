@@ -95,11 +95,13 @@ func run()->void:
 			check(host.campaign.supplied_actor.texture==Cast.texture(pair[1]),"Nanxing story expression "+pair[0])
 		check(host.campaign.supplied_actor.size.y>host.walker.actor_height,"Nanxing's world sprite is taller than Anne")
 		await shot("world_"+pair[1])
+	# Inspect the supplied street art outside a timed story beat. Siri is absent
+	# at some late-day milestones by design, even though the sprite is registered.
+	host.campaign.journey.state.clear()
 	host.core.state.location="food_truck";host._world("food_truck");await create_timer(.35).timeout
 	check(is_instance_valid(host._street_road.world.find_child("BEETMAN",true,false)),"BEETMAN is at the canned-food stall")
 	check(is_instance_valid(host._street_road.world.find_child("Siri",true,false)),"raccoon is at the canned-food stall")
 	await shot("canned_food_stall_cast")
-	host.campaign.journey.state.clear()
 	host.core.state.minute=720
 	host.core.state.location="community_center"
 	host._world("grocery")

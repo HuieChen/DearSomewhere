@@ -151,6 +151,7 @@ var music:AudioStreamPlayer
 var tune_clock:=0.0
 var tune_note:=0
 var opening:=false
+var hand_over_batch:=false
 var supplied_actor:TextureRect
 
 func has_mail_to_present()->bool:
@@ -176,7 +177,7 @@ func open_desk()->void:
         else:_morning_handoff()
         return
     var current:Dictionary=journey.current_step()
-    if not current.is_empty() and current.place=="post_office" and not _awaiting_pickup() and current.kind not in ["talk","inspect","read"]:
+    if not current.is_empty() and current.place=="post_office" and not _awaiting_pickup() and current.kind not in ["inspect","read"]:
         open_current()
         return
     _show_pile()
@@ -188,7 +189,8 @@ func _show_pile()->void:
     host.modal=desk
     UI.place(desk,host,Rect2(0,0,1600,900))
     DailyDesk.counter(desk)
-    desk.configure(self)
+    desk.configure(self,false,hand_over_batch)
+    hand_over_batch=false
     hide_journey_note_for_closeup()
 
 func pick_desk_letter(id:String)->void:
@@ -237,6 +239,7 @@ func _finish_briefing()->void:
         journey.state.briefings=previous
         host._show_save_problem(localized_error(journey.last_error))
         return
+    hand_over_batch=true
     mount()
     _show_pile()
 
@@ -353,7 +356,11 @@ func mount()->void:
     if is_instance_valid(supplied_actor) and supplied_actor.name=="SuppliedCampaignActor":
         supplied_actor.get_parent().remove_child(supplied_actor);supplied_actor.queue_free()
     supplied_actor=null
-    if host.view=="world":_mount_supplied_actor()
+    if host.view=="world":
+        for child:Node in host._street_road.world.get_children():
+            if child.has_meta("campaign_resident") and child is CanvasItem:
+                child.visible=resident_present(str(child.get_meta("campaign_resident")))
+        _mount_supplied_actor()
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
@@ -367,7 +374,7 @@ func mount()->void:
         if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
         if _morning_seen():
             var pile:=DailyDesk.new();pile.name="CounterMailPile"
-            UI.place(pile,host.stage,Rect2(124,624,1600,900));pile.scale=Vector2(.59,.23)
+            UI.place(pile,host.stage,Rect2(277,624,1600,900));pile.scale=Vector2(.59,.23)
             pile.z_index=2
             pile.configure(self,true)
             pile.visible=host.post_office_room_index==0
@@ -425,6 +432,8 @@ func _mount_supplied_actor()->void:
         place="community_center"
         key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_world")
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
+    if host._street_road.family=="postal" and int(journey.state.day)>=2 and int(journey.state.get("minute",540)) in range(600,1081) and key.is_empty():
+        arthur_at_chess=true;place="chess_stall"
     if (key.is_empty() and not arthur_at_chess) or host._street_road.family!=FAMILIES.get(place,""):return
     var height:float=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
     if key.begins_with("nanxing"):
@@ -462,6 +471,11 @@ func _unhandled_key_input(event:InputEvent)->void:
 
 func intercept_actor(id:String)->bool:
     if active() and not resident_present(id):return true
+    if active() and has_mail_to_present() and ACTORS.has(id):
+        var current:Dictionary=journey.current_step()
+        if str(current.get("speaker",""))!=ACTORS[id] and not (id=="lookout" and journey.token()=="rae:1"):
+            _present_letter(current,str(ACTORS[id]))
+            return true
     if id=="resident":
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"turns":[
             {"speaker":"Arthur","zh":"我得去摆棋摊了。今天还没人输给我呢。","en":"I'd better set up the board. Haven't beaten anyone yet today."}
@@ -515,9 +529,13 @@ func open_current(during_passage:bool=false)->void:
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
     _hide_story_hint(paper)
 
-func _present_letter(current:Dictionary)->void:
+func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,0.0)
     root.name="ShowCarriedLetter"
+    hide_journey_note_for_closeup()
+    if is_instance_valid(target) and target.visible:
+        host._closeup_hidden_residents.append(weakref(target))
+        target.hide()
     var item:=Button.new()
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
@@ -530,7 +548,12 @@ func _present_letter(current:Dictionary)->void:
     caption.add_theme_color_override("font_outline_color",Color("513425"))
     caption.add_theme_constant_override("outline_size",4)
     item.pressed.connect(func():
-        if at(str(current.place)):_talk(current))
+        var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
+        if not journey.remember(journey.current_id(),"asked",person):
+            host._show_save_problem(localized_error(journey.last_error));return
+        if not other_person.is_empty():
+            _talk({"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":"我认不出这个记号。信先带着吧。","en":"I don’t recognise that mark. You’d better hang on to the letter."}]})
+        elif at(str(current.place)):_talk(current))
     DailyDesk.bare(UI.paper_action(root,"×",Rect2(1450,42,74,62),host._dismiss_modal.bind(true)))
 
 func _hide_story_hint(overlay:Control)->void:
@@ -634,6 +657,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
         host.sound.play("snap")
     elif not quiet_story and expected!="grandmother:2":
         host.sound.play("paper")
+    if expected=="grandmother:0":hand_over_batch=true
     sync_time()
     host._save()
     var next:Dictionary=journey.current_step()
@@ -655,7 +679,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()
     mount()
-    if not next.is_empty() and next.kind=="talk" and next.place!="post_office":
+    if not next.is_empty() and next.kind=="talk":
         # Arriving or finishing another task never speaks for the player.
         if not has_mail_to_present():host._say(journey_note(next,host.preferences.values.language=="en"))
         return
@@ -673,8 +697,8 @@ func journey_rest_note()->String:
     if journey.state.finished:
         return host._tr("这一趟送完了。路上的事都记在本子里。","My rounds are done. I’ve written them down in my journal.")
     if at("post_office"):
-        return host._tr("从右边房间上二楼，看看今天带回了什么。","Go upstairs from the workroom and look through what I brought back.")
-    return host._tr("今天的信送完了。回邮局楼上歇一会儿。","Today’s mail is done. Time to head back upstairs at the post office.")
+        return host._tr("今天的信送完了。可以出门走走，想休息了就从右边房间上楼。","The round is done. I can take a walk or go upstairs from the workroom to rest.")
+    return host._tr("今天的信送完了。可以在镇上逛逛，也可以回邮局上楼歇一会儿。","The round is done. I can wander a while or go back upstairs at the post office.")
 
 func _satchel_action(current:Dictionary)->String:
     if not at(current.place):return host._tr("看地图","Open map")
@@ -721,6 +745,44 @@ func _satchel_button(parent:Control,caption:String,rect:Rect2,callback:Callable,
         button.add_theme_constant_override("outline_size",4)
     return button
 
+func _resume_from_bag()->void:
+    var current:Dictionary=journey.current_step()
+    if current.get("kind","")=="talk" and host.view=="world":
+        host._close(true)
+        return
+    open_current()
+
+func _bag_letters(bag:Control)->void:
+    var held:Array[String]=[]
+    for id:String in journey.state.events:
+        var progress:Dictionary=journey.state.events[id]
+        if progress.get("collected",false) and not progress.done:held.append(id)
+    for i in held.size():
+        var id:String=held[i]
+        var words:Array=DailyDesk.LABELS[id]
+        var label:String=words[1 if host.preferences.values.language=="en" else 0]
+        var letter:=Button.new();letter.name="BagLetter_"+id
+        letter.flat=true;DailyDesk.bare(letter)
+        letter.accessibility_name=label if not label.is_empty() else host._tr("无名信封","Unmarked envelope")
+        letter.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        UI.place(letter,bag,Rect2(279+i*55,279+i*7,155,78))
+        letter.rotation=-.10+float(i)*.049
+        if id=="grandmother":
+            var cut:=AtlasTexture.new();cut.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
+            cut.region=Rect2(165,490,1170,850)
+            var mail:=UI.texture(letter,"",Rect2(0,0,155,78));mail.texture=cut;mail.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        else:
+            var role:=AuthoredMail.sealed_for(id)
+            AuthoredMail.place(letter,role,Rect2(0,0,155,78))
+            if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
+        letter.pressed.connect(func():
+            if not journey.select(id):
+                host._show_save_problem(localized_error(journey.last_error));return
+            mount()
+            var selected:Dictionary=journey.current_step()
+            if selected.place=="post_office" and at("post_office"):open_current()
+            else:satchel())
+
 func satchel()->void:
     if not active():return
     var current:Dictionary=journey.current_step()
@@ -731,6 +793,7 @@ func satchel()->void:
     bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(bag,root,Rect2(18,24,910,850))
+    _bag_letters(bag)
     var count:int = journey.bone_count()
     if count>0:
         BoneTrade._bone(bag,Rect2(197,414,94,43)).name="BagBones"
@@ -760,7 +823,7 @@ func satchel()->void:
     var action:Button
     if not current.is_empty():
         var here := at(current.place)
-        action=_satchel_button(note,_satchel_action(current),Rect2(0,184,595,54),open_current if here else host._map,true)
+        action=_satchel_button(note,_satchel_action(current),Rect2(0,184,595,54),_resume_from_bag if here else host._map,true)
     elif not journey.state.finished:
         var here := at("post_office")
         var caption: String = host._tr("上二楼","Go upstairs") if here else host._tr("看地图","Open map")
@@ -773,7 +836,9 @@ func satchel()->void:
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
     var paper:=UI.panel(root,Rect2(300,100,1000,700),Color("faf3e5"))
-    UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(45,25,850,60),31)
+    UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(45,25,520,60),31)
+    if journey.state.evidence.has("notebook"):
+        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
     UI.button(paper,"×",Rect2(905,20,60,58),host._dismiss_modal.bind(true))
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
@@ -795,6 +860,16 @@ func journal()->void:
         if not guess.is_empty():
             var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[guess,guess])
             text+=host._tr("我想去%s问问。","My hunch: ask at %s.")%str(names[1 if english else 0])+"\n\n"
+    var observed:Dictionary=preload("res://data/campaign/inspection_pages.json").data
+    for id:String in journey.state.events:
+        var progress:Dictionary=journey.state.events[id]
+        var records:Array=[]
+        for saved_index:String in progress.choices:
+            var observation:Dictionary=observed.get(id+":"+saved_index,{})
+            for seen_page in progress.choices[saved_index].get("seen",[]):
+                if int(seen_page)<observation.get("pages",[]).size():
+                    records.append(observation.pages[int(seen_page)].note[1 if english else 0])
+        if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
         var record:String=str(translated.get(key,"")) if english else str(journey.state.evidence[key])
@@ -811,6 +886,12 @@ func journal()->void:
     if journey.state.evidence.has("performance"):
         UI.button(paper,host._tr("听演出录音","Hear the recording"),Rect2(340,594,230,60),replay_recording)
     UI.button(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(45,650,905,48),func():journey.state.selected="";journey.save();mount();satchel())
+
+func _reread_grandma()->void:
+    host._close()
+    var paper:=Paper.new();host.modal=paper
+    UI.place(paper,host,Rect2(0,0,1600,900))
+    paper.configure(self,journey.event("grandmother").steps[3],true)
 
 func localized_error(message:String)->String:
     if host.preferences.values.language!="en" or message.is_empty():return message
@@ -867,6 +948,11 @@ func _sleep()->void:
         if persist():_morning_handoff())
 
 func open_chess()->void:
+    var current:Dictionary=journey.current_step()
+    var appointment:bool=current.get("speaker","")=="Arthur" and current.place=="chess_stall"
+    if not appointment and (int(journey.state.get("minute",540))<600 or int(journey.state.get("minute",540))>1080):
+        host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
+        return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var board:=preload("res://scripts/campaign/arthur_board.gd").new()

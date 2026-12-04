@@ -142,6 +142,9 @@ func _run_route(locale:String)->void:
     verify(journey.bone_count()==2 and not journey.bone_given(),"escaping the handoff preserves both bones")
     await key(KEY_E)
     var valid_path:String = journey.path
+    var stamp_cues:Array[String]=[]
+    host.sound.cue_played.connect(func(kind:String,_sample:String):
+        if kind=="stamp":stamp_cues.append(kind))
     journey.path = "res://project.godot/not-a-directory/failed-bone.json"
     await click("GiveBone")
     verify(journey.bone_count()==2 and not journey.bone_given(),"failed handoff write keeps both bones and permits retry")
@@ -152,6 +155,7 @@ func _run_route(locale:String)->void:
     verify(rays!=null and submitted!=null and rays.get_global_rect().get_center().is_equal_approx(submitted.get_global_rect().get_center()),"submitted bone centers inside the authored rays")
     verify(node("TradeDialoguePaper").get_global_rect().encloses(node("BoneHandoffContinue").get_global_rect()) and not node("TradeLine").get_global_rect().intersects(node("BoneHandoffContinue").get_global_rect()),"receipt action uses the original dialogue paper without another backing card")
     verify(node("DeliveryCheck")==null and journey.delivery_record("mayor:4").is_empty(),"giving a bone never shows the imported delivery check")
+    verify(stamp_cues.is_empty(),"bone handoff has no delivery stamp cue")
     await shot(locale+"_success")
     var restored := Journey.new()
     restored.path=journey.path
@@ -167,6 +171,7 @@ func _run_route(locale:String)->void:
     journey.path="res://project.godot/not-a-directory/failed-receipt.json"
     await click("Choice_paw")
     verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null and journey.delivery_record("mayor:4").is_empty(),"failed signing save shows no delivered check and remains retryable")
+    verify(stamp_cues.is_empty(),"invalid signer and failed save produce no delivery stamp")
     journey.path=valid_path
     await click("Choice_paw")
     verify(journey.token()=="mayor:5" and journey.bone_count()==1,"paw print continues to archive")
@@ -174,6 +179,8 @@ func _run_route(locale:String)->void:
     verify(node("DeliveryRecipient").text.contains("Nanxing" if locale=="en" else "南星"),"receipt names the actual recipient")
     verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty(),"signature and delivered status survive a fresh load")
     verify(not journey.submit("mayor:4",{"choice":"paw"},"community_center").is_empty(),"rapid duplicate signature cannot advance or issue a second receipt")
+    await settle(.25)
+    verify(stamp_cues.size()==1,"saved delivery has exactly one stamp cue")
     for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size=dimensions;await settle(.2)
         var bounds:=Rect2(0,0,1600,900)

@@ -393,7 +393,7 @@ func _campaign_tutorial_step()->Dictionary:
 		var title := _tr("邮局二楼","Upstairs") if back_at_office else _tr("回邮局","Back to the post office")
 		return {"step":header,"title":title,"body":campaign.journey_rest_note(),"hint":"" if back_at_office else _tr("M · 地图","M · Map")}
 	var place := str(current.place)
-	var names:Array = PaperMap.DESTINATION_NAMES[place]
+	var names:Array = ["信封上的线索","The envelope marks"] if campaign.has_mail_to_present() else PaperMap.DESTINATION_NAMES[place]
 	var at_destination:bool = campaign.at(place)
 	var body: String = campaign.journey_note(current, preferences.values.language == "en")
 	return {"step":header,"title":_tr(names[0],names[1]),"body":body,"hint":_tr("B · 邮袋","B · Bag") if at_destination else _tr("M · 地图","M · Map")}
@@ -652,11 +652,12 @@ func _world(arrival:String="") -> void:
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",Vector2(11920,850),210.0,Rect2i(308,367,1386,2033)]]:
-		if road.family!=figure[0] or not campaign.resident_present(str(figure[1])):continue
+		if road.family!=figure[0]:continue
 		var pixels:=Image.load_from_file("res://assets/authoring/neighbours_20261109/"+figure[2])
 		pixels.generate_mipmaps()
 		var atlas:=AtlasTexture.new();atlas.atlas=ImageTexture.create_from_image(pixels);atlas.region=figure[5];atlas.filter_clip=true
 		var neighbour:=TextureRect.new();neighbour.name=figure[1];neighbour.texture=atlas
+		neighbour.set_meta("campaign_resident",str(figure[1]))
 		neighbour.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;neighbour.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		neighbour.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var dims:Vector2=atlas.get_size()*float(figure[4])/atlas.get_height()
@@ -666,6 +667,7 @@ func _world(arrival:String="") -> void:
 		if figure[1] in ["FoodTruckGuest","Naonao","TarotGuest","Siri"]:
 			var actor_id:String=figure[1]
 			var talk:=Button.new();talk.name="Talk_Supplied_Chenyuan" if actor_id=="FoodTruckGuest" else "Talk_Supplied_"+actor_id;talk.flat=true
+			talk.set_meta("campaign_resident",actor_id)
 			talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 			for button_state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(button_state,StyleBoxEmpty.new())
 			UI.place(talk,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
@@ -689,9 +691,10 @@ func _world(arrival:String="") -> void:
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
-		if resident.family!=road.family or not campaign.resident_present(character_id):continue
+		if resident.family!=road.family:continue
 		var actor=preload("res://scripts/rebuild/food_truck_resident.gd").new()
 		actor.name="Resident_"+character_id
+		actor.set_meta("campaign_resident",character_id)
 		actor.character_id=character_id
 		actor.foot=resident.foot
 		actor.actor_height=resident.height

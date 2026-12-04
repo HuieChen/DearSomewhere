@@ -25,15 +25,16 @@ const LABELS := {
 }
 var controller:Node
 var small:=false
+var lifting:=false
 
 static func counter(parent:Control)->void:
     var wood:=NinePatchRect.new()
     wood.name="PostalCounter"
     wood.texture=COUNTER
     # Only the empty work surface extends. The parcel, rotary dial and front edge keep their proportions.
-    wood.region_rect=Rect2(460,1076,1980,264)
+    wood.region_rect=Rect2(460,1076,1980,304)
     wood.set_patch_margin(SIDE_TOP,192)
-    wood.set_patch_margin(SIDE_BOTTOM,40)
+    wood.set_patch_margin(SIDE_BOTTOM,80)
     var zoom:=1600.0/1980.0
     UI.place(wood,parent,Rect2(Vector2.ZERO,Vector2(1600,900)/zoom))
     wood.scale=Vector2.ONE*zoom
@@ -54,10 +55,10 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",focus)
     return button
 
-func configure(owner_node:Node,room_view:bool=false)->void:
+func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->void:
     controller=owner_node
     small=room_view
-    mouse_filter=MOUSE_FILTER_IGNORE
+    mouse_filter=MOUSE_FILTER_IGNORE if small else MOUSE_FILTER_STOP
     var day:int=controller.journey.state.day
     var pending:Array=[]
     for id:String in BATCHES[day-1]:
@@ -65,15 +66,22 @@ func configure(owner_node:Node,room_view:bool=false)->void:
         if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
             pending.append(id)
     for i in pending.size():
-        _letter(pending[i],i,pending.size())
+        var letter:=_letter(pending[i],i,pending.size())
+        if from_mossner:
+            var rest:=letter.position
+            letter.position+=Vector2(-26,-118-i*9)
+            var deal:=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+            deal.tween_property(letter,"position",rest,.31).set_delay(.055*i)
+            letter.set_meta("arrival_tween",deal)
+    if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
     if small:return
-    var close:=bare(UI.paper_action(self,"×",Rect2(1450,40,74,62),request_close))
+    var close:=bare(UI.paper_action(self,"×",Rect2(1460,745,74,62),request_close))
     close.name="DeskClose"
     if pending.is_empty():
         var text:String=controller.host._tr("桌上的信已经收好了。","The mail is off the desk.")
         UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func _letter(id:String,index:int,total:int)->void:
+func _letter(id:String,index:int,total:int)->Button:
     var btn:=Button.new()
     btn.name="DeskLetter_"+id
     btn.flat=true
@@ -90,6 +98,7 @@ func _letter(id:String,index:int,total:int)->void:
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
     btn.rotation=[-.085,.058,-.043,.091][index%4]
+    var shadow:Control
     if id == "grandmother":
         var atlas := AtlasTexture.new()
         atlas.atlas = Art.texture("grandmother_closed")
@@ -99,20 +108,36 @@ func _letter(id:String,index:int,total:int)->void:
         cut.texture = atlas
         cut.mouse_filter = MOUSE_FILTER_IGNORE
         cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        var shadow := cut.duplicate() as TextureRect
+        shadow = cut.duplicate() as TextureRect
         shadow.self_modulate = Color(0.11,0.065,0.035,.34)
         UI.place(shadow,btn,Rect2(3,7,w,h))
         UI.place(cut,btn,Rect2(0,0,w,h))
+        UI.label(btn,"Anne",Rect2(50,151,170,41),25,Color("4d4138")).add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
     else:
         var role := AuthoredMail.sealed_for(id)
-        var shadow := AuthoredMail.place(btn,role,Rect2(3,7,w,h))
+        shadow = AuthoredMail.place(btn,role,Rect2(3,7,w,h))
         shadow.modulate = Color(0.11,0.065,0.035,.34)
         AuthoredMail.place(btn,role,Rect2(0,0,w,h))
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(btn,ink,Rect2(57,37,300,44),23,Color("4d4138"))
             label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
-    btn.pressed.connect(func():controller.pick_desk_letter(id))
+    btn.pressed.connect(func():
+        if lifting or controller.host.busy:return
+        if small and is_instance_valid(controller.host.modal):return
+        lifting=true
+        if btn.has_meta("arrival_tween"):
+            (btn.get_meta("arrival_tween") as Tween).kill()
+        btn.z_index=1
+        var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        lift.tween_property(btn,"scale",Vector2(1.10,1.15),.16)
+        lift.tween_property(btn,"position:y",btn.position.y-22,.16)
+        lift.tween_property(btn,"rotation",0.0,.16)
+        lift.tween_property(shadow,"position",Vector2(7,15),.16)
+        await lift.finished
+        lifting=false
+        controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
+    return btn
 
 func request_close()->void:
     controller.host._close(true)

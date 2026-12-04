@@ -29,6 +29,7 @@ var move_rect:=Rect2(0,0,1015,395)
 var key_rect:Rect2=OBJECT
 var lens: Control
 var dock: TextureButton
+var transcription:RichTextLabel
 var note: Label
 var mark := Rect2()
 var finding := ""
@@ -199,31 +200,38 @@ func _paper(record: Dictionary) -> void:
     UI.place(detail, self, mark)
 
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
-    var art_box := Rect2(5, 29, 340, 303)
-    var art := AuthoredMail.place(sheet, role, art_box)
-    if role == "cat_closed":
-        var specimen: TextureRect = art.get_child(0)
-        specimen.name = "EvidenceObject"
-        specimen.accessibility_description = record.ink[1 if english else 0]
-        mark = Rect2(OBJECT.position + art_box.get_center() - Vector2(55, 47), Vector2(130, 94))
-        return
-    var reference_paper := UI.panel(sheet, Rect2(357, 27, 367, 308), Color("fff6e5"))
-    reference_paper.mouse_filter = MOUSE_FILTER_IGNORE
-    var language := 1 if english else 0
-    var heading := UI.body(reference_paper, record.header[language], Rect2(20, 16, 327, 66), 19)
-    heading.scroll_active = false
-    heading.mouse_filter = MOUSE_FILTER_IGNORE
-    var ink: String = record.ink[language]
-    if role == "food_closed":
-        ink += "\n" + ("One small bag of fries." if english else "薯条一小袋。")
-    var lines := UI.body(reference_paper, ink, Rect2(20, 89, 327, 194), 21)
-    lines.name = "DocumentInk"
-    lines.scroll_active = false
-    lines.mouse_filter = MOUSE_FILTER_IGNORE
-    var font := lines.get_theme_font("normal_font")
-    var measured := font.get_multiline_string_size(ink, HORIZONTAL_ALIGNMENT_LEFT, lines.size.x, 21)
-    var origin := OBJECT.position + reference_paper.position + lines.position
-    mark = Rect2(origin - Vector2(5, 5), (measured + Vector2(14, 18)).min(lines.size))
+    var art_box:=Rect2(5,14,510,336)
+    var art:=AuthoredMail.place(sheet,role,art_box)
+    var surface:=art.get_child(0)
+    var image_bounds:=Rect2(Vector2.ZERO,art_box.size)
+    if surface is TextureRect:
+        var image_size:Vector2=surface.texture.get_size()
+        var fit:=minf(art_box.size.x/image_size.x,art_box.size.y/image_size.y)
+        image_bounds=Rect2((art_box.size-image_size*fit)*.5,image_size*fit)
+    elif surface is Polygon2D:
+        image_bounds=Rect2(surface.polygon[0],Vector2.ZERO)
+        for vertex in surface.polygon:image_bounds=image_bounds.expand(vertex)
+    # Coordinates are on the fitted original article, including its transparent padding.
+    var clue:=Rect2(.40,.36,.23,.28)
+    match role:
+        "zhou_ad":clue=Rect2(.04,.75,.70,.18)
+        "food_closed":clue=Rect2(.73,.79,.24,.19)
+        "cloth_closed":clue=Rect2(.04,.52,.32,.42)
+        "cici_open":clue=Rect2(.18,.42,.56,.23)
+        "music_open":clue=Rect2(.18,.12,.64,.45)
+    mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
+    surface.name="EvidenceObject"
+    surface.set_meta("observed_surface",true)
+    var language:=1 if english else 0
+    var ink:String=record.ink[language]
+    if role=="food_closed":ink+="\n"+("One small bag of fries." if english else "薯条一小袋。")
+    art.accessibility_description=record.header[language]+" "+ink
+    transcription=UI.body(sheet,ink,Rect2(533,75,188,218),19)
+    transcription.name="DocumentInk"
+    transcription.add_theme_color_override("default_color",MailDesk.INK)
+    transcription.mouse_filter=MOUSE_FILTER_IGNORE
+    transcription.scroll_active=false
+    transcription.visible=found
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
     for index in record.rows.size():
@@ -262,6 +270,7 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     return image
 
 func _refresh_note() -> void:
+    if is_instance_valid(transcription):transcription.visible=found
     if showing_reference:
         note.text = reference[3 if english else 2]
     elif not last_comparison.is_empty():

@@ -13,7 +13,7 @@ The user's hand-drawn low-fidelity diagram is the structural reference for the w
 | Resident encounter and task subpanels | In-world actor, notebook dialogue and the relevant object/document operation | Dialogue or task closes to the same place; a completed action advances the authored dependency only once. |
 | Return to hub and next encounter | The repeated postal → town → resident → postal loop across five days | Night work goes upstairs from the postal right room; sleep starts the next morning. |
 
-The first day's authored chain is Mossner → grandmother's first letter → mayor identity and address inquiry → food-truck clue → postal resolution → Offer and packing → Xanni's photo → evening music card → post office. The remaining four days reuse the same hubs and modal return rules, with their own gated events. The diagram does not authorize presenting all future letters at once or inventing destinations.
+Mossner sets Anne’s letter and the two outgoing items on the first morning’s counter. Players choose which envelope to pick up and can carry several errands while exploring. The mayor inquiry, food-truck errand, Xiaoliu’s materials, Xanni’s photo and the evening music card retain their own story prerequisites. Letters entrusted in the street enter play at the encounter. The current daily inventory, permissions and NPC schedule are in [the five-day counter and delivery flow](../柜台到收件人_五日流程.md).
 
 ## Pelican Post reference and adaptation
 
@@ -25,10 +25,11 @@ The user marked the clean two-room postal painting as correct and the version wi
 
 ## Verification and limits
 
-- Postal room layout: 48/0 at 1280×720, 1920×1080 and 2560×1440, including right/left passage, cross, Esc and transition interruption (`D:/Codex-build-cache/lowfi-20261204/r9/postal/results.json` and the preceding r6 result).
-- Opening recovery: 17/0 after merging the restored original dialogue renderer, including skip, scene arrival, absence of both old portraits, actual B shortcut, language switch and Continue (`D:/Codex-build-cache/lowfi-20261204/r9/arrival.stdout.log`).
-- Supplied cast: 93/0, including unchanged original asset hashes, clean Mossner dialogue and a routed grocery encounter. The fixture now places Anne near the clicked grocer after its direct district jump, then waits for the real approach (`D:/Codex-build-cache/lowfi-20261204/r9/cast-world/receipt.json`).
+- Postal room layout: 48/0 at 1280×720, 1920×1080 and 2560×1440, including right/left passage, cross, Esc and transition interruption (`D:/Codex-build-cache/lowfi-20261204/r10-final/postal/results.json`).
+- Opening recovery: 17/0 on packaged source commit `50bda560`, including skip, scene arrival, absence of both old portraits, actual B shortcut, language switch and Continue (`D:/Codex-build-cache/lowfi-20261204/r10-final/arrival.stdout.log`).
+- Supplied cast: 93/0, including unchanged original asset hashes, clean Mossner dialogue, Siri's registered street art and a routed grocery encounter. The fixture now tests untimed cast registration, places Anne near the clicked grocer after its direct district jump, then waits for the real approach (`D:/Codex-build-cache/lowfi-20261204/r10-final/cast-fixed/receipt.json`).
 - Five-day routed input: 733/0 after the opening portrait cleanup and the epilogue integration (`D:/Codex-build-cache/lowfi-20261204/r6/full-route.stdout.log`), including the day-one loop and the ending. Later collaborators' changes remain separately verified in their own reports; this number is not a claim about those later commits.
 - Experience checkpoints: 175/0 for interrupted mail, night clock, second-floor return and Continue (`D:/Codex-build-cache/lowfi-20261204/r6/experience.stdout.log`).
+- The Windows package from `50bda560` passed 486/0 actual PCK content assertions, 26/0 packaged walking-contour checks, and a 120-frame release executable GPU boot (`D:/Codex-build-cache/dear-lowfi-20261204-r10/test-results/verify-package-20261204-233450/verification.json`). PCK SHA-256: `da9288c9384136ee90b18d5dd8631055cafa831dc6e5bef84fcae3e324cef652`. Both playable Latest directories were hash-matched to that PCK; the later fixture-only test commit does not alter runtime files.
 
 The route is mechanically traversable, but these are engine-input tests, not a first-player comfort study. The approved postal scene and the rejected green figure are separate decisions. The layout and story still need a human first-player comfort pass after the other ongoing interface and copy changes settle.

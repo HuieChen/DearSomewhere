@@ -16,6 +16,7 @@ const STORY_PAPER_SIZES:={
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 var on_counter:=false
+var kept_letter:=false
 var at_letter_desk:=false
 var controller:Node
 var sound:Node
@@ -44,10 +45,15 @@ var unfolded_music_card := true
 var facsimile_page := -1
 var card_tune: Tween
 
-func configure(owner_node:Node,data:Dictionary)->void:
+func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    kept_letter=kept
+    if kept:
+        expected_token="grandmother:3"
+        event_id="grandmother"
+        answer={"seen":[0,1],"page":0,"layout_version":2}
     for key:String in ["seen","strikes"]:
         if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
     name="CampaignPaper"
@@ -76,6 +82,7 @@ func configure(owner_node:Node,data:Dictionary)->void:
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
     var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
     close.name="CampaignClose"
+    if on_counter:close.position=Vector2(1460,745)-bounds.position
     area=Control.new()
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
     notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),20,Color("a34c48"))
@@ -413,6 +420,16 @@ func _inspection() -> void:
         var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
+    if folio!="comparison":
+        var edge:=Button.new()
+        edge.name="ObjectEdge"
+        edge.flat=true;MailDesk.bare(edge)
+        edge.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        edge.accessibility_name=_tr("翻看下一面","Turn over") if page+1<pages.size() else _tr("收起物件","Put away")
+        UI.place(edge,area,Rect2(Desk.OBJECT.end-Vector2(95,57),Vector2(95,57)))
+        edge.pressed.connect(func():
+            if page+1<pages.size():_page(1)
+            elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
 
@@ -444,16 +461,8 @@ func _first_envelope()->void:
     seal.cue.connect(sound.play)
     _letter_loupe(FirstSheet.ENVELOPE.grow(22))
     seal.opened.connect(_save_handling.bind("inside"))
-    # The same release is available by mouse click or keyboard, without dragging.
-    for i:int in step.options.size():
-        var option:Dictionary=step.options[i]
-        var button:=_action(area,_localized(option,"label"),Rect2(970,189+i*73,285,55),func():
-            if seal.opening:return
-            if option.id=="anne":seal.open_seal()
-            else:
-                answer.choice=option.id
-                _submit())
-        button.name="Choice_"+str(option.id)
+    seal.focus_mode=Control.FOCUS_ALL
+    seal.accessibility_name=_tr("解开绳扣","Unwind the cord")
 
 func _save_handling(next:String)->void:
     var previous:String=answer.get("handling","sealed")
@@ -480,8 +489,8 @@ func _handle_first_sheet(handling:String)->void:
             if not locked:_build())
     var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
     _letter_loupe(FirstSheet.ENVELOPE.grow(40) if inside else FirstSheet.FOLDED)
-    var action:=_action(area,caption,Rect2(970,189,285,55),sheet.advance)
-    action.name="DrawLetter" if inside else "UnfoldLetter"
+    sheet.focus_mode=Control.FOCUS_ALL
+    sheet.accessibility_name=caption
 
 func _sequence()->void:
     if expected_token=="somewhere:1":
@@ -762,7 +771,7 @@ func _persist()->bool:
         notice.add_theme_color_override("font_color",Color("a34c48"))
     return success
 
-func checkpoint_for_quit()->bool:return _persist()
+func checkpoint_for_quit()->bool:return kept_letter or _persist()
 func request_close()->void:
     if locked:return
     if not checkpoint_for_quit():return
@@ -772,6 +781,7 @@ func request_close()->void:
 
 func _submit()->void:
     if locked:return
+    if kept_letter:request_close();return
     locked=true
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()
