@@ -13,7 +13,7 @@ const PAW_INK = preload("res://scripts/campaign/paw_imprint.gdshader")
 const INK := Color("4e3c35")
 const PENCIL := Color("705b50")
 const RED := Color("915649")
-const CARD := Rect2(363, 60, 874, 478)
+const CARD := Rect2(363, 211, 874, 478)
 
 var host: Control
 var paper: Control

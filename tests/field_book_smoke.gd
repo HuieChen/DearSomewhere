@@ -354,7 +354,7 @@ func _assert_layout() -> void:
 		var tab: Button = _find("Tab" + str(index))
 		if tab == null: continue
 		_check(tab.size == Book.TAB_SIZE, "physical tabs share equal width and height")
-		_check(is_equal_approx(tab.position.y,59), "tabs share baseline")
+		_check(is_equal_approx(tab.position.y,Book.TAB_TOP), "tabs share a baseline close to the book")
 		var font: Font = tab.get_theme_font("font")
 		_check(font.get_string_size(tab.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tab.get_theme_font_size("font_size")).x + 12 <= tab.size.x, "tab text fits without clipping")
 		var painted: Rect2 = book.painted_tab_rect(index)
@@ -366,6 +366,12 @@ func _assert_layout() -> void:
 		for second: int in range(first+1,tab_rects.size()): _check(not tab_rects[first].intersects(tab_rects[second]), "tabs never overlap")
 	var close: Button = _find("Close")
 	_check(Rect2(Vector2.ZERO,root.get_visible_rect().size).encloses(close.get_global_rect()), "visible cross stays in viewport")
+	_check(Rect2(116,141,1352,640).encloses(close.get_rect()), "close sits within the visible book instead of the screen corner")
+	if Book.Art.texture("handbook_open") == null:
+		for id: String in ["PreviousPage","NextPage"]:
+			var turn := _find(id) as Control
+			if is_instance_valid(turn):
+				_check(Rect2(116,705,1352,77).encloses(turn.get_rect()), "page turn keeps a paper gutter")
 	for child: Node in book._canvas.find_children("*", "Control", true, false):
 		if child.has_meta("paper_leaf"):
 			_check(child.get_parent().clip_contents, "record is clipped to its own paper leaf")

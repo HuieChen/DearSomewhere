@@ -636,7 +636,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     DailyDesk.bare(item)
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    UI.place(item,root,Rect2(556,537,488,236))
+    var item_rect:=Rect2(556,327,488,300)
+    UI.place(item,root,item_rect)
     AuthoredMail.place(item,AuthoredMail.sealed_for(journey.current_id()),Rect2(0,0,488,222))
     if journey.current_id() == "anonymous":
         var address: Array = current.get("outside", [])
@@ -645,10 +646,17 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             inscription.add_theme_color_override("font_color",Color("51443c"))
             inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
             inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var caption:=UI.label(item,item.accessibility_name,Rect2(56,233,376,44),26,DailyDesk.INK)
+    var caption:=Label.new()
+    caption.name="PresentEnvelopeCaption"
+    caption.text=item.accessibility_name
+    caption.add_theme_font_size_override("font_size",26)
+    caption.add_theme_color_override("font_color",DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_color_override("font_outline_color",Color("513425"))
     caption.add_theme_constant_override("outline_size",4)
+    caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(caption,item,Rect2(56,236,376,44))
     item.pressed.connect(func():
         var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
         if not journey.remember(journey.current_id(),"asked",person):
@@ -659,7 +667,9 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
                 words=["有个学生等三明治的时候也爱画。她吃完总往海阶居民楼那边走。","A student sketches while she waits for a sandwich. She always heads back towards the Sea Steps flats."]
             _talk({"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":words[0],"en":words[1]}]})
         elif at(str(current.place)):_talk(current))
-    DailyDesk.bare(UI.paper_action(root,"×",Rect2(1450,42,74,62),host._dismiss_modal.bind(true)))
+    var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+17,item_rect.position.y-12,56,56),host._dismiss_modal.bind(true)))
+    close.name="ClosePresentEnvelope"
+    close.accessibility_name=host._tr("收回信封","Put the envelope away")
 
 func _hide_story_hint(overlay:Control)->void:
     var hint:Control=host.tutorial_card

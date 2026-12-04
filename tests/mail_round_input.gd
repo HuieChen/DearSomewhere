@@ -62,8 +62,14 @@ func run()->void:
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
     await key(KEY_E);await settle()
     verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null,"approaching offers a physical handoff before story dialogue")
+    var envelope_button:=node("PresentEnvelope")
+    var offer_caption:=node("PresentEnvelopeCaption")
+    var dismiss_offer:=node("ClosePresentEnvelope")
+    verify(envelope_button.get_global_rect().grow(-16).encloses(offer_caption.get_global_rect()),"the entire envelope caption sits inside the interactive group")
+    verify(envelope_button.get_global_rect().grow(90).encloses(dismiss_offer.get_global_rect()),"dismiss stays beside the envelope")
+    verify(absf(envelope_button.get_global_rect().get_center().x-800.0)<.1 and absf(envelope_button.get_global_rect().get_center().y-450.0)<40.0,"the handoff stays centered with room around it")
     if not evidence.is_empty():await shot("present")
-    await click("PresentEnvelope")
+    await click("PresentEnvelopeCaption")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
         await click("ReadDialogue")
@@ -72,6 +78,7 @@ func run()->void:
     verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Xiaoliu's original red envelope")
     var check:=node("DeliveryCheck")
     verify(check!=null and node("DeliveryReceiptPaper").get_global_rect().encloses(check.get_global_rect()) and not node("DeliveryNextStep").get_global_rect().intersects(check.get_global_rect()),"the check is on the delivery slip and clear of its writing")
+    verify(node("DeliveryReceiptPaper").get_global_rect().get_center().distance_to(Vector2(800,450))<16.0,"signed receipt has balanced vertical and horizontal margins")
     if not evidence.is_empty():await shot("signed")
     host._close()
     j.state.day=2;j.state.selected="";j.state.minute=540

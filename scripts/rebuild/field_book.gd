@@ -16,7 +16,9 @@ const BOOK_RECT := Rect2(30,52,1540,798)
 const LEFT_SAFE := Rect2(178,154,548,566)
 const RIGHT_SAFE := Rect2(865,154,548,566)
 const TAB_SIZE := Vector2(136,54)
-const TAB_CENTERS := [285.0,465.0,1035.0,1235.0]
+const TAB_CENTERS := [295.0,490.0,1110.0,1305.0]
+const TAB_TOP := 79.0
+const CLOSE_RECT := Rect2(1399,142,54,54)
 const INK := Color("#4f3847")
 const MUTED := Color("#6B7376")
 const TEAL := Color("#0059ae")
@@ -173,11 +175,10 @@ func _rebuild() -> void:
 	_right_page = _leaf("RightPaperSafeArea", RIGHT_SAFE)
 	if is_instance_valid(core): _view = core.dossier_view(locale)
 	if _view.is_empty(): _view = {"known_people": {}, "observations": [], "draft": {}, "confirmed": {}}
-	var close := _button("Close", "×", Rect2(173,109,56,56), _close, 38)
-	close.position = Vector2(1464,16)
-	close.size = Vector2(96,66)
+	var close := _button("Close", "×", CLOSE_RECT, _close, 31)
+	close.accessibility_name = _t("合上手记", "Close journal")
 	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	preload("res://scripts/ui/paper_ui.gd").apply_button_style(close)
+	close.flat = true
 	var available := _available_sections()
 	if available.is_empty(): section = 0; page = 0; selected_id = ""
 	if not available.is_empty() and section not in available:
@@ -217,30 +218,27 @@ func _rebuild() -> void:
 	var pages := maxi(1, ceili(float(_items.size()) / page_size()))
 	if section != 3:
 		var has_art := Art.texture("handbook_open") != null
-		var previous := _button("PreviousPage", "" if has_art else "‹", Rect2(256,642,118,88), _flip.bind(-1), 38)
-		# The illustrated folded corners are outside the text-column transform.
-		# Place hit areas on those visible paper corners, not on empty page space.
-		previous.position = Vector2(105,692)
-		previous.size = Vector2(160,104)
+		var previous_box := Rect2(105,692,160,104) if has_art else Rect2(135,731,88,48)
+		var previous := _button("PreviousPage", "" if has_art else "‹", previous_box, _flip.bind(-1), 32)
 		previous.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		previous.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		previous.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 		previous.disabled = page == 0
 		previous.visible = has_art or pages > 1
 		previous.mouse_default_cursor_shape = Control.CURSOR_ARROW if previous.disabled else Control.CURSOR_POINTING_HAND
-		var next := _button("NextPage", "" if has_art else "›", Rect2(1210,642,118,88), _flip.bind(1), 38)
-		next.position = Vector2(1335,692)
-		next.size = Vector2(160,104)
+		var next_box := Rect2(1335,692,160,104) if has_art else Rect2(1377,731,88,48)
+		var next := _button("NextPage", "" if has_art else "›", next_box, _flip.bind(1), 32)
 		next.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		next.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		next.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 		next.disabled = page + 1 >= pages
 		next.visible = has_art or pages > 1
 		next.mouse_default_cursor_shape = Control.CURSOR_ARROW if next.disabled else Control.CURSOR_POINTING_HAND
-	var folio := _label("%d  /  %d" % [page+1, pages], Rect2(686,702,210,32), 18, MUTED)
+	var folio := _label("%d  /  %d" % [page+1, pages], Rect2(745,741,110,28), 18, MUTED)
 	folio.name = "LeafNumber"
-	folio.position = Vector2(675,746)
+	folio.position = Vector2(745,741)
 	folio.size = Vector2(110,28)
+	folio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	folio.visible = not _items.is_empty() and section != 3
 	if not notice.is_empty(): _label(notice, Rect2(855,650,420,42), 18, TEAL)
 	_turn_surface = Control.new()
@@ -555,7 +553,7 @@ func tab_rect(index: int) -> Rect2:
 
 
 func painted_tab_rect(index: int) -> Rect2:
-	return Rect2(TAB_CENTERS[index]-68.0,59.0,136.0,54.0)
+	return Rect2(Vector2(TAB_CENTERS[index]-TAB_SIZE.x*.5,TAB_TOP),TAB_SIZE)
 
 
 func _person_name(id: String) -> String:
@@ -682,11 +680,15 @@ static func _tab_style(active: bool) -> StyleBoxFlat:
 
 
 func _place(control: Control, rect: Rect2) -> void:
+	# Navigation coordinates refer directly to the drawn spread.
+	if str(control.name) in ["Close", "PreviousPage", "NextPage"] or str(control.name).begins_with("Tab"):
+		control.position = rect.position
+		control.size = rect.size
+		_canvas.add_child(control)
+		return
 	var at := Vector2(800+(rect.position.x-800)*1.13,450+(rect.position.y-450)*1.19)
 	var dimensions := rect.size * Vector2(1.13,1.19)
-	# Navigation lives on the physical page corners/tabs. Body writing stays in
-	# independent, clipped leaf containers with explicit minimum readable size.
-	if str(control.name) in ["Close", "PreviousPage", "NextPage"] or str(control.name).begins_with("Tab") or rect.position.y >= 700:
+	if rect.position.y >= 700:
 		control.position = at; control.size = dimensions
 		_canvas.add_child(control)
 		return
