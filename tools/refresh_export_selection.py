@@ -55,6 +55,14 @@ def selection(retained_paths=()):
              'res://scripts/rebuild/field_observation.gd',
              'res://assets/fonts/SolmereSans.ttf',
              'res://assets/fonts/Caveat.ttf', room_path}
+    postal = json.loads((ROOT / 'assets/authoring/post_office_20261120/layered_scene_provenance.json').read_text(encoding='utf-8'))
+    if postal.get('approved_source_composite_sha256') != current['sha256']:
+        raise ValueError('The selected post office must derive from the approved full PSD composite.')
+    for role in ('post_office_base_no_clock', 'post_office_counter_foreground'):
+        asset = postal['derived_assets'][role]
+        selected = asset['path']
+        if selected not in paths or hashlib.sha256((ROOT / selected[6:]).read_bytes()).hexdigest() != asset['sha256']:
+            raise ValueError(f'Selected post-office artwork differs from its approved export: {role}')
     # 2026-12-04 user supplied layered title/backpack and opening-film adoption.
     # These are loaded dynamically and do not enter the static source closure.
     paths.update({

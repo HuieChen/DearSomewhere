@@ -1,5 +1,5 @@
 {
-  "source_kind": "user_supplied_psd_composite_with_clock_layers_hidden",
+  "source_kind": "user_psd_saved_composite_with_authored_clock_free_wall",
   "source_filename": "未命名作品(3).psd",
   "source_path": "D:\\电脑管家迁移文件\\xwechat_files\\wxid_iltlqlf3igrv22_6ce4\\msg\\file\\2026-11\\未命名作品(3).psd",
   "scene_base": "post_office_base_no_clock.png",
@@ -12,7 +12,7 @@
         5120,
         1440
       ],
-      "sha256": "7841f5c738118d513c2ea978fdd32aaf120e59bad906e0b0499e632e99834a8f"
+      "sha256": "4cf2fb3ba97906056f6d6775ee2c79ab162d996902bef871e2417fdde14bcbf9"
     },
     "post_office_counter_foreground": {
       "path": "res://assets/authoring/post_office_20261120/post_office_counter_foreground.png",
@@ -22,7 +22,7 @@
         5120,
         1440
       ],
-      "sha256": "eef4d4bdd1a5a9d76ec7d065ba0137a44c68a24debcb0e285be4369f759225c0"
+      "sha256": "16ae0e6f9620fd6287fe09c38289a0982c3acb5b142b65321f2c9f71c21e5dff"
     },
     "mossner_postal_world": {
       "path": "res://assets/authoring/cast_20261119/mossner_postal_world.png",
@@ -41,5 +41,15 @@
     90,
     91
   ],
-  "hidden_psd_layer_note": "Clock components in the supplied PSD were hidden before compositing."
+  "hidden_psd_layer_note": "Clock components in the supplied PSD were hidden before compositing.",
+  "approved_composite": "res://assets/authoring/post_office_20261116/room_pair.png",
+  "approved_composite_sha256": "b7ff790a70d11f9212c2b91781434ea9ca710f2d5fa8aa8004b1d82d3fe71e21",
+  "clock_patch_source": "Same PSD rendered with the clock layers hidden. Only this wall region is sampled.",
+  "clock_patch_xyxy": [
+    190,
+    25,
+    577,
+    237
+  ],
+  "approved_source_composite_sha256": "b7ff790a70d11f9212c2b91781434ea9ca710f2d5fa8aa8004b1d82d3fe71e21"
 }
