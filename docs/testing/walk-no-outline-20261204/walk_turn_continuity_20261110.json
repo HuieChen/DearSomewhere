@@ -1,0 +1,10 @@
+{
+	"arrival_seconds": [
+		3.36666666666666,
+		3.34999999999999,
+		3.34722222222225
+	],
+	"checks": 60,
+	"failures": [],
+	"method": "Offscreen rendered engine simulation; no native hand-feel claim."
+}

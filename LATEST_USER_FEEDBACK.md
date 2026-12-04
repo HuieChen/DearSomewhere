@@ -1,5 +1,7 @@
 # Latest user feedback — authoritative order
 
+2026-12-04 direct reference scope: all game details may use Pelican Post's actual gameplay as a reference, including UI, interaction feedback, sound timing and local animation. Keep Dear Somewhere's supplied assets and the already approved clean-edged courier walk as explicit project decisions. Reference study does not authorize restoring the rejected black contour.
+
 2026-12-04 direct correction: the already approved courier walk must remain free of black matte fringes. Newly opened builds regressed after upper-body interpolation blended transparent next-pose black into the current silhouette. Preserve the accepted source frames, pose order, cadence, anchors and movement; correct pigment contribution using the next pose's alpha coverage. Validate intermediate poses and the actual exported PCK, not only exact source-frame timestamps. Future releases must pass `tests/walk_transition_alpha_20261204.gd` through `tools/verify_package.ps1`.
 
 2026-11-17 direct follow-up: recorder and camera must use one UI system with matching compact buttons, typography, positions and spacing. The door highlight is rejected entirely; clicking the whole doorway should start exiting immediately, without a handle animation or dwell delay. This supersedes the restrained handle-light proposal below.

@@ -1,0 +1,21 @@
+{
+  "runtime_commit": "7a763138aca8e0e1d9bff51c5ae21ae20a8e8073",
+  "fix_commit": "7456432",
+  "package_directory": "D:/Codex-build-cache/walk-no-outline-20261204/release-final",
+  "pck_sha256": "87a603d390c2ca256fb57e732a2954e50b8d9150019910226f25e97985eb9418",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "checks": {
+    "original_alpha_edge_samples": 25778,
+    "turn": 60,
+    "render": 13,
+    "walk_contour": 26,
+    "original_alpha_frames": 12,
+    "packaged_content": 476,
+    "movement": 101
+  },
+  "source_art_changed": false,
+  "movement_parameters_changed": false,
+  "native_scope": "Isolated actual PCK visible in community; attempted movement interrupted by minimized window and user-input protection; no continuous native walk pass",
+  "remaining": "Forced-quit resource warnings, native hand-feel and listening remain outside acceptance",
+  "shader_sha256": "67cf2fe504d132e64eeb2ad7a4bb26a081f274c79b8764e0443cf56e128daf56"
+}
