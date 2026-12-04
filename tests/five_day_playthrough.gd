@@ -26,6 +26,7 @@ func click_at(point:Vector2)->void:
     var up:=InputEventMouseButton.new();up.position=window_point;up.global_position=window_point;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
 func click(id:String)->bool:
+    await RenderingServer.frame_post_draw
     var button:=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
     await click_at(button.get_global_rect().get_center());return true

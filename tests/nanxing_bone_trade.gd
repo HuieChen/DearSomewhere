@@ -164,7 +164,11 @@ func _run_route(locale:String)->void:
         var bounds:=Rect2(0,0,1600,900)
         verify(bounds.encloses(node("DeliveryReceiptPaper").get_global_rect()) and not node("DeliveryContinue").get_global_rect().intersects(node("DeliveryNextStep").get_global_rect()),"delivery receipt fits and text clears actions at "+locale+str(dimensions))
         await shot(locale+"_delivered_"+str(dimensions.x))
-    await click("CloseDeliveryReceipt")
+    if locale=="en":
+        await key(KEY_ESCAPE)
+        verify(node("DeliveryReceipt")==null and not journey.delivery_record("mayor:4").is_empty(),"Escape puts away the saved receipt without revoking delivery")
+    else:
+        await click("CloseDeliveryReceipt")
     await key(KEY_B)
     verify(node("SignedReceiptStatus")!=null and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
     await key(KEY_ESCAPE);await settle(.3)
@@ -172,6 +176,9 @@ func _run_route(locale:String)->void:
         return
     for i in 3:
         await click("SequenceAction")
+        var archive:=node("CampaignPaper")
+        verify(archive!=null and archive.expected_token=="mayor:5" and archive.answer.get("actions",[]).size()==i+1,"filing action records "+str(i+1)+" in "+locale)
+        if not errors.is_empty():await shot(locale+"_archive_failure")
     await click("CampaignFinish")
     verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file signed receipt and finish mayor letter")
     verify(node("DeliveryReceipt")==null,"filing never repeats the delivery celebration")
