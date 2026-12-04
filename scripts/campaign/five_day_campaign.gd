@@ -918,7 +918,9 @@ func satchel()->void:
 
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
-    var paper:=UI.panel(root,Rect2(300,100,1000,700),Color("faf3e5"))
+    hide_journey_note_for_closeup()
+    var paper:=UI.panel(root,Rect2(300,125,1000,650),Color("faf3e5"))
+    paper.name="CampaignJournalPaper"
     UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(45,25,520,60),31)
     if journey.state.evidence.has("notebook"):
         UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
@@ -959,16 +961,20 @@ func journal()->void:
         if record.is_empty():continue
         full_records+=record+"\n\n"
         text+="· "+_journal_excerpt(record)+"\n"
-    if text.is_empty():text=host._tr("路上遇到的人和收到的信，会记在这里。","The people I meet and the letters I receive go here.")
-    UI.body(paper,text,Rect2(45,105,905,450),25)
+    if text.is_empty():
+        text=host._tr("路上遇到的人和收到的信，会记在这里。","The people I meet and the letters I receive go here.")
+        paper.position.y=275
+        paper.size.y=350
+    var footer_y:=paper.size.y-138
+    UI.body(paper,text,Rect2(45,105,905,footer_y-125),25)
     if not full_records.is_empty():
-        UI.button(paper,host._tr("翻看信件记录","Read the notes"),Rect2(730,594,220,60),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
+        UI.button(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
     if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
-        UI.button(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,594,280,60),func():
+        UI.button(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,footer_y,280,54),func():
             if journey.select("anonymous"):mount();satchel())
     if journey.state.evidence.has("performance"):
-        UI.button(paper,host._tr("听演出录音","Hear the recording"),Rect2(340,594,230,60),replay_recording)
-    UI.button(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(45,650,905,48),func():journey.state.selected="";journey.save();mount();satchel())
+        UI.button(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
+    UI.button(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),func():journey.state.selected="";journey.save();mount();satchel()).name="JournalBackToBag"
 
 func _reread_grandma()->void:
     host._close()

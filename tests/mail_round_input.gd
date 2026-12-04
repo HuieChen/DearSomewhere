@@ -15,6 +15,12 @@ func run()->void:
     host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
     j.new_journey();host.core.new_game();j.state.intro_seen=true;j.state.events.grandmother.step=1;j.save()
     host._post_office_room(0);await settle(.3)
+    await key(KEY_J)
+    var journal := node("CampaignJournalPaper")
+    var bag_link := node("JournalBackToBag")
+    verify(journal!=null and bag_link!=null and journal.get_global_rect().grow(-30).encloses(bag_link.get_global_rect()),"campaign journal footer is inset from the paper")
+    verify(journal==null or journal.size.y<450,"an empty campaign journal uses a short page")
+    await key(KEY_ESCAPE)
     verify(host.stage.has_node("CounterMailPile/DeskLetter_offer"),"morning mail is already visible in the room")
     var far_letter := host.stage.get_node("CounterMailPile/DeskLetter_offer") as Control
     var near_letter := host.stage.get_node("CounterMailPile/DeskLetter_mayor") as Control

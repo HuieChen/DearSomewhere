@@ -90,7 +90,7 @@ func _run() -> void:
 	var before_minute: int = game.state.minute
 	var before_score: int = game.state.work_reliability
 	var before_privacy: Dictionary = game.state.privacy.duplicate(true)
-	await _click_painted_corner(Vector2(1465,759))
+	await _click_painted_corner(_find("NextPage").get_rect().get_center())
 	_check(book.page == 1, "corner page control navigates actual sources")
 	_check(book._turn_progress > 0.0 and book._turn_progress < 1.0, "real next-page input starts a bound leaf transition")
 	_check(book._canvas.modulate.a == 1.0, "turning a leaf does not fade the entire book or the background")
