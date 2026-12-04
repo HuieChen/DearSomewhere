@@ -13,6 +13,13 @@ const ENVELOPES = {
     "music_home:1": "music_open"
 }
 
+static func sealed_for(event: String) -> String:
+    if event == "music_home":
+        return "music_folded"
+    if event == "somewhere":
+        return "collage_closed"
+    return inspection(event + ":0", 0, "envelope")
+
 static func inspection(token: String, page: int, material: String) -> String:
     var role: Variant = ENVELOPES.get(token, "")
     if role is Array:

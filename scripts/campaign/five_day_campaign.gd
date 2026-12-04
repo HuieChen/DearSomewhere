@@ -1,4 +1,5 @@
 extends Node
+const AuthoredMail=preload("res://scripts/campaign/authored_mail.gd")
 const DailyDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const State=preload("res://scripts/campaign/five_day_state.gd")
 const Paper=preload("res://scripts/campaign/campaign_paper.gd")
@@ -522,10 +523,11 @@ func _present_letter(current:Dictionary)->void:
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(item,root,Rect2(556,537,488,236))
-    var art:=AtlasTexture.new();art.atlas=DailyDesk.ENVELOPE;art.region=Rect2(19,56,1621,841)
-    var face:=UI.texture(item,"",Rect2(0,0,488,236));face.texture=art;face.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var caption:=UI.label(item,item.accessibility_name,Rect2(56,95,330,54),27)
+    AuthoredMail.place(item,AuthoredMail.sealed_for(journey.current_id()),Rect2(0,0,488,222))
+    var caption:=UI.label(item,item.accessibility_name,Rect2(56,233,376,44),26,DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    caption.add_theme_color_override("font_outline_color",Color("513425"))
+    caption.add_theme_constant_override("outline_size",4)
     item.pressed.connect(func():
         if at(str(current.place)):_talk(current))
     DailyDesk.bare(UI.paper_action(root,"×",Rect2(1450,42,74,62),host._dismiss_modal.bind(true)))
