@@ -100,7 +100,7 @@ func _run_route(locale:String)->void:
     var pocket := Rect2(182,404,124,98)
     if verify(stock!=null and quantity!=null and quantity.text=="× 2","mailbag shows actual quantity"):
         verify(stock.get_parent()==bag and quantity.get_parent()==bag and pocket.encloses(stock.get_rect()) and pocket.encloses(quantity.get_rect()),"bone and quantity sit inside the painted pocket")
-    verify(node("MailbagNote")!=null and node("PaperStock")==null and node("PaperGrain")==null,"mailbag text has no separate backing")
+    verify(host.modal.has_node("MailbagNote") and host.modal.find_child("PaperStock",true,false)==null and host.modal.find_child("PaperGrain",true,false)==null,"mailbag text has no separate backing")
     verify(not host.tutorial_card.visible,"world note clears the mailbag composition")
     await shot(locale+"_mailbag")
     await click("SatchelRecordings")

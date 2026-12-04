@@ -172,6 +172,24 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     state=before
     return last_error
 
+static func packing_rect(item: Dictionary, pos: Array) -> Rect2i:
+    var size := Vector2i(item.w, item.h)
+    if bool(pos[2]):
+        size = Vector2i(size.y, size.x)
+    return Rect2i(Vector2i(int(pos[0]), int(pos[1])), size)
+
+static func packing_error(step: Dictionary, item: Dictionary, pos: Array, positions: Dictionary) -> String:
+    var rect := packing_rect(item, pos)
+    if not Rect2i(0, 0, int(step.columns), int(step.rows)).encloses(rect):
+        return "物件要完整放进箱内。"
+    for other: Dictionary in step.items:
+        if other.id == item.id:
+            continue
+        var placed: Array = positions.get(other.id, [])
+        if placed.size() == 3 and int(placed[0]) >= 0 and rect.intersects(packing_rect(other, placed)):
+            return "物件重叠了，挪开一点再封装。"
+    return ""
+
 func validate(step:Dictionary,answer:Dictionary)->String:
     match str(step.kind):
         "read","inspect":
@@ -192,19 +210,12 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             if step.has("correct") and str(answer.choice)!=str(step.correct):return str(step.get("retry","记录还对不上，再看看信封上的信息。"))
         "pack":
             var positions:Dictionary=answer.get("positions",{})
-            var occupied:Array=[]
-            for item:Dictionary in step.items:
-                if not positions.has(item.id):return "还有物件没有装好。"
-                var pos:Array=positions[item.id]
+            for item: Dictionary in step.items:
+                var pos: Array = positions.get(item.id, [])
+                if pos.is_empty():return "还有物件没有装好。"
                 if pos.size()!=3:return "摆放位置无效。"
-                var width:=int(item.h) if bool(pos[2]) else int(item.w)
-                var height:=int(item.w) if bool(pos[2]) else int(item.h)
-                if int(pos[0])<0 or int(pos[1])<0 or int(pos[0])+width>int(step.get("columns",6)) or int(pos[1])+height>int(step.get("rows",4)):return "物件要完整放进箱内。"
-                for y in range(int(pos[1]),int(pos[1])+height):
-                    for x in range(int(pos[0]),int(pos[0])+width):
-                        var cell:=Vector2i(x,y)
-                        if cell in occupied:return "物件重叠了，挪开一点再封装。"
-                        occupied.append(cell)
+                var error := packing_error(step, item, pos, positions)
+                if not error.is_empty():return error
         "sequence","order":
             if answer.get("actions",[])!=step.actions:return "按物件当前状态继续操作。"
         "cook":

@@ -6,7 +6,6 @@ var host:Control
 var checks:=0
 var errors:Array[String]=[]
 var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
-var helper:SceneTree
 var screenshot_events:Dictionary={}
 func _initialize()->void:
     for arg:String in OS.get_cmdline_user_args():
@@ -26,7 +25,7 @@ func click_at(point:Vector2)->void:
     var up:=InputEventMouseButton.new();up.position=window_point;up.global_position=window_point;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
 func click(id:String)->bool:
-    await RenderingServer.frame_post_draw
+    if DisplayServer.get_name() != "headless":await RenderingServer.frame_post_draw
     var button:=node(id)
     for attempt in 8:
         if is_instance_valid(button) and button.is_visible_in_tree():break
@@ -102,11 +101,46 @@ func inspect_detail() -> void:
     await click("LoupeDock")
     await click_at(node("InspectMark").get_global_rect().get_center())
 
+func finish_unsigned_round() -> void:
+    var journey=host.campaign.journey
+    await wait_ready()
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE)
+    await key(KEY_J)
+    var pickup: Button
+    if is_instance_valid(host.modal):
+        for control: Node in host.modal.find_children("*", "Button", true, false):
+            if control.text in ["看看那三封匿名信", "Three unsigned letters"]:pickup=control
+    if not verify(is_instance_valid(pickup), "journal offers the three unsigned letters after the ending"):return
+    await click_at(pickup.get_global_rect().get_center())
+    if not verify(journey.current_id()=="anonymous", "unsigned round selected"):return
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE)
+    for step in 4:
+        var token: String = journey.token()
+        var current: Dictionary = journey.current_step()
+        if not await open_current():return
+        if current.kind=="inspect":
+            for idx in current.pages.size():
+                if idx>0:await click("PageNext")
+                await inspect_detail()
+            await click("CampaignFinish")
+        else:
+            for turn in 60:
+                if journey.token()!=token:break
+                if not verify(node("AdvanceDialogue")!=null, "unsigned letter recipient answers"):return
+                await key(KEY_SPACE)
+                await settle(.3)
+        await settle(.4)
+        if not verify(journey.token()!=token,"unsigned letter step saved "+token):return
+    verify(journey.state.finished and journey.state.events.anonymous.done, "optional deliveries complete after the ending")
+    var loaded=load("res://scripts/campaign/five_day_state.gd").new()
+    loaded.path=journey.path
+    verify(loaded.load_journey() and loaded.state.events.anonymous.done and loaded.state.finished, "ending and unsigned deliveries survive reload")
+
 func run()->void:
     var language:="zh"
     for arg:String in OS.get_cmdline_user_args():
         if arg.begins_with("--qa-language="):language=arg.trim_prefix("--qa-language=")
-        if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").path_join("")
+        if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").trim_suffix("/")+"/"
     if language not in ["zh","en"]:quit(1);return
     root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere five-day route QA"
@@ -206,6 +240,9 @@ func run()->void:
                 for action in current.actions:await click("SequenceAction")
                 await click("CampaignFinish")
             "order":
+                await click("Order_2")
+                await click("Attached_2")
+                verify(not node("Order_2").disabled, "lifted forwarding label returns to the pile")
                 for i in current.actions.size():await click("Order_"+str(i))
                 await click("CampaignFinish")
             "cook":
@@ -216,6 +253,15 @@ func run()->void:
                 var positions:Dictionary={"cv":[0,0],"portfolio":[2,0],"attachments":[5,0],"bone":[0,0],"toy":[3,0],"frame":[0,1]}
                 for item:Dictionary in current.items:
                     var piece:=node("Pack_"+str(item.id))
+                    if item.id == "cv":
+                        await click("Pack_cv")
+                        var corner := node("PackingBox").global_position
+                        await click_at(corner + Vector2(5,3)*70 + Vector2(35,35))
+                        verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
+                        verify(not node("CampaignNotice").text.is_empty(), "edge refusal explains where to place the item")
+                        await click_at(corner + Vector2(35,35))
+                        verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
+                        continue
                     # Select via press near the uncovered top edge, never through overlapping tray pieces.
                     var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))
                     var down:=InputEventMouseButton.new();down.position=start;down.global_position=start;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
@@ -231,6 +277,8 @@ func run()->void:
             "sound":await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
+                await click("Cutout_leaf")
+                verify(str(journey.work(journey.current_id()).answer.get("cutout","")) == "leaf", "letter cutout saved before sealing")
                 await click_at(node("LetterText").get_global_rect().get_center())
                 for character:String in "Dear Somewhere, I will keep walking.":
                     var event:=InputEventKey.new();event.pressed=true;event.unicode=character.unicode_at(0);Input.parse_input_event(event)
@@ -247,6 +295,7 @@ func run()->void:
         verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
     await shot("ending")
+    if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
     verify(not FileAccess.file_exists(host.core.save_path),"campaign did not overwrite legacy exploration save")
     print("FIVE_DAY_INPUT checks=%d failures=%d"%[checks,errors.size()])
     host.queue_free();await process_frame;await process_frame

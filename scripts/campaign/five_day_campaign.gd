@@ -373,11 +373,13 @@ func mount()->void:
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
-        if host._street_road.world.get_node_or_null("ArthurChess")==null:
-            var board:=UI.button(host._street_road.world,host._tr("对弈","Play chess"),Rect2(570,598,140,55),func():
+        var board := host._street_road.world.get_node_or_null("ArthurChess") as Button
+        if board == null:
+            board=UI.paper_action(host._street_road.world,"",Rect2(570,598,170,55),func():
                 if host.busy or is_instance_valid(host.modal):return
                 host.walker.walk_to(Vector2(645,872),open_chess))
             board.name="ArthurChess";board.z_index=3
+        board.text = host._tr("对弈","Play chess") if _chess_open() else host._tr("查看摆摊时间","Stall hours")
     if host.view=="post_office_room":
         var old_pile:=host.stage.get_node_or_null("CounterMailPile") as Control
         if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
@@ -960,10 +962,13 @@ func _sleep()->void:
         host._post_office_room()
         if persist():_morning_handoff())
 
+func _chess_open() -> bool:
+    var current: Dictionary = journey.current_step()
+    var minute := int(journey.state.get("minute",540))
+    return (current.get("speaker","")=="Arthur" and current.get("place","")=="chess_stall") or (minute>=600 and minute<=1080)
+
 func open_chess()->void:
-    var current:Dictionary=journey.current_step()
-    var appointment:bool=current.get("speaker","")=="Arthur" and current.place=="chess_stall"
-    if not appointment and (int(journey.state.get("minute",540))<600 or int(journey.state.get("minute",540))>1080):
+    if not _chess_open():
         host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
         return
     host._close()
@@ -992,6 +997,7 @@ func _process(delta:float)->void:
     var current:Dictionary=journey.current_step()
     var place:=""
     if current.get("kind")=="sound":place=str(current.place)
+    elif journey.token() == "music_home:0":place="lookout"
     elif journey.state.evidence.has("music_delivered"):place="tarot_shop"
     if place.is_empty() or host._street_road.family!=FAMILIES.get(place,""):return
     var distance:float=absf(host.walker.foot.x-_anchor(place))

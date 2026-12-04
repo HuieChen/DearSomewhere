@@ -4,6 +4,11 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
+const PostcardRack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
+const LETTER_CUTOUTS := {
+    "leaf": ["postcard_10.png","蓝叶","Blue leaf"],
+    "star": ["postcard_12.png","星星","Star"]
+}
 const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const State=preload("res://scripts/campaign/five_day_state.gd")
 const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
@@ -33,6 +38,8 @@ var page:=0
 var selected_item:=""
 var drag_item:=""
 var drag_origin:=Vector2.ZERO
+var packing_drag_start := Vector2.ZERO
+var moving_piece := false
 var pieces:Dictionary={}
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
@@ -373,7 +380,7 @@ func _update_card_tune() -> void:
         card_tune.tween_interval(1.15 if pitch == 1.125 else 0.6)
 
 func _exit_tree() -> void:
-    if expected_token == "music_found:0" and is_instance_valid(controller) and is_instance_valid(controller.music):
+    if card_tune != null and is_instance_valid(controller) and is_instance_valid(controller.music):
         controller.music.stop()
 
 func _inspection() -> void:
@@ -414,6 +421,8 @@ func _inspection() -> void:
         if page not in seen:
             seen.append(page)
         sound.play("paper")
+        if expected_token == "music_home:1" and card_tune == null:
+            _update_card_tune()
         _persist()
         finish_button.disabled = seen.size() < pages.size())
     if pages.size() > 1 and folio != "comparison":
@@ -543,6 +552,10 @@ func _own_envelope()->void:
             var excerpt:=UI.body(note,str(draft.get("text","")),Rect2(125,21,114,184),17)
             excerpt.mouse_filter=Control.MOUSE_FILTER_IGNORE
             excerpt.scroll_active=false
+            var cutout := str(draft.get("cutout", ""))
+            if LETTER_CUTOUTS.has(cutout):
+                excerpt.size.y -= 40
+                _draw_cutout(note,Rect2(203,164,42,40),cutout)
         if count==1:
             AuthoredMail.place(area,"collage_empty",Rect2(center+7,53,253,203))
         if count==2:
@@ -582,23 +595,53 @@ func _own_envelope()->void:
 func _ordering()->void:
     var chosen:Array=answer.get("actions",[])
     var ordering:Array=[2,0,3,1]
-    for slot:int in ordering.size():
-        var index:int=ordering[slot]
-        var text:String=step.actions[index]
-        var button:=UI.button(area,str(_labels("actions")[index]),Rect2(30+slot*250,25,230,105),func():chosen.append(text);answer.actions=chosen;_persist();_build())
-        button.name="Order_"+str(index);button.disabled=text in chosen
-    UI.label(area,_selected_labels("actions",chosen),Rect2(30,190,970,110),25)
-    UI.button(area,_tr("重新排列","Start over"),Rect2(360,365,290,60),func():answer.actions=[];_persist();_build()).name="OrderReset"
+    var labels := _labels("actions")
+    for slot: int in ordering.size():
+        var index: int = ordering[slot]
+        var action: String = step.actions[index]
+        var button := UI.paper_action(area, str(labels[index]), Rect2(16+slot*252,25,242,105), func():
+            chosen.append(action)
+            answer.actions = chosen
+            notice.text = ""
+            _persist()
+            _build())
+        button.name = "Order_" + str(index)
+        button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        button.size = Vector2(242,105)
+        button.disabled = action in chosen
+    UI.label(area, _tr("点一下贴好的标签，可以把它揭下来。", "Click an attached label to lift it off."), Rect2(20,164,990,52), 21)
+    for slot: int in chosen.size():
+        var action: String = chosen[slot]
+        var index: int = step.actions.find(action)
+        if index < 0:continue
+        var attached := UI.paper_action(area, str(labels[index]), Rect2(16+slot*252,226,242,100), func():
+            chosen.erase(action)
+            answer.actions = chosen
+            notice.text = ""
+            _persist()
+            _build(), true)
+        attached.name = "Attached_" + str(index)
+        attached.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        attached.size = Vector2(242,100)
+    var reset := UI.paper_action(area,_tr("重新排列","Start over"),Rect2(360,365,290,60),func():answer.actions=[];notice.text="";_persist();_build())
+    reset.name = "OrderReset"
+    reset.disabled = chosen.is_empty()
     finish_button.text=_tr("按这个顺序贴好","Attach in this order");finish_button.disabled=chosen.size()!=step.actions.size()
 
 func _packing()->void:
     pieces.clear()
     if not answer.has("positions"):answer.positions={}
-    UI.label(area,controller.host._tr("把东西一件件放进去。放不下时，转个方向试试。","Fit the pieces in one at a time. Turn a piece if it doesn’t fit."),Rect2(0,0,1000,42),21)
+    UI.label(area,controller.host._tr("点选物件，再点要放的格子。也可以拖动。","Pick a piece, then click a square to place it. You can also drag."),Rect2(0,0,1000,42),21)
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("dfd7bd"));grid.name="PackingBox"
+    grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    grid.gui_input.connect(func(event: InputEvent):
+        if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not selected_item.is_empty():
+            grid.accept_event()
+            _place_piece(Vector2i((event.position / cell_size).floor()))
+    )
     if expected_token == "portfolio:1":
-        AuthoredMail.place(area,"zhou_open",Rect2(743,72,266,225))
-        AuthoredMail.place(area,"zhou_note",Rect2(920,197,90,119))
+        AuthoredMail.place(area,"zhou_open",Rect2(815,72,200,185))
+        AuthoredMail.place(area,"zhou_note",Rect2(939,177,76,98))
     for y:int in step.rows:
         for x:int in step.columns:
             var tile:=UI.panel(grid,Rect2(Vector2(x,y)*cell_size,Vector2.ONE*cell_size),Color("efe5cb"));tile.mouse_filter=MOUSE_FILTER_IGNORE
@@ -606,78 +649,179 @@ func _packing()->void:
         var item:Dictionary=step.items[i]
         var pos:Array=answer.positions.get(item.id,[-1,-1,false])
         var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
-        var tray:Array=[Vector2(0,70),Vector2(150,70),Vector2(0,315)] if str(step.items[0].id)=="cv" else [Vector2(0,70),Vector2(0,170),Vector2(150,170)]
+        var tray := [Vector2(0,65), Vector2(185,65), Vector2(0,260)]
         var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else tray[i]
-        var piece:=UI.button(area,_localized(item,"label"),Rect2(at,dimensions*cell_size-Vector2.ONE*6),func():selected_item=item.id)
+        var footprint := dimensions * cell_size - Vector2.ONE * 6
+        var shown_size := footprint * 0.83 if int(pos[0]) < 0 else footprint
+        var piece:=UI.paper_action(area,_localized(item,"label"),Rect2(at,shown_size),func():_select_piece(item.id),selected_item==item.id)
         piece.name="Pack_"+str(item.id);piece.z_index=2
-        piece.add_theme_stylebox_override("normal",UI.style(Color("faf3e5"),Color("8e9f8b"),6))
+        piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+        piece.add_theme_font_size_override("font_size", 18 if dimensions.x < 2 else 21)
+        piece.size = shown_size
+        piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
-    var rotate:=UI.button(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
-    var reset:=UI.button(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():answer.positions={};_persist();_build());reset.name="PackReset"
+    var rotate:=UI.paper_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
+    var reset:=UI.paper_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():answer.positions={};notice.text="";_persist();_build());reset.name="PackReset"
     finish_button.text=_tr("装好了","Done packing")
 
-func _piece_input(input:InputEvent,id:String)->void:
-    if input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_LEFT and input.pressed:
-        drag_item=id;selected_item=id;drag_origin=input.position;pieces[id].z_index=4
+func _select_piece(id: String) -> void:
+    selected_item = id
+    for key: String in pieces:
+        UI.apply_stationery_action(pieces[key], key == id)
+
+func _piece_input(input: InputEvent, id: String) -> void:
+    if input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and input.pressed:
+        _select_piece(id)
+        drag_item = id
+        drag_origin = input.position
+        packing_drag_start = get_viewport().get_mouse_position()
+        moving_piece = false
+        pieces[id].z_index = 4
         pieces[id].accept_event()
 
-func _input(input:InputEvent)->void:
+func _input(input: InputEvent) -> void:
     if drag_item.is_empty():return
-    var piece:Control=pieces[drag_item]
+    var piece: Control = pieces[drag_item]
     if input is InputEventMouseMotion:
-        piece.position=area.get_global_transform().affine_inverse()*input.position-drag_origin
+        moving_piece = moving_piece or input.position.distance_to(packing_drag_start) > 5.0
+        if moving_piece:
+            piece.size = piece.get_meta("footprint")
+            piece.position = area.get_global_transform_with_canvas().affine_inverse() * input.position - drag_origin
         get_viewport().set_input_as_handled()
-    elif input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_LEFT and not input.pressed:
-        var point:Vector2=(piece.position-grid_origin)/cell_size
-        var old:Array=answer.positions.get(drag_item,[-1,-1,false])
-        if point.x<-.5 or point.y<-.5 or point.x>float(step.columns) or point.y>float(step.rows):
-            answer.positions[drag_item]=[-1,-1,bool(old[2])]
-        else:answer.positions[drag_item]=[clampi(roundi(point.x),0,int(step.columns)-1),clampi(roundi(point.y),0,int(step.rows)-1),bool(old[2])]
-        drag_item="";sound.play("snap");_persist();_build();get_viewport().set_input_as_handled()
+    elif input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and not input.pressed:
+        drag_item = ""
+        piece.z_index = 2
+        if moving_piece:
+            var local: Vector2 = area.get_global_transform_with_canvas().affine_inverse() * input.position
+            if Rect2(0, 48, 370, 400).has_point(local):
+                var previous: Array = answer.positions.get(selected_item, [-1, -1, false])
+                _set_piece([-1, -1, previous[2]], true)
+            else:
+                _place_piece(Vector2i(((local - drag_origin - grid_origin) / cell_size).round()))
+        get_viewport().set_input_as_handled()
 
-func _rotate()->void:
-    if selected_item.is_empty():notice.text=controller.host._tr("先挑一样东西，再转个方向。","Pick a piece to turn first.");return
-    var pos:Array=answer.positions.get(selected_item,[-1,-1,false]);pos[2]=not bool(pos[2])
-    answer.positions[selected_item]=pos;sound.play("tool");_persist();_build()
+func _place_piece(cell: Vector2i) -> void:
+    var previous: Array = answer.positions.get(selected_item, [-1, -1, false])
+    _set_piece([cell.x, cell.y, previous[2]])
+
+func _set_piece(pos: Array, on_tray := false) -> void:
+    for item: Dictionary in step.items:
+        if item.id != selected_item:continue
+        var error := State.packing_error(step, item, pos, answer.positions)
+        if on_tray:
+            error = ""
+        moving_piece = false
+        if error.is_empty():
+            answer.positions[selected_item] = pos
+            notice.text = ""
+            if _persist():sound.play("snap")
+        else:
+            notice.text = controller.localized_error(error)
+        _build()
+        return
+
+func _rotate() -> void:
+    if selected_item.is_empty():
+        notice.text = _tr("先挑一样东西，再转个方向。","Pick a piece to turn first.")
+        return
+    var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
+    _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
 func _cooking()->void:
     var selected:Array=answer.get("ingredients",[])
     for i:int in step.ingredients.size():
         var ingredient:String=step.ingredients[i]
-        var button:=UI.button(area,("✓ " if ingredient in selected else "")+str(_labels("ingredients")[i]),Rect2(20+i*202,20,184,65),func():
+        var button:=UI.paper_action(area,("✓ " if ingredient in selected else "")+str(_labels("ingredients")[i]),Rect2(20+i*202,20,184,65),func():
             if ingredient in selected:selected.erase(ingredient)
             else:selected.append(ingredient)
-            answer.ingredients=selected;answer.actions=[];_persist();_build())
+            answer.ingredients=selected
+            var was_cooking: bool = not answer.get("actions", []).is_empty()
+            answer.actions=[]
+            notice.text = _tr("食材换好了，重新切菜吧。", "Ingredients changed. Start chopping again.") if was_cooking else ""
+            _persist();_build())
         button.name="Ingredient_"+str(i)
     var actions:Array=answer.get("actions",[])
     UI.label(area,_selected_labels("actions",actions),Rect2(80,140,920,70),27)
     if actions.size()<step.actions.size():
         var action:String=step.actions[actions.size()]
-        var button:=UI.button(area,str(_labels("actions")[actions.size()]),Rect2(300,270,420,74),func():actions.append(action);answer.actions=actions;sound.play("tool");_persist();_build())
+        var button:=UI.paper_action(area,str(_labels("actions")[actions.size()]),Rect2(300,270,420,74),func():notice.text="";actions.append(action);answer.actions=actions;sound.play("tool");_persist();_build())
         button.name="CookAction"
-    UI.button(area,_tr("重新试做","Start over"),Rect2(380,400,260,54),func():answer.actions=[];_persist();_build()).name="CookReset"
+    UI.paper_action(area,_tr("重新试做","Start over"),Rect2(380,400,260,54),func():notice.text="";answer.actions=[];_persist();_build()).name="CookReset"
     finish_button.text=_tr("尝一口","Taste it");finish_button.disabled=actions.size()!=step.actions.size()
 
 func _strikes()->void:
     var strikes:Array=answer.get("strikes",[])
     for i:int in step.sentences.size():
-        var button:=UI.button(area,str(_labels("sentences")[i]),Rect2(20,15+i*100,990,78),func():
+        var button:=UI.paper_action(area,str(_labels("sentences")[i]),Rect2(20,15+i*100,990,78),func():
             if i in strikes:strikes.erase(i)
             else:strikes.append(i)
             answer.strikes=strikes;_persist();_build())
         button.name="Sentence_"+str(i)
         if i in strikes:
             var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
-            UI.place(line,button,Rect2(18,38,950,2))
+            var font := button.get_theme_font("font")
+            var width := minf(button.size.x - 32, font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 12)
+            UI.place(line,button,Rect2((button.size.x-width)*0.5,38,width,2))
     finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
     return str(names[index])
 
+func _cutout_texture(id: String) -> Texture2D:
+    var filename: String = LETTER_CUTOUTS[id][0]
+    return PostcardRack.texture("res://assets/authoring/post_office_20261116/postcards/" + filename)
+
+func _draw_cutout(parent: Control, rect: Rect2, id: String) -> TextureRect:
+    var image := TextureRect.new()
+    image.name = "LetterCutout"
+    image.texture = _cutout_texture(id)
+    image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    image.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(image,parent,rect)
+    return image
+
+func _letter_cutouts(sidebar: Control, width: float) -> void:
+    _caption(sidebar,_tr("贴一张剪纸","Add a paper cutout"),Rect2(18,300,width-36,36),20,Color("634f3a"))
+    var chosen := str(answer.get("cutout", ""))
+    var x := 18
+    for id: String in LETTER_CUTOUTS:
+        var name_pair: Array = LETTER_CUTOUTS[id]
+        var button := UI.paper_action(sidebar, "", Rect2(x,343,82,67),func():
+            answer.cutout = "" if id == str(answer.get("cutout", "")) else id
+            _refresh_cutout(sidebar)
+            if _persist():
+                _show_draft_status(true)
+                sound.play("flip"),chosen == id)
+        button.name = "Cutout_" + id
+        button.accessibility_name = _tr(name_pair[1],name_pair[2])
+        button.tooltip_text = _tr("揭下","Lift off") if chosen == id else button.accessibility_name
+        _draw_cutout(button,Rect2(8,4,66,58),id).name = "CutoutSample"
+        x += 92
+    _refresh_cutout(sidebar)
+
+func _refresh_cutout(sidebar: Control) -> void:
+    var chosen := str(answer.get("cutout", ""))
+    var previous := area.get_node_or_null("LetterCutout")
+    if previous:
+        area.remove_child(previous)
+        previous.queue_free()
+    for id: String in LETTER_CUTOUTS:
+        var control := sidebar.get_node("Cutout_" + id) as Button
+        UI.apply_stationery_action(control, id == chosen)
+        control.tooltip_text = _tr("揭下","Lift off") if id == chosen else control.accessibility_name
+    var attached := LETTER_CUTOUTS.has(chosen)
+    var paper := editor.get_theme_stylebox("normal") as StyleBoxFlat
+    paper.content_margin_bottom = 92 if attached else 24
+    if attached:
+        _draw_cutout(area,Rect2(editor.size.x-104,editor.position.y+editor.size.y-86,82,72),chosen)
+
 func _writing()->void:
-    if is_instance_valid(draft_save):draft_save.queue_free()
+    if is_instance_valid(draft_save):
+        draft_save.stop()
+        draft_save.queue_free()
     var main_width:=area.size.x-284
     var sidebar_x:=main_width+22.0
     var sidebar_width:=area.size.x-sidebar_x
@@ -736,6 +880,7 @@ func _writing()->void:
     if controller.journey.state.evidence.has("performance"):
         _caption(sidebar,controller.host._tr("Rae 的录音","Rae’s recording"),Rect2(18,161,sidebar_width-36,40),22,Color("634f3a"))
         _add_recording(Rect2(sidebar_x+16,211,sidebar_width-32,72))
+    _letter_cutouts(sidebar,sidebar_width)
 
 func _draft_changed()->void:
     finish_button.disabled=editor.text.strip_edges().is_empty() or editor.text.length()>2000

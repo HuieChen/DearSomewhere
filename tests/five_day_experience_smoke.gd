@@ -20,23 +20,40 @@ func run()->void:
     root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere experience fixture QA"
     DirAccess.make_dir_recursive_absolute(evidence)
-    host=Host.new();root.add_child(host);host.size=Vector2(1600,900)
+    host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
     var stamp:=str(Time.get_ticks_usec())
     host.core.save_path="user://qa/five-day-experience/"+stamp+"/legacy.json"
     host.campaign.journey.path="user://qa/five-day-experience/"+stamp+"/campaign.json"
     host.preferences.path="user://qa/five-day-experience/"+stamp+"/preferences.json"
     await settle()
-    await click("NewShift");await wait_ready()
-    verify(host.view=="post_office_room" and host.modal!=null and host.modal.name=="CampaignConversation","loading ends inside postal office with Mossner conversation")
-    var token:String=host.campaign.journey.token()
+    await click("NewShift")
+    if node("SkipOpening")!=null:await click("SkipOpening")
+    await wait_ready()
+    if not verify(host.view=="post_office_room" and node("ReadDialogue")!=null,"new shift reaches the postal conversation"):
+        quit(1);return
+    var token: String = host.campaign.journey.token()
     await key(KEY_ESCAPE)
     verify(host.campaign.journey.token()==token,"closing conversation does not deliver mail")
-    await key(KEY_B);await click("CampaignNext")
-    while host.campaign.journey.token()==token:await click("AdvanceDialogue");await settle(.3)
+    await host.campaign.open_current()
+    for turn in 16:
+        if node("ReadDialogue")==null:break
+        await click("ReadDialogue")
+    if not is_instance_valid(host.modal) or host.modal.name!="DailyMailDesk":host.campaign.open_desk()
+    await settle(.4)
+    if not verify(is_instance_valid(host.modal) and host.modal.has_node("DeskLetter_grandmother"),"personal letter rests on the counter"):
+        quit(1);return
+    var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
+    await click_at(letter.get_global_transform()*Vector2(69,120))
+    for control in ["FirstLetterSeal","FirstLetterSheet","FirstLetterSheet"]:
+        if not verify(node(control)!=null,"first letter interaction "+str(control)):
+            quit(1);return
+        node(control).grab_focus()
+        await key(KEY_ENTER);await settle(.5)
     await click("PageNext");await key(KEY_ESCAPE)
     await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
-    await key(KEY_B);await click("CampaignNext")
-    verify(host.modal.answer.get("page")==1,"read page restores through title and Continue")
+    host.campaign.open_current();await settle()
+    if not verify(is_instance_valid(node("PagePrevious")) and host.modal.answer.get("page")==1,"read page restores through title and Continue"):
+        quit(1);return
     await key(KEY_ESCAPE)
     seed_until("music_found")
     host.core.state.location="chess_stall";host._world("chess_stall");await settle(.5)
@@ -58,6 +75,12 @@ func run()->void:
     verify(host.view=="post_office_room" and host.post_office_room_index==1,"stairs return to postal right room")
     host.core.state.location="chess_stall";host._world("chess_stall");await settle()
     await click("ArthurChess");await settle(1)
+    verify(node("Chess_4_4")==null, "the early stall offers its hours")
+    host.campaign.journey.state.minute=660
+    host.campaign.mount()
+    await click("ArthurChess");await settle(1)
+    if not verify(is_instance_valid(node("Chess_4_4")), "Arthur opens the board during stall hours"):
+        quit(1);return
     await click("Chess_4_4");await settle(.7)
     verify(host.modal.moves.size()==2,"Arthur places a legal answering stone")
     await shot("arthur_chess")
@@ -69,10 +92,12 @@ func run()->void:
     await key(KEY_ESCAPE)
     seed_until("somewhere")
     host._post_office_room(1);host.campaign.open_current();await settle()
+    await click("Cutout_star")
     host.modal.editor.text="写到一半，明天再接着写。";host.modal.editor.text_changed.emit()
     await key(KEY_ESCAPE);await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
     await key(KEY_B);await click("CampaignNext")
     verify(host.modal.editor.text=="写到一半，明天再接着写。","unsent letter draft survives Continue")
+    verify(host.modal.answer.get("cutout","") == "star" and node("LetterCutout") != null, "collage survives Continue")
     verify(not host.campaign.journey.state.finished,"draft is not a posted letter")
     await key(KEY_ESCAPE)
     print("FIVE_DAY_EXPERIENCE checks=%d failures=%d"%[checks,errors.size()])
