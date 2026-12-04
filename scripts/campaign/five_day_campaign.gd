@@ -562,7 +562,11 @@ func _talk(current:Dictionary)->void:
     for speaker:String in portraits:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
-    dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker)))))
+    var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
+    # Mossner speaks across the existing counter. The approved postal panorama
+    # already establishes the location; old full-height portraits obscure it.
+    var postal_mossner:bool=host.view=="post_office_room" and str(current.speaker)=="Mossner"
+    dialogue.configure(first.speaker,first.text,[],"" if postal_mossner else "courier_source.jpg","" if postal_mossner else portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
     dialogue.cue.connect(host.sound.play)
     if not current.get("ambient",false):_hide_story_hint(dialogue)

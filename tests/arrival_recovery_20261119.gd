@@ -23,7 +23,7 @@ func run()->void:
     verify(host.campaign.journey.token()=="grandmother:0","direct arrival leaves the first authored task pending")
     await settle(.4)
     verify(host.modal!=null and host.modal.name=="CampaignConversation","Mossner conversation opens after the postal scene loads")
-    verify(is_instance_valid(host.modal) and host.modal._right_portrait==null,"the rejected old Mossner portrait is absent from the postal opening")
+    verify(is_instance_valid(host.modal) and host.modal._left_portrait==null and host.modal._right_portrait==null,"the postal opening leaves the approved room visible without old full-height portraits")
     await shot("postal_opening_clean")
     await key(KEY_ESCAPE)
     verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._body.text.contains("Mossner") and host.tutorial_card._body.text.contains("柜台"),"the active journey note identifies the person and place")

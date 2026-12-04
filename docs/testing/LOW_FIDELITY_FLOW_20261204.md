@@ -21,14 +21,14 @@ The [creator's page](https://drewg8.itch.io/pelican-post) describes a recurring 
 
 ## Scene identity correction
 
-The user marked the clean two-room postal painting as correct and the version with the green-haired figure as wrong. Runtime room art remains `assets/authoring/post_office_20261120/post_office_base_no_clock.png`, with its separate counter foreground. The old figure was supplied as a dialogue portrait through `scripts/rebuild/supplied_character_art.gd`, not baked into this room. The Mossner/Monssner portrait binding is now absent from dialogue; the original source files and provenance remain untouched. The opening render was inspected after the change.
+The user marked the clean two-room postal painting as correct and the version with the green-haired figure as wrong. Runtime room art remains `assets/authoring/post_office_20261120/post_office_base_no_clock.png`, with its separate counter foreground. The old figure was supplied as a dialogue portrait through `scripts/rebuild/supplied_character_art.gd`, not baked into this room. The opening also placed a full-height courier portrait over the left half. Both portraits are suppressed for Mossner's postal exchange, leaving the approved room visible behind the dialogue paper. Original source files and provenance remain untouched. The opening render was inspected after the change.
 
 ## Verification and limits
 
-- Postal room layout: 48/0 at 1280×720, 1920×1080 and 2560×1440, including right/left passage, cross, Esc and transition interruption (`D:/Codex-build-cache/lowfi-20261204/isolated-postal/results.json`).
-- Opening recovery: 17/0 in the isolated checkout, including skip, scene arrival, dialogue, absence of the rejected portrait, actual B shortcut, guidance handoff, language switch and Continue (`D:/Codex-build-cache/lowfi-20261204/isolated-arrival2.log`).
-- Supplied cast: 56/0, including unchanged original asset hashes and clean Mossner dialogue (`D:/Codex-build-cache/lowfi-20261204/isolated-cast/receipt.json`).
-- Five-day routed input: 654/0 on the isolated final candidate (`D:/Codex-build-cache/lowfi-20261204/isolated-full-route.log`), including the day-one loop and the ending.
-- Experience checkpoints: 172/0 for interrupted mail, night clock, second-floor return and Continue (`D:/Codex-build-cache/lowfi-20261204/isolated-experience.log`).
+- Postal room layout: 48/0 at 1280×720, 1920×1080 and 2560×1440, including right/left passage, cross, Esc and transition interruption (`D:/Codex-build-cache/lowfi-20261204/r2/postal/results.json`).
+- Opening recovery: 17/0 on the latest main baseline, including skip, scene arrival, dialogue, absence of both old portraits, actual B shortcut, guidance handoff, language switch and Continue (`D:/Codex-build-cache/lowfi-20261204/r2/arrival-clean.stdout.log`).
+- Supplied cast: 56/0 after the cleanup, including unchanged original asset hashes and clean Mossner dialogue (`D:/Codex-build-cache/lowfi-20261204/r2/cast-clean/receipt.json`).
+- Five-day routed input: 657/0 after the opening portrait cleanup (`D:/Codex-build-cache/lowfi-20261204/r2/full-route-clean.stdout.log`), including the day-one loop and the ending.
+- Experience checkpoints: 175/0 for interrupted mail, night clock, second-floor return and Continue (`D:/Codex-build-cache/lowfi-20261204/r2/experience.stdout.log`).
 
 The route is mechanically traversable, but these are engine-input tests, not a first-player comfort study. The generic campaign paper still has wide unused space for short notes and does not yet match the diagram's focused envelope close-up. English campaign document text is not consistently localized. Both remain visible content/presentation gaps for the later art and writing pass; neither is counted as accepted final layout. The approved postal scene and the rejected green figure are separate decisions.

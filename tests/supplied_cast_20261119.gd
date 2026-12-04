@@ -33,9 +33,9 @@ func run()->void:
 	var back:=ColorRect.new();back.color=Color("e7dfc9");back.size=Vector2(1600,900);root.add_child(back)
 	check(Cast.portrait_key("Mossner").is_empty() and Cast.portrait_key("Monssner").is_empty(),"rejected old postal portrait is not selected")
 	var opening_dialog:=Dialogue.new();opening_dialog.size=Vector2(1600,900);opening_dialog.authored_text_enabled=true;root.add_child(opening_dialog)
-	opening_dialog.configure("Mossner","……",[],"courier_source.jpg","")
+	opening_dialog.configure("Mossner","……",[],"","")
 	await create_timer(.35).timeout
-	check(opening_dialog._right_portrait==null,"Mossner dialogue uses the clean postal scene without the old figure")
+	check(opening_dialog._left_portrait==null and opening_dialog._right_portrait==null,"Mossner dialogue uses the clean postal scene without old full-height figures")
 	await shot("post_office_dialogue_clean")
 	opening_dialog.queue_free();await process_frame
 	for speaker:String in ["周晓六","宇星晴","BEETMAN","南星"]:
