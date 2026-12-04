@@ -104,6 +104,21 @@ func remember(id:String,key:String,value:Variant)->bool:
     if save():return true
     state=before;return false
 
+func finish_rae_memory(index: int) -> bool:
+    if not active() or not state.events.rae.done:
+        return false
+    var heard := int(state.flags.get("rae_memories_heard", 0))
+    if index < heard:
+        return true
+    if index != heard or index >= event("rae").get("revisits", []).size():
+        return false
+    var previous: Dictionary = state.flags.duplicate(true)
+    state.flags.rae_memories_heard = heard + 1
+    if save():
+        return true
+    state.flags = previous
+    return false
+
 func bone_given()->bool:
     return active() and (bool(state.flags.get("mayor_bone_given",false)) or int(state.events.mayor.step)>=5)
 

@@ -550,6 +550,12 @@ func intercept_actor(id:String)->bool:
             if str(current.speaker)==ACTORS.get(id,"") or (id=="BEETMAN" and journey.token()=="recipe:3"):
                 open_current()
                 return true
+    if active() and id == "lookout" and journey.state.events.rae.done:
+        var memories: Array = journey.event("rae").get("revisits", [])
+        var heard := int(journey.state.flags.get("rae_memories_heard", 0))
+        if heard >= 0 and heard < memories.size():
+            _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]})
+            return true
     if active():
         var turns := _resident_after_work(id)
         if not turns.is_empty():
@@ -716,6 +722,11 @@ func _talk(current:Dictionary)->void:
             var error:=""
             if current.get("briefing",false):
                 if _finish_briefing():return
+                error=journey.last_error
+            elif current.has("revisit"):
+                if journey.finish_rae_memory(int(current.revisit)):
+                    host._close(true)
+                    return
                 error=journey.last_error
             elif current.get("ambient",false):host._close(true);return
             else:

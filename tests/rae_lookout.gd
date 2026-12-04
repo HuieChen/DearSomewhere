@@ -1,0 +1,78 @@
+extends "res://tests/five_day_experience_smoke.gd"
+
+func run() -> void:
+    root.unfocusable = true
+    root.size = Vector2i(1280, 720)
+    root.content_scale_size = Vector2i(1600, 900)
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    await settle()
+    host.core.save_path = "user://qa/rae-lookout/core.json"
+    host.preferences.values.text_speed = "instant"
+    var manuscript := {}
+    for row: Dictionary in preload("res://scripts/rebuild/supplied_dialogue.gd").catalog().records:
+        if row.chapter == 24: manuscript[row.id] = row
+    var rae: Dictionary = host.campaign.journey.event("rae")
+    var seen := {}
+    var scenes: Array = rae.revisits.duplicate()
+    scenes.append(rae.steps.back().turns)
+    for scene: Array in scenes:
+        for turn: Dictionary in scene:
+            if not turn.has("source_id"): continue
+            var original: Dictionary = manuscript[turn.source_id]
+            verify(turn.zh == original.text and turn.speaker == original.speaker, "authored words and speaker " + str(turn.source_id))
+            verify(not turn.en.is_empty() and not seen.has(turn.source_id), "one bilingual reading of " + str(turn.source_id))
+            seen[turn.source_id] = true
+    verify(seen.size() == manuscript.size() and seen.size() == 34, "all 34 supplied chapter turns are reachable")
+    for language: String in ["zh", "en"]:
+        await visit(language)
+    print("RAE_LOOKOUT checks=%d failures=%d" % [checks, errors.size()])
+    host.queue_free()
+    await process_frame
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
+
+func visit(language: String) -> void:
+    var journey = host.campaign.journey
+    var slot := "user://qa/rae-lookout/" + language + "/journey.json"
+    journey.path = slot
+    host.preferences.values.language = language
+    seed_until("rae")
+    verify(not journey.finish_rae_memory(0), "no private recollection before delivery")
+    seed_until("somewhere")
+    host.core.state.location = "lookout"
+    host._world("lookout")
+    await settle()
+    var story_token: String = journey.token()
+    for i in 4:
+        verify(host._supplied_conversation("lookout"), "Rae answers at the rail")
+        await settle()
+        if not verify(is_instance_valid(host.modal), "the conversation opens"): return
+        if i == 0:
+            await key(KEY_ESCAPE)
+            verify(not journey.state.flags.has("rae_memories_heard"), "stepping away leaves the conversation available")
+            host._supplied_conversation("lookout")
+            await settle()
+        var conversation: Control = host.modal
+        if i == 1:
+            var blocker := slot.get_base_dir() + "/not-a-directory"
+            var file := FileAccess.open(blocker, FileAccess.WRITE)
+            file.store_string("isolated fixture")
+            file.close()
+            journey.path = blocker + "/journey.json"
+        for page in 30:
+            if not is_instance_valid(host.modal) or host.modal != conversation or not journey.last_error.is_empty(): break
+            await click("AdvanceDialogue")
+        if i == 1:
+            verify(host.modal == conversation and journey.state.flags.rae_memories_heard == 1, "save failure leaves the last page in place")
+            journey.path = slot
+            await click("AdvanceDialogue")
+        verify(not is_instance_valid(host.modal), "finishing the part returns to the railing")
+        verify(journey.token() == story_token and journey.state.flags.get("rae_memories_heard", 0) == i + 1, "only the heard memory advances")
+        verify(journey.load_journey() and journey.state.flags.rae_memories_heard == i + 1, "reopening the save retains the next recollection")
+    verify(host._supplied_conversation("lookout"), "after the four memories Rae has her ordinary conversation")
+    await settle()
+    verify(is_instance_valid(host.modal), "Rae is still around")
+    await key(KEY_ESCAPE)
+

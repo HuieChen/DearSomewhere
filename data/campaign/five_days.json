@@ -2532,6 +2532,30 @@
           },
           "turns": [
             {
+              "speaker": "Anne",
+              "zh": "外婆周四的记录，演出索引和旧节目单上都有她的痕迹……还有那个黄发男生提供的线索……我想就是Rae没错。",
+              "en": "Thursday in Grandma’s notebook. Her name in the show index, and on the old programme. And what that blond boy told me… I think it really is Rae.",
+              "source_id": "c24_0047"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "这封信是你的吗？",
+              "en": "Is this letter yours?",
+              "source_id": "c24_0048"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "我看看……难道……真的是她！对，这封信是寄给我的……",
+              "en": "Let me see… Could it be… It is her! Yes. This letter’s for me.",
+              "source_id": "c24_0049"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "谢谢你把信拿过来给我看……我等这封信很久了……",
+              "en": "Thank you for bringing it to me… I’ve waited a long time for this letter.",
+              "source_id": "c24_0050"
+            },
+            {
               "speaker": "Rae",
               "zh": "是她的字。你先在栏杆边等我一下，好吗？我想自己拆。",
               "en": "That’s her handwriting. Could you wait by the railing? I’d like to open it myself."
@@ -2563,8 +2587,38 @@
             },
             {
               "speaker": "Rae",
-              "zh": "这张照片你拿去吧。我那儿还有一段那晚录的，明天给你带一份。",
-              "en": "Take this photo with you. I’ve still got a recording from that night. I’ll bring you a copy tomorrow."
+              "zh": "那次演出后，我们还一起合照过，我可以给你看。",
+              "en": "We took a photo together after that show. I can show you.",
+              "source_id": "c24_0076"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "演出录音？是，我确实给那会的演出录音留了副本。",
+              "en": "The recording? Yes. I kept a copy of that performance.",
+              "source_id": "c24_0077"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "如果你要的话，我随时可以提供给你。",
+              "en": "You can have it, if you like.",
+              "source_id": "c24_0078"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "不过你要答应我，要好好保存它哦，不然我都不知道你拿什么来赔。",
+              "en": "But promise you’ll look after it. What could you possibly give me to replace it?",
+              "source_id": "c24_0079"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "好好，我会好好放着的，绝不会出现一点损坏！",
+              "en": "I will. I’ll take good care of it. Nothing’s going to happen to it.",
+              "source_id": "c24_0080"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "照片拿着。录音我明天带来。",
+              "en": "Keep the photo. I’ll bring the recording tomorrow."
             }
           ],
           "title_en": "Rae",
@@ -2573,6 +2627,166 @@
             "recording_promised": "Rae will have the recording ready on the fifth day."
           }
         }
+      ],
+      "revisits": [
+        [
+          {
+            "speaker": "Rae",
+            "zh": "那……那是很久很久以前的夏天的事了……",
+            "en": "Oh, that was a summer a long, long time ago.",
+            "source_id": "c24_0051"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "她和乐队演奏的时候，我从附近走过。",
+            "en": "I was walking by when she was playing with the band.",
+            "source_id": "c24_0052"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "那鼓声引得我入魂，在观看的人群之中我们就这样对上了眼。",
+            "en": "Those drums stopped me in my tracks. I stood there in the crowd, and our eyes met.",
+            "source_id": "c24_0053"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "我也不知道为什么，但她的鼓声就是能够和我的心灵共振……",
+            "en": "I can’t tell you why, but I could feel every beat she played, right here.",
+            "source_id": "c24_0054"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "于是我的生活日程上加上了去看有她的演出那一项。",
+            "en": "After that I always made time to go and see her play.",
+            "source_id": "c24_0055"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "如果不是我还有自己的工作，也许我会毅然决然的加入她吧。",
+            "en": "If I hadn’t had my own job, I might have gone straight off and joined her.",
+            "source_id": "c24_0056"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "现在旧人已逝，应该向前看了。",
+            "en": "She’s gone now. I suppose we have to look ahead.",
+            "source_id": "c24_0057"
+          }
+        ],
+        [
+          {
+            "speaker": "Rae",
+            "zh": "晚年的时候……",
+            "en": "Towards the end…",
+            "source_id": "c24_0058"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "她更担心的是……要是真的上了年纪，她还能不能正常演奏……",
+            "en": "What worried her was getting older. Would she still be able to play?",
+            "source_id": "c24_0059"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "她说摇滚鼓手是乐曲的核心，不能没有她……",
+            "en": "She said a rock band runs on its drummer. They couldn’t do without her.",
+            "source_id": "c24_0060"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "直到去世之前也在关心乐队和演出么？",
+            "en": "She was thinking about the band and the shows right up to the end?",
+            "source_id": "c24_0061"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "没错，只可惜……",
+            "en": "Yes. Only…",
+            "source_id": "c24_0062"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "可惜什么？",
+            "en": "Only what?",
+            "source_id": "c24_0063"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "最后的演出，她没在场。",
+            "en": "She wasn’t there for the last show.",
+            "source_id": "c24_0064"
+          }
+        ],
+        [
+          {
+            "speaker": "Rae",
+            "zh": "其实，她有想过要不要离开Solmere，去更广阔的世界演奏更动听的旋律。",
+            "en": "She did think about leaving Solmere. She wanted to get out there and make music somewhere bigger.",
+            "source_id": "c24_0065"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "但她没那么做，因为如果我听不到的话她的鼓声有多美妙也白费。",
+            "en": "But she stayed. What was the point of playing so beautifully, she said, if I couldn’t hear her?",
+            "source_id": "c24_0066"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "所以她的演出都是为了你？",
+            "en": "So all those shows were for you?",
+            "source_id": "c24_0067"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "……也是，如果她的演出我迟到了或者不在场她就会生我的气，明明我也是没办法嘛！我的工作也需要我，真羡慕她……",
+            "en": "Well… if I missed a show or got there late, she’d get cross with me. As if I could help it! I had a job to go to. I did envy her sometimes…",
+            "source_id": "c24_0068"
+          }
+        ],
+        [
+          {
+            "speaker": "Rae",
+            "zh": "她去世前……前些时候她还在试着训练，想找回当年的感觉。",
+            "en": "Before she died… not long before, she was still practising, trying to get the old feeling back.",
+            "source_id": "c24_0069"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "我劝她老了就安享晚年吧，她不听，说摇滚不死她不死，我也没办法，只能在她旁边当节拍器咯。她还说我拍打的不准。",
+            "en": "I told her she’d earned a quiet retirement. ‘Rock’s not dead and neither am I,’ she said. So I sat beside her keeping time. Then she said my time was off.",
+            "source_id": "c24_0070"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "还是对音乐念念不忘啊……",
+            "en": "She really couldn’t leave the music alone, could she?",
+            "source_id": "c24_0071"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "是啊，她还说，要是我比她活得久的话一定要试试她的鼓，虽然我现在还没学会……",
+            "en": "No. She said if I outlived her, I had to try her drums. I still haven’t learnt to play…",
+            "source_id": "c24_0072"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "嘛，那就按自己心中所想去随性演奏吧。",
+            "en": "Well, you could just sit down and play whatever you feel like.",
+            "source_id": "c24_0073"
+          },
+          {
+            "speaker": "Rae",
+            "zh": "说得倒容易，可每次坐在鼓面前时，想起的都是她的样子。",
+            "en": "Easy to say. Every time I sit down at her drums, all I can see is her.",
+            "source_id": "c24_0074"
+          },
+          {
+            "speaker": "Anne",
+            "zh": "还是放不下么……",
+            "en": "You still miss her that much…",
+            "source_id": "c24_0075"
+          }
+        ]
       ],
       "memory": "Rae 收下了写给她的信，也留了一张合照给我。",
       "after": [
