@@ -103,8 +103,15 @@ func run()->void:
 	host.core.state.minute=720
 	host.core.state.location="community_center"
 	host._world("grocery")
+	# This fixture jumps between districts without using the map. Place Anne
+	# beside the grocer so the routed click tests the encounter, not a long walk
+	# from the previous food-truck screenshot location.
 	await process_frame
 	var grocer:Control=host._street_road.world.get_node("Resident_grocer/TalkToChef")
+	var grocer_world:Vector2=host._street_road.world.get_global_transform().affine_inverse()*grocer.get_global_rect().get_center()
+	host.walker.cancel()
+	host.walker.foot=Vector2(grocer_world.x+160,872)
+	await process_frame
 	var at:=grocer.get_global_rect().get_center()
 	for down:bool in [true,false]:
 		var click:=InputEventMouseButton.new()
@@ -114,9 +121,9 @@ func run()->void:
 		click.pressed=down
 		root.push_input(click,true)
 		await process_frame
-	for frame:int in 180:
-		if is_instance_valid(host.modal):break
-		await process_frame
+	var grocery_deadline:=Time.get_ticks_msec()+10000
+	while not is_instance_valid(host.modal) and Time.get_ticks_msec()<grocery_deadline:
+		await create_timer(.05).timeout
 	await create_timer(.55).timeout
 	var grocery_dialogue=host.modal
 	check(grocery_dialogue is Dialogue,"grocery encounter uses the ordinary dialogue renderer")
