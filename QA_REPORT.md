@@ -1,3 +1,13 @@
+## 2026-12-05 — 转递签和牌盒清点
+
+Cici 带回第 14 章的迁址件。玩家在原粉信上翻开退件签，按重投日、凭号和门口朝向填转寄签。第 12 章沿用夏透明代管的牌盒。玩家按装箱单整理两行牌，再指认缺件。凭号、日期、入口朝向和具体牌面是本次设计新增的细节。两个关卡的原稿依据、初始状态和操作后局部见[两页设计稿](design/ux/ENVELOPE_WORK_20261205.pdf)。
+
+设计时参考了《The Roottrees Are Dead》中从分散记录核对关系的做法，以及《Strange Horticulture》中用手头参照物鉴别实物的做法。落到这两封邮件上，一个判断要同时满足三个条件，一个判断要经重新归位后仍然成立。[The Roottrees Are Dead](https://store.steampowered.com/app/2754380/The_Roottrees_are_Dead/) · [Strange Horticulture](https://store.steampowered.com/app/1574580/Strange_Horticulture/)
+
+Windows 发行版在 1280 × 720 中文、1600 × 900 英文环境各通过 35 项输入检查。独立测试观察脚本在运行中的正式游戏场景选中对应章节，Windows 鼠标消息翻起退件签，后续点击与键盘经 Godot 输入路由。实测三种错误迁址记录、错单元、提前报缺、回位交换、关闭再打开、磁盘读回和旧转递草稿。状态回归 3588 项通过。两种语言的正式画面及中文 PDF 两页已渲染检查。纸声与翻页音走游戏现有声音通道，本轮测试使用 Dummy 音频输出，听感仍待试听。
+
+运行时源码为 `2d050c332e4a9ee8dd2bb38c730ce56cb34222dd`。本地版本目录为 `D:/Solmere-Deliveries/Envelope-work-2d050c3`。双击原生 EXE 会加载基础 PCK 与增量资源包。此构建复用已验证的 `81670fd` 基础资源以节省磁盘。基础 PCK SHA-256 为 `e1545579a0ed171bcc041bd234dc4c194133a88a2a727c3b480eba2cbd05116e`，增量 ZIP SHA-256 为 `33b6fa87675392406dd367c93a01b814bcc949bf46a5861bdf9bbf28e0a4cf8e`。同目录的 `SOURCE_VERSION.json` 列出 EXE、挂载脚本及配置的校验值。
+
 ## 2026-12-05 — Opening scrolls and final desk
 
 Frame 517 is the last lit frame of the supplied opening. The older timed overlay continued above the black tail starting at frame 518. Film captions now use the movie playhead. The loft and the final desk allow reading time based on the selected language. The three final pages finish on the original desk, then the desk and paper dissolve into the supplied title logo before the loading animation.
