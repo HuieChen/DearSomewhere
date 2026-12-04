@@ -2,6 +2,8 @@ extends Control
 ## The first mayor letter uses the same supplied bone across the counter, bag and handoff.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Portrait = preload("res://scripts/rebuild/authored_dialogue_art.gd")
+const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
+const Handwriting = preload("res://scripts/rebuild/character_handwriting.gd")
 const State = preload("res://scripts/campaign/five_day_state.gd")
 const BONE = preload("res://assets/authoring/nanxing_bone_20261204/bone.jpg")
 const QUANTITY = preload("res://assets/authoring/nanxing_bone_20261204/quantity.png")
@@ -10,8 +12,9 @@ const SUBMITTED = preload("res://assets/authoring/nanxing_bone_20261204/submitte
 const BONE_MATTE = preload("res://scripts/campaign/bone_matte.gdshader")
 const ROW_SOURCE := Rect2(499,429,923,222)
 const QUANTITY_SLOT := Rect2(662,38,231,146)
+const HANDOFF_SLOT := Rect2(425,38,456,146)
 const PURCHASE_PAPER := Color("f4ebd8")
-const HANDOFF_PAPER := Color("e6efeb")
+const HANDOFF_PAPER := Color("f0ebe0")
 const GOLD_INK := Color("e3e2c7")
 
 var campaign:Node
@@ -44,43 +47,49 @@ func _render(bone_given:bool)->void:
     sheet = Control.new()
     sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(sheet,self,Rect2(0,0,1600,900))
+    _figure("Courier","courier_source.jpg",Dialogue.ANNE_PORTRAIT)
     if purchase:
-        _figure("Chef","chef_source.jpg",1142.0)
+        _figure("Chef","chef_source.jpg",Dialogue.resident_bounds("chef_source.jpg"))
         _purchase_controls()
     else:
-        _figure("Courier","courier_source.jpg",427.0)
-        _figure("Nanxing","supplied/nanxing_smile",1142.0)
+        _figure("Nanxing","supplied/nanxing_smile",Dialogue.resident_bounds("supplied/nanxing_smile"))
         if bone_given:
             _bone_given_controls()
         else:
             _handoff_controls()
 
-func _figure(node_name:String,key:String,center:float)->void:
+func _figure(node_name:String,key:String,bounds:Rect2)->void:
     var portrait := Portrait.portrait(key)
     portrait.name = node_name
-    UI.place(portrait,sheet,Rect2())
-    Portrait.crop_to_hips(portrait,key)
-    Portrait.fit_dialogue_portrait(portrait,key,center,735.0)
+    portrait.material = null
+    UI.place(portrait,sheet,bounds)
 
 func _purchase_controls()->void:
-    var card := Rect2(220,268,536,129)
+    var card := Rect2(556,300,488,117.5)
     var item := item_row(sheet,card,quantity)
     item.name = "PurchaseItem"
     item.self_modulate = PURCHASE_PAPER
     amount = item.get_node("ItemQuantity")
     amount.add_theme_font_size_override("font_size",27)
     var stepper := amount.get_rect().get_center() + card.position
-    decrease = UI.button(sheet,"−",Rect2(stepper+Vector2(-68,-21),Vector2(42,42)),_change_quantity.bind(-1))
-    increase = UI.button(sheet,"+",Rect2(stepper+Vector2(26,-21),Vector2(42,42)),_change_quantity.bind(1))
-    UI.apply_button_style(decrease,true)
-    UI.apply_button_style(increase,true)
+    var offset := amount.size.x*.30
+    var button_size := Vector2(34,42)
+    decrease = Dialogue.paper_button(sheet,"−",Rect2(stepper-Vector2(offset,0)-button_size*.5,button_size))
+    increase = Dialogue.paper_button(sheet,"+",Rect2(stepper+Vector2(offset,0)-button_size*.5,button_size))
+    for button:Button in [decrease,increase]:
+        button.add_theme_font_size_override("font_size",21)
+        button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
+        button.add_theme_color_override("font_disabled_color",Color("997f64"))
+        button.size=button_size
+    decrease.pressed.connect(_change_quantity.bind(-1))
+    increase.pressed.connect(_change_quantity.bind(1))
     decrease.name = "BoneDecrease"
     increase.name = "BoneIncrease"
     decrease.accessibility_name = _tr("减少一根","One fewer bone")
     increase.accessibility_name = _tr("增加一根","One more bone")
     _change_quantity(0)
     _dialogue(_tr("咸鱼","Xianyu"),_tr("给南星的？小骨头就行。你要几根？","For Nanxing? A small bone will do. How many would you like?"))
-    var buy := UI.paper_action(sheet,_tr("买下","Buy"),Rect2(1061,765,196,49),_confirm,true)
+    var buy := _paper_action(_tr("买下","Buy"),_confirm)
     buy.name = "BuyBones"
     buy.grab_focus()
 
@@ -88,10 +97,12 @@ func _handoff_controls()->void:
     var row := _art(sheet,HANDOFF,ROW_SOURCE,Rect2(580,287,440,106))
     row.name = "HandoffItem"
     row.self_modulate = HANDOFF_PAPER
-    _caption(row,_tr("骨头","Bone"),Rect2(0,0,203,106),25).name = "BoneName"
-    _bone(row,Rect2(233,23,154,60)).name = "BoneInSlot"
+    var inset := row.size/ROW_SOURCE.size
+    var slot := Rect2(HANDOFF_SLOT.position*inset,HANDOFF_SLOT.size*inset)
+    _caption(row,_tr("骨头","Bone"),Rect2(16,slot.position.y,slot.position.x-32,slot.size.y),25).name = "BoneName"
+    _bone(row,slot.grow_individual(-18,-7,-18,-7)).name = "BoneInSlot"
     _dialogue(_tr("南星","Nanxing"),_tr("南星闻了闻你的邮袋，尾巴摇了起来。","Nanxing sniffs your bag. His tail starts to wag."))
-    var give := UI.paper_action(sheet,_tr("交给南星","Give to Nanxing"),Rect2(1061,765,196,49),_confirm,true)
+    var give := _paper_action(_tr("交给南星","Give to Nanxing"),_confirm)
     give.name = "GiveBone"
     give.disabled = campaign.journey.bone_count()<1
     if give.disabled:
@@ -105,22 +116,52 @@ func _bone_given_controls()->void:
     rays.self_modulate = GOLD_INK
     _bone(sheet,Rect2(678,287,244,102)).name = "SubmittedBone"
     _dialogue(_tr("南星","Nanxing"),_tr("南星叼住骨头，坐了下来。现在可以摊开回执了。","Nanxing takes the bone and sits. You can unfold the receipt now."))
-    var next := UI.paper_action(sheet,_tr("摊开回执","Unfold receipt"),Rect2(1061,765,244,49),campaign.open_current)
+    var next := _paper_action(_tr("摊开回执","Unfold receipt"),campaign.open_current)
     next.name = "BoneHandoffContinue"
     next.accessibility_name = _tr("已交给南星，继续签收","Bone given. Continue to the receipt.")
     next.grab_focus()
 
 func _dialogue(speaker:String,line:String)->void:
-    var paper := UI.painted_paper(sheet,Rect2(250,711,1100,162))
+    var frame:Rect2 = Dialogue.PAPER_RECT
+    var paper := UI.texture(sheet,"",frame)
+    paper.texture = Portrait.texture("paper_dialogue.png",false)
     paper.name = "TradeDialoguePaper"
-    var close := UI.paper_action(sheet,"×",Rect2(1270,729,52,45),campaign.host._dismiss_modal.bind(true))
+    var close_at := Dialogue.paper_point(frame,Dialogue.CLOSE_CENTER)
+    var close := Dialogue.paper_button(sheet,"×",Rect2(close_at-Vector2(23,22),Vector2(46,44)))
     close.name = "CloseBoneTrade"
     close.accessibility_name = _tr("关闭","Close")
-    UI.label(sheet,speaker,Rect2(308,725,320,34),22)
-    UI.label(sheet,line,Rect2(308,763,730,57),23).name="TradeLine"
-    notice = UI.label(sheet,"",Rect2(308,828,990,29),18,Color("903a29"))
+    close.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+    close.add_theme_font_size_override("font_size",31)
+    close.pressed.connect(campaign.host._dismiss_modal.bind(true))
+    var speaker_at := Dialogue.paper_point(frame,Dialogue.SPEAKER_CENTER)
+    var name_label := _caption(sheet,speaker,Rect2(speaker_at-Vector2(63,17),Vector2(126,34)),23)
+    name_label.name = "TradeSpeaker"
+    var line_at := Dialogue.paper_point(frame,Vector2(250,198))
+    var body := UI.body(sheet,line,Rect2(line_at,Vector2(824,100)),28)
+    body.name = "TradeLine"
+    body.selection_enabled = false
+    body.scroll_active = false
+    body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    Handwriting.apply(body,name_label,"咸鱼" if purchase else "南星",line)
+    body.add_theme_font_size_override("normal_font_size",26)
+    body.add_theme_constant_override("line_separation",6)
+    notice = _caption(sheet,"",Rect2(line_at.x,787,824,24),18)
+    notice.add_theme_color_override("font_color",Color("903a29"))
+
+func _paper_action(caption:String,callback:Callable)->Button:
+    var arrow := Dialogue.paper_point(Dialogue.PAPER_RECT,Dialogue.CONTINUE_CENTER)
+    var button := Dialogue.paper_button(sheet,caption,Rect2(arrow-Vector2(140,43),Vector2(280,64)))
+    button.add_theme_font_size_override("font_size",22)
+    var inset := StyleBoxEmpty.new()
+    inset.content_margin_bottom = 27.0
+    for state:String in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
+        button.add_theme_stylebox_override(state,inset)
+    button.pressed.connect(callback)
+    return button
 
 func _change_quantity(delta:int)->void:
+    if delta!=0:
+        campaign.host.sound.play("paper")
     quantity = clampi(quantity+delta,1,State.MAX_BONE_QUANTITY)
     amount.text = "× %d"%quantity
     decrease.disabled = quantity<=1

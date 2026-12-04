@@ -681,3 +681,9 @@ The shared Windows release was exported from `451c40c2321e19e0015836cf658335cd0a
 Native Windows pointer input selected the returned letter from the normal room, tried the glass before joining the stamp, dragged the fragment into registration and read the joined mark with the loupe. A separate native session rejected cici as signer, accepted the paw, displayed the pink original, closed the receipt and independently read the saved paw choice. Each used isolated user data. The package, both current Latest folders and the dated Latest have matching binaries and source manifests.
 
 PCK SHA-256 `309a1b04edb156a695a42a3604019bdf2079616794814425d331a0a06b232e11`. EXE SHA-256 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`. Earlier trial packages with a missing export dependency or a material-tween warning were superseded. Audio checks cover production cue selection, timing and repeat suppression. Subjective listening and first-time-player puzzle difficulty remain open.
+## 2026-12-05 — Bone trade dialogue and text padding
+
+The food-truck purchase and Nanxing handoff use the supplied conversation leaf, its own nameplate and advance arrow, and the established portrait slots. The supplied bone, quantity and submission artwork stays in the scene. The quantity buttons sit inside the painted inset, the speaker and action captions are centered, and wrapped dialogue clears the paper edges and action.
+
+The integrated route passed 226 input and layout checks in both languages, including text padding at 1280×720, 1920×1080 and 2560×1440, the pink envelope, the paw-print receipt and rejected saves. The regular postal conversation suite passed 22 checks. The packaging pass reuses hash-checked staged resources after the fresh engine export confirmed that only the compiled trade script differed from the audited inventory. A full export and a first pack retry ran out of disk space before the final package was verified.
+

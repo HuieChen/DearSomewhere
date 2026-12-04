@@ -16,6 +16,7 @@ const ACCENT := Color("217b87")
 const CHOICES_PER_PAGE := 4
 const PAPER_SOURCE_SIZE:=Vector2(Authored.DIALOGUE_PAPER_AREA.size)
 const PAPER_HEIGHT:=1030.0*PAPER_SOURCE_SIZE.y/PAPER_SOURCE_SIZE.x
+const PAPER_RECT:=Rect2(290,900-PAPER_HEIGHT,1030,PAPER_HEIGHT)
 const SPEAKER_CENTER:=Vector2(437,93.5)
 const CONTINUE_CENTER:=Vector2(1301,595)
 const CLOSE_CENTER:=Vector2(2440,170)
@@ -159,7 +160,7 @@ func _sync_supplied_portrait()->void:
 	var key:=_portrait_for(_speaker)
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
-	var bounds:=_resident_bounds(key)
+	var bounds:=resident_bounds(key)
 	var index:=1
 	if is_instance_valid(_right_portrait):
 		index=_right_portrait.get_index()
@@ -169,7 +170,7 @@ func _sync_supplied_portrait()->void:
 	move_child(_right_portrait,index)
 	_sync_scene_light()
 
-func _resident_bounds(key:String)->Rect2:
+static func resident_bounds(key:String)->Rect2:
 	if key.begins_with("supplied/nanxing"):
 		return Rect2(1110,160,450,720)
 	if "community" in key:
@@ -203,9 +204,9 @@ func _render() -> void:
 		var bounds := ANNE_PORTRAIT if Authored.is_character(_left_art) else Rect2(35,180,450,720)
 		_left_portrait=_image(_left_art,bounds,true)
 	if not _right_art.is_empty():
-		_right_portrait=_image(_right_art,_resident_bounds(_right_art),true)
+		_right_portrait=_image(_right_art,resident_bounds(_right_art),true)
 	_sync_scene_light()
-	_leaf=_image("dialogue_notebook",Rect2(290,900-PAPER_HEIGHT,1030,PAPER_HEIGHT));_leaf.name="DialogueLeaf"
+	_leaf=_image("dialogue_notebook",PAPER_RECT);_leaf.name="DialogueLeaf"
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
 	_close_button.name="CloseDialogue"
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -258,7 +259,10 @@ func _render() -> void:
 	_focus_paper()
 
 func _paper_point(source_point:Vector2)->Vector2:
-	return _leaf.position+source_point/PAPER_SOURCE_SIZE*_leaf.size
+	return paper_point(_leaf.get_rect(),source_point)
+
+static func paper_point(paper:Rect2,source_point:Vector2)->Vector2:
+	return paper.position+source_point/PAPER_SOURCE_SIZE*paper.size
 
 func _align_paper_controls()->void:
 	# Coordinates are registered to the supplied image after its transparent crop.
@@ -308,6 +312,9 @@ func _fit_spoken_line(spoken) -> void:
 	reading_area.visible=not spoken.scroll_active
 	spoken.mouse_filter=Control.MOUSE_FILTER_STOP if spoken.scroll_active else Control.MOUSE_FILTER_IGNORE
 func _text_button(text:String,rect:Rect2) -> Button:
+	return paper_button(self,text,rect)
+
+static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	var button:=Button.new();button.text=text;button.flat=true
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size",25)
@@ -320,7 +327,7 @@ func _text_button(text:String,rect:Rect2) -> Button:
 	focused.bg_color=Color(0.40,0.32,0.19,0.12)
 	focused.set_corner_radius_all(9)
 	button.add_theme_stylebox_override("focus",focused)
-	UI.place(button,self,rect)
+	UI.place(button,parent,rect)
 	return button
 func _advance() -> void:
 	if _locked or _entering or _closing or _showing_choices:return
