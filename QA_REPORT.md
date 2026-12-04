@@ -723,3 +723,9 @@ Earlier English input exposed a test click on printed ink where the fixture expe
 ## 2026-12-05 五日邮局、城镇与外婆的来信
 
 Windows 成品来自 `03e8de771882ee925c8dca3ec1765a7df1c73062`。中文 958 项和英文 1034 项流程检查均从交班抵达终信并完成匿名投递。三个 Latest 已核对为同一成品。原生鼠标复核了折信、摆放、观景台交谈和手记。初次失败、包校验、Rae 原稿、回执和真人试玩边界详见[五日可玩版验收](docs/testing/FIVE_DAY_DESK_AND_TOWN_20261205.md)。
+## 2026-12-05 — Journal, handoff and receipt margins
+
+Moved the field-book controls onto the spread and gave the campaign journal an inset footer and a smaller empty state. The envelope and its caption now share a hit area, with the close control alongside the object. The signed receipt sits at screen center. The existing authored art and milestone logic are used in all three views.
+
+The field-book GPU suite passed 1,667 checks across three sizes and both languages. The campaign handoff passed 60 Chinese and 70 English checks, including opening the journal through its normal shortcut and clicking the envelope caption. The receipt input suite passed 112 checks, including immediate Escape and persisted acknowledgement. The first field-book rerun used the old absolute corner coordinate. The fixture now clicks the current page control.
+
