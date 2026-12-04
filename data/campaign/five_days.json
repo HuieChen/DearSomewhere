@@ -765,31 +765,25 @@
         {
           "kind": "talk",
           "place": "residential",
-          "title": "邻居",
-          "speaker": "邻居",
+          "title": "小孩",
+          "speaker": "小孩",
           "lines": [
-            "这边的小孩常用猫爪印作记号。她家的猫最近总往隔壁跑。"
+            "是年糕按的。我替它写的，给隔壁豆包家。",
+            "豆包每天下午三点都来吃她的饭。你看她，她还没吃完呢。"
           ],
           "turns": [
             {
-              "speaker": "邻居",
-              "zh": "这边的小孩常用猫爪印作记号。她家的猫最近总往隔壁跑。",
-              "en": "The kid around here uses a cat's paw print as a signature. Her cat's been going next door a lot lately."
+              "speaker": "小孩",
+              "zh": "是年糕按的。我替它写的，给隔壁豆包家。",
+              "en": "Niangao put her paw on it. I wrote it for her. It’s for Doubao’s family next door."
             },
             {
-              "speaker": "邻居",
-              "zh": "豆包？\n它又干什么了？",
-              "en": "Doubao? What's he done now?",
-              "source_id": "c08_0692"
-            },
-            {
-              "speaker": "邻居",
-              "zh": "它每天下午三点去，是因为年糕先把豆包的玩具藏在自己窝里。\n豆包只是去拿回来。",
-              "en": "He goes over there at three because Niangao hid his toy in her bed. He's just trying to get it back.",
-              "source_id": "c08_0696"
+              "speaker": "小孩",
+              "zh": "豆包每天下午三点都来吃她的饭。你看她，她还没吃完呢。",
+              "en": "Doubao comes over at three and eats her lunch. Look, she hasn’t even finished."
             }
           ],
-          "title_en": "Neighbor"
+          "title_en": "Child"
         },
         {
           "kind": "choice",
@@ -815,7 +809,7 @@
           "place": "residential",
           "title": "折在里面的纸",
           "pages": [
-            "你最近都不来找我了。你是不是更喜欢隔壁的零食？\n\n——给我家的猫"
+            "致豆包家：\n你们的狗每天下午三点来抢我的饭。\n我不是吃不完。我只是吃得很慢。\n请让它不要再来。\n——年糕（由本人代笔）"
           ],
           "when": {
             "key": "cat_open",
@@ -823,7 +817,7 @@
           },
           "title_en": "The folded note",
           "pages_en": [
-            "You don't come over anymore. Do you like the treats next door better?\n\n—For my cat"
+            "Dear Doubao’s family,\nYour dog comes at three and takes my lunch. I can finish it. I just eat slowly. Please keep him home.\nNiangao (dictated)"
           ]
         },
         {
@@ -849,54 +843,54 @@
         {
           "kind": "talk",
           "place": "residential",
-          "title": "小孩",
-          "speaker": "小孩",
+          "title": "邻居",
+          "speaker": "邻居",
           "lines": [
-            "原来它把信弄到邮筒里去了。给我就好，我会自己拿给它。"
+            "给我吧。豆包三点是去找玩具的。你翻翻年糕的窝，那只布球准在里面。",
+            "至于它顺嘴吃的那两口……我回去说它。"
           ],
           "variants": {
             "flag": "cat_open",
             "value": "open",
             "lines": [
-              "封口怎么动过？这是我写给它的。下次请先问我。",
-              "信我收下了。"
+              "封口翘起来了。下回留给我自己拆吧。",
+              "信我收下。豆包，先把人家的饭放下。"
             ],
             "turns": [
               {
-                "speaker": "小孩",
-                "zh": "封口怎么动过？这是我写给它的。下次请先问我。",
-                "en": "Why's the seal been opened? I wrote it for my cat. Ask me first next time."
+                "speaker": "邻居",
+                "zh": "封口翘起来了。下回留给我自己拆吧。",
+                "en": "The seal’s come loose. Let me open it myself next time."
               },
               {
-                "speaker": "小孩",
-                "zh": "信我收下了。",
-                "en": "I'll take it."
+                "speaker": "邻居",
+                "zh": "信我收下。豆包，先把人家的饭放下。",
+                "en": "I’ll take the letter. Doubao, leave her lunch alone."
               }
             ]
           },
           "turns": [
             {
-              "speaker": "小孩",
-              "zh": "原来它把信弄到邮筒里去了。给我就好，我会自己拿给它。",
-              "en": "So that's where it went. Give it here. I'll take it to my cat myself."
+              "speaker": "邻居",
+              "zh": "给我吧。豆包三点是去找玩具的。你翻翻年糕的窝，那只布球准在里面。",
+              "en": "I’ll take it. Doubao goes over at three to fetch his toy. Look in Niangao’s bed. I bet you’ll find his ball."
             },
             {
-              "speaker": "小孩",
-              "zh": "写得很正式。\n我还用了火漆。年糕按的。",
-              "en": "It's very official. I even used sealing wax. Niangao stamped it.",
-              "source_id": "c08_0678"
+              "speaker": "邻居",
+              "zh": "至于它顺嘴吃的那两口……我回去说它。",
+              "en": "As for the little snack he takes on the way… I’ll have a word."
             }
           ],
-          "title_en": "Child"
+          "title_en": "Neighbour"
         }
       ],
-      "memory": "猫爪印和邻居的话对应上了。信归还给写信的小孩。",
+      "memory": "孩子替年糕写的投诉信送到了隔壁豆包家。",
       "after": [
         "returned_mayor"
       ],
       "minute": 630,
       "title_en": "The paw-print seal",
-      "memory_en": "The paw print and the neighbour's story matched. The letter went back to the child who wrote it."
+      "memory_en": "The child wrote on Niangao’s behalf. Doubao’s family received the complaint."
     },
     {
       "id": "food_application",
@@ -1028,13 +1022,13 @@
           "title": "Theo",
           "speaker": "Theo",
           "lines": [
-            "我在等一张生日卡。是上周从北岸寄的，浅绿色信封。"
+            "生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。"
           ],
           "turns": [
             {
               "speaker": "Theo",
-              "zh": "我在等一张生日卡。是上周从北岸寄的，浅绿色信封。",
-              "en": "I'm waiting for a birthday card. North Shore, last week. Pale green envelope."
+              "zh": "生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。",
+              "en": "My birthday was three days ago. My aunt sent it from North Shore last week. Pale yellow, maybe? She likes new envelopes that look old."
             }
           ],
           "title_en": "Theo"
@@ -1044,11 +1038,11 @@
           "place": "post_office",
           "title": "积压件索引",
           "pages": [
-            "A：北岸，上周，浅绿色，Theo。\nB：北岸，本月初，灰色，退件。\nC：南港，上周，浅绿，Théo 商店。"
+            "A：北岸，上周，浅黄色，Theo。\nB：北岸，本月初，灰色，退件。\nC：南港，上周，浅黄，Théo 商店。"
           ],
           "title_en": "Unclaimed mail index",
           "pages_en": [
-            "A: North Shore, last week, pale green, Theo.\nB: North Shore, early this month, grey, returned.\nC: South Harbour, last week, pale green, Théo's shop."
+            "A: North Shore, last week, pale yellow, Theo.\nB: North Shore, early this month, grey, returned.\nC: South Harbour, last week, pale yellow, Théo's shop."
           ]
         },
         {
@@ -1265,13 +1259,13 @@
           "place": "tarot_shop",
           "title": "当面检查包裹",
           "pages": [
-            "外箱一角压凹，封条仍完整。",
-            "牌盒边缘压弯；内袋未破，牌面未发现折损。"
+            "外箱一角压凹，封口有两层胶带。",
+            "牌盒折角。夏透明在场同意清点；实物比装箱单少一张。"
           ],
           "title_en": "Check the parcel together",
           "pages_en": [
-            "One corner of the outer box is dented. The seal is still intact.",
-            "The card box is bent along one edge. The inner sleeve hasn't torn, and the cards aren't creased."
+            "One corner is crushed. The seam has two layers of tape.",
+            "The case has a bent corner. With Xia here, the count comes up one card short."
           ]
         },
         {
@@ -1286,8 +1280,8 @@
             },
             {
               "id": "box",
-              "label": "外箱与牌盒受损，牌面完好",
-              "label_en": "Outer box and card box damaged, cards intact"
+              "label": "外箱压凹、牌盒折角；清点少一张",
+              "label_en": "Dented carton, bent case, one card missing"
             },
             {
               "id": "none",
@@ -1304,13 +1298,13 @@
           "title": "夏透明",
           "speaker": "夏透明",
           "lines": [
-            "这样记就好。盒子和里面的东西不是一回事，谢谢你一起检查。"
+            "退给寄件人吧。是客人托我保管的，我得跟人家说清楚少了一张。"
           ],
           "turns": [
             {
               "speaker": "夏透明",
-              "zh": "这样记就好。盒子和里面的东西不是一回事，谢谢你一起检查。",
-              "en": "That'll do. The box is one thing, what's inside is another. Thanks for checking with me."
+              "zh": "退给寄件人吧。是客人托我保管的，我得跟人家说清楚少了一张。",
+              "en": "Send it back to the sender. A customer left it in my care. I’ll have to tell them a card is missing."
             }
           ],
           "title_en": "Xia Touming"
@@ -1562,11 +1556,11 @@
           "place": "post_office",
           "title": "转递标签",
           "pages": [
-            "最早：地址不详。\n后来：补填旧住所。\n再后来：收件人搬离。\n最新：cici 提供了有效新地址。"
+            "最早：地址不详。\n后来：补填旧住所。\n再后来：收件人搬离。\n最新：转寄登记为河西路 17 号，2 单元。"
           ],
           "title_en": "Forwarding labels",
           "pages_en": [
-            "First: address unknown.\nLater: old address added.\nAfter that: recipient moved.\nLatest: cici supplied a current address."
+            "First: address unknown.\nLater: old address added.\nAfter that: recipient moved.\nLatest: forwarding record: 17 Hexi Road, Unit 2."
           ]
         },
         {
@@ -1681,11 +1675,11 @@
           "place": "post_office",
           "title": "信封里的线索",
           "pages": [
-            "随信夹着一角旧车票。外封写：给总在餐车前戴耳机、买完吃的还会站一会儿的人。"
+            "信封外沾着上周三的环镇线票角，终点站。背面留着杯底印。"
           ],
           "title_en": "The envelope's clues",
           "pages_en": [
-            "There's a corner of an old ticket inside. The envelope reads: “For the person who wears headphones at the food truck and stays a little while after buying something.”"
+            "A corner of last Wednesday’s loop-bus ticket clings to the envelope. The terminus is legible. There’s a cup ring on the back."
           ]
         },
         {
@@ -1695,8 +1689,8 @@
           "options": [
             {
               "id": "chen",
-              "label": "尘缘 · 戴耳机的常客",
-              "label_en": "Chenyuan · the regular with headphones"
+              "label": "尘缘 · 周三来喝奶茶的客人",
+              "label_en": "Chenyuan · comes for milk tea on Wednesdays"
             },
             {
               "id": "chef",
@@ -1714,7 +1708,7 @@
           "speaker": "尘缘",
           "lines": [
             "是我们说好的。就算没什么可写，也可以寄一封来。",
-            "空着也没关系。我知道他还记得。"
+            "空着也没关系。我知道她还记得。"
           ],
           "turns": [
             {
@@ -1724,7 +1718,7 @@
             },
             {
               "speaker": "尘缘",
-              "zh": "空着也没关系。我知道他还记得。",
+              "zh": "空着也没关系。我知道她还记得。",
               "en": "It can be blank. I know she still thinks of me."
             },
             {
@@ -1814,11 +1808,11 @@
           "place": "post_office",
           "title": "按习惯写的地址",
           "pages": [
-            "第一封：给常带望远镜到观景台的人。\n第二封：给常在唱片柜边争论快慢的人。\n第三封：给一早为菜摊开门的人。"
+            "① 傍晚带望远镜上高处看云的人\n② 收摊前把留饭放在柜台下层的人\n③ 周三下午铺蓝布、收摊前擦牌的人"
           ],
           "title_en": "Addresses written as habits",
           "pages_en": [
-            "First: for the person who brings binoculars up to the lookout.\nSecond: for the person who argues about tempo by the record bins.\nThird: for the first person to open up the produce stall in the morning."
+            "1   Brings a telescope up to watch the evening clouds\n2   Saves a meal on the lower shelf at closing time\n3   Spreads a blue cloth on Wednesdays and wipes each card"
           ]
         },
         {
@@ -1848,41 +1842,65 @@
               "source_id": "c16_0462"
             }
           ],
-          "title_en": "Yu Xingqing"
+          "title_en": "Yu Xingqing",
+          "outside": [
+            "给傍晚看云的人",
+            "For the evening cloud watcher"
+          ]
         },
         {
           "kind": "talk",
-          "place": "record_store",
-          "title": "Theo",
-          "speaker": "Theo",
+          "place": "food_truck",
+          "title": "咸鱼",
+          "speaker": "咸鱼",
           "lines": [
-            "听音乐争快慢？大概真是我。让我看看信封。"
+            "收摊那份？放在柜台最下面。来迟了也得有饭吃。",
+            "连哪一层都知道。是给我的，谢谢。"
           ],
           "turns": [
             {
-              "speaker": "Theo",
-              "zh": "听音乐争快慢？大概真是我。让我看看信封。",
-              "en": "Arguing about tempo by the record bins? That's probably me. Let me see the envelope."
+              "speaker": "咸鱼",
+              "zh": "收摊那份？放在柜台最下面。来迟了也得有饭吃。",
+              "en": "The meal I set aside? Bottom shelf. People who get here late still need to eat."
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "连哪一层都知道。是给我的，谢谢。",
+              "en": "They even know which shelf. Yes, this one’s mine. Thank you."
             }
           ],
-          "title_en": "Theo"
+          "title_en": "Xianyu",
+          "outside": [
+            "给收摊前留饭的人",
+            "For the one who saves a late meal"
+          ]
         },
         {
           "kind": "talk",
-          "place": "market",
-          "title": "冥冥",
-          "speaker": "冥冥",
+          "place": "community_center",
+          "title": "夏透明",
+          "speaker": "夏透明",
           "lines": [
-            "每天最早到菜摊的是我。谢谢你跑一趟。"
+            "蓝布是我铺的。周三这张桌子背阴，擦完牌还能坐一会儿。",
+            "连茶里不放糖都记得？这封我收了。"
           ],
           "turns": [
             {
-              "speaker": "冥冥",
-              "zh": "每天最早到菜摊的是我。谢谢你跑一趟。",
-              "en": "I'm the first one at the market every morning. Thanks for coming all this way."
+              "speaker": "夏透明",
+              "zh": "蓝布是我铺的。周三这张桌子背阴，擦完牌还能坐一会儿。",
+              "en": "That blue cloth is mine. This table gets the shade on Wednesdays. I can sit a bit after I wipe the cards."
+            },
+            {
+              "speaker": "夏透明",
+              "zh": "连茶里不放糖都记得？这封我收了。",
+              "en": "They remember I take my tea without sugar? I’ll take the letter."
             }
           ],
-          "title_en": "Mingming"
+          "title_en": "Xia Touming",
+          "outside": [
+            "给每周三擦牌的人",
+            "For the one who wipes the cards on Wednesdays"
+          ]
         }
       ],
       "memory": "三封按日常习惯寻人的信都送到了。",
@@ -2750,13 +2768,13 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "回信到了，活动欢迎南星参加。给他的礼盒也请你帮忙。"
+            "邻镇回信了，狗也能报名。南星想给那边的一位朋友寄点东西。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "回信到了，活动欢迎南星参加。给他的礼盒也请你帮忙。",
-              "en": "They wrote back! Nanxing can come. Will you give me a hand with his gift box?"
+              "zh": "邻镇回信了，狗也能报名。南星想给那边的一位朋友寄点东西。",
+              "en": "The town next door wrote back. Dogs can enter. Nanxing wants to send a few things to a friend over there."
             }
           ],
           "title_en": "cici"
@@ -2783,7 +2801,7 @@
         {
           "kind": "pack",
           "place": "post_office",
-          "title": "给南星的礼盒",
+          "title": "南星寄给邻镇朋友的礼盒",
           "columns": 6,
           "rows": 4,
           "items": [
@@ -2809,7 +2827,7 @@
               "label_en": "Frame"
             }
           ],
-          "title_en": "Nanxing's gift box"
+          "title_en": "A parcel for Nanxing’s friend"
         },
         {
           "kind": "sequence",
@@ -2833,23 +2851,23 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "刚好装下。南星，合照可不能当玩具咬。"
+            "收件签贴好了？好，我替南星记下寄件号。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "刚好装下。南星，合照可不能当玩具咬。",
-              "en": "Just fits! Nanxing, the photo's for looking at. No chewing."
+              "zh": "收件签贴好了？好，我替南星记下寄件号。",
+              "en": "Got the label on? Good. I’ll keep the posting number for Nanxing."
             }
           ],
           "title_en": "cici"
         }
       ],
-      "memory": "南星会参加活动。骨头、玩具和相框装进了礼盒。",
+      "memory": "南星寄给邻镇朋友的礼盒已经封好交寄。",
       "after": [],
       "minute": 540,
       "title_en": "Nanxing's gift",
-      "memory_en": "Nanxing can go to the event. His gift box fit the bone, the toy and the frame."
+      "memory_en": "Nanxing’s gift for a friend in the next town has been posted."
     },
     {
       "id": "music_home",

@@ -14,7 +14,6 @@ const DELIVERY_MILESTONES := {
     "visible:2":{"recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange","item":"音乐交流申请","item_en":"Music exchange application","proof":"cici 留下申请，说交流组会给 Visible 回信。","proof_en":"cici took the application. The music group will write back to Visible."},
     "rae:2":{"recipient":"Rae","recipient_en":"Rae","item":"外婆写给 Rae 的信","item_en":"Grandma’s letter to Rae","proof":"Rae 认出了外婆的字，想自己拆信。","proof_en":"Rae recognised Grandma’s handwriting and wanted to open it herself."},
     "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
-    "dog_gift:4":{"recipient":"南星","recipient_en":"Nanxing","item":"南星的礼盒","item_en":"Nanxing’s gift box","proof":"礼盒交到了南星那里，合照也装在里面。","proof_en":"Nanxing got his gift box, with the group photo tucked inside."},
     "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card","proof":"夏透明接过贺卡，打开来听。","proof_en":"Xia Touming opened the card to listen."}
 }
 var catalog:Dictionary = {}
@@ -65,7 +64,10 @@ func current_step(id:String="")->Dictionary:
     var item:=event(id)
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
-    return item.steps[index].duplicate(true)
+    var current: Dictionary = item.steps[index].duplicate(true)
+    if id == "anonymous" and index == 3 and int(state.day) != 3:
+        current.place = "tarot_shop"
+    return current
 
 func token(id:String="")->String:
     if id.is_empty():id=current_id()

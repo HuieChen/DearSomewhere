@@ -93,8 +93,8 @@
           "Community centre · Delivery stub"
         ],
         "ink": [
-          "签收：南星\n签记：右前爪",
-          "Received by Nanxing\nMark: right forepaw"
+          "07　签收：南星\n签记：右前爪",
+          "07   Received by Nanxing\nMark: right forepaw"
         ],
         "note": [
           "这里给爪印留了位置。",
@@ -201,36 +201,60 @@
       {
         "material": "envelope",
         "header": [
-          "退回　／　社区中心",
-          "Returned · Community centre"
+          "退回件",
+          "Returned mail"
         ],
         "ink": [
-          "07／存根",
-          "07 / counterfoil"
+          "编号 07，名字涂黑；右前爪印仍在。",
+          "No. 07. Name crossed out. One right forepaw print."
         ],
         "note": [
-          "两半圆戳拼出了 07，断口和细线都接得上。",
-          "Both torn edges and both rings meet. The number reads 07."
+          "名字被墨划掉了。旁边还有 07 和一枚爪印。",
+          "The name is crossed out. Beside it: 07 and a paw print."
         ],
-        "trace": "postmark",
+        "trace": "returned",
         "hint": [
-          "拖动带半枚邮戳的碎纸，把两圈细线接上。",
-          "Slide the loose scrap until both thin rings meet."
+          "看看涂掉的名字旁边还留着什么。",
+          "Look beside the crossed-out name."
         ]
       },
       {
         "material": "slip",
+        "direct_lookup": true,
         "header": [
-          "昨日存根",
-          "Yesterday’s stub"
+          "昨日签收簿",
+          "Yesterday’s delivery book"
         ],
-        "ink": [
-          "存根 07　／　右前爪",
-          "Stub 07 / right forepaw"
+        "reference": [
+          "退回的粉信",
+          "Returned envelope",
+          "外封 07，名字被划去，旁边有爪印。",
+          "Envelope 07. Name crossed out. A paw print beside it."
         ],
+        "rows": [
+          [
+            "06　社区中心　包裹待取",
+            "06   Community centre · Parcel awaiting pickup",
+            "同一地点，这件还在柜台。",
+            "Same address. That parcel is still here."
+          ],
+          [
+            "07　社区中心　右前爪签收",
+            "07   Community centre · Signed with right forepaw",
+            "编号和爪印都相同。昨天有人签收过。",
+            "Same number and paw print. It was signed for yesterday."
+          ],
+          [
+            "08　社区中心　收发室代签",
+            "08   Community centre · Mailroom signature",
+            "同一地点，这一行签的是字。",
+            "Same address. This entry has a written signature."
+          ]
+        ],
+        "match": 1,
         "note": [
-          "昨天的 07 号存根上也留着右前爪印。",
-          "Yesterday’s stub 07 also has a right forepaw print."
+          "编号和爪印都相同。昨天有人签收过。",
+          "Same number and paw print. It was signed for yesterday."
         ]
       }
     ]
@@ -300,19 +324,19 @@
           "Unclaimed mail · North Shore and South Harbour"
         ],
         "note": [
-          "寄件地、日期、信封颜色都对得上。",
-          "The origin, the week and the envelope colour all match."
+          "邮戳的地点和星期都合，信上写的是 Theo。",
+          "The place and week match the postmark. The name is Theo."
         ],
         "reference": [
           "Theo 的取件条",
           "Theo’s claim slip",
-          "「北岸寄的。上周，浅绿色的信封。」",
-          "“From North Shore. Last week. A pale green envelope.”"
+          "「姑妈喜欢买做旧的信封。好像是浅黄，记不准。」北岸，上周。",
+          "“My aunt likes envelopes that look old. Pale yellow, I think.” North Shore, last week."
         ],
         "rows": [
           [
-            "A　北岸 · 上周 · 浅绿 · Theo",
-            "A   North Shore · last week · pale green · Theo",
+            "A　北岸 · 上周 · 浅黄 · Theo",
+            "A   North Shore · last week · pale yellow · Theo",
             "寄件地、日期、信封颜色都对得上。",
             "The origin, the week and the envelope colour all match."
           ],
@@ -323,10 +347,10 @@
             "A grey return from earlier in the month."
           ],
           [
-            "C　南港 · 上周 · 浅绿 · Théo 商店",
-            "C   South Harbour · last week · pale green · Théo’s shop",
-            "同样是浅绿色，这封却是寄给南港商店的。",
-            "Also pale green, but addressed to the shop in South Harbour."
+            "C　南港 · 上周 · 浅黄 · Théo 商店",
+            "C   South Harbour · last week · pale yellow · Théo’s shop",
+            "同样是浅黄色，这封却是寄给南港商店的。",
+            "Also pale yellow, but addressed to the shop in South Harbour."
           ]
         ],
         "match": 0
@@ -370,12 +394,12 @@
           "Outer carton"
         ],
         "ink": [
-          "箱角　压凹\n封条　完整",
-          "Corner: dented\nSeal: intact"
+          "箱角压凹；胶带叠贴。",
+          "Dented corner. A second layer of tape."
         ],
         "note": [
-          "外箱瘪了一角，封条没有断。",
-          "A corner of the carton is crushed. The seal hasn’t broken."
+          "一边箱角瘪了，封口有两层胶带。",
+          "One corner is crushed. Two layers of tape cover the seam."
         ]
       },
       {
@@ -386,12 +410,12 @@
           "Inner wrapping"
         ],
         "ink": [
-          "牌盒边缘　弯折\n内袋与牌面　完好",
-          "Case edge: bent\nInner bag and cards: intact"
+          "盒角弯折。清点比装箱单少一张。",
+          "Bent card case. Count: one card short of the packing list."
         ],
         "note": [
-          "弯的是牌盒。牌和内袋都完好。",
-          "The case is bent. The inner wrapping and the cards are fine."
+          "盒角压弯。清点比装箱单少一张，原因待查。",
+          "Bent case. One card short of the packing list. Cause unknown."
         ]
       }
     ]
@@ -432,12 +456,12 @@
           "Forwarding register · Labels in order"
         ],
         "ink": [
-          "地址不详 → 补录旧址 → 已迁出\n新址确认人　cici",
-          "Address unknown → Former address added → Moved\nNew address confirmed by cici"
+          "旧址缺门牌 → 补齐 → 迁出\n转寄：河西路 17 号，2 单元",
+          "Missing number → Added → Moved\nForward: 17 Hexi Road, Unit 2"
         ],
         "note": [
-          "最上面一层是 cici 刚补的新地址。",
-          "The label on top is the new address cici supplied."
+          "转寄登记上写着河西路 17 号，2 单元。",
+          "The forwarding record says 17 Hexi Road, Unit 2."
         ]
       }
     ]
@@ -451,16 +475,16 @@
       {
         "material": "envelope",
         "header": [
-          "随信夹件　／　旧车票一角",
-          "Enclosed with the envelope · Old ticket stub"
+          "信封背面 · 环镇线票角",
+          "Envelope back · Bus ticket corner"
         ],
         "ink": [
-          "午间　／　耳机",
-          "12:10 / headphones"
+          "上周三，环镇线终点。杯印旁有半句「老地方」。",
+          "Last Wednesday, town loop terminus. Beside a cup ring: “same place.”"
         ],
         "note": [
-          "斜光下能看见午休时刻和一副耳机的压痕。",
-          "Raking light picks out a lunchtime mark and a pair of headphones."
+          "半圈茶渍压着「老地方」。票角是上周三的环镇线。",
+          "A tea ring crosses “same place.” The bus ticket is from last Wednesday."
         ],
         "trace": "raking",
         "hint": [
@@ -521,8 +545,8 @@
           "Sorting slip · Copied from the envelopes"
         ],
         "ink": [
-          "① 带望远镜去观景台的人\n② 在唱片柜边争论快慢的人\n③ 一早为菜摊开门的人",
-          "1   Takes binoculars to the lookout\n2   Argues about tempo at the record counter\n3   Opens the produce stall each morning"
+          "① 傍晚带望远镜上高处看云的人\n② 收摊前把留饭放在柜台下层的人\n③ 周三下午铺蓝布、收摊前擦牌的人",
+          "1   Brings a telescope up to watch the evening clouds\n2   Saves a meal on the lower shelf at closing time\n3   Spreads a blue cloth on Wednesdays and wipes each card"
         ],
         "note": [
           "三个地址，写的都是人的习惯。",

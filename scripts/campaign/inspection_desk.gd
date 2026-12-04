@@ -54,6 +54,8 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     finding = record.note[1 if en else 0]
     mouse_filter = MOUSE_FILTER_IGNORE
     reference = record.get("reference", [])
+    if record.get("direct_lookup", false):
+        tool_hint = "Choose the entry for this envelope." if en else "从昨天的签收簿里找出这封信。"
     _paper(record)
     _add_tool()
     _mount_notes()
@@ -161,10 +163,18 @@ func _paper(record: Dictionary) -> void:
         edge.mouse_filter = MOUSE_FILTER_IGNORE
         UI.place(edge, sheet, Rect2(0,0,730,365))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
+    elif record.get("direct_lookup", false):
+        var envelope := AuthoredMail.place(sheet, "cici_closed", Rect2(0,75,280,200))
+        var marks := Trace.new()
+        UI.place(marks, sheet, Rect2(55,105,185,105))
+        marks.configure("returned", true, envelope, english)
+        marks.name = "ReturnedEnvelopeInk"
+        _image(sheet, UI.NOTEBOOK_PAPER, Rect2(274,13,454,337), UI.NOTEBOOK_GRAIN)
     elif kind != "object":
         var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("f5e6ca") if kind=="programme" else Color("fff9e9"))
         stock.mouse_filter = MOUSE_FILTER_IGNORE
     var side := 66.0 if kind != "kraft" else 112.0
+    if record.get("direct_lookup", false): side = 300.0
     if kind == "portrait":
         var pic := _image(sheet, Cast.texture("nanxing_smile"), Rect2(25,15,290,331), Rect2(), true)
         pic.name = "MayorPhotograph"
@@ -261,9 +271,27 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
     for index in record.rows.size():
         var row: Array = record.rows[index]
         var box := Rect2(55, 113 + index * 64, 620, 54)
-        var line := UI.label(sheet, row[1 if english else 0], box, 20, INK)
+        var lookup: bool = record.get("direct_lookup", false)
+        if lookup:
+            box = Rect2(298,106 + index * 65,409,55)
+            var rule := Line2D.new()
+            rule.points = PackedVector2Array([box.position + Vector2(0,45),box.position + Vector2(390,45)])
+            rule.width = 1.0
+            rule.default_color = Color("baaa91")
+            sheet.add_child(rule)
+        var line := UI.label(sheet, row[1 if english else 0], box, 18 if lookup else 20, INK)
+        if lookup:
+            line.add_theme_font_override("font", Trace.HAND)
         line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         var hit := _printed_area(line)
+        if record.get("direct_lookup", false):
+            var entry := Button.new()
+            entry.name = "RegisterEntry" + str(index)
+            entry.flat = true
+            entry.accessibility_name = line.text
+            entry.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+            UI.place(entry, sheet, Rect2(hit.position - OBJECT.position, hit.size))
+            entry.pressed.connect(_observe_at.bind(hit.get_center()))
         if index == int(record.match):
             mark = hit
         else:
@@ -301,8 +329,10 @@ func _refresh_note() -> void:
         note.text = last_comparison
     elif found:
         note.text = finding
+    elif trace == null and not tool_hint.is_empty():
+        note.text = tool_hint
     elif trace != null:
-        if trace.kind in ["postmark","raking"] and trace.ready_to_read:
+        if trace.kind == "raking" and trace.ready_to_read:
             note.text = "Now set the glass on the marks." if english else "现在可以用放大镜读清纸上的印记了。"
         else:
             note.text = tool_hint
@@ -346,6 +376,9 @@ func _place_lens(point: Vector2) -> void:
     _move_lens(point)
     carrying = false
     pointer_down = false
+    _observe_at(point)
+
+func _observe_at(point: Vector2) -> void:
     for index in spread.size():
         if spread[index].rect.has_point(point):
             found = true

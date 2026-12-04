@@ -115,7 +115,7 @@ func inspect_detail() -> void:
     var trace=node("EnvelopeTrace")
     if is_instance_valid(trace) and not trace.ready_to_read:
         var start:Vector2=trace.handle.get_global_rect().get_center()
-        var delta:Vector2=-trace.loose if trace.kind=="postmark" else Vector2(0,-70)
+        var delta:Vector2=Vector2(0,-70)
         await slide_on_desk(start,start+delta)
     await click("LoupeDock")
     await click_at(node("InspectMark").get_global_rect().get_center())

@@ -48,7 +48,7 @@ const JOURNEY_NOTES := {
     "returned_mayor:2": ["答应替南星回信了。想想这封信该怎么写。", "I said I’d help Nanxing reply. What should the letter say?"],
     "returned_mayor:3": ["把给南星写好的回函装进信封。", "Put the reply I wrote for Nanxing in an envelope."],
     "cat_letter:0": ["这封信没写名字。先看看封蜡上压了什么。", "There’s no name on this one. Take a look at the seal."],
-    "cat_letter:2": ["邻居的话听过了。还有办法认出这封信吗？", "I’ve asked the neighbour. Is there another way to identify the letter?"],
+    "cat_letter:2": ["孩子认出了年糕的印。信封还封着。", "The child recognised Niangao’s paw. The envelope is still sealed."],
     "cat_letter:3": ["里头有张折起来的纸，把它摊开看看。", "There’s a folded piece of paper inside. Unfold it and have a look."],
     "cat_letter:4": ["沿着原来的折痕收好信纸，再封回去。", "Fold the paper along its old creases and seal it back up."],
     "food_application:0": ["把申请袋里的清单和纸片摊开看看。", "Lay out the list and the scrap of paper from the bag."],
@@ -103,8 +103,8 @@ const CONVERSATION_NOTES := {
     "xanni:0": ["去唱片店找 Xanni，问问外婆以前来不来。", "Ask Xanni if Grandma used to visit the record shop."],
     "music_found:2": ["跟 Mossner 说一声，贺卡已经收好了。", "Let Mossner know the card’s been put away."],
     "returned_mayor:1": ["把退回来的公函给 cici 看看。", "Show cici the letter that came back."],
-    "cat_letter:1": ["问问楼边的邻居，谁认得信封上的爪印。", "Ask the neighbours if they recognise the paw print."],
-    "cat_letter:5": ["把信交给那个孩子，让她自己拿给猫。", "Give the letter to the child so she can take it to her cat."],
+    "cat_letter:1": ["谁家的猫按过这样的印？去居民楼问问。", "Which cat left that mark? Ask at the houses."],
+    "cat_letter:5": ["把投诉信带到隔壁豆包家。", "Take the complaint next door to Doubao’s family."],
     "food_application:1": ["拿着菜单碎片去菜摊找 Siri。", "Take the menu scrap to Siri at the market."],
     "food_application:2": ["跟到树下棋摊，给 Arthur 看看这张清单。", "Show Arthur the list at the chess table."],
     "food_application:3": ["把食物清单交给餐车的咸鱼。", "Hand the food list to Xianyu at the food truck."],
@@ -117,9 +117,9 @@ const CONVERSATION_NOTES := {
     "cici_forward:2": ["把理好的转递标签拿给 cici，核对新地址。", "Show cici the forwarding labels and check the new address."],
     "blank:2": ["把信交给餐车旁的尘缘。", "Give the letter to Chenyuan by the food truck."],
     "maya_fracture:1": ["把两份演出资料拿给 Maya，听听她怎么记得那天。", "Show Maya the two accounts and ask what she remembers."],
-    "anonymous:1": ["观景台有面望远镜。去问问宇星晴认不认得信封。", "Ask Yu Xingqing at the lookout if the envelope looks familiar."],
-    "anonymous:2": ["带第二封信去找 Theo，问问唱片柜边的那场争论。", "Ask Theo about the argument by the record shelves."],
-    "anonymous:3": ["到菜摊问问冥冥，平时是谁最早来开门。", "Ask Mingming who opens the market stall in the morning."],
+    "anonymous:1": ["信上写着傍晚到高处去的人。", "The first envelope mentions someone who watches clouds from high up."],
+    "anonymous:2": ["收摊前留一份饭。去哪儿能看到柜台下层？", "Someone saves a meal at closing time. Where could I check the lower shelf?"],
+    "anonymous:3": ["周三摆摊的人，会在收摊前擦牌。", "A Wednesday stall. Someone wipes the cards before packing up."],
     "maya_truth:0": ["到书店找 Maya，问她愿不愿意再谈那场演出。", "Ask Maya if she’d like to talk about the performance again."],
     "old_quarrel:1": ["拿着退回的旧信去棋摊找闹闹。", "Take the returned letter to Naonao at the chess table."],
     "old_quarrel:3": ["再问闹闹一句，这封旧信还要不要寄。", "Ask Naonao if the old letter should still be delivered."],
@@ -135,7 +135,7 @@ const CONVERSATION_NOTES := {
     "radio:0": ["到棋摊问 Arthur，修好的收音机寄到哪一格了。", "Ask Arthur where the repair shop sent his radio."],
     "radio:3": ["把修好的收音机带去棋摊，交还 Arthur。", "Take the repaired radio back to Arthur at the chess table."],
     "dog_gift:0": ["去社区中心找 cici，问问南星的礼盒还缺什么。", "Ask cici what’s still needed for Nanxing’s gift box."],
-    "dog_gift:4": ["把礼盒带回社区中心，交给 cici 和南星。", "Bring the gift box to cici and Nanxing at the community centre."],
+    "dog_gift:4": ["把寄件号带回社区中心，留给南星。", "Bring the posting number back to Nanxing at the community centre."],
     "music_home:0": ["到观景台问宇星晴，认不认得贺卡的曲子。", "Ask Yu Xingqing at the lookout if the tune sounds familiar."],
     "music_home:2": ["把会唱歌的贺卡带到塔罗店，交给夏透明。", "Take the musical card to Xia Touming at the tarot shop."],
     "cover_letter:0": ["去找周晓六，听听她想在求职信里写什么。", "Ask Xiaoliu what she wants her cover letter to say."],
@@ -159,6 +159,7 @@ func has_mail_to_present()->bool:
     if item.is_empty():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
+    if item.id == "anonymous": return item.steps[index].kind == "talk"
     return item.steps[index].kind in ["talk","sort"] and item.steps[index].place!="post_office" and item.steps[index-1].kind in ["inspect","read"] and item.steps[index-1].place=="post_office"
 
 func remember_map_guess(destination:String)->bool:
@@ -263,6 +264,8 @@ func resident_present(id:String)->bool:
     var who:String=str(current.get("speaker",""))
     if day==5 and journey.state.events.last_letter.done and id=="bookseller":return true
     if id=="resident":return day==1 and minute<960
+    if id == "TarotGuest" and journey.token() == "anonymous:3" and current.place == "community_center":
+        return is_instance_valid(host._street_road) and host._street_road.family == "community"
     if ACTORS.get(id,"-")==who:return true
     match id:
         "lookout":return day>=4 and minute>=930
@@ -461,7 +464,10 @@ func _mount_supplied_actor()->void:
     if visiting_xiaoliu:
         key="zhou_chibi"
         place="residential"
-    if family=="community":
+    var at_card_table: bool = family == "community" and journey.token() == "anonymous:3" and place == "community_center"
+    if at_card_table:
+        key = "tarot_guest"
+    elif family=="community":
         place="community_center"
         key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_world")
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
@@ -482,7 +488,9 @@ func _mount_supplied_actor()->void:
         supplied_actor=actor
         return
     supplied_actor=TextureRect.new();supplied_actor.name="SuppliedCampaignActor"
-    if arthur_at_chess:
+    if at_card_table:
+        supplied_actor.texture = SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/tarot_guest.png",Rect2i(2151,165,309,750))
+    elif arthur_at_chess:
         supplied_actor.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/resident_chibi.png")
     else:
         supplied_actor.texture=SuppliedCast.texture(key)
@@ -624,6 +632,13 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(item,root,Rect2(556,537,488,236))
     AuthoredMail.place(item,AuthoredMail.sealed_for(journey.current_id()),Rect2(0,0,488,222))
+    if journey.current_id() == "anonymous":
+        var address: Array = current.get("outside", [])
+        if address.size() == 2:
+            var inscription := UI.label(item, host._tr(address[0],address[1]),Rect2(110,152,268,61),18,DailyDesk.INK)
+            inscription.add_theme_color_override("font_color",Color("51443c"))
+            inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
+            inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var caption:=UI.label(item,item.accessibility_name,Rect2(56,233,376,44),26,DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.add_theme_color_override("font_outline_color",Color("513425"))

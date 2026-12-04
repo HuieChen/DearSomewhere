@@ -59,7 +59,7 @@ func run() -> void:
                 var desk = dock.get_parent()
                 verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")
                 if desk.other_rows.size() > 0:
-                    var margin := Vector2(desk.OBJECT.position.x + 655, desk.mark.get_center().y)
+                    var margin := Vector2(desk.OBJECT.end.x - 3, desk.mark.get_center().y)
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * margin)
                     verify(not desk.found and not page_index in paper.answer.seen, "blank margin next to register entry")
@@ -75,25 +75,34 @@ func run() -> void:
                     await process_frame
                 var trace=node("EnvelopeTrace")
                 foley.clear()
-                if is_instance_valid(trace) and trace.kind in ["raking","postmark"]:
+                if is_instance_valid(trace) and trace.kind == "raking":
                     await click("LoupeDock")
                     await click_at(node("InspectMark").get_global_rect().get_center())
                     verify(not desk.found and not page_index in paper.answer.seen,"the glass alone cannot complete the physical puzzle")
                     var handle:Vector2=trace.handle.get_global_rect().get_center()
                     await slide_on_desk(handle,handle+Vector2(3,-3))
-                    verify(not trace.ready_to_read and paper.finish_button.disabled,"a mismatched tear or shallow tilt leaves the paper open")
+                    verify(not trace.ready_to_read and paper.finish_button.disabled,"a shallow tilt leaves the paper open")
                     verify(not foley.has("snap:paper_slide.wav"),"wrong alignment does not play the fitted-paper cue")
                 var physical: bool = index == 0 and story.id in ["cat_letter","tarot_damage"]
                 if physical:
                     var specimen := node("EvidenceObject")
                     verify(specimen != null and specimen.get_global_rect().has_point(node("InspectMark").get_global_rect().get_center()), "damage is on the actual object")
                 var tag := str(story.id) if not physical else "%s-%d" % [story.id, page_index]
-                var capture: bool = not evidence.is_empty() and (physical or (page_index == 0 and story.id in ["grandmother","offer","theo","radio","blank","returned_mayor","mayor"]))
+                var capture: bool = not evidence.is_empty() and (physical or story.id == "returned_mayor" or (page_index == 0 and story.id in ["grandmother","offer","theo","radio","blank","returned_mayor","mayor"]))
+                if story.id == "returned_mayor": tag += "-" + str(page_index)
                 if capture: await shot(tag+"-before")
-                await inspect_detail()
+                if story.id == "returned_mayor" and page_index == 1:
+                    await click("RegisterEntry0")
+                    verify(not desk.found and page_index not in paper.answer.seen, "an unsigned parcel does not prove receipt")
+                    var matching := node("RegisterEntry1")
+                    matching.grab_focus()
+                    await key(KEY_ENTER)
+                    verify(desk.found and not desk.carrying, "the matching signed row can be chosen without the glass")
+                else:
+                    await inspect_detail()
                 if is_instance_valid(trace):
                     verify(foley.any(func(s:String):return s.begins_with("tool:")) and foley.any(func(s:String):return s.begins_with("paper:")),"the glass and note have their own sounds")
-                    if trace.kind in ["raking","postmark"]:
+                    if trace.kind == "raking":
                         verify(foley.count("snap:paper_slide.wav")==1,"the paper settles exactly once using its slide recording")
                         verify(page_index in journey.work(story.id).get("answer",{}).get("prepared_pages",[]),"the solved physical arrangement survives closing the page")
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
