@@ -96,8 +96,21 @@ func run()->void:
 	host.core.state.minute=720
 	host.core.state.location="community_center"
 	host._world("grocery")
-	host._resident_conversation("grocer",0)
-	await create_timer(.5).timeout
+	await process_frame
+	var grocer:Control=host._street_road.world.get_node("Resident_grocer/TalkToChef")
+	var at:=grocer.get_global_rect().get_center()
+	for down:bool in [true,false]:
+		var click:=InputEventMouseButton.new()
+		click.position=at
+		click.global_position=at
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=down
+		root.push_input(click,true)
+		await process_frame
+	for frame:int in 180:
+		if is_instance_valid(host.modal):break
+		await process_frame
+	await create_timer(.55).timeout
 	var grocery_dialogue=host.modal
 	check(grocery_dialogue is Dialogue,"grocery encounter uses the ordinary dialogue renderer")
 	if grocery_dialogue is Dialogue:
