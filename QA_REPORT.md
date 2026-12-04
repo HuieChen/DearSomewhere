@@ -536,3 +536,10 @@ Integrated Windows build 597e342 passed 481 package content checks, 50 dialogue 
 ## 2026-12-04 — Remaining journey guidance
 
 The mailbag and field card share the note for the current step. The approved Mossner line is the first of 112 task-specific notes. Talk prompts name the resident and their part in the delivery. The mailbag button describes the action it opens, including purchase, handoff, and the return upstairs. The diary, legacy route, and physical paper interaction prompts use the same direct phrasing.
+
+## 2026-12-04 First letter wax seal
+
+After the four-turn Mossner conversation, the recipient can lift the existing red wax seal with an upward pull, click the seal, or activate Anne's choice from the keyboard. A small pull settles back. Dismissing the envelope before release preserves the sealed campaign step.
+
+Build 33d3203 was exported after integrating the journey-note changes from 9142d22. Godot routed input on the exported PCK passed 68 assertions across Chinese drag (1600×900), Chinese click (1920×1080), and English keyboard (1280×720). Each run continued to the letter and its notebook grant. Tests included a wrong recipient, clicks off the seal, early release and dismissal during a pull. The held-flap GPU frame was inspected and the underlay corrected to remove a stationary red edge. The Windows GPU boot and all 481 package content checks passed. PCK SHA-256 eed44f14cded93df9d5c66fc365f18998dd0b434458c38b5c8604c7d23267545. Audio timing was checked in code only.
+A separate Windows window loaded the integrated PCK at the sealed envelope. Dragging the red wax upward with OS mouse input opened page 1/2 addressed to Anne. The visible text and campaign transition were both checked.
