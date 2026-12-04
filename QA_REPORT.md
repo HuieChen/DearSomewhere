@@ -531,4 +531,4 @@ Short lines accept a click on the printed area. With gradual text enabled the fi
 
 On Windows, actual mouse clicks on the Chinese text took Mossner and Anne through four turns to the front of the first envelope. After integrating the concurrent journey-notes update, the final PCK passed 50 dialogue input checks across Chinese and English and three sizes, 476 content checks, and a GPU boot. The packaged English opening reached the envelope through five printed pages. An initial English probe used incorrect pointer coordinates and assumed one page per turn. The passing run used transformed window coordinates and tracked speakers across page breaks. Sound timing was checked at the shared input handler. Listening and full-game playthrough remain outside this pass.
 
-Final Windows PCK SHA-256: c6aeeb0ccd52ec69d1e8bdb7a3967f7b5b3b09dda43def02be7e4ea17c0c5b1b.
+Integrated Windows build 597e342 passed 481 package content checks, 50 dialogue input checks and the English first-letter handoff. PCK SHA-256: a333251af9f6cec3d4df43f3101f7aa3ccac6f4303d3babf4536ec2820fcf421.
