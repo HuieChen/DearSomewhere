@@ -70,9 +70,14 @@ func run():
 		var deadline := Time.get_ticks_msec() + 5000
 		while camera.capture_busy and Time.get_ticks_msec() < deadline:
 			await process_frame
-		check(not camera.capture_busy and camera._review.visible, locale + " capture develops and opens review")
+		check(not camera.capture_busy and not camera._review.visible, locale + " capture keeps the approved live view available")
 		check(camera.gallery_paths.size() == 2, locale + " rapid double shutter creates one photograph")
 		check(FileAccess.file_exists(camera.last_photo_path), locale + " captured PNG exists")
+		# The accepted camera ejects a print without forcing the album open.
+		# Enter on its thumbnail opens the saved print before we edit its note.
+		camera.thumbnail.grab_focus()
+		await key(KEY_ENTER)
+		check(camera._review.visible,locale + " thumbnail opens the captured print")
 		camera._caption_editor.text = "Sea breeze / 今天的海风"
 		camera._caption_editor.grab_focus()
 		await key(KEY_C)

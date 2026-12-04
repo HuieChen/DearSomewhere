@@ -63,7 +63,8 @@ func run():
 	check(camera._favorite.text=="已收藏","Favorite survives reopening")
 	check(camera._caption_editor.text=="海边 / Seaside","Caption survives reopening")
 	camera.request_close();camera.lab._toggle_panel();await create_timer(.2).timeout
-	check(camera.lab.preview_cards[0].texture!=null,"Film previews show actual current scene")
+	var previews:Control=camera.lab.panel.find_child("FilmPreviews",true,false).get_child(0)
+	check(camera.lab.scene_copy.copy_mode==BackBufferCopy.COPY_MODE_VIEWPORT and previews.get_child_count()==camera.lab.RECIPES.size(),"Film previews use the live scene copy for every recipe")
 	check(not camera.lab.advanced.visible,"Only basic controls shown initially")
 	check(camera.lab.panel.position.y+camera.lab.panel.size.y<850,"Controls fit canvas")
 	camera.lab.sliders.exposure.grab_focus()

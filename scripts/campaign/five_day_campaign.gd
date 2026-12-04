@@ -239,18 +239,21 @@ func _morning_handoff()->void:
     var row:Array=lines[day-1]
     _talk({"speaker":"Mossner","briefing":true,"ambient":true,"turns":[{"speaker":"Mossner","zh":row[0],"en":row[1]},{"speaker":"Mossner","zh":row[2],"en":row[3]}]})
 
-func _finish_briefing()->void:
+func _finish_briefing()->bool:
+    var had_briefings:bool=journey.state.has("briefings")
     var previous:Dictionary=journey.state.get("briefings",{}).duplicate()
     var marks:=previous.duplicate()
     marks[str(int(journey.state.day))]=true
     journey.state.briefings=marks
     if not journey.save():
-        journey.state.briefings=previous
-        host._show_save_problem(localized_error(journey.last_error))
-        return
+        if had_briefings:journey.state.briefings=previous
+        else:journey.state.erase("briefings")
+        return false
     hand_over_batch=true
+    host._clear_save_problem()
     mount()
     _show_pile()
+    return true
 
 func resident_present(id:String)->bool:
     if not active():return true
@@ -695,10 +698,20 @@ func _talk(current:Dictionary)->void:
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[cursor.language]
         if index>=localized.size():
-            if current.get("briefing",false):_finish_briefing();return
-            if current.get("ambient",false):host._close(true);return
-            var error:String=complete(expected,{"heard":true},str(current.place))
-            if not error.is_empty():host._show_save_problem(localized_error(error))
+            var error:=""
+            if current.get("briefing",false):
+                if _finish_briefing():return
+                error=journey.last_error
+            elif current.get("ambient",false):host._close(true);return
+            else:
+                error=complete(expected,{"heard":true},str(current.place))
+                if error.is_empty():return
+            # Advancing locks the dialogue until its owner supplies another
+            # page. A rejected save is not a completed turn: keep this page
+            # readable and re-arm its input for a retry without replaying it.
+            var last:Dictionary=localized.back()
+            dialogue.set_line_immediately(last.speaker,last.text)
+            host._show_save_problem(localized_error(error))
             return
         var next:Dictionary=localized[index]
         cursor.group=next.group

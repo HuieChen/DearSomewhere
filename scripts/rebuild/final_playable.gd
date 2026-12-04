@@ -241,10 +241,13 @@ func _prepare_quit() -> bool:
 		return false
 	return true
 
-func _show_save_problem(message:String,diagnostic:String="") -> void:
-	if not diagnostic.is_empty():set_meta("last_save_diagnostic",diagnostic)
+func _clear_save_problem() -> void:
 	var previous:=get_node_or_null("SaveFailureNotice")
 	if is_instance_valid(previous):remove_child(previous);previous.queue_free()
+
+func _show_save_problem(message:String,diagnostic:String="") -> void:
+	if not diagnostic.is_empty():set_meta("last_save_diagnostic",diagnostic)
+	_clear_save_problem()
 	var notice:=UI.label(self,message,Rect2(240,108,1120,108),23,Color("fff3df"))
 	notice.name="SaveFailureNotice"
 	notice.z_index=300
@@ -415,8 +418,7 @@ func _refresh_tutorial_card()->void:
 
 func _save() -> void:
 	if (campaign.persist() if campaign.active() else core.save_game()):
-		var stale_notice:=get_node_or_null("SaveFailureNotice")
-		if is_instance_valid(stale_notice):remove_child(stale_notice);stale_notice.queue_free()
+		_clear_save_problem()
 	elif campaign.active():_show_save_problem(campaign.localized_error(campaign.journey.last_error))
 	if is_instance_valid(sound):sound.set_time_of_day(int(core.state.minute))
 	if is_instance_valid(_street_road):_street_road.transition_time_of_day(float(core.state.minute))

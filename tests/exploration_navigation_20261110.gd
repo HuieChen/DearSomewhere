@@ -12,6 +12,9 @@ func check(ok:bool,message:String):
 	if not ok:failures.append(message);push_error(message)
 func click_ground(road:Control,x:float,button:int=MOUSE_BUTTON_LEFT):
 	var e:=InputEventMouseButton.new();e.button_index=button;e.pressed=true;e.position=Vector2(x,872);road.world.gui_input.emit(e)
+func move_pointer(point:Vector2)->void:
+	var event:=InputEventMouseMotion.new();event.position=point;event.global_position=point
+	root.push_input(event,true);await process_frame
 func run():
 	root.unfocusable=true
 	DirAccess.make_dir_recursive_absolute(out)
@@ -36,25 +39,23 @@ func run():
 	check(map.current_destination=="grocery","Map keeps precise location rather than district alias")
 	var grocery:Button=map.get_node("Map_grocery")
 	var grocery_point:Vector2=grocery.get_global_rect().get_center()
-	var grocery_motion:=InputEventMouseMotion.new();grocery_motion.position=grocery_point
-	map._input(grocery_motion)
+	await move_pointer(grocery_point)
 	check(map._hovered_destination==grocery,"Pointer over grocery resolves to grocery hotspot")
 	var post:Button=map.get_node("Map_post_office")
 	var post_point:Vector2=post.get_global_rect().get_center()
-	var post_motion:=InputEventMouseMotion.new();post_motion.position=post_point
-	map._input(post_motion)
+	await move_pointer(post_point)
 	check(map._hovered_destination==post,"Pointer over post office resolves to post office hotspot")
 	check(map.has_post_office_hub_marker(),"Map exposes the post office as the main transit hub")
-	var target=map.get_node("Map_market");target.mouse_entered.emit();await create_timer(.65).timeout
+	var target=map.get_node("Map_market");await move_pointer(target.get_global_rect().get_center());await create_timer(.65).timeout
 	check(map._caption.text=="集市" and map._caption.position.distance_to(target.position)<350,"Destination label beside selected building")
 	await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out+"map_target.png")
 	var stable_position:Vector2=map._caption.position
 	for id:String in ["grocery","food_truck","bookstore","statue"]:
-		map.get_node("Map_"+id).mouse_entered.emit();await create_timer(.07).timeout
+		await move_pointer(map.get_node("Map_"+id).get_global_rect().get_center());await create_timer(.07).timeout
 		check(map._caption.text=="集市" and map._caption.position==stable_position,"Rapid flyover keeps established label anchored: "+id)
-	map.get_node("Map_statue").mouse_exited.emit();await create_timer(.10).timeout
+	await move_pointer(Vector2(5,5));await create_timer(.10).timeout
 	check(map._caption.position==stable_position and map._caption.modulate.a>.9,"Brief gap does not blink or snap to focus")
-	map.get_node("Map_statue").mouse_entered.emit();await create_timer(.65).timeout
+	await move_pointer(map.get_node("Map_statue").get_global_rect().get_center());await create_timer(.65).timeout
 	check(map._caption.text=="喷泉广场","Settled hover eventually changes caption")
 	var minute:int=game.core.state.minute
 	game._visit_map_destination("food_truck");await create_timer(1.7).timeout
