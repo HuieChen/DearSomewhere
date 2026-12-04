@@ -35,7 +35,7 @@ func run() -> void:
         await create_timer(.65).timeout
         check(host.modal.get_node("Speaker").text == "Arthur", "residential resident named Arthur in " + language)
         var line: String = host.modal.get_node("SpokenLine").get_parsed_text()
-        check(line.begins_with("棋摊") if language == "zh" else line.begins_with("I still"), "street greeting in " + language)
+        check(line.begins_with("我得去摆棋摊") if language == "zh" else line.begins_with("I'd better set up the board"), "street greeting in " + language)
         check(host.modal._right_art == "cast/resident_portrait.png", "existing old man portrait")
         host._close()
     check(host.campaign.journey.new_journey(), "isolated campaign started")

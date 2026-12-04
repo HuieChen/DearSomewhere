@@ -765,13 +765,13 @@
           "turns": [
             {
               "speaker": "Anne",
-              "zh": "这份食物申请，是它们写的？",
-              "en": "Did they put in this request for food?"
+              "zh": "你认识它？",
+              "en": "You know this one?"
             },
             {
               "speaker": "Arthur",
-              "zh": "算认识吧。它只认两样：吃的，还有我。",
-              "en": "I suppose I know it. It knows two things: food and me.",
+              "zh": "算认识吧。它认得我，也认得我手里的吃的。",
+              "en": "More or less. It knows me, and it knows when I've got food.",
               "source_id": "c09_0397"
             },
             {
@@ -782,20 +782,20 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "也不算常来。饿了，或者闯祸了，就来找我。数周四来得最勤。",
-              "en": "Not that often. Just when it's hungry or in trouble. Thursdays, mostly.",
+              "zh": "饿了就来，闯了祸也来。周四来得最多。",
+              "en": "When it's hungry. Or when it's got into trouble. Mostly on Thursdays.",
               "source_id": "c09_0400"
             },
             {
               "speaker": "Anne",
-              "zh": "周四……是什么特别的日子吗？外婆手记里也写过“周四棋摊，老地方”",
-              "en": "What's special about Thursday? Grandma wrote, 'Thursday, the chess table. Same place.'",
+              "zh": "周四？我外婆的本子上也写着「周四，棋摊，老地方」。",
+              "en": "Thursdays? Grandma had that in her notebook: ‘Thursday. Chess stall. Usual spot.’",
               "source_id": "c09_0401"
             },
             {
               "speaker": "Arthur",
-              "zh": "也没什么特别的。我周四常在这附近。过去是，现在也是，以后大概也一样。它就是这么认识我的。",
-              "en": "Nothing special. I'm usually here on Thursdays. Always have been. I expect I will be for a while yet. That's how we got to know each other.",
+              "zh": "我每周四都在这儿。它见得多了，自然就认得我。",
+              "en": "I'm here every Thursday. It saw enough of me, I suppose.",
               "source_id": "c09_0402"
             },
             {
@@ -1052,14 +1052,14 @@
             },
             {
               "speaker": "Anne",
-              "zh": "旧地址对不上。我拆开确认了收件人。\n……抱歉。",
-              "en": "The old address didn’t match. I opened it to check who it was for. …I’m sorry.",
+              "zh": "地址对不上。我拆开才知道是寄给你的。……对不起。",
+              "en": "The address didn't match. I opened it to see who it was for. I'm sorry.",
               "source_id": "c13_0180"
             },
             {
               "speaker": "Arthur",
-              "zh": "邮局有邮局的规矩。\n你先坐。",
-              "en": "The post office has its rules. Sit down a minute.",
+              "zh": "按邮局的规矩办就是了。来，坐吧。",
+              "en": "You did what you had to do. Here, have a seat.",
               "source_id": "c13_0181"
             },
             {
@@ -1076,26 +1076,26 @@
             },
             {
               "speaker": "Anne",
-              "zh": "信里说，你当年带她离开。",
-              "en": "The letter says you took her away that winter.",
+              "zh": "信上说，那年是你带她走的。",
+              "en": "She says you were the one who took her with you that winter.",
               "source_id": "c13_0185"
             },
             {
               "speaker": "Arthur",
-              "zh": "那年冬天很冷。她母亲把她交给我，说让我们先走，她随后来接。艾琳那时七岁，一路上都不肯牵我的手。",
-              "en": "It was cold that winter. Her mother left her with me. She told us to go on ahead and said she’d come for her later. Eileen was seven. Wouldn’t take my hand the whole way.",
+              "zh": "那年冬天冷得很。她妈妈把她交给我，让我们先走，说过后再来接她。艾琳那时才七岁，一路上都不肯牵我的手。",
+              "en": "It was bitter cold that winter. Her mother told me to take her and go. She said she'd catch up with us. Eileen was only seven. Wouldn't hold my hand the whole way.",
               "source_id": "c13_0186"
             },
             {
               "speaker": "Anne",
               "zh": "她后来怪你。",
-              "en": "She blamed you afterward.",
+              "en": "She blamed you for it?",
               "source_id": "c13_0187"
             },
             {
               "speaker": "Arthur",
-              "zh": "怪了很多年。\n她成年以后知道了真相，才开始写信。",
-              "en": "For years. She found out what happened when she grew up. That’s when she started writing.",
+              "zh": "怪了我好多年。后来她长大了，知道是怎么回事，才开始给我写信。",
+              "en": "For years. Then she grew up and found out what happened. That's when she started writing to me.",
               "source_id": "c13_0188"
             },
             {
@@ -1106,20 +1106,20 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "断断续续。她写得不多，我回得也不快。有些话，早几年写和晚几年写，意思就不一样了。",
-              "en": "On and off. She didn’t write much. I wasn’t quick to answer. Some things come out differently if you give them a few years.",
+              "zh": "断断续续吧。她写得不多，我也老拖着不回。有些话，隔几年再写，意思就不一样了。",
+              "en": "On and off. She didn't write much, and I took my time writing back. A few years can change what you put in a letter.",
               "source_id": "c13_0190"
             },
             {
               "speaker": "Anne",
-              "zh": "……她晚年还在写。",
-              "en": "She was still writing about it when she was old.",
+              "zh": "……她上了年纪还在写。",
+              "en": "She was still writing about it years later.",
               "source_id": "c13_0191"
             },
             {
               "speaker": "Arthur",
-              "zh": "说明她到最后也没把这件事放下。",
-              "en": "I suppose she never did put it down.",
+              "zh": "她到最后也没放下啊。",
+              "en": "It stayed with her, then. Right to the end.",
               "source_id": "c13_0192"
             },
             {
@@ -1130,8 +1130,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "见过。认识。",
-              "en": "I’d met her. I knew who she was.",
+              "zh": "认识，见过几回。",
+              "en": "Yes. We met a few times.",
               "source_id": "c13_0195"
             },
             {
@@ -1154,8 +1154,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "镇上的人什么都说。\n我见过她，认识她。不熟。\n有些认识，不需要更深。",
-              "en": "People in town say all sorts of things. I’d met her. I knew her. We weren’t close. You can know someone without it going any further.",
+              "zh": "镇上什么话都有。\n我跟她见过几回，真的不熟。",
+              "en": "People talk. We met a few times, that's all.",
               "source_id": "c13_0200"
             },
             {
@@ -1166,38 +1166,38 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "你外婆的事，我帮不了你。\n但这封信，谢谢你送来。\n至少它没有停在邮局里。",
-              "en": "I can’t help you with your grandmother. But thank you for bringing the letter. At least it didn’t spend the rest of its days at the post office.",
+              "zh": "你外婆的事，我也说不上来。\n这封信倒是多亏你。搁在邮局，我还不知道要等多少年。",
+              "en": "I can't tell you much about your grandmother. But thank you for bringing this. Who knows how long it would've sat at the post office.",
               "source_id": "c13_0202"
             },
             {
               "speaker": "Anne",
               "zh": "艾琳她……后来过得好吗？",
-              "en": "Did Eileen… have a good life afterward?",
+              "en": "And Eileen… was she all right after that?",
               "source_id": "c13_0203"
             },
             {
               "speaker": "Arthur",
-              "zh": "她信里没写。\n她只写了当年。\n人老了，有时候先想说的不是“我过得好不好”，是“我终于知道当时发生了什么”。",
-              "en": "She didn’t say. She only wrote about that winter. When you get old, sometimes the first thing you want to say is, ‘I finally know what happened.’ How you’ve been doing can wait.",
+              "zh": "她没说后来，只写了那年冬天。\n人老了吧，有时候顾不上说自己过得怎么样，倒想先把当年的事说清楚。",
+              "en": "She didn't say. Just wrote about that winter. When you get to our age, sometimes you'd rather set an old thing straight than tell people how you've been.",
               "source_id": "c13_0204"
             },
             {
               "speaker": "Anne",
-              "zh": "知道以后呢？",
-              "en": "And once you know?",
+              "zh": "那说清楚以后呢？",
+              "en": "What happens once you've set it straight?",
               "source_id": "c13_0205"
             },
             {
               "speaker": "Arthur",
-              "zh": "知道不等于不疼。\n但至少不用再怪错人。",
-              "en": "It can still hurt. But at least you don’t have to blame the wrong person anymore.",
+              "zh": "该疼的还是疼。至少知道这些年怪错了谁。",
+              "en": "It still hurts. At least you know who you spent all those years blaming for nothing.",
               "source_id": "c13_0206"
             },
             {
               "speaker": "Arthur",
-              "zh": "你先回去吧。棋摊还要开。今天还没人输给我。",
-              "en": "You go on. I still have to open the chess table. Nobody’s lost to me yet today.",
+              "zh": "回去吧。我还得去摆棋摊。今天还没人输给我呢。",
+              "en": "Off you go. I'd better set up the board. Haven't beaten anyone yet today.",
               "source_id": "c13_0208"
             },
             {
@@ -1742,13 +1742,13 @@
           "turns": [
             {
               "speaker": "Arthur",
-              "zh": "嗯。读过的人也可以再读一次，别收进只有邮员能打开的柜子。",
-              "en": "Mm. People who’ve read it can read it again. Don’t lock it away in a cupboard only the post can open."
+              "zh": "信就放这儿吧。想再看一遍的人，也不用跑去邮局找。",
+              "en": "Leave the letter here. If someone wants another look, they won't have to go to the post office for it."
             },
             {
               "speaker": "Arthur",
-              "zh": "一套五子棋！学校里说不定真能出个高手。要是能跟我下一盘就好了。",
-              "en": "A five-in-a-row set! That ought to turn out some good players at the school. I wouldn’t mind a game with one of them.",
+              "zh": "五子棋啊。学校里没准真能出个高手。到时候叫他来跟我下一盘。",
+              "en": "Oh, a board and stones. Maybe one of the kids at school will get good at five-in-a-row. Send them my way if they do.",
               "source_id": "c23_0820"
             }
           ]
@@ -1842,8 +1842,8 @@
           "turns": [
             {
               "speaker": "Arthur",
-              "zh": "维修店说寄回来了。西区，B 架，17 号。",
-              "en": "The repair shop says they sent it back. West section, shelf B, number seventeen."
+              "zh": "修好了，店里已经寄回来了。你帮我看看西区 B 架，17 号。",
+              "en": "The shop fixed it and sent it back. Could you look on shelf B in the west section? Number seventeen."
             }
           ]
         },
@@ -1889,13 +1889,13 @@
           "turns": [
             {
               "speaker": "Anne",
-              "zh": "是这个。有点重。",
-              "en": "Here it is. It’s heavier than I thought."
+              "zh": "给，有点沉。",
+              "en": "Here you go. It's a bit heavy."
             },
             {
               "speaker": "Arthur",
-              "zh": "嗯。修好的收音机。",
-              "en": "Mm. My radio, all fixed up.",
+              "zh": "对，就是我那台。",
+              "en": "Yes, that's mine.",
               "source_id": "c25_0220"
             },
             {
@@ -1906,8 +1906,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "不是。是别人帮忙送去修的。我原来那台坏了很久，窗边太安静。",
-              "en": "Someone else took care of it. My old one was out for ages. The window was too quiet.",
+              "zh": "别人帮我送去的。坏了好一阵了，坐在窗边总觉得太静。",
+              "en": "Someone took it in for me. It was broken for ages. Got awfully quiet by that window.",
               "source_id": "c25_0222"
             },
             {
@@ -1918,8 +1918,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "有时候。\n棋盘旁边有点声音，棋子落下才像有人接。",
-              "en": "Sometimes. A little sound by the board, and it feels like someone’s there to answer when you put a stone down.",
+              "zh": "有时候。边下棋边听收音机，落子的时候，总觉得对面还有个人。",
+              "en": "Sometimes. I turn the radio on when I play. Makes it feel like there's someone across the board.",
               "source_id": "c25_0224"
             },
             {
@@ -1930,14 +1930,14 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "一个人下棋也得有点动静。\n不然输赢都没人知道。",
-              "en": "Especially then. Otherwise nobody knows who won.",
+              "zh": "一个人下棋也得有点动静。\n不然谁知道我赢了。",
+              "en": "Especially then. Otherwise who'll know I won?",
               "source_id": "c25_0226"
             },
             {
               "speaker": "Arthur",
-              "zh": "能响了。今晚下棋有东西听了。你要路过，就听一下。要是有杂音，别以为是邮局又送错了。",
-              "en": "There it goes. I’ll have a bit of company at the board tonight. Have a listen if you’re passing. If it crackles, don’t go thinking the post office brought the wrong parcel."
+              "zh": "响了！今晚下棋有得听了。你路过就来听听。",
+              "en": "There we go. I'll have something to listen to tonight. Come have a listen if you're passing."
             },
             {
               "speaker": "Anne",
@@ -1947,8 +1947,8 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "你外婆以前说过，邮局的人最常听见别人生活里的声音。\n信纸响，拆封响，收到和没收到，都不一样。",
-              "en": "Your grandmother used to say that people at the post office hear all the little sounds of other people’s lives. Paper rustles, a seal breaks. Getting a letter sounds different from never getting one.",
+              "zh": "你外婆以前跟我说，邮局里老能听见信纸响。有人拆了信笑出声，也有人等了一天，一点动静也没有。",
+              "en": "Your grandmother used to talk about the sound of paper at the post office. Someone would open a letter and laugh. Someone else would wait all day and hear nothing.",
               "source_id": "c25_0235"
             },
             {
@@ -1959,20 +1959,20 @@
             },
             {
               "speaker": "Arthur",
-              "zh": "见过，认识。不熟。\n但这句话我记住了。",
-              "en": "I’d met her. I knew her. We weren’t close. But I remembered that.",
+              "zh": "就见过几回。不过这话我记下了。",
+              "en": "We only met a few times. That stuck with me, though.",
               "source_id": "c25_0237"
             },
             {
               "speaker": "Anne",
-              "zh": "……你刚才还说你们不熟。",
-              "en": "…You just said you weren’t close.",
+              "zh": "见过几回，她就跟你说这个？",
+              "en": "She told you all that after a few visits?",
               "source_id": "c25_0238"
             },
             {
               "speaker": "Arthur",
-              "zh": "不熟也可以记住一句话。\n有些人不熟，话倒是很熟。",
-              "en": "You don’t have to be close to remember something someone said. Sometimes the words stay with you longer than the person.",
+              "zh": "嗯。她说过一回，我就记住了。",
+              "en": "She only said it once. I remembered.",
               "source_id": "c25_0239"
             }
           ]

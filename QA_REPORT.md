@@ -1,3 +1,7 @@
+## 2026-12-04 — Arthur dialogue copy revision
+
+Revised the Chinese and English turns in Arthur's existing residential and chess-table conversations after feedback that the first pass sounded unnatural. A structural comparison confirmed identical campaign data outside the localized text. The exported PCK passed 61 targeted native-window checks, including final dialogue data byte identity and rendered residential dialogue in both languages. Both captures were inspected at 1280×720.
+
 ## 2026-12-04 — Arthur dialogue
 
 The residential interaction identifies Arthur and uses the supplied resident portrait. Bilingual turns are bound to the existing food application, Eileen letter handoff, public letter and radio scenes. Arthur appears at the chess table for his story steps. The campaign keeps its existing step order and completion conditions.

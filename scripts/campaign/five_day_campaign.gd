@@ -301,7 +301,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 func intercept_actor(id:String)->bool:
     if id=="resident":
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"turns":[
-            {"speaker":"Arthur","zh":"棋摊还要开。今天还没人输给我。","en":"I still have to open the chess table. Nobody's lost to me yet today."}
+            {"speaker":"Arthur","zh":"我得去摆棋摊了。今天还没人输给我呢。","en":"I'd better set up the board. Haven't beaten anyone yet today."}
         ]})
         return true
     if not active():return false
