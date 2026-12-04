@@ -389,7 +389,8 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if not at(place):return "请回到这封信所对应的地点。"
     var error:String=journey.submit(expected,answer,place)
     if not error.is_empty():return error
-    host.sound.play("deliver")
+    if expected!="grandmother:2":
+        host.sound.play("deliver")
     host._close();mount()
     sync_time()
     host._save()

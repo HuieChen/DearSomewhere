@@ -72,12 +72,16 @@ func _build()->void:
         "listen":_listening()
 
 func _pages()->void:
-    var pages:Array=step.pages
+    var pages:Array=step.get("pages_en",step.pages) if controller.host.preferences.values.language=="en" else step.pages
     page=clampi(int(answer.get("page",0)),0,pages.size()-1)
     var seen:Array=answer.get("seen",[])
     if page not in seen:seen.append(page)
     answer.seen=seen;answer.page=page
     var text_rect:=Rect2(36,22,964,360)
+    if expected_token=="grandmother:1" and page==1:
+        var back:=UI.texture(area,"",Rect2(0,0,480,359))
+        back.texture=Art.texture("envelope")
+        text_rect=Rect2(495,105,493,240)
     if step.get("gives",{}).has("mayor_identity") and page==0:
         var portrait:=TextureRect.new();portrait.name="MayorPhotograph"
         portrait.texture=preload("res://scripts/rebuild/supplied_character_art.gd").texture("nanxing_smile")
@@ -96,9 +100,34 @@ func _page(direction:int)->void:
 
 func _choices()->void:
     finish_button.visible=false
+    if expected_token=="grandmother:2":
+        _first_envelope()
+        return
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
         var button:=UI.button(area,_localized(option,"label"),Rect2(65,28+i*99,906,76),func():answer.choice=option.id;_submit())
+        button.name="Choice_"+str(option.id)
+
+func _first_envelope()->void:
+    var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
+    seal.name="FirstLetterSeal"
+    UI.place(seal,area,Rect2(288,80,460,321))
+    seal.paper_lifted.connect(func():sound.play("flip"))
+    seal.opened.connect(func():
+        answer.choice="anne"
+        _submit()
+        if not locked:
+            seal.opening=false
+            seal.lift=0.0)
+    # The same release is available by mouse click or keyboard, without dragging.
+    for i:int in step.options.size():
+        var option:Dictionary=step.options[i]
+        var button:=UI.button(area,_localized(option,"label"),Rect2(120+i*412,425,385,50),func():
+            if seal.opening:return
+            if option.id=="anne":seal.open_seal()
+            else:
+                answer.choice=option.id
+                _submit())
         button.name="Choice_"+str(option.id)
 
 func _sequence()->void:

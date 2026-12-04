@@ -44,6 +44,12 @@
           "kind": "inspect",
           "place": "post_office",
           "title": "信封正反面",
+          "title_en": "The envelope",
+          "finish_en": "Keep the envelope",
+          "pages_en": [
+            "To Anne, Solmere Post Office.",
+            "Grandma’s name is on the back. The seal is intact. She left this for Anne."
+          ],
           "pages": [
             "收件人：Anne。收件地址：Solmere 邮局。",
             "背面写着外婆的名字。封口完整；这是留给 Anne 本人的信。"
@@ -53,14 +59,19 @@
           "kind": "sort",
           "place": "post_office",
           "title": "这封信交给谁？",
+          "title_en": "Who is this letter for?",
+          "retry": "再看看收件人的名字。",
+          "retry_en": "Take another look at the name on the front.",
           "options": [
             {
               "id": "anne",
-              "label": "Anne，本人拆阅"
+              "label": "Anne，本人拆阅",
+              "label_en": "Open it as Anne"
             },
             {
               "id": "return",
-              "label": "按旧信退回"
+              "label": "按旧信退回",
+              "label_en": "Return the letter"
             }
           ],
           "correct": "anne"
@@ -69,6 +80,12 @@
           "kind": "read",
           "place": "post_office",
           "title": "第一封信",
+          "title_en": "The first letter",
+          "finish_en": "Put the letter away",
+          "pages_en": [
+            "Anne,\n\nSo you’ve arrived. Things on the desk may have moved since you were here. Ask Mossner if you can’t find something.",
+            "I left the notebook in the drawer. It has the town’s addresses and a few things I jotted down. Start with today.\n\nGrandma"
+          ],
           "pages": [
             "Anne：\n\n你到了。桌上的东西也许和你记忆里不太一样。找不到的时候就问 Mossner。",
             "本子留在抽屉里。里面有镇上的地址，也有我随手记下的小事。先从今天开始吧。\n\n外婆"
