@@ -33,7 +33,7 @@ const LABELS := {
 var controller:Node
 var small:=false
 var lifting:=false
-var handoff_ready_at:=0
+var handoff_pending:=0
 
 class DeskLetter extends Button:
     var face:Control
@@ -94,7 +94,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
     # Let Mossner's handover settle before a new activation can pick a letter.
     # A quick second Enter from the final dialogue page must not collect the
     # first envelope merely because keyboard focus moved to the new surface.
-    handoff_ready_at=Time.get_ticks_usec()+int((.31+.055*maxi(0,pending.size()-1))*1000000) if from_mossner and not pending.is_empty() else 0
+    handoff_pending=pending.size() if from_mossner else 0
     for i in pending.size():
         var letter:=_letter(pending[i],batch.find(pending[i]),batch.size())
         if from_mossner:
@@ -102,6 +102,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
             letter.position+=Vector2(-26,-118-i*9)
             var deal:=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
             deal.tween_property(letter,"position",rest,.31).set_delay(.055*i)
+            deal.finished.connect(func():handoff_pending=maxi(0,handoff_pending-1))
             letter.set_meta("arrival_tween",deal)
     if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
     if small:
@@ -188,7 +189,7 @@ func _letter(id:String,index:int,total:int)->Button:
     btn.focus_entered.connect(btn.rest_pose)
     btn.focus_exited.connect(btn.rest_pose)
     btn.pressed.connect(func():
-        if lifting or controller.host.busy or Time.get_ticks_usec()<handoff_ready_at:return
+        if lifting or controller.host.busy or handoff_pending>0:return
         if small and is_instance_valid(controller.host.modal):return
         lifting=true
         btn.picked_up=true

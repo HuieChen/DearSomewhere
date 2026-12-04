@@ -2,10 +2,18 @@
 
 Scope: test the production host's actual interactions and persistence, not only the presence of artwork. Preserve the approved scene, supplied cast, original saves and other contributors' changes. Source baseline: `98a2faa`, followed by the fixes below. Every fixture uses isolated QA userdata.
 
+## Integrated package follow-up
+
+The fixes were integrated above the receipt-Escape and street-memory corrections and published as `be8ddd185b27947c280defbd9342b16eb707ba4f`. Its frozen PCK SHA-256 was independently read back as `48c1907c2d21e093c683cffd0b3b5011be0e711ef4969a3f4d12bebd2db1b983`. The coordinating release run subsequently completed Chinese **919/0**, English **987/0**, dialogue retry **44/0**, photo capture/export/favorites **28/0**, bag **30/0**, settings **108/0**, and settings-write failure **91/0**. These supersede the earlier English-memory and stale-photo-fixture interruptions below; the failed logs remain preserved.
+
+That package also exposed a clock mismatch: the handover used wall-clock microseconds while its animation used engine time. Fixed-frame accelerated playthroughs could finish the animation before collection unlocked. The final correction unlocks on the actual handover tweens' `finished` signals, preserving the rapid-input protection and matching the visible animation even when simulation speed changes. The **unmodified** dialogue retry fixture passed all 44 checks with `--fixed-fps 60` after this correction. The final corrected PCK and Latest synchronization remain the release coordinator's gate; do not treat the earlier PCK hash as the final corrected build.
+
+Package receipts: `C:/Users/22416/AppData/Local/Temp/dear-flow-polish-1205/end.out`, `unified-package-play.out`, and `unified-photo/receipt.json`. Final source clock regression: `D:/Codex-build-cache/functional-audit-20261205/dialogue-clock.stdout.log`.
+
 ## Reproduced and repaired
 
 1. **A rejected save locked the last dialogue page.** Both a normal conversation and the morning briefing locked their advance input before submitting. On failure, neither supplied another page nor unlocked the current one. The player could close and replay, but could not retry in place. The callback now restores the same fully readable page, retains progress and allows another attempt. Morning briefing rollback also preserves an absent `briefings` field rather than inserting an empty one. A successful retry removes the stale failure notice.
-2. **Rapid Enter crossed from dialogue into a newly dealt letter.** The keyboard focus moved to the first envelope while the player was still pressing Continue. Mail handed over by Mossner now becomes collectible when its existing handover animation has settled (0.31–0.475 seconds according to pile size). Ordinary desk entry is unchanged. Deliberate collection after the handover remains available.
+2. **Rapid Enter crossed from dialogue into a newly dealt letter.** The keyboard focus moved to the first envelope while the player was still pressing Continue. Mail handed over by Mossner now becomes collectible when its existing handover animation finishes (0.31–0.475 animation seconds according to pile size). Ordinary desk entry is unchanged. Deliberate collection after the handover remains available.
 
 `campaign_dialogue_save_retry.gd` uses a real unwritable parent path, not a mocked success/failure flag. Before the fix it reproduced failed retries in both languages. The final source run passed **44 checks**: original file bytes, in-memory rollback, retained page, repeated failure, same-page pointer/keyboard retry, rapid repeated activation, one-step advancement, notice clearing and deliberate collection afterward. Five retained-resource diagnostics at fixture shutdown remain distinct from assertion success; no script error occurred in the final run.
 

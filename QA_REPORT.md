@@ -2,6 +2,8 @@
 
 Reproduced and fixed last-page save rejection leaving dialogue locked, and rapid Enter crossing into the first letter during Mossner's handover. The isolated bilingual regression passed 44 checks; a native Windows window confirmed failed save, retained page and successful same-page retry. Chinese five-day input passed 814 checks on the source baseline; continuity/attic/time/chess passed 183, settings failure input 91, and camera/recorder/map/media checks are recorded separately. The first English full-route attempt exhausted system-wide memory and is **not** a pass. Final source integration and package verification are coordinated separately. [Coverage, fixes and limitations](docs/testing/FUNCTIONAL_AUDIT_20261205.md).
 
+Integration follow-up: the `be8ddd1` PCK completed Chinese 919, English 987, dialogue retry 44 and complete photo capture/export/favorites 28 checks with zero assertion failures. Accelerated playthroughs exposed a wall-clock/animation-clock mismatch in handover protection; collection now unlocks on `Tween.finished`. The unchanged 44-check fixture also passes with fixed-frame simulation. The coordinator will retest and synchronize the corrected package; the earlier frozen PCK is not represented as containing this timing correction.
+
 ## 2026-12-05 — Postal counter perspective and guidance
 
 Room-view mail and the magnifier now use the painted counter's depth and individual object transforms. The close camera retains the sealed envelope's source aspect ratio and only extends the empty wood between the authored edges. Keyboard focus brightens the selected envelope with no floating underline. The field guide uses a single authored paper label and the inspection controls sit with their notes.
