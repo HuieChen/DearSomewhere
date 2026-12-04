@@ -1,6 +1,8 @@
 extends "res://tests/five_day_playthrough.gd"
 
 const Journey = preload("res://scripts/campaign/five_day_state.gd")
+const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
+const DialogueArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const NATIVE_PATH := "user://qa/nanxing/native_five_days.json"
 
 func _seed(journey:RefCounted)->bool:
@@ -64,6 +66,9 @@ func _run_route(locale:String)->void:
         return
     verify(node("ItemQuantity").text=="× 1" and node("BoneDecrease").disabled,"starts at one")
     var purchase_card := node("PurchaseItem")
+    var purchase_leaf := node("TradeDialoguePaper") as TextureRect
+    verify(purchase_leaf.texture==DialogueArt.texture("paper_dialogue.png",false) and purchase_leaf.get_rect().is_equal_approx(Dialogue.PAPER_RECT),"purchase uses the supplied conversation leaf in the standard slot")
+    verify(is_equal_approx(purchase_card.get_global_rect().get_center().x,800.0) and node("Courier")!=null and node("Chef")!=null,"purchase item is centered between the supplied cast")
     var count_center:Vector2 = node("ItemQuantity").get_global_rect().get_center()
     var stepper_center:Vector2 = (node("BoneDecrease").get_global_rect().get_center()+node("BoneIncrease").get_global_rect().get_center())*0.5
     verify(purchase_card.size.x<=550 and count_center.is_equal_approx(stepper_center),"compact purchase rows center the quantity between its buttons")
@@ -135,7 +140,9 @@ func _run_route(locale:String)->void:
     var anne := node("Courier")
     var nanxing := node("Nanxing")
     var leaf := node("TradeDialoguePaper")
-    verify(anne.has_meta("hip_fraction") and nanxing.has_meta("hip_fraction") and anne.get_rect().end.y>leaf.position.y and nanxing.get_rect().end.y>leaf.position.y,"dialogue portraits tuck both hip crops behind the paper")
+    verify(anne.get_rect()==Dialogue.ANNE_PORTRAIT and nanxing.get_rect()==Dialogue.resident_bounds("supplied/nanxing_smile") and anne.get_index()<leaf.get_index() and nanxing.get_index()<leaf.get_index(),"dialogue portraits use the original slots behind the leaf")
+    verify(leaf.texture==DialogueArt.texture("paper_dialogue.png",false),"handoff uses the same supplied conversation leaf")
+    verify(node("GiveBone").get_global_rect().has_point(Dialogue.paper_point(Dialogue.PAPER_RECT,Dialogue.CONTINUE_CENTER)),"the painted arrow activates the handoff")
     await shot(locale+"_handoff")
     await key(KEY_ESCAPE)
     await settle(.3)
