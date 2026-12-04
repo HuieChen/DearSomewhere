@@ -1,8 +1,10 @@
 extends Control
-## A saved recipient acknowledgement, never a reward for a prerequisite item.
+## Use the existing dialogue leaf and a real envelope; no extra backing card.
 signal acknowledged
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
+const Cast=preload("res://scripts/rebuild/supplied_character_art.gd")
+const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
 const COMPLETE=preload("res://assets/authoring/nanxing_bone_20261204/complete.png")
 const CheckShader=preload("res://scripts/campaign/delivery_check.gdshader")
 var host:Control
@@ -15,36 +17,44 @@ func configure(value:Control,record:Dictionary)->void:
     set_meta("delivery_token",record.token)
     mouse_filter=MOUSE_FILTER_IGNORE
     host.campaign.hide_journey_note_for_closeup()
-    paper=UI.stationery(self,Rect2(375,215,850,470));paper.name="DeliveryReceiptPaper"
-    var heading:=UI.label(paper,_tr("投递回执","DELIVERY RECEIPT"),Rect2(52,31,620,40),21,UI.MUTED)
-    heading.name="ReceiptHeading"
-    var close:=UI.paper_action(paper,"×",Rect2(752,24,50,46),_acknowledge)
-    close.name="CloseDeliveryReceipt";close.accessibility_name=_tr("收好回执","Put the receipt away")
-    var envelope:=UI.texture(paper,"",Rect2(54,128,220,153))
+    for actor:Control in [host.campaign.target,host.campaign.supplied_actor]:
+        if is_instance_valid(actor) and actor.visible:
+            host._closeup_hidden_residents.append(weakref(actor));actor.hide()
+    if is_instance_valid(host.actors):host.actors.hide()
+    var person:String=str(record.recipient).get_slice(" · ",0)
+    var portrait:String=str(Art.get_binding("portraits",{}).get(person,""))
+    if Cast.PORTRAITS.has(person):portrait="supplied/"+str(Cast.PORTRAITS[person])
+    var who:String=str(record.recipient_en if _english() else record.recipient)
+    var item:String=str(record.item_en if _english() else record.item)
+    var proof:String=str(record.proof_en if _english() else record.proof)
+    var next:String=str(record.get("next_en" if _english() else "next",_tr("回执已记在本子里。","The receipt is in the journal.")))
+    var line:String=_tr("已送达：%s。","Delivered: %s.")%item+"\n"+proof+"\n"+next
+    var dialogue:=Dialogue.new();dialogue.name="DeliveryConversation"
+    dialogue.authored_text_enabled=true;dialogue.locale=host.preferences.values.language
+    dialogue.light_source=host.walker;dialogue.advance_name="DeliveryContinue"
+    UI.place(dialogue,self,Rect2(0,0,1600,900))
+    dialogue.configure(who,line,[],"courier_source.jpg",portrait)
+    dialogue.set_text_rate(0.0)
+    dialogue.get_node("ConversationShade").hide()
+    dialogue._speaker_label.text=who;dialogue._speaker_label.name="DeliveryRecipient"
+    dialogue._spoken.name="DeliveryNextStep"
+    dialogue._close_button.name="CloseDeliveryReceipt"
+    paper=dialogue._leaf;paper.name="DeliveryReceiptPaper"
+    dialogue.advanced.connect(_acknowledge);dialogue.closed.connect(_acknowledge)
+    dialogue.cue.connect(host.sound.play)
+    var envelope:=UI.texture(dialogue,"",Rect2(650,370,300,202))
     envelope.texture=Art.texture("envelope");envelope.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     envelope.name="DeliveredEnvelope"
-    mark=UI.texture(paper,"",Rect2(211,174,103,79));mark.name="DeliveryCheck"
+    mark=UI.texture(dialogue,"",Rect2(867,481,92,71));mark.name="DeliveryCheck"
     var source:=AtlasTexture.new();source.atlas=COMPLETE;source.region=Rect2(820,420,230,180);source.filter_clip=true
     mark.texture=source
-    var material:=ShaderMaterial.new();material.shader=CheckShader;mark.material=material
-    var title:=UI.label(paper,_tr("信件已送达","Delivered"),Rect2(337,104,461,60),38,UI.INK)
-    title.name="DeliveryTitle"
-    UI.label(paper,str(record.get("item_en" if _english() else "item","")),Rect2(337,175,450,39),23,UI.INK)
-    UI.label(paper,_tr("收件人：","To: ")+str(record.get("recipient_en" if _english() else "recipient","")),Rect2(337,220,450,40),23,UI.TEAL).name="DeliveryRecipient"
-    UI.label(paper,str(record.get("proof_en" if _english() else "proof","")),Rect2(337,267,450,49),21,UI.MUTED).name="DeliveryProof"
-    var rule:=ColorRect.new();rule.color=Color("b8b4a1");rule.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(rule,paper,Rect2(52,332,746,1))
-    var next_text:String=str(record.get("next_en" if _english() else "next",_tr("回执已记下。","Recorded in the journal.")))
-    var next:=UI.label(paper,next_text,Rect2(52,356,482,79),20,UI.INK)
-    next.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;next.name="DeliveryNextStep"
-    var proceed:=UI.paper_action(paper,_tr("收好回执","Continue"),Rect2(578,370,220,58),_acknowledge,true)
-    proceed.name="DeliveryContinue";proceed.grab_focus()
-    paper.modulate.a=0.0;paper.position.y+=12.0
+    var pigment:=ShaderMaterial.new();pigment.shader=CheckShader;mark.material=pigment
+    envelope.modulate.a=0.0;envelope.position.x-=36.0
     mark.modulate.a=0.0;mark.pivot_offset=mark.size*.5;mark.scale=Vector2.ONE*1.18
     var entrance:=create_tween().set_parallel(true)
-    entrance.tween_property(paper,"modulate:a",1.0,.18)
-    entrance.tween_property(paper,"position:y",215.0,.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-    var stamp:=create_tween();stamp.tween_interval(.16)
+    entrance.tween_property(envelope,"modulate:a",1.0,.16)
+    entrance.tween_property(envelope,"position:x",650.0,.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    var stamp:=create_tween();stamp.tween_interval(.20)
     stamp.tween_callback(func():host.sound.play("stamp"))
     stamp.tween_property(mark,"modulate:a",1.0,.10)
     stamp.parallel().tween_property(mark,"scale",Vector2.ONE,.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

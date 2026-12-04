@@ -104,13 +104,10 @@ func _bone_given_controls()->void:
     rays.name = "SubmissionRays"
     rays.self_modulate = GOLD_INK
     _bone(sheet,Rect2(678,287,244,102)).name = "SubmittedBone"
-    var prompt:=UI.stationery(sheet,Rect2(520,441,560,156))
-    prompt.name="BoneReceiptPrompt"
-    var next := UI.paper_action(prompt,_tr("摊开回执 →","Unfold receipt →"),Rect2(130,67,300,58),campaign.open_current,true)
+    _dialogue(_tr("南星","Nanxing"),_tr("南星叼住骨头，坐了下来。现在可以摊开回执了。","Nanxing takes the bone and sits. You can unfold the receipt now."))
+    var next := UI.paper_action(sheet,_tr("摊开回执","Unfold receipt"),Rect2(1061,765,244,49),campaign.open_current)
     next.name = "BoneHandoffContinue"
     next.accessibility_name = _tr("已交给南星，继续签收","Bone given. Continue to the receipt.")
-    UI.label(prompt,_tr("骨头已交出 · 公函待签收","Bone given · Letter not yet signed"),Rect2(24,8,512,40),20,UI.INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    _dialogue(_tr("南星","Nanxing"),_tr("南星叼住骨头，坐了下来。现在可以摊开回执了。","Nanxing takes the bone and sits. You can unfold the receipt now."))
     next.grab_focus()
 
 func _dialogue(speaker:String,line:String)->void:
@@ -120,7 +117,7 @@ func _dialogue(speaker:String,line:String)->void:
     close.name = "CloseBoneTrade"
     close.accessibility_name = _tr("关闭","Close")
     UI.label(sheet,speaker,Rect2(308,725,320,34),22)
-    UI.label(sheet,line,Rect2(308,763,730,57),23)
+    UI.label(sheet,line,Rect2(308,763,730,57),23).name="TradeLine"
     notice = UI.label(sheet,"",Rect2(308,828,990,29),18,Color("903a29"))
 
 func _change_quantity(delta:int)->void:

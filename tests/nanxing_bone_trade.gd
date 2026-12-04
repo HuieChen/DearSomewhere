@@ -135,7 +135,7 @@ func _run_route(locale:String)->void:
     var rays := node("SubmissionRays") as Control
     var submitted := node("SubmittedBone") as Control
     verify(rays!=null and submitted!=null and rays.get_global_rect().get_center().is_equal_approx(submitted.get_global_rect().get_center()),"submitted bone centers inside the authored rays")
-    verify(is_equal_approx(node("BoneHandoffContinue").get_global_rect().get_center().x,800.0),"receipt action shares the centered axis")
+    verify(node("TradeDialoguePaper").get_global_rect().encloses(node("BoneHandoffContinue").get_global_rect()) and not node("TradeLine").get_global_rect().intersects(node("BoneHandoffContinue").get_global_rect()),"receipt action uses the original dialogue paper without another backing card")
     verify(node("DeliveryCheck")==null and journey.delivery_record("mayor:4").is_empty(),"giving a bone never shows the imported delivery check")
     await shot(locale+"_success")
     var restored := Journey.new()
@@ -162,7 +162,9 @@ func _run_route(locale:String)->void:
     for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size=dimensions;await settle(.2)
         var bounds:=Rect2(0,0,1600,900)
-        verify(bounds.encloses(node("DeliveryReceiptPaper").get_global_rect()) and not node("DeliveryContinue").get_global_rect().intersects(node("DeliveryNextStep").get_global_rect()),"delivery receipt fits and text clears actions at "+locale+str(dimensions))
+        var body:=node("DeliveryNextStep") as RichTextLabel
+        var ink:=Rect2(body.get_global_rect().position,Vector2(body.size.x,minf(body.size.y,body.get_content_height())))
+        verify(bounds.grow(.5).encloses(node("DeliveryReceiptPaper").get_global_rect()) and not node("DeliveryContinue").get_global_rect().intersects(ink),"delivery receipt fits and actual ink clears actions at "+locale+str(dimensions))
         await shot(locale+"_delivered_"+str(dimensions.x))
     if locale=="en":
         await key(KEY_ESCAPE)

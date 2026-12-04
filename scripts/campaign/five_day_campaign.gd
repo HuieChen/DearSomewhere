@@ -443,7 +443,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     var delivery:Dictionary=journey.delivery_record(expected)
     if not delivery.is_empty():
         host._close();mount()
-        var root:Control=host._overlay(false,0.16)
+        var root:Control=host._overlay(false,0.0)
         root.name="DeliveryAcknowledgement"
         var receipt:=DeliveryReceipt.new()
         UI.place(receipt,root,Rect2(0,0,1600,900))
