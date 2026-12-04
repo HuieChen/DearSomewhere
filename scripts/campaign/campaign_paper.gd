@@ -13,6 +13,8 @@ const STORY_PAPER_SIZES:={
     "somewhere:0":Vector2(1056,637),
     "somewhere:1":Vector2(848,490)
 }
+const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
+var on_counter:=false
 var at_letter_desk:=false
 var controller:Node
 var sound:Node
@@ -59,15 +61,19 @@ func configure(owner_node:Node,data:Dictionary)->void:
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    var shade:=ColorRect.new()
-    shade.color=Color(0.10,0.16,0.17,0.16)
-    UI.place(shade,self,Rect2(0,0,1600,900))
-    surface=UI.stationery(self,bounds)
+    on_counter=at_letter_desk or str(step.kind) in ["inspect","read"]
+    if on_counter:
+        MailDesk.counter(self)
+        surface=Control.new()
+        UI.place(surface,self,bounds)
+    else:
+        var shade:=ColorRect.new()
+        shade.color=Color(0.10,0.16,0.17,0.16)
+        UI.place(shade,self,Rect2(0,0,1600,900))
+        surface=UI.stationery(self,bounds)
     surface.name="CampaignStationery"
-    if at_letter_desk:
-        surface.get_node("PaperStock").self_modulate=Color("b8c6ae")
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
-    var close:=UI.paper_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
+    var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
     close.name="CampaignClose"
     area=Control.new()
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
@@ -76,7 +82,7 @@ func configure(owner_node:Node,data:Dictionary)->void:
     var finish_label:=_localized(step,"finish",_tr("收好","Put away"))
     if expected_token=="somewhere:1":
         finish_label=controller.host._tr("放进发信格","Post the letter")
-    finish_button=UI.paper_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
+    finish_button=_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     if at_letter_desk:
@@ -90,8 +96,14 @@ func configure(owner_node:Node,data:Dictionary)->void:
         notice.position=Vector2(1092,555)
         notice.size=Vector2(320,74)
         finish_button.position=Vector2(1092,722)
+    if on_counter:
+        title_label.add_theme_color_override("font_color",MailDesk.INK)
+        notice.add_theme_color_override("font_color",MailDesk.INK)
+        if at_letter_desk:
+            title_label.position=Vector2(307,10)
+            title_label.visible=expected_token!="grandmother:3"
     _build()
-    if not at_letter_desk:
+    if not on_counter:
         Presentation.enter(surface)
 
 func _configure_story_paper()->void:
@@ -131,6 +143,10 @@ func _paper_insert(parent:Control,rect:Rect2,paint:Color)->Panel:
     var result:=UI.panel(parent,rect,paint)
     result.add_theme_stylebox_override("panel",UI.style(paint,Color("e1cfad"),12))
     return result
+func _action(parent:Node,caption:String,box:Rect2,callback:Callable,primary:bool=false)->Button:
+    if on_counter:return MailDesk.bare(UI.button(parent,caption,box,callback))
+    return UI.paper_action(parent,caption,box,callback,primary)
+
 func _tr(zh:String,en:String)->String:
     return controller.host._tr(zh,en)
 
@@ -205,6 +221,8 @@ func _pages()->void:
     if expected_token=="cat_letter:3":
         AuthoredMail.place(area, "thanks_sheet", Rect2(160, 5, 488, 390))
         body_rect = Rect2(297, 61, 213, 250)
+    else:
+        UI.stationery(area,Rect2(8,0,768,395)).mouse_filter=Control.MOUSE_FILTER_IGNORE
     var document:=UI.body(area,str(pages[page]),body_rect,21 if expected_token=="cat_letter:3" else 28)
     document.name="CampaignDocument"
     var lens := Desk.new()
@@ -212,11 +230,12 @@ func _pages()->void:
     lens.configure_reader(controller.host.preferences.values.language == "en")
     lens.tool_lifted.connect(func():sound.play("tool"))
     var nav_y:=411
-    var prev:=UI.paper_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
+    var prev:=_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
     var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
+    count.add_theme_color_override("font_color",MailDesk.INK)
     count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    var next:=UI.paper_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    var next:=_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
 func _letter_loupe(object_bounds:Rect2)->void:
@@ -238,11 +257,22 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     document.add_theme_constant_override("line_separation",2 if english else 3)
     document.scroll_active=false
     _letter_loupe(FirstSheet.OPEN)
-    var prev:=UI.paper_action(area,"←",Rect2(969,187,74,50),_page.bind(-1))
+    var corner:=Button.new()
+    corner.name="LetterCorner"
+    corner.flat=true
+    MailDesk.bare(corner)
+    corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    corner.accessibility_name=_tr("翻到背面","Turn the sheet over") if page==0 else _tr("把信收好","Put the letter away")
+    UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(118,108),Vector2(118,108)))
+    corner.pressed.connect(func():
+        if page+1<pages.size():_page(1)
+        else:_submit())
+    var prev:=_action(area,"←",Rect2(969,187,74,50),_page.bind(-1))
     prev.name="PagePrevious";prev.disabled=page==0
-    var next:=UI.paper_action(area,"→",Rect2(1174,187,74,50),_page.bind(1))
+    var next:=_action(area,"→",Rect2(1174,187,74,50),_page.bind(1))
     next.name="PageNext";next.disabled=page==pages.size()-1
     var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(1045,187,126,50),25,Color("463d37"))
+    count.add_theme_color_override("font_color",MailDesk.INK)
     count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
 
@@ -266,10 +296,10 @@ func _war_reader(pages: Array, seen: Array) -> void:
         page_art.custom_minimum_size = Vector2(698,1037)
         page_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
         scroll.add_child(page_art)
-        var back := UI.paper_action(area,"←",Rect2(294,411,100,50),_show_facsimile.bind(facsimile_page-1))
+        var back := _action(area,"←",Rect2(294,411,100,50),_show_facsimile.bind(facsimile_page-1))
         back.name = "FacsimilePrevious"
         back.disabled = facsimile_page == 0
-        var next := UI.paper_action(area,"→",Rect2(640,411,100,50),_show_facsimile.bind(facsimile_page+1))
+        var next := _action(area,"→",Rect2(640,411,100,50),_show_facsimile.bind(facsimile_page+1))
         next.name = "FacsimileNext"
         next.disabled = facsimile_page == 6
         _caption(area,"%d / 7" % (facsimile_page+1),Rect2(455,411,140,50),21,Color("463d37"),true)
@@ -279,10 +309,10 @@ func _war_reader(pages: Array, seen: Array) -> void:
         document.name = "CampaignDocument"
         document.add_theme_color_override("default_color",Color("342820"))
         document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
-        var prev := UI.paper_action(area,"←",Rect2(294,411,100,50),_page.bind(-1))
+        var prev := _action(area,"←",Rect2(294,411,100,50),_page.bind(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
-        var next := UI.paper_action(area,"→",Rect2(640,411,100,50),_page.bind(1))
+        var next := _action(area,"→",Rect2(640,411,100,50),_page.bind(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
         _caption(area,"%d / %d" % [page+1,pages.size()],Rect2(455,411,140,50),21,Color("463d37"),true)
@@ -291,7 +321,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
     lens.configure_reader(english,object,Rect2(802,4,192,139))
     lens.tool_lifted.connect(func():sound.play("tool"))
     var label: String = controller.host._tr("看手写原件","Read the original") if facsimile_page < 0 else controller.host._tr("回到摘录","Back to excerpt")
-    var toggle := UI.paper_action(area,label,Rect2(792,201,216,52),_show_facsimile.bind(0 if facsimile_page<0 else -1))
+    var toggle := _action(area,label,Rect2(792,201,216,52),_show_facsimile.bind(0 if facsimile_page<0 else -1))
     toggle.name="WarOriginalToggle"
     finish_button.disabled=seen.size()<pages.size()
 
@@ -373,12 +403,13 @@ func _inspection() -> void:
         _persist()
         finish_button.disabled = seen.size() < pages.size())
     if pages.size() > 1 and folio != "comparison":
-        var prev := UI.paper_action(area, "←", Rect2(180,411,100,50),func():_page(-1))
+        var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
+        pagination.add_theme_color_override("font_color",MailDesk.INK)
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        var next := UI.paper_action(area, "→", Rect2(450,411,100,50),func():_page(1))
+        var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
@@ -398,7 +429,7 @@ func _choices()->void:
     var button_width := 443.0 if expected_token in ["rae:1", "blank:1"] else area.size.x
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.paper_action(area,_localized(option,"label"),Rect2(0,8+i*75,button_width,58),func():answer.choice=option.id;_submit())
+        var button:=_action(area,_localized(option,"label"),Rect2(0,8+i*75,button_width,58),func():answer.choice=option.id;_submit())
         button.name="Choice_"+str(option.id)
 
 func _first_envelope()->void:
@@ -415,7 +446,7 @@ func _first_envelope()->void:
     # The same release is available by mouse click or keyboard, without dragging.
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=UI.paper_action(area,_localized(option,"label"),Rect2(970,189+i*73,285,55),func():
+        var button:=_action(area,_localized(option,"label"),Rect2(970,189+i*73,285,55),func():
             if seal.opening:return
             if option.id=="anne":seal.open_seal()
             else:
@@ -448,7 +479,7 @@ func _handle_first_sheet(handling:String)->void:
             if not locked:_build())
     var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
     _letter_loupe(FirstSheet.ENVELOPE.grow(40) if inside else FirstSheet.FOLDED)
-    var action:=UI.paper_action(area,caption,Rect2(970,189,285,55),sheet.advance)
+    var action:=_action(area,caption,Rect2(970,189,285,55),sheet.advance)
     action.name="DrawLetter" if inside else "UnfoldLetter"
 
 func _sequence()->void:
@@ -469,7 +500,7 @@ func _sequence()->void:
     if actions.size()<step.actions.size():
         # Only the currently possible physical operation is offered.
         var next:String=str(step.actions[actions.size()])
-        var button:=UI.paper_action(area,str(labels[actions.size()]),Rect2(270,336,496,58),func():
+        var button:=_action(area,str(labels[actions.size()]),Rect2(270,336,496,58),func():
             actions.append(next);answer.actions=actions;sound.play("stamp" if next.contains("邮票") or next.contains("签") else "flip");_persist();_build())
         button.name="SequenceAction"
     else:UI.label(area,controller.host._tr("已整理好","Ready to file"),Rect2(380,336,300,60),28,Color("52766b"))
