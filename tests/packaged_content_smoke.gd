@@ -59,8 +59,16 @@ func _run() -> void:
 	var material_provider: Variant = load("res://scripts/rebuild/physical_art.gd")
 	_check(material_provider != null, "packaged material provider loads")
 	if material_provider != null:
-		var readiness: Dictionary = material_provider.readiness(required_roles)
-		_check(readiness.ready, "all scene, character and physical material roles decode without development artwork fallback: " + JSON.stringify(readiness))
+		var supplied_roles:Array[String]=[]
+		for id:String in required_roles:
+			if manifest.assets[id].get("ai_generated",true)==false:
+				supplied_roles.append(id)
+			else:
+				_check(material_provider.texture(id)==null,"retired generated role remains blocked: "+id)
+		var readiness: Dictionary = material_provider.readiness(supplied_roles)
+		_check(readiness.ready, "supplied material roles decode through the runtime provider: " + JSON.stringify(readiness))
+	for path:String in ["res://assets/authoring/post_office_20261120/post_office_base_no_clock.png","res://assets/authoring/post_office_20261120/post_office_counter_foreground.png"]:
+		_check(ResourceLoader.exists(path) and load(path) is Texture2D,"current layered postal scene decodes: "+path)
 	for path: String in ["res://assets/fonts/SolmereSans.ttf", "res://assets/fonts/Caveat.ttf"]:
 		_check(load(path) is Font, "packaged font decodes: " + path)
 	for path: String in ["res://assets/display_user/street_scenery_USER_20261001_LOCKED.png", "res://assets/locked_user/street_scenery_USER_20261001_LOCKED.psd", "res://assets/characters/generated/courier_sheet.png", "res://assets/characters/generated/chenyuan.png", "res://data/game.json", "res://scenes/main.tscn", "res://scenes/reference_fidelity_prototype.tscn"]:
@@ -76,9 +84,10 @@ func _run() -> void:
 		root.add_child(instance)
 		await process_frame; await process_frame
 		_check(instance.get("view") == "title", "packaged host starts at actual title")
-		_check(instance.find_child("TitleArtwork",true,false)==null and instance.find_child("TitleGround",true,false)!=null,"actual package uses the plain title instead of old illustration")
-		var title:Label=instance.find_child("GameTitle",true,false) as Label
-		_check(title!=null and title.text=="Dear Somewhere","actual package displays the game name on its cover")
+		var cover:TextureRect=instance.find_child("UserCoverArt",true,false) as TextureRect
+		_check(cover!=null and cover.texture!=null,"actual package displays the supplied cover")
+		var title:TextureRect=instance.find_child("AuthoredTitle",true,false) as TextureRect
+		_check(title!=null and title.texture!=null and title.size.x>0.0,"actual package displays the authored game-name layer")
 		_check(ProjectSettings.get_setting("application/config/name")=="Dear Somewhere","actual packaged project has the correct game name")
 		_check(OS.get_user_data_dir().replace("\\","/").ends_with("Godot/app_userdata/一百信 · Solmere Post"),"Windows packaged rename preserves the original user data directory")
 		instance.set("allow_display_changes",false);instance.call("_settings_page")
@@ -86,15 +95,18 @@ func _run() -> void:
 		var settings:Control=instance.get("modal")
 		_check(settings!=null and settings.get("surface")!=null,"actual packaged Settings mounts its physical water world")
 		if settings!=null and settings.get("surface")!=null:
+			await create_timer(0.3).timeout
 			var surface:Node2D=settings.get("surface")
 			var bodies:Array=surface.get("bodies")
 			_check(surface.call("press_lemon",1,bodies[1].position),"packaged native fruit pressure begins")
 			for frame:int in 12:await physics_frame;await process_frame
 			var held_state:Dictionary=surface.call("snapshot")
-			_check(held_state.active_presses==1 and held_state.bodies[1].press.depth>3.0,"actual packaged pressure remains held with small submergence")
+			# The authored settings_pool uses a 2.6 px centre press and stable art scale.
+			var press:Dictionary=held_state.bodies[1].press
+			_check(held_state.active_presses==1 and press.depth>2.0 and press.depth<3.1 and is_equal_approx(press.scale_factor,1.0),"authored packaged fruit holds a shallow press with stable scale: "+JSON.stringify(press))
 			_check(surface.call("release_lemon",1),"packaged native pressure releases")
 			_check(surface.call("snapshot").active_presses==0,"packaged pressure leaves no stuck capture")
-			settings.call("request_close");await process_frame
+			settings.call("request_close");await create_timer(0.3).timeout
 			_check(instance.get("modal")==null,"packaged Settings arrow-close path removes the physical world")
 		for player: Node in instance.find_children("*", "AudioStreamPlayer", true, false):
 			player.stop(); player.stream = null
