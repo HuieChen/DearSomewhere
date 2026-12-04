@@ -650,3 +650,11 @@ The packaged mouse-driven five-day route reached the ending in Chinese and Engli
 
 The versioned delivery and three live launch folders were read back after installation. Each PCK and SOURCE_VERSION record identifies the same runtime. The active targets are the 11-05/new-chat Latest folder and both the Latest and Latest-20261119 folders under 11-02/wo-2. Prior binaries and metadata retain independent rollback records.
 
+
+## 2026-12-05 Authored post-office attic
+
+The second-floor entrance now opens the supplied 2560 × 1440 painting. Photo, notebook, letter and programme hit areas follow the pictured objects across all four reading nights. Rest points to the quilt, and the downstairs control returns to the right-hand postal room. The fifth day has no empty reading or sleep target. The source illustration remains byte-identical (SHA-256 22a693a4b69f3e825f9b8c45a7a09b8183d42395ea0876260009fb6583e6f3c7). Reading retains the existing paper cue and uses the existing save and morning flow.
+
+The exact exported PCK retained all original illustration pixels. Its Windows OpenGL run passed 121 Chinese and English checks across 1280, 1920 and 2560 pixel viewports, using the actual stair, keepsake, close, return and rest controls. Early rest, closing without recording, reloading a loft save, day-five limits and returning downstairs were covered. The existing package inspection and official Windows executable GPU boot also passed.
+
+Runtime commit f025768199ff9083b197175593f3b897157cfb49. PCK SHA-256 db8ac64bfdce4d5b494c527d485e5d81b66a6304382a96cd91349fa69b1df8b7. Package contents 486 checks, clean-walk alpha 26 checks. The attic remains in the original indoor audio context.
