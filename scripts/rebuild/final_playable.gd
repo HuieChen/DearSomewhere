@@ -1311,6 +1311,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name=="MailBag"
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
+	if campaign.active():campaign.hide_journey_note_for_closeup()
 	if _bag_photos_visible:
 		var paper_size:=Vector2(1112,660)
 		var paper_rect:=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
@@ -1450,6 +1451,17 @@ func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
 	if is_instance_valid(item) and modal.is_ancestor_of(item):
 		item.grab_focus()
 
+const BAG_NOTE_TITLES := {
+	"notebook":["外婆的本子","Grandma’s notebook"], "mayor_identity":["南星的爪印","Nanxing’s paw print"],
+	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的唱片","Xanni’s records"],
+	"music_card":["音乐贺卡","Musical card"], "attic_key":["阁楼钥匙","Loft key"],
+	"arthur_thursday":["星期四的棋摊","The Thursday chess table"], "theo_photo":["Theo 的照片","Theo’s photograph"],
+	"ingredients":["食材清单","Ingredients"], "war_identity":["信里的旧称呼","A name in an old letter"],
+	"rae_photo":["Rae 和外婆的合影","Rae and Grandma’s photograph"], "recording_promised":["Rae 的约定","Rae’s promise"],
+	"radio_repaired":["Arthur 的收音机","Arthur’s radio"], "music_delivered":["送达的音乐贺卡","The delivered musical card"],
+	"performance":["演出录音","The concert recording"]
+}
+
 func _collect_bag_entries()->Array[Dictionary]:
 	var entries:Array[Dictionary]=[]
 	if campaign.active():
@@ -1457,7 +1469,10 @@ func _collect_bag_entries()->Array[Dictionary]:
 		var current:Dictionary=campaign.journey.current_step()
 		if not current_id.is_empty() and not current.is_empty():
 			var event:Dictionary=campaign.journey.event(current_id)
-			entries.append({"kind":"campaign","id":current_id,"label":str(event.get("title_en" if preferences.values.language=="en" else "title",_tr("今日的信","Today's letter"))),"description":campaign.journey_note(current,preferences.values.language=="en"),"event":event,"step":current})
+			var description:String=campaign.journey_note(current,preferences.values.language=="en")
+			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
+				description=_tr("已签收 · 回执待归档","Signed · Receipt awaiting filing")+"\n"+description
+			entries.append({"kind":"campaign","id":current_id,"label":str(event.get("title_en" if preferences.values.language=="en" else "title",_tr("今日的信","Today's letter"))),"description":description,"event":event,"step":current})
 		for id:Variant in campaign.journey.state.get("events",{}):
 			var progress:Dictionary=campaign.journey.state.events[id]
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
@@ -1467,12 +1482,18 @@ func _collect_bag_entries()->Array[Dictionary]:
 		var bone_count:int=campaign.journey.bone_count()
 		if bone_count>0:
 			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count,"description":_tr("餐车买来的小骨头。把它带到社区中心，交给南星。","A small bone from the food truck. Bring it to the community center for Nanxing.")})
+		var english_notes:Dictionary={}
+		if preferences.values.language=="en":
+			for event:Dictionary in campaign.journey.catalog.events:
+				for step:Dictionary in event.steps:english_notes.merge(step.get("gives_en",{}),true)
 		for key:Variant in campaign.journey.state.get("evidence",{}):
 			var id:=str(key)
 			if id=="bone":continue
 			var value:Variant=campaign.journey.state.evidence[key]
-			var title:String=str(value.get("title",id.replace("_"," "))) if value is Dictionary else id.replace("_"," ")
-			var note:String=str(value.get("text",value.get("description",_tr("已经记录下来的线索。","A clue already recorded.")))) if value is Dictionary else str(value)
+			var labels:Array=BAG_NOTE_TITLES.get(id,["现场记录","Field note"])
+			var title:String=str(labels[1 if preferences.values.language=="en" else 0])
+			if value is Dictionary:title=str(value.get("title",title))
+			var note:String=str(value.get("text",value.get("description",_tr("已经记录下来的线索。","A clue already recorded.")))) if value is Dictionary else str(english_notes.get(id,value))
 			entries.append({"kind":"campaign_evidence","id":"campaign:"+id,"label":title,"description":note})
 	for id:String in core.CASE_IDS:
 		var state:Dictionary=core.case_state(id)

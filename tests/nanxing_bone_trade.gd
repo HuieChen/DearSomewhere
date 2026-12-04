@@ -200,7 +200,7 @@ func _run_route(locale:String)->void:
     else:
         await click("CloseDeliveryReceipt")
     await key(KEY_B)
-    verify(node("SignedReceiptStatus")!=null and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
+    verify(str(node("BagItemDescription").text).contains("Receipt awaiting filing" if locale=="en" else "回执待归档") and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
     await key(KEY_ESCAPE);await settle(.3)
     if not await open_current():
         return

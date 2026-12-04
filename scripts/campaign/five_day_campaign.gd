@@ -904,7 +904,6 @@ func _bag_letters(bag:Control)->void:
 
 func satchel()->void:
     if not active():return
-    hide_journey_note_for_closeup()
     host._bag("",true,true)
 
 func journal()->void:
