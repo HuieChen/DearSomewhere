@@ -729,3 +729,10 @@ Moved the field-book controls onto the spread and gave the campaign journal an i
 
 The field-book GPU suite passed 1,667 checks across three sizes and both languages. The campaign handoff passed 60 Chinese and 70 English checks, including opening the journal through its normal shortcut and clicking the envelope caption. The receipt input suite passed 112 checks, including immediate Escape and persisted acknowledgement. The first field-book rerun used the old absolute corner coordinate. The fixture now clicks the current page control.
 
+
+## 2026-12-05 Backpack art and centered preview
+
+- The contents use the same sealed mail, matte-cut bone, paw mark, recorder or captured print as the playable flow. The selected item sits at the 1600×900 canvas center and has an inset inside its pocket. The supplied bag raster stays intact. The original feathers render at 74% about their clasp.
+- Source checks passed the bilingual Nanxing purchase, selection and delivery path (224 checks) and two-size keyboard inventory and album navigation (34 checks). The exact Windows EXE opened the original Anne envelope in the centered inventory and returned to the postal mail desk when clicked.
+- Final package: 493 content checks, 26 contour checks, graphics boot exit 0. The first workspace export had an incomplete ZIP while using the system temp drive. A later draft lacked the newly selected feather shader, then the initial smoke check checked Shader against Texture2D. The audited final pack includes the shader and passes its resource-type check.
+
