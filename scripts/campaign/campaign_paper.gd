@@ -419,6 +419,14 @@ func _inspection() -> void:
             finish_button.disabled = seen.size() < pages.size())
     else:
         var record: Dictionary = pages[page].duplicate(true)
+        var prepared_pages: Array = answer.get("prepared_pages", [])
+        record.prepared = page in prepared_pages
+        desk.trace_prepared.connect(func():
+            if page not in prepared_pages:
+                prepared_pages.append(page)
+                answer.prepared_pages = prepared_pages
+                _persist())
+        desk.handling_sound.connect(sound.play)
         record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
         if folio == "programme":
             record.material = "programme"

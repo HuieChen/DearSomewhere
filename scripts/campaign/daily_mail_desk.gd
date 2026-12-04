@@ -11,8 +11,8 @@ const LOUPE_REST := Rect2(1330, 516, 155, 155)
 const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
 # The empty counter in the left room spans these y coordinates in the painting.
 const COUNTER_DEPTH := Vector2(632, 830)
-const FAR_SCALE := Vector2(.30, .15)
-const NEAR_SCALE := Vector2(.39, .22)
+const FAR_SCALE := Vector2(.55, .29)
+const NEAR_SCALE := Vector2(.72, .41)
 const BATCHES := [
     ["grandmother","mayor","offer"],
     ["returned_mayor","cat_letter","food_application"],
@@ -23,7 +23,7 @@ const BATCHES := [
 # Only the marks visible from the outside are written on the unstamped pile.
 const LABELS := {
     "grandmother":["Anne","Anne"], "mayor":["回执附后","Receipt enclosed"],
-    "offer":["周晓六  亲收","For Xiaoliu"], "returned_mayor":["退回件","Returned"],
+    "offer":["红色广告单","Red flyer"], "returned_mayor":["退回件","Returned"],
     "cat_letter":["",""], "food_application":["食物申请","Food request"],
     "war_letter":["旧址转交","Please forward"], "cici_forward":["再次转递","Forward again"],
     "future_self":["给将来的我","For my future self"], "blank":["",""],
@@ -111,7 +111,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         var frame := Rect2(center-Vector2(49,49),Vector2(98,98))
         UI.place(tool,self,frame)
         tool.pivot_offset=frame.size*.5
-        tool.scale=_counter_scale(center.y)*Vector2(2.25,2.0)
+        tool.scale=_counter_scale(center.y)*Vector2(1.44,1.50)
         tool.pressed.connect(controller.take_counter_loupe)
         return
     var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
@@ -131,8 +131,8 @@ func _letter(id:String,index:int,total:int)->Button:
     var english:bool=controller.host.preferences.values.language=="en"
     var ink:String=LABELS[id][1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
-    var spacing:=118.0 if small else minf(250,700.0/maxi(total-1,1))
-    var x:=800.0+(index-(total-1)*.5)*spacing
+    var spacing:=105.0 if small else minf(250,700.0/maxi(total-1,1))
+    var x:=(753.0 if small else 800.0)+(index-(total-1)*.5)*spacing
     var w:=445.0
     var h:=242.0
     var y:float=736.0+[-16,16,-14,19][index%4] if small else 377.0+[0,82,-29,69][index%4]

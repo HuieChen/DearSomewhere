@@ -97,7 +97,26 @@ func drag_piece(id:String,destination:Vector2)->void:
     await process_frame
     var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
+func slide_on_desk(from:Vector2,to:Vector2)->void:
+    var origin:Vector2=root.get_final_transform()*from
+    var destination:Vector2=root.get_final_transform()*to
+    var down:=InputEventMouseButton.new()
+    down.position=origin;down.global_position=origin;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
+    Input.parse_input_event(down);await process_frame
+    for index in range(1,7):
+        var move:=InputEventMouseMotion.new()
+        move.position=origin.lerp(destination,index/6.0);move.global_position=move.position;move.button_mask=MOUSE_BUTTON_MASK_LEFT
+        Input.parse_input_event(move);await process_frame
+    var up:=InputEventMouseButton.new()
+    up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false
+    Input.parse_input_event(up);await settle()
+
 func inspect_detail() -> void:
+    var trace=node("EnvelopeTrace")
+    if is_instance_valid(trace) and not trace.ready_to_read:
+        var start:Vector2=trace.handle.get_global_rect().get_center()
+        var delta:Vector2=-trace.loose if trace.kind=="postmark" else Vector2(0,-70)
+        await slide_on_desk(start,start+delta)
     await click("LoupeDock")
     await click_at(node("InspectMark").get_global_rect().get_center())
 

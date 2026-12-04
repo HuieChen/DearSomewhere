@@ -69,17 +69,28 @@ func run() -> void:
                     cancel.pressed = true
                     Input.parse_input_event(cancel)
                     await process_frame
+                var trace=node("EnvelopeTrace")
+                if is_instance_valid(trace) and trace.kind in ["raking","postmark"]:
+                    await click("LoupeDock")
+                    await click_at(node("InspectMark").get_global_rect().get_center())
+                    verify(not desk.found and not page_index in paper.answer.seen,"the glass alone cannot complete the physical puzzle")
+                    var handle:Vector2=trace.handle.get_global_rect().get_center()
+                    await slide_on_desk(handle,handle+Vector2(3,-3))
+                    verify(not trace.ready_to_read and paper.finish_button.disabled,"a mismatched tear or shallow tilt leaves the paper open")
                 var physical: bool = index == 0 and story.id in ["cat_letter","tarot_damage"]
                 if physical:
                     var specimen := node("EvidenceObject")
                     verify(specimen != null and specimen.get_global_rect().has_point(node("InspectMark").get_global_rect().get_center()), "damage is on the actual object")
                 var tag := str(story.id) if not physical else "%s-%d" % [story.id, page_index]
-                var capture: bool = not evidence.is_empty() and (physical or (page_index == 0 and story.id in ["grandmother","offer","theo","radio"]))
+                var capture: bool = not evidence.is_empty() and (physical or (page_index == 0 and story.id in ["grandmother","offer","theo","radio","blank","returned_mayor","mayor"]))
                 if capture: await shot(tag+"-before")
                 await inspect_detail()
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
                 verify(desk.note.text == desk.finding, "entry records observed detail")
                 verify(desk.note.get_line_count() <= 6, "note fits side paper")
+                if is_instance_valid(trace) and trace.kind in ["brush","civic","fur"]:
+                    for person in ["周晓六","晓六","南星","Xiaoliu","Nanxing"]:
+                        verify(not (paper.title_label.text+desk.note.text).contains(person),"the evidence identifies a mark, not the addressee")
                 if capture:
                     await shot(tag+"-after")
                     print("LENS_CENTER ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())

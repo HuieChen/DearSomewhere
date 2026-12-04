@@ -20,9 +20,10 @@ func run()->void:
     var near_letter := host.stage.get_node("CounterMailPile/DeskLetter_mayor") as Control
     var mayor_slot:=near_letter.position
     verify(near_letter.scale.x>far_letter.scale.x and near_letter.scale.y>far_letter.scale.y,"mail closer to the front edge is larger along both tabletop axes")
+    verify(near_letter.size.x*near_letter.scale.x>=270,"the front envelope has a readable physical footprint in the ordinary room")
     for prop:Control in [far_letter,near_letter,host.stage.get_node("CounterMailPile/CounterMagnifier")]:
         var prop_bounds := prop.get_global_rect()
-        verify(Rect2(495,640,685,183).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
+        verify(Rect2(407,630,782,207).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
     if not evidence.is_empty():await shot("room")
     if not await click("CounterMagnifier"):quit(1);return
     var glass:=node("InspectionLoupe")

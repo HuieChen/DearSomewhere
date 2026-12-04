@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_require_shader_hashes()
+	_check(load("res://scripts/campaign/envelope_trace.gd") is Script,"envelope evidence and paper manipulation load from the shipped package")
 	_check(load("res://scripts/campaign/paw_imprint.gdshader") is Shader,"signed receipt paw ink loads from the shipped package")
 	packaged_no_focus=bool(ProjectSettings.get_setting("display/window/size/no_focus",false))
 	_check(not packaged_no_focus,"actual player package does not contain the QA no-focus startup override")

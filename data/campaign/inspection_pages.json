@@ -50,12 +50,17 @@
           "Official post"
         ],
         "ink": [
-          "南星镇长　亲收\n社区中心",
-          "Mayor Nanxing\nCommunity Centre"
+          "社区值班；右前爪的印记。",
+          "Civic post; a forepaw mark."
         ],
         "note": [
-          "回执要带回来。先去社区中心问问谁签字。",
-          "They want the receipt back. I’ll ask at the community centre who signs."
+          "粉纸上的圆戳里有一枚爪纹，戳边印着「社区值班」。",
+          "The pink envelope bears a paw inside a round civic postmark."
+        ],
+        "trace": "civic",
+        "hint": [
+          "看一看粉纸右下角的小圆戳。",
+          "Look at the small round mark near the lower right corner."
         ]
       }
     ]
@@ -100,8 +105,8 @@
   },
   "offer:0": {
     "title": [
-      "给周晓六的信",
-      "An envelope for Xiaoliu"
+      "一张红色广告单",
+      "A red flyer"
     ],
     "pages": [
       {
@@ -111,12 +116,17 @@
           "Congratulations!"
         ],
         "ink": [
-          "周晓六　海阶居民楼\nExclusive Offer",
-          "Zhou Xiaoliu · Sea Steps Flats\nExclusive Offer"
+          "铅笔画的小画笔，笔尖分了叉。",
+          "A pencilled brush with a split tip."
         ],
         "note": [
-          "信上是晓六的名字。等她自己拆吧。",
-          "Xiaoliu’s name is on it. She can tell me what it is if she wants."
+          "画笔旁有两道试笔，下面写着「习作 03」。",
+          "Beside the pencilled brush are two test strokes and the words “Study 03”."
+        ],
+        "trace": "brush",
+        "hint": [
+          "拿起镜子，看看广告单下边的铅笔线。",
+          "Set the glass on the pencil marks along the lower edge."
         ]
       }
     ]
@@ -195,12 +205,17 @@
           "Returned · Community centre"
         ],
         "ink": [
-          "收件人　████\n签记　右前爪",
-          "Addressee  ████\nSigned with a right forepaw"
+          "07／存根",
+          "07 / counterfoil"
         ],
         "note": [
-          "名字被涂掉了，爪印还在。",
-          "The name is crossed out. The paw print is still there."
+          "两半圆戳拼出了 07，断口和细线都接得上。",
+          "Both torn edges and both rings meet. The number reads 07."
+        ],
+        "trace": "postmark",
+        "hint": [
+          "拖动带半枚邮戳的碎纸，把两圈细线接上。",
+          "Slide the loose scrap until both thin rings meet."
         ]
       },
       {
@@ -210,12 +225,12 @@
           "Yesterday’s stub"
         ],
         "ink": [
-          "南星　／　本人签收",
-          "Nanxing · Received in person"
+          "存根 07　／　右前爪",
+          "Stub 07 / right forepaw"
         ],
         "note": [
-          "昨天的存根上也有南星的签记。",
-          "Yesterday’s receipt bears Nanxing’s mark, too."
+          "昨天的 07 号存根上也留着右前爪印。",
+          "Yesterday’s stub 07 also has a right forepaw print."
         ]
       }
     ]
@@ -234,12 +249,17 @@
           "For __________"
         ],
         "ink": [
-          "封蜡印样　·　猫爪\n蜡沿粘着几根浅色短毛",
-          "Seal impression · Cat’s paw\nPale hairs caught along the edge"
+          "蜡面压了爪纹，边缘夹着浅色短毛。",
+          "A paw in the wax, with pale hairs caught at the rim."
         ],
         "note": [
-          "蜡边的毛还粘着。信封上找不到名字。",
-          "Pale hairs cling to the wax. I can’t find a name on the envelope."
+          "蜡印旁边粘了三根浅色短毛。",
+          "Three pale hairs are stuck in the wax by a paw print."
+        ],
+        "trace": "fur",
+        "hint": [
+          "把镜片贴近封蜡边缘。",
+          "Rest the lens at the edge of the wax."
         ]
       }
     ]
@@ -389,12 +409,12 @@
           "From Eileen"
         ],
         "ink": [
-          "致原任职者　／　旧址停用\n邮员可开封核实收件人身份。",
-          "For the former officeholder · Address retired\nPostal staff may open to verify the recipient."
+          "旧址停用　／　邮员可开封核实",
+          "Address retired / courier may open to check identity"
         ],
         "note": [
-          "艾琳把许可写在了外封上。",
-          "Eileen wrote her permission on the outside."
+          "外封有开封许可，旧地址被划去了一道。",
+          "A line crosses the old address; the outside gives the courier permission to open it."
         ]
       }
     ]
@@ -424,8 +444,8 @@
   },
   "blank:0": {
     "title": [
-      "夹着车票的信",
-      "An envelope with a ticket stub"
+      "布面信封",
+      "A cloth envelope"
     ],
     "pages": [
       {
@@ -435,12 +455,17 @@
           "Enclosed with the envelope · Old ticket stub"
         ],
         "ink": [
-          "给餐车前戴耳机的那个人。\n买完吃的，还会站一会儿。",
-          "For the one with headphones at the food truck.\nYou stay a while after you’ve bought your lunch."
+          "午间　／　耳机",
+          "12:10 / headphones"
         ],
         "note": [
-          "写信的人记住了对方吃完午饭也不急着走。",
-          "The sender noticed how they linger at the food truck."
+          "斜光下能看见午休时刻和一副耳机的压痕。",
+          "Raking light picks out a lunchtime mark and a pair of headphones."
+        ],
+        "trace": "raking",
+        "hint": [
+          "捏住右下角往上抬，让光从纸面擦过去。",
+          "Lift the lower right corner to bring the dents into the light."
         ]
       }
     ]
@@ -557,12 +582,12 @@
           "Returned · Show correspondence"
         ],
         "ink": [
-          "寄：闹闹\n收：Xanni",
-          "From Naonao\nTo Xanni"
+          "N. → X.　／　二十年前",
+          "N. → X. / twenty years ago"
         ],
         "note": [
-          "闹闹寄给 Xanni 的信，退回以后一直留着。",
-          "A letter from Naonao to Xanni, kept all this time after it came back."
+          "背面留着 N. 和 X. 两个缩写，邮戳早了二十年。",
+          "The back carries two initials, N. and X., and a postmark from twenty years ago."
         ]
       }
     ]

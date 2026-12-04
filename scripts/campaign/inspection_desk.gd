@@ -3,6 +3,11 @@ extends Control
 signal spread_examined(index: int)
 signal examined
 signal tool_lifted
+signal trace_prepared
+signal handling_sound(kind: String)
+const Trace = preload("res://scripts/campaign/envelope_trace.gd")
+var trace: Trace
+var tool_hint := ""
 
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -202,7 +207,8 @@ func _paper(record: Dictionary) -> void:
     UI.place(detail, self, mark)
 
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
-    var art_box:=Rect2(5,14,510,336)
+    var kind: String = record.get("trace","")
+    var art_box:=Rect2(5,14,510,336) if kind.is_empty() else Rect2(15,0,688,359)
     var art:=AuthoredMail.place(sheet,role,art_box)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)
@@ -222,12 +228,28 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         "cici_open":clue=Rect2(.18,.42,.56,.23)
         "music_open":clue=Rect2(.18,.12,.64,.45)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
+    if not kind.is_empty():
+        trace = Trace.new()
+        UI.place(trace,sheet,Rect2(art_box.position+image_bounds.position,image_bounds.size))
+        trace.configure(kind,found or bool(record.get("prepared",false)),art,english)
+        trace.focus_material = ShaderMaterial.new()
+        trace.focus_material.shader = preload("res://scripts/campaign/postal_ink_focus.gdshader")
+        trace.focus_material.set_shader_parameter("marking",image_bounds.position+trace.centre)
+        surface.material = trace.focus_material
+        mark = Rect2(OBJECT.position+trace.position+trace.centre-Vector2(38,28),Vector2(76,56))
+        tool_hint = str(record.hint[1 if english else 0])
+        trace.prepared.connect(func():
+            handling_sound.emit("snap")
+            trace_prepared.emit()
+            _refresh_note())
+        trace.paper_moved.connect(func():handling_sound.emit("paper"))
     surface.name="EvidenceObject"
     surface.set_meta("observed_surface",true)
     var language:=1 if english else 0
     var ink:String=record.ink[language]
     if role=="food_closed":ink+="\n"+("One small bag of fries." if english else "薯条一小袋。")
     art.accessibility_description=record.header[language]+" "+ink
+    if trace != null: return
     transcription=UI.body(sheet,ink,Rect2(533,75,188,218),19)
     transcription.name="DocumentInk"
     transcription.add_theme_color_override("default_color",MailDesk.INK)
@@ -279,6 +301,11 @@ func _refresh_note() -> void:
         note.text = last_comparison
     elif found:
         note.text = finding
+    elif trace != null:
+        if trace.kind in ["postmark","raking"] and trace.ready_to_read:
+            note.text = "Now set the glass on the marks." if english else "现在可以用放大镜读清纸上的印记了。"
+        else:
+            note.text = tool_hint
     else:
         note.text = "Place the lens over a detail on the paper." if english else "把放大镜移到纸上的细节处，再放下。"
 
@@ -313,6 +340,7 @@ func _carry(point: Vector2) -> void:
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - FRAME_SIZE * Loupe.CENTER
+    if trace != null: trace.sight(mark.grow(14).has_point(point))
 
 func _place_lens(point: Vector2) -> void:
     _move_lens(point)
@@ -332,6 +360,10 @@ func _place_lens(point: Vector2) -> void:
             _refresh_note()
             return
     if mark.has_point(point):
+        if trace != null and not trace.ready_to_read:
+            _return_lens()
+            _refresh_note()
+            return
         showing_reference = false
         last_comparison = ""
         if found:
@@ -345,6 +377,7 @@ func _return_lens() -> void:
     carrying = false
     pointer_down = false
     lens.hide()
+    if trace != null: trace.sight(false)
     dock.modulate.a = 1
     queue_redraw()
     set_process_input(false)

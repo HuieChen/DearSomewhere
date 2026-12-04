@@ -64,7 +64,7 @@ const JOURNEY_NOTES := {
     "cici_forward:1": ["摊开几张转递标签，看看哪张最早。", "Lay out the forwarding labels and see which came first."],
     "future_self:0": ["几页信纸套在一起。慢慢展开，一页一页读。", "The letters are tucked inside one another. Unfold and read them in order."],
     "future_self:1": ["顺着折痕，一层层把信纸收回去。", "Follow the folds and tuck the pages back in order."],
-    "blank:0": ["信封里夹着一小件东西，先拿出来看看。", "Something small is tucked inside. Take a look."],
+    "blank:0": ["布封背面有一行很浅的压痕。", "There is a faint impression on the back of the cloth envelope."],
     "blank:1": ["看看餐车前的来客，谁和信封上写的对得上？", "Look at the people by the food truck. Who fits the note?"],
     "maya_fracture:0": ["到书店翻翻 Maya 留下的节目单。", "Look through Maya’s programme at the bookshop."],
     "anonymous:0": ["这三封信都没署名。看看地址那一栏写了什么。", "None of the three letters is signed. Check what each says for the address."],
@@ -568,7 +568,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
         if not other_person.is_empty():
-            _talk({"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":"我认不出这个记号。信先带着吧。","en":"I don’t recognise that mark. You’d better hang on to the letter."}]})
+            var words := ["我认不出这个记号。信先带着吧。","I don’t recognise that mark. You’d better hang on to the letter."]
+            if journey.current_id()=="offer" and other_person=="咸鱼":
+                words=["有个学生等三明治的时候也爱画。她吃完总往海阶居民楼那边走。","A student sketches while she waits for a sandwich. She always heads back towards the Sea Steps flats."]
+            _talk({"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":words[0],"en":words[1]}]})
         elif at(str(current.place)):_talk(current))
     DailyDesk.bare(UI.paper_action(root,"×",Rect2(1450,42,74,62),host._dismiss_modal.bind(true)))
 
