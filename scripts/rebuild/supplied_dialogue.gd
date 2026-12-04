@@ -18,6 +18,7 @@ static func ambient_lines(actor: String, locale:String="zh") -> Array:
 			if not row.has("text_en") or str(row.text_en).is_empty():return []
 			row.text=row.text_en
 			if row.has("speaker_en"):row.speaker=row.speaker_en
+	for index:int in rows.size():rows[index].source_turn=index
 	return paginate(rows)
 
 static func chapter_records(actor: String, chapter: int) -> Array:

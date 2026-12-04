@@ -2,6 +2,7 @@
   "envelope": "res://assets/authoring/letter01_20261004/envelope_back.png",
   "grandmother_closed": "res://assets/authoring/grandmother_letter/closed.png",
   "grandmother_opened": "res://assets/authoring/grandmother_letter/opened.png",
+  "grandmother_cord": "res://assets/authoring/grandmother_letter/cord_layers.png",
   "grandmother_sheet": "res://assets/authoring/grandmother_letter/sheet.png",
   "loft_background": "",
   "performance_audio": "res://assets/audio/rae_performance_excerpt.wav",
@@ -13,7 +14,8 @@
     "Rae": "cast/lookout_portrait.png",
     "冥冥": "cast/grocer_portrait.png",
     "Arthur": "cast/resident_portrait.png",
-    "Theo": "cast/guitarist_portrait.png"
+    "Theo": "cast/guitarist_portrait.png",
+    "吉他手": "cast/guitarist_portrait.png"
   },
   "notes": "Loft geometry is a functional placeholder. Rae’s excerpt is a small-room mix derived from the game’s supplied guitar, not an archival concert or a newly recorded drummer. Replace these bindings independently of story/save IDs. Source image bytes remain unchanged."
 }
