@@ -1,6 +1,7 @@
 extends SceneTree
 ## Production host, routed mouse/key events, isolated saves. Not OS/human acceptance.
 const Host=preload("res://scripts/rebuild/final_playable.gd")
+const Solutions=preload("res://tests/five_day_state_smoke.gd")
 var host:Control
 var checks:=0
 var errors:Array[String]=[]
@@ -263,9 +264,18 @@ func run()->void:
                 if token.begins_with("cat_letter:"):chosen="open"
                 if token=="old_quarrel:2":chosen="edit"
                 if token=="grandmother:2":
-                    node("FirstLetterSeal").grab_focus();await key(KEY_ENTER);await settle(.45)
-                    node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
-                    node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.5)
+                    var seal:=node("FirstLetterSeal")
+                    var cord:Vector2=seal.get_global_transform()*(seal.size*Vector2(.518,.283))
+                    await slide_on_desk(cord,cord+Vector2(0,-110))
+                    await settle(.65)
+                    var sheet:=node("FirstLetterSheet")
+                    if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):break
+                    var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
+                    await slide_on_desk(tip,tip+Vector2(0,-115))
+                    await settle(.65)
+                    var fold:Vector2=node("FirstLetterSheet").get_global_transform()*Vector2(518,135)
+                    await click_at(fold)
+                    await settle(.5)
                 elif current.get("desk_work","") == "inventory":
                     for slot in [1,6,1,7,1]:await click("CardSlot_"+str(slot))
                     await click("CampaignFinish")
@@ -334,5 +344,7 @@ func run()->void:
     if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
     verify(not FileAccess.file_exists(host.core.save_path),"campaign did not overwrite legacy exploration save")
     print("FIVE_DAY_INPUT checks=%d failures=%d"%[checks,errors.size()])
-    host.queue_free();await process_frame;await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
