@@ -763,3 +763,6 @@ Runtime `01817e6b414278ab4a851a83c943bbc38ddba079`. Base EXE/PCK reused unchange
 - Both language openings passed 34 checks each, including mouse entry to the briefing, three viewport sizes, the workroom round-trip and the backpack. Dialogue input passed 74 checks and the Nanxing purchase and delivery route passed 222. The standalone pack passed 494 content checks, 26 contour checks and the official EXE graphics boot. The matching engine loaded that exact standalone PCK and passed six opening and portrait checks, taking two screenshots.
 - Initial export omitted both recently added reconciliation scripts. Their preset entries and packaged smoke assertion were added before repacking. The isolated packaged-input probe initially acted before the opening control settled, then was replayed after waiting for the cinematic to finish. The collaborator's Chapter label is included in this release. Native human acceptance remains open.
 
+
+The final Windows package also preserves the collaborator's opening paper lighting from c8e4320. The combined source passed 36 opening checks per language. The exact standalone PCK passed 495 content checks and the six graphical opening checks, and the official EXE exited the graphics boot probe successfully.
+
