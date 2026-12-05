@@ -1,0 +1,39 @@
+{
+  "runtime": "d0fea41cfbc046e36c8d786606900f6c4e705e9b",
+  "entries": [
+    {
+      "entry": "2026-11-05\\new-chat\\outputs\\DearSomewhere-Latest",
+      "files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "247383f6e836994de6c55eadf41fcf22b09aa750fc6704999fdb5bef9aaabef5",
+        "DearSomewhereUpdate.zip": "02004cc11ea1a91c1796efc423857bce4da0efbb3d51b83819fd86afb6687776",
+        "dear_update_mount.gd": "33fe879fe072158a2ecfb49c79f6205b69f91e7917514c16042f4ec2c1256b2b",
+        "override.cfg": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736"
+      },
+      "manifest_matches": true
+    },
+    {
+      "entry": "2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest",
+      "files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "247383f6e836994de6c55eadf41fcf22b09aa750fc6704999fdb5bef9aaabef5",
+        "DearSomewhereUpdate.zip": "02004cc11ea1a91c1796efc423857bce4da0efbb3d51b83819fd86afb6687776",
+        "dear_update_mount.gd": "33fe879fe072158a2ecfb49c79f6205b69f91e7917514c16042f4ec2c1256b2b",
+        "override.cfg": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736"
+      },
+      "manifest_matches": true
+    },
+    {
+      "entry": "2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest-20261119",
+      "files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "247383f6e836994de6c55eadf41fcf22b09aa750fc6704999fdb5bef9aaabef5",
+        "DearSomewhereUpdate.zip": "02004cc11ea1a91c1796efc423857bce4da0efbb3d51b83819fd86afb6687776",
+        "dear_update_mount.gd": "33fe879fe072158a2ecfb49c79f6205b69f91e7917514c16042f4ec2c1256b2b",
+        "override.cfg": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736"
+      },
+      "manifest_matches": true
+    }
+  ],
+  "status": "PASS"
+}

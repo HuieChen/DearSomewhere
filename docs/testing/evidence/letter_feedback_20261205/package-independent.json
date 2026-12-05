@@ -1,0 +1,80 @@
+{
+  "runtime": "d0fea41cfbc046e36c8d786606900f6c4e705e9b",
+  "checks": [
+    {
+      "file": "DearSomewhere.exe",
+      "sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+      "matches_manifest": true
+    },
+    {
+      "file": "DearSomewhere.pck",
+      "sha256": "247383f6e836994de6c55eadf41fcf22b09aa750fc6704999fdb5bef9aaabef5",
+      "matches_manifest": true
+    },
+    {
+      "file": "DearSomewhereUpdate.zip",
+      "sha256": "02004cc11ea1a91c1796efc423857bce4da0efbb3d51b83819fd86afb6687776",
+      "matches_manifest": true
+    },
+    {
+      "file": "dear_update_mount.gd",
+      "sha256": "33fe879fe072158a2ecfb49c79f6205b69f91e7917514c16042f4ec2c1256b2b",
+      "matches_manifest": true
+    },
+    {
+      "file": "override.cfg",
+      "sha256": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736",
+      "matches_manifest": true
+    },
+    {
+      "resource": "assets/fonts/grandma_20261205/Xiaolai-Regular.ttf",
+      "bytes": 22220806,
+      "sha256": "e2f68daf0e72777a8cf58bc83de1b98634b251e537ddbfca24b0ae50d1802da2",
+      "matches_source": true
+    },
+    {
+      "resource": "assets/fonts/grandma_20261205/OFL.txt",
+      "bytes": 4431,
+      "sha256": "f158a89a7cb12d02131e31b12474b052ae5e3dc99be48068e8b2d2caa158dd73",
+      "matches_source": true
+    },
+    {
+      "resource": "scripts/campaign/first_letter_sheet.gd",
+      "bytes": 6030,
+      "sha256": "c51c380f19223367b02388b5768c9c41da70bcdd2060e31aa3fff5a7e930628f",
+      "matches_source": true
+    },
+    {
+      "resource": "scripts/campaign/first_letter_seal.gd",
+      "bytes": 7122,
+      "sha256": "a19c6dbc22991bd59eca93ce4efeef30488facce12bdfe664a43166a02d9d406",
+      "matches_source": true
+    },
+    {
+      "resource": "scripts/campaign/first_letter_cord.gd",
+      "bytes": 3518,
+      "sha256": "73a4432d5950d6b9000b175630ec0980f012ff2624e70c5601ebfebe564458ef",
+      "matches_source": true
+    },
+    {
+      "resource": "scripts/campaign/campaign_paper.gd",
+      "bytes": 61168,
+      "sha256": "939f584e207f78e28ed444e0a4f84022d0511240fe2275fe293cb4a937bb39e7",
+      "matches_source": true
+    },
+    {
+      "resource": "scripts/campaign/inspection_desk.gd",
+      "bytes": 20480,
+      "sha256": "e935bd248b7d6bbc64d3981cc13a0bfed6ca55d8de5219ff22dbba39cc858e73",
+      "matches_source": true
+    },
+    {
+      "resource": "scripts/ui/cover_paper_button.gd",
+      "bytes": 5163,
+      "sha256": "274870f28edc419e00dd3de526827ee9830db25455b60447e0468a0e8addd812",
+      "matches_source": true
+    }
+  ],
+  "status": "PASS",
+  "scope": "Read-only independent package hashes and exact changed resources; native packaged play remains with release coordinator."
+}
