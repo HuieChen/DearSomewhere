@@ -846,3 +846,8 @@ The first counter scene shows the centered supplied chibi and its speech bubble.
 
 Chinese and English opening-to-mailbag each passed 38 checks. The earlier workroom assertions sampled the room before its transition settled. They were replayed after waiting for the actual room index and transition completion. The standalone PCK passed seven rendered opening checks, 495 content checks and 26 contour checks. The official Windows executable booted and was checked with a real click through the speech bubble on an isolated opening checkpoint.
 
+
+### Larger opening speech bubble
+
+The original drawn bubble over Mossner now measures 146×97 instead of 124×82. Its dots and clickable silhouette scale with it. The exact standalone PCK passed 10 opening checks in each language across three viewport sizes. In the official Windows EXE, a click near the newly extended right edge opened the restored dialogue. The freshly compiled host was the only changed entry in the audited runtime inventory.
+
