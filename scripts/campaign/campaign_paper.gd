@@ -73,6 +73,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     name="CampaignPaper"
     controller.hide_journey_note_for_closeup()
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
+    var roadside_card: bool = step.kind == "sound"
     var bounds := Rect2(230,90,1140,720)
     at_letter_desk=expected_token in ["grandmother:1","grandmother:2","grandmother:3"]
     if at_letter_desk:bounds=Rect2(58,26,1484,848)
@@ -107,9 +108,13 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         UI.place(surface,self,bounds)
     else:
         var shade:=ColorRect.new()
-        shade.color=Color(0.10,0.16,0.17,0.16)
+        shade.color=Color(0.11,0.12,0.17,0.30) if roadside_card else Color(0.10,0.16,0.17,0.16)
         UI.place(shade,self,Rect2(0,0,1600,900))
-        surface=UI.stationery(self,bounds)
+        if roadside_card:
+            surface=Control.new()
+            UI.place(surface,self,bounds)
+        else:
+            surface=UI.stationery(self,bounds)
     surface.name="CampaignStationery"
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
     var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
@@ -167,6 +172,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         close.position = Vector2(1080,580)
         notice.position = Vector2(92,531)
         notice.size = Vector2(900,65)
+    if roadside_card:
+        _layout_roadside_card(close)
     _build()
     if not on_counter:
         Presentation.enter(surface)
@@ -187,6 +194,9 @@ func _configure_story_paper()->void:
     finish_button.position=Vector2(paper_size.x-282,paper_size.y-66)
     finish_button.size=Vector2(250,46)
     finish_button.pivot_offset=finish_button.size*.5
+    _hide_street_target()
+
+func _hide_street_target() -> void:
     var hotspot:Control=controller.target
     if is_instance_valid(hotspot) and hotspot.visible:
         controller.host._closeup_hidden_residents.append(weakref(hotspot))
@@ -435,19 +445,53 @@ func _show_facsimile(index: int) -> void:
     sound.play("flip")
     _build()
 
-func _music_card() -> void:
+func _layout_roadside_card(close: Button) -> void:
+    accessibility_name = title_label.text
+    title_label.hide()
+    _hide_street_target()
+    area.position = Vector2(0, 44)
+    area.size = Vector2(surface.size.x, 560)
+    notice.position = Vector2(184, 600)
+    notice.size = Vector2(772, 41)
+    notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    notice.add_theme_color_override("font_color", MailDesk.INK)
+    notice.add_theme_color_override("font_outline_color", Color("3c2020"))
+    notice.add_theme_constant_override("outline_size", 5)
+    MailDesk.bare(close)
+    close.accessibility_name = _tr("放下贺卡", "Set the card down")
+    MailDesk.bare(finish_button)
+    finish_button.position = Vector2(430, 662)
+
+func _music_card(animate := false) -> void:
     var role := "music_open" if unfolded_music_card else "music_folded"
-    AuthoredMail.place(area,role,Rect2(74,0,465,450))
-    var message: String=controller.host._tr("贺卡上没有署名，可以先带回邮局。","There’s no name on the card. I’ll take it back to the post office.")
-    UI.body(area,message,Rect2(564,113,398,112),24)
     var label: String = controller.host._tr("合上贺卡","Fold the card") if unfolded_music_card else controller.host._tr("打开贺卡","Open the card")
-    var button := UI.paper_action(area,label,Rect2(564,242,265,53),func():
-        unfolded_music_card = not unfolded_music_card
-        sound.play("flip")
-        _update_card_tune()
-        _build())
+    var card_top := 0.0 if unfolded_music_card else 100.0
+    var button := MailDesk.bare(Button.new())
     button.name = "MusicCardFold"
+    button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    button.accessibility_name = label
+    UI.place(button, area, Rect2(315, card_top, 510, 560.0 - card_top))
+    var focus_style := button.get_theme_stylebox("focus") as StyleBoxFlat
+    focus_style.expand_margin_left = -172
+    focus_style.expand_margin_right = -172
+    var art := AuthoredMail.place(button, role, Rect2(0, 0, 510, 516.0 - card_top))
+    if animate:
+        art.pivot_offset = Vector2(art.size.x * .5, art.size.y)
+        art.scale.y = .94
+        create_tween().tween_property(art, "scale:y", 1.0, .14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    var caption := _caption(button, label, Rect2(0, 518.0 - card_top, 510, 36), 22, MailDesk.INK, true)
+    caption.add_theme_color_override("font_outline_color", Color("302828"))
+    caption.add_theme_constant_override("outline_size", 4)
+    button.pressed.connect(func():
+        var return_focus := button.has_focus()
+        unfolded_music_card = not unfolded_music_card
+        sound.play("letter_fold")
+        _update_card_tune()
+        _clear_area()
+        _music_card(true)
+        if return_focus: area.get_node("MusicCardFold").grab_focus())
     answer.found = true
+    notice.text = _tr("贺卡上没有署名。", "There’s no name on the card.")
     finish_button.text = controller.host._tr("拿起贺卡","Pick up the card")
     if card_tune == null:_update_card_tune()
 

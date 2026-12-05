@@ -801,3 +801,10 @@ Final combined runtime 4abef80130cbd34e72052584f8b5029c4b5e8f59. Its exact Windo
 - Native NVIDIA OpenGL window using this PCK and isolated userdata. The Chinese and English handling fixture passed 32 checks. It exercised the two stationary and hinged paper halves, light movement before snapping into a fold, correct and incorrect drops, return animation, relevant sound-event timing, keyboard handling and current-destination map return.
 - The letter-to-outgoing-slot fixture passed 16 checks using the same PCK. It exercised the persisted draft, postage and final handoff. Package inventory passed 495 checks, walking contour passed 26, and the official release executable booted on the GPU.
 - The window fixtures verified rendering, game input and cue dispatch. Human listening and an end-to-end first-time playthrough remain open. The fixtures still emit existing Godot warnings about raw image loading. The tested export included its raw files and completed both window paths.
+
+### Roadside music card follow-up
+
+- Runtime 7254549523a9b446f02c14d97a24d8442d9fa5df, Windows PCK SHA-256 852d012f7a1708ac0a046dcd87d8b8f30ffcf67b00cded22b4f5c1542ccc347a.
+- The same final package passed 26 Chinese/English window checks for opened artwork and visible fold line, folded artwork, one paper cue, stopped and restarted tune, keyboard access, cancellation, pickup and persisted continuation. The duplicate street interaction label is suspended while examining the card.
+- Repeated the 32 handling checks, 16 posting checks, 495 package-content checks, 26 walking-contour checks and official executable GPU boot on this final package.
+- The Chinese five-day route with the original music-card surface passed 963 routed input checks including the ending and optional deliveries. The newer card surface is covered by the focused window test above.
