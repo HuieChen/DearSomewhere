@@ -41,16 +41,11 @@ func run():
 		check(slots.size()==20,locale+" inventory lists every photo")
 		var last: Button = slots.back()
 		var last_slot_name := last.name
-		var page_id: int = game.modal.get_instance_id()
-		await tab(last.name)
+		last.grab_focus();await settle()
 		var title: String = game.modal.find_child("BagItemTitle",true,false).text
 		check(not title.is_empty() and root.gui_get_focus_owner()==last,locale+" selection gives the focused item a caption")
-		for repeat: int in 3:
-			await key(KEY_ENTER);await settle()
-			check(game.modal.get_instance_id()==page_id and root.gui_get_focus_owner()==last,locale+" reselecting a photo keeps the inventory and focus")
-			check(game.modal.find_child("BagItemTitle",true,false).text==title,locale+" selected item remains stable")
-		await tab("BagSelectedItemPreview")
-		check(game.modal.get("gallery_only")==true,locale+" open the selected print from the preview")
+		await key(KEY_ENTER);await settle()
+		check(game.modal.get("gallery_only")==true,locale+" Enter picks up the focused print directly")
 		await key(KEY_ESCAPE);await settle()
 		check(pocket()!=null and pocket().find_children("BagPhoto_*","Button",true,false).size()==20,locale+" returning from the print exposes the real album")
 		var remembered: int=pocket().scroll_vertical

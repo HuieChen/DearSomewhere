@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-05",
+  "provider": "built-in image_gen",
+  "operation": "precise-object-edit",
+  "source_role": "backpack_open_cw90.png",
+  "source_sha256": "77ea1c0d9b67f5797c4b48b54645dacf4c15414205fcb64f8710cc853ab57937",
+  "generated_asset": "mailbag_clear.png",
+  "generated_sha256": "441e896120a83071024141e27da7e8fd262f38e99df6f9344fce1b0da3d46f8d",
+  "prompt": "generation_prompt.txt",
+  "selection": "empty shell behind actual inventory objects",
+  "original_modified": false
+}
