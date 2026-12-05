@@ -556,34 +556,22 @@ func _fresh() -> void:
 		_briefing_pending=false
 		_show_save_problem(_tr("暂时无法准备新旅程，请稍后重试。","The new journey could not be prepared. Please try again."),draft_error)
 		return
-	# Freeze the cover, prepare the first postal room underneath it, then dissolve
-	# into the supplied opening film. The first playable exchange remains Mossner.
+	# Keep the live title behind the film until the loading paper fills the viewport.
 	busy=true
+	stage.process_mode=Node.PROCESS_MODE_DISABLED
 	var opening:=preload("res://scripts/ui/opening_cinematic.gd").new()
 	opening.name="OpeningCinematic"
 	opening.z_index=220
-	opening.modulate.a=0.0
 	opening.locale=preferences.values.language
 	opening.feedback=sound
-	UI.place(opening,self,Rect2(0,0,1600,900))
-	opening.visible=false
-	opening.dialogue_reveal.connect(_opening_reveal_dialogue)
 	var fade:=_make_scene_passage(false,false)
-	# Start's pressed-paper release supplies the quiet cue before the film handoff.
-	await fade.cover(false,-5.0)
-	if not is_inside_tree():return
+	fade.z_index=opening.z_index+1
+	fade.hide()
 	_opening_passage=fade
-	campaign.begin_arrival()
-	opening.move_to_front()
-	opening.visible=true
+	UI.place(opening,self,Rect2(0,0,1600,900))
+	opening.loading_covered.connect(campaign.begin_arrival, CONNECT_ONE_SHOT)
 	opening.completed.connect(_finish_opening.bind(opening), CONNECT_ONE_SHOT)
-	opening.start_sequence(fade)
-	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
-	var entrance:=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	entrance.tween_property(opening,"modulate:a",1.0,0.66)
-	entrance.tween_property(fade,"coverage",0.0,0.66)
-	await entrance.finished
-	if is_instance_valid(fade):fade.set_loading_enabled(true)
+	await opening.start_sequence(fade)
 
 func _finish_opening(opening:Control)->void:
 	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
@@ -593,13 +581,6 @@ func _finish_opening(opening:Control)->void:
 	busy=false
 	_briefing_pending=false
 	if _window_close_deferred:_close_window_after_save.call_deferred()
-
-func _opening_reveal_dialogue()->void:
-	# The loading paper reveals the postal room first. Let the character's small
-	# in-world bubble invite the player before opening the regular dialogue.
-	_briefing_pending=false
-	busy=false
-	_mount_opening_mossner()
 
 func _mount_opening_mossner()->void:
 	if not campaign.active() or campaign.journey.token()!="grandmother:0" or not campaign.journey.state.get("intro_seen",false):return
