@@ -58,6 +58,15 @@ func run() -> void:
                 var dock := node("LoupeDock")
                 if not verify(dock != null, "loupe on "+str(story.id)): break
                 var desk = dock.get_parent()
+                if story.id=="offer":
+                    var face:=desk.find_child("EvidenceObject",true,false) as Polygon2D
+                    if not verify(face!=null and face.texture.resource_path.ends_with("zhou_ad.jpg"),"the flyer uses the supplied artwork"):break
+                    var bounds:=Rect2(face.polygon[0],Vector2.ZERO)
+                    for vertex in face.polygon:bounds=bounds.expand(vertex)
+                    var pencil:=face.to_global(bounds.position+bounds.size*Vector2(.79,.60))
+                    var address:=face.to_global(bounds.position+bounds.size*Vector2(.30,.88))
+                    var hit:=node("InspectMark").get_global_rect()
+                    verify(hit.has_point(pencil) and not hit.has_point(address),"the printed pencil is observable separately from the contact line")
                 verify(not paper.title_label.visible and not desk.note.visible and desk.note.text.is_empty(),"unexamined paper carries no instruction or finding")
                 verify(not dock.accessibility_description.is_empty(),"keyboard handling stays available on the magnifier")
                 verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")

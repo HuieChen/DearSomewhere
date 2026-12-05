@@ -230,7 +230,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     # Coordinates are on the fitted original article, including its transparent padding.
     var clue:=Rect2(.40,.36,.23,.28)
     match role:
-        "zhou_ad":clue=Rect2(0,0,1,1)
+        "zhou_ad":clue=Rect2(.62,.44,.34,.32)
         "food_closed":clue=Rect2(.73,.79,.24,.19)
         "cloth_closed":clue=Rect2(.04,.52,.32,.42)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
