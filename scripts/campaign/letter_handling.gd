@@ -10,7 +10,7 @@ const WORK := {
     "cat_letter":[["cici_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
     "future_self":[["war_sheet","fold"],["folded","thanks_sheet"],["folded","war_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
-    "maya_private":[["folded","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
+    "maya_private":[["thanks_sheet","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
     "dog_gift":[["lid","parcel"],["band","parcel"],["tag","parcel"]],
     "cover_letter":[["zhou_sheet","zhou_open"],["zhou_note","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
