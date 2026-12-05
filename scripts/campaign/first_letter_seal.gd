@@ -13,10 +13,10 @@ const BUTTON := Vector2(769, 750)
 const STRING_END := Vector2(1044, 820)
 const WINDING_CENTER := Vector2(769, 990)
 const UNWIND_ANGLE := TAU - 1.22
-const MIN_GRIP_RADIUS := 100.0
+# The blocker sits inside the painted paper button. The visible cord runs at
+# radius 63, so tracing that rim must not erase the player's completed winding.
+const MIN_GRIP_RADIUS := 52.0
 const MAX_GRIP_RADIUS := 560.0
-const LOOSE_ARC := PI / 4.0
-const SLIP_RADIUS := 465.0
 const KEY_TURN := PI / 12.0
 var art:Texture2D=Art.texture("grandmother_closed")
 var open_art:Texture2D=Art.texture("grandmother_opened")
@@ -93,24 +93,28 @@ func _track(point:Vector2)->void:
 
 func _move_end(point:Vector2)->void:
     var radial:=point-WINDING_CENTER
-    var radius:=radial.length()
     var previous:=end_point-WINDING_CENTER
     var next:=radial.limit_length(MAX_GRIP_RADIUS)
     var closest:=Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,next)
-    # A taut cord stops stretching, but the hand can still turn it at full reach.
-    if previous.length()>=MIN_GRIP_RADIUS and closest.length()>=MIN_GRIP_RADIUS:
-        var turn:=previous.angle_to(next)
-        unwound=clampf(unwound+turn,0.0,UNWIND_ANGLE)
-        # Once the last short arc is exposed, pulling the end clear of the rim
-        # slips it off the button. A straight pull on the initial coil stays tied.
-        var taut:=radius>=MAX_GRIP_RADIUS or (radius>=SLIP_RADIUS and next.length()>previous.length()+1.0)
-        if pulling and not armed and taut and unwound>=UNWIND_ANGLE-LOOSE_ARC:
-            unwound=UNWIND_ANGLE
-    elif not previous.is_equal_approx(next):
-        unwound=minf(unwound,grip_start_winding)
+    if closest.length()<MIN_GRIP_RADIUS:
+        # Stop at the first contact, instead of letting the tip cross the button
+        # and resetting a half-completed turn. Moving around its rim resumes
+        # immediately; moving through its centre cannot manufacture winding.
+        var travel:=next-previous
+        var length_squared:=travel.length_squared()
+        if length_squared>0.0001:
+            var b:=2.0*previous.dot(travel)
+            var c:=previous.length_squared()-MIN_GRIP_RADIUS*MIN_GRIP_RADIUS
+            var discriminant:=maxf(0.0,b*b-4.0*length_squared*c)
+            var contact:=clampf((-b-sqrt(discriminant))/(2.0*length_squared),0.0,1.0)
+            next=previous+travel*contact
+            next=next.normalized()*(MIN_GRIP_RADIUS+0.01)
+    # The same angle drives the visible winding and the completion gate.
+    # No distance pull or final-arc tolerance is allowed to finish the gesture.
+    unwound=clampf(unwound+previous.angle_to(next),0.0,UNWIND_ANGLE)
     end_point=WINDING_CENTER+next
     lift=unwound/UNWIND_ANGLE
-    armed=unwound>=UNWIND_ANGLE-.015
+    armed=unwound>=UNWIND_ANGLE-0.00001
     if not rubbed and end_point.distance_to(STRING_END)>13.0:
         rubbed=true
         cue.emit("cord_friction")

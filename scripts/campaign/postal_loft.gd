@@ -34,7 +34,7 @@ func configure(value: Node) -> void:
         var letter_bounds:=Rect2(1158,348,93,48)
         var letter:=preload("res://scripts/campaign/authored_mail.gd").place(self,"ordinary_closed",letter_bounds)
         _hotspot("AtticKeptLetter",controller.host._tr("外婆的最后一封信","Grandma’s last letter"),letter_bounds,func():
-            controller.open_kept_letter("last_letter")
+            preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host,"last_letter")
             if is_instance_valid(controller.host.modal):
                 letter.hide()
                 controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT))

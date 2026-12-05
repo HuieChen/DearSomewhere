@@ -58,16 +58,16 @@ var last_save_notice := ""
 var facsimile_page := -1
 var card_tune: Tween
 
-func configure(owner_node:Node,data:Dictionary,kept_id:String="")->void:
+func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
     unfolded_music_card=bool(answer.get("unfolded",true))
-    kept_letter=not kept_id.is_empty()
-    if kept_letter:
-        event_id=kept_id
-        expected_token="grandmother:3" if kept_id=="grandmother" else "last_letter:1"
-        answer={"page":0,"layout_version":2}
+    kept_letter=kept
+    if kept:
+        expected_token="grandmother:3"
+        event_id="grandmother"
+        answer={"seen":[0,1],"page":0,"layout_version":2}
     for key:String in ["seen","strikes"]:
         if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
     if step.has("desk_work"):
@@ -105,7 +105,7 @@ func configure(owner_node:Node,data:Dictionary,kept_id:String="")->void:
             worktop.region_rect = Rect2(820,1160,240,100)
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
             UI.place(worktop,self,Rect2(0,192,1600,708))
-        elif not kept_letter: MailDesk.counter(self)
+        else: MailDesk.counter(self)
         surface=Control.new()
         UI.place(surface,self,bounds)
     else:
@@ -257,15 +257,8 @@ func _clear_area()->void:
 
 func _build()->void:
     _clear_area()
-    if kept_letter and event_id=="grandmother" and answer.get("handling","sealed")!="reading":
-        finish_button.hide()
-        _first_envelope()
-        return
-    if kept_letter:
-        finish_button.show()
-        title_label.hide()
     if step.has("pull_sheet"):
-        if not kept_letter and not controller.journey.may_extract(expected_token):
+        if not controller.journey.may_extract(expected_token):
             finish_button.hide()
             return
         # Old saves with a read page or a revision already have the paper out.
@@ -344,11 +337,10 @@ func _pages()->void:
     if event_id=="last_letter":
         document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
         document.add_theme_constant_override("line_separation",3)
-    if not kept_letter:
-        var lens := Desk.new()
-        UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
-        lens.configure_reader(controller.host.preferences.values.language == "en")
-        lens.tool_lifted.connect(func():sound.play("tool"))
+    var lens := Desk.new()
+    UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
+    lens.configure_reader(controller.host.preferences.values.language == "en")
+    lens.tool_lifted.connect(func():sound.play("tool"))
     if event_id=="last_letter":
         var prev:=_folio_arrow("‹",Vector2(290,339),-1)
         prev.name="PagePrevious"
@@ -377,7 +369,6 @@ func pick_up_loupe()->void:
             return
 
 func _letter_loupe(object_bounds:Rect2)->void:
-    if kept_letter:return
     var lens:=Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(Vector2(974,0),Desk.TRAY.size))
@@ -764,9 +755,6 @@ func _handle_first_sheet(handling:String)->void:
         sheet.finished.connect(_save_handling.bind("folded"))
     else:
         sheet.finished.connect(func():
-            if kept_letter:
-                _save_handling("reading")
-                return
             answer.choice="anne"
             _submit()
             if not locked:_build())
@@ -1311,7 +1299,6 @@ func _listening()->void:
     finish_button.text=controller.host._tr("收进本子","Keep the recording")
 
 func _persist()->bool:
-    if kept_letter:return true
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
         last_save_notice=controller.localized_error(controller.journey.last_error)

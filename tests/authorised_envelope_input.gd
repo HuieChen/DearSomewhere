@@ -113,7 +113,7 @@ func check_kept_letters()->void:
     await settle(.4)
     if not await take_from_bag("BagKept_grandmother"):return
     var cord=node("FirstLetterSeal")
-    if not verify(cord!=null and node("CampaignDocument")==null,"bag starts with Grandma's own tied envelope"):return
+    if not verify(cord!=null and node("KeptLetterDocument")==null,"bag starts with Grandma's own tied envelope"):return
     verify(node("PostalCounter")==null,"kept mail stays in the current scene")
     await unwind_cord(cord)
     await settle(.6)
@@ -123,10 +123,10 @@ func check_kept_letters()->void:
         sheet.grab_focus()
         await key(KEY_ENTER)
         await settle(.55)
-    if not verify(node("CampaignDocument")!=null,"open Grandma's kept letter"):return
+    if not verify(node("KeptLetterDocument")!=null,"open Grandma's kept letter"):return
     await shot("05-first-letter-from-bag")
-    await click("PageNext")
-    verify(node("CampaignDocument")!=null and host.modal.page==1,"turn the kept first letter over")
+    await click("KeptLetterNext")
+    verify(node("KeptLetterDocument")!=null and node("KeptLetterObject").get("page")==1,"turn the kept first letter over")
     await key(KEY_ESCAPE)
     await wait_ready()
     verify(journey.state==before,"rereading and turning the sheet leave the current journey untouched")
@@ -156,11 +156,11 @@ func read_kept_last()->bool:
     await settle(.32)
     await click_at(pull.get_global_transform()*pull.grip())
     await settle(.38)
-    var document=node("CampaignDocument") as RichTextLabel
+    var document=node("KeptLetterDocument") as RichTextLabel
     if not verify(document!=null,"read the actual last letter"):return false
     verify(document.get_content_height()<=document.size.y+2,"last letter fits the original paper")
-    await click("PageNext")
-    await click("PageNext")
+    await click("KeptLetterNext")
+    await click("KeptLetterNext")
     await shot("04-kept-last-letter")
     await key(KEY_ESCAPE)
     await wait_ready()

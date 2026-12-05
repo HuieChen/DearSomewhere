@@ -806,7 +806,7 @@ func journal()->void:
     var heading:=UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(49,30,480,48),31)
     heading.add_theme_font_override("font",UI.ACTION_FONT)
     if journey.state.evidence.has("notebook"):
-        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),open_kept_letter.bind("grandmother")).name="KeptGrandmaLetter"
+        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
     UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
@@ -879,16 +879,8 @@ func journal()->void:
         UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
     UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),func():journey.state.selected="";journey.save();mount();satchel()).name="JournalBackToBag"
 
-func open_kept_letter(id:String)->void:
-    if id=="grandmother":
-        if not journey.state.evidence.has("notebook"):return
-    elif id=="last_letter":
-        if journey.state.flags.get("last_letter_place","") not in ["bag","attic"]:return
-    else:return
-    host._close()
-    var paper:=Paper.new();host.modal=paper
-    UI.place(paper,host,Rect2(0,0,1600,900))
-    paper.configure(self,journey.event(id).steps[3 if id=="grandmother" else 1],id)
+func _reread_grandma()->void:
+    preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)
 
 func localized_error(message:String)->String:
     if host.preferences.values.language!="en" or message.is_empty():return message
