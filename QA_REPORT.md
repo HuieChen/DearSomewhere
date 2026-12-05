@@ -839,3 +839,10 @@ Runtime source `d0fea41cfbc046e36c8d786606900f6c4e705e9b` includes the repaired 
 Both languages passed all 35 opening-to-mailbag checks in the frozen package. The source film's 0.90-second twilight interval played in 1.37 seconds in Chinese and 1.30 in English in the instrumented runs. Both localized loft pages took 7.60 and 10.57 seconds respectively. The 45 cord checks passed and all 142 changed resources matched their hashes through the running engine. Both pages fit with Xiaolai in Chinese and Caveat in English. Independent full five-day input runs passed 991 checks in Chinese and 1007 in English. Both native EXE sessions unwound the cord with the mouse, opened the letter and turned to Grandma's signature. Five component hashes were reread at each of the three Latest locations. All three shortcuts' executables mounted the frozen update when started from a different working directory.
 
 Local evidence is in the DearSomewhere-d0fea41 delivery's QA folder, including the loft edge comparison, film packet verification, native input observations, latest-verified.json and shared-launches.json. The later telephone-side dialogue placement on main followed this runtime freeze.
+
+## 2026-12-05 Restore the original Mossner opening arrangement
+
+The first counter scene shows the centered supplied chibi and its speech bubble. Clicking it opens the original fixed paper in the center with Anne at left and Mossner's standard, unclipped supplied portrait at right. The chibi still belongs to the counter scene while the conversation is displayed. The newer special centered portrait, tabletop clip and telephone-side paper shift were removed from standard dialogue.
+
+Chinese and English opening-to-mailbag each passed 38 checks. The earlier workroom assertions sampled the room before its transition settled. They were replayed after waiting for the actual room index and transition completion. The standalone PCK passed seven rendered opening checks, 495 content checks and 26 contour checks. The official Windows executable booted and was checked with a real click through the speech bubble on an isolated opening checkpoint.
+

@@ -145,8 +145,10 @@ func run()->void:
         verify(absf(actor.get_global_rect().get_center().x-800.0)<1.0 and actor.is_visible_in_tree(),"actor stays centered in "+str(viewport))
         await shot("mossner_"+str(viewport.x))
     await click("ToWorkroom")
+    await _wait_for_postal_room(1)
     verify(not actor.is_visible_in_tree() and not bubble.is_visible_in_tree(),"Mossner stays at the counter when the player enters the workroom")
     await click("ToCounter")
+    await _wait_for_postal_room(0)
     verify(actor.is_visible_in_tree() and bubble.is_visible_in_tree(),"returning from the workroom restores the centered opening actor and his invitation")
     await click("OpeningMossnerBubble")
     await settle(.45)
@@ -194,4 +196,10 @@ func run()->void:
     await process_frame
     await process_frame
     quit(0 if errors.is_empty() else 1)
+
+func _wait_for_postal_room(index:int)->void:
+    var room := node("PostOfficeInterior")
+    var deadline := Time.get_ticks_msec()+4000
+    while is_instance_valid(room) and (room.get("transitioning") or room.get("room_index")!=index) and Time.get_ticks_msec()<deadline:
+        await process_frame
 
