@@ -150,15 +150,18 @@ func run()->void:
     verify(actor.is_visible_in_tree() and bubble.is_visible_in_tree(),"returning from the workroom restores the centered opening actor and his invitation")
     await click("OpeningMossnerBubble")
     await settle(.45)
-    verify(node("DialogueLeaf")!=null,"the speech bubble opens the regular dialogue")
     var dialogue := node("CampaignConversation")
-    var resident := node("DialogueResidentLayer")
+    var leaf := node("DialogueLeaf")
+    if not verify(dialogue!=null and leaf!=null,"the speech bubble opens the regular dialogue"):
+        quit(1)
+        return
     var portrait := dialogue.get("_right_portrait") as TextureRect
-    verify(resident.clip_contents and portrait.get_parent()==resident and portrait.get_rect().end.y>resident.size.y and absf(resident.size.y-632.5)<1.0,"the painted counter conceals the lower body")
-    verify(not actor.is_visible_in_tree() and not bubble.is_visible_in_tree(),"one Mossner speaks at the counter")
-    verify(absf(portrait.get_global_rect().get_center().x-800.0)<55.0 and portrait.get_global_rect().end.x<1130.0,"Mossner stands clear of the telephone")
-    verify(node("DialogueLeaf").get_global_rect().end.x<=1150.0,"the paper leaves the entire rotary phone visible")
-    verify(node("DialogueLeaf").get_index()>resident.get_index(),"the authored conversation paper draws in front of the resident")
+    var original := preload("res://scripts/rebuild/supplied_character_art.gd").texture("mossner_portrait")
+    verify(portrait!=null and portrait.texture==original and portrait.get_parent()==dialogue,"the original full-size Mossner portrait draws directly in the dialogue layer")
+    verify(actor.is_visible_in_tree(),"the centered chibi remains in the painted scene behind the dialogue")
+    verify(portrait!=null and portrait.get_rect().get_center().x>1200.0 and portrait.get_rect().end.y>=900.0,"the unmasked portrait uses the original right-hand position")
+    verify(leaf.get_rect().is_equal_approx(preload("res://scripts/rebuild/scene_dialogue.gd").PAPER_RECT),"the original paper returns to its fixed centered position")
+    verify(portrait!=null and leaf.get_index()>portrait.get_index(),"the authored conversation paper draws in front of the right portrait")
     await shot("mossner-counter-dialogue")
     for page in 90:
         if node("AdvanceDialogue")==null:break

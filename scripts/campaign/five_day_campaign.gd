@@ -576,21 +576,6 @@ func _talk(current:Dictionary)->void:
     dialogue.authored_text_enabled=true
     dialogue.locale=host.preferences.values.language
     dialogue.light_source=host.walker
-    if host.view=="post_office_room" and host.post_office_room_index==0 and current.speaker=="Mossner":
-        var postal_room := host.stage.get_node("PostOfficeInterior") as Control
-        var canvas := postal_room.get_node("RoomCanvas") as Control
-        var edge:Vector2=canvas.get_global_transform()*Vector2(0,host.PostOfficeInterior.COUNTER_TOP_Y)
-        dialogue.resident_clip_y=(host.get_global_transform().affine_inverse()*edge).y
-        var invitation:=canvas.get_node_or_null("OpeningMossnerBubble") as Control
-        var figure:=canvas.get_node_or_null("OpeningMossnerLayer") as Control
-        if is_instance_valid(invitation) and is_instance_valid(figure):
-            figure.hide()
-            invitation.hide()
-            dialogue.tree_exiting.connect(func():
-                if is_instance_valid(figure) and is_instance_valid(invitation):
-                    var waiting:bool=journey.token()=="grandmother:0" and host.post_office_room_index==0
-                    figure.visible=waiting
-                    invitation.visible=waiting)
     host.modal=dialogue
     UI.place(dialogue,host,Rect2(0,0,1600,900))
     var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
