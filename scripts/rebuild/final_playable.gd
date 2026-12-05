@@ -1375,6 +1375,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var entry:Dictionary=_bag_entries[index] if index<_bag_entries.size() else {}
 		if not entry.is_empty():
 			match str(entry.get("kind","")):
+				"kept_letter":slot.name="BagKept_"+str(entry.id)
 				"bone":slot.name="BagBones"
 				"photo":
 					slot.name="SatchelPhotos" if campaign_mode and not named_campaign_photo else "BagPhotoItem_%02d"%index
@@ -1491,6 +1492,10 @@ func _collect_bag_entries()->Array[Dictionary]:
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
+		if campaign.journey.state.evidence.has("notebook"):
+			entries.append({"kind":"kept_letter","id":"grandmother","label":_tr("外婆的第一封信","Grandma’s first letter")})
+		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
+			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
 		var bone_count:int=campaign.journey.bone_count()
 		if bone_count>0:
 			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count})
@@ -1589,7 +1594,7 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		"campaign:music_card","campaign:music_delivered":
 			return BagMail.place(parent,"music_folded",bounds)
 	var texture:Texture2D
-	if kind in ["campaign","campaign_letter"]:
+	if kind in ["campaign","campaign_letter","kept_letter"]:
 		if id=="grandmother":
 			var atlas:=AtlasTexture.new()
 			atlas.atlas=BagCampaignArt.texture("grandmother_closed")
@@ -1645,6 +1650,7 @@ func _bag_open_selected()->void:
 	if _bag_selected_index<0 or _bag_selected_index>=_bag_entries.size():return
 	var entry:Dictionary=_bag_entries[_bag_selected_index]
 	match str(entry.get("kind","")):
+		"kept_letter":campaign.open_kept_letter(str(entry.id))
 		"letter":
 			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),BAG_PREVIEW)
 		"photo":_bag_photo_album(str(entry.path))

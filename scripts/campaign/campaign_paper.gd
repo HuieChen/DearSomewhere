@@ -58,16 +58,16 @@ var last_save_notice := ""
 var facsimile_page := -1
 var card_tune: Tween
 
-func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
+func configure(owner_node:Node,data:Dictionary,kept_id:String="")->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
     unfolded_music_card=bool(answer.get("unfolded",true))
-    kept_letter=kept
-    if kept:
-        expected_token="grandmother:3"
-        event_id="grandmother"
-        answer={"seen":[0,1],"page":0,"layout_version":2}
+    kept_letter=not kept_id.is_empty()
+    if kept_letter:
+        event_id=kept_id
+        expected_token="grandmother:3" if kept_id=="grandmother" else "last_letter:1"
+        answer={"page":0,"layout_version":2}
     for key:String in ["seen","strikes"]:
         if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
     if step.has("desk_work"):
@@ -105,7 +105,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             worktop.region_rect = Rect2(820,1160,240,100)
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
             UI.place(worktop,self,Rect2(0,192,1600,708))
-        else: MailDesk.counter(self)
+        elif not kept_letter: MailDesk.counter(self)
         surface=Control.new()
         UI.place(surface,self,bounds)
     else:
@@ -257,8 +257,15 @@ func _clear_area()->void:
 
 func _build()->void:
     _clear_area()
+    if kept_letter and event_id=="grandmother" and answer.get("handling","sealed")!="reading":
+        finish_button.hide()
+        _first_envelope()
+        return
+    if kept_letter:
+        finish_button.show()
+        title_label.hide()
     if step.has("pull_sheet"):
-        if not controller.journey.may_extract(expected_token):
+        if not kept_letter and not controller.journey.may_extract(expected_token):
             finish_button.hide()
             return
         # Old saves with a read page or a revision already have the paper out.
@@ -325,14 +332,35 @@ func _pages()->void:
     if expected_token=="cat_letter:3":
         AuthoredMail.place(area, "thanks_sheet", Rect2(160, 5, 488, 390))
         body_rect = Rect2(297, 61, 213, 250)
+    elif event_id=="last_letter":
+        var leaf:=AuthoredMail.place(area,step.pull_sheet,Rect2(0,0,395,704))
+        leaf.rotation=-PI/2
+        leaf.position=Vector2(48,395)
+        body_rect=Rect2(150,48,495,305)
     else:
         UI.stationery(area,Rect2(8,0,768,395)).mouse_filter=Control.MOUSE_FILTER_IGNORE
     var document:=UI.body(area,str(pages[page]),body_rect,21 if expected_token=="cat_letter:3" else 28)
     document.name="CampaignDocument"
-    var lens := Desk.new()
-    UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
-    lens.configure_reader(controller.host.preferences.values.language == "en")
-    lens.tool_lifted.connect(func():sound.play("tool"))
+    if event_id=="last_letter":
+        document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
+        document.add_theme_constant_override("line_separation",3)
+    if not kept_letter:
+        var lens := Desk.new()
+        UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
+        lens.configure_reader(controller.host.preferences.values.language == "en")
+        lens.tool_lifted.connect(func():sound.play("tool"))
+    if event_id=="last_letter":
+        var prev:=_folio_arrow("‹",Vector2(290,339),-1)
+        prev.name="PagePrevious"
+        prev.disabled=page==0
+        var next:=_folio_arrow("›",Vector2(442,339),1)
+        next.name="PageNext"
+        next.disabled=page==pages.size()-1
+        var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(345,339,96,40),21,Color("65523e"))
+        count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        count.add_theme_font_override("font",FirstSheet.EN_HAND)
+        finish_button.disabled=seen.size()<pages.size()
+        return
     var nav_y:=411
     var prev:=_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
     var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
@@ -349,6 +377,7 @@ func pick_up_loupe()->void:
             return
 
 func _letter_loupe(object_bounds:Rect2)->void:
+    if kept_letter:return
     var lens:=Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(Vector2(974,0),Desk.TRAY.size))
@@ -735,6 +764,9 @@ func _handle_first_sheet(handling:String)->void:
         sheet.finished.connect(_save_handling.bind("folded"))
     else:
         sheet.finished.connect(func():
+            if kept_letter:
+                _save_handling("reading")
+                return
             answer.choice="anne"
             _submit()
             if not locked:_build())
@@ -1279,6 +1311,7 @@ func _listening()->void:
     finish_button.text=controller.host._tr("收进本子","Keep the recording")
 
 func _persist()->bool:
+    if kept_letter:return true
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
         last_save_notice=controller.localized_error(controller.journey.last_error)

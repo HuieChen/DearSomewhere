@@ -93,6 +93,84 @@ func run()->void:
         verify(node("LoupeDock")!=null and node("DrawOutLetter")==null,"exterior only for "+id)
         await key(KEY_ESCAPE)
         await wait_ready()
+    await check_kept_letters()
     print("AUTHORISED_ENVELOPE checks=",checks," errors=",errors)
     host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)
+
+func check_kept_letters()->void:
+    var journey = host.campaign.journey
+    journey.state.day=5
+    journey.state.events.grandmother.done=true
+    journey.state.events.last_letter.done=true
+    journey.state.evidence.notebook="kept"
+    journey.state.evidence.attic_key="kept"
+    journey.state.flags.last_letter_place="bag"
+    journey.state.selected="cat_letter"
+    journey.remember("cat_letter","answer",{"seen":[0],"page":0})
+    var before:Dictionary=journey.state.duplicate(true)
+    await key(KEY_B)
+    await settle(.4)
+    if not await take_from_bag("BagKept_grandmother"):return
+    var cord=node("FirstLetterSeal")
+    if not verify(cord!=null and node("CampaignDocument")==null,"bag starts with Grandma's own tied envelope"):return
+    verify(node("PostalCounter")==null,"kept mail stays in the current scene")
+    await unwind_cord(cord)
+    await settle(.6)
+    for i in 2:
+        var sheet=node("FirstLetterSheet")
+        if not verify(is_instance_valid(sheet),"kept first letter handling "+str(i)):return
+        sheet.grab_focus()
+        await key(KEY_ENTER)
+        await settle(.55)
+    if not verify(node("CampaignDocument")!=null,"open Grandma's kept letter"):return
+    await shot("05-first-letter-from-bag")
+    await click("PageNext")
+    verify(node("CampaignDocument")!=null and host.modal.page==1,"turn the kept first letter over")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(journey.state==before,"rereading and turning the sheet leave the current journey untouched")
+    await key(KEY_B)
+    await settle(.35)
+    if not await take_from_bag("BagKept_last_letter"):return
+    if not await read_kept_last():return
+    verify(journey.state==before,"the last letter in the bag does not change the active job")
+    journey.state.flags.last_letter_place="attic"
+    await key(KEY_B)
+    await settle(.35)
+    verify(node("BagKept_last_letter")==null,"the attic copy is absent from the mailbag")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    host.campaign.open_attic()
+    await wait_ready()
+    before=journey.state.duplicate(true)
+    await shot("06-attic-letter")
+    if not await click("AtticKeptLetter"):return
+    if not await read_kept_last():return
+    verify(journey.state==before and host.view=="postal_loft","reading upstairs returns to the same room and job")
+
+func read_kept_last()->bool:
+    var pull=node("DrawOutLetter")
+    if not verify(pull!=null and not pull.opened,"last letter begins closed in its chosen place"):return false
+    await click_at(pull.get_global_transform()*pull.grip())
+    await settle(.32)
+    await click_at(pull.get_global_transform()*pull.grip())
+    await settle(.38)
+    var document=node("CampaignDocument") as RichTextLabel
+    if not verify(document!=null,"read the actual last letter"):return false
+    verify(document.get_content_height()<=document.size.y+2,"last letter fits the original paper")
+    await click("PageNext")
+    await click("PageNext")
+    await shot("04-kept-last-letter")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    return true
+
+func take_from_bag(id:String)->bool:
+    var slot:=node(id)
+    if not verify(slot!=null,"letter in the bag: "+id):return false
+    var pocket:=node("BagItemScroll") as ScrollContainer
+    slot.grab_focus()
+    pocket.ensure_control_visible(slot)
+    await settle(.22)
+    return await click(id)

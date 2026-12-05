@@ -30,6 +30,14 @@ func configure(value: Node) -> void:
                     controller.persist()))
     down.name = "LoftDownstairs"
 
+    if controller.journey.state.flags.get("last_letter_place","")=="attic":
+        var letter_bounds:=Rect2(1158,348,93,48)
+        var letter:=preload("res://scripts/campaign/authored_mail.gd").place(self,"ordinary_closed",letter_bounds)
+        _hotspot("AtticKeptLetter",controller.host._tr("外婆的最后一封信","Grandma’s last letter"),letter_bounds,func():
+            controller.open_kept_letter("last_letter")
+            if is_instance_valid(controller.host.modal):
+                letter.hide()
+                controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT))
     var day: int = controller.journey.state.day
     if day < 5:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
