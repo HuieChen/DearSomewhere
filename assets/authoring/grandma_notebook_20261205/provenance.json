@@ -1,0 +1,42 @@
+{
+  "source": "User-supplied grandma notebook PSD; original retained privately",
+  "source_sha256": "19892b50ee580d56231a1edd64b7169ddf65beb62221171938998e51bab2d4c7",
+  "source_size": [
+    2732,
+    2048
+  ],
+  "operation": "Composite authored group, crop transparent margins only; no redraw or rescale",
+  "ai_generated": false,
+  "states": {
+    "open": {
+      "file": "open.png",
+      "source_group_index": 2,
+      "source_bounds": [
+        447,
+        213,
+        2234,
+        1364
+      ],
+      "size": [
+        1787,
+        1151
+      ],
+      "sha256": "8c3282d2c30d9a4870ee23fa6bc6127ab66b2b58624b9b50010da3b5c92e6e02"
+    },
+    "closed": {
+      "file": "closed.png",
+      "source_group_index": 1,
+      "source_bounds": [
+        916,
+        265,
+        1939,
+        1458
+      ],
+      "size": [
+        1023,
+        1193
+      ],
+      "sha256": "38ff2c3d5e050e426facfbacf3c8ff175a615432acd19d5a5a1f683226f1531f"
+    }
+  }
+}

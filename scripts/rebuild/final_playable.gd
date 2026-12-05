@@ -1587,6 +1587,11 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		return CampaignBoneTrade._bone(parent,bounds)
 	var id:=str(entry.get("id",""))
 	match id:
+		"campaign:notebook":
+			var book := UI.texture(parent,"",bounds)
+			book.texture = preload("res://scripts/campaign/grandma_notebook.gd").CLOSED
+			book.name = "GrandmaNotebookCover"
+			return book
 		"campaign:mayor_identity":
 			var side:=minf(bounds.size.x,bounds.size.y)*.81
 			var stamp:=BagReceipt.paw_art(parent,Rect2(bounds.get_center()-Vector2.ONE*side*.5,Vector2.ONE*side))
@@ -1658,7 +1663,8 @@ func _bag_open_selected()->void:
 		"photo":_bag_photo_album(str(entry.path))
 		"recording":_bag_recordings()
 		"evidence","campaign_evidence":
-			if str(entry.id).begins_with("campaign:"):campaign.journal()
+			if str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
+			elif str(entry.id).begins_with("campaign:"):campaign.journal()
 			else:_observe(str(entry.id))
 		"campaign","bone":
 			var step:Dictionary=entry.get("step",campaign.journey.current_step())
