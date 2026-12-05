@@ -762,3 +762,8 @@ The field-book GPU suite passed 1,667 checks across three sizes and both languag
 
 The actual published camera reproduced loss of the accepted exposure after a failed PNG write and a recipe/render race. The scoped correction retains one exposure for shutter/C or close retry, keeps failed-save status visible, freezes capture metadata, protects application quit and publishes only a complete PNG. The original print-ejection design is unchanged. Candidate checks: bilingual recovery 42/0, existing album review 66/0, Chinese and English host recovery 10/0 each, successful capture/WM-close 6/0; native C/Esc/thumbnail/exit inspected. Corrupt-image diagnostics, pre-existing host resource warnings, failed QA adapters and final-package work remain explicitly distinguished in [the evidence record](docs/testing/CAMERA_SAVE_RECOVERY_20261205.md).
 
+## 2026-12-05 Title menu Chapter label
+
+The existing save entry reads Chapter in English and 章节 in Chinese. Its click action and save requirements are unchanged. The Windows graphics fixture checked a fresh save, the disabled state, both language switches, and the rendered 1280×720 labels. The first fixture mounted the right overlay but reported a missing loose autoload. A clean fixture rerun passed, and the official EXE separately booted and loaded the overlay.
+
+Runtime `01817e6b414278ab4a851a83c943bbc38ddba079`. Base EXE/PCK reused unchanged and hash-checked. Update ZIP SHA-256 `f75a50f576660d6b6e780d6bd03d8576087d54d3e13a319ef17598a643514cb9`.

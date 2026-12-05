@@ -154,7 +154,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 
 func _refresh_cover_language()->void:
 	if not is_instance_valid(stage):return
-	var names:Dictionary={"NewShift":["开始","Start"],"ContinueShift":["继续","Continue"],"OpenSettings":["设置","Settings"],"QuitGame":["退出","Exit"]}
+	var names:Dictionary={"NewShift":["开始","Start"],"ContinueShift":["章节","Chapter"],"OpenSettings":["设置","Settings"],"QuitGame":["退出","Exit"]}
 	for id:String in names:
 		var button=stage.get_node_or_null(id)
 		if button==null:continue
@@ -483,7 +483,7 @@ func _title() -> void:
 	logo_fade.parallel().tween_property(logo,"modulate:a",1.0,.85)
 	_title_action_pending=false
 	var start:=_cover_button("start","NewShift",Rect2(Vector2(425,1542)*logical_scale,Vector2(1832,495)*logical_scale),_tr("开始新旅程","Start"),_start)
-	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("继续旅程","Continue"),func():_change_scene(_resume),not core.has_save() and not campaign.journey.has_save())
+	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("章节","Chapter"),func():_change_scene(_resume),not core.has_save() and not campaign.journey.has_save())
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	_refresh_cover_language()
