@@ -642,7 +642,8 @@ func open_current(during_passage:bool=false)->void:
         return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
-    _hide_story_hint(paper)
+    if current.kind=="inspect":hide_journey_note_for_closeup()
+    else:_hide_story_hint(paper)
 
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,0.0)

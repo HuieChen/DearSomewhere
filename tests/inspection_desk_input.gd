@@ -49,6 +49,7 @@ func run() -> void:
             verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
             for page_index in step.pages.size():
                 if step.get("folio","") == "comparison":
+                    if page_index==0:verify(not node("ObservationNote").visible,"no finding before the two sources have been examined")
                     await click("LoupeDock")
                     await click_at(node("ComparisonText"+str(page_index)).get_global_rect().get_center())
                     verify(page_index in paper.answer.seen, "independent comparison sheet")
@@ -57,6 +58,8 @@ func run() -> void:
                 var dock := node("LoupeDock")
                 if not verify(dock != null, "loupe on "+str(story.id)): break
                 var desk = dock.get_parent()
+                verify(not paper.title_label.visible and not desk.note.visible and desk.note.text.is_empty(),"unexamined paper carries no instruction or finding")
+                verify(not dock.accessibility_description.is_empty(),"keyboard handling stays available on the magnifier")
                 verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")
                 if desk.other_rows.size() > 0:
                     var margin := Vector2(desk.OBJECT.end.x - 3, desk.mark.get_center().y)
@@ -110,7 +113,7 @@ func run() -> void:
                 verify(desk.note.get_line_count() <= 6, "note fits side paper")
                 if is_instance_valid(trace) and trace.kind in ["brush","civic","fur"]:
                     for person in ["周晓六","晓六","南星","Xiaoliu","Nanxing"]:
-                        verify(not (paper.title_label.text+desk.note.text).contains(person),"the evidence identifies a mark, not the addressee")
+                        verify(not (paper.accessibility_name+desk.note.text).contains(person),"the evidence identifies a mark, not the addressee")
                 if capture:
                     await shot(tag+"-after")
                     print("LENS_CENTER ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())

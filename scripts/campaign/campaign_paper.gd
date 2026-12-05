@@ -456,7 +456,8 @@ func _inspection() -> void:
     answer.page = page
     var seen: Array = answer.get("seen", [])
     answer.seen = seen
-    title_label.text = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
+    accessibility_name = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
+    title_label.hide()
     var desk := Desk.new()
     UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
     var folio: String = step.get("folio","")

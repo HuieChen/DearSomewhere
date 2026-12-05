@@ -7,7 +7,6 @@ signal trace_prepared
 signal handling_sound(kind: String)
 const Trace = preload("res://scripts/campaign/envelope_trace.gd")
 var trace: Trace
-var tool_hint := ""
 
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -54,8 +53,6 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     finding = record.note[1 if en else 0]
     mouse_filter = MOUSE_FILTER_IGNORE
     reference = record.get("reference", [])
-    if record.get("direct_lookup", false):
-        tool_hint = "Choose the entry for this envelope." if en else "从昨天的签收簿里找出这封信。"
     _paper(record)
     _add_tool()
     _mount_notes()
@@ -100,9 +97,7 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     _refresh_note()
 
 func _mount_notes() -> void:
-    var heading := UI.label(self, "Field notes" if english else "观察手记", Rect2(805,158,219,31), 23, Color("efd1a2"))
-    heading.autowrap_mode = TextServer.AUTOWRAP_OFF
-    note = UI.label(self, "", Rect2(805,203,219,137), 20, MailDesk.INK)
+    note = UI.label(self, "", Rect2(805,168,219,172), 20, MailDesk.INK)
     note.name = "ObservationNote"
     note.add_theme_constant_override("line_spacing", 5)
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -127,6 +122,7 @@ func _add_tool() -> void:
     dock.focus_mode = FOCUS_ALL
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     dock.accessibility_name = "Magnifier" if english else "放大镜"
+    dock.accessibility_description = "Enter to lift, arrow keys to move, Enter to examine." if english else "回车拿起，方向键移动，回车观察。"
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(queue_redraw)
@@ -247,7 +243,6 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         trace.focus_material.set_shader_parameter("marking",image_bounds.position+trace.centre)
         surface.material = trace.focus_material
         mark = Rect2(OBJECT.position+trace.position+trace.centre-Vector2(38,28),Vector2(76,56))
-        tool_hint = str(record.hint[1 if english else 0])
         trace.prepared.connect(func():
             handling_sound.emit("snap")
             trace_prepared.emit()
@@ -329,15 +324,9 @@ func _refresh_note() -> void:
         note.text = last_comparison
     elif found:
         note.text = finding
-    elif trace == null and not tool_hint.is_empty():
-        note.text = tool_hint
-    elif trace != null:
-        if trace.kind == "raking" and trace.ready_to_read:
-            note.text = "Now set the glass on the marks." if english else "现在可以用放大镜读清纸上的印记了。"
-        else:
-            note.text = tool_hint
     else:
-        note.text = "Place the lens over a detail on the paper." if english else "把放大镜移到纸上的细节处，再放下。"
+        note.text = ""
+    note.visible = not note.text.is_empty()
 
 func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
