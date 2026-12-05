@@ -6,6 +6,7 @@ var thumbnails:Dictionary={}
 var thumbnail_order:Array[String]=[]
 var caption_loader:Callable
 var unavailable_text:="Photo unavailable"
+var scroller:ScrollContainer
 var _nearby:Array[int]=[]
 var _pending:Array[int]=[]
 var _first:=-1
@@ -22,7 +23,7 @@ static func decode_preview(path:String)->Dictionary:
 	return {"modified":modified,"pixels":pixels}
 
 func _process(_delta:float)->void:
-	var scroll:=get_parent() as ScrollContainer
+	var scroll:=scroller if is_instance_valid(scroller) else get_parent() as ScrollContainer
 	if scroll==null or get_child_count()==0 or not is_visible_in_tree():return
 	var row_height:float=get_child(0).size.y+get_theme_constant("v_separation")
 	if row_height<=0 or scroll.size.y<=0:return

@@ -12,7 +12,7 @@ const TRIGGER_HINT:=Rect2(755,831,90,26)
 const LOCATION:=Rect2(270,800,430,38)
 
 static func heading(parent:Node,text:String)->Label:
-	Paper.painted_paper(parent,TITLE.grow_individual(10,7,10,10))
+	Paper.paper_leaf(parent,TITLE.grow_individual(10,7,10,10))
 	var title := label(parent,text,TITLE,29,HORIZONTAL_ALIGNMENT_CENTER)
 	title.add_theme_color_override("font_color",Paper.INK)
 	title.remove_theme_color_override("font_shadow_color")
@@ -21,6 +21,7 @@ static func heading(parent:Node,text:String)->Label:
 static func button(parent:Node,text:String,rect:Rect2,font_size:int=20)->Button:
 	var value:=Button.new();value.text=text
 	Paper.apply_button_style(value)
+	Paper.apply_stationery_action(value,false)
 	value.add_theme_font_size_override("font_size",font_size)
 	Paper.place(value,parent,rect)
 	value.pivot_offset=rect.size*.5

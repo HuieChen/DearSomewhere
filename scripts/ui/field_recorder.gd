@@ -62,11 +62,10 @@ func _ready()->void:
 	_page=Control.new();UI.place(_page,self,Rect2(0,0,1600,900));_page.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var surface:=Control.new();surface.name="RecordingWalkSurface";UI.place(surface,_page,Rect2(0,0,1600,900));surface.mouse_default_cursor_shape=Control.CURSOR_CROSS;surface.gui_input.connect(_aim_input)
 	# Match the camera's small actions and edge anchors; leave the panorama clear.
-	var style := UI.style(UI.ACTION_PAPER,Color("d8c8aa"),14)
 	ToolUI.heading(_page,t("录音机","Recorder")).name="RecorderHeading"
 	location_label=ToolUI.label(_page,location_caption,ToolUI.LOCATION,22)
 	location_label.name="RecordingLocation"
-	UI.painted_paper(_page,ToolUI.STATUS).name="RecorderDock"
+	UI.paper_leaf(_page,ToolUI.STATUS).name="RecorderDock"
 	clock_label=label("00:00",Rect2(770,69,72,30),20)
 	mode_label=label(t("监听","MONITOR"),Rect2(665,69,99,30),18)
 	status=ToolUI.label(_page,"",Rect2(1030,794,450,38),18);status.clip_text=true;status.tooltip_text=""
@@ -84,20 +83,30 @@ func _ready()->void:
 	library_button=button(t("录音列表","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
 	var close:=button("×",ToolUI.CLOSE,request_close);close.name="CloseRecorder";close.add_theme_font_size_override("font_size",30);close.tooltip_text=t("关闭录音机","Close recorder")
 	visual_hint=CheckButton.new();visual_hint.text=t("方向提示 · H","Direction hints · H");visual_hint.add_theme_font_override("font",FONT);visual_hint.add_theme_font_size_override("font_size",18);visual_hint.add_theme_color_override("font_color",UI.ACTION_INK)
+	for state:String in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
+		visual_hint.add_theme_color_override(state,UI.ACTION_INK)
 	visual_hint.toggled.connect(func(_enabled:bool):cue.emit("paper"))
 	visual_hint.visible=is_instance_valid(road)
-	var list_panel:=Panel.new();list_panel.add_theme_stylebox_override("panel",style);UI.place(list_panel,_page,Rect2(64,188,510,550));list_panel.hide()
-	UI.place(visual_hint,list_panel,Rect2(18,510,474,32))
-	library=ItemList.new();library.add_theme_font_override("font",FONT);library.add_theme_font_size_override("font_size",21);UI.place(library,list_panel,Rect2(18,22,474,415));library.item_selected.connect(_select)
+	var list_panel:=UI.paper_leaf(_page,Rect2(64,188,510,550))
+	list_panel.name="RecordingPaper";list_panel.hide()
+	UI.place(visual_hint,list_panel,Rect2(34,488,442,32))
+	library=ItemList.new();library.add_theme_font_override("font",FONT);library.add_theme_font_size_override("font_size",21);UI.place(library,list_panel,Rect2(34,31,442,388));library.item_selected.connect(_select)
 	library.focus_entered.connect(_release_movement)
 	empty_library=UI.label(list_panel,t("还没有录音","No recordings yet"),Rect2(36,170,438,60),22,Color("776f61"));empty_library.name="EmptyRecordingLibrary";empty_library.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;empty_library.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	title_edit=LineEdit.new();title_edit.placeholder_text=t("名称","Name");title_edit.max_length=60;title_edit.add_theme_font_override("font",FONT);title_edit.add_theme_font_size_override("font_size",21);UI.place(title_edit,list_panel,Rect2(18,458,474,48));title_edit.text_submitted.connect(func(_v:String):_save_name());title_edit.focus_exited.connect(_save_name)
+	title_edit=LineEdit.new();title_edit.placeholder_text=t("名称","Name");title_edit.max_length=60;title_edit.add_theme_font_override("font",FONT);title_edit.add_theme_font_size_override("font_size",21);UI.place(title_edit,list_panel,Rect2(34,428,442,46));title_edit.text_submitted.connect(func(_v:String):_save_name());title_edit.focus_exited.connect(_save_name)
 	title_edit.focus_entered.connect(_release_movement)
-	var list_style:=StyleBoxFlat.new();list_style.bg_color=Color("eee2cc");list_style.set_corner_radius_all(8)
-	library.add_theme_stylebox_override("panel",list_style);library.add_theme_color_override("font_color",UI.ACTION_INK);library.add_theme_color_override("font_selected_color",UI.ACTION_INK)
-	var selected_style:=StyleBoxFlat.new();selected_style.bg_color=UI.ACTION_PRESSED;selected_style.set_corner_radius_all(5)
+	library.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	library.add_theme_stylebox_override("focus",UI.ink_focus())
+	library.add_theme_color_override("font_color",UI.ACTION_INK);library.add_theme_color_override("font_selected_color",UI.ACTION_INK)
+	var selected_style:=UI.style(Color("e9d6b5"),Color.TRANSPARENT,4)
 	library.add_theme_stylebox_override("selected",selected_style);library.add_theme_stylebox_override("selected_focus",selected_style)
-	title_edit.add_theme_stylebox_override("normal",list_style);title_edit.add_theme_color_override("font_color",UI.ACTION_INK);title_edit.add_theme_color_override("font_placeholder_color",Color("776f61"))
+	var title_line:=UI.ink_focus()
+	title_line.border_color=Color("b49a70")
+	title_line.content_margin_left=8
+	title_line.content_margin_right=8
+	title_edit.add_theme_stylebox_override("normal",title_line)
+	title_edit.add_theme_stylebox_override("focus",UI.ink_focus())
+	title_edit.add_theme_color_override("font_color",UI.ACTION_INK);title_edit.add_theme_color_override("font_placeholder_color",Color("776f61"))
 	_ink=Control.new();UI.place(_ink,self,Rect2(0,0,1600,900));_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE;_ink.draw.connect(_draw_feedback)
 	playback=AudioStreamPlayer.new();playback.bus="SolmereFoley";add_child(playback);playback.finished.connect(_playback_finished)
 	effect=AudioEffectRecord.new();effect.format=AudioStreamWAV.FORMAT_16_BITS

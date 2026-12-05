@@ -1316,30 +1316,36 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
 	if campaign.active():campaign.hide_journey_note_for_closeup()
 	if _bag_photos_visible:
-		var paper_size:=Vector2(1112,660)
+		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
+		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)
+		var rows:=maxi(1,ceili(float(photos.size())/4.0))
+		var height:=300.0 if photos.is_empty() else minf(660,220+rows*188)
+		var paper_size:=Vector2(width,height)
 		var paper_rect:=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-		var paper:=UI.panel(root,paper_rect,Color("f7efdc"))
-		paper.add_theme_stylebox_override("panel",PaperPresentation.backing(Color("f7efdc")))
+		var paper:=UI.paper_leaf(root,paper_rect)
 		paper.name="BagPhotoGallery"
-		UI.label(paper,_tr("照片","Photos"),Rect2(48,30,720,54),32)
+		var heading:=UI.label(paper,_tr("照片","Photos"),Rect2(48,30,720,54),32)
+		heading.add_theme_font_override("font",UI.ACTION_FONT)
 		var previous_id := ""
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
-		UI.button(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,230,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
-		UI.button(paper,"×",Rect2(paper_size.x-82,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
-		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
+		UI.paper_action(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
+		UI.paper_close(paper,Rect2(paper_size.x-101,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
 		var places:Array[String]=[""]
 		for path:String in photos:
 			var place:String=FieldCamera.photo_metadata(path).get("location","")
 			if not place.is_empty() and place not in places:places.append(place)
 		var place_picker:=OptionButton.new();place_picker.name="PhotoPlaceFilter";place_picker.add_theme_font_size_override("font_size",20)
 		UI.apply_button_style(place_picker)
-		UI.place(place_picker,paper,Rect2(620,92,242,46));place_picker.add_item(_tr("全部地点","All places"))
+		UI.apply_stationery_action(place_picker,false)
+		place_picker.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		UI.place(place_picker,paper,Rect2(width-492,92,242,46));place_picker.add_item(_tr("全部地点","All places"))
 		for i in range(1,places.size()):place_picker.add_item(places[i])
 		if _photo_place_filter not in places:_photo_place_filter=""
 		place_picker.select(places.find(_photo_place_filter))
 		place_picker.item_selected.connect(func(index:int):_photo_place_filter=places[index];_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoPlaceFilter",true,false).grab_focus.call_deferred())
-		var favorite_filter:=UI.button(paper,_tr("仅收藏","Favorites"),Rect2(880,92,164,46),func():_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
+		var favorite_label:=("★  " if _photo_favorites_only else "")+_tr("仅收藏","Favorites")
+		var favorite_filter:=UI.paper_action(paper,favorite_label,Rect2(width-232,92,164,46),func():_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
 		favorite_filter.name="PhotoFavoriteFilter";favorite_filter.toggle_mode=true;favorite_filter.button_pressed=_photo_favorites_only
 		var filtered:Array[String]=[]
 		for path:String in photos:
@@ -1698,14 +1704,26 @@ func _focus_bag_tab(expected_id:int)->void:
 
 func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	if photos.is_empty():
-		var empty:=UI.label(paper,_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet"),Rect2(48,236,paper.size.x-96,80),26,Color("73665c"))
-		empty.name="EmptyPhotoPocket";empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var empty:=Label.new()
+		empty.name="EmptyPhotoPocket"
+		empty.text=_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet")
+		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		empty.add_theme_font_size_override("font_size",26)
+		empty.add_theme_color_override("font_color",Color("73665c"))
+		empty.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(empty,paper,Rect2(48,paper.size.y*.5+40,paper.size.x-96,58))
 		return
 	var scroll:=ScrollContainer.new();scroll.name="PhotoPocket"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus=true
 	UI.place(scroll,paper,Rect2(48,168,paper.size.x-96,paper.size.y-208))
-	var grid=preload("res://scripts/ui/photo_pocket_grid.gd").new();grid.name="PhotoGrid";grid.columns=4
+	var center:=CenterContainer.new()
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+	var grid=preload("res://scripts/ui/photo_pocket_grid.gd").new();grid.name="PhotoGrid"
+	grid.columns=mini(4,photos.size())
+	grid.scroller=scroll
 	grid.thumbnails=_photo_thumbnails;grid.thumbnail_order=_photo_thumbnail_order
 	grid.caption_loader=func(path:String):
 		var data:=FieldCamera.photo_metadata(path)
@@ -1713,13 +1731,14 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 		return ("★ " if data.get("favorite",false) else "")+(caption if not caption.is_empty() else str(data.get("location","")))
 	grid.unavailable_text=_tr("照片无法打开","Photo unavailable")
 	grid.add_theme_constant_override("h_separation",20);grid.add_theme_constant_override("v_separation",18)
-	scroll.add_child(grid)
+	center.add_child(grid)
 	for index:int in photos.size():
 		var path:String=photos[photos.size()-1-index]
 		var item:=Button.new();item.name="BagPhoto_%d"%index;item.flat=true;item.custom_minimum_size=Vector2(230,170)
 		item.set_meta("photo_path",path)
 		item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for state:String in ["normal","hover","pressed","focus"]:item.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		item.add_theme_stylebox_override("focus",UI.ink_focus())
 		grid.add_child(item)
 		var photo:=FieldCamera.PhotoPaper.new();photo.name="PhotoPrint";photo.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		UI.place(photo,item,Rect2(5,2,220,151))
