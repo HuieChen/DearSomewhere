@@ -351,11 +351,11 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     UI.place(paper,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     paper.configure(FirstSheet.Phase.READING)
     var rect:=FirstSheet.OPEN.grow_individual(-38,-35,-38,-36)
-    var document:=UI.body(area,str(pages[page]),rect,26 if english else 24)
+    var document:=UI.body(area,str(pages[page]),rect,28 if english else 26)
     document.name="CampaignDocument"
     document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
     document.add_theme_color_override("default_color",Color("423a34"))
-    document.add_theme_constant_override("line_separation",2 if english else 3)
+    document.add_theme_constant_override("line_separation",4 if english else 3)
     document.scroll_active=false
     _letter_loupe(FirstSheet.OPEN)
     var corner:=Button.new()
@@ -375,6 +375,8 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     next.name="PageNext";next.disabled=page==pages.size()-1
     var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(40,0),Vector2(80,40)),23,Color("65523e"))
     count.add_theme_font_override("font",FirstSheet.EN_HAND)
+    count.autowrap_mode=TextServer.AUTOWRAP_OFF
+    count.size=Vector2(80,40)
     count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
