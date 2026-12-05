@@ -36,6 +36,7 @@ var _right_art := ""
 var locale := "zh"
 var refresh_language:Callable
 var speaker_portraits:Dictionary={}
+var resident_clip_y:=0.0
 var advance_name := "AdvanceDialogue"
 var _leaf: TextureRect
 var _speaker_label: Label
@@ -52,6 +53,7 @@ var _managed_session:RefCounted
 var _managed_serial:=0
 var _left_portrait:TextureRect
 var _right_portrait:TextureRect
+var _resident_layer:Control
 # Same world light as the small actors; paper remains readable UI.
 var light_source:CanvasItem
 var ambient_light:=Color.WHITE
@@ -161,13 +163,10 @@ func _sync_supplied_portrait()->void:
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
 	var bounds:=resident_bounds(key)
-	var index:=1
 	if is_instance_valid(_right_portrait):
-		index=_right_portrait.get_index()
-		remove_child(_right_portrait)
+		_resident_layer.remove_child(_right_portrait)
 		_right_portrait.queue_free()
-	_right_portrait=_image(key,bounds,true)
-	move_child(_right_portrait,index)
+	_right_portrait=_image(key,bounds,true,_resident_layer)
 	_sync_scene_light()
 
 static func resident_bounds(key:String)->Rect2:
@@ -177,19 +176,20 @@ static func resident_bounds(key:String)->Rect2:
 		return Rect2(1061,270,448,832)
 	return RESIDENT_PORTRAIT if Authored.is_character(key) else Rect2(1160,180,420,720)
 
-func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
+func _image(key:String,rect:Rect2,keep:bool=false,layer:Control=null) -> TextureRect:
+	var parent:=layer if layer!=null else self
 	if Authored.is_character(key):
 		var portrait:=Authored.portrait(key)
 		portrait.material=null
 		portrait.name=key
-		UI.place(portrait,self,rect)
+		UI.place(portrait,parent,rect)
 		return portrait
 	var image:=TextureRect.new()
 	image.name=key;image.texture=Art.texture(key)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if keep else TextureRect.STRETCH_SCALE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(image,self,rect)
+	UI.place(image,parent,rect)
 	return image
 func _render() -> void:
 	z_index=100 # Entire dialogue must remain in front of the world actor layer.
@@ -203,8 +203,13 @@ func _render() -> void:
 	if not _left_art.is_empty():
 		var bounds := ANNE_PORTRAIT if Authored.is_character(_left_art) else Rect2(35,180,450,720)
 		_left_portrait=_image(_left_art,bounds,true)
+	_resident_layer=Control.new()
+	_resident_layer.name="DialogueResidentLayer"
+	_resident_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_resident_layer.clip_contents=resident_clip_y>0.0
+	UI.place(_resident_layer,self,Rect2(0,0,1600,resident_clip_y if _resident_layer.clip_contents else 900.0))
 	if not _right_art.is_empty():
-		_right_portrait=_image(_right_art,resident_bounds(_right_art),true)
+		_right_portrait=_image(_right_art,resident_bounds(_right_art),true,_resident_layer)
 	_sync_scene_light()
 	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
