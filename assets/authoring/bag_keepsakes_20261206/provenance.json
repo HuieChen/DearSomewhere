@@ -1,0 +1,26 @@
+{
+  "provider": "built-in image_gen",
+  "date": "2026-12-06",
+  "roles": {
+    "xanni_photo": {
+      "file": "xanni_photo.png",
+      "sha256": "0a335a20cb4b221bb03cd63b686e2d45e0c6beb4ca391b26ff5c69bb8bf48ec9",
+      "character_reference": "assets/authoring/cast_20261105/record_clerk_portrait.png",
+      "prompt": "Original fictional landscape printed snapshot of the existing xanni character and an elderly curly-white-haired Grandma in orange courier coat and cream scarf, record shop, vinyl records. Match attached character identity, flat colors, two-tone shadows, clean organic contours, thin ivory border, transparent outside, no writing or extra people."
+    },
+    "rae_photo": {
+      "file": "rae_photo.png",
+      "sha256": "2aae738c94fe3f8d20b75acd713d86f7da513fa894c352f74790ed9e1ea38261",
+      "character_reference": "assets/authoring/cast_20261105/lookout_portrait.png",
+      "prompt": "Original fictional landscape printed snapshot of the existing rae character and an elderly curly-white-haired Grandma in orange courier coat and cream scarf, seaside cafe. Match attached character identity, flat colors, two-tone shadows, clean organic contours, thin ivory border, transparent outside, no writing or extra people."
+    },
+    "theo_photo": {
+      "file": "theo_photo.png",
+      "sha256": "1cf219d5827a20c91b509ee54a4a812a433b7e4b6b2e0d46191d6da1eccf9606",
+      "character_reference": "assets/authoring/cast_20261105/guitarist_portrait.png",
+      "prompt": "Original illustrated landscape keepsake print of the existing adult Theo and elderly curly-white-haired Grandma, orange coat and cream scarf, seaside town. Same spiky blond hair, green eyes, brick-red cropped shirt and black choker. Flat colors, two-tone shading, warm ivory photo border, no writing, labels or extra people."
+    }
+  },
+  "preserved_originals": true,
+  "notes": "Three new fictional keepsake illustrations using existing cast references. Original letter text unchanged. Two earlier Theo requests failed with connection errors; a subsequent request succeeded and was inspected. No bitmap editing or CLI fallback."
+}

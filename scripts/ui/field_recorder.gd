@@ -206,8 +206,23 @@ func _draw_feedback()->void:
 				_ink.draw_line(aim_point+delta*22,aim_point+delta*42,Color("fff3d5"),2,true)
 func _toggle_library()->void:
 	_set_library_visible(not library.get_parent().visible)
-func open_library()->bool:
-	return _set_library_visible(true)
+static func saved_paths(folder:String)->Array[String]:
+	var found:Array[String]=[]
+	if not DirAccess.dir_exists_absolute(folder):return found
+	for file:String in DirAccess.get_files_at(folder):
+		if file.begins_with("Recording_") and file.ends_with(".wav") and not file.ends_with(".pending.wav"):found.append(folder.path_join(file))
+	found.sort();found.reverse();return found
+func open_library(path:String="")->bool:
+	if not _set_library_visible(true):return false
+	if path.is_empty():return true
+	if not _save_name():return false
+	_refresh_library()
+	var index:=paths.find(path)
+	if index<0:
+		stop_playback();selected_path="";last_path="";title_edit.text="";library.deselect_all()
+		status.text=t("无法打开录音","Recording unavailable");return false
+	_select(index)
+	return selected_path==path
 func _release_movement()->void:
 	if not is_instance_valid(road) or not is_instance_valid(road.courier):return
 	for key:Key in MOVEMENT_KEYS:road.courier.set_tool_movement(key,false)
@@ -260,11 +275,7 @@ func _persist_metadata()->bool:
 	_pending_metadata.clear();_pending_metadata_path="";status.text=t("已保存","Saved");return true
 func _refresh_library()->void:
 	paths.clear();library.clear()
-	var dir:=DirAccess.open(directory)
-	if dir!=null:
-		for file:String in dir.get_files():
-			if file.begins_with("Recording_") and file.ends_with(".wav") and not file.ends_with(".pending.wav"):paths.append(directory.path_join(file))
-	paths.sort();paths.reverse()
+	paths=saved_paths(directory)
 	for i in paths.size():
 		var data:=_metadata(paths[i]);var name:String=data.get("name","")
 		if name.is_empty():name=t("录音 ","Recording ")+str(paths.size()-i)
