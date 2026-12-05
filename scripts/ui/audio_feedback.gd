@@ -21,6 +21,15 @@ const POOLS := {
 	"recorder_stop": ["wood_piece.wav"],
 	"story_tape_play": ["wood_piece.wav"],
 	"story_tape_pause": ["paper_1.wav"],
+	"letter_lift": ["paper_1.wav", "paper_2.wav"],
+	"letter_fold": ["paper_unfold.wav"],
+	"letter_slide": ["paper_slide.wav"],
+	"letter_seal": ["paper_2.wav"],
+	"letter_postage": ["stamp_2.wav"],
+	"letter_address": ["paper_1.wav"],
+	"letter_slot": ["paper_slide.wav"],
+	"letter_wood": ["wood_piece.wav"],
+	"letter_return": ["paper_1.wav"],
 	"repair": ["paper_slide.wav", "paper_3.wav"],
 	"stamp": ["stamp_1.wav", "stamp_2.wav"],
 	"deliver": ["paper_3.wav", "paper_1.wav"],
@@ -240,6 +249,10 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind in ["story_tape_play","story_tape_pause"]:gain=-29.0
 	elif kind == "title_hover":gain=-30.0
 	if settings_cue:gain=-18.0 if kind=="paper" else -22.0
+	if kind.begins_with("letter_"):
+		gain = -20.0
+		if kind in ["letter_return","letter_address"]: gain = -25.0
+		if kind in ["letter_fold","letter_postage"]: gain = -18.0
 	# Match the denser recording to the other paper variants; retain the source.
 	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
 	gain+=gain_offset_db

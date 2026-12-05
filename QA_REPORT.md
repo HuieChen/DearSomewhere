@@ -778,3 +778,26 @@ Runtime `01817e6b414278ab4a851a83c943bbc38ddba079`. Base EXE/PCK reused unchange
 
 The final Windows package also preserves the collaborator's opening paper lighting from c8e4320. The combined source passed 36 opening checks per language. The exact standalone PCK passed 495 content checks and the six graphical opening checks, and the official EXE exited the graphics boot probe successfully.
 
+
+## 2026-12-05 Opening paper silhouette and original lookout footage
+
+At 1600 × 900, the loft showed a pale rim on the curled end and stair steps across the long upper edge. The central matte now follows curves fitted to the supplied scroll, with screen-pixel antialiasing. The ends follow the authored silhouette and retain the small tear. On a constant background, the 95th percentile of the absolute second difference of the upper edge fell from 0.270 to 0.062 pixels across 700 adjacent columns. The same crop was inspected in the actual loft scene.
+
+The lookout uses frames 165–340 of the supplied 1280 × 720, 30 fps MP4, enlarged to 3840 × 2160 using Mitchell bicubic sampling without sharpening. All 626 presentation timestamps, the other 450 compressed picture packets, and all 1172 embedded soundtrack packets including their timing match the preceding film. The standalone score used by the game is unchanged. The replacement film SHA-256 is `47e9cac794ac41b7c0c836d2ea65843eb44a9501b72d164b07ef692086e3b897`.
+
+Runtime `84e7ca0` passed 36 opening-to-mailbag checks in each language. Both loft pages took 7.6 seconds in Chinese and 10.6 seconds in English. In this instrumented run the original 0.9-second twilight interval took 1.46–1.50 seconds, including screenshot capture overhead. The actual Windows executable separately passed Start, Skip, Mossner and close. The first timing probe used exact floating-point equality for restored playback speed; the corrected check and both packaged runs passed. The engine logged a retained-resource warning at shutdown in this route. The mix was measured at the audio buses. Listening on headphones and a first-time player pacing review remain unevaluated.
+
+## 2026-12-05 — Less guidance in the five-day campaign
+
+Removed the campaign walkthrough card and step-by-step route copy. The bag shows physical envelope names, the player's own recorded destination guess, signed receipt state and one after-hours note when relevant. Inspection reports only actual findings by default. It offers a neutral recovery cue after two misses and a handling cue after an unsuccessful attempt to examine a raking-light mark. Folding and placement show short recovery copy only after an unsuccessful action. Puzzle rules, evidence, story dialogue, keyboard handling and save behavior are preserved.
+
+The guidance source ran to the ending and completed the unsigned letters in Chinese (963 checks) and English (980). The first Chinese opening attempt failed before new-game state and a clean retry passed. Both language inspection routes passed 304 checks, the recipient routes passed 26 and 28, and the state suite passed 3,588 checks. These longer runs used the guidance revision before merging the independent loupe and opening visuals.
+
+Final combined runtime 4abef80130cbd34e72052584f8b5029c4b5e8f59. Its exact Windows update pack passed 26 targeted graphics checks covering campaign HUD, mailbag and both inspection languages. Inspected the rendered counter, mail and folding screens. The official Windows executable booted and loaded the merged update. ZIP SHA-256 7ed511fec9dee813b1f12a4281829d06efee8dd0c3cbcda5f6618c542ed8b191. First-time-player difficulty and listening acceptance remain open.
+
+## 2026-12-05 · Physical mail handling
+
+- Runtime 0f8bb172f74bd44d29c035d93b05a08a3cf7866f, Windows PCK SHA-256 748251cfd7848d38f3ff4829ef514160607edbf5e8a59fbae53092866c803ecb.
+- Native NVIDIA OpenGL window using this PCK and isolated userdata. The Chinese and English handling fixture passed 32 checks. It exercised the two stationary and hinged paper halves, light movement before snapping into a fold, correct and incorrect drops, return animation, relevant sound-event timing, keyboard handling and current-destination map return.
+- The letter-to-outgoing-slot fixture passed 16 checks using the same PCK. It exercised the persisted draft, postage and final handoff. Package inventory passed 495 checks, walking contour passed 26, and the official release executable booted on the GPU.
+- The window fixtures verified rendering, game input and cue dispatch. Human listening and an end-to-end first-time playthrough remain open. The fixtures still emit existing Godot warnings about raw image loading. The tested export included its raw files and completed both window paths.

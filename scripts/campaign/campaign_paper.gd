@@ -659,7 +659,7 @@ func _sequence() -> void:
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
         if count == 0:
-            var paper: Control = hand.get_node("WorkArt")
+            var paper: Control = hand.fold_art
             var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(88,32,130,205),17)
             excerpt.mouse_filter = MOUSE_FILTER_IGNORE
             excerpt.scroll_active = false
@@ -674,7 +674,8 @@ func _sequence() -> void:
     hand.handled.connect(func():
         if count == total:
             _submit()
-            if not locked:_build()
+            if locked: sound.play(hand.placement_cue)
+            else: _build()
             return
         var updated := actions.duplicate()
         updated.append(step.actions[count])
@@ -684,7 +685,7 @@ func _sequence() -> void:
             _build()
             return
         var is_last := updated.size() == total
-        sound.play("stamp" if str(step.actions[count]).contains("邮票") else "flip")
+        sound.play(hand.placement_cue)
         if is_last and not last_letter:
             _submit()
             if not locked:_build()
@@ -730,7 +731,6 @@ func _check_work() -> bool:
 func _packing()->void:
     pieces.clear()
     if not answer.has("positions"):answer.positions={}
-    _caption(area,_tr("把物件放进箱子。也可以先拿起，再点空位。","Fit the items in the box. You can also pick one up and click an empty space."),Rect2(0,0,1032,42),21,MailDesk.INK)
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     var cardboard := StyleBoxFlat.new()
     cardboard.bg_color = Color("cbae81")
@@ -1130,22 +1130,25 @@ func _writing()->void:
     editor.text_changed.connect(func():
         answer.text=editor.text
         _draft_changed())
-    finish_button.disabled=editor.text.strip_edges().is_empty() or editor.text.length()>2000
+    _refresh_draft_controls(not editor.text.is_empty())
     editor.grab_focus()
-    if not editor.text.is_empty() and editor.text.length()<=2000:_show_draft_status(true)
     if controller.journey.state.evidence.has("performance"):
         _caption(sidebar,controller.host._tr("Rae 的录音","Rae’s recording"),Rect2(18,161,sidebar_width-36,40),22,MailDesk.INK)
         _add_recording(Rect2(sidebar_x+16,211,sidebar_width-32,72))
     _letter_cutouts(sidebar,sidebar_width)
 
 func _draft_changed()->void:
-    finish_button.disabled=editor.text.strip_edges().is_empty() or editor.text.length()>2000
-    if editor.text.length()>2000:
-        notice.text=controller.host._tr("这张信纸最多能写两千字。","This page can hold up to 2,000 characters.")
+    _refresh_draft_controls(false)
+    draft_save.start()
+
+func _refresh_draft_controls(saved:bool)->void:
+    var too_long := editor.text.length()>2000
+    finish_button.disabled=editor.text.strip_edges().is_empty() or too_long
+    if too_long:
+        notice.text=_tr("这张信纸最多能写两千字。","This page can hold up to 2,000 characters.")
         notice.add_theme_color_override("font_color",Color("a34c48"))
     else:
-        _show_draft_status(false)
-    draft_save.start()
+        _show_draft_status(saved)
 
 func _save_draft()->void:
     if _persist() and editor.text.length()<=2000:

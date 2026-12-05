@@ -10,7 +10,7 @@ const WORK := {
     "cat_letter":[["cici_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
     "future_self":[["war_sheet","fold"],["folded","thanks_sheet"],["folded","war_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
-    "maya_private":[["folded","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
+    "maya_private":[["thanks_sheet","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
     "dog_gift":[["lid","parcel"],["band","parcel"],["tag","parcel"]],
     "cover_letter":[["zhou_sheet","zhou_open"],["zhou_note","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
@@ -34,7 +34,17 @@ var host_sound: Node
 var crease := false
 var unfolding := false
 var moving_art: Control
-var returning:Tween
+var fold_art: Control
+var fold_clip: Control
+var crease_ink: Line2D
+var motion: Tween
+var over_target := false
+var committing := false
+var placement_cue := "letter_settle"
+
+func _ready() -> void:
+    mouse_filter = MOUSE_FILTER_IGNORE
+    set_process_input(false)
 
 func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node) -> void:
     localized = tr_text
@@ -43,6 +53,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     var pair: Array = WORK[event_id][index]
     var source: String = pair[0]
     var destination: String = pair[1]
+    placement_cue = _material_cue(source, destination)
     crease = destination in ["fold","unfold"] or source == "flap"
     unfolding = destination == "unfold"
     var source_rect := SOURCE
@@ -51,7 +62,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         var paper_rect := CENTRE
         if source in ["folded","flap"]:
             paper_rect = Rect2(300,55,390,217)
-        _render(self, source if source != "flap" else destination, paper_rect)
+        fold_art = _render(self, source if source != "flap" else destination, paper_rect)
         source_rect = Rect2(paper_rect.position, Vector2(paper_rect.size.x, paper_rect.size.y * .47))
         target_rect = Rect2(paper_rect.position + Vector2(0,paper_rect.size.y * .53), Vector2(paper_rect.size.x, paper_rect.size.y * .47))
         if unfolding:
@@ -65,11 +76,16 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
     else:
-        var line := Line2D.new()
-        line.width = 2.5
-        line.default_color = Color("986c46b5")
-        line.points = PackedVector2Array([Vector2(412,163),Vector2(580,163)])
-        add_child(line)
+        crease_ink = Line2D.new()
+        crease_ink.width = 1.35
+        crease_ink.antialiased = true
+        crease_ink.default_color = Color(0.36, 0.23, 0.16, 0.34)
+        var paper := fold_art.get_rect()
+        crease_ink.points = PackedVector2Array([
+            paper.position + Vector2(paper.size.x * .27,paper.size.y * .5),
+            paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
+        ])
+        add_child(crease_ink)
     hint = UI.label(self, "", Rect2(0, 340, 998, 66), 23, Desk.INK)
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hint.mouse_filter = MOUSE_FILTER_IGNORE
@@ -80,7 +96,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
         if held: _place()
-        else: _hint())
+        else: _hint(true))
     _hint()
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
@@ -94,42 +110,121 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     UI.place(button, self, rect)
     return button
 
-func _hint() -> void:
+func _material_cue(source: String, destination: String) -> String:
+    if destination == "outbox" or destination == "file": return "letter_slot"
+    if source == "stamp": return "letter_postage"
+    if source == "flap": return "letter_seal"
+    if destination in ["fold","unfold"]: return "letter_fold"
+    if source == "pencil": return "letter_address"
+    if destination == "parcel" or source == "loupe": return "letter_wood"
+    return "letter_slide"
+
+func _hint(recover := false) -> void:
     var instruction: String
     if crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
-        if unfolding:instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
+        if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
+    elif held:
+        instruction = localized.call("放到右侧的落点", "Place it on the right")
     else:
-        instruction = localized.call("拿起左边的物件", "Pick up the item on the left")
-        if held: instruction = localized.call("放到右边", "Place it on the right")
-    hint.text = caption + "  ·  " + instruction
+        instruction = localized.call("可拖动，也可点按", "Drag or click")
+    hint.text = instruction if recover else ""
     from_piece.accessibility_name = caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
+func _prepare_fold() -> void:
+    if is_instance_valid(fold_clip): return
+    # Keep the receiving half on the wood. Only the lifted half hinges at the crease.
+    var original := fold_art.get_rect()
+    var half := original.size.y * .5
+    var lift_y := half if unfolding else 0.0
+    var fixed_y := 0.0 if unfolding else half
+    var lifted := fold_art.duplicate() as Control
+    lifted.name = "LiftedStock"
+    var stationary := Control.new()
+    stationary.name = "FixedStock"
+    stationary.clip_contents = true
+    stationary.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(stationary,self,Rect2(original.position+Vector2(0,fixed_y),Vector2(original.size.x,half)))
+    fold_art.reparent(stationary,false)
+    fold_art.position = Vector2(0,-fixed_y)
+    fold_clip = Control.new()
+    fold_clip.name = "FoldHinge"
+    fold_clip.clip_contents = true
+    fold_clip.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(fold_clip,self,Rect2(original.position+Vector2(0,lift_y),Vector2(original.size.x,half)))
+    fold_clip.pivot_offset = Vector2(original.size.x*.5,0 if unfolding else half)
+    UI.place(lifted,fold_clip,Rect2(0,-lift_y,original.size.x,original.size.y))
+    crease_ink.move_to_front()
+
 func _pick() -> void:
-    if not held: host_sound.play("paper")
+    if committing or held: return
+    if motion != null and motion.is_valid(): motion.kill()
+    host_sound.play("letter_lift")
     held = true
+    if crease: _prepare_fold()
     if is_instance_valid(moving_art):
-        moving_art.position.y = -9
-        moving_art.rotation = -.035
+        moving_art.position = Vector2(0,-7)
+        moving_art.rotation = -.028
     _hint()
-    to_piece.grab_focus()
+    queue_redraw()
+    if not moving: to_piece.grab_focus()
 
 func _place() -> void:
+    if committing or not held: return
+    committing = true
+    tracking = false
+    moving = false
     set_process_input(false)
-    handled.emit()
+    from_piece.mouse_filter = MOUSE_FILTER_IGNORE
+    to_piece.mouse_filter = MOUSE_FILTER_IGNORE
+    if motion != null and motion.is_valid(): motion.kill()
+    motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    if crease:
+        motion.tween_property(fold_clip,"scale:y",1.8 if unfolding else .05,.14)
+        motion.tween_property(fold_clip,"modulate",Color("e1d6c7"),.14)
+    else:
+        var target := to_piece.position + (to_piece.size - from_piece.size) * .5
+        motion.tween_property(from_piece,"position",target,.16)
+        motion.tween_property(moving_art,"rotation",0.0,.16)
+        motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
+    motion.chain().tween_callback(func(): handled.emit())
+
+func _return_piece(play_feedback: bool = true) -> void:
+    held = false
+    tracking = false
+    moving = false
+    over_target = false
+    set_process_input(false)
+    if motion != null and motion.is_valid(): motion.kill()
+    motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(from_piece,"position",base_position,.14)
+    if is_instance_valid(fold_clip):
+        motion.tween_property(fold_clip,"scale",Vector2.ONE,.14)
+        motion.tween_property(fold_clip,"modulate",Color.WHITE,.14)
+    if is_instance_valid(moving_art):
+        motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
+        motion.tween_property(moving_art,"rotation",0.0,.14)
+    if play_feedback: host_sound.play("letter_return")
+    _hint(play_feedback)
+    queue_redraw()
 
 func _press_source(event: InputEvent) -> void:
+    if committing: return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-        if returning and returning.is_valid():
-            returning.kill()
-            from_piece.position=base_position
         tracking = true
         moving = false
-        down_at = get_global_transform_with_canvas().affine_inverse() * event.global_position
+        # gui_input reports position in the button, while _input reports it in the viewport.
+        var viewport_point: Vector2 = from_piece.get_global_transform_with_canvas() * event.position
+        down_at = get_global_transform_with_canvas().affine_inverse() * viewport_point
+        set_process_input(true)
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and (tracking or held) and not committing:
+        _return_piece(false)
 
 func _input(event: InputEvent) -> void:
-    if not tracking:return
+    if not tracking or committing: return
     var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position if event is InputEventMouse else Vector2.ZERO
     if event is InputEventMouseMotion:
         if not moving and down_at.distance_to(point) > 7:
@@ -138,38 +233,32 @@ func _input(event: InputEvent) -> void:
         if moving:
             if crease:
                 var travel := (down_at.y-point.y) if unfolding else (point.y-down_at.y)
-                var amount := clampf(travel/165,0,1)
-                get_node("WorkArt").scale.y = lerpf(1.0,1.32 if unfolding else .63,amount)
+                var amount := clampf(travel/165.0,0,1)
+                fold_clip.scale.y = lerpf(1.0,1.75 if unfolding else .09,amount)
+                fold_clip.modulate = Color.WHITE.lerp(Color("e1d6c7"),amount)
             else:
                 from_piece.position = base_position + point-down_at
+            over_target = to_piece.get_rect().has_point(point)
+            queue_redraw()
             get_viewport().set_input_as_handled()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
         tracking = false
-        if not moving:return
-        moving = false
+        set_process_input(false)
+        if not moving: return
         get_viewport().set_input_as_handled()
-        if crease:get_node("WorkArt").scale.y = 1
         if not event.canceled and to_piece.get_rect().has_point(point):
             _place()
         else:
             _return_piece()
 
-func _return_piece()->void:
-    held=false
-    if returning:returning.kill()
-    returning=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    returning.tween_property(from_piece,"position",base_position,.17)
-    if is_instance_valid(moving_art):
-        returning.tween_property(moving_art,"position",Vector2.ZERO,.17)
-        returning.tween_property(moving_art,"rotation",0.0,.17)
-    if crease:get_node("WorkArt").scale.y=1
-    _hint()
-
-func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and tracking:
-        tracking=false
-        moving=false
-        _return_piece()
+func _draw() -> void:
+    if not held or not is_instance_valid(to_piece): return
+    # Mark the contact edge only while an item is in hand.
+    var target := to_piece.get_rect()
+    var width := minf(target.size.x*.23,56.0)
+    var center := Vector2(target.get_center().x,target.end.y-9.0)
+    draw_line(center-Vector2(width,0),center+Vector2(width,0),
+            Color(1.0,.91,.68,.92 if over_target else .47),2.0,true)
 
 func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var art := Control.new()
@@ -201,9 +290,17 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
                 parcel.hide()
                 art.add_child(top)
         "outbox":
-            _strip(art,mid-Vector2(136,46),Vector2(272,92),Color("845a3b"))
-            _strip(art,mid-Vector2(114,18),Vector2(228,31),Color("3f3029"))
-            _strip(art,mid+Vector2(-130,31),Vector2(260,12),Color("ce985d"))
+            var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
+            var rim := UI.style(Color("8f6041"),Color("614534"),6)
+            rim.shadow_color = Color(0.18,0.11,0.08,0.35)
+            rim.shadow_size = 7
+            rim.shadow_offset = Vector2(0,5)
+            tray.add_theme_stylebox_override("panel",rim)
+            tray.mouse_filter = MOUSE_FILTER_IGNORE
+            var slit := UI.panel(art,Rect2(mid-Vector2(112,15),Vector2(224,30)),Color("352823"))
+            slit.add_theme_stylebox_override("panel",UI.style(Color("352823"),Color("634731"),4))
+            slit.mouse_filter = MOUSE_FILTER_IGNORE
+            _strip(art,mid+Vector2(-109,16),Vector2(218,3),Color("c08b5b"))
         "stamp","tag":
             var tag := role == "tag"
             var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(38,30),Vector2(76,60))
