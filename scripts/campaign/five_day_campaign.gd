@@ -813,12 +813,21 @@ func journal()->void:
     for id:String in journey.state.events:
         var progress:Dictionary=journey.state.events[id]
         var records:Array=[]
-        for saved_index:String in progress.choices:
+        # A player can put the glass down and go outside between two observations.
+        # Completed choices and the current desk checkpoint use the same page ids.
+        var examined:Dictionary=progress.choices.duplicate()
+        var current:=str(int(progress.step))
+        if not progress.done and not examined.has(current):
+            var draft:Dictionary=progress.work.get(current,{}).get("answer",{})
+            if draft.has("seen"):examined[current]=draft
+        for saved_index:String in examined:
             var observation:Dictionary=observed.get(id+":"+saved_index,{})
-            for seen_page in progress.choices[saved_index].get("seen",[]):
-                if int(seen_page)<observation.get("pages",[]).size():
-                    var entry_text:String=observation.pages[int(seen_page)].note[1 if english else 0]
-                    if not entry_text.is_empty():records.append(entry_text)
+            var pages:Array=observation.get("pages",[])
+            for seen_page in examined[saved_index].get("seen",[]):
+                var index:=int(seen_page)
+                if index<0 or index>=pages.size():continue
+                var entry_text:String=pages[index].note[1 if english else 0]
+                if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
         if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
