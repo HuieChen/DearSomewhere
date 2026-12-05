@@ -143,7 +143,7 @@ func _letter(id:String,index:int,total:int)->Button:
     var ink:String=LABELS[id][1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
     var spacing:=minf(174,390.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
-    var x:=(745.0 if small else 800.0)+(index-(total-1)*.5)*spacing
+    var x:=(745.0 if small else 735.0)+(index-(total-1)*.5)*spacing
     var w:=445.0
     var h:=242.0
     var y:float=SLOT_DEPTH[index%4] if small else 377.0+[0,82,-29,69][index%4]
