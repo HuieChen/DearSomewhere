@@ -831,17 +831,30 @@ func journal()->void:
     for id:String in journey.state.events:
         var progress:Dictionary=journey.state.events[id]
         var records:Array=[]
-        for saved_index:String in progress.choices:
+        # A player can put the glass down and go outside between two observations.
+        # Completed choices and the current desk checkpoint use the same page ids.
+        var examined:Dictionary=progress.choices.duplicate()
+        var current:=str(int(progress.step))
+        if not progress.done and not examined.has(current):
+            var draft:Dictionary=progress.work.get(current,{}).get("answer",{})
+            if draft.has("seen"):examined[current]=draft
+        for saved_index:String in examined:
             var observation:Dictionary=observed.get(id+":"+saved_index,{})
-            for seen_page in progress.choices[saved_index].get("seen",[]):
-                if int(seen_page)<observation.get("pages",[]).size():
-                    var record:Dictionary=observation.pages[int(seen_page)]
-                    if record.has("trace_notes"):
-                        for index in progress.choices[saved_index].get("trace_marks",[0,1]):
-                            records.append(record.trace_notes[int(index)][int(english)])
-                    else:
-                        var entry_text:String=record.note[int(english)]
-                        if not entry_text.is_empty():records.append(entry_text)
+            var pages:Array=observation.get("pages",[])
+            var answer:Dictionary=examined[saved_index]
+            for seen_page in answer.get("seen",[]):
+                var index:=int(seen_page)
+                if index<0 or index>=pages.size():continue
+                var record:Dictionary=pages[index]
+                if record.has("trace_notes"):
+                    for mark_index in answer.get("trace_marks",[0,1]):
+                        var mark:=int(mark_index)
+                        if mark<0 or mark>=record.trace_notes.size():continue
+                        var finding:String=record.trace_notes[mark][int(english)]
+                        if finding not in records:records.append(finding)
+                else:
+                    var entry_text:String=record.note[int(english)]
+                    if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
         if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
