@@ -437,6 +437,8 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
     if not is_visible_in_tree() or not is_instance_valid(lens) or not lens.visible:
         return
+    # Recording a finding can replace this desk during the input callback.
+    var viewport := get_viewport()
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
@@ -463,7 +465,7 @@ func _input(event: InputEvent) -> void:
             pointer_down = true
         else:
             return
-        get_viewport().set_input_as_handled()
+        viewport.set_input_as_handled()
     elif event is InputEventKey and carrying and event.pressed:
         var direction := Vector2.ZERO
         match event.keycode:
@@ -475,4 +477,4 @@ func _input(event: InputEvent) -> void:
             _: return
         if direction != Vector2.ZERO:
             _move_lens((lens.position + lens.size * Loupe.CENTER + direction * 18).clamp(key_rect.position,key_rect.end))
-        get_viewport().set_input_as_handled()
+        viewport.set_input_as_handled()
