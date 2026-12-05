@@ -58,6 +58,32 @@ static func painted_paper(parent:Node,rect:Rect2)->TextureRect:
 	place(paper,parent,rect)
 	return paper
 
+static func paper_leaf(parent:Node,rect:Rect2,tint:Color=Color.WHITE)->Control:
+	var leaf:=Control.new()
+	leaf.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	place(leaf,parent,rect)
+	var stock:=painted_stock(leaf)
+	stock.self_modulate=tint
+	return leaf
+
+static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatchRect:
+	var stock:=NinePatchRect.new()
+	stock.name="PaintedStock"
+	stock.texture=PAINTED_PAPER
+	stock.region_rect=PAINTED_PAPER_REGION
+	for side:Side in [SIDE_TOP,SIDE_LEFT,SIDE_BOTTOM,SIDE_RIGHT]:
+		stock.set_patch_margin(side,118)
+	stock.position=offset
+	stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(stock)
+	var fit:=func():
+		var edge_scale:=minf(0.38,maxf(1.0,minf(parent.size.x,parent.size.y))/237.0)
+		stock.scale=Vector2.ONE*edge_scale
+		stock.size=parent.size/edge_scale
+	fit.call()
+	parent.resized.connect(fit)
+	return stock
+
 # Use the same paper cut as the game's hand-drawn HUD labels. On large
 # sheets, keep the corners at their original proportions.
 static func stationery(parent:Node,rect:Rect2)->Control:
@@ -89,6 +115,22 @@ static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,pr
 	apply_stationery_action(action,primary)
 	return action
 
+static func paper_close(parent:Node,rect:Rect2,callback:Callable)->Button:
+	var action:=button(parent,"×",rect,callback)
+	apply_button_style(action,true)
+	action.add_theme_stylebox_override("focus",ink_focus())
+	return action
+
+static func ink_focus()->StyleBoxFlat:
+	var focus:=StyleBoxFlat.new()
+	focus.bg_color=Color.TRANSPARENT
+	focus.border_color=Color("806646")
+	focus.border_width_bottom=2
+	focus.expand_margin_left=-12
+	focus.expand_margin_right=-12
+	focus.expand_margin_bottom=-4
+	return focus
+
 static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
 		var slip := StyleBoxTexture.new()
@@ -106,9 +148,7 @@ static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 		slip.content_margin_top = 0
 		slip.content_margin_bottom = 0
 		action.add_theme_stylebox_override(state,slip)
-	var focus := style(Color.TRANSPARENT,Color("7b6544"),6)
-	focus.set_border_width_all(2)
-	action.add_theme_stylebox_override("focus",focus)
+	action.add_theme_stylebox_override("focus",ink_focus())
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()

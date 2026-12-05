@@ -801,12 +801,13 @@ func satchel()->void:
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
     hide_journey_note_for_closeup()
-    var paper:=UI.panel(root,Rect2(300,125,1000,650),Color("faf3e5"))
+    var paper:=UI.paper_leaf(root,Rect2(300,125,1000,650))
     paper.name="CampaignJournalPaper"
-    UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(45,25,520,60),31)
+    var heading:=UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(49,30,480,48),31)
+    heading.add_theme_font_override("font",UI.ACTION_FONT)
     if journey.state.evidence.has("notebook"):
         UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
-    UI.button(paper,"×",Rect2(905,20,60,58),host._dismiss_modal.bind(true))
+    UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
         var receipt:Dictionary=journey.delivery_record(completed)
@@ -867,15 +868,16 @@ func journal()->void:
         paper.position.y=275
         paper.size.y=350
     var footer_y:=paper.size.y-138
-    UI.body(paper,text,Rect2(45,105,905,footer_y-125),25)
+    var entries:=UI.body(paper,text,Rect2(52,106,896,footer_y-124),25)
+    entries.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
     if not full_records.is_empty():
-        UI.button(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
+        UI.paper_action(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
     if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
-        UI.button(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,footer_y,280,54),func():
+        UI.paper_action(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,footer_y,280,54),func():
             if journey.select("anonymous"):mount();satchel())
     if journey.state.evidence.has("performance"):
-        UI.button(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
-    UI.button(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),func():journey.state.selected="";journey.save();mount();satchel()).name="JournalBackToBag"
+        UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
+    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),func():journey.state.selected="";journey.save();mount();satchel()).name="JournalBackToBag"
 
 func _reread_grandma()->void:
     host._close()

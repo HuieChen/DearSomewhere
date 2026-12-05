@@ -44,8 +44,13 @@ func t(zh:String,en:String)->String:return en if owner.locale=="en" else zh
 func build(canvas:Control):
  toggle=owner._button(t("胶片与调色","Film & light"),ToolUI.FIRST_ACTION,20);toggle.name="CameraLabToggle"
  panel=PanelContainer.new();panel.name="CameraLabPanel";panel.position=Vector2(64,188);panel.size=Vector2(390,0);panel.mouse_filter=Control.MOUSE_FILTER_STOP
- var style=Paper.style(Paper.ACTION_PAPER,Color("d8c8aa"),14);style.content_margin_left=20;style.content_margin_right=20;style.content_margin_top=16;style.content_margin_bottom=16
+ var style:=StyleBoxEmpty.new()
+ style.content_margin_left=24;style.content_margin_right=24;style.content_margin_top=22;style.content_margin_bottom=22
  panel.add_theme_stylebox_override("panel",style);canvas.add_child(panel)
+ # A CanvasItem child keeps the paper outside the container's content layout.
+ var stock_mount:=Node2D.new();panel.add_child(stock_mount)
+ var stock:=Paper.paper_leaf(stock_mount,Rect2(Vector2.ZERO,panel.size))
+ panel.resized.connect(func():stock.size=panel.size)
  var scroll=ScrollContainer.new();scroll.custom_minimum_size=Vector2(350,500);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;panel.add_child(scroll)
  var stack=VBoxContainer.new();stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stack.add_theme_constant_override("separation",10);scroll.add_child(stack)
  recipe_label=label(t("原色 · 即影即有 / 胶片","Original · Instant / Film"),19);recipe_label.custom_minimum_size=Vector2(0,30);recipe_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;stack.add_child(recipe_label)
@@ -119,7 +124,8 @@ func render(pixels:Image)->Image:
 func metadata()->Dictionary:return {"recipe":RECIPES[recipe][1],"controls":values.duplicate(),"focus_point":[focus_point.x,focus_point.y],"depth_of_field":"2D radial simulation"}
 
 func skin_button(button:Button):
- preload("res://scripts/ui/paper_ui.gd").apply_button_style(button)
+ Paper.apply_button_style(button)
+ Paper.apply_stationery_action(button,false)
 func skin_slider(slider:HSlider):
  var rail=StyleBoxFlat.new();rail.bg_color=Color("dac9a9");rail.set_corner_radius_all(4);rail.content_margin_top=3;rail.content_margin_bottom=3
  slider.add_theme_stylebox_override("slider",rail)

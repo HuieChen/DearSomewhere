@@ -36,7 +36,7 @@ func _ready():
 	dimensions*=minf(2.8,minf(500.0/dimensions.x,460.0/dimensions.y))
 	var destination:=Rect2(Vector2(800,415)-dimensions*.5,dimensions)
 	presented_rect=origin
-	put_back=UI.button(self,"放回" if locale=="zh" else "Put back",Rect2(728,destination.end.y+30,144,52),func():request_close(false))
+	put_back=UI.paper_action(self,"放回" if locale=="zh" else "Put back",Rect2(728,destination.end.y+30,144,52),func():request_close(false))
 	put_back.name="PutPostcardBack"
 	close_button=UI.button(self,"×",Rect2(destination.end.x+24,destination.position.y,54,54),func():request_close(false))
 	close_button.name="ClosePostcard"

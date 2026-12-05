@@ -3,14 +3,11 @@ extends Control
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Handwriting = preload("res://scripts/rebuild/character_handwriting.gd")
 const PaperAction = preload("res://scripts/ui/confirmation_paper_button.gd")
-const STOCK_SCALE := 0.38
 const PAPER_INK := Color("533e32")
 const INSET := 52.0
 const ACTION_SIZE := Vector2(340, 56)
 const ACTION_SPACING := 68.0
 var _body:RichTextLabel
-var _backing:NinePatchRect
-var _shadow:NinePatchRect
 var _actions:Array[Button]=[]
 var _close_button:Button
 var _heading:Label
@@ -19,13 +16,14 @@ var _width:=760.0
 func configure(title:String,copy:String,actions:Array,close_action:Callable,focus_on_open:bool=true)->void:
 	name="PaperSheet"
 	_width=620.0 if copy.is_empty() else 760.0
-	_shadow=_paper_layer("PaperShadow",Vector2(3,7),Color(.23,.16,.12,.22))
-	_backing=_paper_layer("PaintedSheet",Vector2.ZERO,Color.WHITE)
+	var shadow:=UI.painted_stock(self,Vector2(3,7))
+	shadow.name="PaperShadow"
+	shadow.self_modulate=Color(.23,.16,.12,.22)
+	UI.painted_stock(self).name="PaintedSheet"
 	_heading=UI.label(self,title,Rect2(INSET,35,_width-154,56),32,PAPER_INK)
 	_heading.name="SheetHeading"
 	_heading.add_theme_font_override("font",UI.ACTION_FONT)
-	_close_button=UI.button(self,"×",Rect2(_width-100,25,52,52),close_action)
-	UI.apply_button_style(_close_button,true)
+	_close_button=UI.paper_close(self,Rect2(_width-100,25,52,52),close_action)
 	_close_button.name="CloseSheet"
 	if not copy.is_empty():
 		_body=UI.body(self,copy,Rect2(INSET,98,_width-2*INSET,200),24)
@@ -49,20 +47,6 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 	if focus_on_open:_focus_primary.call_deferred()
 	preload("res://scripts/ui/paper_presentation.gd").enter.call_deferred(self)
 
-func _paper_layer(layer_name:String, offset:Vector2, tint:Color)->NinePatchRect:
-	var stock:=NinePatchRect.new()
-	stock.name=layer_name
-	stock.texture=UI.PAINTED_PAPER
-	stock.region_rect=UI.PAINTED_PAPER_REGION
-	for side:Side in [SIDE_TOP,SIDE_LEFT,SIDE_BOTTOM,SIDE_RIGHT]:
-		stock.set_patch_margin(side,118)
-	stock.position=offset
-	stock.scale=Vector2.ONE*STOCK_SCALE
-	stock.self_modulate=tint
-	stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	add_child(stock)
-	return stock
-
 func _layout()->void:
 	if not is_inside_tree():return
 	var y:=maxf(92.0,35.0+_heading.get_minimum_size().y+24.0)
@@ -81,8 +65,6 @@ func _layout()->void:
 	size=Vector2(_width,height)
 	pivot_offset=size*.5
 	position=(Vector2(1600,900)-size)*.5
-	_backing.size=size/STOCK_SCALE
-	_shadow.size=_backing.size
 
 func _focus_primary()->void:
 	if not is_inside_tree():return

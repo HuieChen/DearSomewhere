@@ -79,19 +79,17 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     mouse_filter = MOUSE_FILTER_IGNORE
     var titles := ["Original draft","In print"] if en else ["未刊出的原稿","刊出的文字"]
     for i in 2:
-        var paper := UI.panel(self, Rect2(12 + 376*i, 22, 360, 335),
-                Color("fff9ed") if i == 0 else Color("f1e8d6"))
-        var header := UI.panel(paper,Rect2(18,20,324,52),Color("e9d6b7"))
-        header.add_theme_stylebox_override("panel",UI.style(Color("e9d6b7"),Color("dfccaa"),9))
-        header.mouse_filter = MOUSE_FILTER_IGNORE
+        var paper := UI.paper_leaf(self, Rect2(12 + 376*i, 22, 360, 335),
+                Color.WHITE if i == 0 else Color("f1e7d5"))
         var title := Label.new()
         title.name = "ComparisonHeading"
         title.text = titles[i]
         title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         title.mouse_filter = MOUSE_FILTER_IGNORE
         title.add_theme_font_size_override("font_size",22)
+        title.add_theme_font_override("font",UI.ACTION_FONT)
         title.add_theme_color_override("font_color",INK)
-        UI.place(title,header,Rect2(14,0,296,52))
+        UI.place(title,paper,Rect2(29,24,302,50))
         var ink := UI.body(paper,str(texts[i]),Rect2(25,101,310,206),23)
         ink.name = "ComparisonText"+str(i)
         ink.scroll_active = false
@@ -175,8 +173,7 @@ func _paper(record: Dictionary) -> void:
         marks.name = "ReturnedEnvelopeInk"
         _image(sheet, UI.NOTEBOOK_PAPER, Rect2(274,13,454,337), UI.NOTEBOOK_GRAIN)
     elif kind != "object":
-        var stock := UI.panel(sheet, Rect2(8,0,714,365), Color("f5e6ca") if kind=="programme" else Color("fff9e9"))
-        stock.mouse_filter = MOUSE_FILTER_IGNORE
+        UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else Color.WHITE)
     var side := 66.0 if kind != "kraft" else 112.0
     if record.get("direct_lookup", false): side = 300.0
     if kind == "portrait":
