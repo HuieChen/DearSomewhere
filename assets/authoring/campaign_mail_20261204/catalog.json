@@ -97,7 +97,15 @@
         146,
         181
       ]
-    ]
+    ],
+    "cutout": "cutouts/war_closed.png",
+    "cutout_bounds": [
+      141,
+      108,
+      1208,
+      868
+    ],
+    "cutout_sha256": "130c2a0aca4e97baca2641a020641f2a756d38353a114702a72a15cbb4a4a37d"
   },
   "war_sheet": {
     "file": "war_sheet.jpg",
@@ -171,7 +179,15 @@
         202,
         320
       ]
-    ]
+    ],
+    "cutout": "cutouts/war_sheet.png",
+    "cutout_bounds": [
+      197,
+      189,
+      814,
+      1090
+    ],
+    "cutout_sha256": "e1e19e0e7d551b30b7d0ed9a0d5043a55cf138860ca1136eaea91ad300985213"
   },
   "rae_closed": {
     "file": "rae_closed.png",
@@ -259,7 +275,15 @@
         206,
         1250
       ]
-    ]
+    ],
+    "cutout": "cutouts/rae_open.png",
+    "cutout_bounds": [
+      202,
+      408,
+      1112,
+      1263
+    ],
+    "cutout_sha256": "990a78264e90b7dde298dedeaf0a135980e60974232556aa5c0fe4a49743d8aa"
   },
   "rae_sheet": {
     "file": "rae_sheet.jpg",
@@ -317,7 +341,15 @@
         259,
         127
       ]
-    ]
+    ],
+    "cutout": "cutouts/rae_sheet.png",
+    "cutout_bounds": [
+      256,
+      90,
+      1020,
+      1201
+    ],
+    "cutout_sha256": "de96ebb3c6204c14131f6f6ef64dde1fd6eca1bd1793b1a3d7f183729884203e"
   },
   "cici_closed": {
     "file": "cici_closed.jpg",
@@ -343,7 +375,15 @@
         168,
         879
       ]
-    ]
+    ],
+    "cutout": "cutouts/cici_closed.png",
+    "cutout_bounds": [
+      164,
+      426,
+      919,
+      881
+    ],
+    "cutout_sha256": "51149d9d31e26c590df1c99c85819e57aa3386f0b0907855e803328a5bcf3a0d"
   },
   "cici_open": {
     "file": "cici_open.jpg",
@@ -441,7 +481,15 @@
         169,
         879
       ]
-    ]
+    ],
+    "cutout": "cutouts/cici_open.png",
+    "cutout_bounds": [
+      165,
+      116,
+      918,
+      882
+    ],
+    "cutout_sha256": "8d2da4acd7ba67a462ec05805e1031731fd24f08153c550ef4ed3910bd500652"
   },
   "cici_sheet": {
     "file": "cici_sheet.jpg",
@@ -467,7 +515,15 @@
         280,
         838
       ]
-    ]
+    ],
+    "cutout": "cutouts/cici_sheet.png",
+    "cutout_bounds": [
+      277,
+      38,
+      806,
+      842
+    ],
+    "cutout_sha256": "8a68a5d36f040a802c726558171f9be06c220eb5205323192fbcf19631d8eaf6"
   },
   "thanks_closed": {
     "file": "thanks_closed.jpg",
@@ -545,7 +601,15 @@
         196,
         899
       ]
-    ]
+    ],
+    "cutout": "cutouts/thanks_closed.png",
+    "cutout_bounds": [
+      48,
+      364,
+      898,
+      901
+    ],
+    "cutout_sha256": "2a6ff71c6b86b116c1340ef1aab9f00058cf646c78a9ff1fab809dc1fae3f392"
   },
   "thanks_open": {
     "file": "thanks_open.jpg",
@@ -607,7 +671,15 @@
         198,
         897
       ]
-    ]
+    ],
+    "cutout": "cutouts/thanks_open.png",
+    "cutout_bounds": [
+      58,
+      263,
+      901,
+      900
+    ],
+    "cutout_sha256": "da3c11d1a1075aec1600bccaa6cd5ae9dadf3f2b4fc89b3e68ba4fbe1bafc4f7"
   },
   "thanks_sheet": {
     "file": "thanks_sheet.jpg",
@@ -649,7 +721,15 @@
         219,
         856
       ]
-    ]
+    ],
+    "cutout": "cutouts/thanks_sheet.png",
+    "cutout_bounds": [
+      216,
+      48,
+      863,
+      868
+    ],
+    "cutout_sha256": "09e232594296097a27c2a978af84bfd8d495666161b7ee15d712b9227a685542"
   },
   "cloth_open": {
     "file": "cloth_open.jpg",
@@ -731,7 +811,15 @@
         205,
         805
       ]
-    ]
+    ],
+    "cutout": "cutouts/cloth_open.png",
+    "cutout_bounds": [
+      202,
+      34,
+      878,
+      821
+    ],
+    "cutout_sha256": "c87e7eb4c9aa1348ac17afacfc49092bfe55d0ac260499df7c80bb34f5c2013f"
   },
   "cloth_closed": {
     "file": "cloth_closed.jpg",
@@ -809,7 +897,15 @@
         204,
         808
       ]
-    ]
+    ],
+    "cutout": "cutouts/cloth_closed.png",
+    "cutout_bounds": [
+      202,
+      374,
+      877,
+      839
+    ],
+    "cutout_sha256": "004e106cefd18173098349d7b96abeaea27a44fda113e98e0eb0859ea7414f8e"
   },
   "zhou_ad": {
     "file": "zhou_ad.jpg",
@@ -836,7 +932,15 @@
         587
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_ad.png",
+    "cutout_bounds": [
+      130,
+      257,
+      638,
+      593
+    ],
+    "cutout_sha256": "ca0f414b55a180411cdf3ae22f301482424ee8302e6d57a3bdcfdcd8b3ad3b58"
   },
   "zhou_open": {
     "file": "zhou_open.jpg",
@@ -878,7 +982,15 @@
         230,
         993
       ]
-    ]
+    ],
+    "cutout": "cutouts/zhou_open.png",
+    "cutout_bounds": [
+      227,
+      621,
+      735,
+      999
+    ],
+    "cutout_sha256": "4511cd9a21ec3f0590efed150278132157420affa7c7ad47a8c9d48e8482bad5"
   },
   "zhou_address": {
     "file": "zhou_address.jpg",
@@ -905,7 +1017,15 @@
         898
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_address.png",
+    "cutout_bounds": [
+      287,
+      621,
+      718,
+      904
+    ],
+    "cutout_sha256": "7cd84329624cde3d008f0960b7ae365c735fd3d28037019469379bf4f47f5440"
   },
   "zhou_sheet": {
     "file": "zhou_sheet.jpg",
@@ -932,7 +1052,15 @@
         898
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_sheet.png",
+    "cutout_bounds": [
+      287,
+      622,
+      718,
+      903
+    ],
+    "cutout_sha256": "2d0fbea201006c2c37775d7d10a362269acdd3f3112d862c45f9150bf9f64f31"
   },
   "zhou_note": {
     "file": "zhou_note.jpg",
@@ -959,7 +1087,15 @@
         602
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_note.png",
+    "cutout_bounds": [
+      155,
+      247,
+      476,
+      606
+    ],
+    "cutout_sha256": "816b447c289bdb93aec7ce9666330844b66b04a7c193170372113c77d707d8e7"
   },
   "music_folded": {
     "file": "music_folded.jpg",
@@ -986,7 +1122,15 @@
         879
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/music_folded.png",
+    "cutout_bounds": [
+      20,
+      165,
+      899,
+      882
+    ],
+    "cutout_sha256": "0d1bbb04fad555d3a97bfc14cd1f46299fe872f1014ae54121ecd732ae4f2bc5"
   },
   "music_open": {
     "file": "music_open.jpg",
@@ -1216,7 +1360,15 @@
         132,
         697
       ]
-    ]
+    ],
+    "cutout": "cutouts/music_open.png",
+    "cutout_bounds": [
+      109,
+      174,
+      991,
+      1289
+    ],
+    "cutout_sha256": "9c6dfff966b61bc6c50bbf6e5341f72b2b38b1a3b4847cc2fec7920c452140c5"
   },
   "collage_closed": {
     "file": "collage_closed.jpg",
@@ -1243,7 +1395,15 @@
         783
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/collage_closed.png",
+    "cutout_bounds": [
+      672,
+      379,
+      1488,
+      799
+    ],
+    "cutout_sha256": "832e42daaef97126d05da421250ee58946291cf48d5bef5fc19d4a87811871e9"
   },
   "collage_open": {
     "file": "collage_open.jpg",
@@ -1333,7 +1493,15 @@
         676,
         783
       ]
-    ]
+    ],
+    "cutout": "cutouts/collage_open.png",
+    "cutout_bounds": [
+      672,
+      147,
+      1488,
+      799
+    ],
+    "cutout_sha256": "ea4783bc646eec2d98465fc8f0ed5e15cd585a5c69db6bf10d13df78b317bf7b"
   },
   "collage_empty": {
     "file": "collage_empty.jpg",
@@ -1423,7 +1591,15 @@
         676,
         783
       ]
-    ]
+    ],
+    "cutout": "cutouts/collage_empty.png",
+    "cutout_bounds": [
+      672,
+      147,
+      1488,
+      799
+    ],
+    "cutout_sha256": "a8c50f4040f3f5a0fe74bcc854cd66172dd1b7034173234cff9606d8c5bb836a"
   },
   "collage_insert": {
     "file": "collage_insert.jpg",
@@ -1450,7 +1626,15 @@
         731
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/collage_insert.png",
+    "cutout_bounds": [
+      946,
+      371,
+      1601,
+      736
+    ],
+    "cutout_sha256": "8ef5e0f351c229d14a2f7241deecd84afa180f47b39de8925935924192bc17f9"
   },
   "collage_sheet": {
     "file": "collage_sheet.jpg",
@@ -1477,7 +1661,15 @@
         875
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/collage_sheet.png",
+    "cutout_bounds": [
+      384,
+      213,
+      832,
+      879
+    ],
+    "cutout_sha256": "4dba3f75308a210fc43a1f1bec03171e7e09546bafbb144fd5e90c5059e9f391"
   },
   "cans_closed": {
     "file": "cans_closed.jpg",
@@ -1823,7 +2015,15 @@
         216,
         301
       ]
-    ]
+    ],
+    "cutout": "cutouts/cans_closed.png",
+    "cutout_bounds": [
+      106,
+      233,
+      796,
+      657
+    ],
+    "cutout_sha256": "7354fa471f396b2b9aaf5c84c3d7d76c4f41ae24ed20a7d2a95a798d8ad25eb6"
   },
   "cans_open": {
     "file": "cans_open.jpg",
@@ -2173,7 +2373,15 @@
         213,
         245
       ]
-    ]
+    ],
+    "cutout": "cutouts/cans_open.png",
+    "cutout_bounds": [
+      106,
+      109,
+      796,
+      657
+    ],
+    "cutout_sha256": "6519eadfd5cc4f90638a16959b1750e00342bd5eccd19ec4975688a8fd4bbcc7"
   },
   "cans_insert": {
     "file": "cans_insert.jpg",
@@ -2547,7 +2755,15 @@
         333,
         166
       ]
-    ]
+    ],
+    "cutout": "cutouts/cans_insert.png",
+    "cutout_bounds": [
+      106,
+      109,
+      796,
+      657
+    ],
+    "cutout_sha256": "947de210e7d269f52b135a7f46a410048c032d3f459aecc78aca3c586c75f44f"
   },
   "cans_sheet": {
     "file": "cans_sheet.jpg",
@@ -2574,7 +2790,15 @@
         471
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/cans_sheet.png",
+    "cutout_bounds": [
+      265,
+      162,
+      483,
+      476
+    ],
+    "cutout_sha256": "4de7fa9ab2ecb7aead1979f69f741e714618adc7f08ba6450ee6a9bf4dab6af8"
   },
   "cans_liner": {
     "file": "cans_liner.png",
@@ -2601,6 +2825,14 @@
         767
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/cans_liner.png",
+    "cutout_bounds": [
+      809,
+      299,
+      1244,
+      825
+    ],
+    "cutout_sha256": "a5e963fcf027769782aa46b63adbd57310d0db4ad8ec382a94d218a9b4229f24"
   }
 }

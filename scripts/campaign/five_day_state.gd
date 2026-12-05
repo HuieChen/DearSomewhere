@@ -79,6 +79,30 @@ func select(id:String)->bool:
     if save():return true
     state.selected=previous;return false
 
+func may_extract(expected_token:String)->bool:
+    if expected_token!=token():return false
+    var step:=current_step()
+    if not step.has("pull_sheet"):return false
+    if not step.has("when"):return true
+    var choice:Dictionary=state.events[current_id()].choices.get("2",{})
+    return choice.get("choice",state.flags.get(step.when.key,""))==step.when.value
+
+func _restore_mail_decisions()->void:
+    for id:String in ["cat_letter","old_quarrel"]:
+        var progress:Dictionary=state.events[id]
+        var steps:Array=event(id).steps
+        if progress.done or int(progress.step)<=2:continue
+        var flag:String=steps[2].flag
+        var decision:String=progress.choices.get("2",{}).get("choice",state.flags.get(flag,""))
+        if decision.is_empty():
+            if steps[int(progress.step)].has("when"):progress.step=2
+            continue
+        state.flags[flag]=decision
+        while int(progress.step)<steps.size():
+            var gate:Dictionary=steps[int(progress.step)].get("when",{})
+            if gate.is_empty() or gate.value==decision:break
+            progress.step=int(progress.step)+1
+
 func collect_mail(id:String,batch:Array)->bool:
     if not active() or id not in batch or not state.events.has(id):return false
     if state.events[id].done:return false
@@ -162,6 +186,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
     var step:=current_step(id)
+    if step.has("pull_sheet") and not may_extract(expected_token):return "这一步已经变化，请重新查看。"
     if str(step.get("place","post_office"))!=place:return "先到信件所指的地点，再完成这一步。"
     for clue:String in step.get("requires",[]):
         if not state.evidence.has(clue):return "还有记录尚未核对，可以在本子里查看。"
@@ -306,6 +331,7 @@ func load_journey()->bool:
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         state.day=int(state.day)
         for id:String in state.events:state.events[id].step=int(state.events[id].step)
+        _restore_mail_decisions()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
         state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
         recovered_backup=candidate.ends_with(".bak")

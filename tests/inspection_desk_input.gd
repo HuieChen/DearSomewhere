@@ -44,6 +44,7 @@ func run() -> void:
             paper.size = Vector2(1600,900)
             paper.configure(host.campaign, step)
             await settle(.3)
+            if node("DrawOutLetter")!=null:await extract_sheet()
             var counter := paper.find_child("PostalCounter", true, false) as NinePatchRect
             verify(counter != null and counter.texture != null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"), "mail lies on the supplied wooden counter")
             verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
@@ -60,7 +61,7 @@ func run() -> void:
                 var desk = dock.get_parent()
                 if story.id=="offer":
                     var face:=desk.find_child("EvidenceObject",true,false) as Polygon2D
-                    if not verify(face!=null and face.texture.resource_path.ends_with("zhou_ad.jpg"),"the flyer uses the supplied artwork"):break
+                    if not verify(face!=null and face.texture.resource_path.ends_with("cutouts/zhou_ad.png"),"the flyer uses the cutout of the supplied artwork"):break
                     var bounds:=Rect2(face.polygon[0],Vector2.ZERO)
                     for vertex in face.polygon:bounds=bounds.expand(vertex)
                     var pencil:=face.to_global(bounds.position+bounds.size*Vector2(.79,.60))

@@ -255,6 +255,24 @@ func _clear_area()->void:
 
 func _build()->void:
     _clear_area()
+    if step.has("pull_sheet"):
+        if not controller.journey.may_extract(expected_token):
+            finish_button.hide()
+            return
+        # Old saves with a read page or a revision already have the paper out.
+        if not answer.get("extracted",false) and answer.get("seen",[]).is_empty() and answer.get("strikes",[]).is_empty():
+            finish_button.hide()
+            var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
+            UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
+            pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en")
+            pull.rustled.connect(func():sound.play("paper"))
+            pull.extracted.connect(func():
+                answer.extracted=true
+                if not _persist():answer.erase("extracted")
+                else:sound.play("flip")
+                _build())
+            return
+        finish_button.show()
     if step.has("desk_work"):
         _reconciliation()
         return

@@ -1,57 +1,70 @@
 extends RefCounted
-## The moving ribbons use the lifted thread pixels of the supplied envelope.
+## The original thread pixels peel around the lower paper button.
 const PATCH := Rect2(720, 737, 334, 212)
-const TAIL := [Vector2(832,747), Vector2(941,760), Vector2(1046,824)]
-const LEFT := [Vector2(737,797), Vector2(731,856), Vector2(737,941)]
-const RIGHT := [Vector2(800,794), Vector2(818,868), Vector2(804,944)]
-const SEGMENTS := 18
+const PIVOT := Vector2(769,990)
+const ENTRY := -PI*.5-.61
+const EXIT := -PI*.5+.61-TAU
+const RADIUS := 63.0
 
-static func draw_on(canvas:Control, atlas:Texture2D, angle:float, tension:float, slip:float, opacity:float)->void:
-    if not atlas or opacity <= 0.0:
-        return
+static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float)->void:
+    if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
-    canvas.draw_texture_rect_region(atlas,PATCH,Rect2(Vector2.ZERO,PATCH.size),tint)
-    for strand:Array in [LEFT,RIGHT,TAIL]:
-        _ribbon(canvas,atlas,strand,angle,tension,slip,tint)
+    # Restore narrow strips from the adjacent original paper, including the
+    # antialiasing outside the extracted cord mask. Source artwork stays intact.
+    _restore(canvas,paper,Vector2(737,797),Vector2(731,856),Vector2(737,949),Vector2(-24,0),tint)
+    _restore(canvas,paper,Vector2(800,794),Vector2(818,868),Vector2(804,949),Vector2(24,0),tint)
+    _restore(canvas,paper,Vector2(832,747),Vector2(941,760),Vector2(1046,824),Vector2(0,-24),tint)
+    var path:=PackedVector2Array()
+    var entry:=PIVOT+Vector2.from_angle(ENTRY)*RADIUS
+    _curve(path,Vector2(737,797),Vector2(728,873),entry,16)
+    var exit_angle:=minf(ENTRY,EXIT+unwound)
+    for i in range(1,49):
+        path.append(PIVOT+Vector2.from_angle(lerpf(ENTRY,exit_angle,float(i)/48.0))*RADIUS)
+    var contact:Vector2=path[-1]
+    var tangent:=Vector2.from_angle(exit_angle+PI*.5)
+    var control:=contact+tangent*minf(130.0,contact.distance_to(tip)*.45)
+    control=Vector2(822,690).lerp(control,smoothstep(0.0,.65,unwound))
+    _curve(path,contact,control,tip,36)
+    if slip>0:
+        for i in path.size():path[i]+=Vector2(60,-100)*slip*float(i)/path.size()
+        tint.a*=1.0-slip
+    _ribbon(canvas,atlas,path,tint)
 
-static func _ribbon(canvas:Control, atlas:Texture2D, strand:Array, angle:float, tension:float, slip:float, tint:Color)->void:
-    var a:Vector2=strand[0]
-    var b:Vector2=strand[1]
-    var c:Vector2=strand[2]
-    var tail:bool=strand==TAIL
-    var last_source:=a
-    var last_drawn:=a
-    var vertices:=PackedVector2Array()
+static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
+    var points:=PackedVector2Array()
     var uvs:=PackedVector2Array()
-    var previous_cross:=PackedVector2Array()
-    var previous_uv:=PackedVector2Array()
-    for i in range(SEGMENTS+1):
-        var t:=float(i)/SEGMENTS
-        var source:=a.lerp(b,t).lerp(b.lerp(c,t),t)
-        var tangent:Vector2=(b-a).lerp(c-b,t).normalized()
-        var drawn:=source
-        var normal:=tangent.orthogonal()
-        if tail:
-            # Rotate each short length instead of scaling it toward the cursor.
-            var turn:=angle*lerpf(.64,1.12,t)
-            drawn=last_drawn+(source-last_source).rotated(turn)
-            normal=normal.rotated(turn)
-        else:
-            var side:=1.0 if strand==RIGHT else -1.0
-            drawn.x+=sin(PI*t)*(side*8.0*tension+13.0*slip)
-            drawn.y-=slip*99.0*t
-            drawn.x+=slip*t*t*42.0
-        var half_width:=10.0
-        var cross:=PackedVector2Array([drawn-normal*half_width,drawn+normal*half_width])
-        var src_normal:=tangent.orthogonal()*half_width
-        var uv_origin:=source-PATCH.position+Vector2(PATCH.size.x,0)
-        var uv:=PackedVector2Array([(uv_origin-src_normal)/atlas.get_size(),(uv_origin+src_normal)/atlas.get_size()])
-        if i>0:
-            vertices=PackedVector2Array([previous_cross[0],previous_cross[1],cross[1],cross[0]])
-            uvs=PackedVector2Array([previous_uv[0],previous_uv[1],uv[1],uv[0]])
-            canvas.draw_primitive(vertices,PackedColorArray([tint]),uvs,atlas)
-        previous_cross=cross
-        previous_uv=uv
-        last_source=source
-        last_drawn=drawn
+    for side in [-1.0,1.0]:
+        for i in range(33):
+            var t:=float(i if side<0 else 32-i)/32.0
+            var center:=a.lerp(b,t).lerp(b.lerp(c,t),t)
+            var normal:Vector2=(b-a).lerp(c-b,t).normalized().orthogonal()
+            var point:Vector2=center+normal*10.0*side
+            points.append(point)
+            uvs.append((point+offset)/paper.get_size())
+    canvas.draw_polygon(points,PackedColorArray([tint]),uvs,paper)
 
+static func _curve(path:PackedVector2Array,a:Vector2,b:Vector2,c:Vector2,count:int)->void:
+    for i in range(count+1):
+        var t:=float(i)/count
+        path.append(a.lerp(b,t).lerp(b.lerp(c,t),t))
+
+static func _ribbon(canvas:Control,atlas:Texture2D,path:PackedVector2Array,tint:Color)->void:
+    for i in range(1,path.size()):
+        var a:=path[i-1]
+        var b:=path[i]
+        if a.distance_squared_to(b)<.01:continue
+        var normal:Vector2=(b-a).normalized().orthogonal()*10.0
+        var t0:=float(i-1)/(path.size()-1)
+        var t1:=float(i)/(path.size()-1)
+        var source_a:=_source(t0)
+        var source_b:=_source(t1)
+        var source_normal:Vector2=(source_b-source_a).normalized().orthogonal()*10.0
+        var points:=PackedVector2Array([a-normal,a+normal,b+normal,b-normal])
+        var uv:=PackedVector2Array([(source_a-source_normal)/atlas.get_size(),(source_a+source_normal)/atlas.get_size(),(source_b+source_normal)/atlas.get_size(),(source_b-source_normal)/atlas.get_size()])
+        canvas.draw_primitive(points,PackedColorArray([tint]),uv,atlas)
+
+static func _source(t:float)->Vector2:
+    var a:=Vector2(446,10)
+    var b:=Vector2(555,23)
+    var c:=Vector2(660,87)
+    return a.lerp(b,t).lerp(b.lerp(c,t),t)

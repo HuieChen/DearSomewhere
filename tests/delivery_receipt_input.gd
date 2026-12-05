@@ -75,7 +75,7 @@ func run_locale(locale:String)->void:
     await wait_ready()
     verify(journey.token()=="mayor:5" and node("DeliveryReceipt")==null,"Continue restores pending filing without replaying delivery")
     await key(KEY_B)
-    verify(str(node("BagItemDescription").text).contains("Receipt awaiting filing" if locale=="en" else "回执待归档"),"reloaded bag keeps the signed receipt")
+    verify(str(node("BagItemDescription").text)==("Signed · Awaiting filing" if locale=="en" else "已签收 · 待归档"),"reloaded bag keeps the signed receipt")
     await key(KEY_ESCAPE)
     if await open_current():
         for i in 3:

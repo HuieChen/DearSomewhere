@@ -27,6 +27,7 @@ var motion: Tween
 
 func configure(next_phase: Phase) -> void:
     phase = next_phase
+    preload("res://scripts/campaign/authored_mail.gd").filter_paper(self)
     if phase == Phase.INSIDE:
         envelope = Seal.new()
         envelope.flap = 1.0

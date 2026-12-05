@@ -31,9 +31,11 @@ func run()->void:
     verify(near[3].distance_to(near[2])>near[0].distance_to(near[1]),"the front and back edges share the painted table perspective")
     verify(near_letter._has_point(near_letter.size*.5) and not near_letter._has_point(Vector2.ZERO),"the projected outline is also the hit area")
     verify(near_letter.size.x>=270,"the front envelope has a readable physical footprint in the ordinary room")
-    for prop:Control in [far_letter,near_letter,host.stage.get_node("CounterMailPile/CounterMagnifier")]:
+    for prop:Control in [far_letter,near_letter]:
         var prop_bounds := prop.get_global_rect()
         verify(Rect2(407,630,782,207).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
+    var tool_bounds:Rect2=host.stage.get_node("CounterMailPile/CounterMagnifier").get_global_rect()
+    verify(tool_bounds.size.x>=145 and Rect2(1000,630,223,207).encloses(tool_bounds),"the enlarged loupe fits between the mail and the telephone")
     if not evidence.is_empty():await shot("room")
     if not await click("CounterMagnifier"):quit(1);return
     var glass:=node("InspectionLoupe")
@@ -66,7 +68,7 @@ func run()->void:
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
     for reply in 4:
         if node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        await click(host.modal.advance_name)
     verify(j.token()=="offer:1" and not j.state.events.offer.done,"wrong person cannot sign for it")
     if not await travel("residential"):quit(1);return
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
@@ -82,7 +84,7 @@ func run()->void:
     await click("PresentEnvelopeCaption")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        await click(host.modal.advance_name)
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
     var delivered:=node("DeliveredEnvelope")
     verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Xiaoliu's original red envelope")
@@ -97,7 +99,7 @@ func run()->void:
     verify(node("ReadDialogue")!=null,"Mossner hands out the next morning's pile")
     for i in 12:
         if node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        await click(host.modal.advance_name)
     verify(host.modal.name=="DailyMailDesk" and host.modal.has_node("DeskLetter_cat_letter"),"the paw-sealed and returned letters arrived together")
     verify(host.modal.has_node("DeskLetter_food_application") and not host.modal.has_node("DeskLetter_offer"),"each morning has its actual inventory")
     verify(not host.campaign.resident_present("lookout") and not host.campaign.resident_present("resident"),"Rae is away and Arthur has left his home")

@@ -246,7 +246,7 @@ func _input(event: InputEvent) -> void:
         set_process_input(false)
         if not moving: return
         get_viewport().set_input_as_handled()
-        if to_piece.get_rect().has_point(point):
+        if not event.canceled and to_piece.get_rect().has_point(point):
             _place()
         else:
             _return_piece()

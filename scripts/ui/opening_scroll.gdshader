@@ -10,33 +10,6 @@ void vertex() {
 	canvas_tint = COLOR;
 }
 
-vec4 rolled_edge(sampler2D art, vec2 texel, vec2 uv) {
-	vec4 paper = texture(art, uv);
-	// The source is a 3x enlargement of a white-matted drawing. Sample
-	// across the rim in source texels so its width stays stable at any scale.
-	vec2 step_uv = texel * 8.0;
-	float west = texture(art, uv - vec2(step_uv.x, 0.0)).a;
-	float east = texture(art, uv + vec2(step_uv.x, 0.0)).a;
-	float north = texture(art, uv - vec2(0.0, step_uv.y)).a;
-	float south = texture(art, uv + vec2(0.0, step_uv.y)).a;
-	vec2 inward = vec2(east - west, south - north);
-	vec2 normal = inward / max(length(inward), 0.01);
-	vec2 tangent = vec2(-normal.y, normal.x) * texel;
-	vec2 edge = uv - normal * texel * 5.0;
-	// Follow the contour rather than sharpening the stairs in the JPEG matte.
-	// The two rows average across the fringe; the long axis follows the line.
-	vec2 across = normal * texel * 2.4;
-	float a = texture(art, edge - tangent * 10.0 - across).a
-			+ texture(art, edge - tangent * 10.0 + across).a
-			+ texture(art, edge + tangent * 10.0 - across).a
-			+ texture(art, edge + tangent * 10.0 + across).a;
-	a += 2.0 * (texture(art, edge - across).a + texture(art, edge + across).a);
-	float coverage = smoothstep(0.23, 0.77, a * 0.125);
-	float rim = min(min(west, east), min(north, south));
-	vec3 inside = texture(art, uv + normal * texel * 12.0).rgb;
-	vec3 albedo = mix(inside, paper.rgb, smoothstep(0.65, 1.0, rim));
-	return vec4(albedo, coverage);
-}
 
 void fragment() {
 	vec2 uv = (UV - 0.5) * padded_scale + 0.5;
@@ -54,7 +27,31 @@ void fragment() {
 	vec2 interior_uv = vec2(uv.x, clamp(p.y, top + 7.0, bottom - 7.0) / 450.0);
 	vec4 sheet = vec4(texture(TEXTURE, interior_uv).rgb, smoothstep(-pixel, pixel, distance_in));
 	if (body < 1.0) {
-		sheet = mix(rolled_edge(TEXTURE, TEXTURE_PIXEL_SIZE, uv), sheet, body);
+		vec4 paper = texture(TEXTURE, uv);
+		// The source is a 3x enlargement of a white-matted drawing. Sample
+		// across the rim in source texels so its width stays stable at any scale.
+		vec2 step_uv = TEXTURE_PIXEL_SIZE * 8.0;
+		float west = texture(TEXTURE, uv - vec2(step_uv.x, 0.0)).a;
+		float east = texture(TEXTURE, uv + vec2(step_uv.x, 0.0)).a;
+		float north = texture(TEXTURE, uv - vec2(0.0, step_uv.y)).a;
+		float south = texture(TEXTURE, uv + vec2(0.0, step_uv.y)).a;
+		vec2 inward = vec2(east - west, south - north);
+		vec2 normal = inward / max(length(inward), 0.01);
+		vec2 tangent = vec2(-normal.y, normal.x) * TEXTURE_PIXEL_SIZE;
+		vec2 edge = uv - normal * TEXTURE_PIXEL_SIZE * 5.0;
+		// Follow the contour rather than sharpening the stairs in the JPEG matte.
+		// The two rows average across the fringe; the long axis follows the line.
+		vec2 across = normal * TEXTURE_PIXEL_SIZE * 2.4;
+		float a = texture(TEXTURE, edge - tangent * 10.0 - across).a
+				+ texture(TEXTURE, edge - tangent * 10.0 + across).a
+				+ texture(TEXTURE, edge + tangent * 10.0 - across).a
+				+ texture(TEXTURE, edge + tangent * 10.0 + across).a;
+		a += 2.0 * (texture(TEXTURE, edge - across).a + texture(TEXTURE, edge + across).a);
+		float coverage = smoothstep(0.23, 0.77, a * 0.125);
+		float rim = min(min(west, east), min(north, south));
+		vec3 inside = texture(TEXTURE, uv + normal * TEXTURE_PIXEL_SIZE * 12.0).rgb;
+		vec3 albedo = mix(inside, paper.rgb, smoothstep(0.65, 1.0, rim));
+		sheet = mix(vec4(albedo, coverage), sheet, body);
 	}
 	vec3 light = mix(left_light, right_light, smoothstep(0.02, 0.98, uv.x));
 	// A short, soft shadow follows the rolled silhouette, falling away from
