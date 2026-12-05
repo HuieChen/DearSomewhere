@@ -1,6 +1,5 @@
 shader_type canvas_item;
 render_mode unshaded;
-#include "res://scripts/campaign/stationery_sample.gdshaderinc"
 
 uniform vec2 marking;
 uniform float clarity = 0.0;
@@ -13,7 +12,8 @@ void vertex() {
 }
 
 void fragment() {
-    vec4 centre = read_stationery(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
+    #include "res://scripts/campaign/stationery_sample.gdshaderinc"
+    vec4 centre = sampled_paper;
     vec2 texel = TEXTURE_PIXEL_SIZE * 1.35;
     vec4 a = texture(TEXTURE, UV + vec2(texel.x,0.0));
     vec4 b = texture(TEXTURE, UV - vec2(texel.x,0.0));
