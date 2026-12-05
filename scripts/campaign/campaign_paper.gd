@@ -54,6 +54,7 @@ var editor:TextEdit
 var recipient:OptionButton
 var locked:=false
 var unfolded_music_card := true
+var last_save_notice := ""
 var facsimile_page := -1
 var card_tune: Tween
 
@@ -478,7 +479,8 @@ func _music_card(animate := false) -> void:
     var focus_style := button.get_theme_stylebox("focus") as StyleBoxFlat
     focus_style.expand_margin_left = -172
     focus_style.expand_margin_right = -172
-    var art := AuthoredMail.place(button, role, Rect2(0, 0, 510, 516.0 - card_top))
+    var art_box:=AuthoredMail.music_card_box(Rect2(0,-card_top,510,516),role)
+    var art := AuthoredMail.place(button, role, art_box)
     if animate:
         art.pivot_offset = Vector2(art.size.x * .5, art.size.y)
         art.scale.y = .94
@@ -1269,8 +1271,12 @@ func _listening()->void:
 func _persist()->bool:
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
-        notice.text=controller.localized_error(controller.journey.last_error)
+        last_save_notice=controller.localized_error(controller.journey.last_error)
+        notice.text=last_save_notice
         notice.add_theme_color_override("font_color",Color("a34c48"))
+    elif not last_save_notice.is_empty():
+        if notice.text==last_save_notice:notice.text=""
+        last_save_notice=""
     return success
 
 func checkpoint_for_quit()->bool:return kept_letter or _persist()

@@ -35,6 +35,7 @@ func run() -> void:
     await settle()
     var paper=show_card(1)
     verify(node("Authored_music_open")!=null and paper.card_tune!=null,"counter opens on the same original stock")
+    var open_width:float=node("Authored_music_open").size.x
     await shot("card-open")
     var blocker:=FileAccess.open(saved.get_base_dir()+"/block",FileAccess.WRITE)
     blocker.close()
@@ -50,6 +51,8 @@ func run() -> void:
     verify(0 in paper.answer.seen,"the same observation can be retried")
     await click("PageNext")
     verify(node("Authored_music_folded")!=null and paper.page==1 and paper.card_tune==null,"back of the real folded envelope is silent")
+    verify(paper.notice.text.is_empty(),"retry clears the storage warning")
+    verify(is_equal_approx(open_width,node("Authored_music_folded").size.x),"folding preserves the card width")
     await shot("card-folded")
     await inspect_detail()
     verify(not paper.finish_button.disabled,"both physical sides observed")

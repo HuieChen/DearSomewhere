@@ -225,6 +225,8 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var ink:String=record.ink[1 if english else 0]
     var with_transcription:=kind.is_empty() and not ink.is_empty() and role not in ["music_open","music_folded"]
     var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
+    if role in ["music_open","music_folded"]:
+        art_box=AuthoredMail.music_card_box(art_box,role)
     var art:=AuthoredMail.place(sheet,role,art_box)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)

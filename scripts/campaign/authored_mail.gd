@@ -38,6 +38,14 @@ static func filter_paper(surface:CanvasItem)->void:
     surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
     surface.material=paper_material
 
+# Both scans depict the same sheet. Keep its foot and physical width when the hinge folds.
+static func music_card_box(space:Rect2, role:String)->Rect2:
+    var open:Array=CATALOG.data.music_open.cutout_bounds
+    var side:Array=CATALOG.data[role].cutout_bounds
+    var width:=minf(space.size.x,space.size.y*float(open[2]-open[0])/float(open[3]-open[1]))
+    var height:=width*float(side[3]-side[1])/float(side[2]-side[0])
+    return Rect2(space.get_center().x-width*.5,space.end.y-height,width,height)
+
 static func place(parent: Control, role: String, box: Rect2) -> Control:
     var entry: Dictionary = CATALOG.data[role]
     var source := load(ROOT + str(entry.get("cutout",entry.file))) as Texture2D
