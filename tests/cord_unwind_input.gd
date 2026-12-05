@@ -1,0 +1,130 @@
+extends SceneTree
+const Seal=preload("res://scripts/campaign/first_letter_seal.gd")
+var seal:Control
+var checks:=0
+var errors:Array[String]=[]
+var opened:=0
+var out:=""
+func _initialize()->void:
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+    run.call_deferred()
+func check(ok:bool,label:String)->void:
+    checks+=1
+    if not ok:errors.append(label);push_error(label)
+func fresh(scale_value:float=1.0)->void:
+    if is_instance_valid(seal):seal.queue_free();await process_frame
+    seal=Seal.new();root.add_child(seal)
+    seal.position=Vector2(250,110)
+    seal.size=Vector2(628,407)*scale_value
+    seal.focus_mode=Control.FOCUS_ALL
+    seal.opened.connect(func():opened+=1)
+    await process_frame
+func screen(point:Vector2)->Vector2:
+    return seal.get_global_transform()*((point-Seal.BODY.position)/Seal.BODY.size*seal.size)
+func mouse(point:Vector2,down:bool)->void:
+    var event:=InputEventMouseButton.new()
+    event.position=screen(point);event.global_position=event.position
+    event.button_index=MOUSE_BUTTON_LEFT;event.pressed=down
+    root.push_input(event,true);await process_frame
+func move(point:Vector2)->void:
+    var event:=InputEventMouseMotion.new()
+    event.position=screen(point);event.global_position=event.position;event.button_mask=MOUSE_BUTTON_MASK_LEFT
+    root.push_input(event,true);await process_frame
+func key(code:Key)->void:
+    for down:bool in [true,false]:
+        var event:=InputEventKey.new();event.keycode=code;event.pressed=down
+        root.push_input(event,true);await process_frame
+func arc(angle:float,steps:int=32)->void:
+    var vector:Vector2=seal.end_point-Seal.WINDING_CENTER
+    for i in range(1,steps+1):
+        await move(Seal.WINDING_CENTER+vector.rotated(angle*float(i)/steps))
+func shot(name:String)->void:
+    if out.is_empty() or DisplayServer.get_name()=="headless":return
+    await RenderingServer.frame_post_draw
+    root.get_texture().get_image().save_png(out+"/"+name+".png")
+func run()->void:
+    root.unfocusable=true;root.size=Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1280,720)
+    var wood:=ColorRect.new();wood.color=Color("70472c");wood.size=Vector2(1280,720);root.add_child(wood)
+    wood.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    if not out.is_empty():DirAccess.make_dir_recursive_absolute(out)
+    for factor in [0.7,1.0,1.25]:
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true);await mouse(Seal.STRING_END,false)
+        check(not seal.opening and is_zero_approx(seal.unwound),"click keeps knot tied "+str(factor))
+        await mouse(Seal.STRING_END,true)
+        var straight:=Seal.STRING_END+Vector2(180,-80)
+        await move(straight)
+        check(seal.end_point.distance_to(straight)<.1,"rope tip follows actual pointer "+str(factor))
+        await mouse(straight,false)
+        check(not seal.opening,"straight distance cannot release "+str(factor))
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true)
+        for i in 6:
+            await move(Seal.WINDING_CENTER)
+            await move(Seal.WINDING_CENTER-(Seal.STRING_END-Seal.WINDING_CENTER))
+            await move(Seal.STRING_END)
+        check(is_zero_approx(seal.unwound),"crossing the centre cannot manufacture turns "+str(factor))
+        await arc(1.2,2)
+        check(absf(seal.unwound-1.2)<.01,"fast valid movement resumes immediately after a centre crossing "+str(factor))
+        await mouse(seal.end_point,false)
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true);await arc(-TAU)
+        check(is_zero_approx(seal.unwound) and not seal.armed,"wrong direction never releases "+str(factor))
+        await mouse(seal.end_point,false)
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true)
+        for i in 6:await arc(.4,4);await arc(-.4,4)
+        check(seal.unwound<.01,"rocking back and forth adds no progress "+str(factor))
+        await mouse(seal.end_point,false)
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true);await arc(1.6,16)
+        var progress:float=seal.unwound
+        var end:Vector2=seal.end_point
+        await mouse(end,false)
+        check(is_equal_approx(progress,seal.unwound) and seal.end_point==end,"release retains the loose end and winding "+str(factor))
+        await mouse(end,true);await arc(-.6,6)
+        check(absf(seal.unwound-(progress-.6))<.01,"reverse visibly rewinds "+str(factor))
+        if factor==1.0:await shot("partial-winding")
+        seal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+        check(not seal.pulling and not seal.opening,"focus loss cannot open the letter "+str(factor))
+        await mouse(seal.end_point,false)
+        await mouse(seal.end_point,true)
+        await arc(Seal.UNWIND_ANGLE-seal.unwound+.05,42)
+        check(seal.armed and not seal.opening,"correct loop waits for deliberate release "+str(factor))
+        if factor==1.0:await shot("unwound")
+        await mouse(seal.end_point,false)
+        await create_timer(.6).timeout
+        check(seal.opening and seal.flap==1.0,"completed loop opens flap "+str(factor))
+    check(opened==3,"exactly one completion per physical winding")
+    await fresh()
+    var pivot:=Seal.WINDING_CENTER
+    var ray:Vector2=(Seal.STRING_END-pivot).normalized()
+    await mouse(Seal.STRING_END,true)
+    await move(pivot+ray*640.0)
+    check(not seal.armed,"pulling the tied end straight to full reach stays sealed")
+    for i in range(1,17):await move(pivot+ray.rotated(2.4*i/16.0)*640.0)
+    var paid_out:float=seal.unwound
+    check(absf(paid_out-2.4)<.02,"winding continues outside the physical cord length")
+    await mouse(pivot+ray.rotated(2.4)*640.0,false)
+    check(not seal.opening and is_equal_approx(seal.unwound,paid_out),"letting go of the taut end keeps the completed turns")
+    await mouse(seal.end_point,true)
+    var resume:Vector2=seal.end_point-pivot
+    for i in range(1,17):await move(pivot+resume.normalized().rotated(2.05*i/16.0)*640.0)
+    check(seal.armed,"last short loop slips clear on the long upper-left pull")
+    await mouse(seal.end_point,false);await create_timer(.6).timeout
+    check(seal.flap==1.0 and opened==4,"upper-left release opens the flap exactly once")
+    await fresh()
+    seal.grab_focus();await key(KEY_ENTER)
+    check(not seal.opening,"keyboard confirm cannot bypass the winding")
+    for i in 8:await key(KEY_RIGHT)
+    var before:float=seal.unwound
+    for i in 4:await key(KEY_LEFT)
+    check(seal.unwound<before,"keyboard reverse winds back")
+    for i in 20:await key(KEY_RIGHT)
+    await key(KEY_ENTER);await create_timer(.6).timeout
+    check(seal.flap==1.0 and opened==5,"keyboard follows the same complete winding")
+    print("CORD_UNWIND checks=%d failures=%d"%[checks,errors.size()])
+    if not out.is_empty():FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors}))
+    quit(0 if errors.is_empty() else 1)

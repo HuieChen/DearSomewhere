@@ -11,7 +11,13 @@ const OPEN_IMAGE := Rect2(190, 267, 1115, 1040)
 const MOUTH_Y := 730.0
 const BUTTON := Vector2(769, 750)
 const STRING_END := Vector2(1044, 820)
-const RELEASE_DISTANCE := 83.0
+const WINDING_CENTER := Vector2(769, 990)
+const UNWIND_ANGLE := TAU - 1.22
+const MIN_GRIP_RADIUS := 100.0
+const MAX_GRIP_RADIUS := 560.0
+const LOOSE_ARC := PI / 4.0
+const SLIP_RADIUS := 465.0
+const KEY_TURN := PI / 12.0
 var art:Texture2D=Art.texture("grandmother_closed")
 var open_art:Texture2D=Art.texture("grandmother_opened")
 var cord_art:Texture2D=Art.texture("grandmother_cord")
@@ -31,11 +37,12 @@ var pulling:=false
 var opening:=false
 var armed:=false
 var rubbed:=false
-var bend:=0.0
-var target_bend:=0.0
-var press_at:=Vector2.ZERO
-var travelled:=0.0
 var motion:Tween
+var end_point:=STRING_END
+var grab_offset:=Vector2.ZERO
+var unwound:=0.0
+var grip_start_winding:=0.0
+var keyboard_grip:=false
 
 func _ready()->void:
     preload("res://scripts/campaign/authored_mail.gd").filter_paper(self)
@@ -44,27 +51,35 @@ func _ready()->void:
 
 func _has_point(point:Vector2)->bool:
     var pixel:=BODY.position+point/size*BODY.size
-    var tail:=Geometry2D.get_closest_point_to_segment(pixel,BUTTON,STRING_END)
-    var loop:=Geometry2D.get_closest_point_to_segment(pixel,BUTTON,Vector2(770,990))
-    return pixel.distance_to(tail)<=43.0 or pixel.distance_to(loop)<=77.0
+    return pixel.distance_to(end_point)<=48.0
 
 func _gui_input(event:InputEvent)->void:
     if opening:return
     if event.is_action_pressed("ui_accept"):
-        open_seal();accept_event();return
+        if armed:open_seal()
+        else:keyboard_grip=true
+        accept_event();return
+    if event.is_action_pressed("ui_right",true) or event.is_action_pressed("ui_left",true):
+        keyboard_grip=true
+        var turn:=KEY_TURN if event.is_action_pressed("ui_right",true) else -KEY_TURN
+        var radial:=end_point-WINDING_CENTER
+        if radial.length()<MIN_GRIP_RADIUS+8.0:
+            radial=Vector2.from_angle(radial.angle())*(MIN_GRIP_RADIUS+12.0)
+            end_point=WINDING_CENTER+radial
+        _move_end(WINDING_CENTER+radial.rotated(turn))
+        accept_event();return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed:
             _stop_motion()
             pulling=true
-            armed=false
+            keyboard_grip=false
             rubbed=false
-            press_at=event.position
-            travelled=0.0
-            set_process(true)
+            grip_start_winding=unwound
+            grab_offset=end_point-(BODY.position+event.position/size*BODY.size)
         elif pulling:
             _track(event.position)
             pulling=false
-            if not event.canceled and (armed or (travelled<6.0 and _has_point(event.position))):
+            if not event.canceled and armed:
                 open_seal()
             else:
                 _settle()
@@ -74,25 +89,32 @@ func _gui_input(event:InputEvent)->void:
         accept_event()
 
 func _track(point:Vector2)->void:
-    var delta:=point-press_at
-    travelled=maxf(travelled,delta.length())
-    # Up, out along the loose end, or an arc between them all release the winding.
-    var pull:=Vector2(maxf(delta.x,0.0)*.83,maxf(-delta.y,0.0)).length()
-    lift=smoothstep(2.0,RELEASE_DISTANCE+12.0,pull)
-    if pull>=RELEASE_DISTANCE:armed=true
-    elif pull<RELEASE_DISTANCE*.68:armed=false
-    var tip:=Vector2(125,43)
-    target_bend=clampf(tip.angle_to(tip+delta*1.25)-.20*lift,-1.55,.74)
-    if not rubbed and pull>13.0:
+    _move_end(BODY.position+point/size*BODY.size+grab_offset)
+
+func _move_end(point:Vector2)->void:
+    var radial:=point-WINDING_CENTER
+    var radius:=radial.length()
+    var previous:=end_point-WINDING_CENTER
+    var next:=radial.limit_length(MAX_GRIP_RADIUS)
+    var closest:=Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,next)
+    # A taut cord stops stretching, but the hand can still turn it at full reach.
+    if previous.length()>=MIN_GRIP_RADIUS and closest.length()>=MIN_GRIP_RADIUS:
+        var turn:=previous.angle_to(next)
+        unwound=clampf(unwound+turn,0.0,UNWIND_ANGLE)
+        # Once the last short arc is exposed, pulling the end clear of the rim
+        # slips it off the button. A straight pull on the initial coil stays tied.
+        var taut:=radius>=MAX_GRIP_RADIUS or (radius>=SLIP_RADIUS and next.length()>previous.length()+1.0)
+        if pulling and not armed and taut and unwound>=UNWIND_ANGLE-LOOSE_ARC:
+            unwound=UNWIND_ANGLE
+    elif not previous.is_equal_approx(next):
+        unwound=minf(unwound,grip_start_winding)
+    end_point=WINDING_CENTER+next
+    lift=unwound/UNWIND_ANGLE
+    armed=unwound>=UNWIND_ANGLE-.015
+    if not rubbed and end_point.distance_to(STRING_END)>13.0:
         rubbed=true
         cue.emit("cord_friction")
-
-func _process(delta:float)->void:
-    bend=lerpf(bend,target_bend,1.0-exp(-35.0*delta))
     queue_redraw()
-    if absf(bend-target_bend)<.002 and not pulling:
-        bend=target_bend
-        set_process(false)
 
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and pulling:
@@ -104,19 +126,21 @@ func _stop_motion()->void:
 
 func _settle()->void:
     _stop_motion()
-    armed=false
-    target_bend=0.0
-    set_process(true)
-    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_property(self,"lift",0.0,.18)
+    # Put the released tip within reach even if mouse capture ended off the desk.
+    var canvas:=get_global_transform_with_canvas()
+    var tip:=canvas*((end_point-BODY.position)/BODY.size*size)
+    var view:=get_viewport_rect().grow(-16.0)
+    var visible_tip:=tip.clamp(view.position,view.end)
+    if not visible_tip.is_equal_approx(tip):
+        end_point=BODY.position+(canvas.affine_inverse()*visible_tip)/size*BODY.size
+    grip_start_winding=unwound
+    queue_redraw()
 
 func open_seal()->void:
-    if opening:return
+    if opening or not armed:return
     opening=true
     pulling=false
     _stop_motion()
-    target_bend=minf(bend,-.55)
-    set_process(true)
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if not rubbed:
         rubbed=true
@@ -141,7 +165,18 @@ func _draw()->void:
     var opacity:=1.0-smoothstep(.04,.86,flap)
     draw_set_transform(-BODY.position*ratio,0.0,ratio)
     draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
-    if lift>.001 or absf(bend)>.002 or opening:
-        Cord.draw_on(self,cord_art,bend,lift,slip,opacity)
+    if pulling or keyboard_grip or end_point!=STRING_END or opening:
+        Cord.draw_on(self,cord_art,art,end_point,unwound,slip,opacity)
+        _button_face(BUTTON,Vector2(65,58),opacity)
+        _button_face(WINDING_CENTER,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)
 
+
+func _button_face(center:Vector2,radius:Vector2,opacity:float)->void:
+    var points:=PackedVector2Array()
+    var uv:=PackedVector2Array()
+    for i in 48:
+        var point:=center+Vector2.from_angle(TAU*i/48.0)*radius
+        points.append(point)
+        uv.append(point/art.get_size())
+    draw_polygon(points,PackedColorArray([Color(1,1,1,opacity)]),uv,art)

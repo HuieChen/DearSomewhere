@@ -28,6 +28,8 @@ func run()->void:
     var film=root.find_child("OpeningCinematic",true,false)
     if is_instance_valid(film):film._request_skip()
     await wait_ready()
+    if node("OpeningMossnerBubble")!=null:
+        await click("OpeningMossnerBubble")
     for turn in range(12):
         if journey.token()!="grandmother:0":break
         if not await click("ReadDialogue"):break
@@ -35,8 +37,9 @@ func run()->void:
         quit(1);return
     verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
     verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
+    await settle(.8)
     var personal:=host.modal.get_node("DeskLetter_grandmother") as Control
-    await click_at(personal.get_global_transform()*Vector2(75,120))
+    await click_at(personal.get_global_transform()*Vector2(190,120))
     verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.collected,"taking my own letter exposes the cord")
     verify(not is_instance_valid(host.modal.get_node_or_null("CampaignStationery/PaperStock")),"there is no card underneath the object")
     await key(KEY_ESCAPE)
@@ -46,40 +49,26 @@ func run()->void:
     if not verify(is_instance_valid(seal),"button and string present"):
         quit(1);return
     verify(seal.art != null and seal.open_art != null,"both authored envelope states loaded")
-    var fastener:Vector2=seal.get_global_transform()*(seal.size*Vector2(.518,.283))
-    await click_at(fastener+Vector2(125,0))
-    verify(not seal.get("opening"),"plain envelope ignores clicks")
-    await gesture(fastener, true)
-    await move_held(fastener+Vector2(0,-35))
-    verify(float(seal.get("lift"))>.15,"paper follows a short pull")
-    verify(seal.cord_art!=null and seal.bend<0.0 and seal.flap==0.0,"winding flexes while the flap remains seated")
-    verify(cord_cues==["cord_friction"],"a moving cord sounds once on contact")
-    await gesture(fastener+Vector2(0,-35),false)
-    await settle()
-    verify(is_zero_approx(float(seal.get("lift"))) and journey.token()=="grandmother:2","short pull rests without opening")
-    verify(absf(seal.bend)<.006 and not seal.armed and "cord_release" not in cord_cues,"short pull settles quietly")
+    var fastener:Vector2=seal.get_global_transform()*((seal.STRING_END-seal.BODY.position)/seal.BODY.size*seal.size)
+    await click_at(fastener)
+    verify(not seal.opening and journey.token()=="grandmother:2","a click cannot unwind the cord")
     await gesture(fastener,true)
-    await move_held(fastener+Vector2(0,-95))
+    await move_held(fastener+Vector2(55,0))
+    verify(seal.end_point.distance_to(seal.STRING_END)>50 and not seal.armed,"cord end follows the hand without a distance unlock")
+    await gesture(fastener+Vector2(55,0),false)
     await key(KEY_ESCAPE)
-    await gesture(fastener+Vector2(0,-95),false)
-    verify(journey.token()=="grandmother:2" and host.modal==null,"closing mid-drag keeps the letter sealed")
-    host.campaign.open_current()
-    await settle()
+    host.campaign.open_current();await settle()
+    verify(journey.token()=="grandmother:2" and node("FirstLetterSeal")!=null,"Esc and reentry leave an unfinished winding sealed")
     seal=node("FirstLetterSeal")
-    verify(is_zero_approx(float(seal.get("lift"))),"sealed on reentry")
-    fastener=seal.get_global_transform()*(seal.size*Vector2(.518,.283))
     cord_cues.clear()
-    if tap:
-        await click_at(fastener)
-    elif english:
+    if english:
         seal.grab_focus()
         await key(KEY_ENTER)
+        verify(not seal.opening,"Enter takes a grip without skipping the winding")
+        for i in 20:await key(KEY_RIGHT)
+        await key(KEY_ENTER)
     else:
-        await gesture(fastener,true)
-        var direction:=Vector2(120,-22) if "--large" in OS.get_cmdline_user_args() else Vector2(0,-110)
-        await move_held(fastener+direction)
-        verify(float(seal.get("lift"))>.54 and journey.token()=="grandmother:2","long pull waits for release")
-        await gesture(fastener+direction,false)
+        await unwind_cord(seal)
     await settle(.65)
     verify(cord_cues==["cord_friction","cord_release"],"rubbing precedes a single release on every input route")
     if not verify(journey.token()=="grandmother:2" and node("FirstLetterSheet")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):

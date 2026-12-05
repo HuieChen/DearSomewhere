@@ -282,8 +282,7 @@ func run()->void:
                 if token=="old_quarrel:2":chosen=quarrel_choice
                 if token=="grandmother:2":
                     var seal:=node("FirstLetterSeal")
-                    var cord:Vector2=seal.get_global_transform()*(seal.size*Vector2(.518,.283))
-                    await slide_on_desk(cord,cord+Vector2(0,-110))
+                    await unwind_cord(seal)
                     await settle(.65)
                     var sheet:=node("FirstLetterSheet")
                     if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):break
@@ -365,3 +364,24 @@ func run()->void:
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:
         quit(1)
+
+func unwind_cord(seal:Control)->void:
+    var pivot:Vector2=seal.WINDING_CENTER
+    var radial:Vector2=seal.end_point-pivot
+    var start:Vector2=seal.get_global_transform()*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
+    var down:=InputEventMouseButton.new()
+    down.position=root.get_final_transform()*start;down.global_position=down.position
+    down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
+    await process_frame
+    var point:=start
+    for i in range(1,43):
+        var source:=pivot+radial.rotated((seal.UNWIND_ANGLE+.08)*float(i)/42.0)
+        point=seal.get_global_transform()*((source-seal.BODY.position)/seal.BODY.size*seal.size)
+        var move:=InputEventMouseMotion.new()
+        move.position=root.get_final_transform()*point;move.global_position=move.position
+        move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
+        await process_frame
+    var up:=InputEventMouseButton.new()
+    up.position=root.get_final_transform()*point;up.global_position=up.position
+    up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
+    await process_frame
