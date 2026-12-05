@@ -8,7 +8,7 @@ const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office
 const FirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
 const CounterProjection = preload("res://scripts/campaign/counter_projection.gd")
 const INK := Color("fff0cf")
-const LOUPE_REST := Rect2(1330, 516, 155, 155)
+const LOUPE_REST := Rect2(Vector2(1290, 418), Loupe.DESK_SIZE)
 const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
 const SLOT_DEPTH := [720,752,722,755]
 const BATCHES := [
@@ -121,8 +121,8 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         glass.texture=Loupe.FRAME
         glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         glass.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(glass,tool,Rect2(0,0,213,213))
-        tool.footprint=CounterProjection.mount(tool,glass,Vector2(1119,750),0.0)
+        UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.ROOM_SIZE))
+        tool.footprint=CounterProjection.mount(tool,glass,Vector2(1116,749),0.0)
         tool.pressed.connect(controller.take_counter_loupe)
         return
     var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))

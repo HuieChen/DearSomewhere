@@ -2,6 +2,8 @@ extends Control
 ## A live view through the measured opening in the generated frame.
 const FRAME = preload("res://assets/ui/inspection/loupe.png")
 const OPTICS = preload("res://scripts/ui/inspection_loupe.gdshader")
+const DESK_SIZE := Vector2(284, 284)
+const ROOM_SIZE := Vector2(248, 248)
 const CENTER = Vector2(499.5, 505.5) / 1254.0
 # Extend the optical surface a few pixels under the brass rim.
 const OPENING = Vector2(763, 781) / 1254.0

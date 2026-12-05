@@ -24,14 +24,13 @@ const EVIDENCE = {
     "bent_case": [preload("res://assets/ui/inspection/bent_case.png"), Rect2(246,18,240,327), Rect2(181,12,50,61)],
 }
 const OBJECT = Rect2(22, 15, 730, 365)
-const TRAY = Rect2(802, 4, 192, 139)
+const TRAY = Rect2(Vector2(800, 0), Loupe.DESK_SIZE)
 const INSPECTION = Rect2(0, 0, 777, 395)
-const FRAME_SIZE = Vector2(214, 214)
 const INK = Color("453d37")
 
 var inspect_rect:Rect2=INSPECTION
 var tray_rect:Rect2=TRAY
-var move_rect:=Rect2(0,0,1015,395)
+var move_rect:=INSPECTION.merge(TRAY)
 var key_rect:Rect2=OBJECT
 var lens: Control
 var dock: TextureButton
@@ -59,7 +58,7 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     _add_tool()
     _mount_notes()
     if not reference.is_empty():
-        var tab := UI.button(self, reference[1 if en else 0], Rect2(805,352,219,47),func():
+        var tab := UI.button(self, reference[1 if en else 0], Rect2(805,405,277,35),func():
             showing_reference = not showing_reference
             _refresh_note())
         MailDesk.bare(tab)
@@ -99,7 +98,7 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     _refresh_note()
 
 func _mount_notes() -> void:
-    note = UI.label(self, "", Rect2(805,168,219,172), 20, MailDesk.INK)
+    note = UI.label(self, "", Rect2(805,294,277,108), 20, MailDesk.INK)
     note.name = "ObservationNote"
     note.add_theme_constant_override("line_spacing", 5)
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -132,7 +131,7 @@ func _add_tool() -> void:
     lens = Loupe.new()
     lens.name = "InspectionLoupe"
     lens.visible = false
-    UI.place(lens, self, Rect2(Vector2.ZERO, FRAME_SIZE))
+    UI.place(lens, self, Rect2(Vector2.ZERO, tray_rect.size))
     set_process_input(false)
 
 func _paper(record: Dictionary) -> void:
@@ -354,7 +353,7 @@ func _dock_input(event: InputEvent) -> void:
         dock.accept_event()
 
 func take_from_tray() -> void:
-    _carry(tray_rect.get_center())
+    _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2) -> void:
     carrying = true
@@ -366,7 +365,7 @@ func _carry(point: Vector2) -> void:
     tool_lifted.emit()
 
 func _move_lens(point: Vector2) -> void:
-    lens.position = point - FRAME_SIZE * Loupe.CENTER
+    lens.position = point - lens.size * Loupe.CENTER
     if trace != null: trace.sight(mark.grow(14).has_point(point))
 
 func _place_lens(point: Vector2) -> void:
@@ -457,8 +456,8 @@ func _input(event: InputEvent) -> void:
             KEY_RIGHT: direction = Vector2.RIGHT
             KEY_UP: direction = Vector2.UP
             KEY_DOWN: direction = Vector2.DOWN
-            KEY_ENTER, KEY_SPACE: _place_lens(lens.position + FRAME_SIZE * Loupe.CENTER)
+            KEY_ENTER, KEY_SPACE: _place_lens(lens.position + lens.size * Loupe.CENTER)
             _: return
         if direction != Vector2.ZERO:
-            _move_lens((lens.position + FRAME_SIZE * Loupe.CENTER + direction * 18).clamp(key_rect.position,key_rect.end))
+            _move_lens((lens.position + lens.size * Loupe.CENTER + direction * 18).clamp(key_rect.position,key_rect.end))
         get_viewport().set_input_as_handled()

@@ -35,14 +35,19 @@ func run()->void:
         var prop_bounds := prop.get_global_rect()
         verify(Rect2(407,630,782,207).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
     var tool_bounds:Rect2=host.stage.get_node("CounterMailPile/CounterMagnifier").get_global_rect()
-    verify(tool_bounds.size.x>=145 and Rect2(1000,630,223,207).encloses(tool_bounds),"the enlarged loupe fits between the mail and the telephone")
+    verify(tool_bounds.size.x>=196 and Rect2(1000,630,223,207).encloses(tool_bounds),"the enlarged loupe fits between the mail and the telephone")
     if not evidence.is_empty():await shot("room")
     if not await click("CounterMagnifier"):quit(1);return
     var glass:=node("InspectionLoupe")
     if not verify(is_instance_valid(glass) and glass.is_visible_in_tree(),"pick up the tool directly from the room"):quit(1);return
+    var dock:=node("LoupeDock")
+    var aperture:=node("OpticalAperture")
+    verify(glass.size.is_equal_approx(dock.size) and aperture.size.x>=170.0,"the resting and lifted glass share a full-size opening (%s, %s, %s)"%[glass.size,dock.size,aperture.size])
+    verify(aperture.get_global_rect().get_center().distance_to(dock.get_global_transform() * (dock.size * glass.CENTER))<1.0,"lifting from the room starts at the dock's optical centre")
     var address:=host.modal.get_node("DeskLetter_offer") as Control
     await click_at(address.get_global_rect().get_center())
     verify(glass.is_visible_in_tree() and not j.state.events.offer.get("collected",false),"magnify the stack before choosing a letter")
+    verify(aperture.get_global_rect().get_center().distance_to(address.get_global_rect().get_center())<1.0,"the enlarged opening follows the selected part of the envelope")
     await click("DeskClose")
     host.campaign.open_desk();await settle()
     var pile:Control=host.modal

@@ -342,7 +342,7 @@ func pick_up_loupe()->void:
 func _letter_loupe(object_bounds:Rect2)->void:
     var lens:=Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
-    lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(974,0,198,145))
+    lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(Vector2(974,0),Desk.TRAY.size))
     lens.tool_lifted.connect(func():sound.play("tool"))
 
 func _read_first_letter(pages:Array,seen:Array)->void:
@@ -436,10 +436,10 @@ func _war_reader(pages: Array, seen: Array) -> void:
         _caption(area,"%d / %d" % [page+1,pages.size()],Rect2(455,411,140,50),21,Color("463d37"),true)
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
-    lens.configure_reader(english,object,Rect2(802,4,192,139))
+    lens.configure_reader(english,object)
     lens.tool_lifted.connect(func():sound.play("tool"))
     var label: String = controller.host._tr("看手写原件","Read the original") if facsimile_page < 0 else controller.host._tr("回到摘录","Back to excerpt")
-    var toggle := _action(area,label,Rect2(792,201,216,52),_show_facsimile.bind(0 if facsimile_page<0 else -1))
+    var toggle := _action(area,label,Rect2(802,296,276,44),_show_facsimile.bind(0 if facsimile_page<0 else -1))
     toggle.name="WarOriginalToggle"
     finish_button.disabled=seen.size()<pages.size()
 
