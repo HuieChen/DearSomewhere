@@ -2009,7 +2009,12 @@ func _map() -> void:
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return
-	if campaign.active() and not campaign.remember_map_guess(destination):return
+	if campaign.active():
+		if not campaign.remember_map_guess(destination):return
+		# Reading the map at a landmark should not respawn Anne or restart its mix.
+		if view=="world" and campaign.at(destination):
+			_dismiss_modal(true)
+			return
 	sound.play("paper")
 	var location:=destination
 	match destination:
