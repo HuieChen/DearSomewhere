@@ -7,7 +7,7 @@
       "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/e4/Herring_Gull_LCCN2002718981.jpg",
       "license": "Public Domain Mark 1.0",
       "attribution_required": false,
-      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/gull.jpg",
       "original_sha256": "43315f91460cab11a3acada619697a9c1069005c39e9f12f11297fcc044c31f6",
       "local_derivatives": [
@@ -21,7 +21,7 @@
       "original_url": "https://api.nga.gov/iiif/409489a4-cb53-40f1-80db-9710cd8e585a/full/!800,800/0/default.jpg",
       "license": "Public domain, National Gallery of Art Open Access",
       "attribution_required": false,
-      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/singers.jpg",
       "original_sha256": "190ccd8a7792c549941edc2cf35693fd25eeeb17d67d6924f98d77ca24231b39",
       "local_derivatives": [
@@ -35,7 +35,7 @@
       "original_url": "https://tile.loc.gov/storage-services/service/pnp/cph/3a30000/3a38000/3a38300/3a38302r.jpg",
       "license": "Public domain in the U.S. (c. 1900 published image); Library of Congress lists no known restrictions",
       "attribution_required": false,
-      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/train.jpg",
       "original_sha256": "a3c7e00b81766d8475087b12bb88822fad5ec619248d6a914829c1368f9cafa1",
       "local_derivatives": [
@@ -49,13 +49,11 @@
       "original_url": "https://images.phylopic.org/images/5191a606-a73f-4841-86ec-dead458f018b/raster/297x512.png",
       "license": "CC0 1.0",
       "attribution_required": false,
-      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/violet.png",
       "original_sha256": "95a5ed8348e9f331db48a41bacbf6818bb43d34633dfe989e523619693369065",
       "local_derivatives": [
-        "p09.png",
-        "p10.png",
-        "accent_p09.png"
+        "p10.png"
       ]
     },
     "harbor": {
@@ -65,12 +63,11 @@
       "original_url": "https://api.nga.gov/iiif/6afe3fa9-223a-48fb-b3be-0827c38809a3/full/!800,800/0/default.jpg",
       "license": "Public domain, National Gallery of Art Open Access",
       "attribution_required": false,
-      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/harbor.jpg",
       "original_sha256": "5563fe042ac5d6e624f7c203b64e7016ec0082513c2b411bbb0e2c5a26999c5c",
       "local_derivatives": [
-        "p11.png",
-        "accent_p07.png"
+        "p11.png"
       ]
     },
     "storm": {
@@ -80,38 +77,181 @@
       "original_url": "https://api.nga.gov/iiif/197b88d2-72e3-4f0a-ade7-08cf5b3ebb9c/full/!800,800/0/default.jpg",
       "license": "Public domain, National Gallery of Art Open Access",
       "attribution_required": false,
-      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/storm.jpg",
       "original_sha256": "bcbd0f9c012cb17c4a909a8717f36f6b11bebf0e83d6e3aa4c024a1e2951c123",
       "local_derivatives": [
         "p12.png"
+      ]
+    },
+    "bookseller": {
+      "name": "Bookseller and Author",
+      "author": "Thomas Rowlandson",
+      "source_page": "https://www.nga.gov/artworks/30953-bookseller-and-author",
+      "original_url": "https://api.nga.gov/iiif/e7980453-bd84-4406-8eb2-ea4c9f00d715/full/!800,800/0/default.jpg",
+      "license": "Public domain, National Gallery of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/bookseller.jpg",
+      "original_sha256": "cb156a5b38d9b5519439f993e8f6f0bc1d1d1345cade065176dd8fc727ea92c5",
+      "local_derivatives": [
+        "p03.png"
+      ]
+    },
+    "chess_set": {
+      "name": "Chess set (ca. 1800)",
+      "author": "Unknown maker, India",
+      "source_page": "https://www.metmuseum.org/art/collection/search/1986",
+      "original_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/1986/17850/main-image",
+      "license": "CC0, Metropolitan Museum of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/chess_set.jpg",
+      "original_sha256": "6df8ac0932f2c74a40f8353a24e3b52d63c5d8a635b82227b3d6f3d15fa68aff",
+      "local_derivatives": [
+        "p05.png"
+      ]
+    },
+    "checkerboard": {
+      "name": "Le Damier (The Checkerboard)",
+      "author": "Charles Germain de Saint-Aubin and Étienne Fessard",
+      "source_page": "https://www.nga.gov/artworks/45772-le-damier-checkerboard",
+      "original_url": "https://api.nga.gov/iiif/eaf81733-4bfa-4271-afe7-584a9ff8cce8/full/!800,800/0/default.jpg",
+      "license": "Public domain, National Gallery of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/checkerboard.jpg",
+      "original_sha256": "1a35a0d4636eb8e0ef43bb656e8795c8fe581d4500060b32e984ed092cecb4c7",
+      "local_derivatives": [
+        "accent_p05.png"
+      ]
+    },
+    "score": {
+      "name": "Song to the Virgin",
+      "author": "Unidentified German woodcut artist",
+      "source_page": "https://www.nga.gov/artworks/3952-song-virgin",
+      "original_url": "https://api.nga.gov/iiif/1c1b356a-0ac6-42f1-962b-a6090b80d68e/full/!800,800/0/default.jpg",
+      "license": "Public domain, National Gallery of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/score.jpg",
+      "original_sha256": "1ba8db0ca24b2b4305223102e29dfd2c37d9ea676b33c6bb817af9cc7493a985",
+      "local_derivatives": [
+        "accent_p06.png"
+      ]
+    },
+    "rail_ticket": {
+      "name": "Worcester and Southbridge Street Railway transfer ticket (1901–1911)",
+      "author": "Worcester and Southbridge Street Railway",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Worcester_and_Southbridge_Street_Railway_transfer_ticket.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Worcester_and_Southbridge_Street_Railway_transfer_ticket.jpg",
+      "license": "Public domain (pre-1912 US publication; faithful scan)",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/rail_ticket.jpg",
+      "original_sha256": "6ee4f8e661ea3463259daad68e9763db4e9e5d28ab181647ddc29af3585b16be",
+      "local_derivatives": [
+        "accent_p07.png"
+      ]
+    },
+    "folded_letter": {
+      "name": "Folded letter Warsaw to Baden 1866, reverse",
+      "author": "Arno-nl (digitization), original sender uncredited",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Folded_letter_Warsaw_to_Baden_1866_back.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Folded_letter_Warsaw_to_Baden_1866_back.jpg",
+      "license": "CC BY-SA 4.0",
+      "attribution_required": true,
+      "usage": "Attribution, share-alike and change notice required. Commercial use permitted. The separately published derived image p08.png is distributed under CC BY-SA 4.0.",
+      "download_filename": "sources/folded_letter.jpg",
+      "original_sha256": "ffbe1ddaa959355d00df2a43dd3b426cc18e915b111b7bbe4df9bf5b7f860010",
+      "local_derivatives": [
+        "p08.png"
+      ],
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "credit": "Folded letter Warsaw to Baden 1866 back, Arno-nl, Wikimedia Commons. Cropped, posterized, recolored, matted and rotated for Dear Somewhere."
+    },
+    "cup": {
+      "name": "Cup and saucer (19th century)",
+      "author": "Unknown maker, Britain",
+      "source_page": "https://www.metmuseum.org/art/collection/search/188616",
+      "original_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/188616/461605/main-image",
+      "license": "CC0, Metropolitan Museum of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/cup.jpg",
+      "original_sha256": "21869f53368329fc819bebfb1f23c86d09a5b61a151011fd38eff4a2afdc5e46",
+      "local_derivatives": [
+        "p09.png"
+      ]
+    },
+    "jacket": {
+      "name": "Sashiko Jacket",
+      "author": "Unknown maker, Japan, Meiji period",
+      "source_page": "https://www.metmuseum.org/art/collection/search/50805",
+      "original_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/50805/1376830/main-image",
+      "license": "CC0, Metropolitan Museum of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/jacket.jpg",
+      "original_sha256": "608378fae269038c59e0f205bbbb017e471ed56a6f6b96a4edba2eb3a7289d3e",
+      "local_derivatives": [
+        "p10.png"
+      ]
+    },
+    "watch": {
+      "name": "Pocket watch, early 19th century",
+      "author": "Unknown maker, France",
+      "source_page": "https://www.metmuseum.org/art/collection/search/187193",
+      "original_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/187193/459076/main-image",
+      "license": "CC0, Metropolitan Museum of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/watch.jpg",
+      "original_sha256": "004da687cd1d35d136e4072d05d6509124743de2fbf02ceeacb350f18e349c9e",
+      "local_derivatives": [
+        "accent_p10.png"
+      ]
+    },
+    "record": {
+      "name": "Pathé shellac disc, side A label (1911)",
+      "author": "Pathé Records. Scan from Bibliothèque nationale de France, Gallica.",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Pathe_-_Sishaeg_vored_(Label_Face_A).jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Pathe_-_Sishaeg_vored_(Label_Face_A).jpg",
+      "license": "Public domain label artwork in France and the US. Attribution retained for French moral rights.",
+      "attribution_required": true,
+      "usage": "Historical label art may be modified and reused commercially. The French edition’s author is credited below. This entry covers the label image only.",
+      "download_filename": "sources/record.jpg",
+      "original_sha256": "a8be0c774056112018ae5004c86a17d8d70071e66d98ed0939d3f086892484a8",
+      "local_derivatives": [
+        "accent_p12.png"
+      ],
+      "credit": "Pathé Records (1911), Bibliothèque nationale de France / Gallica bpt6k1278774. Cropped to a circular label and remapped to the notebook ink palette."
+    },
+    "border": {
+      "name": "Bird and flower vignette from an 1872 book",
+      "author": "Illustrator uncredited. Book by Alfred Gatty, Bell and Daldy, London.",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Public_Domain_Border.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/7/70/Public_Domain_Border.jpg",
+      "license": "Public Domain Mark 1.0. First published 1872 and public domain in the United States.",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
+      "download_filename": "sources/border.jpg",
+      "original_sha256": "cd775aea32ad22ea961ac7431feba0dea8c399ae02eb1d2d6f27661b813692cd",
+      "local_derivatives": [
+        "accent_p02.png",
+        "accent_p03.png",
+        "accent_p09.png"
       ]
     }
   },
   "project_assets": {
     "post": {
       "path": "assets/authoring/post_office_20261120/post_office_base_no_clock.png",
-      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+      "license": "Dear Somewhere authored post office artwork, reused with project authorization"
     },
-    "book": {
-      "path": "assets/authoring/campaign_mail_20261204/cutouts/thanks_sheet.png",
-      "license": "Existing Dear Somewhere authored project asset; reused within the project"
-    },
-    "menu": {
-      "path": "assets/authoring/campaign_mail_20261204/cutouts/zhou_ad.png",
-      "license": "Existing Dear Somewhere authored project asset; reused within the project"
-    },
-    "chess": {
-      "path": "assets/locked_user/chess_stall_LOCKED.png",
-      "license": "Existing Dear Somewhere authored project asset; reused within the project"
-    },
-    "letter": {
-      "path": "assets/authoring/campaign_mail_20261204/cutouts/thanks_closed.png",
-      "license": "Existing Dear Somewhere authored project asset; reused within the project"
-    },
-    "music": {
-      "path": "assets/authoring/campaign_mail_20261204/cutouts/music_folded.png",
-      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    "map": {
+      "path": "assets/authoring/map_20261105/scroll_map_v2.png",
+      "license": "Dear Somewhere authored map, reused with project authorization"
     }
   },
   "layouts": {
@@ -119,106 +259,142 @@
       "sources": [
         "post"
       ],
-      "treatment": "Counter panorama cropped to the parcels and shelves, gently flattened and edged like a trimmed print. Flat paper tape and abstract postal impression."
+      "treatment": "Original two-room postal panorama, framed around the window and parcels with paper tape and a seal."
     },
     "p02.png": {
+      "sources": [],
+      "treatment": "Handmade sailing motif pasted at the side of the map."
+    },
+    "p02 (runtime map)": {
       "sources": [
-        "post"
+        "map"
       ],
-      "treatment": "Counter window detail, torn corners and an abstract cancellation. The actual game map is placed beside it, with no markers painted on the map."
+      "treatment": "Original town map atlas. No added numerals, route marks or legend."
+    },
+    "accent_p01.png": {
+      "sources": [],
+      "treatment": "Hand-ruled sorting slip and a sailboat postage sticker with two ink ticks."
+    },
+    "accent_p02.png": {
+      "sources": [
+        "border"
+      ],
+      "treatment": "Whole bird-and-flower ornament in pale ink, with two loose coastal curves."
     },
     "p03.png": {
       "sources": [
-        "book",
-        "menu"
+        "bookseller"
       ],
-      "treatment": "Two small cuts from the town stationery and an advertisement illustration, with an abstract postal mark. The original wording is outside the crops."
+      "treatment": "Thomas Rowlandson’s hand-coloured bookshop print. Margin lettering removed, complete scene reduced to flat printed halftones. Paper tape and loose pencil sprig."
+    },
+    "accent_p03.png": {
+      "sources": [
+        "border"
+      ],
+      "treatment": "Warm ink vignette printed as a low flower border."
     },
     "p04.png": {
       "sources": [
         "gull"
       ],
-      "treatment": "Audubon/Havell plate detail, without caption or original frame. Restrained brown-paper corner."
+      "treatment": "Audubon and Havell’s full paired gull illustration, with the mount and title trimmed, flat matte colours and a little boat stamp."
+    },
+    "accent_p04.png": {
+      "sources": [],
+      "treatment": "Three hand-drawn gliding birds and a small branch, using blunt blue-green pencil lines."
     },
     "p05.png": {
       "sources": [
-        "chess"
+        "chess_set"
       ],
-      "treatment": "Chess-board crop from original town art, with a small hand-ruled paper fragment."
+      "treatment": "The entire board and pieces isolated from the museum background and rendered as a low-detail warm ink cutout."
+    },
+    "accent_p05.png": {
+      "sources": [
+        "checkerboard"
+      ],
+      "treatment": "Engraved checkerboard and butterflies retained as a whole scene from Le Damier."
     },
     "p06.png": {
       "sources": [
         "singers"
       ],
-      "treatment": "Small-format, softened five-tone ochre print with the mount lettering cropped out. No character labels."
+      "treatment": "Anonymous group from the narrator’s perspective. The archival group photograph has a flattened ochre print treatment and no mount caption."
+    },
+    "accent_p06.png": {
+      "sources": [
+        "score"
+      ],
+      "treatment": "Historical musical stave from the top of the woodcut, with a loose note-shaped pencil mark."
     },
     "p07.png": {
       "sources": [
         "train"
       ],
-      "treatment": "Train from an archival print, smoothed and remapped to six clay and grey-blue tones. Blank ticket trim has no invented origin or destination."
+      "treatment": "Historic train print rendered as a muted blue-and-ochre travel clipping."
+    },
+    "accent_p07.png": {
+      "sources": [
+        "rail_ticket"
+      ],
+      "treatment": "Whole historic railway ticket flattened as a red-brown print, with a hand-marked circle in the margin."
     },
     "p08.png": {
       "sources": [
-        "letter"
+        "folded_letter"
       ],
-      "treatment": "Folded envelope face from game stationery, an unmarked scrap and an abstract cancellation."
+      "treatment": "Reverse of the folded letter, with no addressed front. Flattened, cropped and tilted. This individual derived asset is CC BY-SA 4.0."
+    },
+    "accent_p08.png": {
+      "sources": [],
+      "treatment": "Blank ruled paper and a small olive sprig. No address, note or recipient."
     },
     "p09.png": {
       "sources": [
-        "violet"
+        "cup"
       ],
-      "treatment": "Flat tea-paper tag and a blank ruled fragment with a CC0 silhouette recolored as a pressed leaf."
+      "treatment": "Cup and saucer cut out together as warm ink shapes with two pencil steam curls."
+    },
+    "accent_p09.png": {
+      "sources": [
+        "border"
+      ],
+      "treatment": "Muted botanical border and a faint irregular cup ring."
     },
     "p10.png": {
       "sources": [
+        "jacket",
         "violet"
       ],
-      "treatment": "Flat blue textile sample with stitch lines and pressed CC0 sweet violet silhouette. No person or caption."
+      "treatment": "The indigo jacket silhouette and a pressed violet. Both are isolated from their sources. Nothing identifies the person mentioned in the entry."
+    },
+    "accent_p10.png": {
+      "sources": [
+        "watch"
+      ],
+      "treatment": "Pocket watch lifted from its photograph background, with two tiny pencil glints."
     },
     "p11.png": {
       "sources": [
         "harbor"
       ],
-      "treatment": "Harbor etching converted to a muted postcard crop, paired with three unreadable checklist marks."
+      "treatment": "William Goodrich Beal’s harbor engraving, arranged like a postcard next to an unlabelled old packing list."
+    },
+    "accent_p11.png": {
+      "sources": [],
+      "treatment": "Little pencil suitcase drawn around a scrapbook postage sticker."
     },
     "p12.png": {
       "sources": [
-        "storm",
-        "music"
+        "storm"
       ],
-      "treatment": "Storm etching printed in muted grey-blue. Cropped game music card shows a disc edge only, with an invented abstract postal mark."
+      "treatment": "Dahl’s coastal storm from a flattened blue-grey print with a few pencil rain marks."
     },
-    "accent_p05.png": {
+    "accent_p12.png": {
       "sources": [
-        "chess"
+        "record"
       ],
-      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
-    },
-    "accent_p06.png": {
-      "sources": [
-        "music"
-      ],
-      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
-    },
-    "accent_p07.png": {
-      "sources": [
-        "harbor"
-      ],
-      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
-    },
-    "accent_p09.png": {
-      "sources": [
-        "violet"
-      ],
-      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
-    },
-    "p02 (runtime map)": {
-      "sources": [
-        "assets/authoring/map_20261105/scroll_map_v2.png",
-        "scripts/rebuild/final_paper_map.gd"
-      ],
-      "treatment": "The game’s current map atlas, lightly tinted at runtime with its original printed art and no added markers."
+      "treatment": "The round record catalogue label and surrounding groove edge, cut out and color-treated. Label art only, no audio."
     }
   }
 }
