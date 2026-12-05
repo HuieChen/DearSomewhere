@@ -851,3 +851,9 @@ Chinese and English opening-to-mailbag each passed 38 checks. The earlier workro
 
 The original drawn bubble over Mossner now measures 146×97 instead of 124×82. Its dots and clickable silhouette scale with it. The exact standalone PCK passed 10 opening checks in each language across three viewport sizes. In the official Windows EXE, a click near the newly extended right edge opened the restored dialogue. The freshly compiled host was the only changed entry in the audited runtime inventory.
 
+
+## 2026-12-05 · Postal magnifier scale
+
+- The close inspection frame is 284 px in the 1600 px design viewport. Its measured optical opening is approximately 173 px, about one-third of the flyer width. The frame, aperture and resting footprint use the same geometry. The smaller normal-room view projects a 248 px tabletop object onto the painted counter beside the rotary telephone.
+- Windows runtime 1b2b1a00e7e1fc6d7b87361d73a24cacb9d16434, PCK SHA-256 0a0d1f513df2c8fd6db5184d19e18eb32de1b3385c346e025fc02b8eaaaba8ec. The Chinese mail round passed 67 checks and the English inspection fixture passed 363 checks at 23 stations. Reviewed rendered views of the counter, clipped flyer artwork, the glass over the pencil mark and the return register. Package inventory passed 495 checks; the contour fixture passed 26 and the official Windows executable passed GPU boot.
+- The first source probe used stale imports after merging new original stationery and compared the dock and glass with exact floating-point equality. The reimported window and packaged retests passed with approximate size comparison. Routed window input verifies game behavior and rendering.
