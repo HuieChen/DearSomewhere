@@ -819,7 +819,7 @@
       880,
       821
     ],
-    "cutout_sha256": "964f7e3b53697d5f1dedd4280e6be21a71e10244466aadbedbc107b087b5a209"
+    "cutout_sha256": "820cc3e6f3e8d5e506d4f7f3b459451f7d3bcbb3952c442d474c883283ff684a"
   },
   "cloth_closed": {
     "file": "cloth_closed.jpg",
@@ -905,7 +905,7 @@
       878,
       839
     ],
-    "cutout_sha256": "f00106ce72adaacd70d5746c7d19d8dc76b29955d9aac8b761086bbe18488c59"
+    "cutout_sha256": "08683177d75e6d508193f80cf61cf3e7be59562ecff482bbf65fd079328537b9"
   },
   "zhou_ad": {
     "file": "zhou_ad.jpg",
@@ -2023,7 +2023,7 @@
       796,
       657
     ],
-    "cutout_sha256": "428ecc32620bdefcc5a5504c7733d87df3afa7ac7427fcb00e8da3cb13937ff0"
+    "cutout_sha256": "7354fa471f396b2b9aaf5c84c3d7d76c4f41ae24ed20a7d2a95a798d8ad25eb6"
   },
   "cans_open": {
     "file": "cans_open.jpg",
@@ -2381,7 +2381,7 @@
       796,
       657
     ],
-    "cutout_sha256": "82e21c3cdb53273b898bf2db11f9307f59d6a6fba6a629255b616ff509184835"
+    "cutout_sha256": "6519eadfd5cc4f90638a16959b1750e00342bd5eccd19ec4975688a8fd4bbcc7"
   },
   "cans_insert": {
     "file": "cans_insert.jpg",
@@ -2763,7 +2763,7 @@
       796,
       657
     ],
-    "cutout_sha256": "0d77a4b23faf68a36741e66f30889668fe80dcee9870a6b51680b7430d3f7447"
+    "cutout_sha256": "947de210e7d269f52b135a7f46a410048c032d3f459aecc78aca3c586c75f44f"
   },
   "cans_sheet": {
     "file": "cans_sheet.jpg",
