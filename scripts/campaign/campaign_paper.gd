@@ -61,6 +61,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    unfolded_music_card=bool(answer.get("unfolded",true))
     kept_letter=kept
     if kept:
         expected_token="grandmother:3"
@@ -487,19 +488,26 @@ func _music_card(animate := false) -> void:
     caption.add_theme_constant_override("outline_size", 4)
     button.pressed.connect(func():
         var return_focus := button.has_focus()
-        unfolded_music_card = not unfolded_music_card
+        var was_open := unfolded_music_card
+        answer.unfolded = not was_open
+        if not _persist():
+            answer.unfolded = was_open
+            return
+        unfolded_music_card = not was_open
         sound.play("letter_fold")
         _update_card_tune()
         _clear_area()
         _music_card(true)
         if return_focus: area.get_node("MusicCardFold").grab_focus())
     answer.found = true
-    notice.text = _tr("贺卡上没有署名。", "There’s no name on the card.")
+    notice.text = ""
     finish_button.text = controller.host._tr("拿起贺卡","Pick up the card")
     if card_tune == null:_update_card_tune()
 
 func _update_card_tune() -> void:
-    if card_tune != null:card_tune.kill()
+    if card_tune != null:
+        card_tune.kill()
+        card_tune=null
     controller.music.stop()
     if not unfolded_music_card:return
     card_tune = create_tween().set_loops()
@@ -533,8 +541,11 @@ func _inspection() -> void:
         desk.spread_examined.connect(func(index: int):
             if index not in seen:
                 seen.append(index)
+                if not _persist():
+                    seen.erase(index)
+                    _build()
+                    return
                 sound.play("paper")
-                _persist()
             finish_button.disabled = seen.size() < pages.size())
     else:
         var record: Dictionary = pages[page].duplicate(true)
@@ -544,9 +555,16 @@ func _inspection() -> void:
             if page not in prepared_pages:
                 prepared_pages.append(page)
                 answer.prepared_pages = prepared_pages
-                _persist())
+                if not _persist():
+                    prepared_pages.erase(page)
+                    _build())
         desk.handling_sound.connect(sound.play)
         record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
+        if expected_token=="music_found:1":
+            record.hinge = page==0
+            if unfolded_music_card!=record.hinge or (record.hinge and card_tune==null):
+                unfolded_music_card=record.hinge
+                _update_card_tune()
         if record.has("trace_notes"):
             # Legacy observations of this page recorded both facts together.
             var marks:Array=answer.get("trace_marks",[0,1] if page in seen else [])
@@ -576,12 +594,15 @@ func _inspection() -> void:
         desk.configure(record, page in seen, english)
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
-        if page not in seen:
-            seen.append(page)
+        if page in seen:return
+        seen.append(page)
+        if not _persist():
+            seen.erase(page)
+            _build()
+            return
         sound.play("paper")
         if expected_token == "music_home:1" and card_tune == null:
             _update_card_tune()
-        _persist()
         finish_button.disabled = seen.size() < pages.size())
     if pages.size() > 1 and folio != "comparison":
         var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
@@ -607,7 +628,13 @@ func _inspection() -> void:
     finish_button.disabled = seen.size() < pages.size()
 
 func _page(direction:int)->void:
-    answer.page=page+direction;sound.play("flip");_build()
+    var previous_page := page
+    answer.page=page+direction
+    if not _persist():
+        answer.page=previous_page
+        return
+    sound.play("letter_fold" if expected_token=="music_found:1" else "flip")
+    _build()
 
 func _choices()->void:
     finish_button.visible=false

@@ -11,11 +11,11 @@ const ENVELOPES = {
     "food_application:0": "food_closed", "war_letter:0": "war_closed",
     "cici_forward:0": ["cici_closed", "cici_open"],
     "rae:0": "rae_closed", "blank:0": "cloth_closed",
-    "music_home:1": "music_open"
+    "music_found:1": ["music_open", "music_folded"], "music_home:1": "music_open"
 }
 
 static func sealed_for(event: String) -> String:
-    if event == "music_home":
+    if event in ["music_found","music_home"]:
         return "music_folded"
     if event == "somewhere":
         return "collage_closed"

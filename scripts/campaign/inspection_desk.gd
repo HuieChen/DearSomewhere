@@ -223,7 +223,7 @@ func _paper(record: Dictionary) -> void:
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var kind: String = record.get("trace","")
     var ink:String=record.ink[1 if english else 0]
-    var with_transcription:=kind.is_empty() and not ink.is_empty()
+    var with_transcription:=kind.is_empty() and not ink.is_empty() and role not in ["music_open","music_folded"]
     var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
     var art:=AuthoredMail.place(sheet,role,art_box)
     var surface:=art.get_child(0)
@@ -242,7 +242,9 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         "food_closed":clue=Rect2(.73,.79,.24,.19)
         "cloth_closed":clue=Rect2(.04,.52,.32,.42)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
-        "music_open":clue=Rect2(.18,.12,.64,.45)
+        "music_open":
+            clue=Rect2(.08,.30,.84,.11) if record.get("hinge",false) else Rect2(.18,.12,.64,.45)
+        "music_folded":clue=Rect2(.08,.58,.84,.22)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
     if not kind.is_empty():
         trace = Trace.new()
