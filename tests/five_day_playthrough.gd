@@ -153,10 +153,13 @@ func finish_unsigned_round() -> void:
 
 func run()->void:
     var language:="zh"
+    var quarrel_choice:="edit"
     for arg:String in OS.get_cmdline_user_args():
         if arg.begins_with("--qa-language="):language=arg.trim_prefix("--qa-language=")
+        if arg.begins_with("--qa-quarrel="):quarrel_choice=arg.trim_prefix("--qa-quarrel=")
         if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").trim_suffix("/")+"/"
     if language not in ["zh","en"]:quit(1);return
+    if quarrel_choice not in ["edit","contact","hold","intact"]:quit(1);return
     root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere five-day route QA"
     DirAccess.make_dir_recursive_absolute(evidence)
@@ -261,8 +264,8 @@ func run()->void:
                     await click("BoneHandoffContinue")
                     await wait_ready()
                 var chosen:String=current.get("correct",current.options[0].id)
-                if token.begins_with("cat_letter:"):chosen="open"
-                if token=="old_quarrel:2":chosen="edit"
+                if token=="cat_letter:2":chosen="outside" if "--qa-keep-sealed" in OS.get_cmdline_user_args() else "open"
+                if token=="old_quarrel:2":chosen=quarrel_choice
                 if token=="grandmother:2":
                     var seal:=node("FirstLetterSeal")
                     var cord:Vector2=seal.get_global_transform()*(seal.size*Vector2(.518,.283))

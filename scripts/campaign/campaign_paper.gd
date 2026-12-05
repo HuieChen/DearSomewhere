@@ -377,6 +377,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
         scan.region = Rect2(31, 14, 831, 1235)
         scan.filter_clip = true
         page_art.texture = scan
+        AuthoredMail.filter_paper(page_art)
         page_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         page_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         page_art.custom_minimum_size = Vector2(698,1037)
@@ -456,7 +457,8 @@ func _inspection() -> void:
     answer.page = page
     var seen: Array = answer.get("seen", [])
     answer.seen = seen
-    title_label.text = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
+    accessibility_name = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
+    title_label.hide()
     var desk := Desk.new()
     UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
     var folio: String = step.get("folio","")

@@ -191,7 +191,9 @@ func begin_arrival()->void:
 func setup(value:Control)->void:
     host=value
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
-    music=AudioStreamPlayer.new();music.bus="SolmereAmbience";add_child(music)
+    music=AudioStreamPlayer.new()
+    music.bus="SolmereAmbience"
+    host.sound.add_child(music)
     music.stream=load("res://assets/audio/foley/bell.wav")
 
 func active()->bool:return journey.active()
@@ -820,7 +822,8 @@ func journal()->void:
             var observation:Dictionary=observed.get(id+":"+saved_index,{})
             for seen_page in progress.choices[saved_index].get("seen",[]):
                 if int(seen_page)<observation.get("pages",[]).size():
-                    records.append(observation.pages[int(seen_page)].note[1 if english else 0])
+                    var entry_text:String=observation.pages[int(seen_page)].note[1 if english else 0]
+                    if not entry_text.is_empty():records.append(entry_text)
         if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
