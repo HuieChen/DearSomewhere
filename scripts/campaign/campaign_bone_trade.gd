@@ -123,8 +123,7 @@ func _bone_given_controls()->void:
 
 func _dialogue(speaker:String,line:String)->void:
     var frame:Rect2 = Dialogue.PAPER_RECT
-    var paper := UI.texture(sheet,"",frame)
-    paper.texture = Portrait.texture("paper_dialogue.png",false)
+    var paper := Dialogue.paper_art(sheet)
     paper.name = "TradeDialoguePaper"
     var close_at := Dialogue.paper_point(frame,Dialogue.CLOSE_CENTER)
     var close := Dialogue.paper_button(sheet,"×",Rect2(close_at-Vector2(23,22),Vector2(46,44)))

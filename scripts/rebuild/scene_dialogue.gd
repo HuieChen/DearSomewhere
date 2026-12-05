@@ -36,6 +36,7 @@ var _right_art := ""
 var locale := "zh"
 var refresh_language:Callable
 var speaker_portraits:Dictionary={}
+var resident_clip_y:=0.0
 var advance_name := "AdvanceDialogue"
 var _leaf: TextureRect
 var _speaker_label: Label
@@ -52,6 +53,7 @@ var _managed_session:RefCounted
 var _managed_serial:=0
 var _left_portrait:TextureRect
 var _right_portrait:TextureRect
+var _resident_layer:Control
 # Same world light as the small actors; paper remains readable UI.
 var light_source:CanvasItem
 var ambient_light:=Color.WHITE
@@ -68,7 +70,7 @@ func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT)
 	_reveal=0.0
 	_spoken.visible_characters=-1 if instant or _text_rate<=0.0 else 0
-	_fit_spoken_line.call_deferred(_spoken)
+	_sync_spoken_input.call_deferred(_spoken)
 	_speaker_emphasis()
 
 func set_line(speaker:String,line:String)->void:
@@ -161,13 +163,10 @@ func _sync_supplied_portrait()->void:
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
 	var bounds:=resident_bounds(key)
-	var index:=1
 	if is_instance_valid(_right_portrait):
-		index=_right_portrait.get_index()
-		remove_child(_right_portrait)
+		_resident_layer.remove_child(_right_portrait)
 		_right_portrait.queue_free()
-	_right_portrait=_image(key,bounds,true)
-	move_child(_right_portrait,index)
+	_right_portrait=_image(key,bounds,true,_resident_layer)
 	_sync_scene_light()
 
 static func resident_bounds(key:String)->Rect2:
@@ -177,19 +176,20 @@ static func resident_bounds(key:String)->Rect2:
 		return Rect2(1061,270,448,832)
 	return RESIDENT_PORTRAIT if Authored.is_character(key) else Rect2(1160,180,420,720)
 
-func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
+func _image(key:String,rect:Rect2,keep:bool=false,layer:Control=null) -> TextureRect:
+	var parent:=layer if layer!=null else self
 	if Authored.is_character(key):
 		var portrait:=Authored.portrait(key)
 		portrait.material=null
 		portrait.name=key
-		UI.place(portrait,self,rect)
+		UI.place(portrait,parent,rect)
 		return portrait
 	var image:=TextureRect.new()
-	image.name=key;image.texture=Authored.texture("paper_dialogue.png",false) if key=="dialogue_notebook" else Art.texture(key)
+	image.name=key;image.texture=Art.texture(key)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if keep else TextureRect.STRETCH_SCALE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(image,self,rect)
+	UI.place(image,parent,rect)
 	return image
 func _render() -> void:
 	z_index=100 # Entire dialogue must remain in front of the world actor layer.
@@ -203,10 +203,15 @@ func _render() -> void:
 	if not _left_art.is_empty():
 		var bounds := ANNE_PORTRAIT if Authored.is_character(_left_art) else Rect2(35,180,450,720)
 		_left_portrait=_image(_left_art,bounds,true)
+	_resident_layer=Control.new()
+	_resident_layer.name="DialogueResidentLayer"
+	_resident_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_resident_layer.clip_contents=resident_clip_y>0.0
+	UI.place(_resident_layer,self,Rect2(0,0,1600,resident_clip_y if _resident_layer.clip_contents else 900.0))
 	if not _right_art.is_empty():
-		_right_portrait=_image(_right_art,resident_bounds(_right_art),true)
+		_right_portrait=_image(_right_art,resident_bounds(_right_art),true,_resident_layer)
 	_sync_scene_light()
-	_leaf=_image("dialogue_notebook",PAPER_RECT);_leaf.name="DialogueLeaf"
+	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
 	_close_button.name="CloseDialogue"
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -247,12 +252,13 @@ func _render() -> void:
 		_spoken.add_theme_color_override("default_color",WORDS)
 		_spoken.add_theme_font_size_override("normal_font_size",26)
 		_spoken.add_theme_constant_override("line_separation",6)
-		UI.place(_spoken,self,Rect2(378,728,840,109))
+		var ink_rect:=Rect2(_paper_point(Vector2(250,210)),Vector2(2100,360)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
+		UI.place(_spoken,self,ink_rect)
 		Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT)
 		# The supplied paper already contains its drawn down arrow.
 		var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
 		next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
-		_fit_spoken_line.call_deferred(_spoken)
+		_sync_spoken_input.call_deferred(_spoken)
 		_reveal=0.0
 		_spoken.visible_characters=0 if _text_rate>0.0 else -1
 	_align_paper_controls()
@@ -263,6 +269,13 @@ func _paper_point(source_point:Vector2)->Vector2:
 
 static func paper_point(paper:Rect2,source_point:Vector2)->Vector2:
 	return paper.position+source_point/PAPER_SOURCE_SIZE*paper.size
+
+static func paper_art(parent:Control)->TextureRect:
+	var paper:=UI.texture(parent,"",PAPER_RECT)
+	paper.texture=Authored.texture("paper_dialogue.png",false)
+	paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return paper
 
 func _align_paper_controls()->void:
 	# Coordinates are registered to the supplied image after its transparent crop.
@@ -291,20 +304,13 @@ func _process(delta:float) -> void:
 	_reveal+=delta*_text_rate
 	_spoken.visible_characters=mini(int(_reveal),_spoken.get_total_character_count())
 	if _spoken.visible_characters>=_spoken.get_total_character_count():_spoken.visible_characters=-1
-func _fit_spoken_line(spoken) -> void:
+func _sync_spoken_input(spoken:RichTextLabel) -> void:
 	var tree:=get_tree()
 	if tree==null:return
 	await tree.process_frame
-	if not is_instance_valid(spoken) or _showing_choices:return
-	# Actual wrapped glyph bounds drive the paper height, not character-count guesses.
-	# The text rectangle is a fraction of the paper image. Size the paper from
-	# the measured glyph height so the full paragraph remains visible.
-	var height:=maxf(PAPER_HEIGHT,clampf(float(spoken.get_content_height())/0.48+120.0,230.0,700.0))
-	_leaf.position.y=900-height;_leaf.size.y=height
-	_align_paper_controls()
-	spoken.position=_paper_point(Vector2(250,210))
-	spoken.size=Vector2(2100,360)/PAPER_SOURCE_SIZE*_leaf.size
+	if not is_instance_valid(spoken) or spoken!=_spoken or _showing_choices:return
 	spoken.scroll_active=float(spoken.get_content_height())>spoken.size.y
+	spoken.scroll_to_line(0)
 	# Short passages turn like a paper page. Longer passages keep native scrolling.
 	var reading_area:=get_node("ReadDialogue") as Button
 	reading_area.position=spoken.position

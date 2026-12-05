@@ -51,12 +51,23 @@ func _run()->void:
 			await create_timer(.25).timeout
 			var reading:Button=dialogue.get_node("ReadDialogue")
 			var ink:RichTextLabel=dialogue.get_node("SpokenLine")
+			var leaf:=dialogue.get_node("DialogueLeaf") as TextureRect
+			var frame:=leaf.get_rect()
+			var close_point:Vector2=dialogue.get_node("CloseDialogue").position
+			_check(frame.is_equal_approx(Dialogue.PAPER_RECT) and leaf.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"every language and window uses the original paper ratio")
 			_check(reading.visible and reading.get_rect()==ink.get_rect(),"reading target follows printed text "+language+str(dimensions))
 			var before:=advanced
 			await _click("ReadDialogue")
 			_check(ink.visible_characters==-1 and advanced==before,"first press reveals this line only")
 			await _click("ReadDialogue")
 			_check(advanced==before+1,"next press turns exactly one page")
+			dialogue.set_line_immediately("Anne","你记得那座邮局吗？\n".repeat(24) if language=="zh" else "Do you remember the old post office?\n".repeat(24))
+			await create_timer(.18).timeout
+			_check(leaf.get_rect().is_equal_approx(frame) and dialogue.get_node("CloseDialogue").position.is_equal_approx(close_point),"a longer line and another speaker keep the paper and close mark in place")
+			_check(ink.scroll_active and not reading.visible and frame.encloses(ink.get_rect()),"long text scrolls within the same paper")
+			dialogue.set_line_immediately("Mossner","记得。" if language=="zh" else "I do.")
+			await create_timer(.18).timeout
+			_check(not ink.scroll_active and reading.visible,"the next short line restores the page input")
 	dialogue.set_text_rate(0)
 	dialogue.configure("Mossner","A long letter.\n".repeat(80))
 	await create_timer(.25).timeout

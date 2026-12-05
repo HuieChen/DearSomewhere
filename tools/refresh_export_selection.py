@@ -85,6 +85,9 @@ def selection(retained_paths=()):
         'res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v2.png',
         'res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png',
         'res://scripts/ui/backpack_feathers.gdshader',
+        'res://scripts/ui/opening_scroll.gdshader',
+        'res://scripts/campaign/postal_reconciliation.gd',
+        'res://scripts/campaign/postal_reconciliation_rules.gd',
         'res://scripts/ui/stationery_grain_material.tres',
     })
     paths.update({
