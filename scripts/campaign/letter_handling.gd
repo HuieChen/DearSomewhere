@@ -213,7 +213,7 @@ func _press_source(event: InputEvent) -> void:
         tracking = true
         moving = false
         # gui_input reports position in the button, while _input reports it in the viewport.
-        var viewport_point := from_piece.get_global_transform_with_canvas() * event.position
+        var viewport_point: Vector2 = from_piece.get_global_transform_with_canvas() * event.position
         down_at = get_global_transform_with_canvas().affine_inverse() * viewport_point
         set_process_input(true)
 
