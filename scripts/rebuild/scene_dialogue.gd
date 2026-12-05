@@ -68,7 +68,7 @@ func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT)
 	_reveal=0.0
 	_spoken.visible_characters=-1 if instant or _text_rate<=0.0 else 0
-	_fit_spoken_line.call_deferred(_spoken)
+	_sync_spoken_input.call_deferred(_spoken)
 	_speaker_emphasis()
 
 func set_line(speaker:String,line:String)->void:
@@ -185,7 +185,7 @@ func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
 		UI.place(portrait,self,rect)
 		return portrait
 	var image:=TextureRect.new()
-	image.name=key;image.texture=Authored.texture("paper_dialogue.png",false) if key=="dialogue_notebook" else Art.texture(key)
+	image.name=key;image.texture=Art.texture(key)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if keep else TextureRect.STRETCH_SCALE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -206,7 +206,7 @@ func _render() -> void:
 	if not _right_art.is_empty():
 		_right_portrait=_image(_right_art,resident_bounds(_right_art),true)
 	_sync_scene_light()
-	_leaf=_image("dialogue_notebook",PAPER_RECT);_leaf.name="DialogueLeaf"
+	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
 	_close_button.name="CloseDialogue"
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -247,12 +247,13 @@ func _render() -> void:
 		_spoken.add_theme_color_override("default_color",WORDS)
 		_spoken.add_theme_font_size_override("normal_font_size",26)
 		_spoken.add_theme_constant_override("line_separation",6)
-		UI.place(_spoken,self,Rect2(378,728,840,109))
+		var ink_rect:=Rect2(_paper_point(Vector2(250,210)),Vector2(2100,360)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
+		UI.place(_spoken,self,ink_rect)
 		Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT)
 		# The supplied paper already contains its drawn down arrow.
 		var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
 		next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
-		_fit_spoken_line.call_deferred(_spoken)
+		_sync_spoken_input.call_deferred(_spoken)
 		_reveal=0.0
 		_spoken.visible_characters=0 if _text_rate>0.0 else -1
 	_align_paper_controls()
@@ -263,6 +264,13 @@ func _paper_point(source_point:Vector2)->Vector2:
 
 static func paper_point(paper:Rect2,source_point:Vector2)->Vector2:
 	return paper.position+source_point/PAPER_SOURCE_SIZE*paper.size
+
+static func paper_art(parent:Control)->TextureRect:
+	var paper:=UI.texture(parent,"",PAPER_RECT)
+	paper.texture=Authored.texture("paper_dialogue.png",false)
+	paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return paper
 
 func _align_paper_controls()->void:
 	# Coordinates are registered to the supplied image after its transparent crop.
@@ -291,20 +299,13 @@ func _process(delta:float) -> void:
 	_reveal+=delta*_text_rate
 	_spoken.visible_characters=mini(int(_reveal),_spoken.get_total_character_count())
 	if _spoken.visible_characters>=_spoken.get_total_character_count():_spoken.visible_characters=-1
-func _fit_spoken_line(spoken) -> void:
+func _sync_spoken_input(spoken:RichTextLabel) -> void:
 	var tree:=get_tree()
 	if tree==null:return
 	await tree.process_frame
-	if not is_instance_valid(spoken) or _showing_choices:return
-	# Actual wrapped glyph bounds drive the paper height, not character-count guesses.
-	# The text rectangle is a fraction of the paper image. Size the paper from
-	# the measured glyph height so the full paragraph remains visible.
-	var height:=maxf(PAPER_HEIGHT,clampf(float(spoken.get_content_height())/0.48+120.0,230.0,700.0))
-	_leaf.position.y=900-height;_leaf.size.y=height
-	_align_paper_controls()
-	spoken.position=_paper_point(Vector2(250,210))
-	spoken.size=Vector2(2100,360)/PAPER_SOURCE_SIZE*_leaf.size
+	if not is_instance_valid(spoken) or spoken!=_spoken or _showing_choices:return
 	spoken.scroll_active=float(spoken.get_content_height())>spoken.size.y
+	spoken.scroll_to_line(0)
 	# Short passages turn like a paper page. Longer passages keep native scrolling.
 	var reading_area:=get_node("ReadDialogue") as Button
 	reading_area.position=spoken.position
