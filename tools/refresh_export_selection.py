@@ -193,6 +193,8 @@ def refreshed_source(source):
     patterns.extend('assets/authoring/grandmother_letter/' + role + '.png' for role in ('closed', 'opened', 'sheet', 'cord_layers'))
     patterns.extend(['data/campaign/five_days.json', 'data/campaign/presentation.json', 'assets/authoring/letter01_20261004/envelope_back.png'])
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])
+    # The letter font is loaded from its original bytes, including in updates.
+    patterns.extend(['assets/fonts/grandma_20261205/*.ttf', 'assets/fonts/grandma_20261205/*.txt', 'assets/fonts/grandma_20261205/*.json'])
     patterns.append('assets/authoring/courier_walk_20261110/walk.json')
     patterns.append('assets/authoring/courier_walk_20261110/runtime_registration.json')
     patterns.extend(['assets/authoring/post_office_20261116/room_pair.png', 'assets/authoring/post_office_20261116/provenance.json'])

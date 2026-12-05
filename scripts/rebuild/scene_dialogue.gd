@@ -162,14 +162,16 @@ func _sync_supplied_portrait()->void:
 	var key:=_portrait_for(_speaker)
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
-	var bounds:=resident_bounds(key)
+	var bounds:=resident_bounds(key,resident_clip_y)
 	if is_instance_valid(_right_portrait):
 		_resident_layer.remove_child(_right_portrait)
 		_right_portrait.queue_free()
 	_right_portrait=_image(key,bounds,true,_resident_layer)
 	_sync_scene_light()
 
-static func resident_bounds(key:String)->Rect2:
+static func resident_bounds(key:String,counter_top:float=0.0)->Rect2:
+	if counter_top>0.0 and key=="supplied/mossner_portrait":
+		return Rect2(590,counter_top-465,440,840)
 	if key.begins_with("supplied/nanxing"):
 		return Rect2(1110,160,450,720)
 	if "community" in key:
@@ -209,9 +211,11 @@ func _render() -> void:
 	_resident_layer.clip_contents=resident_clip_y>0.0
 	UI.place(_resident_layer,self,Rect2(0,0,1600,resident_clip_y if _resident_layer.clip_contents else 900.0))
 	if not _right_art.is_empty():
-		_right_portrait=_image(_right_art,resident_bounds(_right_art),true,_resident_layer)
+		_right_portrait=_image(_right_art,resident_bounds(_right_art,resident_clip_y),true,_resident_layer)
 	_sync_scene_light()
 	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
+	var page_offset:=Vector2(-180,0) if resident_clip_y>0.0 else Vector2.ZERO
+	_leaf.position+=page_offset
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
 	_close_button.name="CloseDialogue"
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -229,6 +233,7 @@ func _render() -> void:
 		for index in range(first,mini(first+CHOICES_PER_PAGE,_choices.size())):
 			var choice:Dictionary=_choices[index]
 			var button:=_text_button(str(choice.get("text","")),Rect2(378,696+(index-first)*37,850,36))
+			button.position+=page_offset
 			button.name="Choice_"+str(choice.get("id",index));button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 			button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			button.add_theme_font_size_override("font_size",23)
@@ -236,10 +241,12 @@ func _render() -> void:
 			button.pressed.connect(func():_choose(str(choice.get("id",index))))
 		if _choice_page>0:
 			var previous:=_text_button("‹ 上一页" if choice_navigation_words else "‹",Rect2(389,831,130 if choice_navigation_words else 84,45));previous.name="ChoicePagePrevious"
+			previous.position+=page_offset
 			if choice_navigation_words:previous.add_theme_font_size_override("font_size",20)
 			previous.pressed.connect(func():_choice_page-=1;cue.emit("flip");_render())
 		if first+CHOICES_PER_PAGE<_choices.size():
 			var next_page:=_text_button("下一页 ›" if choice_navigation_words else "›",Rect2(1100 if choice_navigation_words else 1178,831,130 if choice_navigation_words else 84,45));next_page.name="ChoicePageNext"
+			next_page.position+=page_offset
 			if choice_navigation_words:next_page.add_theme_font_size_override("font_size",20)
 			next_page.pressed.connect(func():_choice_page+=1;cue.emit("flip");_render())
 	else:
