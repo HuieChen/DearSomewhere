@@ -175,7 +175,7 @@ func run()->void:
     if node("BagLettersTab")!=null:
         node("BagLettersTab").grab_focus()
         await settle(.15)
-        verify(not node("BagItemTitle").text.is_empty() and not node("BagItemDescription").text.is_empty(),"letter selected in the bag has a title and note")
+        verify(not node("BagItemTitle").text.is_empty() and node("BagItemDescription").text==host.campaign.mailbag_note(),"letter has its own title and preserves the current brief mailbag note")
         await shot("bag-after-opening")
         await click("BagSelectedItemPreview")
         verify(node("CampaignSatchel")==null,"opening the selected item returns to the current letter")
