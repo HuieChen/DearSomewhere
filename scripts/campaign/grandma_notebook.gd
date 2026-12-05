@@ -11,10 +11,10 @@ const SPLITS := [3, 3, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4]
 const COLLAGES := [
 	Rect2(913, 116, 411, 195), Rect2(873, 114, 467, 222),
 	Rect2(280, 433, 451, 287), Rect2(913, 383, 419, 343),
-	Rect2(900, 118, 430, 190), Rect2(894, 118, 443, 206),
-	Rect2(879, 516, 461, 208), Rect2(900, 443, 425, 280),
-	Rect2(915, 113, 399, 196), Rect2(875, 459, 465, 268),
-	Rect2(878, 110, 466, 210), Rect2(882, 521, 453, 211),
+	Rect2(900, 118, 430, 190), Rect2(887, 331, 457, 209),
+	Rect2(878, 351, 467, 169), Rect2(885, 404, 456, 181),
+	Rect2(915, 113, 399, 196), Rect2(882, 336, 457, 227),
+	Rect2(882, 349, 460, 176), Rect2(883, 428, 455, 160),
 ]
 const ACCENTS := [
 	Rect2(917, 552, 411, 179), Rect2(303, 594, 403, 144),
@@ -24,6 +24,9 @@ const ACCENTS := [
 	Rect2(915, 578, 405, 157), Rect2(302, 565, 410, 170),
 	Rect2(306, 624, 406, 111), Rect2(293, 624, 432, 109),
 ]
+# Number of paragraphs on the facing leaf before the pasted article.
+const TEXT_AROUND_ART := {5: 1, 6: 1, 7: 2, 9: 2, 10: 2, 11: 3}
+const PAPER_AREA := Rect2(251, 102, 1104, 671)
 const INK := Color("463937")
 const NAV_INK := Color("795953")
 const LAST_SEEN_COUNT := &"grandma_notebook_last_seen_count"
@@ -200,6 +203,9 @@ func _render_page() -> void:
 	var left := Rect2(264, 122, 476, 611)
 	var right := Rect2(872, 130, 475, 603)
 	var artwork: Rect2 = COLLAGES[_page]
+	var paper_path := "res://assets/authoring/grandma_journal_20261205/paper_p%02d.png" % (_page + 1)
+	UI.texture(_leaf, paper_path, PAPER_AREA).name = "JournalPaper"
+	var text_around_art: int = TEXT_AROUND_ART.get(_page, 0)
 	if _page == 1:
 		_render_map(artwork)
 	else:
@@ -209,7 +215,9 @@ func _render_page() -> void:
 		piece.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		piece.mouse_filter = MOUSE_FILTER_IGNORE
 
-	if _page == 2:
+	if text_around_art > 0:
+		right.end.y = artwork.position.y - 9
+	elif _page == 2:
 		left.end.y = artwork.position.y - 9
 	elif artwork.position.y < 300:
 		var bottom := right.end.y
@@ -227,8 +235,16 @@ func _render_page() -> void:
 		right.end.y = minf(right.end.y, accent_bounds.position.y - 8)
 
 	var paragraphs: Array = entry[locale]
-	_write("GrandmaNotebookEntry", paragraphs.slice(0, SPLITS[_page]), left, hand, english)
-	_write("GrandmaNotebookContinuation", paragraphs.slice(SPLITS[_page]), right, hand, english)
+	var split: int = SPLITS[_page]
+	_write("GrandmaNotebookEntry", paragraphs.slice(0, split), left, hand, english)
+	if text_around_art > 0:
+		var inset_end := split + text_around_art
+		_write("GrandmaNotebookContinuation", paragraphs.slice(split, inset_end), right, hand, english)
+		var after_art := artwork.end.y + 10
+		var tail := Rect2(right.position.x + 4, after_art, right.size.x - 4, 733 - after_art)
+		_write("GrandmaNotebookTail", paragraphs.slice(inset_end), tail, hand, english)
+	else:
+		_write("GrandmaNotebookContinuation", paragraphs.slice(split), right, hand, english)
 	var number := UI.label(_leaf, "%02d" % (_page + 1), Rect2(1055, 748, 112, 38), 25, NAV_INK)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_override("font", hand)
@@ -252,8 +268,3 @@ func _render_map(bounds: Rect2) -> void:
 	map.name = "JournalCollage"
 	map.texture = PaperMap.map_texture()
 	map.modulate = Color(.94, .90, .83)
-	var tape := ColorRect.new()
-	tape.color = Color("b69b70a8")
-	tape.mouse_filter = MOUSE_FILTER_IGNORE
-	UI.place(tape, _leaf, Rect2(bounds.position + Vector2(35, 4), Vector2(76, 15)))
-	tape.rotation = -.18

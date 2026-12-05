@@ -20,18 +20,26 @@ func check_page(page: int, locale: String) -> void:
 	verify(node("GrandmaNotebookTitle") == null, "the diary starts with its body, without a page heading: " + id)
 	var left := node("GrandmaNotebookEntry") as RichTextLabel
 	var right := node("GrandmaNotebookContinuation") as RichTextLabel
-	verify(left.text + "\n\n" + right.text == "\n\n".join(PackedStringArray(data[locale])), "both leaves match the full source in " + locale)
-	verify(left.get_content_height() <= left.size.y and right.get_content_height() <= right.size.y,
-		"%s %s text fits: %d/%.0f, %d/%.0f" % [id, locale, left.get_content_height(), left.size.y, right.get_content_height(), right.size.y])
+	var tail := node("GrandmaNotebookTail") as RichTextLabel
+	var blocks: Array[RichTextLabel] = [left, right]
+	if tail != null:
+		blocks.append(tail)
+	var copy := PackedStringArray()
 	var art := node("JournalCollage") as TextureRect
-	verify(art != null and art.texture != null, "collage renders: " + id)
-	verify(not left.get_rect().intersects(art.get_rect()) and not right.get_rect().intersects(art.get_rect()), "art and text use separate paper space: " + id)
 	var accent := node("JournalAccent") as TextureRect
-	verify(accent != null and accent.texture != null, "the small paper decoration is present: " + id)
-	if accent != null:
-		verify(not left.get_rect().intersects(accent.get_rect()) and not right.get_rect().intersects(accent.get_rect()), "secondary collage has a safe margin: " + id)
+	var paper := node("JournalPaper") as TextureRect
+	verify(art != null and art.texture != null, "collage renders: " + id)
+	verify(accent != null and accent.texture != null, "the small decoration is present: " + id)
+	verify(paper != null and paper.texture != null, "torn paper and ink layers render: " + id)
+	for block: RichTextLabel in blocks:
+		copy.append(block.text)
+		verify(block.get_content_height() <= block.size.y,
+			"%s %s %s fits: %d/%.0f" % [id, locale, block.name, block.get_content_height(), block.size.y])
+		verify(not block.get_rect().intersects(art.get_rect()) and not block.get_rect().intersects(accent.get_rect()),
+			"paper and body occupy separate areas: %s %s" % [id, block.name])
+	verify("\n\n".join(copy) == "\n\n".join(PackedStringArray(data[locale])), "the whole body stays in manuscript order in " + locale)
 	if page == 2:
-		verify(node("JournalMapClipping") != null and node("JournalLeafContent").get_child_count() == 7, "map has art and tape without number pins or a legend")
+		verify(node("JournalMapClipping") != null and node("JournalLeafContent").get_child_count() == 7, "map shows paper art without number pins or a legend")
 
 func open_from_bag() -> void:
 	host._bag("campaign:notebook", false, true)
