@@ -808,3 +808,8 @@ Final combined runtime 4abef80130cbd34e72052584f8b5029c4b5e8f59. Its exact Windo
 - The same final package passed 26 Chinese/English window checks for opened artwork and visible fold line, folded artwork, one paper cue, stopped and restarted tune, keyboard access, cancellation, pickup and persisted continuation. The duplicate street interaction label is suspended while examining the card.
 - Repeated the 32 handling checks, 16 posting checks, 495 package-content checks, 26 walking-contour checks and official executable GPU boot on this final package.
 - The five-day route on runtime 0f8bb17 passed 963 Chinese and 980 English routed input checks, including the ending and optional deliveries. That run used the earlier roadside music-card surface. The final card interaction and its saved continuation passed the focused window test in both languages.
+
+# 2026-12-05 Mailbag objects and reference-led layout
+
+The mailbag uses a new ImageGen empty-shell variant of the supplied design. Actual carried objects replace painted grey cells and the duplicate preview. Single items are larger, photos keep their paper, overflow scrolls, and mouse/Enter pick up the real object. Existing short mail notes and collaborators' postal changes remain. Final standalone pack: clean-directory bilingual/responsive layout 40/0 and navigation 22/0; full opening-to-bag 35/0 per language; Windows native object pickup and return observed. Generation prompt, references, failed fixture attempts and retained raw-image/exit diagnostics are recorded in [the scoped report](docs/testing/MAILBAG_OBJECT_LAYOUT_20261205.md).
+

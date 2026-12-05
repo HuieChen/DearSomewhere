@@ -84,7 +84,7 @@ var _bag_photo_scroll:=0
 var _bag_entries:Array[Dictionary]=[]
 var _bag_slots:Array[Button]=[]
 var _bag_selected_index:=0
-var _bag_preview_art:Control
+var _bag_preview_button:Button
 var _bag_title_label:Label
 var _bag_note_label:Label
 var _bag_photo_texture_cache:Dictionary={}
@@ -1352,27 +1352,38 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_entries=_collect_bag_entries()
 	_bag_slots.clear()
 	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
-	bag.texture=load("res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png") as Texture2D
+	bag.texture=load("res://assets/authoring/backpack_20261205/mailbag_clear.png") as Texture2D
 	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var feathers := ShaderMaterial.new()
-	feathers.shader = BagFeathers
-	bag.material = feathers
+	var feathers:=ShaderMaterial.new();feathers.shader=BagFeathers
+	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
+	bag.material=feathers
 	UI.place(bag,root,Rect2(277,-47,783,824))
 	UI.button(root,"×",Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	scroll.follow_focus=true;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
-	UI.place(scroll,root,Rect2(402,339,287,225))
-	var grid:=GridContainer.new();grid.name="BagItemSlots";grid.columns=2
-	grid.add_theme_constant_override("h_separation",16);grid.add_theme_constant_override("v_separation",7)
-	scroll.add_child(grid)
+	var rail:=scroll.get_v_scroll_bar();rail.custom_minimum_size.x=7
+	rail.add_theme_stylebox_override("scroll",StyleBoxEmpty.new())
+	for state:String in ["grabber","grabber_highlight","grabber_pressed"]:
+		var thumb:=StyleBoxFlat.new();thumb.bg_color=Color("a17d4d",.42 if state=="grabber" else .7)
+		thumb.set_corner_radius_all(3);thumb.content_margin_left=3;thumb.content_margin_right=3
+		rail.add_theme_stylebox_override(state,thumb)
+	UI.place(scroll,root,Rect2(399,343,510,285))
+	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	center.custom_minimum_size=Vector2(0,285);scroll.add_child(center)
+	var count:=_bag_entries.size()
+	var grid:=GridContainer.new();grid.name="BagItemSlots";grid.columns=mini(3,maxi(1,count))
+	grid.add_theme_constant_override("h_separation",14);grid.add_theme_constant_override("v_separation",14)
+	center.add_child(grid)
 	var named_campaign_letter:=false
 	var named_campaign_photo:=false
 	var named_campaign_recording:=false
-	for index:int in range(maxi(4,_bag_entries.size())):
-		var slot:=Button.new();slot.name="BagSlot_%02d"%index;slot.custom_minimum_size=Vector2(126,108)
+	for index:int in count:
+		var slot:=preload("res://scripts/ui/bag_object_item.gd").new();slot.name="BagSlot_%02d"%index
+		slot.custom_minimum_size=Vector2(300,242) if count==1 else (Vector2(220,220) if count==2 else Vector2(151,132))
+		slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		slot.focus_mode=Control.FOCUS_ALL;slot.flat=true
 		var entry:Dictionary=_bag_entries[index] if index<_bag_entries.size() else {}
 		if not entry.is_empty():
@@ -1392,33 +1403,36 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		_bag_style_slot(slot,index==_bag_selected_index and not entry.is_empty())
 		grid.add_child(slot);_bag_slots.append(slot)
 		if entry.is_empty():slot.disabled=true;continue
-		_bag_place_entry_art(slot,entry,Rect2(9,7,108,65),true).name="ItemIcon"
+		var item_size:=slot.custom_minimum_size
+		var bounds:=Rect2(12,12,item_size.x-24,item_size.y-45)
+		var art:=Control.new();art.name="ItemIcon";art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(art,slot,bounds)
+		_bag_place_entry_art(art,entry,Rect2(Vector2.ZERO,bounds.size),count>2)
+		slot.attach_art(art)
 		var caption:=Label.new();caption.text=str(entry.get("label",""));caption.clip_text=true
 		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		caption.add_theme_font_override("font",UI.ACTION_FONT);caption.add_theme_font_size_override("font_size",15)
 		caption.add_theme_color_override("font_color",Color("624c37"));caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		UI.place(caption,slot,Rect2(5,73,116,26))
+		caption.visible=count>1
+		UI.place(caption,slot,Rect2(5,item_size.y-29,item_size.x-10,26))
 		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
-		slot.pressed.connect(_bag_select_entry.bind(index))
+		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_slot_hover.bind(index,true))
 		slot.mouse_exited.connect(_bag_slot_hover.bind(index,false))
 		slot.focus_entered.connect(_bag_slot_hover.bind(index,true))
 		slot.focus_exited.connect(_bag_slot_hover.bind(index,false))
-	var preview:=Button.new();preview.name="BagSelectedItemPreview";preview.flat=true;preview.focus_mode=Control.FOCUS_ALL
-	preview.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:preview.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	UI.place(preview,root,BAG_PREVIEW);preview.pressed.connect(_bag_open_selected)
-	_bag_preview_art=Control.new()
-	_bag_preview_art.name="SelectedItemArtwork"
-	_bag_preview_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(_bag_preview_art,preview,Rect2(Vector2.ZERO,BAG_PREVIEW.size))
-	_bag_preview_art.pivot_offset=BAG_PREVIEW.size*.5
-	_bag_title_label=UI.label(root,"",Rect2(369,613,522,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_preview_button=Button.new();_bag_preview_button.name="BagSelectedItemPreview"
+	_bag_preview_button.flat=true;_bag_preview_button.focus_mode=Control.FOCUS_NONE
+	_bag_preview_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:_bag_preview_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	root.add_child(_bag_preview_button);_bag_preview_button.hide()
+	_bag_preview_button.pressed.connect(_bag_open_selected)
+	_bag_title_label=UI.label(root,"",Rect2(402,639,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bag_note_label=UI.label(root,"",Rect2(369,653,522,70),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label=UI.label(root,"",Rect2(405,682,494,62),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_note_label.clip_text=true
@@ -1435,11 +1449,13 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			_restore_inventory_focus.call_deferred(root.get_instance_id(),slot_button.get_instance_id())
 			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
-		preview.hide()
+		_bag_preview_button.hide()
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.get_node("CloseBag").get_instance_id())
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
+		_bag_note_label.text=""
 	if campaign_mode and campaign.active() and campaign.journey.day_complete() and not campaign.journey.state.finished:
-		var closing:=UI.label(root,_tr("今日邮务已结束 · 邮局二楼休息","Mail rounds done · Rest upstairs at the post office"),Rect2(287,736,683,36),19,Color("624c37"))
+		_bag_note_label.max_lines_visible=2;_bag_note_label.size.y=42
+		var closing:=UI.label(root,_tr("今日邮务已结束 · 邮局二楼休息","Mail rounds done · Rest upstairs at the post office"),Rect2(405,733,494,30),17,Color("624c37"))
 		closing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		closing.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if feedback:sound.play("paper")
@@ -1530,20 +1546,16 @@ func _collect_bag_entries()->Array[Dictionary]:
 	return entries
 
 func _bag_style_slot(slot:Button,selected:bool,hovered:bool=false)->void:
-	var base:=StyleBoxFlat.new()
-	base.bg_color=Color("f3e4c7",0.24 if selected else (0.13 if hovered else 0.0))
-	base.border_color=Color(0,0,0,0);base.set_border_width_all(0)
-	base.set_corner_radius_all(29);base.anti_aliasing=true
-	base.content_margin_left=3;base.content_margin_right=3;base.content_margin_top=3;base.content_margin_bottom=3
-	for state:String in ["normal","disabled"]:slot.add_theme_stylebox_override(state,base)
-	var hover:=base.duplicate() as StyleBoxFlat;hover.bg_color=Color("f7edda",0.20)
-	slot.add_theme_stylebox_override("hover",hover);slot.add_theme_stylebox_override("focus",hover)
-	var pressed:=base.duplicate() as StyleBoxFlat;pressed.bg_color=Color("e7cfaa",0.30);slot.add_theme_stylebox_override("pressed",pressed)
+	slot.selected=selected
+	for state:String in ["normal","disabled","hover","focus","pressed"]:
+		slot.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 
 func _bag_slot_hover(index:int,inside:bool)->void:
 	if index<0 or index>=_bag_slots.size():return
 	var slot:Button=_bag_slots[index]
-	if is_instance_valid(slot):_bag_style_slot(slot,index==_bag_selected_index,inside)
+	if is_instance_valid(slot):
+		_bag_style_slot(slot,index==_bag_selected_index,inside)
+		if inside and is_instance_valid(_bag_title_label):_bag_select_entry(index,false)
 
 func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 	var kind:String=str(entry.get("kind",""))
@@ -1600,6 +1612,11 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 			return BagMail.place(parent,BagMail.sealed_for(id),bounds)
 	else:
 		texture=_bag_entry_texture(entry,thumbnail)
+	if kind=="photo" and texture!=null:
+		var print_size:=Vector2(280,192)
+		print_size*=minf(bounds.size.x/print_size.x,bounds.size.y/print_size.y)
+		var print_art:=FieldCamera.PhotoPaper.new();print_art.image=texture;print_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		return UI.place(print_art,parent,Rect2(bounds.get_center()-print_size*.5,print_size))
 	if texture==null:
 		var icon:=BagItemIcon.new()
 		icon.kind=kind
@@ -1619,14 +1636,16 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	var entry:Dictionary=_bag_entries[index]
 	_bag_title_label.text=str(entry.get("label",_tr("物品","Item")))
 	_bag_note_label.text=str(entry.get("description",""))
+	if _bag_note_label.text==_bag_title_label.text:_bag_note_label.text=""
 	_bag_note_label.visible=not _bag_note_label.text.is_empty()
-	_bag_preview_art.get_parent().tooltip_text=_bag_note_label.text
-	for art:Node in _bag_preview_art.get_children():
-		_bag_preview_art.remove_child(art)
-		art.queue_free()
-	var artwork:=_bag_place_entry_art(_bag_preview_art,entry,Rect2(Vector2.ZERO,BAG_PREVIEW.size).grow(-10),false)
-	artwork.modulate.a=0.0
-	artwork.create_tween().tween_property(artwork,"modulate:a",1.0,.16)
+	var slot:Button=_bag_slots[index]
+	for item:Button in _bag_slots:
+		var icon:=item.find_child("SelectedItemArtwork",false,false)
+		if icon!=null:icon.name="ItemIcon"
+	slot.get_node("ItemIcon").name="SelectedItemArtwork"
+	if _bag_preview_button.get_parent()!=slot:_bag_preview_button.reparent(slot,false)
+	_bag_preview_button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bag_preview_button.show();_bag_preview_button.tooltip_text=_bag_note_label.text
 	for slot_index:int in _bag_slots.size():_bag_style_slot(_bag_slots[slot_index],slot_index==index)
 	if feedback:sound.play("paper")
 
