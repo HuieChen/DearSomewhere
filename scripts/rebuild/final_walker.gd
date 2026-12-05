@@ -64,7 +64,8 @@ var deceleration: float = 1400.0
 var actor_height: float = 156.0
 var foot := Vector2.ZERO:
 	set(value):
-		if foot.is_equal_approx(value): return
+		# At the far end of town even a subpixel step must advance a slowing courier.
+		if foot == value: return
 		foot=value
 		foot_position_changed.emit(foot)
 var target := Vector2.ZERO
