@@ -43,6 +43,13 @@ func run()->void:
     var resuming_fade_seen:=false
     var sea_during_loft:=false
     var last_movie_position:=0.0
+    var loft_start := -1
+    var loft_ms := -1
+    var sunset_started := -1
+    var sunset_ms := -1
+    var sunset_speed := 1.0
+    var night_speed := 0.0
+    var light_shots := {"lookout-sunset": 7.0, "lookout-brush": 8.20, "lookout-night": 9.35, "writing-desk": 12.50}
     var resume_position:=-1.0
     var ambient_bus:=AudioServer.get_bus_index("SolmereAmbience")
     var paper_bus:=AudioServer.get_bus_index("SolmereFoley")
@@ -55,6 +62,22 @@ func run()->void:
             var desk := node("ClosingDeskStill") as TextureRect
             var title := node("OpeningEndTitle") as TextureRect
             var scroll := node("RestoredScroll") as TextureRect
+            if video.paused and loft_start < 0:
+                loft_start = Time.get_ticks_msec()
+            elif not video.paused and loft_start >= 0 and loft_ms < 0:
+                loft_ms = Time.get_ticks_msec() - loft_start
+            if video.stream_position >= 7.8 and sunset_started < 0:
+                sunset_started = Time.get_ticks_msec()
+            if video.stream_position >= 8.7 and sunset_started >= 0 and sunset_ms < 0:
+                sunset_ms = Time.get_ticks_msec() - sunset_started
+            if video.stream_position > 8.0 and video.stream_position < 8.6:
+                sunset_speed = minf(sunset_speed, video.speed_scale)
+            if video.stream_position > 9.2 and video.stream_position < 10:
+                night_speed = video.speed_scale
+            for label: String in light_shots.keys():
+                if video.stream_position >= light_shots[label]:
+                    light_shots.erase(label)
+                    await shot(label)
             var final_pages: Array = host.get_node("OpeningCinematic").EN_LINES[-1] if english else host.get_node("OpeningCinematic").ZH_LINES[-1]
             if copy.text in final_pages and copy.modulate.a > 0.8:
                 desk_pages[copy.text] = true
@@ -92,6 +115,8 @@ func run()->void:
             elif loft_seen and not resumed and not video.paused and music.playing and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
+    verify(loft_ms >= 5000 and loft_ms < (12000 if english else 9000), "both loft pages have a shorter timed interval: %d ms" % loft_ms)
+    verify(sunset_speed < 0.75 and night_speed == 1.0 and sunset_ms >= 1050, "the filmed sunset is eased through at reduced speed, then full speed returns: %d ms" % sunset_ms)
     verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
     verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
     verify(movie_seen and loft_seen and resumed,"movie decodes, supplied score plays, loft replaces the movie, music and frames resume")
@@ -143,7 +168,7 @@ func run()->void:
     else:verify(false,"first letter remains selectable")
     print("OPENING_TO_MAILBAG checks=%d failures=%d"%[checks,errors.size()])
     var result := FileAccess.open(evidence+"receipt.json",FileAccess.WRITE)
-    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"music_position_before_loft":last_movie_position,"music_position_after_loft":resume_position}))
+    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"music_position_before_loft":last_movie_position,"music_position_after_loft":resume_position,"loft_ms":loft_ms,"sunset_ms":sunset_ms}))
     host.sound.shutdown()
     host.queue_free()
     await process_frame
