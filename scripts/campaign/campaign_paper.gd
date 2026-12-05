@@ -266,7 +266,14 @@ func _build()->void:
             finish_button.hide()
             var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
-            pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en")
+            pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",answer.get("flap_open",false))
+            pull.unsealed.connect(func():
+                answer.flap_open=true
+                if not _persist():
+                    answer.erase("flap_open")
+                    _build()
+                    return
+                sound.play("letter_fold"))
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
                 answer.extracted=true
@@ -561,7 +568,10 @@ func _inspection() -> void:
                     prepared_pages.erase(page)
                     _build())
         desk.handling_sound.connect(sound.play)
-        record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
+        if step.has("pull_sheet"):
+            record.inside_sheet = step.pull_sheet
+        else:
+            record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
         if expected_token=="music_found:1":
             record.hinge = page==0
             if unfolded_music_card!=record.hinge or (record.hinge and card_tune==null):

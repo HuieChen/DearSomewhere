@@ -285,19 +285,19 @@
   },
   "food_application:0": {
     "title": [
-      "申请袋里的碎纸",
-      "Scraps in the application pouch"
+      "餐车的食物申请",
+      "Food request for the truck"
     ],
     "pages": [
       {
         "material": "slip",
         "header": [
-          "餐车菜单　／　残页",
-          "Food truck menu · Torn edge"
+          "食物申请",
+          "Food request"
         ],
         "ink": [
-          "午餐申请\n附件：食物清单",
-          "Lunch request\nEnclosed: list of food"
+          "兹申请餐车每日预留小鱼干三份、薯条一小袋、面包边若干。\n\n代笔人备注：它们提前申请了，可没在偷东西噢",
+          "Please set aside three portions of dried fish, one small bag of fries and some bread crusts at the food truck each day.\n\nA note from the scribe: They asked ahead. They’re not stealing!"
         ],
         "note": [
           "菜单只剩一角，收件地址那半边不在。",

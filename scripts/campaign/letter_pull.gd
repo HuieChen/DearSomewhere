@@ -1,78 +1,158 @@
 extends Control
-## The hand holds the exposed paper while the envelope covers the rest.
+## The flap and pocket sample the same envelope the player picked up.
 signal extracted
 signal rustled
+signal unsealed
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
-const SHEET := Rect2(260,116,340,235)
-const POCKET := Rect2(170,153,520,242)
-var sheet:Control
-var pocket:Control
-var down_at:Vector2
-var progress:=0.0
-var start_progress:=0.0
-var dragging:=false
-var finishing:=false
-var motion:Tween
+const POCKET := Rect2(170,160,520,240)
+var face: Control
+var sheet: Control
+var lining: Polygon2D
+var flap: Polygon2D
+var front: Polygon2D
+var bounds: Rect2
+var down_at: Vector2
+var progress := 0.0
+var fold_position := 0.0
+var opened := false
+var dragging := false
+var finishing := false
+var english := false
+var motion: Tween
 
-func configure(envelope_role:String,sheet_role:String,english:bool)->void:
-    name="DrawOutLetter"
-    focus_mode=FOCUS_ALL
-    mouse_default_cursor_shape=CURSOR_DRAG
-    accessibility_name="Draw out the letter" if english else "抽出信纸"
-    sheet=Mail.place(self,sheet_role,SHEET)
-    pocket=Mail.place(self,envelope_role,POCKET)
-    _pose(0.0)
+func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false) -> void:
+    name = "DrawOutLetter"
+    focus_mode = FOCUS_ALL
+    english = en
+    face = Mail.place(self,envelope_role,POCKET)
+    var surface := face.get_child(0)
+    var texture: Texture2D
+    var region: Rect2
+    if surface is TextureRect:
+        var crop: AtlasTexture = surface.texture
+        texture = crop.atlas
+        region = crop.region
+    else:
+        var polygon := surface as Polygon2D
+        texture = polygon.texture
+        region = Rect2(polygon.uv[0],Vector2.ZERO)
+        for uv in polygon.uv:region = region.expand(uv)
+    var fit := minf(POCKET.size.x/region.size.x,POCKET.size.y/region.size.y)
+    bounds = Rect2(POCKET.get_center()-region.size*fit*.5,region.size*fit)
+    # Paper from below the seal supplies the interior. The moving flap retains
+    # the original drawing and wax on its outer face.
+    var outline := PackedVector2Array([Vector2(.015,.018),Vector2(.984,.018),Vector2(.984,.98),Vector2(.015,.98)])
+    var stock := PackedVector2Array([Vector2(.10,.68),Vector2(.90,.68),Vector2(.90,.97),Vector2(.10,.97)])
+    lining = _piece(texture,region,outline,stock)
+    lining.modulate = Color(.73,.67,.60)
+    var tongue := PackedVector2Array([Vector2(.015,.02),Vector2(.985,.02),Vector2(.62,.50),Vector2(.60,.62),Vector2(.47,.64),Vector2(.40,.51)])
+    flap = _piece(texture,region,tongue,tongue)
+    var paper_size := bounds.size*Vector2(.88,.85)
+    sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
+    var lip := PackedVector2Array([Vector2(.015,.065),Vector2(.5,.23),Vector2(.985,.065),Vector2(.985,.98),Vector2(.015,.98)])
+    var lip_uv := PackedVector2Array([Vector2(.03,.68),Vector2(.5,.72),Vector2(.97,.68),Vector2(.97,.97),Vector2(.03,.97)])
+    front = _piece(texture,region,lip,lip_uv)
+    move_child(face,-1)
+    opened = already_open
+    _pose(1.0 if opened else 0.0)
+    _update_grip()
 
-func grip()->Vector2:
-    return Vector2(SHEET.get_center().x,SHEET.position.y+19)
+func _piece(texture: Texture2D, region: Rect2, shape: PackedVector2Array, sampling: PackedVector2Array) -> Polygon2D:
+    var pixels := PackedVector2Array()
+    var uv := PackedVector2Array()
+    for i in shape.size():
+        pixels.append(bounds.size*shape[i])
+        uv.append(region.position+region.size*sampling[i])
+    var piece := Polygon2D.new()
+    piece.position = bounds.position
+    piece.polygon = pixels
+    piece.uv = uv
+    piece.texture = texture
+    piece.antialiased = true
+    Mail.filter_paper(piece)
+    add_child(piece)
+    return piece
 
-func _has_point(point:Vector2)->bool:
-    return Rect2(grip()-Vector2(83,23),Vector2(166,46)).has_point(point)
+func _update_grip() -> void:
+    mouse_default_cursor_shape = CURSOR_DRAG if opened else CURSOR_POINTING_HAND
+    if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
+    else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
+    tooltip_text = accessibility_name
 
-func _pose(value:float)->void:
-    progress=value
-    sheet.position=SHEET.position+Vector2(7*value,-138*value)
-    sheet.pivot_offset=SHEET.size*.5
-    sheet.rotation=-.028*value
-    pocket.position=POCKET.position+Vector2(0,29*value)
+func grip() -> Vector2:
+    return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)
 
-func _gui_input(event:InputEvent)->void:
+func _has_point(point: Vector2) -> bool:
+    if bounds.has_point(point):return true
+    if not opened:return false
+    var surface := sheet.get_child(0)
+    var on_sheet := sheet.get_transform().affine_inverse()*point
+    if surface is Polygon2D and Geometry2D.is_point_in_polygon(on_sheet,surface.polygon):return true
+    if surface is TextureRect:
+        var paper_size: Vector2 = surface.texture.get_size()
+        var scale_to_fit := minf(sheet.size.x/paper_size.x,sheet.size.y/paper_size.y)
+        var drawn := paper_size*scale_to_fit
+        if Rect2((sheet.size-drawn)*.5,drawn).has_point(on_sheet):return true
+    return flap.scale.y != 0 and Geometry2D.is_point_in_polygon(flap.get_transform().affine_inverse()*point,flap.polygon)
+
+func _pose(value: float) -> void:
+    fold_position = value
+    var hinge := clampf(value,0.0,1.0)
+    progress = maxf(value-1.0,0.0)
+    face.visible = value < .005
+    lining.visible = not face.visible
+    flap.visible = lining.visible
+    front.visible = lining.visible
+    sheet.visible = value > .45
+    flap.scale.y = cos(hinge*PI)*lerpf(1.0,.82,hinge)
+    flap.modulate = Color.WHITE.darkened(.12*sin(hinge*PI))
+    sheet.position = Vector2(bounds.get_center().x-sheet.size.x*.5,bounds.position.y+22-69*hinge-144*progress)
+    sheet.rotation = -.035*progress
+
+func _gui_input(event: InputEvent) -> void:
     if finishing:return
     if event.is_action_pressed("ui_accept") and not event.is_echo():
         rustled.emit()
-        _finish()
+        _settle(true,opened)
         accept_event()
-    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed:
             if motion:motion.kill()
-            dragging=true
-            down_at=event.position
-            start_progress=progress
+            down_at = event.position
+            dragging = true
             grab_focus()
             rustled.emit()
         elif dragging:
-            dragging=false
-            var distance:float=down_at.distance_to(event.position)
-            if not event.canceled and (progress>=.65 or distance<5.0):_finish()
-            else:_return_sheet()
+            dragging = false
+            var rise: float = down_at.y-event.position.y
+            var tap := down_at.distance_to(event.position)<6
+            var take_out: bool = rise>=92 or (opened and tap)
+            var lift: bool = take_out or tap or rise>=48
+            _settle(lift and not event.canceled,take_out and not event.canceled)
         accept_event()
     elif event is InputEventMouseMotion and dragging:
-        _pose(clampf(start_progress+(down_at.y-event.position.y)/145.0,0.0,1.0))
+        var rise := maxf(down_at.y-event.position.y,0)
+        var value := 1.0+rise/145.0 if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
+        _pose(clampf(value,0.0,2.0))
         accept_event()
 
-func _return_sheet()->void:
+func _settle(lift: bool, take_out: bool) -> void:
     if motion:motion.kill()
-    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_method(_pose,progress,0.0,.18)
+    if lift and not opened:
+        opened = true
+        unsealed.emit()
+        # Saving the lifted flap can fail. The owner rebuilds from its checkpoint.
+        if not is_inside_tree():return
+        _update_grip()
+    finishing = lift
+    var target := 2.0 if take_out else 1.0 if opened else 0.0
+    motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_method(_pose,fold_position,target,.26 if lift else .16)
+    motion.tween_callback(func():
+        finishing = false
+        if take_out:extracted.emit())
 
-func _finish()->void:
-    if motion:motion.kill()
-    finishing=true
-    motion=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-    motion.tween_method(_pose,progress,1.0,lerpf(.32,.12,progress))
-    motion.tween_callback(extracted.emit)
-
-func _notification(what:int)->void:
+func _notification(what: int) -> void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and dragging:
-        dragging=false
-        _return_sheet()
+        dragging = false
+        _settle(false,false)

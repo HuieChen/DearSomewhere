@@ -908,7 +908,8 @@
           "title_en": "The request bag",
           "pages_en": [
             "Inside are a list of food and a scrap of the food truck's menu. The address is missing from the last page."
-          ]
+          ],
+          "pull_sheet": "thanks_sheet"
         },
         {
           "kind": "talk",
