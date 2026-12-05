@@ -38,6 +38,7 @@ var travelled:=0.0
 var motion:Tween
 
 func _ready()->void:
+    preload("res://scripts/campaign/authored_mail.gd").filter_paper(self)
     mouse_default_cursor_shape=CURSOR_DRAG
     set_process(false)
 

@@ -2,8 +2,9 @@ extends Control
 ## A live view through the measured opening in the generated frame.
 const FRAME = preload("res://assets/ui/inspection/loupe.png")
 const OPTICS = preload("res://scripts/ui/inspection_loupe.gdshader")
-const CENTER = Vector2(522, 513) / 1254.0
-const OPENING = Vector2(750, 760) / 1254.0
+const CENTER = Vector2(499.5, 505.5) / 1254.0
+# Extend the optical surface a few pixels under the brass rim.
+const OPENING = Vector2(763, 781) / 1254.0
 
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE

@@ -25,8 +25,12 @@ func run()->void:
     var far_letter := host.stage.get_node("CounterMailPile/DeskLetter_offer") as Control
     var near_letter := host.stage.get_node("CounterMailPile/DeskLetter_mayor") as Control
     var mayor_slot:=near_letter.position
-    verify(near_letter.scale.x>far_letter.scale.x and near_letter.scale.y>far_letter.scale.y,"mail closer to the front edge is larger along both tabletop axes")
-    verify(near_letter.size.x*near_letter.scale.x>=270,"the front envelope has a readable physical footprint in the ordinary room")
+    var near:PackedVector2Array=near_letter.footprint
+    var far:PackedVector2Array=far_letter.footprint
+    verify(near[0].distance_to(near[1])>far[0].distance_to(far[1]),"the closer letter spans more of the counter")
+    verify(near[3].distance_to(near[2])>near[0].distance_to(near[1]),"the front and back edges share the painted table perspective")
+    verify(near_letter._has_point(near_letter.size*.5) and not near_letter._has_point(Vector2.ZERO),"the projected outline is also the hit area")
+    verify(near_letter.size.x>=270,"the front envelope has a readable physical footprint in the ordinary room")
     for prop:Control in [far_letter,near_letter,host.stage.get_node("CounterMailPile/CounterMagnifier")]:
         var prop_bounds := prop.get_global_rect()
         verify(Rect2(407,630,782,207).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")

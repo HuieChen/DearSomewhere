@@ -12,7 +12,8 @@ void vertex() {
 }
 
 void fragment() {
-    vec4 centre = texture(TEXTURE, UV);
+    #include "res://scripts/campaign/stationery_sample.gdshaderinc"
+    vec4 centre = sampled_paper;
     vec2 texel = TEXTURE_PIXEL_SIZE * 1.35;
     vec4 a = texture(TEXTURE, UV + vec2(texel.x,0.0));
     vec4 b = texture(TEXTURE, UV - vec2(texel.x,0.0));
