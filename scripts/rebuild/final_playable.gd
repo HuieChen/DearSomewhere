@@ -1492,6 +1492,8 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
 		var bone_count:int=campaign.journey.bone_count()
+		if campaign.journey.state.evidence.has("notebook"):
+			entries.append({"kind":"kept_letter","id":"grandmother","label":_tr("外婆的第一封信","Grandma’s first letter")})
 		if bone_count>0:
 			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count})
 		var english_notes:Dictionary={}
@@ -1589,7 +1591,7 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		"campaign:music_card","campaign:music_delivered":
 			return BagMail.place(parent,"music_folded",bounds)
 	var texture:Texture2D
-	if kind in ["campaign","campaign_letter"]:
+	if kind in ["campaign","campaign_letter","kept_letter"]:
 		if id=="grandmother":
 			var atlas:=AtlasTexture.new()
 			atlas.atlas=BagCampaignArt.texture("grandmother_closed")
@@ -1645,6 +1647,7 @@ func _bag_open_selected()->void:
 	if _bag_selected_index<0 or _bag_selected_index>=_bag_entries.size():return
 	var entry:Dictionary=_bag_entries[_bag_selected_index]
 	match str(entry.get("kind","")):
+		"kept_letter":campaign._reread_grandma()
 		"letter":
 			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),BAG_PREVIEW)
 		"photo":_bag_photo_album(str(entry.path))

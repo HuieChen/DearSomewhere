@@ -880,10 +880,7 @@ func journal()->void:
     UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),func():journey.state.selected="";journey.save();mount();satchel()).name="JournalBackToBag"
 
 func _reread_grandma()->void:
-    host._close()
-    var paper:=Paper.new();host.modal=paper
-    UI.place(paper,host,Rect2(0,0,1600,900))
-    paper.configure(self,journey.event("grandmother").steps[3],true)
+    preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)
 
 func localized_error(message:String)->String:
     if host.preferences.values.language!="en" or message.is_empty():return message

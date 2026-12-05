@@ -66,6 +66,7 @@ func run()->void:
             await move(Seal.WINDING_CENTER-(Seal.STRING_END-Seal.WINDING_CENTER))
             await move(Seal.STRING_END)
         check(is_zero_approx(seal.unwound),"crossing the centre cannot manufacture turns "+str(factor))
+        await move(Seal.STRING_END)
         await arc(1.2,2)
         check(absf(seal.unwound-1.2)<.01,"fast valid movement resumes immediately after a centre crossing "+str(factor))
         await mouse(seal.end_point,false)
@@ -112,9 +113,41 @@ func run()->void:
     await mouse(seal.end_point,true)
     var resume:Vector2=seal.end_point-pivot
     for i in range(1,17):await move(pivot+resume.normalized().rotated(2.05*i/16.0)*640.0)
-    check(seal.armed,"last short loop slips clear on the long upper-left pull")
+    check(not seal.armed,"long upper-left pull cannot skip the remaining visible loop")
+    await mouse(seal.end_point,false)
+    check(not seal.opening,"partial upper-left release stays sealed")
+    await mouse(seal.end_point,true)
+    await arc(Seal.UNWIND_ANGLE-seal.unwound+.02)
     await mouse(seal.end_point,false);await create_timer(.6).timeout
-    check(seal.flap==1.0 and opened==4,"upper-left release opens the flap exactly once")
+    check(seal.flap==1.0 and opened==4,"upper-left route opens only after the entire winding")
+    for missing in [.40,.08,.01]:
+        await fresh()
+        await mouse(Seal.STRING_END,true)
+        await arc(Seal.UNWIND_ANGLE-missing,48)
+        var last_ray:Vector2=(seal.end_point-pivot).normalized()
+        await move(pivot+last_ray*700.0)
+        await mouse(pivot+last_ray*700.0,false)
+        check(not seal.armed and not seal.opening,"outward pull with %.2f radians remaining stays sealed"%missing)
+        await mouse(seal.end_point,true)
+        await arc(missing+.002,12)
+        check(seal.armed,"finishing the last %.2f radians arms the seal"%missing)
+        await mouse(seal.end_point,false);await create_timer(.6).timeout
+    for radius in [63.0,75.0,110.0]:
+        await fresh()
+        await mouse(Seal.STRING_END,true)
+        await move(pivot+ray*radius)
+        await arc(2.5,32)
+        check(absf(seal.unwound-2.5)<.01,"tracing the painted rim preserves half a turn at radius "+str(radius))
+        var paid:float=seal.unwound
+        var before_hit:Vector2=seal.end_point
+        await move(pivot)
+        check(absf(seal.unwound-paid)<.01,"contact with the button preserves completed winding "+str(radius))
+        await move(before_hit)
+        await mouse(seal.end_point,false)
+        await mouse(seal.end_point,true)
+        await arc(Seal.UNWIND_ANGLE-paid+.02,40)
+        check(seal.armed,"rim route resumes after contact and regrip "+str(radius))
+        await mouse(seal.end_point,false);await create_timer(.6).timeout
     await fresh()
     seal.grab_focus();await key(KEY_ENTER)
     check(not seal.opening,"keyboard confirm cannot bypass the winding")
@@ -124,7 +157,7 @@ func run()->void:
     check(seal.unwound<before,"keyboard reverse winds back")
     for i in 20:await key(KEY_RIGHT)
     await key(KEY_ENTER);await create_timer(.6).timeout
-    check(seal.flap==1.0 and opened==5,"keyboard follows the same complete winding")
+    check(seal.flap==1.0 and opened==11,"keyboard follows the same complete winding")
     print("CORD_UNWIND checks=%d failures=%d"%[checks,errors.size()])
     if not out.is_empty():FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors}))
     quit(0 if errors.is_empty() else 1)

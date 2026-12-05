@@ -1,0 +1,116 @@
+extends Control
+## A carried object, independent of the postal workbench and campaign checkpoints.
+const UI = preload("res://scripts/ui/paper_ui.gd")
+const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
+const Sheet = preload("res://scripts/campaign/first_letter_sheet.gd")
+enum Phase { SEALED, INSIDE, FOLDED, READING }
+var host: Control
+var phase := Phase.SEALED
+var page := 0
+var pages: Array = []
+var area: Control
+var english := false
+
+static func show_grandma(game: Control) -> void:
+    # Ownership is earned by reading this letter, not by selecting a future task.
+    if not game.campaign.journey.state.evidence.has("notebook"):
+        return
+    var overlay: Control = game._overlay(true, .39)
+    overlay.name = "KeptLetterViewer"
+    game.campaign.hide_journey_note_for_closeup()
+    var viewer = (load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
+    viewer.name = "KeptLetterObject"
+    UI.place(viewer, overlay, Rect2(0, 0, 1600, 900))
+    viewer.configure(game)
+    game.sound.play("paper", -6.0)
+
+func configure(game: Control) -> void:
+    host = game
+    english = host.preferences.values.language == "en"
+    var original: Dictionary = host.campaign.journey.event("grandmother").steps[3]
+    pages = original.get("pages_en", original.pages) if english else original.pages
+    mouse_filter = MOUSE_FILTER_IGNORE
+    var frame := UI.paper_leaf(self, Rect2(314, 24, 972, 852))
+    frame.name = "KeptLetterFrame"
+    UI.label(frame, host._tr("外婆的第一封信", "Grandma’s first letter"), Rect2(36, 21, 760, 43), 27)
+    var close := UI.paper_action(frame, "×", Rect2(886, 18, 54, 50), request_close)
+    close.name = "KeptLetterClose"
+    close.accessibility_name = host._tr("收好信件", "Put the letter away")
+    area = Control.new()
+    area.name = "KeptLetterContent"
+    area.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(area, self, Rect2(344, 182, 1036, 685))
+    area.scale = Vector2(.9, .9)
+    _build()
+
+func _build() -> void:
+    for child in area.get_children():
+        area.remove_child(child)
+        child.queue_free()
+    if phase == Phase.SEALED:
+        var seal := Seal.new()
+        seal.name = "FirstLetterSeal"
+        UI.place(seal, area, Sheet.ENVELOPE)
+        seal.focus_mode = FOCUS_ALL
+        seal.accessibility_name = host._tr("解开信绳", "Unwind the envelope cord")
+        seal.cue.connect(host.sound.play)
+        seal.opened.connect(_advance.bind(Phase.INSIDE))
+        seal.grab_focus()
+    elif phase in [Phase.INSIDE, Phase.FOLDED]:
+        var sheet := Sheet.new()
+        sheet.name = "FirstLetterSheet"
+        UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
+        sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED)
+        sheet.focus_mode = FOCUS_ALL
+        sheet.accessibility_name = host._tr("抽出信纸", "Draw out the letter") if phase == Phase.INSIDE else host._tr("展开信纸", "Unfold the letter")
+        sheet.cue.connect(host.sound.play)
+        sheet.finished.connect(_advance.bind(Phase.FOLDED if phase == Phase.INSIDE else Phase.READING))
+        sheet.grab_focus()
+    else:
+        var sheet := Sheet.new()
+        UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
+        sheet.configure(Sheet.Phase.READING)
+        var document := UI.body(area, str(pages[page]), Sheet.OPEN.grow_individual(-38,-35,-38,-36), 25 if english else 26)
+        document.name = "KeptLetterDocument"
+        document.add_theme_font_override("normal_font", Sheet.EN_HAND if english else Sheet.ZH_HAND)
+        document.add_theme_color_override("default_color", Color("423a34"))
+        document.add_theme_constant_override("line_separation", 3)
+        document.scroll_active = false
+        var footer := Vector2(Sheet.OPEN.get_center().x, Sheet.OPEN.end.y-49)
+        var previous := UI.paper_action(area,"‹",Rect2(footer+Vector2(-108,0),Vector2(58,40)),_turn.bind(-1))
+        previous.name = "KeptLetterPrevious"
+        previous.accessibility_name = host._tr("上一页", "Previous page")
+        previous.disabled = page == 0
+        var next := UI.paper_action(area,"›",Rect2(footer+Vector2(50,0),Vector2(58,40)),_turn.bind(1))
+        next.name = "KeptLetterNext"
+        next.accessibility_name = host._tr("下一页", "Next page")
+        next.disabled = page == pages.size()-1
+        for arrow in [previous,next]:
+            arrow.add_theme_font_override("font",Sheet.EN_HAND)
+            arrow.add_theme_font_size_override("font_size",34)
+            arrow.focus_mode = FOCUS_NONE if arrow.disabled else FOCUS_ALL
+        var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(40,0),Vector2(80,40)),23)
+        count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        if not next.disabled: next.grab_focus()
+        else: previous.grab_focus()
+
+func _advance(next_phase: Phase) -> void:
+    phase = next_phase
+    _build()
+
+func _turn(direction: int) -> void:
+    var next := clampi(page+direction,0,pages.size()-1)
+    if next == page:return
+    page = next
+    host.sound.play("flip")
+    _build()
+
+func _input(event: InputEvent) -> void:
+    if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
+    if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+        _turn(-1 if event.is_action_pressed("ui_left") else 1)
+        get_viewport().set_input_as_handled()
+
+func request_close() -> void:
+    host._dismiss_modal(true)
