@@ -79,7 +79,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
         if held: _place()
-        else: _hint())
+        else: _hint(true))
     _hint()
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
@@ -93,7 +93,7 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     UI.place(button, self, rect)
     return button
 
-func _hint() -> void:
+func _hint(recover:=false) -> void:
     var instruction: String
     if crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
@@ -101,7 +101,7 @@ func _hint() -> void:
     else:
         instruction = localized.call("拿起左边的物件", "Pick up the item on the left")
         if held: instruction = localized.call("放到右边", "Place it on the right")
-    hint.text = caption + "  ·  " + instruction
+    hint.text = instruction if recover else ""
     from_piece.accessibility_name = caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
@@ -153,7 +153,7 @@ func _input(event: InputEvent) -> void:
             if is_instance_valid(moving_art):
                 moving_art.position = Vector2.ZERO
                 moving_art.rotation = 0
-            _hint()
+            _hint(true)
 
 func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var art := Control.new()

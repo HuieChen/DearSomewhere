@@ -710,7 +710,6 @@ func _check_work() -> bool:
 func _packing()->void:
     pieces.clear()
     if not answer.has("positions"):answer.positions={}
-    _caption(area,_tr("把物件放进箱子。也可以先拿起，再点空位。","Fit the items in the box. You can also pick one up and click an empty space."),Rect2(0,0,1032,42),21,MailDesk.INK)
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     var cardboard := StyleBoxFlat.new()
     cardboard.bg_color = Color("cbae81")

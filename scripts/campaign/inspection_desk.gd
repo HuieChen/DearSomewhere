@@ -7,7 +7,8 @@ signal trace_prepared
 signal handling_sound(kind: String)
 const Trace = preload("res://scripts/campaign/envelope_trace.gd")
 var trace: Trace
-var tool_hint := ""
+var misses:=0
+var missed_preparation:=false
 
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -36,6 +37,7 @@ var lens: Control
 var dock: TextureButton
 var transcription:RichTextLabel
 var note: Label
+var note_heading: Label
 var mark := Rect2()
 var finding := ""
 var found := false
@@ -54,8 +56,6 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     finding = record.note[1 if en else 0]
     mouse_filter = MOUSE_FILTER_IGNORE
     reference = record.get("reference", [])
-    if record.get("direct_lookup", false):
-        tool_hint = "Choose the entry for this envelope." if en else "从昨天的签收簿里找出这封信。"
     _paper(record)
     _add_tool()
     _mount_notes()
@@ -100,8 +100,8 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     _refresh_note()
 
 func _mount_notes() -> void:
-    var heading := UI.label(self, "Field notes" if english else "观察手记", Rect2(805,158,219,31), 23, Color("efd1a2"))
-    heading.autowrap_mode = TextServer.AUTOWRAP_OFF
+    note_heading = UI.label(self, "Field notes" if english else "观察手记", Rect2(805,158,219,31), 23, Color("efd1a2"))
+    note_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
     note = UI.label(self, "", Rect2(805,203,219,137), 20, MailDesk.INK)
     note.name = "ObservationNote"
     note.add_theme_constant_override("line_spacing", 5)
@@ -247,10 +247,11 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         trace.focus_material.set_shader_parameter("marking",image_bounds.position+trace.centre)
         surface.material = trace.focus_material
         mark = Rect2(OBJECT.position+trace.position+trace.centre-Vector2(38,28),Vector2(76,56))
-        tool_hint = str(record.hint[1 if english else 0])
         trace.prepared.connect(func():
             handling_sound.emit("snap")
             trace_prepared.emit()
+            missed_preparation=false
+            misses=0
             _refresh_note())
         trace.paper_moved.connect(func():handling_sound.emit("paper"))
     surface.name="EvidenceObject"
@@ -329,15 +330,13 @@ func _refresh_note() -> void:
         note.text = last_comparison
     elif found:
         note.text = finding
-    elif trace == null and not tool_hint.is_empty():
-        note.text = tool_hint
-    elif trace != null:
-        if trace.kind == "raking" and trace.ready_to_read:
-            note.text = "Now set the glass on the marks." if english else "现在可以用放大镜读清纸上的印记了。"
-        else:
-            note.text = tool_hint
+    elif missed_preparation and trace!=null and trace.kind=="raking":
+        note.text="Try lifting a corner into the light." if english else "试着抬起一角，让光照过纸面。"
+    elif misses>=2:
+        note.text="Try another spot." if english else "换个位置试试。"
     else:
-        note.text = "Place the lens over a detail on the paper." if english else "把放大镜移到纸上的细节处，再放下。"
+        note.text=""
+    note_heading.visible=showing_reference or found or not last_comparison.is_empty()
 
 func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
@@ -394,6 +393,7 @@ func _observe_at(point: Vector2) -> void:
             return
     if mark.has_point(point):
         if trace != null and not trace.ready_to_read:
+            missed_preparation=true
             _return_lens()
             _refresh_note()
             return
@@ -405,6 +405,9 @@ func _observe_at(point: Vector2) -> void:
         found = true
         _refresh_note()
         examined.emit()
+    elif not found and (mark.has_area() or not spread.is_empty()):
+        misses+=1
+        _refresh_note()
 
 func _return_lens() -> void:
     carrying = false
