@@ -4,7 +4,8 @@ extends "res://tests/five_day_playthrough.gd"
 func run() -> void:
     var en := "--qa-language=en" in OS.get_cmdline_user_args()
     root.unfocusable = true
-    root.size = Vector2i(1600,900)
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    root.size = Vector2i(1280,720) if en else Vector2i(1920,1080)
     root.content_scale_size = Vector2i(1600,900)
     DirAccess.make_dir_recursive_absolute(evidence)
     host = Host.new()
@@ -100,6 +101,8 @@ func run() -> void:
     verify(restored.load_journey() and not restored.delivery_record("blank:2").is_empty(),"completed delivery survives reload")
     verify(restored.state.events.blank.choices["0"].trace_marks==expected,"only seen clues survive the completed route")
     print("CLOTH_ROUTE checks=",checks," failures=",errors.size()," ",errors)
-    host.sound.shutdown()
-    quit(int(not errors.is_empty()))
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
 
