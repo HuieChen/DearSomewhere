@@ -32,7 +32,7 @@ func check_page(page: int, locale: String) -> void:
 	verify(accent != null and accent.texture != null, "the small decoration is present: " + id)
 	verify(paper != null and paper.texture != null, "torn paper and ink layers render: " + id)
 	for block: RichTextLabel in blocks:
-		copy.append(block.text)
+		copy.append(block.get_parsed_text())
 		verify(block.get_content_height() <= block.size.y,
 			"%s %s %s fits: %d/%.0f" % [id, locale, block.name, block.get_content_height(), block.size.y])
 		verify(not block.get_rect().intersects(art.get_rect()) and not block.get_rect().intersects(accent.get_rect()),

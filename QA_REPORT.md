@@ -901,3 +901,13 @@ User samples informed the use of overlapping torn stock, ruled paper, patterned 
 During the initial project run the English upper block on page 12 exceeded its space by 3 pixels. The rain engraving was moved down and the final exported PCK passed all 394 checks across both locales, including exact manuscript order, text fit, unlocked navigation, mouse and keyboard and save reload. All 12 spreads were rendered in both languages. The standard headless checks and the Windows executable’s 120-frame GPU boot also passed. The selected inventory contains 1,828 entries and 337 checked raw files.
 
 PCK SHA-256 is 6c20b1f1264d32432a104c210a3715e02dafa829afbf7b1679d561732a322617. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562.
+
+## 2026-12-05 — Magazine-style notebook spreads
+
+Twelve untitled entries now have individually composed writing and clipping positions. The source DOCX matches all 148 localized paragraphs in sequence. The six new collection sources and the earlier archival masters passed all 23 recorded source hashes. The exported inventory contains 1,830 entries, including the 36 derived journal textures and the credit manifest. The authoring scans are excluded.
+
+The second art pass corrected cropped heads in the rehearsal print, the gull silhouette, the source of the orange cutout and the two-room postal frame. An English font accent initially pushed page 10 five pixels beyond the writing block. The final layout gives the paragraph fourteen more pixels above its companion clipping. Source and independently mounted PCK each passed 382 checks. The final checks cover 12 entries in both languages, exact paragraph order, immediate switching, text fit, five unlock boundaries, reloading and bag access. Actual 1280 × 720 frames were reviewed, with the last entry also rendered at 1920 × 1080 and 2560 × 1440.
+
+The official executable booted for 120 GPU frames and returned exit code zero. Windows keyboard messages on the mounted PCK turned a page forward, back and closed it. Engine-routed pointer tests passed. A separate posted mouse message targeting the off-screen window failed to turn the page; this did not verify physical desktop mouse input. No player-panel or listening assessment was performed. The unchanged map loader emits its existing raw-PNG warning, and the exported map rendered in both languages.
+
+Windows PCK SHA-256 is d7f27ee158a3836e5de568a7d34b6132905ec54376a8aadab36b84ed0be28131. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562.

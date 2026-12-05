@@ -67,6 +67,7 @@
       "download_filename": "sources/harbor.jpg",
       "original_sha256": "5563fe042ac5d6e624f7c203b64e7016ec0082513c2b411bbb0e2c5a26999c5c",
       "local_derivatives": [
+        "p02.png",
         "p11.png"
       ]
     },
@@ -80,9 +81,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/storm.jpg",
       "original_sha256": "bcbd0f9c012cb17c4a909a8717f36f6b11bebf0e83d6e3aa4c024a1e2951c123",
-      "local_derivatives": [
-        "p12.png"
-      ]
+      "local_derivatives": []
     },
     "bookseller": {
       "name": "Bookseller and Author",
@@ -108,9 +107,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/chess_set.jpg",
       "original_sha256": "6df8ac0932f2c74a40f8353a24e3b52d63c5d8a635b82227b3d6f3d15fa68aff",
-      "local_derivatives": [
-        "p05.png"
-      ]
+      "local_derivatives": []
     },
     "checkerboard": {
       "name": "Le Damier (The Checkerboard)",
@@ -122,9 +119,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/checkerboard.jpg",
       "original_sha256": "1a35a0d4636eb8e0ef43bb656e8795c8fe581d4500060b32e984ed092cecb4c7",
-      "local_derivatives": [
-        "accent_p05.png"
-      ]
+      "local_derivatives": []
     },
     "score": {
       "name": "Song to the Virgin",
@@ -223,9 +218,9 @@
       "download_filename": "sources/record.jpg",
       "original_sha256": "a8be0c774056112018ae5004c86a17d8d70071e66d98ed0939d3f086892484a8",
       "local_derivatives": [
-        "accent_p12.png"
+        "p12.png"
       ],
-      "credit": "Pathé Records (1911), Bibliothèque nationale de France / Gallica bpt6k1278774. Cropped to a circular label and remapped to the notebook ink palette."
+      "credit": "Pathé Records (1911), Bibliothèque nationale de France / Gallica bpt6k1278774. Circular label clipped and recoloured for p12.png."
     },
     "border": {
       "name": "Bird and flower vignette from an 1872 book",
@@ -238,10 +233,105 @@
       "download_filename": "sources/border.jpg",
       "original_sha256": "cd775aea32ad22ea961ac7431feba0dea8c399ae02eb1d2d6f27661b813692cd",
       "local_derivatives": [
-        "accent_p02.png",
-        "accent_p03.png",
-        "accent_p09.png"
+        "accent_p03.png"
       ]
+    },
+    "edging": {
+      "name": "Edging, French bobbin lace",
+      "author": "Unidentified French maker",
+      "source_page": "https://www.metmuseum.org/art/collection/search/222519",
+      "original_url": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/222519/451366/main-image",
+      "download_filename": "sources/edging.jpg",
+      "original_sha256": "beb6480bf2a7b23dffd27cf0f770e9616bf4b1fd6048a783fef09c6921eda249",
+      "license": "Public domain image, The Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "local_derivatives": [
+        "p03.png",
+        "accent_p09.png"
+      ],
+      "object_number": "31.31.4",
+      "object_date": "early 19th century"
+    },
+    "apollo": {
+      "name": "Carnelian ring stone",
+      "author": "Unidentified Roman maker",
+      "source_page": "https://www.metmuseum.org/art/collection/search/244935",
+      "original_url": "https://images.metmuseum.org/CRDImages/gr/web-large/DP111327.jpg",
+      "download_filename": "sources/apollo.jpg",
+      "original_sha256": "ebade5c8fc1ca3d7c5feb27938912c03c67210a50df214c298a2f1e79fcd521c",
+      "license": "Public domain image, The Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "local_derivatives": [
+        "accent_p06.png"
+      ],
+      "object_date": "1st century BCE–3rd century CE",
+      "object_number": "81.6.64"
+    },
+    "showers": {
+      "name": "Sudden Shower over Shin-Ōhashi Bridge and Atake (Ōhashi Atake no yūdachi), from the series One Hundred Famous Views of Edo (Meisho Edo hyakkei)",
+      "author": "Utagawa Hiroshige",
+      "source_page": "https://www.metmuseum.org/art/collection/search/37386",
+      "original_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP123602.jpg",
+      "download_filename": "sources/showers.jpg",
+      "original_sha256": "7d84573604ce25c87e6e657946ff7a6c6a5d467abe93a8aa637816e0846b44f3",
+      "license": "Public domain image, The Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "local_derivatives": [
+        "p12.png"
+      ],
+      "object_date": "1857",
+      "object_number": "JP3174"
+    },
+    "oranges": {
+      "name": "Oranges and Dried Persimmons",
+      "author": "Kubo Shunman",
+      "source_page": "https://www.metmuseum.org/art/collection/search/54727",
+      "original_url": "https://images.metmuseum.org/CRDImages/as/web-large/DP135838.jpg",
+      "download_filename": "sources/oranges.jpg",
+      "original_sha256": "c11ad246a5f216a5be094183dfca21b57c3a402007e6c465cb137aeb5f8e6c29",
+      "license": "Public domain image, The Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "local_derivatives": [
+        "accent_p12.png"
+      ],
+      "object_date": "19th century",
+      "object_number": "JP2007"
+    },
+    "knight": {
+      "name": "Chess Piece in the Form of a Knight",
+      "author": "Unidentified Western European, possibly England maker",
+      "source_page": "https://www.metmuseum.org/art/collection/search/27389",
+      "original_url": "https://images.metmuseum.org/CRDImages/aa/web-large/DP108851.jpg",
+      "download_filename": "sources/knight.jpg",
+      "original_sha256": "23d9199c15e9652b5d52a881a17fb2a2e61c9e975696a6849f9920706dffba2f",
+      "license": "Public domain image, The Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "local_derivatives": [
+        "p05.png"
+      ],
+      "object_date": "ca. 1350–60",
+      "object_number": "68.95"
+    },
+    "stationer": {
+      "name": "Trade Card for W. Baker, Engraver, Lithographer & Stationer",
+      "author": "Anonymous, British, 19th century",
+      "source_page": "https://www.metmuseum.org/art/collection/search/819494",
+      "original_url": "https://images.metmuseum.org/CRDImages/dp/web-large/DP885171.jpg",
+      "download_filename": "sources/stationer.jpg",
+      "original_sha256": "2f2d9d854f1f20acfdd6569c4ac01eee42b4e41f86d58b1b6e6fcb99891d8080",
+      "license": "Public domain image, The Met Open Access (CC0)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "local_derivatives": [
+        "accent_p01.png"
+      ],
+      "object_date": "19th century",
+      "object_number": "26.28.303"
     }
   },
   "project_assets": {
@@ -259,11 +349,13 @@
       "sources": [
         "post"
       ],
-      "treatment": "Original two-room postal panorama, framed around the window and parcels with paper tape and a seal."
+      "treatment": "Horizontal contact print of both rooms on vermilion postal stock. Paper postmark, no captions."
     },
     "p02.png": {
-      "sources": [],
-      "treatment": "Handmade sailing motif pasted at the side of the map."
+      "sources": [
+        "harbor"
+      ],
+      "treatment": "Harbour engraving adapted as a postage stamp, tucked alongside the town map."
     },
     "p02 (runtime map)": {
       "sources": [
@@ -272,178 +364,179 @@
       "treatment": "Original town map atlas. No added numerals, route marks or legend."
     },
     "accent_p01.png": {
-      "sources": [],
-      "treatment": "Hand-ruled sorting slip and a sailboat postage sticker with two ink ticks."
+      "sources": [
+        "stationer"
+      ],
+      "treatment": "Small envelope and detail of the actual stationer’s engraved counter; lettering cropped away."
     },
     "accent_p02.png": {
-      "sources": [
-        "border"
-      ],
-      "treatment": "Whole bird-and-flower ornament in pale ink, with two loose coastal curves."
+      "sources": [],
+      "treatment": "Fold of checked lunch paper, cut-paper sandwich and a few crumbs from the square."
     },
     "p03.png": {
       "sources": [
-        "bookseller"
+        "bookseller",
+        "edging"
       ],
-      "treatment": "Thomas Rowlandson’s hand-coloured bookshop print. Margin lettering removed, complete scene reduced to flat printed halftones. Paper tape and loose pencil sprig."
+      "treatment": "Bookseller print, long plum bookmark and thread from French bobbin lace."
     },
     "accent_p03.png": {
       "sources": [
         "border"
       ],
-      "treatment": "Warm ink vignette printed as a low flower border."
+      "treatment": "A cropped book ornament and a tiny open-book sketch on a margin."
     },
     "p04.png": {
       "sources": [
         "gull"
       ],
-      "treatment": "Audubon and Havell’s full paired gull illustration, with the mount and title trimmed, flat matte colours and a little boat stamp."
+      "treatment": "A single large hand-cut airborne gull leaves its plate. A scrap from the shore anchors the page."
     },
     "accent_p04.png": {
       "sources": [],
-      "treatment": "Three hand-drawn gliding birds and a small branch, using blunt blue-green pencil lines."
+      "treatment": "Empty folded sandwich paper and crumbs, matching the lunch remembered on page two."
     },
     "p05.png": {
       "sources": [
-        "chess_set"
+        "knight"
       ],
-      "treatment": "The entire board and pieces isolated from the museum background and rendered as a low-detail warm ink cutout."
+      "treatment": "Medieval carved knight isolated as a dark two-ink clipping on a broken checkerboard."
     },
     "accent_p05.png": {
-      "sources": [
-        "checkerboard"
-      ],
-      "treatment": "Engraved checkerboard and butterflies retained as a whole scene from Le Damier."
+      "sources": [],
+      "treatment": "Three small pawn rubbings and an unfinished movement line."
     },
     "p06.png": {
       "sources": [
         "singers"
       ],
-      "treatment": "Anonymous group from the narrator’s perspective. The archival group photograph has a flattened ochre print treatment and no mount caption."
+      "treatment": "Anonymous-in-story group print in a contact strip with open sprockets, printed in blue-black."
     },
     "accent_p06.png": {
       "sources": [
-        "score"
+        "score",
+        "apollo"
       ],
-      "treatment": "Historical musical stave from the top of the woodcut, with a loose note-shaped pencil mark."
+      "treatment": "One stave and a small print of a Roman carnelian engraving of Apollo with a lyre."
     },
     "p07.png": {
       "sources": [
         "train"
       ],
-      "treatment": "Historic train print rendered as a muted blue-and-ochre travel clipping."
+      "treatment": "Three different sections of one train print read in sequence before the short reply."
     },
     "accent_p07.png": {
       "sources": [
         "rail_ticket"
       ],
-      "treatment": "Whole historic railway ticket flattened as a red-brown print, with a hand-marked circle in the margin."
+      "treatment": "A sharply printed transfer with an ink circle near the printed serial; one loose corner."
     },
     "p08.png": {
       "sources": [
         "folded_letter"
       ],
-      "treatment": "Reverse of the folded letter, with no addressed front. Flattened, cropped and tilted. This individual derived asset is CC BY-SA 4.0."
+      "treatment": "Reverse only. Pale blue folds, original postmark. This adapted image is distributed under CC BY-SA 4.0."
     },
     "accent_p08.png": {
       "sources": [],
-      "treatment": "Blank ruled paper and a small olive sprig. No address, note or recipient."
+      "treatment": "A single paperclip stain, quiet against the open paper."
     },
     "p09.png": {
       "sources": [
         "cup"
       ],
-      "treatment": "Cup and saucer cut out together as warm ink shapes with two pencil steam curls."
+      "treatment": "Cup and decorated saucer arranged as overlapping freestanding colour cutouts."
     },
     "accent_p09.png": {
       "sources": [
-        "border"
+        "edging"
       ],
-      "treatment": "Muted botanical border and a faint irregular cup ring."
+      "treatment": "A slim textile coaster, lifted from the original lace photograph, with an incomplete tea ring."
     },
     "p10.png": {
       "sources": [
         "jacket",
         "violet"
       ],
-      "treatment": "The indigo jacket silhouette and a pressed violet. Both are isolated from their sources. Nothing identifies the person mentioned in the entry."
+      "treatment": "Fashion-page indigo cutout on lilac stock, pinned alongside a violet silhouette."
     },
     "accent_p10.png": {
       "sources": [
         "watch"
       ],
-      "treatment": "Pocket watch lifted from its photograph background, with two tiny pencil glints."
+      "treatment": "Pocket watch cut from its display background. A loop of ink trails away."
     },
     "p11.png": {
       "sources": [
         "harbor"
       ],
-      "treatment": "William Goodrich Beal’s harbor engraving, arranged like a postcard next to an unlabelled old packing list."
+      "treatment": "Harbour postcard in deep sea ink with a small paper luggage tag, no invented destinations."
     },
     "accent_p11.png": {
       "sources": [],
-      "treatment": "Little pencil suitcase drawn around a scrapbook postage sticker."
+      "treatment": "A folded list with one tick and two open spaces."
     },
     "p12.png": {
       "sources": [
-        "storm"
+        "record",
+        "showers"
       ],
-      "treatment": "Dahl’s coastal storm from a flattened blue-grey print with a few pencil rain marks."
+      "treatment": "A shellac record half-covered by the rain-bridge detail of Hiroshige’s 1857 print; the inscription is outside the crop."
     },
     "accent_p12.png": {
       "sources": [
-        "record"
+        "oranges"
       ],
-      "treatment": "The round record catalogue label and surrounding groove edge, cut out and color-treated. Label art only, no audio."
+      "treatment": "Hand-cut fruit detail from Kubo Shunman beside two grocery ticks."
     },
     "paper_p01.png": {
       "sources": [],
-      "treatment": "Postal docket, faded checked tape and postal route stitching."
+      "treatment": "Counter docket. Handwriting areas remain clear."
     },
     "paper_p02.png": {
       "sources": [],
-      "treatment": "Green gridded paper and coastal curves around the map, with the map itself unmarked."
+      "treatment": "Graph paper behind the folded map. Handwriting areas remain clear."
     },
     "paper_p03.png": {
       "sources": [],
-      "treatment": "Bookshop catalogue paper with a torn margin and a small leaf illustration."
+      "treatment": "Book endpaper and catalogue offcut. Handwriting areas remain clear."
     },
     "paper_p04.png": {
       "sources": [],
-      "treatment": "Seaside paper, paper tape and little waves carried down the page near the bird plate."
+      "treatment": "Seaside picnic tissue. Handwriting areas remain clear."
     },
     "paper_p05.png": {
       "sources": [],
-      "treatment": "Faint checkerboard weave and rust paper mounting the chess set."
+      "treatment": "Chess stock. Handwriting areas remain clear."
     },
     "paper_p06.png": {
       "sources": [],
-      "treatment": "Ruled score-paper scraps and a loop of thread around the group print."
+      "treatment": "Concert programme backing. Handwriting areas remain clear."
     },
     "paper_p07.png": {
       "sources": [],
-      "treatment": "Faded railway-blue tissue, ticket checks and a whispered trail of running stitches."
+      "treatment": "Travel journal and ticket checks. Handwriting areas remain clear."
     },
     "paper_p08.png": {
       "sources": [],
-      "treatment": "Ledger paper and a flat folded corner behind the archived letter."
+      "treatment": "Impression of the folded flap. Handwriting areas remain clear."
     },
     "paper_p09.png": {
       "sources": [],
-      "treatment": "Tissue, darker tea ring and a small piece of scalloped stationery."
+      "treatment": "Tea tissue. Handwriting areas remain clear."
     },
     "paper_p10.png": {
       "sources": [],
-      "treatment": "Two textile swatches, the stitched edge on the blue paper and pressed-petal dots."
+      "treatment": "Soft lilac swatch. Handwriting areas remain clear."
     },
     "paper_p11.png": {
       "sources": [],
-      "treatment": "Two staggered offcuts behind the harbor print and a tiny packing-list mark."
+      "treatment": "Postcard backing. Handwriting areas remain clear."
     },
     "paper_p12.png": {
       "sources": [],
-      "treatment": "Blue-grey rain marks, matte postcard corners and a record-sleeve paper edge."
+      "treatment": "Ordinary shopping paper. Handwriting areas remain clear."
     }
   },
-  "visual_reference": "User-provided scrapbooking references informed layered paper, lace, patterned tape and handmade marks. The referenced photographs and their compositions are not used as game assets."
+  "visual_reference": "Eleven private reference screenshots were reviewed for visual hierarchy, paper overlap, repetition and margins. Japanese magazine cutouts, turn-of-the-millennium spot colours and one Roman music cameo were composed for each manuscript entry. The screenshots are not reproduced."
 }

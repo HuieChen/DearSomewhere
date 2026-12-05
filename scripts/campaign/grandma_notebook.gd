@@ -6,26 +6,27 @@ const PaperMap = preload("res://scripts/rebuild/final_paper_map.gd")
 const CLOSED = preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
 const OPEN = preload("res://assets/authoring/grandma_notebook_20261205/open.png")
 const COUNTS := [2, 4, 6, 8, 12]
-const SPLITS := [3, 3, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4]
-# Artwork position within each spread. Both languages share the same composition.
-const COLLAGES := [
-	Rect2(913, 116, 411, 195), Rect2(873, 114, 467, 222),
-	Rect2(280, 433, 451, 287), Rect2(913, 383, 419, 343),
-	Rect2(900, 118, 430, 190), Rect2(887, 331, 457, 209),
-	Rect2(878, 351, 467, 169), Rect2(885, 404, 456, 181),
-	Rect2(915, 113, 399, 196), Rect2(882, 336, 457, 227),
-	Rect2(882, 349, 460, 176), Rect2(883, 428, 455, 160),
+const SPLITS := [3, 3, 2, 3, 3, 2, 3, 3, 4, 4, 4, 4]
+# Geometry follows the manuscript. Each tuple is a left and right writing area,
+# the main clipping, and its smaller companion. Insets break only at paragraphs.
+const SPREADS := [
+	# Counter, town map, people, lunch on the square.
+	[Rect2(264,122,476,611), Rect2(878,330,468,221), Rect2(875,109,470,211), Rect2(910,560,437,166)],
+	[Rect2(264,122,476,499), Rect2(872,378,475,350), Rect2(870,109,477,254), Rect2(275,628,440,100)],
+	[Rect2(264,122,476,333), Rect2(875,220,472,513), Rect2(263,464,476,263), Rect2(889,114,410,96)],
+	[Rect2(264,122,476,515), Rect2(876,486,471,241), Rect2(877,113,465,360), Rect2(305,648,400,82)],
+	# Chess, old music, train journey, the returned letter.
+	[Rect2(264,122,476,522), Rect2(894,438,450,286), Rect2(875,120,465,279), Rect2(307,650,389,80)],
+	[Rect2(264,385,476,348), Rect2(873,136,474,406), Rect2(263,111,477,262), Rect2(887,550,447,172)],
+	[Rect2(264,122,476,373), Rect2(872,130,475,200), Rect2(878,344,466,174), Rect2(285,507,445,211)],
+	[Rect2(264,129,476,469), Rect2(872,155,475,339), Rect2(885,510,453,202), Rect2(298,611,389,99)],
+	# Tea, Thursday evening, a list of places, tomorrow's errands.
+	[Rect2(264,122,476,611), Rect2(872,324,475,253), Rect2(905,109,442,201), Rect2(916,587,419,141)],
+	[Rect2(264,122,476,453), Rect2(872,130,475,197), Rect2(876,336,470,224), Rect2(302,576,402,141)],
+	[Rect2(264,122,476,492), Rect2(872,398,475,335), Rect2(875,119,472,245), Rect2(297,623,435,105)],
+	[Rect2(264,122,476,495), Rect2(872,130,475,288), Rect2(879,428,463,160), Rect2(290,626,428,102)],
 ]
-const ACCENTS := [
-	Rect2(917, 552, 411, 179), Rect2(303, 594, 403, 144),
-	Rect2(906, 628, 402, 105), Rect2(300, 628, 395, 106),
-	Rect2(924, 478, 406, 248), Rect2(293, 515, 428, 219),
-	Rect2(293, 482, 423, 248), Rect2(308, 562, 410, 167),
-	Rect2(915, 578, 405, 157), Rect2(302, 565, 410, 170),
-	Rect2(306, 624, 406, 111), Rect2(293, 624, 432, 109),
-]
-# Number of paragraphs on the facing leaf before the pasted article.
-const TEXT_AROUND_ART := {5: 1, 6: 1, 7: 2, 9: 2, 10: 2, 11: 3}
+const TEXT_AROUND_ART := {6: 1, 9: 2, 11: 3}
 const PAPER_AREA := Rect2(251, 102, 1104, 671)
 const INK := Color("463937")
 const NAV_INK := Color("795953")
@@ -200,9 +201,10 @@ func _render_page() -> void:
 	var locale: String = _host.preferences.values.language
 	var english := locale == "en"
 	var hand: Font = Letter.EN_HAND if english else Letter.ZH_HAND
-	var left := Rect2(264, 122, 476, 611)
-	var right := Rect2(872, 130, 475, 603)
-	var artwork: Rect2 = COLLAGES[_page]
+	var layout: Array = SPREADS[_page]
+	var left: Rect2 = layout[0]
+	var right: Rect2 = layout[1]
+	var artwork: Rect2 = layout[2]
 	var paper_path := "res://assets/authoring/grandma_journal_20261205/paper_p%02d.png" % (_page + 1)
 	UI.texture(_leaf, paper_path, PAPER_AREA).name = "JournalPaper"
 	var text_around_art: int = TEXT_AROUND_ART.get(_page, 0)
@@ -215,24 +217,9 @@ func _render_page() -> void:
 		piece.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		piece.mouse_filter = MOUSE_FILTER_IGNORE
 
-	if text_around_art > 0:
-		right.end.y = artwork.position.y - 9
-	elif _page == 2:
-		left.end.y = artwork.position.y - 9
-	elif artwork.position.y < 300:
-		var bottom := right.end.y
-		right.position.y = artwork.end.y + 10
-		right.end.y = bottom
-	else:
-		right.end.y = artwork.position.y - 9
-
 	var accent_path := "res://assets/authoring/grandma_journal_20261205/accent_p%02d.png" % (_page + 1)
-	var accent_bounds: Rect2 = ACCENTS[_page]
+	var accent_bounds: Rect2 = layout[3]
 	UI.texture(_leaf, accent_path, accent_bounds).name = "JournalAccent"
-	if accent_bounds.position.x < 800:
-		left.end.y = minf(left.end.y, accent_bounds.position.y - 8)
-	else:
-		right.end.y = minf(right.end.y, accent_bounds.position.y - 8)
 
 	var paragraphs: Array = entry[locale]
 	var split: int = SPLITS[_page]
@@ -253,8 +240,22 @@ func _render_page() -> void:
 func _write(node_name: String, paragraphs: Array, bounds: Rect2, hand: Font, english: bool) -> void:
 	var writing := UI.body(_leaf, "\n\n".join(PackedStringArray(paragraphs)), bounds, 28 if english else 26)
 	writing.name = node_name
+	var reverse_ink := _page == 6 and node_name == "GrandmaNotebookTail"
+	var appointment := _page == 9 and node_name == "GrandmaNotebookEntry"
+	if reverse_ink or appointment:
+		var display := PackedStringArray()
+		for paragraph in paragraphs:
+			display.append(str(paragraph).replace("[", "[lb]"))
+		var emphasis_size := 38 if english else 32
+		var emphasis_ink := "#fff2d4"
+		if appointment:
+			emphasis_size = 42 if english else 34
+			emphasis_ink = "#67415e"
+		display[0] = "[font_size=%d][color=%s]%s[/color][/font_size]" % [emphasis_size, emphasis_ink, display[0]]
+		writing.bbcode_enabled = true
+		writing.text = "\n\n".join(display)
 	writing.add_theme_font_override("normal_font", hand)
-	writing.add_theme_color_override("default_color", INK)
+	writing.add_theme_color_override("default_color", Color("fff3dd") if reverse_ink else INK)
 	writing.add_theme_constant_override("line_separation", -6 if english else 1)
 	writing.selection_enabled = false
 	writing.scroll_active = false
@@ -262,9 +263,9 @@ func _write(node_name: String, paragraphs: Array, bounds: Rect2, hand: Font, eng
 	writing.mouse_filter = MOUSE_FILTER_IGNORE
 
 func _render_map(bounds: Rect2) -> void:
-	var clipping := UI.texture(_leaf, "res://assets/authoring/grandma_journal_20261205/p02.png", Rect2(bounds.position + Vector2(312, 32), Vector2(155, 176)))
-	clipping.name = "JournalMapClipping"
-	var map := UI.texture(_leaf, "", Rect2(bounds.position, Vector2(337, bounds.size.y)))
+	var map := UI.texture(_leaf, "", Rect2(bounds.position, Vector2(bounds.size.x - 52, bounds.size.y)))
 	map.name = "JournalCollage"
 	map.texture = PaperMap.map_texture()
-	map.modulate = Color(.94, .90, .83)
+	map.modulate = Color(.98, .97, .91)
+	var stamp := Rect2(bounds.end.x - 83, bounds.end.y - 101, 81, 99)
+	UI.texture(_leaf, "res://assets/authoring/grandma_journal_20261205/p02.png", stamp).name = "JournalMapClipping"
