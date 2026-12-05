@@ -33,14 +33,14 @@ static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float)->Pa
     # remains antialiased even where the paper meets its original image edge.
     var baked_size:=dimensions+MARGIN*2.0
     viewport.size = Vector2i((baked_size*BAKE_SCALE).ceil())
-    viewport.canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE*BAKE_SCALE)
     viewport.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
     viewport.transparent_bg = true
     viewport.disable_3d = true
     viewport.gui_disable_input = true
     button.add_child(viewport)
     artwork.reparent(viewport,false)
-    artwork.position = MARGIN
+    artwork.position = MARGIN*BAKE_SCALE
+    artwork.scale *= BAKE_SCALE
     var mesh := _paper_mesh(baked_size,centre,yaw,bounds.position)
     var material:=ShaderMaterial.new()
     material.shader=PAPER_FILTER
