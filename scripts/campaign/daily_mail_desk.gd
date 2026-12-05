@@ -122,7 +122,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         glass.mouse_filter=MOUSE_FILTER_IGNORE
         UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.ROOM_SIZE))
-        tool.footprint=CounterProjection.mount(tool,glass,Vector2(1116,749),0.0)
+        tool.footprint=CounterProjection.mount(tool,glass,Vector2(1128,708),0.0)
         tool.pressed.connect(controller.take_counter_loupe)
         return
     var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
@@ -142,8 +142,8 @@ func _letter(id:String,index:int,total:int)->Button:
     var english:bool=controller.host.preferences.values.language=="en"
     var ink:String=LABELS[id][1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
-    var spacing:=minf(174,390.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
-    var x:=(745.0 if small else 735.0)+(index-(total-1)*.5)*spacing
+    var spacing:=minf(160,355.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
+    var x:=(726.0 if small else 735.0)+(index-(total-1)*.5)*spacing
     var w:=445.0
     var h:=242.0
     var y:float=SLOT_DEPTH[index%4] if small else 377.0+[0,82,-29,69][index%4]
