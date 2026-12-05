@@ -1,0 +1,224 @@
+{
+  "external": {
+    "gull": {
+      "name": "Herring Gull, Birds of America, plate 291",
+      "author": "Robert Havell Jr., after John James Audubon",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Herring_Gull_LCCN2002718981.jpg",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/e4/Herring_Gull_LCCN2002718981.jpg",
+      "license": "Public Domain Mark 1.0",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "download_filename": "sources/gull.jpg",
+      "original_sha256": "43315f91460cab11a3acada619697a9c1069005c39e9f12f11297fcc044c31f6",
+      "local_derivatives": [
+        "p04.png"
+      ]
+    },
+    "singers": {
+      "name": "University Singers of New Orleans",
+      "author": "Llewellyn A. Sawyer",
+      "source_page": "https://www.nga.gov/artworks/227201-university-singers-new-orleans",
+      "original_url": "https://api.nga.gov/iiif/409489a4-cb53-40f1-80db-9710cd8e585a/full/!800,800/0/default.jpg",
+      "license": "Public domain, National Gallery of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "download_filename": "sources/singers.jpg",
+      "original_sha256": "190ccd8a7792c549941edc2cf35693fd25eeeb17d67d6924f98d77ca24231b39",
+      "local_derivatives": [
+        "p06.png"
+      ]
+    },
+    "train": {
+      "name": "Empire State Express, photographed in motion",
+      "author": "Photographer unidentified in Library of Congress record",
+      "source_page": "https://www.loc.gov/pictures/item/2012649456/",
+      "original_url": "https://tile.loc.gov/storage-services/service/pnp/cph/3a30000/3a38000/3a38300/3a38302r.jpg",
+      "license": "Public domain in the U.S. (c. 1900 published image); Library of Congress lists no known restrictions",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "download_filename": "sources/train.jpg",
+      "original_sha256": "a3c7e00b81766d8475087b12bb88822fad5ec619248d6a914829c1368f9cafa1",
+      "local_derivatives": [
+        "p07.png"
+      ]
+    },
+    "violet": {
+      "name": "Viola odorata",
+      "author": "Konsta Happonen",
+      "source_page": "https://www.phylopic.org/images/5191a606-a73f-4841-86ec-dead458f018b/viola-odorata",
+      "original_url": "https://images.phylopic.org/images/5191a606-a73f-4841-86ec-dead458f018b/raster/297x512.png",
+      "license": "CC0 1.0",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "download_filename": "sources/violet.png",
+      "original_sha256": "95a5ed8348e9f331db48a41bacbf6818bb43d34633dfe989e523619693369065",
+      "local_derivatives": [
+        "p09.png",
+        "p10.png",
+        "accent_p09.png"
+      ]
+    },
+    "harbor": {
+      "name": "Old Gloucester Shore",
+      "author": "William Goodrich Beal; published by Estes and Lauriat",
+      "source_page": "https://www.nga.gov/artworks/148293-old-gloucester-shore",
+      "original_url": "https://api.nga.gov/iiif/6afe3fa9-223a-48fb-b3be-0827c38809a3/full/!800,800/0/default.jpg",
+      "license": "Public domain, National Gallery of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "download_filename": "sources/harbor.jpg",
+      "original_sha256": "5563fe042ac5d6e624f7c203b64e7016ec0082513c2b411bbb0e2c5a26999c5c",
+      "local_derivatives": [
+        "p11.png",
+        "accent_p07.png"
+      ]
+    },
+    "storm": {
+      "name": "Norwegian Coast During a Storm",
+      "author": "Johan Christian Dahl",
+      "source_page": "https://www.nga.gov/artworks/74882-norwegian-coast-during-storm",
+      "original_url": "https://api.nga.gov/iiif/197b88d2-72e3-4f0a-ade7-08cf5b3ebb9c/full/!800,800/0/default.jpg",
+      "license": "Public domain, National Gallery of Art Open Access",
+      "attribution_required": false,
+      "usage": "Commercial reuse and modification permitted under documented public-domain status or CC0.",
+      "download_filename": "sources/storm.jpg",
+      "original_sha256": "bcbd0f9c012cb17c4a909a8717f36f6b11bebf0e83d6e3aa4c024a1e2951c123",
+      "local_derivatives": [
+        "p12.png"
+      ]
+    }
+  },
+  "project_assets": {
+    "post": {
+      "path": "assets/authoring/post_office_20261120/post_office_base_no_clock.png",
+      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    },
+    "book": {
+      "path": "assets/authoring/campaign_mail_20261204/cutouts/thanks_sheet.png",
+      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    },
+    "menu": {
+      "path": "assets/authoring/campaign_mail_20261204/cutouts/zhou_ad.png",
+      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    },
+    "chess": {
+      "path": "assets/locked_user/chess_stall_LOCKED.png",
+      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    },
+    "letter": {
+      "path": "assets/authoring/campaign_mail_20261204/cutouts/thanks_closed.png",
+      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    },
+    "music": {
+      "path": "assets/authoring/campaign_mail_20261204/cutouts/music_folded.png",
+      "license": "Existing Dear Somewhere authored project asset; reused within the project"
+    }
+  },
+  "layouts": {
+    "p01.png": {
+      "sources": [
+        "post"
+      ],
+      "treatment": "Counter panorama cropped to the parcels and shelves, gently flattened and edged like a trimmed print. Flat paper tape and abstract postal impression."
+    },
+    "p02.png": {
+      "sources": [
+        "post"
+      ],
+      "treatment": "Counter window detail, torn corners and an abstract cancellation. The actual game map is placed beside it, with no markers painted on the map."
+    },
+    "p03.png": {
+      "sources": [
+        "book",
+        "menu"
+      ],
+      "treatment": "Two small cuts from the town stationery and an advertisement illustration, with an abstract postal mark. The original wording is outside the crops."
+    },
+    "p04.png": {
+      "sources": [
+        "gull"
+      ],
+      "treatment": "Audubon/Havell plate detail, without caption or original frame. Restrained brown-paper corner."
+    },
+    "p05.png": {
+      "sources": [
+        "chess"
+      ],
+      "treatment": "Chess-board crop from original town art, with a small hand-ruled paper fragment."
+    },
+    "p06.png": {
+      "sources": [
+        "singers"
+      ],
+      "treatment": "Small-format, softened five-tone ochre print with the mount lettering cropped out. No character labels."
+    },
+    "p07.png": {
+      "sources": [
+        "train"
+      ],
+      "treatment": "Train from an archival print, smoothed and remapped to six clay and grey-blue tones. Blank ticket trim has no invented origin or destination."
+    },
+    "p08.png": {
+      "sources": [
+        "letter"
+      ],
+      "treatment": "Folded envelope face from game stationery, an unmarked scrap and an abstract cancellation."
+    },
+    "p09.png": {
+      "sources": [
+        "violet"
+      ],
+      "treatment": "Flat tea-paper tag and a blank ruled fragment with a CC0 silhouette recolored as a pressed leaf."
+    },
+    "p10.png": {
+      "sources": [
+        "violet"
+      ],
+      "treatment": "Flat blue textile sample with stitch lines and pressed CC0 sweet violet silhouette. No person or caption."
+    },
+    "p11.png": {
+      "sources": [
+        "harbor"
+      ],
+      "treatment": "Harbor etching converted to a muted postcard crop, paired with three unreadable checklist marks."
+    },
+    "p12.png": {
+      "sources": [
+        "storm",
+        "music"
+      ],
+      "treatment": "Storm etching printed in muted grey-blue. Cropped game music card shows a disc edge only, with an invented abstract postal mark."
+    },
+    "accent_p05.png": {
+      "sources": [
+        "chess"
+      ],
+      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
+    },
+    "accent_p06.png": {
+      "sources": [
+        "music"
+      ],
+      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
+    },
+    "accent_p07.png": {
+      "sources": [
+        "harbor"
+      ],
+      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
+    },
+    "accent_p09.png": {
+      "sources": [
+        "violet"
+      ],
+      "treatment": "Small printed detail on a separate paper scrap, placed in an open corner away from the writing."
+    },
+    "p02 (runtime map)": {
+      "sources": [
+        "assets/authoring/map_20261105/scroll_map_v2.png",
+        "scripts/rebuild/final_paper_map.gd"
+      ],
+      "treatment": "The game’s current map atlas, lightly tinted at runtime with its original printed art and no added markers."
+    }
+  }
+}

@@ -857,3 +857,17 @@ The original drawn bubble over Mossner now measures 146×97 instead of 124×82. 
 - The close inspection frame is 284 px in the 1600 px design viewport. Its measured optical opening is approximately 173 px, about one-third of the flyer width. The frame, aperture and resting footprint use the same geometry. The smaller normal-room view projects a 248 px tabletop object onto the painted counter beside the rotary telephone.
 - Windows runtime 1b2b1a00e7e1fc6d7b87361d73a24cacb9d16434, PCK SHA-256 0a0d1f513df2c8fd6db5184d19e18eb32de1b3385c346e025fc02b8eaaaba8ec. The Chinese mail round passed 67 checks and the English inspection fixture passed 363 checks at 23 stations. Reviewed rendered views of the counter, clipped flyer artwork, the glass over the pencil mark and the return register. Package inventory passed 495 checks; the contour fixture passed 26 and the official Windows executable passed GPU boot.
 - The first source probe used stale imports after merging new original stationery and compared the dock and glass with exact floating-point equality. The reimported window and packaged retests passed with approximate size comparison. Routed window input verifies game behavior and rendering.
+
+## 2026-12-05 — Grandma’s notebook, 12 bilingual spreads
+
+The carried notebook uses the existing cover and spread at their original aspect. The 12 English and Chinese entries match the supplied manuscript, including titles and paragraph order. The five day limits are 2, 4, 6, 8 and 12 pages. Only the current unlocked entry is mounted. Reopening after a new day exposes its paper tab without moving to a new page. The game map appears without added markers. Cropped game artwork and flattened archival prints share the paper palette. Source images are retained for authoring and excluded from the PCK. The packaged credit file records provenance and usage conditions.
+
+| Check | Result |
+| --- | --- |
+| Notebook GUI input and rendering in the project and independently mounted release PCK | 258 assertions each, zero failures. Includes both languages, five unlock boundaries, keyboard and mouse, drag attempts at the boundary, reload, backtracking and live language switching. |
+| Windows OpenGL captures | 24 localized spreads at 1280 × 720, four 1920/2560 width captures and ten day milestone/boundary captures. |
+| Other game checks | 3,588 campaign state checks and 72 first-letter readability checks passed. The standard headless build checks passed. |
+| Older experience smoke fixture | Expectation for the old FirstLetterSheet keyboard interaction fails on both the previous playable PCK and this source tree. The current first-letter readability fixture passes. |
+| Release boot and inventory | Official Windows executable exited normally after 120 frames. The selected export has 1,788 entries and 337 checked raw includes. |
+
+PCK SHA-256 is 82f956402f254d62dcccd79b639da9b37dc15c2150fffce68ffa07fb1f564dcf. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562. The GUI fixture uses engine-routed input in isolated userdata. Paper cues reuse the existing audio. Listening and first-player impressions still require playtesting.

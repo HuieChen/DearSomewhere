@@ -94,6 +94,8 @@ def selection(retained_paths=()):
         'res://assets/authoring/nanxing_bone_20261204/' + filename
         for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
     })
+    journal_art = ROOT / 'assets/authoring/grandma_journal_20261205'
+    paths.update('res://' + page.relative_to(ROOT).as_posix() for page in journal_art.glob('*.png'))
     mail = ROOT / 'assets/authoring/campaign_mail_20261204'
     for artwork in sorted(mail.iterdir()):
         if artwork.suffix in {'.jpg', '.png'}:
@@ -185,6 +187,8 @@ def refreshed_source(source):
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
     patterns.append('data/campaign/inspection_pages.json')
+    patterns.extend(['data/campaign/grandma_journal/p*.json',
+                     'assets/authoring/grandma_journal_20261205/source_licenses.json'])
     patterns.append('assets/authoring/campaign_mail_20261204/catalog.json')
     patterns.extend(['assets/authoring/cast_20261119/*.png', 'assets/authoring/cast_20261119/provenance.json'])
     # Preserve the exact user-derived movie/soundtrack bytes as raw runtime files.
@@ -203,7 +207,7 @@ def refreshed_source(source):
     patterns.extend(['assets/authoring/neighbours_20261109/naonao.png', 'assets/authoring/neighbours_20261109/food_truck_guest.png', 'assets/authoring/neighbours_20261109/provenance.json'])
     includes = ','.join(dict.fromkeys(patterns))
     source = re.sub(r'^include_filter=.*$', lambda _: 'include_filter="' + includes + '"', source, flags=re.M)
-    exclusions = 'specification/*,docs/*,tools/*,tests/*,test-results/*,work/*,artifacts/*,local-data/*,builds/*,*.psd,assets/locked_user/*,assets/display_user/*,assets/generated/*,assets/characters/*,assets/reference_gate/*,scripts/reference_gate/*,scenes/reference_fidelity_prototype.tscn*,scripts/rebuild/post_office_room.gd*,scripts/rebuild/title_screen.gd*,scripts/main.gd*,scripts/core/*,scenes/main.tscn*,data/game.json'
+    exclusions = 'specification/*,docs/*,tools/*,tests/*,test-results/*,work/*,artifacts/*,local-data/*,builds/*,assets/authoring/grandma_journal_20261205/sources/*,*.psd,assets/locked_user/*,assets/display_user/*,assets/generated/*,assets/characters/*,assets/reference_gate/*,scripts/reference_gate/*,scenes/reference_fidelity_prototype.tscn*,scripts/rebuild/post_office_room.gd*,scripts/rebuild/title_screen.gd*,scripts/main.gd*,scripts/core/*,scenes/main.tscn*,data/game.json'
     current_exclusions = re.findall(r'^exclude_filter="([^"]*)"$', source, re.M)
     if len(current_exclusions) != 1:
         raise ValueError('Expected exactly one exclude filter.')

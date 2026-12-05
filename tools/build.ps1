@@ -156,6 +156,7 @@ try {
     foreach ($taskRecord in $taskLicenseSources) {
         Copy-Item -LiteralPath (Join-Path $taskRepo $taskRecord) -Destination $taskLicenses
     }
+    Copy-Item -LiteralPath (Join-Path $taskRepo 'assets/authoring/grandma_journal_20261205/source_licenses.json') -Destination (Join-Path $taskLicenses 'GrandmaJournal-sources.json')
     Copy-Item -LiteralPath (Join-Path $taskRepo 'addons/phantom_camera/LICENSE') -Destination (Join-Path $taskLicenses 'PhantomCamera-LICENSE.txt')
     Copy-Item -LiteralPath (Join-Path $taskRepo 'addons/dialogue_manager/LICENSE') -Destination (Join-Path $taskLicenses 'DialogueManager-LICENSE.txt')
     New-Item -ItemType Directory -Force (Join-Path $taskLicenses "Handwriting") | Out-Null
