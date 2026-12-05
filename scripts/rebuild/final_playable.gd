@@ -1319,7 +1319,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)
 		var rows:=maxi(1,ceili(float(photos.size())/4.0))
-		var paper_size:=Vector2(width,minf(660,220+rows*188))
+		var height:=300.0 if photos.is_empty() else minf(660,220+rows*188)
+		var paper_size:=Vector2(width,height)
 		var paper_rect:=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
 		var paper:=UI.paper_leaf(root,paper_rect)
 		paper.name="BagPhotoGallery"
@@ -1703,16 +1704,20 @@ func _focus_bag_tab(expected_id:int)->void:
 
 func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	if photos.is_empty():
-		var empty:=UI.label(paper,_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet"),Rect2(48,paper.size.y*.5+26,paper.size.x-96,64),26,Color("73665c"))
+		var empty:=UI.label(paper,_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet"),Rect2(48,paper.size.y*.5+40,paper.size.x-96,58),26,Color("73665c"))
 		empty.name="EmptyPhotoPocket";empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		return
 	var scroll:=ScrollContainer.new();scroll.name="PhotoPocket"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus=true
 	UI.place(scroll,paper,Rect2(48,168,paper.size.x-96,paper.size.y-208))
+	var center:=CenterContainer.new()
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var grid=preload("res://scripts/ui/photo_pocket_grid.gd").new();grid.name="PhotoGrid"
 	grid.columns=mini(4,photos.size())
-	grid.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	grid.scroller=scroll
 	grid.thumbnails=_photo_thumbnails;grid.thumbnail_order=_photo_thumbnail_order
 	grid.caption_loader=func(path:String):
 		var data:=FieldCamera.photo_metadata(path)
@@ -1720,7 +1725,7 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 		return ("★ " if data.get("favorite",false) else "")+(caption if not caption.is_empty() else str(data.get("location","")))
 	grid.unavailable_text=_tr("照片无法打开","Photo unavailable")
 	grid.add_theme_constant_override("h_separation",20);grid.add_theme_constant_override("v_separation",18)
-	scroll.add_child(grid)
+	center.add_child(grid)
 	for index:int in photos.size():
 		var path:String=photos[photos.size()-1-index]
 		var item:=Button.new();item.name="BagPhoto_%d"%index;item.flat=true;item.custom_minimum_size=Vector2(230,170)
