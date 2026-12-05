@@ -12,6 +12,7 @@ const COUNTER_SOURCE := preload("res://assets/authoring/post_office_20261120/pos
 # locations; this room remains a clean postal workspace.
 const REGIONS := [Rect2(0, 0, 2560, 1440), Rect2(2560, 0, 2560, 1440)]
 const DOOR_RECT := Rect2(78, 195, 444, 516)
+const COUNTER_TOP_Y := 1012.0 * DESIGN.y / 1440.0
 var room_index := 0
 var transitioning := false
 var navigation_allowed: Callable

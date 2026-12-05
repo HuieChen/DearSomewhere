@@ -15,8 +15,10 @@ func _initialize() -> void:
 func _run() -> void:
 	_require_shader_hashes()
 	_check(load("res://scripts/campaign/envelope_trace.gd") is Script,"envelope evidence and paper manipulation load from the shipped package")
+	_check(load("res://scripts/campaign/postal_reconciliation.gd") is Script,"the postal reconciliation board and its rule dependency load from the shipped package")
 	_check(load("res://scripts/campaign/paw_imprint.gdshader") is Shader,"signed receipt paw ink loads from the shipped package")
 	_check(load("res://scripts/ui/backpack_feathers.gdshader") is Shader,"backpack feather scaling loads from the shipped package")
+	_check(load("res://scripts/ui/opening_scroll.gdshader") is Shader,"opening paper lighting loads from the shipped package")
 	for art_path: String in [
 		"res://assets/authoring/backpack_20261204/backpack_open_cw90_inventory_grid.png",
 		"res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png",

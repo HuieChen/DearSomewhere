@@ -755,3 +755,14 @@ The actual published camera reproduced loss of the accepted exposure after a fai
 The existing save entry reads Chapter in English and 章节 in Chinese. Its click action and save requirements are unchanged. The Windows graphics fixture checked a fresh save, the disabled state, both language switches, and the rendered 1280×720 labels. The first fixture mounted the right overlay but reported a missing loose autoload. A clean fixture rerun passed, and the official EXE separately booted and loaded the overlay.
 
 Runtime `01817e6b414278ab4a851a83c943bbc38ddba079`. Base EXE/PCK reused unchanged and hash-checked. Update ZIP SHA-256 `f75a50f576660d6b6e780d6bd03d8576087d54d3e13a319ef17598a643514cb9`.
+
+## 2026-12-05 Opening Mossner placement and fixed dialogue frame
+
+- The approved counter room uses the supplied chibi at the horizontal center. His head starts 18 room units below the door's upper edge. The painted tabletop crosses row 645 of his 819-pixel cutout, hiding the lower legs and feet. The right-hand dialogue portrait is clipped to the same painted edge. The speech cue and its clickable silhouette use the larger 124×82 layout.
+- The original notebook frame uses a fixed aspect and unchanged anchors across speakers, locales and line lengths. Longer text scrolls inside it. The bone-trade dialogue shares the same frame.
+- Both language openings passed 34 checks each, including mouse entry to the briefing, three viewport sizes, the workroom round-trip and the backpack. Dialogue input passed 74 checks and the Nanxing purchase and delivery route passed 222. The standalone pack passed 494 content checks, 26 contour checks and the official EXE graphics boot. The matching engine loaded that exact standalone PCK and passed six opening and portrait checks, taking two screenshots.
+- Initial export omitted both recently added reconciliation scripts. Their preset entries and packaged smoke assertion were added before repacking. The isolated packaged-input probe initially acted before the opening control settled, then was replayed after waiting for the cinematic to finish. The collaborator's Chapter label is included in this release. Native human acceptance remains open.
+
+
+The final Windows package also preserves the collaborator's opening paper lighting from c8e4320. The combined source passed 36 opening checks per language. The exact standalone PCK passed 495 content checks and the six graphical opening checks, and the official EXE exited the graphics boot probe successfully.
+
