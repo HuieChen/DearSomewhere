@@ -643,7 +643,7 @@ func _mount_opening_mossner()->void:
 	click_mask.create_from_image_alpha(bubble.texture_normal.get_image(),0.1)
 	bubble.texture_click_mask=click_mask
 	var bubble_position:=Vector2(actor.get_rect().end.x+22.0,head_y+70.0)
-	var bubble_size:=Vector2(124,82)
+	var bubble_size:=Vector2(146,97)
 	UI.place(bubble,room.canvas,Rect2(bubble_position,bubble_size))
 	var shadow:=TextureRect.new()
 	shadow.texture=bubble.texture_normal
@@ -656,11 +656,11 @@ func _mount_opening_mossner()->void:
 	var cue:=Label.new()
 	cue.text="..."
 	cue.add_theme_color_override("font_color",Color("4a3a32"))
-	cue.add_theme_font_size_override("font_size",32)
+	cue.add_theme_font_size_override("font_size",38)
 	cue.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	cue.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	UI.place(cue,bubble,Rect2(12,9,100,51))
+	UI.place(cue,bubble,Rect2(12,11,122,60))
 	bubble.mouse_entered.connect(func():
 		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		motion.tween_property(bubble,"position:y",bubble.position.y-4.0,0.14))

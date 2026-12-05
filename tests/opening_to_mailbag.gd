@@ -137,7 +137,7 @@ func run()->void:
     var clipped_row := (actor_layer.size.y-actor.position.y)*actor.texture.get_height()/actor.size.y
     verify(actor_layer.clip_contents and actor_layer.get_index()==counter.get_index()+1 and absf(actor_layer.size.y-759.0)<1.0 and clipped_row>=630.0 and clipped_row<=660.0,"the painted desk conceals the lower half of the legs")
     verify(actor.position.y>=195.0 and actor.position.y<=224.0,"head stays just below the top of the door")
-    verify(bubble.size.is_equal_approx(Vector2(124,82)) and bubble.texture_click_mask!=null and cue.get_theme_font_size("font_size")==32,"the invitation and its live click mask scale together")
+    verify(bubble.size.is_equal_approx(Vector2(146,97)) and bubble.texture_click_mask!=null and cue.get_theme_font_size("font_size")==38,"the invitation and its live click mask scale together")
     verify(not actor.get_rect().intersects(bubble.get_rect()) and absf(cue.get_rect().get_center().x-bubble.size.x*.5)<.1,"bubble clears the silhouette and centers the cue")
     for viewport:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size = viewport
