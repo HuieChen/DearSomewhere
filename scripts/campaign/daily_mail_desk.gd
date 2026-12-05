@@ -6,13 +6,11 @@ const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office_counter_foreground.png")
 const FirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
+const CounterProjection = preload("res://scripts/campaign/counter_projection.gd")
 const INK := Color("fff0cf")
 const LOUPE_REST := Rect2(1330, 516, 155, 155)
 const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
-# The empty counter in the left room spans these y coordinates in the painting.
-const COUNTER_DEPTH := Vector2(632, 830)
-const FAR_SCALE := Vector2(.55, .29)
-const NEAR_SCALE := Vector2(.72, .41)
+const SLOT_DEPTH := [720,752,722,755]
 const BATCHES := [
     ["grandmother","mayor","offer"],
     ["returned_mayor","cat_letter","food_application"],
@@ -40,6 +38,11 @@ class DeskLetter extends Button:
     var shadow:Control
     var hover_motion:Tween
     var picked_up:=false
+    var footprint:=PackedVector2Array()
+
+    func _has_point(point:Vector2)->bool:
+        if footprint.is_empty():return Rect2(Vector2.ZERO,size).has_point(point)
+        return Geometry2D.is_point_in_polygon(point,footprint)
 
     func rest_pose()->void:
         if picked_up:return
@@ -91,6 +94,8 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
             pending.append(id)
     var batch:Array=BATCHES[day-1]
+    if small:
+        pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
     # Let Mossner's handover settle before a new activation can pick a letter.
     # A quick second Enter from the final dialogue page must not collect the
     # first envelope merely because keyboard focus moved to the new surface.
@@ -106,18 +111,18 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
             letter.set_meta("arrival_tween",deal)
     if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
     if small:
-        var tool:=TextureButton.new()
+        var tool:=DeskLetter.new()
         tool.name="CounterMagnifier"
-        tool.texture_normal=Loupe.FRAME
-        tool.ignore_texture_size=true
-        tool.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+        bare(tool)
+        add_child(tool)
         tool.mouse_default_cursor_shape=CURSOR_POINTING_HAND
         tool.accessibility_name=controller.host._tr("拿起放大镜","Pick up the magnifier")
-        var center := Vector2(1119,750)
-        var frame := Rect2(center-Vector2(49,49),Vector2(98,98))
-        UI.place(tool,self,frame)
-        tool.pivot_offset=frame.size*.5
-        tool.scale=_counter_scale(center.y)*Vector2(1.44,1.50)
+        var glass:=TextureRect.new()
+        glass.texture=Loupe.FRAME
+        glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        glass.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(glass,tool,Rect2(0,0,146,146))
+        tool.footprint=CounterProjection.mount(tool,glass,Vector2(1119,750),0.0)
         tool.pressed.connect(controller.take_counter_loupe)
         return
     var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
@@ -137,17 +142,15 @@ func _letter(id:String,index:int,total:int)->Button:
     var english:bool=controller.host.preferences.values.language=="en"
     var ink:String=LABELS[id][1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
-    var spacing:=105.0 if small else minf(250,700.0/maxi(total-1,1))
-    var x:=(753.0 if small else 800.0)+(index-(total-1)*.5)*spacing
+    var spacing:=minf(174,390.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
+    var x:=(745.0 if small else 800.0)+(index-(total-1)*.5)*spacing
     var w:=445.0
     var h:=242.0
-    var y:float=736.0+[-16,16,-14,19][index%4] if small else 377.0+[0,82,-29,69][index%4]
+    var y:float=SLOT_DEPTH[index%4] if small else 377.0+[0,82,-29,69][index%4]
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
-    btn.rotation=[-.085,.058,-.043,.091][index%4]
-    if small:
-        btn.scale=_counter_scale(y)
-        btn.rotation=atan(tan(btn.rotation)*btn.scale.y/btn.scale.x)
+    var yaw:float=[-.085,.058,-.043,.091][index%4]
+    if not small:btn.rotation=yaw
     var face:=Control.new()
     face.name="LetterFace"
     face.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -164,22 +167,28 @@ func _letter(id:String,index:int,total:int)->Button:
         cut.mouse_filter = MOUSE_FILTER_IGNORE
         cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        shadow = cut.duplicate() as TextureRect
-        UI.place(shadow,btn,Rect2(2,4,w,h))
+        if not small:
+            shadow = cut.duplicate() as TextureRect
+            UI.place(shadow,btn,Rect2(2,4,w,h))
         UI.place(cut,face,Rect2(0,0,w,h))
         var image_width := atlas.get_width()*h/atlas.get_height()
         var address_x := (w-image_width)*.5+image_width*.11
         UI.label(face,"Anne",Rect2(address_x,151,170,41),27,Color("51422e")).add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
     else:
         var role := AuthoredMail.sealed_for(id)
-        shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
+        if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
         AuthoredMail.place(face,role,Rect2(0,0,w,h))
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
-    shadow.name="ContactShadow"
-    btn.move_child(shadow,0)
-    shadow.modulate=Color(.16,.09,.04,.31)
+    if small:
+        btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw)
+        face=btn.get_node("LetterFace")
+        shadow=btn.get_node("ContactShadow")
+    else:
+        shadow.name="ContactShadow"
+        btn.move_child(shadow,0)
+        shadow.modulate=Color(.16,.09,.04,.31)
     # Keep focus on the paper itself in both pointer and keyboard navigation.
     btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     btn.face=face
@@ -207,10 +216,6 @@ func _letter(id:String,index:int,total:int)->Button:
         controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
-
-static func _counter_scale(depth:float)->Vector2:
-    var progress := clampf(inverse_lerp(COUNTER_DEPTH.x,COUNTER_DEPTH.y,depth),0.0,1.0)
-    return FAR_SCALE.lerp(NEAR_SCALE,progress)
 
 func request_close()->void:
     controller.host._close(true)
