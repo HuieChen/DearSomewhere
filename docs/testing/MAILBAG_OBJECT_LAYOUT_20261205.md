@@ -32,7 +32,7 @@
 | adversarial QA / bag / sequential | 最终 PCK 的两语、1280/1920/2560、23 件物品末行、Enter、Esc、相册和地图焦点。 | 独立干净工作目录运行：布局 40/0，导航 22/0。 |
 | art / bag / sequential | 检查透明新底图、单信件截图、多照片相纸、三种实际分辨率；检查原生 Windows 窗口。 | 本次范围 PASS；生成图保留为新文件，原邮袋与原信件保留。 |
 | audio / bag / sequential | 悬停不触发音效；拿取沿用现有物件声音。 | 事件路径已检查；Dummy 音频不算试听，主观听感 NOT_ASSESSED。 |
-| producer / integration / sequential | 公共主线、所有后继电影/放大镜/纸面修改、明确的整包资源清单和哈希。 | 1686 个打包条目逐项回读匹配；不推进历史 CORE-BOOK。 |
+| producer / integration / sequential | 公共主线、所有后继电影/放大镜/纸面修改、明确的整包资源清单和哈希。 | 最终 1778 个打包条目逐项回读匹配；不推进历史 CORE-BOOK。 |
 
 Studio status/ready/dispatch 已在完整工作树执行；dispatch 明确为顺序职责，不启动代理。impact 列出 CORE-BAG、CORE-MAP、CORE-NPC 与 STORY-LETTER01。旧 CORE-BOOK 的广泛听感和初见验收仍未完成。
 
@@ -50,4 +50,17 @@ Studio status/ready/dispatch 已在完整工作树执行；dispatch 明确为顺
 
 现有原画加载方式仍发出 image-as-resource 警告；一次英文开场夹具及用 `--quit-after` 强制结束的官方启动检查保留 20 ObjectDB / 3-resource 退出诊断，不声称日志全无警告。布局与导航检查没有脚本/着色器错误。没有用这些数字替代人的审美、听感和首次游玩判断。
 
-包是独立 EXE + PCK，不依赖旧版增量 ZIP。PCK SHA-256：`810fb40749cc4c60cbb0ad1799eab4d1fa47ace007c82400636fb98653767f38`。从哈希核验的 `199cb8f` 基包出发，加入截至本次候选公共主线的全部运行差异和新邮袋，不只覆盖单个背包文件。公用 Latest 由开场窗口维护，本窗提供独立试玩目录并同步公开提交，避免覆盖其在途发布。
+此前基于 `a39b1d2` 的独立候选 PCK 为 `810fb40749cc4c60cbb0ad1799eab4d1fa47ace007c82400636fb98653767f38`，上述完整开场和原生操作使用这一候选。随后保留了协作者的公共合并 `bcd9786`，再次生成独立整包，不只替换背包文件。
+
+## 最终交付
+
+背包生产提交 `376c8d11d353bcb1c6babb404264968b4b31f55b` 已在公共 main，首份记录提交为 `89b6bb8da007a3598150cb4ec3ad99511e7f822b`。独立试玩目录：`C:/Users/22416/Documents/Codex/Deliveries/DearSomewhere-Mailbag-376c8d1/`。
+
+- 完整 PCK：`c0827d5ddf74d9140d45ec6e8c96f8cdddc506295c31f6bd6116f8d0460f68d9`。
+- 官方 EXE：`d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`。
+- 保留公共主线的新原件、电影、纸张和路边贺卡。125 个差异运行文件加入既有底包；新图与原件的导入选项、CTEX 一同处理。全部 1778 个条目在打包后重新加载并逐项校验。
+- 最终包在干净工作目录重新执行 `bag_object_layout-145452009`，40/0；`bag_navigation_20261108-145503637`，22/0。两语、三分辨率、无占位、原件命中区、23 件末行、Enter 拿取、相册返回、空袋和地图焦点覆盖均保留。
+- `indirect_clue_flow_20261120-145513878` 退出 0 但没有输出完整汇总，不计为额外通过项。
+- `final-release-boot` 使用最终交付目录的官方 EXE 加载同目录 PCK，exit 0，未见脚本或着色器错误。`SOURCE_VERSION.json` 和交付后的 PCK 哈希再次回读匹配。
+
+公用 Latest 由开场窗口统一维护；本次没有覆盖它的在途发布，已将公开背包提交和独立成品身份交接。新的报告提交只记录证据，不改变冻结的运行时。
