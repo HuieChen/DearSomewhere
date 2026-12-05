@@ -214,7 +214,9 @@ func _paper(record: Dictionary) -> void:
 
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var kind: String = record.get("trace","")
-    var art_box:=Rect2(5,14,510,336) if kind.is_empty() else Rect2(15,0,688,359)
+    var ink:String=record.ink[1 if english else 0]
+    var with_transcription:=kind.is_empty() and not ink.is_empty()
+    var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
     var art:=AuthoredMail.place(sheet,role,art_box)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)
@@ -228,7 +230,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     # Coordinates are on the fitted original article, including its transparent padding.
     var clue:=Rect2(.40,.36,.23,.28)
     match role:
-        "zhou_ad":clue=Rect2(.04,.75,.70,.18)
+        "zhou_ad":clue=Rect2(0,0,1,1)
         "food_closed":clue=Rect2(.73,.79,.24,.19)
         "cloth_closed":clue=Rect2(.04,.52,.32,.42)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
@@ -251,10 +253,9 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     surface.name="EvidenceObject"
     surface.set_meta("observed_surface",true)
     var language:=1 if english else 0
-    var ink:String=record.ink[language]
     if role=="food_closed":ink+="\n"+("One small bag of fries." if english else "薯条一小袋。")
     art.accessibility_description=record.header[language]+" "+ink
-    if trace != null: return
+    if not with_transcription: return
     transcription=UI.body(sheet,ink,Rect2(533,75,188,218),19)
     transcription.name="DocumentInk"
     transcription.add_theme_color_override("default_color",MailDesk.INK)
@@ -310,6 +311,7 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     else:
         image.texture = texture
     image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    AuthoredMail.filter_paper(image)
     image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if fit else TextureRect.STRETCH_SCALE
     image.texture_filter = TEXTURE_FILTER_LINEAR
     image.mouse_filter = MOUSE_FILTER_IGNORE

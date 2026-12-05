@@ -4,6 +4,8 @@ extends RefCounted
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
 const LEAF_MATTE = preload("res://scripts/campaign/mail_leaf_matte.gdshader")
+const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
+static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const ENVELOPES = {
     "offer:0": "zhou_ad", "cat_letter:0": "cat_closed",
@@ -30,6 +32,13 @@ static func inspection(token: String, page: int, material: String) -> String:
         return "ordinary_closed"
     return role
 
+static func filter_paper(surface:CanvasItem)->void:
+    if paper_material==null:
+        paper_material=ShaderMaterial.new()
+        paper_material.shader=STATIONERY
+    surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+    surface.material=paper_material
+
 static func place(parent: Control, role: String, box: Rect2) -> Control:
     var entry: Dictionary = CATALOG.data[role]
     var source := load(ROOT + str(entry.file)) as Texture2D
@@ -50,6 +59,7 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         art.texture = crop
+        filter_paper(art)
         UI.place(art, frame, Rect2(Vector2.ZERO, box.size))
         return frame
 
@@ -77,6 +87,7 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     shape.uv = pixels
     shape.texture = source
     shape.antialiased = true
+    filter_paper(shape)
     if role in ["cans_closed", "cans_open", "cans_insert"]:
         var matte := ShaderMaterial.new()
         matte.shader = LEAF_MATTE

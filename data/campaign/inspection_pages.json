@@ -112,21 +112,16 @@
       {
         "material": "envelope",
         "header": [
-          "Congratulations!",
-          "Congratulations!"
+          "红色广告单",
+          "Red flyer"
         ],
         "ink": [
-          "铅笔画的小画笔，笔尖分了叉。",
-          "A pencilled brush with a split tip."
+          "",
+          ""
         ],
         "note": [
-          "画笔旁有两道试笔，下面写着「习作 03」。",
-          "Beside the pencilled brush are two test strokes and the words “Study 03”."
-        ],
-        "trace": "brush",
-        "hint": [
-          "拿起镜子，看看广告单下边的铅笔线。",
-          "Set the glass on the pencil marks along the lower edge."
+          "",
+          ""
         ]
       }
     ]

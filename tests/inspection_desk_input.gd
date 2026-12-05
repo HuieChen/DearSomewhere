@@ -111,7 +111,9 @@ func run() -> void:
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
                 verify(desk.note.text == desk.finding, "entry records observed detail")
                 verify(desk.note.get_line_count() <= 6, "note fits side paper")
-                if is_instance_valid(trace) and trace.kind in ["brush","civic","fur"]:
+                if story.id=="offer":
+                    verify(trace==null and not desk.note.visible and node("DocumentInk")==null,"the original flyer has no added drawing, caption or transcription")
+                if is_instance_valid(trace) and trace.kind in ["civic","fur"]:
                     for person in ["周晓六","晓六","南星","Xiaoliu","Nanxing"]:
                         verify(not (paper.accessibility_name+desk.note.text).contains(person),"the evidence identifies a mark, not the addressee")
                 if capture:

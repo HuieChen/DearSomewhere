@@ -974,7 +974,8 @@ func journal()->void:
             var observation:Dictionary=observed.get(id+":"+saved_index,{})
             for seen_page in progress.choices[saved_index].get("seen",[]):
                 if int(seen_page)<observation.get("pages",[]).size():
-                    records.append(observation.pages[int(seen_page)].note[1 if english else 0])
+                    var entry_text:String=observation.pages[int(seen_page)].note[1 if english else 0]
+                    if not entry_text.is_empty():records.append(entry_text)
         if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:

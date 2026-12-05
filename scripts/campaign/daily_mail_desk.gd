@@ -121,7 +121,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         glass.texture=Loupe.FRAME
         glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         glass.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(glass,tool,Rect2(0,0,146,146))
+        UI.place(glass,tool,Rect2(0,0,213,213))
         tool.footprint=CounterProjection.mount(tool,glass,Vector2(1119,750),0.0)
         tool.pressed.connect(controller.take_counter_loupe)
         return
@@ -164,6 +164,7 @@ func _letter(id:String,index:int,total:int)->Button:
         var cut := TextureRect.new()
         cut.name = "AnneEnvelopeArt"
         cut.texture = atlas
+        AuthoredMail.filter_paper(cut)
         cut.mouse_filter = MOUSE_FILTER_IGNORE
         cut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         cut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
