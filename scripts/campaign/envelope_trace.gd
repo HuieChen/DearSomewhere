@@ -7,7 +7,7 @@ const PAW = preload("res://assets/ui/inspection/paw_seal.png")
 const PAW_INK = preload("res://scripts/campaign/paw_imprint.gdshader")
 const RED := Color("995a58")
 const GRAPHITE := Color("645a52")
-const TRACE_CENTRES := {"brush":Vector2(.72,.80), "fur":Vector2(.51,.57), "civic":Vector2(.76,.74), "returned":Vector2(.63,.64), "raking":Vector2(.53,.69)}
+const TRACE_CENTRES := {"fur":Vector2(.51,.57), "civic":Vector2(.76,.74), "returned":Vector2(.63,.64), "raking":Vector2(.53,.69)}
 var kind: String
 var centre: Vector2
 var tilt := 0.0
@@ -136,13 +136,6 @@ func _draw() -> void:
     var ink := GRAPHITE if focused else Color("8b7b6c")
     draw_set_transform(centre)
     match kind:
-        "brush":
-            var stem := PackedVector2Array([Vector2(-19,9),Vector2(24,-16),Vector2(26,-13),Vector2(-16,12)])
-            draw_colored_polygon(stem,ink)
-            draw_polyline(PackedVector2Array([Vector2(-13,6),Vector2(-20,5),Vector2(-25,11),Vector2(-31,16),Vector2(-23,15),Vector2(-18,15),Vector2(-13,9)]),ink,1.7,true)
-            draw_line(Vector2(-5,2),Vector2(-3,5),Color("ab785d"),2,true)
-            draw_line(Vector2(9,13),Vector2(30,10),Color(ink,.67),1.4,true)
-            draw_string(HAND,Vector2(-30,34),"Study 03" if en else "习作 03",HORIZONTAL_ALIGNMENT_LEFT,85,14,ink)
         "civic":
             draw_arc(Vector2.ZERO,25,.3,5.8,38,Color(RED,.67),1.1,true)
             draw_string(HAND,Vector2(-39,39),"CIVIC POST" if en else "社区值班",HORIZONTAL_ALIGNMENT_CENTER,78,13,ink)

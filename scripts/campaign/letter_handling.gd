@@ -182,6 +182,7 @@ func _place() -> void:
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if crease:
         motion.tween_property(fold_clip,"scale:y",1.8 if unfolding else .05,.14)
+        motion.tween_property(fold_clip,"modulate",Color("e1d6c7"),.14)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
@@ -200,6 +201,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     motion.tween_property(from_piece,"position",base_position,.14)
     if is_instance_valid(fold_clip):
         motion.tween_property(fold_clip,"scale",Vector2.ONE,.14)
+        motion.tween_property(fold_clip,"modulate",Color.WHITE,.14)
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
@@ -233,6 +235,7 @@ func _input(event: InputEvent) -> void:
                 var travel := (down_at.y-point.y) if unfolding else (point.y-down_at.y)
                 var amount := clampf(travel/165.0,0,1)
                 fold_clip.scale.y = lerpf(1.0,1.75 if unfolding else .09,amount)
+                fold_clip.modulate = Color.WHITE.lerp(Color("e1d6c7"),amount)
             else:
                 from_piece.position = base_position + point-down_at
             over_target = to_piece.get_rect().has_point(point)
