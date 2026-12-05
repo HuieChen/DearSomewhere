@@ -166,14 +166,15 @@ func run()->void:
     await settle(.45)
     await key(KEY_B)
     var bag:=node("OpenedBackpackArtwork") as TextureRect
-    verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()>=4,"the illustrated backpack opens after the first real dialogue")
+    verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()==host._bag_entries.size(),"the illustrated backpack contains only actual carried objects")
     var preview := node("BagSelectedItemPreview") as Control
-    verify(preview != null and preview.get_global_rect().get_center().is_equal_approx(Vector2(800,450)),"letter preview is centered on the game canvas")
+    verify(preview != null and bag.get_global_rect().encloses(preview.get_global_rect()),"the letter is picked up from inside the illustrated bag")
     var artwork := node("SelectedItemArtwork") as Control
     var envelope := artwork.get_child(0).get("texture") as AtlasTexture if artwork.get_child_count() == 1 else null
     verify(envelope != null and envelope.atlas == preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed"),"Anne's bag uses the same sealed letter as the desk")
     if node("BagLettersTab")!=null:
-        await click("BagLettersTab")
+        node("BagLettersTab").grab_focus()
+        await settle(.15)
         verify(not node("BagItemTitle").text.is_empty() and not node("BagItemDescription").text.is_empty(),"letter selected in the bag has a title and note")
         await shot("bag-after-opening")
         await click("BagSelectedItemPreview")
