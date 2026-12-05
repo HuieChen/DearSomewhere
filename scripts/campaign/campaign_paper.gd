@@ -630,7 +630,7 @@ func _inspection() -> void:
 func _page(direction:int)->void:
     var previous_page := page
     answer.page=page+direction
-    if not _persist():
+    if not kept_letter and not _persist():
         answer.page=previous_page
         return
     sound.play("letter_fold" if expected_token=="music_found:1" else "flip")

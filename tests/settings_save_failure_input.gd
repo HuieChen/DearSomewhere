@@ -83,7 +83,7 @@ func _run()->void:
 	game.core.state.location="community_center";game._world("community_center")
 	await process_frame;await process_frame
 	if is_instance_valid(game.modal):game._close()
-	game._map();await process_frame;await process_frame;await _click_named("Map_community_center")
+	game._map();await process_frame;await process_frame;await _click_named("Map_lookout")
 	_check(game.busy,"actual map departure creates the transition busy state")
 	_check(not game._prepare_quit(),"campaign transition guard still rejects unsafe quit")
 	var travel_deadline:=Time.get_ticks_msec()+3000

@@ -41,6 +41,12 @@ func prepare(event:Dictionary,index:int)->void:
     journey.state.selected=event.id
     journey.state.events[event.id]={"step":index,"done":false,"work":{},"choices":{}}
     journey.state.flags={}
+    var step:Dictionary=event.steps[index]
+    if step.has("when"):
+        journey.state.events[event.id].choices["2"]={"choice":step.when.value}
+    if step.has("pull_sheet"):
+        # This fixture checks wording on the opened page. The input route tests the draw gesture.
+        journey.state.events[event.id].work[str(index)]={"answer":{"extracted":true}}
 
 func check_complete_story(language:String)->void:
     var solver=load("res://tests/five_day_state_smoke.gd")

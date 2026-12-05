@@ -124,7 +124,7 @@ func remember(id:String,key:String,value:Variant)->bool:
     var before:=state.duplicate(true)
     var index:=str(int(state.events[id].step))
     if not state.events[id].work.has(index):state.events[id].work[index]={}
-    state.events[id].work[index][key]=value
+    state.events[id].work[index][key]=value.duplicate(true) if value is Dictionary or value is Array else value
     if save():return true
     state=before;return false
 
