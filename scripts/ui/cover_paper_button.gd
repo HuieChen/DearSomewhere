@@ -46,13 +46,18 @@ func localize(locale:String, label:String, is_exit:bool=false)->void:
 		shader.code="""
 shader_type canvas_item;
 uniform vec4 lettering_bounds;
+uniform bool slanted_tag = false;
 varying vec4 paper_tint;
 void vertex() {
     paper_tint = COLOR;
 }
 void fragment() {
     vec4 texel = texture(TEXTURE, UV);
-    if (all(greaterThan(UV, lettering_bounds.xy)) && all(lessThan(UV, lettering_bounds.zw))) {
+    vec2 ink_uv = UV;
+    if (slanted_tag) {
+        ink_uv.y += UV.x * 0.23;
+    }
+    if (all(greaterThan(ink_uv, lettering_bounds.xy)) && all(lessThan(ink_uv, lettering_bounds.zw))) {
         if (texel.g > 0.56) {
             texel.rgb = vec3(0.994);
         }
@@ -62,7 +67,9 @@ void fragment() {
 """
 		blank_ink=ShaderMaterial.new()
 		blank_ink.shader=shader
-		blank_ink.set_shader_parameter("lettering_bounds",Vector4(0.08,0.18,0.75,0.79) if is_exit else Vector4(0.13,0.13,0.83,0.77))
+		# Follow the tilted paper, so clearing English ink cannot erase its bevel.
+		blank_ink.set_shader_parameter("slanted_tag",is_exit)
+		blank_ink.set_shader_parameter("lettering_bounds",Vector4(0.08,0.29,0.78,0.86) if is_exit else Vector4(0.13,0.13,0.83,0.77))
 		translated_ink=Label.new()
 		translated_ink.name="LocalizedInk"
 		translated_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE

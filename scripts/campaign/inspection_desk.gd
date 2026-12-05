@@ -127,8 +127,8 @@ func _add_tool() -> void:
     dock.accessibility_description = "Enter to lift, arrow keys to move, Enter to examine." if english else "回车拿起，方向键移动，回车观察。"
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
-    dock.focus_entered.connect(queue_redraw)
-    dock.focus_exited.connect(queue_redraw)
+    dock.focus_entered.connect(func():dock.self_modulate=Color(1.12,1.12,1.12))
+    dock.focus_exited.connect(func():dock.self_modulate=Color.WHITE)
     lens = Loupe.new()
     lens.name = "InspectionLoupe"
     lens.visible = false
@@ -343,8 +343,6 @@ func _draw() -> void:
     var tex:Texture2D=Loupe.FRAME
     var frame:=tex.get_size()*minf(tray_rect.size.x/tex.get_width(),tray_rect.size.y/tex.get_height())
     draw_texture_rect(tex,Rect2(tray_rect.get_center()-frame*.5+Vector2(3,5),frame),false,Color(.12,.07,.03,.42))
-    if dock.has_focus():
-        draw_line(tray_rect.position+Vector2(18,tray_rect.size.y),tray_rect.end-Vector2(18,0),MailDesk.INK,2,true)
 
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
