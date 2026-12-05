@@ -330,7 +330,16 @@ func load_journey()->bool:
         if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         state.day=int(state.day)
-        for id:String in state.events:state.events[id].step=int(state.events[id].step)
+        for id:String in state.events:
+            var progress:Dictionary=state.events[id]
+            progress.step=int(progress.step)
+            # JSON stores numeric indices as floats. Desk and resident code use integer membership.
+            var answers:Array=progress.choices.values()
+            for checkpoint:Dictionary in progress.work.values():
+                if checkpoint.has("answer"):answers.append(checkpoint.answer)
+            for answer:Dictionary in answers:
+                for key:String in ["seen","prepared_pages","trace_marks"]:
+                    if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
         _restore_mail_decisions()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
         state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
