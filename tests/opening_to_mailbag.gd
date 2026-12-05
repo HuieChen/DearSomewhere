@@ -174,7 +174,9 @@ func run()->void:
     verify(envelope != null and envelope.atlas == preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed"),"Anne's bag uses the same sealed letter as the desk")
     if node("BagLettersTab")!=null:
         await click("BagLettersTab")
-        verify(not node("BagItemTitle").text.is_empty() and not node("BagItemDescription").text.is_empty(),"letter selected in the bag has a title and note")
+        var note := node("BagItemDescription") as Label
+        var expected_note: String = host.campaign.mailbag_note()
+        verify(not node("BagItemTitle").text.is_empty() and note.text == expected_note and note.visible == (not expected_note.is_empty()),"the selected envelope shows its title and any recorded destination note")
         await shot("bag-after-opening")
         await click("BagSelectedItemPreview")
         verify(node("CampaignSatchel")==null,"opening the selected item returns to the current letter")
