@@ -96,7 +96,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
         if held: _place()
-        else: _hint())
+        else: _hint(true))
     _hint()
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
@@ -119,7 +119,7 @@ func _material_cue(source: String, destination: String) -> String:
     if destination == "parcel" or source == "loupe": return "letter_wood"
     return "letter_slide"
 
-func _hint() -> void:
+func _hint(recover := false) -> void:
     var instruction: String
     if crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
@@ -128,7 +128,7 @@ func _hint() -> void:
         instruction = localized.call("放到右侧的落点", "Place it on the right")
     else:
         instruction = localized.call("可拖动，也可点按", "Drag or click")
-    hint.text = caption + "  ·  " + instruction
+    hint.text = instruction if recover else ""
     from_piece.accessibility_name = caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
@@ -206,7 +206,7 @@ func _return_piece(play_feedback: bool = true) -> void:
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
     if play_feedback: host_sound.play("letter_return")
-    _hint()
+    _hint(play_feedback)
     queue_redraw()
 
 func _press_source(event: InputEvent) -> void:
