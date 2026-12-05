@@ -342,7 +342,8 @@
       "original_sha256": "5bd6cec7ed58c60beafb353682bed6e7cfcbec8429476126a214c577af96f752",
       "local_derivatives": [
         "p03.png",
-        "p10.png"
+        "p10.png",
+        "paper_p10.png"
       ]
     },
     "points": {
@@ -370,7 +371,8 @@
       "download_filename": "sources/net.jpg",
       "original_sha256": "725e1927524b318a3e4c85ff222841220cc50bd150566950d3eef5acf3a72550",
       "local_derivatives": [
-        "p06.png"
+        "p06.png",
+        "paper_p06.png"
       ]
     }
   },
@@ -536,11 +538,11 @@
     },
     "paper_p02.png": {
       "sources": [],
-      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
+      "treatment": "One pale squared survey leaf on the map side only. Lines stop at the travelling sheet’s torn edge."
     },
     "paper_p03.png": {
       "sources": [],
-      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
+      "treatment": "A sliver of stitched wine-coloured bookcloth reappears along the fore-edge of the bookseller’s leaf."
     },
     "paper_p04.png": {
       "sources": [],
@@ -551,8 +553,10 @@
       "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p06.png": {
-      "sources": [],
-      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
+      "sources": [
+        "net"
+      ],
+      "treatment": "A torn ink-black concert programme carries the first half of the entry in light pencil. Real openwork catches the outside edge; the facing leaf stays in its original warm paper."
     },
     "paper_p07.png": {
       "sources": [],
@@ -567,8 +571,10 @@
       "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p10.png": {
-      "sources": [],
-      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
+      "sources": [
+        "brussels"
+      ],
+      "treatment": "A narrow plum placket carries a Brussels floral sample near the garment; the exposed stitches continue down to the hem."
     },
     "paper_p11.png": {
       "sources": [],

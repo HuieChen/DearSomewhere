@@ -1,7 +1,11 @@
 extends Button
 ## Original transparent icons and native hand-inked paper labels.
 const FONT=preload("res://assets/fonts/DearRounded.tres")
-var texture_normal:Texture2D
+var texture_normal:Texture2D:
+	set(value):
+		texture_normal=value
+		if is_instance_valid(_icon): _icon.texture=value
+		queue_redraw()
 var nameplate_texture:Texture2D
 var source_content_size:=Vector2.ZERO
 var outline_extra:=0.0

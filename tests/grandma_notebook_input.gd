@@ -26,17 +26,30 @@ func check_page(page: int, locale: String) -> void:
 	var art := node("JournalCollage") as TextureRect
 	var accent := node("JournalAccent") as TextureRect
 	verify(art != null and art.texture != null and accent != null and accent.texture != null, "both clippings render in " + id)
+	var rule: Array = Notebook.COMPOSITIONS[page-1]
+	var primary_side := int(rule[1])
+	verify(Notebook.PRINT_AREA[primary_side].grow(1).encloses(art.get_rect()), "feature is on its leaf")
+	verify(Notebook.PRINT_AREA[1-primary_side].grow(1).encloses(accent.get_rect()), "decoration is on its leaf")
 	var prior: Array[Rect2] = []
 	for i in data[locale].size():
 		var block := node("JournalParagraph%02d" % i) as RichTextLabel
 		if not verify(block != null, "paragraph exists: %s %s %d" % [id, locale, i]): continue
-		var bounds := block.get_rect()
-		var side := int(i >= int(Notebook.COMPOSITIONS[page - 1][0]))
-		verify(Notebook.PRINT_AREA[side].grow(1).encloses(bounds), "inside paper: %s %s %d %s" % [id, locale, i, bounds])
-		verify(block.get_content_height() <= block.size.y and block.get_parsed_text() == data[locale][i], "complete original paragraph: %s %s %d" % [id, locale, i])
-		verify(not bounds.intersects(art.get_rect()) and not bounds.intersects(accent.get_rect()), "ink clear of clippings: %s %s %d" % [id, locale, i])
-		for other: Rect2 in prior: verify(not bounds.intersects(other), "paragraphs stay apart")
-		prior.append(bounds)
+		var runs: Array[RichTextLabel] = [block]
+		var rest := node("JournalParagraph%02dContinued" % i) as RichTextLabel
+		if rest: runs.append(rest)
+		var copy := PackedStringArray()
+		for run in runs:
+			var bounds := run.get_rect()
+			var side := int(i >= int(Notebook.COMPOSITIONS[page - 1][0]))
+			verify(Notebook.PRINT_AREA[side].grow(1).encloses(bounds), "inside paper: %s %s %d %s" % [id, locale, i, bounds])
+			verify(run.get_content_height() <= run.size.y, "fully printed: %s %s %d" % [id, locale, i])
+			copy.append(run.get_parsed_text())
+			verify(not bounds.intersects(art.get_rect()) and not bounds.intersects(accent.get_rect()), "ink clear of clippings: %s %s %d" % [id, locale, i])
+			for other: Rect2 in prior: verify(not bounds.intersects(other), "paragraphs stay apart")
+			prior.append(bounds)
+		var separator := " " if locale == "en" else ""
+		verify(separator.join(copy) == data[locale][i], "original manuscript after the line break")
+
 	if page == 2: verify(node("JournalMapClipping") != null, "map keeps its coastal postage stamp")
 
 func open_from_bag() -> void:
@@ -182,6 +195,8 @@ func run() -> void:
 	await click("KeptGrandmaNotebook")
 	verify(host.modal.name == "GrandmaNotebook", "town journal opens the carried original")
 	host._close()
+	var icon := node("OpenBook")
+	verify(icon.texture_normal == Notebook.CLOSED, "the toolbar shows the actual owned cover")
 	await click("OpenBook")
 	verify(host.modal.name == "GrandmaNotebook", "the live HUD book icon opens the carried original")
 	host._close()

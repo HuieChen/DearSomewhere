@@ -10,6 +10,8 @@ const ART="res://assets/authoring/quickbar_20261106/"
 # These replacements already contain the user's authored white rim.
 const EXTRA_EDGE={"bag":0.0,"book":0.0,"map":0.0,"camera":0.0,"recorder":0.0,"settings":0.0}
 var buttons:Dictionary={}
+var carries_notebook:Callable
+var _has_notebook:=false
 var available:Callable
 var locale:="zh"
 var _last_locale:=""
@@ -81,9 +83,25 @@ func _localize()->void:
 		buttons[id].caption=LABELS[id][1 if locale=="en" else 0]
 		buttons[id].caption_size=16 if locale=="en" else 21
 		buttons[id].queue_redraw()
+	var book=buttons.book
+	if _has_notebook:
+		book.texture_normal=preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
+		book.source_content_size=book.texture_normal.get_size()
+		book.caption="Notebook" if locale=="en" else "外婆的本子"
+		book.caption_size=16
+		book.tooltip_text="Grandma’s notebook" if locale=="en" else "外婆的本子"
+	else:
+		book.texture_normal=artwork("book",2)
+		book.source_content_size=REGIONS[1].size
+		book.tooltip_text="Town journal · J" if locale=="en" else "小镇手记 · J"
+	book.accessibility_name=book.tooltip_text
+	book.queue_redraw()
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
-	if locale!=_last_locale:_localize()
+	var obtained:bool=carries_notebook.is_valid() and carries_notebook.call()
+	if obtained!=_has_notebook or locale!=_last_locale:
+		_has_notebook=obtained
+		_localize()
 func preference_changed(key:String,value:Variant)->void:
 	if key=="language":locale=str(value)
 func _activate(id:String)->void:

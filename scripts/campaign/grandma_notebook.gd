@@ -21,6 +21,14 @@ const COMPOSITIONS := [
 ]
 const PRINT_AREA := [Rect2(267, 122, 476, 605), Rect2(868, 122, 473, 605)]
 const INDENTS := [0, 26, 7, 43, 14, 31, 0, 20]
+# Where the voice changes direction, carry the next sentence to an indented line.
+# Punctuation and spacing are retained from each language's own manuscript.
+const PAUSES := {
+	0: [0, "今天早上", "I mentioned"],
+	1: [0, "画得不算", "It is not particularly"],
+	3: [0, "有一只", "One of them"],
+	7: [5, "我还是", "I couldn't"],
+}
 const PAPER_AREA := Rect2(251, 102, 1104, 671)
 const INK := Color("463937")
 const NAV_INK := Color("795953")
@@ -308,20 +316,33 @@ func _render_page() -> void:
 func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: int, feature: bool, hand: Font, english: bool) -> void:
 	var area: Rect2 = PRINT_AREA[side]
 	var blocks: Array[RichTextLabel] = []
+	var art_index := 0
 	for i in range(start, end):
-		var inset: int = INDENTS[(_page * 3 + i * 3 + side) % INDENTS.size()]
-		var block := UI.body(_leaf, str(paragraphs[i]), Rect2(area.position.x + inset, 0, area.size.x - inset, 1), 28 if english else 26)
-		block.name = "JournalParagraph%02d" % i
-		block.add_theme_font_override("normal_font", hand)
-		block.add_theme_color_override("default_color", INK)
-		block.add_theme_constant_override("line_separation", -5 if english else 2)
-		block.selection_enabled = false
-		block.scroll_active = false
-		block.mouse_filter = MOUSE_FILTER_IGNORE
-		block.fit_content = false
-		blocks.append(block)
+		var passage: String = paragraphs[i]
+		var pause: Array = PAUSES.get(_page, [])
+		var cut := -1
+		if not pause.is_empty() and i == int(pause[0]):
+			cut = passage.find(str(pause[2 if english else 1]))
+		var runs := [passage] if cut < 1 else [passage.left(cut).strip_edges(), passage.substr(cut)]
+		if i - start == insert: art_index = blocks.size()
+		for k in runs.size():
+			var inset: int = INDENTS[(_page * 3 + i * 3 + side) % INDENTS.size()]
+			if runs.size() > 1: inset = 6 if k == 0 else (31 if english else 51)
+			if _page == 9 and side == 1: inset += 20
+			if not english and runs.size() == 1 and str(runs[k]).length() < 34: inset += 38
+			var block := UI.body(_leaf, str(runs[k]), Rect2(area.position.x + inset, 0, area.size.x - inset, 1), 28)
+			block.name = ("JournalParagraph%02d" % i) + ("" if k == 0 else "Continued")
+			block.set_meta("emphasis", (_page == 9 and i == 0) or (_page == 6 and i == 4) or (runs.size() > 1 and k == 0))
+			block.add_theme_font_override("normal_font", hand)
+			block.add_theme_color_override("default_color", Color("f3e7cf") if _page == 5 and side == 0 else INK)
+			block.add_theme_constant_override("line_separation", -5 if english else 2)
+			block.selection_enabled = false
+			block.scroll_active = false
+			block.mouse_filter = MOUSE_FILTER_IGNORE
+			blocks.append(block)
+	if insert == end - start: art_index = blocks.size()
 	var measured := 0.0
-	var font_size := 28 if english else 28
+	var font_size := 28
 	var max_picture := 280.0 if feature else 144.0
 	var min_picture := 115.0 if feature else 53.0
 	var gap := 12.0 if english else 17.0
@@ -329,7 +350,7 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 		measured = 0
 		for j in blocks.size():
 			var block := blocks[j]
-			var emphasis := (_page == 9 and start + j == 0) or (_page == 6 and start + j == 4)
+			var emphasis: bool = block.get_meta("emphasis")
 			block.add_theme_font_size_override("normal_font_size", font_size + (6 if emphasis else 0))
 			if emphasis: block.add_theme_color_override("default_color", Color("60335b"))
 			block.size.y = block.get_content_height() + 4
@@ -344,7 +365,7 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 	# On shorter leaves some of the spare stock belongs between paragraphs.
 	gap += air * .5 / blocks.size()
 	for j in range(blocks.size() + 1):
-		if j == insert:
+		if j == art_index:
 			var bounds := Rect2(area.position.x, y, area.size.x, picture_height)
 			_place_clipping(bounds, feature)
 			y += picture_height + gap

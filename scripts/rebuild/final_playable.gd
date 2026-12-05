@@ -820,6 +820,7 @@ func _resident_conversation(character_id:String,_index:int)->void:
 func _hud(_id:String, show_carried:bool=true) -> void:
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
 	bar.locale=preferences.values.language
+	bar.carries_notebook=func():return campaign.active() and campaign.journey.state.evidence.has("notebook")
 	bar.available=func():return not busy and not is_instance_valid(modal)
 	stage.add_child(bar)
 	bar.cue.connect(sound.play)
@@ -828,7 +829,6 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.set_action_enabled("camera",true)
 	bar.set_action_enabled("recorder",true)
 	bar.buttons.bag.tooltip_text=_tr("背包 · B","Bag · B")
-	bar.buttons.book.tooltip_text=_tr("外婆的本子","Grandma’s notebook") if campaign.active() and campaign.journey.state.evidence.has("notebook") else _tr("小镇手记 · J","Town journal · J")
 	bar.buttons.map.tooltip_text=_tr("地图 · M","Map · M")
 	bar.buttons.camera.tooltip_text=_tr("相机 · C","Camera · C")
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
