@@ -778,6 +778,15 @@ Runtime `01817e6b414278ab4a851a83c943bbc38ddba079`. Base EXE/PCK reused unchange
 
 The final Windows package also preserves the collaborator's opening paper lighting from c8e4320. The combined source passed 36 opening checks per language. The exact standalone PCK passed 495 content checks and the six graphical opening checks, and the official EXE exited the graphics boot probe successfully.
 
+
+## 2026-12-05 Opening paper silhouette and original lookout footage
+
+At 1600 × 900, the loft showed a pale rim on the curled end and stair steps across the long upper edge. The central matte now follows curves fitted to the supplied scroll, with screen-pixel antialiasing. The ends follow the authored silhouette and retain the small tear. On a constant background, the 95th percentile of the absolute second difference of the upper edge fell from 0.270 to 0.062 pixels across 700 adjacent columns. The same crop was inspected in the actual loft scene.
+
+The lookout uses frames 165–340 of the supplied 1280 × 720, 30 fps MP4, enlarged to 3840 × 2160 using Mitchell bicubic sampling without sharpening. All 626 presentation timestamps, the other 450 compressed picture packets, and all 1172 embedded soundtrack packets including their timing match the preceding film. The standalone score used by the game is unchanged. The replacement film SHA-256 is `47e9cac794ac41b7c0c836d2ea65843eb44a9501b72d164b07ef692086e3b897`.
+
+Runtime `84e7ca0` passed 36 opening-to-mailbag checks in each language. Both loft pages took 7.6 seconds in Chinese and 10.6 seconds in English. In this instrumented run the original 0.9-second twilight interval took 1.46–1.50 seconds, including screenshot capture overhead. The actual Windows executable separately passed Start, Skip, Mossner and close. The first timing probe used exact floating-point equality for restored playback speed; the corrected check and both packaged runs passed. The engine logged a retained-resource warning at shutdown in this route. The mix was measured at the audio buses. Listening on headphones and a first-time player pacing review remain unevaluated.
+
 ## 2026-12-05 — Less guidance in the five-day campaign
 
 Removed the campaign walkthrough card and step-by-step route copy. The bag shows physical envelope names, the player's own recorded destination guess, signed receipt state and one after-hours note when relevant. Inspection reports only actual findings by default. It offers a neutral recovery cue after two misses and a handling cue after an unsuccessful attempt to examine a raking-light mark. Folding and placement show short recovery copy only after an unsuccessful action. Puzzle rules, evidence, story dialogue, keyboard handling and save behavior are preserved.
