@@ -5,7 +5,7 @@ This is a scoped revision of Grandma's first letter, the magnifier focus treatme
 ## Design and implementation passes
 
 - The visible loose cord now follows the pointer in envelope coordinates. Clockwise winding around the lower paper fastener removes the loop; reverse motion puts it back. Releasing partway keeps the end available for the next grip. Clicking or pulling straight does not unlock the envelope.
-- The centre of the fastener is not a shortcut. A segment that crosses it resets the winding but immediately accepts subsequent valid movement. This replaces an early angular-jump rejection that could strand the grip at an obsolete angle after a fast drag. The original supplied envelope, open-envelope and paper images are unchanged.
+- The centre of the fastener is not a shortcut. A segment that crosses it rolls back winding earned during that grip but immediately accepts subsequent valid movement. This replaces an early angular-jump rejection that could strand the grip at an obsolete angle after a fast drag. Collaborator `a4e4c4e` also keeps the taut end responsive beyond its physical length, lets the last short arc slip clear on a deliberate outward pull, and returns an offscreen loose end within reach; these later changes are preserved. The original supplied envelope, open-envelope and paper images are unchanged.
 - Cord rendering samples the original extracted fibres, restores the narrow old cord footprint using adjacent pixels from the original paper, and redraws the paper fasteners above it. The old footprint and button-edge remnants no longer remain as dotted lines behind the moving cord.
 - Keyboard access uses the same winding state: focus the cord, Right turns clockwise, Left reverses, Enter releases only a fully unwound cord. Escape returns to the desk without opening an unfinished envelope. Saved open-envelope and folded-paper states still resume correctly.
 - Grandma's Chinese letter uses upstream Xiaolai 3.126 at 26 px with 3 px line separation. The glyph 候 in 时候 is distinguishable; the source text already used the correct character and was preserved verbatim. English keeps Caveat, at 25 px with 3 px separation so the complete two-page letter fits. Folio counters cannot wrap into the bottom edge.
@@ -17,7 +17,7 @@ Godot 4.7.2, Compatibility renderer, isolated APPDATA and save paths under `user
 
 | Run | Checks | Result |
 | --- | ---: | --- |
-| `cord_unwind_input.gd` | 40 | Click, straight drag, wrong direction, rocking, centre-crossing shortcuts, fast recovery, partial release/regrab, reverse, focus loss, correct completion, keyboard; three scales |
+| `cord_unwind_input.gd` | 45 | Click, straight drag, wrong direction, rocking, centre-crossing shortcuts, fast recovery, partial release/regrab, reverse, focus loss, correct completion, taut-end final pull, keyboard; three scales |
 | `first_letter_seal_input.gd`, Chinese | 44 | Real opening/hand-off, taking Anne's envelope, winding, cancel/reentry, extraction, folding, complete text, notebook grant |
 | `first_letter_seal_input.gd`, English | 47 | Same chain plus keyboard winding/extraction/folding |
 | `letter_readability_input.gd` | 72 | Both languages, both pages, 1280×720 / 1920×1080 / 2560×1440, exact source text, glyph coverage, complete lines, folio bounds, Escape |
