@@ -155,7 +155,8 @@ func _sync_visibility() -> void:
     for child in [_paper,_art,_caption]:
         if is_instance_valid(child):
             child.visible = shown and loading_enabled
-            child.modulate.a = coverage
+            # Ink appears once there is paper behind it, and clears before the room shows.
+            child.modulate.a = coverage if child == _paper else smoothstep(0.45, 1.0, coverage)
     if is_instance_valid(_snapshot):
         _snapshot.visible = shown and not loading_enabled
         _snapshot.modulate.a = coverage
@@ -169,7 +170,7 @@ func set_loading_enabled(enabled: bool) -> void:
 func set_progress(value: float) -> void:
     progress = value
 
-func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0) -> void:
+func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duration: float = 0.38) -> void:
     set_loading_enabled(show_loading)
     if not show_loading:
         # Freeze the current scene, build the destination behind it, then blend
@@ -192,10 +193,10 @@ func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0) -> void
     if is_instance_valid(sound):
         sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    motion.tween_property(self, "coverage", 1.0, 0.38)
+    motion.tween_property(self, "coverage", 1.0, duration)
     await motion.finished
 
-func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0) -> void:
+func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duration: float = -1.0) -> void:
     set_loading_enabled(show_loading)
     progress = 1.0
     if show_loading:
@@ -213,6 +214,6 @@ func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0) -> vo
     if is_instance_valid(sound):
         sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    motion.tween_property(self, "coverage", 0.0, 0.50 if show_loading else 0.38)
+    motion.tween_property(self, "coverage", 0.0, duration if duration >= 0.0 else (0.50 if show_loading else 0.38))
     await motion.finished
     _snapshot.texture=null

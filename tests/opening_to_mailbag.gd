@@ -25,6 +25,10 @@ func run()->void:
         quit(1)
         return
     var deadline:=Time.get_ticks_msec()+80000
+    var title_blend := false
+    var film_to_paper := false
+    var paper_to_room := false
+    var early_swap := false
     var movie_seen:=false
     var loft_seen:=false
     var resumed:=false
@@ -54,6 +58,24 @@ func run()->void:
     var ambient_bus:=AudioServer.get_bus_index("SolmereAmbience")
     var paper_bus:=AudioServer.get_bus_index("SolmereFoley")
     while Time.get_ticks_msec()<deadline:
+        var film := node("OpeningCinematic")
+        var passage: Control = host._opening_passage
+        if is_instance_valid(film) and is_instance_valid(passage):
+            if film.modulate.a > 0.02 and film.modulate.a < 0.98 and not passage.visible:
+                title_blend = host.view == "title" and node("UserCoverArt") != null
+            if passage.visible and passage.coverage < 0.45 and passage._caption.modulate.a > 0.01:
+                early_swap = true
+            if passage.visible and passage.coverage > 0.02 and passage.coverage < 0.98:
+                if film.visible:
+                    early_swap = early_swap or host.view != "title"
+                    if not film_to_paper and passage.coverage >= 0.4:
+                        film_to_paper = true
+                        await shot("title-to-loading-paper")
+                else:
+                    early_swap = early_swap or node("OpeningMossnerBubble") == null or not host.busy
+                    if not paper_to_room and passage.coverage <= 0.6:
+                        paper_to_room = true
+                        await shot("loading-paper-to-counter")
         var video:=node("SuppliedOpeningVideo") as VideoStreamPlayer
         var loft:=node("LoftMemoryScene") as TextureRect
         var copy:=node("OpeningMemoryText") as Label
@@ -115,6 +137,8 @@ func run()->void:
             elif loft_seen and not resumed and not video.paused and music.playing and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
+    verify(title_blend, "the first film frames dissolve over the live cover")
+    verify(film_to_paper and paper_to_room and not early_swap, "the loading paper fully covers the film-to-counter swap and input stays guarded")
     verify(loft_ms >= 5000 and loft_ms < (12000 if english else 9000), "both loft pages have a shorter timed interval: %d ms" % loft_ms)
     verify(sunset_speed < 0.75 and is_equal_approx(night_speed, 1.0) and sunset_ms >= 1050, "the filmed sunset eases through at %.3f speed over %d ms and returns to %.3f" % [sunset_speed, sunset_ms, night_speed])
     verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
@@ -192,6 +216,9 @@ func run()->void:
     var result := FileAccess.open(evidence+"receipt.json",FileAccess.WRITE)
     if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"music_position_before_loft":last_movie_position,"music_position_after_loft":resume_position,"loft_ms":loft_ms,"sunset_ms":sunset_ms}))
     host.sound.shutdown()
+    var audio_deadline := Time.get_ticks_msec() + 1000
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec() < audio_deadline:
+        await process_frame
     host.queue_free()
     await process_frame
     await process_frame

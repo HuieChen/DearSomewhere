@@ -1,6 +1,6 @@
 extends Control
 ## Bilingual opening-film presentation, using the user's supplied video and scroll.
-signal dialogue_reveal
+signal loading_covered
 signal completed
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -52,6 +52,7 @@ var _page_ink: Tween
 var _paper_material: ShaderMaterial
 var _reading_at_desk := false
 var _closing_title := false
+var _backdrop: ColorRect
 var _video: VideoStreamPlayer
 var _music: AudioStreamPlayer
 var _ocean_tail: AudioStreamPlayer
@@ -62,10 +63,12 @@ var _handoff_cover: Control
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
-	var video_backdrop := ColorRect.new()
-	video_backdrop.color = Color.BLACK
-	video_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(video_backdrop, self, Rect2(0, 0, 1600, 900))
+	modulate.a = 0.0
+	_backdrop = ColorRect.new()
+	_backdrop.hide()
+	_backdrop.color = Color.BLACK
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(_backdrop, self, Rect2(0, 0, 1600, 900))
 	_video = VideoStreamPlayer.new()
 	_video.name = "SuppliedOpeningVideo"
 	_video.stream = load("res://assets/authoring/opening_20261204/solmere_opening.ogv") as VideoStream
@@ -169,6 +172,16 @@ func start_sequence(handoff_cover:Control=null) -> void:
 		return
 	if is_instance_valid(feedback):feedback.opening_music_duck=true
 	_video.play()
+	# The live cover remains visible until the decoder advances.
+	var first_frame_deadline := Time.get_ticks_msec() + 1000
+	while _video.stream_position <= 0.0 and _video.is_playing() and not _skip_requested and Time.get_ticks_msec() < first_frame_deadline:
+		await get_tree().process_frame
+	if _skip_requested:
+		await _reveal_and_finish()
+		return
+	var entrance := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	entrance.tween_property(self, "modulate:a", 1.0, 0.66)
+	entrance.tween_callback(_backdrop.show)
 	_music.play()
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(_roll, "modulate:a", 0.98, 0.45)
 	var music_in:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -221,7 +234,6 @@ func _process(_delta: float) -> void:
 
 func _show_loft_interlude(pages: Array) -> void:
 	_video.paused = true
-	var resume_position := _music.get_playback_position()
 	var music_out := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	music_out.tween_property(_music, "volume_db", -60.0, 0.55)
 	_start_ocean_tail()
@@ -229,6 +241,7 @@ func _show_loft_interlude(pages: Array) -> void:
 	await _wait_for_motion(music_out)
 	if _skip_requested:
 		return
+	var resume_position := _music.get_playback_position()
 	_music.stop()
 	await _wait_or_skip(_loft_reading_seconds(pages[0]) - 0.55)
 	if _skip_requested:
@@ -321,8 +334,6 @@ func _wait_for_motion(motion:Tween)->void:
 func _request_skip() -> void:
 	if _skip_requested or _revealed:return
 	_skip_requested = true
-	if feedback != null:
-		feedback.play("paper",-5.0)
 
 
 func _start_ocean_tail() -> void:
@@ -345,26 +356,29 @@ func _start_ocean_tail() -> void:
 
 func _reveal_and_finish() -> void:
 	if _revealed:return
+	_revealed = true
+	_skip_button.hide()
+	var tail := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for player: AudioStreamPlayer in [_music, _ocean_tail]:
+		if is_instance_valid(player) and player.playing:
+			tail.tween_property(player, "volume_db", -60.0, 0.95)
+	tail.tween_interval(0.01)
 	if is_instance_valid(_handoff_cover):
-		_handoff_cover.set_loading_enabled(true)
-		_handoff_cover.coverage=0.0
-	var final_fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	final_fade.tween_property(self, "modulate:a", 0.0, 0.56)
-	if is_instance_valid(_music) and _music.playing:
-		final_fade.tween_property(_music,"volume_db",-60.0,0.95)
-	if is_instance_valid(_ocean_tail) and _ocean_tail.playing:
-		final_fade.tween_property(_ocean_tail, "volume_db", -60.0, 0.95)
+		_handoff_cover.guard_input = true
+		_handoff_cover.show()
+		await _handoff_cover.cover(true, -5.0, 0.68)
+	# Change rooms under opaque paper so the first postal frame includes Mossner.
+	hide()
+	loading_covered.emit()
 	if is_instance_valid(_handoff_cover):
-		await _handoff_cover.cover(true,-5.0)
-	if final_fade.is_running():
-		await final_fade.finished
-	if _video.is_playing():_video.stop()
-	if is_instance_valid(_music):_music.stop()
-	if is_instance_valid(_handoff_cover):
-		await _handoff_cover.uncover(true,-5.0)
-	_revealed=true
-	dialogue_reveal.emit()
+		_handoff_cover.set_progress(1.0)
+	if tail.is_running():
+		await tail.finished
+	_video.stop()
+	_music.stop()
 	if is_instance_valid(feedback):feedback.opening_music_duck=false
+	if is_instance_valid(_handoff_cover):
+		await _handoff_cover.uncover(true, -5.0, 0.72)
 	completed.emit()
 
 func _exit_tree()->void:
