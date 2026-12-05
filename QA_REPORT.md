@@ -911,3 +911,11 @@ The second art pass corrected cropped heads in the rehearsal print, the gull sil
 The official executable booted for 120 GPU frames and returned exit code zero. Windows keyboard messages on the mounted PCK turned a page forward, back and closed it. Engine-routed pointer tests passed. A separate posted mouse message targeting the off-screen window failed to turn the page; this did not verify physical desktop mouse input. No player-panel or listening assessment was performed. The unchanged map loader emits its existing raw-PNG warning, and the exported map rendered in both languages.
 
 Windows PCK SHA-256 is d7f27ee158a3836e5de568a7d34b6132905ec54376a8aadab36b84ed0be28131. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562.
+
+## 2026-12-05 — Hand-painted shared game prompts
+
+Release source: 25234f1d952eb1edc2fbe0da0bd1fca0da51b57e. The new-journey and quit confirmations, pause menu and shared notices use the painted paper and the game's hand-drawn labels. The paper keeps its corner proportions, actions are centred, and long body text scrolls within the paper.
+
+- Windows PCK renderer passed 48 Chinese and 48 English assertions, including layout at 1280×720, 1920×1080 and 2560×1440, Esc and × cancellation, restart backup, opening the post office and showing pause.
+- The exact release executable opened the new-journey prompt from an isolated save, returned to the cover with ×, then showed its matching quit prompt and exited. The isolated checkpoint hash was unchanged.
+- The earlier integrated export omitted the loop ticket. The collaborator's final preset includes that dependency. The published build passed 1,830 runtime entry checks, 495 package content checks, 26 walk-contour checks, and GPU boot. PCK SHA-256: 4934bb6cdc918b97e17797a8dac6ce9787f9ed2042e1076d41f8fba32c93d89c.
