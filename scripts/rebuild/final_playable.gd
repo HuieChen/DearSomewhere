@@ -284,10 +284,17 @@ func _update_preference_save_notice()->void:
 	notice.z_index=300
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
-func _input(_event:InputEvent)->void:
+func _input(event:InputEvent)->void:
 	# Keep the outgoing paper in charge until the last fade frame. Repeated
 	# Escape/Enter/clicks must not activate a newly exposed world control.
-	if _modal_dismissing_id!=0:get_viewport().set_input_as_handled()
+	if _modal_dismissing_id!=0:
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
+		if is_instance_valid(campaign) and campaign.interact_here():
+			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
 	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","camera":"OpenCamera","recorder":"OpenRecorder","settings":"OpenSettings"}

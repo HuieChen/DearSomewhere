@@ -1,7 +1,6 @@
 extends SceneTree
 ## Production host, routed mouse/key events, isolated saves. Not OS/human acceptance.
 const Host=preload("res://scripts/rebuild/final_playable.gd")
-const Solutions=preload("res://tests/five_day_state_smoke.gd")
 var host:Control
 var checks:=0
 var errors:Array[String]=[]
@@ -50,11 +49,15 @@ func shot(label:String)->void:
 func travel(place:String)->bool:
     if host.campaign.at(place):return true
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
-    await key(KEY_M)
-    if node("Map_"+place)==null:
+    await wait_ready()
+    if host.view=="post_office_room" and place!="post_office":
+        if host.post_office_room_index==1:
+            if not await click("ToCounter"):return false
+            await settle(.6)
+        if not await click("PostOfficeExit"):return false
         await wait_ready()
-        host._map()
-        await settle(.4)
+        if not verify(host.view=="world","painted door leads to the street"):return false
+    await key(KEY_M)
     if not await click("Map_"+place):return false
     await wait_ready()
     if place=="post_office":await key(KEY_E);await wait_ready()
@@ -65,21 +68,13 @@ func open_current()->bool:
     var current:Dictionary=host.campaign.journey.current_step()
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
-        if current.kind=="talk" and host.view=="world":
-            # A nearby resident may answer E with their own greeting.
-            var resident := node("CampaignInteract")
-            if not verify(is_instance_valid(resident), "scheduled conversation at "+str(current.place)):return false
-            resident.grab_focus()
-            await key(KEY_ENTER)
-            var arrival_deadline:=Time.get_ticks_msec()+9000
-            while not is_instance_valid(host.modal) and Time.get_ticks_msec()<arrival_deadline:await process_frame
+        if host.view=="post_office_room" and host.preferences.values.language=="zh":
+            if host.post_office_room_index==0:
+                if not await click("ToWorkroom"):return false
+                await settle(.6)
+            if not await click("OpenPostalDesk"):return false
         else:
-            await key(KEY_B)
-            if node("BagSelectedItemPreview")==null:
-                await wait_ready()
-                host._bag()
-                await settle(.4)
-            if not await click("BagLettersTab") or not await click("BagSelectedItemPreview"):return false
+            await key(KEY_E)
     await settle(.4)
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
@@ -172,13 +167,13 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     host.preferences.set_value("language",language)
     await settle(.3)
-    host._fresh()
+    if not await click("NewShift"):quit(1);return
     var opening_deadline:=Time.get_ticks_msec()+10000
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
         await process_frame
     if node("SkipOpening")!=null:
         await settle(.65)
-        node("SkipOpening").pressed.emit()
+        await click("SkipOpening")
     var dialogue_deadline:=Time.get_ticks_msec()+12000
     while node("OpeningMossnerBubble")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
     if node("OpeningMossnerBubble")!=null:
@@ -220,6 +215,21 @@ func run()->void:
         var current:Dictionary=journey.current_step()
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
         if not await open_current():break
+        if token=="offer:0":
+            # Leave the paper after spotting the first mark, then use the same
+            # desk a returning player sees. The collected letter and mark must persist.
+            await inspect_detail()
+            await key(KEY_ESCAPE)
+            await wait_ready()
+            if language=="en":
+                if host.post_office_room_index==1:
+                    await click("ToCounter")
+                    await settle(.6)
+                if not await click("CounterMagnifier"):break
+                var dock:=node("LoupeDock")
+                if not verify(is_instance_valid(dock) and dock.get_parent().carrying,"counter magnifier is already in hand above the collected letter"):break
+            elif not await open_current():break
+            if not verify(is_instance_valid(node("CampaignFinish")) and 0 in journey.work("offer").get("answer",{}).get("seen",[]),"return to the marked private envelope"):break
         if journey.token()!=token:continue
         var kind:String=current.kind
         if not screenshot_events.has(kind):await shot("mode_"+kind);screenshot_events[kind]=true

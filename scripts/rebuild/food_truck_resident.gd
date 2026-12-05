@@ -52,7 +52,7 @@ func _ready()->void:
 	bubble.hide()
 func _process(_delta:float)->void:
 	if not is_instance_valid(courier):return
-	ready_to_talk=(not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
+	ready_to_talk=is_visible_in_tree() and (not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
 	bubble.visible=ready_to_talk
 	portrait.modulate=courier.modulate
 	greeting.text="..."

@@ -178,13 +178,18 @@ func open_desk()->void:
         else:_morning_handoff()
         return
     var current:Dictionary=journey.current_step()
-    if not current.is_empty() and current.place=="post_office" and not _awaiting_pickup() and current.kind not in ["inspect","read"]:
+    if not current.is_empty() and current.place=="post_office" and not _awaiting_pickup():
         open_current()
         return
     _show_pile()
 
 func take_counter_loupe()->void:
-    if host.busy or is_instance_valid(host.modal):return
+    if host.busy or opening or is_instance_valid(host.modal):return
+    var current:Dictionary=journey.current_step()
+    if current.get("place")=="post_office" and current.get("kind") in ["inspect","read"] and _morning_seen() and not _awaiting_pickup():
+        open_current()
+        if host.modal is Paper:host.modal.pick_up_loupe()
+        return
     _show_pile(true)
 
 func _show_pile(take_loupe:=false)->void:
@@ -440,7 +445,11 @@ func _interaction_label(current:Dictionary)->String:
     if current.kind=="sound":return host._tr("拾起贺卡","Pick up the card")
     if current.kind=="purchase":return host._tr("买骨头","Buy bones")
     if current.get("handoff_item","")=="bone":return host._tr("南星","Nanxing")
-    return host._tr("交谈","Talk") if current.kind=="talk" else host._tr("查看","Inspect")
+    if current.kind=="talk":
+        if has_mail_to_present():return host._tr("出示信件","Show the letter")
+        var who:String=current.speaker
+        return host._tr("和 %s 交谈"%who,"Talk to %s"%EN_SPEAKERS.get(who,who))
+    return host._tr("查看","Inspect")
 
 func refresh_stage_language()->void:
     if not is_instance_valid(host.stage):return
@@ -450,7 +459,11 @@ func refresh_stage_language()->void:
     if board!=null:board.text=host._tr("对弈","Play chess")
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
-        if not step.is_empty():target.text=_interaction_label(step)
+        if not step.is_empty():
+            var label:=_interaction_label(step)
+            target.tooltip_text=label
+            target.accessibility_name=label
+            if not target.text.is_empty():target.text=label
 
 func _mount_supplied_actor()->void:
     var current:Dictionary=journey.current_step()
@@ -516,12 +529,17 @@ func _mount_supplied_actor()->void:
                     {"speaker":"周晓六","zh":"借我挡一下风。刚把第一页放到最后，那张纸就想自己走了。","en":"Block the wind for me a second? I moved the first page to the back and now it’s trying to leave altogether."},
                     {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]})))
 
-func _unhandled_key_input(event:InputEvent)->void:
-    if not active() or host.busy or is_instance_valid(host.modal):return
-    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
-        var current:Dictionary=journey.current_step()
-        if not current.is_empty() and at(current.place):
-            get_viewport().set_input_as_handled();open_current()
+func interact_here()->bool:
+    if not active() or opening or host.busy or is_instance_valid(host.modal):return false
+    if at("post_office"):
+        var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
+        if room==null or room.transitioning:return false
+        open_desk()
+        return true
+    var current:Dictionary=journey.current_step()
+    if current.is_empty() or not at(str(current.place)):return false
+    open_current()
+    return true
 
 func intercept_actor(id:String)->bool:
     if active() and not resident_present(id):return true

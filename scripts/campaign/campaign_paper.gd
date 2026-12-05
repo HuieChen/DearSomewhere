@@ -305,6 +305,12 @@ func _pages()->void:
     var next:=_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
+func pick_up_loupe()->void:
+    for object:Node in area.get_children():
+        if object is Desk:
+            object.take_from_tray()
+            return
+
 func _letter_loupe(object_bounds:Rect2)->void:
     var lens:=Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
