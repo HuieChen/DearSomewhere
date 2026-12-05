@@ -936,3 +936,9 @@ The carried notebook opens in two independent gestures. Its original snap and st
 - Native Windows pointer input on the mounted release PCK activated the notebook in the satchel, released its snap, waited on the closed cover, turned the cover and advanced to page two. Escape returned to the scene. The adjacent official release executable also booted for 105 GPU frames, exit 0.
 - A fixed-frame capture of the release PCK recorded the clasp, loose pause, cover turn and a later illustrated spread. The separate SFX on the effects bus were captured at 1.03 s and 2.53 s in the 5.92 s preview. The hand-feel and preferred volume remain for player judgement.
 - Build inventory 1,846 entries, including 337 verified raw files. PCK SHA-256 `f32b4d9e93f3050a979e1d264dd087c1d419ebcd9024f5cb5256f85480d359f3`.
+
+## 五日流程和音乐贺卡复核，2026-12-06
+
+运行时 `3ef5c4253aa19f700af05895d1a25ba264188523` 同时包含新版开场转场与音乐贺卡。正式 Windows EXE 从标题到结局及可选匿名投递，中文 989 项、英文保留猫爪封缄 985 项通过。图形测试在同一 PCK 中验证街上与桌面的折叠、实际纸幅、曲调启停、写失败时保持原状及重试清除错误，20 项通过。
+
+中文开场与快门在并发测试时出现内存分配失败。同包分别重跑，中文开场 40 项、快门 23 项通过。英文开场 40 项通过。仍待验的原画边缘、手帐解锁与重读流程逐项记录在[本轮核对表](docs/testing/REQUIREMENTS_AUDIT_20261206.md)。包 SHA-256 为 `f30e10d3d19501fc8100e1fb71cf4be05bcf80b653e175205b6d66430f523403`。
