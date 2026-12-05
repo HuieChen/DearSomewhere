@@ -100,11 +100,12 @@
     ],
     "cutout": "cutouts/war_closed.png",
     "cutout_bounds": [
-      130,
-      105,
-      1210,
-      871
-    ]
+      141,
+      108,
+      1208,
+      868
+    ],
+    "cutout_sha256": "130c2a0aca4e97baca2641a020641f2a756d38353a114702a72a15cbb4a4a37d"
   },
   "war_sheet": {
     "file": "war_sheet.jpg",
@@ -181,11 +182,12 @@
     ],
     "cutout": "cutouts/war_sheet.png",
     "cutout_bounds": [
-      192,
-      183,
-      817,
-      1095
-    ]
+      197,
+      189,
+      814,
+      1090
+    ],
+    "cutout_sha256": "e1e19e0e7d551b30b7d0ed9a0d5043a55cf138860ca1136eaea91ad300985213"
   },
   "rae_closed": {
     "file": "rae_closed.png",
@@ -280,7 +282,8 @@
       408,
       1112,
       1263
-    ]
+    ],
+    "cutout_sha256": "990a78264e90b7dde298dedeaf0a135980e60974232556aa5c0fe4a49743d8aa"
   },
   "rae_sheet": {
     "file": "rae_sheet.jpg",
@@ -345,7 +348,8 @@
       90,
       1020,
       1201
-    ]
+    ],
+    "cutout_sha256": "de96ebb3c6204c14131f6f6ef64dde1fd6eca1bd1793b1a3d7f183729884203e"
   },
   "cici_closed": {
     "file": "cici_closed.jpg",
@@ -378,7 +382,8 @@
       426,
       919,
       881
-    ]
+    ],
+    "cutout_sha256": "51149d9d31e26c590df1c99c85819e57aa3386f0b0907855e803328a5bcf3a0d"
   },
   "cici_open": {
     "file": "cici_open.jpg",
@@ -483,7 +488,8 @@
       116,
       918,
       882
-    ]
+    ],
+    "cutout_sha256": "8d2da4acd7ba67a462ec05805e1031731fd24f08153c550ef4ed3910bd500652"
   },
   "cici_sheet": {
     "file": "cici_sheet.jpg",
@@ -516,7 +522,8 @@
       38,
       806,
       842
-    ]
+    ],
+    "cutout_sha256": "8a68a5d36f040a802c726558171f9be06c220eb5205323192fbcf19631d8eaf6"
   },
   "thanks_closed": {
     "file": "thanks_closed.jpg",
@@ -597,11 +604,12 @@
     ],
     "cutout": "cutouts/thanks_closed.png",
     "cutout_bounds": [
-      47,
-      362,
-      899,
-      903
-    ]
+      48,
+      364,
+      898,
+      901
+    ],
+    "cutout_sha256": "2a6ff71c6b86b116c1340ef1aab9f00058cf646c78a9ff1fab809dc1fae3f392"
   },
   "thanks_open": {
     "file": "thanks_open.jpg",
@@ -666,11 +674,12 @@
     ],
     "cutout": "cutouts/thanks_open.png",
     "cutout_bounds": [
-      56,
+      58,
       263,
       901,
-      902
-    ]
+      900
+    ],
+    "cutout_sha256": "da3c11d1a1075aec1600bccaa6cd5ae9dadf3f2b4fc89b3e68ba4fbe1bafc4f7"
   },
   "thanks_sheet": {
     "file": "thanks_sheet.jpg",
@@ -715,11 +724,12 @@
     ],
     "cutout": "cutouts/thanks_sheet.png",
     "cutout_bounds": [
-      215,
+      216,
       48,
-      865,
-      871
-    ]
+      863,
+      868
+    ],
+    "cutout_sha256": "09e232594296097a27c2a978af84bfd8d495666161b7ee15d712b9227a685542"
   },
   "cloth_open": {
     "file": "cloth_open.jpg",
@@ -804,11 +814,12 @@
     ],
     "cutout": "cutouts/cloth_open.png",
     "cutout_bounds": [
-      192,
-      33,
-      888,
-      823
-    ]
+      201,
+      34,
+      880,
+      821
+    ],
+    "cutout_sha256": "964f7e3b53697d5f1dedd4280e6be21a71e10244466aadbedbc107b087b5a209"
   },
   "cloth_closed": {
     "file": "cloth_closed.jpg",
@@ -889,11 +900,12 @@
     ],
     "cutout": "cutouts/cloth_closed.png",
     "cutout_bounds": [
-      196,
+      202,
       373,
-      886,
-      840
-    ]
+      878,
+      839
+    ],
+    "cutout_sha256": "f00106ce72adaacd70d5746c7d19d8dc76b29955d9aac8b761086bbe18488c59"
   },
   "zhou_ad": {
     "file": "zhou_ad.jpg",
@@ -927,7 +939,8 @@
       257,
       638,
       593
-    ]
+    ],
+    "cutout_sha256": "ca0f414b55a180411cdf3ae22f301482424ee8302e6d57a3bdcfdcd8b3ad3b58"
   },
   "zhou_open": {
     "file": "zhou_open.jpg",
@@ -976,7 +989,8 @@
       621,
       735,
       999
-    ]
+    ],
+    "cutout_sha256": "4511cd9a21ec3f0590efed150278132157420affa7c7ad47a8c9d48e8482bad5"
   },
   "zhou_address": {
     "file": "zhou_address.jpg",
@@ -1010,7 +1024,8 @@
       621,
       718,
       904
-    ]
+    ],
+    "cutout_sha256": "7cd84329624cde3d008f0960b7ae365c735fd3d28037019469379bf4f47f5440"
   },
   "zhou_sheet": {
     "file": "zhou_sheet.jpg",
@@ -1044,7 +1059,8 @@
       622,
       718,
       903
-    ]
+    ],
+    "cutout_sha256": "2d0fbea201006c2c37775d7d10a362269acdd3f3112d862c45f9150bf9f64f31"
   },
   "zhou_note": {
     "file": "zhou_note.jpg",
@@ -1078,7 +1094,8 @@
       247,
       476,
       606
-    ]
+    ],
+    "cutout_sha256": "816b447c289bdb93aec7ce9666330844b66b04a7c193170372113c77d707d8e7"
   },
   "music_folded": {
     "file": "music_folded.jpg",
@@ -1112,7 +1129,8 @@
       165,
       899,
       882
-    ]
+    ],
+    "cutout_sha256": "0d1bbb04fad555d3a97bfc14cd1f46299fe872f1014ae54121ecd732ae4f2bc5"
   },
   "music_open": {
     "file": "music_open.jpg",
@@ -1349,7 +1367,8 @@
       174,
       991,
       1289
-    ]
+    ],
+    "cutout_sha256": "9c6dfff966b61bc6c50bbf6e5341f72b2b38b1a3b4847cc2fec7920c452140c5"
   },
   "collage_closed": {
     "file": "collage_closed.jpg",
@@ -1379,11 +1398,12 @@
     "straighten": true,
     "cutout": "cutouts/collage_closed.png",
     "cutout_bounds": [
-      671,
-      378,
-      1489,
-      800
-    ]
+      672,
+      379,
+      1488,
+      799
+    ],
+    "cutout_sha256": "832e42daaef97126d05da421250ee58946291cf48d5bef5fc19d4a87811871e9"
   },
   "collage_open": {
     "file": "collage_open.jpg",
@@ -1478,9 +1498,10 @@
     "cutout_bounds": [
       672,
       147,
-      1489,
-      800
-    ]
+      1488,
+      799
+    ],
+    "cutout_sha256": "ea4783bc646eec2d98465fc8f0ed5e15cd585a5c69db6bf10d13df78b317bf7b"
   },
   "collage_empty": {
     "file": "collage_empty.jpg",
@@ -1575,9 +1596,10 @@
     "cutout_bounds": [
       672,
       147,
-      1489,
-      800
-    ]
+      1488,
+      799
+    ],
+    "cutout_sha256": "a8c50f4040f3f5a0fe74bcc854cd66172dd1b7034173234cff9606d8c5bb836a"
   },
   "collage_insert": {
     "file": "collage_insert.jpg",
@@ -1607,11 +1629,12 @@
     "straighten": true,
     "cutout": "cutouts/collage_insert.png",
     "cutout_bounds": [
-      945,
-      370,
-      1602,
+      946,
+      371,
+      1601,
       736
-    ]
+    ],
+    "cutout_sha256": "8ef5e0f351c229d14a2f7241deecd84afa180f47b39de8925935924192bc17f9"
   },
   "collage_sheet": {
     "file": "collage_sheet.jpg",
@@ -1642,10 +1665,11 @@
     "cutout": "cutouts/collage_sheet.png",
     "cutout_bounds": [
       384,
-      212,
+      213,
       832,
-      880
-    ]
+      879
+    ],
+    "cutout_sha256": "4dba3f75308a210fc43a1f1bec03171e7e09546bafbb144fd5e90c5059e9f391"
   },
   "cans_closed": {
     "file": "cans_closed.jpg",
@@ -1995,10 +2019,11 @@
     "cutout": "cutouts/cans_closed.png",
     "cutout_bounds": [
       106,
-      232,
+      233,
       796,
-      658
-    ]
+      657
+    ],
+    "cutout_sha256": "428ecc32620bdefcc5a5504c7733d87df3afa7ac7427fcb00e8da3cb13937ff0"
   },
   "cans_open": {
     "file": "cans_open.jpg",
@@ -2351,11 +2376,12 @@
     ],
     "cutout": "cutouts/cans_open.png",
     "cutout_bounds": [
-      105,
+      106,
       109,
       796,
-      658
-    ]
+      657
+    ],
+    "cutout_sha256": "82e21c3cdb53273b898bf2db11f9307f59d6a6fba6a629255b616ff509184835"
   },
   "cans_insert": {
     "file": "cans_insert.jpg",
@@ -2732,11 +2758,12 @@
     ],
     "cutout": "cutouts/cans_insert.png",
     "cutout_bounds": [
-      105,
+      106,
       109,
       796,
-      658
-    ]
+      657
+    ],
+    "cutout_sha256": "0d77a4b23faf68a36741e66f30889668fe80dcee9870a6b51680b7430d3f7447"
   },
   "cans_sheet": {
     "file": "cans_sheet.jpg",
@@ -2766,11 +2793,12 @@
     "straighten": true,
     "cutout": "cutouts/cans_sheet.png",
     "cutout_bounds": [
-      264,
-      160,
-      484,
-      477
-    ]
+      265,
+      162,
+      483,
+      476
+    ],
+    "cutout_sha256": "4de7fa9ab2ecb7aead1979f69f741e714618adc7f08ba6450ee6a9bf4dab6af8"
   },
   "cans_liner": {
     "file": "cans_liner.png",
@@ -2800,10 +2828,11 @@
     "straighten": true,
     "cutout": "cutouts/cans_liner.png",
     "cutout_bounds": [
-      808,
+      809,
       299,
       1244,
-      826
-    ]
+      825
+    ],
+    "cutout_sha256": "a5e963fcf027769782aa46b63adbd57310d0db4ad8ec382a94d218a9b4229f24"
   }
 }
