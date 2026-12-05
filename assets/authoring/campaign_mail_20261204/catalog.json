@@ -814,12 +814,12 @@
     ],
     "cutout": "cutouts/cloth_open.png",
     "cutout_bounds": [
-      201,
+      202,
       34,
-      880,
+      878,
       821
     ],
-    "cutout_sha256": "4c2165e19c80eef1420d7783edd733ec51438f42cdddbae6546d4bd4dc4b7113"
+    "cutout_sha256": "c87e7eb4c9aa1348ac17afacfc49092bfe55d0ac260499df7c80bb34f5c2013f"
   },
   "cloth_closed": {
     "file": "cloth_closed.jpg",
@@ -902,10 +902,10 @@
     "cutout_bounds": [
       202,
       374,
-      878,
+      877,
       839
     ],
-    "cutout_sha256": "08683177d75e6d508193f80cf61cf3e7be59562ecff482bbf65fd079328537b9"
+    "cutout_sha256": "004e106cefd18173098349d7b96abeaea27a44fda113e98e0eb0859ea7414f8e"
   },
   "zhou_ad": {
     "file": "zhou_ad.jpg",

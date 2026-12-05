@@ -93,6 +93,8 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     shape.texture = source
     shape.antialiased = true
     filter_paper(shape)
+    if entry.has("cutout"):
+        shape.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     frame.add_child(shape)
     if role == "music_open":
         var crease_start := padding + (Vector2(114, 589) - source_area.position) * ratio
