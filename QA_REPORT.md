@@ -1,3 +1,7 @@
+## 2026-12-05　把查到一半的退件带去镇上
+
+从柜台看过粉信封后，Anne 到社区中心翻开手记，仍能查到被划去的名字、07 和爪印。选错登记行不会写入第二笔，核对正确后同一笔记也不会重复。Windows 成品、两语五日路线、三处 Latest 和退出诊断见 [专项回执](docs/testing/RETURNED_MAIL_FIELD_NOTES_20261205.md)。
+
 ## 2026-12-05　柜台电话、信件边缘与解绳
 
 Windows 运行时 `0b4c2fbc0abb349f7b970d6535510bfad5e340de`。Mossner 在原柜台中央进入对话。Anne 和 Mossner 仍使用原立绘，对话纸向左留出听筒、拨号盘和底座的位置。两种语言各自打开、退出再点气泡。普通 Windows 窗口也从标题走到这段对话。[开场对话实机图](docs/testing/evidence/postal_counter_20261205/mossner-telephone.jpg)。
