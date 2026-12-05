@@ -79,6 +79,14 @@ func select(id:String)->bool:
     if save():return true
     state.selected=previous;return false
 
+func may_extract(expected_token:String)->bool:
+    if expected_token!=token():return false
+    var step:=current_step()
+    if not step.has("pull_sheet"):return false
+    if not step.has("when"):return true
+    var choice:Dictionary=state.events[current_id()].choices.get("2",{})
+    return choice.get("choice",state.flags.get(step.when.key,""))==step.when.value
+
 func collect_mail(id:String,batch:Array)->bool:
     if not active() or id not in batch or not state.events.has(id):return false
     if state.events[id].done:return false
@@ -162,6 +170,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
     var step:=current_step(id)
+    if step.has("pull_sheet") and not may_extract(expected_token):return "这一步已经变化，请重新查看。"
     if str(step.get("place","post_office"))!=place:return "先到信件所指的地点，再完成这一步。"
     for clue:String in step.get("requires",[]):
         if not state.evidence.has(clue):return "还有记录尚未核对，可以在本子里查看。"

@@ -3,7 +3,6 @@ extends RefCounted
 ## of rectangular stationery can be levelled without resampling source files.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
-const LEAF_MATTE = preload("res://scripts/campaign/mail_leaf_matte.gdshader")
 const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
 static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
@@ -41,7 +40,7 @@ static func filter_paper(surface:CanvasItem)->void:
 
 static func place(parent: Control, role: String, box: Rect2) -> Control:
     var entry: Dictionary = CATALOG.data[role]
-    var source := load(ROOT + str(entry.file)) as Texture2D
+    var source := load(ROOT + str(entry.get("cutout",entry.file))) as Texture2D
     var frame := Control.new()
     frame.name = "Authored_" + role
     frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -64,8 +63,14 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         return frame
 
     var pixels := PackedVector2Array()
-    for point: Array in entry.outline:
-        pixels.append(Vector2(point[0], point[1]))
+    if entry.has("cutout_bounds") and not entry.get("straighten",false):
+        # The alpha silhouette includes the origami tips, cord and spaces
+        # between decorations. Its bounding quad only positions the original.
+        var b:Array=entry.cutout_bounds
+        pixels=PackedVector2Array([Vector2(b[0],b[1]),Vector2(b[2],b[1]),Vector2(b[2],b[3]),Vector2(b[0],b[3])])
+    else:
+        for point: Array in entry.outline:
+            pixels.append(Vector2(point[0], point[1]))
     var source_area := Rect2(pixels[0], Vector2.ZERO)
     for point in pixels:
         source_area = source_area.expand(point)
@@ -88,10 +93,6 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     shape.texture = source
     shape.antialiased = true
     filter_paper(shape)
-    if role in ["cans_closed", "cans_open", "cans_insert"]:
-        var matte := ShaderMaterial.new()
-        matte.shader = LEAF_MATTE
-        shape.material = matte
     frame.add_child(shape)
     if role == "music_open":
         var crease_start := padding + (Vector2(114, 589) - source_area.position) * ratio

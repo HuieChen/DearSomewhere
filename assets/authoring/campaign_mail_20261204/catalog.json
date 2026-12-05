@@ -97,6 +97,13 @@
         146,
         181
       ]
+    ],
+    "cutout": "cutouts/war_closed.png",
+    "cutout_bounds": [
+      130,
+      105,
+      1210,
+      871
     ]
   },
   "war_sheet": {
@@ -171,6 +178,13 @@
         202,
         320
       ]
+    ],
+    "cutout": "cutouts/war_sheet.png",
+    "cutout_bounds": [
+      192,
+      183,
+      817,
+      1095
     ]
   },
   "rae_closed": {
@@ -259,6 +273,13 @@
         206,
         1250
       ]
+    ],
+    "cutout": "cutouts/rae_open.png",
+    "cutout_bounds": [
+      202,
+      408,
+      1112,
+      1263
     ]
   },
   "rae_sheet": {
@@ -317,6 +338,13 @@
         259,
         127
       ]
+    ],
+    "cutout": "cutouts/rae_sheet.png",
+    "cutout_bounds": [
+      256,
+      90,
+      1020,
+      1201
     ]
   },
   "cici_closed": {
@@ -343,6 +371,13 @@
         168,
         879
       ]
+    ],
+    "cutout": "cutouts/cici_closed.png",
+    "cutout_bounds": [
+      164,
+      426,
+      919,
+      881
     ]
   },
   "cici_open": {
@@ -441,6 +476,13 @@
         169,
         879
       ]
+    ],
+    "cutout": "cutouts/cici_open.png",
+    "cutout_bounds": [
+      165,
+      116,
+      918,
+      882
     ]
   },
   "cici_sheet": {
@@ -467,6 +509,13 @@
         280,
         838
       ]
+    ],
+    "cutout": "cutouts/cici_sheet.png",
+    "cutout_bounds": [
+      277,
+      38,
+      806,
+      842
     ]
   },
   "thanks_closed": {
@@ -545,6 +594,13 @@
         196,
         899
       ]
+    ],
+    "cutout": "cutouts/thanks_closed.png",
+    "cutout_bounds": [
+      47,
+      362,
+      899,
+      903
     ]
   },
   "thanks_open": {
@@ -607,6 +663,13 @@
         198,
         897
       ]
+    ],
+    "cutout": "cutouts/thanks_open.png",
+    "cutout_bounds": [
+      56,
+      263,
+      901,
+      902
     ]
   },
   "thanks_sheet": {
@@ -649,6 +712,13 @@
         219,
         856
       ]
+    ],
+    "cutout": "cutouts/thanks_sheet.png",
+    "cutout_bounds": [
+      215,
+      48,
+      865,
+      871
     ]
   },
   "cloth_open": {
@@ -731,6 +801,13 @@
         205,
         805
       ]
+    ],
+    "cutout": "cutouts/cloth_open.png",
+    "cutout_bounds": [
+      192,
+      33,
+      888,
+      823
     ]
   },
   "cloth_closed": {
@@ -809,6 +886,13 @@
         204,
         808
       ]
+    ],
+    "cutout": "cutouts/cloth_closed.png",
+    "cutout_bounds": [
+      196,
+      373,
+      886,
+      840
     ]
   },
   "zhou_ad": {
@@ -836,7 +920,14 @@
         587
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_ad.png",
+    "cutout_bounds": [
+      130,
+      257,
+      638,
+      593
+    ]
   },
   "zhou_open": {
     "file": "zhou_open.jpg",
@@ -878,6 +969,13 @@
         230,
         993
       ]
+    ],
+    "cutout": "cutouts/zhou_open.png",
+    "cutout_bounds": [
+      227,
+      621,
+      735,
+      999
     ]
   },
   "zhou_address": {
@@ -905,7 +1003,14 @@
         898
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_address.png",
+    "cutout_bounds": [
+      287,
+      621,
+      718,
+      904
+    ]
   },
   "zhou_sheet": {
     "file": "zhou_sheet.jpg",
@@ -932,7 +1037,14 @@
         898
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_sheet.png",
+    "cutout_bounds": [
+      287,
+      622,
+      718,
+      903
+    ]
   },
   "zhou_note": {
     "file": "zhou_note.jpg",
@@ -959,7 +1071,14 @@
         602
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/zhou_note.png",
+    "cutout_bounds": [
+      155,
+      247,
+      476,
+      606
+    ]
   },
   "music_folded": {
     "file": "music_folded.jpg",
@@ -986,7 +1105,14 @@
         879
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/music_folded.png",
+    "cutout_bounds": [
+      20,
+      165,
+      899,
+      882
+    ]
   },
   "music_open": {
     "file": "music_open.jpg",
@@ -1216,6 +1342,13 @@
         132,
         697
       ]
+    ],
+    "cutout": "cutouts/music_open.png",
+    "cutout_bounds": [
+      109,
+      174,
+      991,
+      1289
     ]
   },
   "collage_closed": {
@@ -1243,7 +1376,14 @@
         783
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/collage_closed.png",
+    "cutout_bounds": [
+      671,
+      378,
+      1489,
+      800
+    ]
   },
   "collage_open": {
     "file": "collage_open.jpg",
@@ -1333,6 +1473,13 @@
         676,
         783
       ]
+    ],
+    "cutout": "cutouts/collage_open.png",
+    "cutout_bounds": [
+      672,
+      147,
+      1489,
+      800
     ]
   },
   "collage_empty": {
@@ -1423,6 +1570,13 @@
         676,
         783
       ]
+    ],
+    "cutout": "cutouts/collage_empty.png",
+    "cutout_bounds": [
+      672,
+      147,
+      1489,
+      800
     ]
   },
   "collage_insert": {
@@ -1450,7 +1604,14 @@
         731
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/collage_insert.png",
+    "cutout_bounds": [
+      945,
+      370,
+      1602,
+      736
+    ]
   },
   "collage_sheet": {
     "file": "collage_sheet.jpg",
@@ -1477,7 +1638,14 @@
         875
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/collage_sheet.png",
+    "cutout_bounds": [
+      384,
+      212,
+      832,
+      880
+    ]
   },
   "cans_closed": {
     "file": "cans_closed.jpg",
@@ -1823,6 +1991,13 @@
         216,
         301
       ]
+    ],
+    "cutout": "cutouts/cans_closed.png",
+    "cutout_bounds": [
+      106,
+      232,
+      796,
+      658
     ]
   },
   "cans_open": {
@@ -2173,6 +2348,13 @@
         213,
         245
       ]
+    ],
+    "cutout": "cutouts/cans_open.png",
+    "cutout_bounds": [
+      105,
+      109,
+      796,
+      658
     ]
   },
   "cans_insert": {
@@ -2547,6 +2729,13 @@
         333,
         166
       ]
+    ],
+    "cutout": "cutouts/cans_insert.png",
+    "cutout_bounds": [
+      105,
+      109,
+      796,
+      658
     ]
   },
   "cans_sheet": {
@@ -2574,7 +2763,14 @@
         471
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/cans_sheet.png",
+    "cutout_bounds": [
+      264,
+      160,
+      484,
+      477
+    ]
   },
   "cans_liner": {
     "file": "cans_liner.png",
@@ -2601,6 +2797,13 @@
         767
       ]
     ],
-    "straighten": true
+    "straighten": true,
+    "cutout": "cutouts/cans_liner.png",
+    "cutout_bounds": [
+      808,
+      299,
+      1244,
+      826
+    ]
   }
 }

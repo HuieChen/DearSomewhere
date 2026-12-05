@@ -83,7 +83,19 @@ func open_current()->bool:
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
     if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    if node("DrawOutLetter")!=null:await extract_sheet()
     return true
+
+func extract_sheet()->void:
+    var pull:=node("DrawOutLetter")
+    var lip:Vector2=pull.get_global_transform()*pull.grip()
+    if not verify(node("CampaignDocument")==null,"the body is still inside the envelope"):return
+    await slide_on_desk(lip,lip+Vector2(0,-27))
+    await settle(.25)
+    if not verify(is_instance_valid(pull) and pull.progress<.01,"a short pull settles back into the pocket"):return
+    await slide_on_desk(lip,lip+Vector2(5,-123))
+    await settle(.4)
+    verify(node("DrawOutLetter")==null,"a full upward pull releases the page")
 func drag_piece(id:String,destination:Vector2)->void:
     var source:Vector2=root.get_final_transform()*node("Pack_"+id).get_global_rect().get_center()
     destination=root.get_final_transform()*destination

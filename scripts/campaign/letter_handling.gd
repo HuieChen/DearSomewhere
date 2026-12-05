@@ -34,6 +34,7 @@ var host_sound: Node
 var crease := false
 var unfolding := false
 var moving_art: Control
+var returning:Tween
 
 func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node) -> void:
     localized = tr_text
@@ -120,6 +121,9 @@ func _place() -> void:
 
 func _press_source(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        if returning and returning.is_valid():
+            returning.kill()
+            from_piece.position=base_position
         tracking = true
         moving = false
         down_at = get_global_transform_with_canvas().affine_inverse() * event.global_position
@@ -144,16 +148,28 @@ func _input(event: InputEvent) -> void:
         if not moving:return
         moving = false
         get_viewport().set_input_as_handled()
-        from_piece.position = base_position
         if crease:get_node("WorkArt").scale.y = 1
-        if to_piece.get_rect().has_point(point):
+        if not event.canceled and to_piece.get_rect().has_point(point):
             _place()
         else:
-            held = false
-            if is_instance_valid(moving_art):
-                moving_art.position = Vector2.ZERO
-                moving_art.rotation = 0
-            _hint()
+            _return_piece()
+
+func _return_piece()->void:
+    held=false
+    if returning:returning.kill()
+    returning=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    returning.tween_property(from_piece,"position",base_position,.17)
+    if is_instance_valid(moving_art):
+        returning.tween_property(moving_art,"position",Vector2.ZERO,.17)
+        returning.tween_property(moving_art,"rotation",0.0,.17)
+    if crease:get_node("WorkArt").scale.y=1
+    _hint()
+
+func _notification(what:int)->void:
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and tracking:
+        tracking=false
+        moving=false
+        _return_piece()
 
 func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var art := Control.new()

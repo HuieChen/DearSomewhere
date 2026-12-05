@@ -818,7 +818,8 @@
           "title_en": "The folded note",
           "pages_en": [
             "Dear Doubao’s family,\nYour dog comes at three and takes my lunch. I can finish it. I just eat slowly. Please keep him home.\nNiangao (dictated)"
-          ]
+          ],
+          "pull_sheet": "thanks_sheet"
         },
         {
           "kind": "sequence",
@@ -1354,7 +1355,8 @@
           ],
           "gives_en": {
             "war_identity": "The person who rescued Eileen was nineteen. The old title matches Arthur."
-          }
+          },
+          "pull_sheet": "war_sheet"
         },
         {
           "kind": "talk",
@@ -1640,7 +1642,8 @@
             "When I was young: I want a job of my own and enough money to go somewhere farther away.",
             "In middle age: There's always something I have to do first. My family matters to me. I still want a little time of my own.",
             "Now that I'm older: I'd like to take up the drums again, see my friends, go down to the sea. I might even take a trip."
-          ]
+          ],
+          "pull_sheet": "war_sheet"
         },
         {
           "kind": "sequence",
@@ -2111,7 +2114,8 @@
             "Why didn't you show up that day?",
             "You never said a word about the money.",
             "I don't want to see you again."
-          ]
+          ],
+          "pull_sheet": "cici_sheet"
         },
         {
           "kind": "sequence",
@@ -2277,7 +2281,8 @@
           "pages_en": [
             "From Visible: I'd like to join the community music exchange. I'm still young, and I write rap.",
             "I don't know which department to address this to. If I've sent it to the wrong place, please check and pass it to whoever runs the exchange."
-          ]
+          ],
+          "pull_sheet": "cici_sheet"
         },
         {
           "kind": "sort",
@@ -2344,7 +2349,8 @@
           "title_en": "A letter to the whole town",
           "pages_en": [
             "To Solmere. The writer thanks the neighbours who pitched in and says the letter can be shared publicly."
-          ]
+          ],
+          "pull_sheet": "thanks_sheet"
         },
         {
           "kind": "talk",
@@ -3312,7 +3318,8 @@
           ],
           "title_en": "For Anne",
           "finish": "把信纸折回去",
-          "finish_en": "Fold the letter back up"
+          "finish_en": "Fold the letter back up",
+          "pull_sheet": "rae_sheet"
         },
         {
           "kind": "choice",

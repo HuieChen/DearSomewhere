@@ -68,7 +68,7 @@ func run()->void:
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
     for reply in 4:
         if node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        await click(host.modal.advance_name)
     verify(j.token()=="offer:1" and not j.state.events.offer.done,"wrong person cannot sign for it")
     if not await travel("residential"):quit(1);return
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
@@ -84,7 +84,7 @@ func run()->void:
     await click("PresentEnvelopeCaption")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        await click(host.modal.advance_name)
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
     var delivered:=node("DeliveredEnvelope")
     verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Xiaoliu's original red envelope")
@@ -99,7 +99,7 @@ func run()->void:
     verify(node("ReadDialogue")!=null,"Mossner hands out the next morning's pile")
     for i in 12:
         if node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        await click(host.modal.advance_name)
     verify(host.modal.name=="DailyMailDesk" and host.modal.has_node("DeskLetter_cat_letter"),"the paw-sealed and returned letters arrived together")
     verify(host.modal.has_node("DeskLetter_food_application") and not host.modal.has_node("DeskLetter_offer"),"each morning has its actual inventory")
     verify(not host.campaign.resident_present("lookout") and not host.campaign.resident_present("resident"),"Rae is away and Arthur has left his home")
