@@ -819,7 +819,7 @@
       880,
       821
     ],
-    "cutout_sha256": "820cc3e6f3e8d5e506d4f7f3b459451f7d3bcbb3952c442d474c883283ff684a"
+    "cutout_sha256": "4c2165e19c80eef1420d7783edd733ec51438f42cdddbae6546d4bd4dc4b7113"
   },
   "cloth_closed": {
     "file": "cloth_closed.jpg",
@@ -901,7 +901,7 @@
     "cutout": "cutouts/cloth_closed.png",
     "cutout_bounds": [
       202,
-      373,
+      374,
       878,
       839
     ],
