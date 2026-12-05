@@ -2,9 +2,9 @@ extends Control
 signal action_requested(action:String)
 signal cue(kind:String)
 const PaperButton=preload("res://scripts/ui/hand_paper_button.gd")
-const IDS=["bag","book","map","camera","recorder","settings"]
-const NAMES=["OpenBag","OpenBook","OpenMap","OpenCamera","OpenRecorder","OpenSettings"]
-const REGIONS=[Rect2(625,96,678,883),Rect2(576,100,767,870),Rect2(530,141,843,786),Rect2(461,88,1027,840),Rect2(486,148,957,847),Rect2(643,221,634,638)]
+const IDS=["map","book","bag","camera","recorder","settings"]
+const NAMES=["OpenMap","OpenBook","OpenBag","OpenCamera","OpenRecorder","OpenSettings"]
+const REGIONS=[Rect2(530,141,843,786),Rect2(576,100,767,870),Rect2(625,96,678,883),Rect2(461,88,1027,840),Rect2(486,148,957,847),Rect2(643,221,634,638)]
 const LABELS={"bag":["背包","Bag"],"book":["本子","Journal"],"map":["地图","Map"],"camera":["相机","Camera"],"recorder":["录音机","Recorder"],"settings":["设置","Settings"]}
 const ART="res://assets/authoring/quickbar_20261106/"
 # These replacements already contain the user's authored white rim.
