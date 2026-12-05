@@ -828,7 +828,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.set_action_enabled("camera",true)
 	bar.set_action_enabled("recorder",true)
 	bar.buttons.bag.tooltip_text=_tr("背包 · B","Bag · B")
-	bar.buttons.book.tooltip_text=_tr("本子 · J","Journal · J")
+	bar.buttons.book.tooltip_text=_tr("外婆的本子","Grandma’s notebook") if campaign.active() and campaign.journey.state.evidence.has("notebook") else _tr("小镇手记 · J","Town journal · J")
 	bar.buttons.map.tooltip_text=_tr("地图 · M","Map · M")
 	bar.buttons.camera.tooltip_text=_tr("相机 · C","Camera · C")
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
@@ -841,7 +841,10 @@ func _quickbar_action(action:String) -> void:
 	_remember_tool_opener(action)
 	match action:
 		"map":_map()
-		"book":_book()
+		"book":
+			if campaign.active() and campaign.journey.state.evidence.has("notebook"):
+				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
+			else: _book()
 		"bag":_bag()
 		"camera":_camera()
 		"recorder":_recorder()

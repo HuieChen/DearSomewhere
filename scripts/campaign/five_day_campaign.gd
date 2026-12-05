@@ -806,6 +806,9 @@ func journal()->void:
     var heading:=UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(49,30,480,48),31)
     heading.add_theme_font_override("font",UI.ACTION_FONT)
     if journey.state.evidence.has("notebook"):
+        var notebook := preload("res://scripts/campaign/grandma_notebook.gd")
+        var journal_link:=UI.paper_action(paper,host._tr("外婆的本子","Grandma’s notebook"),Rect2(308,28,245,56),func():notebook.show_book(host))
+        journal_link.name="KeptGrandmaNotebook"
         UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
     UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
     var text:=""

@@ -41,8 +41,6 @@ func setup() -> void:
 func set_names(fastener: String, lid: String) -> void:
 	_clasp.accessibility_name = fastener
 	_cover.accessibility_name = lid
-	_clasp.tooltip_text = fastener
-	_cover.tooltip_text = lid
 
 func _hotspot(id: String, rect: Rect2) -> Control:
 	var hit := BaseButton.new()
@@ -164,7 +162,7 @@ func _draw() -> void:
 		var face_width := cos(angle)
 		var shoulder := sin(angle)
 		# During the turn the loose tongue slips behind the stationary back board.
-		if lift > 0.0 and lift < .86:
+		if release_amount > .5 and lift < .86:
 			_draw_loose_strap(origin, maxf(0.0, 1.0 - smoothstep(.10, .86, lift)))
 		if lift < .5:
 			var hinge := Vector2(spine, COVER_TOP)
@@ -180,7 +178,7 @@ func _draw() -> void:
 			var stud_at := hinge + Vector2((STUD.x - SOURCE_HINGE) * SHELL_SCALE * face_width,
 				STUD.y * SHELL_SCALE - tilt * .27)
 			_socket(stud_at, face_width, .74)
-		if lift <= .0001:
+		if lift <= .0001 and release_amount <= .5:
 			_draw_loose_strap(origin, 1.0)
 	if _focus_ink and ((_clasp and _clasp.has_focus()) or (_cover and _cover.has_focus())):
 		if state == State.FASTENED:
@@ -190,23 +188,35 @@ func _draw() -> void:
 			draw_line(edge, edge + Vector2(0, 125), Color("fff2de"), 3, true)
 
 func _draw_loose_strap(origin: Vector2, visibility_ratio: float) -> void:
-	# Positive projection rests across the cover. Negative projection exposes its underside.
-	var proj := cos(PI * release_amount)
-	if proj < 0.0: proj *= .77 * visibility_ratio
-	if absf(proj) < .003: return
-	var root_x := 990.0
-	var anchor := origin + Vector2(root_x, STRAP_RECT.position.y) * SHELL_SCALE
-	var raised := 15.0 * sin(PI * release_amount) + 5.0 * release_amount
-	var left := (STRAP_RECT.position.x - root_x) * SHELL_SCALE * proj
-	var right := (STRAP_RECT.end.x - root_x) * SHELL_SCALE * proj
-	var height := STRAP_RECT.size.y * SHELL_SCALE
-	var points := PackedVector2Array([anchor + Vector2(left, -raised), anchor + Vector2(right, 0),
-		anchor + Vector2(right, height), anchor + Vector2(left, height - raised)])
-	var shade := 1.0 - .18 * sin(PI * release_amount)
-	draw_polygon(points, PackedColorArray([Color(shade, shade, shade)]),
-		PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), STRAP if proj > 0 else UNDERSIDE)
-	if proj < 0.0:
-		_socket(anchor + Vector2((STUD.x - root_x) * SHELL_SCALE * proj, (STUD.y - STRAP_RECT.position.y) * SHELL_SCALE - raised * .55), -proj, 1.0)
+	var projection := cos(PI * release_amount)
+	if absf(projection) * visibility_ratio < .04: return
+	var reverse := projection < 0
+	var bend := smoothstep(.45, 1.0, release_amount)
+	var x_scale := projection * lerpf(1.0, .49 * visibility_ratio, bend)
+	var texture := UNDERSIDE if reverse else STRAP
+	var anchor := origin + Vector2(990, STRAP_RECT.position.y) * SHELL_SCALE
+	var edge := PackedVector2Array()
+	var lower := PackedVector2Array()
+	for i in 13:
+		var u := i / 12.0
+		var distance := 990.0 - (STRAP_RECT.position.x + u * STRAP_RECT.size.x)
+		var t := clampf(distance / 231.0, 0, 1)
+		var sag := (35.0 * bend * t * t - 24.0 * sin(PI * release_amount) * t) * SHELL_SCALE
+		var tip := anchor + Vector2(-distance * SHELL_SCALE * x_scale, sag + 14.0 * bend * t)
+		edge.append(tip)
+		lower.append(tip + Vector2(0.0, STRAP_RECT.size.y * SHELL_SCALE * (1 - .24 * t * bend)))
+	for i in 12:
+		var u := i / 12.0
+		var v := (i + 1) / 12.0
+		var shade := 1.0 - bend * (.12 + .18 * sin(PI * u))
+		draw_polygon(PackedVector2Array([edge[i], edge[i+1], lower[i+1], lower[i]]),
+			PackedColorArray([Color(shade, shade, shade)]),
+			PackedVector2Array([Vector2(u,0),Vector2(v,0),Vector2(v,1),Vector2(u,1)]), texture)
+	if reverse:
+		var k := (STUD.x - STRAP_RECT.position.x) / STRAP_RECT.size.x * 12
+		var top := edge[floori(k)].lerp(edge[ceili(k)], fmod(k, 1))
+		var bottom := lower[floori(k)].lerp(lower[ceili(k)], fmod(k, 1))
+		_socket(top.lerp(bottom, .495), absf(x_scale), .8)
 
 func _socket(at: Vector2, width: float, radius_scale: float) -> void:
 	draw_set_transform(at, 0.0, Vector2(maxf(width, .005), 1) * radius_scale)

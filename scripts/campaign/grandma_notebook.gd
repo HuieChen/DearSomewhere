@@ -12,27 +12,15 @@ const DAY_PAPERS := [OPEN,
 	preload("res://assets/authoring/grandma_notebook_20261205/open_04.png"),
 	preload("res://assets/authoring/grandma_notebook_20261205/open_05.png")]
 const COUNTS := [2, 4, 6, 8, 12]
-const SPLITS := [3, 3, 2, 3, 3, 2, 3, 3, 4, 4, 4, 4]
-# Geometry follows the manuscript. Each tuple is a left and right writing area,
-# the main clipping, and its smaller companion. Insets break only at paragraphs.
-const SPREADS := [
-	# Counter, town map, people, lunch on the square.
-	[Rect2(264,122,476,611), Rect2(878,330,468,221), Rect2(875,109,470,211), Rect2(910,560,437,166)],
-	[Rect2(264,122,476,499), Rect2(872,378,475,350), Rect2(870,109,477,254), Rect2(275,628,440,100)],
-	[Rect2(264,122,476,333), Rect2(875,220,472,513), Rect2(263,464,476,263), Rect2(889,114,410,96)],
-	[Rect2(264,122,476,515), Rect2(876,486,471,241), Rect2(877,113,465,360), Rect2(305,648,400,82)],
-	# Chess, old music, train journey, the returned letter.
-	[Rect2(264,122,476,522), Rect2(894,438,450,286), Rect2(875,120,465,279), Rect2(307,650,389,80)],
-	[Rect2(264,385,476,348), Rect2(873,136,474,406), Rect2(263,111,477,262), Rect2(887,550,447,172)],
-	[Rect2(264,122,476,373), Rect2(872,130,475,200), Rect2(878,344,466,174), Rect2(285,507,445,211)],
-	[Rect2(264,129,476,469), Rect2(872,155,475,339), Rect2(885,510,453,202), Rect2(298,611,389,99)],
-	# Tea, Thursday evening, a list of places, tomorrow's errands.
-	[Rect2(264,122,476,611), Rect2(872,324,475,253), Rect2(905,109,442,201), Rect2(916,587,419,141)],
-	[Rect2(264,122,476,453), Rect2(872,130,475,197), Rect2(876,336,470,224), Rect2(302,576,402,141)],
-	[Rect2(264,122,476,492), Rect2(872,398,475,335), Rect2(875,119,472,245), Rect2(297,623,435,105)],
-	[Rect2(264,122,476,495), Rect2(872,130,475,288), Rect2(879,428,463,160), Rect2(290,626,428,102)],
+# Each leaf has a sequence of manuscript paragraphs and a break for a physical clipping.
+# Each row gives the split, side of the feature image, and insertion point in each leaf.
+const COMPOSITIONS := [
+	[3, 1, 1, 0], [3, 1, 2, 1], [3, 0, 1, 2], [3, 1, 2, 0],
+	[3, 1, 1, 1], [3, 0, 2, 1], [3, 1, 2, 1], [3, 1, 2, 2],
+	[4, 1, 1, 1], [4, 1, 2, 0], [4, 1, 2, 1], [4, 1, 2, 2]
 ]
-const TEXT_AROUND_ART := {6: 1, 9: 2, 11: 3}
+const PRINT_AREA := [Rect2(267, 122, 476, 605), Rect2(868, 122, 473, 605)]
+const INDENTS := [0, 26, 7, 43, 14, 31, 0, 20]
 const PAPER_AREA := Rect2(251, 102, 1104, 671)
 const INK := Color("463937")
 const NAV_INK := Color("795953")
@@ -64,6 +52,8 @@ static func show_book(host: Control) -> void:
 	var reader = (load("res://scripts/campaign/grandma_notebook.gd") as GDScript).new()
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
+	reader.pivot_offset = Vector2(800, 450)
+	reader.scale = Vector2.ONE * .93
 	reader._configure(host)
 	host.sound.play("paper", -6.0)
 
@@ -299,37 +289,14 @@ func _render_page() -> void:
 	var locale: String = _host.preferences.values.language
 	var english := locale == "en"
 	var hand: Font = Letter.EN_HAND if english else Letter.ZH_HAND
-	var layout: Array = SPREADS[_page]
-	var left: Rect2 = layout[0]
-	var right: Rect2 = layout[1]
-	var artwork: Rect2 = layout[2]
+	var rule: Array = COMPOSITIONS[_page]
+	var paragraphs: Array = entry[locale]
 	var paper_path := "res://assets/authoring/grandma_journal_20261205/paper_p%02d.png" % (_page + 1)
 	UI.texture(_leaf, paper_path, PAPER_AREA).name = "JournalPaper"
-	var text_around_art: int = TEXT_AROUND_ART.get(_page, 0)
-	if _page == 1:
-		_render_map(artwork)
-	else:
-		var piece := UI.texture(_leaf, "", artwork)
-		piece.name = "JournalCollage"
-		piece.texture = load("res://assets/authoring/grandma_journal_20261205/p%02d.png" % (_page + 1)) as Texture2D
-		piece.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		piece.mouse_filter = MOUSE_FILTER_IGNORE
-
-	var accent_path := "res://assets/authoring/grandma_journal_20261205/accent_p%02d.png" % (_page + 1)
-	var accent_bounds: Rect2 = layout[3]
-	UI.texture(_leaf, accent_path, accent_bounds).name = "JournalAccent"
-
-	var paragraphs: Array = entry[locale]
-	var split: int = SPLITS[_page]
-	_write("GrandmaNotebookEntry", paragraphs.slice(0, split), left, hand, english)
-	if text_around_art > 0:
-		var inset_end := split + text_around_art
-		_write("GrandmaNotebookContinuation", paragraphs.slice(split, inset_end), right, hand, english)
-		var after_art := artwork.end.y + 10
-		var tail := Rect2(right.position.x + 4, after_art, right.size.x - 4, 733 - after_art)
-		_write("GrandmaNotebookTail", paragraphs.slice(inset_end), tail, hand, english)
-	else:
-		_write("GrandmaNotebookContinuation", paragraphs.slice(split), right, hand, english)
+	for side in 2:
+		var start := 0 if side == 0 else int(rule[0])
+		var end := int(rule[0]) if side == 0 else paragraphs.size()
+		_compose_leaf(side, paragraphs, start, end, int(rule[side + 2]), side == int(rule[1]), hand, english)
 	var number := UI.label(_leaf, "%02d" % (_page + 1), Rect2(1055, 748, 112, 38), 25, NAV_INK)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_override("font", hand)
@@ -338,35 +305,66 @@ func _render_page() -> void:
 		_make_turning_left()
 		_show_lift(_binding.lift)
 
-func _write(node_name: String, paragraphs: Array, bounds: Rect2, hand: Font, english: bool) -> void:
-	var writing := UI.body(_leaf, "\n\n".join(PackedStringArray(paragraphs)), bounds, 28 if english else 26)
-	writing.name = node_name
-	var reverse_ink := _page == 6 and node_name == "GrandmaNotebookTail"
-	var appointment := _page == 9 and node_name == "GrandmaNotebookEntry"
-	if reverse_ink or appointment:
-		var display := PackedStringArray()
-		for paragraph in paragraphs:
-			display.append(str(paragraph).replace("[", "[lb]"))
-		var emphasis_size := 38 if english else 32
-		var emphasis_ink := "#fff2d4"
-		if appointment:
-			emphasis_size = 42 if english else 34
-			emphasis_ink = "#67415e"
-		display[0] = "[font_size=%d][color=%s]%s[/color][/font_size]" % [emphasis_size, emphasis_ink, display[0]]
-		writing.bbcode_enabled = true
-		writing.text = "\n\n".join(display)
-	writing.add_theme_font_override("normal_font", hand)
-	writing.add_theme_color_override("default_color", Color("fff3dd") if reverse_ink else INK)
-	writing.add_theme_constant_override("line_separation", -6 if english else 1)
-	writing.selection_enabled = false
-	writing.scroll_active = false
-	writing.clip_contents = true
-	writing.mouse_filter = MOUSE_FILTER_IGNORE
+func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: int, feature: bool, hand: Font, english: bool) -> void:
+	var area: Rect2 = PRINT_AREA[side]
+	var blocks: Array[RichTextLabel] = []
+	for i in range(start, end):
+		var inset: int = INDENTS[(_page * 3 + i * 3 + side) % INDENTS.size()]
+		var block := UI.body(_leaf, str(paragraphs[i]), Rect2(area.position.x + inset, 0, area.size.x - inset, 1), 28 if english else 26)
+		block.name = "JournalParagraph%02d" % i
+		block.add_theme_font_override("normal_font", hand)
+		block.add_theme_color_override("default_color", INK)
+		block.add_theme_constant_override("line_separation", -5 if english else 2)
+		block.selection_enabled = false
+		block.scroll_active = false
+		block.mouse_filter = MOUSE_FILTER_IGNORE
+		block.fit_content = false
+		blocks.append(block)
+	var measured := 0.0
+	var font_size := 28 if english else 28
+	var max_picture := 280.0 if feature else 144.0
+	var min_picture := 115.0 if feature else 53.0
+	var gap := 12.0 if english else 17.0
+	while true:
+		measured = 0
+		for j in blocks.size():
+			var block := blocks[j]
+			var emphasis := (_page == 9 and start + j == 0) or (_page == 6 and start + j == 4)
+			block.add_theme_font_size_override("normal_font_size", font_size + (6 if emphasis else 0))
+			if emphasis: block.add_theme_color_override("default_color", Color("60335b"))
+			block.size.y = block.get_content_height() + 4
+			measured += block.size.y
+		if measured + gap * blocks.size() + min_picture <= area.size.y or font_size <= 21: break
+		font_size -= 1
+	var free := area.size.y - measured
+	gap = minf(gap, maxf(3, (free - min_picture) / blocks.size()))
+	var picture_height := minf(max_picture, free - gap * blocks.size())
+	var air := maxf(0, free - picture_height - gap * blocks.size())
+	var y := area.position.y + air * .28
+	# On shorter leaves some of the spare stock belongs between paragraphs.
+	gap += air * .5 / blocks.size()
+	for j in range(blocks.size() + 1):
+		if j == insert:
+			var bounds := Rect2(area.position.x, y, area.size.x, picture_height)
+			_place_clipping(bounds, feature)
+			y += picture_height + gap
+		if j < blocks.size():
+			blocks[j].position.y = y
+			y += blocks[j].size.y + gap
+
+func _place_clipping(bounds: Rect2, feature: bool) -> void:
+	if feature and _page == 1:
+		_render_map(bounds)
+		return
+	var path := "res://assets/authoring/grandma_journal_20261205/%sp%02d.png" % ["" if feature else "accent_", _page + 1]
+	var piece := UI.texture(_leaf, path, bounds)
+	piece.name = "JournalCollage" if feature else "JournalAccent"
 
 func _render_map(bounds: Rect2) -> void:
 	var map := UI.texture(_leaf, "", Rect2(bounds.position, Vector2(bounds.size.x - 52, bounds.size.y)))
 	map.name = "JournalCollage"
 	map.texture = PaperMap.map_texture()
 	map.modulate = Color(.98, .97, .91)
-	var stamp := Rect2(bounds.end.x - 83, bounds.end.y - 101, 81, 99)
+	var h := minf(90, bounds.size.y * .62)
+	var stamp := Rect2(bounds.end.x - h * .83, bounds.end.y - h, h * .8, h)
 	UI.texture(_leaf, "res://assets/authoring/grandma_journal_20261205/p02.png", stamp).name = "JournalMapClipping"

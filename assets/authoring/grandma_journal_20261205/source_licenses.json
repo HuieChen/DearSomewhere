@@ -246,10 +246,7 @@
       "license": "Public domain image, The Met Open Access (CC0)",
       "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
       "attribution_required": false,
-      "local_derivatives": [
-        "p03.png",
-        "accent_p09.png"
-      ],
+      "local_derivatives": [],
       "object_number": "31.31.4",
       "object_date": "early 19th century"
     },
@@ -332,6 +329,49 @@
       ],
       "object_date": "19th century",
       "object_number": "26.28.303"
+    },
+    "brussels": {
+      "name": "Lace border with floral scrolls (1937.13)",
+      "author": "Maker unrecorded; The Cleveland Museum of Art",
+      "source_page": "https://www.clevelandart.org/art/1937.13",
+      "original_url": "https://openaccess-cdn.clevelandart.org/1937.13/1937.13_web.jpg",
+      "license": "CC0, The Cleveland Museum of Art Open Access",
+      "license_url": "https://www.clevelandart.org/open-access",
+      "attribution_required": false,
+      "download_filename": "sources/brussels.jpg",
+      "original_sha256": "5bd6cec7ed58c60beafb353682bed6e7cfcbec8429476126a214c577af96f752",
+      "local_derivatives": [
+        "p03.png",
+        "p10.png"
+      ]
+    },
+    "points": {
+      "name": "Lace with pendant triangular points (1920.884)",
+      "author": "Maker unrecorded; The Cleveland Museum of Art",
+      "source_page": "https://www.clevelandart.org/art/1920.884",
+      "original_url": "https://openaccess-cdn.clevelandart.org/1920.884/1920.884_web.jpg",
+      "license": "CC0, The Cleveland Museum of Art Open Access",
+      "license_url": "https://www.clevelandart.org/open-access",
+      "attribution_required": false,
+      "download_filename": "sources/points.jpg",
+      "original_sha256": "76ecafab968fdd162d57e7ce14c10f02b15c200e7a7323842ea53f72a5f9b107",
+      "local_derivatives": [
+        "p09.png"
+      ]
+    },
+    "net": {
+      "name": "Lace edging with open net and flowers (1919.761)",
+      "author": "Maker unrecorded; The Cleveland Museum of Art",
+      "source_page": "https://www.clevelandart.org/art/1919.761",
+      "original_url": "https://openaccess-cdn.clevelandart.org/1919.761/1919.761_web.jpg",
+      "license": "CC0, The Cleveland Museum of Art Open Access",
+      "license_url": "https://www.clevelandart.org/open-access",
+      "attribution_required": false,
+      "download_filename": "sources/net.jpg",
+      "original_sha256": "725e1927524b318a3e4c85ff222841220cc50bd150566950d3eef5acf3a72550",
+      "local_derivatives": [
+        "p06.png"
+      ]
     }
   },
   "project_assets": {
@@ -349,7 +389,7 @@
       "sources": [
         "post"
       ],
-      "treatment": "Horizontal contact print of both rooms on vermilion postal stock. Paper postmark, no captions."
+      "treatment": "A torn full-width print of both postal rooms and two close-ups from the identical panorama. Transparent rose washi holds the upper edge. A postal cancellation crosses the torn corner."
     },
     "p02.png": {
       "sources": [
@@ -367,18 +407,18 @@
       "sources": [
         "stationer"
       ],
-      "treatment": "Small envelope and detail of the actual stationer’s engraved counter; lettering cropped away."
+      "treatment": "Small envelope with its own stationer engraving as a stamp and an adhesive hinge."
     },
     "accent_p02.png": {
       "sources": [],
-      "treatment": "Fold of checked lunch paper, cut-paper sandwich and a few crumbs from the square."
+      "treatment": "A folded checked sandwich wrapper is taped into the map notebook; the small impression echoes the stamp opposite."
     },
     "p03.png": {
       "sources": [
         "bookseller",
-        "edging"
+        "brussels"
       ],
-      "treatment": "Bookseller print, long plum bookmark and thread from French bobbin lace."
+      "treatment": "Warm Japanese bookseller print with a ribbon marking one side, the floral scrolls crossing its lower paper edge and a single broken patch of printed screen."
     },
     "accent_p03.png": {
       "sources": [
@@ -390,7 +430,7 @@
       "sources": [
         "gull"
       ],
-      "treatment": "A single large hand-cut airborne gull leaves its plate. A scrap from the shore anchors the page."
+      "treatment": "Herring gull lifted off its original plate, moving through an oval sea and screen dots. A small strip from the shore fixes the horizon."
     },
     "accent_p04.png": {
       "sources": [],
@@ -400,7 +440,7 @@
       "sources": [
         "knight"
       ],
-      "treatment": "Medieval carved knight isolated as a dark two-ink clipping on a broken checkerboard."
+      "treatment": "A cut ivory knight on an oblique unbacked checkerboard. A pink pencil traces an L along the squares."
     },
     "accent_p05.png": {
       "sources": [],
@@ -408,9 +448,10 @@
     },
     "p06.png": {
       "sources": [
-        "singers"
+        "singers",
+        "net"
       ],
-      "treatment": "Anonymous-in-story group print in a contact strip with open sprockets, printed in blue-black."
+      "treatment": "Rehearsal group in a dark proof print with a lower blank edge. The net flowers cross a corner of the photograph and expose the picture between their threads."
     },
     "accent_p06.png": {
       "sources": [
@@ -423,13 +464,13 @@
       "sources": [
         "train"
       ],
-      "treatment": "Three different sections of one train print read in sequence before the short reply."
+      "treatment": "One streak of a train image, with the speed of the photograph repeated in three pencil strokes."
     },
     "accent_p07.png": {
       "sources": [
         "rail_ticket"
       ],
-      "treatment": "A sharply printed transfer with an ink circle near the printed serial; one loose corner."
+      "treatment": "Rose rail ticket fixed at one edge with checked tape; its serial sits inside a pencil oval."
     },
     "p08.png": {
       "sources": [
@@ -443,22 +484,22 @@
     },
     "p09.png": {
       "sources": [
-        "cup"
+        "cup",
+        "points"
       ],
-      "treatment": "Cup and decorated saucer arranged as overlapping freestanding colour cutouts."
+      "treatment": "Venetian points slip below the porcelain cup, beside its own saucer. A thin interrupted tea ring touches the china."
     },
     "accent_p09.png": {
-      "sources": [
-        "edging"
-      ],
-      "treatment": "A slim textile coaster, lifted from the original lace photograph, with an incomplete tea ring."
+      "sources": [],
+      "treatment": "A dried tea ring on the original stock and a spare translucent strip."
     },
     "p10.png": {
       "sources": [
         "jacket",
-        "violet"
+        "violet",
+        "brussels"
       ],
-      "treatment": "Fashion-page indigo cutout on lilac stock, pinned alongside a violet silhouette."
+      "treatment": "Indigo outfit against a lilac fitting oval. Loose floral lace drapes over the hem and transparent pink tape secures a pressed violet."
     },
     "accent_p10.png": {
       "sources": [
@@ -470,7 +511,7 @@
       "sources": [
         "harbor"
       ],
-      "treatment": "Harbour postcard in deep sea ink with a small paper luggage tag, no invented destinations."
+      "treatment": "An unvisited port as one torn postcard panorama, a luggage tag fastened at its torn corner."
     },
     "accent_p11.png": {
       "sources": [],
@@ -481,7 +522,7 @@
         "record",
         "showers"
       ],
-      "treatment": "A shellac record half-covered by the rain-bridge detail of Hiroshige’s 1857 print; the inscription is outside the crop."
+      "treatment": "Rain-bridge print crosses the lower grooves of one shellac record. A narrow transparent hinge fixes the print."
     },
     "accent_p12.png": {
       "sources": [
@@ -491,51 +532,51 @@
     },
     "paper_p01.png": {
       "sources": [],
-      "treatment": "Counter docket. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p02.png": {
       "sources": [],
-      "treatment": "Graph paper behind the folded map. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p03.png": {
       "sources": [],
-      "treatment": "Book endpaper and catalogue offcut. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p04.png": {
       "sources": [],
-      "treatment": "Seaside picnic tissue. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p05.png": {
       "sources": [],
-      "treatment": "Chess stock. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p06.png": {
       "sources": [],
-      "treatment": "Concert programme backing. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p07.png": {
       "sources": [],
-      "treatment": "Travel journal and ticket checks. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p08.png": {
       "sources": [],
-      "treatment": "Impression of the folded flap. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p09.png": {
       "sources": [],
-      "treatment": "Tea tissue. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p10.png": {
       "sources": [],
-      "treatment": "Soft lilac swatch. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p11.png": {
       "sources": [],
-      "treatment": "Postcard backing. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p12.png": {
       "sources": [],
-      "treatment": "Ordinary shopping paper. Handwriting areas remain clear."
+      "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     }
   },
   "visual_reference": "Eleven private reference screenshots were reviewed for visual hierarchy, paper overlap, repetition and margins. Japanese magazine cutouts, turn-of-the-millennium spot colours and one Roman music cameo were composed for each manuscript entry. The screenshots are not reproduced."

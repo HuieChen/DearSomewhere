@@ -23,28 +23,21 @@ func check_page(page: int, locale: String) -> void:
 	verify(node("GrandmaNotebookTitle") == null, "the diary starts with its body, without a page heading: " + id)
 	var sheet := node("GrandmaNotebookArtwork") as TextureRect
 	verify(sheet.texture == Notebook.DAY_PAPERS[int(data.day) - 1], "correct authored paper for " + id)
-	var left := node("GrandmaNotebookEntry") as RichTextLabel
-	var right := node("GrandmaNotebookContinuation") as RichTextLabel
-	var tail := node("GrandmaNotebookTail") as RichTextLabel
-	var blocks: Array[RichTextLabel] = [left, right]
-	if tail != null:
-		blocks.append(tail)
-	var copy := PackedStringArray()
 	var art := node("JournalCollage") as TextureRect
 	var accent := node("JournalAccent") as TextureRect
-	var paper := node("JournalPaper") as TextureRect
-	verify(art != null and art.texture != null, "collage renders: " + id)
-	verify(accent != null and accent.texture != null, "the small decoration is present: " + id)
-	verify(paper != null and paper.texture != null, "torn paper and ink layers render: " + id)
-	for block: RichTextLabel in blocks:
-		copy.append(block.get_parsed_text())
-		verify(block.get_content_height() <= block.size.y,
-			"%s %s %s fits: %d/%.0f" % [id, locale, block.name, block.get_content_height(), block.size.y])
-		verify(not block.get_rect().intersects(art.get_rect()) and not block.get_rect().intersects(accent.get_rect()),
-			"paper and body occupy separate areas: %s %s" % [id, block.name])
-	verify("\n\n".join(copy) == "\n\n".join(PackedStringArray(data[locale])), "the whole body stays in manuscript order in " + locale)
-	if page == 2:
-		verify(node("JournalMapClipping") != null and node("JournalLeafContent").get_child_count() == 7, "map shows paper art without number pins or a legend")
+	verify(art != null and art.texture != null and accent != null and accent.texture != null, "both clippings render in " + id)
+	var prior: Array[Rect2] = []
+	for i in data[locale].size():
+		var block := node("JournalParagraph%02d" % i) as RichTextLabel
+		if not verify(block != null, "paragraph exists: %s %s %d" % [id, locale, i]): continue
+		var bounds := block.get_rect()
+		var side := int(i >= int(Notebook.COMPOSITIONS[page - 1][0]))
+		verify(Notebook.PRINT_AREA[side].grow(1).encloses(bounds), "inside paper: %s %s %d %s" % [id, locale, i, bounds])
+		verify(block.get_content_height() <= block.size.y and block.get_parsed_text() == data[locale][i], "complete original paragraph: %s %s %d" % [id, locale, i])
+		verify(not bounds.intersects(art.get_rect()) and not bounds.intersects(accent.get_rect()), "ink clear of clippings: %s %s %d" % [id, locale, i])
+		for other: Rect2 in prior: verify(not bounds.intersects(other), "paragraphs stay apart")
+		prior.append(bounds)
+	if page == 2: verify(node("JournalMapClipping") != null, "map keeps its coastal postage stamp")
 
 func open_from_bag() -> void:
 	host._bag("campaign:notebook", false, true)
@@ -186,6 +179,11 @@ func run() -> void:
 	verify(not is_instance_valid(host.modal), "Escape puts away the unfastened notebook")
 	host.campaign.journal()
 	verify(host.modal.name == "CampaignJournal", "the general town journal remains separate")
+	await click("KeptGrandmaNotebook")
+	verify(host.modal.name == "GrandmaNotebook", "town journal opens the carried original")
+	host._close()
+	await click("OpenBook")
+	verify(host.modal.name == "GrandmaNotebook", "the live HUD book icon opens the carried original")
 	host._close()
 	host.sound.shutdown()
 	await settle(.35)
