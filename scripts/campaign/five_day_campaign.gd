@@ -308,7 +308,9 @@ func begin_arrival()->void:
 func setup(value:Control)->void:
     host=value
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
-    music=AudioStreamPlayer.new();music.bus="SolmereAmbience";add_child(music)
+    music=AudioStreamPlayer.new()
+    music.bus="SolmereAmbience"
+    host.sound.add_child(music)
     music.stream=load("res://assets/audio/foley/bell.wav")
 
 func active()->bool:return journey.active()
