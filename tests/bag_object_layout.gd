@@ -34,7 +34,7 @@ func run():
 			check(bag.get_global_rect().encloses(selected.get_global_rect()),locale+" item stays inside bag "+str(width))
 			check(art.get_global_rect().size.x>=200.0,locale+" letter keeps its readable design size "+str(width))
 			check(game.modal.find_children("SelectedItemArtwork","Control",true,false).size()==1,locale+" only one selected object is drawn")
-			var close:Control=game.modal.get_node("CloseBag")
+			var close:Control=game.modal.find_child("CloseBag",true,false)
 			check(not close.get_global_rect().intersects(selected.get_global_rect()),locale+" close and object never overlap")
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join(locale+"_single_"+str(width)+".png"))

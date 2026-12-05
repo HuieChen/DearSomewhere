@@ -1290,7 +1290,7 @@ func _sheet(title:String, copy:String, actions:Array) -> Control:
 
 func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
 	if busy:return
-	if campaign.active() and not _bag_photos_visible and not campaign_mode:campaign.satchel();return
+	if campaign.active() and not _bag_photos_visible and not campaign_mode:_bag(focus_letter,feedback,true);return
 	if not focus_letter.is_empty():_bag_photos_visible=false
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name=="MailBag"
 	var root:=_overlay(not rebuilding_bag)
@@ -1336,6 +1336,9 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if feedback:sound.play("paper")
 		return
 
+	var contents:=Control.new();contents.name="BagContents";contents.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(contents);contents.size=Vector2(1600,900);contents.scale=Vector2.ONE*1.12
+	contents.position=Vector2(800,450)-Vector2(668,452)*1.12
 	_bag_entries=_collect_bag_entries()
 	_bag_slots.clear()
 	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
@@ -1345,8 +1348,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var feathers:=ShaderMaterial.new();feathers.shader=BagFeathers
 	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
 	bag.material=feathers
-	UI.place(bag,root,Rect2(277,-47,783,824))
-	UI.button(root,"×",Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
+	UI.place(bag,contents,Rect2(277,-47,783,824))
+	UI.button(contents,"×",Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
@@ -1357,7 +1360,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var thumb:=StyleBoxFlat.new();thumb.bg_color=Color("a17d4d",.42 if state=="grabber" else .7)
 		thumb.set_corner_radius_all(3);thumb.content_margin_left=3;thumb.content_margin_right=3
 		rail.add_theme_stylebox_override(state,thumb)
-	UI.place(scroll,root,Rect2(399,343,510,285))
+	UI.place(scroll,contents,Rect2(399,343,510,285))
 	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size=Vector2(0,285);scroll.add_child(center)
 	var count:=_bag_entries.size()
@@ -1413,13 +1416,13 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_preview_button.flat=true;_bag_preview_button.focus_mode=Control.FOCUS_NONE
 	_bag_preview_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:_bag_preview_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	root.add_child(_bag_preview_button);_bag_preview_button.hide()
+	contents.add_child(_bag_preview_button);_bag_preview_button.hide()
 	_bag_preview_button.pressed.connect(_bag_open_selected)
-	_bag_title_label=UI.label(root,"",Rect2(402,639,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_title_label=UI.label(contents,"",Rect2(402,639,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bag_note_label=UI.label(root,"",Rect2(405,682,494,62),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label=UI.label(contents,"",Rect2(405,682,494,62),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_note_label.clip_text=true
@@ -1437,12 +1440,12 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
 		_bag_preview_button.hide()
-		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.get_node("CloseBag").get_instance_id())
+		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.find_child("CloseBag",true,false).get_instance_id())
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=""
 	if campaign_mode and campaign.active() and campaign.journey.day_complete() and not campaign.journey.state.finished:
 		_bag_note_label.max_lines_visible=2;_bag_note_label.size.y=42
-		var closing:=UI.label(root,_tr("今日邮务已结束 · 邮局二楼休息","Mail rounds done · Rest upstairs at the post office"),Rect2(405,733,494,30),17,Color("624c37"))
+		var closing:=UI.label(contents,_tr("今日邮务已结束 · 邮局二楼休息","Mail rounds done · Rest upstairs at the post office"),Rect2(405,733,494,30),17,Color("624c37"))
 		closing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		closing.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if feedback:sound.play("paper")
@@ -1456,12 +1459,12 @@ func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
 
 const BAG_NOTE_TITLES := {
 	"notebook":["外婆的本子","Grandma’s notebook"], "mayor_identity":["南星的爪印","Nanxing’s paw print"],
-	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的唱片","Xanni’s records"],
+	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的合照","Xanni’s photograph"],
 	"music_card":["音乐贺卡","Musical card"], "attic_key":["阁楼钥匙","Loft key"],
 	"arthur_thursday":["星期四的棋摊","The Thursday chess table"], "theo_photo":["Theo 的照片","Theo’s photograph"],
 	"ingredients":["食材清单","Ingredients"], "war_identity":["信里的旧称呼","A name in an old letter"],
 	"rae_photo":["Rae 和外婆的合影","Rae and Grandma’s photograph"], "recording_promised":["Rae 的约定","Rae’s promise"],
-	"radio_repaired":["Arthur 的收音机","Arthur’s radio"], "music_delivered":["送达的音乐贺卡","The delivered musical card"],
+	"radio_repaired":["收音机修理记录","Radio repair record"], "music_delivered":["音乐贺卡送达记录","Music card delivery record"],
 	"performance":["演出录音","The concert recording"]
 }
 
@@ -1526,12 +1529,11 @@ func _collect_bag_entries()->Array[Dictionary]:
 		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
 	var record_directory:String=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
 	if not DirAccess.dir_exists_absolute(record_directory):return entries
-	var files:=DirAccess.get_files_at(record_directory)
-	files.sort()
-	for file:String in files:
-		if not file.get_extension().to_lower() in ["wav","ogg"]:continue
-		var path:String=record_directory.path_join(file)
-		entries.append({"kind":"recording","id":path,"path":path,"label":file.get_basename(),"description":_tr("现场录音，点击后可在录音机里回听。","Field recording. Open the recorder to listen again.")})
+	for path:String in preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory):
+		var metadata:Dictionary=FieldCamera.Metadata.read(path+".json")
+		var title:String=str(metadata.get("name",""))
+		if title.is_empty():title=path.get_file().get_basename()
+		entries.append({"kind":"recording","id":path,"path":path,"label":title,"description":_tr("现场录音","Field recording")})
 	return entries
 
 func _bag_style_slot(slot:Button,selected:bool,hovered:bool=false)->void:
@@ -1561,6 +1563,7 @@ func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 	if kind=="letter":
 		var envelope:=PhysicalArt.texture("envelope_front")
 		return envelope if envelope!=null else BagCampaignArt.texture("envelope")
+	if str(entry.get("id","")).trim_prefix("campaign:") in ["xanni_photo","theo_photo","rae_photo"]:return null
 	var quickbar_id:=""
 	if kind=="recording" or entry.get("id")=="campaign:performance":
 		quickbar_id="recorder"
@@ -1575,6 +1578,11 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 	if kind=="bone":
 		return CampaignBoneTrade._bone(parent,bounds)
 	var id:=str(entry.get("id",""))
+	var key:=id.trim_prefix("campaign:")
+	if key in ["xanni_photo","theo_photo","rae_photo"]:return preload("res://scripts/ui/bag_item_view.gd").photo(parent,key,bounds)
+	if key=="attic_key":
+		var key_art:=preload("res://scripts/ui/bag_item_view.gd").LoftKey.new()
+		UI.place(key_art,parent,Rect2(bounds.position,bounds.size));key_art.scale=Vector2.ONE*minf(bounds.size.x/280.0,bounds.size.y/240.0);return key_art
 	match id:
 		"campaign:notebook":
 			var book := UI.texture(parent,"",bounds)
@@ -1651,12 +1659,13 @@ func _bag_open_selected()->void:
 		"letter":
 			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),BAG_PREVIEW)
 		"photo":_bag_photo_album(str(entry.path))
-		"recording":_bag_recordings()
+		"recording":_bag_recordings(str(entry.path))
 		"evidence","campaign_evidence":
 			if str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
-			elif str(entry.id).begins_with("campaign:"):campaign.journal()
+			elif str(entry.id).begins_with("campaign:"):_bag_inspect_item(entry)
 			else:_observe(str(entry.id))
-		"campaign","bone":
+		"bone":_bag_inspect_item(entry)
+		"campaign":
 			var step:Dictionary=entry.get("step",campaign.journey.current_step())
 			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
 			else:_map()
@@ -1668,12 +1677,17 @@ func _bag_open_selected()->void:
 			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
 			else:_map()
 
-func _bag_recordings()->void:
+func _bag_inspect_item(entry:Dictionary)->void:
+	var root:=_overlay()
+	root.set_script(preload("res://scripts/ui/bag_item_view.gd"))
+	root.configure(self,entry)
+
+func _bag_recordings(path:String="")->void:
 	_close();_recorder()
 	if not is_instance_valid(modal):return
-	modal.open_library()
+	modal.open_library(path)
 	modal.closed.disconnect(_close)
-	modal.closed.connect(func():_close();_bag("",false))
+	modal.closed.connect(func():_close();_bag(path,false))
 
 func _switch_bag_tab(photos:bool)->void:
 	if busy or not is_instance_valid(modal) or modal.name!="MailBag" or _bag_photos_visible==photos:return
