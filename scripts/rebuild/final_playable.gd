@@ -390,8 +390,6 @@ func _say(message:String) -> void:
 	_refresh_tutorial_card()
 
 func _tutorial_step()->Dictionary:
-	if campaign.active():
-		return _campaign_tutorial_step()
 	var first:Dictionary=core.state.cases.case01
 	if not first.physical.inspected_front:
 		var in_bag: bool = first.owner == "courier"
@@ -409,24 +407,8 @@ func _tutorial_step()->Dictionary:
 	return {"step":_tr("邮差手记 · 4 / 4","Field notes · 4 / 4"),"title":_tr("下一封待送的信","The next letter"),
 		"body":_tr("第一封已经记好了。看看邮袋里还有哪封待送。","The first letter is filed. Check the bag for the next one."),"hint":_tr("B · 邮袋","B · Bag")}
 
-func _campaign_tutorial_step()->Dictionary:
-	var day := int(campaign.journey.state.day)
-	var header := _tr("第 %d 日 · 邮差手记", "Day %d · Field notes") % day
-	var current:Dictionary = campaign.journey.current_step()
-	if current.is_empty():
-		if campaign.journey.state.finished:
-			return {"step":header,"title":_tr("小镇手记","Town journal"),"body":campaign.journey_rest_note(),"hint":_tr("J · 本子","J · Journal")}
-		var back_at_office: bool = campaign.at("post_office")
-		var title := _tr("邮局二楼","Upstairs") if back_at_office else _tr("回邮局","Back to the post office")
-		return {"step":header,"title":title,"body":campaign.journey_rest_note(),"hint":"" if back_at_office else _tr("M · 地图","M · Map")}
-	var place := str(current.place)
-	var names:Array = ["信封上的线索","The envelope marks"] if campaign.has_mail_to_present() else PaperMap.DESTINATION_NAMES[place]
-	var at_destination:bool = campaign.at(place)
-	var body: String = campaign.journey_note(current, preferences.values.language == "en")
-	return {"step":header,"title":_tr(names[0],names[1]),"body":body,"hint":_tr("B · 邮袋","B · Bag") if at_destination else _tr("M · 地图","M · Map")}
-
 func _tutorial_card()->void:
-	if _briefing_pending or view not in ["world","post_office_room","counter"]:return
+	if _briefing_pending or campaign.active() or view not in ["world","post_office_room","counter"]:return
 	var old:=stage.get_node_or_null("TutorialCard")
 	if is_instance_valid(old):old.queue_free()
 	tutorial_card=TutorialCard.new();tutorial_card.name="TutorialCard"
@@ -437,6 +419,9 @@ func _tutorial_card()->void:
 
 func _refresh_tutorial_card()->void:
 	if not is_instance_valid(tutorial_card):return
+	if campaign.active():
+		tutorial_card.hide()
+		return
 	var step:=_tutorial_step()
 	tutorial_card.configure(str(step.step),str(step.title),str(step.body),str(step.hint))
 
@@ -1453,7 +1438,10 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		preview.hide()
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.get_node("CloseBag").get_instance_id())
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
-		_bag_note_label.text=_tr("新的信件、照片、录音和现场记录会放在左侧格子里。","New letters, photos, recordings and field notes will appear in the slots on the left.")
+	if campaign_mode and campaign.active() and campaign.journey.day_complete() and not campaign.journey.state.finished:
+		var closing:=UI.label(root,_tr("今日邮务已结束 · 邮局二楼休息","Mail rounds done · Rest upstairs at the post office"),Rect2(287,736,683,36),19,Color("624c37"))
+		closing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		closing.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if feedback:sound.play("paper")
 
 func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
@@ -1491,18 +1479,18 @@ func _collect_bag_entries()->Array[Dictionary]:
 		var current:Dictionary=campaign.journey.current_step()
 		if not current_id.is_empty() and not current.is_empty():
 			var event:Dictionary=campaign.journey.event(current_id)
-			var description:String=campaign.journey_note(current,preferences.values.language=="en")
+			var description:String=campaign.mailbag_note()
 			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
-				description=_tr("已签收 · 回执待归档","Signed · Receipt awaiting filing")+"\n"+description
+				description=_tr("已签收 · 待归档","Signed · Awaiting filing")
 			entries.append({"kind":"campaign","id":current_id,"label":_bag_mail_label(current_id,event),"description":description,"event":event,"step":current})
 		for id:Variant in campaign.journey.state.get("events",{}):
 			var progress:Dictionary=campaign.journey.state.events[id]
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
-			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":_tr("仍在邮袋里的信件。","A letter still being carried in the bag.")})
+			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
 		var bone_count:int=campaign.journey.bone_count()
 		if bone_count>0:
-			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count,"description":_tr("餐车买来的小骨头。把它带到社区中心，交给南星。","A small bone from the food truck. Bring it to the community center for Nanxing.")})
+			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count})
 		var english_notes:Dictionary={}
 		if preferences.values.language=="en":
 			for event:Dictionary in campaign.journey.catalog.events:
@@ -1630,7 +1618,8 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	_bag_selected_index=index
 	var entry:Dictionary=_bag_entries[index]
 	_bag_title_label.text=str(entry.get("label",_tr("物品","Item")))
-	_bag_note_label.text=str(entry.get("description",_tr("没有更多说明。","No further notes.")))
+	_bag_note_label.text=str(entry.get("description",""))
+	_bag_note_label.visible=not _bag_note_label.text.is_empty()
 	_bag_preview_art.get_parent().tooltip_text=_bag_note_label.text
 	for art:Node in _bag_preview_art.get_children():
 		_bag_preview_art.remove_child(art)

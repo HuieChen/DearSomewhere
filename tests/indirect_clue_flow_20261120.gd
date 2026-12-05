@@ -22,14 +22,11 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     host.campaign.journey.path="user://qa/indirect-clue-flow/five-days.json"
     check(host.campaign.journey.new_journey(),"journey created")
-    var step:Dictionary=host.campaign.journey.current_step("grandmother")
-    var lead:String=host.campaign.journey_note(step,false)
-    check(lead=="到柜台找 Mossner。","first note matches the approved field guide")
-    check(not lead.contains("邮局"),"event lead avoids location answer")
-    check(not lead.contains("答案"),"event lead avoids generated meta language")
     host.campaign.journey.state.intro_seen=true
     host._post_office_room()
     await create_timer(.1).timeout
+    host._tutorial_card()
+    check(not is_instance_valid(host.tutorial_card) or not host.tutorial_card.visible,"campaign has no persistent walkthrough card")
     host.campaign.satchel()
     await process_frame
     var satchel:Control=host.get_node_or_null("CampaignSatchel")
@@ -38,9 +35,8 @@ func run()->void:
     if satchel!=null:
         for label:Label in satchel.find_children("*","Label",true,false):joined+=label.text+"\n"
         for body:RichTextLabel in satchel.find_children("*","RichTextLabel",true,false):joined+=body.text+"\n"
-    check(joined.contains(lead),"satchel and the field card agree on the next action")
     var bag_note:=satchel.find_child("BagItemDescription",true,false) as Label
-    check(bag_note!=null and bag_note.text.contains("Mossner"),"the selected letter names the resident in its own note")
+    check(bag_note!=null and bag_note.text.is_empty(),"the envelope preview does not name the next resident")
     var first_title:=satchel.find_child("BagItemTitle",true,false) as Label
     check(first_title!=null and first_title.text=="Anne","the player sees the name visible on the first envelope")
     for locale:String in ["zh","en"]:
@@ -56,9 +52,8 @@ func run()->void:
     host.campaign.journey.state.events.grandmother.step=1
     host.campaign.satchel()
     var inspection_bag: Control = host.modal
-    var inspection_note: String = host.campaign.journey_note(host.campaign.journey.current_step(),false)
     var inspection_copy := inspection_bag.find_child("BagItemDescription",true,false) as Label
-    check(is_instance_valid(inspection_copy) and inspection_copy.text==inspection_note and inspection_copy.text.contains("背面"),"mailbag advances to the envelope note instead of repeating the opener")
+    check(is_instance_valid(inspection_copy) and inspection_copy.text.is_empty(),"the envelope preview leaves discovery to the object")
     var preview:=inspection_bag.find_child("BagSelectedItemPreview",true,false) as Button
     check(is_instance_valid(preview) and not preview.disabled,"the selected envelope can be picked up")
     if is_instance_valid(preview):
@@ -75,6 +70,24 @@ func run()->void:
         for label:Label in journal.find_children("*","Label",true,false):journal_text+=label.text+"\n"
         for body:RichTextLabel in journal.find_children("*","RichTextLabel",true,false):journal_text+=body.text+"\n"
         check(not journal_text.contains("邮局工作桌"),"journal does not leak destination")
+    host._close()
+    var desk_class=load("res://scripts/campaign/inspection_desk.gd")
+    var records:Dictionary=load("res://data/campaign/inspection_pages.json").data
+    for locale:String in ["zh","en"]:
+        host.preferences.set_value("language",locale)
+        var desk=desk_class.new()
+        root.add_child(desk)
+        desk.configure(records["food_application:0"].pages[0],false,locale=="en")
+        check(desk.note.text.is_empty() and not desk.note.visible,"no initial inspection instructions "+locale)
+        desk._observe_at(Vector2(6,6))
+        check(desk.note.text.is_empty(),"one miss stays quiet "+locale)
+        desk._observe_at(Vector2(6,6))
+        check(desk.note.text==("Try another spot." if locale=="en" else "换个位置试试。"),"a second miss gives a small recovery cue "+locale)
+        if desk.trace==null or desk.trace.ready_to_read:
+            desk._observe_at(desk.mark.get_center())
+            check(desk.found and desk.note.visible and desk.note.text==desk.finding,"successful look records the observation "+locale)
+        desk.queue_free()
+    host.sound.shutdown()
     host.queue_free();await process_frame
     DirAccess.make_dir_recursive_absolute(output)
     var file:=FileAccess.open(output+"/receipt.json",FileAccess.WRITE)
