@@ -1,42 +1,139 @@
 {
-  "source": "User-supplied grandma notebook PSD; original retained privately",
-  "source_sha256": "19892b50ee580d56231a1edd64b7169ddf65beb62221171938998e51bab2d4c7",
   "source_size": [
     2732,
     2048
   ],
-  "operation": "Composite authored group, crop transparent margins only; no redraw or rescale",
+  "layer_source_sha256": "19892b50ee580d56231a1edd64b7169ddf65beb62221171938998e51bab2d4c7",
+  "operation": "Trim transparent margins and convert embedded Display P3 to sRGB. Preserve five paper pairings. For motion separate the authored strap and cap, PSD cover group layers 10 and 11, and reveal the original jacket underneath.",
+  "clasp_source_bounds": [
+    1675,
+    779,
+    1939,
+    963
+  ],
   "ai_generated": false,
   "states": {
     "open": {
       "file": "open.png",
-      "source_group_index": 2,
+      "size": [
+        1787,
+        1151
+      ],
+      "sha256": "bdb7739533860f6cfee5fb7f3732aac717562e5ac030583185d7f0b563f1e30f",
+      "source": "未命名作品(1).png",
+      "source_sha256": "4f4a7d247678ae73d68677d43e852832f2c460e81f9f267ed22a05b9b1ffc591",
       "source_bounds": [
         447,
         213,
         2234,
         1364
-      ],
+      ]
+    },
+    "open_02": {
+      "file": "open_02.png",
       "size": [
         1787,
         1151
       ],
-      "sha256": "8c3282d2c30d9a4870ee23fa6bc6127ab66b2b58624b9b50010da3b5c92e6e02"
+      "sha256": "d2fb4495897d2342ca5ec40b09d518c2cea9f4b2be3f9007bf90bce21e8b4662",
+      "source": "2.png",
+      "source_sha256": "bf98b8153bfcc6c42d9db13a6e22a6a35749d36969c58728725b5481d24e1c3d",
+      "source_bounds": [
+        447,
+        213,
+        2234,
+        1364
+      ]
+    },
+    "open_03": {
+      "file": "open_03.png",
+      "size": [
+        1787,
+        1151
+      ],
+      "sha256": "4cc2546cb2ff5343515867062c4778726acdfa79adee351f71c2dc2b659bd690",
+      "source": "未命名作品 3.png",
+      "source_sha256": "65436295169a1531ca2afb5129e92ab56001720fde5d20f838c35b35e701995b",
+      "source_bounds": [
+        447,
+        213,
+        2234,
+        1364
+      ]
+    },
+    "open_04": {
+      "file": "open_04.png",
+      "size": [
+        1787,
+        1151
+      ],
+      "sha256": "e09bcbb642f8dfc1fbb3e44b55742b7a6d12ca587118fbfdd97b83a4e0ed38d0",
+      "source": "未命名作品 4.png",
+      "source_sha256": "4af1ecc8f98213e59032d0e33f20e9277f35877a0dc45825c7cc6652361ac415",
+      "source_bounds": [
+        447,
+        213,
+        2234,
+        1364
+      ]
+    },
+    "open_05": {
+      "file": "open_05.png",
+      "size": [
+        1787,
+        1151
+      ],
+      "sha256": "00ed4b2fef7adcac35aa1cc1340712bc7c5ad0c0d047605857b1d430866f271c",
+      "source": "未命名作品 5.png",
+      "source_sha256": "98a39dfe98c2e704b0830f3734af72b0d2c15c4d1aa184b7e4828dbeca22da5e",
+      "source_bounds": [
+        447,
+        213,
+        2234,
+        1364
+      ]
     },
     "closed": {
       "file": "closed.png",
-      "source_group_index": 1,
+      "size": [
+        1023,
+        1193
+      ],
+      "sha256": "698e8ed13de31f3442cce8585394e0b9ec85c8376fc50bcfb7df176e776c8033",
+      "source": "未命名作品 6.png",
+      "source_sha256": "f2d17c37fbfdf8ec9219ba6c9c5f585a35da50ade518248f6194cbd69c36d127",
       "source_bounds": [
         916,
         265,
         1939,
         1458
-      ],
+      ]
+    }
+  },
+  "moving_parts": {
+    "cover_body": {
+      "file": "cover_body.png",
       "size": [
         1023,
         1193
       ],
-      "sha256": "38ff2c3d5e050e426facfbacf3c8ff175a615432acd19d5a5a1f683226f1531f"
+      "sha256": "63128f4f7c2a2f3a6d25372a2ec821b6ead9ca88c6c7e80e6d26599b3613eb69"
+    },
+    "clasp_front": {
+      "file": "clasp_front.png",
+      "size": [
+        264,
+        184
+      ],
+      "sha256": "04f3f1d34e9a480e5a2d4ed1cffe868382186df0ae3eb46bf1948a012f8833b3"
+    },
+    "clasp_back": {
+      "file": "clasp_back.png",
+      "size": [
+        264,
+        184
+      ],
+      "sha256": "4a210099fbb9a148943884b8e26e4731ec6db89cfa33465f35f5834b91f85aa3"
     }
   }
 }

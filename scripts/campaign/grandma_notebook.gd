@@ -3,8 +3,14 @@ extends Control
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Letter = preload("res://scripts/campaign/first_letter_sheet.gd")
 const PaperMap = preload("res://scripts/rebuild/final_paper_map.gd")
-const CLOSED = preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
+const Binding = preload("res://scripts/campaign/journal_binding.gd")
+const CLOSED = Binding.CLOSED
 const OPEN = preload("res://assets/authoring/grandma_notebook_20261205/open.png")
+const DAY_PAPERS := [OPEN,
+	preload("res://assets/authoring/grandma_notebook_20261205/open_02.png"),
+	preload("res://assets/authoring/grandma_notebook_20261205/open_03.png"),
+	preload("res://assets/authoring/grandma_notebook_20261205/open_04.png"),
+	preload("res://assets/authoring/grandma_notebook_20261205/open_05.png")]
 const COUNTS := [2, 4, 6, 8, 12]
 const SPLITS := [3, 3, 2, 3, 3, 2, 3, 3, 4, 4, 4, 4]
 # Geometry follows the manuscript. Each tuple is a left and right writing area,
@@ -33,6 +39,13 @@ const NAV_INK := Color("795953")
 const LAST_SEEN_COUNT := &"grandma_notebook_last_seen_count"
 var _host: Control
 var _leaf: Control
+var _binding: Binding
+var _art: TextureRect
+var _shadow: Panel
+var _window: Control
+var _inside: Control
+var _turning_left: Control
+var _reading := false
 var _close_button: Button
 var _previous: Button
 var _next: Button
@@ -45,28 +58,52 @@ static func show_book(host: Control) -> void:
 	var journey = host.campaign.journey
 	if not journey.active() or not journey.state.evidence.has("notebook"):
 		return
-	var root: Control = host._overlay()
+	var root: Control = host._overlay(true, .39)
 	root.name = "GrandmaNotebook"
 	host.campaign.hide_journey_note_for_closeup()
 	var reader = (load("res://scripts/campaign/grandma_notebook.gd") as GDScript).new()
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
 	reader._configure(host)
-	host.sound.play("paper")
+	host.sound.play("paper", -6.0)
 
 func _configure(host: Control) -> void:
 	_host = host
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var art_size := Vector2(1200.0, 1200.0 * OPEN.get_height() / OPEN.get_width())
-	var art := UI.texture(self, "", Rect2((Vector2(1600, 900) - art_size) * .5, art_size))
-	art.texture = OPEN
-	art.name = "GrandmaNotebookArtwork"
-	art.mouse_filter = MOUSE_FILTER_IGNORE
+	var stock := StyleBoxFlat.new()
+	stock.bg_color = Color.TRANSPARENT
+	stock.set_corner_radius_all(17)
+	stock.shadow_color = Color(.13, .075, .08, .27)
+	stock.shadow_size = 14
+	stock.shadow_offset = Vector2(3, 9)
+	_shadow = Panel.new()
+	_shadow.add_theme_stylebox_override("panel", stock)
+	_shadow.mouse_filter = MOUSE_FILTER_IGNORE
+	UI.place(_shadow, self, Rect2(491, 69, 602, 764))
+	_window = Control.new()
+	_window.clip_contents = true
+	_window.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_window)
+	_window.hide()
+	_inside = Control.new()
+	_inside.mouse_filter = MOUSE_FILTER_IGNORE
+	_window.add_child(_inside)
+	_art = UI.texture(_inside, "", Rect2((Vector2(1600, 900) - art_size) * .5, art_size))
+	_art.texture = OPEN
+	_art.name = "GrandmaNotebookArtwork"
 	_leaf = Control.new()
 	_leaf.name = "JournalLeafContent"
 	_leaf.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_leaf)
-	_close_button = _button("CloseGrandmaNotebook", "×", Rect2(1333, 77, 54, 54), _host._dismiss_modal.bind(true))
+	_inside.add_child(_leaf)
+	_binding = Binding.new()
+	_binding.name = "JournalBinding"
+	UI.place(_binding, self, Rect2(0, 0, 1600, 900))
+	_binding.setup()
+	_binding.lift_changed.connect(_show_lift)
+	_binding.reading_ready.connect(_finish_opening)
+	_binding.material_sound.connect(func(cue: String): _host.sound.play(cue))
+	_close_button = _button("CloseGrandmaNotebook", "×", Rect2(1028, 70, 54, 54), _host._dismiss_modal.bind(true))
 	_previous = _button("JournalPrevious", "‹", Rect2(269, 730, 64, 48), _turn.bind(-1))
 	_next = _button("JournalNext", "›", Rect2(1274, 730, 64, 48), _turn.bind(1))
 	for index in COUNTS.size():
@@ -78,6 +115,64 @@ func _configure(host: Control) -> void:
 	host.set_meta(LAST_SEEN_COUNT, _count)
 	_render_page()
 	_host.preferences.changed.connect(_preference_changed)
+	_set_navigation_visible(false)
+
+func _set_navigation_visible(value: bool) -> void:
+	_previous.visible = value
+	_next.visible = value
+	for tab in _tabs: tab.visible = value
+
+func _make_turning_left() -> void:
+	if is_instance_valid(_turning_left):
+		remove_child(_turning_left)
+		_turning_left.queue_free()
+	_turning_left = Control.new()
+	_turning_left.mouse_filter = MOUSE_FILTER_IGNORE
+	_turning_left.clip_contents = true
+	_turning_left.size = Vector2(600, 900)
+	_turning_left.pivot_offset = Vector2(600, 450)
+	add_child(_turning_left)
+	move_child(_turning_left, _binding.get_index())
+	# Reuse the typeset first leaf for the reverse face of the swinging board.
+	var face := _inside.duplicate(0) as Control
+	_turning_left.add_child(face)
+	face.position = Vector2(-200, 0)
+
+func _show_lift(amount: float) -> void:
+	_window.visible = amount > 0.0
+	var spine := Binding.spine_at(amount)
+	var left := lerpf(491.0, 205.0, smoothstep(.35, 1.0, amount))
+	var right := lerpf(1093.0, 1394.0, smoothstep(0.0, 1.0, amount))
+	_shadow.position.x = left
+	_shadow.size.x = right - left
+	_window.position = Vector2(spine, 0)
+	_window.size = Vector2(601, 900)
+	_inside.position = Vector2(-800, 0)
+	_window.modulate.a = smoothstep(0.0, .10, amount)
+	if amount <= .5:
+		if is_instance_valid(_turning_left): _turning_left.hide()
+		return
+	if not is_instance_valid(_turning_left): _make_turning_left()
+	var angle := PI * amount
+	var side := -cos(angle)
+	_turning_left.show()
+	_turning_left.position = Vector2(spine - 600, 0)
+	_turning_left.scale = Vector2(side, 1.0 + .017 * sin(angle))
+	var light := 1.0 - .19 * sin(angle)
+	_turning_left.modulate = Color(light, light, light)
+
+func _finish_opening() -> void:
+	_reading = true
+	if is_instance_valid(_turning_left):
+		remove_child(_turning_left)
+		_turning_left.queue_free()
+	_window.position = Vector2.ZERO
+	_window.size = Vector2(1600, 900)
+	_inside.position = Vector2.ZERO
+	_window.modulate = Color.WHITE
+	_window.show()
+	_close_button.position = Vector2(1333, 77)
+	_set_navigation_visible(true)
 	_close_button.grab_focus()
 
 func _unlocked_count() -> int:
@@ -107,6 +202,7 @@ func _jump_day(index: int) -> void:
 	_open_page(first)
 
 func _turn(delta: int) -> void:
+	if not _reading: return
 	if _open_page(_page + delta): return
 	if is_instance_valid(_turn_motion) and _turn_motion.is_running(): return
 	_leaf.position.x = 0
@@ -116,7 +212,7 @@ func _turn(delta: int) -> void:
 	_host.sound.play("flip")
 
 func _open_page(index: int) -> bool:
-	if not _valid_page(index): return false
+	if not _reading or not _valid_page(index): return false
 	if index == _page: return true
 	var direction := signi(index - _page)
 	_page = index
@@ -131,7 +227,7 @@ func _open_page(index: int) -> bool:
 	return true
 
 func _input(event: InputEvent) -> void:
-	if not is_instance_valid(_host) or _host.modal != get_parent(): return
+	if not _reading or not is_instance_valid(_host) or _host.modal != get_parent() or _host._modal_dismissing_id != 0: return
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_LEFT:
 			_turn(-1)
@@ -157,6 +253,7 @@ func _button(id: String, caption: String, bounds: Rect2, action: Callable) -> Bu
 	return button
 
 func _refresh_navigation(before: int) -> void:
+	_binding.set_names(_host._tr("解开搭扣", "Release the clasp"), _host._tr("翻开封面", "Open the cover"))
 	_close_button.accessibility_name = _host._tr("合上外婆的本子", "Close Grandma’s notebook")
 	_previous.accessibility_name = _host._tr("上一页", "Previous page")
 	_next.accessibility_name = _host._tr("下一页", "Next page")
@@ -197,6 +294,7 @@ func _render_page() -> void:
 		child.queue_free()
 	var file := "res://data/campaign/grandma_journal/p%02d.json" % (_page + 1)
 	var entry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	_art.texture = DAY_PAPERS[int(entry.day) - 1]
 	_leaf.set_meta("entry_id", entry.id)
 	var locale: String = _host.preferences.values.language
 	var english := locale == "en"
@@ -236,6 +334,9 @@ func _render_page() -> void:
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_override("font", hand)
 	number.mouse_filter = MOUSE_FILTER_IGNORE
+	if is_instance_valid(_turning_left):
+		_make_turning_left()
+		_show_lift(_binding.lift)
 
 func _write(node_name: String, paragraphs: Array, bounds: Rect2, hand: Font, english: bool) -> void:
 	var writing := UI.body(_leaf, "\n\n".join(PackedStringArray(paragraphs)), bounds, 28 if english else 26)

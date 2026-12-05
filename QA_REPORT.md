@@ -919,3 +919,12 @@ Release source: 25234f1d952eb1edc2fbe0da0bd1fca0da51b57e. The new-journey and qu
 - Windows PCK renderer passed 48 Chinese and 48 English assertions, including layout at 1280×720, 1920×1080 and 2560×1440, Esc and × cancellation, restart backup, opening the post office and showing pause.
 - The exact release executable opened the new-journey prompt from an isolated save, returned to the cover with ×, then showed its matching quit prompt and exited. The isolated checkpoint hash was unchanged.
 - The earlier integrated export omitted the loop ticket. The collaborator's final preset includes that dependency. The published build passed 1,830 runtime entry checks, 495 package content checks, 26 walk-contour checks, and GPU boot. PCK SHA-256: 4934bb6cdc918b97e17797a8dac6ce9787f9ed2042e1076d41f8fba32c93d89c.
+
+## Grandma's notebook clasp and front cover, 2026-12-06
+
+The carried notebook opens in two independent gestures. Its original snap and strap turn out to the right, exposing the stud while the cover stays shut. A second click, keyboard activation or leftward drag turns the front cover at the spine. Short pulls return to rest. All five supplied Display P3 sheet exports are paired with their numbered campaign day. Both writing systems and the twelve illustrated entries retain their authored layout.
+
+- Packaged Godot 4.7.2 GPU run, isolated save, **425 checks, zero failures**. This covered bag ownership, wrong-target input while fastened, release and dwell, rollback, drag and keyboard opening, repeated presses, all five paper selections, both languages, three window sizes, the day cap and dismissal. An earlier test sampled the short return tween on its final frame; the rerun waited for settling and independently checked the pose and cue count.
+- Native Windows pointer input on the mounted release PCK activated the notebook in the satchel, released its snap, waited on the closed cover, turned the cover and advanced to page two. Escape returned to the scene. The adjacent official release executable also booted for 105 GPU frames, exit 0.
+- A fixed-frame capture of the release PCK recorded the clasp, loose pause, cover turn and a later illustrated spread. The separate SFX on the effects bus were captured at 1.03 s and 2.53 s in the 5.92 s preview. The hand-feel and preferred volume remain for player judgement.
+- Build inventory 1,846 entries, including 337 verified raw files. PCK SHA-256 `f32b4d9e93f3050a979e1d264dd087c1d419ebcd9024f5cb5256f85480d359f3`.

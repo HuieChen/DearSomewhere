@@ -94,6 +94,13 @@ def selection(retained_paths=()):
         'res://assets/authoring/nanxing_bone_20261204/' + filename
         for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
     })
+    binding = ROOT / 'assets/authoring/grandma_notebook_20261205'
+    receipt = json.loads((binding / 'provenance.json').read_text(encoding='utf-8'))
+    for item in (*receipt['states'].values(), *receipt['moving_parts'].values()):
+        resource = binding / item['file']
+        if hashlib.sha256(resource.read_bytes()).hexdigest() != item['sha256']:
+            raise ValueError(f'Notebook art differs from its source receipt: {resource.name}')
+        paths.add('res://' + resource.relative_to(ROOT).as_posix())
     journal_art = ROOT / 'assets/authoring/grandma_journal_20261205'
     paths.update('res://' + page.relative_to(ROOT).as_posix() for page in journal_art.glob('*.png'))
     mail = ROOT / 'assets/authoring/campaign_mail_20261204'

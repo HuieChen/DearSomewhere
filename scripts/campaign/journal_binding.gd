@@ -1,0 +1,217 @@
+extends Control
+## The strap is attached to the back board. The front board pivots at the binding.
+signal lift_changed(amount: float)
+signal reading_ready
+signal material_sound(cue: String)
+
+const CLOSED := preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
+const BODY := preload("res://assets/authoring/grandma_notebook_20261205/cover_body.png")
+const STRAP := preload("res://assets/authoring/grandma_notebook_20261205/clasp_front.png")
+const UNDERSIDE := preload("res://assets/authoring/grandma_notebook_20261205/clasp_back.png")
+const SHELL_SCALE := .647
+const COVER_TOP := 64.0
+const CLOSED_SPINE := 519.0
+const OPEN_SPINE := 800.0
+const SOURCE_HINGE := 102.0
+const STRAP_RECT := Rect2(759, 514, 264, 184)
+const STUD := Vector2(860, 605)
+enum State { FASTENED, LOOSE, READING }
+
+var state := State.FASTENED
+var release_amount := 0.0
+var lift := 0.0
+var _clasp: Control
+var _cover: Control
+var _motion: Tween
+var _held := false
+var _down := Vector2.ZERO
+var _max_travel := 0.0
+var _focus_ink := false
+var _cover_sounding := false
+
+func setup() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var origin := Vector2(CLOSED_SPINE - SOURCE_HINGE * SHELL_SCALE, COVER_TOP)
+	_clasp = _hotspot("JournalClasp", Rect2(origin + STRAP_RECT.position * SHELL_SCALE - Vector2(6, 6), STRAP_RECT.size * SHELL_SCALE + Vector2(12, 12)))
+	_cover = _hotspot("JournalCoverEdge", Rect2(origin + Vector2(150, 0) * SHELL_SCALE, Vector2(835, 1193) * SHELL_SCALE))
+	_cover.hide()
+	_clasp.grab_focus()
+	get_window().focus_exited.connect(_cancel_gesture)
+
+func set_names(fastener: String, lid: String) -> void:
+	_clasp.accessibility_name = fastener
+	_cover.accessibility_name = lid
+	_clasp.tooltip_text = fastener
+	_cover.tooltip_text = lid
+
+func _hotspot(id: String, rect: Rect2) -> Control:
+	var hit := BaseButton.new()
+	hit.name = id
+	hit.position = rect.position
+	hit.size = rect.size
+	hit.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	hit.focus_mode = FOCUS_ALL
+	hit.gui_input.connect(_gesture.bind(hit))
+	hit.focus_entered.connect(queue_redraw)
+	hit.focus_exited.connect(queue_redraw)
+	add_child(hit)
+	return hit
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
+		_focus_ink = true
+		queue_redraw()
+
+func _busy() -> bool:
+	return is_instance_valid(_motion) and _motion.is_running()
+
+func _gesture(event: InputEvent, hit: Control) -> void:
+	if event is InputEventKey and (event.is_action("ui_accept") or event.keycode == KEY_SPACE):
+		hit.accept_event()
+		if event.pressed and not event.echo and not _held and not _busy():
+			_focus_ink = true
+			_commit()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		hit.accept_event()
+		if _busy(): return
+		var at: Vector2 = hit.position + event.position
+		if event.pressed:
+			_focus_ink = false
+			_held = true
+			_down = at
+			_max_travel = 0.0
+			queue_redraw()
+		elif _held:
+			_track(at)
+			_held = false
+			var tap := _max_travel < 9.0 and hit.get_rect().has_point(at)
+			var enough := at.x - _down.x >= 38.0 if state == State.FASTENED else lift >= .24
+			if not event.canceled and (tap or enough):
+				_commit()
+			else:
+				_return_to_rest()
+	elif event is InputEventMouseMotion and _held:
+		_track(hit.position + event.position)
+		hit.accept_event()
+
+func _track(at: Vector2) -> void:
+	var delta := at - _down
+	_max_travel = maxf(_max_travel, delta.length())
+	if state == State.FASTENED:
+		_set_strap(.145 * clampf((delta.x - 3.0) / 98.0, 0.0, 1.0))
+	else:
+		_set_lift(clampf((-delta.x - 4.0) / 450.0, 0.0, .90))
+		if lift >= .15: _sound_cover()
+
+func _cancel_gesture() -> void:
+	if _held:
+		_held = false
+		_return_to_rest()
+
+func _return_to_rest() -> void:
+	_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if state == State.FASTENED:
+		_motion.tween_method(_set_strap, release_amount, 0.0, .19)
+	else:
+		_motion.tween_method(_set_lift, lift, 0.0, .24)
+		_motion.tween_callback(func(): _cover_sounding = false)
+
+func _sound_cover() -> void:
+	if not _cover_sounding:
+		_cover_sounding = true
+		material_sound.emit("journal_cover")
+
+func _commit() -> void:
+	_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if state == State.FASTENED:
+		material_sound.emit("journal_clasp")
+		_motion.tween_method(_set_strap, release_amount, 1.0, lerpf(.38, .22, release_amount))
+		_motion.tween_callback(func():
+			state = State.LOOSE
+			_clasp.hide()
+			_cover.show()
+			_cover.grab_focus()
+			queue_redraw())
+	elif state == State.LOOSE:
+		_sound_cover()
+		_motion.tween_method(_set_lift, lift, 1.0, maxf(.24, .74 * (1.0 - lift)))
+		_motion.tween_callback(func():
+			state = State.READING
+			_cover.hide()
+			reading_ready.emit()
+			hide())
+
+func _set_strap(value: float) -> void:
+	release_amount = value
+	queue_redraw()
+
+func _set_lift(value: float) -> void:
+	lift = value
+	lift_changed.emit(value)
+	queue_redraw()
+
+static func spine_at(amount: float) -> float:
+	return lerpf(CLOSED_SPINE, OPEN_SPINE, smoothstep(0.0, 1.0, amount))
+
+func _draw() -> void:
+	var spine := spine_at(lift)
+	var origin := Vector2(spine - SOURCE_HINGE * SHELL_SCALE, COVER_TOP)
+	if release_amount <= .0001 and lift <= .0001:
+		draw_texture_rect(CLOSED, Rect2(origin, CLOSED.get_size() * SHELL_SCALE), false)
+	else:
+		var angle := PI * lift
+		var face_width := cos(angle)
+		var shoulder := sin(angle)
+		# During the turn the loose tongue slips behind the stationary back board.
+		if lift > 0.0 and lift < .86:
+			_draw_loose_strap(origin, maxf(0.0, 1.0 - smoothstep(.10, .86, lift)))
+		if lift < .5:
+			var hinge := Vector2(spine, COVER_TOP)
+			var shade := 1.0 - .14 * shoulder
+			var left := -SOURCE_HINGE * SHELL_SCALE * face_width
+			var right := (BODY.get_width() - SOURCE_HINGE) * SHELL_SCALE * face_width
+			var height := BODY.get_height() * SHELL_SCALE
+			var tilt := 13.0 * shoulder
+			var quad := PackedVector2Array([hinge + Vector2(left, 0), hinge + Vector2(right, -tilt),
+				hinge + Vector2(right, height + tilt * .45), hinge + Vector2(left, height)])
+			draw_polygon(quad, PackedColorArray([Color(shade, shade, shade)]),
+				PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), BODY)
+			var stud_at := hinge + Vector2((STUD.x - SOURCE_HINGE) * SHELL_SCALE * face_width,
+				STUD.y * SHELL_SCALE - tilt * .27)
+			_socket(stud_at, face_width, .74)
+		if lift <= .0001:
+			_draw_loose_strap(origin, 1.0)
+	if _focus_ink and ((_clasp and _clasp.has_focus()) or (_cover and _cover.has_focus())):
+		if state == State.FASTENED:
+			draw_arc(origin + STUD * SHELL_SCALE, 46, 0, TAU, 60, Color("fff2de"), 2.0, true)
+		elif state == State.LOOSE and lift == 0:
+			var edge := origin + Vector2(966, 480) * SHELL_SCALE
+			draw_line(edge, edge + Vector2(0, 125), Color("fff2de"), 3, true)
+
+func _draw_loose_strap(origin: Vector2, visibility_ratio: float) -> void:
+	# Positive projection rests across the cover. Negative projection exposes its underside.
+	var proj := cos(PI * release_amount)
+	if proj < 0.0: proj *= .77 * visibility_ratio
+	if absf(proj) < .003: return
+	var root_x := 990.0
+	var anchor := origin + Vector2(root_x, STRAP_RECT.position.y) * SHELL_SCALE
+	var raised := 15.0 * sin(PI * release_amount) + 5.0 * release_amount
+	var left := (STRAP_RECT.position.x - root_x) * SHELL_SCALE * proj
+	var right := (STRAP_RECT.end.x - root_x) * SHELL_SCALE * proj
+	var height := STRAP_RECT.size.y * SHELL_SCALE
+	var points := PackedVector2Array([anchor + Vector2(left, -raised), anchor + Vector2(right, 0),
+		anchor + Vector2(right, height), anchor + Vector2(left, height - raised)])
+	var shade := 1.0 - .18 * sin(PI * release_amount)
+	draw_polygon(points, PackedColorArray([Color(shade, shade, shade)]),
+		PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), STRAP if proj > 0 else UNDERSIDE)
+	if proj < 0.0:
+		_socket(anchor + Vector2((STUD.x - root_x) * SHELL_SCALE * proj, (STUD.y - STRAP_RECT.position.y) * SHELL_SCALE - raised * .55), -proj, 1.0)
+
+func _socket(at: Vector2, width: float, radius_scale: float) -> void:
+	draw_set_transform(at, 0.0, Vector2(maxf(width, .005), 1) * radius_scale)
+	draw_circle(Vector2.ZERO, 13, Color("ba817c"), true, -1, true)
+	draw_circle(Vector2.ZERO, 10.8, Color("efd0b4"), true, -1, true)
+	draw_circle(Vector2.ZERO, 6, Color("a07470"), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
+
