@@ -17,7 +17,7 @@ func check_page(page: int, locale: String) -> void:
 	var id := "p%02d" % page
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign/grandma_journal/" + id + ".json"))
 	verify(current_id() == id and int(data.day) <= int(host.campaign.journey.state.day), "only the requested unlocked entry is mounted: " + id)
-	verify(node("GrandmaNotebookTitle").text == data.title[locale], "localized title " + id + " " + locale)
+	verify(node("GrandmaNotebookTitle") == null, "the diary starts with its body, without a page heading: " + id)
 	var left := node("GrandmaNotebookEntry") as RichTextLabel
 	var right := node("GrandmaNotebookContinuation") as RichTextLabel
 	verify(left.text + "\n\n" + right.text == "\n\n".join(PackedStringArray(data[locale])), "both leaves match the full source in " + locale)
@@ -27,8 +27,9 @@ func check_page(page: int, locale: String) -> void:
 	verify(art != null and art.texture != null, "collage renders: " + id)
 	verify(not left.get_rect().intersects(art.get_rect()) and not right.get_rect().intersects(art.get_rect()), "art and text use separate paper space: " + id)
 	var accent := node("JournalAccent") as TextureRect
+	verify(accent != null and accent.texture != null, "the small paper decoration is present: " + id)
 	if accent != null:
-		verify(accent.texture != null and not left.get_rect().intersects(accent.get_rect()) and not right.get_rect().intersects(accent.get_rect()), "secondary collage has a safe margin: " + id)
+		verify(not left.get_rect().intersects(accent.get_rect()) and not right.get_rect().intersects(accent.get_rect()), "secondary collage has a safe margin: " + id)
 	if page == 2:
 		verify(node("JournalMapClipping") != null and node("JournalLeafContent").get_child_count() == 7, "map has art and tape without number pins or a legend")
 

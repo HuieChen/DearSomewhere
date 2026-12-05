@@ -871,3 +871,12 @@ The carried notebook uses the existing cover and spread at their original aspect
 | Release boot and inventory | Official Windows executable exited normally after 120 frames. The selected export has 1,788 entries and 337 checked raw includes. |
 
 PCK SHA-256 is 82f956402f254d62dcccd79b639da9b37dc15c2150fffce68ffa07fb1f564dcf. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562. The GUI fixture uses engine-routed input in isolated userdata. Paper cues reuse the existing audio. Listening and first-player impressions still require playtesting.
+
+
+## 2026-12-05 — Untitled scrapbook revision
+
+All 12 entries now begin with their original body copy. Every spread includes a main image and a paper or ink accent. The postal interior and town map are the only game illustrations reused. The remaining imagery comes from credited external archives or newly drawn ornaments. Objects such as the board, cup, jacket, watch and record label are separated from their photographic backgrounds and flattened into the journal palette. Original notebook paper and campaign data are byte-identical.
+
+The project and the independently mounted Windows PCK each passed 306 checks covering both locales, text fit, the accent safe areas, five game-day boundaries and save reload. All 24 localized spreads were rendered for review at 1280 × 720, with the last entry also checked at 1920 × 1080 and 2560 × 1440. The standard headless build suites and 120-frame official Windows executable boot passed. The package inventory contains the derived textures and source credits. The 17 external source downloads passed SHA-256 verification and are absent from the PCK.
+
+PCK SHA-256 is 04dac1337125b8de052378a1f329367b96cc3c7fda2c497ee8adf5a62c824c13. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562.

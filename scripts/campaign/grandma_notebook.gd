@@ -10,18 +10,20 @@ const SPLITS := [3, 3, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4]
 # Artwork position within each spread. Both languages share the same composition.
 const COLLAGES := [
 	Rect2(913, 116, 411, 195), Rect2(873, 114, 467, 222),
-	Rect2(301, 510, 418, 223), Rect2(946, 471, 390, 248),
+	Rect2(280, 433, 451, 287), Rect2(913, 383, 419, 343),
 	Rect2(900, 118, 430, 190), Rect2(894, 118, 443, 206),
-	Rect2(879, 516, 461, 208), Rect2(932, 485, 366, 213),
-	Rect2(915, 113, 399, 196), Rect2(905, 507, 408, 221),
-	Rect2(878, 110, 466, 210), Rect2(896, 548, 430, 184),
+	Rect2(879, 516, 461, 208), Rect2(900, 443, 425, 280),
+	Rect2(915, 113, 399, 196), Rect2(875, 459, 465, 268),
+	Rect2(878, 110, 466, 210), Rect2(882, 521, 453, 211),
 ]
-const ACCENTS := {
-	4: Rect2(963, 524, 343, 179),
-	5: Rect2(327, 558, 330, 175),
-	6: Rect2(331, 555, 344, 178),
-	8: Rect2(950, 581, 336, 153),
-}
+const ACCENTS := [
+	Rect2(917, 552, 411, 179), Rect2(303, 594, 403, 144),
+	Rect2(906, 628, 402, 105), Rect2(300, 628, 395, 106),
+	Rect2(924, 478, 406, 248), Rect2(293, 515, 428, 219),
+	Rect2(293, 482, 423, 248), Rect2(308, 562, 410, 167),
+	Rect2(915, 578, 405, 157), Rect2(302, 565, 410, 170),
+	Rect2(306, 624, 406, 111), Rect2(293, 624, 432, 109),
+]
 const INK := Color("463937")
 const NAV_INK := Color("795953")
 const LAST_SEEN_COUNT := &"grandma_notebook_last_seen_count"
@@ -195,11 +197,7 @@ func _render_page() -> void:
 	var locale: String = _host.preferences.values.language
 	var english := locale == "en"
 	var hand: Font = Letter.EN_HAND if english else Letter.ZH_HAND
-	var display_title: String = entry.title[locale]
-	var title := UI.label(_leaf, display_title, Rect2(264, 116, 476, 60), 37 if english else 31, INK)
-	title.name = "GrandmaNotebookTitle"
-	title.add_theme_font_override("font", hand)
-	var left := Rect2(264, 181, 476, 552)
+	var left := Rect2(264, 122, 476, 611)
 	var right := Rect2(872, 130, 475, 603)
 	var artwork: Rect2 = COLLAGES[_page]
 	if _page == 1:
@@ -220,14 +218,13 @@ func _render_page() -> void:
 	else:
 		right.end.y = artwork.position.y - 9
 
-	if ACCENTS.has(_page):
-		var accent_path := "res://assets/authoring/grandma_journal_20261205/accent_p%02d.png" % (_page + 1)
-		var accent_bounds: Rect2 = ACCENTS[_page]
-		UI.texture(_leaf, accent_path, accent_bounds).name = "JournalAccent"
-		if accent_bounds.position.x < 800:
-			left.end.y = accent_bounds.position.y - 8
-		else:
-			right.end.y = accent_bounds.position.y - 8
+	var accent_path := "res://assets/authoring/grandma_journal_20261205/accent_p%02d.png" % (_page + 1)
+	var accent_bounds: Rect2 = ACCENTS[_page]
+	UI.texture(_leaf, accent_path, accent_bounds).name = "JournalAccent"
+	if accent_bounds.position.x < 800:
+		left.end.y = minf(left.end.y, accent_bounds.position.y - 8)
+	else:
+		right.end.y = minf(right.end.y, accent_bounds.position.y - 8)
 
 	var paragraphs: Array = entry[locale]
 	_write("GrandmaNotebookEntry", paragraphs.slice(0, SPLITS[_page]), left, hand, english)
