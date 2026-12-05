@@ -154,7 +154,9 @@ func run()->void:
     var dialogue := node("CampaignConversation")
     var resident := node("DialogueResidentLayer")
     var portrait := dialogue.get("_right_portrait") as TextureRect
-    verify(resident.clip_contents and portrait.get_parent()==resident and portrait.get_rect().end.y>resident.size.y and absf(resident.size.y-632.5)<1.0,"Mossner's right portrait is cut off at the painted counter")
+    verify(resident.clip_contents and portrait.get_parent()==resident and portrait.get_rect().end.y>resident.size.y and absf(resident.size.y-632.5)<1.0,"the painted counter conceals the lower body")
+    verify(not actor.is_visible_in_tree() and not bubble.is_visible_in_tree(),"one Mossner speaks at the counter")
+    verify(absf(portrait.get_global_rect().get_center().x-800.0)<55.0 and portrait.get_global_rect().end.x<1130.0,"Mossner stands clear of the telephone")
     verify(node("DialogueLeaf").get_index()>resident.get_index(),"the authored conversation paper draws in front of the resident")
     await shot("mossner-counter-dialogue")
     for page in 90:

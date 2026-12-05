@@ -162,14 +162,16 @@ func _sync_supplied_portrait()->void:
 	var key:=_portrait_for(_speaker)
 	if key.is_empty() or key==_right_art:return
 	_right_art=key
-	var bounds:=resident_bounds(key)
+	var bounds:=resident_bounds(key,resident_clip_y)
 	if is_instance_valid(_right_portrait):
 		_resident_layer.remove_child(_right_portrait)
 		_right_portrait.queue_free()
 	_right_portrait=_image(key,bounds,true,_resident_layer)
 	_sync_scene_light()
 
-static func resident_bounds(key:String)->Rect2:
+static func resident_bounds(key:String,counter_top:float=0.0)->Rect2:
+	if counter_top>0.0 and key=="supplied/mossner_portrait":
+		return Rect2(590,counter_top-465,440,840)
 	if key.begins_with("supplied/nanxing"):
 		return Rect2(1110,160,450,720)
 	if "community" in key:
@@ -209,7 +211,7 @@ func _render() -> void:
 	_resident_layer.clip_contents=resident_clip_y>0.0
 	UI.place(_resident_layer,self,Rect2(0,0,1600,resident_clip_y if _resident_layer.clip_contents else 900.0))
 	if not _right_art.is_empty():
-		_right_portrait=_image(_right_art,resident_bounds(_right_art),true,_resident_layer)
+		_right_portrait=_image(_right_art,resident_bounds(_right_art,resident_clip_y),true,_resident_layer)
 	_sync_scene_light()
 	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
 	_close_button=_text_button("×",Rect2(1254,713,46,44))
