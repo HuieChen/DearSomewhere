@@ -295,6 +295,8 @@ func run()->void:
                 elif current.get("desk_work","") == "inventory":
                     for slot in [1,6,1,7,1]:await click("CardSlot_"+str(slot))
                     await click("CampaignFinish")
+                elif token=="blank:1":
+                    verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
                 else:await click("Choice_"+chosen)
             "sequence":
                 for index in current.actions.size() + (1 if token == "somewhere:1" else 0):

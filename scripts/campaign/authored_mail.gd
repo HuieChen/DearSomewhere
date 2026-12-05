@@ -96,6 +96,14 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     if entry.has("cutout"):
         shape.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     frame.add_child(shape)
+    if role == "cloth_closed":
+        var ticket:=preload("res://scripts/campaign/loop_bus_ticket.gd").new()
+        ticket.name="LoopBusTicket"
+        ticket.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        var fitted:=dimensions*ratio
+        UI.place(ticket,frame,Rect2(padding+fitted*Vector2(.10,.22),Vector2(126,50)))
+        ticket.scale=Vector2.ONE*fitted.x/520.0
+        ticket.rotation=-.06
     if role == "music_open":
         var crease_start := padding + (Vector2(114, 589) - source_area.position) * ratio
         var crease_end := padding + (Vector2(956, 543) - source_area.position) * ratio

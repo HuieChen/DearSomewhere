@@ -482,6 +482,10 @@
           "A tea ring crosses “same place.” The bus ticket is from last Wednesday."
         ],
         "trace": "raking",
+        "trace_notes": [
+          ["杯印底下压着「老地方」三个字。","Under the cup ring: “same place.”"],
+          ["环镇线票角。周三，终点。","A town-loop ticket corner. Wednesday, last stop."]
+        ],
         "hint": [
           "捏住右下角往上抬，让光从纸面擦过去。",
           "Lift the lower right corner to bring the dents into the light."

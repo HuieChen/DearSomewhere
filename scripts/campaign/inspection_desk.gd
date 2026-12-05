@@ -55,6 +55,13 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
     reference = record.get("reference", [])
     _paper(record)
+    if record.has("trace_notes"):
+        var ticket:=find_child("LoopBusTicket",true,false) as Control
+        var transform_to_desk:=get_global_transform().affine_inverse()*ticket.get_global_transform()
+        spread.append({"rect":mark,"raking":true,"note":record.trace_notes[0][int(en)]})
+        spread.append({"rect":transform_to_desk*Rect2(Vector2.ZERO,ticket.size),"note":record.trace_notes[1][int(en)]})
+        if not record.trace_marks.is_empty():
+            finding=spread[int(record.trace_marks.back())].note
     _add_tool()
     _mount_notes()
     if not reference.is_empty():
@@ -240,7 +247,8 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     if not kind.is_empty():
         trace = Trace.new()
         UI.place(trace,sheet,Rect2(art_box.position+image_bounds.position,image_bounds.size))
-        trace.configure(kind,found or bool(record.get("prepared",false)),art,english)
+        var already_tilted:bool=bool(record.get("prepared",false)) or (found and not record.has("trace_notes"))
+        trace.configure(kind,already_tilted,art,english)
         trace.focus_material = ShaderMaterial.new()
         trace.focus_material.shader = preload("res://scripts/campaign/postal_ink_focus.gdshader")
         trace.focus_material.set_shader_parameter("marking",image_bounds.position+trace.centre)
@@ -377,6 +385,11 @@ func _place_lens(point: Vector2) -> void:
 func _observe_at(point: Vector2) -> void:
     for index in spread.size():
         if spread[index].rect.has_point(point):
+            if spread[index].get("raking",false) and not trace.ready_to_read:
+                missed_preparation=true
+                _return_lens()
+                _refresh_note()
+                return
             found = true
             finding = spread[index].note
             _refresh_note()

@@ -547,6 +547,24 @@ func _inspection() -> void:
                 _persist())
         desk.handling_sound.connect(sound.play)
         record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
+        if record.has("trace_notes"):
+            # Legacy observations of this page recorded both facts together.
+            var marks:Array=answer.get("trace_marks",[0,1] if page in seen else [])
+            record.trace_marks=marks
+            record.prepared=record.prepared or 0 in marks
+            desk.spread_examined.connect(func(index:int):
+                if index in marks:return
+                var first:=not seen.has(page)
+                marks.append(index)
+                answer.trace_marks=marks
+                if first:seen.append(page)
+                if not _persist():
+                    marks.erase(index)
+                    if first:seen.erase(page)
+                    _build()
+                    return
+                sound.play("paper")
+                finish_button.disabled=false)
         if folio == "programme":
             record.material = "programme"
             var sections:PackedStringArray = str(printed[page]).split("\n\n",true,1)

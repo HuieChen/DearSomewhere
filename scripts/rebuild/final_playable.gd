@@ -764,7 +764,7 @@ func _world(arrival:String="") -> void:
 			talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 			for button_state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(button_state,StyleBoxEmpty.new())
 			UI.place(talk,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
-			var destination:Vector2=figure[3]+Vector2(-160,0)
+			var destination:Vector2=figure[3]+Vector2(150 if actor_id=="FoodTruckGuest" else -160,0)
 			talk.pressed.connect(func():
 				if road.can_walk():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment

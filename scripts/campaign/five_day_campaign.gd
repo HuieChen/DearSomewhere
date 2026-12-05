@@ -311,6 +311,7 @@ func _show_room_objects(index:int)->void:
 
 func _interaction_label(current:Dictionary)->String:
     match journey.token():
+        "blank:1":return host._tr("出示布面信封","Show cloth envelope")
         "maya_fracture:0","maya_truth:1":return host._tr("看节目单","See programme")
         "rae:1":return host._tr("核对信封","Check envelope")
         "performance:1":return host._tr("听录音","Recording")
@@ -417,6 +418,9 @@ func intercept_actor(id:String)->bool:
     if active() and not resident_present(id):return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
+        if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("food_truck"):
+            open_current()
+            return true
         if str(current.get("speaker",""))!=ACTORS[id] and not (id=="lookout" and journey.token()=="rae:1"):
             _present_letter(current,str(ACTORS[id]))
             return true
@@ -499,7 +503,7 @@ func open_current(during_passage:bool=false)->void:
     if at("post_office") and _awaiting_pickup() and _morning_seen():
         _show_pile()
         return
-    if current.kind=="talk" and has_mail_to_present():
+    if (current.kind=="talk" or journey.token()=="blank:1") and has_mail_to_present():
         _present_letter(current)
         return
     if current.kind=="talk":_talk(current);return
@@ -546,7 +550,9 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     caption.add_theme_constant_override("outline_size",4)
     caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(caption,item,Rect2(56,236,376,44))
+    var presented_token:String=journey.token()
     item.pressed.connect(func():
+        if host.modal!=root or journey.token()!=presented_token:return
         var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
@@ -554,7 +560,19 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             var words := ["我认不出这个记号。信先带着吧。","I don’t recognise that mark. You’d better hang on to the letter."]
             if journey.current_id()=="offer" and other_person=="咸鱼":
                 words=["有个学生等三明治的时候也爱画。她吃完总往海阶居民楼那边走。","A student sketches while she waits for a sandwich. She always heads back towards the Sea Steps flats."]
+            elif presented_token=="blank:1" and other_person=="咸鱼":
+                var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
+                if 0 in inspection.get("trace_marks",[0,1]):
+                    words=["杯底这么小，是我装奶茶的杯子。周三那位客人总要我给她留一杯。","A ring that small? That's one of my milk-tea cups. Every Wednesday there's someone who asks me to save her one."]
+                else:
+                    words=["环镇线的票呀。周三有个熟客总是下车就往我这儿走。","The town loop. One of my regulars comes straight here from that stop on Wednesdays."]
             _talk({"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":words[0],"en":words[1]}]})
+        elif presented_token=="blank:1":
+            var error:=complete(presented_token,{"choice":"chen"},"food_truck")
+            if not error.is_empty():
+                host._show_save_problem(localized_error(error))
+            else:
+                _talk(journey.current_step())
         elif at(str(current.place)):_talk(current))
     var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+17,item_rect.position.y-12,56,56),host._dismiss_modal.bind(true)))
     close.name="ClosePresentEnvelope"
@@ -817,8 +835,13 @@ func journal()->void:
             var observation:Dictionary=observed.get(id+":"+saved_index,{})
             for seen_page in progress.choices[saved_index].get("seen",[]):
                 if int(seen_page)<observation.get("pages",[]).size():
-                    var entry_text:String=observation.pages[int(seen_page)].note[1 if english else 0]
-                    if not entry_text.is_empty():records.append(entry_text)
+                    var record:Dictionary=observation.pages[int(seen_page)]
+                    if record.has("trace_notes"):
+                        for index in progress.choices[saved_index].get("trace_marks",[0,1]):
+                            records.append(record.trace_notes[int(index)][int(english)])
+                    else:
+                        var entry_text:String=record.note[int(english)]
+                        if not entry_text.is_empty():records.append(entry_text)
         if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
