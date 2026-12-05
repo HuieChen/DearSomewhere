@@ -129,18 +129,24 @@ func run()->void:
         quit(1)
         return
     var actor := node("OpeningMossner") as TextureRect
+    var actor_layer := actor.get_parent() as Control
     var bubble := node("OpeningMossnerBubble") as TextureButton
     var counter := node("CounterForeground")
     var cue := bubble.get_children().back() as Label
-    verify(absf(actor.get_rect().get_center().x-960.0)<.1 and actor.size.y>=400,"actor is centered and enlarged on the 1920 room canvas")
-    verify(actor.get_index()<counter.get_index() and actor.position.y<750.0 and actor.get_rect().end.y>750.0,"the real desk foreground occludes the enlarged figure")
-    verify(actor.position.y>230.0,"head stays lower than the top of the door")
+    verify(absf(actor.get_rect().get_center().x-960.0)<.1 and actor.size.y>=675.0,"actor is centered and enlarged on the 1920 room canvas")
+    var clipped_row := (actor_layer.size.y-actor.position.y)*actor.texture.get_height()/actor.size.y
+    verify(actor_layer.clip_contents and actor_layer.get_index()==counter.get_index()+1 and absf(actor_layer.size.y-759.0)<1.0 and clipped_row>=630.0 and clipped_row<=660.0,"the painted desk conceals the lower half of the legs")
+    verify(actor.position.y>=195.0 and actor.position.y<=224.0,"head stays just below the top of the door")
     verify(not actor.get_rect().intersects(bubble.get_rect()) and absf(cue.get_rect().get_center().x-bubble.size.x*.5)<.1,"bubble clears the silhouette and centers the cue")
     for viewport:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size = viewport
         await settle(.18)
         verify(absf(actor.get_global_rect().get_center().x-800.0)<1.0 and actor.is_visible_in_tree(),"actor stays centered in "+str(viewport))
         await shot("mossner_"+str(viewport.x))
+    await click("ToWorkroom")
+    verify(not actor.is_visible_in_tree() and not bubble.is_visible_in_tree(),"Mossner stays at the counter when the player enters the workroom")
+    await click("ToCounter")
+    verify(actor.is_visible_in_tree() and bubble.is_visible_in_tree(),"returning from the workroom restores the centered opening actor and his invitation")
     await click("OpeningMossnerBubble")
     await settle(.45)
     verify(node("DialogueLeaf")!=null,"the speech bubble opens the regular dialogue")

@@ -617,9 +617,9 @@ func _opening_reveal_dialogue()->void:
 	_mount_opening_mossner()
 
 func _mount_opening_mossner()->void:
-	if not campaign.active() or int(campaign.journey.state.get("intro_turn",0))!=2:return
+	if not campaign.active() or campaign.journey.token()!="grandmother:0" or not campaign.journey.state.get("intro_seen",false):return
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
-	if not is_instance_valid(room) or room.room_index!=0 or not is_instance_valid(room.canvas):return
+	if not is_instance_valid(room) or not is_instance_valid(room.canvas):return
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
 	var actor:=TextureRect.new()
 	actor.name="OpeningMossner"
@@ -631,20 +631,21 @@ func _mount_opening_mossner()->void:
 	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var actor_height:=420.0
-	var actor_size:=actor.texture.get_size()*actor_height/actor.texture.get_height()
-	# The cutout has transparent space under the visible trousers.
-	var counter_stance:=Vector2(PostOfficeInterior.DESIGN.x*.5,852)
+	var head_y:=PostOfficeInterior.DOOR_RECT.position.y+18.0
+	var tabletop_y:=PostOfficeInterior.COUNTER_TOP_Y
+	# Row 645 of the 819-pixel cutout crosses the middle of the trouser legs.
+	var actor_scale:=(tabletop_y-head_y)/645.0
+	var actor_size:=actor.texture.get_size()*actor_scale
+	var actor_position:=Vector2((PostOfficeInterior.DESIGN.x-actor_size.x)*.5,head_y)
 	var actor_layer:=Control.new()
 	actor_layer.name="OpeningMossnerLayer"
 	actor_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	actor_layer.clip_contents=true
 	# The foreground atlas includes a strip of wall above the painted wood.
 	# Clip to the wood edge at the center of the confirmed counter instead.
-	var tabletop_y:=1012.0*PostOfficeInterior.DESIGN.y/1440.0
 	UI.place(actor_layer,room.canvas,Rect2(0,0,PostOfficeInterior.DESIGN.x,tabletop_y))
 	room.canvas.move_child(actor_layer,room.counter_foreground.get_index()+1)
-	UI.place(actor,actor_layer,Rect2(counter_stance-Vector2(actor_size.x*.5,actor_height),actor_size))
+	UI.place(actor,actor_layer,Rect2(actor_position,actor_size))
 	var bubble:=TextureButton.new()
 	bubble.name="OpeningMossnerBubble"
 	bubble.texture_normal=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
@@ -656,7 +657,7 @@ func _mount_opening_mossner()->void:
 	var click_mask:=BitMap.new()
 	click_mask.create_from_image_alpha(bubble.texture_normal.get_image(),0.1)
 	bubble.texture_click_mask=click_mask
-	var bubble_position:=actor.position+Vector2(actor.size.x+14.0,5.0)
+	var bubble_position:=Vector2(actor.get_rect().end.x+22.0,head_y+70.0)
 	UI.place(bubble,room.canvas,Rect2(bubble_position,Vector2(104,69)))
 	var shadow:=TextureRect.new()
 	shadow.texture=bubble.texture_normal
@@ -681,9 +682,11 @@ func _mount_opening_mossner()->void:
 		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		motion.tween_property(bubble,"position:y",bubble_position.y,0.16))
 	bubble.pressed.connect(_open_mossner_guide)
+	actor_layer.visible=room.room_index==0
+	bubble.visible=actor_layer.visible
 	room.room_changed.connect(func(index:int):
 		actor_layer.visible=index==0
-		bubble.visible=index==0)
+		bubble.visible=index==0 and campaign.journey.token()=="grandmother:0")
 
 func _open_mossner_guide()->void:
 	if busy or is_instance_valid(modal) or not campaign.active():return
@@ -1096,6 +1099,7 @@ func _post_office_room(index:int=0) -> void:
 	_hud("post_office",false)
 	_footer()
 	campaign.mount()
+	_mount_opening_mossner()
 
 func _inspect_postcard(card:Dictionary,origin:Rect2,room:Control)->void:
 	if busy or is_instance_valid(modal) or not is_instance_valid(room) or room.room_index!=0:return
