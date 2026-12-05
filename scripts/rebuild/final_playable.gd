@@ -1704,9 +1704,15 @@ func _focus_bag_tab(expected_id:int)->void:
 
 func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	if photos.is_empty():
-		var empty:=UI.label(paper,_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet"),Rect2(48,paper.size.y*.5+40,paper.size.x-96,58),26,Color("73665c"))
-		empty.name="EmptyPhotoPocket";empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var empty:=Label.new()
+		empty.name="EmptyPhotoPocket"
+		empty.text=_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet")
+		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		empty.add_theme_font_size_override("font_size",26)
+		empty.add_theme_color_override("font_color",Color("73665c"))
+		empty.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(empty,paper,Rect2(48,paper.size.y*.5+40,paper.size.x-96,58))
 		return
 	var scroll:=ScrollContainer.new();scroll.name="PhotoPocket"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
