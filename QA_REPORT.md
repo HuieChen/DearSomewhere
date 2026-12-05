@@ -794,3 +794,10 @@ Removed the campaign walkthrough card and step-by-step route copy. The bag shows
 The guidance source ran to the ending and completed the unsigned letters in Chinese (963 checks) and English (980). The first Chinese opening attempt failed before new-game state and a clean retry passed. Both language inspection routes passed 304 checks, the recipient routes passed 26 and 28, and the state suite passed 3,588 checks. These longer runs used the guidance revision before merging the independent loupe and opening visuals.
 
 Final combined runtime 4abef80130cbd34e72052584f8b5029c4b5e8f59. Its exact Windows update pack passed 26 targeted graphics checks covering campaign HUD, mailbag and both inspection languages. Inspected the rendered counter, mail and folding screens. The official Windows executable booted and loaded the merged update. ZIP SHA-256 7ed511fec9dee813b1f12a4281829d06efee8dd0c3cbcda5f6618c542ed8b191. First-time-player difficulty and listening acceptance remain open.
+
+## 2026-12-05 · Physical mail handling
+
+- Runtime 0f8bb172f74bd44d29c035d93b05a08a3cf7866f, Windows PCK SHA-256 748251cfd7848d38f3ff4829ef514160607edbf5e8a59fbae53092866c803ecb.
+- Native NVIDIA OpenGL window using this PCK and isolated userdata. The Chinese and English handling fixture passed 32 checks. It exercised the two stationary and hinged paper halves, light movement before snapping into a fold, correct and incorrect drops, return animation, relevant sound-event timing, keyboard handling and current-destination map return.
+- The letter-to-outgoing-slot fixture passed 16 checks using the same PCK. It exercised the persisted draft, postage and final handoff. Package inventory passed 495 checks, walking contour passed 26, and the official release executable booted on the GPU.
+- The window fixtures verified rendering, game input and cue dispatch. Human listening and an end-to-end first-time playthrough remain open. The fixtures still emit existing Godot warnings about raw image loading. The tested export included its raw files and completed both window paths.
