@@ -953,6 +953,7 @@ The carried notebook opens in two independent gestures. Its original snap and st
 
 背包整体放大12%并居中；物证、三张合照、骨头、音乐贺卡、演出音频与玩家所选录音分别连接对应内容，关闭返回原选中项。候选 GPU 两语内容218/0、三尺寸布局40/0、导航22/0；完整候选PCK后台218/0。实际发行EXE走通柜台打开背包、点击原信封进入对话、Esc返回与正常退出。最终整合包结果见[背包连接复核](docs/testing/MAILBAG_CONNECTIONS_20261206.md)，未计为全游戏或耳机验收。保留初次失败与原图加载警告，studio上游清单变化未伪造通过。
 
+<<<<<<< HEAD
 ### 2026-12-06 · 开封和已收信件
 
 成品覆盖八个开封步骤、两封留存来信及五类只看外封的初始入口。双语专项各 77 项，全五日中文 992 项、英文 1008 项均通过。[实机画面与验证记录](docs/testing/AUTHORISED_MAIL_20261206.md)
@@ -965,3 +966,6 @@ The carried notebook opens in two independent gestures. Its original snap and st
 - 对照原始 DOCX 核对 148 段双语原稿，校验 26 个馆藏或外部素材原件的 SHA-256。检查了中文和英文实机截图。合唱页使用深色节目单和浅色手写字，服装页将笔迹让开纵向花边。展开宽度为设计尺寸 1116，相对上一版缩小 7%。
 - 上一轮已检查的手帐包 SHA-256 为 `abebe8a1e9350193ddff6d36e2d0f72c24109d45af023e97fb8be2901dbe111a`。7.3 秒的游戏录像来自第一天实际取得本子的存档，包含解扣、翻盖和翻页的游戏音轨。
 同步了主线的信封和背包更新。最终集成包 SHA-256 为 `621e3a95f2e4d221cd3365bd78968ec869858deb548f7a450218867696eee2ea`，挂载该包重新执行全部 1,742 项手帐检查，零失败。
+=======
+背包最终统一成品复核：运行时0adf0da，统一PCK 146e419ecb4effc911ce0d4f396670e7755e1ec46b1bcdf46bca4b818a183601；本窗口在同包跑完中英内容218、布局40、导航22，共280/0，截图与失败记录见背包报告。已补回独立候选遗漏的原字体，不发布缺字旧包；统一包英文重读35/0。公共Latest由统一发布窗口逐处验签。
+>>>>>>> 4020027 (Record final mailbag package validation and resource recovery)

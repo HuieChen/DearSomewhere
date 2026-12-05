@@ -36,3 +36,29 @@
 - Theo 两次生成连接失败，后续成功并逐张检查；未以别人的照片顶替。
 - 基线仍有原图 Image.load_from_file 导出警告，完整包保留原图且当前可读；与本轮三张正常导入图片分开记录。没有 SCRIPT ERROR 或引擎 ERROR 的复跑才计通过。
 - studio status/ready 报 Upstream snapshot inventory changed；不修改锁定清单，不宣称 studio gate 通过或关闭 CORE-BOOK。当前范围是背包连接。耳机听感与初见玩家判断保持待验。
+
+## 最终包资源身份与回归
+
+GitHub main 已独立 ls-remote 回读运行时 `0adf0da2373125aa94c8d1884513f518e85cd0b3`，父提交为公开 `dd66702`，包含外婆信封重读与完整解绳，不合并私有历史。
+
+完整包路径：`C:/Users/22416/Documents/Codex/Deliveries/Mailbag-Audit-20261206/Windows/DearSomewhere.exe`。独立 PCK SHA-256 `8be7bd7f237cb8d9aed5ed299c4d0237a175d0a8b864a630b11e4f2e41bc0fef`；EXE SHA-256 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`。无需更新ZIP或override文件。1,964个包内条目完整回读，143个公开变更运行资源与源码字节哈希逐项相同，含源导入配置、三张合照、外婆笔记本素材及Xiaolai字体和OFL。
+
+这次额外查到：稀疏工作树未展开原字体，首次 a4a735 包缺少 raw TTF，导致中文重读第二页溢出（三尺寸均失败）；旧包禁止发布。补回git原始22,220,806字节的字体后，35项重读全部通过。构建收集改为任一公开变更源文件缺失即停止，45份图片导入配置的LF/CRLF差别也统一取公开原字节。测试父类不随玩家包分发，专项QA只挂载测试zip，未替换生产代码。
+
+最终包无窗口回归：`QA/kept_letter_viewer_input-050404344` 为35/0；`QA/mailbag_connected_items_20261206-050417279` 为218/0。字体修复前的61项解绳也通过；其生产源码在最终包中身份相同。最后图形复核与Latest同步另附回执。没有用此前候选PCK的通过来掩盖漏字体失败。
+
+## 统一发行包的最终图形复核
+
+统一发布窗口保留完整 dd66702 基包的标准导出资源，再接入本轮背包资源，最终成品为 `C:/Users/22416/Documents/Codex/Deliveries/DearSomewhere-MailReread-0adf0da2/DearSomewhere.exe`，PCK SHA-256 `146e419ecb4effc911ce0d4f396670e7755e1ec46b1bcdf46bca4b818a183601`，运行时仍为已公开 `0adf0da`。上面的8be7包作为独立诊断包保留，不是Latest发布来源。标准导出采用gdc/ctex，不能以缺少raw源PNG/GD文件误报缺图；新背包源代码与三张照片原字节独立核对，既有字体原字节也已核对。
+
+本窗口在最终146e包实际完成GPU复测，总计 **280 checks / 0 failures**：
+
+| 专项 | 结果 | 本地证据目录（相对于 Mailbag-Audit-20261206） |
+| --- | --- | --- |
+| 中英文逐个物品、音频、照片解码、退出与三尺寸居中 | 218/0 | QA/mailbag_connected_items_20261206-053939555 |
+| 单物品、多物品、滚动及命中区 | 40/0 | QA/bag_object_layout-054023700 |
+| 键盘、相册返回、旧焦点不抢地图 | 22/0 | QA/bag_navigation_20261108-054034416 |
+
+每份receipt.json均逐项读回，stderr没有SCRIPT ERROR或ERROR，已有raw图片WARNING保留。逐张目检最终中文1280单信件、英文Theo合照及候选多物件截图；关闭按钮离开电话图案，物件有留白，标题和原观察文字可读。最终146e另有后台物品218/0与英文重读35/0。真实鼠标新建旅程与信件入口的检查仍如上区分，程序断言不算玩家审美或耳机听感确认。
+
+Latest由统一发布窗口同步、逐处读回与启动核实；本窗口未并行覆盖公共试玩目录。
