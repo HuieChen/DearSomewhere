@@ -1,12 +1,12 @@
 # Dear Somewhere 五日版需求核对
 
-2026-12-06。运行时 3ef5c4253aa19f700af05895d1a25ba264188523。PCK SHA-256 为 `f30e10d3d19501fc8100e1fb71cf4be05bcf80b653e175205b6d66430f523403`。
+2026-12-06。运行时 af50ae32b479920b5279ea8634a57396fb6720cb。PCK SHA-256 为 `83a38c675abfa784bcbf1cb4711e4e9ebbc94873d28ddd87ed03783395f58a29`。
 
 ## 来源和计数
 
 低保真定义首案的桌面和动线。早期五日整理稿按 22 封信和 9 个事件统计。当前五日目录包含 31 个事件、112 个配置步骤和 23 个查件站，其中有互斥分支及结局后可选事件。
 
-[OPENING_COVER_FLOW_20261204.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/testing/OPENING_COVER_FLOW_20261204.md)、[LOW_FIDELITY_FLOW_20261204.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/testing/LOW_FIDELITY_FLOW_20261204.md)、[FIVE_DAY_DESK_AND_TOWN_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/testing/FIVE_DAY_DESK_AND_TOWN_20261205.md)、[LETTER_FEEDBACK_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/testing/LETTER_FEEDBACK_20261205.md)、[MAILBAG_OBJECT_LAYOUT_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/testing/MAILBAG_OBJECT_LAYOUT_20261205.md)、[RETURNED_MAIL_FIELD_NOTES_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/testing/RETURNED_MAIL_FIELD_NOTES_20261205.md)、[Dear_Somewhere_Flow_Source_Review_20261017.md](https://github.com/HuieChen/DearSomewhere/blob/3ef5c4253aa19f700af05895d1a25ba264188523/docs/Dear_Somewhere_Flow_Source_Review_20261017.md)
+[OPENING_COVER_FLOW_20261204.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/testing/OPENING_COVER_FLOW_20261204.md)、[LOW_FIDELITY_FLOW_20261204.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/testing/LOW_FIDELITY_FLOW_20261204.md)、[FIVE_DAY_DESK_AND_TOWN_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/testing/FIVE_DAY_DESK_AND_TOWN_20261205.md)、[LETTER_FEEDBACK_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/testing/LETTER_FEEDBACK_20261205.md)、[MAILBAG_OBJECT_LAYOUT_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/testing/MAILBAG_OBJECT_LAYOUT_20261205.md)、[RETURNED_MAIL_FIELD_NOTES_20261205.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/testing/RETURNED_MAIL_FIELD_NOTES_20261205.md)、[Dear_Somewhere_Flow_Source_Review_20261017.md](https://github.com/HuieChen/DearSomewhere/blob/af50ae32b479920b5279ea8634a57396fb6720cb/docs/Dear_Somewhere_Flow_Source_Review_20261017.md)
 
 ## 验收条目
 
@@ -31,8 +31,8 @@
 | R17 | 桌面布局 | 桌面左边是信件，右上是放大镜，使用既有木桌 | 画面已看 | 本次查看音乐卡正反页的成品渲染，木面、信件、放大镜可辨，附原尺寸截图。 |
 | R18 | 文案克制 | 观察前少提示，发现只写亲眼见到的细节，避免点一下直接告诉玩家收件人 | 专项测试 | 23 站检查未观察前无结果；检查退件签与旧登记、地址栏错点和原笔尖热点。 |
 | R19 | 放大镜 | 简约实物镜放在桌上，具有可读尺寸，落在信上显示局部放大 | 功能已测·审美待评 | 23 站输入及成品截图。不同分辨率的光学效果和工具是否仍显小，需按原比例比较。 |
-| R20 | 柜台透视 | 避免远景信面横向拉长或阶梯状轮廓 | 素材核对·远景待验 | 本轮核对原稿及透明资源；音乐卡正反面保持等宽。其他信在远景的每种组合需逐屏复看。 |
-| R21 | 所有信封边缘 | 包含音乐、拼贴、星饰、纸盒等，保留细绳和纸尖，边缘干净 | 逐材核对 | 33 份登记素材校验来源和打包；附闭封、开启、内页及插页图鉴。在原尺寸缩放下的毛边不能由哈希证明。 |
+| R20 | 柜台透视 | 避免远景信面横向拉长或阶梯状轮廓 | 五日远景已看 | 五天柜台按各自信堆截取独立画面，逐件检查投影四边与命中区。音乐卡两面同宽，保留纸张自然边缘。 |
+| R21 | 所有信封边缘 | 包含音乐、拼贴、星饰、纸盒等，保留细绳和纸尖，边缘干净 | 逐材核对 | 33 份登记素材逐一在木色和深蓝底渲染检查，另看五天柜台。附打开及合上、纤维与折纸尖角的画面；未覆盖所有显示器缩放档。 |
 | R22 | 原图归属 | 猫毛、薯条、战争信、情书、Cici、资助信、拼贴和罐头商人逐件归位 | 原件表与流程表 | 逐项列出已登记图像和事件；战争信排版、折痕等按指定截图另审。 |
 | R23 | 周晓六红广告 | 右下原图自带的笔为观察点，删除第二支笔、试笔线和习作 03 | 专项测试 | 查件测试要求原笔命中、地址栏不命中，且无额外绘图与文字层。 |
 | R24 | 第一封信 | 按照绕线方向解扣，抽出、展开并读完外婆原信 | 部分通过·仍有复现 | 输入回归可走通；另有玩家在半圈附近提前解开或卡住的具体反馈。完整绕线手感待真实鼠标复验。 |
@@ -75,7 +75,7 @@
 | R61 | 外婆线与旧设计确认 | 私拆、修复与旧案方案要服从最终信件权限；外婆的不同面向、照片与爱人的人物归属按原稿 | 历史替代与现行分支 | 早期“拆信次数”与后来的猫爪信剧情选择不可混用。流程文档保留“外婆”的称呼；现行五日事件另表逐项列出。 |
 | R62 | 纸质排版交付 | 可编辑信件排版、黑白流程文档有单独的日期、落款位置、审稿和交付要求 | 独立文档 | 保留较早的文档反馈以便追溯。单独排版文件里的日期不据此增写到现行剧情。 |
 | R63 | 开源、参考与交付指令 | 查实际玩法画面和成熟参考，允许合适开源素材，保留协作历史、后台制作、可玩版可回溯 | 工作和交付条件 | 把调研、质量目标和验收证据分开；不把过去的一次打开窗口或上传截图变成当前版本的新功能。 |
-| R64 | 快捷工具与悬浮文字 | 左上依次是地图、本子、背包、相机、录音，使用原透明图；建筑名在建筑下，只留文字，设置右上 × | 待逐入口验 | 已得到物品、实际点击目标和图层顺序须与左上五个入口对应；键盘、鼠标要得到相同结果。 |
+| R64 | 快捷工具与悬浮文字 | 左上依次是地图、本子、背包、相机、录音，使用原透明图；建筑名在建筑下，只留文字，设置右上 × | 本次修复 | 实装原来第一个是背包。现按原话恢复地图、本子、背包、相机、录音机的顺序；设置按后来低保真放右上。五天柜台均查图标顺序和点击目标，键盘按相同顺序移动。 |
 | R65 | 原声与音效区分 | 标题的海浪、鸟与吉他，清脆快门、木门、猫狗和脚步各有区别，音量调整生效 | 专项触发·待耳听 | 快门与转场音触发已测，录音与卡片的启停有数据。环境声是否像风扇、木门是否像金属门，须在有声设备下复听。 |
 | R66 | 照片收集线 | 九张外婆照片中两张靠探索、七张由居民给，来历及交换时机要对上 | 待补逐张来源 | 已找到 Rae 与外婆合影的剧情标记。尚无九张照片的完整来源、取得、背包查看与保存回读证据。 |
 | R67 | 谜题难度与节奏 | 多数靠生活观察、人物习惯或一句话解开，少量整理操作与跨日推理；首玩要有探索乐趣 | 需初见玩家检验 | 用户提过约六成轻推理、三成操作、一成综合。五日路径证明能走完；未以测试断言数代替题型比例及首玩时长。 |
@@ -159,6 +159,8 @@
 | cans_sheet | cans_sheet.jpg | cutouts/cans_sheet.png | 5b0a53b6e182d556baaa73c6c9c98a653f02399a9b19e563de638c64a050bc9f | Godot texture |
 | cans_liner | cans_liner.png | cutouts/cans_liner.png | e803d850d935c7110fbf5fcf4db0f5374a93ecb56491d2760af0115c025be37f | Godot texture |
 
+[五天柜台远景](evidence/requirements-audit-20261206/counter-five-days.jpg) · [33 份原件在两种底色上的实际渲染](evidence/requirements-audit-20261206/stationery-on-two-surfaces.jpg) · [音乐卡展开](evidence/requirements-audit-20261206/music-open.png) · [同一张卡合上](evidence/requirements-audit-20261206/music-folded.png)
+
 ## 回归检查
 
 | 套件 | 结果 | 退出码 |
@@ -184,6 +186,7 @@
 | photo_review_navigation_20261107@utility | PHOTO_REVIEW_NAVIGATION 90 checks / 0 failures | 0 |
 | settings_save_failure_input@release | SETTINGS SAVE FAILURE INPUT: 91 checks / 0 failures | 0 |
 | walk_transition_alpha_20261204@release | WALK_TRANSITION_ALPHA 26 checks / 0 failures; worst=0.0 | 0 |
+| 五日柜台与全套原件 | ART_COUNTER checks=115 failures=0 | 0 |
 
 中文开场与快门的首次并发复测发生内存分配错误；保留失败日志，使用同一包单独复跑。当前表中计入各项独立终值。部分图形测试驱动退出时报仍有资源引用，独立可玩 EXE 的启动回执另存。
 
