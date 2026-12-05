@@ -32,8 +32,8 @@ const LOFT_SCENE_INDEX := 2
 # Reflected light across the paper, matched to the left and right of the film frame.
 # The lookout's blue brush reaches the left edge before it reaches the right.
 const LIGHT_TIMES := [0.0, 3.8, 5.35, 6.1, 7.76, 8.20, 8.74, 11.30, 11.78, 14.10, 14.90]
-const LIGHT_LEFT := [Color("#d8c1ae"), Color("#e3c29b"), Color("#e3c29b"), Color("#ffdfb7"), Color("#ffdfb7"), Color("#abb0c4"), Color("#909bc3"), Color("#909bc3"), Color("#e9d1b9"), Color("#e9d1b9"), Color("#e2d1bc")]
-const LIGHT_RIGHT := [Color("#f1dfc6"), Color("#f4dcaf"), Color("#f4dcaf"), Color("#efd1ab"), Color("#efd1ab"), Color("#dcc9ad"), Color("#959fc9"), Color("#959fc9"), Color("#ceb9a8"), Color("#ceb9a8"), Color("#cdb8a3")]
+const LIGHT_LEFT := [Color("#d8c1ae"), Color("#e3c29b"), Color("#e3c29b"), Color("#ffdfb7"), Color("#ffdfb7"), Color("#a4aacc"), Color("#889be8"), Color("#889be8"), Color("#e9d1b9"), Color("#e9d1b9"), Color("#e2d1bc")]
+const LIGHT_RIGHT := [Color("#f1dfc6"), Color("#f4dcaf"), Color("#f4dcaf"), Color("#efd1ab"), Color("#efd1ab"), Color("#dcc9ad"), Color("#909fed"), Color("#909fed"), Color("#ceb9a8"), Color("#ceb9a8"), Color("#cdb8a3")]
 const LOFT_LIGHT_LEFT := Color("#e0c9b6")
 const LOFT_LIGHT_RIGHT := Color("#f2ddc6")
 const LOFT_ENTER := 0.32
@@ -109,7 +109,10 @@ func _ready() -> void:
 	_paper_material.shader = preload("res://scripts/ui/opening_scroll.gdshader")
 	_roll.material = _paper_material
 	_roll.modulate.a = 0.0
-	UI.place(_roll, self, Rect2(75, 620, 1450, 255))
+	var paper_rect := Rect2(75, 620, 1450, 255)
+	var padded_rect := paper_rect.grow(8.0)
+	_paper_material.set_shader_parameter("padded_scale", padded_rect.size / paper_rect.size)
+	UI.place(_roll, self, padded_rect)
 	_copy = Label.new()
 	_copy.name = "OpeningMemoryText"
 	_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -201,7 +204,7 @@ func _process(_delta: float) -> void:
 	# its recorded pitch while the sunset wipe takes about a third longer.
 	var twilight := smoothstep(7.58, 7.83, position_seconds) * (1.0 - smoothstep(8.62, 8.87, position_seconds))
 	var speed := lerpf(1.0, 0.72, twilight)
-	if not is_equal_approx(_video.speed_scale, speed):
+	if not is_equal_approx(_video.speed_scale, speed) or (speed == 1.0 and _video.speed_scale != 1.0):
 		_video.speed_scale = speed
 	_update_paper_light(DESK_HOLD_FROM if _desk_hold.visible else position_seconds)
 	# The source dips to black between the night lookout and the writing desk.

@@ -116,7 +116,7 @@ func run()->void:
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
     verify(loft_ms >= 5000 and loft_ms < (12000 if english else 9000), "both loft pages have a shorter timed interval: %d ms" % loft_ms)
-    verify(sunset_speed < 0.75 and night_speed == 1.0 and sunset_ms >= 1050, "the filmed sunset is eased through at reduced speed, then full speed returns: %d ms" % sunset_ms)
+    verify(sunset_speed < 0.75 and is_equal_approx(night_speed, 1.0) and sunset_ms >= 1050, "the filmed sunset eases through at %.3f speed over %d ms and returns to %.3f" % [sunset_speed, sunset_ms, night_speed])
     verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
     verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
     verify(movie_seen and loft_seen and resumed,"movie decodes, supplied score plays, loft replaces the movie, music and frames resume")
