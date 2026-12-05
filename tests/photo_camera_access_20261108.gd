@@ -62,7 +62,9 @@ func run():
 		camera.capture_provider=func():return photo.duplicate()
 		camera.take_photo();var deadline:=Time.get_ticks_msec()+5000
 		while camera.capture_busy and Time.get_ticks_msec()<deadline:await process_frame
-		check(not camera.capture_busy and camera._review_index==2,locale+" fresh capture recovers an all-bad collection")
+		check(not camera.capture_busy and camera.thumbnail.visible,locale+" new print develops with the gallery available")
+		camera.thumbnail.pressed.emit();await process_frame
+		check(camera._review.visible and camera._review_index==2,locale+" fresh capture recovers an all-bad collection")
 		check(camera.thumbnail.get_node("ThumbnailPrint").image!=null,locale+" new capture restores actual miniature")
 		camera.queue_free();await process_frame
 		folder=out+locale+"/empty";gallery(folder,[]);camera=open_camera(folder,locale)
