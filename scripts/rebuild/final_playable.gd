@@ -1300,11 +1300,11 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	UI.place(shade,root,Rect2(0,0,1600,900))
 	return root
 
-func _sheet(title:String, copy:String, actions:Array,rounded_actions:bool=false) -> Control:
+func _sheet(title:String, copy:String, actions:Array) -> Control:
 	var root:=_overlay()
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
 	root.add_child(paper)
-	paper.configure(title,copy,actions,_dismiss_modal.bind(true),rounded_actions)
+	paper.configure(title,copy,actions,_dismiss_modal.bind(true))
 	return paper
 
 func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
@@ -2158,7 +2158,7 @@ func _request_quit()->void:
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
 	paper.configure(_tr("退出游戏？","Quit game?"),
 		_tr("要结束本次游玩吗？","Ready to leave?") if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
-		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel,true)
+		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel)
 	sound.play("paper")
 
 func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=true)->void:
@@ -2189,7 +2189,7 @@ func _build_pause_sheet(root:Control,focus_on_open:bool)->Control:
 		[_tr("设置","Settings"),_settings_page],
 		[_tr("保存并回到封面","Save and title"),_save_to_title],
 		[_tr("退出游戏","Quit game"),_request_quit]
-	],_dismiss_modal.bind(true),false,focus_on_open)
+	],_dismiss_modal.bind(true),focus_on_open)
 	return paper
 
 func _ending() -> void:

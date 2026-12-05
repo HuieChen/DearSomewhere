@@ -10,6 +10,7 @@ const TEAL = Color("5f847b")
 const MUTED = Color("7e877d")
 const CORAL = Color("b86f5e")
 const PAINTED_PAPER = preload("res://assets/ui/confirmation_20261109/rounded_paper.png")
+const PAINTED_PAPER_REGION := Rect2(32,130,2108,464)
 const LABEL_PAPER := preload("res://assets/authoring/quickbar_20261106/nameplate.png")
 const LABEL_REGION := Rect2(550,387,820,306)
 const NOTEBOOK_PAPER := preload("res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png")
@@ -49,7 +50,7 @@ static func painted_paper(parent:Node,rect:Rect2)->TextureRect:
 	var paper := TextureRect.new()
 	var art := AtlasTexture.new()
 	art.atlas = PAINTED_PAPER
-	art.region = Rect2(32,130,2108,464)
+	art.region = PAINTED_PAPER_REGION
 	art.filter_clip = true
 	paper.texture = art
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
