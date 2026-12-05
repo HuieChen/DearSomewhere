@@ -766,7 +766,7 @@ func _world(arrival:String="") -> void:
 			UI.place(talk,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
 			var destination:Vector2=figure[3]+Vector2(150 if actor_id=="FoodTruckGuest" else -160,0)
 			talk.pressed.connect(func():
-				if road.can_walk():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
+				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
 	if str(core.state.location)=="food_truck":
 		var beetman:=_add_supplied_world_actor(road,"beetman_portrait","BEETMAN",Vector2(12580,850),street_height)
@@ -778,7 +778,7 @@ func _world(arrival:String="") -> void:
 		for state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		UI.place(talk,road.world,Rect2(beetman.position,beetman.size))
 		talk.pressed.connect(func():
-			if road.can_walk():walker.walk_to(Vector2(12420,872),func():_supplied_conversation("BEETMAN")))
+			if road.can_walk.call():walker.walk_to(Vector2(12420,872),func():_supplied_conversation("BEETMAN")))
 	if str(core.state.location)=="community_center":
 		_add_supplied_world_actor(road,"nanxing_world","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	var cast:Dictionary=AuthoredCast.RESIDENTS

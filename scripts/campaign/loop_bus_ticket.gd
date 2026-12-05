@@ -12,4 +12,4 @@ func _draw()->void:
     draw_polyline(border,Color("927b5c"),1.0,true)
     draw_string(HAND,Vector2(7,20),"环镇线  LOOP",HORIZONTAL_ALIGNMENT_LEFT,-1,17,INK)
     draw_line(Vector2(7,25),Vector2(117,25),Color("aa906c"),1.0,true)
-    draw_string(HAND,Vector2(7,40),"周三 WED   终点 END",HORIZONTAL_ALIGNMENT_LEFT,-1,12,INK)
+    draw_string(HAND,Vector2(7,36),"周三 WED  终点 END",HORIZONTAL_ALIGNMENT_LEFT,-1,11,INK)
