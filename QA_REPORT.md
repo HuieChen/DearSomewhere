@@ -778,3 +778,10 @@ Runtime `01817e6b414278ab4a851a83c943bbc38ddba079`. Base EXE/PCK reused unchange
 
 The final Windows package also preserves the collaborator's opening paper lighting from c8e4320. The combined source passed 36 opening checks per language. The exact standalone PCK passed 495 content checks and the six graphical opening checks, and the official EXE exited the graphics boot probe successfully.
 
+## 2026-12-05 — Less guidance in the five-day campaign
+
+Removed the campaign walkthrough card and step-by-step route copy. The bag shows physical envelope names, the player's own recorded destination guess, signed receipt state and one after-hours note when relevant. Inspection reports only actual findings by default. It offers a neutral recovery cue after two misses and a handling cue after an unsuccessful attempt to examine a raking-light mark. Folding and placement show short recovery copy only after an unsuccessful action. Puzzle rules, evidence, story dialogue, keyboard handling and save behavior are preserved.
+
+The guidance source ran to the ending and completed the unsigned letters in Chinese (963 checks) and English (980). The first Chinese opening attempt failed before new-game state and a clean retry passed. Both language inspection routes passed 304 checks, the recipient routes passed 26 and 28, and the state suite passed 3,588 checks. These longer runs used the guidance revision before merging the independent loupe and opening visuals.
+
+Final combined runtime 4abef80130cbd34e72052584f8b5029c4b5e8f59. Its exact Windows update pack passed 26 targeted graphics checks covering campaign HUD, mailbag and both inspection languages. Inspected the rendered counter, mail and folding screens. The official Windows executable booted and loaded the merged update. ZIP SHA-256 7ed511fec9dee813b1f12a4281829d06efee8dd0c3cbcda5f6618c542ed8b191. First-time-player difficulty and listening acceptance remain open.
