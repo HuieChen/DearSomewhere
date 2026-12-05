@@ -880,3 +880,12 @@ All 12 entries now begin with their original body copy. Every spread includes a 
 The project and the independently mounted Windows PCK each passed 306 checks covering both locales, text fit, the accent safe areas, five game-day boundaries and save reload. All 24 localized spreads were rendered for review at 1280 × 720, with the last entry also checked at 1920 × 1080 and 2560 × 1440. The standard headless build suites and 120-frame official Windows executable boot passed. The package inventory contains the derived textures and source credits. The 17 external source downloads passed SHA-256 verification and are absent from the PCK.
 
 PCK SHA-256 is 04dac1337125b8de052378a1f329367b96cc3c7fda2c497ee8adf5a62c824c13. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562.
+
+
+## 2026-12-05 — Themed paper layers and text wrapped around pasted keepsakes
+
+User samples informed the use of overlapping torn stock, ruled paper, patterned tape, lace and little ink marks. The new paper textures are independently drawn. Diary imagery stays tied to the manuscript. The train, folded letter, blue coat, group photo, harbor print and rain engraving now sit between paragraphs on six facing leaves. Paragraph order, page count, five unlock boundaries and the existing notebook artwork are preserved. No diary headings or map labels were added.
+
+During the initial project run the English upper block on page 12 exceeded its space by 3 pixels. The rain engraving was moved down and the final exported PCK passed all 394 checks across both locales, including exact manuscript order, text fit, unlocked navigation, mouse and keyboard and save reload. All 12 spreads were rendered in both languages. The standard headless checks and the Windows executable’s 120-frame GPU boot also passed. The selected inventory contains 1,828 entries and 337 checked raw files.
+
+PCK SHA-256 is 6c20b1f1264d32432a104c210a3715e02dafa829afbf7b1679d561732a322617. EXE SHA-256 is d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562.
