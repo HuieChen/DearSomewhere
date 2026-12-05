@@ -31,9 +31,11 @@ func run()->void:
     verify(near[3].distance_to(near[2])>near[0].distance_to(near[1]),"the front and back edges share the painted table perspective")
     verify(near_letter._has_point(near_letter.size*.5) and not near_letter._has_point(Vector2.ZERO),"the projected outline is also the hit area")
     verify(near_letter.size.x>=270,"the front envelope has a readable physical footprint in the ordinary room")
-    for prop:Control in [far_letter,near_letter,host.stage.get_node("CounterMailPile/CounterMagnifier")]:
+    for prop:Control in [far_letter,near_letter]:
         var prop_bounds := prop.get_global_rect()
         verify(Rect2(407,630,782,207).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
+    var tool_bounds:Rect2=host.stage.get_node("CounterMailPile/CounterMagnifier").get_global_rect()
+    verify(tool_bounds.size.x>=145 and Rect2(1000,630,223,207).encloses(tool_bounds),"the enlarged loupe fits between the mail and the telephone")
     if not evidence.is_empty():await shot("room")
     if not await click("CounterMagnifier"):quit(1);return
     var glass:=node("InspectionLoupe")
