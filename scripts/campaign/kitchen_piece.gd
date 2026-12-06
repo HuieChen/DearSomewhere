@@ -3,6 +3,13 @@ extends Control
 const TruckArt := preload("res://modules/restaurant/assets/truck_art.gd")
 const FoodArt := preload("res://modules/restaurant/assets/sprite_library.gd")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
+const COUNTER_INK := Color("533e30")
+const SOUNDS := [
+    preload("res://modules/restaurant/assets/audio/recorded/chop_02.wav"),
+    preload("res://modules/restaurant/assets/audio/recorded/drop_dry_01.wav"),
+    preload("res://modules/restaurant/assets/audio/recorded/stir_wood_02.wav"),
+    preload("res://modules/restaurant/assets/audio/recorded/serve_01.wav")
+]
 var role: String
 var chopped := false
 var filled := false
@@ -49,3 +56,31 @@ func _draw() -> void:
             draw_set_transform(point,angle)
             draw_texture_rect_region(ingredient,Rect2(-piece_size*.5,piece_size),section)
         draw_set_transform(Vector2.ZERO)
+
+
+static func place_counter(parent: Control, minute: int) -> void:
+    # Looking down from the serving window reveals the same painted worktop as the simulator.
+    var layers := [
+        [TruckArt.sky(minute), Rect2(0,-310,1600,535)],
+        [TruckArt.texture("prep"), Rect2(0,-490,1600,715)],
+        [TruckArt.texture("worktop"), Rect2(0,210,1600,690)]
+    ]
+    for layer: Array in layers:
+        var picture := TextureRect.new()
+        picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        picture.texture = layer[0]
+        var bounds: Rect2 = layer[1]
+        picture.position = bounds.position
+        picture.size = bounds.size
+        parent.add_child(picture)
+
+static func play_action(parent: Control, action: int) -> void:
+    var foley := AudioStreamPlayer.new()
+    foley.stream = SOUNDS[action]
+    foley.bus = "SolmereFoley"
+    foley.volume_db = -12.0
+    parent.add_child(foley)
+    foley.finished.connect(foley.queue_free)
+    foley.play()

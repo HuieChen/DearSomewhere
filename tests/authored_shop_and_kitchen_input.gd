@@ -220,7 +220,7 @@ func inspect_stock(game,room)->void:
 		var texture:Texture2D=sprites.food(id)
 		var r:Rect2=sprites.fit(texture,Vector2.ZERO,Vector2(78,78))
 		var physical:Rect2=w._held_proxy.transform*r
-		var screen_rect:Rect2=root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*physical)
+		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*physical)
 		var crop:=Rect2i(screen_rect.grow(4))
 		await RenderingServer.frame_post_draw
 		var screen:=get_viewport().get_texture().get_image()

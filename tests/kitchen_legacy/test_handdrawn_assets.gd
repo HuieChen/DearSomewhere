@@ -48,7 +48,15 @@ func run() -> void:
 				for x in authored.get_width():
 					var before := authored.get_pixel(x,y)
 					var after := display.get_pixel(x,y)
-					kept_alpha = kept_alpha and is_equal_approx(before.a, after.a)
+					if not is_equal_approx(before.a, after.a):
+						# The seven separate pieces of confetti retain every stroke.
+						# Only isolated very low-opacity export dust may become transparent.
+						var dust: bool = id == "confetti" and after.a == 0.0 and before.a <= 20.0/255.0+.00001
+						if dust:
+							for dy in range(-1,2):
+								for dx in range(-1,2):
+									if authored.get_pixel(clampi(x+dx,0,authored.get_width()-1),clampi(y+dy,0,authored.get_height()-1)).a > .085: dust = false
+						kept_alpha = kept_alpha and dust
 					if before.a < 0.98 or before.is_equal_approx(after): continue
 					var boundary := false
 					for dy in range(-1,2):

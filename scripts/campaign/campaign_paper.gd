@@ -99,6 +99,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
+        elif step.kind=="cook":
+            KitchenPiece.place_counter(self,int(controller.host.core.state.minute))
         elif str(step.place)=="postal_loft" or (str(step.place)!="post_office" and str(step.kind) in ["inspect","read","order","sort"]):
             var backdrop:=ColorRect.new()
             backdrop.name="FieldInspectionShade"
@@ -171,7 +173,10 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         close.position=Vector2(bounds.size.x-74,24)
         notice.position=Vector2(35,bounds.size.y-90)
         notice.size=Vector2(bounds.size.x-335,72)
-        if str(step.kind) == "cook":title_label.hide()
+        if str(step.kind) == "cook":
+            title_label.hide()
+            _kitchen_ink(close)
+            notice.add_theme_color_override("font_color",KitchenPiece.COUNTER_INK)
     if step.has("desk_work"):
         surface.position = Vector2(155,52)
         area.position = Vector2(15,104)
@@ -1178,32 +1183,37 @@ func _cooking() -> void:
             item.set_drag_preview(ghost)
             return ingredient, Callable(), Callable())
         if not chosen or count >= 2:
-            var label := _caption(item,label_text,Rect2(-12,rect.size.y-9,rect.size.x+24,32),18,MailDesk.INK,true)
-            label.add_theme_color_override("font_outline_color",Color("533b2c"))
-            label.add_theme_constant_override("outline_size",3)
+            var label := _caption(item,label_text,Rect2(-12,rect.size.y-9,rect.size.x+24,32),18,KitchenPiece.COUNTER_INK,true)
+            label.add_theme_color_override("font_outline_color",Color("f1d9ae"))
+            label.add_theme_constant_override("outline_size",2)
     if count < step.actions.size():
-        var bounds: Array[Rect2] = [Rect2(339,319,190,98),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
+        var bounds: Array[Rect2] = [Rect2(339,278,153,94),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],func():
             var updated := actions.duplicate()
             updated.append(step.actions[count])
             answer.actions = updated
             if _persist():
                 notice.text = ""
-                sound.play("tool")
-            else:answer.actions = actions
-            _build())
+                _build()
+                KitchenPiece.play_action(self,count)
+                _show_cooking_motion(count,selected)
+            else:
+                answer.actions = actions
+                _build())
         tool.name = "CookAction"
         tool.disabled = selected.is_empty()
         if count == 0:_kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
         if count == 2:_kitchen_art(tool,"spoon",Rect2(Vector2.ZERO,tool.size))
-        var label := _caption(tool,str(_labels("actions")[count]),Rect2(-18,tool.size.y-5,tool.size.x+36,34),20,MailDesk.INK,true)
-        label.add_theme_color_override("font_outline_color",Color("533b2c"))
-        label.add_theme_constant_override("outline_size",3)
+        var label := _caption(tool,str(_labels("actions")[count]),Rect2(-18,tool.size.y-5,tool.size.x+36,34),20,KitchenPiece.COUNTER_INK,true)
+        label.add_theme_color_override("font_outline_color",Color("f1d9ae"))
+        label.add_theme_constant_override("outline_size",2)
     var reset := _action(area,_tr("重新备菜","Prep again"),Rect2(22,430,180,49),func():
         var previous := answer.duplicate(true)
         answer.actions=[]
         if not _persist():answer=previous
         _build())
+    _kitchen_ink(reset)
+    _kitchen_ink(finish_button)
     reset.name="CookReset"
     reset.visible=count>0
     finish_button.visible = count == step.actions.size()
@@ -1211,6 +1221,43 @@ func _cooking() -> void:
     finish_button.position = area.position+Vector2(795,239)
     finish_button.size = Vector2(175,143)
     finish_button.add_theme_constant_override("outline_size",4)
+
+
+func _kitchen_ink(button: Button) -> void:
+    for key in ["font_color","font_hover_color","font_focus_color","font_pressed_color"]:
+        button.add_theme_color_override(key,KitchenPiece.COUNTER_INK)
+    button.add_theme_color_override("font_outline_color",Color("f1d9ae"))
+    button.add_theme_constant_override("outline_size",2)
+
+func _show_cooking_motion(action: int, selected: Array) -> void:
+    if action == 1:
+        for i in selected.size():
+            var food_index: int = step.ingredients.find(selected[i])
+            if food_index < 0: continue
+            var piece := _kitchen_art(area,KitchenPiece.STOCK[food_index],Rect2(108+i*70,231,85,78)) as KitchenPiece
+            piece.chopped = true
+            var lift := piece.create_tween().set_trans(Tween.TRANS_SINE)
+            lift.tween_property(piece,"position",Vector2(485,185-i*4),.16)
+            lift.tween_property(piece,"position",Vector2(580+i*8,247),.14)
+            lift.parallel().tween_property(piece,"scale",Vector2(.30,.30),.14)
+            lift.tween_callback(piece.queue_free)
+        return
+    var showing_knife := action == 0
+    var start := Vector2(117,160) if showing_knife else Vector2(597,197)
+    var utensil := _kitchen_art(area,"knife" if showing_knife else "spoon",Rect2(start,Vector2(131,87)))
+    utensil.pivot_offset = utensil.size * .65
+    var motion := utensil.create_tween().set_trans(Tween.TRANS_SINE)
+    if showing_knife:
+        motion.tween_property(utensil,"position",start+Vector2(-9,39),.10)
+        motion.tween_property(utensil,"position",start+Vector2(30,9),.13)
+    elif action == 2:
+        utensil.rotation = -.20
+        motion.tween_property(utensil,"rotation",.36,.14)
+        motion.tween_property(utensil,"rotation",-.08,.15)
+    else:
+        motion.tween_property(utensil,"position",Vector2(820,215),.27)
+    motion.tween_property(utensil,"modulate:a",0.0,.09)
+    motion.tween_callback(utensil.queue_free)
 
 func _strikes()->void:
     var strikes:Array=answer.get("strikes",[])
