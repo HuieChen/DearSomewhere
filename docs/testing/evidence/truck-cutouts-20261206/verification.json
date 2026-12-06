@@ -1,7 +1,7 @@
 {
   "runtime": {
-    "runtime_source_commit": "24f1d3d28c8a1e34d048d88a337fe6c76a2571f0",
-    "pck_sha256": "1c639b5d1d60a3c7cb92043591ead05c6f7248db6a08fac2f21b3be7d1d482ef",
+    "runtime_source_commit": "3b9e5aa920b3fd40e105455634085ae93082faad",
+    "pck_sha256": "844c9e3098dd8eaad74b130c59a29272bc90a1f1aeb7fba9e604f47965dfa1af",
     "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
     "base_source_commit": "02d2003dad3d1ea93db4423d922a3b14099be109",
     "godot_version": "4.7.2-stable",
