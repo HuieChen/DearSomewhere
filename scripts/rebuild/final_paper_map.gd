@@ -19,6 +19,7 @@ const DESTINATION_NAMES={
 	"grocery":["杂货店","Grocery"],"market":["集市","Market"],"food_truck":["餐车","Food truck"],
 	"lookout":["观景台","Lookout"],"bus_stop":["海岸电车站","Seaside tram stop"]}
 const FADE_SECONDS:=0.16
+func _init()->void:set_meta("owns_interaction_feedback",true)
 const POST_OFFICE_HUB_COLOR:=Color("2c8f93")
 const POST_OFFICE_HUB_INK:=Color("f8efd9")
 const PET_REGIONS=[

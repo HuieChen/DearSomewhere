@@ -1,5 +1,18 @@
 extends RefCounted
 ## Shared sidecar recovery for photos and recordings. Media bytes stay untouched.
+const PLACES=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES
+
+static func location_id(caption:String)->String:
+	for id:String in PLACES:
+		if caption==id or caption in PLACES[id]:return id
+	return ""
+
+static func location_label(data:Dictionary,locale:String)->String:
+	var id:=str(data.get("location_id",""))
+	if not PLACES.has(id):id=location_id(str(data.get("location","")))
+	# Only authored place names are localized. A player's own wording is intact.
+	return str(PLACES[id][1 if locale=="en" else 0]) if PLACES.has(id) else str(data.get("location",""))
+
 static func _read(path:String)->Dictionary:
 	if not FileAccess.file_exists(path):return {"valid":false}
 	var decoder:=JSON.new()

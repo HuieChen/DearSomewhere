@@ -884,6 +884,9 @@ func _quickbar_action(action:String) -> void:
 
 func _recorder()->void:
 	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return
+	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
+	if is_instance_valid(postal_room) and postal_room.transitioning:return
+	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var recorder:=preload("res://scripts/ui/field_recorder.gd").new()
 	recorder.locale=preferences.values.language
@@ -1557,15 +1560,23 @@ func _collect_bag_entries()->Array[Dictionary]:
 		var data:Dictionary=FieldCamera.photo_metadata(path)
 		var label:String=str(data.get("caption","")).strip_edges()
 		if label.is_empty():label=_tr("照片","Photo")
-		var place:String=str(data.get("location","")).strip_edges()
+		var place:String=FieldCamera.Metadata.location_label(data,preferences.values.language).strip_edges()
 		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
 	var record_directory:String=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
 	if not DirAccess.dir_exists_absolute(record_directory):return entries
-	for path:String in preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory):
+	var recorded_paths:=preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory)
+	for index:int in recorded_paths.size():
+		var path:String=recorded_paths[index]
 		var metadata:Dictionary=FieldCamera.Metadata.read(path+".json")
 		var title:String=str(metadata.get("name",""))
-		if title.is_empty():title=path.get_file().get_basename()
-		entries.append({"kind":"recording","id":path,"path":path,"label":title,"description":_tr("现场录音","Field recording")})
+		if title.is_empty():title=_tr("录音 %d","Recording %d")%(recorded_paths.size()-index)
+		var details:=PackedStringArray([_tr("现场录音","Field recording")])
+		var place:=FieldCamera.Metadata.location_label(metadata,preferences.values.language)
+		if not place.is_empty():details.append(place)
+		var duration:=maxf(0,float(metadata.get("seconds",0)))
+		var seconds:=int(duration)
+		if duration>0:details.append("%02d:%02d"%[seconds/60,seconds%60])
+		entries.append({"kind":"recording","id":path,"path":path,"label":title,"description":" · ".join(details)})
 	return entries
 
 func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:

@@ -71,6 +71,7 @@ var lab:RefCounted
 var _favorite:Button
 var _actor_button:Button
 var include_actor:=true
+func _init()->void:set_meta("owns_interaction_feedback",true)
 
 class ArtButton extends Button:
 	var art:Texture2D
@@ -476,7 +477,7 @@ func _save_pending_photo()->bool:
 	var original_dir:=save_directory.path_join("originals")
 	var original_path:=original_dir.path_join(path.get_file())
 	var original_saved:bool=DirAccess.make_dir_recursive_absolute(original_dir)==OK and original.save_png(original_path)==OK
-	var metadata_saved:=Metadata.write(path+".json",{"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"original":original_path if original_saved else "","camera":_pending_capture.camera})
+	var metadata_saved:=Metadata.write(path+".json",{"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"location_id":Metadata.location_id(str(_pending_capture.location)),"original":original_path if original_saved else "","camera":_pending_capture.camera})
 	_pending_capture.clear()
 	shutter.tooltip_text=_t("拍照 · C","Take photo · C")
 
@@ -595,6 +596,7 @@ func _stop_pan()->void:
 	_dragging=false;_held_pan.clear()
 func _pan_surface_input(event:InputEvent)->void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and lab!=null and not capture_busy and not _review.visible:
+		shutter.grab_focus()
 		# Surface is authored at DESIGN size and is scaled by the modal. Using the
 		# local event position keeps focus aligned at every window resolution.
 		var point:Vector2=(event as InputEventMouseButton).position/DESIGN
@@ -605,12 +607,13 @@ func _pan_surface_input(event:InputEvent)->void:
 		accept_event();return
 	if not _can_pan() or not event is InputEventMouseButton:return
 	if event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed:shutter.grab_focus()
 		_dragging=event.pressed;accept_event()
 	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if zoom_provider.is_valid():zoom_provider.call((.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -.1)*interaction_sensitivity);cue.emit("paper")
 		accept_event()
 func _process(delta:float)->void:
-	if not _can_pan():_stop_pan();return
+	if not _can_pan() or _editing_controls():_stop_pan();return
 	var direction:=Vector2(float(_held_pan.has(KEY_RIGHT) or _held_pan.has(KEY_D))-float(_held_pan.has(KEY_LEFT) or _held_pan.has(KEY_A)),float(_held_pan.has(KEY_DOWN) or _held_pan.has(KEY_S))-float(_held_pan.has(KEY_UP) or _held_pan.has(KEY_W)))
 	if direction!=Vector2.ZERO:pan_provider.call(-direction.normalized()*300.0*delta*interaction_sensitivity)
 func _unhandled_key_input(event:InputEvent)->void:
