@@ -12,6 +12,7 @@ func run()->void:
     host.core.save_path=unique+"world.json"
     host.preferences.path=unique+"preferences.json"
     host.preferences.values.language="en" if english else "zh"
+    host.core.new_game()
     state.path=unique+"mail.json"
     verify(state.new_journey(),"isolated journey")
     for id:String in ["theo","radio"]:
@@ -19,6 +20,9 @@ func run()->void:
         state.state.day=2 if id=="theo" else 4
         state.state.events[id].step=2
         state.state.events[id].collected=true
+        host._post_office_room(1)
+        await settle(.25)
+        host._close()
         if not verify(state.save(),"write isolated pickup checkpoint"):break
         var paper:=preload("res://scripts/campaign/campaign_paper.gd").new()
         host.add_child(paper);host.modal=paper;paper.size=Vector2(1600,900)
@@ -42,7 +46,7 @@ func run()->void:
         var real_path:String=state.path
         state.path=real_path+"/unwritable.json"
         await click(right);await click("PickupBag")
-        verify(state.token()==token and not paper.locked and not paper.notice.text.is_empty(),"save failure leaves the pickup available")
+        verify(state.token()==token and not paper.locked and not state.last_error.is_empty() and not paper.notice.text.is_empty(),"save failure leaves the pickup available")
         state.path=real_path
         if english:
             node(right).grab_focus();await key(KEY_ENTER)

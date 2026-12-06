@@ -153,12 +153,15 @@ func drag_piece(id:String,destination:Vector2)->void:
 func slide_on_desk(from:Vector2,to:Vector2)->void:
     var origin:Vector2=root.get_final_transform()*from
     var destination:Vector2=root.get_final_transform()*to
+    var hover:=InputEventMouseMotion.new()
+    hover.position=origin;hover.global_position=origin;Input.parse_input_event(hover)
+    await process_frame
     var down:=InputEventMouseButton.new()
     down.position=origin;down.global_position=origin;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
     Input.parse_input_event(down);await process_frame
     for index in range(1,7):
         var move:=InputEventMouseMotion.new()
-        move.position=origin.lerp(destination,index/6.0);move.global_position=move.position;move.button_mask=MOUSE_BUTTON_MASK_LEFT
+        move.position=origin.lerp(destination,index/6.0);move.global_position=move.position;move.relative=(destination-origin)/6.0;move.button_mask=MOUSE_BUTTON_MASK_LEFT
         Input.parse_input_event(move);await process_frame
     var up:=InputEventMouseButton.new()
     up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false
@@ -397,7 +400,13 @@ func run()->void:
                     await settle()
                 await shot("packed_"+journey.current_id())
                 await click("CampaignFinish")
-            "strike":await click("Sentence_0");await click("CampaignFinish")
+            "strike":
+                var sentence:=node("Sentence_0")
+                var span:Vector2=sentence.text_span()
+                var position:Vector2=sentence.global_position+Vector2(0,sentence.size.y*.5)
+                await slide_on_desk(position+Vector2(span.x,0),position+Vector2(span.y,0))
+                verify(0 in host.modal.answer.get("strikes",[]),"the submitted stroke crosses the words on the original sheet")
+                await click("CampaignFinish")
             "sound":await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":

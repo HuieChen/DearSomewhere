@@ -1194,19 +1194,32 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     for i:int in step.sentences.size():
         var row:=Rect2(paper.position+Vector2(43,45+i*line_spacing),Vector2(paper.size.x-86,line_spacing-14))
-        var button:=_action(area,str(_labels("sentences")[i]),row,func():
-            if i in strikes:strikes.erase(i)
-            else:strikes.append(i)
-            answer.strikes=strikes;_persist();_build())
+        var button:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
+        MailDesk.bare(button)
+        button.text=str(_labels("sentences")[i])
+        button.marked=i in strikes
         button.name="Sentence_"+str(i)
-        for style: String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
+        button.accessibility_name=button.text
+        button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+        button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
+        for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
             button.add_theme_color_override(style,Color("4e433b"))
+        button.add_theme_font_size_override("font_size",23)
         button.add_theme_constant_override("outline_size",0)
-        if i in strikes:
-            var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
-            var font := button.get_theme_font("font")
-            var width := minf(button.size.x - 32, font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 12)
-            UI.place(line,button,Rect2((button.size.x-width)*0.5,button.size.y*.5,width,2))
+        UI.place(button,area,row)
+        button.revised.connect(func(mark:bool):
+            var previous:Array=answer.get("strikes",[]).duplicate()
+            var changed:=previous.duplicate()
+            if mark and i not in changed:changed.append(i)
+            if not mark:changed.erase(i)
+            answer.strikes=changed
+            if _persist():
+                button.marked=mark
+                button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+                sound.play("paper")
+            else:answer.strikes=previous
+            button.queue_redraw())
+    if last_save_notice.is_empty():notice.text=_tr("从句首划到句末，反向划可以恢复。","Cross out a line from left to right. Stroke back to restore it.")
     finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:

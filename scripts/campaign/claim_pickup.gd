@@ -3,8 +3,7 @@ extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
-const Slip=preload("res://scripts/campaign/task_slip.gd")
-const Bar=preload("res://scripts/rebuild/authored_quickbar.gd")
+const OpenBag=preload("res://assets/authoring/backpack_20261205/mailbag_clear.png")
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const Office=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
 const Shelves=[Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
@@ -23,12 +22,12 @@ func configure(owner_paper:Control)->void:
     var index:Dictionary=paper.InspectionPages.data[("theo:1" if envelopes else "radio:1")].pages[0]
     entries=index.rows
     mouse_filter=MOUSE_FILTER_IGNORE
-    var note:=UI.texture(self,"",Rect2(66,102,436,365))
-    note.texture=Slip.texture("plain")
-    note.mouse_filter=MOUSE_FILTER_IGNORE
-    _ink(note,index.reference[locale],Rect2(45,51,340,44),26)
-    _ink(note,index.reference[2+locale],Rect2(45,99,338,154),22)
-    caption=_ink(note,"",Rect2(45,237,339,90),20)
+    var note:=Mail.place_reading_sheet(self,Mail.COMMON_SHEET,Rect2(54,64,444,494))
+    var origin:=note.position+Vector2(35,40)
+    var width:=note.size.x-70
+    _ink(self,index.reference[locale],Rect2(origin,Vector2(width,55)),25)
+    _ink(self,index.reference[2+locale],Rect2(origin+Vector2(0,72),Vector2(width,155)),22)
+    caption=_ink(self,"",Rect2(origin+Vector2(0,233),Vector2(width,130)),20)
     caption.name="ClaimFeedback"
     for i in paper.step.options.size():_item(i)
     bag=Transfer.Destination.new()
@@ -36,9 +35,9 @@ func configure(owner_paper:Control)->void:
     Desk.bare(bag)
     bag.accessibility_name=paper._tr("把选中的邮件装进邮袋","Put the selected mail in the bag")
     bag.tooltip_text=bag.accessibility_name
-    UI.place(bag,self,Rect2(792,590,220,232) if not envelopes else Rect2(1130,526,255,276))
+    UI.place(bag,self,Rect2(778,581,236,249) if not envelopes else Rect2(1114,528,278,293))
     var art:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
-    art.texture=Bar.artwork("bag")
+    art.texture=OpenBag
     art.mouse_filter=MOUSE_FILTER_IGNORE
     bag.pressed.connect(func():_put_away(chosen))
     bag.received.connect(_put_away)
@@ -60,13 +59,17 @@ func _item(i:int)->void:
     source.tooltip_text=source.accessibility_name
     source.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     Desk.bare(source)
-    var box:Rect2=[Rect2(582,103,355,208),Rect2(1000,172,332,201),Rect2(460,442,358,204)][i] if envelopes else Shelves[i]
+    var box:Rect2=[Rect2(562,122,365,212),Rect2(824,368,320,185),Rect2(460,525,348,196)][i] if envelopes else Shelves[i]
     UI.place(source,self,box)
     var face:=Control.new();face.name="Face";face.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(face,source,Rect2(Vector2.ZERO,box.size))
     if envelopes:
         var art:=Mail.place(face,"ordinary_closed",Rect2(Vector2.ZERO,box.size))
-        art.modulate=Color("bebdc4") if i==1 else Color("ffedb4")
+        # The colour and name belong to the index. Preserve the original seal and creases.
+        var ink:=ShaderMaterial.new()
+        ink.shader=preload("res://scripts/campaign/claim_envelope.gdshader")
+        ink.set_shader_parameter("paper_colour",Color("bbb9bb") if i==1 else Color("f2d99c"))
+        art.get_child(0).material=ink
         _ink(face,["Theo","↩","Théo"][i],Rect2(44,box.size.y*.62,box.size.x-76,48),24)
     else:
         # Use the painted parcel already in this particular cubby for its drag image.
