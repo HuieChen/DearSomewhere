@@ -598,14 +598,14 @@
             "外婆站在唱片柜前，手里举着一张唱片。旁边的人笑得歪向一侧。"
           ],
           "gives": {
-            "xanni_photo": "Xanni 给我的唱片店合照。"
+            "xanni_photo": "第一天在唱片店，Xanni 给我的合照。"
           },
           "title_en": "The photo on the counter",
           "pages_en": [
             "Grandma stands by the record bins with an album in her hand. The person beside her is laughing so hard they're leaning sideways."
           ],
           "gives_en": {
-            "xanni_photo": "The record shop photo Xanni gave me."
+            "xanni_photo": "Xanni gave me this at the record shop on my first day."
           }
         }
       ],
@@ -658,7 +658,8 @@
             "这张旧照片也是你外婆留下的。楼上的东西可以慢慢看，床也已经收拾好了。"
           ],
           "gives": {
-            "attic_key": "阁楼可以使用；每天收工后可上楼整理遗物、睡觉。"
+            "attic_key": "阁楼可以使用；每天收工后可上楼整理遗物、睡觉。",
+            "young_photo": "第一天收工时，Mossner 交给我的旧照片。"
           },
           "turns": [
             {
@@ -674,7 +675,8 @@
           ],
           "title_en": "Mossner",
           "gives_en": {
-            "attic_key": "The attic is open. After work I can sort through Grandma's things and sleep there."
+            "attic_key": "The attic is open. After work I can sort through Grandma's things and sleep there.",
+            "young_photo": "Mossner gave me this photograph after my first day’s rounds."
           }
         }
       ],
@@ -1126,7 +1128,7 @@
             "你外婆坚持那首歌该慢一点，我总嫌慢。可我们还会一起听。照片背面有当时的日期。"
           ],
           "gives": {
-            "theo_photo": "Theo 的照片：外婆也有与人争论音乐的日子。"
+            "theo_photo": "第二天送到生日卡后，Theo 交给我的演出照片。"
           },
           "turns": [
             {
@@ -1154,7 +1156,7 @@
           ],
           "title_en": "Theo",
           "gives_en": {
-            "theo_photo": "Theo's photo. Grandma and Theo used to argue about music."
+            "theo_photo": "Theo gave me this performance photo after I delivered the birthday card on my second day."
           }
         }
       ],
@@ -1264,9 +1266,20 @@
               "speaker": "咸鱼",
               "zh": "味道对上了。余下的我来，今天菜单上可以添这一项。",
               "en": "That's the taste. I'll take it from here. We can put this on the menu today."
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "这张也给你。你外婆做三明治，总要再挤一点柠檬。",
+              "en": "Take this, too. Your grandma always wanted a little more lemon on her sandwich."
             }
           ],
-          "title_en": "Xianyu"
+          "title_en": "Xianyu",
+          "gives": {
+            "food_truck_photo": "第二天试完配方，咸鱼从餐车里拿给我的照片。"
+          },
+          "gives_en": {
+            "food_truck_photo": "Xianyu gave me this at the food truck after we tried the recipe on my second day."
+          }
         }
       ],
       "memory": "菜摊的食材和 BEETMAN 的配方对上了。试做成功。",
@@ -1818,9 +1831,20 @@
               "speaker": "Maya",
               "zh": "嗯。她后来给我写过信。我今天先把节目单收起来吧。",
               "en": "Yes. She wrote to me later. I think I’ll put the programme away for today."
+            },
+            {
+              "speaker": "Maya",
+              "zh": "这张照片你带着吧。那天我们在书架前待了很久。",
+              "en": "You can keep this photo. We spent ages by those shelves that day."
             }
           ],
-          "title_en": "Maya"
+          "title_en": "Maya",
+          "gives": {
+            "maya_photo": "第三天在书店，Maya 和我聊完旧节目单后给我的照片。"
+          },
+          "gives_en": {
+            "maya_photo": "Maya gave me this at the bookshop on my third day, after we talked about the old programme."
+          }
         }
       ],
       "memory": "旧节目单上有 Maya 的名字。她留下了刊出前的那一页。",
@@ -2573,7 +2597,7 @@
             "这张照片你拿去吧。我那儿还有一段那晚录的，明天给你带一份。"
           ],
           "gives": {
-            "rae_photo": "Rae 与外婆的合照；Rae 自己读了那封信，正文没有公开。",
+            "rae_photo": "第四天，Rae 独自读完外婆的信，把这张照片交给了我。",
             "recording_promised": "Rae 会在第五日交出演出录音。"
           },
           "turns": [
@@ -2669,7 +2693,7 @@
           ],
           "title_en": "Rae",
           "gives_en": {
-            "rae_photo": "Rae and Grandma in a photograph. Rae read the letter in private.",
+            "rae_photo": "On my fourth day, Rae gave me this after reading Grandma’s letter in private.",
             "recording_promised": "Rae will have the recording ready on the fifth day."
           }
         }
@@ -3439,6 +3463,11 @@
               "speaker": "Rae",
               "zh": "想再听，随时放。写信写到一半也行。",
               "en": "Play it whenever you like. Even halfway through writing a letter."
+            },
+            {
+              "speaker": "Rae",
+              "zh": "还有这张照片。她留在我这里的。你想带着吗？不急，想好了再告诉我。",
+              "en": "And this photo. She left it with me. Would you like to keep it? No hurry. You can tell me later."
             }
           ],
           "title_en": "Rae"
@@ -3541,10 +3570,11 @@
       "title": "第一晚",
       "objects": [
         {
-          "title": "合照",
-          "title_en": "A photograph",
-          "text": "外婆站在唱片柜前。我把照片拿近了一点，才想起来，我从没跟她一起逛过唱片店。",
-          "text_en": "Grandma is standing by the record shelves. I held the photo closer. I’d never been to a record shop with her."
+          "title": "Mossner 给的旧照片",
+          "title_en": "Mossner’s old photograph",
+          "text": "这时候的外婆，我还不认识。照片先放在这里，明天再看。",
+          "text_en": "I didn’t know her then. I’ll leave the photograph here and look again tomorrow.",
+          "photo": "young_photo"
         },
         {
           "title": "周四的本子",
@@ -3558,10 +3588,12 @@
       "title": "第二晚",
       "objects": [
         {
-          "title": "另一张照片",
-          "title_en": "Another photograph",
-          "text": "把照片翻过来，背面的日期离 Theo 说的那阵子不远。那时候她也想过走。她没跟我说起过。",
-          "text_en": "I turned the photo over. The date is close to the time Theo told me about. She’d thought about leaving, too. She’d never told me about that."
+          "title": "旧书下面",
+          "title_en": "Beneath the old book",
+          "text": "第二晚，在邮局阁楼的旧书下面找到的照片。那时候，她也想过离开。",
+          "text_en": "I found this beneath an old book in the post office attic on my second evening. She had thought about leaving, too.",
+          "photo": "departure_photo",
+          "reveal": "book"
         },
         {
           "title": "划掉的日子",
@@ -3595,7 +3627,8 @@
           "title": "Rae 的合照",
           "title_en": "The photo with Rae",
           "text": "照片里，Rae 和外婆站在一起。我看了她们一会儿，把照片翻回正面，留在桌上。",
-          "text_en": "Rae and Grandma are standing together in the photo. I looked at them for a while, then set the photo face up on the desk."
+          "text_en": "Rae and Grandma are standing together in the photo. I looked at them for a while, then set the photo face up on the desk.",
+          "photo": "rae_photo"
         },
         {
           "title": "留出的空位",

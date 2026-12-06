@@ -2,15 +2,17 @@ extends Control
 const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 ## Interaction areas over the authored 1600 x 900 room composition.
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Photos = preload("res://scripts/campaign/grandma_photos.gd")
+const PhotoView = preload("res://scripts/ui/kept_photo_view.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const ROOM := Rect2(0, 0, 1600, 900)
 const BED := Rect2(426, 472, 501, 263)
 const NOTEBOOK := Rect2(69, 327, 186, 73)
 const OBJECTS := [
-    [Rect2(1341, 147, 41, 62), NOTEBOOK],
-    [Rect2(1380, 302, 58, 70), NOTEBOOK],
+    [Rect2(1132, 322, 100, 67), Rect2(1341, 147, 41, 62)],
+    [NOTEBOOK, Rect2(1355, 244, 46, 61)],
     [Rect2(1020, 349, 94, 45), Rect2(1410, 167, 56, 104)],
-    [Rect2(1452, 266, 43, 81), Rect2(1157, 343, 42, 47)],
+    [Rect2(1165, 377, 102, 68), Rect2(1157, 285, 42, 47)],
     []
 ]
 
@@ -42,14 +44,34 @@ func configure(value: Node) -> void:
     var day: int = controller.journey.state.day
     if day < 5:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
-    var tonight: bool = controller.journey.day_complete()
-    var index: int = day - 1 if tonight else maxi(0, day - 2)
-    var objects: Array = controller.journey.catalog.nights[index].objects
-    for i in objects.size():
-        var object: Dictionary = objects[i]
-        var title: String = controller.host._tr(str(object.title), str(object.get("title_en", object.title)))
-        var reading: String = controller.host._tr(str(object.text), str(object.get("text_en", object.text)))
-        _hotspot("AtticObject_" + str(i), title, OBJECTS[index][i], _read.bind(title, reading, i, tonight, OBJECTS[index][i]))
+    # The childhood print travelled with Anne. It is already in the bag,
+    # and has a permanent place in the room, independent of nightly gates.
+    var childhood:=Rect2(348,173,156,104)
+    PhotoView.place(self,"childhood_photo",childhood)
+    _hotspot("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),childhood,
+        func():PhotoView.show_photo(controller.host,"childhood_photo"))
+    var unlocked:int=controller.journey.attic_unlocked_day()
+    for night in range(1,mini(4,unlocked)+1):
+        var objects:Array=controller.journey.catalog.nights[night-1].objects
+        for i in objects.size():
+            var object:Dictionary=objects[i]
+            var title:String=controller.host._tr(str(object.title),str(object.get("title_en",object.title)))
+            var bounds:Rect2=OBJECTS[night-1][i]
+            var id:String="AtticObject_"+str(i) if night==day else "AtticPast_%d_%d"%[night,i]
+            var photo_id:String=object.get("photo","")
+            if not photo_id.is_empty():
+                var found:bool=controller.journey.state.evidence.has(photo_id)
+                if object.get("reveal","")!="book" or found:
+                    PhotoView.place(self,photo_id,bounds)
+                _hotspot(id,title,bounds,_read_photo.bind(photo_id,i,night,object.get("reveal","")=="book" and not found))
+            else:
+                var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
+                _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
+
+func _read_photo(id:String,index:int,night:int,covered:bool)->void:
+    PhotoView.show_photo(controller.host,id,
+        func():controller.host._close();controller._build_loft(),
+        func():return controller.journey.inspect_attic(index,night),covered)
 
 func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> void:
     var button := Button.new()
@@ -64,7 +86,7 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> voi
     UI.place(button, self, bounds)
     button.pressed.connect(action)
 
-func _read(title: String, reading: String, index: int, tonight: bool, bounds: Rect2) -> void:
+func _read(title: String, reading: String, index: int, night: int, bounds: Rect2) -> void:
     var root: Control = controller.host._overlay(false,0.0)
     root.name = "LoftObjectView"
     root.clip_contents = true
@@ -100,7 +122,7 @@ func _read(title: String, reading: String, index: int, tonight: bool, bounds: Re
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
     object.pressed.connect(func():
         if object.disabled:return
-        if tonight and not controller.journey.inspect_attic(index):
+        if not controller.journey.inspect_attic(index,night):
             controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
             return
         object.disabled=true

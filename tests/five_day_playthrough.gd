@@ -180,9 +180,9 @@ func run()->void:
     DirAccess.make_dir_recursive_absolute(evidence)
     host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
     var stamp:=str(Time.get_ticks_usec())
-    host.core.save_path="user://qa/five-day-input/"+stamp+"/legacy.json"
-    host.campaign.journey.path="user://qa/five-day-input/"+stamp+"/campaign.json"
-    host.preferences.path="user://qa/five-day-input/"+stamp+"/preferences.json"
+    host.core.save_path=evidence+"qa/"+stamp+"/legacy.json"
+    host.campaign.journey.path=evidence+"qa/"+stamp+"/campaign.json"
+    host.preferences.path=evidence+"qa/"+stamp+"/preferences.json"
     host.preferences.values.text_speed="instant"
     host.preferences.set_value("language",language)
     await settle(.3)
@@ -219,6 +219,8 @@ func run()->void:
             await click("AtticEntry");await wait_ready()
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
                 if not await click("AtticObject_"+str(i)):break
+                if node("MoveOldBook")!=null:
+                    await click("MoveOldBook");await settle(.4)
                 await click("SheetAction_0");await settle()
             await shot("night_"+str(journey.state.day))
             var day:int=journey.state.day
@@ -360,6 +362,11 @@ func run()->void:
         if node("DeliveryContinue")!=null:
             verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
             await click("DeliveryContinue")
+        if node("LastPhotoInvitation")!=null:
+            await click("LastPhotoOfferContinue");await click("Choice_keep")
+        if node("KeptPhotoViewer")!=null:
+            await click("SheetAction_0")
+            await settle()
         if not verify(journey.token()!=token,"input completes "+token):
             await shot("failure_"+token.replace(":","_"));break
         # Inspect the stored step after every interaction, without changing live state.

@@ -1,0 +1,54 @@
+{
+  "originals_unchanged": true,
+  "treatment": "Runtime shader only; no baked alteration or invented dates.",
+  "files": [
+    {
+      "id": "childhood_photo",
+      "source_name": "480.png",
+      "sha256": "1e9a7fae492e46ce123c3d153765d7a0eae1408a48b20df9ecfa177f73d6b1d6",
+      "bytes": 642023
+    },
+    {
+      "id": "young_photo",
+      "source_name": "479 3.png",
+      "sha256": "cc4249df6c0f037ae9e0ff7247d48ad9a9490ac997be5a2fd9b8e1fbe1866314",
+      "bytes": 510359
+    },
+    {
+      "id": "food_truck_photo",
+      "source_name": "478 2.png",
+      "sha256": "b7ae5ddfba3e4ba232b9c2a604ec85d920fbec9a5ff3a2cc6a06582f2a46415f",
+      "bytes": 626510
+    },
+    {
+      "id": "rae_photo",
+      "source_name": "481 2.png",
+      "sha256": "efd1028b7cc00e3545122157fcdb47b9202455461b6ab5a6cb5855efb7da4cf4",
+      "bytes": 983760
+    },
+    {
+      "id": "maya_photo",
+      "source_name": "4a3d39ad4d9791a5a527d1f38e1cf5d2 1.png",
+      "sha256": "b644e62df5b92fb71a3ad1177685d9928cdb52095bc28c12e43a2917977ae747",
+      "bytes": 1260836
+    },
+    {
+      "id": "theo_photo",
+      "source_name": "476 2.png",
+      "sha256": "6957c6603b33f98a23f0ce913cca2cfac6ef9d2d62249aee1cd3302cee16a81f",
+      "bytes": 626712
+    },
+    {
+      "id": "departure_photo",
+      "source_name": "477 2.png",
+      "sha256": "ce6cf79f658da238867745902cbbc53a287bebd216be2b4c6e1285a43bc6b3b5",
+      "bytes": 607999
+    },
+    {
+      "id": "last_photo",
+      "source_name": "91cbf98232364284cd62bf97dfc107ea 2.png",
+      "sha256": "d5ac1202f9d401edaac7fdd46bd51ec8324edb331fa005c14bdacb23c82f9dbe",
+      "bytes": 209836
+    }
+  ]
+}

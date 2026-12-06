@@ -44,10 +44,10 @@ func run():
 			if id=="campaign:notebook":
 				check(host.modal.name=="GrandmaNotebook",locale+" original clasp notebook")
 				host._close();continue
-			check(host.modal.name in ["BagItemInspection","BagEvidenceDetail"],locale+" dedicated surface: "+id)
+			check(host.modal.name in ["BagItemInspection","BagEvidenceDetail","KeptPhotoViewer"],locale+" dedicated surface: "+id)
 			check(str(host.modal.get_meta("bag_entry_id",""))==id,locale+" correct item content: "+id)
 			check(host.campaign.journey.token()==token,locale+" no mail advancement: "+id)
-			if str(evidence) in ["xanni_photo","theo_photo","rae_photo"]:
+			if preload("res://scripts/campaign/grandma_photos.gd").has(str(evidence)):
 				var print_art:Control=host.modal.find_child("KeptPhoto_*",true,false)
 				check(print_art!=null,locale+" actual photo: "+id)
 				var pictures:Array=[print_art] if print_art is TextureRect else print_art.find_children("*","TextureRect",true,false)

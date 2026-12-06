@@ -3,6 +3,7 @@ extends RefCounted
 ## irreversible failure: every document route remains completable.
 const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
+const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
@@ -32,6 +33,7 @@ func new_journey()->bool:
     state={"format":FORMAT,"version":1,"day":1,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
     for event:Dictionary in catalog.events:
         state.events[event.id]={"step":0,"done":false,"work":{},"choices":{}}
+    Photos.restore_earned(state)
     if save():return true
     state=previous
     return false
@@ -291,11 +293,31 @@ func day_complete()->bool:
         if int(item.day)==int(state.day) and not item.get("optional",false) and not state.events[item.id].done:return false
     return true
 
-func inspect_attic(index:int)->bool:
-    if not day_complete() or index<0 or index>=catalog.nights[int(state.day)-1].objects.size():return false
-    var before:=state.duplicate(true);var day_key:=str(state.day)
+func attic_unlocked_day()->int:
+    if not active() or not state.evidence.has("attic_key"):return 0
+    return int(state.day) if day_complete() else maxi(0,int(state.day)-1)
+
+func inspect_attic(index:int,night:int=0)->bool:
+    if not active():return false
+    if night==0:night=int(state.day)
+    if night<1 or night>attic_unlocked_day() or index<0 or index>=catalog.nights[night-1].objects.size():return false
+    var before:=state.duplicate(true);var day_key:=str(night)
     if not state.attic.has(day_key):state.attic[day_key]=[]
     if index not in state.attic[day_key]:state.attic[day_key].append(index)
+    var photo_id:String=catalog.nights[night-1].objects[index].get("photo","")
+    if Photos.has(photo_id):state.evidence[photo_id]=Photos.info(photo_id).note
+    if save():return true
+    state=before;return false
+
+func last_photo_available()->bool:
+    return active() and int(state.day)>=5 and int(state.events.performance.step)>=1
+
+func decide_last_photo(choice:String)->bool:
+    if not last_photo_available() or choice not in ["keep","later","rae"]:return false
+    if state.evidence.has("last_photo"):return choice=="keep"
+    var before:=state.duplicate(true)
+    state.flags.last_photo_choice=choice
+    if choice=="keep":state.evidence.last_photo=Photos.info("last_photo").note
     if save():return true
     state=before;return false
 
@@ -342,6 +364,7 @@ func load_journey()->bool:
                     if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
         _restore_mail_decisions()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
+        Photos.restore_earned(state)
         state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
         recovered_backup=candidate.ends_with(".bak")
         return true

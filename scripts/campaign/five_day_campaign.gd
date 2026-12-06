@@ -7,6 +7,8 @@ const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const CLOSING_STORY_EVENTS:=["maya_fracture","maya_truth","maya_private","rae","last_letter","performance","somewhere"]
 const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
 const DeliveryReceipt=preload("res://scripts/campaign/delivery_receipt.gd")
+const Photos=preload("res://scripts/campaign/grandma_photos.gd")
+const PhotoView=preload("res://scripts/ui/kept_photo_view.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
 const Arrival=preload("res://scripts/rebuild/street_arrival.gd")
@@ -465,6 +467,9 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             if str(current.speaker)==ACTORS.get(id,""):
                 open_current(false,from_dialogue_cue)
                 return true
+    if active() and id=="lookout" and journey.last_photo_available() and not journey.state.evidence.has("last_photo"):
+        offer_last_photo()
+        return true
     if active() and id == "lookout" and journey.state.events.rae.done:
         var memories: Array = journey.event("rae").get("revisits", [])
         var heard := int(journey.state.flags.get("rae_memories_heard", 0))
@@ -776,12 +781,56 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
         var receipt:=DeliveryReceipt.new()
         UI.place(receipt,root,Rect2(0,0,1600,900))
         receipt.configure(host,delivery)
-        receipt.acknowledged.connect(func():_show_next_step(next))
+        receipt.acknowledged.connect(func():_after_step_photo(expected,next))
     elif expected=="somewhere:2":
         host._change_scene(func():_show_next_step(next,true))
     else:
-        _show_next_step(next)
+        _after_step_photo(expected,next)
     return ""
+
+func _after_step_photo(expected:String,next:Dictionary)->void:
+    if expected=="performance:0":
+        offer_last_photo(func():_show_next_step(next))
+        return
+    var step:Dictionary=journey.event(expected.get_slice(":",0)).steps[int(expected.get_slice(":",1))]
+    for key:String in step.get("gives",{}):
+        if Photos.has(key):
+            host._close();mount()
+            PhotoView.show_photo(host,key,func():_show_next_step(next))
+            return
+    _show_next_step(next)
+
+func offer_last_photo(done:Callable=Callable())->void:
+    if not journey.last_photo_available() or journey.state.evidence.has("last_photo"):return
+    var leave:Callable=done if done.is_valid() else func():host._close()
+    # Rae's invitation belongs to the conversation. Once Anne takes the print,
+    # its viewer has exactly the same two actions as every other photograph.
+    host._close()
+    var dialogue:=Dialogue.new()
+    dialogue.name="LastPhotoInvitation"
+    dialogue.authored_text_enabled=true
+    dialogue.locale=host.preferences.values.language
+    dialogue.light_source=host.walker
+    dialogue.advance_name="LastPhotoOfferContinue"
+    host.modal=dialogue
+    UI.place(dialogue,host,Rect2(0,0,1600,900))
+    var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
+    dialogue.speaker_portraits=portraits.duplicate()
+    var choices:=[
+        {"id":"keep","text":host._tr("我想带着。","I’d like to keep it.")},
+        {"id":"later","text":host._tr("晚一点再看吧。","A little later.")},
+        {"id":"rae","text":host._tr("先放你这里。","Leave it with you for now.")}]
+    dialogue.configure("Rae",host._tr("这张照片，也交给你。你想晚点再看也可以。","This photograph is for you, too. You can look at it later, if you like."),choices,"courier_source.jpg",str(portraits.get("Rae",SuppliedCast.portrait_key("Rae"))))
+    dialogue.set_text_rate(host.preferences.text_rate())
+    dialogue.cue.connect(host.sound.play)
+    dialogue.closed.connect(func():leave.call_deferred())
+    dialogue.chosen.connect(func(choice:String):
+        if choice=="keep":
+            PhotoView.show_photo.call_deferred(host,"last_photo",leave,func():return journey.decide_last_photo("keep"))
+        elif journey.decide_last_photo(choice):leave.call_deferred()
+        else:
+            dialogue._locked=false
+            host._show_save_problem(localized_error(journey.last_error)))
 
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()
@@ -945,7 +994,7 @@ func journal()->void:
         if not records.is_empty():text=text.strip_edges()+"\n\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
-        var record:String=str(translated.get(key,"")) if english else str(journey.state.evidence[key])
+        var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))
         if record.is_empty():continue
         full_records+=record+"\n\n"
         text+="· "+_journal_excerpt(record)+"\n"
@@ -967,6 +1016,8 @@ func journal()->void:
             if journey.select("anonymous"):mount();satchel())
     if journey.state.evidence.has("performance"):
         UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
+    var photos:=UI.paper_action(paper,host._tr("翻看照片","Look at photographs"),Rect2(45,paper.size.y-80,270,48),func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(host))
+    photos.name="JournalPhotographs"
     UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),satchel).name="JournalBackToBag"
 
 func _reread_grandma()->void:

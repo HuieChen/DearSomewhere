@@ -301,7 +301,8 @@ func _remember_tool_opener(action:String)->void:
 		focus.remember_opener(stage.find_child(names[action],true,false))
 
 func _tool_shortcut(code:Key)->bool:
-	if busy or _modal_dismissing_id!=0 or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return false
+	if busy or _modal_dismissing_id!=0 or view not in ["world","counter","post_office_room","tarot_shop","record_store","postal_loft"]:return false
+	if view=="postal_loft" and code not in [KEY_B,KEY_J]:return false
 	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
 	if is_instance_valid(modal):
@@ -1486,6 +1487,7 @@ func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
 	if is_instance_valid(item) and modal.is_ancestor_of(item):
 		item.grab_focus()
 
+const GrandmaPhotos = preload("res://scripts/campaign/grandma_photos.gd")
 const BAG_NOTE_TITLES := {
 	"notebook":["外婆的本子","Grandma’s notebook"], "mayor_identity":["南星的爪印","Nanxing’s paw print"],
 	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的合照","Xanni’s photograph"],
@@ -1541,7 +1543,9 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var labels:Array=BAG_NOTE_TITLES.get(id,["现场记录","Field note"])
 			var title:String=str(labels[1 if preferences.values.language=="en" else 0])
 			if value is Dictionary:title=str(value.get("title",title))
+			if GrandmaPhotos.has(id):title=GrandmaPhotos.text(id,"title",preferences.values.language=="en")
 			var note:String=str(value.get("text",value.get("description",_tr("已经记录下来的线索。","A clue already recorded.")))) if value is Dictionary else str(english_notes.get(id,value))
+			if GrandmaPhotos.has(id):note=GrandmaPhotos.text(id,"note",preferences.values.language=="en")
 			entries.append({"kind":"campaign_evidence","id":"campaign:"+id,"label":title,"description":note})
 	for id:String in core.CASE_IDS:
 		var state:Dictionary=core.case_state(id)
@@ -1594,7 +1598,7 @@ func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 	if kind=="letter":
 		var envelope:=PhysicalArt.texture("envelope_front")
 		return envelope if envelope!=null else BagCampaignArt.texture("envelope")
-	if str(entry.get("id","")).trim_prefix("campaign:") in ["xanni_photo","theo_photo","rae_photo"]:return null
+	if GrandmaPhotos.has(str(entry.get("id","")).trim_prefix("campaign:")):return null
 	var quickbar_id:=""
 	if kind=="recording" or entry.get("id")=="campaign:performance":
 		quickbar_id="recorder"
@@ -1610,7 +1614,7 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		return CampaignBoneTrade._bone(parent,bounds)
 	var id:=str(entry.get("id",""))
 	var key:=id.trim_prefix("campaign:")
-	if key in ["xanni_photo","theo_photo","rae_photo"]:return preload("res://scripts/ui/bag_item_view.gd").photo(parent,key,bounds)
+	if GrandmaPhotos.has(key):return preload("res://scripts/ui/bag_item_view.gd").photo(parent,key,bounds)
 	if key=="attic_key":return preload("res://scripts/ui/bag_item_view.gd").loft_key(parent,bounds)
 	if key=="ingredients":return preload("res://scripts/ui/bag_item_view.gd").ingredient_note(parent,bounds)
 	match id:
@@ -1708,6 +1712,11 @@ func _bag_open_selected()->void:
 			else:_map()
 
 func _bag_inspect_item(entry:Dictionary)->void:
+	var photo_id:=str(entry.id).trim_prefix("campaign:")
+	if GrandmaPhotos.has(photo_id):
+		if not campaign.journey.state.evidence.has(photo_id):return
+		preload("res://scripts/ui/kept_photo_view.gd").show_photo(self,photo_id,func():_bag(str(entry.id),false,true))
+		return
 	var root:=_overlay()
 	root.set_script(preload("res://scripts/ui/bag_item_view.gd"))
 	root.configure(self,entry)

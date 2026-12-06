@@ -51,9 +51,7 @@ static func ingredient_note(parent:Control,bounds:Rect2,captions:Array=[])->Cont
 	return sheet
 
 static func photo(parent:Control,key:String,bounds:Rect2)->Control:
-	var art:=UI.texture(parent,str(PHOTO_PATHS[key]),bounds)
-	art.name="KeptPhoto_"+key
-	return art
+	return preload("res://scripts/ui/kept_photo_view.gd").place(parent,key,bounds)
 
 func configure(owner_node:Control,item:Dictionary):
 	host=owner_node;entry=item.duplicate(true)

@@ -1,0 +1,110 @@
+{
+  "childhood_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/childhood_photo.png",
+    "title": "小时候的我们",
+    "title_en": "When I was little",
+    "note": "从家里带来的照片。出发前就收在邮袋里。",
+    "note_en": "A photo I brought from home, already tucked into my bag before I left.",
+    "era": "童年",
+    "era_en": "My childhood",
+    "age": 0.28,
+    "event": "start",
+    "step": 0
+  },
+  "young_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/young_photo.png",
+    "title": "年轻时的外婆",
+    "title_en": "Grandma, years ago",
+    "note": "第一天收工时，Mossner 交给我的旧照片。",
+    "note_en": "Mossner gave me this photograph after my first day’s rounds.",
+    "era": "年轻的时候",
+    "era_en": "Her younger years",
+    "age": 0.72,
+    "event": "music_found",
+    "step": 2
+  },
+  "food_truck_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/food_truck_photo.png",
+    "title": "多挤一点柠檬",
+    "title_en": "A little more lemon",
+    "note": "第二天试完配方，咸鱼从餐车里拿给我的照片。",
+    "note_en": "Xianyu gave me this at the food truck after we tried the recipe on my second day.",
+    "era": "在小镇的日子",
+    "era_en": "Her days in town",
+    "age": 0.2,
+    "event": "recipe",
+    "step": 3
+  },
+  "rae_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/rae_photo.png",
+    "title": "那晚，和 Rae",
+    "title_en": "That evening with Rae",
+    "note": "第四天，Rae 独自读完外婆的信，把这张照片交给了我。",
+    "note_en": "On my fourth day, Rae gave me this after reading Grandma’s letter in private.",
+    "era": "相伴的时候",
+    "era_en": "Their time together",
+    "age": 0.32,
+    "event": "rae",
+    "step": 2
+  },
+  "maya_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/maya_photo.png",
+    "title": "书架之间",
+    "title_en": "Between the bookshelves",
+    "note": "第三天在书店，Maya 和我聊完旧节目单后给我的照片。",
+    "note_en": "Maya gave me this at the bookshop on my third day, after we talked about the old programme.",
+    "era": "在小镇的日子",
+    "era_en": "Her days in town",
+    "age": 0.22,
+    "event": "maya_fracture",
+    "step": 1
+  },
+  "theo_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/theo_photo.png",
+    "title": "鼓点里的外婆",
+    "title_en": "Grandma at the drums",
+    "note": "第二天送到生日卡后，Theo 交给我的演出照片。",
+    "note_en": "Theo gave me this performance photo after I delivered the birthday card on my second day.",
+    "era": "演出的日子",
+    "era_en": "The performing years",
+    "age": 0.38,
+    "event": "theo",
+    "step": 3
+  },
+  "departure_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/departure_photo.png",
+    "title": "窗边的外婆",
+    "title_en": "Grandma by the window",
+    "note": "第二晚，在邮局阁楼的旧书下面找到的照片。那时候，她也想过离开。",
+    "note_en": "I found this beneath an old book in the post office attic on my second evening. She had thought about leaving, too.",
+    "era": "出走以前",
+    "era_en": "Before she left",
+    "age": 0.5,
+    "event": "attic",
+    "step": 1
+  },
+  "last_photo": {
+    "path": "res://assets/authoring/grandma_photos_20261206/last_photo.png",
+    "title": "她留下的照片",
+    "title_en": "The photograph she left",
+    "note": "第五天，Rae 带来录音时一起带来的照片。",
+    "note_en": "Rae brought this along with the recording on my fifth day.",
+    "era": "后来",
+    "era_en": "Later",
+    "age": 0.07,
+    "event": "performance",
+    "step": 0
+  },
+  "xanni_photo": {
+    "path": "res://assets/authoring/bag_keepsakes_20261206/xanni_photo.png",
+    "title": "Xanni 的合照",
+    "title_en": "Xanni’s photograph",
+    "note": "第一天在唱片店，Xanni 给我的合照。",
+    "note_en": "Xanni gave me this at the record shop on my first day.",
+    "era": "在小镇的日子",
+    "era_en": "Her days in town",
+    "age": 0.0,
+    "event": "xanni",
+    "step": 1
+  }
+}
