@@ -29,7 +29,7 @@ func run():
 			await create_timer(.3).timeout
 			check(game._bag_entries.size()==1 and game._bag_slots.size()==1,locale+" single letter has no placeholder cells "+str(width))
 			var bag:Control=game.modal.find_child("OpenedBackpackArtwork",true,false)
-			var selected:Control=game.modal.find_child("BagSelectedItemPreview",true,false)
+			var selected:Control=game._bag_slots[game._bag_selected_index]
 			var art:Control=game.modal.find_child("SelectedItemArtwork",true,false)
 			check(bag.get_global_rect().encloses(selected.get_global_rect()),locale+" item stays inside bag "+str(width))
 			check(art.get_global_rect().size.x>=200.0,locale+" letter keeps its readable design size "+str(width))
@@ -50,6 +50,19 @@ func run():
 	game._bag_photos_visible=false;game._bag()
 	await create_timer(.3).timeout
 	check(game._bag_slots.size()==23,"every carried photo has one object hit area")
+	var first:Button=game._bag_slots.front()
+	check(not first.has_node("InteractionAccent"),"a bag object never gets the shared corner frame")
+	var art:Control=first.artwork
+	var hitbox:=first.get_global_rect()
+	var rest:Vector2=first._rest
+	var move:=InputEventMouseMotion.new()
+	move.position=root.get_final_transform()*first.get_global_rect().get_center()
+	move.global_position=move.position
+	root.push_input(move,true);await create_timer(.28).timeout
+	check(art.position.y<rest.y and art.scale.x>1.0 and hitbox.is_equal_approx(first.get_global_rect()),"hover lifts only the illustration")
+	move=InputEventMouseMotion.new();move.position=Vector2(5,5);move.global_position=move.position
+	root.push_input(move,true);await create_timer(.23).timeout
+	check(art.position.is_equal_approx(rest) and art.scale.is_equal_approx(Vector2.ONE),"the illustration settles when the pointer leaves")
 	var last:Button=game._bag_slots.back();last.grab_focus()
 	await create_timer(.3).timeout
 	var scroll:ScrollContainer=game.modal.find_child("BagItemScroll",true,false)

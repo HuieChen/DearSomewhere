@@ -798,7 +798,10 @@ func _first_envelope()->void:
     _letter_loupe(FirstSheet.ENVELOPE.grow(22))
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
-    seal.accessibility_name=_tr("解开绳扣","Unwind the cord")
+    var tip:=_tr("捏住绳头，绕下方的扣子顺时针转一圈。","Hold the loose end and wind it clockwise around the lower button.")
+    seal.tooltip_text=tip
+    seal.accessibility_name=tip+" "+_tr("键盘：按右方向键绕绳，回车松开。","Keyboard: Right to wind, Enter to release.")
+    seal.grip_slipped.connect(func():notice.text=tip)
 
 func _save_handling(next:String)->void:
     var previous:String=answer.get("handling","sealed")

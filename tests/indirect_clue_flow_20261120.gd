@@ -53,7 +53,7 @@ func run()->void:
     var inspection_bag: Control = host.modal
     var inspection_copy := inspection_bag.find_child("BagItemDescription",true,false) as Label
     check(is_instance_valid(inspection_copy) and inspection_copy.text.is_empty(),"the envelope preview leaves discovery to the object")
-    var preview:=inspection_bag.find_child("BagSelectedItemPreview",true,false) as Button
+    var preview:=host._bag_slots[host._bag_selected_index] as Button
     check(is_instance_valid(preview) and not preview.disabled,"the selected envelope can be picked up")
     if is_instance_valid(preview):
         preview.pressed.emit()

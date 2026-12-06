@@ -35,14 +35,6 @@ func run()->void:
         if not await click("ReadDialogue"):break
     if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
         quit(1);return
-    var guide_line:=node("GuideDialogue") as RichTextLabel
-    if not verify(guide_line!=null,"Mossner shows how to work the string before handing over the desk"):
-        quit(1);return
-    var direction:="clockwise" if english else "顺时针"
-    verify(direction in guide_line.get_parsed_text() and guide_line.get_content_height()<=guide_line.size.y+1,
-        "the winding direction is visible on the first lesson")
-    await shot("mossner-cord-guidance")
-    await click("GuideSkip")
     verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
     verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
     await settle(.8)
@@ -60,6 +52,9 @@ func run()->void:
     var fastener:Vector2=seal.get_global_transform()*((seal.STRING_END-seal.BODY.position)/seal.BODY.size*seal.size)
     await click_at(fastener)
     verify(not seal.opening and journey.token()=="grandmother:2","a click cannot unwind the cord")
+    var direction:="clockwise" if english else "顺时针"
+    verify(direction in host.modal.notice.text,"a missed grip reveals the direction on the real envelope")
+    await shot("cord-guidance")
     await gesture(fastener,true)
     await move_held(fastener+Vector2(55,0))
     verify(seal.end_point.distance_to(seal.STRING_END)>50 and not seal.armed,"cord end follows the hand without a distance unlock")
