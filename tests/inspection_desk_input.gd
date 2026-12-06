@@ -49,8 +49,8 @@ func run() -> void:
             if step.place=="post_office":
                 verify(counter!=null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"),"postal mail lies on the supplied counter")
             else:
-                var field:=paper.find_child("FieldWorkSurface",true,false) as NinePatchRect
-                verify(counter==null and field!=null and field.position.y>0 and field.texture.resource_path.ends_with("post_office_counter_foreground.png"),"field observations leave the town visible above the wooden work surface")
+                var field:=paper.find_child("FieldInspectionShade",true,false) as ColorRect
+                verify(counter==null and field!=null and field.color.a<.6,"field inspections keep the town behind the actual object")
             verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
             for page_index in step.pages.size():
                 if step.get("folio","") == "comparison":

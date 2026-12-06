@@ -523,7 +523,7 @@ func open_current(during_passage:bool=false)->void:
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
 
 func _present_letter(current:Dictionary,other_person:String="")->void:
-    var root:Control=host._overlay(false,0.0)
+    var root:Control=host._overlay(false,0.19,true)
     root.name="ShowCarriedLetter"
     hide_journey_note_for_closeup()
     if is_instance_valid(target) and target.visible:

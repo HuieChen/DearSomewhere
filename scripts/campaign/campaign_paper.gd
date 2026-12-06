@@ -100,6 +100,13 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
+        elif str(step.place)!="post_office" and str(step.kind) in ["inspect","read","order","sort"]:
+            var backdrop:=ColorRect.new()
+            backdrop.name="FieldInspectionShade"
+            backdrop.color=Color(.075,.10,.12,.54)
+            backdrop.mouse_filter=MOUSE_FILTER_IGNORE
+            UI.place(backdrop,self,Rect2(0,0,1600,900))
+            _hide_street_target()
         elif str(step.place)!="post_office":
             var worktop := NinePatchRect.new()
             worktop.name="FieldWorkSurface"
@@ -618,6 +625,9 @@ func _inspection() -> void:
             else:
                 record.ink = [printed[page],printed[page]]
         desk.configure(record, page in seen, english)
+    if has_node("FieldInspectionShade"):
+        desk.note.add_theme_constant_override("outline_size",5)
+        desk.note.add_theme_color_override("font_outline_color",Color("34302b"))
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return

@@ -304,6 +304,12 @@ func run()->void:
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
                     await click("SequenceAction")
                     await click("SequenceTarget")
+                    if token=="somewhere:1" and index==3:
+                        # Wait for the address to finish appearing, then pick up the addressed envelope.
+                        for frame in 90:
+                            if node("AddressInInk")==null:break
+                            await process_frame
+                        verify(node("AddressInInk")==null and journey.token()==token,"the pencil leaves the recipient on the envelope before posting")
             "order":
                 await click("PeelStub")
                 await click("Register_2")
