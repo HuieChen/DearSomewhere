@@ -992,3 +992,7 @@ The draft editor is printed on an actual painted leaf and no longer draws its ow
 - Windows PCK renderer passed 21 Chinese and 21 English checks, including draft persistence and layout at 1280, 1920 and 2560, audio play/pause state, physical chess hits and reopening the same match. Native Windows input in the exact package entered the stall and confirmed the answering move and Esc.
 - The assembled source passed 76 permission/envelope checks and 38 retained-letter checks. The older broad experience fixture stopped at the first-letter sheet checkpoint. The same failure was reproduced at the unchanged 0cf60e2 baseline, and is excluded from this acceptance.
 - The first new export omitted two existing view scripts. After selecting both dependencies, the package verified 1,860 entries, 341 raw dependencies and the standard Windows GPU boot. Runtime 52a5e42032ac2a61e905dd8e364710fe9e605e94. PCK 606fc7e08fe512f1cb088d9670a75459518056c94f42361708bd7f4ed5c1a255.
+
+## 2026-12-06 五日邮务逐项复核
+
+最终运行时 `e18c9410e05cde667b07451c5123ae8e625157d1`。正式 Windows 程序在隔离存档下完成中文 992 项及英文 988 项。固定封袋不会抽出信纸，重读换语保留绳结与页码。开封专项并行时一次住宅区到达检查失败，同包单独重跑 76 项通过，初次日志留存。手帐、观察桌、物件插画、照片来源及已确认的电话遮挡见[逐项复核](docs/testing/POSTAL_RECHECK_20261206.md)。
