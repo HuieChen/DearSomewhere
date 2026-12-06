@@ -266,7 +266,9 @@ func _build_ui() -> void :
 	clock_label = _label(hud, "准备营业", Vector2(366, 36), 20, Color("fff0b8"))
 	money_label = _label(hud, "¥ 0.00", Vector2(1230, 34), 20, Color("f7d96f"))
 	var settings: = _dock_button(hud, "暂停 / 帮助", _show_pause, 130)
-	settings.position = Vector2(1440, 28)
+	settings.position = Vector2(203, 22) if context.get("food_truck", false) else Vector2(1440, 28)
+	if context.get("food_truck", false):
+		money_label.position.x = 645
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	hud.add_child(_recipe_stand)
 	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
@@ -275,13 +277,16 @@ func _build_ui() -> void :
 		if is_instance_valid(world._held): world.discard_held()
 		else: _interact("trash"), 130)
 	trash.position = Vector2(1440, 832)
-	_order_paper = preload("res://modules/restaurant/ui/customer_order_paper.gd").new()
-	_order_paper.position = Vector2(1068,130)
-	_order_paper.size = Vector2(237,317)
-	hud.add_child(_order_paper)
+	if context.get("food_truck", false):
+		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
+	else:
+		_order_paper = preload("res://modules/restaurant/ui/customer_order_paper.gd").new()
+		_order_paper.position = Vector2(1068,130)
+		_order_paper.size = Vector2(237,317)
+		hud.add_child(_order_paper)
+		_order_paper.opened.connect(_show_order_paper)
 	customer_label = _order_paper.body
 	customer_mood_icon = _order_paper.mood
-	_order_paper.opened.connect(_show_order_paper)
 	var fire_row: = HBoxContainer.new()
 	fire_row.name = "StoveHeatControls"
 	fire_row.position = Vector2(718, 750)
@@ -487,7 +492,10 @@ func _close_modal() -> void :
 		return
 	modal.visible = false
 	_modal_kind = ""
-	world.set_controls_enabled(not (is_instance_valid(truck_room) and truck_room.visible))
+	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
+	world.set_controls_enabled(not in_truck_room)
+	if in_truck_room:
+		truck_room.introduce_storage()
 	_update_recipe_guide()
 
 func _show_intro() -> void :
@@ -562,6 +570,16 @@ func _show_help() -> void :
 		"脏抹布可以冲洗；未清洁的锅会把上一道菜的味道带进下一道菜。",
 		"海绵用来擦台面溢出的水和调料。"])
 	_button(modal_body, "知道了，回厨房", _close_modal)
+
+func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Control:
+	var note := preload("res://modules/restaurant/ui/customer_order_paper.gd").new()
+	note.on_window = true
+	note.english = context.get("locale", "zh") == "en"
+	note.page_lines = visible_lines
+	note.position = bounds.position
+	note.size = bounds.size
+	parent.add_child(note)
+	return note
 
 func _focus(title: String, hint: String) -> void :
 	hint_label.text = (_word(title) + " · " + _word(hint)) if not title.is_empty() else _word("从冰箱拿食材，放到右边菜板上。")
@@ -645,12 +663,12 @@ func _update_hud() -> void :
 		clock_label.text="Practice · no timer" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
 	money_label.text = "¥ %.2f" % session.revenue
 	var npc: Dictionary = session.current_customer
-	_order_paper.update_order(npc,session.customer_wait,_preference_text(npc) + "\n" + str(npc.get("habit","")))
-	if bool(context.get("food_truck",false)) and npc.is_empty():
-		_order_paper.footer.text=_word("餐车的小纸条")
-		if str(context.get("locale","zh"))=="en":
-			_order_paper.heading.text="For the cook"
-			_order_paper.body.text="Take your time.\n\nTry a dish you like before opening for guests."
+	var preference := _preference_text(npc) + "\n" + str(npc.get("habit", ""))
+	if is_instance_valid(truck_room):
+		_order_paper.update_window_note(npc, preference)
+		truck_room.window_note.update_window_note(npc, preference)
+	else:
+		_order_paper.update_order(npc, session.customer_wait, preference)
 	for level in _fire_buttons:
 		_fire_buttons[level].set_pressed_no_signal(level == (session.heat_level if session.heating else "off"))
 		_fire_buttons[level].disabled = session.phase == "closed"

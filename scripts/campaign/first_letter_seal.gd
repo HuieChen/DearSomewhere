@@ -13,7 +13,7 @@ const MOUTH_Y := 730.0
 const BUTTON := Vector2(769, 750)
 const STRING_END := Vector2(1044, 820)
 const WINDING_CENTER := Vector2(769, 990)
-const UNWIND_ANGLE := TAU - 1.22
+const UNWIND_ANGLE := Cord.WOUND_ARC
 # Motion across the button does not unwind it. This is a progress guard, not a
 # collider: the held free end must keep following the pointer over the cap.
 const MIN_GRIP_RADIUS := 52.0
@@ -103,7 +103,7 @@ func _move_end(point:Vector2)->void:
     # Otherwise a held pointer on the far side leaves the tip stuck forever at
     # the first near-side contact and subsequent motion cannot resume.
     if closest.length()>=MIN_GRIP_RADIUS:
-        unwound=clampf(unwound+previous.angle_to(next),0.0,UNWIND_ANGLE)
+        unwound=clampf(unwound+next.angle_to(previous),0.0,UNWIND_ANGLE)
     end_point=WINDING_CENTER+next
     lift=unwound/UNWIND_ANGLE
     armed=unwound>=UNWIND_ANGLE-0.00001

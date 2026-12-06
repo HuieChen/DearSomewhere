@@ -103,6 +103,6 @@ func _consider(node: Node) -> void:
     while surface!=null and surface!=get_parent():
         if surface.get_meta("owns_interaction_feedback",false):return
         surface=surface.get_parent()
-    if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:return
+    if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
     if control is Button or control.has_meta("feedback_art"):
         Accent.new().bind(control)

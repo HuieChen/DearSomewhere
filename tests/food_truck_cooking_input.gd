@@ -16,7 +16,7 @@ func check(ok:bool,label:String):
 func run():
 	root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
-	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
+	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true;host.campaign.journey.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
 	var road=host._street_road

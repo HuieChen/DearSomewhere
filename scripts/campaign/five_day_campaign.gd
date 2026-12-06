@@ -16,6 +16,7 @@ const AuthoredCast=preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","residential":"海阶居民楼","food_truck":"餐车","record_store":"唱片店","market":"菜摊","chess_stall":"树下棋摊","tarot_shop":"塔罗店","bookstore":"书店","lookout":"观景台"}
 const FAMILIES={"community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
+const ShopHours = preload("res://scripts/campaign/shop_hours.gd")
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹","grocer":"冥冥","guitarist":"Theo","resident":"Arthur","BEETMAN":"BEETMAN"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici","吉他手":"Guitarist","小浣熊":"Raccoon","海鸥":"Gull"}
 const LETTER_REFERRALS := {
@@ -240,12 +241,24 @@ func resident_present(id:String)->bool:
     match id:
         "lookout":return day>=4 and minute>=930
         "bookseller":return minute<1080 and day!=2
-        "record_clerk","grocer":return minute>=600 and minute<1110
+        "record_clerk":return ShopHours.regular_open("record_store",day,minute)
+        "grocer":return minute>=600 and minute<1110
+        "chef":return current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
         "FoodTruckGuest":return minute>=690 and minute<870
-        "TarotGuest":return day in [2,4,5] and minute>=660
+        "TarotGuest":return ShopHours.regular_open("tarot_shop",day,minute)
         "Siri":return day in [2,3,5] and minute<900
         "Naonao":return day>=2 and minute<1095
     return true
+
+func shop_open(place: String) -> bool:
+    var minute := int(host.core.state.minute)
+    var day := int(journey.state.get("day",1))
+    if active() and journey.current_step().get("place")==place:
+        # A visit written into the story is an appointment with that resident.
+        return true
+    if place=="tarot_shop" and active() and journey.token()=="anonymous:3" and journey.current_step().get("place")!="tarot_shop":
+        return false
+    return ShopHours.regular_open(place,day,minute)
 
 func sync_time()->void:
     if not active():return
@@ -377,7 +390,8 @@ func mount()->void:
         return
     var current:Dictionary=journey.current_step()
     if host.view in host.COASTAL_SHOPS:
-        if current.get("place","") == host.view:
+        var talks_at_bubble: bool = current.get("kind") == "talk" and host.stage.has_node("ShopConversation")
+        if current.get("place","") == host.view and not talks_at_bubble:
             target=UI.paper_action(host.stage,_interaction_label(current),Rect2(665,690,240,52),open_current)
             target.name="CampaignInteract"
         return

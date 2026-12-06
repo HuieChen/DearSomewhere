@@ -88,8 +88,14 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
-        else:
+        elif host.view not in host.COASTAL_SHOPS:
             await key(KEY_E)
+    await wait_ready()
+    if not is_instance_valid(host.modal) and host.view in host.COASTAL_SHOPS:
+        if current.get("kind") == "talk":
+            if not await click("ShopConversation"):return false
+        elif not await click("CampaignInteract"):
+            return false
     await settle(.4)
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         for frame in 120:
@@ -460,7 +466,7 @@ func unwind_cord(seal:Control)->void:
     await process_frame
     var point:=start
     for i in range(1,43):
-        var source:=pivot+radial.rotated((seal.UNWIND_ANGLE+.08)*float(i)/42.0)
+        var source:=pivot+radial.rotated(-(seal.UNWIND_ANGLE+.08)*float(i)/42.0)
         point=seal.get_global_transform()*((source-seal.BODY.position)/seal.BODY.size*seal.size)
         var move:=InputEventMouseMotion.new()
         move.position=root.get_final_transform()*point;move.global_position=move.position

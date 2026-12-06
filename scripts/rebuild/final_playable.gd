@@ -48,6 +48,8 @@ var modal: Control:
 			modal.z_index=maxi(100,modal.z_index)
 var status: Label
 var _street_road:Control
+var _shop_fronts:Dictionary={}
+var _outdoor_minutes:=0.0
 var clock: Label
 var carried := ""
 var view := "title"
@@ -291,7 +293,7 @@ func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
-		if is_instance_valid(campaign) and campaign.interact_here():
+		if _use_nearby_shop() or (is_instance_valid(campaign) and campaign.interact_here()):
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
@@ -688,21 +690,103 @@ func _resume() -> void:
 
 const SHOP_ART := "res://assets/authoring/coastal_shop_interiors_20261206/"
 const COASTAL_SHOPS := ["record_store","tarot_shop"]
+const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
+const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
+const SHOP_DOOR_REACH := 235.0
+const OUTDOOR_MINUTES_PER_SECOND := .25
+const TRUCK_DOOR_X := 12475.0
 
 func _install_shop_doors(road: Control) -> void:
-	for place: String in COASTAL_SHOPS:
-		var x := float(preload("res://scripts/rebuild/street_arrival.gd").SOURCE_X[place])*1.5-180.0
+	for place: String in COASTAL_SHOPS if road.family=="coastal" else ["food_truck"]:
+		var arrival: float = campaign._anchor(place)
+		var x: float = {"food_truck": TRUCK_DOOR_X, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
 		var door := Button.new()
 		door.name = "Enter_" + place
-		var label := _tr("进唱片店","Enter the record shop") if place=="record_store" else _tr("进塔罗店","Enter the tarot shop")
-		door.tooltip_text = label
-		door.accessibility_name = label
+		var title: String = campaign.NAMES[place] if preferences.values.language=="zh" else {
+			"record_store":"Record shop", "tarot_shop":"Tarot shop", "food_truck":"Food truck"}[place]
+		door.accessibility_name = title
 		preload("res://scripts/campaign/daily_mail_desk.gd").bare(door)
 		door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		UI.place(door,road.world,Rect2(x-76,535,176,226))
+		var door_y := 526.0 if place=="food_truck" else 535.0
+		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call():
-				walker.walk_to(Vector2(x,872),func():_change_scene(func():_shop_room(place);_save())))
+			if road.can_walk.call() and campaign.shop_open(place):
+				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
+		var hint := preload("res://scripts/ui/hand_paper_button.gd").new()
+		hint.name="EntryHint_"+place
+		hint.caption_size=22
+		hint.nameplate_texture=preload("res://scripts/rebuild/authored_quickbar.gd").entry_nameplate_texture()
+		hint.z_index=4
+		UI.place(hint,road.world,Rect2(x-71,door_y-60,150,68))
+		hint.pressed.connect(_enter_shop.bind(place))
+		hint.hide()
+		var shut := UI.label(road.world,"",Rect2(x-102,door_y-37,204,56),21,Color("fff6dc"))
+		shut.name="ClosedSign_"+place
+		shut.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		shut.add_theme_color_override("font_outline_color",Color("40362c"))
+		shut.add_theme_constant_override("outline_size",5)
+		shut.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		shut.z_index=4
+		shut.hide()
+		_shop_fronts[place]={"door":door,"hint":hint,"closed":shut,"x":x, "arrival":arrival}
+	_refresh_shop_fronts()
+
+func _refresh_shop_fronts()->void:
+	if view!="world" or not is_instance_valid(walker):return
+	for place: String in _shop_fronts:
+		var front:Dictionary=_shop_fronts[place]
+		var open:bool=campaign.shop_open(place)
+		var nearby := _near_shop_front(place)
+		var available:bool=not busy and not is_instance_valid(modal)
+		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
+		var closed_title:=_tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
+		front.door.disabled=not open
+		front.door.tooltip_text=_tr("进店","Enter") if open else closed_title+" · "+ShopHours.posted_hours(place)
+		var caption:=_tr("E  进入","E  Enter")
+		if front.hint.caption!=caption:
+			front.hint.caption=caption
+			front.hint.accessibility_name=caption
+			front.hint.queue_redraw()
+		front.hint.visible=available and nearby and open
+		front.closed.visible=available and nearby and not open
+		var notice:=closed_title+"\n"+ShopHours.posted_hours(place)
+		if front.closed.text!=notice:front.closed.text=notice
+
+func _near_shop_front(place: String) -> bool:
+	var front: Dictionary = _shop_fronts[place]
+	var low := minf(front.x, front.arrival) - SHOP_DOOR_REACH
+	var high := maxf(front.x, front.arrival) + SHOP_DOOR_REACH
+	# The food-truck story speaks to the chef by the service hatch. The
+	# physical entry remains a separate interaction by the door.
+	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
+		low = float(front.x) - SHOP_DOOR_REACH
+	return walker.foot.x > low and walker.foot.x < high
+
+func _use_nearby_shop()->bool:
+	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(walker):return false
+	for place:String in _shop_fronts:
+		if not _near_shop_front(place):continue
+		if campaign.shop_open(place):_enter_shop(place)
+		return true
+	return false
+
+func _enter_shop(place:String)->void:
+	if view!="world" or busy or is_instance_valid(modal) or not campaign.shop_open(place):return
+	if place=="food_truck":
+		_open_food_truck_kitchen()
+	else:
+		_change_scene(func():_shop_room(place);_save())
+
+func _process(delta:float)->void:
+	if view!="world" or not is_instance_valid(_street_road):return
+	if not busy and not is_instance_valid(modal) and int(core.state.minute)<1350:
+		_outdoor_minutes += delta*OUTDOOR_MINUTES_PER_SECOND
+		if _outdoor_minutes>=1.0:
+			_outdoor_minutes-=1.0
+			core.state.minute=int(core.state.minute)+1
+			if campaign.active():campaign.journey.state.minute=int(core.state.minute)
+			_street_road.set_time_of_day(float(core.state.minute))
+	_refresh_shop_fronts()
 
 func _shop_room(place: String) -> void:
 	if place not in COASTAL_SHOPS:return
@@ -720,12 +804,25 @@ func _shop_room(place: String) -> void:
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
-	var actor:="record_clerk" if place=="record_store" else "TarotGuest"
-	if not campaign.active() or campaign.resident_present(actor):
-		var label := _tr("与店员交谈","Speak to the clerk") if place=="record_store" else _tr("与夏透明交谈","Talk to Xia Touming")
+	var current: Dictionary = campaign.journey.current_step()
+	var actor := "record_clerk" if place == "record_store" else "TarotGuest"
+	if place == "record_store" and current.get("place") == place and current.get("speaker") == "Theo":
+		actor = "guitarist"
+	if campaign.shop_open(place):
+		_seat_shop_resident(place, actor, art)
+		var label: String = {
+			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
+			"TarotGuest": _tr("与夏透明交谈", "Talk to Xia Touming"),
+			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
+		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2(1030,650,104,69))
-		talk.pressed.connect(func():_supplied_conversation(actor,true))
+		UI.place(talk,stage,Rect2(Vector2(1138,305) if place=="record_store" else Vector2(884,453),Vector2(104,69)))
+		talk.pressed.connect(func():
+			var task: Dictionary = campaign.journey.current_step()
+			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
+				campaign.open_current(false, true)
+			else:
+				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
 	exit_door.name="LeaveShop"
@@ -733,7 +830,33 @@ func _shop_room(place: String) -> void:
 	_hud(place,false)
 	campaign.mount()
 
+func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
+	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
+	var painted_size:=art.texture.get_size()*scale_to_fit
+	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
+	var record:=place=="record_store"
+	var portrait:TextureRect
+	var cover:PackedVector2Array
+	if record:
+		portrait=preload("res://scripts/rebuild/authored_dialogue_art.gd").portrait("cast/" + actor + "_portrait.png")
+		UI.place(portrait,stage,Rect2(1001,312,209,403))
+		cover=PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
+	else:
+		portrait=TextureRect.new()
+		portrait.texture=SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/tarot_guest.png",Rect2i(2151,165,309,750))
+		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(portrait,stage,Rect2(692,398,192,411))
+		cover=PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
+	portrait.name="ShopResident"
+	portrait.set_meta("speaker", campaign.ACTORS[actor])
+	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
+	front.name="CounterForeground"
+
 func _world(arrival:String="") -> void:
+	_shop_fronts.clear()
 	campaign.sync_time()
 	_new_stage("world")
 	var road=load("res://scripts/rebuild/coastal_road.gd").new()
@@ -761,6 +884,7 @@ func _world(arrival:String="") -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",AuthoredCast.SIRI_WORLD_FOOT,210.0,Rect2i(308,367,1386,2033)]]:
 		if road.family!=figure[0]:continue
+		if figure[1]=="TarotGuest" and campaign.shop_open("tarot_shop"):continue
 		var subject := SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/"+figure[2],figure[5])
 		if subject == null:continue
 		var neighbour:=TextureRect.new();neighbour.name=figure[1];neighbour.texture=subject
@@ -800,6 +924,7 @@ func _world(arrival:String="") -> void:
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
 		if resident.family!=road.family:continue
+		if character_id=="record_clerk" and campaign.shop_open("record_store"):continue
 		var actor=preload("res://scripts/rebuild/food_truck_resident.gd").new()
 		actor.name="Resident_"+character_id
 		actor.set_meta("campaign_resident",character_id)
@@ -814,7 +939,7 @@ func _world(arrival:String="") -> void:
 		actor.talk_requested.connect(func():
 			if character_id=="chef":_chef_conversation(0,true,true)
 			else:_resident_conversation(character_id,0,true))
-	if road.family=="coastal":_install_shop_doors(road)
+	if road.family in ["coastal","community"]:_install_shop_doors(road)
 	sound.set_location(str(core.state.location),int(core.state.minute),false)
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
 	if old_map!=null:old_map.hide()
@@ -2388,7 +2513,7 @@ func _food_truck_offer()->void:
 		else:_close.call_deferred())
 
 func _open_food_truck_kitchen()->void:
-	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
+	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community" or not campaign.shop_open("food_truck"):return
 	_close()
 	_hide_courier_for_closeup()
 	var kitchen_view:=preload("res://scripts/campaign/food_truck_cooking.gd").new()
