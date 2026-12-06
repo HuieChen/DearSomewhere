@@ -58,6 +58,22 @@ func run_locale(locale:String)->void:
             await key(KEY_ESCAPE)
         else:
             verify(host.campaign.complete("mayor:4",{"choice":"paw"},"community_center").is_empty(),"saved signing opens receipt "+method)
+            if method=="continue":
+                for window_size:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+                    root.size=window_size
+                    await settle(.36)
+                    var paper := node("DeliveryReceiptPaper")
+                    var header := node("DeliveryHeading")
+                    var close := node("CloseDeliveryReceipt")
+                    var action := node("DeliveryContinue")
+                    var printed := node("DeliveryNextStep") as RichTextLabel
+                    var bounds := paper.get_global_rect()
+                    verify(bounds.get_center().is_equal_approx(Vector2(800,450)) and paper.size.x<=730 and paper.size.y<=365,"a compact receipt is centered at "+locale+str(window_size))
+                    verify(bounds.grow(-16).encloses(close.get_global_rect()) and bounds.grow(-16).encloses(action.get_global_rect()),"close and keep are inset from the paper edge")
+                    verify(not header.get_global_rect().intersects(close.get_global_rect()) and not printed.get_global_rect().intersects(action.get_global_rect()) and printed.get_content_height() <= printed.size.y,"the receipt ink fits without crossing actions")
+                    verify(node("DeliveredEnvelope").get_meta("authored_role")=="cici_closed" and node("NanxingPawPrint")!=null,"keep the authored pink envelope and paw")
+                    await shot("receipt_"+locale+"_"+str(window_size.x))
+                root.size=Vector2i(1280,720)
             # Deliberately act before the 190ms arrival/stamp, using production input.
             if method=="escape":await key(KEY_ESCAPE)
             else:await click("CloseDeliveryReceipt" if method=="cross" else "DeliveryContinue")
