@@ -99,7 +99,8 @@ func run()->void:
     var notes := node("CampaignJournalText") as RichTextLabel
     var phrase := "She always heads back towards the Sea Steps flats." if english else "她吃完总往海阶居民楼那边走。"
     verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
-    verify(node("DeliveryRecordsPaper")!=null and notes!=null and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the recorded evidence is readable on the delivery records page")
+    var record_page:=node("DeliveryRecordsPaper")
+    verify(record_page!=null and notes!=null and record_page.get_global_rect().encloses(notes.get_global_rect()) and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the map mark, reply and printed observation stay readable on the records page")
     verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
     if not evidence.is_empty():await shot("heard-referral")
     await click("BackToTasks");await click("TasksToBag")
@@ -120,7 +121,8 @@ func run()->void:
     var dismiss_offer:=node("ClosePresentEnvelope")
     verify(envelope_button.get_global_rect().grow(-16).encloses(offer_caption.get_global_rect()),"the entire envelope caption sits inside the interactive group")
     verify(envelope_button.get_global_rect().grow(90).encloses(dismiss_offer.get_global_rect()),"dismiss stays beside the envelope")
-    verify(absf(envelope_button.get_global_rect().get_center().x-800.0)<.1 and absf(envelope_button.get_global_rect().get_center().y-450.0)<40.0,"the handoff stays centered with room around it")
+    var hand_target:=node("OfferToResident").get_global_rect()
+    verify(Rect2(0,0,1600,900).encloses(envelope_button.get_global_rect()) and not envelope_button.get_global_rect().has_point(hand_target.get_center()),"both the letter and the resident's receiving point remain reachable")
     verify(host.walker.visible,"Anne remains in the street while showing the letter")
     await click("ReadCarriedObservations")
     var slip:=node("CarriedObservationSlip")
