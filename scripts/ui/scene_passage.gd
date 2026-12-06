@@ -18,14 +18,20 @@ const Paper := preload("res://scripts/ui/paper_ui.gd")
 const LOADING_LATIN := preload("res://assets/fonts/Caveat.ttf")
 const LOADING_CHINESE := preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
 static var frame_cache:Array[Texture2D] = []
-static func warm_cache()->void:
+static var _frames_requested := false
+
+static func prepare_frames() -> void:
+    if _frames_requested:return
+    for path: String in FRAME_PATHS:
+        ResourceLoader.load_threaded_request(path, "Texture2D")
+    _frames_requested = true
+
+static func warm_cache() -> void:
     if not frame_cache.is_empty():return
-    for path in FRAME_PATHS:
-        var pixels := Image.new()
-        if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
-            pixels.convert(Image.FORMAT_RGBA8)
-            pixels.generate_mipmaps()
-            frame_cache.append(ImageTexture.create_from_image(pixels))
+    prepare_frames()
+    for path: String in FRAME_PATHS:
+        var frame := ResourceLoader.load_threaded_get(path) as Texture2D
+        if frame != null:frame_cache.append(frame)
 
 var locale := "en":
     set(value):

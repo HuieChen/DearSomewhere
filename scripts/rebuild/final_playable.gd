@@ -127,7 +127,7 @@ func _ready() -> void:
 	if preferences.loaded:_apply_display_preferences()
 	campaign=preload("res://scripts/campaign/five_day_campaign.gd").new()
 	add_child(campaign);campaign.setup(self)
-	preload("res://scripts/ui/scene_passage.gd").warm_cache()
+	preload("res://scripts/ui/scene_passage.gd").prepare_frames()
 	_title()
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())

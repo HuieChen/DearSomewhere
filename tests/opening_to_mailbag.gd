@@ -113,6 +113,10 @@ func run()->void:
                 title_sampled = true
                 verify(scroll.modulate.a < 0.02 and copy.modulate.a < 0.02 and desk.modulate.a < 0.02,"the desk, paper and ink have dissolved before the title settles")
                 await shot("end-title")
+                if DisplayServer.get_name() != "headless":
+                    var image := root.get_texture().get_image()
+                    var blue := image.get_pixel(image.get_width()/8, image.get_height()/2)
+                    verify(blue.to_html(false) == "60d6d3", "the rendered title field matches the loading figure's ink")
             if is_instance_valid(music):
                 var sea:=root.find_child("TitleCardSea",true,false) as AudioStreamPlayer
                 var phase:="loft" if video.paused else ("resumed" if loft_seen else "film")

@@ -9,6 +9,7 @@ var held_id:=""
 var patch:TextureRect
 var hotspots:Array[Button]=[]
 static var _textures:Dictionary={}
+static var _hit_masks:Dictionary={}
 static var _inspection_textures:Dictionary={}
 static func inspection_texture(path:String)->Texture2D:
 	if not _inspection_textures.has(path):
@@ -56,16 +57,21 @@ func _ready():
 		var box:Array=record.source_rect
 		var button:=CardHotspot.new()
 		button.name=str(record.id)
-		button.coverage=Image.load_from_file(str(record.hit_mask))
-		button.ink=texture(str(record.hit_mask))
+		var mask_path := str(record.hit_mask)
+		if not _hit_masks.has(mask_path):
+			var pixels := Image.load_from_file(mask_path)
+			if pixels != null:
+				pixels.generate_mipmaps()
+				_hit_masks[mask_path] = pixels
+				_textures[mask_path] = ImageTexture.create_from_image(pixels)
+		button.coverage = _hit_masks.get(mask_path)
+		button.ink = _textures.get(mask_path)
 		add_child(button)
 		button.position=Vector2(box[0],box[1])*SOURCE_SCALE
 		button.size=Vector2(box[2],box[3])*SOURCE_SCALE
 		button.pressed.connect(func():
 			if held_id.is_empty() and (not allowed.is_valid() or allowed.call()):card_requested.emit(record,button.get_global_rect()))
 		hotspots.append(button)
-		# Small source textures are ready before the player first lifts a card.
-		texture(str(record.face));texture(str(record.removed_patch))
 
 func _process(_delta:float):
 	var blocked:bool=not held_id.is_empty() or (allowed.is_valid() and not allowed.call())
