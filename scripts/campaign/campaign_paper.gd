@@ -100,8 +100,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
-        elif str(step.kind) == "cook" or (str(step.kind) in ["sequence","strike"] and str(step.place)!="post_office"):
+        elif str(step.place)!="post_office":
             var worktop := NinePatchRect.new()
+            worktop.name="FieldWorkSurface"
             worktop.texture = MailDesk.COUNTER
             worktop.region_rect = Rect2(820,1160,240,100)
             worktop.mouse_filter = MOUSE_FILTER_IGNORE

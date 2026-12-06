@@ -50,6 +50,9 @@ var spread: Array[Dictionary] = []
 var other_rows: Array[Dictionary] = []
 var reference: Array = []
 var showing_reference := false
+var reference_paper: Control
+var steady_origin := Vector2.ZERO
+var steady_seconds := 0.0
 var last_comparison := ""
 
 func configure(record: Dictionary, observed: bool, en: bool) -> void:
@@ -69,9 +72,17 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     _add_tool()
     _mount_notes()
     if not reference.is_empty():
+        reference_paper = UI.paper_leaf(self,Rect2(-252,59,254,229))
+        reference_paper.name = "OpenReferenceSlip"
+        var slip_title := UI.label(reference_paper, reference[int(en)], Rect2(21,19,213,46),20,INK)
+        slip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        var slip_ink := UI.body(reference_paper,reference[3 if en else 2],Rect2(21,66,213,143),20)
+        slip_ink.add_theme_font_override("normal_font",Trace.HAND)
+        reference_paper.hide()
         var tab := UI.button(self, reference[1 if en else 0], Rect2(805,405,277,35),func():
             showing_reference = not showing_reference
-            _refresh_note())
+            reference_paper.visible = showing_reference
+            handling_sound.emit("flip"))
         MailDesk.bare(tab)
         tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
         tab.name = "ComparisonSlip"
@@ -391,9 +402,7 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
 
 func _refresh_note() -> void:
     if is_instance_valid(transcription):transcription.visible=found
-    if showing_reference:
-        note.text = reference[3 if english else 2]
-    elif not last_comparison.is_empty():
+    if not last_comparison.is_empty():
         note.text = last_comparison
     elif found:
         note.text = finding
@@ -430,16 +439,44 @@ func _carry(point: Vector2) -> void:
     carrying = true
     left_tray=false
     regripped=false
+    steady_origin = point
+    steady_seconds = 0.0
     lens.show()
     dock.modulate.a = 0.0
     queue_redraw()
     _move_lens(point)
     set_process_input(true)
+    set_process(is_instance_valid(note))
     tool_lifted.emit()
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER
     if trace != null: trace.sight(mark.grow(14).has_point(point))
+    if carrying and is_instance_valid(note) and steady_origin.distance_to(point)>7.0:
+        steady_origin = point
+        steady_seconds = 0.0
+        set_process(true)
+
+func _process(delta:float)->void:
+    if not carrying or not is_instance_valid(note):
+        set_process(false)
+        return
+    steady_seconds += delta
+    if steady_seconds < .42:return
+    set_process(false)
+    var point := lens.position + lens.size * Loupe.CENTER
+    # A passing sweep or an unprepared surface does not enter the journal.
+    for detail:Dictionary in spread:
+        if detail.rect.has_point(point):
+            if not detail.get("raking",false) or trace.ready_to_read:_observe_at(point)
+            return
+    if mark.has_point(point) and (trace==null or trace.ready_to_read):
+        _observe_at(point)
+    else:
+        for row:Dictionary in other_rows:
+            if row.rect.has_point(point):
+                _observe_at(point)
+                return
 
 func _place_lens(point: Vector2) -> void:
     grip_offset=Vector2.ZERO
@@ -463,7 +500,6 @@ func _observe_at(point: Vector2) -> void:
             return
     for row: Dictionary in other_rows:
         if row.rect.has_point(point):
-            showing_reference = false
             last_comparison = row.note
             _refresh_note()
             return
@@ -473,7 +509,6 @@ func _observe_at(point: Vector2) -> void:
             _return_lens()
             _refresh_note()
             return
-        showing_reference = false
         last_comparison = ""
         if found:
             _refresh_note()

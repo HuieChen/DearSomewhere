@@ -30,6 +30,7 @@ var moving := false
 var held := false
 var caption: String
 var localized: Callable
+var folded_stock: String
 var host_sound: Node
 var crease := false
 var unfolding := false
@@ -50,6 +51,13 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     localized = tr_text
     host_sound = sound
     caption = words
+    # Use the paper the player just folded. The middle sheet of the three-age
+    # letter becomes the outside layer when it wraps the younger one.
+    var first: Array = WORK[event_id][0]
+    folded_stock = str(first[0])
+    if event_id == "mayor": folded_stock = "receipt"
+    elif event_id == "solmere": folded_stock = "thanks_sheet"
+    elif event_id == "future_self" and index == 2: folded_stock = "thanks_sheet"
     var pair: Array = WORK[event_id][index]
     var source: String = pair[0]
     var destination: String = pair[1]
@@ -268,7 +276,14 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var box := Rect2(Vector2.ZERO,frame.size)
     var mid := box.size*.5
     match role:
-        "folded": Mail.place(art,"collage_insert",box)
+        "folded":
+            var visible_half := Vector2(box.size.x*.79,box.size.y*.63)
+            var fold := Control.new()
+            fold.mouse_filter = MOUSE_FILTER_IGNORE
+            fold.clip_contents = true
+            UI.place(fold,art,Rect2((box.size-visible_half)*.5,visible_half))
+            _render(fold,folded_stock,Rect2(0,-visible_half.y,visible_half.x,visible_half.y*2))
+
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
