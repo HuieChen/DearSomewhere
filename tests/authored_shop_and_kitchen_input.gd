@@ -81,6 +81,7 @@ func run()->void:
 	host.preferences.values.language=lang
 	host.core.new_game()
 	host.campaign.journey.new_journey()
+	check(host.campaign.journey.state.evidence.has("childhood_photo"), "the packaged photo catalog can initialise a new journey")
 	host.campaign.journey.state.intro_seen=true
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
