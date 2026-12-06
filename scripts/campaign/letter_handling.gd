@@ -18,7 +18,9 @@ const WORK := {
 }
 const SOURCE := Rect2(96, 58, 312, 202)
 const DEST := Rect2(539, 58, 362, 202)
-const CENTRE := Rect2(342, 12, 306, 310)
+const CENTRE := Rect2(288, 6, 414, 323)
+const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
+const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
 var from_piece: Button
 var to_piece: Button
@@ -91,6 +93,13 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             receiver.get_child(0).modulate=Color.WHITE
         if postage:
             target_rect = Rect2(DEST.position+Vector2(229,28),Vector2(98,86))
+            if destination == "zhou_address":
+                # Reuse the paper immediately below the original stamp for
+                # the unstamped state. Put the original stamp back at its
+                # authored corner when the player applies it.
+                var postage_on_paper := Rect2(DEST.position+Vector2(27,4),Vector2(51,50))
+                _postage_texture(self,postage_on_paper,Rect2(298,708,68,66))
+                target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
     if not crease:
@@ -145,7 +154,7 @@ func _hint(recover := false) -> void:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
-        instruction = localized.call("邮票贴在信封右上角", "Place the stamp in the top-right corner")
+        instruction = localized.call("把邮票贴在信封角上", "Place the stamp on the envelope corner")
     elif held:
         instruction = localized.call("放到右侧的落点", "Place it on the right")
     else:
@@ -348,21 +357,13 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             _strip(art,mid+Vector2(-109,16),Vector2(218,3),Color("c08b5b"))
         "stamp","tag":
             var tag := role == "tag"
-            var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(38,30),Vector2(76,60))
-            _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
+            var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))
             if tag:
+                _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
                 _strip(art,rect.position+Vector2(14,26),Vector2(63,2),Color("78654f"))
                 _strip(art,rect.position+Vector2(14,39),Vector2(49,2),Color("78654f"))
             else:
-                var stamp := AtlasTexture.new()
-                stamp.atlas = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
-                stamp.region = Rect2(299,635,65,62)
-                stamp.filter_clip = true
-                var ink := TextureRect.new()
-                ink.texture = stamp
-                ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-                ink.mouse_filter = MOUSE_FILTER_IGNORE
-                UI.place(ink,art,rect)
+                _postage_texture(art,rect,APPLICATION_POSTAGE)
         "band": _strip(art,mid-Vector2(108,10),Vector2(216,20),Color("ddc59b"))
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
@@ -376,6 +377,18 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             shaft.add_child(nib)
         _: Mail.place(art,role,box).modulate=paper_tint
     return art
+
+func _postage_texture(parent: Control, bounds: Rect2, region: Rect2) -> void:
+    var crop := AtlasTexture.new()
+    crop.atlas = APPLICATION_STOCK
+    crop.region = region
+    crop.filter_clip = true
+    var ink := TextureRect.new()
+    ink.texture = crop
+    ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    ink.mouse_filter = MOUSE_FILTER_IGNORE
+    Mail.filter_paper(ink)
+    UI.place(ink,parent,bounds)
 
 func _strip(parent: Control, pos: Vector2, dimensions: Vector2, shade: Color) -> ColorRect:
     var strip := ColorRect.new()

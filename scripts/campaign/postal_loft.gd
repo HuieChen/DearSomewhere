@@ -15,8 +15,15 @@ const OBJECTS := [
     [Rect2(1165, 377, 102, 68), Rect2(1157, 285, 42, 47)],
     []
 ]
+const PHOTO_PLANES := {
+    "childhood_photo": [Vector2(366,186),Vector2(484,183),Vector2(486,253),Vector2(367,257)],
+    "young_photo": [Vector2(1139,350),Vector2(1217,348),Vector2(1233,380),Vector2(1149,383)],
+    "departure_photo": [Vector2(188,405),Vector2(259,395),Vector2(239,421),Vector2(171,433)],
+    "rae_photo": [Vector2(1123,391),Vector2(1184,388),Vector2(1182,412),Vector2(1127,414)]
+}
 
 var controller: Node
+var lifting_photo := false
 
 func configure(value: Node) -> void:
     controller = value
@@ -46,10 +53,7 @@ func configure(value: Node) -> void:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
     # The childhood print travelled with Anne. It is already in the bag,
     # and has a permanent place in the room, independent of nightly gates.
-    var childhood:=Rect2(348,173,156,104)
-    PhotoView.place(self,"childhood_photo",childhood)
-    _hotspot("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),childhood,
-        func():PhotoView.show_photo(controller.host,"childhood_photo"))
+    _photo_on_surface("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),"childhood_photo")
     if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
         _letter("AtticSelfLetters","future_self","war_closed",OBJECTS[2][0],controller.host._tr("给将来的我","For my future self"))
     if controller.journey.state.flags.get("maya_letter_permission",false):
@@ -65,8 +69,7 @@ func configure(value: Node) -> void:
             var id:String="AtticObject_"+str(i) if night==day else "AtticPast_%d_%d"%[night,i]
             var photo_id:String=object.get("photo","")
             if not photo_id.is_empty():
-                PhotoView.place(self,photo_id,bounds)
-                _hotspot(id,title,bounds,_read_photo.bind(photo_id,i,night))
+                _photo_on_surface(id,title,photo_id,i,night)
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
@@ -79,12 +82,45 @@ func _letter(id:String,event_id:String,role:String,bounds:Rect2,title:String)->v
             art.hide()
             controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT))
 
-func _read_photo(id:String,index:int,night:int)->void:
-    PhotoView.show_photo(controller.host,id,
-        func():controller.host._close();controller._build_loft(),
-        func():return controller.journey.inspect_attic(index,night))
+func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -1, night := -1) -> void:
+    var corners := PackedVector2Array(PHOTO_PLANES[id])
+    var bounds := Rect2(corners[0],Vector2.ZERO)
+    for corner in corners:bounds = bounds.expand(corner)
+    var photo := PhotoView.place_on_surface(self,id,corners)
+    var rest := photo.position
+    var button := _hotspot(hotspot_id,title,bounds.grow(5),func():
+        if lifting_photo or is_instance_valid(controller.host.modal):return
+        lifting_photo = true
+        photo.z_index = 2
+        var lift := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        lift.tween_property(photo,"position",rest-Vector2(0,25),.17)
+        lift.tween_property(photo,"scale",Vector2(1.22,1.36),.17)
+        lift.chain().tween_callback(func():
+            lifting_photo = false
+            if is_instance_valid(controller.host.modal):
+                photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0
+                return
+            var viewer:Control
+            if index<0:
+                viewer=PhotoView.show_photo(controller.host,id)
+            else:
+                viewer=PhotoView.show_photo(controller.host,id,
+                    func():controller.host._close();controller._build_loft(),
+                    func():return controller.journey.inspect_attic(index,night))
+            if not is_instance_valid(viewer):return
+            photo.hide()
+            viewer.tree_exited.connect(func():
+                if not is_instance_valid(photo):return
+                photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0;photo.show(),CONNECT_ONE_SHOT)))
+    button.set_meta("owns_interaction_feedback",true)
+    button.tooltip_text = ""
+    button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    button.focus_entered.connect(func():
+        if not button.is_hovered() and not lifting_photo:photo.position = rest-Vector2(0,5))
+    button.focus_exited.connect(func():
+        if not lifting_photo:photo.position = rest)
 
-func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> void:
+func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> Button:
     var button := Button.new()
     button.name = id
     button.accessibility_name = title
@@ -96,6 +132,7 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> voi
     button.add_theme_stylebox_override("focus", focus)
     UI.place(button, self, bounds)
     button.pressed.connect(action)
+    return button
 
 func _read(title: String, reading: String, index: int, night: int, bounds: Rect2) -> void:
     var root: Control = controller.host._overlay(false,0.0)
