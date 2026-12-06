@@ -1,4 +1,5 @@
 extends SceneTree
+const Rack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
 const Host=preload("res://scripts/rebuild/final_playable.gd")
 var game:Control
 var view:SubViewport
@@ -35,6 +36,11 @@ func run():
 	var room=game.stage.get_node("PostOfficeInterior")
 	var rack=room.postcard_rack
 	check(rack.cards.size()==9,"nine visible source layers are selectable; fully obscured layers have no invisible hotspots")
+	var initial_masks := Rack.CardHotspot.masks.size()
+	for button: Button in rack.hotspots:
+		button._has_point(Vector2(-2, -2))
+	check(initial_masks < rack.cards.size() and Rack.CardHotspot.masks.size() == initial_masks, "entering the room and testing outside the cards leaves untouched masks unloaded")
+	check(Rack.CardHotspot.highlights.size() < rack.cards.size(), "opening the counter does not upload the whole rack of highlights")
 	for index in range(rack.cards.size()):
 		var card:Dictionary=rack.cards[index]
 		var button=rack.get_node(str(card.id))
