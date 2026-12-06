@@ -2,7 +2,7 @@ extends RefCounted
 ## Exact supplied PNGs; atlas bounds omit only distant paint marks.
 const MANIFEST = "res://assets/authoring/cast_20261119/provenance.json"
 const PORTRAITS = {"Mossner":"mossner_portrait", "Monssner":"mossner_portrait", "周晓六":"zhou_portrait", "Xiaoliu":"zhou_portrait", "宇星晴":"yu_portrait", "Yu Xingqing":"yu_portrait", "BEETMAN":"beetman_portrait", "南星":"nanxing_smile"}
-const CHIBIS = {"周晓六":"zhou_chibi", "宇星晴":"yu_chibi"}
+const CHIBIS = {"周晓六":"zhou_chibi", "宇星晴":"yu_chibi", "BEETMAN":"beetman_chibi", "南星":"nanxing_world"}
 const SPEAKER_ALIASES = {"Xiaoliu":"周晓六", "Yu Xingqing":"宇星晴", "Nanxing":"南星"}
 static var entries:Dictionary = {}
 static var cache:Dictionary = {}
@@ -11,14 +11,24 @@ static func portrait_key(speaker:String)->String:
 	var name:String=SPEAKER_ALIASES.get(speaker,speaker)
 	return "supplied/"+str(PORTRAITS[name]) if PORTRAITS.has(name) else ""
 
-static func texture(key:String)->Texture2D:
-	key=key.trim_prefix("supplied/")
-	if cache.has(key):return cache[key]
+static func _asset(key:String)->Dictionary:
 	if entries.is_empty():
 		var data:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 		entries=data.assets
-	if not entries.has(key):return null
-	var entry:Dictionary=entries[key]
+	return entries.get(key,{})
+
+static func chibi_texture(speaker:String)->Texture2D:
+	var name:String=SPEAKER_ALIASES.get(speaker,speaker)
+	var entry:=_asset(CHIBIS.get(name,""))
+	if entry.is_empty():return null
+	var area:Array=entry.region
+	return world_texture(entry.path,Rect2i(area[0],area[1],area[2],area[3]))
+
+static func texture(key:String)->Texture2D:
+	key=key.trim_prefix("supplied/")
+	if cache.has(key):return cache[key]
+	var entry:=_asset(key)
+	if entry.is_empty():return null
 	var pixels:=Image.load_from_file(str(entry.path))
 	if pixels==null:return null
 	pixels.generate_mipmaps()
