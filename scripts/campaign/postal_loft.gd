@@ -145,13 +145,23 @@ func _rest() -> void:
 
 func _focus_next_evening_item()->void:
     if not is_inside_tree() or is_instance_valid(controller.host.modal):return
+    # ModalFocus restores the room's controls in its next process callback.
+    await get_tree().process_frame
+    _apply_evening_focus.call_deferred()
+
+func _apply_evening_focus()->void:
+    if not is_inside_tree() or is_instance_valid(controller.host.modal):return
     if controller.journey.day_complete():
         var day:int=controller.journey.state.day
         var put_back:Array=controller.journey.state.attic.get(str(day),[])
         for index in controller.journey.catalog.nights[day-1].objects.size():
             if index not in put_back:
                 var item:=get_node_or_null("AtticObject_"+str(index)) as Button
-                if item!=null:item.grab_focus()
+                if item!=null:
+                    item.focus_mode=Control.FOCUS_ALL
+                    item.grab_focus()
                 break
     else:
-        get_node("LoftDownstairs").grab_focus()
+        var down:=get_node("LoftDownstairs") as Button
+        down.focus_mode=Control.FOCUS_ALL
+        down.grab_focus()
