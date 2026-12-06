@@ -67,8 +67,15 @@ func open_desk()->void:
         return
     _show_pile()
 
+func approach_sorting_counter()->void:
+    var room:=host.stage.get_node_or_null("PostOfficeInterior")
+    if host.busy or opening or is_instance_valid(host.modal) or room==null or room.transitioning or room.room_index!=0:return
+    _show_pile()
+
 func take_counter_loupe()->void:
     if host.busy or opening or is_instance_valid(host.modal):return
+    var room:=host.stage.get_node_or_null("PostOfficeInterior")
+    if room==null or room.transitioning or room.room_index!=0:return
     var current:Dictionary=journey.current_step()
     if current.get("place")=="post_office" and current.get("kind") in ["inspect","read"] and _morning_seen() and not _awaiting_pickup():
         open_current()
@@ -83,7 +90,7 @@ func _show_pile(take_loupe:=false)->void:
     host.modal=desk
     UI.place(desk,host,Rect2(0,0,1600,900))
     DailyDesk.counter(desk)
-    desk.configure(self,false,hand_over_batch)
+    desk.configure(self,false,hand_over_batch,_morning_seen())
     var tool:=Paper.Desk.new()
     UI.place(tool,desk,Rect2(Vector2.ZERO,desk.size))
     tool.configure_reader(host.preferences.values.language=="en",DailyDesk.MAIL_SURFACE,DailyDesk.LOUPE_REST)
@@ -268,11 +275,10 @@ func mount()->void:
     if host.view=="post_office_room":
         var old_pile:=host.stage.get_node_or_null("CounterMailPile") as Control
         if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
-        if _morning_seen():
-            var pile:=DailyDesk.new();pile.name="CounterMailPile"
-            UI.place(pile,host.stage,Rect2(0,0,1600,900))
-            pile.z_index=2
-            pile.configure(self,true)
+        var pile:=DailyDesk.new();pile.name="CounterMailPile"
+        UI.place(pile,host.stage,Rect2(0,0,1600,900))
+        pile.z_index=2
+        pile.configure(self,true,false,_morning_seen())
         var old:Node=host.stage.get_node_or_null("AtticEntry")
         if old!=null:
             host.stage.remove_child(old)

@@ -255,6 +255,17 @@ func _clear_area()->void:
 
 func _build()->void:
     _clear_area()
+    _build_contents()
+    if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
+    # Keep the same tool beside the mail while opening, reading or filing it.
+    # The shelf, street and residents' own tables have their own furnishings.
+    for object:Node in area.get_children():
+        if object is Desk:
+            object.align_to_counter(self)
+            return
+    _letter_loupe(Rect2(Vector2.ZERO,area.size)).align_to_counter(self)
+
+func _build_contents()->void:
     if step.has("pull_sheet"):
         if not controller.journey.may_extract(expected_token):
             finish_button.hide()
@@ -357,11 +368,12 @@ func pick_up_loupe()->void:
             object.take_from_tray()
             return
 
-func _letter_loupe(object_bounds:Rect2)->void:
+func _letter_loupe(object_bounds:Rect2)->Desk:
     var lens:=Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(Vector2(974,0),Desk.TRAY.size))
     lens.tool_lifted.connect(func():sound.play("tool"))
+    return lens
 
 func _read_first_letter(pages:Array,seen:Array)->void:
     var english:bool=controller.host.preferences.values.language=="en"

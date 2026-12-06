@@ -41,6 +41,8 @@ var finding := ""
 var found := false
 var carrying := false
 var pointer_down := false
+var grip_offset := Vector2.ZERO
+var left_tray := false
 var english := false
 var spread: Array[Dictionary] = []
 var other_rows: Array[Dictionary] = []
@@ -118,8 +120,22 @@ func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=
     mouse_filter = MOUSE_FILTER_IGNORE
     _add_tool()
 
+func align_to_counter(counter:Control) -> void:
+    var to_local_desk:=get_global_transform().affine_inverse()*counter.get_global_transform()
+    tray_rect=to_local_desk*MailDesk.LOUPE_REST
+    dock.position=tray_rect.position
+    dock.size=tray_rect.size
+    lens.size=tray_rect.size
+    move_rect=inspect_rect.merge(tray_rect)
+    queue_redraw()
+
+class LoupeButton extends TextureButton:
+    var outline:=Loupe.silhouette()
+    func _has_point(point:Vector2)->bool:
+        return Geometry2D.is_point_in_polygon(point/size,outline)
+
 func _add_tool() -> void:
-    dock = TextureButton.new()
+    dock = LoupeButton.new()
     dock.name = "LoupeDock"
     dock.texture_normal = Loupe.FRAME
     dock.ignore_texture_size = true
@@ -395,7 +411,9 @@ func _draw() -> void:
 
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-        _carry(get_local_mouse_position())
+        var centre:=tray_rect.position+tray_rect.size*Loupe.CENTER
+        _carry(centre)
+        grip_offset=centre-get_local_mouse_position()
         pointer_down = true
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
@@ -406,7 +424,9 @@ func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2) -> void:
+    grip_offset=Vector2.ZERO
     carrying = true
+    left_tray=false
     lens.show()
     dock.modulate.a = 0.0
     queue_redraw()
@@ -419,6 +439,7 @@ func _move_lens(point: Vector2) -> void:
     if trace != null: trace.sight(mark.grow(14).has_point(point))
 
 func _place_lens(point: Vector2) -> void:
+    grip_offset=Vector2.ZERO
     _move_lens(point)
     carrying = false
     pointer_down = false
@@ -462,6 +483,7 @@ func _observe_at(point: Vector2) -> void:
         _refresh_note()
 
 func _return_lens() -> void:
+    grip_offset=Vector2.ZERO
     carrying = false
     pointer_down = false
     lens.hide()
@@ -482,26 +504,29 @@ func _input(event: InputEvent) -> void:
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
+    var optical_point:=point+grip_offset
     if event is InputEventMouseMotion and carrying:
-        _move_lens(point.clamp(move_rect.position,move_rect.end))
+        if not tray_rect.has_point(point):left_tray=true
+        _move_lens(optical_point.clamp(move_rect.position,move_rect.end))
     elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
             _return_lens()
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
         elif tray_rect.has_point(point):
-            if event.pressed:
-                var was_parked := not carrying
+            if event.pressed or left_tray:
                 _return_lens()
-                if was_parked: return
             pointer_down = false
-        elif not inspect_rect.has_point(point):
+            grip_offset=Vector2.ZERO
+        elif not inspect_rect.has_point(optical_point):
             _return_lens()
             return # Navigation, close, or finish still receives this same click.
         elif carrying and (event.pressed or pointer_down):
-            _place_lens(point)
+            _place_lens(optical_point)
         elif event.pressed and lens.get_rect().has_point(point):
-            _carry(point)
+            var centre:=lens.position+lens.size*Loupe.CENTER
+            _carry(centre)
+            grip_offset=centre-point
             pointer_down = true
         else:
             return
