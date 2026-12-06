@@ -287,6 +287,9 @@ func run()->void:
             # desk a returning player sees. The collected letter and mark must persist.
             await inspect_detail()
             await key(KEY_ESCAPE)
+            if is_instance_valid(host.modal):
+                verify(not node("InspectionLoupe").visible,"Escape puts the magnifier back before leaving the desk")
+                await key(KEY_ESCAPE)
             await wait_ready()
             if language=="en":
                 if host.post_office_room_index==1:
