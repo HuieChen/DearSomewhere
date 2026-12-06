@@ -136,9 +136,17 @@ func run()->void:
     verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Xiaoliu")
     if not evidence.is_empty():await shot("present-with-notes")
     if not evidence.is_empty():await shot("present")
-    await click("PresentEnvelopeCaption")
-    verify(node("OfferToResident").visible and j.token()=="offer:1","holding the original over the street does not deliver it")
-    await click("OfferToResident")
+    var saved_before:=FileAccess.get_file_as_bytes(j.path)
+    var held_at:=envelope_button.get_global_rect().get_center()
+    await slide_on_desk(held_at,Vector2(80,805))
+    verify(not node("OfferToResident").visible and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==saved_before,"putting the envelope down in the street does not sign or save a delivery")
+    if english:
+        envelope_button.grab_focus();await key(KEY_ENTER)
+        verify(node("OfferToResident").visible and root.gui_get_focus_owner()==node("OfferToResident"),"the resident is reachable by keyboard while holding the original")
+        await key(KEY_ENTER)
+    else:
+        await slide_on_desk(held_at,hand_target.get_center())
+    verify(node("TalkPrompt")!=null and j.token()=="offer:1","physically offering the item waits for the resident to speak")
     await click("TalkPrompt")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break

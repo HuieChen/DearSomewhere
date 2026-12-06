@@ -34,6 +34,11 @@ func run()->void:
         var bag:=node("PickupBag")
         if not verify(bag!=null and node(right)!=null,"actual mail and bag are present"):break
         var before:=FileAccess.get_file_as_bytes(state.path)
+        if id=="theo":
+            await click("LoupeDock")
+            verify(node("InspectionLoupe").visible and state.token()==token,"the resting loupe can be lifted while comparing the actual mail")
+            await key(KEY_ESCAPE)
+            verify(node("LoupeDock").is_visible_in_tree() and host.modal==paper,"putting the loupe down keeps the same claim on the desk")
         await click(wrong)
         verify(state.token()==token and FileAccess.get_file_as_bytes(state.path)==before,"looking at the label alone does not collect it")
         await click("PickupBag")

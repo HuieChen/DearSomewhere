@@ -32,13 +32,14 @@ func configure(owner_paper:Control)->void:
     for i in paper.step.options.size():_item(i)
     bag=Transfer.Destination.new()
     bag.name="PickupBag";bag.station=self
-    Desk.bare(bag)
+    _object_button(bag)
     bag.accessibility_name=paper._tr("把选中的邮件装进邮袋","Put the selected mail in the bag")
     bag.tooltip_text=bag.accessibility_name
     UI.place(bag,self,Rect2(778,581,236,249) if not envelopes else Rect2(1114,528,278,293))
     var art:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
     art.texture=OpenBag
     art.mouse_filter=MOUSE_FILTER_IGNORE
+    _lift_on_focus(bag,art)
     bag.pressed.connect(func():_put_away(chosen))
     bag.received.connect(_put_away)
 
@@ -47,6 +48,16 @@ func _ink(parent:Control,words:String,box:Rect2,points:int)->Label:
     label.mouse_filter=MOUSE_FILTER_IGNORE
     label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     return label
+
+func _object_button(button:Button)->void:
+    Desk.bare(button)
+    button.set_meta("owns_interaction_feedback",true)
+    button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+
+func _lift_on_focus(button:Button,art:Control)->void:
+    var rest:=art.position
+    button.focus_entered.connect(func():art.position=rest+Vector2(0,-6);art.self_modulate=Color(1.12,1.12,1.12))
+    button.focus_exited.connect(func():art.position=rest;art.self_modulate=Color.WHITE)
 
 func _item(i:int)->void:
     var option:Dictionary=paper.step.options[i]
@@ -58,11 +69,12 @@ func _item(i:int)->void:
     source.accessibility_name=entries[row][locale]
     source.tooltip_text=source.accessibility_name
     source.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-    Desk.bare(source)
+    _object_button(source)
     var box:Rect2=[Rect2(562,122,365,212),Rect2(824,368,320,185),Rect2(460,525,348,196)][i] if envelopes else Shelves[i]
     UI.place(source,self,box)
     var face:=Control.new();face.name="Face";face.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(face,source,Rect2(Vector2.ZERO,box.size))
+    _lift_on_focus(source,face)
     if envelopes:
         var art:=Mail.place(face,"ordinary_closed",Rect2(Vector2.ZERO,box.size))
         # The colour and name belong to the index. Preserve the original seal and creases.
