@@ -86,6 +86,10 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> voi
 
 func _read(title: String, reading: String, index: int, night: int, bounds: Rect2) -> void:
     var root: Control = controller.host._overlay(false,0.0)
+    root.set_script(preload("res://scripts/campaign/attic_object_view.gd"))
+    root.controller=controller
+    root.object_index=index
+    root.night=night
     root.name = "LoftObjectView"
     root.clip_contents = true
     var room := UI.texture(root,str(Art.get_binding("loft_background")),ROOM)
@@ -118,17 +122,11 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     object.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(object)
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
-    object.pressed.connect(func():
-        if object.disabled:return
-        if not controller.journey.inspect_attic(index,night):
-            controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
-            return
-        object.disabled=true
-        controller.host.sound.play("paper")
-        controller.host._close())
+    object.pressed.connect(root.request_close)
     object.grab_focus()
     var close_at := Dialogue.paper_point(frame,Dialogue.CLOSE_CENTER)
-    var close := UI.button(root,"×",Rect2(close_at-Vector2(24,23),Vector2(48,46)),controller.host._close)
+    var close := UI.button(root,"×",Rect2(close_at-Vector2(24,23),Vector2(48,46)),root.request_close)
+    close.name="CloseAtticObject"
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(close)
     close.accessibility_name=controller.host._tr("回到房间","Back to the room")
     controller.host.sound.play("paper")
@@ -136,7 +134,10 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
 func _rest() -> void:
     if controller.journey.can_sleep():
         controller._sleep()
-    elif controller.journey.day_complete():
-        controller.host._say(controller.host._tr("还有带上来的东西没看完。", "There’s still something upstairs to look through."))
     else:
-        controller.host._say(controller.host._tr("今天还有信没送完。", "There’s still mail to deliver today."))
+        var finished:bool=controller.journey.day_complete()
+        controller._talk({"speaker":"Anne","ambient":true,"turns":[{
+            "speaker":"Anne",
+            "zh":"睡前再看看今天带上来的东西吧。" if finished else "今天的信还没送完，先下楼吧。",
+            "en":"Before bed, I’ll look through what I brought upstairs today." if finished else "There’s still mail to deliver. I’ll head downstairs first."
+        }]},Callable(),true)

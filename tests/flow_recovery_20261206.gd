@@ -1,0 +1,95 @@
+extends "res://tests/five_day_playthrough.gd"
+## Regression: real nested modal input, interrupted inspection, and bedtime recovery.
+const Guide=preload("res://scripts/ui/opening_tool_guide.gd")
+const State=preload("res://scripts/campaign/five_day_state.gd")
+
+func run()->void:
+    create_timer(140).timeout.connect(func():printerr("FLOW RECOVERY TIMEOUT");quit(2))
+    root.size=Vector2i(1280,720) if "--english" in OS.get_cmdline_user_args() else Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
+    var channel:="user://qa/flow-recovery-%d/"%Time.get_ticks_usec()
+    host.core.save_path=channel+"exploration.json"
+    host.preferences.path=channel+"preferences.json"
+    var journey=host.campaign.journey
+    journey.path=channel+"campaign.json"
+    host.core.new_game();verify(journey.new_journey(),"isolated journey")
+    host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    host.preferences.values.text_speed="instant";journey.state.intro_seen=true
+    host._post_office_room(0);await settle(.5)
+    await click("OpeningMossnerBubble")
+    for i in 12:
+        if node("ReadDialogue")==null:break
+        await click(host.modal.advance_name)
+    verify(host.modal is Guide,"conversation reaches visual guide")
+    await click("GuideNext");await click("GuideNext");await click("GuideTry")
+    var bag_slot:=""
+    for button:BaseButton in host.modal.find_children("*","BaseButton",true,false):
+        if button.has_meta("bag_index") and host._bag_entries[int(button.get_meta("bag_index"))].id=="campaign:childhood_photo":bag_slot=button.name
+    verify(not bag_slot.is_empty(),"carried childhood photo has a real bag slot")
+    if not bag_slot.is_empty():await click(bag_slot)
+    verify(node("KeptPhotoViewer")!=null,"bag opens photograph")
+    await click("PhotoTurn");await settle(.4);await click("SheetAction_0")
+    verify(host.modal.name=="CampaignSatchel","putting away the print returns to bag")
+    await key(KEY_ESCAPE)
+    verify(host.modal is Guide and host.modal.index==2,"nested photo then bag close returns to lesson 2")
+    # Independent recovery setup permits recording all old-version failures.
+    host.campaign._show_opening_tools(4);await settle();await click("GuideTry")
+    await click("OpenMailRecords")
+    var tasks:=node("BackToTasks");var photos:=node("JournalPhotographs")
+    verify(tasks!=null and photos!=null and not tasks.get_global_rect().intersects(photos.get_global_rect()),"task and photograph targets do not overlap")
+    await click("JournalPhotographs");await click("CollectedPhoto_childhood_photo")
+    await click("SheetAction_0");await click("PhotoCollectionBack")
+    await click("BackToTasks")
+    verify(node("OpenMailRecords")!=null,"task return actually reaches task slip")
+    host._close();await settle()
+    verify(host.modal is Guide and host.modal.index==4,"nested records return preserves lesson 4")
+    host.campaign._show_opening_tools(8);await settle();await click("GuideTry")
+    await click("SettingsQuitGame");await key(KEY_ESCAPE);await click("CloseSettings");await settle(.7)
+    verify(host.modal is Guide and host.modal.index==8,"cancel quit and close settings returns to lesson 8")
+    host.campaign._show_opening_tools(2);await settle();await click("GuideTry")
+    host._world("community_center");await settle(.6)
+    verify(node("OpeningToolGuide")==null and host.view=="world","leaving the tutorial room does not resurrect its guide")
+    # A valid end-of-day fixture isolates attic input from delivery puzzle coverage.
+    verify(journey.new_journey(),"fresh evening fixture")
+    journey.state.intro_seen=true
+    for step_index in 60:
+        if journey.day_complete():break
+        var step:Dictionary=journey.current_step()
+        if step.get("handoff_item","")=="bone":journey.give_bone(journey.token(),step.place)
+        verify(journey.submit(journey.token(),Solutions.solve(step),step.place).is_empty(),"valid day-one checkpoint step %d"%step_index)
+    verify(journey.day_complete(),"valid completed first day")
+    host.campaign._build_loft();await settle(.5)
+    await click("CampaignSleep")
+    verify(is_instance_valid(host.modal),"blocked bed gives visible feedback")
+    verify(journey.state.day==1,"blocked bed never advances day")
+    host._close();await settle()
+    await click("AtticObject_0");await settle(.4);await key(KEY_ESCAPE)
+    verify(0 not in journey.state.attic.get("1",[]),"Escape from uncollected photograph does not collect it")
+    await click("AtticObject_0");await click("SheetAction_0")
+    verify(0 in journey.state.attic.get("1",[]),"photograph is collected only by putting it away")
+    await click("AtticObject_1");await settle(.4);await key(KEY_ESCAPE)
+    verify(1 in journey.state.attic.get("1",[]),"Escape puts the inspected ordinary object away")
+    journey.state.attic["1"].erase(1);verify(journey.save(),"reset ordinary object for failed save probe")
+    await click("AtticObject_1");await settle(.4)
+    var good:String=journey.path
+    var blocker:=channel+"blocked"
+    FileAccess.open(blocker,FileAccess.WRITE).store_string("not a directory")
+    journey.path=blocker+"/campaign.json"
+    await key(KEY_ESCAPE)
+    verify(node("LoftObjectView")!=null and 1 not in journey.state.attic.get("1",[]),"failed inspection save stays open without credit")
+    journey.path=good
+    if node("LoftObjectView")==null:await click("AtticObject_1")
+    await click("CloseAtticObject")
+    verify(journey.can_sleep(),"close button also puts the inspected object away")
+    if not journey.can_sleep():host._close();journey.inspect_attic(0);journey.inspect_attic(1)
+    await click("CampaignSleep");await wait_ready()
+    verify(journey.state.day==2 and host.view=="post_office_room","bed advances exactly one morning")
+    var restored=State.new();restored.path=good
+    verify(restored.load_journey() and int(restored.state.day)==2 and restored.state.attic.get("1",[]).size()==2,"morning and inspection survive reload without duplicates")
+    var report:={"checks":checks,"failures":errors,"locale":host.preferences.values.language}
+    FileAccess.open(evidence.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
+    print("FLOW_RECOVERY ",checks," checks / ",errors.size()," failures")
+    host.sound.shutdown();host.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)

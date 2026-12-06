@@ -855,18 +855,24 @@ func _show_opening_tools(lesson:=0)->void:
     guide.finished.connect(func():_finish_opening_tools.call_deferred())
 
 func _try_opening_tool(id:String,lesson:int)->void:
-    var room:Control=host.stage
+    if not is_instance_valid(host.modal) or host.modal.name!="OpeningToolGuide":return
+    var room_id:int=host.stage.get_instance_id()
     host._close()
     host._quickbar_action(id)
-    var trial:Control=host.modal
-    if trial==null:
-        _show_opening_tools.call_deferred(lesson)
-        return
-    trial.tree_exited.connect(func():_restore_opening_tools.call_deferred(room,lesson),CONNECT_ONE_SHOT)
+    _restore_opening_tools.call_deferred(room_id,lesson)
 
-func _restore_opening_tools(room:Control,lesson:int)->void:
-    if is_instance_valid(room) and room==host.stage and not is_instance_valid(host.modal):
-        _show_opening_tools(lesson)
+func _restore_opening_tools(room_id:int,lesson:int)->void:
+    if not active() or host.busy or not at("post_office") or journey.token()!="grandmother:1":return
+    if not is_instance_valid(host.stage) or host.stage.get_instance_id()!=room_id:return
+    if is_instance_valid(host.modal):
+        if host.modal.name=="OpeningToolGuide":return
+        # A tool can replace itself with a photograph, records, or a confirmation.
+        # Follow that real modal chain; never keep a freed room in a deferred call.
+        var resume:=_restore_opening_tools.bind(room_id,lesson)
+        if not host.modal.tree_exited.is_connected(resume):
+            host.modal.tree_exited.connect(resume,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
+        return
+    _show_opening_tools(lesson)
 
 func _finish_opening_tools()->void:
     if not is_instance_valid(host.modal) or host.modal.name!="OpeningToolGuide":return
