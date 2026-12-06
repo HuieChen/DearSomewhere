@@ -984,3 +984,11 @@ Windows 游戏包 SHA-256 为 `83cdd031c76e38b6498404c5b7855248924873bcda56302d7
 用十二篇原文逐篇确定纸上留下的物件。小号信封压住写信台照片，餐纸接在海鸥喙下，谱子夹在合奏照片的相角，扣眼和纽扣由同一根线连接，蓝外套的布样缝在下摆。邮资贴在地图边缘，海岸明信片翻出的角露出地址面。每篇只挂载一组主图。先为插图保留高度，再按中英文各自实测的行高安排手稿。[《旧日的歌》前后实机对照](docs/testing/evidence/journal-edition-20261206/old-songs.jpg)。
 
 Godot 4.7.2 的 OpenGL 渲染测试在源码和 Windows 发行 PCK 上各通过 1838 项。逐一检查十二篇、中英文、原文还原、印字和主图边界，以及第五天末篇在 1280、1920、2560 宽度下的显示。其余输入覆盖背包与邮局工具栏入口、先松扣后开盖、独立音效事件、五日上限 2/4/6/8/12、关闭和存档重载。对比源码与包内 24 张截图，手帐中央 810 × 469 像素区域逐像素一致。发行包核对 1860 项，PCK SHA-256 为 `da0bd65ef31a3b51aa390441c2f547da5f60a5085e38ecdd4334f3e82200fe7a`。此轮未重新试听混音。
+
+## 2026-12-06 — Scene actions and keepsakes
+
+The draft editor is printed on an actual painted leaf and no longer draws its own inner card. The recipient label clears the stamp. The two Rae recording entry points share a single prop layout and put the play control beside its progress mark. The chess stall now opens a wood board with space for the real intersections, stones, title and turn label. Compact bars use the original paper silhouette for dropdowns, hover tips, stairs, bag actions and closing. The field recorder's inactive name field uses the same paper treatment.
+
+- Windows PCK renderer passed 21 Chinese and 21 English checks, including draft persistence and layout at 1280, 1920 and 2560, audio play/pause state, physical chess hits and reopening the same match. Native Windows input in the exact package entered the stall and confirmed the answering move and Esc.
+- The assembled source passed 76 permission/envelope checks and 38 retained-letter checks. The older broad experience fixture stopped at the first-letter sheet checkpoint. The same failure was reproduced at the unchanged 0cf60e2 baseline, and is excluded from this acceptance.
+- The first new export omitted two existing view scripts. After selecting both dependencies, the package verified 1,860 entries, 341 raw dependencies and the standard Windows GPU boot. Runtime 52a5e42032ac2a61e905dd8e364710fe9e605e94. PCK 606fc7e08fe512f1cb088d9670a75459518056c94f42361708bd7f4ed5c1a255.
