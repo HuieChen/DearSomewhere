@@ -80,6 +80,10 @@ func open_current()->bool:
     if node("OpeningToolGuide")!=null:
         await click("GuideSkip")
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
+        for frame in 120:
+            if host.modal.handoff_pending==0:break
+            await process_frame
+        if not verify(host.modal.handoff_pending==0,"Mossner's last envelope comes to rest before pickup"):return false
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
         if not verify(letter!=null,"current letter on the counter"):return false
         await click_at(letter.get_global_transform()*Vector2(69,120))

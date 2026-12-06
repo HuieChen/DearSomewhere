@@ -45,4 +45,10 @@ Godot 4.7.2，Windows OpenGL / RTX 4050，隔离 APPDATA、LOCALAPPDATA 与 user
 | Godot / photo-loupe / sequential | 真实 Host、鼠标命中、键盘焦点及保存 | 两语言镜子各 29/0，单语正文与保存恢复：PASS；退出基线诊断保留 |
 | QA / photo-loupe / adversarial | 旧存档、相册回退、取消领取、异语言与映射错误 | 当前检查 PASS；早期失败保留；全游戏人工验收 NOT_ASSESSED |
 | Audio / photo / sequential | 本轮没有声音资源、事件或混音变更 | 听感 NOT_ASSESSED，不声称试听通过 |
-| Producer / integration / sequential | 保留公开协作历史，单独列出四个运行时改动 | 发布回执须以公开 SHA 与实际五文件包补记；不写其他窗口 Latest |
+| Producer / integration / sequential | 保留公开协作历史，单独列出四个运行时改动 | 发布回执以公开 SHA 与实际包补记；不写其他窗口 Latest |
+
+## 公开代码与统一成品
+
+运行时 `4f70b1aed371eb5425dc2bc85a335df2478edab9` 已正常快进推送，GitHub main 回读相同。发布窗口另生成完整双文件版本，作为统一交付：`C:/Users/22416/Documents/Codex/Deliveries/DearSomewhere-4f70b1a/`。本窗口的小型五文件候选仅留作构建记录，不另作 Latest。
+
+统一 PCK SHA-256：`a5a4ea7b70cbef3090f185f44152a011c94f365a3cbf5ae0bc76c24bc34ba3ad`。从该实际 PCK 直接回读四个运行文件的有效映射、八张原图和两份字体，14 项哈希都与公开 Git 内容一致；详见 `photo-patina-20261206/final-source-readback.json`。正式包的独立图形与五日复测结果由发布窗口单独保留，本窗口没有把源候选检查冒充成品检查。

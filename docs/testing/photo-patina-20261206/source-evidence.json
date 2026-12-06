@@ -1,0 +1,116 @@
+{
+  "basis": "4f70b1aed371eb5425dc2bc85a335df2478edab9",
+  "originals_unchanged": {
+    "assets/authoring/grandma_photos_20261206/childhood_photo.png": "1e9a7fae492e46ce123c3d153765d7a0eae1408a48b20df9ecfa177f73d6b1d6",
+    "assets/authoring/grandma_photos_20261206/departure_photo.png": "ce6cf79f658da238867745902cbbc53a287bebd216be2b4c6e1285a43bc6b3b5",
+    "assets/authoring/grandma_photos_20261206/food_truck_photo.png": "b7ae5ddfba3e4ba232b9c2a604ec85d920fbec9a5ff3a2cc6a06582f2a46415f",
+    "assets/authoring/grandma_photos_20261206/last_photo.png": "d5ac1202f9d401edaac7fdd46bd51ec8324edb331fa005c14bdacb23c82f9dbe",
+    "assets/authoring/grandma_photos_20261206/maya_photo.png": "b644e62df5b92fb71a3ad1177685d9928cdb52095bc28c12e43a2917977ae747",
+    "assets/authoring/grandma_photos_20261206/rae_photo.png": "efd1028b7cc00e3545122157fcdb47b9202455461b6ab5a6cb5855efb7da4cf4",
+    "assets/authoring/grandma_photos_20261206/theo_photo.png": "6957c6603b33f98a23f0ce913cca2cfac6ef9d2d62249aee1cd3302cee16a81f",
+    "assets/authoring/grandma_photos_20261206/young_photo.png": "cc4249df6c0f037ae9e0ff7247d48ad9a9490ac997be5a2fd9b8e1fbe1866314"
+  },
+  "evidence": {
+    "photos": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\grandma_photos_20261206-233106972",
+      "logs": {
+        "stderr.log": "74cc5553e83bc74457e70f3dc1e76170913a182c00c6078f7cd2c411c2858559",
+        "stdout.log": "71443c46876017e90a4f99cd443812e4ab8501063f9c6e0f79b288edc57fb211"
+      },
+      "result.json": {
+        "checks": 537,
+        "display": "Windows",
+        "errors": [],
+        "failures": 0
+      }
+    },
+    "loupe_zh": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\standing_loupe_input-232955813",
+      "logs": {
+        "stderr.log": "daa33ca8a108731bafa7f11f4daa37021cdc5f00e3881a50edab481380a7438a",
+        "stdout.log": "84a730d89ca08c90ce3ca1c28c6cbe4a47bd594aed9e269ce11370dd7a13f371"
+      }
+    },
+    "loupe_en": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\standing_loupe_input-233221206",
+      "logs": {
+        "stderr.log": "daa33ca8a108731bafa7f11f4daa37021cdc5f00e3881a50edab481380a7438a",
+        "stdout.log": "84a730d89ca08c90ce3ca1c28c6cbe4a47bd594aed9e269ce11370dd7a13f371"
+      }
+    },
+    "colour": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\photo_colour_render_20261206-233231608",
+      "logs": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "07ce7808240d43e004414cc0b1d93a7a276ee87526358530deb1f5b50515e461"
+      },
+      "colour.json": {
+        "checks": 15,
+        "failures": [],
+        "renderer": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "samples": [
+          {
+            "aged": "a76952ff",
+            "clean": "b74f30ff",
+            "recent": "b45539ff",
+            "source": "b74f30ff"
+          },
+          {
+            "aged": "5b8a92ff",
+            "clean": "30879eff",
+            "recent": "3a889dff",
+            "source": "30879eff"
+          },
+          {
+            "aged": "332f28ff",
+            "clean": "161411ff",
+            "recent": "1c1a17ff",
+            "source": "161411ff"
+          },
+          {
+            "aged": "e8e1d1ff",
+            "clean": "ede5d3ff",
+            "recent": "ede5d5ff",
+            "source": "ede5d3ff"
+          }
+        ]
+      }
+    },
+    "paper": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\photo_paper_sides_20261206-233232889",
+      "logs": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "a2ceeb54e8824b562719628986e8b0f184db23b06aaa7e9077b694e887474c28"
+      },
+      "paper.json": {
+        "checks": 1412,
+        "crease_contrast": 0.0753308683633804,
+        "failures": [],
+        "max_mirrored_paper_difference": 0.0117647247388959,
+        "renderer": "NVIDIA GeForce RTX 4050 Laptop GPU"
+      }
+    },
+    "baseline_loupe": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\standing_loupe_baseline-233052211",
+      "logs": {
+        "stderr.log": "50f66e7ef1126cfaf60a5a4267902e627aaa1d8bced9a962202a7377ba43f4c1",
+        "stdout.log": "2edbabce1e0390677981cbd397beb74e6de01ee0db3bdd3d83627ef5c8b1b216"
+      }
+    },
+    "native_language": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\native-232726495",
+      "logs": {
+        "stderr.log": "4c05a848e0487da5346278eb63fe87342261a3d7a8ee93dbf4b28efb2a1a54be",
+        "stdout.log": "c4230d1c4f7dc3502d8f1e1a820655adc01206d7a4c6896bbc74c7c39e2e06d7"
+      }
+    },
+    "native_loupe": {
+      "folder": "C:\\Users\\22416\\AppData\\Local\\Temp\\dear-photo-patina-1206\\qa\\native-232846724",
+      "logs": {
+        "stderr.log": "4c05a848e0487da5346278eb63fe87342261a3d7a8ee93dbf4b28efb2a1a54be",
+        "stdout.log": "fc54e69ea479aed02a25e2120411434b862d93ccd020814868b9a35757827575"
+      }
+    }
+  },
+  "scope": "Sequential current-engine visual/input checks; not an independent multi-agent audit or full-game native acceptance."
+}
