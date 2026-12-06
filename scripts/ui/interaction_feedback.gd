@@ -1,6 +1,7 @@
 extends Node
 ## Gives scene hotspots and paper controls the same hover, focus and press accents.
 const HandPaperButton := preload("res://scripts/ui/hand_paper_button.gd")
+const WholeDoor := preload("res://scripts/ui/post_office_door.gd")
 const CUE_NAME := &"InteractionAccent"
 
 class Accent extends Control:
@@ -125,6 +126,7 @@ func _consider(node: Node) -> void:
     if not is_instance_valid(node) or not get_parent().is_ancestor_of(node):return
     var control := node as Control
     if control == null or control is HandPaperButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
+    if control is WholeDoor or str(control.name).begins_with("Map_"):return
     if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:return
     var direct_manipulation := control.has_method("interaction_feedback_rect") or (
         control.mouse_default_cursor_shape in [Control.CURSOR_POINTING_HAND,Control.CURSOR_DRAG,Control.CURSOR_CAN_DROP]

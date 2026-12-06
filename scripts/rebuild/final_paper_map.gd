@@ -233,6 +233,15 @@ func _draw()->void:
 	if here!=null:
 		var pin:=here.position+Vector2(here.size.x*.5,here.size.y-5)
 		draw_circle(pin,8,Color("f6ecd4"));draw_circle(pin,4.5,Color("8c604c"))
+	var destination:=_pressed_destination if is_instance_valid(_pressed_destination) else (_focused_destination if _keyboard_navigation else _hovered_destination)
+	if is_instance_valid(destination):
+		var b:=destination.get_rect().grow(-3)
+		var edge:=PackedVector2Array([b.position+Vector2(9,0),Vector2(b.end.x-9,b.position.y+1),
+			Vector2(b.end.x,b.position.y+9),b.end-Vector2(0,9),b.end-Vector2(9,0),
+			Vector2(b.position.x+9,b.end.y),Vector2(b.position.x,b.end.y-9),
+			b.position+Vector2(0,9),b.position+Vector2(9,0)])
+		draw_polyline(edge,Color(.22,.29,.20,.46),4.4,true)
+		draw_polyline(edge,Color(.99,.97,.91,.92),2.6,true)
 	if is_instance_valid(_caption) and _caption_alpha>0.0:
 		var p:=_caption.position;var w:=_caption.size.x;var h:=_caption.size.y
 		var edge:=PackedVector2Array([p+Vector2(2,2),p+Vector2(w*.34,0),p+Vector2(w*.69,2),p+Vector2(w-1,1),p+Vector2(w,h*.51),p+Vector2(w-3,h-1),p+Vector2(w*.64,h+1),p+Vector2(w*.3,h-1),p+Vector2(0,h),p+Vector2(1,h*.47)])

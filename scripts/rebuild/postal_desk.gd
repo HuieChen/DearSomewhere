@@ -44,6 +44,7 @@ var _lid_motion: Tween
 var _letter_motion: Tween
 var _returning_letter := false
 var _mail_paragraphs:Dictionary={}
+var _box_hovered:=false
 
 func configure(game:Node) -> void:
 	if is_instance_valid(core) and core.changed.is_connected(refresh):core.changed.disconnect(refresh)
@@ -56,6 +57,9 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	resized.connect(func():_fit=minf(size.x/1600.0,size.y/900.0);queue_redraw())
 	_fit=minf(size.x/1600.0,size.y/900.0)
+	mouse_exited.connect(func():
+		_box_hovered=false
+		queue_redraw())
 
 func refresh() -> void:
 	waiting.clear()
@@ -96,6 +100,11 @@ func _gui_input(event: InputEvent) -> void:
 		if held=="lid":lid_open=clampf(_lid_start+(_drag_start.y-p.y)/230.0,0,1)
 		elif held=="letter":letter_rect.position=(p-_offset).clamp(Vector2(40,50),Vector2(1170,590))
 		mouse_default_cursor_shape=Control.CURSOR_DRAG if not held.is_empty() else (Control.CURSOR_POINTING_HAND if _any_target(p) else Control.CURSOR_ARROW)
+		var on_box:=held.is_empty() and (LATCH.has_point(p) or _lid_rect().has_point(p) or
+			(lid_open>.88 and not waiting.is_empty() and LETTER.has_point(p)))
+		if on_box!=_box_hovered:
+			_box_hovered=on_box
+			queue_redraw()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		var p:Vector2=event.position/_fit
 		if event.pressed:
@@ -191,6 +200,14 @@ func _draw() -> void:
 			draw_texture_rect_region(base,Rect2(BOX_BASE.position+Vector2(0,BOX_BASE.size.y*fraction),Vector2(BOX_BASE.size.x,BOX_BASE.size.y*(1-fraction))),Rect2(0,base.get_height()*fraction,base.get_width(),base.get_height()*(1-fraction)))
 	if lid_open<=LID_FLAT_FRACTION:_paint_lid()
 	_paint_latch()
+	if _box_hovered and not _pending and held.is_empty():
+		var rim:=BOX_BASE.grow(3)
+		var upper:=minf(rim.position.y,_lid_rect().position.y)
+		var edge:=PackedVector2Array([Vector2(rim.position.x+12,upper),Vector2(rim.end.x-9,upper+2),
+			Vector2(rim.end.x,rim.end.y-12),rim.end-Vector2(12,0),
+			Vector2(rim.position.x+14,rim.end.y-1),Vector2(rim.position.x,rim.end.y-15),Vector2(rim.position.x+12,upper)])
+		draw_polyline(edge,Color(.24,.18,.14,.60),6.0,true)
+		draw_polyline(edge,Color(.99,.96,.88,.96),3.4,true)
 	Art.paint(self,"handbook_closed",BOOK)
 	Art.paint(self,"resolution_slip",SLIP)
 	if held=="letter" or _returning_letter:

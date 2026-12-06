@@ -437,7 +437,7 @@
           "kind": "pack",
           "place": "post_office",
           "title": "求职信封",
-          "columns": 6,
+          "columns": 5,
           "rows": 4,
           "items": [
             {

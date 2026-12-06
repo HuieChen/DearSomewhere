@@ -118,7 +118,7 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     _refresh_note()
 
 func _mount_notes() -> void:
-    note = UI.label(self, "", Rect2(805,294,277,108), 20, MailDesk.INK)
+    note = UI.label(self, "", Rect2(805,254,300,140), 24, MailDesk.INK)
     note.name = "ObservationNote"
     note.add_theme_constant_override("line_spacing", 5)
     note.vertical_alignment = VERTICAL_ALIGNMENT_TOP

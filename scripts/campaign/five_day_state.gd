@@ -73,6 +73,11 @@ func current_step(id:String="")->Dictionary:
         if not state.flags.get("maya_letter_read",false):return item.attic_reading.duplicate(true)
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
+    if id == "portfolio" and current.kind == "pack":
+        var saved: Dictionary = work(id).get("answer", {})
+        var older_positions: Dictionary = saved.get("positions", {})
+        # Keep the width of applications players were already packing.
+        current.columns = int(saved.get("packing_columns", 6 if not older_positions.is_empty() else current.columns))
     return current
 
 func token(id:String="")->String:
