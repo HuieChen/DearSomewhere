@@ -387,7 +387,16 @@ func load_journey()->bool:
         if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         state.day=int(state.day)
-        state.events.future_self.erase("collected")
+        var future:Dictionary=state.events.future_self
+        future.erase("collected")
+        # A pre-manuscript save may have seen the old counter summaries and
+        # stopped on the folding step. Keep finished events and reopen only
+        # that unfinished envelope at its new location.
+        if int(future.step)==1 and not future.choices.get("0",{}).has("read_sheets"):
+            future.step=0
+            future.choices.erase("0")
+            future.work.erase("0")
+            future.work.erase("1")
         for id:String in state.events:
             var progress:Dictionary=state.events[id]
             progress.step=int(progress.step)

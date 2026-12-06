@@ -1,5 +1,6 @@
 extends Control
 ## Work in envelope coordinates so the grip follows the same fibres at every window size.
+signal grip_slipped
 signal opened
 signal cue(kind:String)
 
@@ -85,6 +86,7 @@ func _gui_input(event:InputEvent)->void:
             if not event.canceled and armed:
                 open_seal()
             else:
+                if not event.canceled and unwound<=grip_start_winding:grip_slipped.emit()
                 _settle()
         accept_event()
     elif event is InputEventMouseMotion and pulling:

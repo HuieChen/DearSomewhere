@@ -95,6 +95,8 @@ def selection(retained_paths=()):
         'res://assets/authoring/nanxing_bone_20261204/' + filename
         for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
     })
+    photos = json.loads((ROOT / 'data/campaign/grandma_photos.json').read_text(encoding='utf-8'))
+    paths.update(photo['path'] for photo in photos.values())
     binding = ROOT / 'assets/authoring/grandma_notebook_20261205'
     receipt = json.loads((binding / 'provenance.json').read_text(encoding='utf-8'))
     for item in (*receipt['states'].values(), *receipt['moving_parts'].values()):
@@ -200,7 +202,7 @@ def refreshed_source(source):
     patterns.extend(['addons/phantom_camera/LICENSE', 'addons/dialogue_manager/LICENSE', 'data/dialogue/chef_zh.dialogue', 'data/dialogue/chef_en.dialogue'])
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
-    patterns.append('data/campaign/inspection_pages.json')
+    patterns.extend(['data/campaign/inspection_pages.json', 'data/campaign/attic_manuscripts.json', 'data/campaign/grandma_photos.json'])
     patterns.append('assets/audio/story/MUSIC_CARD_CREDITS.txt')
     patterns.extend(path.relative_to(ROOT).as_posix() for path in (ROOT / 'modules/restaurant').rglob('*')
                     if path.is_file() and path.suffix.lower() in {'.json', '.txt'})

@@ -38,6 +38,9 @@ func run()->void:
     await key(KEY_ESCAPE)
     verify(j.token()=="future_self:0","closing without reading grants no progress")
     await click("AtticSelfLetters")
+    host.preferences.set_value("language","zh" if en else "en")
+    host.preferences.set_value("language","en" if en else "zh")
+    verify(node("AtticLetterObject").page==0,"changing language with the paper still sealed preserves the first page")
     await extract_sheet()
     await read_attic_sheets()
     if not errors.is_empty():quit(1);return
@@ -100,8 +103,28 @@ func run()->void:
     saved.path=j.path
     verify(saved.load_journey() and saved.state.flags.get("maya_letter_read",false) and saved.token()=="maya_truth:1","permission and reading survive reload")
     verify(not j.event("maya_private").steps.any(func(s:Dictionary):return s.has("manuscripts") or s.has("pages")),"outgoing private letter stays unreadable")
+    verify_legacy_letters(saved)
     print("ATTIC_INPUT checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
+
+func verify_legacy_letters(saved:RefCounted)->void:
+    saved.path=evidence+"legacy-attic-fixture.json"
+    saved.state.events.future_self.step=1
+    saved.state.events.future_self.done=false
+    saved.state.events.future_self.collected=true
+    saved.state.events.future_self.choices={"0":{"seen":[0,1,2]}}
+    saved.state.flags.erase("maya_letter_permission")
+    saved.state.flags.erase("maya_letter_read")
+    saved.state.events.maya_truth.step=1
+    saved.state.selected="maya_truth"
+    if not verify(saved.save() and saved.load_journey(),"load a legacy in-flight letter"):return
+    verify(saved.state.events.future_self.step==0 and not saved.state.events.future_self.has("collected"),"old counter summary becomes an unread loft manuscript")
+    verify(saved.token()=="maya_truth:permission" and saved.current_step().place=="bookstore","old refusal needs new consent")
+    verify(saved.submit(saved.token(),{"heard":true},"bookstore").is_empty() and saved.token()=="maya_truth:letter","legacy journey resumes at the authorized envelope")
+    saved.state.events.maya_truth.step=3
+    saved.state.events.maya_truth.done=true
+    saved.state.flags.erase("maya_letter_permission")
+    verify(saved.allow_archived_maya_letter() and saved.state.events.maya_truth.done,"older completed story can give permission without replaying the event")
 
 func solve_current()->void:
     var j=host.campaign.journey

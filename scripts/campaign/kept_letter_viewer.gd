@@ -82,7 +82,7 @@ func _preference_changed(key:String, value:Variant)->void:
     if key!="language" or not is_inside_tree():return
     english=str(value)=="en"
     if manuscripts.is_empty():pages=original.get("pages_en",original.pages) if english else original.pages
-    page=clampi(page,0,pages.size()-1)
+    page=clampi(page,0,pages.size()-1) if not pages.is_empty() else 0
     _update_frame_text()
     if phase==Phase.READING:
         var focus=get_viewport().gui_get_focus_owner()

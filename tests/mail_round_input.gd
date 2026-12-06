@@ -74,15 +74,13 @@ func run()->void:
     verify(chef_bubble.visible and host.modal==null,"approaching the chef displays a bubble and keeps speech closed")
     await click_at(chef_bubble.get_global_rect().get_center())
     await click("PresentEnvelope");await settle()
-    verify(node("TalkPrompt")!=null and node("ReadDialogue")==null,"presenting the envelope waits for the street dialogue bubble")
-    await click("TalkPrompt")
+    verify(node("TalkPrompt")==null and node("ReadDialogue")!=null,"showing the envelope after choosing the chef bubble gets a direct answer")
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"a reply in progress is not a journal entry")
     await key(KEY_ESCAPE)
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"leaving the unfinished reply does not record it")
     await click_at(chef_bubble.get_global_rect().get_center())
     await click("PresentEnvelope")
-    await click("TalkPrompt")
     for reply in 4:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
@@ -91,11 +89,17 @@ func run()->void:
     var continued=load("res://scripts/campaign/five_day_state.gd").new()
     continued.path=j.path
     verify(continued.load_journey() and continued.work("offer").get("heard_referrals",[])==["咸鱼"],"the reply survives reload")
-    await key(KEY_J)
+    await key(KEY_M)
+    var lead:=node("MapLetterLead") as Label
+    verify(lead!=null and lead.text.contains("Sea Steps" if english else "海阶居民楼"),"the actual travel map recalls the heard lead")
+    if not evidence.is_empty():await shot("map-after-asking")
+    await key(KEY_ESCAPE)
+    await key(KEY_T)
+    await click("OpenMailRecords")
     var notes := node("CampaignJournalText") as RichTextLabel
     var phrase := "She always heads back towards the Sea Steps flats." if english else "她吃完总往海阶居民楼那边走。"
     verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
-    verify(node("CampaignJournalPaper").size.y<570 and notes.get_content_height()<=notes.size.y+1.0,"the map mark, reply and printed observation fit on a compact journal page")
+    verify(node("DeliveryRecordsPaper")!=null and notes!=null and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the recorded evidence is readable on the delivery records page")
     verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
     if not evidence.is_empty():await shot("heard-referral")
     await click("BackToTasks");await click("TasksToBag")

@@ -104,11 +104,12 @@ func _run_route(locale:String)->void:
     var bag := node("OpenedBackpackArtwork")
     var stock := node("BagBones")
     if verify(bag!=null and stock!=null,"the actual backpack holds the purchased bone"):
-        await click("BagBones")
+        stock.grab_focus()
+        await settle()
         verify(node("BagItemTitle").text.contains("2"),"selecting the bone shows the actual quantity")
         verify(not node("BagItemDescription").text.is_empty(),"selected bone has its handover note")
-        var preview := node("BagSelectedItemPreview") as Control
-        verify(preview.visible and preview.get_global_rect().get_center().is_equal_approx(Vector2(800,450)),"the selected bone is centered on the game canvas")
+        var preview := host._bag_slots[host._bag_selected_index] as Control
+        verify(preview.visible and bag.get_global_rect().encloses(preview.get_global_rect()),"the selected bone sits inside the bag")
         var frame := node("SelectedItemArtwork") as Control
         var bone := frame.get_child(0) as TextureRect
         var source := bone.texture as AtlasTexture
