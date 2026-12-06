@@ -68,13 +68,13 @@ func open_desk()->void:
     _show_pile()
 
 func approach_sorting_counter()->void:
-    var room:=host.stage.get_node_or_null("PostOfficeInterior")
+    var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
     if host.busy or opening or is_instance_valid(host.modal) or room==null or room.transitioning or room.room_index!=0:return
     _show_pile()
 
 func take_counter_loupe()->void:
     if host.busy or opening or is_instance_valid(host.modal):return
-    var room:=host.stage.get_node_or_null("PostOfficeInterior")
+    var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
     if room==null or room.transitioning or room.room_index!=0:return
     var current:Dictionary=journey.current_step()
     if current.get("place")=="post_office" and current.get("kind") in ["inspect","read"] and _morning_seen() and not _awaiting_pickup():
