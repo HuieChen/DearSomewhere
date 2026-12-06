@@ -39,14 +39,13 @@ func run()->void:
     # Independent recovery setup permits recording all old-version failures.
     host.campaign._show_opening_tools(4);await settle();await click("GuideTry")
     await click("OpenMailRecords")
-    var tasks:=node("BackToTasks");var photos:=node("JournalPhotographs")
-    verify(tasks!=null and photos!=null and not tasks.get_global_rect().intersects(photos.get_global_rect()),"task and photograph targets do not overlap")
-    await click("JournalPhotographs");await click("CollectedPhoto_childhood_photo")
-    await click("SheetAction_0");await click("PhotoCollectionBack")
+    # Follow the task paper's return, independent of where photographs are kept.
+    # The album belongs on the loft once that redesign is integrated.
+    verify(node("BackToTasks")!=null,"the task paper has its return corner")
     await click("BackToTasks")
     verify(node("OpenMailRecords")!=null,"task return actually reaches task slip")
-    host._close();await settle()
-    verify(host.modal is Guide and host.modal.index==4,"nested records return preserves lesson 4")
+    await key(KEY_ESCAPE);await settle(.3)
+    verify(host.modal is Guide and host.modal.index==4,"task paper round trip preserves lesson 4")
     host.campaign._show_opening_tools(8);await settle();await click("GuideTry")
     await click("SettingsQuitGame");await key(KEY_ESCAPE);await click("CloseSettings");await settle(.7)
     verify(host.modal is Guide and host.modal.index==8,"cancel quit and close settings returns to lesson 8")
