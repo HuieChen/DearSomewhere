@@ -1,5 +1,7 @@
 # Dear Somewhere working rules
 
+2026-12-06 direct feedback: On the second evening, open the departure photograph directly in the loft. Keep turning, returning and saving the print. The unified release window alone updates the three DearSomewhere-Latest entries.
+
 2026-12-06 direct feedback: Play the supplied opening recording once across the film and loft pages. Start the supplied gameplay guitar when the opening hands over to the post office, including after Skip. The task HUD uses the supplied task stationery. Anne can open Grandma’s authored notebook only after receiving it. Keep observed evidence in the task slip’s mail records and use the supplied food-truck layers for the working kitchen.
 
 

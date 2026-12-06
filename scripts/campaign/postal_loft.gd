@@ -137,6 +137,12 @@ func _rest() -> void:
     if controller.journey.can_sleep():
         controller._sleep()
     elif controller.journey.day_complete():
-        controller.host._say(controller.host._tr("还有带上来的东西没看完。", "There’s still something upstairs to look through."))
+        var day:int=controller.journey.state.day
+        var put_back:Array=controller.journey.state.attic.get(str(day),[])
+        for index in controller.journey.catalog.nights[day-1].objects.size():
+            if index not in put_back:
+                var item:=get_node_or_null("AtticObject_"+str(index)) as Button
+                if item!=null:item.grab_focus()
+                break
     else:
-        controller.host._say(controller.host._tr("今天还有信没送完。", "There’s still mail to deliver today."))
+        get_node("LoftDownstairs").grab_focus()

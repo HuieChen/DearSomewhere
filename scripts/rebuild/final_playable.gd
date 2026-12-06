@@ -1293,13 +1293,16 @@ func _dismiss_modal(user_feedback:bool=false)->void:
 	if user_feedback:sound.play("paper")
 	_modal_dismissing_id=modal.get_instance_id()
 	var expected_id:=_modal_dismissing_id
+	var on_dismiss:Callable=modal.get_meta("on_dismiss",Callable())
 	_modal_input_shield=Control.new()
 	_modal_input_shield.name="PaperDismissInputShield"
 	_modal_input_shield.z_index=modal.z_index+1
 	_modal_input_shield.mouse_filter=Control.MOUSE_FILTER_STOP
 	UI.place(_modal_input_shield,self,Rect2(0,0,1600,900))
 	PaperPresentation.leave(modal,func():
-		if is_instance_valid(modal) and modal.get_instance_id()==expected_id:_close())
+		if is_instance_valid(modal) and modal.get_instance_id()==expected_id:
+			_close()
+			if on_dismiss.is_valid():on_dismiss.call())
 
 func _overlay(animate:bool=true,shade_alpha:float=0.22,keep_people:bool=false) -> Control:
 	_close()
