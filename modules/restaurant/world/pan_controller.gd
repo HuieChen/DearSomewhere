@@ -183,7 +183,7 @@ func _input(event: InputEvent) -> void :
 			release_pan()
 			get_viewport().set_input_as_handled()
 		elif event.pressed and world.controls_enabled and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil():
-			if preload("res://modules/restaurant/world/sink_faucet.gd").HANDLE_RECT.has_point(p):
+			if faucet_art.hits_handle(p):
 				faucet_dragging = true
 				_faucet_drag_start_y = p.y
 				_faucet_drag_start_amount = faucet_amount

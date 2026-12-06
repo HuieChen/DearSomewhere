@@ -167,6 +167,19 @@ func run()->void:
 	check(game.world.get_dispense_mode(game._definition("toothpaste"))=="squeeze","white toothpaste tube squeezes")
 	check(float(material.profile(game._definition("tennis_ball")).bounce)>float(material.profile(game._definition("potato")).bounce),"tennis ball rebounds more than potato")
 	check(float(material.profile(game._definition("soap_smooth")).friction)<float(material.profile(game._definition("mushroom")).friction),"soap slides more than mushroom")
+	var art = load("res://modules/restaurant/assets/truck_art.gd")
+	for id: String in ["toothpaste", "oil", "ketchup", "mustard"]:
+		var pixels: Image = art.texture(id).get_image()
+		var mouth: Array = art.parts()[id].nozzle_uv
+		var tip := Vector2i(Vector2(mouth[0], mouth[1]) * Vector2(pixels.get_size()))
+		check(pixels.get_pixelv(tip).a > .30, id + " dispenses at its painted mouth")
+	check(art.texture("toothpaste").get_width() > 3 * art.texture("toothpaste").get_height(), "tube bounds exclude distant shelf dust")
+	check(art.texture("toilet_paper").get_width() > art.texture("toilet_paper").get_height(), "roll has a tight landscape footprint")
+	var faucet = game.world.pan.faucet_art
+	check(faucet.hits_handle(Vector2(118,632)) and faucet.hits_handle(Vector2(209,632)), "each painted knob can open the same faucet")
+	check(not faucet.hits_handle(Vector2(163,603)), "bare counter cannot turn the faucet")
+	check(game.world._knife_visual.hits(game.world._knife_visual.GRIP, true), "knife handle paint accepts the hand")
+	check(not game.world._knife_visual.hits(Vector2(-79,26)), "transparent knife corner leaves the board interactive")
 	print("RESULT ",checks," ",fails)
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))

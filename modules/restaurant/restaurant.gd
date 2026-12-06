@@ -758,7 +758,7 @@ func _refresh_pantry() -> void :
 		if not world.get_dispense_mode(entry).is_empty():
 			button.tooltip_text += "\n" + world.ingredient_operation_hint(entry)
 
-func _take_ingredient(entry: Dictionary, press_position := Vector2.INF) -> void :
+func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_view: Dictionary = {}) -> void :
 	var id := str(entry.get("id", ""))
 	if id.is_empty() or id in Session.BLOCKED_INGREDIENT_IDS: return
 	if not bool(_stock.get(id, true)):
@@ -776,11 +776,10 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF) -> void 
 	else:
 		success = world.spawn_ingredient(entry)
 	if success:
-		if is_instance_valid(truck_room) and truck_room.visible:
+		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.visible:
 			truck_room.hide()
 			hud.show()
 			world.set_controls_enabled(true)
-		var pickup_view: Dictionary = storage_display.pickup_view(id)
 		_stock[id] = false
 		storage_display.reveal_ingredient(id)
 		storage_display.set_available(id, false)
@@ -789,7 +788,11 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF) -> void 
 			world.begin_food_drag(world.get_global_transform_with_canvas().affine_inverse() * press_position, true)
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			world.begin_food_drag(world.get_local_mouse_position(), true)
-		if press_position != Vector2.INF: world.start_storage_lift(pickup_view)
+		if not source_view.is_empty():
+			world.set_controls_enabled(true)
+			world.start_storage_lift(source_view)
+		elif press_position != Vector2.INF:
+			world.start_storage_lift(storage_display.pickup_view(id))
 		if not world.get_dispense_mode(entry).is_empty():
 			_notify(world.ingredient_operation_hint(entry))
 		else:

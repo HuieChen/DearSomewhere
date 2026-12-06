@@ -103,6 +103,10 @@ static func handdrawn_manifest() -> Dictionary:
 		_handdrawn = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/assets/handdrawn_manifest.json"))
 	return _handdrawn
 
+static func dispenser_geometry(id: String) -> Dictionary:
+	var part: Dictionary = TruckArt.parts().get(id, {})
+	return part if part.has("nozzle_uv") else handdrawn_manifest().get(id, {})
+
 static func handdrawn_food(id: String) -> Texture2D:
 	if TruckArt.parts().has(id):
 		var art:=TruckArt.texture(id)

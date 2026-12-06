@@ -27,17 +27,35 @@ func _draw_basin() -> void:
 		var x: float=80+i*65+sin(controller.world._time*1.7+i)*6
 		basin.draw_line(Vector2(x,y),Vector2(x+42,y-1),Color(0.82,0.9,0.85,0.13*fill),1.4,true)
 const HANDLE_RECT := Rect2(158, 593, 66, 52)
+const TRUCK_TAP := Rect2(111, 532, 110, 113)
+const TRUCK_OUTLET := Vector2(200, 600)
+
+func hits_handle(p: Vector2) -> bool:
+	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
+	return Rect2(104, 610, 39, 40).has_point(p) or Rect2(191, 610, 38, 40).has_point(p)
+
+func _draw_truck_tap() -> void:
+	var tex := preload("res://modules/restaurant/assets/truck_art.gd").texture("tap")
+	draw_set_transform(TRUCK_TAP.position, 0, TRUCK_TAP.size / tex.get_size())
+	draw_texture_rect_region(tex, Rect2(0, 0, 64, 50), Rect2(0, 0, 64, 50))
+	draw_texture_rect_region(tex, Rect2(15, 50, 35, 16), Rect2(15, 50, 35, 16))
+	for knob: Rect2 in [Rect2(0, 50, 15, 16), Rect2(50, 50, 14, 16)]:
+		var pivot := Vector2(knob.get_center().x, 63)
+		draw_set_transform(TRUCK_TAP.position + pivot * TRUCK_TAP.size / tex.get_size(), controller.faucet_amount * 0.44, TRUCK_TAP.size / tex.get_size())
+		draw_texture_rect_region(tex, Rect2(knob.position - pivot, knob.size), knob)
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void :
 	var in_truck:bool=controller.world.backdrop_script!=null
 	if in_truck:
-		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("tap"),Rect2(145,531,76,117),false)
+		_draw_truck_tap()
 	else:
 		var texture:Texture2D=preload("res://modules/restaurant/assets/supplementary/faucet.png")
 		draw_texture_rect_region(texture,Rect2(117,533,94,113),Rect2(97,217,916,1102))
-	var pivot := Vector2(158, 618)
-	var tip := pivot + Vector2(40, 0).rotated(controller.faucet_amount * PI * 0.42)
-	draw_line(pivot, tip, Color("ad9f90") if in_truck else Color("344b58"), 11, true)
-	draw_line(pivot + Vector2(0,-2), tip + Vector2(0,-2), Color("d1c4b5") if in_truck else Color("8293a0"), 3, true)
+		var pivot := Vector2(158, 618)
+		var tip := pivot + Vector2(40, 0).rotated(controller.faucet_amount * PI * 0.42)
+		draw_line(pivot, tip, Color("ad9f90") if in_truck else Color("344b58"), 11, true)
+		draw_line(pivot + Vector2(0,-2), tip + Vector2(0,-2), Color("d1c4b5") if in_truck else Color("8293a0"), 3, true)
 	if controller.faucet_on and controller.world.controls_enabled:
 		var fill: float = controller.world.pan_fill_ratio()
 		var surface: Vector2 = controller.point(preload("res://modules/restaurant/world/pan_geometry.gd").water_center(fill))
@@ -46,7 +64,7 @@ func _draw() -> void :
 		var shine := PackedVector2Array()
 		for i in 33:
 			var t := float(i)/32.0
-			var y := lerpf(562.0,end_y,t)
+			var y := lerpf(TRUCK_OUTLET.y if in_truck else 562.0, end_y, t)
 			var x: float = 200.0 + sin(controller.world._time*8.0-t*7.0)*0.45*t
 			stream.append(Vector2(x,y))
 			shine.append(Vector2(x-0.7,y))

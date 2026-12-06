@@ -112,7 +112,7 @@ var _spatula: Node2D
 var _knife_cutting: = false
 var _knife_visual: Node2D
 var _previous_blade_tip: = Vector2.ZERO
-const KNIFE_BLADE_MID := Vector2(-50, -22)
+const KNIFE_BLADE_MID := preload("res://modules/restaurant/world/knife_tool.gd").BLADE_MID
 var _knife_stroke_origin := Vector2.ZERO
 const KNIFE_HOME := Vector2(1252, 731)
 # The art itself is rotated 0.22 radians inside knife_tool.gd. Rest positions
@@ -312,7 +312,7 @@ func _update_pointer_accent(point: Vector2,delta: float) -> void:
 	elif _pointer_at.distance_squared_to(point) > 9.0 or _pointer_probe > .075:
 		_pointer_probe = 0.0
 		_pointer_at = point
-		_pointer_is_over = _knife_handle_rect().has_point(point) or plate.hit_rect().has_point(point) or _food_at(point)!=null
+		_pointer_is_over = _knife_visual.hits(_knife_visual.to_local(to_global(point))) or pan.faucet_art.hits_handle(point) or plate.hit_rect().has_point(point) or _food_at(point)!=null
 		if not _pointer_is_over:
 			for utensil in utensils:
 				if utensil.can_pick(point):
@@ -359,7 +359,7 @@ func _process(delta: float) -> void :
 	if _storage_lift_time >= 0.24 and not storage_pickup_view.is_empty():
 		var origin: Vector2 = storage_pickup_view.transform.origin
 		# The near edge belongs to the box until the hand physically clears it.
-		if not is_instance_valid(_held) or _held.get_global_transform_with_canvas().origin.distance_to(origin) > 65.0:
+		if not is_instance_valid(_held) or not storage_pickup_view.has("opening") or _held.get_global_transform_with_canvas().origin.distance_to(origin) > 65.0:
 			storage_pickup_view.clear()
 	_backdrop.set("cooking", cooking)
 	_backdrop.set("customer", _customer)
@@ -540,14 +540,14 @@ func _unhandled_input(event: InputEvent) -> void :
 				var food: = _food_at(pointer)
 				if _wipe_spill_at(pointer):
 					get_viewport().set_input_as_handled()
-				elif _knife_handle_rect().has_point(pointer):
+				elif _knife_visual.hits(_knife_visual.to_local(to_global(pointer)), true):
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
 				elif food:
 					_pickup(food)
 					begin_food_drag(pointer)
 					get_viewport().set_input_as_handled()
-				elif _knife_grab_rect().has_point(pointer):
+				elif _knife_visual.hits(_knife_visual.to_local(to_global(pointer))):
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
 				elif not _focus.is_empty():
@@ -1437,11 +1437,12 @@ func _sync_held_foreground() -> void :
 			if not storage_pickup_view.is_empty():
 				var progress := smoothstep(0.0, 0.24, _storage_lift_time)
 				_held_proxy.transform = (storage_pickup_view.transform as Transform2D).interpolate_with(_held_proxy.transform, progress)
-				var aperture: Rect2 = storage_pickup_view.opening
-				# Width opens as the object is drawn toward the player, but the front
-				# lip must not retreat downward just because an animation timer passed.
-				aperture = aperture.grow_individual(100.0 * progress, 150.0 * progress, 100.0 * progress, 0.0)
-				_held_proxy.storage_clip = _held_proxy.transform.affine_inverse() * aperture
+				if storage_pickup_view.has("opening"):
+					var aperture: Rect2 = storage_pickup_view.opening
+					# Width opens as the object is drawn toward the player, but the front
+					# lip must not retreat downward just because an animation timer passed.
+					aperture = aperture.grow_individual(100.0 * progress, 150.0 * progress, 100.0 * progress, 0.0)
+					_held_proxy.storage_clip = _held_proxy.transform.affine_inverse() * aperture
 
 		for property_name in ["cut", "heat", "softness", "compression", "thermal", "coating", "crack_progress", "flex", "dangling", "motion_time"]:
 			if property_name in source:
@@ -1495,7 +1496,7 @@ func _nozzle_world_position() -> Vector2:
 	if not is_instance_valid(_held): return Vector2.ZERO
 	var def: Dictionary = _held.get_meta("definition", {})
 	var art = preload("res://modules/restaurant/assets/sprite_library.gd")
-	var entry: Dictionary = art.handdrawn_manifest().get(str(def.get("id", "")), {})
+	var entry: Dictionary = art.dispenser_geometry(str(def.get("id", "")))
 	var source := _held.get_node_or_null("FoodArt") as Node2D
 	var displayed := source.global_transform * _container_art_transform() if source != null else Transform2D.IDENTITY
 	if not storage_pickup_view.is_empty() and is_instance_valid(_held_proxy):
@@ -1516,7 +1517,7 @@ func _container_art_transform() -> Transform2D:
 	if not is_instance_valid(_held): return Transform2D.IDENTITY
 	if not _squeezing: return Transform2D(_held.feedback_angle, Vector2.ZERO)
 	var definition: Dictionary = _held.get_meta("definition", {})
-	var entry: Dictionary = preload("res://modules/restaurant/assets/sprite_library.gd").handdrawn_manifest().get(str(definition.get("id", "")), {})
+	var entry: Dictionary = preload("res://modules/restaurant/assets/sprite_library.gd").dispenser_geometry(str(definition.get("id", "")))
 	# Top-opening bottles turn toward the pan; the authored mustard tube is
 	# already cap-down. The stream uses this exact same visual transform.
 	var angle := PI if not entry.has("nozzle_uv") or float(entry.nozzle_uv[1]) < 0.5 else 0.0
@@ -1739,6 +1740,14 @@ func _wipe_spill_at(pointer: Vector2, using_sponge := false) -> bool:
 			return true
 	return false
 
+func pickup_knife_at_cursor() -> void:
+	var cursor := get_global_mouse_position()
+	if pickup_knife(cursor):
+		_knife_drag_offset = -_knife_visual.GRIP
+		_knife_visual.global_position = cursor + _knife_drag_offset
+		_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
+		_knife_stroke_origin = _previous_blade_tip
+
 func pickup_knife(pointer: = Vector2.INF) -> bool:
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active:
 		return false
@@ -1800,10 +1809,7 @@ func _knife_rest_center_bounds() -> Rect2:
 	return Rect2(board.position - KNIFE_REST_ART_BOUNDS.position, board.size - KNIFE_REST_ART_BOUNDS.size)
 
 func _knife_handle_rect() -> Rect2:
-	return Rect2(_knife_visual.global_position + Vector2(5, 8), Vector2(91, 51))
-
-func _knife_grab_rect() -> Rect2:
-	return Rect2(_knife_visual.global_position + Vector2(-96, -47), Vector2(192, 110))
+	return Rect2(_knife_visual.to_global(_knife_visual.GRIP) - Vector2(32, 8), Vector2(64, 16))
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:

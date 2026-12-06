@@ -7,7 +7,12 @@
    84,
    260
   ],
-  "layer": "6D24A243-FC4F-4B3D-A64C-7EDB69A41B3B"
+  "layer": "6D24A243-FC4F-4B3D-A64C-7EDB69A41B3B",
+  "nozzle_uv": [
+   0.405,
+   0.011
+  ],
+  "dispense_rotation_degrees": 180
  },
  "ketchup": {
   "group": "fridge",
@@ -17,7 +22,12 @@
    120,
    307
   ],
-  "layer": "11651475-C8B8-491E-AC85-C647B1DC0986"
+  "layer": "11651475-C8B8-491E-AC85-C647B1DC0986",
+  "nozzle_uv": [
+   0.407,
+   0.01
+  ],
+  "dispense_rotation_degrees": 180
  },
  "mustard": {
   "group": "fridge",
@@ -27,7 +37,12 @@
    90,
    298
   ],
-  "layer": "FE603E4A-CAA2-4FAC-AF29-F9674D5E9097"
+  "layer": "FE603E4A-CAA2-4FAC-AF29-F9674D5E9097",
+  "nozzle_uv": [
+   0.577,
+   0.99
+  ],
+  "dispense_rotation_degrees": 0
  },
  "onion": {
   "group": "fridge",
@@ -85,7 +100,7 @@
    1258,
    604,
    112,
-   137
+   136
   ],
   "layer": "87BCF8A8-6DAD-4FA4-8200-1A89565660C7"
  },
@@ -124,7 +139,7 @@
   "rect": [
    733,
    880,
-   212,
+   211,
    124
   ],
   "layer": "CF9285E5-208C-4E98-9255-D08795DAE319"
@@ -153,9 +168,9 @@
   "group": "fridge",
   "rect": [
    1327,
-   555,
+   556,
    132,
-   200
+   181
   ],
   "layer": "1EB1C474-4AAD-43CC-86ED-C7F9ABBB286D"
  },
@@ -172,10 +187,10 @@
  "toilet_paper": {
   "group": "shelf",
   "rect": [
-   25,
-   152,
-   206,
-   253
+   61,
+   285,
+   169,
+   120
   ],
   "layer": "DBAE845E-F60E-4488-9B36-129ACC7F3B85"
  },
@@ -183,11 +198,16 @@
   "group": "shelf",
   "rect": [
    10,
-   519,
+   520,
    190,
-   400
+   56
   ],
-  "layer": "C0DD6BCE-8D72-4F4A-B4CE-13FEDB11BE3A"
+  "layer": "C0DD6BCE-8D72-4F4A-B4CE-13FEDB11BE3A",
+  "nozzle_uv": [
+   0.012,
+   0.64
+  ],
+  "dispense_rotation_degrees": -90
  },
  "sock": {
   "group": "shelf",
@@ -202,9 +222,9 @@
  "confetti": {
   "group": "shelf",
   "rect": [
-   7,
+   8,
    1126,
-   207,
+   206,
    61
   ],
   "layer": "08D16FA8-F701-47F5-9EF5-9CDDB4D9497C"

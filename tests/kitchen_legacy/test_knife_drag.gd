@@ -24,7 +24,8 @@ func _run() -> void:
 	ui.add_child(blocking_panel)
 	await process_frame
 	var initial: Vector2 = world._knife_visual.global_position
-	_press(world._knife_handle_rect().get_center())
+	var grip: Vector2 = world._knife_handle_rect().get_center()
+	_press(grip)
 	await process_frame
 	await process_frame
 	_expect(world._knife_held and world._knife_cutting, "actual handle press starts held drag and cutting")
@@ -34,7 +35,7 @@ func _run() -> void:
 	_motion(initial+Vector2(83,17), true)
 	await process_frame
 	var dragged: Vector2 = world._knife_visual.global_position
-	_expect(dragged.is_equal_approx(initial+Vector2(32.5,-16.5)), "held motion preserves exact cursor-to-handle offset")
+	_expect(dragged.is_equal_approx(initial + (initial + Vector2(83,17) - grip)), "held motion preserves exact cursor-to-handle offset")
 	_release(Vector2(210, 330))
 	await process_frame
 	await process_frame
@@ -77,9 +78,9 @@ func _run() -> void:
 	_press(world._knife_handle_rect().get_center())
 	await process_frame
 	_expect(_fragments().is_empty(), "press without a blade sweep does not cut")
-	_motion(Vector2(1210,680)-world._knife_drag_offset-Vector2(-50,-22),true)
+	_motion(Vector2(1210,680)-world._knife_drag_offset-world.KNIFE_BLADE_MID,true)
 	await process_frame
-	_motion(Vector2(1210,775)-world._knife_drag_offset-Vector2(-50,-22),true)
+	_motion(Vector2(1210,775)-world._knife_drag_offset-world.KNIFE_BLADE_MID,true)
 	await process_frame
 	var fragments := _fragments()
 	_expect(fragments.size() == 2, "actual held mouse motion drives blade sweep and splits food")

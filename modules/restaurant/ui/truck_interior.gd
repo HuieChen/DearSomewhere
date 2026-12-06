@@ -149,9 +149,9 @@ func zoom(next:String)->void:
 	if moving:return
 	moving=true
 	station=next
-	kitchen.world.audio.play_effect("paper" if next=="shelf" else "drop",.28)
+	kitchen.world.audio.play_effect("tap", .28)
 	var k:=1.0 if next=="room" else (1.65 if next=="shelf" else 1.32)
-	var offset:=Vector2.ZERO if next=="room" else (Vector2(20,50) if next=="shelf" else Vector2(1600*(1-k),-150))
+	var offset:=Vector2.ZERO if next=="room" else (Vector2.ZERO if next=="shelf" else Vector2(1600*(1-k),-150))
 	if motion:motion.kill()
 	motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_property(canvas,"scale",Vector2.ONE*k,.28)
@@ -180,12 +180,24 @@ func select(id:String)->void:
 	if is_instance_valid(kitchen.world._held):
 		prep("counter")
 		return
-	prep(id)
+	# The same sprite leaves the painted slot and becomes the physical ingredient.
+	var button: TextureButton = buttons[id]
+	var from_slot := button.get_global_transform_with_canvas()
+	var stock_rect := from_slot * Rect2(Vector2.ZERO, button.size)
+	var factor := maxf(stock_rect.size.x, stock_rect.size.y) / 78.0
+	var pose := Transform2D(0, Vector2.ONE * factor, 0, stock_rect.get_center())
+	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose})
+	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
+		button.hide()
+		prep("counter")
 
 func prep(which:String)->void:
 	if moving:return
 	moving=true
-	kitchen.world.audio.play_effect("paper",.25)
+	if which == "spatula" or which == "pan":
+		kitchen.world.audio.play_effect("pan", .22)
+	elif which in ["knife", "sink", "plate"]:
+		kitchen.world.audio.play_effect("tap", .24)
 	kitchen.hud.show()
 	if motion:motion.kill()
 	motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -197,10 +209,8 @@ func prep(which:String)->void:
 
 func activate(which:String)->void:
 	kitchen.world.set_controls_enabled(true)
-	if Art.parts().has(which):
-		kitchen._take_ingredient(kitchen._definition(which))
-	elif which=="knife" and not is_instance_valid(kitchen.world._held):
-		kitchen.world.pickup_knife()
+	if which=="knife" and not is_instance_valid(kitchen.world._held):
+		kitchen.world.pickup_knife_at_cursor()
 	elif which=="spatula" and not is_instance_valid(kitchen.world._held):
 		var spatula:Node2D=kitchen.world._spatula
 		var grip_point:Vector2 = spatula.art_rect().position + spatula.art_rect().size*Vector2(.72,.50)
