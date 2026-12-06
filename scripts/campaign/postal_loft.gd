@@ -11,7 +11,7 @@ const NOTEBOOK := Rect2(69, 327, 186, 73)
 const OBJECTS := [
     [Rect2(1132, 322, 100, 67), Rect2(1341, 147, 41, 62)],
     [NOTEBOOK, Rect2(1355, 244, 46, 61)],
-    [Rect2(1020, 349, 94, 45), Rect2(1410, 167, 56, 104)],
+    [Rect2(1113, 355, 39, 35), Rect2(1410, 167, 56, 104)],
     [Rect2(1165, 377, 102, 68), Rect2(1157, 285, 42, 47)],
     []
 ]
@@ -33,8 +33,12 @@ func configure(value: Node) -> void:
                     controller.persist()))
     down.name = "LoftDownstairs"
 
+    # The striped envelope and the pale papers beside it are part of the original desk painting.
+    if controller.journey.state.evidence.has("notebook"):
+        _hotspot("AtticFirstLetter",controller.host._tr("给 Anne · 外婆","For Anne · Grandma"),Rect2(1018,348,91,46),
+            func():preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host))
     if controller.journey.state.flags.get("last_letter_place","")=="attic":
-        var letter_bounds:=Rect2(1158,348,93,48)
+        var letter_bounds:=Rect2(933,345,82,44)
         var letter:=preload("res://scripts/campaign/authored_mail.gd").place(self,"ordinary_closed",letter_bounds)
         _hotspot("AtticKeptLetter",controller.host._tr("外婆的最后一封信","Grandma’s last letter"),letter_bounds,func():
             preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host,"last_letter")
@@ -50,6 +54,20 @@ func configure(value: Node) -> void:
     PhotoView.place(self,"childhood_photo",childhood)
     _hotspot("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),childhood,
         func():PhotoView.show_photo(controller.host,"childhood_photo"))
+    # The prints on the floor open the collection without leaving the loft.
+    _hotspot("JournalPhotographs",controller.host._tr("翻看照片","Look through the photographs"),Rect2(203,801,134,77),
+        func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
+    if day>=3 and controller.journey.available("anonymous") and not controller.journey.state.events.anonymous.done:
+        var bundle:=Rect2(964,277,94,53)
+        for i in 3:
+            preload("res://scripts/campaign/authored_mail.gd").place(self,"ordinary_closed",Rect2(bundle.position+Vector2(5,-3)*i,bundle.size))
+        _hotspot("AtticUnsignedLetters",controller.host._tr("三封无署名的信","Three unsigned letters"),bundle.grow(6),func():
+            if not controller.journey.select("anonymous"):
+                controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
+                return
+            controller.host._change_scene(func():
+                controller.host._post_office_room(1)
+                if controller.persist():controller.open_current(true)))
     var unlocked:int=controller.journey.attic_unlocked_day()
     for night in range(1,mini(4,unlocked)+1):
         var objects:Array=controller.journey.catalog.nights[night-1].objects

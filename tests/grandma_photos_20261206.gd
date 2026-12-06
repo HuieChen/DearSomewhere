@@ -145,21 +145,20 @@ func run():
             check(host.campaign.journey.token()==original,"rereading never advances story")
     for resolution:Vector2i in [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080)]:
         root.size=resolution
-        host.campaign.show_tasks();await create_timer(.2).timeout
-        await click("OpenMailRecords")
+        host.campaign._build_loft();await create_timer(.2).timeout
         await click("JournalPhotographs")
-        check(host.modal.name=="KeptPhotoCollection","journal opens collected prints")
+        check(host.modal.name=="KeptPhotoCollection","the print stack opens collected photos")
         await click("CollectedPhoto_theo_photo");await click("PhotoTurn")
         var reverse:RichTextLabel=host.modal.find_child("PhotoProvenance",true,false)
         check(reverse!=null and reverse.get_content_height()<=reverse.size.y+1,"portrait reverse fits at "+str(resolution))
         await click("SheetAction_0")
         check(host.modal.name=="KeptPhotoCollection","put away returns to the records' photographs")
         await click("PhotoCollectionBack")
-        check(host.modal.name=="MailRecords","back from the collection returns to mail records")
+        check(not is_instance_valid(host.modal) and host.view=="postal_loft","back from the collection returns to the loft")
         await click("JournalPhotographs");await key(KEY_ESCAPE)
-        check(host.modal.name=="MailRecords","Escape returns to the same records")
+        check(not is_instance_valid(host.modal) and host.view=="postal_loft","Escape returns to the loft")
         await click("JournalPhotographs");await click("ClosePhotoCollection")
-        check(host.modal.name=="MailRecords","closing the collection returns to the same records")
+        check(not is_instance_valid(host.modal) and host.view=="postal_loft","closing the collection returns to the loft")
         await click("JournalPhotographs");await click("CollectedPhoto_theo_photo");await click("PhotoTurn")
         check(host.modal.flipped,"a print can be revisited and turned after returning to records")
         await click("SheetAction_0")

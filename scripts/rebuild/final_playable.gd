@@ -1535,8 +1535,6 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
 		var bone_count:int=campaign.journey.bone_count()
-		if campaign.journey.state.evidence.has("notebook"):
-			entries.append({"kind":"kept_letter","id":"grandmother","label":_tr("外婆的第一封信","Grandma’s first letter")})
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
 		if bone_count>0:
@@ -1704,7 +1702,8 @@ func _bag_open_selected()->void:
 		"photo":_bag_photo_album(str(entry.path))
 		"recording":_bag_recordings(str(entry.path))
 		"evidence","campaign_evidence":
-			if str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
+			if str(entry.id)=="campaign:performance":campaign.replay_recording()
+			elif str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
 			elif str(entry.id).begins_with("campaign:"):_bag_inspect_item(entry)
 			else:_observe(str(entry.id))
 		"bone":_bag_inspect_item(entry)

@@ -574,6 +574,12 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var role := AuthoredMail.sealed_for(journey.current_id())
     var dimensions := AuthoredMail.envelope_size(role)
     AuthoredMail.place(item,role,Rect2(Vector2((488.0-dimensions.x)*.5, (222.0-dimensions.y)*.5),dimensions))
+    if journey.current_id() in ["rae","blank"]:
+        var outside:=UI.label(item,host._tr("收件人亲启","For the recipient only"),Rect2(85,147,318,42),22,Color("48392f"))
+        outside.name="RecipientOnly"
+        outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+        outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
     if journey.current_id() == "anonymous":
         var address: Array = current.get("outside", [])
         if address.size() == 2:
@@ -1021,20 +1027,17 @@ func _task_summary()->String:
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
-func _open_record_item(id:String,body:RichTextLabel,open_item:Callable)->void:
-    var back:=show_mail_records.bind(id,body.get_v_scroll_bar().value)
-    var records:Control=host.modal
-    open_item.call()
-    if is_instance_valid(host.modal) and host.modal!=records:
-        host.modal.set_meta("on_dismiss",back)
-
-func show_mail_records(return_to:String="",scroll:float=0.0)->void:
+func show_mail_records()->void:
     var root:Control=host._overlay();root.name="MailRecords"
-    var paper:=UI.paper_leaf(root,Rect2(300,125,1000,650))
+    var paper:=TextureRect.new()
+    paper.texture=preload("res://scripts/campaign/task_slip.gd").texture("plain")
+    paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    paper.stretch_mode=TextureRect.STRETCH_SCALE
+    paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(paper,root,Rect2(470,95,660,710))
     paper.name="DeliveryRecordsPaper"
-    var heading:=UI.label(paper,host._tr("投递记录","Mail records"),Rect2(49,30,480,48),31)
-    heading.add_theme_font_override("font",UI.ACTION_FONT)
-    UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
+    UI.label(paper,"Anne",Rect2(82,70,320,44),31,UI.INK)
+    UI.paper_close(paper,Rect2(535,60,48,48),host._dismiss_modal.bind(true))
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
         var receipt:Dictionary=journey.delivery_record(completed)
@@ -1077,45 +1080,17 @@ func show_mail_records(return_to:String="",scroll:float=0.0)->void:
             var keepsake:Dictionary=objects[index]
             if keepsake.has("photo"):continue
             text+="\n"+host._tr("第 %d 晚 · %s","Night %d · %s")%[night,host._tr(keepsake.title,keepsake.title_en)]+"\n"+host._tr(keepsake.text,keepsake.text_en)+"\n"
-    var full_records:=""
     for key:String in journey.state.evidence:
         var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))
-        if record.is_empty():continue
-        full_records+=record+"\n\n"
-        text+="· "+_journal_excerpt(record)+"\n"
+        if not record.is_empty():text+="\n"+record+"\n"
     if text.is_empty():
-        text=host._tr("还没有投递记录。","No mail records yet.")
-    var body := UI.body(paper,text.strip_edges(),Rect2(45,105,905,387),25)
+        text=host._tr("今天还没记下什么。","Nothing written here yet.")
+    var body:=UI.body(paper,text.strip_edges(),Rect2(82,128,492,432),25)
     body.name="CampaignJournalText"
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
-    var text_height := float(body.get_content_height())
-    paper.size.y=clampf(text_height+263.0,350.0,650.0)
-    paper.position.y=(900.0-paper.size.y)*.5
-    body.size.y=paper.size.y-263.0
-    body.focus_mode=Control.FOCUS_ALL if text_height>body.size.y else Control.FOCUS_NONE
-    if journey.state.evidence.has("notebook"):
-        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_open_record_item.bind("KeptGrandmaLetter",body,_reread_grandma)).name="KeptGrandmaLetter"
-    var navigation_y:=paper.size.y-80
-    UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(45,navigation_y,240,48),show_tasks).name="BackToTasks"
-    var footer_y:=paper.size.y-138
-    if not full_records.is_empty():
-        var read_notes:=func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[])
-        UI.paper_action(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),_open_record_item.bind("JournalNotes",body,read_notes)).name="JournalNotes"
-    if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
-        UI.paper_action(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,footer_y,280,54),func():
-            if journey.select("anonymous"):mount();satchel())
-    if journey.state.evidence.has("performance"):
-        UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),_open_record_item.bind("JournalRecording",body,replay_recording)).name="JournalRecording"
-    var open_album:=func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(host)
-    UI.paper_action(paper,host._tr("翻看照片","Look at photographs"),Rect2(365,navigation_y,270,48),_open_record_item.bind("JournalPhotographs",body,open_album)).name="JournalPhotographs"
-    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(680,navigation_y,270,48),satchel).name="JournalBackToBag"
-    if not return_to.is_empty():
-        var previous:=paper.get_node_or_null(NodePath(return_to)) as Control
-        if previous!=null:previous.grab_focus()
-        body.get_v_scroll_bar().set_deferred("value",scroll)
-
-func _reread_grandma()->void:
-    preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)
+    body.focus_mode=Control.FOCUS_ALL
+    body.grab_focus()
+    preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(480,573,86,64),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"
 
 func localized_error(message:String)->String:
     if message.is_empty():return ""
@@ -1145,13 +1120,6 @@ func localized_error(message:String)->String:
     }
     if statuses.has(message):return str(statuses[message][1 if host.preferences.values.language=="en" else 0])
     return host._tr(message,"This step couldn’t be saved or completed. Please try again.")
-
-func _journal_excerpt(value:String)->String:
-    var one_line:String=value.replace("\n"," ").strip_edges()
-    var stop:int=one_line.find(". " if host.preferences.values.language=="en" else "。")
-    if stop>=0:one_line=one_line.left(stop+1)
-    if one_line.length()>54:one_line=one_line.left(53)+"…"
-    return one_line
 
 func open_attic()->void:
     if host.busy:return

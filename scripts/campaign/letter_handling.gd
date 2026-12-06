@@ -292,6 +292,11 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
 
         "personal_sheet","private_verso":
             UI.paper_leaf(art,box,Color("fff9ee"))
+            if role=="private_verso":
+                var outside:=UI.label(art,localized.call("收信人亲启","For the recipient only"),Rect2(box.size*Vector2(.10,.66),box.size*Vector2(.8,.26)),19,UI.INK)
+                outside.name="PrivateOutside"
+                outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+                outside.mouse_filter=MOUSE_FILTER_IGNORE
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)

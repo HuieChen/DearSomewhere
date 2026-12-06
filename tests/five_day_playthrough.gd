@@ -141,14 +141,14 @@ func finish_unsigned_round() -> void:
     var journey=host.campaign.journey
     await wait_ready()
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
-    await key(KEY_T)
-    await click("OpenMailRecords")
-    var pickup: Button
-    if is_instance_valid(host.modal):
-        for control: Node in host.modal.find_children("*", "Button", true, false):
-            if control.text in ["看看那三封匿名信", "Three unsigned letters"]:pickup=control
-    if not verify(is_instance_valid(pickup), "task list offers the three unsigned letters after the ending"):return
-    await click_at(pickup.get_global_rect().get_center())
+    if not await travel("post_office"):return
+    if host.post_office_room_index==0:
+        var room:Node=host.stage.get_node("PostOfficeInterior")
+        await click_at(room.next_arrow.get_global_rect().get_center())
+        await settle(.7)
+    await click("AtticEntry");await wait_ready()
+    if not await click("AtticUnsignedLetters"):return
+    await wait_ready()
     if not verify(journey.current_id()=="anonymous", "unsigned round selected"):return
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     for step in 4:

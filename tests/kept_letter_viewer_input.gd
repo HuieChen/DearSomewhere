@@ -32,40 +32,50 @@ func run()->void:
     host._world("community_center")
     await settle(.4)
     host.campaign.show_mail_records()
-    await click("KeptGrandmaLetter")
+    verify(node("KeptGrandmaLetter")==null,"field notes never contain the personal letter")
+    host._close()
+    host._bag("",false,true)
+    verify(node("BagKept_grandmother")==null,"the loft keeps the first letter")
+    host._close()
+    journey.state.evidence.attic_key="key"
+    host.campaign._build_loft();await settle(.3)
+    await click("AtticFirstLetter")
     if native:return
     var before:Dictionary=journey.state.duplicate(true)
     var saved:=FileAccess.get_file_as_bytes(journey.path)
     var stage:Node=host.stage
     var view:String=host.view
-    verify(node("FirstLetterSeal")!=null and node("KeptLetterDocument")==null,"rereading begins with a sealed envelope, not its text")
-    verify(node("PostalCounter")==null and node("CampaignPaper")==null,"no postal workbench is mounted over the current town")
-    verify(host.core.state.location=="community_center" and stage==host.stage,"the current world scene stays mounted")
+    verify(node("FirstLetterSeal")!=null and node("KeptLetterFrame")==null,"only the actual tied envelope comes forward")
     await capture("sealed")
     await key(KEY_ESCAPE);await settle(.3)
-    verify(node("MailRecords")!=null and node("KeptGrandmaLetter").has_focus(),"Esc returns the envelope to its place in the mail records")
-    host._bag("grandmother",false,true);await settle()
-    var kept_index:=-1
-    for i in host._bag_entries.size():
-        if host._bag_entries[i].get("kind","")=="kept_letter":kept_index=i
-    verify(kept_index>=0,"the owned letter has a direct mailbag entry")
-    if kept_index<0:quit(1);return
-    host._bag_select_entry(kept_index,false)
-    await click_at(host._bag_preview_button.get_global_rect().get_center())
-    verify(node("FirstLetterSeal")!=null,"mailbag opens the same envelope viewer")
+    verify(not is_instance_valid(host.modal) and host.stage==stage,"Esc puts the envelope on the same attic desk")
+    await click("AtticFirstLetter")
     var seal=node("FirstLetterSeal")
     host.preferences.set_value("language","zh" if english else "en")
     verify(node("FirstLetterSeal")==seal and seal.accessibility_name==("解开信绳" if english else "Unwind the envelope cord"),"language switch preserves the very same cord")
     host.preferences.set_value("language","en" if english else "zh")
     await unwind_cord(node("FirstLetterSeal"));await settle(.6)
     verify(node("FirstLetterSheet")!=null and node("KeptLetterDocument")==null,"unwinding exposes the insert, not immediate text")
-    node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.6)
+    var insert=node("FirstLetterSheet")
+    if english:
+        insert.grab_focus();await key(KEY_ENTER)
+    else:
+        var edge:Vector2=insert.get_global_transform()*insert.interaction_feedback_rect().get_center()
+        await slide_on_desk(edge,edge-Vector2(0,180))
+    await settle(.6)
     verify(node("FirstLetterSheet")!=null and node("FirstLetterSheet").phase==1,"drawing out the sheet leaves it folded")
-    node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.6)
+    var folded=node("FirstLetterSheet")
+    if english:
+        folded.grab_focus();await key(KEY_ENTER)
+    else:
+        var crease:Vector2=folded.get_global_transform()*folded.interaction_feedback_rect().get_center()
+        await slide_on_desk(crease,crease+Vector2(0,180))
+    await settle(.6)
     verify(node("KeptLetterDocument")!=null,"unfolding reveals the original letter")
     var first_text:String=node("KeptLetterDocument").text
-    await key(KEY_RIGHT)
-    verify(node("KeptLetterDocument").text!=first_text,"Right turns the page before GUI focus navigation")
+    var grip:Vector2=node("Leaf_0").get_global_rect().get_center()
+    await slide_on_desk(grip,grip-Vector2(205,5))
+    verify(node("KeptLetterDocument").text!=first_text,"moving the top sheet reveals the next original page")
     var current_text:String=node("KeptLetterDocument").text
     var letter:Dictionary=journey.event("grandmother").steps[3]
     host.preferences.set_value("language","zh" if english else "en")
@@ -83,14 +93,14 @@ func run()->void:
             var pages:Array=original.get("pages_en",original.pages) if english else original.pages
             verify(doc.text==str(pages[index]),"original page text preserved "+str(resolution)+" page "+str(index))
             verify(doc.get_content_height()<=doc.size.y,"all text fits without scrolling "+str(resolution)+" page "+str(index))
-            if index==0:await click("KeptLetterNext")
+            if index==0:await key(KEY_RIGHT)
             elif resolution==Vector2i(1280,720):await capture("reading-back")
-        await click("KeptLetterPrevious")
+        await key(KEY_LEFT)
     await click("KeptLetterClose");await settle(.3)
     verify(not is_instance_valid(host.modal) and host.stage==stage and host.view==view,"close returns to the same scene instance")
     verify(journey.state==before,"rereading leaves campaign progress and selection unchanged")
     verify(FileAccess.get_file_as_bytes(journey.path)==saved,"rereading does not rewrite the campaign save")
-    host.campaign._reread_grandma();await settle()
+    await click("AtticFirstLetter");await settle()
     verify(node("FirstLetterSeal")!=null and node("KeptLetterDocument")==null,"a fresh reread starts with the envelope again")
     await key(KEY_ESCAPE);await settle(.3)
     await capture("returned-to-town")

@@ -289,6 +289,9 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+            if event_id=="war_letter":pull.mark_cover(["请开封核实转交身份","Please open to verify the recipient"])
+            elif event_id=="visible":pull.mark_cover(["申请资料可供核实","Application enclosed for review"])
+            elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -803,7 +806,7 @@ func _handle_first_sheet(handling:String)->void:
     sheet.name="FirstLetterSheet"
     UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
-    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED)
+    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED,controller.journey.event("grandmother").steps[3].pages.size())
     sheet.cue.connect(sound.play)
     if inside:
         sheet.finished.connect(_save_handling.bind("folded"))

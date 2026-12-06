@@ -112,12 +112,12 @@ func check_kept_letters()->void:
     journey.state.flags.last_letter_place="bag"
     journey.state.selected="cat_letter"
     journey.remember("cat_letter","answer",{"seen":[0],"page":0})
+    host.campaign._build_loft()
+    await settle(.3)
     var before:Dictionary=journey.state.duplicate(true)
-    await key(KEY_B)
-    await settle(.4)
-    if not await take_from_bag("BagKept_grandmother"):return
+    if not await click("AtticFirstLetter"):return
     var cord=node("FirstLetterSeal")
-    if not verify(cord!=null and node("KeptLetterDocument")==null,"bag starts with Grandma's own tied envelope"):return
+    if not verify(cord!=null and node("KeptLetterDocument")==null,"attic starts with Grandma's own tied envelope"):return
     verify(node("PostalCounter")==null,"kept mail stays in the current scene")
     await unwind_cord(cord)
     await settle(.6)
@@ -128,8 +128,8 @@ func check_kept_letters()->void:
         await key(KEY_ENTER)
         await settle(.55)
     if not verify(node("KeptLetterDocument")!=null,"open Grandma's kept letter"):return
-    await shot("05-first-letter-from-bag")
-    await click("KeptLetterNext")
+    await shot("05-first-letter-from-attic")
+    await key(KEY_RIGHT)
     verify(node("KeptLetterDocument")!=null and node("KeptLetterObject").get("page")==1,"turn the kept first letter over")
     await key(KEY_ESCAPE)
     await wait_ready()
@@ -163,8 +163,8 @@ func read_kept_last()->bool:
     var document=node("KeptLetterDocument") as RichTextLabel
     if not verify(document!=null,"read the actual last letter"):return false
     verify(document.get_content_height()<=document.size.y+2,"last letter fits the original paper")
-    await click("KeptLetterNext")
-    await click("KeptLetterNext")
+    await key(KEY_RIGHT)
+    await key(KEY_RIGHT)
     await shot("04-kept-last-letter")
     await key(KEY_ESCAPE)
     await wait_ready()

@@ -21,6 +21,7 @@ const BACK := Rect2(PAPER.position + Vector2.DOWN * FRONT.size.y, FRONT.size)
 var paper: Texture2D = Seal.Art.texture("grandmother_sheet")
 enum Phase { INSIDE, FOLDED, READING }
 
+var leaf_count:=1
 var phase: Phase
 var envelope: Control
 var progress := 0.0
@@ -31,7 +32,8 @@ var origin := Vector2.ZERO
 var max_travel := 0.0
 var motion: Tween
 
-func configure(next_phase: Phase) -> void:
+func configure(next_phase: Phase, leaves:=1) -> void:
+    leaf_count=clampi(leaves,1,5)
     phase = next_phase
     preload("res://scripts/campaign/authored_mail.gd").filter_paper(self)
     if phase == Phase.INSIDE:
@@ -143,6 +145,10 @@ func _draw() -> void:
             var sample := BACK
             sample.size.y *= visible_part.size.y / FOLDED.size.y
             sample.position.y = BACK.end.y - sample.size.y
+            for i in range(leaf_count-1,0,-1):
+                var behind:=Rect2(visible_part.position+Vector2(9,-5)*i,visible_part.size)
+                behind.size.y+=5*i
+                _draw_folded_face(behind,sample)
             _draw_folded_face(visible_part, sample)
         return
     var t := progress

@@ -19,6 +19,18 @@ var dragging := false
 var finishing := false
 var english := false
 var motion: Tween
+var outer_note:Label
+var outer_words:Array=[]
+
+func mark_cover(words:Array)->void:
+    if words.is_empty():return
+    outer_words=words
+    outer_note=preload("res://scripts/ui/paper_ui.gd").label(face,str(words[int(english)]),Rect2(face.size*Vector2(.1,.65),face.size*Vector2(.8,.25)),21,Color("514235"))
+    outer_note.name="SenderInstruction"
+    outer_note.mouse_filter=MOUSE_FILTER_IGNORE
+    outer_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    outer_note.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    _update_grip()
 
 func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE) -> void:
     name = "DrawOutLetter"
@@ -79,6 +91,11 @@ func _update_grip() -> void:
     if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
     else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
     tooltip_text = accessibility_name
+    if is_instance_valid(outer_note):
+        outer_note.text=str(outer_words[int(english)])
+        if not opened:
+            accessibility_name=outer_note.text+" · "+accessibility_name
+            tooltip_text=accessibility_name
 
 func interaction_feedback_rect() -> Rect2:
     if opened:return Rect2(bounds.get_center().x-72,bounds.position.y-59,144,65)
