@@ -39,6 +39,7 @@ var locale := "en":
         _apply_caption_font()
         _refresh_caption()
 
+var blackout := false
 var loading_enabled := true:
     set(value):
         loading_enabled = bool(value)
@@ -173,11 +174,20 @@ func set_loading_enabled(enabled: bool) -> void:
         warm_cache();_frames=frame_cache
     _sync_visibility()
 
+func _draw()->void:
+    if blackout:draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,coverage))
+
 func set_progress(value: float) -> void:
     progress = value
 
 func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duration: float = 0.38) -> void:
     set_loading_enabled(show_loading)
+    if blackout:
+        var night:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        night.tween_property(self,"coverage",1.0,.42)
+        night.tween_interval(.20)
+        await night.finished
+        return
     if not show_loading:
         # Freeze the current scene, build the destination behind it, then blend
         # the two scenes. This avoids a light-colored flash on every doorway.
@@ -217,7 +227,7 @@ func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, durat
     await get_tree().process_frame
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
-    if is_instance_valid(sound):
+    if is_instance_valid(sound) and not blackout:
         sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     motion.tween_property(self, "coverage", 0.0, duration if duration >= 0.0 else (0.50 if show_loading else 0.38))

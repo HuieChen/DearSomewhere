@@ -153,6 +153,7 @@ func _morning_handoff()->void:
     turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
     turns.append({"speaker":"Mossner","zh":row[2],"en":row[3]})
     if day==3:
+        turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
         turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
         turns.append({"speaker":"Mossner","zh":"把纸角迎着光抬一抬。墨会掉，笔尖压下去的印子还在。","en":"Lift a corner towards the light. The ink can go, but the marks the pen pressed into the paper stay."})
     _talk({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
@@ -270,6 +271,7 @@ func _anchor(place:String)->float:
 
 func at(place:String)->bool:
     if host.view in host.COASTAL_SHOPS:return place==host.view
+    if place=="postal_loft":return host.view=="postal_loft"
     if place=="post_office":return host.view=="post_office_room"
     if host.view!="world" or not is_instance_valid(host._street_road) or not is_instance_valid(host.walker):return false
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
@@ -475,6 +477,13 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             if str(current.speaker)==ACTORS.get(id,""):
                 open_current(false,from_dialogue_cue)
                 return true
+    if active() and id=="bookseller" and int(journey.state.events.maya_truth.step)>=2 and not journey.state.flags.get("maya_letter_permission",false):
+        var consent:Dictionary=journey.event("maya_truth").steps[0].turns.back()
+        _talk({"speaker":"Maya","ambient":true,"turns":[consent]},func():
+            if not journey.allow_archived_maya_letter():return false
+            host._close(true)
+            return true,from_dialogue_cue)
+        return true
     if active() and id=="lookout" and journey.last_photo_available() and not journey.state.evidence.has("last_photo"):
         if from_dialogue_cue:offer_last_photo()
         else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
@@ -555,8 +564,37 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
         UI.place(trade,root,Rect2(0,0,1600,900))
         trade.configure(self,current.kind=="purchase")
         return
+    if current.kind=="manuscript":
+        _show_attic_letter(journey.current_id())
+        return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
+
+func _show_attic_letter(id:String)->void:
+    if host.view!="postal_loft" or not journey.state.evidence.has("attic_key"):return
+    var progress:Dictionary=journey.state.events[id]
+    if id=="future_self":
+        if not journey.available(id):return
+    elif id!="maya_truth" or not journey.state.flags.get("maya_letter_permission",false):return
+    if not progress.done and (id=="future_self" or int(progress.step)==1):
+        if not journey.select(id):
+            host._show_save_problem(localized_error(journey.last_error))
+            return
+        if journey.current_step().kind=="sequence":
+            open_current()
+            return
+    var expected:String=journey.token(id)
+    var step:Dictionary=journey.event(id).steps[0] if id=="future_self" else journey.event(id).attic_reading
+    var finish:=func(read_sheets:Array)->void:
+        if not progress.done and expected in ["future_self:0","maya_truth:letter"]:
+            var error:=complete(expected,{"read_sheets":read_sheets},"postal_loft")
+            if not error.is_empty():host._show_save_problem(localized_error(error))
+        else:
+            if id=="future_self" and journey.attic_unlocked_day()>=3 and not journey.inspect_attic(0,3):
+                host._show_save_problem(localized_error(journey.last_error))
+                return
+            host._close(true)
+    preload("res://scripts/campaign/kept_letter_viewer.gd").show_manuscript(host,id,step.manuscripts,finish)
 
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,0.19,true)
@@ -803,6 +841,9 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
     if expected=="performance:0":
         offer_last_photo(func():_show_next_step(next))
         return
+    if expected in ["maya_truth:letter","maya_truth:permission"]:
+        _show_next_step(next)
+        return
     var step:Dictionary=journey.event(expected.get_slice(":",0)).steps[int(expected.get_slice(":",1))]
     for key:String in step.get("gives",{}):
         if Photos.has(key):
@@ -1009,6 +1050,8 @@ func _task_summary()->String:
         return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
     var item:Dictionary=journey.event(id)
     var progress:Dictionary=journey.state.events[id]
+    if journey.current_step().get("place")=="postal_loft":
+        return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
         return host._tr("带上信封，在镇上问问。","Take the envelope along and ask around town.")
     if progress.get("collected", false) or int(progress.step)>0:
@@ -1166,12 +1209,15 @@ func _build_loft()->void:
     persist()
 
 func _sleep()->void:
-    if not journey.sleep():host._show_save_problem(localized_error(journey.last_error));return
-    journey.state.minute=540
-    host.core.state.minute=540
+    if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
     host._change_scene(func():
-        host._post_office_room()
-        if persist():_morning_handoff())
+        if not journey.sleep():
+            host._show_save_problem(localized_error(journey.last_error))
+            return
+        host.core.state.minute=540
+        host.core.state.location="post_office"
+        host._post_office_room(0)
+        if persist():_morning_handoff(),true)
 
 func _chess_open() -> bool:
     var current: Dictionary = journey.current_step()

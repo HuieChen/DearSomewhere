@@ -12,6 +12,7 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
     match str(step.kind):
         "talk":return {"heard":true}
         "purchase":return {"quantity":2}
+        "manuscript":return {"read_sheets":step.manuscripts.duplicate()}
         "read","inspect":return {"seen":range(step.pages.size())}
         "sort":return {"choice":step.correct}
         "choice":return {"choice":step.options[variant%step.options.size()].id}

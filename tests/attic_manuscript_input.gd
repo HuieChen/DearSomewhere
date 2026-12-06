@@ -1,0 +1,119 @@
+extends "res://tests/five_day_playthrough.gd"
+const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
+
+func run()->void:
+    var en:="--qa-language=en" in OS.get_cmdline_user_args()
+    root.unfocusable=true
+    root.size=Vector2i(960,540) if en else Vector2i(1440,810)
+    root.content_scale_size=Vector2i(1600,900)
+    root.title="Dear Somewhere · attic reading"
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    host.core.save_path=evidence+"exploration.json"
+    host.preferences.path=evidence+"preferences.json"
+    host.preferences.set_value("language","en" if en else "zh")
+    host.preferences.values.text_speed="instant"
+    host.core.new_game()
+    var j=host.campaign.journey
+    j.path=evidence+"campaign.json"
+    j.new_journey()
+    j.state.intro_seen=true
+    verify(not j.available("future_self"),"first day has no future self envelope")
+    advance_to("future_self:0")
+    if not errors.is_empty():quit(1);return
+    verify("future_self" not in Desk.BATCHES[2],"no personal papers on public sorting counter")
+    host.campaign._build_loft()
+    await settle(.6)
+    verify(node("AtticMayaLetter")==null,"Maya letter absent before permission")
+    await click("CampaignSleep")
+    verify(int(j.state.day)==3,"bed blocks unfinished day")
+    await click("AtticSelfLetters")
+    verify(node("DrawOutLetter")!=null and node("KeptLetterDocument")==null,"pick up sealed envelope")
+    await key(KEY_ESCAPE)
+    verify(j.token()=="future_self:0","closing without reading grants no progress")
+    await click("AtticSelfLetters")
+    await extract_sheet()
+    await read_attic_sheets()
+    if not errors.is_empty():quit(1);return
+    verify(j.token()=="future_self:1","all three manuscripts read")
+    var seq_node:=node("CampaignPaper")
+    verify(seq_node!=null,"put the same sheets away in the loft")
+    if seq_node:
+        await key(KEY_ESCAPE)
+        await click("AtticSelfLetters")
+        for i in 3:
+            await click("SequenceAction");await click("SequenceTarget");await settle(.45)
+        if node("CampaignFinish")!=null:await click("CampaignFinish")
+    verify(j.state.events.future_self.done,"three folded sheets returned to the envelope")
+    while not j.day_complete() and errors.is_empty():solve_current()
+    if not errors.is_empty():quit(1);return
+    for i in j.catalog.nights[2].objects.size():j.inspect_attic(i,3)
+    host.campaign._build_loft()
+    var bed:=node("CampaignSleep")
+    var down:=InputEventMouseButton.new()
+    var pos:Vector2=root.get_final_transform()*bed.get_global_rect().get_center()
+    down.position=pos;down.global_position=pos;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
+    Input.parse_input_event(down);await process_frame
+    var up:=down.duplicate() as InputEventMouseButton
+    up.pressed=false;Input.parse_input_event(up)
+    await process_frame
+    verify(int(j.state.day)==3,"day still three when the bed is touched")
+    var curtain=node("SceneTransition")
+    for i in 180:
+        if is_instance_valid(curtain) and curtain.coverage>=.999:break
+        await process_frame
+        curtain=node("SceneTransition")
+    verify(curtain!=null and curtain.blackout and curtain.coverage>=.999,"opaque night covers scene before morning")
+    await shot("bed-blackout")
+    if DisplayServer.get_name()!="headless":
+        var black:=root.get_texture().get_image()
+        verify(black.get_pixel(50,50).v<.04 and black.get_pixel(black.get_width()/2,black.get_height()/2).v<.04,"native frame is black")
+    await wait_ready()
+    verify(int(j.state.day)==4 and host.view=="post_office_room" and host.post_office_room_index==0,"wake at the counter on day four")
+    host._close()
+    advance_to("maya_truth:0")
+    host.campaign._build_loft()
+    verify(node("AtticMayaLetter")==null,"even on day four consent is required")
+    if not await travel("bookstore"):quit(1);return
+    host.campaign.open_current()
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
+    for i in 35:
+        if j.token()!="maya_truth:0":break
+        await key(KEY_SPACE);await settle(.18)
+    if not verify(j.token()=="maya_truth:letter","Maya grants permission in conversation"):quit(1);return
+    verify(j.submit("maya_truth:1",{"seen":[0,1]},"bookstore")!="","cannot compare before reading")
+    host.campaign._build_loft()
+    await settle(.5)
+    await shot("two-envelopes-in-loft")
+    await click("AtticMayaLetter")
+    if not verify(node("DrawOutLetter")!=null,"picked the letter rather than a nearby photo"):quit(1);return
+    await extract_sheet()
+    await read_attic_sheets()
+    verify(j.token()=="maya_truth:1" and j.current_step().place=="bookstore","comparison follows the old letter")
+    var saved=Solutions.State.new()
+    saved.path=j.path
+    verify(saved.load_journey() and saved.state.flags.get("maya_letter_read",false) and saved.token()=="maya_truth:1","permission and reading survive reload")
+    verify(not j.event("maya_private").steps.any(func(s:Dictionary):return s.has("manuscripts") or s.has("pages")),"outgoing private letter stays unreadable")
+    print("ATTIC_INPUT checks=",checks," failures=",errors.size())
+    quit(0 if errors.is_empty() else 1)
+
+func solve_current()->void:
+    var j=host.campaign.journey
+    var step:Dictionary=j.current_step()
+    if step.get("handoff_item","")=="bone" and not j.bone_given():j.give_bone(j.token(),step.place)
+    var error:String=j.submit(j.token(),Solutions.solve(step),step.place)
+    verify(error.is_empty(),"prepare prior event "+error)
+
+func advance_to(token:String)->void:
+    var j=host.campaign.journey
+    for i in 150:
+        if j.token()==token:return
+        if j.day_complete():
+            for k in j.catalog.nights[int(j.state.day)-1].objects.size():j.inspect_attic(k)
+            if not verify(j.sleep(),"prepare next day"):return
+        else:solve_current()
+        if not errors.is_empty():return
+    verify(false,"reach "+token)
