@@ -43,7 +43,7 @@ func run()->void:
     verify(host.core.state.location=="community_center" and stage==host.stage,"the current world scene stays mounted")
     await capture("sealed")
     await key(KEY_ESCAPE);await settle(.3)
-    verify(not is_instance_valid(host.modal),"Esc puts the envelope away")
+    verify(node("MailRecords")!=null and node("KeptGrandmaLetter").has_focus(),"Esc returns the envelope to its place in the mail records")
     host._bag("grandmother",false,true);await settle()
     var kept_index:=-1
     for i in host._bag_entries.size():

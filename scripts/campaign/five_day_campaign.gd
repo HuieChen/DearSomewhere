@@ -998,14 +998,20 @@ func _observed_facts(id:String, english:bool)->Array:
     return records
 
 func _task_summary()->String:
+    if journey.state.get("finished",false) and journey.current_id().is_empty():
+        return host._tr("末信已经寄出。","Your letter has been posted.")
+    if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
+        if host.view=="postal_loft":
+            return host._tr("去床边休息。","Turn in for the night.") if journey.can_sleep() else host._tr("看看阁楼里今晚的旧物。","Look through tonight’s keepsakes.")
+        if host.view=="post_office_room":
+            return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
+        return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
     if not _morning_seen():
         return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
     if _awaiting_pickup():
         return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
     var id:String=journey.current_id()
     if id.is_empty():
-        if journey.state.get("finished",false):
-            return host._tr("今天的邮件都办好了。","Today's mail is accounted for.")
         return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
     var item:Dictionary=journey.event(id)
     var progress:Dictionary=journey.state.events[id]
@@ -1021,14 +1027,19 @@ func _task_summary()->String:
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
-func show_mail_records()->void:
+func _open_record_item(id:String,body:RichTextLabel,open_item:Callable)->void:
+    var back:=show_mail_records.bind(id,body.get_v_scroll_bar().value)
+    var records:Control=host.modal
+    open_item.call()
+    if is_instance_valid(host.modal) and host.modal!=records:
+        host.modal.set_meta("on_dismiss",back)
+
+func show_mail_records(return_to:String="",scroll:float=0.0)->void:
     var root:Control=host._overlay();root.name="MailRecords"
     var paper:=UI.paper_leaf(root,Rect2(300,125,1000,650))
     paper.name="DeliveryRecordsPaper"
     var heading:=UI.label(paper,host._tr("投递记录","Mail records"),Rect2(49,30,480,48),31)
     heading.add_theme_font_override("font",UI.ACTION_FONT)
-    if journey.state.evidence.has("notebook"):
-        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
     UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
@@ -1057,9 +1068,21 @@ func show_mail_records()->void:
             var words: Array = LETTER_REFERRALS[token].get(person,[])
             if words.is_empty():continue
             text+="%s\n%s\n\n" %[EN_SPEAKERS.get(person,person) if english else person,words[1 if english else 0]]
+    var selected:String=journey.current_id()
     for id:String in journey.state.events:
         var records := _observed_facts(id,english)
-        if not records.is_empty():text=text.strip_edges()+"\n\n"+"\n".join(records)+"\n"
+        if records.is_empty():continue
+        if id==selected:
+            text=host._tr("手上这封信","The letter in hand")+"\n"+"\n".join(records)+"\n\n"+text
+        else:
+            text=text.strip_edges()+"\n\n"+"\n".join(records)+"\n"
+    for night in range(1,mini(4,int(journey.state.day))+1):
+        var objects:Array=journey.catalog.nights[night-1].objects
+        for index:int in journey.state.attic.get(str(night),[]):
+            if index<0 or index>=objects.size():continue
+            var keepsake:Dictionary=objects[index]
+            if keepsake.has("photo"):continue
+            text+="\n"+host._tr("第 %d 晚 · %s","Night %d · %s")%[night,host._tr(keepsake.title,keepsake.title_en)]+"\n"+host._tr(keepsake.text,keepsake.text_en)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
         var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))
@@ -1076,18 +1099,26 @@ func show_mail_records()->void:
     paper.position.y=(900.0-paper.size.y)*.5
     body.size.y=paper.size.y-263.0
     body.focus_mode=Control.FOCUS_ALL if text_height>body.size.y else Control.FOCUS_NONE
-    UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(45,paper.size.y-80,185,48),show_tasks).name="BackToTasks"
+    if journey.state.evidence.has("notebook"):
+        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_open_record_item.bind("KeptGrandmaLetter",body,_reread_grandma)).name="KeptGrandmaLetter"
+    var navigation_y:=paper.size.y-80
+    UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(45,navigation_y,240,48),show_tasks).name="BackToTasks"
     var footer_y:=paper.size.y-138
     if not full_records.is_empty():
-        UI.paper_action(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
+        var read_notes:=func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[])
+        UI.paper_action(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),_open_record_item.bind("JournalNotes",body,read_notes)).name="JournalNotes"
     if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
         UI.paper_action(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,footer_y,280,54),func():
             if journey.select("anonymous"):mount();satchel())
     if journey.state.evidence.has("performance"):
-        UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
-    var photos:=UI.paper_action(paper,host._tr("翻看照片","Look at photographs"),Rect2(45,paper.size.y-80,270,48),func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(host))
-    photos.name="JournalPhotographs"
-    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),satchel).name="JournalBackToBag"
+        UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),_open_record_item.bind("JournalRecording",body,replay_recording)).name="JournalRecording"
+    var open_album:=func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(host)
+    UI.paper_action(paper,host._tr("翻看照片","Look at photographs"),Rect2(365,navigation_y,270,48),_open_record_item.bind("JournalPhotographs",body,open_album)).name="JournalPhotographs"
+    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(680,navigation_y,270,48),satchel).name="JournalBackToBag"
+    if not return_to.is_empty():
+        var previous:=paper.get_node_or_null(NodePath(return_to)) as Control
+        if previous!=null:previous.grab_focus()
+        body.get_v_scroll_bar().set_deferred("value",scroll)
 
 func _reread_grandma()->void:
     preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)

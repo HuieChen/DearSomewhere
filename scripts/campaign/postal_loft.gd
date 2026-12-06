@@ -141,3 +141,17 @@ func _rest() -> void:
             "zh":"睡前再看看今天带上来的东西吧。" if finished else "今天的信还没送完，先下楼吧。",
             "en":"Before bed, I’ll look through what I brought upstairs today." if finished else "There’s still mail to deliver. I’ll head downstairs first."
         }]},Callable(),true)
+        controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
+
+func _focus_next_evening_item()->void:
+    if not is_inside_tree() or is_instance_valid(controller.host.modal):return
+    if controller.journey.day_complete():
+        var day:int=controller.journey.state.day
+        var put_back:Array=controller.journey.state.attic.get(str(day),[])
+        for index in controller.journey.catalog.nights[day-1].objects.size():
+            if index not in put_back:
+                var item:=get_node_or_null("AtticObject_"+str(index)) as Button
+                if item!=null:item.grab_focus()
+                break
+    else:
+        get_node("LoftDownstairs").grab_focus()

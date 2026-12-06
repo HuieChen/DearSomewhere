@@ -329,6 +329,10 @@ func sleep()->bool:
     if not can_sleep():return false
     var before:=state.duplicate(true)
     state.day=int(state.day)+1;state.selected="";state.location="post_office";state.room=0;state["minute"]=540
+    state["view"]="post_office_room"
+    if state.get("exploration") is Dictionary:
+        state.exploration["location"]="post_office"
+        state.exploration["minute"]=540
     if save():return true
     state=before;return false
 
