@@ -710,9 +710,11 @@ func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 	var visual := body.get_node_or_null("FoodArt") as Node2D
 	if visual:
 		var p := visual.to_local(to_global(pos))
-		if body.get_meta("cut", false):
+		if body.get_meta("cut", false) and "art_offset" in visual:
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
-			return Geometry2D.is_point_in_polygon(p, polygon)
+			if not Geometry2D.is_point_in_polygon(p, polygon): return false
+			var ingredient_id := str(body.get_meta("id", ""))
+			return preload("res://modules/restaurant/assets/sprite_library.gd").authored_alpha_at(ingredient_id, p - visual.art_offset) > .12
 		if str(body.get_meta("id", "")) == "noodles":
 			return (p / Vector2(lerpf(27, 67, visual.softness) + 2, lerpf(18, 12, visual.softness) + 7)).length() <= 1.0
 		var thermal: Dictionary = body.get_meta("thermal", {})
