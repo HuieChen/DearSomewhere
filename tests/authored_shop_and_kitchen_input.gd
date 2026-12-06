@@ -54,6 +54,7 @@ func key_enter_shop() -> void:
 func place_at_door(shop: String, minute: int) -> void:
 	host.campaign.journey.state.minute = minute
 	host.core.state.minute = minute
+	host._street_road.set_time_of_day(float(minute))
 	host.walker.foot = Vector2(float(host._shop_fronts[shop].x), 872)
 	host._refresh_shop_fronts()
 	await get_tree().process_frame
@@ -148,6 +149,17 @@ func run()->void:
 	check(not game._stock.get("carrot",true),"one stock item")
 	check(game._order_paper.on_window and game._order_paper.full_text == room.window_note.full_text, "prep reads the same note on its painted paper")
 	await snap("prep")
+	var note: Control = game.make_truck_note(game.hud, Rect2(1300, 20, 211, 237), 5)
+	note.update_window_note({}, "")
+	var practice_text: String = note.full_text
+	note.update_window_note({"name":"Anne", "quote": "One more line." + ("\nAnother line. Here it is again.").repeat(8)}, "")
+	await get_tree().process_frame
+	check(note.focus_mode == Control.FOCUS_ALL and not note.footer.text.is_empty(), "a long order offers a continuation on the same sheet")
+	await click(note)
+	check(note.body.lines_skipped == note.page_lines and not game.modal.visible, "continuing the order does not open a second card")
+	note.update_window_note({}, "")
+	check(note.full_text == practice_text and note.body.lines_skipped == 0, "the next order starts at the top of the window note")
+	note.queue_free()
 	await click(game.hud.get_node("ReturnToTruck"))
 	await click(room.canvas.get_node("OpenFridge"))
 	await click(room.buttons["carrot"],Vector2(.62,.60))

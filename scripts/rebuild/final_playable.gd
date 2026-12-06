@@ -758,7 +758,7 @@ func _near_shop_front(place: String) -> bool:
 	var high := maxf(front.x, front.arrival) + SHOP_DOOR_REACH
 	# The food-truck story speaks to the chef by the service hatch. The
 	# physical entry remains a separate interaction by the door.
-	if place == "food_truck":
+	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
 		low = float(front.x) - SHOP_DOOR_REACH
 	return walker.foot.x > low and walker.foot.x < high
 

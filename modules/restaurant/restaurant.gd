@@ -266,7 +266,9 @@ func _build_ui() -> void :
 	clock_label = _label(hud, "准备营业", Vector2(366, 36), 20, Color("fff0b8"))
 	money_label = _label(hud, "¥ 0.00", Vector2(1230, 34), 20, Color("f7d96f"))
 	var settings: = _dock_button(hud, "暂停 / 帮助", _show_pause, 130)
-	settings.position = Vector2(1440, 28)
+	settings.position = Vector2(203, 22) if context.get("food_truck", false) else Vector2(1440, 28)
+	if context.get("food_truck", false):
+		money_label.position.x = 645
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	hud.add_child(_recipe_stand)
 	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
@@ -276,7 +278,7 @@ func _build_ui() -> void :
 		else: _interact("trash"), 130)
 	trash.position = Vector2(1440, 832)
 	if context.get("food_truck", false):
-		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 7)
+		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
 	else:
 		_order_paper = preload("res://modules/restaurant/ui/customer_order_paper.gd").new()
 		_order_paper.position = Vector2(1068,130)

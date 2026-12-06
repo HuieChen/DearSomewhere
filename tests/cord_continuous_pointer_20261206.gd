@@ -55,7 +55,7 @@ func run():
  for scale_value:float in [.7,1.0,1.25]:
   factor=scale_value
   seal=Seal.new();root.add_child(seal);seal.position=Vector2(210,100);seal.size=Vector2(628,407)*scale_value;seal.focus_mode=Control.FOCUS_ALL;seal.opened.connect(func():opened+=1);await process_frame
-  await mouse(Seal.STRING_END,true);await trace(Seal.STRING_END,4.35)
+  await mouse(Seal.STRING_END,true);await trace(Seal.STRING_END,2.25)
   var paid:float=seal.unwound
   var ray:Vector2=(seal.end_point-Seal.WINDING_CENTER).normalized()
   for reach:float in [640.0,720.0,760.0]:

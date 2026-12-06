@@ -121,6 +121,7 @@ func _ready()->void:
 	add_child(base)
 	canvas=Control.new()
 	canvas.size=DESIGN
+	canvas.clip_contents = true
 	canvas.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(canvas)
 	picture(canvas,Art.sky(int(kitchen.context.get("minute",540))),Rect2(310,104,995,557))
@@ -190,7 +191,7 @@ func _place_chef(room: Texture2D, painted_room: Rect2) -> void:
 	canvas.add_child(chef)
 	var silhouette := PackedVector2Array([
 		Vector2(759, 722), Vector2(989, 720), Vector2(1103, 699),
-		Vector2(1103, 876), Vector2(759, 876),
+		Vector2(1103, 900), Vector2(759, 900),
 	])
 	var front := Foreground.foreground(canvas, room, painted_room, silhouette)
 	front.name = "WorktopForeground"
