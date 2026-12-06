@@ -27,6 +27,17 @@ func run() -> void:
     host._post_office_room(0)
     await settle(.5)
     verify(node("OpeningToolGuide")==null and node("ReadDialogue")==null,"arriving does not speak or start the tutorial")
+    var task := node("OpenTasks") as TextureButton
+    if not verify(is_instance_valid(task) and task.is_visible_in_tree(),"task slip is present at the counter"):quit(1);return
+    verify(not task.has_node("InteractionAccent"),"task slip has no shared corner decoration")
+    await click("OpenTasks")
+    verify(is_instance_valid(host.modal) and host.modal.name=="CampaignTasks","clicking the unframed slip opens the tasks")
+    await key(KEY_ESCAPE)
+    task = node("OpenTasks") as TextureButton
+    task.grab_focus()
+    await key(KEY_ENTER)
+    verify(is_instance_valid(host.modal) and host.modal.name=="CampaignTasks","keyboard can activate the focused task slip")
+    await key(KEY_ESCAPE)
     await click("OpeningMossnerBubble")
     for i in 12:
         if node("ReadDialogue")==null:break

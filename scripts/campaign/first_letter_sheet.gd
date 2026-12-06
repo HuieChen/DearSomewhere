@@ -67,10 +67,6 @@ func _visible_insert() -> Rect2:
     rect.size.y = clampf(lip - rect.position.y, 0.0, rect.size.y)
     return rect
 
-func interaction_feedback_rect() -> Rect2:
-    if phase == Phase.INSIDE and is_instance_valid(envelope):return _visible_insert()
-    return FOLDED
-
 func _has_point(point: Vector2) -> bool:
     if phase == Phase.INSIDE and is_instance_valid(envelope):
         return _visible_insert().has_point(point)
