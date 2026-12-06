@@ -21,16 +21,23 @@ func _ready()->void:
 func wait_s(t:float)->void:
 	await get_tree().create_timer(t).timeout
 
-func click(button:Control, fraction:=Vector2(.5,.5))->void:
-	var p:=button.get_global_transform_with_canvas()*(button.size*fraction)
-	if button.get_viewport()!=get_viewport():
-		p=host.modal.container.get_global_transform_with_canvas()*p
-	var screen:=get_viewport().get_final_transform()*p
-	var m:=InputEventMouseMotion.new()
-	m.position=screen
-	m.global_position=screen
-	Input.parse_input_event(m)
+func point_at(button: Control, fraction: Vector2) -> Vector2:
+	var point := button.get_global_transform_with_canvas() * (button.size * fraction)
+	if button.get_viewport() != get_viewport():
+		point = host.modal.container.get_global_transform_with_canvas() * point
+	return get_viewport().get_final_transform() * point
+
+func hover_at(button: Control, fraction: Vector2) -> Vector2:
+	var screen := point_at(button, fraction)
+	var event := InputEventMouseMotion.new()
+	event.position = screen
+	event.global_position = screen
+	Input.parse_input_event(event)
 	await get_tree().process_frame
+	return screen
+
+func click(button: Control, fraction := Vector2(.5, .5)) -> void:
+	var screen := await hover_at(button, fraction)
 	for down:bool in [true,false]:
 		var e:=InputEventMouseButton.new()
 		e.position=screen
@@ -140,6 +147,10 @@ func run()->void:
 	check(room.station=="shelf","cabinet zoom")
 	await snap("cupboard")
 	await click(room.back)
+	await hover_at(room.fridge_entry, Vector2(.53, .5))
+	await wait_s(.22)
+	check(room.fridge_entry.is_hovered() and room.fridge_entry.owns_interaction_feedback(), "the fridge responds to the mouse over the painting")
+	await snap("truck-fridge-hover")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station=="fridge" and room.fridge.visible,"fridge opens on original layers")
 	await snap("fridge")
