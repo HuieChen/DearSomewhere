@@ -47,6 +47,9 @@ func run() -> void:
     await key(KEY_J)
     verify(not is_instance_valid(host.modal), "J cannot open an unearned book")
     await click("OpenTasks")
+    var line:=node("CurrentTask") as Label
+    if verify(line!=null,"the first assignment occupies the first printed row"):
+        verify(line.get_rect().size.y<=78 and absf(line.position.y-296)<1.0,"the assignment fits the supplied writing line")
     await shot("tasks-open")
     verify(is_instance_valid(node("CurrentTask")) and not (node("CurrentTask") as Label).text.is_empty(), "task button opens a current, localized assignment")
     await key(KEY_ESCAPE)

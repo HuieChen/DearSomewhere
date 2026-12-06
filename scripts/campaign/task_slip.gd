@@ -68,13 +68,15 @@ static func open(campaign:Node)->void:
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
     for i in rows.size():
-        var caption:=UI.label(root,rows[i],Rect2(Vector2(780,396+i*127)+offset,Vector2(365,75)),23)
+        var caption:=UI.label(root,"",Rect2(Vector2(780,396+i*127)+offset,Vector2(365,75)),23)
         caption.name="CurrentTask" if i==0 else "PendingTask%d"%i
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         caption.max_lines_visible=2
         caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+        caption.clip_text=true
+        caption.text=rows[i]
         caption.tooltip_text=rows[i]
-    UI.paper_close(root,Rect2(1032,218,65,56),host._dismiss_modal.bind(true))
+    UI.paper_close(root,Rect2(982,229,58,52),host._dismiss_modal.bind(true))
     UI.paper_action(root,host._tr("投递记录","Mail records"),Rect2(559,725,225,57),campaign.show_mail_records).name="OpenMailRecords"
     UI.paper_action(root,host._tr("邮袋","Mailbag"),Rect2(810,725,225,57),campaign.satchel).name="TasksToBag"
