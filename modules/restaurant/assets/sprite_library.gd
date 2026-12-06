@@ -104,6 +104,10 @@ static func handdrawn_manifest() -> Dictionary:
 	return _handdrawn
 
 static func handdrawn_food(id: String) -> Texture2D:
+	if TruckArt.parts().has(id):
+		var art:=TruckArt.texture(id)
+		if not _authored_pixels.has(id):_authored_pixels[id]=art.get_image()
+		return art
 	var entry: Dictionary = handdrawn_manifest().get(id, {})
 	if entry.is_empty(): return null
 	var prepared := _prepared_texture(id)
@@ -355,7 +359,10 @@ static func alpha_at(id: String, art_point: Vector2) -> float:
 		_hit_pixels[id] = pixels
 	return (_hit_pixels[id] as Image).get_pixelv(Vector2i(uv * texture.get_size())).a
 
+const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
+
 static func food(id: String) -> Texture2D:
+	if TruckArt.parts().has(id):return TruckArt.texture(id)
 	# Existing Solmere procurement art, shared by the street and the real kitchen.
 	if id in ["herbs", "sea_beans", "star_salt"]:
 		return load("res://modules/restaurant/assets/procurement/%s.png" % id)
@@ -441,6 +448,8 @@ static func prepared_region(path: String,rect: Rect2i) -> Texture2D:
 	return result
 
 static func gear(index: int) -> Texture2D:
+	var id: String = {2:"board",3:"spatula",6:"knife"}.get(index,"")
+	if not id.is_empty():return TruckArt.texture(id)
 	return mapped_sprite("kitchen_props",str(index))
 
 static func guest(id: String) -> Texture2D:

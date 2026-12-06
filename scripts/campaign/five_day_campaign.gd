@@ -227,7 +227,7 @@ func mailbag_note()->String:
 
 func persist()->bool:
     if not active():return true
-    journey.state.location=host._nearest_landmark() if host.view=="world" else "post_office"
+    journey.state.location=host._nearest_landmark() if host.view=="world" or host.view in host.COASTAL_SHOPS else "post_office"
     journey.state.room=host.post_office_room_index
     journey.state["view"]=host.view
     journey.state["exploration"]=host.core.state.duplicate(true)
@@ -241,6 +241,8 @@ func resume()->bool:
     if not journey.state.get("intro_seen",false):
         begin_arrival();open_current.call_deferred(true);return true
     if journey.state.get("view")=="postal_loft":_build_loft()
+    elif journey.state.get("view","") in host.COASTAL_SHOPS:
+        host._shop_room(str(journey.state.view))
     elif journey.state.get("view","post_office_room")=="world":
         var destination:String=journey.state.location
         host.core.state.location=_district(destination);host._world(destination)
@@ -257,6 +259,7 @@ func _anchor(place:String)->float:
     return 12100.0 if place=="food_truck" else float(Arrival.SOURCE_X.get(place,0))*1.5-180.0
 
 func at(place:String)->bool:
+    if host.view in host.COASTAL_SHOPS:return place==host.view
     if place=="post_office":return host.view=="post_office_room"
     if host.view!="world" or not is_instance_valid(host._street_road) or not is_instance_valid(host.walker):return false
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
@@ -304,6 +307,11 @@ func mount()->void:
         _show_room_objects(host.post_office_room_index)
         return
     var current:Dictionary=journey.current_step()
+    if host.view in host.COASTAL_SHOPS:
+        if current.get("place","") == host.view:
+            target=UI.paper_action(host.stage,_interaction_label(current),Rect2(665,690,240,52),open_current)
+            target.name="CampaignInteract"
+        return
     if current.is_empty() or host.view!="world":return
     var place:String=current.place
     if host._street_road.family!=FAMILIES.get(place,""):return
@@ -501,6 +509,9 @@ func open_current(during_passage:bool=false)->void:
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
+    if host.view=="world" and str(current.place) in host.COASTAL_SHOPS:
+        host._change_scene(func():host._shop_room(str(current.place));open_current(true))
+        return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     if at("post_office") and _awaiting_pickup() and _morning_seen():

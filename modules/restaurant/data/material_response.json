@@ -256,7 +256,9 @@
       "family": "soft_produce"
     },
     "eggplant": {
-      "family": "soft_produce"
+      "family": "soft_produce",
+      "friction": 0.5,
+      "compliance": 0.055
     },
     "grapes": {
       "family": "soft_produce"
@@ -572,7 +574,9 @@
       "family": "paper"
     },
     "toilet_paper": {
-      "family": "paper"
+      "family": "paper",
+      "angular_damp": 1.75,
+      "bounce": 0.015
     },
     "button": {
       "family": "plastic"
@@ -587,7 +591,9 @@
       "family": "plastic"
     },
     "zucchini": {
-      "family": "soft_produce"
+      "family": "soft_produce",
+      "angular_damp": 2.1,
+      "friction": 0.47
     },
     "bell_pepper_yellow": {
       "family": "soft_produce"

@@ -34,11 +34,18 @@ var stir_feedback := 0.0
 func cooking_angle() -> float:
 	return -0.24 if kind == "spoon" else -0.52
 
+func art_rect() -> Rect2:
+	if kind=="black":
+		var art:=preload("res://modules/restaurant/assets/truck_art.gd").texture("spatula")
+		var extent:=art.get_size()*(53.0/art.get_height())
+		return Rect2(Vector2(-48,-26.5),extent)
+	return Rect2(-42,-20,134,40)
+
 func can_pick(point: Vector2) -> bool:
 	if storing: return false
 	var local := to_local(world.to_global(point))
-	var exposed := Rect2(-44, -22, 69, 44) if docked else Rect2(-42, -20, 134, 40)
-	var artwork := Rect2(-42, -20, 134, 40)
+	var artwork := art_rect()
+	var exposed := Rect2(-44,-22,69,44) if docked else artwork
 	if not exposed.has_point(local) or not artwork.has_point(local): return false
 	if _pick_image == null:
 		_pick_image = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind]).get_image()
@@ -125,7 +132,7 @@ func _draw() -> void :
 
 func paint(target: Node2D) -> void :
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind])
-	if tex: target.draw_texture_rect(tex, Rect2(-42, -20, 134, 40), false)
+	if tex: target.draw_texture_rect(tex, art_rect(), false)
 	if kind == "spoon" and float(_residue.get("volume_ml", 0.0)) > 0.01:
 		target.draw_circle(Vector2(-25, 4), clampf(3.0 + sqrt(float(_residue.volume_ml)) * 1.6, 3.0, 10.0), Color("a75d3d").lerp(Color("d0965a"), float(_residue.get("mixedness", 0.0)) * 0.4))
 
@@ -146,26 +153,7 @@ func _input(event: InputEvent) -> void :
 			# Hidden handles overlap inside the cup. Only the exposed end is
 			# selectable at rest, otherwise the last tool steals its neighbour.
 			if can_pick(point):
-				var resuming := releasing
-				active = true
-				releasing = false
-				_release_elapsed = 0.0
-				docked = false
-
-
-				grip.begin(rigid, world.to_global(point))
-				# Keep the pose at the grab point. Picking up must not command a
-				# sudden half-turn; the wheel turns the player's wrist explicitly.
-				if not resuming: grip.target_angle = cooking_angle()
-				_offset = -grip.local_anchor
-				rigid.collision_layer = 1 | 512
-				rigid.collision_mask = 1 | 16 | 64 | 512
-				_last_head = position
-				_contacts.clear()
-				world.held_changed.emit(title)
-				world.focus_changed.emit(title, "轻移承托食物；滚轮倾勺。用完放回筒口。" if kind == "spoon" else "拖动翻拌，松手放下。用完放回筒口。")
-				_set_bowl_enabled(true)
-				queue_redraw()
+				take(point)
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and active:
 		if not world.controls_enabled or not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
@@ -178,6 +166,28 @@ func _input(event: InputEvent) -> void :
 		if event.pressed and event.physical_keycode in [KEY_Q, KEY_ESCAPE]: release_tool()
 
 		if event.physical_keycode in [KEY_Q, KEY_E, KEY_G]: get_viewport().set_input_as_handled()
+
+func take(point:Vector2) -> void:
+	var resuming := releasing
+	active = true
+	releasing = false
+	_release_elapsed = 0.0
+	docked = false
+
+
+	grip.begin(rigid, world.to_global(point))
+	# Keep the pose at the grab point. Picking up must not command a
+	# sudden half-turn; the wheel turns the player's wrist explicitly.
+	if not resuming: grip.target_angle = cooking_angle()
+	_offset = -grip.local_anchor
+	rigid.collision_layer = 1 | 512
+	rigid.collision_mask = 1 | 16 | 64 | 512
+	_last_head = position
+	_contacts.clear()
+	world.held_changed.emit(title)
+	world.focus_changed.emit(title, "轻移承托食物；滚轮倾勺。用完放回筒口。" if kind == "spoon" else "拖动翻拌，松手放下。用完放回筒口。")
+	_set_bowl_enabled(true)
+	queue_redraw()
 
 func release_tool(finish_motion := false) -> void :
 	if not active and not releasing: return

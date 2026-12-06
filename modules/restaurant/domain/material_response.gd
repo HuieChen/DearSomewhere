@@ -16,7 +16,7 @@ static func effective(body: RigidBody2D) -> Dictionary:
 	var cut := bool(body.get_meta("cut", false))
 	# Round whole produce rolls; a cut flat face, softened food and containers
 	# settle by sliding friction instead. This controls the 2D board plane only.
-	p["rolling"] = str(body.get_meta("id", "")) in ["tomato","potato","onion","apple","lemon","orange","egg","pumpkin","watermelon"] and not cut and not body.get_meta("is_container",false) and soft<0.35
+	p["rolling"] = str(body.get_meta("id", "")) in ["tomato","potato","onion","apple","lemon","orange","egg","pumpkin","watermelon","tennis_ball","toilet_paper","zucchini"] and not cut and not body.get_meta("is_container",false) and soft<0.35
 	var coating: Dictionary = body.get_meta("surface_sauce", {})
 	var composition: Dictionary = coating.get("composition_ml", {})
 	var oil := float(composition.get("oil", 0.0)) + float(composition.get("sesame_oil", 0.0))

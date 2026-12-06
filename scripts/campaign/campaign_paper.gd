@@ -113,7 +113,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             worktop.region_rect = Rect2(820,1160,240,100)
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
             UI.place(worktop,self,Rect2(0,192,1600,708))
-        else: MailDesk.counter(self)
+        elif controller.host.view not in controller.host.COASTAL_SHOPS: MailDesk.counter(self)
         surface=Control.new()
         UI.place(surface,self,bounds)
     else:

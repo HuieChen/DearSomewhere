@@ -28,13 +28,16 @@ func _draw_basin() -> void:
 		basin.draw_line(Vector2(x,y),Vector2(x+42,y-1),Color(0.82,0.9,0.85,0.13*fill),1.4,true)
 const HANDLE_RECT := Rect2(158, 593, 66, 52)
 func _draw() -> void :
-	# Generated hand-painted derivative; original kitchen painting is untouched.
-	var texture: Texture2D = preload("res://modules/restaurant/assets/supplementary/faucet.png")
-	draw_texture_rect_region(texture, Rect2(117,533,94,113), Rect2(97,217,916,1102))
+	var in_truck:bool=controller.world.backdrop_script!=null
+	if in_truck:
+		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("tap"),Rect2(145,531,76,117),false)
+	else:
+		var texture:Texture2D=preload("res://modules/restaurant/assets/supplementary/faucet.png")
+		draw_texture_rect_region(texture,Rect2(117,533,94,113),Rect2(97,217,916,1102))
 	var pivot := Vector2(158, 618)
 	var tip := pivot + Vector2(40, 0).rotated(controller.faucet_amount * PI * 0.42)
-	draw_line(pivot, tip, Color("344b58"), 11, true)
-	draw_line(pivot + Vector2(0,-2), tip + Vector2(0,-2), Color("8293a0"), 3, true)
+	draw_line(pivot, tip, Color("ad9f90") if in_truck else Color("344b58"), 11, true)
+	draw_line(pivot + Vector2(0,-2), tip + Vector2(0,-2), Color("d1c4b5") if in_truck else Color("8293a0"), 3, true)
 	if controller.faucet_on and controller.world.controls_enabled:
 		var fill: float = controller.world.pan_fill_ratio()
 		var surface: Vector2 = controller.point(preload("res://modules/restaurant/world/pan_geometry.gd").water_center(fill))

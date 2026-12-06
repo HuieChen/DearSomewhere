@@ -7,7 +7,8 @@ const RADIUS := Vector2(124, 44)
 # Calibrated against the new single painting: source opening center (648,382),
 # radii (519,171). Back, front mask and hit geometry use this same projection.
 const ART_RECT := Rect2(655.18, 483.71, 423.85, 228.23)
-const TEXTURE = preload("res://modules/restaurant/assets/supplementary/skillet.png")
+static func texture() -> Texture2D:
+	return preload("res://modules/restaurant/assets/truck_art.gd").texture("skillet")
 const FRONT_BOTTOM_CENTER_Y := 595.0
 const FRONT_BOTTOM_RADIUS_Y := 74.0
 

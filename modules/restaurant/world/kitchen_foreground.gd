@@ -4,7 +4,7 @@ const Geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
 
 func _ready() -> void:
 	var front := Sprite2D.new()
-	front.texture = Geometry.TEXTURE
+	front.texture = Geometry.texture()
 	front.centered = false
 	front.position = Geometry.ART_RECT.position
 	front.scale = Geometry.ART_RECT.size / front.texture.get_size()

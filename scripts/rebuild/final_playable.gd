@@ -301,7 +301,7 @@ func _remember_tool_opener(action:String)->void:
 		focus.remember_opener(stage.find_child(names[action],true,false))
 
 func _tool_shortcut(code:Key)->bool:
-	if busy or _modal_dismissing_id!=0 or view not in ["world","counter","post_office_room"]:return false
+	if busy or _modal_dismissing_id!=0 or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return false
 	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
 	if is_instance_valid(modal):
@@ -662,6 +662,50 @@ func _resume() -> void:
 	if str(core.state.location)=="post_office": _post_office_room()
 	else: _world(str(core.state.location))
 
+const SHOP_ART := "res://assets/authoring/coastal_shop_interiors_20261206/"
+const COASTAL_SHOPS := ["record_store","tarot_shop"]
+
+func _install_shop_doors(road: Control) -> void:
+	for place: String in COASTAL_SHOPS:
+		var x := float(preload("res://scripts/rebuild/street_arrival.gd").SOURCE_X[place])*1.5-180.0
+		var door := Button.new()
+		door.name = "Enter_" + place
+		var label := _tr("进唱片店","Enter the record shop") if place=="record_store" else _tr("进塔罗店","Enter the tarot shop")
+		door.tooltip_text = label
+		door.accessibility_name = label
+		preload("res://scripts/campaign/daily_mail_desk.gd").bare(door)
+		door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		UI.place(door,road.world,Rect2(x-76,535,176,226))
+		door.pressed.connect(func():
+			if road.can_walk.call():
+				walker.walk_to(Vector2(x,872),func():_change_scene(func():_shop_room(place);_save())))
+
+func _shop_room(place: String) -> void:
+	if place not in COASTAL_SHOPS:return
+	_new_stage(place)
+	core.state.location="tarot_shop"
+	var wall:=ColorRect.new()
+	wall.color=Color("393442")
+	wall.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(wall,stage,Rect2(0,0,1600,900))
+	var art:=TextureRect.new()
+	art.name="AuthoredShopInterior"
+	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+place+".webp",false)
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(art,stage,Rect2(0,0,1600,900))
+	var actor:="record_clerk" if place=="record_store" else "TarotGuest"
+	if not campaign.active() or campaign.resident_present(actor):
+		var talk:=UI.paper_action(stage,_tr("与店员交谈","Speak to the clerk") if place=="record_store" else _tr("与夏透明交谈","Talk to Xia Touming"),Rect2(1030,650,227,46),func():_supplied_conversation(actor))
+		talk.name="ShopConversation"
+	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
+	exit_door.name="LeaveShop"
+	sound.set_location("tarot_shop",int(core.state.minute),true)
+	_hud(place,false)
+	campaign.mount()
+
 func _world(arrival:String="") -> void:
 	campaign.sync_time()
 	_new_stage("world")
@@ -743,6 +787,7 @@ func _world(arrival:String="") -> void:
 		actor.talk_requested.connect(func():
 			if character_id=="chef":_chef_conversation(0)
 			else:_resident_conversation(character_id,0))
+	if road.family=="coastal":_install_shop_doors(road)
 	sound.set_location(str(core.state.location),int(core.state.minute),false)
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
 	if old_map!=null:old_map.hide()
@@ -811,7 +856,7 @@ func _quickbar_action(action:String) -> void:
 		"settings":_settings_page(false)
 
 func _recorder()->void:
-	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room"]:return
+	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var recorder:=preload("res://scripts/ui/field_recorder.gd").new()
 	recorder.locale=preferences.values.language
@@ -830,7 +875,7 @@ func _recorder()->void:
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
 func _camera()->void:
-	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room"]:return
+	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(postal_room) and postal_room.transitioning:return
 	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
@@ -1972,6 +2017,7 @@ func _resolution(id:String) -> void:
 		_say("首封处理单已经归档。邮件箱里的另两封现在可以取走。" if id=="case01" else "判断和实物去向已分别保留在盖章处理单上。"))
 
 func _nearest_landmark()->String:
+	if view in COASTAL_SHOPS:return view
 	if not is_instance_valid(_street_road):return str(core.state.location)
 	var family:String=_street_road.family
 	var destinations:Array={"postal":["post_office","chess_stall","bookstore"],"coastal":["tarot_shop","record_store","statue"],"community":["community_center","grocery","market","food_truck"],"residential":["residential","lookout","bus_stop"]}.get(family,[])

@@ -49,6 +49,7 @@ var last_model_notice: String = ""
 var _result_emitted: bool = false
 var _exit_emitted := false
 var _exit_error: Label
+var truck_room: Control
 var _saved_mouse_mode: int
 var _started: bool = false
 var _modal_kind: String = ""
@@ -133,6 +134,17 @@ func _ready() -> void :
 	if world.has_signal("food_removed_from_pan"):
 		world.food_removed_from_pan.connect(_food_removed)
 	_build_ui()
+	if context.get("food_truck",false):
+		truck_room=preload("res://modules/restaurant/ui/truck_interior.gd").new()
+		truck_room.kitchen=self
+		layer.add_child(truck_room)
+		layer.move_child(truck_room,modal.get_index())
+		var return_button:=_dock_button(hud,"回到餐车" if context.get("locale","zh")!="en" else "Truck interior",truck_room.reveal,150)
+		return_button.name="ReturnToTruck"
+		return_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
+		return_button.position=Vector2(47,22)
+		storage_display.hide()
+		truck_room.reveal()
 	world.set_controls_enabled(false)
 	_show_intro()
 
@@ -141,7 +153,7 @@ func _exit_tree() -> void :
 
 func _process(delta: float) -> void :
 
-	if not is_instance_valid(modal) or not modal.visible:
+	if not is_instance_valid(modal) or (not modal.visible and not (is_instance_valid(truck_room) and truck_room.visible)):
 		session.heat_contact = world.pan.on_stove()
 		session.water_ml = world.pan.water_ml
 		session.water_heat = world.pan.water_heat
@@ -475,7 +487,7 @@ func _close_modal() -> void :
 		return
 	modal.visible = false
 	_modal_kind = ""
-	world.set_controls_enabled(true)
+	world.set_controls_enabled(not (is_instance_valid(truck_room) and truck_room.visible))
 	_update_recipe_guide()
 
 func _show_intro() -> void :
@@ -716,6 +728,14 @@ func _refresh_pantry() -> void :
 		button.name = "Pantry_" + str(entry.id)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.disabled = not bool(_stock.get(str(entry.id), true))
+		if is_instance_valid(truck_room) and button.disabled and is_instance_valid(world._held) and world._held.get_meta("id","")==entry.id:
+			button.disabled=false
+			for connection:Dictionary in button.pressed.get_connections():button.pressed.disconnect(connection.callable)
+			button.pressed.connect(func():
+				if _return_to_storage(world._held,true):
+					_close_modal()
+					truck_room.reveal())
+			button.tooltip_text="Return to storage" if context.get("locale","zh")=="en" else "放回原位"
 		button.text += "\n"+_word("剩余 1 件" if not button.disabled else "已取走")
 		button.add_theme_font_size_override("font_size", 15)
 		var thumbnail := preload("res://modules/restaurant/assets/food_art.gd").new()
@@ -756,6 +776,10 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF) -> void 
 	else:
 		success = world.spawn_ingredient(entry)
 	if success:
+		if is_instance_valid(truck_room) and truck_room.visible:
+			truck_room.hide()
+			hud.show()
+			world.set_controls_enabled(true)
 		var pickup_view: Dictionary = storage_display.pickup_view(id)
 		_stock[id] = false
 		storage_display.reveal_ingredient(id)
@@ -776,12 +800,12 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF) -> void 
 		else:
 			_notify("先把手里的物品放到台面。台面最多保留 64 个实体。")
 
-func _return_to_storage(body: RigidBody2D) -> bool:
+func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 	var id := str(body.get_meta("id", ""))
 	if bool(_stock.get(id, true)): return false
 	# Only deliberate hand targets return a lagging body to its shelf.
-	if not storage_display.slot_at(id, world.held_grip.target): return false
-	if not storage_display.slot_at(id, body.global_position): return false
+	if not selected_slot and not storage_display.slot_at(id, world.held_grip.target): return false
+	if not selected_slot and not storage_display.slot_at(id, body.global_position): return false
 	if body.get_meta("cut", false) or body.get_meta("dispensed", false) or float(body.get_meta("saved_heat", 0.0)) > 0.0 or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 0.0:
 		_notify("加工过的食材请留在菜板、锅或盘子里，不能放回原料格。")
 		return false
