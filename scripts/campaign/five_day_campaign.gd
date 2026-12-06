@@ -368,35 +368,21 @@ func _mount_supplied_actor()->void:
         key="zhou_chibi"
         place="residential"
     var at_card_table: bool = family == "community" and journey.token() == "anonymous:3" and place == "community_center"
-    if at_card_table:
-        key = "tarot_guest"
-    elif family=="community":
-        place="community_center"
-        key="nanxing_happy" if journey.current_id()=="dog_gift" else ("nanxing_neutral" if journey.current_id()=="returned_mayor" else "nanxing_world")
+    if family=="community" and not at_card_table:
+        supplied_actor=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
+        return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
     if host._street_road.family=="postal" and int(journey.state.day)>=2 and (evening or int(journey.state.get("minute",540)) in range(600,1081)) and key.is_empty():
         arthur_at_chess=true;place="chess_stall"
-    if (key.is_empty() and not arthur_at_chess) or host._street_road.family!=FAMILIES.get(place,""):return
+    if (key.is_empty() and not arthur_at_chess and not at_card_table) or family!=FAMILIES.get(place,""):return
     var height:float=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
-    if key.begins_with("nanxing"):
-        var actor:=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
-        if is_instance_valid(actor) and actor.get_meta("world_art","nanxing_world")!=key:
-            host._street_road.ambient_figures.erase(actor)
-            actor.get_parent().remove_child(actor)
-            actor.queue_free()
-            actor=null
-        if not is_instance_valid(actor):
-            actor=host._add_supplied_world_actor(host._street_road,key,"NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,height)
-            actor.set_meta("world_art",key)
-        supplied_actor=actor
-        return
     supplied_actor=TextureRect.new();supplied_actor.name="SuppliedCampaignActor"
     if at_card_table:
         supplied_actor.texture = SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/tarot_guest.png",Rect2i(2151,165,309,750))
     elif arthur_at_chess:
         supplied_actor.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/resident_chibi.png")
     else:
-        supplied_actor.texture=SuppliedCast.texture(key)
+        supplied_actor.texture=SuppliedCast.chibi_texture("周晓六" if visiting_xiaoliu else speaker)
     supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
     supplied_actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -458,7 +444,7 @@ func intercept_actor(id:String)->bool:
             open_current()
             return true
         if current.get("kind")=="talk" and at(current.place):
-            if str(current.speaker)==ACTORS.get(id,"") or (id=="BEETMAN" and journey.token()=="recipe:3"):
+            if str(current.speaker)==ACTORS.get(id,""):
                 open_current()
                 return true
     if active() and id == "lookout" and journey.state.events.rae.done:
@@ -627,6 +613,12 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable())->void:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
+    if host.view=="world" and not portrait.is_empty():
+        host._hide_courier_for_closeup()
+        for figure:CanvasItem in host._street_road.ambient_figures:
+            if is_instance_valid(figure) and figure.visible:
+                host._closeup_hidden_residents.append(weakref(figure))
+                figure.hide()
     # The approved room painting and the conversational cast are separate layers.
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
