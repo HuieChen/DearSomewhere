@@ -100,8 +100,16 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
-        elif str(step.kind) == "cook" or (str(step.kind) in ["sequence","strike"] and str(step.place)!="post_office"):
+        elif str(step.place)!="post_office" and str(step.kind) in ["inspect","read","order","sort"]:
+            var backdrop:=ColorRect.new()
+            backdrop.name="FieldInspectionShade"
+            backdrop.color=Color(.075,.10,.12,.54)
+            backdrop.mouse_filter=MOUSE_FILTER_IGNORE
+            UI.place(backdrop,self,Rect2(0,0,1600,900))
+            _hide_street_target()
+        elif str(step.place)!="post_office":
             var worktop := NinePatchRect.new()
+            worktop.name="FieldWorkSurface"
             worktop.texture = MailDesk.COUNTER
             worktop.region_rect = Rect2(820,1160,240,100)
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
@@ -617,6 +625,9 @@ func _inspection() -> void:
             else:
                 record.ink = [printed[page],printed[page]]
         desk.configure(record, page in seen, english)
+    if has_node("FieldInspectionShade"):
+        desk.note.add_theme_constant_override("outline_size",5)
+        desk.note.add_theme_color_override("font_outline_color",Color("34302b"))
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
@@ -782,12 +793,17 @@ func _sequence() -> void:
             excerpt.scroll_active = false
             var cutout := str(draft.get("cutout",""))
             if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(173,222,38,42),cutout)
-        elif count == total:
+        elif count == 3 or count == total:
             var form: Dictionary = controller.journey.event("somewhere").steps[0]
             var i: int = form.recipients.find(str(draft.get("recipient","")))
             if i >= 0:
-                var envelope: Control = hand.moving_art
-                _caption(envelope,_recipient_label(form,i),Rect2(56,108,200,32),18,Color("583b28"),true)
+                if count == total:
+                    _caption(hand.moving_art,_recipient_label(form,i),Rect2(56,108,200,32),18,Color("583b28"),true)
+                else:
+                    var ink := _caption(hand,_recipient_label(form,i),Rect2(hand.DEST.position+Vector2(81,108),Vector2(200,32)),18,Color("583b28"),true)
+                    ink.name="AddressInInk"
+                    ink.visible_ratio=0
+                    hand.writing_contact=ink
     hand.handled.connect(func():
         if count == total:
             _submit()
@@ -1236,7 +1252,7 @@ func _writing()->void:
     stationery.content_margin_top=32
     stationery.content_margin_bottom=24
     editor.add_theme_stylebox_override("normal",stationery)
-    editor.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    editor.add_theme_stylebox_override("focus",stationery)
     editor.placeholder_text=controller.host._tr("写一句也好。","A line or two will do.")
     editor.text=str(answer.get("text",""))
     UI.place(editor,area,letter_bounds)

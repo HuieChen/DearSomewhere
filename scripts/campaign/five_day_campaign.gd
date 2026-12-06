@@ -523,7 +523,7 @@ func open_current(during_passage:bool=false)->void:
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
 
 func _present_letter(current:Dictionary,other_person:String="")->void:
-    var root:Control=host._overlay(false,0.0)
+    var root:Control=host._overlay(false,0.19,true)
     root.name="ShowCarriedLetter"
     hide_journey_note_for_closeup()
     if is_instance_valid(target) and target.visible:
@@ -555,6 +555,18 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     caption.add_theme_constant_override("outline_size",4)
     caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(caption,item,Rect2(56,236,376,44))
+    var facts := _observed_facts(journey.current_id(), host.preferences.values.language=="en")
+    if not facts.is_empty():
+        # The player can check Anne's own observations without leaving the resident.
+        var slip := UI.paper_leaf(root,Rect2(1070,374,346,210))
+        slip.name="CarriedObservationSlip"
+        slip.hide()
+        var ink := UI.body(slip,"\n\n".join(facts),Rect2(24,20,298,168),22)
+        ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+        var notes := UI.paper_action(root,host._tr("翻看随信笔记","Field notes"),Rect2(1060,592,220,52),func():
+            slip.visible=not slip.visible
+            host.sound.play("flip"))
+        notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
     item.pressed.connect(func():
         if host.modal!=root or journey.token()!=presented_token:return
@@ -685,7 +697,8 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if not at(place):return "请回到这封信所对应的地点。"
     var error:String=journey.submit(expected,answer,place)
     if not error.is_empty():return error
-    var quiet_story:=expected.get_slice(":",0) in CLOSING_STORY_EVENTS
+    var finished_event := expected.get_slice(":",0)
+    var quiet_story:=finished_event in CLOSING_STORY_EVENTS
     if expected=="somewhere:1":
         host.sound.play("snap")
     elif not quiet_story and expected!="grandmother:2":
@@ -693,7 +706,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if expected=="grandmother:0":hand_over_batch=true
     sync_time()
     host._save()
-    var next:Dictionary=journey.current_step()
+    var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}
     var delivery:Dictionary=journey.delivery_record(expected)
     if not delivery.is_empty():
         host._close();mount()
@@ -703,7 +716,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
         UI.place(receipt,root,Rect2(0,0,1600,900))
         receipt.configure(host,delivery)
         receipt.acknowledged.connect(func():_show_next_step(next))
-    elif quiet_story:
+    elif expected=="somewhere:2":
         host._change_scene(func():_show_next_step(next,true))
     else:
         _show_next_step(next)
@@ -803,6 +816,36 @@ func satchel()->void:
     if not active():return
     host._bag("",true,true)
 
+func _observed_facts(id:String, english:bool)->Array:
+    var observed:Dictionary=preload("res://data/campaign/inspection_pages.json").data
+    var progress:Dictionary=journey.state.events[id]
+    var records:Array=[]
+    # A player can put the glass down and go outside between two observations.
+    # Completed choices and the current desk checkpoint use the same page ids.
+    var examined:Dictionary=progress.choices.duplicate()
+    var current:=str(int(progress.step))
+    if not progress.done and not examined.has(current):
+        var draft:Dictionary=progress.work.get(current,{}).get("answer",{})
+        if draft.has("seen"):examined[current]=draft
+    for saved_index:String in examined:
+        var observation:Dictionary=observed.get(id+":"+saved_index,{})
+        var pages:Array=observation.get("pages",[])
+        var answer:Dictionary=examined[saved_index]
+        for seen_page in answer.get("seen",[]):
+            var index:=int(seen_page)
+            if index<0 or index>=pages.size():continue
+            var record:Dictionary=pages[index]
+            if record.has("trace_notes"):
+                for mark_index in answer.get("trace_marks",[0,1]):
+                    var mark:=int(mark_index)
+                    if mark<0 or mark>=record.trace_notes.size():continue
+                    var finding:String=record.trace_notes[mark][int(english)]
+                    if finding not in records:records.append(finding)
+            else:
+                var entry_text:String=record.get("field_note",record.note)[int(english)]
+                if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
+    return records
+
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
     hide_journey_note_for_closeup()
@@ -836,34 +879,8 @@ func journal()->void:
         if not guess.is_empty():
             var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[guess,guess])
             text+=host._tr("我想去%s问问。","My hunch: ask at %s.")%str(names[1 if english else 0])+"\n\n"
-    var observed:Dictionary=preload("res://data/campaign/inspection_pages.json").data
     for id:String in journey.state.events:
-        var progress:Dictionary=journey.state.events[id]
-        var records:Array=[]
-        # A player can put the glass down and go outside between two observations.
-        # Completed choices and the current desk checkpoint use the same page ids.
-        var examined:Dictionary=progress.choices.duplicate()
-        var current:=str(int(progress.step))
-        if not progress.done and not examined.has(current):
-            var draft:Dictionary=progress.work.get(current,{}).get("answer",{})
-            if draft.has("seen"):examined[current]=draft
-        for saved_index:String in examined:
-            var observation:Dictionary=observed.get(id+":"+saved_index,{})
-            var pages:Array=observation.get("pages",[])
-            var answer:Dictionary=examined[saved_index]
-            for seen_page in answer.get("seen",[]):
-                var index:=int(seen_page)
-                if index<0 or index>=pages.size():continue
-                var record:Dictionary=pages[index]
-                if record.has("trace_notes"):
-                    for mark_index in answer.get("trace_marks",[0,1]):
-                        var mark:=int(mark_index)
-                        if mark<0 or mark>=record.trace_notes.size():continue
-                        var finding:String=record.trace_notes[mark][int(english)]
-                        if finding not in records:records.append(finding)
-                else:
-                    var entry_text:String=record.note[int(english)]
-                    if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
+        var records := _observed_facts(id,english)
         if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:

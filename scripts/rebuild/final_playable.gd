@@ -1192,24 +1192,24 @@ func _book() -> void:
 		if not core.state.ending.is_empty():_ending())
 	sound.play("paper")
 
-func _hide_courier_for_closeup() -> void:
+func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 	var carried_icon:=stage.find_child("CarriedLetter",true,false) if is_instance_valid(stage) else null
 	if is_instance_valid(carried_icon):carried_icon.hide()
 	# Residents share the actor layer; hide it too so feet cannot poke out below
 	# a large document while the player is examining its closeup.
-	if is_instance_valid(actors):actors.hide()
+	if not keep_people and is_instance_valid(actors):actors.hide()
 	# The authored street residents live inside Road.world, outside the legacy
 	# actor layer. Keep their feet and shadows behind the full document too.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.world):
 		for child:Node in _street_road.world.get_children():
 			var scene_cue:=child.name in [&"ArthurChess",&"CampaignInteract"]
-			if child is CanvasItem and child.visible and (scene_cue or str(child.name).begins_with("Resident_")):
+			if child is CanvasItem and child.visible and (scene_cue or (not keep_people and str(child.name).begins_with("Resident_"))):
 				_closeup_hidden_residents.append(weakref(child))
 				child.hide()
 	if not is_instance_valid(walker):return
 	walker.cancel()
 	walker.manual_enabled=false
-	walker.hide()
+	if not keep_people:walker.hide()
 
 func _close(user_feedback:bool=false) -> void:
 	_modal_dismissing_id=0
@@ -1271,11 +1271,11 @@ func _dismiss_modal(user_feedback:bool=false)->void:
 	PaperPresentation.leave(modal,func():
 		if is_instance_valid(modal) and modal.get_instance_id()==expected_id:_close())
 
-func _overlay(animate:bool=true,shade_alpha:float=0.22) -> Control:
+func _overlay(animate:bool=true,shade_alpha:float=0.22,keep_people:bool=false) -> Control:
 	_close()
 	modal=_mount_paper_overlay(shade_alpha)
 	if animate:PaperPresentation.fade_in(modal)
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(keep_people)
 	return modal
 
 func _mount_paper_overlay(shade_alpha:float=0.22)->Control:

@@ -7,14 +7,14 @@ const WORK := {
     "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
     "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
-    "cat_letter":[["cici_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
-    "future_self":[["war_sheet","fold"],["folded","thanks_sheet"],["folded","war_closed"]],
+    "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
+    "future_self":[["thanks_sheet","fold"],["folded","thanks_sheet"],["folded","war_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
-    "maya_private":[["thanks_sheet","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
+    "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
     "dog_gift":[["lid","parcel"],["band","parcel"],["tag","parcel"]],
     "cover_letter":[["zhou_sheet","zhou_open"],["zhou_note","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
-    "somewhere":[["collage_sheet","fold"],["folded","collage_empty"],["flap","collage_open"],["pencil","collage_closed"],["collage_closed","outbox"]]
+    "somewhere":[["personal_sheet","fold"],["folded","collage_empty"],["flap","collage_open"],["pencil","collage_closed"],["collage_closed","outbox"]]
 }
 const SOURCE := Rect2(96, 58, 312, 202)
 const DEST := Rect2(539, 58, 362, 202)
@@ -30,6 +30,9 @@ var moving := false
 var held := false
 var caption: String
 var localized: Callable
+var folded_stock: String
+var paper_tint := Color.WHITE
+var writing_contact: Label
 var host_sound: Node
 var crease := false
 var unfolding := false
@@ -50,6 +53,14 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     localized = tr_text
     host_sound = sound
     caption = words
+    # Use the paper the player just folded. The middle sheet of the three-age
+    # letter becomes the outside layer when it wraps the younger one.
+    paper_tint = Mail.letter_tint(event_id,1 if event_id=="future_self" and index==2 else 0)
+    var first: Array = WORK[event_id][0]
+    folded_stock = str(first[0])
+    if event_id == "mayor": folded_stock = "receipt"
+    elif event_id == "solmere": folded_stock = "thanks_sheet"
+    elif event_id == "future_self" and index == 2: folded_stock = "thanks_sheet"
     var pair: Array = WORK[event_id][index]
     var source: String = pair[0]
     var destination: String = pair[1]
@@ -188,6 +199,9 @@ func _place() -> void:
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
         motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
+    if is_instance_valid(writing_contact):
+        motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
+        motion.chain().tween_interval(.12)
     motion.chain().tween_callback(func(): handled.emit())
 
 func _return_piece(play_feedback: bool = true) -> void:
@@ -268,7 +282,16 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var box := Rect2(Vector2.ZERO,frame.size)
     var mid := box.size*.5
     match role:
-        "folded": Mail.place(art,"collage_insert",box)
+        "folded":
+            var visible_half := Vector2(box.size.x*.79,box.size.y*.63)
+            var fold := Control.new()
+            fold.mouse_filter = MOUSE_FILTER_IGNORE
+            fold.clip_contents = true
+            UI.place(fold,art,Rect2((box.size-visible_half)*.5,visible_half))
+            _render(fold,folded_stock,Rect2(0,-visible_half.y,visible_half.x,visible_half.y*2))
+
+        "personal_sheet","private_verso":
+            UI.paper_leaf(art,box,Color("fff9ee"))
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
@@ -329,7 +352,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             nib.polygon=PackedVector2Array([Vector2(-14,6),Vector2(0,0),Vector2(0,12)])
             nib.color=Color("554636")
             shaft.add_child(nib)
-        _: Mail.place(art,role,box)
+        _: Mail.place(art,role,box).modulate=paper_tint
     return art
 
 func _strip(parent: Control, pos: Vector2, dimensions: Vector2, shade: Color) -> ColorRect:

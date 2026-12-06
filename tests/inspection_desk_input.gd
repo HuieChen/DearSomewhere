@@ -46,7 +46,11 @@ func run() -> void:
             await settle(.3)
             if node("DrawOutLetter")!=null:await extract_sheet()
             var counter := paper.find_child("PostalCounter", true, false) as NinePatchRect
-            verify(counter != null and counter.texture != null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"), "mail lies on the supplied wooden counter")
+            if step.place=="post_office":
+                verify(counter!=null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"),"postal mail lies on the supplied counter")
+            else:
+                var field:=paper.find_child("FieldInspectionShade",true,false) as ColorRect
+                verify(counter==null and field!=null and field.color.a<.6,"field inspections keep the town behind the actual object")
             verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
             for page_index in step.pages.size():
                 if step.get("folio","") == "comparison":
@@ -77,10 +81,10 @@ func run() -> void:
                     await click_at(desk.get_global_transform() * margin)
                     verify(not desk.found and not page_index in paper.answer.seen, "blank margin next to register entry")
                     await click("ComparisonSlip")
-                    verify(desk.showing_reference and not desk.note.text.is_empty(), "claim slip opens")
+                    verify(desk.showing_reference and desk.reference_paper.visible and not desk.reference_paper.get_global_rect().intersects(node("InspectMark").get_global_rect()), "claim slip opens beside the register")
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * desk.other_rows[0].rect.get_center())
-                    verify(not desk.found and desk.note.text == desk.other_rows[0].note, "wrong entry reports its own details")
+                    verify(not desk.found and desk.reference_paper.visible and desk.note.text == desk.other_rows[0].note, "a nonmatching row and the original slip remain readable together")
                     var cancel := InputEventMouseButton.new()
                     cancel.button_index = MOUSE_BUTTON_RIGHT
                     cancel.pressed = true
@@ -111,6 +115,14 @@ func run() -> void:
                     matching.grab_focus()
                     await key(KEY_ENTER)
                     verify(desk.found and not desk.carrying, "the matching signed row can be chosen without the glass")
+                elif story.id=="offer":
+                    await click("LoupeDock")
+                    var move:=InputEventMouseMotion.new()
+                    move.position=root.get_final_transform()*node("InspectMark").get_global_rect().get_center()
+                    move.global_position=move.position
+                    Input.parse_input_event(move)
+                    await settle(.55)
+                    verify(desk.carrying and page_index in paper.answer.seen,"holding the glass over the printed pencil records the observation before release")
                 else:
                     await inspect_detail()
                 if is_instance_valid(trace):
