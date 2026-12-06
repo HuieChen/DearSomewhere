@@ -1154,6 +1154,11 @@ func _cooking() -> void:
     var bowl := _kitchen_art(area,"bowl",Rect2(809,228,152,123)) as KitchenPiece
     bowl.filled = count >= 4
     bowl.stirred = bowl.filled
+    for ingredient in selected:
+        var ingredient_index: int = step.ingredients.find(ingredient)
+        if ingredient_index >= 0 and ingredient_index < roles.size():
+            pan.dish_ingredients.append(roles[ingredient_index])
+            bowl.dish_ingredients.append(roles[ingredient_index])
     for i: int in step.ingredients.size():
         var ingredient: String = step.ingredients[i]
         var label_text: String = _labels("ingredients")[i]

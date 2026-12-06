@@ -116,8 +116,13 @@ func run() -> void:
 	# No final motion event: an OS-coalesced drag delivers its end on release.
 	mouse(handle+Vector2(0,105),"up")
 	await process_frame
-	expect(w._foods.get_child_count()==2,"release position completes the missing final knife stroke")
-	var pieces: Array=w._foods.get_children()
+	Input.flush_buffered_events()
+	var pieces: Array = w._foods.get_children().filter(func(body): return body.get_meta("cut",false) and not body.is_queued_for_deletion())
+	expect(pieces.size()==2,"release position completes the missing final knife stroke")
+	if pieces.size()!=2:
+		for failure in failures: push_error(failure)
+		quit(1)
+		return
 	w.spawn_ingredient(game._definition("tomato"))
 	w._held.position=Vector2(1340,735)
 	w.drop_held(false)

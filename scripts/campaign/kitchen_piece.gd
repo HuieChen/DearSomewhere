@@ -1,16 +1,17 @@
 extends Control
 ## Small interactive objects on the chopping board. Their geometry follows the food state.
 const TruckArt := preload("res://modules/restaurant/assets/truck_art.gd")
+const FoodArt := preload("res://modules/restaurant/assets/sprite_library.gd")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 var role: String
 var chopped := false
 var filled := false
 var stirred := false
-var tint := Color("9b4656")
+var dish_ingredients: Array[String] = []
 
 func _draw() -> void:
     if role in STOCK:
-        var texture := TruckArt.texture(role)
+        var texture := FoodArt.food(role)
         if texture == null:return
         var image_size := texture.get_size()
         var drawn := image_size * minf(size.x / image_size.x, size.y / image_size.y) * .86
@@ -23,30 +24,28 @@ func _draw() -> void:
                 var shift := Vector2(i*(drawn.x/3.0+3.0),-2.0 if i==1 else 2.0)
                 draw_texture_rect_region(texture,Rect2((size-drawn)*.5+shift,Vector2(drawn.x/3.0,drawn.y)),source)
         return
-    draw_set_transform(Vector2.ZERO, 0.0, size/Vector2(100,84))
-    var dark := Color("573e37")
+    var texture: Texture2D
     match role:
-        "board":
-            _poly([Vector2(5,9),Vector2(90,8),Vector2(97,12),Vector2(96,75),Vector2(4,76)],"af7d50")
-            _poly([Vector2(4,8),Vector2(90,6),Vector2(96,10),Vector2(95,71),Vector2(4,72)],"d5ac7a")
-            draw_line(Vector2(10,66),Vector2(85,64),Color("bb9166"),1,true)
-        "knife":
-            _poly([Vector2(10,47),Vector2(67,31),Vector2(72,48),Vector2(34,57),Vector2(16,54)],"c3c9be")
-            draw_line(Vector2(70,38),Vector2(93,30),dark,8,true)
-        "pan","bowl":
-            if role=="pan":draw_line(Vector2(60,40),Vector2(93,18),dark,9,true)
-            draw_circle(Vector2(48,46),31,Color("614c43") if role=="pan" else Color("c8b799"),true,-1,true)
-            draw_circle(Vector2(48,43),28,Color("544c45") if role=="pan" else Color("f3e3c7"),true,-1,true)
-            if filled:
-                draw_circle(Vector2(48,43),23,tint,true,-1,true)
-                if stirred:
-                    draw_arc(Vector2(48,43),14,.5,4.4,15,Color("d49179"),2,true)
-                else:
-                    for p:Vector2 in [Vector2(42,34),Vector2(54,46),Vector2(41,51)]:
-                        draw_circle(p,3,Color("b5a075"),true,-1,true)
-        "spoon":
-            draw_line(Vector2(37,53),Vector2(78,20),Color("b7936d"),7,true)
-            draw_circle(Vector2(33,55),11,Color("c7a883"),true,-1,true)
-
-func _poly(points: Array, color: String) -> void:
-    draw_colored_polygon(PackedVector2Array(points), Color(color))
+        "board": texture = TruckArt.texture("board")
+        "knife": texture = TruckArt.texture("knife")
+        "pan": texture = TruckArt.texture("skillet")
+        "bowl": texture = FoodArt.gear(1)
+        "spoon": texture = FoodArt.gear(5)
+    if texture == null: return
+    var fitted := FoodArt.fit(texture, size * .5, size)
+    if role == "knife":
+        draw_texture_rect(texture,Rect2(fitted.position + Vector2(1,2),fitted.size),false,Color(.36,.26,.19,.38))
+    draw_texture_rect(texture,fitted,false)
+    if filled and role in ["pan","bowl"]:
+        var center := fitted.position + fitted.size * (Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
+        var spacing := fitted.size.x * (.065 if role == "pan" else .09)
+        for index in dish_ingredients.size():
+            var ingredient := FoodArt.food(dish_ingredients[index])
+            if ingredient == null: continue
+            var point := center + Vector2((index - (dish_ingredients.size()-1)*.5)*spacing, sin(index*2+.7)*spacing*.16)
+            var section := Rect2(ingredient.get_size()*.27, ingredient.get_size()*.45)
+            var piece_size := section.size*(spacing*1.3/maxf(section.size.x,section.size.y))
+            var angle := (index-1)*(.41 if stirred else .16)
+            draw_set_transform(point,angle)
+            draw_texture_rect_region(ingredient,Rect2(-piece_size*.5,piece_size),section)
+        draw_set_transform(Vector2.ZERO)

@@ -10,25 +10,47 @@ func _process(_dt: float) -> void:
 	basin.queue_redraw()
 func _exit_tree() -> void:
 	if is_instance_valid(basin): basin.queue_free()
+# Native projected outline of the bowl, measured on the artist's 589 by 108 cutout.
+const BASIN_RECT := Rect2(13, 645, 430, 78.8455)
+const INTERIOR := [Vector2(190, 14), Vector2(567, 16), Vector2(486, 92), Vector2(35, 87)]
+const FLOOR := [Vector2(213, 70), Vector2(405, 72), Vector2(392, 83), Vector2(192, 81)]
+
+func basin_point(pixel: Vector2) -> Vector2:
+	return BASIN_RECT.position + pixel * (BASIN_RECT.size / Vector2(589,108))
+
+func water_shape(fill: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	if controller.world.backdrop_script != null:
+		for i in 4: points.append(basin_point(FLOOR[i].lerp(INTERIOR[i],fill)))
+	else:
+		var lower := [Vector2(38,723),Vector2(334,723),Vector2(316,739),Vector2(21,739)]
+		var upper := [Vector2(45,650),Vector2(422,650),Vector2(337,739),Vector2(17,739)]
+		for i in 4: points.append(lower[i].lerp(upper[i],fill))
+	return points
+
 func sink_surface_y() -> float:
-	# Same projected basin used by the rendered surface and water impacts.
-	return lerpf(733.0, 694.0, clampf(controller.world.sink_water_ml/controller.world.SINK_HOLD_ML,0,1))
+	var fill := clampf(controller.world.sink_water_ml / controller.world.SINK_HOLD_ML, 0, 1)
+	var shape := water_shape(fill)
+	return (shape[0].y + shape[2].y) * .5
+
 func _draw_basin() -> void:
-	var fill: float=clampf(controller.world.sink_water_ml/controller.world.SINK_HOLD_ML,0,1)
-	if fill <= 0.0001: return
-	var lower := PackedVector2Array([Vector2(38,723),Vector2(334,723),Vector2(316,739),Vector2(21,739)])
-	var upper := PackedVector2Array([Vector2(45,650),Vector2(422,650),Vector2(337,739),Vector2(17,739)])
-	var shape:=PackedVector2Array()
-	for i in 4: shape.append(lower[i].lerp(upper[i],fill))
-	basin.draw_colored_polygon(shape,Color(0.45,0.64,0.66,minf(0.62,fill*2.0)))
-	basin.draw_polyline(PackedVector2Array([shape[0],shape[1],shape[2]]),Color(0.79,0.9,0.85,0.4*fill),1.8,true)
+	var fill := clampf(controller.world.sink_water_ml / controller.world.SINK_HOLD_ML, 0, 1)
+	if fill < .0001: return
+	var shape := water_shape(fill)
+	basin.draw_colored_polygon(shape,Color(.45,.64,.66,minf(.55,fill*2)))
+	basin.draw_polyline(PackedVector2Array([shape[0],shape[1],shape[2]]),Color(.79,.9,.85,.4*fill),1.8,true)
 	for i in 3:
-		var y: float=lerpf(shape[0].y+7,735,float(i+1)/4)
-		var x: float=80+i*65+sin(controller.world._time*1.7+i)*6
-		basin.draw_line(Vector2(x,y),Vector2(x+42,y-1),Color(0.82,0.9,0.85,0.13*fill),1.4,true)
+		var depth := .26 + i*.23
+		var left := shape[0].lerp(shape[3],depth)
+		var right := shape[1].lerp(shape[2],depth)
+		var t := .17+i*.19+sin(controller.world._time*1.7+i)*.02
+		basin.draw_line(left.lerp(right,t),left.lerp(right,t+.09),Color(.82,.9,.85,.15*fill),1.2,true)
 const HANDLE_RECT := Rect2(158, 593, 66, 52)
 const TRUCK_TAP := Rect2(111, 532, 110, 113)
 const TRUCK_OUTLET := Vector2(200, 600)
+
+func outlet() -> Vector2:
+	return TRUCK_OUTLET if controller.world.backdrop_script != null else Vector2(200, 562)
 
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
@@ -57,15 +79,15 @@ func _draw() -> void :
 		draw_line(pivot, tip, Color("ad9f90") if in_truck else Color("344b58"), 11, true)
 		draw_line(pivot + Vector2(0,-2), tip + Vector2(0,-2), Color("d1c4b5") if in_truck else Color("8293a0"), 3, true)
 	if controller.faucet_on and controller.world.controls_enabled:
-		var fill: float = controller.world.pan_fill_ratio()
-		var surface: Vector2 = controller.point(preload("res://modules/restaurant/world/pan_geometry.gd").water_center(fill))
-		var end_y: float = surface.y if controller.under_tap() else sink_surface_y()
+		var contact: Vector2 = controller.tap_impact()
+		var source := outlet()
+		var end_y := contact.y if contact.is_finite() else sink_surface_y()
 		var stream := PackedVector2Array()
 		var shine := PackedVector2Array()
 		for i in 33:
 			var t := float(i)/32.0
-			var y := lerpf(TRUCK_OUTLET.y if in_truck else 562.0, end_y, t)
-			var x: float = 200.0 + sin(controller.world._time*8.0-t*7.0)*0.45*t
+			var y := lerpf(source.y, end_y, t)
+			var x: float = source.x + sin(controller.world._time*8.0-t*7.0)*0.45*t
 			stream.append(Vector2(x,y))
 			shine.append(Vector2(x-0.7,y))
 		var width: float = 1.0+sqrt(controller.faucet_amount)*4.0
@@ -74,7 +96,7 @@ func _draw() -> void :
 		for i in 3:
 			var phase: float = fmod(controller.world._time*1.2+i/3.0,1.0)
 			var ring := PackedVector2Array()
-			for k in 33: ring.append(Vector2(200,end_y)+Vector2(cos(k*TAU/32.0),sin(k*TAU/32.0)*0.24)*(3+phase*14))
+			for k in 33: ring.append(Vector2(source.x,end_y)+Vector2(cos(k*TAU/32.0),sin(k*TAU/32.0)*0.24)*(3+phase*14))
 			draw_polyline(ring,Color(0.86,0.93,0.85,(1-phase)*0.25*controller.faucet_amount),1.0,true)
 
 func overflow_path(side: float) -> PackedVector2Array:

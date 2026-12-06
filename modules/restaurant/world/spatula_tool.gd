@@ -351,7 +351,7 @@ func bowl_contents() -> Array:
 
 func _physics_process(_delta: float) -> void:
 	stir_feedback = move_toward(stir_feedback, 0.0, _delta * 4.0)
-	if docked or not world.controls_enabled: return
+	if docked or not world.simulation_running: return
 	if storing: _advance_storage(_delta)
 	elif active: _apply_hand(_delta)
 	elif releasing:

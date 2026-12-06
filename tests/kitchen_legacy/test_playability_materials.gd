@@ -60,9 +60,15 @@ func run() -> void:
 	check(absf(w.pan.angle)<0.15 and w.pan.rigid.position.distance_to(w.pan.PIVOT+w.pan.HOME)<12,"upside-down pan can return upright to stove")
 	w.spawn_ingredient(game._definition("mushroom"))
 	var mushroom: RigidBody2D = w._held
+	# Move the live body into view before releasing it. A deferred physics
+	# transform from spawn can otherwise supersede a one-frame test teleport.
+	w.held_grip.target = Vector2(180,270)
+	w._event_pointer = Vector2(180,270)
+	for tick in 180:
+		await physics_frame
+		if mushroom.position.distance_to(Vector2(180,270))<15: break
+	check(mushroom.position.distance_to(Vector2(180,270))<15,"hand carries mushroom to the front of the fridge")
 	w.drop_held(false,false)
-	mushroom.freeze = true
-	mushroom.position = Vector2(180,270)
 	await process_frame
 	await process_frame
 	check(w.get_node("FloatingTools").copies.has(mushroom.get_node("FoodArt").get_instance_id()),"released mushroom remains in front of fridge")

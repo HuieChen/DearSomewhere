@@ -16,7 +16,8 @@ var source_fraction := 0.5
 var thermal: Dictionary = {}
 var coating: Dictionary = {}
 var _skin: Polygon2D
-var _face: Polygon2D
+var _flesh: Color
+var _edge_runs: Array[PackedVector2Array] = []
 var source_rect := Rect2()
 var _last_appearance: Dictionary = {}
 
@@ -29,12 +30,7 @@ func _ready() -> void:
 	# Direct polygon UVs cut the original silhouette in one draw. Each fragment
 	# used to allocate a separate clipping surface containing a full food image.
 	_skin = _textured_face(source)
-	var texture := preload("res://modules/restaurant/assets/cut_state_library.gd").interior_texture(str(definition.get("id", "")))
-	if texture != null:
-		_face = _textured_face(texture)
-		_face.modulate.a = clampf(0.97 - source_fraction * 0.65, 0.18, 0.90)
-		_face.material.set_shader_parameter("use_source_mask", true)
-		_face.material.set_shader_parameter("source_mask", source)
+	_build_cut_edges(library, source_scale)
 	_update_face()
 	queue_redraw()
 
@@ -57,33 +53,37 @@ func _process(_delta: float) -> void:
 func _update_face() -> void:
 	var appearance := preload("res://modules/restaurant/assets/cooking_appearance.gd").surface(definition, heat, thermal, coating)
 	if appearance == _last_appearance: return
-	for face in [_skin, _face]:
-		if not is_instance_valid(face): continue
-		for key in appearance:
-			if appearance[key] != _last_appearance.get(key): face.material.set_shader_parameter(key, appearance[key])
+	for key in appearance:
+		if appearance[key] != _last_appearance.get(key): _skin.material.set_shader_parameter(key, appearance[key])
 	_last_appearance = appearance
+	_flesh = preload("res://modules/restaurant/assets/cooking_appearance.gd").edge_color(definition, heat)
+	queue_redraw()
 
-func _draw() -> void:
-	if polygon.size() < 3: return
-	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
+func _build_cut_edges(library: Script, scale_factor: float) -> void:
 	var id := str(definition.get("id", ""))
-	var source_scale: float = library.physical_art_scale(id)
-	var flesh := preload("res://modules/restaurant/assets/cooking_appearance.gd").edge_color(definition, heat)
-	# Only interior knife edges receive a shallow exposed side. The old renderer
-	# outlined every convex-hull edge, turning irregular food into hard triangles.
 	for i in polygon.size():
 		var a := polygon[i]
-		var b := polygon[(i + 1) % polygon.size()]
-		if a.distance_to(b) < 3.0: continue
-		var middle := (a + b) * 0.5
-		var outward := Vector2(-(b-a).y, (b-a).x).normalized()
-		var inside_a: float = library.alpha_at(id, (middle + outward * 1.6 - art_offset) / source_scale)
-		var inside_b: float = library.alpha_at(id, (middle - outward * 1.6 - art_offset) / source_scale)
-		if minf(inside_a, inside_b) < 0.45: continue
-		var thickness := clampf(sqrt(maxf(source_fraction, 0.001)) * 3.5, 0.6, 2.6)
-		var down := Vector2(0, thickness).rotated(-global_rotation)
-		# A vertical edge can be parallel to the projected thickness. It has no
-		# visible side area and cannot be triangulated as a filled quadrilateral.
-		if absf((b-a).cross(down)) > 0.05:
-			draw_colored_polygon(PackedVector2Array([a, b, b + down, a + down]), flesh.darkened(0.12))
-		draw_line(a, b, flesh.lightened(0.06), 0.7, true)
+		var b := polygon[(i+1) % polygon.size()]
+		var length := a.distance_to(b)
+		if length < 2.0: continue
+		var normal := (b-a).normalized().orthogonal() * 1.6
+		var count := maxi(2, ceili(length/1.4))
+		var run_start := -1
+		for j in range(count+1):
+			var p := a.lerp(b,(j+.5)/count)
+			var skin_on_both_sides := j < count and minf(library.alpha_at(id,(p+normal-art_offset)/scale_factor), library.alpha_at(id,(p-normal-art_offset)/scale_factor)) > .48
+			if skin_on_both_sides and run_start < 0: run_start = j
+			if not skin_on_both_sides and run_start >= 0:
+				_edge_runs.append(PackedVector2Array([a.lerp(b,float(run_start)/count),a.lerp(b,float(j)/count)]))
+				run_start = -1
+
+func _draw() -> void:
+	# Show a shallow face below the original skin, without bridging a hole between two stalks.
+	var depth := clampf(sqrt(maxf(source_fraction,.001))*4.8, .8, 3.5)
+	var down := Vector2(0,depth).rotated(-global_rotation)
+	for edge in _edge_runs:
+		var a := edge[0]
+		var b := edge[1]
+		if absf((b-a).cross(down)) > .05:
+			draw_colored_polygon(PackedVector2Array([a,b,b+down,a+down]), _flesh.darkened(.08))
+		draw_line(a,b,_flesh,.9,true)
