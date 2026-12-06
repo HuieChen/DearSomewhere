@@ -101,6 +101,8 @@ func _run() -> void:
 	_check(manuscripts!=null and manuscripts.data.has("self_first"),"original attic manuscripts load from the actual package")
 	var movie := load("res://assets/authoring/opening_20261204/solmere_opening_playback.ogv") as VideoStream
 	_check(movie!=null,"the lower-load opening movie decodes in the package")
+	var host_script := load("res://scripts/rebuild/final_playable.gd") as Script
+	_check(host_script!=null and host_script.can_instantiate(),"packaged host compiles with its complete runtime dependencies")
 	var dialogue_art := preload("res://scripts/rebuild/authored_dialogue_art.gd")
 	var original_leaf := dialogue_art.texture("paper_dialogue.png",false) as AtlasTexture
 	_check(FileAccess.get_sha256(dialogue_art.DIALOGUE_PAPER_FILE)=="b1f3a03970235ddd6bf606a97332514904654e5ee0f5211c67b50889e461df28","the package contains the exact original dialogue paper")
