@@ -2069,7 +2069,7 @@ func _map() -> void:
 		for state:String in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	map.install_pet_regions()
 	if campaign.active() and campaign.has_mail_to_present():
-		var thought:=UI.label(root,campaign.round_question(),Rect2(185,817,1230,76),24,Color("fff2d8"))
+		var thought:=UI.label(root,"",Rect2(185,817,1230,76),24,Color("fff2d8"))
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2077,6 +2077,7 @@ func _map() -> void:
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		thought.add_theme_color_override("font_outline_color",Color("483729"))
 		thought.add_theme_constant_override("outline_size",6)
+		thought.text=campaign.round_question()
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 

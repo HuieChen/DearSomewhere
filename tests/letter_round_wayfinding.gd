@@ -49,6 +49,19 @@ func run()->void:
     var clue:=node("MapLetterLead") as Label
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
     verify(not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
+    if DisplayServer.get_name()!="headless":
+        await settle(.35)
+        await RenderingServer.frame_post_draw
+        var clip:=Rect2i(root.get_final_transform()*clue.get_global_rect())
+        verify(Rect2i(Vector2i.ZERO,root.size).encloses(clip),"the full note stays inside the map window")
+        var shown:=root.get_texture().get_image().get_region(clip)
+        clue.hide()
+        await process_frame
+        await RenderingServer.frame_post_draw
+        var hidden:=root.get_texture().get_image().get_region(clip)
+        verify(shown.get_data()!=hidden.get_data(),"the map note makes a visible change within "+str(clip))
+        clue.show()
+        await process_frame
     await shot("stamp-on-map")
     await key(KEY_ESCAPE)
     var chef:=node("TalkToChef")
