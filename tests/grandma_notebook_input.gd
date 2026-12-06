@@ -25,13 +25,18 @@ func check_page(page: int, locale: String) -> void:
 	verify(sheet.texture == Notebook.DAY_PAPERS[int(data.day) - 1], "correct authored paper for " + id)
 	var art := node("JournalCollage") as TextureRect
 	var accent := node("JournalAccent") as TextureRect
-	var single := page - 1 in Notebook.SINGLE_CLIPPING_ENTRIES
 	verify(art != null and art.texture != null, "the feature clipping renders in " + id)
-	verify((accent == null) if single else (accent != null and accent.texture != null), "entry has its authored number of clippings: " + id)
+	verify(accent == null, "no unrelated strip on the opposite leaf")
 	var rule: Array = Notebook.COMPOSITIONS[page-1]
 	var primary_side := int(rule[1])
 	verify(Notebook.PRINT_AREA[primary_side].grow(1).encloses(art.get_rect()), "feature is on its leaf")
-	if accent: verify(Notebook.PRINT_AREA[1-primary_side].grow(1).encloses(accent.get_rect()), "decoration is on its leaf")
+	if page != 2:
+		var aspect := art.size.x / art.size.y
+		verify(aspect >= .75 and aspect <= 1.45, "the keepsake retains a substantial portrait or landscape format: " + id)
+		verify(art.size.y >= 290, "the main illustration has room before the paragraphs are placed: %s %s %s" % [id, locale, art.size])
+	else:
+		var stamp := node("JournalMapClipping") as Control
+		verify(stamp != null and art.get_rect().intersects(stamp.get_rect()), "postage overlaps the actual map edge")
 	var prior: Array[Rect2] = []
 	for i in data[locale].size():
 		var block := node("JournalParagraph%02d" % i) as RichTextLabel
@@ -53,14 +58,14 @@ func check_page(page: int, locale: String) -> void:
 		verify(separator.join(copy) == data[locale][i], "original manuscript after the line break")
 
 	if page == 2: verify(node("JournalMapClipping") != null, "map keeps its coastal postage stamp")
-	if page == 12 and accent:
+	if page == 12 and art:
 		var words := ["bread", "oranges", "soap"] if locale == "en" else ["面包", "橙子", "肥皂"]
-		var labels := accent.get_children()
+		var labels := art.get_children()
 		verify(labels.size() == words.size(), "only the three legible items are printed")
 		for i in mini(labels.size(), words.size()):
 			var item := labels[i] as Label
 			verify(item != null and item.text == words[i], "grocery item in manuscript language")
-			if item: verify(Rect2(Vector2.ZERO, accent.size).encloses(item.get_rect()), "grocery handwriting fits its slip")
+			if item: verify(Rect2(Vector2.ZERO, art.size).encloses(item.get_rect()), "grocery handwriting fits its slip")
 
 
 func open_from_bag() -> void:

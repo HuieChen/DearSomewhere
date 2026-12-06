@@ -36,7 +36,9 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/train.jpg",
       "original_sha256": "a3c7e00b81766d8475087b12bb88822fad5ec619248d6a914829c1368f9cafa1",
-      "local_derivatives": []
+      "local_derivatives": [
+        "p07.png"
+      ]
     },
     "violet": {
       "name": "Viola odorata",
@@ -87,7 +89,9 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/bookseller.jpg",
       "original_sha256": "cb156a5b38d9b5519439f993e8f6f0bc1d1d1345cade065176dd8fc727ea92c5",
-      "local_derivatives": []
+      "local_derivatives": [
+        "p03.png"
+      ]
     },
     "chess_set": {
       "name": "Chess set (ca. 1800)",
@@ -124,6 +128,7 @@
       "download_filename": "sources/score.jpg",
       "original_sha256": "1ba8db0ca24b2b4305223102e29dfd2c37d9ea676b33c6bb817af9cc7493a985",
       "local_derivatives": [
+        "p06.png",
         "accent_p06.png"
       ]
     },
@@ -322,7 +327,9 @@
       "attribution_required": false,
       "download_filename": "sources/brussels.jpg",
       "original_sha256": "5bd6cec7ed58c60beafb353682bed6e7cfcbec8429476126a214c577af96f752",
-      "local_derivatives": []
+      "local_derivatives": [
+        "p09.png"
+      ]
     },
     "points": {
       "name": "Lace with pendant triangular points (1920.884)",
@@ -420,7 +427,7 @@
       "sources": [
         "post"
       ],
-      "treatment": "A torn full-width print of both postal rooms and two close-ups from the identical panorama. Transparent rose washi holds the upper edge. A postal cancellation crosses the torn corner."
+      "treatment": "A print of the writing desk and typewriter, with an envelope laid across the corner where the loose letters collect."
     },
     "p02.png": {
       "sources": [
@@ -438,116 +445,132 @@
       "sources": [
         "stationer"
       ],
-      "treatment": "Small envelope with its own stationer engraving as a stamp and an adhesive hinge."
+      "treatment": "Small envelope with its own stationer engraving as a stamp and an adhesive hinge.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "accent_p02.png": {
       "sources": [],
-      "treatment": "A folded checked sandwich wrapper is taped into the map notebook; the small impression echoes the stamp opposite."
+      "treatment": "A folded checked sandwich wrapper is taped into the map notebook; the small impression echoes the stamp opposite.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p03.png": {
       "sources": [
-        "border"
+        "border",
+        "bookseller"
       ],
-      "treatment": "A book-page corner with a ribbon and a small tally from the lunch counter; a chess scrap follows on the facing page."
+      "treatment": "Printed bookseller frontispiece and ornamental headpiece inside a bound volume, with a checked food counterfoil marking the page."
     },
     "accent_p03.png": {
       "sources": [],
-      "treatment": "A fragment of a chess position beside Arthur’s name."
+      "treatment": "A fragment of a chess position beside Arthur’s name.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p04.png": {
       "sources": [
         "gull"
       ],
-      "treatment": "Herring gull lifted off its original plate, moving through an oval sea and screen dots. A small strip from the shore fixes the horizon."
+      "treatment": "A checked fragment of lunch paper just beneath the bill in a close crop of the gull plate."
     },
     "accent_p04.png": {
       "sources": [],
-      "treatment": "Empty folded sandwich paper and crumbs, matching the lunch remembered on page two."
+      "treatment": "Empty folded sandwich paper and crumbs, matching the lunch remembered on page two.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p05.png": {
       "sources": [
         "wood_chess"
       ],
-      "treatment": "A print of plain carved wooden pieces mounted on a few checkerboard squares."
+      "treatment": "Adjacent worn wooden chessmen at the same scale, with a board continuing directly under their feet."
     },
     "accent_p05.png": {
       "sources": [],
-      "treatment": "Archived earlier decoration. The shipped leaf leaves the facing writing unillustrated."
+      "treatment": "Archived earlier decoration. The shipped leaf leaves the facing writing unillustrated.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p06.png": {
       "sources": [
-        "camp_music"
+        "camp_music",
+        "score"
       ],
-      "treatment": "A pocket print of a gathering, cropped to hands and instruments. No musician is identified as Grandma."
+      "treatment": "The players share a single album print. A bar with a pencilled repeat sign is slipped under its lower photo corner."
     },
     "accent_p06.png": {
       "sources": [
         "score"
       ],
-      "treatment": "A pencil loop around the repeat sign remembers playing the same bar again."
+      "treatment": "A pencil loop around the repeat sign remembers playing the same bar again.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p07.png": {
       "sources": [
+        "train",
         "rail_ticket"
       ],
-      "treatment": "Only the punched edge and the numbers from a transfer ticket; no foreign place name added."
+      "treatment": "One platform photograph with a folded, punched fare ticket held against its corner."
     },
     "accent_p07.png": {
       "sources": [],
-      "treatment": "Archived; only the tucked ticket appears in this entry."
+      "treatment": "Archived; only the tucked ticket appears in this entry.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p08.png": {
       "sources": [
         "folded_letter"
       ],
-      "treatment": "Reverse only. Pale blue folds, original postmark. This adapted image is distributed under CC BY-SA 4.0."
+      "treatment": "A close view of the actual blue folded letter and its cancel. A turned paper edge reveals the fold."
     },
     "accent_p08.png": {
       "sources": [],
-      "treatment": "Archived earlier decoration. The shipped leaf leaves the facing writing unillustrated."
+      "treatment": "Archived earlier decoration. The shipped leaf leaves the facing writing unillustrated.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p09.png": {
       "sources": [
         "jacket",
-        "shell_button"
+        "shell_button",
+        "brussels"
       ],
-      "treatment": "A shell button on a cloth placket, with an empty buttonhole and a trailing thread beside the passage about her hands."
+      "treatment": "The shell button, worked hole, attached narrow lace edging and loose thread belong to one cloth placket."
     },
     "accent_p09.png": {
       "sources": [],
-      "treatment": "One cup ring by her reminder to buy better tea."
+      "treatment": "One cup ring by her reminder to buy better tea.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p10.png": {
       "sources": [
         "tailored_jacket"
       ],
-      "treatment": "The jacket alone is cut from a public-domain suit photograph and reprinted in blue ink. A close-up of its own fabric sits beside it as a stitched swatch."
+      "treatment": "A blue-tinted jacket cutout. The sample of its weave is stitched directly onto the hem."
     },
     "accent_p10.png": {
       "sources": [
         "watch"
       ],
-      "treatment": "Pocket watch cut from its display background. A loop of ink trails away."
+      "treatment": "Pocket watch cut from its display background. A loop of ink trails away.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p11.png": {
       "sources": [
         "harbor"
       ],
-      "treatment": "An unstamped, unaddressed postcard overlaps the printed view, opposite a list of places not yet visited."
+      "treatment": "One unposted coastal card with its blank address side visible on a folded corner."
     },
     "accent_p11.png": {
       "sources": [],
-      "treatment": "A folded list with one tick and two open spaces."
+      "treatment": "A folded list with one tick and two open spaces.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "p12.png": {
       "sources": [
         "record"
       ],
-      "treatment": "An old record partly slipped back into its dusty rose sleeve."
+      "treatment": "A shellac record and sleeve partially covered by the grocery list found in the same afternoon. Its three readable items are written by the game in the manuscript language."
     },
     "accent_p12.png": {
       "sources": [],
-      "treatment": "A shopping list in the current reading language. The fourth item is smudged."
+      "treatment": "A shopping list in the current reading language. The fourth item is smudged.",
+      "usage": "Earlier separate decoration retained in source history; not displayed in the notebook."
     },
     "paper_p01.png": {
       "sources": [],
@@ -571,7 +594,7 @@
     },
     "paper_p06.png": {
       "sources": [],
-      "treatment": "A single black scrapbook leaf for the music; the old photo goes on the facing cream leaf."
+      "treatment": "Torn black album stock on the right supports the mounted photograph and the two lines about leaving it out."
     },
     "paper_p07.png": {
       "sources": [],

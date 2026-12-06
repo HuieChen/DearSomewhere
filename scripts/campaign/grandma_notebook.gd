@@ -15,14 +15,17 @@ const COUNTS := [2, 4, 6, 8, 12]
 # Each leaf has a sequence of manuscript paragraphs and a break for a physical clipping.
 # Each row gives the split, side of the feature image, and insertion point in each leaf.
 const COMPOSITIONS := [
-	[3, 1, 1, 0], [3, 1, 2, 1], [3, 0, 2, 1], [3, 1, 2, 0],
-	[2, 0, 2, 1], [3, 1, 2, 1], [3, 1, 2, 1], [3, 1, 1, 2],
-	[3, 0, 3, 3], [3, 0, 3, 1], [4, 1, 2, 0], [3, 1, 2, 1]
+	[3, 1, 1, 1], [3, 1, 1, 2], [2, 0, 2, 2], [1, 0, 1, 2],
+	[2, 0, 2, 1], [4, 1, 2, 0], [2, 0, 2, 1], [2, 0, 1, 2],
+	[3, 0, 2, 2], [3, 0, 2, 2], [2, 0, 2, 2], [3, 0, 2, 2]
 ]
-# These entries keep a single physical object across both leaves.
-const SINGLE_CLIPPING_ENTRIES := [4, 6, 7]
+# Target height and horizontal registration of each keepsake on the printed leaf.
+const MOUNTS := [
+	Vector2(352, .65), Vector2(340, .52), Vector2(342, .30), Vector2(380, .72),
+	Vector2(362, .30), Vector2(387, .40), Vector2(362, .67), Vector2(335, .32),
+	Vector2(340, .68), Vector2(404, .37), Vector2(350, .53), Vector2(358, .73)
+]
 const PRINT_AREA := [Rect2(267, 122, 476, 605), Rect2(868, 122, 473, 605)]
-const INDENTS := [0, 26, 7, 43, 14, 31, 0, 20]
 # Where the voice changes direction, carry the next sentence to an indented line.
 # Punctuation and spacing are retained from each language's own manuscript.
 const PAUSES := {
@@ -328,68 +331,73 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 		var runs := [passage] if cut < 1 else [passage.left(cut).strip_edges(), passage.substr(cut)]
 		if i - start == insert: art_index = blocks.size()
 		for k in runs.size():
-			var inset: int = INDENTS[(_page * 3 + i * 3 + side) % INDENTS.size()]
-			if runs.size() > 1: inset = 6 if k == 0 else (31 if english else 51)
-			if _page == 9 and side == 1: inset += 20
-			if not english and runs.size() == 1 and str(runs[k]).length() < 34: inset += 38
+			# Register adjacent lines to the same margin. A new thought begins a second group.
+			var inset := 8 if feature else 12
+			if not feature and i - start >= insert: inset = 32 if english else 44
+			if runs.size() > 1 and k == 1: inset += 26
+			if _page == 9 and i == 0: inset += 14
 			var block := UI.body(_leaf, str(runs[k]), Rect2(area.position.x + inset, 0, area.size.x - inset, 1), 28)
 			block.name = ("JournalParagraph%02d" % i) + ("" if k == 0 else "Continued")
 			block.set_meta("emphasis", (_page == 9 and i == 0) or (_page == 6 and i == 4) or (runs.size() > 1 and k == 0))
 			block.add_theme_font_override("normal_font", hand)
-			block.add_theme_color_override("default_color", Color("f3e7cf") if _page == 5 and side == 0 else INK)
-			block.add_theme_constant_override("line_separation", -5 if english else 2)
+			block.add_theme_color_override("default_color", Color("f3e7cf") if _page == 5 and side == 1 else INK)
+			block.add_theme_constant_override("line_separation", -4 if english else 3)
 			block.selection_enabled = false
 			block.scroll_active = false
 			block.mouse_filter = MOUSE_FILTER_IGNORE
 			blocks.append(block)
 	if insert == end - start: art_index = blocks.size()
+	var target: Vector2 = MOUNTS[_page]
+	var preferred_height := target.x if feature else 0.0
+	var minimum_height := minf(target.x, 352.0) if feature else 0.0
+	var font_size := 29 if english else 31
+	var gap := 11.0 if english else 14.0
+	var intervals := maxi(1, blocks.size() if feature else blocks.size() - 1)
 	var measured := 0.0
-	var font_size := 28
-	var has_picture := feature or not _page in SINGLE_CLIPPING_ENTRIES
-	var max_picture := 280.0 if feature else 144.0
-	if _page == 8 and feature: max_picture = 173.0
-	if _page == 11 and not feature: max_picture = 165.0
-	var min_picture := 115.0 if feature else 53.0
-	if not has_picture:
-		max_picture = 0
-		min_picture = 0
-	var gap := 12.0 if english else 17.0
 	while true:
 		measured = 0
-		for j in blocks.size():
-			var block := blocks[j]
+		for block in blocks:
 			var emphasis: bool = block.get_meta("emphasis")
-			block.add_theme_font_size_override("normal_font_size", font_size + (6 if emphasis else 0))
-			if emphasis: block.add_theme_color_override("default_color", Color("60335b"))
+			block.add_theme_font_size_override("normal_font_size", font_size + (4 if emphasis else 0))
+			if emphasis and not (_page == 5 and side == 1):
+				block.add_theme_color_override("default_color", Color("60335b"))
 			block.size.y = block.get_content_height() + 4
 			measured += block.size.y
-		if measured + gap * blocks.size() + min_picture <= area.size.y or font_size <= 21: break
+		if measured + gap * intervals + minimum_height <= area.size.y or font_size <= 20: break
 		font_size -= 1
-	var free := area.size.y - measured
-	gap = minf(gap, maxf(3, (free - min_picture) / blocks.size()))
-	var picture_height := minf(max_picture, free - gap * blocks.size())
-	var air := maxf(0, free - picture_height - gap * blocks.size())
-	var y := area.position.y + air * .28
-	# On shorter leaves some of the spare stock belongs between paragraphs.
-	gap += air * .5 / blocks.size()
+	var room := area.size.y - measured
+	gap = clampf((room - minimum_height) / intervals, 3, gap)
+	var picture_height := minf(preferred_height, room - intervals * gap) if feature else 0.0
+	var air := maxf(0, room - picture_height - intervals * gap)
+	# On the facing page, leave a larger breath at the change of subject.
+	var group_gap := minf(air * .34, 50.0) if not feature and art_index > 0 and art_index < blocks.size() else 0.0
+	if not feature:
+		gap += minf((air - group_gap) * .38 / intervals, 20)
+	air = maxf(0, room - picture_height - intervals * gap - group_gap)
+	var y := area.position.y + air * (.36 if feature else .39)
 	for j in range(blocks.size() + 1):
-		if has_picture and j == art_index:
-			var bounds := Rect2(area.position.x, y, area.size.x, picture_height)
-			_place_clipping(bounds, feature)
-			y += picture_height + gap
+		if j == art_index:
+			if feature:
+				_place_clipping(area, y, picture_height, target.y)
+				y += picture_height + gap
+			else:
+				y += group_gap
 		if j < blocks.size():
 			blocks[j].position.y = y
 			y += blocks[j].size.y + gap
 
-func _place_clipping(bounds: Rect2, feature: bool) -> void:
-	if feature and _page == 1:
-		_render_map(bounds)
+func _place_clipping(area: Rect2, y: float, height: float, align: float) -> void:
+	if _page == 1:
+		_render_map(Rect2(area.position.x, y, area.size.x, height))
 		return
-	var path := "res://assets/authoring/grandma_journal_20261205/%sp%02d.png" % ["" if feature else "accent_", _page + 1]
-	var piece := UI.texture(_leaf, path, bounds)
-	piece.name = "JournalCollage" if feature else "JournalAccent"
-	if _page == 11 and not feature:
-		_write_grocery_slip(piece)
+	var path := "res://assets/authoring/grandma_journal_20261205/p%02d.png" % (_page + 1)
+	var piece := UI.texture(_leaf, path, Rect2())
+	var source := piece.texture.get_size()
+	var scale_factor := minf(area.size.x / source.x, height / source.y)
+	piece.size = source * scale_factor
+	piece.position = Vector2(area.position.x + (area.size.x - piece.size.x) * align, y + (height - piece.size.y) * .5)
+	piece.name = "JournalCollage"
+	if _page == 11: _write_grocery_slip(piece)
 
 func _write_grocery_slip(piece: TextureRect) -> void:
 	# Match the printed slip's aspect-preserving fit in either text layout.
@@ -398,22 +406,27 @@ func _write_grocery_slip(piece: TextureRect) -> void:
 	var print_origin := (piece.size - stock * fit) * .5
 	var english: bool = _host.preferences.values.language == "en"
 	var goods := ["bread", "oranges", "soap"] if english else ["面包", "橙子", "肥皂"]
-	var positions := [Vector2(54, 23), Vector2(252, 19), Vector2(55, 73)]
+	var positions := [Vector2(206, 245), Vector2(206, 280), Vector2(206, 315)]
 	for i in goods.size():
 		var label := Label.new()
 		label.text = goods[i]
 		label.add_theme_font_override("font", Letter.EN_HAND if english else Letter.ZH_HAND)
-		label.add_theme_font_size_override("font_size", maxi(1, roundi((43 if english else 33) * fit)))
+		label.add_theme_font_size_override("font_size", maxi(1, roundi((35 if english else 27) * fit)))
 		label.add_theme_color_override("font_color", INK)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UI.place(label, piece, Rect2(print_origin + positions[i] * fit, Vector2(170, 49) * fit))
+		UI.place(label, piece, Rect2(print_origin + positions[i] * fit, Vector2(154, 35) * fit))
 		label.rotation = deg_to_rad(-1)
 
 func _render_map(bounds: Rect2) -> void:
-	var map := UI.texture(_leaf, "", Rect2(bounds.position, Vector2(bounds.size.x - 52, bounds.size.y)))
+	var texture := PaperMap.map_texture()
+	var dims := texture.get_size()
+	var fit := minf((bounds.size.x - 22.0) / dims.x, (bounds.size.y - 8.0) / dims.y)
+	var size_on_page := dims * fit
+	var origin := bounds.position + (bounds.size - size_on_page) * .5
+	var map := UI.texture(_leaf, "", Rect2(origin, size_on_page))
 	map.name = "JournalCollage"
-	map.texture = PaperMap.map_texture()
+	map.texture = texture
 	map.modulate = Color(.98, .97, .91)
-	var h := minf(90, bounds.size.y * .62)
-	var stamp := Rect2(bounds.end.x - h * .83, bounds.end.y - h, h * .8, h)
+	var h := minf(76.0, bounds.size.y * .25)
+	var stamp := Rect2(map.get_rect().end - Vector2(h * .76, h * .94), Vector2(h * .8, h))
 	UI.texture(_leaf, "res://assets/authoring/grandma_journal_20261205/p02.png", stamp).name = "JournalMapClipping"
