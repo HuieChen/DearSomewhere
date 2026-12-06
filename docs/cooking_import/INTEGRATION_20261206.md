@@ -51,3 +51,30 @@ The final day-one recording revealed `!is_inside_tree()` in `_push_unhandled_inp
 The revised fixture presses and releases the real pause-page and settlement-page exit buttons in both languages. Against the frozen `4189c1e` PCK it reproduces four failures. The adapter now saves synchronously, then defers successful host closure until dispatch finishes, and only closes if it is still the current host modal. Save failure still leaves the session open, and duplicate exit signals remain guarded.
 
 The corrected source passes 166/0 with no script/engine errors (`qa/exit-after-source-2`). The first after-run was invalidated by an empty isolated journey temporary file during storage exhaustion; its errors are retained in `qa/exit-after-source` and are not counted as a pass. A fresh isolated save on C was used for the successful rerun. The release coordinator is validating this small script update on the unchanged base PCK before replacing the existing entry configuration. The base package and the four-failure before evidence remain intact.
+
+## 2026-12-06 · Windows release and the kitchen exit
+
+Runtime `05d5dd6aa20b9b196ad5adc866b386c4478d5974` is available at `D:/CodexDeliveries/DearSomewhere-Kitchen-05d5dd6a/DearSomewhere.exe`. When moving the game, keep the complete directory. The unmodified 4189c1e PCK supplies the game and imported kitchen. The local resource pack replaces the food-truck adapter and its Godot remap. The adapter in the ZIP matches the published source byte for byte.
+
+A fresh Windows process reached the cover and reported the patch SHA from an independent working directory. For the mouse check, an isolated profile opened Xianyu’s invitation. The operator chose to cook, started service, paused, settled the shift and clicked the apron button. The game returned Anne to the same street and wrote one shift entry. The shipped EXE, PCK and update ZIP were used throughout. The setup autoload that positioned Anne was confined to the test directory. The renderer log contained no script or engine errors.
+
+![Closing the kitchen after settlement and returning to Xianyu in the same street](windows_kitchen_exit_20261206.jpg)
+
+| Delivered resource and check | Result |
+| --- | --- |
+| Mounted update, real pause and settlement button release, both languages, and failed-save retry | 166 checks passed |
+| Mounted update, Chinese five-day route | 1,023 checks passed |
+| Mounted update, English five-day route | 1,032 checks passed |
+| Unchanged base PCK, Chinese and English opening/title pixels | 41 checks passed in each language |
+| Unchanged base PCK, loading art, cord crossing, full visible unwind | 35, 53 and 61 checks passed |
+| Three shared Latest entry points | Each launched from its own working directory in Windows OpenGL and reported the new SHA. All five runtime file hashes matched. |
+
+The earlier four button-release failures and the viewport diagnostic belong to the 4189c1e base running on its own. The updated code leaves the viewport mounted during dispatch, saves once, and closes after the button event returns. New receipts are beside the playable under `QA/cooking-exit-gpu`, `QA/native-mouse`, `QA/five-days-zh`, `QA/five-days-en` and `QA/latest-verified.json`. Kitchen font, audio and spring-damper license notices are included under `Licenses/Restaurant`. The first-day film has its own recording and review.
+
+| Runtime file | SHA-256 |
+| --- | --- |
+| DearSomewhere.exe | `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562` |
+| DearSomewhere.pck | `647981518b0849e5eabf483d684aef97f7b9de9176589b773e61ed8252442821` |
+| DearSomewhereUpdate.zip | `17336a02343bc86905cc8a6f3fe716e077fd31894c9dc3d341f6957b0265a015` |
+| dear_update_mount.gd | `97626a29259b45879947a9dfa003eec120200e33dd9f56a1e1f77ceb3ad4b5d6` |
+| override.cfg | `83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736` |

@@ -1051,3 +1051,7 @@ Release update: the standalone Windows package was subsequently exported from pu
 
 Exit-button follow-up: the native mouse log and final day-one recording contain a viewport dispatch error that the initial review missed. Replacing helper-only exit calls with real pause/settlement button press-release reproduces four failures on the frozen package. Successful closure now waits until input dispatch finishes and checks that the kitchen is still the current modal. The amended source suite passes 166/0 without engine errors; an earlier storage-exhausted run is retained as failed evidence. Final small-patch packaging and common-entry verification are handled by the release coordinator.
 
+
+## 2026-12-06 · 餐车正式版与实际退出按钮
+
+运行版本 `05d5dd6` 的暂停页和收摊页按钮通过双语 166 项。Windows 鼠标从咸鱼对话走到收账，点「收起围裙」后回到同一街区，写入一条账目。挂载更新后，中文和英文五日分别通过 1,023 和 1,032 项。三个 Latest 的五个运行文件已逐个回读，三个 OpenGL 进程均从不同工作目录启动并确认加载该提交。[成品说明、实机截图和 SHA-256](docs/cooking_import/INTEGRATION_20261206.md#2026-12-06--windows-release-and-the-kitchen-exit)
