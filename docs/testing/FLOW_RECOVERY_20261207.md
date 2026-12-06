@@ -34,6 +34,7 @@ Evidence directory: `D:/Codex-build-cache/flow-recovery-1206/`.
 - OpenGL Chinese regression: 76/0, with `gpu-zh/result.json` and three actual rendered screenshots.
 - OpenGL English regression: 78/0 at 1280 × 720, with `gpu-en/result.json`. The English bedside thought and restored lesson were inspected. Both final GPU logs contain no `ERROR`, `SCRIPT ERROR` or focus warning.
 - Integrated records/evening input: Chinese 47/0 at 1920 × 1080. All prior return, scroll, keyboard, direct second-night photo and immediate-next-morning reload assertions remain.
+- Integrated English records/evening input: 47/0 after preserving public 7e13009 and its attic manuscripts. Unread manuscripts keep their real `AtticSelfLetters` focus target; ordinary object close/save and the bed thought remain.
 - Windows mouse: the isolated visible window was opened, and tool lesson → bag → childhood photo → put away was performed. User activity interrupted subsequent input. Native Esc restoration and the attic path are **not** counted as passed by that partial session. `native-visible.log` records the reached states. The saved `native/guide-return.png` is an intermediate bag screenshot, not proof of a returned guide.
 - Final English rendering, integrated records checks and the release owner's finished package checks are recorded in the follow-up receipt. Three shared Latest entries remain owned by the release chat; this pass does not overwrite them.
 

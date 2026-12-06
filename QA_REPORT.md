@@ -1076,3 +1076,7 @@ Exit-button follow-up: the native mouse log and final day-one recording contain 
 运行时提交 `02d2003`。逐句核对五日主线与提交的中文剧本，恢复十个事件中能对应到原文的对白，以及 Arthur 的日常招呼。唱片店重新给 Anne 留出回答 Xanni 的一轮。对照前后 31 个事件、112 个步骤，所有非主对白字段完全一致，含来信正文、变体、选项、奖励和推进条件。另核对新加的投递教学、松绳与搭扣提示、照片、Rae 和录音对白。
 
 Windows 成品位于 `D:/Solmere-Deliveries/DearSomewhere-Original-Dialogue-1206`。成品 PCK 的台词数据与发布源码逐字节相符。双语分别在 1280×720、1920×1080、2560×1440 的 Godot 图形窗口，通过对话气泡翻到每一页，1555 项校验通过，含说话人、正文、纸面内高度与截图。源工程五日流程使用隔离存档，中文 1128 项、英文 1140 项通过。开场与周晓六 164 项，Arthur 58 项通过。最初两条旧测试在交谈气泡及出示信封处停住，已改为经过实际入口再核对正文。成品验证首次写隔离档时测试盘空间不足，改用另一盘的新隔离档后从头通过。Godot 退出时报告 6 个 ObjectDB 实例尚未释放。截图、图形检查回执和哈希在成品的 `QA` 目录。
+
+## 2026-12-07 — tool trial return and evening recovery
+
+Fixed nested tool trials losing the opening lesson, stale room callbacks, ordinary attic objects losing inspection on Esc/close, and the bed's hidden refusal. Preserved cabb34f records navigation and 7e13009 authored attic manuscripts. OpenGL Chinese 76/0 and English 78/0; integrated records/evening input 47/0 in each language. Original failing logs remain. Native mouse reached the bag/photo/put-away path; user desktop activity interrupted later input, so native Esc/attic and the final shared package remain separately pending. Details: docs/testing/FLOW_RECOVERY_20261207.md. No shared Latest written by this pass.
