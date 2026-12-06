@@ -18,8 +18,19 @@ func run()->void:
     host.preferences.path=base+"prefs.json"
     journey.path=base+"campaign.json"
     host.preferences.values.language=language
-    await settle(.65)
+    host._refresh_cover_language()
+    await settle(.95)
     await shot("cover")
+    await click("QuitGame")
+    await settle(.3)
+    verify(node("SheetHeading").text==("Quit game?" if english else "退出游戏？") and node("SheetBody")==null,"cover asks about quitting only once")
+    await shot("exit-tags")
+    await key(KEY_ESCAPE)
+    await click("OpenSettings")
+    await settle(.35)
+    verify(node("SettingsHeading").text==("Settings" if english else "设置"),"the settings page uses the selected language")
+    await shot("settings")
+    await key(KEY_ESCAPE)
     if not verify(journey.new_journey(),"isolated campaign writable"):quit(1);return
     var progress:Dictionary=journey.state.events.dog_gift
     journey.state.day=journey.event("dog_gift").day

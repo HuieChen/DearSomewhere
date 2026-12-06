@@ -1520,7 +1520,8 @@ func _collect_bag_entries()->Array[Dictionary]:
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
 		if bone_count>0:
-			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count})
+			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count,
+				"description":_tr("在餐车买的，给南星留着。","I picked this up at the food truck for Nanxing.")})
 		var english_notes:Dictionary={}
 		if preferences.values.language=="en":
 			for event:Dictionary in campaign.journey.catalog.events:
@@ -2208,7 +2209,7 @@ func _request_quit()->void:
 	root.cancel_requested.connect(cancel)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
 	paper.configure(_tr("退出游戏？","Quit game?"),
-		_tr("要结束本次游玩吗？","Ready to leave?") if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
+		"" if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
 		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel)
 	sound.play("paper")
 
