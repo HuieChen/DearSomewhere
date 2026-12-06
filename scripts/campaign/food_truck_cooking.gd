@@ -15,6 +15,7 @@ var submitting := false
 var error_label: Label
 var _installed := false
 var _pointer_inside := false
+var _captured_pointer := false
 
 func _ready() -> void:
 	name = "FoodTruckKitchen"
@@ -80,7 +81,11 @@ func _input(event:InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouse:
 		var point:Vector2=get_global_transform_with_canvas().affine_inverse()*event.position
-		if Rect2(1548,12,40,40).has_point(point):return
+		# A drag that began in the kitchen must receive its release even over ×.
+		# Only a fresh click belongs to the host close button.
+		if Rect2(1548,12,40,40).has_point(point) and not _captured_pointer:return
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			_captured_pointer=event.pressed
 		if not _pointer_inside:
 			viewport.notify_mouse_entered()
 			_pointer_inside=true

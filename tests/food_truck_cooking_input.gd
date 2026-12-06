@@ -64,6 +64,14 @@ func run():
 			check(not game.world._dragging and not is_instance_valid(game.world._held),"mouse release completes a physical drop on the board")
 		await create_timer(.3).timeout
 		check(game.world._foods.get_child_count()>0,"real ingredient body added")
+		var egg:Button=game.storage_display.find_child("Ingredient_egg",true,false)
+		await pointer(view,egg.get_global_rect().get_center(),"down")
+		check(is_instance_valid(game.world._held),"second ingredient can be picked up")
+		var close_point:Vector2=view.container.get_transform().affine_inverse()*Vector2(1568,32)
+		await pointer(view,close_point,"move");await pointer(view,close_point,"up")
+		await create_timer(.2).timeout
+		check(not game.world._dragging,"release over host close button cannot leave a stuck drag")
+		check(is_instance_valid(host.modal) and host.modal==view,"a cooking drag cannot accidentally activate close")
 		view.request_close();await process_frame
 		check(game.modal.visible and game._modal_kind=="pause","Escape opens pause rather than losing cooking")
 		view.request_close();await process_frame

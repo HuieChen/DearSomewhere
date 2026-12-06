@@ -18,7 +18,8 @@ for target in suite:
     cmd=[a.godot,'--path',str(root),'--script','res://tests/kitchen_legacy/bootstrap.gd',
          '--log-file',str(log),'--fixed-fps','120']
     if not a.gpu:cmd.append('--headless')
-    cmd+=['--','--fixture=res://'+target]
+    # Recovered render fixtures use the first user argument as their output path.
+    cmd+=['--',str(out/(name+'.png')),'--fixture=res://'+target]
     with (out/(name+'.console')).open('w',encoding='utf-8') as f:
         try:
             r=subprocess.run(cmd,env=env,stdout=f,stderr=f,timeout=210)
@@ -26,7 +27,7 @@ for target in suite:
         except subprocess.TimeoutExpired:code=124
     text=log.read_text(encoding='utf-8',errors='replace') if log.exists() else ''
     record={'script':target,'code':code,'seconds':round(time.monotonic()-start,2),
-            'script_errors':'SCRIPT ERROR' in text,
+            'script_errors':'SCRIPT ERROR' in text,'engine_errors':'ERROR:' in text,
             'result':[line for line in text.splitlines() if 'PASS' in line or 'FAIL' in line][-8:]}
     results.append(record);(out/'results.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps(record,ensure_ascii=False),flush=True)
