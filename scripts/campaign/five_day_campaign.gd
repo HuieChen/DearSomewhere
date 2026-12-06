@@ -264,8 +264,13 @@ func at(place:String)->bool:
     if host.view!="world" or not is_instance_valid(host._street_road) or not is_instance_valid(host.walker):return false
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
 
+func _refresh_task_caption()->void:
+    var button:=host.stage.find_child("OpenTasks",true,false) as TextureButton
+    if button!=null:preload("res://scripts/campaign/task_slip.gd").refresh(button,self)
+
 func mount()->void:
     if not active():return
+    _refresh_task_caption()
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
     target=null
     if is_instance_valid(supplied_actor) and supplied_actor.name=="SuppliedCampaignActor":
@@ -351,6 +356,7 @@ func _interaction_label(current:Dictionary)->String:
 
 func refresh_stage_language()->void:
     if not is_instance_valid(host.stage):return
+    _refresh_task_caption()
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     var board:Button=host.stage.find_child("ArthurChess",true,false) as Button
     if attic!=null:attic.text=host._tr("↑ 二楼","↑ Upstairs")
@@ -854,16 +860,37 @@ func _observed_facts(id:String, english:bool)->Array:
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
     return records
 
-func journal()->void:
-    var root:Control=host._overlay();root.name="CampaignJournal"
+func _task_summary()->String:
+    if not _morning_seen():
+        return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
+    if _awaiting_pickup():
+        return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
+    var id:String=journey.current_id()
+    if id.is_empty():
+        if journey.state.get("finished",false):
+            return host._tr("今天的邮件都办好了。","Today's mail is accounted for.")
+        return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
+    var item:Dictionary=journey.event(id)
+    var progress:Dictionary=journey.state.events[id]
+    if has_mail_to_present():
+        return host._tr("带上信封，在镇上问问。","Take the envelope along and ask around town.")
+    if progress.get("collected", false) or int(progress.step)>0:
+        var current:Dictionary=journey.current_step()
+        if current.get("place")=="post_office" or int(progress.step)>0:
+            return host._tr(str(current.title),str(current.title_en))
+        return host._bag_mail_label(id,item)
+    return host._tr("到镇上走走，看看谁有信要交寄。","Make the rounds and see who has mail to send.")
+
+func show_tasks()->void:
+    preload("res://scripts/campaign/task_slip.gd").open(self)
+
+func show_mail_records()->void:
+    var root:Control=host._overlay();root.name="MailRecords"
     var paper:=UI.paper_leaf(root,Rect2(300,125,1000,650))
-    paper.name="CampaignJournalPaper"
-    var heading:=UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(49,30,480,48),31)
+    paper.name="DeliveryRecordsPaper"
+    var heading:=UI.label(paper,host._tr("投递记录","Mail records"),Rect2(49,30,480,48),31)
     heading.add_theme_font_override("font",UI.ACTION_FONT)
     if journey.state.evidence.has("notebook"):
-        var notebook := preload("res://scripts/campaign/grandma_notebook.gd")
-        var journal_link:=UI.paper_action(paper,host._tr("外婆的本子","Grandma’s notebook"),Rect2(308,28,245,56),func():notebook.show_book(host))
-        journal_link.name="KeptGrandmaNotebook"
         UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_reread_grandma).name="KeptGrandmaLetter"
     UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
     var text:=""
@@ -896,9 +923,10 @@ func journal()->void:
         full_records+=record+"\n\n"
         text+="· "+_journal_excerpt(record)+"\n"
     if text.is_empty():
-        text=host._tr("路上遇到的人和收到的信，会记在这里。","The people I meet and the letters I receive go here.")
+        text=host._tr("还没有投递记录。","No mail records yet.")
         paper.position.y=275
         paper.size.y=350
+    UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(45,paper.size.y-80,185,48),show_tasks).name="BackToTasks"
     var footer_y:=paper.size.y-138
     var entries:=UI.body(paper,text,Rect2(52,106,896,footer_y-124),25)
     entries.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))

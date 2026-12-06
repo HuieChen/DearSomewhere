@@ -31,7 +31,7 @@ func run()->void:
     host.core.state.location="community_center"
     host._world("community_center")
     await settle(.4)
-    host.campaign.journal()
+    host.campaign.show_mail_records()
     await click("KeptGrandmaLetter")
     if native:return
     var before:Dictionary=journey.state.duplicate(true)
