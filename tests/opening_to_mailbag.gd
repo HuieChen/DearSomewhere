@@ -157,7 +157,11 @@ func run()->void:
     var actor_layer := actor.get_parent() as Control
     var bubble := node("OpeningMossnerBubble") as TextureButton
     var counter := node("CounterForeground")
-    var cue := bubble.get_children().back() as Label
+    var cues := bubble.find_children("*","Label",false,false)
+    if not verify(cues.size()==1,"the dialogue bubble contains its painted ellipsis label"):
+        quit(1)
+        return
+    var cue := cues[0] as Label
     verify(absf(actor.get_rect().get_center().x-960.0)<.1 and actor.size.y>=675.0,"actor is centered and enlarged on the 1920 room canvas")
     var clipped_row := (actor_layer.size.y-actor.position.y)*actor.texture.get_height()/actor.size.y
     verify(actor_layer.clip_contents and actor_layer.get_index()==counter.get_index()+1 and absf(actor_layer.size.y-759.0)<1.0 and clipped_row>=630.0 and clipped_row<=660.0,"the painted desk conceals the lower half of the legs")
@@ -195,14 +199,26 @@ func run()->void:
         await key(KEY_SPACE)
         await settle(.12)
     await wait_ready()
+    if not host.campaign.journey.state.events.grandmother.get("collected",false):
+        if not await open_current():
+            quit(1)
+            return
+    if not verify(host.campaign.journey.state.events.grandmother.get("collected",false),"Anne lifts her letter at the counter before opening the bag"):
+        quit(1)
+        return
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
-    await settle(.45)
+    await settle(.55)
     await key(KEY_B)
     var bag:=node("OpenedBackpackArtwork") as TextureRect
-    verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()==host._bag_entries.size(),"the illustrated backpack contains only actual carried objects")
+    if not verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()==host._bag_entries.size(),"the illustrated backpack contains only actual carried objects"):
+        quit(1)
+        return
     var preview := node("BagSelectedItemPreview") as Control
     verify(preview != null and bag.get_global_rect().encloses(preview.get_global_rect()),"the letter is picked up from inside the illustrated bag")
     var artwork := node("SelectedItemArtwork") as Control
+    if not verify(artwork!=null,"the bag displays the collected artwork"):
+        quit(1)
+        return
     var envelope := artwork.get_child(0).get("texture") as AtlasTexture if artwork.get_child_count() == 1 else null
     verify(envelope != null and envelope.atlas == preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed"),"Anne's bag uses the same sealed letter as the desk")
     if node("BagLettersTab")!=null:
