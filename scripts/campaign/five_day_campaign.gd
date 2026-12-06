@@ -655,23 +655,41 @@ func _show_attic_letter(id:String)->void:
 func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue:=false)->void:
     var root:Control=host._overlay(false,0.19,true)
     root.name="ShowCarriedLetter"
+    var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
+    var recipient_anchor:=Vector2(797,235)
+    var actor:Control = supplied_actor if other_person.is_empty() else null
+    if not is_instance_valid(actor) and host.view=="world":
+        for c:Control in host.stage.find_children("*","Control",true,false):
+            if c.is_visible_in_tree() and ACTORS.get(c.get_meta("campaign_resident",""),"")==person:
+                actor=c
+                break
+    if is_instance_valid(actor):
+        var center:Vector2=root.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()*(actor.size*Vector2(.5,.37))
+        if Rect2(46,64,1508,762).has_point(center):recipient_anchor=center
     if is_instance_valid(target) and target.visible:
         host._closeup_hidden_residents.append(weakref(target))
         target.hide()
-    var item:=Button.new()
+    var item:=preload("res://scripts/campaign/postal_object_transfer.gd").Source.new()
+    item.station=root
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var item_rect:=Rect2(516,297,568,355)
+    if item_rect.grow(58).has_point(recipient_anchor):
+        item_rect.position.y=clampf(recipient_anchor.y+108,365,583)
     UI.place(item,root,item_rect)
+    var face:=Control.new()
+    face.name="Face"
+    face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(face,item,Rect2(Vector2.ZERO,item_rect.size))
     var role := AuthoredMail.sealed_for(journey.current_id())
     if role=="cloth_closed":
         item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
     var dimensions := AuthoredMail.envelope_size(role)*1.15
-    AuthoredMail.place(item,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
+    AuthoredMail.place(face,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
     if journey.current_id() in ["rae","blank"]:
-        var outside:=UI.label(item,host._tr("收件人亲启","For the recipient only"),Rect2(104,165,360,42),22,Color("48392f"))
+        var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(104,165,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
@@ -679,13 +697,14 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     if journey.current_id() == "anonymous":
         var address: Array = current.get("outside", [])
         if address.size() == 2:
-            var inscription := UI.label(item, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
+            var inscription := UI.label(face, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
             inscription.add_theme_color_override("font_color",Color("51443c"))
             inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
             inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var caption:=Label.new()
     caption.name="PresentEnvelopeCaption"
-    caption.text=item.accessibility_name
+    var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
+    caption.text=host._tr("递给%s","Offer to %s")%addressee
     caption.add_theme_font_size_override("font_size",32)
     caption.add_theme_color_override("font_color",DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -694,6 +713,25 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     caption.add_theme_constant_override("outline_size",4)
     caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(caption,item,Rect2(54,270,460,55))
+    var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
+    recipient.name="OfferToResident"
+    recipient.station=root
+    DailyDesk.bare(recipient)
+    recipient.text=addressee
+    recipient.accessibility_name=caption.text
+    recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,12,1412),clampf(recipient_anchor.y-50,16,772)),Vector2(176,100))
+    UI.place(recipient,root,receive_at)
+    recipient.hide()
+    var lift:=func():
+        if recipient.visible:return
+        recipient.show()
+        host.sound.play("paper")
+    item.picked.connect(lift)
+    item.returned.connect(recipient.hide)
+    item.pressed.connect(func():
+        lift.call()
+        recipient.grab_focus())
     var facts := _observed_facts(journey.current_id(), host.preferences.values.language=="en")
     if not facts.is_empty():
         # The player can check Anne's own observations without leaving the resident.
@@ -707,9 +745,8 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
             host.sound.play("flip"))
         notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
-    item.pressed.connect(func():
+    var offer:=func():
         if host.modal!=root or journey.token()!=presented_token:return
-        var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
         if not other_person.is_empty():
@@ -724,7 +761,9 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
                 host._show_save_problem(localized_error(error))
             else:
                 _talk(journey.current_step())
-        elif at(str(current.place)):_talk(current,Callable(),from_dialogue_cue))
+        elif at(str(current.place)):_talk(current,Callable(),from_dialogue_cue)
+    recipient.pressed.connect(offer)
+    recipient.received.connect(func(_source):offer.call_deferred())
     var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+17,item_rect.position.y-12,56,56),host._dismiss_modal.bind(true)))
     close.name="ClosePresentEnvelope"
     close.add_theme_font_size_override("font_size",30)

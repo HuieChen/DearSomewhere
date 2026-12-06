@@ -82,11 +82,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     elif STORY_PAPER_SIZES.has(expected_token) and str(step.kind)!="sequence":
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-    elif expected_token=="radio:2" or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
+    elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=at_letter_desk or step.has("desk_work") or expected_token=="radio:2" or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -738,7 +738,7 @@ func _page(direction:int)->void:
 
 func _choices()->void:
     finish_button.visible=false
-    if expected_token=="radio:2":
+    if expected_token in ["theo:2","radio:2"]:
         _parcel_shelf()
         return
     if expected_token=="grandmother:2":
@@ -756,38 +756,13 @@ func _choices()->void:
 
 func _parcel_shelf() -> void:
     title_label.hide()
-    # Three parcels carry different addresses on the same shelf.
-    var parcels: Array[Rect2] = [Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
-    for i: int in step.options.size():
-        var option: Dictionary=step.options[i]
-        var box_rect := parcels[i]
-        box_rect.position -= area.global_position
-        var button := _action(area,"",box_rect,func():
-            answer.choice=option.id
-            _submit()
-            if not locked:_rustle_parcel(option.id))
-        button.name="Choice_"+str(option.id)
-        button.accessibility_name=_localized(option,"label")
-        button.tooltip_text=button.accessibility_name
-        if i == 0:
-            var box := UI.texture(button,"res://assets/ui/inspection/parcel_dent.png",Rect2(Vector2.ZERO,box_rect.size))
-            box.mouse_filter=MOUSE_FILTER_IGNORE
-        var label := _caption(button,button.accessibility_name,Rect2(3,box_rect.size.y*.50,box_rect.size.x-6,34),19,Color("413e32"),true)
-        label.add_theme_color_override("font_outline_color",Color("edcd93"))
-        label.add_theme_constant_override("outline_size",3)
+    var station:=preload("res://scripts/campaign/claim_pickup.gd").new()
+    station.name="ClaimPickup"
+    UI.place(station,area,Rect2(-area.global_position,Vector2(1600,900)))
+    station.configure(self)
     notice.position=Vector2(-126,530)
     notice.size=Vector2(720,84)
-    notice.add_theme_color_override("font_outline_color",Color("49382e"))
-    notice.add_theme_constant_override("outline_size",4)
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
-
-func _rustle_parcel(id: String) -> void:
-    var parcel := area.get_node("Choice_"+id) as Button
-    var rest := parcel.position.y
-    var motion:=parcel.create_tween().set_trans(Tween.TRANS_SINE)
-    motion.tween_property(parcel,"position:y",rest-6,.1)
-    motion.tween_property(parcel,"position:y",rest,.16)
-    sound.play("paper")
 
 func _first_envelope()->void:
     var handling:String=answer.get("handling","sealed")

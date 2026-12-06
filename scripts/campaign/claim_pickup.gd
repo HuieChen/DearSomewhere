@@ -1,0 +1,102 @@
+extends Control
+## The previous inspection identifies a register entry. Take its actual item.
+const UI=preload("res://scripts/ui/paper_ui.gd")
+const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
+const Mail=preload("res://scripts/campaign/authored_mail.gd")
+const Slip=preload("res://scripts/campaign/task_slip.gd")
+const Bar=preload("res://scripts/rebuild/authored_quickbar.gd")
+const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
+const Office=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+const Shelves=[Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
+var paper:Control
+var chosen:Transfer.Source
+var bag:Transfer.Destination
+var caption:Label
+var entries:Array
+var locale:int
+var envelopes:bool
+
+func configure(owner_paper:Control)->void:
+    paper=owner_paper
+    envelopes=paper.expected_token=="theo:2"
+    locale=1 if paper.controller.host.preferences.values.language=="en" else 0
+    var index:Dictionary=paper.InspectionPages.data[("theo:1" if envelopes else "radio:1")].pages[0]
+    entries=index.rows
+    mouse_filter=MOUSE_FILTER_IGNORE
+    var note:=UI.texture(self,"",Rect2(66,102,436,365))
+    note.texture=Slip.texture("plain")
+    note.mouse_filter=MOUSE_FILTER_IGNORE
+    _ink(note,index.reference[locale],Rect2(45,51,340,44),26)
+    _ink(note,index.reference[2+locale],Rect2(45,99,338,154),22)
+    caption=_ink(note,"",Rect2(45,237,339,90),20)
+    for i in paper.step.options.size():_item(i)
+    bag=Transfer.Destination.new()
+    bag.name="PickupBag";bag.station=self
+    Desk.bare(bag)
+    bag.accessibility_name=paper._tr("把选中的邮件装进邮袋","Put the selected mail in the bag")
+    bag.tooltip_text=bag.accessibility_name
+    UI.place(bag,self,Rect2(792,590,220,232) if not envelopes else Rect2(1130,526,255,276))
+    var art:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
+    art.texture=Bar.artwork("bag")
+    art.mouse_filter=MOUSE_FILTER_IGNORE
+    bag.pressed.connect(func():_put_away(chosen))
+    bag.received.connect(_put_away)
+
+func _ink(parent:Control,words:String,box:Rect2,points:int)->Label:
+    var label:=UI.label(parent,words,box,points,Color("503d32"))
+    label.mouse_filter=MOUSE_FILTER_IGNORE
+    label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    return label
+
+func _item(i:int)->void:
+    var option:Dictionary=paper.step.options[i]
+    var source:=Transfer.Source.new();source.station=self
+    source.name="Choice_"+str(option.id)
+    source.set_meta("claim",option.id)
+    var row:int=i if envelopes else [1,0,2][i]
+    source.set_meta("row",row)
+    source.accessibility_name=entries[row][locale]
+    source.tooltip_text=source.accessibility_name
+    source.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    Desk.bare(source)
+    var box:Rect2=[Rect2(582,103,355,208),Rect2(1000,172,332,201),Rect2(460,442,358,204)][i] if envelopes else Shelves[i]
+    UI.place(source,self,box)
+    var face:=Control.new();face.name="Face";face.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(face,source,Rect2(Vector2.ZERO,box.size))
+    if envelopes:
+        var art:=Mail.place(face,"ordinary_closed",Rect2(Vector2.ZERO,box.size))
+        art.modulate=Color("bebdc4") if i==1 else Color("ffedb4")
+        _ink(face,["Theo","↩","Théo"][i],Rect2(44,box.size.y*.62,box.size.x-76,48),24)
+    else:
+        # Use the painted parcel already in this particular cubby for its drag image.
+        var atlas:=AtlasTexture.new()
+        atlas.atlas=Office
+        atlas.region=Rect2(Vector2(3136,0)+box.position*1.24,box.size*1.24)
+        var cut:=UI.texture(face,"",Rect2(Vector2.ZERO,box.size))
+        cut.texture=atlas;cut.mouse_filter=MOUSE_FILTER_IGNORE
+        var shelf_mark:=_ink(face,paper._localized(option,"label"),Rect2(0,box.size.y*.47,box.size.x,52),18)
+        shelf_mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        shelf_mark.add_theme_color_override("font_outline_color",Color("fae6c0"))
+        shelf_mark.add_theme_constant_override("outline_size",3)
+    source.pressed.connect(func():
+        _select(source)
+        if source.has_focus():bag.grab_focus())
+    source.picked.connect(_select.bind(source))
+    source.returned.connect(func():chosen=null;caption.text="")
+
+func _select(item:Transfer.Source)->void:
+    chosen=item
+    caption.text=entries[int(item.get_meta("row"))][locale]
+    paper.notice.text=""
+    paper.sound.play("paper")
+
+func _put_away(item:Transfer.Source)->void:
+    if not is_instance_valid(item) or paper.locked:return
+    var id:String=str(item.get_meta("claim"))
+    if id!=str(paper.step.correct):
+        caption.text=entries[int(item.get_meta("row"))][2+locale]
+        chosen=null
+        item.grab_focus()
+        return
+    paper.answer.choice=id
+    paper._submit()
