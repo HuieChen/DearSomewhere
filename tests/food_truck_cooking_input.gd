@@ -25,6 +25,8 @@ func run():
 	for locale:String in ["zh","en"]:
 		host.preferences.values.language=locale
 		host._chef_conversation(0);await process_frame
+		check(host.modal.name=="ResidentDialogueCue","the optional cooking conversation waits for the bubble")
+		await click_talk_prompt()
 		check(host.modal._choices.size()==3,"cooking, original chat and leave choices")
 		for choice:Dictionary in host.modal._choices:check(not str(choice.get("text","")).is_empty(),"entry choice has readable text")
 		host.modal.chosen.emit("cook");await create_timer(.5).timeout
@@ -123,12 +125,25 @@ func run():
 		check(is_instance_valid(host.modal),"story chef entry remains available: "+scenario.id)
 		if is_instance_valid(host.modal):
 			if scenario.modal!="":check(host.modal.name==scenario.modal,"story work retains priority: "+scenario.id)
-			else:check(host.modal.has_meta("campaign_event_id") and host.modal.get_meta("campaign_event_id")=="recipe","required recipe dialogue retains priority")
+			else:
+				check(host.modal.name=="ResidentDialogueCue","the required recipe waits for the bubble")
+				await click_talk_prompt()
+				check(host.modal.get_meta("campaign_event_id","")=="recipe","required recipe dialogue retains priority")
 		host._close(true);await process_frame
 	host.campaign.journey.state=state
 	var report={"checks":checks,"failures":failures}
 	var f:=FileAccess.open(out.path_join("integration.json"),FileAccess.WRITE);f.store_string(JSON.stringify(report,"  "));f.close()
 	print("COOKING_INTEGRATION ",JSON.stringify(report));host.queue_free();await process_frame;quit(0 if failures.is_empty() else 1)
+
+func click_talk_prompt() -> void:
+	var cue := host.modal.get_node_or_null("TalkPrompt") as TextureButton
+	if cue == null:return
+	var point := root.get_final_transform()*cue.get_global_rect().get_center()
+	for pressed in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.position=point;event.global_position=point;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=pressed
+		Input.parse_input_event(event)
+		await process_frame
 
 func click_exit(view:Control) -> void:
 	var leave:Button

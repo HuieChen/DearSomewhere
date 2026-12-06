@@ -7,6 +7,13 @@ const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
 static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const COMMON_SHEET := "thanks_sheet"
+const MUSIC_LEAF_BOTTOM := {"music_open": 1038.0, "music_folded": 650.0}
+const ENVELOPE_SIZES := {
+    "zhou_ad": Vector2(356,224), "cloth_closed": Vector2(368,224),
+    "cat_closed": Vector2(400,240), "cici_closed": Vector2(424,242),
+    "ordinary_closed": Vector2(416,237), "music_folded": Vector2(324,196),
+    "collage_closed": Vector2(405,218)
+}
 const ENVELOPES = {
     "offer:0": "zhou_ad", "cat_letter:0": "cat_closed",
     "food_application:0": "food_closed", "war_letter:0": "war_closed",
@@ -69,9 +76,13 @@ static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color
 static func music_card_box(space:Rect2, role:String)->Rect2:
     var open:Array=CATALOG.data.music_open.cutout_bounds
     var side:Array=CATALOG.data[role].cutout_bounds
-    var width:=minf(space.size.x,space.size.y*float(open[2]-open[0])/float(open[3]-open[1]))
-    var height:=width*float(side[3]-side[1])/float(side[2]-side[0])
+    var open_height:=float(MUSIC_LEAF_BOTTOM.music_open)-float(open[1])
+    var width:=minf(space.size.x,space.size.y*float(open[2]-open[0])/open_height)
+    var height:=width*(float(MUSIC_LEAF_BOTTOM[role])-float(side[1]))/float(side[2]-side[0])
     return Rect2(space.get_center().x-width*.5,space.end.y-height,width,height)
+
+static func envelope_size(role: String) -> Vector2:
+    return ENVELOPE_SIZES.get(role,Vector2(445,242))
 
 static func place(parent: Control, role: String, box: Rect2) -> Control:
     var entry: Dictionary = CATALOG.data[role]
@@ -98,7 +109,13 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         return frame
 
     var pixels := PackedVector2Array()
-    if entry.has("cutout_bounds") and not entry.get("straighten",false):
+    if MUSIC_LEAF_BOTTOM.has(role):
+        # The music illustration is printed on the paper. The mock transport
+        # controls at the foot of the authoring scan belong to the draft.
+        var b:Array=entry.cutout_bounds
+        var bottom:float=MUSIC_LEAF_BOTTOM[role]
+        pixels=PackedVector2Array([Vector2(b[0],b[1]),Vector2(b[2],b[1]),Vector2(b[2],bottom),Vector2(b[0],bottom)])
+    elif entry.has("cutout_bounds") and not entry.get("straighten",false):
         # The alpha silhouette includes the origami tips, cord and spaces
         # between decorations. Its bounding quad only positions the original.
         var b:Array=entry.cutout_bounds
@@ -110,13 +127,13 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     for point in pixels:
         source_area = source_area.expand(point)
     var dimensions := source_area.size
-    if entry.get("straighten", false):
+    if entry.get("straighten", false) and not MUSIC_LEAF_BOTTOM.has(role):
         dimensions = Vector2((pixels[0].distance_to(pixels[1]) + pixels[3].distance_to(pixels[2])) * 0.5,
                 (pixels[0].distance_to(pixels[3]) + pixels[1].distance_to(pixels[2])) * 0.5)
     var ratio := minf(box.size.x / dimensions.x, box.size.y / dimensions.y)
     var padding := (box.size - dimensions * ratio) * 0.5
     var vertices := PackedVector2Array()
-    if entry.get("straighten", false):
+    if entry.get("straighten", false) and not MUSIC_LEAF_BOTTOM.has(role):
         var end := padding + dimensions * ratio
         vertices = PackedVector2Array([padding, Vector2(end.x, padding.y), end, Vector2(padding.x, end.y)])
     else:

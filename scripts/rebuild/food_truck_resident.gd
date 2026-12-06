@@ -32,6 +32,7 @@ func _ready()->void:
 	cat.z_index=0
 	cat.ignore_texture_size=true;cat.stretch_mode=TextureButton.STRETCH_SCALE
 	cat.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	cat.accessibility_name=tr("Talk")
 	var hit_mask:=BitMap.new();hit_mask.create_from_image_alpha(cat.texture_normal.get_image(),0.1)
 	cat.texture_click_mask=hit_mask
 	cat.pressed.connect(_talk)
@@ -58,8 +59,7 @@ func _process(_delta:float)->void:
 	greeting.text="..."
 func _approach()->void:
 	if allowed.is_valid() and not allowed.call():return
-	if ready_to_talk:_talk()
-	else:courier.walk_to(foot-Vector2(160,0),_talk)
+	if not ready_to_talk:courier.walk_to(foot-Vector2(160,0))
 func _talk()->void:
 	if allowed.is_valid() and not allowed.call():return
 	if absf(courier.foot.x-foot.x)>300:return

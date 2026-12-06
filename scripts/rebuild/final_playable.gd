@@ -618,17 +618,37 @@ func _mount_opening_mossner()->void:
 func _open_mossner_guide()->void:
 	if busy or is_instance_valid(modal) or not campaign.active():return
 	sound.play("paper")
-	campaign.open_current()
+	campaign.open_current(false,true)
+
+func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable)->void:
+	var root:=_overlay(false,0.0,true)
+	root.name="ResidentDialogueCue"
+	var bubble := _new_dialogue_bubble(_tr("和 %s 交谈","Talk to %s")%speaker)
+	UI.place(bubble,root,Rect2(position,Vector2(104,69)))
+	bubble.pressed.connect(accepted,CONNECT_ONE_SHOT)
+	var close := UI.paper_close(root,Rect2(position+Vector2(109,2),Vector2(32,32)),_dismiss_modal.bind(true))
+	close.accessibility_name=_tr("收起对话气泡","Dismiss the dialogue bubble")
+	bubble.grab_focus.call_deferred()
+
+func _new_dialogue_bubble(label:String)->TextureButton:
+	var bubble:=TextureButton.new()
+	bubble.name="TalkPrompt"
+	bubble.texture_normal=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
+	bubble.ignore_texture_size=true
+	bubble.stretch_mode=TextureButton.STRETCH_SCALE
+	bubble.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	bubble.focus_mode=Control.FOCUS_ALL
+	bubble.accessibility_name=label
+	var dots:=UI.label(bubble,"…",Rect2(12,5,80,44),32,Color("4a3a32"))
+	dots.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	dots.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return bubble
 
 func _begin_briefing() -> void:
-	# The supervisor speaks from the other side of the counter. No invented portrait.
-	busy=true
-	modal=Control.new()
-	modal.name="OpeningBriefing"
-	UI.place(modal,self,Rect2(0,0,1600,900))
-	modal.mouse_filter=Control.MOUSE_FILTER_STOP
-	await get_tree().create_timer(0.65).timeout
-	if not is_instance_valid(modal) or view not in ["counter","post_office_room"]:busy=false;return
+	if view not in ["counter","post_office_room"]:return
+	offer_dialogue_cue(_tr("主管","Supervisor"),Vector2(1034,268),_show_opening_briefing)
+
+func _show_opening_briefing()->void:
 	_close()
 	var briefing:=SceneDialogue.new()
 	briefing.advance_name="FinishBriefing"
@@ -698,7 +718,10 @@ func _shop_room(place: String) -> void:
 	UI.place(art,stage,Rect2(0,0,1600,900))
 	var actor:="record_clerk" if place=="record_store" else "TarotGuest"
 	if not campaign.active() or campaign.resident_present(actor):
-		var talk:=UI.paper_action(stage,_tr("与店员交谈","Speak to the clerk") if place=="record_store" else _tr("与夏透明交谈","Talk to Xia Touming"),Rect2(1030,650,227,46),func():_supplied_conversation(actor))
+		var label := _tr("与店员交谈","Speak to the clerk") if place=="record_store" else _tr("与夏透明交谈","Talk to Xia Touming")
+		var talk := _new_dialogue_bubble(label)
+		UI.place(talk,stage,Rect2(1030,650,104,69))
+		talk.pressed.connect(func():_supplied_conversation(actor,true))
 		talk.name="ShopConversation"
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
 	exit_door.name="LeaveShop"
@@ -785,8 +808,8 @@ func _world(arrival:String="") -> void:
 		actor.locale=func():return preferences.values.language
 		UI.place(actor,road.world,Rect2(Vector2.ZERO,road.world.size))
 		actor.talk_requested.connect(func():
-			if character_id=="chef":_chef_conversation(0)
-			else:_resident_conversation(character_id,0))
+			if character_id=="chef":_chef_conversation(0,true,true)
+			else:_resident_conversation(character_id,0,true))
 	if road.family=="coastal":_install_shop_doors(road)
 	sound.set_location(str(core.state.location),int(core.state.minute),false)
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
@@ -820,8 +843,8 @@ func _look_at(text:String) -> void:
 	line.advanced.connect(_close)
 	line.closed.connect(_close)
 
-func _resident_conversation(character_id:String,_index:int)->void:
-	if _supplied_conversation(character_id):return
+func _resident_conversation(character_id:String,_index:int,via_cue:=false)->void:
+	if _supplied_conversation(character_id,via_cue):return
 
 func _hud(_id:String, show_carried:bool=true) -> void:
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
@@ -1762,7 +1785,10 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	# naturally if photos have been removed since the previous visit.
 	scroll.set_deferred("scroll_vertical",_bag_photo_scroll)
 
-func _talk(id:String) -> void:
+func _talk(id:String, via_cue:=false) -> void:
+	if not via_cue:
+		offer_dialogue_cue(core.known_person_label(id),Vector2(1104,304),_talk.bind(id,true))
+		return
 	var error:String=core.meet(id)
 	if not error.is_empty():_say(error);return
 	_save()
@@ -2244,20 +2270,21 @@ func _failure() -> void:
 
 # The authored food-truck encounter is a complete, re-enterable conversation.
 # It does not award invented case evidence or overwrite campaign progress.
-func _chef_conversation(index:int,offer_cooking:bool=true)->void:
-	# A carried letter and a resident's schedule retain the town's normal priority.
-	if index==0 and campaign.active() and (not campaign.resident_present("chef") or campaign.has_mail_to_present()):
-		if campaign.intercept_actor("chef"):return
+func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	if index==0 and offer_cooking:
-		# Required deliveries/conversations keep their direct story entrance;
-		# ambient greetings must not swallow the optional kitchen forever.
+		# Story work takes priority over the optional kitchen.
 		var step:Dictionary=campaign.journey.current_step() if campaign.active() else {}
 		var required_talk:=str(step.get("kind",""))=="talk" and str(step.get("speaker",""))==str(campaign.ACTORS.get("chef",""))
 		var required_purchase:=str(step.get("kind",""))=="purchase"
-		if (required_talk or required_purchase) and campaign.at(str(step.get("place",""))) and campaign.intercept_actor("chef"):return
+		var story_first:bool=campaign.active() and (not campaign.resident_present("chef") or campaign.has_mail_to_present())
+		story_first=story_first or ((required_talk or required_purchase) and campaign.at(str(step.get("place",""))))
+		if story_first and campaign.intercept_actor("chef",via_cue):return
+	if index==0 and not via_cue:
+		offer_dialogue_cue(_tr("咸鱼","Xianyu"),Vector2(1104,304),_chef_conversation.bind(index,offer_cooking,true))
+		return
+	if index==0 and offer_cooking:
 		_food_truck_offer()
 		return
-	if index==0 and campaign.intercept_actor("chef"):return
 	if index>=6:
 		if is_instance_valid(modal) and modal is SceneDialogue:modal.finish()
 		return
@@ -2279,10 +2306,13 @@ func _chef_conversation(index:int,offer_cooking:bool=true)->void:
 
 # Optional authored chats work in the exploration demo. Delivery reactions remain
 # chapter data until a real postal event can request them.
-func _supplied_conversation(actor_id:String)->bool:
-	if campaign.intercept_actor(actor_id):return true
+func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
+	if campaign.intercept_actor(actor_id,via_cue):return true
 	var lines:Array=preload("res://scripts/rebuild/supplied_dialogue.gd").ambient_lines(actor_id,preferences.values.language)
 	if lines.is_empty():return false
+	if not via_cue:
+		offer_dialogue_cue(str(lines[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true))
+		return true
 	_close()
 	_hide_courier_for_closeup()
 	var dialogue:=SceneDialogue.new()
@@ -2339,7 +2369,7 @@ func _food_truck_offer()->void:
 	],"courier_source.jpg","chef_source.jpg")
 	dialogue.chosen.connect(func(id:String):
 		if id=="cook":_open_food_truck_kitchen.call_deferred()
-		elif id=="chat":_chef_conversation.call_deferred(0,false)
+		elif id=="chat":_chef_conversation.call_deferred(0,false,true)
 		else:_close.call_deferred())
 
 func _open_food_truck_kitchen()->void:

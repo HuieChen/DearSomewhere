@@ -16,6 +16,14 @@ const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","
 const FAMILIES={"community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹","grocer":"冥冥","guitarist":"Theo","resident":"Arthur","BEETMAN":"BEETMAN"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici","吉他手":"Guitarist","小浣熊":"Raccoon","海鸥":"Gull"}
+const LETTER_REFERRALS := {
+    "offer:1": {
+        "咸鱼": [
+            "有个学生等三明治的时候也爱画。她吃完总往海阶居民楼那边走。",
+            "A student sketches while she waits for a sandwich. She always heads back towards the Sea Steps flats."
+        ]
+    }
+}
 const AMBIENT={
     "chef":["锅还热着呢。想吃什么，待会儿过来。","The pan's still hot. Swing by if you want a bite."],
     "community":["柜台开着呢！要核对地址，把信封拿来就好。","The desk's open! Bring the envelope over if you want me to check the address."],
@@ -32,8 +40,8 @@ var host:Control
 var journey:RefCounted=State.new()
 var target:Button
 var music:AudioStreamPlayer
-var tune_clock:=0.0
-var tune_note:=0
+const MUSIC_CARD_TRACK := preload("res://assets/audio/story/just_as_soon.mp3")
+var street_music_gain := 0.0
 var opening:=false
 var hand_over_batch:=false
 var supplied_actor:TextureRect
@@ -213,7 +221,7 @@ func setup(value:Control)->void:
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
     host.sound.add_child(music)
-    music.stream=load("res://assets/audio/foley/bell.wav")
+    music.stream=MUSIC_CARD_TRACK
 
 func active()->bool:return journey.active()
 
@@ -425,20 +433,22 @@ func interact_here()->bool:
     open_current()
     return true
 
-func intercept_actor(id:String)->bool:
+func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if active() and not resident_present(id):return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
         if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("food_truck"):
             open_current()
             return true
-        if str(current.get("speaker",""))!=ACTORS[id] and not (id=="lookout" and journey.token()=="rae:1"):
-            _present_letter(current,str(ACTORS[id]))
+        var person: String = ACTORS[id]
+        var heard: Array = journey.work(journey.current_id()).get("heard_referrals",[])
+        if person != str(current.get("speaker","")) and person not in heard and not (id=="lookout" and journey.token()=="rae:1"):
+            _present_letter(current,person)
             return true
     if id=="resident":
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"turns":[
             {"speaker":"Arthur","zh":"我得去摆棋摊了。今天还没人输给我呢。","en":"I'd better set up the board. Haven't beaten anyone yet today."}
-        ]})
+        ]},Callable(),from_dialogue_cue)
         return true
     if active():
         var current:Dictionary=journey.current_step()
@@ -453,24 +463,24 @@ func intercept_actor(id:String)->bool:
             return true
         if current.get("kind")=="talk" and at(current.place):
             if str(current.speaker)==ACTORS.get(id,""):
-                open_current()
+                open_current(false,from_dialogue_cue)
                 return true
     if active() and id == "lookout" and journey.state.events.rae.done:
         var memories: Array = journey.event("rae").get("revisits", [])
         var heard := int(journey.state.flags.get("rae_memories_heard", 0))
         if heard >= 0 and heard < memories.size():
-            _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]})
+            _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
     if active():
         var turns := _resident_after_work(id)
         if not turns.is_empty():
-            _talk({"speaker":ACTORS[id],"ambient":true,"turns":turns})
+            _talk({"speaker":ACTORS[id],"ambient":true,"turns":turns},Callable(),from_dialogue_cue)
             return true
     if AMBIENT.has(id):
         var greeting:Array=AMBIENT[id]
         _talk({"speaker":ACTORS[id],"ambient":true,"turns":[
             {"speaker":ACTORS[id],"zh":greeting[0],"en":greeting[1]}
-        ]})
+        ]},Callable(),from_dialogue_cue)
         return true
     return false
 
@@ -504,7 +514,7 @@ func _resident_after_work(id: String) -> Array:
                     {"speaker":"Rae","zh":"你看我这只袜子。","en":"Look at my sock."}]
     return []
 
-func open_current(during_passage:bool=false)->void:
+func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
@@ -520,7 +530,10 @@ func open_current(during_passage:bool=false)->void:
     if (current.kind=="talk" or journey.token()=="blank:1") and has_mail_to_present():
         _present_letter(current)
         return
-    if current.kind=="talk":_talk(current);return
+    if current.kind=="talk":
+        if from_dialogue_cue: _start_conversation(current)
+        else: _talk(current)
+        return
     if current.kind=="purchase" or (current.get("handoff_item","")=="bone" and not journey.bone_given()):
         var root:Control = host._overlay(false,0.10)
         root.name = "CampaignBoneTrade"
@@ -544,7 +557,9 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var item_rect:=Rect2(556,327,488,300)
     UI.place(item,root,item_rect)
-    AuthoredMail.place(item,AuthoredMail.sealed_for(journey.current_id()),Rect2(0,0,488,222))
+    var role := AuthoredMail.sealed_for(journey.current_id())
+    var dimensions := AuthoredMail.envelope_size(role)
+    AuthoredMail.place(item,role,Rect2(Vector2((488.0-dimensions.x)*.5, (222.0-dimensions.y)*.5),dimensions))
     if journey.current_id() == "anonymous":
         var address: Array = current.get("outside", [])
         if address.size() == 2:
@@ -582,16 +597,17 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
         if not other_person.is_empty():
-            var words := ["我认不出这个记号。信先带着吧。","I don’t recognise that mark. You’d better hang on to the letter."]
-            if journey.current_id()=="offer" and other_person=="咸鱼":
-                words=["有个学生等三明治的时候也爱画。她吃完总往海阶居民楼那边走。","A student sketches while she waits for a sandwich. She always heads back towards the Sea Steps flats."]
-            elif presented_token=="blank:1" and other_person=="咸鱼":
+            var referral: Array = LETTER_REFERRALS.get(presented_token,{}).get(person,[])
+            var words := referral if not referral.is_empty() else ["我认不出这个记号。信先带着吧。","I don’t recognise that mark. You’d better hang on to the letter."]
+            if presented_token=="blank:1" and other_person=="咸鱼":
                 var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
                 if 0 in inspection.get("trace_marks",[0,1]):
                     words=["杯底这么小，是我装奶茶的杯子。周三那位客人总要我给她留一杯。","A ring that small? That's one of my milk-tea cups. Every Wednesday there's someone who asks me to save her one."]
                 else:
                     words=["环镇线的票呀。周三有个熟客总是下车就往我这儿走。","The town loop. One of my regulars comes straight here from that stop on Wednesdays."]
-            _talk({"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":words[0],"en":words[1]}]})
+            var reply := {"speaker":person,"ambient":true,"turns":[{"speaker":person,"zh":words[0],"en":words[1]}]}
+            if not referral.is_empty():reply["referral_token"] = presented_token
+            _talk(reply)
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"food_truck")
             if not error.is_empty():
@@ -603,7 +619,24 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     close.name="ClosePresentEnvelope"
     close.accessibility_name=host._tr("收回信封","Put the envelope away")
 
-func _talk(current:Dictionary, after_conversation:Callable=Callable())->void:
+func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dialogue_cue:=false)->void:
+    if from_dialogue_cue:
+        _start_conversation(current,after_conversation)
+        return
+    var scene: Control = host.stage
+    var expected: String = journey.token()
+    var where := Vector2(1034,268) if host.view=="post_office_room" else Vector2(1104,304)
+    if host.view=="world" and is_instance_valid(target) and str(journey.current_step().get("speaker",""))==str(current.speaker):
+        var person := target.get_global_rect()
+        if person.get_center().x > 80 and person.get_center().x < 1520:
+            where = Vector2(clampf(person.end.x+8,150,1430),clampf(person.position.y-55,130,540))
+    host.offer_dialogue_cue(str(current.speaker),where,func():
+        if host.stage==scene and journey.token()==expected:
+            _start_conversation(current,after_conversation)
+        else:
+            host._close(true))
+
+func _start_conversation(current:Dictionary, after_conversation:Callable=Callable())->void:
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
@@ -662,6 +695,20 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable())->void:
                 error=journey.last_error
             elif current.has("revisit"):
                 if journey.finish_rae_memory(int(current.revisit)):
+                    host._close(true)
+                    return
+                error=journey.last_error
+            elif current.has("referral_token"):
+                if journey.token() != current.referral_token:
+                    host._close(true)
+                    return
+                var id: String = journey.current_id()
+                var heard: Array = journey.work(id).get("heard_referrals",[])
+                if current.speaker in heard:
+                    host._close(true)
+                    return
+                heard.append(current.speaker)
+                if journey.remember(id,"heard_referrals",heard):
                     host._close(true)
                     return
                 error=journey.last_error
@@ -885,10 +932,17 @@ func journal()->void:
         var guess:String=journey.work(journey.current_id()).get("hypothesis","")
         if not guess.is_empty():
             var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[guess,guess])
-            text+=host._tr("我想去%s问问。","My hunch: ask at %s.")%str(names[1 if english else 0])+"\n\n"
+            text+=host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(names[1 if english else 0])+"\n\n"
+    for token:String in LETTER_REFERRALS:
+        var progress: Dictionary = journey.state.events[token.get_slice(":",0)]
+        var saved: Dictionary = progress.work.get(token.get_slice(":",1),{})
+        for person:String in saved.get("heard_referrals",[]):
+            var words: Array = LETTER_REFERRALS[token].get(person,[])
+            if words.is_empty():continue
+            text+="%s\n%s\n\n" %[EN_SPEAKERS.get(person,person) if english else person,words[1 if english else 0]]
     for id:String in journey.state.events:
         var records := _observed_facts(id,english)
-        if not records.is_empty():text+="\n"+"\n".join(records)+"\n"
+        if not records.is_empty():text=text.strip_edges()+"\n\n"+"\n".join(records)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
         var record:String=str(translated.get(key,"")) if english else str(journey.state.evidence[key])
@@ -897,11 +951,15 @@ func journal()->void:
         text+="· "+_journal_excerpt(record)+"\n"
     if text.is_empty():
         text=host._tr("路上遇到的人和收到的信，会记在这里。","The people I meet and the letters I receive go here.")
-        paper.position.y=275
-        paper.size.y=350
+    var body := UI.body(paper,text.strip_edges(),Rect2(45,105,905,387),25)
+    body.name="CampaignJournalText"
+    body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+    var text_height := float(body.get_content_height())
+    paper.size.y=clampf(text_height+263.0,350.0,650.0)
+    paper.position.y=(900.0-paper.size.y)*.5
+    body.size.y=paper.size.y-263.0
+    body.focus_mode=Control.FOCUS_ALL if text_height>body.size.y else Control.FOCUS_NONE
     var footer_y:=paper.size.y-138
-    var entries:=UI.body(paper,text,Rect2(52,106,896,footer_y-124),25)
-    entries.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
     if not full_records.is_empty():
         UI.paper_action(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[]))
     if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
@@ -909,7 +967,7 @@ func journal()->void:
             if journey.select("anonymous"):mount();satchel())
     if journey.state.evidence.has("performance"):
         UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),replay_recording)
-    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),func():journey.state.selected="";journey.save();mount();satchel()).name="JournalBackToBag"
+    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(365,paper.size.y-80,270,48),satchel).name="JournalBackToBag"
 
 func _reread_grandma()->void:
     preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)
@@ -1013,18 +1071,23 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
-    if not active() or host.view!="world" or not is_instance_valid(host.walker):return
+    if not is_instance_valid(music):return
+    if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
+        music.stop()
+        street_music_gain=0.0
+        return
     var current:Dictionary=journey.current_step()
     var place:=""
-    if current.get("kind")=="sound":place=str(current.place)
+    if current.get("kind")=="sound" and bool(journey.work(journey.current_id()).get("answer",{}).get("unfolded",true)):place=str(current.place)
     elif journey.token() == "music_home:0":place="lookout"
     elif journey.state.evidence.has("music_delivered"):place="tarot_shop"
-    if place.is_empty() or host._street_road.family!=FAMILIES.get(place,""):return
-    var distance:float=absf(host.walker.foot.x-_anchor(place))
-    if distance>1300 or is_instance_valid(host.modal):return
-    tune_clock-=delta
-    if tune_clock<=0:
-        tune_clock=.6 if tune_note%4!=3 else 1.2
-        music.pitch_scale=[1.0,1.25,1.5,1.125][tune_note%4]
-        music.volume_db=linear_to_db(clampf(1.0-distance/1300.0,.01,1.0)*.22)
-        music.play();tune_note+=1
+    var aim := 0.0
+    if not place.is_empty() and is_instance_valid(host._street_road) and host._street_road.family==FAMILIES.get(place,""):
+        var distance:float=absf(host.walker.foot.x-_anchor(place))
+        aim=clampf(1.0-distance/1200.0,0.0,1.0)*.17
+    street_music_gain=move_toward(street_music_gain,aim,delta*.62)
+    if street_music_gain<.001:
+        if music.playing:music.stop()
+        return
+    music.volume_db=linear_to_db(street_music_gain)
+    if not music.playing:music.play()

@@ -2,7 +2,8 @@ extends "res://tests/five_day_playthrough.gd"
 ## Trace a real private delivery, including a mistaken hunch and a second morning.
 func run()->void:
     root.unfocusable=true
-    root.size=Vector2i(1600,900)
+    var english := "--english" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
     root.content_scale_size=Vector2i(1600,900)
     evidence=OS.get_environment("MAIL_EVIDENCE")
     if not evidence.is_empty():DirAccess.make_dir_recursive_absolute(evidence)
@@ -12,7 +13,7 @@ func run()->void:
     var prefix:="user://qa/mail-round/%s/"%Time.get_ticks_usec()
     host.core.save_path=prefix+"world.json";j.path=prefix+"story.json";host.preferences.path=prefix+"prefs.json"
     host.preferences.values.text_speed="instant"
-    host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    host.preferences.values.language="en" if english else "zh"
     j.new_journey();host.core.new_game();j.state.intro_seen=true;j.state.events.grandmother.step=1;j.save()
     host._post_office_room(0);await settle(.3)
     await key(KEY_J)
@@ -68,13 +69,45 @@ func run()->void:
     verify(j.token()=="offer:1" and j.state.events.grandmother.step==1,"only the letter Anne handled advances")
     if not await travel("food_truck"):quit(1);return
     verify(host.modal==null and j.work("offer").get("hypothesis","")=="food_truck","travel records a hunch without starting speech")
-    host.campaign.intercept_actor("chef");await settle()
+    var chef := node("Resident_chef").get_node("TalkToChef") as Button
+    var chef_bubble := node("Resident_chef").get_node("ChefCatBubble") as TextureButton
+    await click_at(chef.get_global_rect().get_center())
+    verify(chef_bubble.visible and host.modal==null,"approaching the chef displays a bubble and keeps speech closed")
+    await click_at(chef_bubble.get_global_rect().get_center())
     await click("PresentEnvelope");await settle()
+    verify(node("TalkPrompt")!=null and node("ReadDialogue")==null,"presenting the envelope waits for the street dialogue bubble")
+    await click("TalkPrompt")
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
+    verify(j.work("offer").get("heard_referrals",[]).is_empty(),"a reply in progress is not a journal entry")
+    await key(KEY_ESCAPE)
+    verify(j.work("offer").get("heard_referrals",[]).is_empty(),"leaving the unfinished reply does not record it")
+    await click_at(chef_bubble.get_global_rect().get_center())
+    await click("PresentEnvelope")
+    await click("TalkPrompt")
     for reply in 4:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
     verify(j.token()=="offer:1" and not j.state.events.offer.done,"wrong person cannot sign for it")
+    verify(j.work("offer").get("heard_referrals",[])==["咸鱼"],"the heard reply belongs to the active letter")
+    var continued=load("res://scripts/campaign/five_day_state.gd").new()
+    continued.path=j.path
+    verify(continued.load_journey() and continued.work("offer").get("heard_referrals",[])==["咸鱼"],"the reply survives reload")
+    await key(KEY_J)
+    var notes := node("CampaignJournalText") as RichTextLabel
+    var phrase := "She always heads back towards the Sea Steps flats." if english else "她吃完总往海阶居民楼那边走。"
+    verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
+    verify(node("CampaignJournalPaper").size.y<570 and notes.get_content_height()<=notes.size.y+1.0,"the map mark, reply and printed observation fit on a compact journal page")
+    verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
+    if not evidence.is_empty():await shot("heard-referral")
+    await click("JournalBackToBag")
+    verify(host.modal.name=="CampaignSatchel" and j.token()=="offer:1","returning to the bag keeps the current letter")
+    await key(KEY_ESCAPE)
+    await click_at(chef.get_global_rect().get_center())
+    verify(chef_bubble.visible and node("ReadDialogue")==null,"returning to the chef also waits for the bubble")
+    await click_at(chef_bubble.get_global_rect().get_center())
+    verify(node("ReadDialogue")!=null and node("PresentEnvelope")==null,"revisiting the chef starts everyday conversation")
+    if not evidence.is_empty():await shot("chef-return")
+    await key(KEY_ESCAPE)
     if not await travel("residential"):quit(1);return
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
     await key(KEY_E);await settle()
@@ -92,6 +125,7 @@ func run()->void:
     if not evidence.is_empty():await shot("present-with-notes")
     if not evidence.is_empty():await shot("present")
     await click("PresentEnvelopeCaption")
+    await click("TalkPrompt")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
@@ -106,6 +140,8 @@ func run()->void:
     j.state.day=2;j.state.selected="";j.state.minute=540
     host._post_office_room(0)
     host.campaign.open_desk();await settle()
+    verify(node("TalkPrompt")!=null and node("ReadDialogue")==null,"the morning briefing waits for a separate indoor bubble click")
+    await click("TalkPrompt")
     verify(node("ReadDialogue")!=null,"Mossner hands out the next morning's pile")
     for i in 12:
         if node("ReadDialogue")==null:break

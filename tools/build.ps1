@@ -148,6 +148,7 @@ try {
         'assets/fonts/OFL.txt','assets/fonts/Caveat-OFL.txt','assets/fonts/DynaPuff-OFL.txt','assets/fonts/LilitaOne-OFL.txt','assets/fonts/NotoSansSC-OFL.txt','assets/fonts/ChillRoundF-OFL.txt','assets/fonts/ChillRoundFBold-OFL.txt','assets/fonts/ZCOOLKuaiLe-OFL.txt','assets/fonts/settings-font-provenance.json',
         'docs/GODOT_LICENSE.txt','docs/GODOT_COPYRIGHT.txt','docs/THIRD_PARTY.md',
         'docs/AUDIO_PROVENANCE.md',
+        'assets/audio/story/MUSIC_CARD_CREDITS.txt',
         'assets/faefever_v2/manifest.json',
         'assets/audio/foley/KENNEY_CC0.txt','assets/audio/foley/sample_manifest.json','assets/audio/foley/CAT_MEOW_CC0.txt','assets/audio/foley/cat-meow-provenance.json',
         'assets/audio/foley/source_downloads.json','assets/audio/foley/fountain-provenance.json','assets/audio/foley/WATER_CC0.txt','assets/audio/foley/water-provenance.json','assets/faefever_v2/characters/courier_video_provenance_20261017.json',

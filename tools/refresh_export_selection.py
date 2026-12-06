@@ -200,6 +200,7 @@ def refreshed_source(source):
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
     patterns.append('data/campaign/inspection_pages.json')
+    patterns.append('assets/audio/story/MUSIC_CARD_CREDITS.txt')
     patterns.extend(path.relative_to(ROOT).as_posix() for path in (ROOT / 'modules/restaurant').rglob('*')
                     if path.is_file() and path.suffix.lower() in {'.json', '.txt'})
     patterns.extend(['data/campaign/grandma_journal/p*.json',

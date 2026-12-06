@@ -57,7 +57,7 @@ var locked:=false
 var unfolded_music_card := true
 var last_save_notice := ""
 var facsimile_page := -1
-var card_tune: Tween
+var card_player: AudioStreamPlayer
 
 func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
@@ -118,7 +118,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         UI.place(surface,self,bounds)
     else:
         var shade:=ColorRect.new()
-        shade.color=Color(0.11,0.12,0.17,0.30) if roadside_card else Color(0.10,0.16,0.17,0.16)
+        shade.color=Color(0.16,0.12,0.09,0.15) if roadside_card else Color(0.10,0.16,0.17,0.16)
         UI.place(shade,self,Rect2(0,0,1600,900))
         if roadside_card:
             surface=Control.new()
@@ -480,38 +480,38 @@ func _layout_roadside_card(close: Button) -> void:
     accessibility_name = title_label.text
     title_label.hide()
     _hide_street_target()
-    area.position = Vector2(0, 44)
-    area.size = Vector2(surface.size.x, 560)
-    notice.position = Vector2(184, 600)
+    area.position = Vector2(0, 61)
+    area.size = Vector2(surface.size.x, 494)
+    notice.position = Vector2(184, 574)
     notice.size = Vector2(772, 41)
     notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     notice.add_theme_color_override("font_color", MailDesk.INK)
     notice.add_theme_color_override("font_outline_color", Color("3c2020"))
     notice.add_theme_constant_override("outline_size", 5)
     MailDesk.bare(close)
+    close.position=Vector2(846,63)
     close.accessibility_name = _tr("放下贺卡", "Set the card down")
-    MailDesk.bare(finish_button)
-    finish_button.position = Vector2(430, 662)
+    UI.apply_stationery_action(finish_button, false)
+    finish_button.position = Vector2(430, 608)
 
 func _music_card(animate := false) -> void:
     var role := "music_open" if unfolded_music_card else "music_folded"
     var label: String = controller.host._tr("合上贺卡","Fold the card") if unfolded_music_card else controller.host._tr("打开贺卡","Open the card")
-    var card_top := 0.0 if unfolded_music_card else 100.0
     var button := MailDesk.bare(Button.new())
     button.name = "MusicCardFold"
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     button.accessibility_name = label
-    UI.place(button, area, Rect2(315, card_top, 510, 560.0 - card_top))
-    var focus_style := button.get_theme_stylebox("focus") as StyleBoxFlat
-    focus_style.expand_margin_left = -172
-    focus_style.expand_margin_right = -172
-    var art_box:=AuthoredMail.music_card_box(Rect2(0,-card_top,510,516),role)
-    var art := AuthoredMail.place(button, role, art_box)
+    var art_box:=AuthoredMail.music_card_box(Rect2(350,0,440,422),role)
+    UI.place(button, area, Rect2(art_box.position,Vector2(art_box.size.x,art_box.size.y+47)))
+    var shadow := AuthoredMail.place(button,role,Rect2(4,7,art_box.size.x,art_box.size.y))
+    shadow.name="MusicCardShadow"
+    shadow.modulate=Color(.19,.13,.08,.36)
+    var art := AuthoredMail.place(button, role, Rect2(Vector2.ZERO,art_box.size))
     if animate:
         art.pivot_offset = Vector2(art.size.x * .5, art.size.y)
-        art.scale.y = .94
-        create_tween().tween_property(art, "scale:y", 1.0, .14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    var caption := _caption(button, label, Rect2(0, 518.0 - card_top, 510, 36), 22, MailDesk.INK, true)
+        art.scale.y = .86 if unfolded_music_card else 1.07
+        create_tween().tween_property(art, "scale:y", 1.0, .21).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    var caption := _caption(button, label, Rect2(0,art_box.size.y+10,art_box.size.x,32), 22, MailDesk.INK, true)
     caption.add_theme_color_override("font_outline_color", Color("302828"))
     caption.add_theme_constant_override("outline_size", 4)
     button.pressed.connect(func():
@@ -529,26 +529,24 @@ func _music_card(animate := false) -> void:
         if return_focus: area.get_node("MusicCardFold").grab_focus())
     answer.found = true
     notice.text = ""
-    finish_button.text = controller.host._tr("拿起贺卡","Pick up the card")
-    if card_tune == null:_update_card_tune()
+    finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
+    if card_player == null:_update_card_tune()
 
 func _update_card_tune() -> void:
-    if card_tune != null:
-        card_tune.kill()
-        card_tune=null
     controller.music.stop()
-    if not unfolded_music_card:return
-    card_tune = create_tween().set_loops()
-    for pitch: float in [1.0,1.25,1.5,1.125]:
-        card_tune.tween_callback(func():
-            controller.music.pitch_scale=pitch
-            controller.music.volume_db=-18.0
-            controller.music.play())
-        card_tune.tween_interval(1.15 if pitch == 1.125 else 0.6)
-
-func _exit_tree() -> void:
-    if card_tune != null and is_instance_valid(controller) and is_instance_valid(controller.music):
-        controller.music.stop()
+    if card_player == null:
+        card_player=AudioStreamPlayer.new()
+        card_player.name="MusicCardRecording"
+        card_player.stream=controller.MUSIC_CARD_TRACK
+        card_player.bus="SolmereAmbience"
+        card_player.volume_db=-13.0
+        add_child(card_player)
+    if unfolded_music_card:
+        if not card_player.playing:
+            card_player.play()
+            sound.focus_story_recording(card_player)
+    else:
+        card_player.stop()
 
 func _inspection() -> void:
     var english: bool = controller.host.preferences.values.language == "en"
@@ -594,7 +592,7 @@ func _inspection() -> void:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
         if expected_token=="music_found:1":
             record.hinge = page==0
-            if unfolded_music_card!=record.hinge or (record.hinge and card_tune==null):
+            if unfolded_music_card!=record.hinge or (record.hinge and card_player==null):
                 unfolded_music_card=record.hinge
                 _update_card_tune()
         if record.has("trace_notes"):
@@ -636,10 +634,16 @@ func _inspection() -> void:
             _build()
             return
         sound.play("paper")
-        if expected_token == "music_home:1" and card_tune == null:
+        if expected_token == "music_home:1" and card_player == null:
             _update_card_tune()
         finish_button.disabled = seen.size() < pages.size())
-    if pages.size() > 1 and folio != "comparison":
+    var folding_card := expected_token=="music_found:1"
+    if folding_card:
+        var folded := page==1
+        var action:=_action(area,_tr("打开贺卡","Open the card") if folded else _tr("合上贺卡","Fold the card"),
+            Rect2(259,400,230,48),_page.bind(-1 if folded else 1))
+        action.name="PagePrevious" if folded else "PageNext"
+    elif pages.size() > 1 and folio != "comparison":
         var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
@@ -649,7 +653,7 @@ func _inspection() -> void:
         var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
-    if folio!="comparison":
+    if folio!="comparison" and not folding_card:
         var edge:=Button.new()
         edge.name="ObjectEdge"
         edge.flat=true;MailDesk.bare(edge)

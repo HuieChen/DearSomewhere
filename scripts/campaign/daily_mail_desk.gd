@@ -155,8 +155,10 @@ func _letter(id:String,index:int,total:int)->Button:
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
     var spacing:=minf(160,355.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
     var x:=(726.0 if small else 620.0)+(index-(total-1)*.5)*spacing
-    var w:=445.0
-    var h:=242.0
+    var role := AuthoredMail.sealed_for(id)
+    var physical_size := AuthoredMail.envelope_size(role)
+    var w:=physical_size.x
+    var h:=physical_size.y
     var y:float=SLOT_DEPTH[index%4] if small else 377.0+[0,82,-29,69][index%4]
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
@@ -187,7 +189,6 @@ func _letter(id:String,index:int,total:int)->Button:
         var address_x := (w-image_width)*.5+image_width*.11
         UI.label(face,"Anne",Rect2(address_x,151,170,41),27,Color("51422e")).add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
     else:
-        var role := AuthoredMail.sealed_for(id)
         if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
         AuthoredMail.place(face,role,Rect2(0,0,w,h))
         if role == "ordinary_closed" and not ink.is_empty():

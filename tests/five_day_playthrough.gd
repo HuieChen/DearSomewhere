@@ -83,6 +83,7 @@ func open_current()->bool:
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
     if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
     if node("DrawOutLetter")!=null:await extract_sheet()
@@ -223,6 +224,7 @@ func run()->void:
             var day:int=journey.state.day
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
+            if node("TalkPrompt")!=null:await click("TalkPrompt")
             for speech in 24:
                 if node("CampaignConversation")==null:break
                 await key(KEY_SPACE)
