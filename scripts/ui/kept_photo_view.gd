@@ -3,6 +3,8 @@ extends Control
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const Treatment = preload("res://scripts/ui/photo_paper.gdshader")
+const Hand = preload("res://scripts/campaign/first_letter_sheet.gd")
+const Handwriting = preload("res://scripts/rebuild/handwriting_effect.gd")
 var host: Control
 var photo_id := ""
 var on_put_back: Callable
@@ -26,6 +28,7 @@ static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
     var material := ShaderMaterial.new()
     material.shader = Treatment
     material.set_shader_parameter("age", float(Photos.info(id).get("age",0.0)))
+    material.set_shader_parameter("paper_seed",float(id.hash()%1024)/137.0)
     art.material = material
     return art
 
@@ -54,12 +57,22 @@ func _build_photo() -> void:
     var rect:=print_art.get_rect()
     if flipped:
         var inset:=minf(rect.size.x*.12,110.0)
-        var bounds:=Rect2(rect.position+Vector2(inset,rect.size.y*.22),Vector2(rect.size.x-inset*2,rect.size.y*.62))
+        var bounds:=Rect2(Vector2(inset,rect.size.y*.20),Vector2(rect.size.x-inset*2,rect.size.y*.67))
         var english:bool=host.preferences.values.language=="en"
-        var note:=UI.body(area,Photos.text(photo_id,"title",english)+"\n\n"+Photos.text(photo_id,"note",english)+"\n\n"+Photos.text(photo_id,"era",english),bounds,26)
+        var words:=Photos.text(photo_id,"note",english)
+        # Ink belongs to the print, so it moves/fades with the same sheet.
+        var note:=UI.body(print_art,"",bounds,30 if english else 28)
         note.name="PhotoProvenance";note.scroll_active=false;note.selection_enabled=false
-        note.add_theme_color_override("default_color",UI.INK)
-        note.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+        var age:=float(Photos.info(photo_id).get("age",0.0))
+        note.add_theme_color_override("default_color",Color("4d493f").lerp(Color("61513f"),age*.65))
+        note.add_theme_font_override("normal_font",Hand.EN_HAND if english else Hand.ZH_HAND)
+        note.bbcode_enabled=true
+        var strokes:=Handwriting.new()
+        strokes.baseline=.8;strokes.pressure=.035+age*.07
+        strokes.seed_value=float(photo_id.hash()%1024)
+        note.install_effect(strokes)
+        note.text="[hand]"+words.replace("[","[lb]")+"[/hand]"
+        note.rotation=-.009
         note.mouse_filter=MOUSE_FILTER_IGNORE
     _actions=Control.new();_actions.mouse_filter=MOUSE_FILTER_IGNORE;UI.place(_actions,area,Rect2(0,0,1600,900))
     var turn:=UI.paper_action(_actions,host._tr("翻回正面","Front") if flipped else host._tr("翻看背面","Turn over"),Rect2(552,787,230,52),_flip)
