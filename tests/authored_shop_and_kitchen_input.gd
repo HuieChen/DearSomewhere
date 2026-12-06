@@ -113,13 +113,29 @@ func run()->void:
 	var handle:Vector2=blade.art_rect().position+blade.art_rect().size*Vector2(.90,.50)
 	check(blade.can_pick(game.world.to_local(blade.to_global(handle))),"extended grip accepts pointer")
 	check(game.world._spatula.active and not room.visible,"authored spatula drives real grip")
+	var starting_pose:Vector2=blade.position
 	var motion:=InputEventMouseMotion.new()
 	var pt:Vector2=root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(842,535)
 	motion.position=pt
 	motion.global_position=pt
 	Input.parse_input_event(motion)
-	await wait_s(.45)
+	await wait_s(.80)
+	check(blade.active and blade.position.distance_to(starting_pose)>45,"clicked tool follows an unpressed pointer to the pan")
 	await snap("spatula")
+	for down:bool in [true,false]:
+		var release:=InputEventMouseButton.new()
+		release.position=pt
+		release.global_position=pt
+		release.button_index=MOUSE_BUTTON_LEFT
+		release.pressed=down
+		release.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+		Input.parse_input_event(release)
+		await get_tree().process_frame
+	await wait_s(.35)
+	check(not blade.active,"second click sets the tool down")
+	blade._begin_storing()
+	await wait_s(.16)
+	check(blade.storing or blade.docked,"cup accepts returning tool")
 	game.world._spatula.release_tool()
 	game.world._spatula.dock()
 	await click(game.hud.get_node("ReturnToTruck"))

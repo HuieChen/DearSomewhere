@@ -204,7 +204,7 @@ func activate(which:String)->void:
 	elif which=="spatula" and not is_instance_valid(kitchen.world._held):
 		var spatula:Node2D=kitchen.world._spatula
 		var grip_point:Vector2 = spatula.art_rect().position + spatula.art_rect().size*Vector2(.72,.50)
-		spatula.take(kitchen.world.to_local(spatula.to_global(grip_point)))
+		spatula.take(kitchen.world.to_local(spatula.to_global(grip_point)),true)
 	elif which=="plate":kitchen._show_plating()
 
 

@@ -6,6 +6,7 @@ const HOME: = Vector2(600, 493)
 const PAN: = Rect2(704, 550, 222, 100)
 var world: Node2D
 var active: = false
+var click_carry := false
 var releasing := false
 var _release_elapsed := 0.0
 var docked := true
@@ -143,7 +144,10 @@ func _input(event: InputEvent) -> void :
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if not event.pressed and active:
+		if event.pressed and active and click_carry:
+			click_carry=false
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and active:
 			var destination: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
 			grip.target = world.to_global(destination.clamp(Vector2(80,140), Vector2(1530,785)))
 			release_tool(true)
@@ -156,7 +160,7 @@ func _input(event: InputEvent) -> void :
 				take(point)
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and active:
-		if not world.controls_enabled or not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		if not world.controls_enabled or (not click_carry and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT)):
 			release_tool()
 		else:
 			var point: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
@@ -167,7 +171,8 @@ func _input(event: InputEvent) -> void :
 
 		if event.physical_keycode in [KEY_Q, KEY_E, KEY_G]: get_viewport().set_input_as_handled()
 
-func take(point:Vector2) -> void:
+func take(point:Vector2, follow_pointer:bool=false) -> void:
+	click_carry=follow_pointer
 	var resuming := releasing
 	active = true
 	releasing = false
