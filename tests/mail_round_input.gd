@@ -78,7 +78,7 @@ func run()->void:
     Input.parse_input_event(hover)
     await settle(.12)
     var picked:=root.gui_get_hovered_control()
-    print("CHEF_BUBBLE visible=",chef_bubble.is_visible_in_tree()," position=",chef_bubble.get_global_rect()," hovered=",picked.get_path() if picked!=null else "", " view=",host.view," minute=",host.core.state.minute)
+    verify(picked==chef_bubble,"the visible conversation bubble receives input ahead of the food truck door")
     await click_at(chef_bubble.get_global_rect().get_center())
     await click("PresentEnvelope");await click("OfferToResident");await settle()
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null,"showing the envelope after choosing the chef bubble gets a direct answer")

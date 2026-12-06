@@ -920,6 +920,8 @@ func _world(arrival:String="") -> void:
 			if road.can_walk.call():
 				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():_supplied_conversation("BEETMAN")))
 		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
+	# The doorway stays reachable around residents; their visible speech bubbles take the click.
+	if road.family in ["coastal","community"]:_install_shop_doors(road)
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
@@ -939,7 +941,6 @@ func _world(arrival:String="") -> void:
 		actor.talk_requested.connect(func():
 			if character_id=="chef":_chef_conversation(0,true,true)
 			else:_resident_conversation(character_id,0,true))
-	if road.family in ["coastal","community"]:_install_shop_doors(road)
 	sound.set_location(str(core.state.location),int(core.state.minute),false)
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
 	if old_map!=null:old_map.hide()
