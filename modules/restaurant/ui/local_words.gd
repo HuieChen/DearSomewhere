@@ -48,8 +48,41 @@ const EN := {
 	"返回":"Back", "继续做菜":"Keep cooking", "拍照":"Photograph", "装盘":"Plate",
 	"取消":"Cancel", "全部":"All", "搜索食材":"Find an ingredient"
 }
+const COOKING := {
+	"锅里还空着":"The pan is empty", "正在热锅":"Warming the pan", "先切好食材，再热锅。":"Prepare the ingredients, then warm the pan.",
+	"开中火，翻动受热；变色后减火。":"Use medium heat; turn the food, then lower the heat.",
+	"热锅":"Warm the pan", "中火翻炒":"Medium heat; stir", "小火煮":"Simmer", "小火慢化":"Melt gently", "加水煮":"Boil in water", "不用加热":"No heat needed",
+	"煮开后转小火，留意水量。":"Bring to a boil, then simmer. Watch the water level.",
+	"开小火，轻轻翻动；化开后就关火。":"Use low heat and stir gently. Turn off when melted.",
+	"先接水，再煮面；干烧不会把面煮软。":"Add water first; dry heat will not soften noodles.",
+	"这页菜谱是凉菜，拌好就能装盘。":"This recipe is served cold. Mix it and plate it.",
+	"已经化开，关火后装盘；再烧容易粘底。":"Melted. Turn off and plate before it sticks.",
+	"中火煎，蛋白变白后减小火；留意边缘，别煎焦。":"Use medium heat, then lower it when the white sets.",
+	"锅太热了，减小火。":"The pan is too hot. Lower the heat.",
+	"锅太热了，继续烧容易焦。":"Too hot; lower the heat before the food burns.",
+	"有焦边了，先关火、翻面。":"The edges are charring. Turn off and turn the food.",
+	"锅盖在积汽，继续大火会顶开；减火或揭盖。":"Steam is building up. Lower the heat or lift the lid.",
+	"油温太高，继续烧会起火；先关火。":"The oil is too hot. Turn off the heat.",
+	"着火了，关火、盖上锅盖。别往热油里倒水。":"Fire! Turn off and cover the pan. Do not add water.",
+	"跳闸了，先关水，等积水退下去。":"Power is out. Stop the water and let it drain.",
+	"从冰箱拿食材，放到右边菜板上。":"Take an ingredient to the board on the right.",
+	"料理台":"Worktop", "主厨刀":"Chef's knife", "平底锅":"Pan",
+	"食材先放在砧板；按住刀柄拖动切开，松手放下":"Put food on the board. Hold the knife, cut through, then release.",
+	"顺箭头划完整刀线；R 转刀 90°，滚轮微调角度，松手放刀":"Cut fully through. R turns the knife; scroll to adjust; release to set down.",
+	"空手点击开火 / 关火；食材拖入锅中":"Choose the heat below; drag ingredients into the pan.",
+	"冷着，可直接吃":"Cold; ready to eat", "试试会发生什么":"See what happens", "开始焦了":"Starting to char",
+	"还没化开":"Not melted yet", "正在化开":"Melting", "已经化开":"Melted", "还硬着":"Still firm", "面条软了":"Noodles are soft",
+	"蛋白还透明":"The white is still clear", "蛋白正在凝固":"The white is setting", "蛋白凝固了，蛋黄还软":"White set; yolk soft", "蛋黄也凝固了":"Yolk set",
+	"里面还没熟":"Still uncooked inside", "熟了，先关火":"Ready; turn off the heat"
+}
 static func english(text:String)->String:
 	if EN.has(text):return EN[text]
+	if COOKING.has(text):return COOKING[text]
+	if text.contains(" · "):
+		var parts=text.split(" · ",true,1)
+		if COOKING.has(parts[1]):return parts[0]+" · "+COOKING[parts[1]]
+	if text.begins_with("拿起") and text.ends_with("。移动到台面点击放下；拖进锅里下锅。"):
+		return "Holding "+text.trim_prefix("拿起").trim_suffix("。移动到台面点击放下；拖进锅里下锅。")+". Click to set down, or drag into the pan."
 	if text.begins_with("营业收入    ¥ "):
 		return text.replace("营业收入", "Revenue").replace("主厨收入", "Cook's share")
 	if text.begins_with("成功招待 "):return text.replace("成功招待 ","Served ").replace(" 位客人。"," guests.")

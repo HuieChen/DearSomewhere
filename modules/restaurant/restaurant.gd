@@ -282,6 +282,7 @@ func _build_ui() -> void :
 		fire_button.button_group = fire_group
 		_fire_buttons[option[0]] = fire_button
 	heat_guide = preload("res://modules/restaurant/ui/heat_guide.gd").new()
+	heat_guide.locale = str(context.get("locale","zh"))
 	heat_guide.position = Vector2(520, 803)
 	heat_guide.size = Vector2(715, 90)
 	hud.add_child(heat_guide)
@@ -551,7 +552,7 @@ func _show_help() -> void :
 	_button(modal_body, "知道了，回厨房", _close_modal)
 
 func _focus(title: String, hint: String) -> void :
-	hint_label.text = (title + " · " + hint) if not title.is_empty() else "从冰箱拿食材，放到右边菜板上。"
+	hint_label.text = (_word(title) + " · " + _word(hint)) if not title.is_empty() else _word("从冰箱拿食材，放到右边菜板上。")
 
 func _notify(message: String) -> void :
 	if is_instance_valid(toast_label):

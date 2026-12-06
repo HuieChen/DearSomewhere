@@ -6,7 +6,7 @@ const DESIGN := Vector2i(1600, 946)
 var host: Control
 var kitchen: Node
 var viewport: SubViewport
-var container: TextureRect
+var container: SubViewportContainer
 var result: Dictionary = {}
 var storage_folder := ""
 var previous_ticks := 60
@@ -14,8 +14,6 @@ var previous_steps := 8
 var submitting := false
 var error_label: Label
 var _installed := false
-var _pointer_inside := false
-var _captured_pointer := false
 
 func _ready() -> void:
 	name = "FoodTruckKitchen"
@@ -30,13 +28,13 @@ func _ready() -> void:
 	backdrop.color = Color("493b31")
 	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(backdrop)
-	container = TextureRect.new()
+	container = SubViewportContainer.new()
 	container.name = "CookingViewportContainer"
 	container.size = Vector2(DESIGN)
-	container.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	# A texture display keeps viewport input independent of the host's modal focus.
-	# Route each event once, including release outside a held object's bounds.
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Native viewport routing also updates get_global_mouse_position(), which
+	# the recovered tools use continuously for aiming and hover feedback.
+	container.stretch = false
+	container.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(container)
 	viewport = SubViewport.new()
 	viewport.name = "CookingViewport"
@@ -45,8 +43,7 @@ func _ready() -> void:
 	PhysicsServer2D.space_set_param(viewport.world_2d.space,PhysicsServer2D.SPACE_PARAM_SOLVER_ITERATIONS,16)
 	viewport.handle_input_locally = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(viewport)
-	container.texture=viewport.get_texture()
+	container.add_child(viewport)
 	viewport.gui_disable_input = false
 	kitchen = Kitchen.instantiate()
 	kitchen.name = "RecoveredPhysicalKitchen"
@@ -74,22 +71,8 @@ func _ready() -> void:
 
 func _input(event:InputEvent) -> void:
 	if not is_instance_valid(viewport) or not is_instance_valid(kitchen):return
-	if event is InputEventKey:
-		if event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
-			request_close()
-		else:viewport.push_input(event,true)
-		get_viewport().set_input_as_handled()
-	elif event is InputEventMouse:
-		var point:Vector2=get_global_transform_with_canvas().affine_inverse()*event.position
-		# A drag that began in the kitchen must receive its release even over ×.
-		# Only a fresh click belongs to the host close button.
-		if Rect2(1548,12,40,40).has_point(point) and not _captured_pointer:return
-		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-			_captured_pointer=event.pressed
-		if not _pointer_inside:
-			viewport.notify_mouse_entered()
-			_pointer_inside=true
-		viewport.push_input(event.xformed_by(container.get_global_transform_with_canvas().affine_inverse()),true)
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+		request_close()
 		get_viewport().set_input_as_handled()
 
 func _fit() -> void:

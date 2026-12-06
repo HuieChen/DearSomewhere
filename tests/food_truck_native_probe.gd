@@ -21,6 +21,7 @@ func record():
 		data.modal=str(host.modal.name)
 		if host.modal.name=="FoodTruckKitchen":
 			var k=host.modal.kitchen
+			data.merge({"mouse":str(k.world.get_global_mouse_position()),"focus":k.world._focus,"knife_held":k.world._knife_held,"knife_handle":str(k.world._knife_handle_rect())})
 			data.merge({"phase":k.session.phase,"panel":k._modal_kind if k.modal.visible else "", "foods":k.world._foods.get_child_count(),"held":is_instance_valid(k.world._held),"heating":k.session.heating,"served":k.session.served,"dish":k.session.dish,"pan":str(k.world.pan.rigid.position)})
 	var f:=FileAccess.open(out+"/native-state.json",FileAccess.WRITE);f.store_string(JSON.stringify(data,"  "));f.close()
 	if DisplayServer.get_name()!="headless":

@@ -1031,3 +1031,11 @@ The draft editor is printed on an actual painted leaf and no longer draws its ow
 ## 2026-12-06 · 放大镜常驻柜台
 
 从第一天交班前的空桌拿起镜子，至交班后直接观察信堆，已在中文 Windows 成品实操。两语图形检查各 26 项，五日路线分别 992 和 1,008 项。三个 Latest 已各自启动并回读。首封信声效加速夹具的一次失败、自然时钟对照及实机画面见[柜台上的放大镜](docs/testing/STANDING_LOUPE_20261206.md)。
+# Recovered food-truck kitchen — 2026-12-06
+
+Recovered the 2026-09-29 physical cooking prototype into `modules/restaurant`, preserving its source provenance and replaceable ingredient IDs. Added the actual chef entry, separate physics/save boundary, game SFX routing and authored food-truck background. Existing postal tasks retain priority.
+
+Final source checks: 35 original headless fixtures and 16 GPU fixtures pass; integrated host tests pass 156 assertions in headless and in rendered Chinese/English. Actual Windows mouse verification covered taking/cutting tomato into two bodies, cooking, plating, photographing, naming/saving a recipe, Esc, receipt save and return to the same street. See `docs/cooking_import/INTEGRATION_20261206.md` for failed attempts, native evidence and remaining language/art limits.
+
+Release status: source acceptance is not packaged acceptance. Full export and Latest remain pending free disk space. Existing packages and original player saves were not replaced.
+
