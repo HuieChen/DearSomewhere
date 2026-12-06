@@ -30,16 +30,21 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
                 for y in int(step.rows):
                     if placed:break
                     for x in int(step.columns):
-                        var cells:Array=[]
-                        var valid:=x+int(item.w)<=int(step.columns) and y+int(item.h)<=int(step.rows)
-                        for dy in int(item.h):
-                            for dx in int(item.w):
-                                var cell:=Vector2i(x+dx,y+dy)
-                                if cell in occupied:valid=false
-                                cells.append(cell)
-                        if valid:
-                            positions[item.id]=[x,y,false];occupied.append_array(cells);placed=true;break
-            return {"positions":positions}
+                        for turned in [false, true]:
+                            var width := int(item.h if turned else item.w)
+                            var height := int(item.w if turned else item.h)
+                            if x+width>int(step.columns) or y+height>int(step.rows):continue
+                            var cells:Array=[]
+                            for dy in height:
+                                for dx in width:
+                                    cells.append(Vector2i(x+dx,y+dy))
+                            if cells.any(func(cell: Vector2i) -> bool: return cell in occupied):continue
+                            positions[item.id]=[x,y,turned]
+                            occupied.append_array(cells)
+                            placed=true
+                            break
+                        if placed:break
+            return {"positions":positions,"packing_columns":step.columns}
     return {}
 func run()->void:
     var stamp:=str(Time.get_ticks_usec())
@@ -67,6 +72,13 @@ func run()->void:
                 var overlap:Dictionary={}
                 for item:Dictionary in current.items:overlap[item.id]=[0,0,false]
                 check(not state.validate(current,{"positions":overlap}).is_empty(),"overlapping contents rejected")
+                if expected=="portfolio:1":
+                    check(current.columns==5,"new application uses the slim envelope")
+                    check(bool(answer.positions.attachments[2]),"attachments fit horizontally in the remaining row")
+                    var legacy := {"positions":{"cv":[0,0,false],"portfolio":[2,0,false],"attachments":[5,0,false]}}
+                    check(state.remember("portfolio","answer",legacy),"load a previous wide application")
+                    var previous_envelope:Dictionary=state.current_step()
+                    check(previous_envelope.columns==6 and state.validate(previous_envelope,legacy).is_empty(),"older packing progress still fits")
             if current.kind=="sort":
                 for option:Dictionary in current.options:
                     if option.id!=current.correct:check(not state.validate(current,{"choice":option.id}).is_empty(),"wrong inference recoverable")
@@ -76,6 +88,8 @@ func run()->void:
             check(resumed.token()==expected,"resume same step")
             # JSON restores number arrays as floats; validate resumed strike/pack data.
             answer=resumed.work(resumed.current_id()).answer
+            if expected=="portfolio:1":
+                check(resumed.current_step().columns==5,"new paper dimensions survive loading")
             if current.get("handoff_item","")=="bone":
                 check(not resumed.submit(expected,answer,current.place).is_empty(),"paw print requires the handoff")
                 check(resumed.bone_count()==2,"purchased quantity survives reload")

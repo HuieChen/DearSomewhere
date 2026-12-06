@@ -29,13 +29,19 @@ var _max_travel := 0.0
 var _focus_ink := false
 var _cover_sounding := false
 
-func setup() -> void:
+func setup(already_opened := false) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var origin := Vector2(CLOSED_SPINE - SOURCE_HINGE * SHELL_SCALE, COVER_TOP)
 	_clasp = _hotspot("JournalClasp", Rect2(origin + STRAP_RECT.position * SHELL_SCALE - Vector2(6, 6), STRAP_RECT.size * SHELL_SCALE + Vector2(12, 12)))
 	_cover = _hotspot("JournalCoverEdge", Rect2(origin + Vector2(150, 0) * SHELL_SCALE, Vector2(835, 1193) * SHELL_SCALE))
-	_cover.hide()
-	_clasp.grab_focus()
+	if already_opened:
+		state = State.LOOSE
+		release_amount = 1.0
+		_clasp.hide()
+		_cover.grab_focus()
+	else:
+		_cover.hide()
+		_clasp.grab_focus()
 	get_window().focus_exited.connect(_cancel_gesture)
 
 func set_names(fastener: String, lid: String) -> void:

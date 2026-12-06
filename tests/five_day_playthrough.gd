@@ -367,23 +367,28 @@ func run()->void:
                 for action in current.actions:await click("CookAction")
                 await click("CampaignFinish")
             "pack":
-                var positions:Dictionary={"cv":[0,0],"portfolio":[2,0],"attachments":[5,0],"bone":[0,0],"toy":[3,0],"frame":[0,1]}
+                var slim_envelope: bool=token=="portfolio:1" and current.columns==5
+                var positions:Dictionary={"cv":[0,0],"portfolio":[2,0],"attachments":[0,3] if slim_envelope else [5,0],"bone":[0,0],"toy":[3,0],"frame":[0,1]}
+                var spacing: float=host.modal.cell_size*host.modal.area.scale.x
                 for item:Dictionary in current.items:
+                    if slim_envelope and item.id=="attachments":
+                        await click("Pack_attachments")
+                        await click("PackRotate")
                     var piece:=node("Pack_"+str(item.id))
                     if item.id == "cv":
                         await click("Pack_cv")
                         var corner := node("PackingBox").global_position
-                        await click_at(corner + Vector2(5,3)*70 + Vector2(35,35))
+                        await click_at(corner + Vector2(current.columns-1,3)*spacing + Vector2.ONE*spacing*.5)
                         verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
                         verify(not node("CampaignNotice").text.is_empty(), "edge refusal explains where to place the item")
-                        await click_at(corner + Vector2(35,35))
+                        await click_at(corner + Vector2.ONE*spacing*.5)
                         verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
                         continue
                     # Select via press near the uncovered top edge, never through overlapping tray pieces.
                     var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))
                     var down:=InputEventMouseButton.new();down.position=start;down.global_position=start;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
                     await process_frame
-                    var destination:Vector2=root.get_final_transform()*(node("PackingBox").global_position+Vector2(positions[item.id][0],positions[item.id][1])*70+Vector2(20,15))
+                    var destination:Vector2=root.get_final_transform()*(node("PackingBox").global_position+Vector2(positions[item.id][0],positions[item.id][1])*spacing+Vector2(20,15))
                     var move:=InputEventMouseMotion.new();move.position=destination;move.global_position=destination;move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
                     await process_frame
                     var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(up)

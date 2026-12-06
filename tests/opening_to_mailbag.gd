@@ -39,6 +39,10 @@ func run()->void:
     var last_frame_had_paper := false
     var story_seen:Dictionary={}
     var paper_samples:Array[String]=[]
+    var captions_fit := true
+    var playback_size := Vector2.ZERO
+    var surf_continued := false
+    var skip_visible := false
     host.sound.cue_played.connect(func(kind:String,sample:String):
         if kind=="paper":paper_samples.append(sample))
     var sound_peaks:Dictionary={"film":-200.0,"loft":-200.0,"resumed":-200.0,"paper":-200.0}
@@ -80,6 +84,10 @@ func run()->void:
         var copy:=node("OpeningMemoryText") as Label
         var music:=root.find_child("OriginalOpeningMusic",true,false) as AudioStreamPlayer
         if is_instance_valid(video) and is_instance_valid(copy):
+            if video.stream_position > .4:
+                playback_size = video.get_video_texture().get_size()
+                var skip := node("SkipOpening") as Button
+                if skip and skip.visible and "Esc" in skip.text:skip_visible=true
             var desk := node("ClosingDeskStill") as TextureRect
             var title := node("OpeningEndTitle") as TextureRect
             var scroll := node("RestoredScroll") as TextureRect
@@ -128,7 +136,12 @@ func run()->void:
                     if video.paused:
                         if loft_first<0:loft_first=score_position
                         loft_last=score_position
-            if copy.modulate.a>.75 and not copy.text.is_empty():story_seen[copy.text]=true
+            if copy.modulate.a>.75 and not copy.text.is_empty():
+                story_seen[copy.text]=true
+                captions_fit = captions_fit and copy.get_visible_line_count() == copy.get_line_count()
+            if desk.visible and not music.playing:
+                surf_continued = surf_continued or (host.sound.ambience.playing and
+                    not host.sound.ambience.stream_paused and host.sound.ambience.volume_db > -36.0)
             if not movie_seen and video.stream_position>.5 and music.playing and copy.modulate.a>.75:
                 movie_seen=true
                 await shot("opening-film")
@@ -150,6 +163,10 @@ func run()->void:
     verify(sound_peaks.film>-90 and sound_peaks.loft>-90,"original soundtrack reaches the music bus in the film and loft")
     verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
     verify(story_seen.size()==11,"all eleven scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
+    verify(captions_fit,"all larger captions fit on the supplied scroll")
+    verify(playback_size.is_equal_approx(Vector2(1600,900)),"window-sized video is the active playback source")
+    verify(skip_visible,"the opening names its Esc skip action")
+    verify(surf_continued and is_equal_approx(host.sound.music.pitch_scale,.94),"surf reaches the tail before the slower town score")
     if not verify(node("OpeningMossner")!=null and node("OpeningMossnerBubble")!=null,"the actual opening reveals the chibi and its interaction"):
         quit(1)
         return

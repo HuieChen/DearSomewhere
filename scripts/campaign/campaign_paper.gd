@@ -23,7 +23,7 @@ const STORY_PAPER_SIZES:={
     "somewhere:0":Vector2(1056,637)
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
-const READING_WELL:=Rect2(12,-58,740,560)
+const READING_WELL:=Rect2(-8,-78,780,610)
 var on_counter:=false
 var kept_letter:=false
 var at_letter_desk:=false
@@ -127,18 +127,22 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             surface=UI.stationery(self,bounds)
     surface.name="CampaignStationery"
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
+    if expected_token=="blank:0":
+        title_label.text=_tr("布面信封","Cloth envelope")
     var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
     close.name="CampaignClose"
+    close.add_theme_font_size_override("font_size",30)
     if on_counter:close.position=Vector2(1460,745)-bounds.position
     area=Control.new()
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
-    notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),20,Color("a34c48"))
+    notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),24,Color("a34c48"))
     notice.name="CampaignNotice"
     var finish_label:=_localized(step,"finish",_tr("收好","Put away"))
     if expected_token=="somewhere:1":
         finish_label=controller.host._tr("放进发信格","Post the letter")
     finish_button=_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
+    finish_button.add_theme_font_size_override("font_size",26)
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     if at_letter_desk:
         title_label.text=controller.host._tr("外婆的信","Grandma’s letter")
@@ -156,7 +160,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         notice.add_theme_color_override("font_color",MailDesk.INK)
         if str(step.kind)=="inspect" and not at_letter_desk:
             finish_button.position=area.position+Vector2(805,440)
-            finish_button.size=Vector2(220,48)
+            finish_button.size=Vector2(220,58)
             finish_button.pivot_offset=finish_button.size*.5
             finish_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
             close.position.y=finish_button.position.y
@@ -179,9 +183,14 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         close.position = Vector2(1216,15)
     if str(step.kind) == "sequence":
         title_label.hide()
+        area.position += Vector2(-86,-38)
+        area.scale = Vector2.ONE * 1.18
         close.position = Vector2(1080,580)
         notice.position = Vector2(92,531)
         notice.size = Vector2(900,65)
+    if expected_token == "portfolio:1":
+        area.scale = Vector2.ONE * 1.22
+        area.position += Vector2(-18,-23)
     if roadside_card:
         _layout_roadside_card(close)
     _build()
@@ -247,6 +256,8 @@ func refresh_language()->void:
     if locked:return
     drag_item=""
     title_label.text=_localized(step,"title")
+    if expected_token=="blank:0":
+        title_label.text=_tr("布面信封","Cloth envelope")
     finish_button.text=_tr("放进发信格","Post the letter") if expected_token=="somewhere:1" else _localized(step,"finish",_tr("收好","Put away"))
     finish_button.visible=true
     notice.text=""
@@ -520,7 +531,7 @@ func _music_card(animate := false) -> void:
     button.name = "MusicCardFold"
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     button.accessibility_name = label
-    var art_box:=AuthoredMail.music_card_box(Rect2(350,0,440,422),role)
+    var art_box:=AuthoredMail.music_card_box(Rect2(218,-48,600,510),role)
     UI.place(button, area, Rect2(art_box.position,Vector2(art_box.size.x,art_box.size.y+47)))
     var shadow := AuthoredMail.place(button,role,Rect2(4,7,art_box.size.x,art_box.size.y))
     shadow.name="MusicCardShadow"
@@ -530,7 +541,7 @@ func _music_card(animate := false) -> void:
         art.pivot_offset = Vector2(art.size.x * .5, art.size.y)
         art.scale.y = .86 if unfolded_music_card else 1.07
         create_tween().tween_property(art, "scale:y", 1.0, .21).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    var caption := _caption(button, label, Rect2(0,art_box.size.y+10,art_box.size.x,32), 22, MailDesk.INK, true)
+    var caption := _caption(button, label, Rect2(0,art_box.size.y+8,art_box.size.x,38), 27, MailDesk.INK, true)
     caption.add_theme_color_override("font_outline_color", Color("302828"))
     caption.add_theme_constant_override("outline_size", 4)
     button.pressed.connect(func():
@@ -914,9 +925,14 @@ func _check_work() -> bool:
 func _packing()->void:
     pieces.clear()
     if not answer.has("positions"):answer.positions={}
+    if expected_token=="portfolio:1":
+        answer.packing_columns=step.columns
+        # The edge stays visible around the insertion area of the actual envelope.
+        var envelope_size := Vector2(step.columns,step.rows)*cell_size
+        AuthoredMail.place(area,"zhou_open",Rect2(grid_origin-Vector2(38,63),envelope_size+Vector2(76,103)))
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     var cardboard := StyleBoxFlat.new()
-    cardboard.bg_color = Color("cbae81")
+    cardboard.bg_color = Color("e5d4b3") if expected_token=="portfolio:1" else Color("cbae81")
     cardboard.border_color = Color("926c4f")
     cardboard.set_border_width_all(5)
     grid.add_theme_stylebox_override("panel",cardboard)
@@ -983,7 +999,13 @@ func _packing()->void:
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
     var rotate:=_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
-    var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():answer.positions={};notice.text="";_persist();_build());reset.name="PackReset"
+    var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():
+        var previous: Dictionary = answer.positions
+        answer.positions={}
+        notice.text=""
+        if not _persist():answer.positions=previous
+        _build())
+    reset.name="PackReset"
     finish_button.text=_tr("装好了","Done packing")
 
 func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:

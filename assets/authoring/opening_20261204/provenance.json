@@ -32,6 +32,15 @@
     "duration_seconds": 20.799274,
     "transform": "Copied without re-encoding from the soundtrack embedded in the 4K runtime video. The video container also retains its original embedded audio track."
   },
+  "interactive_video": {
+    "file": "solmere_opening_playback.ogv",
+    "sha256": "755a545e6d5897d23791e953c2bd6c8fb9f63f4e02a9e9d765ca1f0111913f9f",
+    "bytes": 50835338,
+    "dimensions_px": [1600, 900],
+    "frame_rate_fps": 30,
+    "frame_count": 626,
+    "transform": "Lanczos downscale of the preserved 4K runtime master. Each source frame is encoded independently as Theora, so playback retains all 626 original frame times. The separate original soundtrack is unchanged."
+  },
   "opening_sequence": {
     "order": [
       "Title start",
@@ -42,7 +51,7 @@
       "Post office scene with Mossner's in-world prompt"
     ],
     "text": "Chinese and English remain separate and follow the selected game language. Text is centered on the scroll and longer passages use separate scroll turns.",
-    "music": "The supplied original soundtrack plays once on the music bus at recorded speed, including across the loft. Only after the film is covered does the post-office guitar begin.",
+    "music": "The supplied original soundtrack plays once at recorded speed, including across the loft. The existing sea bed continues quietly through the ending and scene handoff. Only after the film is covered does the post-office guitar begin.",
     "paper_sfx": "Soft paper cues play on scroll changes and opening/loading handoffs."
   }
 }

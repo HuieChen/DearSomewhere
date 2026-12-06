@@ -25,12 +25,30 @@ static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
         art.size = dims*fit
         art.position = bounds.get_center()-art.size*.5
     art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    art.material = _surface_material(id)
+    return art
+
+static func place_on_surface(parent: Control, id: String, corners: PackedVector2Array) -> Polygon2D:
+    var photo := Polygon2D.new()
+    photo.name = "KeptPhoto_" + id
+    photo.texture = load(str(Photos.info(id).get("path", ""))) as Texture2D
+    var dims := photo.texture.get_size()
+    photo.uv = PackedVector2Array([Vector2.ZERO, Vector2(dims.x,0), dims, Vector2(0,dims.y)])
+    photo.position = (corners[0]+corners[1]+corners[2]+corners[3])*.25
+    for i in corners.size():corners[i] -= photo.position
+    photo.polygon = corners
+    photo.antialiased = true
+    photo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    photo.material = _surface_material(id)
+    parent.add_child(photo)
+    return photo
+
+static func _surface_material(id: String) -> ShaderMaterial:
     var material := ShaderMaterial.new()
     material.shader = Treatment
     material.set_shader_parameter("age", float(Photos.info(id).get("age",0.0)))
     material.set_shader_parameter("paper_seed",float(id.hash()%1024)/137.0)
-    art.material = material
-    return art
+    return material
 
 static func show_photo(game: Control, id: String, done: Callable = Callable(), commit: Callable = Callable()) -> Control:
     if not Photos.has(id): return null
