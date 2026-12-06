@@ -102,6 +102,22 @@ func run():
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
+	# A leisure activity must not steal a delivery or required chef conversation.
+	for scenario:Dictionary in [{"id":"mayor","step":3,"modal":"CampaignBoneTrade"},{"id":"recipe","step":0,"modal":""},{"id":"offer","step":1,"modal":"ShowCarriedLetter"}]:
+		var journey=host.campaign.journey
+		journey.state=state.duplicate(true)
+		for id:String in journey.state.events:journey.state.events[id].done=true
+		journey.state.events[scenario.id].done=false
+		journey.state.events[scenario.id].step=scenario.step
+		journey.state.selected=scenario.id
+		journey.state.day=int(journey.event(scenario.id).day)
+		host._chef_conversation(0);await create_timer(.1).timeout
+		check(is_instance_valid(host.modal),"story chef entry remains available: "+scenario.id)
+		if is_instance_valid(host.modal):
+			if scenario.modal!="":check(host.modal.name==scenario.modal,"story work retains priority: "+scenario.id)
+			else:check(host.modal.has_meta("campaign_event_id") and host.modal.get_meta("campaign_event_id")=="recipe","required recipe dialogue retains priority")
+		host._close(true);await process_frame
+	host.campaign.journey.state=state
 	var report={"checks":checks,"failures":failures}
 	var f:=FileAccess.open(out.path_join("integration.json"),FileAccess.WRITE);f.store_string(JSON.stringify(report,"  "));f.close()
 	print("COOKING_INTEGRATION ",JSON.stringify(report));host.queue_free();await process_frame;quit(0 if failures.is_empty() else 1)

@@ -2245,6 +2245,9 @@ func _failure() -> void:
 # The authored food-truck encounter is a complete, re-enterable conversation.
 # It does not award invented case evidence or overwrite campaign progress.
 func _chef_conversation(index:int,offer_cooking:bool=true)->void:
+	# A carried letter and a resident's schedule retain the town's normal priority.
+	if index==0 and campaign.active() and (not campaign.resident_present("chef") or campaign.has_mail_to_present()):
+		if campaign.intercept_actor("chef"):return
 	if index==0 and offer_cooking:
 		# Required deliveries/conversations keep their direct story entrance;
 		# ambient greetings must not swallow the optional kitchen forever.
