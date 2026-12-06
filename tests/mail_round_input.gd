@@ -73,14 +73,14 @@ func run()->void:
     await click_at(chef.get_global_rect().get_center())
     verify(chef_bubble.visible and host.modal==null,"approaching the chef displays a bubble and keeps speech closed")
     await click_at(chef_bubble.get_global_rect().get_center())
-    await click("PresentEnvelope");await settle()
+    await click("PresentEnvelope");await click("OfferToResident");await settle()
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null,"showing the envelope after choosing the chef bubble gets a direct answer")
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"a reply in progress is not a journal entry")
     await key(KEY_ESCAPE)
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"leaving the unfinished reply does not record it")
     await click_at(chef_bubble.get_global_rect().get_center())
-    await click("PresentEnvelope")
+    await click("PresentEnvelope");await click("OfferToResident")
     for reply in 4:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
@@ -128,6 +128,8 @@ func run()->void:
     if not evidence.is_empty():await shot("present-with-notes")
     if not evidence.is_empty():await shot("present")
     await click("PresentEnvelopeCaption")
+    verify(node("OfferToResident").visible and j.token()=="offer:1","holding the original over the street does not deliver it")
+    await click("OfferToResident")
     await click("TalkPrompt")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break

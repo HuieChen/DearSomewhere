@@ -100,7 +100,9 @@ func open_current()->bool:
         if not verify(letter!=null,"current letter on the counter"):return false
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
-    if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    if node("PresentEnvelope")!=null:
+        await click("PresentEnvelope")
+        await click("OfferToResident")
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
@@ -342,7 +344,9 @@ func run()->void:
                     await click("CampaignFinish")
                 elif token=="blank:1":
                     verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
-                else:await click("Choice_"+chosen)
+                else:
+                    await click("Choice_"+chosen)
+                    if token in ["theo:2","radio:2"]:await click("PickupBag")
             "sequence":
                 for index in current.actions.size() + (1 if token == "somewhere:1" else 0):
                     await click("SequenceTarget")

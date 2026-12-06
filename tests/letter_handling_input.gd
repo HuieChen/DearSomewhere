@@ -58,9 +58,12 @@ func run() -> void:
     paper=_desk()
     await settle(.45)
     await click("Choice_wa17")
-    verify(state.token()=="radio:2" and not paper.notice.text.is_empty(),"a wrong shelf address leaves the parcel retrievable")
+    verify(state.token()=="radio:2","lifting a parcel does not claim it")
+    await click("PickupBag")
+    verify(state.token()=="radio:2" and not paper.get_node("CampaignStationery").find_child("ClaimFeedback",true,false).text.is_empty(),"a wrong shelf address leaves the parcel retrievable")
     await shot("radio_shelf")
     await click("Choice_wb17")
+    await click("PickupBag")
     verify(state.token()=="radio:3","the correct parcel is ready to return to Arthur")
     host._close()
     state.state.day=1

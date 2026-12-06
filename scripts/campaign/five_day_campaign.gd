@@ -677,7 +677,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var item_rect:=Rect2(516,297,568,355)
     if item_rect.grow(58).has_point(recipient_anchor):
-        item_rect.position.y=clampf(recipient_anchor.y+108,365,583)
+        item_rect.position.y=132.0 if recipient_anchor.y>=450 else 516.0
     UI.place(item,root,item_rect)
     var face:=Control.new()
     face.name="Face"

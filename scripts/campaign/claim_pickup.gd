@@ -29,6 +29,7 @@ func configure(owner_paper:Control)->void:
     _ink(note,index.reference[locale],Rect2(45,51,340,44),26)
     _ink(note,index.reference[2+locale],Rect2(45,99,338,154),22)
     caption=_ink(note,"",Rect2(45,237,339,90),20)
+    caption.name="ClaimFeedback"
     for i in paper.step.options.size():_item(i)
     bag=Transfer.Destination.new()
     bag.name="PickupBag";bag.station=self
