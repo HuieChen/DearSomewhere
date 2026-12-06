@@ -1,18 +1,18 @@
 extends Node2D
 ## The edge is aligned with the lower side of the drawn steel, not the handle.
-const ART_RECT := Rect2(-94, -16, 188, 32.55)
-const MOUNT_ANGLE := 0.22
-# The mid-edge coincides with the lower steel contour at (57, 33) of the 231 × 40 painting.
-const BLADE_MID := Vector2(-48.82, 0.31)
-const GRIP := Vector2(53, 15)
+# Use the intact diagonal Procreate layer. Rasterisation happens once, when the tool is drawn.
+const ART_RECT := Rect2(-73.7575, -61.5325, 147.515, 123.065)
+const MOUNT_ANGLE := -2.22346095
+const BLADE_MID := Vector2(-44.4418, -2.4454)
+const GRIP := Vector2(53.1984, 15.2427)
 var pixels: Image
 
 func hits(local_point: Vector2, handle_only: bool = false) -> bool:
 	if pixels == null:
 		pixels = preload("res://modules/restaurant/assets/sprite_library.gd").gear(6).get_image()
 	var point := local_point.rotated(-MOUNT_ANGLE)
-	if handle_only and point.x < 23: return false
-	for delta: Vector2 in [Vector2.ZERO, Vector2(0, -4), Vector2(0, 4), Vector2(-4, 0), Vector2(4, 0)]:
+	if handle_only and local_point.x < 23: return false
+	for delta: Vector2 in [Vector2.ZERO, Vector2(0, -8), Vector2(0, 8), Vector2(-8, 0), Vector2(8, 0)]:
 		var uv := (point + delta - ART_RECT.position) / ART_RECT.size
 		if Rect2(0, 0, 1, 1).has_point(uv):
 			var sample := Vector2i(uv * Vector2(pixels.get_size()))
@@ -27,8 +27,10 @@ func _draw() -> void :
 	paint(self)
 
 func paint(target: Node2D) -> void:
-	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear(6)
+	var tex := preload("res://modules/restaurant/assets/sprite_library.gd").gear(6)
 	if tex:
+		target.draw_set_transform(Vector2(1.2, 2.6), MOUNT_ANGLE)
+		target.draw_texture_rect(tex, ART_RECT, false, Color(0.36, 0.26, 0.19, 0.38))
 		target.draw_set_transform(Vector2.ZERO, MOUNT_ANGLE)
 		target.draw_texture_rect(tex, ART_RECT, false)
 		target.draw_set_transform(Vector2.ZERO)

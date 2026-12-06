@@ -141,7 +141,7 @@ func reveal()->void:
 	fridge.hide()
 	modulate.a=1
 	kitchen.hud.hide()
-	kitchen.world.set_controls_enabled(false)
+	kitchen.world.set_controls_enabled(false, not kitchen.modal.visible)
 	refresh()
 	show()
 
@@ -186,7 +186,7 @@ func select(id:String)->void:
 	var stock_rect := from_slot * Rect2(Vector2.ZERO, button.size)
 	var factor := maxf(stock_rect.size.x, stock_rect.size.y) / 78.0
 	var pose := Transform2D(0, Vector2.ONE * factor, 0, stock_rect.get_center())
-	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose})
+	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.texture_normal, "rest_angle": deg_to_rad(float(Art.parts()[id].get("shelf_rotation_degrees", 0)))})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		button.hide()
 		prep("counter")

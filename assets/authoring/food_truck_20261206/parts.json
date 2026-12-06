@@ -7,12 +7,7 @@
    84,
    260
   ],
-  "layer": "6D24A243-FC4F-4B3D-A64C-7EDB69A41B3B",
-  "nozzle_uv": [
-   0.405,
-   0.011
-  ],
-  "dispense_rotation_degrees": 180
+  "layer": "6D24A243-FC4F-4B3D-A64C-7EDB69A41B3B"
  },
  "ketchup": {
   "group": "fridge",
@@ -22,12 +17,7 @@
    120,
    307
   ],
-  "layer": "11651475-C8B8-491E-AC85-C647B1DC0986",
-  "nozzle_uv": [
-   0.407,
-   0.01
-  ],
-  "dispense_rotation_degrees": 180
+  "layer": "11651475-C8B8-491E-AC85-C647B1DC0986"
  },
  "mustard": {
   "group": "fridge",
@@ -37,12 +27,7 @@
    90,
    298
   ],
-  "layer": "FE603E4A-CAA2-4FAC-AF29-F9674D5E9097",
-  "nozzle_uv": [
-   0.577,
-   0.99
-  ],
-  "dispense_rotation_degrees": 0
+  "layer": "FE603E4A-CAA2-4FAC-AF29-F9674D5E9097"
  },
  "onion": {
   "group": "fridge",
@@ -177,12 +162,13 @@
  "eraser": {
   "group": "shelf",
   "rect": [
-   153,
-   706,
-   98,
-   48
+   158,
+   700,
+   88,
+   54
   ],
-  "layer": "4959E8E6-4B0B-4615-8FB7-38D226B5B8FA"
+  "layer": "4959E8E6-4B0B-4615-8FB7-38D226B5B8FA",
+  "shelf_rotation_degrees": 22
  },
  "toilet_paper": {
   "group": "shelf",
@@ -202,32 +188,29 @@
    190,
    56
   ],
-  "layer": "C0DD6BCE-8D72-4F4A-B4CE-13FEDB11BE3A",
-  "nozzle_uv": [
-   0.012,
-   0.64
-  ],
-  "dispense_rotation_degrees": -90
+  "layer": "C0DD6BCE-8D72-4F4A-B4CE-13FEDB11BE3A"
  },
  "sock": {
   "group": "shelf",
   "rect": [
-   17,
-   713,
-   180,
-   58
+   29,
+   678,
+   124,
+   84
   ],
-  "layer": "B67E06F3-D6EB-4A97-94C4-340598C378E5"
+  "layer": "B67E06F3-D6EB-4A97-94C4-340598C378E5",
+  "shelf_rotation_degrees": -83
  },
  "confetti": {
   "group": "shelf",
   "rect": [
-   8,
-   1126,
-   206,
-   61
+   58,
+   1082,
+   106,
+   105
   ],
-  "layer": "08D16FA8-F701-47F5-9EF5-9CDDB4D9497C"
+  "layer": "08D16FA8-F701-47F5-9EF5-9CDDB4D9497C",
+  "shelf_rotation_degrees": -77
  },
  "tennis_ball": {
   "group": "shelf",

@@ -104,14 +104,9 @@ static func handdrawn_manifest() -> Dictionary:
 	return _handdrawn
 
 static func dispenser_geometry(id: String) -> Dictionary:
-	var part: Dictionary = TruckArt.parts().get(id, {})
-	return part if part.has("nozzle_uv") else handdrawn_manifest().get(id, {})
+	return handdrawn_manifest().get(id, {})
 
 static func handdrawn_food(id: String) -> Texture2D:
-	if TruckArt.parts().has(id):
-		var art:=TruckArt.texture(id)
-		if not _authored_pixels.has(id):_authored_pixels[id]=art.get_image()
-		return art
 	var entry: Dictionary = handdrawn_manifest().get(id, {})
 	if entry.is_empty(): return null
 	var prepared := _prepared_texture(id)
@@ -322,6 +317,43 @@ static func _bleed_matte_edge(pixels: Image) -> void:
 			pigment.a = edge.a
 			pixels.set_pixel(x, y, pigment)
 
+static var _portion_samples: Dictionary = {}
+
+static func cut_ratio(id: String, polygon: PackedVector2Array, offset: Vector2, normal: Vector2, distance: float) -> float:
+	# Convex collision support includes air between stems and the hollow of a curved item.
+	# Estimate each piece's material from the actual source alpha within the parent slice.
+	if not _portion_samples.has(id):
+		var texture := food(id)
+		if texture == null: return NAN
+		var art := texture.get_image().duplicate() as Image
+		if art.is_compressed(): art.decompress()
+		var original_rect := fit(texture,Vector2.ZERO,Vector2(78,78))
+		var native_size := Vector2(art.get_size())
+		var sample_size := Vector2i((native_size * minf(1.0,96.0/maxf(native_size.x,native_size.y))).round())
+		art.resize(maxi(1,sample_size.x),maxi(1,sample_size.y),Image.INTERPOLATE_BILINEAR)
+		var samples := PackedVector3Array()
+		var physical_scale := physical_art_scale(id)
+		for y in art.get_height():
+			for x in art.get_width():
+				var alpha := art.get_pixel(x,y).a
+				if alpha < .08: continue
+				var uv := (Vector2(x,y)+Vector2(.5,.5))/Vector2(art.get_size())
+				var position := (original_rect.position+original_rect.size*uv)*physical_scale
+				samples.append(Vector3(position.x,position.y,alpha))
+		_portion_samples[id] = samples
+	var positive := 0.0
+	var total := 0.0
+	var intersects_paint := false
+	for sample: Vector3 in _portion_samples[id]:
+		var p := Vector2(sample.x,sample.y)+offset
+		if not Geometry2D.is_point_in_polygon(p,polygon): continue
+		var side := p.dot(normal)-distance
+		intersects_paint = intersects_paint or absf(side) < 1.5
+		if side >= 0: positive += sample.z
+		total += sample.z
+	if not intersects_paint or total <= .01: return -1.0
+	return positive/total
+
 static func body_outline(id: String) -> PackedVector2Array:
 	if _outlines.has(id): return _outlines[id]
 	var texture := food(id)
@@ -342,13 +374,7 @@ static func body_outline(id: String) -> PackedVector2Array:
 	return hull
 
 static func authored_alpha_at(id: String, body_point: Vector2) -> float:
-	var texture := handdrawn_food(id)
-	if texture == null: return 0.0
-	var rect := fit(texture, Vector2.ZERO, Vector2(78, 78))
-	var uv := (body_point / physical_art_scale(id) - rect.position) / rect.size
-	if uv.x < 0 or uv.y < 0 or uv.x >= 1 or uv.y >= 1: return 0.0
-	var pixels: Image = _authored_pixels[id]
-	return pixels.get_pixelv(Vector2i(uv * texture.get_size())).a
+	return alpha_at(id, body_point / physical_art_scale(id))
 
 static func alpha_at(id: String, art_point: Vector2) -> float:
 	if not art_point.is_finite(): return 0.0
@@ -361,12 +387,13 @@ static func alpha_at(id: String, art_point: Vector2) -> float:
 		var pixels := texture.get_image()
 		if pixels.is_compressed(): pixels.decompress()
 		_hit_pixels[id] = pixels
-	return (_hit_pixels[id] as Image).get_pixelv(Vector2i(uv * texture.get_size())).a
+	var sampled: Image = _hit_pixels[id]
+	return sampled.get_pixelv(Vector2i(uv * Vector2(sampled.get_size()))).a
 
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 
 static func food(id: String) -> Texture2D:
-	if TruckArt.parts().has(id):return TruckArt.texture(id)
+	if id == "tennis_ball": return TruckArt.texture(id)
 	# Existing Solmere procurement art, shared by the street and the real kitchen.
 	if id in ["herbs", "sea_beans", "star_salt"]:
 		return load("res://modules/restaurant/assets/procurement/%s.png" % id)

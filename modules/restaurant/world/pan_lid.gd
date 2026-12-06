@@ -128,17 +128,20 @@ func open_lid(vent := true) -> void:
 	_vapor_rate = 0.0
 	if not covered: return
 	var had_steam := steam_ml > 0.0001 or pressure_pa > 20.0
+	_clear_seal()
+	if vent:
+		if had_steam:
+			_start_release(0.95)
+			world.audio.play_effect("steam_release",0.35)
+		else: world.audio.play_effect("lid_close",0.3)
+
+func _clear_seal() -> void:
 	covered=false
 	pressure_pa=0.0
 	escaped_steam_ml+=steam_ml
 	steam_ml=0.0
 	_hot_seconds=0.0
 	burst_origin=position
-	if vent:
-		if had_steam:
-			_start_release(0.95)
-			world.audio.play_effect("steam_release",0.35)
-		else: world.audio.play_effect("lid_close",0.3)
 
 func _start_release(seconds: float) -> void:
 	_release_duration=seconds
@@ -165,7 +168,7 @@ func _process(_dt: float) -> void:
 	_shadow.queue_redraw()
 
 func _physics_process(dt: float) -> void:
-	if not world.controls_enabled:
+	if not world.simulation_running:
 		if not _paused:
 			_velocity=rigid.linear_velocity
 			_paused_spin=rigid.angular_velocity
@@ -224,6 +227,7 @@ func _physics_process(dt: float) -> void:
 	var seat: Vector2=world.pan.point(Geometry.CENTER)
 	gap=maxf(0.0,seat.y-rigid.position.y)
 	var was_covered:=covered
+	var pressure_before_vent := pressure_pa
 	covered=not active and absf(seat.x-rigid.position.x)<45 and absf(wrapf(rigid.rotation-world.pan.angle,-PI,PI))<0.2 and absf(seat.y-rigid.position.y)<24
 	var boiling: float=world.reactions.water_activity()
 	_vapor_rate *= exp(-dt * 8.0)
@@ -239,7 +243,12 @@ func _physics_process(dt: float) -> void:
 	else: _hot_seconds=maxf(0.0,_hot_seconds-dt*0.5)
 	_hot_seconds=maxf(0.0,_hot_seconds)
 	_pop_cooldown=maxf(0.0,_pop_cooldown-dt)
-	if _hot_seconds>Tuning.number("lid","pop_after_hot_seconds") and _pop_cooldown<=0.0: burst()
+	if _pop_cooldown <= 0 and world.cooking and boiling > .6:
+		if was_covered and not covered and not active and not world.pan.active and _hot_seconds > 1.0 and pressure_before_vent > 2:
+			# The rigid lid has already cleared the seat. Vent once, without adding a second kick.
+			burst(true)
+		elif _hot_seconds > Tuning.number("lid","pop_after_hot_seconds"):
+			burst()
 	_rattle_clock=maxf(0.0,_rattle_clock-dt)
 	var contact:=rigid.get_contact_count()>0
 	if contact and _previous_velocity.y>12 and rigid.linear_velocity.y<4 and _rattle_clock<=0:
@@ -275,21 +284,22 @@ func agitate(_distance: float) -> void:
 	# Pan contacts supply momentum. Shaking never creates pressure or water.
 	pass
 
-func burst() -> void:
-	if not covered: return
+func burst(already_lifted: bool = false) -> void:
+	if not covered and not already_lifted: return
 	seating = false
 	grip.release()
 	burst_count+=1
 	var pressure_before:=pressure_pa
-	open_lid(false)
+	_clear_seal()
 	parked=false
 	_pop_cooldown=8.0
 	burst_origin=rigid.position
 	_start_release(1.8)
 	rigid.sleeping=false
 	# Bounded steam surge acts on this lid only, without aiming for the rack.
-	rigid.apply_central_impulse(Vector2(0,-rigid.mass*clampf(pressure_before*1.6,180,320)))
-	rigid.apply_torque_impulse(rigid.inertia*0.32)
+	if not already_lifted:
+		rigid.apply_central_impulse(Vector2(0,-rigid.mass*clampf(pressure_before*1.6,180,320)))
+		rigid.apply_torque_impulse(rigid.inertia*0.32)
 	_flight=true
 	world.audio.play_effect("lid_pop",0.6)
 	world.audio.play_effect("steam_release",0.65)

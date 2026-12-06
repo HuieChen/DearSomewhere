@@ -3,6 +3,7 @@ extends CanvasLayer
 var world: Node2D
 var copies: Dictionary = {}
 var cup_mask: Node2D
+var tap_stream := Node2D.new()
 
 func _ready() -> void :
 	layer = 2
@@ -10,12 +11,25 @@ func _ready() -> void :
 	add_child(cup_mask)
 	cup_mask.z_index = 6
 	cup_mask.hide()
+	add_child(tap_stream)
+	tap_stream.hide()
+	tap_stream.draw.connect(_draw_tap_stream)
+
+func _draw_tap_stream() -> void:
+	world.pan.faucet_art.draw_stream(tap_stream)
 
 func _process(_delta: float) -> void :
 	# Occlusion is already present while the handle enters the cup, so the
 	# final foreground-to-storage handoff cannot visibly jump behind its wall.
 	cup_mask.visible = world.controls_enabled and world.utensils.any(func(tool): return tool.storing)
 	cup_mask.transform = world.get_global_transform_with_canvas()
+	# When the bowl rises in front of the counter it also receives the live
+	# stream in this layer. Draw the water behind the near lip, or on the lid.
+	tap_stream.visible = world.pan.faucet_art.stream_over_held_pan()
+	if tap_stream.visible:
+		tap_stream.transform = world.get_global_transform_with_canvas()
+		tap_stream.z_index = 9 if world.lid.covered else 3
+		tap_stream.queue_redraw()
 	var wanted: Array[Node2D] = []
 	if world.controls_enabled:
 		# Loose objects in front of cupboards stay in front after mouse release.
