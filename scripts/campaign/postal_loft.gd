@@ -69,7 +69,7 @@ func configure(value: Node) -> void:
                 controller.host._post_office_room(1)
                 if controller.persist():controller.open_current(true)))
     if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
-        _letter("AtticSelfLetters","future_self","war_closed",Rect2(1108,347,82,43),controller.host._tr("给将来的我","For my future self"))
+        _letter("AtticSelfLetters","future_self","war_closed",Rect2(1250,334,83,40),controller.host._tr("给将来的我","For my future self"))
     if controller.journey.state.flags.get("maya_letter_permission",false):
         _letter("AtticMayaLetter","maya_truth","ordinary_closed",Rect2(57,403,108,49),controller.host._tr("Jo 写给 Maya 的信","Jo’s letter to Maya"))
     var unlocked:int=controller.journey.attic_unlocked_day()
