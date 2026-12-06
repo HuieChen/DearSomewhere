@@ -75,6 +75,14 @@
       ],
       "sha256": "5b3fd792be1ab61f9bc42eb63e44fde1c71ef07e2cd11b45cef28dfb2dda59ba"
     },
+    "beetman_chibi": {
+      "character": "BEETMAN",
+      "source_filename": "罐头姐(1).png",
+      "path": "res://assets/authoring/cast_20261119/beetman_chibi.png",
+      "region": [3405, 1061, 1807, 3591],
+      "usage": "non_dialogue_world_actor",
+      "sha256": "257a2de9f37fa1882500c53e2d01983ce5399f46ad3cf155e13d3e167476abe1"
+    },
     "nanxing_smile": {
       "character": "南星",
       "source_filename": "未命名作品 13(1).png",

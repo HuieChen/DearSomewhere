@@ -688,7 +688,7 @@ func _world(arrival:String="") -> void:
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
-	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",Vector2(11920,850),210.0,Rect2i(308,367,1386,2033)]]:
+	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",AuthoredCast.SIRI_WORLD_FOOT,210.0,Rect2i(308,367,1386,2033)]]:
 		if road.family!=figure[0]:continue
 		var subject := SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/"+figure[2],figure[5])
 		if subject == null:continue
@@ -711,19 +711,20 @@ func _world(arrival:String="") -> void:
 			talk.pressed.connect(func():
 				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
-	if str(core.state.location)=="food_truck":
-		var beetman:=_add_supplied_world_actor(road,"beetman_portrait","BEETMAN",Vector2(12580,850),street_height)
+	if road.family=="community":
+		var beetman:=_add_supplied_world_chibi(road,"BEETMAN","BEETMAN",AuthoredCast.BEETMAN_WORLD_FOOT,street_height)
 		var talk:=Button.new()
 		talk.name="Talk_Supplied_BEETMAN"
 		talk.flat=true
 		talk.z_index=2
+		talk.set_meta("campaign_resident","BEETMAN")
 		talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		UI.place(talk,road.world,Rect2(beetman.position,beetman.size))
 		talk.pressed.connect(func():
-			if road.can_walk.call():walker.walk_to(Vector2(12420,872),func():_supplied_conversation("BEETMAN")))
-	if str(core.state.location)=="community_center":
-		_add_supplied_world_actor(road,"nanxing_world","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
+			if road.can_walk.call():
+				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():_supplied_conversation("BEETMAN")))
+		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
@@ -748,14 +749,12 @@ func _world(arrival:String="") -> void:
 	_hud(str(core.state.location),false)
 	campaign.mount()
 
-func _add_supplied_world_actor(road:Control,key:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
+func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
 	var actor:=TextureRect.new()
 	actor.name=actor_name
-	if key=="nanxing_world":
-		# Keep this non-dialogue world cutout independent from dialogue atlas bounds.
-		actor.texture=SuppliedCast.world_texture("res://assets/authoring/cast_20261119/nanxing_world.png")
-	else:
-		actor.texture=SuppliedCast.texture(key)
+	actor.texture=SuppliedCast.chibi_texture(speaker)
+	actor.set_meta("campaign_resident",actor_name)
+	actor.set_meta("world_art",SuppliedCast.CHIBIS[speaker])
 	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
