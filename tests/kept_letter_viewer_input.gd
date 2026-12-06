@@ -60,7 +60,7 @@ func run()->void:
     if english:
         insert.grab_focus();await key(KEY_ENTER)
     else:
-        var edge:Vector2=insert.get_global_transform()*insert.interaction_feedback_rect().get_center()
+        var edge:Vector2=insert.get_global_transform()*insert._visible_insert().get_center()
         await slide_on_desk(edge,edge-Vector2(0,180))
     await settle(.6)
     verify(node("FirstLetterSheet")!=null and node("FirstLetterSheet").phase==1,"drawing out the sheet leaves it folded")
@@ -68,7 +68,7 @@ func run()->void:
     if english:
         folded.grab_focus();await key(KEY_ENTER)
     else:
-        var crease:Vector2=folded.get_global_transform()*folded.interaction_feedback_rect().get_center()
+        var crease:Vector2=folded.get_global_transform()*folded.FOLDED.get_center()
         await slide_on_desk(crease,crease+Vector2(0,180))
     await settle(.6)
     verify(node("KeptLetterDocument")!=null,"unfolding reveals the original letter")
@@ -107,6 +107,9 @@ func run()->void:
     print("KEPT_LETTER checks=%d failures=%d"%[checks,errors.size()])
     for failure:String in errors:print(failure)
     host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    await process_frame
     quit(0 if errors.is_empty() else 1)
 
 func capture(label:String)->void:
