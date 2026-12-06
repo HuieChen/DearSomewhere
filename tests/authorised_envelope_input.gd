@@ -39,6 +39,9 @@ func run()->void:
         var pull = node("DrawOutLetter")
         if not verify(pull!=null,"actual sealed envelope for "+id):break
         verify(not pull.opened and not pull.sheet.visible,"sheet starts inside "+id)
+        if id in ["war_letter","visible","last_letter"]:
+            var permission:=node("SenderInstruction") as Label
+            verify(permission!=null and permission.is_visible_in_tree() and not permission.text.is_empty(),"sender or recipient is visible before lifting the flap: "+id)
         if id=="food_application":
             await shot("01-sealed")
             var grip:Vector2=pull.get_global_transform()*pull.grip()
@@ -144,6 +147,8 @@ func check_kept_letters()->void:
     await settle(.35)
     verify(node("BagKept_last_letter")==null,"the attic copy is absent from the mailbag")
     await key(KEY_ESCAPE)
+    await wait_ready()
+    await click("LoftDownstairs")
     await wait_ready()
     host.campaign.open_attic()
     await wait_ready()
