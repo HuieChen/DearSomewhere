@@ -100,6 +100,9 @@ func _ready() -> void:
 	var th:=Theme.new()
 	th.default_font=load("res://assets/fonts/DearRounded.tres")
 	th.default_font_size=22
+	th.set_stylebox("panel","TooltipPanel",UI.label_stock(Color("fff1dc"),Vector2(19,8)))
+	th.set_color("font_color","TooltipLabel",Color("59473a"))
+	th.set_font_size("font_size","TooltipLabel",18)
 	theme=th
 	core=Core.new()
 	for arg in OS.get_cmdline_user_args():
@@ -491,7 +494,6 @@ func _cover_button(element:String,id:String,area:Rect2,label:String,action:Calla
 	UI.place(button,stage,area)
 	var texture:=load("res://assets/authoring/opening_cover_20261204/elements/%s.png"%element) as Texture2D
 	button.configure(texture,Rect2(Vector2.ZERO,texture.get_size()),label)
-	button.tooltip_text=label
 	button.paper_hovered.connect(func():sound.play("title_hover"))
 	button.pressed.connect(func():_activate_title_action(action))
 	return button
@@ -1200,7 +1202,8 @@ func _hide_courier_for_closeup() -> void:
 	# actor layer. Keep their feet and shadows behind the full document too.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.world):
 		for child:Node in _street_road.world.get_children():
-			if child is CanvasItem and str(child.name).begins_with("Resident_") and child.visible:
+			var scene_cue:=child.name in [&"ArthurChess",&"CampaignInteract"]
+			if child is CanvasItem and child.visible and (scene_cue or str(child.name).begins_with("Resident_")):
 				_closeup_hidden_residents.append(weakref(child))
 				child.hide()
 	if not is_instance_valid(walker):return
@@ -1352,7 +1355,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
 	bag.material=feathers
 	UI.place(bag,contents,Rect2(277,-47,783,824))
-	UI.button(contents,"×",Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
+	UI.paper_close(contents,Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO

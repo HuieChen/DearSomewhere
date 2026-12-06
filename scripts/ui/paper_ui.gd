@@ -131,23 +131,27 @@ static func ink_focus()->StyleBoxFlat:
 	focus.expand_margin_bottom=-4
 	return focus
 
+static func label_stock(tint:Color,margins:Vector2)->StyleBoxTexture:
+	var slip:=StyleBoxTexture.new()
+	slip.texture=LABEL_PAPER
+	slip.region_rect=LABEL_REGION
+	slip.modulate_color=tint
+	slip.content_margin_left=margins.x
+	slip.content_margin_right=margins.x
+	slip.content_margin_top=margins.y
+	slip.content_margin_bottom=margins.y
+	return slip
+
 static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		var slip := StyleBoxTexture.new()
-		slip.texture = LABEL_PAPER
-		slip.region_rect = LABEL_REGION
-		slip.modulate_color = Color("d5e4d7") if primary else Color("f0e4cd")
+		var tint:=Color("d5e4d7") if primary else Color("f0e4cd")
 		if state == "hover":
-			slip.modulate_color = Color("e2ecdf")
+			tint = Color("e2ecdf")
 		elif state in ["pressed","hover_pressed"]:
-			slip.modulate_color = Color("c4d7c6")
+			tint = Color("c4d7c6")
 		elif state == "disabled":
-			slip.modulate_color = Color(0.90,0.87,0.80,0.55)
-		slip.content_margin_left = 8
-		slip.content_margin_right = 8
-		slip.content_margin_top = 0
-		slip.content_margin_bottom = 0
-		action.add_theme_stylebox_override(state,slip)
+			tint = Color(0.90,0.87,0.80,0.55)
+		action.add_theme_stylebox_override(state,label_stock(tint,Vector2(8,0)))
 	action.add_theme_stylebox_override("focus",ink_focus())
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
@@ -211,7 +215,7 @@ static func apply_button_style(button:BaseButton, embedded:bool=false)->void:
 		menu.add_theme_font_size_override("font_size",21)
 		menu.add_theme_color_override("font_color",ACTION_INK)
 		menu.add_theme_color_override("font_hover_color",ACTION_INK)
-		menu.add_theme_stylebox_override("panel",style(ACTION_PAPER,ACTION_PRESSED,14))
+		menu.add_theme_stylebox_override("panel",label_stock(Color("fff1dc"),Vector2(17,12)))
 		menu.add_theme_stylebox_override("hover",style(ACTION_HOVER,Color.TRANSPARENT,8))
 
 static func button(parent: Node, text: String, rect: Rect2, callback: Callable, primary: bool = false) -> Button:

@@ -53,6 +53,10 @@ func run()->void:
     host._bag_select_entry(kept_index,false)
     await click_at(host._bag_preview_button.get_global_rect().get_center())
     verify(node("FirstLetterSeal")!=null,"mailbag opens the same envelope viewer")
+    var seal=node("FirstLetterSeal")
+    host.preferences.set_value("language","zh" if english else "en")
+    verify(node("FirstLetterSeal")==seal and seal.accessibility_name==("解开信绳" if english else "Unwind the envelope cord"),"language switch preserves the very same cord")
+    host.preferences.set_value("language","en" if english else "zh")
     await unwind_cord(node("FirstLetterSeal"));await settle(.6)
     verify(node("FirstLetterSheet")!=null and node("KeptLetterDocument")==null,"unwinding exposes the insert, not immediate text")
     node("FirstLetterSheet").grab_focus();await key(KEY_ENTER);await settle(.6)
@@ -62,6 +66,12 @@ func run()->void:
     var first_text:String=node("KeptLetterDocument").text
     await key(KEY_RIGHT)
     verify(node("KeptLetterDocument").text!=first_text,"Right turns the page before GUI focus navigation")
+    var current_text:String=node("KeptLetterDocument").text
+    var letter:Dictionary=journey.event("grandmother").steps[3]
+    host.preferences.set_value("language","zh" if english else "en")
+    verify(node("KeptLetterDocument").text==str((letter.pages if english else letter.pages_en)[1]),"second page changes language without resealing or turning back")
+    host.preferences.set_value("language","en" if english else "zh")
+    verify(node("KeptLetterDocument").text==current_text,"returning to the original language restores its exact wording")
     await key(KEY_LEFT)
     verify(node("KeptLetterDocument").text==first_text,"Left returns to the first page")
     await capture("reading-front")

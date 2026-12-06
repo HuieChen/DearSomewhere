@@ -15,7 +15,15 @@ var at_end := false
 var paused_at := 0.0
 var motion: Tween
 
-func configure(feedback: Node, language: String) -> void:
+func configure_copy(feedback:Node, language:String, title:String, detail:String)->void:
+    var icon:=UI.texture(self,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(4,12,144,126))
+    icon.name="RecordingArtwork"
+    var column_width:=size.x-178
+    UI.label(self,title,Rect2(166,5,column_width,38),25,Color("59483a"))
+    UI.label(self,detail,Rect2(166,49,column_width,32),19,Color("705b46"))
+    configure(feedback,language,Rect2(166,86,column_width,48))
+
+func configure(feedback: Node, language: String, controls:=Rect2()) -> void:
     sound = feedback
     locale = language
     player = AudioStreamPlayer.new()
@@ -30,7 +38,10 @@ func configure(feedback: Node, language: String) -> void:
     UI.apply_button_style(button)
     UI.apply_stationery_action(button,true)
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-    UI.place(button,self,Rect2(0,0,size.x,48))
+    if controls.size == Vector2.ZERO:
+        controls=Rect2(0,0,size.x,48)
+    var button_width:=minf(153.0,controls.size.x*.62)
+    UI.place(button,self,Rect2(controls.position,Vector2(button_width,47)))
     button.pressed.connect(_toggle)
     button.disabled = player.stream == null
     _refresh_button()
@@ -50,7 +61,7 @@ func configure(feedback: Node, language: String) -> void:
         box.content_margin_bottom=0
     progress.add_theme_stylebox_override("background",track)
     progress.add_theme_stylebox_override("fill",played)
-    UI.place(progress,self,Rect2(4,59,size.x-8,8))
+    UI.place(progress,self,Rect2(controls.position+Vector2(button_width+16,20),Vector2(controls.size.x-button_width-20,7)))
 
 func _tr(zh: String, en: String) -> String:
     return en if locale == "en" else zh
