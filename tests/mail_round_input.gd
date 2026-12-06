@@ -112,6 +112,13 @@ func run()->void:
     verify(node("ReadDialogue")!=null and node("PresentEnvelope")==null,"revisiting the chef starts everyday conversation")
     if not evidence.is_empty():await shot("chef-return")
     await key(KEY_ESCAPE)
+    # The chef's conversation can return to the food truck's actions.
+    # Close each visible surface through its normal control before opening the map.
+    for depth in 3:
+        if not is_instance_valid(host.modal):break
+        print("Closing ",host.modal.name," before resuming the mail route")
+        await key(KEY_ESCAPE)
+    if not verify(not is_instance_valid(host.modal),"the chef's reply can be closed back to the street"):quit(1);return
     if not await travel("residential"):quit(1);return
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
     await key(KEY_E);await settle()
