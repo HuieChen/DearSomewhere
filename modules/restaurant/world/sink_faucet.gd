@@ -78,26 +78,32 @@ func _draw() -> void :
 		var tip := pivot + Vector2(40, 0).rotated(controller.faucet_amount * PI * 0.42)
 		draw_line(pivot, tip, Color("ad9f90") if in_truck else Color("344b58"), 11, true)
 		draw_line(pivot + Vector2(0,-2), tip + Vector2(0,-2), Color("d1c4b5") if in_truck else Color("8293a0"), 3, true)
-	if controller.faucet_on and controller.world.controls_enabled:
-		var contact: Vector2 = controller.tap_impact()
-		var source := outlet()
-		var end_y := contact.y if contact.is_finite() else sink_surface_y()
-		var stream := PackedVector2Array()
-		var shine := PackedVector2Array()
-		for i in 33:
-			var t := float(i)/32.0
-			var y := lerpf(source.y, end_y, t)
-			var x: float = source.x + sin(controller.world._time*8.0-t*7.0)*0.45*t
-			stream.append(Vector2(x,y))
-			shine.append(Vector2(x-0.7,y))
-		var width: float = 1.0+sqrt(controller.faucet_amount)*4.0
-		draw_polyline(stream,Color(0.67,0.83,0.80,0.46),width,true)
-		draw_polyline(shine,Color(0.93,0.96,0.87,0.5),width*0.25,true)
-		for i in 3:
-			var phase: float = fmod(controller.world._time*1.2+i/3.0,1.0)
-			var ring := PackedVector2Array()
-			for k in 33: ring.append(Vector2(source.x,end_y)+Vector2(cos(k*TAU/32.0),sin(k*TAU/32.0)*0.24)*(3+phase*14))
-			draw_polyline(ring,Color(0.86,0.93,0.85,(1-phase)*0.25*controller.faucet_amount),1.0,true)
+	if controller.faucet_on and controller.world.controls_enabled and not stream_over_held_pan():
+		draw_stream(self)
+
+func stream_over_held_pan() -> bool:
+	return controller.world.controls_enabled and controller.faucet_on and (controller.active or controller.falling) and controller.tap_impact().is_finite()
+
+func draw_stream(target: Node2D) -> void:
+	var contact: Vector2 = controller.tap_impact()
+	var source := outlet()
+	var end_y := contact.y if contact.is_finite() else sink_surface_y()
+	var stream := PackedVector2Array()
+	var shine := PackedVector2Array()
+	for i in 33:
+		var t := float(i)/32.0
+		var y := lerpf(source.y, end_y, t)
+		var x: float = source.x + sin(controller.world._time*8.0-t*7.0)*0.45*t
+		stream.append(Vector2(x,y))
+		shine.append(Vector2(x-0.7,y))
+	var width: float = 1.0+sqrt(controller.faucet_amount)*4.0
+	target.draw_polyline(stream,Color(0.67,0.83,0.80,0.46),width,true)
+	target.draw_polyline(shine,Color(0.93,0.96,0.87,0.5),width*0.25,true)
+	for i in 3:
+		var phase: float = fmod(controller.world._time*1.2+i/3.0,1.0)
+		var ring := PackedVector2Array()
+		for k in 33: ring.append(Vector2(source.x,end_y)+Vector2(cos(k*TAU/32.0),sin(k*TAU/32.0)*0.24)*(3+phase*14))
+		target.draw_polyline(ring,Color(0.86,0.93,0.85,(1-phase)*0.25*controller.faucet_amount),1.0,true)
 
 func overflow_path(side: float) -> PackedVector2Array:
 	var geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
