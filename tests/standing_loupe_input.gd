@@ -26,6 +26,12 @@ func run()->void:
     if not verify(room_tool!=null and room_tool.is_visible_in_tree(),"glass is on the wood before the first conversation"):
         quit(1);return
     verify(node("DeskLetter_grandmother")==null,"the handoff has not happened")
+    verify(room_tool.get_theme_stylebox("focus") is StyleBoxEmpty,"focused magnifier has no underline or backing")
+    room_tool.grab_focus()
+    await settle(.05)
+    verify(room_tool.get_node("LetterFace").modulate.r>1.0,"keyboard focus is visible on the magnifier itself")
+    room_tool.release_focus()
+    verify(room_tool.get_node("LetterFace").modulate==Color.WHITE,"leaving focus restores the unmarked magnifier")
     verify(not room_tool._has_point(room_tool.size*Vector2(.93,.08)),"the wood outside the handle remains clickable")
     if DisplayServer.get_name()!="headless":await shot("before-handoff")
     await click("CounterMagnifier")

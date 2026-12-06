@@ -118,6 +118,8 @@ func run():
             var original:String=host.campaign.journey.token()
             host._bag("campaign:"+id,false,true)
             await create_timer(.2).timeout
+            var selected:Dictionary=host._bag_entries[host._bag_selected_index]
+            check(selected.description==Photos.text(id,"note",locale=="en"),"bag caption uses current language, including existing saves "+locale+id)
             host._bag_open_selected();await create_timer(.3).timeout
             check(host.modal.name=="KeptPhotoViewer","dedicated print "+locale+id)
             check(host.modal.find_child("PostalCounter",true,false)==null,"photo does not teleport to postal desk")
@@ -130,7 +132,12 @@ func run():
             await shot(locale+"_"+id+"_front")
             await click("PhotoTurn")
             var note:RichTextLabel=host.modal.find_child("PhotoProvenance",true,false)
-            check(note!=null and note.get_parsed_text().contains(Photos.text(id,"note",locale=="en")),"correct acquisition printed on reverse "+id)
+            check(note!=null and note.get_parsed_text()==Photos.text(id,"note",locale=="en"),"only the selected language's handwritten caption on reverse "+locale+id)
+            if note!=null:
+                check(not note.get_parsed_text().contains(Photos.text(id,"note",locale!="en")),"no opposite-language caption "+locale+id)
+                check(note.get_parent()==host.modal.print_art,"caption belongs to the physical photo "+locale+id)
+                var hand=preload("res://scripts/campaign/first_letter_sheet.gd")
+                check(note.get_theme_font("normal_font")== (hand.EN_HAND if locale=="en" else hand.ZH_HAND),"selected language uses its handwriting font "+locale+id)
             if note!=null:check(note.get_content_height()<=note.size.y+1,"reverse fits "+locale+id)
             await shot(locale+"_"+id+"_back")
             await key(KEY_ESCAPE)

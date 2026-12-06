@@ -121,6 +121,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
         var tool:=DeskLetter.new()
         tool.name="CounterMagnifier"
         bare(tool)
+        tool.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
         add_child(tool)
         tool.mouse_default_cursor_shape=CURSOR_POINTING_HAND
         tool.accessibility_name=controller.host._tr("拿起放大镜","Pick up the magnifier")
@@ -131,12 +132,17 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
         UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.DESK_SIZE))
         var centre:=Vector2(1126,708)
         CounterProjection.mount(tool,glass,centre,0.0)
+        var tool_face:=tool.get_node("LetterFace") as CanvasItem
+        tool.focus_entered.connect(func():tool_face.modulate=Color(1.12,1.10,1.02))
+        tool.focus_exited.connect(func():tool_face.modulate=Color.WHITE)
         for uv:Vector2 in Loupe.silhouette():
             var offset:Vector2=(uv-Vector2(.5,.5))*Loupe.DESK_SIZE
             tool.footprint.append(CounterProjection.project(offset,centre,0.0)-tool.position)
         tool.pressed.connect(controller.take_counter_loupe)
         return
     var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
+    close.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    close.add_theme_color_override("font_focus_color",Color("ffdaa1"))
     close.name="DeskClose"
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
     if mail_delivered and pending.is_empty():
