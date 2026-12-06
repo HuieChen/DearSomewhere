@@ -539,6 +539,11 @@ func _input(event: InputEvent) -> void:
         return
     # Recording a finding can replace this desk during the input callback.
     var viewport := get_viewport()
+    if event.is_action_pressed("ui_cancel",false):
+        _return_lens()
+        dock.grab_focus()
+        viewport.set_input_as_handled()
+        return
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
