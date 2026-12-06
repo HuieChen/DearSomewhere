@@ -6,6 +6,7 @@ const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.j
 const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
 static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
+const JO_PAPER_REGION := Rect2(317,93,880,1138)
 const COMMON_SHEET := "thanks_sheet"
 const MUSIC_LEAF_BOTTOM := {"music_open": 1038.0, "music_folded": 650.0}
 const ENVELOPE_SIZES := {
@@ -49,7 +50,8 @@ static func filter_paper(surface:CanvasItem)->void:
 static func letter_tint(id:String, page:int=0)->Color:
     match id:
         "future_self":
-            return [Color("fffaf0"),Color("fcfaf6"),Color("f9fbff")][clampi(page,0,2)]
+            return [Color("dfc39c"),Color("f0dcc2"),Color("fff8ee")][clampi(page,0,2)]
+        "maya_truth":return Color("f3e3ce")
         "visible":
             return Color("f8fbff")
         "food_application":
@@ -85,6 +87,22 @@ static func envelope_size(role: String) -> Vector2:
     return ENVELOPE_SIZES.get(role,Vector2(445,242))
 
 static func place(parent: Control, role: String, box: Rect2) -> Control:
+    if role=="jo_sheet":
+        var sheet:=Control.new()
+        sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.place(sheet,parent,box)
+        var crop:=AtlasTexture.new()
+        crop.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_sheet")
+        crop.region=JO_PAPER_REGION
+        crop.filter_clip=true
+        var sheet_art:=TextureRect.new()
+        sheet_art.texture=crop
+        sheet_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        sheet_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        sheet_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.place(sheet_art,sheet,Rect2(Vector2.ZERO,box.size))
+        filter_paper(sheet_art)
+        return sheet
     var entry: Dictionary = CATALOG.data[role]
     var source := load(ROOT + str(entry.get("cutout",entry.file))) as Texture2D
     var frame := Control.new()

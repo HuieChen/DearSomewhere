@@ -1673,25 +1673,19 @@
       "title": "外婆写给未来的自己",
       "steps": [
         {
-          "kind": "read",
-          "place": "post_office",
-          "title": "套在一起的信纸",
-          "pages": [
-            "年轻时：我想有自己的工作，也想有钱到远一点的地方去。",
-            "中年时：每天都有必须先做的事。家人很重要，可我也想有一点自己的时间。",
-            "晚年时：想再学鼓，和朋友见面，看看海，也许还能去旅行。"
-          ],
-          "title_en": "The nested letters",
-          "pages_en": [
-            "When I was young: I want a job of my own and enough money to go somewhere farther away.",
-            "In middle age: There's always something I have to do first. My family matters to me. I still want a little time of my own.",
-            "Now that I'm older: I'd like to take up the drums again, see my friends, go down to the sea. I might even take a trip."
-          ],
-          "pull_sheet": "thanks_sheet"
+          "kind": "manuscript",
+          "place": "postal_loft",
+          "title": "阁楼里那只信封",
+          "title_en": "The envelope in the loft",
+          "manuscripts": [
+            "self_first",
+            "self_second",
+            "self_third"
+          ]
         },
         {
           "kind": "sequence",
-          "place": "post_office",
+          "place": "postal_loft",
           "title": "收好原来的层次",
           "actions": [
             "叠回年轻时的纸",
@@ -1706,13 +1700,13 @@
           ]
         }
       ],
-      "memory": "外婆写给自己的信，藏着不同年纪的愿望。",
+      "memory": "我把三张纸照原来的折痕叠回去，一起放进了那只信封。",
       "after": [
         "cici_forward"
       ],
       "minute": 780,
       "title_en": "Grandma's letters to herself",
-      "memory_en": "Grandma wanted different things at different ages. They were all in the letters she wrote herself."
+      "memory_en": "I followed the old creases and put all three sheets back in the same envelope."
     },
     {
       "id": "blank",
@@ -1984,22 +1978,23 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "昨天收得太急。来，把节目单翻到背面。",
-            "两张都在。她后来写信说，是她删的。你可以看原稿，那封信我自己收着。"
+            "昨天收得太急。那次访谈，我这里还留着两份。",
+            "还有这封，是 Jo 后来写给我的。你可以拆。带回阁楼慢慢看吧，回来我再把两份稿子摊给你。"
           ],
           "turns": [
             {
               "speaker": "Maya",
-              "zh": "昨天收得太急。来，把节目单翻到背面。",
-              "en": "I put it away in a hurry yesterday. Here, turn the programme over."
+              "zh": "昨天收得太急。那次访谈，我这里还留着两份。",
+              "en": "I put everything away in a hurry yesterday. I still have both versions of that interview."
             },
             {
               "speaker": "Maya",
-              "zh": "两张都在。她后来写信说，是她删的。你可以看原稿，那封信我自己收着。",
-              "en": "Both copies are there. She wrote later and said she’d cut it. You can read the draft. I’ll keep the letter to myself."
+              "zh": "还有这封，是 Jo 后来写给我的。你可以拆。带回阁楼慢慢看吧，回来我再把两份稿子摊给你。",
+              "en": "And this is the letter Jo wrote me afterwards. You can open it. Take it up to the loft. When you come back, I’ll lay the two copies out for you."
             }
           ],
-          "title_en": "Maya"
+          "title_en": "Maya",
+          "flag": "maya_letter_permission"
         },
         {
           "kind": "inspect",
@@ -2042,7 +2037,16 @@
       "after": [],
       "minute": 540,
       "title_en": "What didn't make it into print",
-      "memory_en": "Maya let me see the original interview. The later letter stays with her."
+      "memory_en": "Maya let me see the original interview. Before folding it up, she pressed the creased corner flat.",
+      "attic_reading": {
+        "kind": "manuscript",
+        "place": "postal_loft",
+        "title": "Jo 写给 Maya 的旧信",
+        "title_en": "Jo’s letter to Maya",
+        "manuscripts": [
+          "maya"
+        ]
+      }
     },
     {
       "id": "old_quarrel",
@@ -3612,8 +3616,7 @@
         {
           "title": "叠好的信",
           "title_en": "Folded letters",
-          "text": "几张信纸收在同一个信封里。我把它们摊开，又顺着旧折痕，一张张折回去。",
-          "text_en": "Several letters shared one envelope. I laid them out, then folded them back along their old creases, one at a time."
+          "manuscript": "future_self"
         },
         {
           "title": "节目单",

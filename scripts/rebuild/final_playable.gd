@@ -2112,11 +2112,12 @@ func _visit_map_destination(destination:String)->void:
 	# Preserve the current leisurely map semantics: no hidden time charge.
 	_change_scene(func():core.state.location=location;_world(destination);_save())
 
-func _change_scene(build:Callable)->void:
+func _change_scene(build:Callable, overnight:=false)->void:
 	if busy or not build.is_valid():return
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
+	fade.blackout=overnight
 	await fade.cover(false)
 	if not is_inside_tree():
 		busy=false

@@ -48,7 +48,7 @@ func available(id:String)->bool:
     var item:=event(id)
     if not active() or item.is_empty() or int(item.day)>int(state.day):return false
     # The morning pile can be handled in any order. Stories collected out in town keep their authored prerequisites.
-    if state.events[id].get("collected",false) and int(item.day)==int(state.day):return true
+    if id!="future_self" and state.events[id].get("collected",false) and int(item.day)==int(state.day):return true
     for dependency:String in item.get("after",[]):
         if not state.events.get(dependency,{}).get("done",false):return false
     return true
@@ -68,12 +68,18 @@ func current_step(id:String="")->Dictionary:
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
     var current: Dictionary = item.steps[index].duplicate(true)
+    if id == "maya_truth" and index == 1:
+        if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
+        if not state.flags.get("maya_letter_read",false):return item.attic_reading.duplicate(true)
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
     return current
 
 func token(id:String="")->String:
     if id.is_empty():id=current_id()
+    if id=="maya_truth" and int(state.events[id].step)==1:
+        if not state.flags.get("maya_letter_permission",false):return "maya_truth:permission"
+        if not state.flags.get("maya_letter_read",false):return "maya_truth:letter"
     return id+":"+str(int(state.events.get(id,{}).get("step",-1)))
 
 func select(id:String)->bool:
@@ -198,6 +204,12 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
     var before:=state.duplicate(true)
+    if expected_token in ["maya_truth:letter","maya_truth:permission"]:
+        var flag:="maya_letter_read" if expected_token=="maya_truth:letter" else "maya_letter_permission"
+        state.flags[flag]=true
+        if save():return ""
+        state=before
+        return last_error
     var progress:Dictionary=state.events[id]
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
     for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
@@ -210,6 +222,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         progress.step=int(progress.step)+1
     if int(progress.step)>=item.steps.size():
         progress.done=true
+        if id=="future_self":
+            if not state.attic.has("3"):state.attic["3"]=[]
+            if 0 not in state.attic["3"]:state.attic["3"].append(0)
         state.journal.append({"id":id,"day":state.day,"title":item.title,"text":item.get("memory",item.title)})
         state.selected=""
         if id=="somewhere":state.finished=true
@@ -244,6 +259,8 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             var seen:Array=answer.get("seen",[]).map(func(value:Variant):return int(value))
             for i in step.get("pages",[]).size():
                 if i not in seen:return "还有一页没有看过。"
+        "manuscript":
+            if answer.get("read_sheets",[])!=step.manuscripts:return "还有一页没有看过。"
         "purchase":
             var quantity:Variant = answer.get("quantity",0)
             if not (quantity is int or quantity is float) or quantity<1 or quantity>MAX_BONE_QUANTITY or quantity!=floorf(float(quantity)):
@@ -310,6 +327,14 @@ func inspect_attic(index:int,night:int=0)->bool:
     if save():return true
     state=before;return false
 
+func allow_archived_maya_letter()->bool:
+    if not active() or int(state.events.maya_truth.step)<2:return false
+    if state.flags.get("maya_letter_permission",false):return true
+    state.flags.maya_letter_permission=true
+    if save():return true
+    state.flags.erase("maya_letter_permission")
+    return false
+
 func last_photo_available()->bool:
     return active() and int(state.day)>=5 and int(state.events.performance.step)>=1
 
@@ -357,6 +382,7 @@ func load_journey()->bool:
         if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         state.day=int(state.day)
+        state.events.future_self.erase("collected")
         for id:String in state.events:
             var progress:Dictionary=state.events[id]
             progress.step=int(progress.step)

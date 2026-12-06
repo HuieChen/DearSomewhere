@@ -51,6 +51,18 @@ func travel(place:String)->bool:
     if host.campaign.at(place):return true
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await wait_ready()
+    if host.view=="postal_loft":
+        if not await click("LoftDownstairs"):return false
+        await wait_ready()
+        if host.campaign.at(place):return true
+    if place=="postal_loft":
+        if not await travel("post_office"):return false
+        if host.post_office_room_index==0:
+            if not await click("ToWorkroom"):return false
+            await settle(.6)
+        if not await click("AtticEntry"):return false
+        await wait_ready()
+        return host.view=="postal_loft"
     if host.view=="post_office_room" and place!="post_office":
         if host.post_office_room_index==1:
             if not await click("ToCounter"):return false
@@ -69,7 +81,9 @@ func open_current()->bool:
     var current:Dictionary=host.campaign.journey.current_step()
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
-        if host.view=="post_office_room" and host.preferences.values.language=="zh":
+        if host.view=="postal_loft":
+            if not await click("AtticSelfLetters" if host.campaign.journey.current_id()=="future_self" else "AtticMayaLetter"):return false
+        elif host.view=="post_office_room" and host.preferences.values.language=="zh":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
@@ -94,6 +108,28 @@ func open_current()->bool:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
     if node("DrawOutLetter")!=null:await extract_sheet()
     return true
+
+func read_attic_sheets()->void:
+    var reader=node("AtticLetterObject")
+    if not verify(reader!=null,"manuscript is in the attic reader"):return
+    for id:String in reader.manuscripts:
+        var folded:=node("FirstLetterSheet")
+        if not verify(folded!=null,"unfold the actual paper "+id):return
+        await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+        await settle(.4)
+        if not verify(node("KeptLetterDocument")!=null,"ink revealed after unfolding "+id):return
+        var joined:=PackedStringArray()
+        var total:int=reader.pages.size()
+        for i in total:
+            var doc:=node("KeptLetterDocument") as RichTextLabel
+            joined.append(doc.text)
+            if not verify(doc.get_content_height()<=doc.size.y,"ink inside "+id+" "+str(i)):return
+            if i==0:await shot(id)
+            if i+1<total and not await click("KeptLetterNext"):return
+        if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id].zh),"complete original "+id):return
+        print("MANUSCRIPT ",id," pages=",total)
+        if not await click("AtticFinishSheet"):return
+        await settle(.25)
 
 func extract_sheet()->void:
     var pull:=node("DrawOutLetter")
@@ -225,6 +261,7 @@ func run()->void:
                 await click_at(room.next_arrow.get_global_rect().get_center());await settle(.6)
             await click("AtticEntry");await wait_ready()
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
+                if i in journey.state.attic.get(str(int(journey.state.day)),[]):continue
                 if not await click("AtticObject_"+str(i)):break
                 await click("SheetAction_0");await settle()
             await shot("night_"+str(journey.state.day))
@@ -268,6 +305,7 @@ func run()->void:
                     if not verify(is_instance_valid(node("AdvanceDialogue")), "dialogue opened for "+token+" (surface "+str(host.modal.name if is_instance_valid(host.modal) else "none")+")"):break
                     await key(KEY_SPACE)
                     await settle(.3)
+            "manuscript":await read_attic_sheets()
             "read","inspect":
                 if current.get("folio","") == "comparison":
                     for index in 2:

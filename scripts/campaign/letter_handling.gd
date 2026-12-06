@@ -8,7 +8,7 @@ const WORK := {
     "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
     "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
-    "future_self":[["thanks_sheet","fold"],["folded","thanks_sheet"],["folded","war_closed"]],
+    "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","war_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
@@ -60,7 +60,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     folded_stock = str(first[0])
     if event_id == "mayor": folded_stock = "receipt"
     elif event_id == "solmere": folded_stock = "thanks_sheet"
-    elif event_id == "future_self" and index == 2: folded_stock = "thanks_sheet"
+    elif event_id == "future_self" and index == 2: folded_stock = "jo_sheet"
     var pair: Array = WORK[event_id][index]
     var source: String = pair[0]
     var destination: String = pair[1]
@@ -81,7 +81,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             source_rect = target_rect
             target_rect = first_edge
     else:
-        _render(self, destination, target_rect)
+        var receiver:=_render(self, destination, target_rect)
+        if event_id=="future_self" and index==1:
+            receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
+        elif event_id=="future_self" and index==2:
+            receiver.get_child(0).modulate=Color.WHITE
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
     if not crease:

@@ -68,11 +68,16 @@ func configure(value: Node) -> void:
             controller.host._change_scene(func():
                 controller.host._post_office_room(1)
                 if controller.persist():controller.open_current(true)))
+    if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
+        _letter("AtticSelfLetters","future_self","war_closed",Rect2(1108,347,82,43),controller.host._tr("给将来的我","For my future self"))
+    if controller.journey.state.flags.get("maya_letter_permission",false):
+        _letter("AtticMayaLetter","maya_truth","ordinary_closed",Rect2(57,403,108,49),controller.host._tr("Jo 写给 Maya 的信","Jo’s letter to Maya"))
     var unlocked:int=controller.journey.attic_unlocked_day()
     for night in range(1,mini(4,unlocked)+1):
         var objects:Array=controller.journey.catalog.nights[night-1].objects
         for i in objects.size():
             var object:Dictionary=objects[i]
+            if object.has("manuscript"):continue
             var title:String=controller.host._tr(str(object.title),str(object.get("title_en",object.title)))
             var bounds:Rect2=OBJECTS[night-1][i]
             var id:String="AtticObject_"+str(i) if night==day else "AtticPast_%d_%d"%[night,i]
@@ -83,6 +88,14 @@ func configure(value: Node) -> void:
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
+
+func _letter(id:String,event_id:String,role:String,bounds:Rect2,title:String)->void:
+    var art:=preload("res://scripts/campaign/authored_mail.gd").place(self,role,bounds)
+    _hotspot(id,title,bounds,func():
+        controller._show_attic_letter(event_id)
+        if is_instance_valid(controller.host.modal):
+            art.hide()
+            controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT))
 
 func _read_photo(id:String,index:int,night:int)->void:
     PhotoView.show_photo(controller.host,id,
@@ -159,7 +172,9 @@ func _rest() -> void:
         var put_back:Array=controller.journey.state.attic.get(str(day),[])
         for index in controller.journey.catalog.nights[day-1].objects.size():
             if index not in put_back:
-                var item:=get_node_or_null("AtticObject_"+str(index)) as Button
+                var object:Dictionary=controller.journey.catalog.nights[day-1].objects[index]
+                var name_in_room:="AtticSelfLetters" if object.has("manuscript") else "AtticObject_"+str(index)
+                var item:=get_node_or_null(name_in_room) as Button
                 if item!=null:item.grab_focus()
                 break
     else:

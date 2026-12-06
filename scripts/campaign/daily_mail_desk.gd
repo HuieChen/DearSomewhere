@@ -14,7 +14,7 @@ const SLOT_DEPTH := [720,752,722,755]
 const BATCHES := [
     ["grandmother","mayor","offer"],
     ["returned_mayor","cat_letter","food_application"],
-    ["war_letter","cici_forward","future_self","blank"],
+    ["war_letter","cici_forward","blank"],
     ["old_quarrel","visible","solmere"],
     ["music_home"]
 ]
@@ -24,7 +24,7 @@ const LABELS := {
     "offer":["红色广告单","Red flyer"], "returned_mayor":["退回件","Returned"],
     "cat_letter":["",""], "food_application":["食物申请","Food request"],
     "war_letter":["旧址转交","Please forward"], "cici_forward":["再次转递","Forward again"],
-    "future_self":["给将来的我","For my future self"], "blank":["",""],
+    "blank":["",""],
     "old_quarrel":["旧退件","Undelivered"], "visible":["Visible","Visible"],
     "solmere":["致 Solmere","To Solmere"],"music_home":["音乐贺卡","Musical card"]
 }

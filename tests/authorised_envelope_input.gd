@@ -18,7 +18,7 @@ func run()->void:
     j.path = "user://qa/open-mail/journey.json"
     j.new_journey()
     host._post_office_room(0)
-    for id: String in ["food_application","future_self","visible","solmere","last_letter","war_letter","cat_letter","old_quarrel"]:
+    for id: String in ["food_application","visible","solmere","last_letter","war_letter","cat_letter","old_quarrel"]:
         var item: Dictionary = j.event(id)
         var index := 0
         for i in item.steps.size():

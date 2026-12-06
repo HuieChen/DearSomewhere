@@ -13,6 +13,11 @@ var letter_id := "grandmother"
 var original: Dictionary
 var area: Control
 var stack: Control
+const MANUSCRIPTS = preload("res://data/campaign/attic_manuscripts.json")
+var manuscripts:Array=[]
+var sheet_index:=0
+var read_sheets:Array=[]
+var on_finished:Callable
 var english := false
 var close_button: Button
 
@@ -39,12 +44,24 @@ static func show_grandma(game: Control, id := "grandmother") -> void:
     viewer.configure(game,id)
     game.sound.play("paper", -6.0)
 
+static func show_manuscript(game:Control,id:String,ids:Array,finished:Callable)->void:
+    var overlay:Control=game._overlay(true,.44)
+    overlay.name="AtticLetterViewer"
+    var viewer=(load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
+    viewer.name="AtticLetterObject"
+    viewer.manuscripts=ids.duplicate()
+    viewer.on_finished=finished
+    UI.place(viewer,overlay,Rect2(0,0,1600,900))
+    viewer.configure(game,id)
+    game.sound.play("paper",-6.0)
+
 func configure(game: Control, id: String) -> void:
     host = game
     english = host.preferences.values.language == "en"
     letter_id = id
-    original = host.campaign.journey.event(id).steps[3 if id=="grandmother" else 1]
-    pages = original.get("pages_en", original.pages) if english else original.pages
+    if manuscripts.is_empty():
+        original = host.campaign.journey.event(id).steps[3 if id=="grandmother" else 1]
+        pages = original.get("pages_en", original.pages) if english else original.pages
     mouse_filter = MOUSE_FILTER_IGNORE
     close_button=UI.paper_action(self,"×",Rect2(1200,42,54,50),request_close)
     close_button.name="KeptLetterClose"
@@ -64,7 +81,7 @@ func _update_frame_text()->void:
 func _preference_changed(key:String, value:Variant)->void:
     if key!="language" or not is_inside_tree():return
     english=str(value)=="en"
-    pages=original.get("pages_en",original.pages) if english else original.pages
+    if manuscripts.is_empty():pages=original.get("pages_en",original.pages) if english else original.pages
     page=clampi(page,0,pages.size()-1)
     _update_frame_text()
     if phase==Phase.READING:
@@ -84,8 +101,19 @@ func _build() -> void:
     for child in area.get_children():
         area.remove_child(child)
         child.queue_free()
+    area.scale=Vector2(.9,.9)
+    area.position=Vector2(344,182)
     close_button.position=Vector2(1200,42)
-    if phase == Phase.SEALED and letter_id=="last_letter":
+    if phase == Phase.SEALED and not manuscripts.is_empty():
+        var pocket:=preload("res://scripts/campaign/letter_pull.gd").new()
+        UI.place(pocket,area,Rect2(78,0,860,520))
+        var role:="war_closed" if letter_id=="future_self" else "ordinary_closed"
+        pocket.configure(role,"jo_sheet",english,false,Mail.letter_tint(letter_id,sheet_index))
+        pocket.rustled.connect(host.sound.play.bind("paper"))
+        pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
+        pocket.extracted.connect(_advance.bind(Phase.FOLDED))
+        pocket.grab_focus()
+    elif phase == Phase.SEALED and letter_id=="last_letter":
         var pocket:=preload("res://scripts/campaign/letter_pull.gd").new()
         UI.place(pocket,area,Rect2(88,0,860,520))
         pocket.configure(Mail.sealed_for(letter_id),original.pull_sheet,english,false,Mail.letter_tint(letter_id))
@@ -106,6 +134,7 @@ func _build() -> void:
         var sheet := Sheet.new()
         sheet.name = "FirstLetterSheet"
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
+        if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,sheet_index)
         sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED,pages.size())
         sheet.focus_mode = FOCUS_ALL
         sheet.accessibility_name = host._tr("抽出信纸", "Draw out the letter") if phase == Phase.INSIDE else host._tr("展开信纸", "Unfold the letter")
@@ -114,21 +143,116 @@ func _build() -> void:
         sheet.grab_focus()
     else:
         area.scale=Vector2.ONE
-        area.position=Vector2.ZERO
-        stack=preload("res://scripts/campaign/loose_letter_pages.gd").new()
-        UI.place(stack,area,Rect2(0,0,1600,900))
-        stack.configure(pages,letter_id,original.get("pull_sheet",""),english,page)
-        stack.changed.connect(func(index:int):page=index;host.sound.play("flip"))
-        close_button.position=Vector2(1172,53)
+        if manuscripts.is_empty():
+            area.position=Vector2.ZERO
+            stack=preload("res://scripts/campaign/loose_letter_pages.gd").new()
+            UI.place(stack,area,Rect2(0,0,1600,900))
+            stack.configure(pages,letter_id,original.get("pull_sheet",""),english,page)
+            stack.changed.connect(func(index:int):page=index;host.sound.play("flip"))
+            close_button.position=Vector2(1172,53)
+            return
+        var paper:Rect2
+        if letter_id=="last_letter":
+            area.position=Vector2.ZERO
+            paper=Mail.place_reading_sheet(area,original.pull_sheet,Rect2(420,65,760,770),Mail.letter_tint(letter_id,page))
+        else:
+            area.position=Vector2(800-Sheet.OPEN.get_center().x,44-Sheet.OPEN.position.y)
+            var sheet := Sheet.new()
+            UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
+            sheet.configure(Sheet.Phase.READING)
+            if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,sheet_index)
+            paper=Sheet.OPEN
+        close_button.position=area.position+Vector2(paper.end.x+30,paper.position.y+12)
+        var translated:=manuscripts.is_empty() and english
+        var ink_rect:=paper.grow_individual(-32,-35,-32,-73) if manuscripts.is_empty() else paper.grow_individual(-36,-40,-36,-83)
+        var document := UI.body(area,"",ink_rect,25 if translated else 26)
+        document.name = "KeptLetterDocument"
+        document.add_theme_font_override("normal_font", Sheet.EN_HAND if translated else Sheet.ZH_HAND)
+        document.add_theme_color_override("default_color", Color("423a34"))
+        document.add_theme_constant_override("line_separation", 2)
+        document.scroll_active = false
+        if not manuscripts.is_empty():
+            if pages.is_empty():pages=_paginate(document,MANUSCRIPTS.data[manuscripts[sheet_index]].zh)
+            if english:
+                UI.label(area,"Chinese original",Rect2(paper.position.x+38,paper.end.y-51,160,30),16,UI.INK)
+        document.text=str(pages[page])
+        var footer := Vector2(paper.get_center().x,paper.end.y-65)
+        var previous := UI.paper_action(area,"‹",Rect2(footer+Vector2(-108,0),Vector2(58,40)),_turn.bind(-1))
+        previous.name = "KeptLetterPrevious"
+        previous.accessibility_name = host._tr("上一页", "Previous page")
+        previous.disabled = page == 0
+        var next := UI.paper_action(area,"›",Rect2(footer+Vector2(50,0),Vector2(58,40)),_turn.bind(1))
+        next.name = "KeptLetterNext"
+        next.accessibility_name = host._tr("下一页", "Next page")
+        next.disabled = page == pages.size()-1
+        for arrow in [previous,next]:
+            arrow.add_theme_font_override("font",Sheet.EN_HAND)
+            arrow.add_theme_font_size_override("font_size",34)
+            arrow.focus_mode = FOCUS_NONE if arrow.disabled else FOCUS_ALL
+        var count := Label.new()
+        count.name = "KeptLetterPageCount"
+        count.text = "%d / %d"%[page+1,pages.size()]
+        count.mouse_filter = MOUSE_FILTER_IGNORE
+        count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        count.add_theme_font_size_override("font_size",23)
+        count.add_theme_color_override("font_color",UI.INK)
+        UI.place(count,area,Rect2(footer-Vector2(47,0),Vector2(94,40)))
+        if not next.disabled: next.grab_focus()
+        elif not manuscripts.is_empty():
+            var more:=sheet_index<manuscripts.size()-1
+            var caption:String=host._tr("展开下一张","Unfold next sheet") if more else host._tr("收好信纸","Gather the pages")
+            var finish:=UI.paper_action(area,caption,Rect2(footer+Vector2(100,0),Vector2(177,40)),_finish_sheet)
+            finish.name="AtticFinishSheet"
+            finish.grab_focus()
+        else: previous.grab_focus()
+
+# Measure on the very same RichTextLabel that draws the ink. Paragraphs are
+# indivisible here; even the longest supplied paragraph fits on a fresh leaf.
+func _paginate(document:RichTextLabel,paragraphs:Array)->Array:
+    var result:Array=[]
+    var pending:=""
+    for i in paragraphs.size():
+        var paragraph:String=paragraphs[i]
+        if paragraph=="Jo":continue
+        if i+1<paragraphs.size() and paragraphs[i+1]=="Jo":paragraph+="\n\nJo"
+        var candidate:=paragraph if pending.is_empty() else pending+"\n\n"+paragraph
+        document.text=candidate
+        if not pending.is_empty() and document.get_content_height()>document.size.y-5:
+            result.append(pending)
+            pending=paragraph
+        else:pending=candidate
+    if not pending.is_empty():result.append(pending)
+    return result
+
+func _finish_sheet()->void:
+    if phase!=Phase.READING or page!=pages.size()-1:return
+    if manuscripts[sheet_index] not in read_sheets:read_sheets.append(manuscripts[sheet_index])
+    host.sound.play("letter_fold")
+    if sheet_index+1<manuscripts.size():
+        sheet_index+=1
+        page=0
+        pages=[]
+        _advance(Phase.FOLDED)
+    else:on_finished.call(read_sheets)
 
 func _advance(next_phase: Phase) -> void:
     phase = next_phase
     _build()
 
+func _turn(direction: int) -> void:
+    var next := clampi(page+direction,0,pages.size()-1)
+    if next == page:return
+    page = next
+    host.sound.play("flip")
+    _build()
+
 func _input(event: InputEvent) -> void:
     if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
     if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-        stack.turn(-1 if event.is_action_pressed("ui_left") else 1)
+        var direction:=-1 if event.is_action_pressed("ui_left") else 1
+        if manuscripts.is_empty():stack.turn(direction)
+        else:_turn(direction)
         get_viewport().set_input_as_handled()
 
 func request_close() -> void:
