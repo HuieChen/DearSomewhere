@@ -1,0 +1,520 @@
+{
+  "runtime_source": "6eba05d515f8c1c43347c29288515e182bfc533b",
+  "package": {
+    "runtime_source": "6eba05d515f8c1c43347c29288515e182bfc533b",
+    "base_runtime": "3b9e5aa920b3fd40e105455634085ae93082faad",
+    "photo_resources_runtime": "4f70b1aed371eb5425dc2bc85a335df2478edab9",
+    "pck_sha256": "96e2186d68b5b30c7d4d61d297f1f220a8ebe37cb1a0316e7bdd42c805378e08",
+    "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "pack_entries": 2752
+  },
+  "passed": {
+    "recorder": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-exploration_recorder_20261110-010001947",
+      "launch": {
+        "suite": "exploration_recorder_20261110",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-exploration_recorder_20261110-010001947"
+      },
+      "stdout_sha256": "a520c36c3d2e048cee7827e961bf55d3698f0726c2dbbfa09bfe10b63a9367dc",
+      "stderr_sha256": "1943991e46d95d362f934789f6e7825f065fbc6d134a95911cebf5e74442f23c",
+      "shutdown_diagnostics": [
+        "WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details)."
+      ],
+      "result": {
+        "audio_driver": "Dummy",
+        "checks": 46,
+        "failures": [],
+        "focus_method": "Offscreen timed flow isolates native focus delivery; _focus_lost is explicitly exercised. Native window focus acceptance is separate.",
+        "recording": "user://qa/recordings/Recording_20261207T010013_11596957.wav"
+      }
+    },
+    "retry": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-recorder_recovery_details_20261206-005954127",
+      "launch": {
+        "suite": "recorder_recovery_details_20261206",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-recorder_recovery_details_20261206-005954127"
+      },
+      "stdout_sha256": "a62e532f7732f20912c2743b17f3121686c00ae2b3d3775174e58d663766272c",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "shutdown_diagnostics": [],
+      "result": {
+        "checks": 14,
+        "failures": []
+      }
+    },
+    "media": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-media_tool_handoff_20261206-005955602",
+      "launch": {
+        "suite": "media_tool_handoff_20261206",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-media_tool_handoff_20261206-005955602"
+      },
+      "stdout_sha256": "03be4e6ca09ebe9f00ab31c9ae9561afcd5ba54444516872685b00c5f42ad128",
+      "stderr_sha256": "35154120e12fec13f156fde54bf02760524fcb83eed515976ee1c0d67708e65b",
+      "shutdown_diagnostics": [
+        "WARNING: 26 ObjectDB instances were leaked at exit (run with `--verbose` for details).",
+        "ERROR: 3 resources still in use at exit (run with --verbose for details)."
+      ],
+      "result": {
+        "checks": 49,
+        "failures": []
+      }
+    },
+    "camera": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-camera_control_handoff_20261206-010000633",
+      "launch": {
+        "suite": "camera_control_handoff_20261206",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-camera_control_handoff_20261206-010000633"
+      },
+      "stdout_sha256": "99a51014b7d4cca1a0c00dd6dc4a5d14dfebe028c3b4d2884b061438f0a793aa",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "shutdown_diagnostics": [],
+      "result": {
+        "checks": 4,
+        "failures": []
+      }
+    },
+    "map": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-map_soft_focus_20261108-005351297",
+      "launch": {
+        "suite": "map_soft_focus_20261108",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-map_soft_focus_20261108-005351297"
+      },
+      "stdout_sha256": "2ed783a84ae0be3b84bdb2abe3f676e3a264416448e49393988a602a9354b400",
+      "stderr_sha256": "048a82d58ef2a23e923624c00c5341ce189b97a655a05b050db20545e5cca4c7",
+      "shutdown_diagnostics": [
+        "WARNING: 6 ObjectDB instances were leaked at exit (run with `--verbose` for details)."
+      ],
+      "result": {
+        "checks": 124,
+        "failures": [],
+        "measurements": {
+          "bookstore": {
+            "changed_samples": 757,
+            "darker_samples": 72,
+            "outside_samples": 0,
+            "total_lift": 512.329412311316
+          },
+          "bus_stop": {
+            "changed_samples": 744,
+            "darker_samples": 190,
+            "outside_samples": 0,
+            "total_lift": 239.011761635542
+          },
+          "chess_stall": {
+            "changed_samples": 741,
+            "darker_samples": 111,
+            "outside_samples": 0,
+            "total_lift": 423.04313133657
+          },
+          "community_center": {
+            "changed_samples": 758,
+            "darker_samples": 213,
+            "outside_samples": 0,
+            "total_lift": 391.952927917242
+          },
+          "food_truck": {
+            "changed_samples": 772,
+            "darker_samples": 113,
+            "outside_samples": 0,
+            "total_lift": 401.423523291945
+          },
+          "grocery": {
+            "changed_samples": 758,
+            "darker_samples": 215,
+            "outside_samples": 0,
+            "total_lift": 316.345090895891
+          },
+          "lookout": {
+            "changed_samples": 754,
+            "darker_samples": 104,
+            "outside_samples": 0,
+            "total_lift": 424.274504929781
+          },
+          "market": {
+            "changed_samples": 758,
+            "darker_samples": 406,
+            "outside_samples": 0,
+            "total_lift": 139.654896050692
+          },
+          "post_office": {
+            "changed_samples": 0,
+            "darker_samples": 0,
+            "outside_samples": 0,
+            "total_lift": 0.0
+          },
+          "record_store": {
+            "changed_samples": 769,
+            "darker_samples": 191,
+            "outside_samples": 0,
+            "total_lift": 515.882339924574
+          },
+          "residential": {
+            "changed_samples": 767,
+            "darker_samples": 166,
+            "outside_samples": 0,
+            "total_lift": 367.494111314416
+          },
+          "statue": {
+            "changed_samples": 752,
+            "darker_samples": 132,
+            "outside_samples": 0,
+            "total_lift": 418.647056892514
+          },
+          "tarot_shop": {
+            "changed_samples": 758,
+            "darker_samples": 75,
+            "outside_samples": 0,
+            "total_lift": 704.835298076272
+          }
+        },
+        "method": "Actual production Host offscreen GPU; unchanged source-art pixels during all hover/press states, real input and bilingual responsive captures. No OS-input or user aesthetic acceptance implied.",
+        "source_map_sha256": "3ace307814071c4bb8990a6eb52b28f70cfcbaa9806f9b20a167dd53cc67d815"
+      }
+    },
+    "persistence": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-exploration_state_integrity_20261116-010021510",
+      "launch": {
+        "suite": "exploration_state_integrity_20261116",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-exploration_state_integrity_20261116-010021510"
+      },
+      "stdout_sha256": "1e3d4d6bb470a8a2b96497c38c05e1730bb5138a54a1e95cbae8bb791886ed93",
+      "stderr_sha256": "70f1059a5d45144c4a84720a500ad02e4a77d372224f3a46ee363b17409eff90",
+      "shutdown_diagnostics": [],
+      "result": {
+        "checks": 63,
+        "failures": []
+      }
+    },
+    "photos": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-grandma_photos_20261206-010115669",
+      "launch": {
+        "suite": "grandma_photos_20261206",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-grandma_photos_20261206-010115669"
+      },
+      "stdout_sha256": "afb2d6d3a4a5b48f0f07fe95ec642be66b1e4ec3056216293eba97045a4a22ed",
+      "stderr_sha256": "55a05285af59d48f2604b266fb9118a6d91b9e06a0f1be5706612955491029d7",
+      "shutdown_diagnostics": [
+        "WARNING: 26 ObjectDB instances were leaked at exit (run with `--verbose` for details).",
+        "ERROR: 3 resources still in use at exit (run with --verbose for details)."
+      ],
+      "result": {
+        "checks": 538,
+        "display": "Windows",
+        "errors": [],
+        "failures": 0
+      }
+    },
+    "five_days_zh": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-five_day_playthrough-005835933",
+      "launch": {
+        "suite": "five_day_playthrough",
+        "english": false,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-five_day_playthrough-005835933"
+      },
+      "stdout_sha256": "c674dc60e3d63ac6e4963886767fa2c511cea85e436c7291ee435e77e470fd81",
+      "stderr_sha256": "c2c6919b65086769d64cb17c7273facb58b900520bb199ed4234705a2d53ff25",
+      "shutdown_diagnostics": [],
+      "result": {
+        "checks": 1192,
+        "failures": 0,
+        "fixed_fps": 60,
+        "headless": true
+      }
+    },
+    "five_days_en": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-five_day_playthrough-005915067",
+      "launch": {
+        "suite": "five_day_playthrough",
+        "english": true,
+        "exit": 0,
+        "evidence": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-five_day_playthrough-005915067"
+      },
+      "stdout_sha256": "c674dc60e3d63ac6e4963886767fa2c511cea85e436c7291ee435e77e470fd81",
+      "stderr_sha256": "c2c6919b65086769d64cb17c7273facb58b900520bb199ed4234705a2d53ff25",
+      "shutdown_diagnostics": [],
+      "result": {
+        "checks": 1192,
+        "failures": 0,
+        "fixed_fps": 60,
+        "headless": true
+      }
+    }
+  },
+  "preserved_failures": {
+    "recorder_recovery_details_20261206-235206680": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\recorder_recovery_details_20261206-235206680",
+      "stdout_sha256": "82a61e656cbcdc09de5360b861353caf6c666acead61472fe22e2b7da75c3177",
+      "stderr_sha256": "087985caeea7a6ade8bcbf610e4d53eab13bd3f8e1546a26cd560d6e079b487e",
+      "result": {
+        "checks": 10,
+        "failures": [
+          "old recording place follows current English language",
+          "failed recording keeps its own duration on the display",
+          "unsaved recording cannot pretend to replay the prior clip",
+          "retry saves without starting a second recording",
+          "details retry does not silently start recording"
+        ]
+      }
+    },
+    "camera_control_handoff_20261206-235734824": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\camera_control_handoff_20261206-235734824",
+      "stdout_sha256": "229a3c58a359a93064f31d4449e5d9c4b7fc1db0613722c2a2881439204f5097",
+      "stderr_sha256": "7139b3a14908f03d176b963f52a9e3792151e430a7ca5603e0ab862ae3152bd7",
+      "result": {
+        "checks": 4,
+        "failures": [
+          "focusing exposure stops a previously held composition key",
+          "returning to the scene releases the exposure control",
+          "arrow composes again after clicking the scene"
+        ]
+      }
+    },
+    "map_soft_focus_20261108-234915225": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\map_soft_focus_20261108-234915225",
+      "stdout_sha256": "3cce9a8bf26a3fcddfb922489fb040b2484f0cc87eb6af122aa2f31d2eb204ac",
+      "stderr_sha256": "2d6209c38f3bf0c7d49d8456f84d8c6b211bfe7e0d8aa07dafe7c6a9b71c495f",
+      "result": {
+        "checks": 124,
+        "failures": [
+          "post_office pixels outside the relocated caption stay unchanged on hover",
+          "chess_stall pixels outside the relocated caption stay unchanged on hover",
+          "bookstore pixels outside the relocated caption stay unchanged on hover",
+          "tarot_shop pixels outside the relocated caption stay unchanged on hover",
+          "record_store pixels outside the relocated caption stay unchanged on hover",
+          "statue pixels outside the relocated caption stay unchanged on hover",
+          "community_center pixels outside the relocated caption stay unchanged on hover",
+          "residential pixels outside the relocated caption stay unchanged on hover",
+          "grocery pixels outside the relocated caption stay unchanged on hover",
+          "market pixels outside the relocated caption stay unchanged on hover",
+          "food_truck pixels outside the relocated caption stay unchanged on hover",
+          "lookout pixels outside the relocated caption stay unchanged on hover",
+          "bus_stop pixels outside the relocated caption stay unchanged on hover",
+          "Held press moves only the paper caption while map pixels stay identical"
+        ],
+        "measurements": {
+          "bookstore": {
+            "changed_samples": 813,
+            "darker_samples": 84,
+            "outside_samples": 56,
+            "total_lift": 541.372549802065
+          },
+          "bus_stop": {
+            "changed_samples": 816,
+            "darker_samples": 231,
+            "outside_samples": 72,
+            "total_lift": 236.690192878246
+          },
+          "chess_stall": {
+            "changed_samples": 825,
+            "darker_samples": 171,
+            "outside_samples": 84,
+            "total_lift": 415.501955792308
+          },
+          "community_center": {
+            "changed_samples": 841,
+            "darker_samples": 252,
+            "outside_samples": 83,
+            "total_lift": 404.105868846178
+          },
+          "food_truck": {
+            "changed_samples": 843,
+            "darker_samples": 140,
+            "outside_samples": 71,
+            "total_lift": 417.133327037096
+          },
+          "grocery": {
+            "changed_samples": 844,
+            "darker_samples": 265,
+            "outside_samples": 86,
+            "total_lift": 313.650974005461
+          },
+          "lookout": {
+            "changed_samples": 834,
+            "darker_samples": 138,
+            "outside_samples": 80,
+            "total_lift": 446.364701479673
+          },
+          "market": {
+            "changed_samples": 841,
+            "darker_samples": 445,
+            "outside_samples": 83,
+            "total_lift": 150.929406404495
+          },
+          "post_office": {
+            "changed_samples": 73,
+            "darker_samples": 40,
+            "outside_samples": 73,
+            "total_lift": 2.75294198095798
+          },
+          "record_store": {
+            "changed_samples": 825,
+            "darker_samples": 200,
+            "outside_samples": 56,
+            "total_lift": 546.007830560207
+          },
+          "residential": {
+            "changed_samples": 850,
+            "darker_samples": 200,
+            "outside_samples": 83,
+            "total_lift": 372.905876383185
+          },
+          "statue": {
+            "changed_samples": 814,
+            "darker_samples": 157,
+            "outside_samples": 62,
+            "total_lift": 435.137252941728
+          },
+          "tarot_shop": {
+            "changed_samples": 835,
+            "darker_samples": 115,
+            "outside_samples": 77,
+            "total_lift": 708.317652091384
+          }
+        },
+        "method": "Actual production Host offscreen GPU; unchanged source-art pixels during all hover/press states, real input and bilingual responsive captures. No OS-input or user aesthetic acceptance implied.",
+        "source_map_sha256": "3ace307814071c4bb8990a6eb52b28f70cfcbaa9806f9b20a167dd53cc67d815"
+      }
+    },
+    "final-map_soft_focus_20261108-003544871": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-map_soft_focus_20261108-003544871",
+      "stdout_sha256": "3cce9a8bf26a3fcddfb922489fb040b2484f0cc87eb6af122aa2f31d2eb204ac",
+      "stderr_sha256": "72b1322af8de361dc4293edc9de2eb625cd0c5c73e6f9e567d591fdfbc17c2cc",
+      "result": {
+        "checks": 124,
+        "failures": [
+          "post_office pixels outside the relocated caption stay unchanged on hover",
+          "chess_stall pixels outside the relocated caption stay unchanged on hover",
+          "bookstore pixels outside the relocated caption stay unchanged on hover",
+          "tarot_shop pixels outside the relocated caption stay unchanged on hover",
+          "record_store pixels outside the relocated caption stay unchanged on hover",
+          "statue pixels outside the relocated caption stay unchanged on hover",
+          "community_center pixels outside the relocated caption stay unchanged on hover",
+          "residential pixels outside the relocated caption stay unchanged on hover",
+          "grocery pixels outside the relocated caption stay unchanged on hover",
+          "market pixels outside the relocated caption stay unchanged on hover",
+          "food_truck pixels outside the relocated caption stay unchanged on hover",
+          "lookout pixels outside the relocated caption stay unchanged on hover",
+          "bus_stop pixels outside the relocated caption stay unchanged on hover",
+          "Held press moves only the paper caption while map pixels stay identical"
+        ],
+        "measurements": {
+          "bookstore": {
+            "changed_samples": 1029,
+            "darker_samples": 187,
+            "outside_samples": 272,
+            "total_lift": 573.917649775743
+          },
+          "bus_stop": {
+            "changed_samples": 1025,
+            "darker_samples": 324,
+            "outside_samples": 281,
+            "total_lift": 328.690192073584
+          },
+          "chess_stall": {
+            "changed_samples": 1085,
+            "darker_samples": 263,
+            "outside_samples": 344,
+            "total_lift": 546.211757093668
+          },
+          "community_center": {
+            "changed_samples": 1112,
+            "darker_samples": 418,
+            "outside_samples": 354,
+            "total_lift": 488.396064639091
+          },
+          "food_truck": {
+            "changed_samples": 1028,
+            "darker_samples": 274,
+            "outside_samples": 256,
+            "total_lift": 425.490193039179
+          },
+          "grocery": {
+            "changed_samples": 941,
+            "darker_samples": 314,
+            "outside_samples": 183,
+            "total_lift": 324.780385047197
+          },
+          "lookout": {
+            "changed_samples": 1158,
+            "darker_samples": 299,
+            "outside_samples": 404,
+            "total_lift": 444.313725680113
+          },
+          "market": {
+            "changed_samples": 972,
+            "darker_samples": 511,
+            "outside_samples": 214,
+            "total_lift": 190.580386899412
+          },
+          "post_office": {
+            "changed_samples": 211,
+            "darker_samples": 107,
+            "outside_samples": 211,
+            "total_lift": 44.9843153506517
+          },
+          "record_store": {
+            "changed_samples": 1036,
+            "darker_samples": 315,
+            "outside_samples": 267,
+            "total_lift": 583.517634503543
+          },
+          "residential": {
+            "changed_samples": 1034,
+            "darker_samples": 301,
+            "outside_samples": 267,
+            "total_lift": 453.866659522057
+          },
+          "statue": {
+            "changed_samples": 1031,
+            "darker_samples": 267,
+            "outside_samples": 279,
+            "total_lift": 533.301958322525
+          },
+          "tarot_shop": {
+            "changed_samples": 1054,
+            "darker_samples": 223,
+            "outside_samples": 296,
+            "total_lift": 794.65098503232
+          }
+        },
+        "method": "Actual production Host offscreen GPU; unchanged source-art pixels during all hover/press states, real input and bilingual responsive captures. No OS-input or user aesthetic acceptance implied.",
+        "source_map_sha256": "3ace307814071c4bb8990a6eb52b28f70cfcbaa9806f9b20a167dd53cc67d815"
+      }
+    },
+    "final-five_day_playthrough-003742345": {
+      "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\final-five_day_playthrough-003742345",
+      "stdout_sha256": "33e6e46fd9bcafeb95c712c621061a507e276709632fe7d85536b74e2bb0bd52",
+      "stderr_sha256": "284116566d19cfbc75aa5715909cd69ab3676bff6b0ad9d459f7fe9493c9bc89"
+    }
+  },
+  "native_candidate": {
+    "path": "D:\\Codex-build-cache\\Detail-review-20261206\\qa\\native-001310555",
+    "stdout_sha256": "346536ba5fe564c085d8ac434b14d593c5d3b284660540db3135d1a5caa0188f",
+    "stderr_sha256": "2b149d1a4cf14c880adc316edd3b6e212c3dc56e9682c740a36981ed90135066",
+    "passed": [
+      "mouse began recording",
+      "walking while actual recording continued"
+    ],
+    "pending": [
+      "native failure retry",
+      "native camera slider handoff",
+      "headphone listening",
+      "novice playthrough"
+    ]
+  }
+}
