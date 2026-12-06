@@ -146,7 +146,7 @@ func _run_route(locale:String)->void:
     var stamp_cues:Array[String]=[]
     host.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind=="stamp":stamp_cues.append(kind))
-    journey.path = "res://project.godot/not-a-directory/failed-bone.json"
+    journey.path = valid_path+"/blocked/failed-bone.json"
     await click("GiveBone")
     verify(journey.bone_count()==2 and not journey.bone_given(),"failed handoff write keeps both bones and permits retry")
     journey.path = valid_path
@@ -181,7 +181,7 @@ func _run_route(locale:String)->void:
     await click("Choice_cici")
     verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null,"wrong signer leaves receipt pending without success feedback")
     valid_path=journey.path
-    journey.path="res://project.godot/not-a-directory/failed-receipt.json"
+    journey.path=valid_path+"/blocked/failed-receipt.json"
     await click("Choice_paw")
     verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null and journey.delivery_record("mayor:4").is_empty(),"failed signing save shows no delivered check and remains retryable")
     verify(stamp_cues.is_empty(),"invalid signer and failed save produce no delivery stamp")
