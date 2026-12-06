@@ -2,6 +2,7 @@ extends RefCounted
 ## Source-authored text only. No postal actions, evidence or campaign writes.
 const PATH := "res://data/dialogue/supplied_20261116.json"
 const MAX_PAGE_CHARACTERS := 90
+const Ink = preload("res://scripts/rebuild/character_handwriting.gd")
 static var _data: Dictionary = {}
 
 static func catalog() -> Dictionary:
@@ -35,8 +36,16 @@ static func playable_scenes(actor: String) -> Array:
 		if actor in scene.get("actors", []): result.append(scene.duplicate(true))
 	return result
 
-static func _page_break(text: String) -> int:
-	var limit := MAX_PAGE_CHARACTERS
+static func _page_limit(text: String, speaker: String) -> int:
+	var limit := mini(text.length(), MAX_PAGE_CHARACTERS)
+	# Leave a line of headroom for paragraph breaks and font fallback on the paper.
+	var paragraph := TextParagraph.new()
+	paragraph.width = 790
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	paragraph.add_string(text.left(limit), Ink.font_for(speaker), int(Ink.profile(speaker)[1]))
+	return paragraph.get_line_range(1).y if paragraph.get_line_count() > 2 else limit
+
+static func _page_break(text: String, limit: int) -> int:
 	for breaks: String in ["。！？.!?…\n", "，、；：,;:—", " \t"]:
 		for i in range(limit - 1, 0, -1):
 			if not text[i] in breaks: continue
@@ -53,14 +62,11 @@ static func paginate(lines: Array) -> Array:
 	for line: Dictionary in lines:
 		var remaining := str(line.text)
 		# Keep a complete thought on the page whenever punctuation allows it.
-		while remaining.length() > MAX_PAGE_CHARACTERS:
-			var cut := _page_break(remaining)
+		while not remaining.is_empty():
+			var limit := _page_limit(remaining, str(line.get("speaker","")))
+			var cut := _page_break(remaining, limit) if limit < remaining.length() else limit
 			var page := line.duplicate(true)
 			page.text = remaining.left(cut)
 			result.append(page)
 			remaining = remaining.substr(cut)
-		if not remaining.is_empty():
-			var page := line.duplicate(true)
-			page.text = remaining
-			result.append(page)
 	return result
