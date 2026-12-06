@@ -101,7 +101,7 @@ func _configure(host: Control) -> void:
 	_binding = Binding.new()
 	_binding.name = "JournalBinding"
 	UI.place(_binding, self, Rect2(0, 0, 1600, 900))
-	_binding.setup()
+	_binding.setup(_host.campaign.journey.state.flags.get("journal_clasp_released", false))
 	_binding.lift_changed.connect(_show_lift)
 	_binding.reading_ready.connect(_finish_opening)
 	_binding.material_sound.connect(func(cue: String): _host.sound.play(cue))
@@ -165,6 +165,10 @@ func _show_lift(amount: float) -> void:
 
 func _finish_opening() -> void:
 	_reading = true
+	var journey = _host.campaign.journey
+	if not journey.state.flags.get("journal_clasp_released", false):
+		journey.state.flags.journal_clasp_released = true
+		journey.save()
 	if is_instance_valid(_turning_left):
 		remove_child(_turning_left)
 		_turning_left.queue_free()

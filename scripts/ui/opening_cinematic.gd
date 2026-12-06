@@ -28,6 +28,7 @@ const LAST_SCENE := 6
 const DESK_HOLD_FROM := 17.0
 const DESK_FRAME := preload("res://assets/authoring/opening_20261204/desk_last_frame.webp")
 const TITLE_ART := preload("res://assets/authoring/opening_cover_20261204/elements/logo.png")
+const PLAYBACK_VIDEO := "res://assets/authoring/opening_20261204/solmere_opening_playback.ogv"
 # Dominant opaque stroke in the supplied six loading frames.
 const LOADING_INK := Color("#60d6d3")
 const LOFT_SCENE_INDEX := 2
@@ -72,7 +73,7 @@ func _ready() -> void:
 	UI.place(_backdrop, self, Rect2(0, 0, 1600, 900))
 	_video = VideoStreamPlayer.new()
 	_video.name = "SuppliedOpeningVideo"
-	_video.stream = load("res://assets/authoring/opening_20261204/solmere_opening.ogv") as VideoStream
+	_video.stream = load(PLAYBACK_VIDEO) as VideoStream
 	_video.audio_track = -1
 	_video.bus = "SolmereAmbience"
 	_video.volume_db = -60.0
@@ -124,7 +125,7 @@ func _ready() -> void:
 	_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_copy.add_theme_font_override("font", load("res://assets/fonts/DearRounded.tres"))
-	_copy.add_theme_font_size_override("font_size", 27 if locale == "en" else 26)
+	_copy.add_theme_font_size_override("font_size", 34 if locale == "en" else 33)
 	_copy.add_theme_color_override("font_color", Color("62452f"))
 	_copy.add_theme_color_override("font_shadow_color", Color(0.38, 0.27, 0.17, 0.16))
 	_copy.add_theme_constant_override("shadow_offset_x", 1)
@@ -140,18 +141,11 @@ func _ready() -> void:
 	_end_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_end_title.modulate.a = 0.0
 	UI.place(_end_title, self, Rect2(500, 300, 600, 300))
-	_skip_button = Button.new()
+	_skip_button = UI.paper_action(self, "Skip · Esc" if locale == "en" else "跳过 · Esc",
+		Rect2(1390, 35, 160, 52), _request_skip)
 	_skip_button.name = "SkipOpening"
-	_skip_button.text = "跳过  ›" if locale != "en" else "Skip  ›"
-	_skip_button.add_theme_font_size_override("font_size", 19)
-	_skip_button.add_theme_color_override("font_color", Color(1.0, 0.97, 0.89, 0.84))
-	_skip_button.add_theme_color_override("font_hover_color", Color.WHITE)
-	_skip_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	_skip_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	_skip_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-	_skip_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	_skip_button.pressed.connect(_request_skip)
-	UI.place(_skip_button, self, Rect2(1390, 824, 155, 48))
+	_skip_button.add_theme_font_size_override("font_size", 23)
+	_skip_button.accessibility_name = "Skip opening (Escape)" if locale == "en" else "跳过开场动画（Esc）"
 	grab_focus.call_deferred()
 
 
@@ -160,7 +154,7 @@ func _input(event:InputEvent) -> void:
 	if _revealed:
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and event.is_action("ui_cancel"):
 		_request_skip()
 		get_viewport().set_input_as_handled()
 
@@ -325,6 +319,8 @@ func _reveal_and_finish() -> void:
 	if _revealed:return
 	_revealed = true
 	_skip_button.hide()
+	if _music.playing:
+		create_tween().tween_property(_music, "volume_db", -50.0, .55).set_trans(Tween.TRANS_SINE)
 	if is_instance_valid(_handoff_cover):
 		_handoff_cover.guard_input = true
 		_handoff_cover.show()

@@ -82,10 +82,10 @@ func open_from_bag() -> void:
 	var clasp := node("JournalClasp")
 	var cover := node("JournalCoverEdge")
 	var binding := node("JournalBinding")
-	verify(clasp.is_visible_in_tree() and not cover.is_visible_in_tree() and not node("JournalLeafContent").is_visible_in_tree(), "a fastened cover comes out of the bag")
 	visits += 1
 	journal_cues.clear()
 	if visits == 1:
+		verify(clasp.is_visible_in_tree() and not cover.is_visible_in_tree() and not node("JournalLeafContent").is_visible_in_tree(), "a fastened cover comes out of the bag on first use")
 		await shot("01-fastened")
 		await click_at(Vector2(845, 580))
 		await key(KEY_RIGHT)
@@ -94,12 +94,9 @@ func open_from_bag() -> void:
 		await slide_on_desk(snap, snap + Vector2(19, 0))
 		verify(binding.release_amount == 0 and journal_cues.is_empty(), "an incomplete pull reseats the snap silently")
 		await slide_on_desk(snap, snap + Vector2(96, -7))
-	else:
-		await key(KEY_ENTER)
-	await settle(.47)
-	verify(binding.state == binding.State.LOOSE and not node("JournalLeafContent").is_visible_in_tree(), "releasing the snap leaves the cover shut")
-	verify(journal_cues == ["journal_clasp"], "one snap cue and no cover sound precedes the second gesture")
-	if visits == 1:
+		await settle(.47)
+		verify(binding.state == binding.State.LOOSE and not node("JournalLeafContent").is_visible_in_tree(), "releasing the snap leaves the cover shut")
+		verify(journal_cues == ["journal_clasp"], "one snap cue and no cover sound precedes the second gesture")
 		await shot("02-unfastened")
 		var edge := cover.get_global_rect().get_center()
 		await slide_on_desk(edge, edge + Vector2(-42, 2))
@@ -108,10 +105,11 @@ func open_from_bag() -> void:
 		verify(journal_cues == ["journal_clasp"], "short lift has no second impact: %s" % str(journal_cues))
 		await slide_on_desk(edge, edge + Vector2(-280, -15))
 	else:
-		await key(KEY_ENTER)
+		verify(cover.is_visible_in_tree() and not clasp.is_visible_in_tree(), "the closed notebook comes out already unfastened")
+		await click("JournalCoverEdge")
 	await settle(.82)
-	verify(binding.state == binding.State.READING and node("JournalLeafContent").is_visible_in_tree(), "second gesture opens the spread")
-	verify(journal_cues == ["journal_clasp", "journal_cover"], "one distinct material cue for each completed gesture")
+	verify(binding.state == binding.State.READING and node("JournalLeafContent").is_visible_in_tree(), "lifting the cover opens the spread")
+	verify(journal_cues == (["journal_clasp", "journal_cover"] if visits == 1 else ["journal_cover"]), "one distinct material cue for each completed gesture")
 	if visits == 1: await shot("03-open")
 	var art := node("GrandmaNotebookArtwork") as TextureRect
 	verify(art != null and art.texture == Notebook.OPEN and is_equal_approx(art.size.x / art.size.y, float(Notebook.OPEN.get_width()) / Notebook.OPEN.get_height()), "supplied interior is shown at original proportions")
@@ -201,8 +199,8 @@ func run() -> void:
 	await settle(.35)
 	await key(KEY_ENTER)
 	await key(KEY_ENTER)
-	await settle(.45)
-	verify(node("JournalBinding").state == Notebook.Binding.State.LOOSE, "rapid keys cannot combine releasing the clasp and turning the cover")
+	await settle(.82)
+	verify(node("JournalBinding").state == Notebook.Binding.State.READING, "after first use, one keyboard activation opens the notebook")
 	await key(KEY_ESCAPE)
 	await settle(.35)
 	verify(not is_instance_valid(host.modal), "Escape puts away the unfastened notebook")

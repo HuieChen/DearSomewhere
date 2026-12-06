@@ -15,8 +15,15 @@ const OBJECTS := [
     [Rect2(1165, 377, 102, 68), Rect2(1157, 285, 42, 47)],
     []
 ]
+const PHOTO_PLANES := {
+    "childhood_photo": [Vector2(366,186),Vector2(484,183),Vector2(486,253),Vector2(367,257)],
+    "young_photo": [Vector2(1139,350),Vector2(1217,348),Vector2(1233,380),Vector2(1149,383)],
+    "departure_photo": [Vector2(188,405),Vector2(259,395),Vector2(239,421),Vector2(171,433)],
+    "rae_photo": [Vector2(1123,391),Vector2(1184,388),Vector2(1182,412),Vector2(1127,414)]
+}
 
 var controller: Node
+var lifting_photo := false
 
 func configure(value: Node) -> void:
     controller = value
@@ -50,10 +57,7 @@ func configure(value: Node) -> void:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
     # The childhood print travelled with Anne. It is already in the bag,
     # and has a permanent place in the room, independent of nightly gates.
-    var childhood:=Rect2(348,173,156,104)
-    PhotoView.place(self,"childhood_photo",childhood)
-    _hotspot("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),childhood,
-        func():PhotoView.show_photo(controller.host,"childhood_photo"))
+    _photo_on_surface("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),"childhood_photo")
     # The prints on the floor open the collection without leaving the loft.
     _hotspot("JournalPhotographs",controller.host._tr("翻看照片","Look through the photographs"),Rect2(203,801,134,77),
         func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
@@ -83,8 +87,7 @@ func configure(value: Node) -> void:
             var id:String="AtticObject_"+str(i) if night==day else "AtticPast_%d_%d"%[night,i]
             var photo_id:String=object.get("photo","")
             if not photo_id.is_empty():
-                PhotoView.place(self,photo_id,bounds)
-                _hotspot(id,title,bounds,_read_photo.bind(photo_id,i,night))
+                _photo_on_surface(id,title,photo_id,i,night)
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
@@ -97,12 +100,45 @@ func _letter(id:String,event_id:String,role:String,bounds:Rect2,title:String)->v
             art.hide()
             controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT))
 
-func _read_photo(id:String,index:int,night:int)->void:
-    PhotoView.show_photo(controller.host,id,
-        func():controller.host._close();controller._build_loft(),
-        func():return controller.journey.inspect_attic(index,night))
+func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -1, night := -1) -> void:
+    var corners := PackedVector2Array(PHOTO_PLANES[id])
+    var bounds := Rect2(corners[0],Vector2.ZERO)
+    for corner in corners:bounds = bounds.expand(corner)
+    var photo := PhotoView.place_on_surface(self,id,corners)
+    var rest := photo.position
+    var button := _hotspot(hotspot_id,title,bounds.grow(5),func():
+        if lifting_photo or is_instance_valid(controller.host.modal):return
+        lifting_photo = true
+        photo.z_index = 2
+        var lift := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        lift.tween_property(photo,"position",rest-Vector2(0,25),.17)
+        lift.tween_property(photo,"scale",Vector2(1.22,1.36),.17)
+        lift.chain().tween_callback(func():
+            lifting_photo = false
+            if is_instance_valid(controller.host.modal):
+                photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0
+                return
+            var viewer:Control
+            if index<0:
+                viewer=PhotoView.show_photo(controller.host,id)
+            else:
+                viewer=PhotoView.show_photo(controller.host,id,
+                    func():controller.host._close();controller._build_loft(),
+                    func():return controller.journey.inspect_attic(index,night))
+            if not is_instance_valid(viewer):return
+            photo.hide()
+            viewer.tree_exited.connect(func():
+                if not is_instance_valid(photo):return
+                photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0;photo.show(),CONNECT_ONE_SHOT)))
+    button.set_meta("owns_interaction_feedback",true)
+    button.tooltip_text = ""
+    button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    button.focus_entered.connect(func():
+        if not button.is_hovered() and not lifting_photo:photo.position = rest-Vector2(0,5))
+    button.focus_exited.connect(func():
+        if not lifting_photo:photo.position = rest)
 
-func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> void:
+func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> Button:
     var button := Button.new()
     button.name = id
     button.accessibility_name = title
@@ -114,9 +150,14 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> voi
     button.add_theme_stylebox_override("focus", focus)
     UI.place(button, self, bounds)
     button.pressed.connect(action)
+    return button
 
 func _read(title: String, reading: String, index: int, night: int, bounds: Rect2) -> void:
     var root: Control = controller.host._overlay(false,0.0)
+    root.set_script(preload("res://scripts/campaign/attic_object_view.gd"))
+    root.controller=controller
+    root.object_index=index
+    root.night=night
     root.name = "LoftObjectView"
     root.clip_contents = true
     var room := UI.texture(root,str(Art.get_binding("loft_background")),ROOM)
@@ -149,17 +190,11 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     object.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(object)
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
-    object.pressed.connect(func():
-        if object.disabled:return
-        if not controller.journey.inspect_attic(index,night):
-            controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
-            return
-        object.disabled=true
-        controller.host.sound.play("paper")
-        controller.host._close())
+    object.pressed.connect(root.request_close)
     object.grab_focus()
     var close_at := Dialogue.paper_point(frame,Dialogue.CLOSE_CENTER)
-    var close := UI.button(root,"×",Rect2(close_at-Vector2(24,23),Vector2(48,46)),controller.host._close)
+    var close := UI.button(root,"×",Rect2(close_at-Vector2(24,23),Vector2(48,46)),root.request_close)
+    close.name="CloseAtticObject"
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(close)
     close.accessibility_name=controller.host._tr("回到房间","Back to the room")
     controller.host.sound.play("paper")
@@ -167,7 +202,24 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
 func _rest() -> void:
     if controller.journey.can_sleep():
         controller._sleep()
-    elif controller.journey.day_complete():
+    else:
+        var finished:bool=controller.journey.day_complete()
+        controller._talk({"speaker":"Anne","ambient":true,"turns":[{
+            "speaker":"Anne",
+            "zh":"睡前再看看今天带上来的东西吧。" if finished else "今天的信还没送完，先下楼吧。",
+            "en":"Before bed, I’ll look through what I brought upstairs today." if finished else "There’s still mail to deliver. I’ll head downstairs first."
+        }]},Callable(),true)
+        controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
+
+func _focus_next_evening_item()->void:
+    if not is_inside_tree() or is_instance_valid(controller.host.modal):return
+    # ModalFocus restores the room's controls in its next process callback.
+    await get_tree().process_frame
+    _apply_evening_focus.call_deferred()
+
+func _apply_evening_focus()->void:
+    if not is_inside_tree() or is_instance_valid(controller.host.modal):return
+    if controller.journey.day_complete():
         var day:int=controller.journey.state.day
         var put_back:Array=controller.journey.state.attic.get(str(day),[])
         for index in controller.journey.catalog.nights[day-1].objects.size():
@@ -175,7 +227,11 @@ func _rest() -> void:
                 var object:Dictionary=controller.journey.catalog.nights[day-1].objects[index]
                 var name_in_room:="AtticSelfLetters" if object.has("manuscript") else "AtticObject_"+str(index)
                 var item:=get_node_or_null(name_in_room) as Button
-                if item!=null:item.grab_focus()
+                if item!=null:
+                    item.focus_mode=Control.FOCUS_ALL
+                    item.grab_focus()
                 break
     else:
-        get_node("LoftDownstairs").grab_focus()
+        var down:=get_node("LoftDownstairs") as Button
+        down.focus_mode=Control.FOCUS_ALL
+        down.grab_focus()

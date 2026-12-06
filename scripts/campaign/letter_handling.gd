@@ -18,7 +18,9 @@ const WORK := {
 }
 const SOURCE := Rect2(96, 58, 312, 202)
 const DEST := Rect2(539, 58, 362, 202)
-const CENTRE := Rect2(342, 12, 306, 310)
+const CENTRE := Rect2(288, 6, 414, 323)
+const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
+const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
 var from_piece: Button
 var to_piece: Button
@@ -44,6 +46,8 @@ var motion: Tween
 var over_target := false
 var committing := false
 var placement_cue := "letter_settle"
+var hinge_amount := 0.0
+var postage := false
 
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
@@ -65,6 +69,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     var source: String = pair[0]
     var destination: String = pair[1]
     placement_cue = _material_cue(source, destination)
+    postage = source == "stamp"
     crease = destination in ["fold","unfold"] or source == "flap"
     unfolding = destination == "unfold"
     var source_rect := SOURCE
@@ -86,6 +91,15 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
         elif event_id=="future_self" and index==2:
             receiver.get_child(0).modulate=Color.WHITE
+        if postage:
+            target_rect = Rect2(DEST.position+Vector2(229,28),Vector2(98,86))
+            if destination == "zhou_address":
+                # Reuse the paper immediately below the original stamp for
+                # the unstamped state. Put the original stamp back at its
+                # authored corner when the player applies it.
+                var postage_on_paper := Rect2(DEST.position+Vector2(27,4),Vector2(51,50))
+                _postage_texture(self,postage_on_paper,Rect2(298,708,68,66))
+                target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
     if not crease:
@@ -101,7 +115,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
         ])
         add_child(crease_ink)
-    hint = UI.label(self, "", Rect2(0, 340, 998, 66), 23, Desk.INK)
+    hint = UI.label(self, "", Rect2(120, 340, 758, 66), 25, Desk.INK)
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hint.mouse_filter = MOUSE_FILTER_IGNORE
     hint.add_theme_color_override("font_outline_color", Color("4e3527"))
@@ -139,11 +153,13 @@ func _hint(recover := false) -> void:
     if crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
+    elif postage:
+        instruction = localized.call("把邮票贴在信封角上", "Place the stamp on the envelope corner")
     elif held:
         instruction = localized.call("放到右侧的落点", "Place it on the right")
     else:
         instruction = localized.call("可拖动，也可点按", "Drag or click")
-    hint.text = instruction if recover else ""
+    hint.text = instruction if recover or held else caption
     from_piece.accessibility_name = caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
@@ -172,6 +188,12 @@ func _prepare_fold() -> void:
     UI.place(lifted,fold_clip,Rect2(0,-lift_y,original.size.x,original.size.y))
     crease_ink.move_to_front()
 
+func _pose_fold(amount: float) -> void:
+    hinge_amount = amount
+    var edge := cos(amount * PI)
+    fold_clip.scale.y = lerpf(1.0,1.75,amount) if unfolding else signf(edge)*maxf(absf(edge),.035)
+    fold_clip.modulate = Color.WHITE.lerp(Color("e1d6c7"),sin(amount*PI)*.6+amount*.4)
+
 func _pick() -> void:
     if committing or held: return
     if motion != null and motion.is_valid(): motion.kill()
@@ -196,13 +218,17 @@ func _place() -> void:
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if crease:
-        motion.tween_property(fold_clip,"scale:y",1.8 if unfolding else .05,.14)
-        motion.tween_property(fold_clip,"modulate",Color("e1d6c7"),.14)
+        motion.tween_method(_pose_fold,hinge_amount,1.0,.22)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
-        motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
+        if postage:
+            moving_art.pivot_offset = moving_art.size*.5
+            motion.chain().tween_property(moving_art,"scale",Vector2(.96,.92),.06)
+            motion.chain().tween_property(moving_art,"scale",Vector2.ONE,.10)
+        else:
+            motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
         motion.chain().tween_interval(.12)
@@ -218,8 +244,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_property(from_piece,"position",base_position,.14)
     if is_instance_valid(fold_clip):
-        motion.tween_property(fold_clip,"scale",Vector2.ONE,.14)
-        motion.tween_property(fold_clip,"modulate",Color.WHITE,.14)
+        motion.tween_method(_pose_fold,hinge_amount,0.0,.14)
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
@@ -251,9 +276,7 @@ func _input(event: InputEvent) -> void:
         if moving:
             if crease:
                 var travel := (down_at.y-point.y) if unfolding else (point.y-down_at.y)
-                var amount := clampf(travel/165.0,0,1)
-                fold_clip.scale.y = lerpf(1.0,1.75 if unfolding else .09,amount)
-                fold_clip.modulate = Color.WHITE.lerp(Color("e1d6c7"),amount)
+                _pose_fold(clampf(travel/165.0,0,1))
             else:
                 from_piece.position = base_position + point-down_at
             over_target = to_piece.get_rect().has_point(point)
@@ -273,6 +296,10 @@ func _draw() -> void:
     if not held or not is_instance_valid(to_piece): return
     # Mark the contact edge only while an item is in hand.
     var target := to_piece.get_rect()
+    if postage:
+        var stamp_zone := target.grow(-9.0)
+        draw_rect(stamp_zone,Color(1.0,.93,.75,.95 if over_target else .62),false,2.0,true)
+        return
     var width := minf(target.size.x*.23,56.0)
     var center := Vector2(target.get_center().x,target.end.y-9.0)
     draw_line(center-Vector2(width,0),center+Vector2(width,0),
@@ -335,21 +362,13 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             _strip(art,mid+Vector2(-109,16),Vector2(218,3),Color("c08b5b"))
         "stamp","tag":
             var tag := role == "tag"
-            var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(38,30),Vector2(76,60))
-            _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
+            var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))
             if tag:
+                _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
                 _strip(art,rect.position+Vector2(14,26),Vector2(63,2),Color("78654f"))
                 _strip(art,rect.position+Vector2(14,39),Vector2(49,2),Color("78654f"))
             else:
-                var stamp := AtlasTexture.new()
-                stamp.atlas = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
-                stamp.region = Rect2(299,635,65,62)
-                stamp.filter_clip = true
-                var ink := TextureRect.new()
-                ink.texture = stamp
-                ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-                ink.mouse_filter = MOUSE_FILTER_IGNORE
-                UI.place(ink,art,rect)
+                _postage_texture(art,rect,APPLICATION_POSTAGE)
         "band": _strip(art,mid-Vector2(108,10),Vector2(216,20),Color("ddc59b"))
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
@@ -363,6 +382,18 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             shaft.add_child(nib)
         _: Mail.place(art,role,box).modulate=paper_tint
     return art
+
+func _postage_texture(parent: Control, bounds: Rect2, region: Rect2) -> void:
+    var crop := AtlasTexture.new()
+    crop.atlas = APPLICATION_STOCK
+    crop.region = region
+    crop.filter_clip = true
+    var ink := TextureRect.new()
+    ink.texture = crop
+    ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    ink.mouse_filter = MOUSE_FILTER_IGNORE
+    Mail.filter_paper(ink)
+    UI.place(ink,parent,bounds)
 
 func _strip(parent: Control, pos: Vector2, dimensions: Vector2, shade: Color) -> ColorRect:
     var strip := ColorRect.new()

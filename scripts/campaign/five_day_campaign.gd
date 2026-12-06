@@ -607,13 +607,15 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     DailyDesk.bare(item)
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    var item_rect:=Rect2(556,327,488,300)
+    var item_rect:=Rect2(516,297,568,355)
     UI.place(item,root,item_rect)
     var role := AuthoredMail.sealed_for(journey.current_id())
-    var dimensions := AuthoredMail.envelope_size(role)
-    AuthoredMail.place(item,role,Rect2(Vector2((488.0-dimensions.x)*.5, (222.0-dimensions.y)*.5),dimensions))
+    if role=="cloth_closed":
+        item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
+    var dimensions := AuthoredMail.envelope_size(role)*1.15
+    AuthoredMail.place(item,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
     if journey.current_id() in ["rae","blank"]:
-        var outside:=UI.label(item,host._tr("收件人亲启","For the recipient only"),Rect2(85,147,318,42),22,Color("48392f"))
+        var outside:=UI.label(item,host._tr("收件人亲启","For the recipient only"),Rect2(104,165,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
@@ -621,30 +623,30 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     if journey.current_id() == "anonymous":
         var address: Array = current.get("outside", [])
         if address.size() == 2:
-            var inscription := UI.label(item, host._tr(address[0],address[1]),Rect2(110,152,268,61),18,DailyDesk.INK)
+            var inscription := UI.label(item, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
             inscription.add_theme_color_override("font_color",Color("51443c"))
             inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
             inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var caption:=Label.new()
     caption.name="PresentEnvelopeCaption"
     caption.text=item.accessibility_name
-    caption.add_theme_font_size_override("font_size",26)
+    caption.add_theme_font_size_override("font_size",32)
     caption.add_theme_color_override("font_color",DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_color_override("font_outline_color",Color("513425"))
     caption.add_theme_constant_override("outline_size",4)
     caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(caption,item,Rect2(56,236,376,44))
+    UI.place(caption,item,Rect2(54,270,460,55))
     var facts := _observed_facts(journey.current_id(), host.preferences.values.language=="en")
     if not facts.is_empty():
         # The player can check Anne's own observations without leaving the resident.
-        var slip := UI.paper_leaf(root,Rect2(1070,374,346,210))
+        var slip := UI.paper_leaf(root,Rect2(1102,374,346,210))
         slip.name="CarriedObservationSlip"
         slip.hide()
         var ink := UI.body(slip,"\n\n".join(facts),Rect2(24,20,298,168),22)
         ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
-        var notes := UI.paper_action(root,host._tr("翻看随信笔记","Field notes"),Rect2(1060,592,220,52),func():
+        var notes := UI.paper_action(root,host._tr("翻看随信笔记","Field notes"),Rect2(1102,600,220,52),func():
             slip.visible=not slip.visible
             host.sound.play("flip"))
         notes.name="ReadCarriedObservations"
@@ -675,6 +677,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         elif at(str(current.place)):_talk(current))
     var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+17,item_rect.position.y-12,56,56),host._dismiss_modal.bind(true)))
     close.name="ClosePresentEnvelope"
+    close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=host._tr("收回信封","Put the envelope away")
 
 func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dialogue_cue:=false)->void:
@@ -902,18 +905,24 @@ func _show_opening_tools(lesson:=0)->void:
     guide.finished.connect(func():_finish_opening_tools.call_deferred())
 
 func _try_opening_tool(id:String,lesson:int)->void:
-    var room:Control=host.stage
+    if not is_instance_valid(host.modal) or host.modal.name!="OpeningToolGuide":return
+    var room_id:int=host.stage.get_instance_id()
     host._close()
     host._quickbar_action(id)
-    var trial:Control=host.modal
-    if trial==null:
-        _show_opening_tools.call_deferred(lesson)
-        return
-    trial.tree_exited.connect(func():_restore_opening_tools.call_deferred(room,lesson),CONNECT_ONE_SHOT)
+    _restore_opening_tools.call_deferred(room_id,lesson)
 
-func _restore_opening_tools(room:Control,lesson:int)->void:
-    if is_instance_valid(room) and room==host.stage and not is_instance_valid(host.modal):
-        _show_opening_tools(lesson)
+func _restore_opening_tools(room_id:int,lesson:int)->void:
+    if not active() or host.busy or not at("post_office") or journey.token()!="grandmother:1":return
+    if not is_instance_valid(host.stage) or host.stage.get_instance_id()!=room_id:return
+    if is_instance_valid(host.modal):
+        if host.modal.name=="OpeningToolGuide":return
+        # A tool can replace itself with a photograph, records, or a confirmation.
+        # Follow that real modal chain; never keep a freed room in a deferred call.
+        var resume:=_restore_opening_tools.bind(room_id,lesson)
+        if not host.modal.tree_exited.is_connected(resume):
+            host.modal.tree_exited.connect(resume,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
+        return
+    _show_opening_tools(lesson)
 
 func _finish_opening_tools()->void:
     if not is_instance_valid(host.modal) or host.modal.name!="OpeningToolGuide":return

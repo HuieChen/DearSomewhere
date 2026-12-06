@@ -91,6 +91,7 @@ var _last_settings_water_sample:String=""
 var _menu_gain:=0.0
 var _shutdown_complete:=false
 var _retiring_playbacks:Array[WeakRef]=[]
+const TOWN_SCORE_RATE := .94
 
 
 func _ready() -> void:
@@ -104,6 +105,7 @@ func _ready() -> void:
 	_add_sfx_comfort_compressor()
 	music = AudioStreamPlayer.new()
 	music.bus = MUSIC_BUS
+	music.pitch_scale = TOWN_SCORE_RATE
 	add_child(music)
 	if FileAccess.file_exists("res://assets/audio/user_guitar_loop.wav"):
 		var motif: AudioStreamWAV = AudioStreamWAV.load_from_file("res://assets/audio/user_guitar_loop.wav")
@@ -149,9 +151,7 @@ func settings_music(enabled:bool)->void:
 func set_opening_active(enabled: bool) -> void:
 	_opening_active = enabled
 	_sync_score()
-	# The opening contains its own recorded ambience.
-	for bed: AudioStreamPlayer in _beds.values():
-		bed.stream_paused = enabled
+	# Keep the surf continuous while the opening score gives way to the desk.
 	if is_instance_valid(leaf_player):
 		leaf_player.stream_paused = enabled
 
@@ -473,6 +473,8 @@ func _process(delta: float) -> void:
 		if not indoors and location_id!="title":
 			if file=="wind_bed.ogg":destination*=lerpf(.48,1.10,_weather_wind)
 			elif file=="sea_bed.ogg":destination*=lerpf(.70,1.0,_weather_swell)
+		if _opening_active:
+			destination=db_to_linear(-28.0) if file=="sea_bed.ogg" else 0.0
 		# Roughly two seconds of perceptual, click-free crossfade.
 		if recorder_focus and positional_field:destination*=.28
 		current = lerpf(current, destination, 1.0 - exp(-delta * 1.6))
