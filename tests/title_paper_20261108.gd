@@ -46,7 +46,7 @@ func run()->void:
 	check(game.stage.get_node("ContinueShift").focus_mode==Control.FOCUS_NONE,"keyboard skips unavailable Continue")
 	check(game.sound.location_id=="title" and game.sound.ambience.playing,"cover ocean ambience playing")
 	check(game.sound.ambience.bus==game.sound.AMBIENT_BUS,"ocean follows ambience setting")
-	check(game.sound.music.playing and game.sound.music.volume_db > -40,"supplied guitar fades into the cover")
+	check(not game.sound.music.playing,"guitar waits for gameplay")
 	var guitar_id:int=game.sound.music.get_instance_id()
 	var guitar_capture:=AudioEffectCapture.new();guitar_capture.buffer_length=2.0
 	var music_bus:=AudioServer.get_bus_index(game.sound.MUSIC_BUS)
@@ -88,10 +88,10 @@ func run()->void:
 	await shot("pressed")
 	await mouse(start.get_global_rect().get_center(),false);await create_timer(.5).timeout
 	check(game.view=="post_office_room","Start opens playable post office")
-	check(game.sound.music.get_instance_id()==guitar_id and game.sound.music.playing,"Start retains one continuous guitar player")
+	check(game.sound.music.get_instance_id()==guitar_id and game.sound.music.playing,"the post office owns the guitar after the film")
 	check(game.core.has_save(),"Start creates isolated save")
 	game.core.state.location="bus_stop";game.core.save_game();game._title();await create_timer(.4).timeout
-	check(game.sound.music.get_instance_id()==guitar_id and game.sound.music.playing,"returning to title does not stack another guitar player")
+	check(game.sound.music.get_instance_id()==guitar_id and not game.sound.music.playing,"returning to title stops the guitar")
 	check(not game.stage.get_node("ContinueShift").disabled,"saved journey enables Continue")
 	await click(game.stage.get_node("ContinueShift"))
 	check(game.view=="world" and game.core.state.location=="bus_stop","Continue restores saved location")

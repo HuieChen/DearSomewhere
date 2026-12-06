@@ -295,23 +295,25 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
-	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","camera":"OpenCamera","recorder":"OpenRecorder","settings":"OpenSettings"}
+	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","settings":"OpenSettings"}
 	var focus:=get_node_or_null("ModalFocus")
 	if focus!=null and is_instance_valid(stage) and names.has(action):
 		focus.remember_opener(stage.find_child(names[action],true,false))
 
 func _tool_shortcut(code:Key)->bool:
 	if busy or _modal_dismissing_id!=0 or view not in ["world","counter","post_office_room","tarot_shop","record_store","postal_loft"]:return false
-	if view=="postal_loft" and code not in [KEY_B,KEY_J]:return false
-	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
+	if view=="postal_loft" and code not in [KEY_B,KEY_J,KEY_T]:return false
+	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_T:"tasks",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
+	if action=="tasks" and not campaign.active():return false
+	if action=="book" and campaign.active() and not campaign.journey.state.evidence.has("notebook"):return false
 	if is_instance_valid(modal):
 		# Only passive papers can be exchanged directly. Camera/recording saves,
 		# dialogue and editable documents keep their own close safeguards.
-		if modal.name not in ["MailBag","MapInspection"]:return false
+		if modal.name not in ["MailBag","MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
-		if (modal.name=="MailBag" and action=="bag") or (modal.name=="MapInspection" and action=="map"):
+		if (modal.name=="CampaignTasks" and action=="tasks") or (modal.name=="MailBag" and action=="bag") or (modal.name=="MapInspection" and action=="map"):
 			_dismiss_modal(true)
 			return true
 		_close()
@@ -319,6 +321,7 @@ func _tool_shortcut(code:Key)->bool:
 	match action:
 		"bag":_bag()
 		"map":_map()
+		"tasks":campaign.show_tasks()
 		"book":_book()
 		"camera":_camera()
 		"recorder":_recorder()
@@ -850,7 +853,7 @@ func _resident_conversation(character_id:String,_index:int,via_cue:=false)->void
 func _hud(_id:String, show_carried:bool=true) -> void:
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
 	bar.locale=preferences.values.language
-	bar.carries_notebook=func():return campaign.active() and campaign.journey.state.evidence.has("notebook")
+	if campaign.active():bar.carries_notebook=func():return campaign.journey.state.evidence.has("notebook")
 	bar.available=func():return not busy and not is_instance_valid(modal)
 	stage.add_child(bar)
 	bar.cue.connect(sound.play)
@@ -863,6 +866,8 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.camera.tooltip_text=_tr("相机 · C","Camera · C")
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
+	if campaign.active():
+		preload("res://scripts/campaign/task_slip.gd").mount(bar,campaign)
 	if show_carried:_refresh_selected_letter()
 
 func _quickbar_action(action:String) -> void:
@@ -870,10 +875,8 @@ func _quickbar_action(action:String) -> void:
 	_remember_tool_opener(action)
 	match action:
 		"map":_map()
-		"book":
-			if campaign.active() and campaign.journey.state.evidence.has("notebook"):
-				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
-			else: _book()
+		"book":_book()
+		"tasks":campaign.show_tasks()
 		"bag":_bag()
 		"camera":_camera()
 		"recorder":_recorder()
@@ -1204,7 +1207,9 @@ func _observe(id:String) -> void:
 	sound.play("paper")
 
 func _book() -> void:
-	if campaign.active():campaign.journal();return
+	if campaign.active():
+		preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
+		return
 	if busy:return
 	_close()
 	var script=load("res://scripts/rebuild/field_book.gd")

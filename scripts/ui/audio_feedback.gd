@@ -57,13 +57,13 @@ var music: AudioStreamPlayer
 var ambience: AudioStreamPlayer
 var muted: bool = false
 var settings_path: String = "user://audio_settings.cfg"
-var location_id: String = "post_office"
+var location_id: String = "title"
 var indoors: bool = false
 var minute: int = 540
 var _quiet: bool = false
 var recorder_focus:=false
 var _story_recording: WeakRef
-var opening_music_duck:=false
+var _opening_active := false
 var recorder_playback:=false
 var _playback_duck:=1.0
 var positional_field:=false
@@ -111,7 +111,6 @@ func _ready() -> void:
 		motif.loop_end = int(motif.get_length() * motif.mix_rate)
 		music.stream = motif
 		music.volume_db = -80
-		music.play()
 	for file: String in BEDS:
 		var bed := AudioStreamPlayer.new()
 		bed.bus = AMBIENT_BUS
@@ -147,9 +146,29 @@ func settings_music(enabled:bool)->void:
 	_settings_mode=false
 
 
+func set_opening_active(enabled: bool) -> void:
+	_opening_active = enabled
+	_sync_score()
+	# The opening contains its own recorded ambience.
+	for bed: AudioStreamPlayer in _beds.values():
+		bed.stream_paused = enabled
+	if is_instance_valid(leaf_player):
+		leaf_player.stream_paused = enabled
+
+func _sync_score() -> void:
+	if not is_instance_valid(music) or music.stream == null:
+		return
+	if _opening_active or location_id == "title":
+		music.stop()
+		_music_gain = 0.0
+	elif not music.playing:
+		music.volume_db = -80
+		music.play()
+
 func set_location(id: String, at_minute: int = 540, inside: bool = false) -> void:
 	var changed: bool = not _configured or id != location_id or inside != indoors
 	location_id = id
+	_sync_score()
 	indoors = inside
 	positional_field=not inside and id!="title"
 	_configured = true
@@ -465,10 +484,7 @@ func _process(delta: float) -> void:
 		var now:=db_to_linear(leaf_player.volume_db)
 		leaf_player.volume_db=linear_to_db(maxf(.0001,lerpf(now,leaf_gain,1.0-exp(-delta*4.0))))
 	var target_music: float = db_to_linear(-18.0 if _quiet else -12.0)
-	# Keep the supplied guitar running across title, Settings and the journey.
-	# Only its gain changes; entering the cover must not restart or stack a loop.
-	if location_id == "title" and not _quiet:target_music=db_to_linear(-15.0)
-	if opening_music_duck:target_music*=0.18
+	if _opening_active or location_id == "title":target_music=0.0
 	if story_listening:target_music*=0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
