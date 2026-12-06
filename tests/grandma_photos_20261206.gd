@@ -178,8 +178,13 @@ func run():
         host.campaign.journey.state.day=5;host.campaign.journey.state.events.performance.step=1
         host.campaign.journey.state.evidence.erase("last_photo")
         for choice:String in ["later","rae","keep"]:
-            host.campaign.offer_last_photo();await create_timer(.4).timeout
-            await click("LastPhotoOfferContinue");await click("Choice_"+choice)
+            host.campaign.offer_last_photo()
+            var ready_until:=Time.get_ticks_msec()+5000
+            while host.modal._entering and Time.get_ticks_msec()<ready_until:await process_frame
+            await process_frame
+            await click("LastPhotoOfferContinue")
+            check(host.modal._showing_choices,"invitation opens replies "+locale+choice)
+            await click("Choice_"+choice)
             if choice!="keep":check(not host.campaign.journey.state.evidence.has("last_photo"),"invitation respects "+locale+choice)
             else:
                 check(host.modal.name=="KeptPhotoViewer" and host.modal.find_children("*","Button",true,false).size()==2,"accepted portrait uses two-action viewer")
