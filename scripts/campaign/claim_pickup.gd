@@ -7,6 +7,8 @@ const OpenBag=preload("res://assets/authoring/backpack_20261205/mailbag_clear.pn
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const Office=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
 const Shelves=[Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
+const ParcelOrigin:=Vector2(4733,77)
+const ParcelOutline=[Vector2(0,27),Vector2(88,0),Vector2(168,30),Vector2(168,99),Vector2(0,138)]
 var paper:Control
 var chosen:Transfer.Source
 var bag:Transfer.Destination
@@ -84,13 +86,18 @@ func _item(i:int)->void:
         art.get_child(0).material=ink
         _ink(face,["Theo","↩","Théo"][i],Rect2(44,box.size.y*.62,box.size.x-76,48),24)
     else:
-        # Use the painted parcel already in this particular cubby for its drag image.
-        var atlas:=AtlasTexture.new()
-        atlas.atlas=Office
-        atlas.region=Rect2(Vector2(3136,0)+box.position*1.24,box.size*1.24)
-        var cut:=UI.texture(face,"",Rect2(Vector2.ZERO,box.size))
-        cut.texture=atlas;cut.mouse_filter=MOUSE_FILTER_IGNORE
-        var shelf_mark:=_ink(face,paper._localized(option,"label"),Rect2(0,box.size.y*.47,box.size.x,52),18)
+        # Lift only the authored parcel. The cubby and neighbouring books stay in the room.
+        var parcel:=Polygon2D.new()
+        parcel.texture=Office
+        var pixels:=PackedVector2Array()
+        var vertices:=PackedVector2Array()
+        for point:Vector2 in ParcelOutline:
+            pixels.append(ParcelOrigin+point)
+            vertices.append(point*box.size/Vector2(168,138))
+        parcel.polygon=vertices
+        parcel.uv=pixels
+        face.add_child(parcel)
+        var shelf_mark:=_ink(face,paper._localized(option,"label"),Rect2(0,box.size.y*.35,box.size.x,52),18)
         shelf_mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         shelf_mark.add_theme_color_override("font_outline_color",Color("fae6c0"))
         shelf_mark.add_theme_constant_override("outline_size",3)
