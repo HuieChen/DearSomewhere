@@ -60,9 +60,9 @@ func run()->void:
         await process_frame
         check(host.modal!=inspection_bag and host.modal!=null,"picking up the envelope opens the current mail task")
     host._dismiss_modal(true)
-    host.campaign.journal()
+    host.campaign.show_mail_records()
     await process_frame
-    var journal:Control=host.get_node_or_null("CampaignJournal")
+    var journal:Control=host.get_node_or_null("MailRecords")
     check(journal!=null,"journal opens")
     if journal!=null:
         var journal_text:=""
