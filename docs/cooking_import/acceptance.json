@@ -1,0 +1,556 @@
+{
+  "source_parent": "6acfa8f8b941d81c13ae6c8930800e63ada5764a",
+  "package_verified": false,
+  "latest_updated": false,
+  "blocked_by": "insufficient disk space for export",
+  "legacy_headless": [
+    {
+      "script": "tests/kitchen_legacy/test_quick_gestures.gd",
+      "code": 0,
+      "seconds": 13.64,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: small-window quick gestures, 58 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_egg_cracking.gd",
+      "code": 0,
+      "seconds": 4.94,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: egg cracking (19 checks)"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_heat_feedback.gd",
+      "code": 0,
+      "seconds": 5.14,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS heat feedback: 16 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_playability_materials.gd",
+      "code": 0,
+      "seconds": 5.69,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: playability and material response, 35 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_force_liquid_lid.gd",
+      "code": 0,
+      "seconds": 7.17,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: force liquid lid, 43 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_pan_lid.gd",
+      "code": 0,
+      "seconds": 8.08,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: pan lid and burning, 22 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_thermal_reactions.gd",
+      "code": 0,
+      "seconds": 1.05,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: thermal reactions, 20 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_kitchen_flood.gd",
+      "code": 0,
+      "seconds": 9.38,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: kitchen flood, 18 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_board_release.gd",
+      "code": 0,
+      "seconds": 4.48,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: board release, 11 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_team_food_art.gd",
+      "code": 0,
+      "seconds": 4.84,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: team art, generated staples, real shelf stock, 119 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_removed_counter_items_cast.gd",
+      "code": 0,
+      "seconds": 4.09,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: removed countertop items and canonical cast, 21 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_recipe_guide.gd",
+      "code": 0,
+      "seconds": 5.58,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: recipe guide, 44 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_recorded_audio.gd",
+      "code": 0,
+      "seconds": 6.25,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: recorded audio, 193 checks"
+      ]
+    },
+    {
+      "script": "modules/restaurant/domain/test_domain.gd",
+      "code": 0,
+      "seconds": 1.08,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: restaurant domain, 613 checks"
+      ]
+    },
+    {
+      "script": "modules/restaurant/storage/smoke_test.gd",
+      "code": 0,
+      "seconds": 1.42,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "STORAGE_AND_POSTER_TESTS_PASSED"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_integration.gd",
+      "code": 0,
+      "seconds": 7.84,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: restaurant integration, 127 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_high_fidelity_state.gd",
+      "code": 0,
+      "seconds": 2.39,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: high-fidelity state slice, 15 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_knife_physics.gd",
+      "code": 0,
+      "seconds": 4.86,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: knife physics, 38 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_knife_drag.gd",
+      "code": 0,
+      "seconds": 2.72,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: real knife mouse drag, 23 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_cut_batch_stability.gd",
+      "code": 0,
+      "seconds": 6.22,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: cut-batch stability, 46 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_slice_cooking_continuity.gd",
+      "code": 0,
+      "seconds": 7.25,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: slice cooking continuity, 37 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_reference_layout.gd",
+      "code": 0,
+      "seconds": 4.38,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: reference layout and sponge, 75 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_stock_volume_recipe.gd",
+      "code": 0,
+      "seconds": 4.78,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: stock, pan volume and shared recipe, 26 checks"
+      ]
+    },
+    {
+      "script": "modules/restaurant/ui/poster_store_test.gd",
+      "code": 0,
+      "seconds": 2.34,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "POSTER_PERSISTENCE_AND_WALL_TESTS_PASSED"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_collage_input.gd",
+      "code": 0,
+      "seconds": 3.75,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: real collage GUI input, 70 checks"
+      ]
+    },
+    {
+      "script": "modules/restaurant/storage/paper_recipe_test.gd",
+      "code": 0,
+      "seconds": 1.12,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PAPER_RECIPE_TESTS_PASSED checks=33"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_recipe_diy.gd",
+      "code": 0,
+      "seconds": 4.64,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: recipe DIY lifecycle, 81 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_tape_editing.gd",
+      "code": 0,
+      "seconds": 1.23,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: tape editing, 75 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_tape_tools.gd",
+      "code": 0,
+      "seconds": 4.2,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: shared tape tools, 30 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_seasoning.gd",
+      "code": 0,
+      "seconds": 12.19,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: seasoning input and physics, 155 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_spatula.gd",
+      "code": 0,
+      "seconds": 8.31,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: spatula input and physics, 34 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_heat_control.gd",
+      "code": 0,
+      "seconds": 4.58,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: heat controls, 23 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_kitchen_interactions.gd",
+      "code": 0,
+      "seconds": 11.56,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: kitchen interactions, 43 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_customer_reviews.gd",
+      "code": 0,
+      "seconds": 1.14,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: customer reviews, 41 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_free_pan.gd",
+      "code": 0,
+      "seconds": 5.3,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS free pan 9 checks"
+      ]
+    }
+  ],
+  "legacy_rendered": [
+    {
+      "script": "tests/kitchen_legacy/test_storage_support.gd",
+      "code": 0,
+      "seconds": 6.78,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: storage support and occlusion, 38 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_reaction_kitchen.gd",
+      "code": 0,
+      "seconds": 8.41,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: reaction kitchen, 37 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_visual_spatial_consistency.gd",
+      "code": 0,
+      "seconds": 12.38,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: visual spatial consistency, 49 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_craft_workbench.gd",
+      "code": 0,
+      "seconds": 12.66,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: immersive paper craft, 44 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_material_physics.gd",
+      "code": 0,
+      "seconds": 12.42,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: material physics, 368 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_cut_clean_share.gd",
+      "code": 0,
+      "seconds": 13.62,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: cut / cleaning / single recipe sharing, 143 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_handdrawn_assets.gd",
+      "code": 0,
+      "seconds": 16.64,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: hand-drawn assets, 238 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_tomato_art.gd",
+      "code": 0,
+      "seconds": 8.44,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: supplied tomato integration, 19 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_shelf_pages.gd",
+      "code": 0,
+      "seconds": 7.23,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: paged shelves and shared finite stock, 136 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_serving_continuity.gd",
+      "code": 0,
+      "seconds": 6.45,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: serving continuity, 18 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_tool_foreground.gd",
+      "code": 0,
+      "seconds": 7.77,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: tool foreground, 19 checks"
+      ]
+    },
+    {
+      "script": "modules/restaurant/ui/collage_test.gd",
+      "code": 0,
+      "seconds": 1.94,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "ADVANCED_COLLAGE_TESTS_PASSED checks=44"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_recipe_drawing.gd",
+      "code": 0,
+      "seconds": 7.89,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS: hand-drawn recipe, 39 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_workstations.gd",
+      "code": 0,
+      "seconds": 7.44,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS workstations 20 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/test_comfort_release.gd",
+      "code": 0,
+      "seconds": 22.19,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": [
+        "PASS comfort release: 69 checks"
+      ]
+    },
+    {
+      "script": "tests/kitchen_legacy/capture_asset_gallery.gd",
+      "code": 0,
+      "seconds": 4.62,
+      "script_errors": false,
+      "engine_errors": false,
+      "result": []
+    }
+  ],
+  "integration": {
+    "headless": 156,
+    "rendered_zh_en": 156,
+    "failures": 0
+  },
+  "five_days": {
+    "zh": 1023,
+    "en": 1032,
+    "failures": 0
+  },
+  "native": {
+    "input": "Windows mouse via @oai/sky",
+    "save": "user://qa/cooking-native-final2.json",
+    "actions": [
+      "chef dialogue",
+      "enter practice",
+      "drag tomato",
+      "full knife stroke creates two bodies",
+      "drag into pan",
+      "medium heat",
+      "turn off",
+      "plate both",
+      "take actual photograph",
+      "name and save recipe",
+      "Escape closes recipe",
+      "Escape pauses kitchen",
+      "leave to same food truck"
+    ],
+    "cookbook_bytes": 138705,
+    "ledger_bytes": 245,
+    "town_physics_restored": 60
+  },
+  "limitations": [
+    "Final ingredient replacements pending user assets",
+    "Extended legacy guest dialogue and writing controls retain Chinese",
+    "Unsubmitted food is session-local",
+    "No subjective headphone balance acceptance"
+  ]
+}

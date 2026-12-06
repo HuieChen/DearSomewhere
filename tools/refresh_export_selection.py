@@ -195,7 +195,7 @@ def refreshed_source(source):
     # Preserve the exact current raw-file patterns, including dialogue, source
     # panoramas, masks and original animation frames. Add only exact include
     # dependencies discovered from runtime source; never broaden to assets/*.
-    patterns = [x.strip() for x in (current_includes[0] + ',' + includes).split(',') if x.strip()]
+    patterns = [x.strip() for x in (current_includes[0] + ',' + includes).split(',') if x.strip() and x.strip() != 'modules/restaurant/*']
     patterns.extend(['addons/phantom_camera/LICENSE', 'addons/dialogue_manager/LICENSE', 'data/dialogue/chef_zh.dialogue', 'data/dialogue/chef_en.dialogue'])
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')

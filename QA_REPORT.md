@@ -1045,7 +1045,7 @@ The draft editor is printed on an actual painted leaf and no longer draws its ow
 
 Recovered the 2026-09-29 physical cooking prototype into `modules/restaurant`, preserving its source provenance and replaceable ingredient IDs. Added the actual chef entry, separate physics/save boundary, game SFX routing and authored food-truck background. Existing postal tasks retain priority.
 
-Final source checks: 35 original headless fixtures and 16 GPU fixtures pass; integrated host tests pass 156 assertions in headless and in rendered Chinese/English. Actual Windows mouse verification covered taking/cutting tomato into two bodies, cooking, plating, photographing, naming/saving a recipe, Esc, receipt save and return to the same street. See `docs/cooking_import/INTEGRATION_20261206.md` for failed attempts, native evidence and remaining language/art limits.
+Final source checks: 35 original headless fixtures and 16 GPU fixtures pass; integrated host tests pass 156 assertions in headless and in rendered Chinese/English. The final merged five-day route passes Chinese 1023/0 and English 1032/0. Actual Windows mouse verification covered taking/cutting tomato into two bodies, cooking, plating, photographing, naming/saving a recipe, Esc, receipt save and return to the same street. See `docs/cooking_import/INTEGRATION_20261206.md` for failed attempts, native evidence and remaining language/art limits.
 
 Release status: source acceptance is not packaged acceptance. Full export and Latest remain pending free disk space. Existing packages and original player saves were not replaced.
 
