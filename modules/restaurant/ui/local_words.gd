@@ -81,6 +81,12 @@ static func english(text:String)->String:
 	if text.contains(" · "):
 		var parts=text.split(" · ",true,1)
 		if COOKING.has(parts[1]):return parts[0]+" · "+COOKING[parts[1]]
+	if text.begins_with("手中：") and text.ends_with("。松手或点击台面放下。"):
+		var held := text.trim_prefix("手中：").trim_suffix("。松手或点击台面放下。")
+		return "Holding " + english(held) + ". Release or click the counter to set it down."
+	if text.begins_with("已放回") and text.ends_with("，保留原来的物品和余量。"):
+		var item := text.trim_prefix("已放回").trim_suffix("，保留原来的物品和余量。")
+		return english(item) + " is back on its shelf."
 	if text.begins_with("拿起") and text.ends_with("。移动到台面点击放下；拖进锅里下锅。"):
 		return "Holding "+text.trim_prefix("拿起").trim_suffix("。移动到台面点击放下；拖进锅里下锅。")+". Click to set down, or drag into the pan."
 	if text.begins_with("营业收入    ¥ "):

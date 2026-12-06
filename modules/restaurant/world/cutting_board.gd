@@ -1,8 +1,9 @@
 extends Node2D
 
 var world: Node2D
-const SIZE := Vector2(390, 125)
-const START := Vector2(1030, 670)
+# Height at the worktop and aspect of the supplied board.
+const SIZE := Vector2(125.0 * 455 / 113, 125.0)
+const START := Vector2(1225, 732.5) - SIZE * .5
 
 func _ready() -> void:
 	position = START
@@ -15,6 +16,7 @@ func rect() -> Rect2:
 	return Rect2(position, SIZE)
 
 func _draw() -> void:
-	var texture: Texture2D = preload("res://modules/restaurant/assets/sprite_library.gd").gear(2)
+	var texture := preload("res://modules/restaurant/assets/sprite_library.gd").gear(2)
 	if texture:
-		draw_texture_rect(texture, Rect2(Vector2.ZERO, SIZE), false)
+		var bounds := rect()
+		draw_texture_rect(texture, Rect2(bounds.position - position,bounds.size), false)

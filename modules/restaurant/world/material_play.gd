@@ -57,7 +57,7 @@ func _process(_dt: float) -> void:
 	_fire_sheet.material.set_shader_parameter("clock", clock)
 
 func _physics_process(dt: float) -> void:
-	if not world.controls_enabled: return
+	if not world.simulation_running: return
 	clock += dt
 	sparks = maxf(0.0, sparks - dt)
 	_foam_sound = maxf(0.0, _foam_sound - dt)

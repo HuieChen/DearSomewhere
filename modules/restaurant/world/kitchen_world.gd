@@ -11,6 +11,7 @@ signal held_changed(title: String)
 var backdrop_script: Script
 var backdrop_context: Dictionary = {}
 var controls_enabled: = false
+var simulation_running := false
 var cooking: = false
 var heat_level: = "medium"
 var plated: = false
@@ -91,15 +92,26 @@ var _held_proxy: Node2D
 var _held_proxy_source: Node2D
 var storage_pickup_view: Dictionary = {}
 var _storage_lift_time := 0.0
+var _slot_sprite: Sprite2D
 
 func start_storage_lift(view: Dictionary) -> void:
+	if is_instance_valid(_slot_sprite):
+		_slot_sprite.hide()
+		_slot_sprite.queue_free()
+		_slot_sprite = null
 	storage_pickup_view = view
+	if view.has("shelf_texture"):
+		_slot_sprite = Sprite2D.new()
+		_slot_sprite.texture = view.shelf_texture
+		_slot_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_held_foreground.add_child(_slot_sprite)
 	_storage_lift_time = 0.0
 	_sync_held_foreground()
 var _sound: AudioStreamPlayer
 var _chop_flash: = 0.0
 var _last_mouse: = Vector2.ZERO
 var _mouse_velocity: = Vector2.ZERO
+var _event_pointer := Vector2.INF
 var _squeezing: = false
 var _squeeze_elapsed: = 0.0
 var _squeeze_dispensed: = false
@@ -367,14 +379,9 @@ func _process(delta: float) -> void :
 	_backdrop.set("knife_held", _knife_held)
 	_time += delta
 	_chop_flash = maxf(0, _chop_flash - delta)
-	var mouse: = get_global_mouse_position()
+	var mouse := hand_pointer()
 	_mouse_velocity = (mouse - _last_mouse) / maxf(delta, 0.001)
 	_last_mouse = mouse
-	if _squeezing:
-		squeeze_pressure = move_toward(squeeze_pressure, 1.0, delta * 3.2)
-	else:
-		squeeze_pressure = move_toward(squeeze_pressure, 0.0, delta * 5.0)
-	_update_held_motion(delta, mouse)
 	_update_pointer_accent(to_local(mouse),delta)
 	if controls_enabled:
 		var next: = ""
@@ -417,6 +424,12 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float) -> void:
 	hand.target = requested
 
 func _physics_process(_delta: float) -> void :
+	if controls_enabled:
+		if _squeezing:
+			squeeze_pressure = move_toward(squeeze_pressure, 1.0, _delta * 3.2)
+		else:
+			squeeze_pressure = move_toward(squeeze_pressure, 0.0, _delta * 5.0)
+		_update_held_motion(_delta, hand_pointer())
 	if controls_enabled and is_instance_valid(_held): _apply_carry_grip(held_grip, _held, _delta)
 	if controls_enabled and is_instance_valid(_held):
 		for member in _drag_group:
@@ -432,7 +445,7 @@ func _physics_process(_delta: float) -> void :
 		if settled or _pending_drop_elapsed > 2.2:
 			_pending_drop = false
 			_finish_food_drag(_pending_drop_elapsed > 2.2)
-	if not controls_enabled or not is_instance_valid(_pan_area):
+	if not simulation_running or not is_instance_valid(_pan_area):
 		return
 
 
@@ -460,7 +473,12 @@ func _land_on_plate(body: RigidBody2D) -> void :
 		interaction.emit("notice", "食物已经倒进盘中，可以继续倒菜或直接出餐。")
 	else: body.set_meta("plated", false)
 
+func hand_pointer() -> Vector2:
+	return _event_pointer if _event_pointer.is_finite() else get_global_mouse_position()
+
 func _input(event: InputEvent) -> void :
+	if event is InputEventMouse:
+		_event_pointer = get_canvas_transform().affine_inverse() * event.position
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if _knife_held:
@@ -587,17 +605,18 @@ func set_poster(_data: Dictionary) -> void :
 		_poster_canvas.queue_free()
 		_poster_canvas = null
 
-func set_controls_enabled(value: bool) -> void :
+func set_controls_enabled(value: bool, browsing_stock := false) -> void :
 	if not value and is_instance_valid(lid): lid.suspend()
 	if not value and is_instance_valid(pan): pan.suspend()
 	if not value and is_instance_valid(plate): plate.finish(false)
 	if not value and (_dragging or _pending_drop): _finish_food_drag(true)
 	controls_enabled = value
+	simulation_running = value or browsing_stock
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	for tool in utensils: tool.set_paused(not value)
+	for tool in utensils: tool.set_paused(not simulation_running)
 	if is_instance_valid(_foods):
 		for body in _foods.get_children():
-			if not value:
+			if not simulation_running or (browsing_stock and (body == _held or body.get_meta("batch_carried", false))):
 				if not body.has_meta("modal_freeze"):
 					body.set_meta("modal_freeze", body.freeze)
 				body.freeze = true
@@ -654,7 +673,7 @@ func spawn_ingredient(definition: Dictionary) -> bool:
 	body.add_child(collision)
 	_foods.add_child(body)
 	_make_food_visual(body, definition)
-	body.global_position = get_global_mouse_position()
+	body.global_position = hand_pointer()
 	_pickup(body)
 	return true
 
@@ -691,9 +710,11 @@ func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 	var visual := body.get_node_or_null("FoodArt") as Node2D
 	if visual:
 		var p := visual.to_local(to_global(pos))
-		if body.get_meta("cut", false):
+		if body.get_meta("cut", false) and "art_offset" in visual:
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
-			return Geometry2D.is_point_in_polygon(p, polygon)
+			if not Geometry2D.is_point_in_polygon(p, polygon): return false
+			var ingredient_id := str(body.get_meta("id", ""))
+			return preload("res://modules/restaurant/assets/sprite_library.gd").authored_alpha_at(ingredient_id, p - visual.art_offset) > .12
 		if str(body.get_meta("id", "")) == "noodles":
 			return (p / Vector2(lerpf(27, 67, visual.softness) + 2, lerpf(18, 12, visual.softness) + 7)).length() <= 1.0
 		var thermal: Dictionary = body.get_meta("thermal", {})
@@ -1389,6 +1410,10 @@ func get_held_operation_hint() -> String:
 func _sync_held_foreground() -> void :
 	if not is_instance_valid(_held_foreground):
 		return
+	if is_instance_valid(_slot_sprite) and (storage_pickup_view.is_empty() or not is_instance_valid(_held)):
+		_slot_sprite.hide()
+		_slot_sprite.queue_free()
+		_slot_sprite = null
 	var source: Node2D
 	if is_instance_valid(_held):
 		source = _held.get_node_or_null("FoodArt")
@@ -1432,11 +1457,21 @@ func _sync_held_foreground() -> void :
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
+		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:
 			_held_proxy.storage_clip = Rect2(-10000, -10000, 20000, 20000)
 			if not storage_pickup_view.is_empty():
 				var progress := smoothstep(0.0, 0.24, _storage_lift_time)
 				_held_proxy.transform = (storage_pickup_view.transform as Transform2D).interpolate_with(_held_proxy.transform, progress)
+				if is_instance_valid(_slot_sprite):
+					var handoff := smoothstep(0.0, 0.82, progress)
+					var start: Transform2D = storage_pickup_view.transform
+					var pixel_scale := 78.0 / maxf(_slot_sprite.texture.get_width(), _slot_sprite.texture.get_height())
+					start.origin = _held_proxy.transform.origin
+					_slot_sprite.transform = start.scaled_local(Vector2.ONE * pixel_scale)
+					_slot_sprite.modulate.a = 1.0 - handoff
+					_held_proxy.modulate.a = handoff
+					_held_proxy.rotation += float(storage_pickup_view.get("rest_angle", 0.0)) * (1.0-progress)
 				if storage_pickup_view.has("opening"):
 					var aperture: Rect2 = storage_pickup_view.opening
 					# Width opens as the object is drawn toward the player, but the front
@@ -1741,7 +1776,7 @@ func _wipe_spill_at(pointer: Vector2, using_sponge := false) -> bool:
 	return false
 
 func pickup_knife_at_cursor() -> void:
-	var cursor := get_global_mouse_position()
+	var cursor := hand_pointer()
 	if pickup_knife(cursor):
 		_knife_drag_offset = -_knife_visual.GRIP
 		_knife_visual.global_position = cursor + _knife_drag_offset
@@ -1755,7 +1790,7 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	_knife_cutting = true
 	_knife_visual.visible = true
 	_knife_visual.cutting_guide = true
-	var grab_point: = get_global_mouse_position() if pointer == Vector2.INF else pointer
+	var grab_point: = hand_pointer() if pointer == Vector2.INF else pointer
 	_knife_drag_offset = _knife_visual.global_position - grab_point
 	_knife_last_valid_rest = _knife_rest_position
 	_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
@@ -1813,6 +1848,7 @@ func _knife_handle_rect() -> Rect2:
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_event_pointer = Vector2.INF
 		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()
 		if _knife_held and is_instance_valid(_knife_visual):
@@ -1881,11 +1917,14 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	var second: = _clip_half(polygon, - local_normal, - cut_origin.dot(local_normal))
 	if first.size() < 3 or second.size() < 3 or _polygon_area(first) < 20 or _polygon_area(second) < 20:
 		return result
+	var art_offset: Vector2 = body.get_meta("art_offset", Vector2.ZERO)
+	var share := preload("res://modules/restaurant/assets/sprite_library.gd").cut_ratio(str(body.get_meta("id")), polygon, art_offset, local_normal, cut_origin.dot(local_normal))
+	if is_nan(share): share = _polygon_area(first) / _polygon_area(polygon)
+	if share <= .005 or share >= .995: return result
 	if bool(body.get_meta("enrolled", false)):
 		food_removed_from_pan.emit(body)
 		body.set_meta("enrolled", false)
 	var definition: Dictionary = body.get_meta("definition", {})
-	var art_offset: Vector2 = body.get_meta("art_offset", Vector2.ZERO)
 	var parent_area := _polygon_area(polygon)
 	var root_area := float(body.get_meta("root_area", parent_area))
 	var cut_style := preload("res://modules/restaurant/assets/cut_state_library.gd").style_for(body.get_meta("cut_axis", Vector2.ZERO), local_normal, str(body.get_meta("cut_style", "slice")))
@@ -1899,7 +1938,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 			cut_radius = maxf(cut_radius, (point - center).length())
 		var fragment: = preload("res://modules/restaurant/world/food_body.gd").new()
 		fragment.name = "Cut_" + str(body.get_meta("id", "food"))
-		fragment.mass = body.mass * _polygon_area(piece) / _polygon_area(polygon)
+		var ratio := share if index == 0 else 1.0-share
+		fragment.mass = body.mass * ratio
 		fragment.collision_layer = 16
 		fragment.collision_mask = 17
 		fragment.continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
@@ -1908,7 +1948,7 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 				fragment.set_meta(key, body.get_meta(key))
 		fragment.set_meta("title", str(definition.get("name", "食材")) + (" · 小块" if cut_style == "dice" else " · 切片"))
 		fragment.set_meta("root_area", root_area)
-		fragment.set_meta("source_fraction", _polygon_area(piece) / root_area)
+		fragment.set_meta("source_fraction", float(body.get_meta("source_fraction",1.0))*ratio)
 		fragment.set_meta("cut_axis", local_normal)
 		fragment.set_meta("cut_style", cut_style)
 		fragment.set_meta("cut_variant", posmod(int(body.get_meta("cut_variant", 0)) + index, 3))
@@ -1923,7 +1963,6 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		var parent_lineage: Array = body.get_meta("lineage", []).duplicate(true)
 		parent_lineage.append(str(body.get_meta("instance_uid", body.get_instance_id())))
 		fragment.set_meta("lineage", parent_lineage)
-		var ratio := _polygon_area(piece) / parent_area
 		var coating: Dictionary = body.get_meta("surface_sauce", {}).duplicate(true)
 		coating["volume_ml"] = float(coating.get("volume_ml", 0.0)) * ratio
 		for key in coating.get("composition_ml", {}): coating.composition_ml[key] *= ratio

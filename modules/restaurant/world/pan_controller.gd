@@ -139,8 +139,25 @@ func _build_rigid_pan() -> void:
 func on_stove() -> bool:
 	return absf(offset.x - HOME.x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling
 
+func tap_impact() -> Vector2:
+	var spout: Vector2 = faucet_art.outlet()
+	const geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
+	var pose := transform_pan()
+	var center := pose * geometry.CENTER
+	var axis_x := pose.x * geometry.RADIUS.x
+	var axis_y := pose.y * geometry.RADIUS.y
+	var span_squared := axis_x.x * axis_x.x + axis_y.x * axis_y.x
+	var dx := spout.x - center.x
+	if absf(angle) > .65 or dx * dx >= span_squared: return Vector2.INF
+	var height := center.y + dx * (axis_x.x * axis_x.y + axis_y.x * axis_y.y) / span_squared
+	if height < spout.y + 2 or height > faucet_art.sink_surface_y() + 9: return Vector2.INF
+	if is_instance_valid(lid) and lid.covered:
+		return Vector2(spout.x, maxf(spout.y + 1, height - 7))
+	var surface := pose * geometry.water_center(world.pan_fill_ratio())
+	return Vector2(spout.x, maxf(spout.y + 1, height + surface.y - center.y))
+
 func under_tap() -> bool:
-	return above_sink() and absf(angle) < 0.45 and point(Vector2(810,550)).y > 568 and (not is_instance_valid(lid) or not lid.covered)
+	return (not is_instance_valid(lid) or not lid.covered) and tap_impact().is_finite()
 
 func above_sink() -> bool:
 	return absf(809 + offset.x - SINK_X) < 70 and absf(offset.y - HOME.y) < 30
@@ -283,7 +300,7 @@ func release_pan() -> void:
 	world.held_changed.emit("")
 
 func _physics_process(delta: float) -> void:
-	if not world.controls_enabled:
+	if not world.simulation_running:
 		if not rigid.freeze:
 			_paused_velocity = rigid.linear_velocity
 			_paused_spin = rigid.angular_velocity
