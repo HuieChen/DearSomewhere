@@ -77,6 +77,8 @@ func open_current()->bool:
         else:
             await key(KEY_E)
     await settle(.4)
+    if node("OpeningToolGuide")!=null:
+        await click("GuideSkip")
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
         if not verify(letter!=null,"current letter on the counter"):return false
@@ -220,8 +222,6 @@ func run()->void:
             await click("AtticEntry");await wait_ready()
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
                 if not await click("AtticObject_"+str(i)):break
-                if node("MoveOldBook")!=null:
-                    await click("MoveOldBook");await settle(.4)
                 await click("SheetAction_0");await settle()
             await shot("night_"+str(journey.state.day))
             var day:int=journey.state.day

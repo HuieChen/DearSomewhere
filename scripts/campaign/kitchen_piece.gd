@@ -1,12 +1,7 @@
 extends Control
 ## Small interactive objects on the chopping board. Their geometry follows the food state.
-const FOOD := {
-    "beet": [preload("res://assets/illustrated_objects_20261206/beet.png"), preload("res://assets/illustrated_objects_20261206/beet_cut.png")],
-    "lemon": [preload("res://assets/illustrated_objects_20261206/lemon.png"), preload("res://assets/illustrated_objects_20261206/lemon_cut.png")],
-    "basil": [preload("res://assets/illustrated_objects_20261206/basil.png"), preload("res://assets/illustrated_objects_20261206/basil_cut.png")],
-    "salt": [preload("res://assets/illustrated_objects_20261206/salt.png"), preload("res://assets/illustrated_objects_20261206/salt_cut.png")],
-    "bread": [preload("res://assets/illustrated_objects_20261206/bread.png"), preload("res://assets/illustrated_objects_20261206/bread_cut.png")],
-}
+const TruckArt := preload("res://modules/restaurant/assets/truck_art.gd")
+const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 var role: String
 var chopped := false
 var filled := false
@@ -14,11 +9,19 @@ var stirred := false
 var tint := Color("9b4656")
 
 func _draw() -> void:
-    if FOOD.has(role):
-        var texture:Texture2D=FOOD[role][int(chopped)]
-        var image_size:=texture.get_size()
-        var drawn:=image_size*minf(size.x/image_size.x,size.y/image_size.y)*.86
-        draw_texture_rect(texture,Rect2((size-drawn)*.5,drawn),false)
+    if role in STOCK:
+        var texture := TruckArt.texture(role)
+        if texture == null:return
+        var image_size := texture.get_size()
+        var drawn := image_size * minf(size.x / image_size.x, size.y / image_size.y) * .86
+        if not chopped:
+            draw_texture_rect(texture,Rect2((size-drawn)*.5,drawn),false)
+        else:
+            # Separate slices of the same ingredient illustration on the board.
+            for i in 3:
+                var source := Rect2(image_size.x*i/3.0,0,image_size.x/3.0,image_size.y)
+                var shift := Vector2(i*(drawn.x/3.0+3.0),-2.0 if i==1 else 2.0)
+                draw_texture_rect_region(texture,Rect2((size-drawn)*.5+shift,Vector2(drawn.x/3.0,drawn.y)),source)
         return
     draw_set_transform(Vector2.ZERO, 0.0, size/Vector2(100,84))
     var dark := Color("573e37")

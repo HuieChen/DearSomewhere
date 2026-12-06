@@ -257,7 +257,12 @@ func _localized(data:Dictionary,key:String,fallback:String="")->String:
         return str(data.get(key+"_en",data.get(key,fallback)))
     return str(data.get(key,fallback))
 
+var page_leaf: Control
+var turning_page := false
+
 func _clear_area()->void:
+    turning_page = false
+    page_leaf = null
     for child in area.get_children():area.remove_child(child);child.queue_free()
 
 func _build()->void:
@@ -296,7 +301,8 @@ func _build_contents()->void:
                 answer.extracted=true
                 if not _persist():answer.erase("extracted")
                 else:sound.play("flip")
-                _build())
+                _build()
+                if answer.get("extracted",false):_ease_in_leaf(Vector2(0,16),false))
             return
         finish_button.show()
     if step.has("desk_work"):
@@ -350,8 +356,9 @@ func _pages()->void:
     finish_button.disabled=seen.size()<pages.size()
 
 func _reading_page(role:String,words:String,has_footer:bool)->Rect2:
-    var paper:=AuthoredMail.place_reading_sheet(area,role,READING_WELL,AuthoredMail.letter_tint(event_id,page))
-    var document:=UI.body(area,words,paper.grow_individual(-39,-41,-39,-82 if has_footer else -40),27)
+    var leaf := _new_page_leaf()
+    var paper:=AuthoredMail.place_reading_sheet(leaf,role,READING_WELL,AuthoredMail.letter_tint(event_id,page))
+    var document:=UI.body(leaf,words,paper.grow_individual(-39,-41,-39,-82 if has_footer else -40),27)
     document.name="CampaignDocument"
     document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
     document.add_theme_color_override("default_color",Color("423a34"))
@@ -367,6 +374,14 @@ func _reading_navigation(paper:Rect2,total:int)->void:
     var next:=_folio_arrow("›",at+Vector2(41,0),1)
     next.name="PageNext"
     next.disabled=page==total-1
+    if page < total-1:
+        var corner := MailDesk.bare(Button.new())
+        corner.name = "LetterCorner"
+        corner.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+        corner.accessibility_name = _tr("翻到下一页","Turn to the next page")
+        corner.tooltip_text = corner.accessibility_name
+        UI.place(corner,area,Rect2(paper.end-Vector2(58,74),Vector2(58,74)))
+        corner.pressed.connect(_page.bind(1))
     _caption(area,"%d / %d"%[page+1,total],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
 
 func pick_up_loupe()->void:
@@ -384,11 +399,12 @@ func _letter_loupe(object_bounds:Rect2)->Desk:
 
 func _read_first_letter(pages:Array,seen:Array)->void:
     var english:bool=controller.host.preferences.values.language=="en"
+    var leaf := _new_page_leaf()
     var paper:=FirstSheet.new()
-    UI.place(paper,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
+    UI.place(paper,leaf,Rect2(Vector2.ZERO,Vector2(1036,685)))
     paper.configure(FirstSheet.Phase.READING)
     var rect:=FirstSheet.OPEN.grow_individual(-38,-35,-38,-36)
-    var document:=UI.body(area,str(pages[page]),rect,25 if english else 26)
+    var document:=UI.body(leaf,str(pages[page]),rect,25 if english else 26)
     document.name="CampaignDocument"
     document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
     document.add_theme_color_override("default_color",Color("423a34"))
@@ -437,7 +453,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
         var scroll := ScrollContainer.new()
         scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
         scroll.name = "WarFacsimileScroll"
-        UI.place(scroll,area,READING_WELL.grow_individual(0,0,0,-54))
+        UI.place(scroll,_new_page_leaf(),READING_WELL.grow_individual(0,0,0,-54))
         var page_art := TextureRect.new()
         page_art.name = "WarFacsimile"
         var scan := AtlasTexture.new()
@@ -472,9 +488,12 @@ func _war_reader(pages: Array, seen: Array) -> void:
     finish_button.disabled=seen.size()<pages.size()
 
 func _show_facsimile(index: int) -> void:
+    if turning_page:return
+    var direction := 1.0 if index > facsimile_page else -1.0
     facsimile_page = index
     sound.play("flip")
     _build()
+    _ease_in_leaf(Vector2(19.0*direction,2),true)
 
 func _layout_roadside_card(close: Button) -> void:
     accessibility_name = title_label.text
@@ -666,14 +685,42 @@ func _inspection() -> void:
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
 
+func _new_page_leaf()->Control:
+    page_leaf = Control.new()
+    page_leaf.name = "ReadingLeaf"
+    page_leaf.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(page_leaf,area,Rect2(Vector2.ZERO,area.size))
+    return page_leaf
+
+func _ease_in_leaf(offset:Vector2,turn:bool)->void:
+    if not is_instance_valid(page_leaf):return
+    var leaf := page_leaf
+    turning_page = true
+    leaf.position = offset
+    leaf.pivot_offset = leaf.size*.5
+    leaf.scale = Vector2(.91,1.0) if turn else Vector2.ONE
+    leaf.rotation = offset.x*.00075 if turn else 0.0
+    leaf.modulate.a = .76
+    var landing := leaf.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    landing.tween_property(leaf,"position",Vector2.ZERO,.22)
+    landing.tween_property(leaf,"scale",Vector2.ONE,.22)
+    landing.tween_property(leaf,"rotation",0.0,.22)
+    landing.tween_property(leaf,"modulate:a",1.0,.15)
+    landing.chain().tween_callback(func():turning_page=false)
+
 func _page(direction:int)->void:
+    if turning_page:return
+    var count := _labels("pages").size()
+    var next := clampi(page+direction,0,maxi(0,count-1)) if count>0 else page+direction
+    if next==page:return
     var previous_page := page
-    answer.page=page+direction
+    answer.page=next
     if not kept_letter and not _persist():
         answer.page=previous_page
         return
     sound.play("letter_fold" if expected_token=="music_found:1" else "flip")
     _build()
+    _ease_in_leaf(Vector2(24.0*direction,3),true)
 
 func _choices()->void:
     finish_button.visible=false
@@ -1071,7 +1118,7 @@ func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
     var actions: Array = answer.get("actions",[])
     var count := actions.size()
-    var roles := ["beet","lemon","basil","salt","bread"]
+    var roles := KitchenPiece.STOCK
     var board := _kitchen_art(area,"board",Rect2(80,164,470,236))
     board.mouse_filter = MOUSE_FILTER_PASS
     board.set_drag_forwarding(Callable(),func(_at: Vector2, item: Variant):return item is String and item in step.ingredients and item not in selected,

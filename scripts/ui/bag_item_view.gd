@@ -14,7 +14,6 @@ var entry:Dictionary
 var _closing:=false
 var _folded:=true
 var _card_area:Control
-var _tune:Tween
 var _music:AudioStreamPlayer
 var _recording:Control
 
@@ -38,10 +37,9 @@ static func ingredient_note(parent:Control,bounds:Rect2,captions:Array=[])->Cont
 	var stock:=Mail.place(sheet,"thanks_sheet",Rect2(0,0,paper_size.y,paper_size.x))
 	stock.rotation=-PI/2
 	stock.position=Vector2(0,paper_size.y)
-	var ingredients:=["beet","lemon","basil"]
-	for i in ingredients.size():
+	for i in 3:
 		var ingredient:=Kitchen.new()
-		ingredient.role=ingredients[i]
+		ingredient.role=Kitchen.STOCK[i]
 		ingredient.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		UI.place(ingredient,sheet,Rect2(47+i*88,46 if not captions.is_empty() else 53,88,116))
 		if i<captions.size():
@@ -103,13 +101,8 @@ func _draw_card():
 	button.accessibility_name=host._tr("展开贺卡","Unfold card") if _folded else host._tr("合上贺卡","Fold card")
 	button.pressed.connect(func():
 		_folded=not _folded;host.sound.play("letter_fold")
-		if _tune!=null and _tune.is_valid():_tune.kill()
-		_music.stop()
-		if not _folded:
-			_tune=create_tween().set_loops()
-			for pitch:float in [1.0,1.25,1.5,1.125]:
-				_tune.tween_callback(func():_music.pitch_scale=pitch;_music.play())
-				_tune.tween_interval(1.15 if pitch==1.125 else .6)
+		if _folded:_music.stop()
+		else:_music.play()
 		_draw_card();_card_area.get_node("KeptCardFold").grab_focus())
 
 func _visit_nanxing():
@@ -124,5 +117,4 @@ func request_close():
 	if is_instance_valid(_recording):await _recording.silence()
 	if is_instance_valid(host) and host.modal==self:host._bag(str(entry.id),false,host.campaign.active())
 func _exit_tree():
-	if _tune!=null and _tune.is_valid():_tune.kill()
 	if is_instance_valid(_music):_music.stop()

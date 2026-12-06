@@ -135,7 +135,17 @@ var _stations: = {
 var _titles: = {"pantry": "食材架", "chop": "料理台", "cook": "平底锅", "plate": "装盘台", "serve": "出餐窗口", "talk": "今日客人", "cookbook": "公共菜谱", "poster": "海报工作台", "trash": "回收桶"}
 var _hints: = {"pantry": "挑选食材", "chop": "按住刀柄顺箭头压切；拿刀后按 R 横切成块", "cook": "空手点击开火 / 离火；食材拖入锅中", "plate": "放大餐盘，自由摆放、淋酱与拍照", "serve": "给客人上菜", "talk": "聊聊口味与忌口", "cookbook": "命名 · 署名 · 分享", "poster": "涂鸦 · 拼贴 · 招呼街坊", "trash": "丢弃手中食材 / 清空料理"}
 
+var _pointer_accent := Node2D.new()
+var _pointer_strength := 0.0
+var _pointer_is_over := false
+var _pointer_probe := 0.0
+var _pointer_at := Vector2.ZERO
+
 func _ready() -> void :
+	_pointer_accent.name = "KitchenInteractionAccent"
+	_pointer_accent.z_index = 51
+	_pointer_accent.draw.connect(_draw_pointer_accent)
+	add_child(_pointer_accent)
 	_backdrop = backdrop_script.new() if backdrop_script != null else preload("res://modules/restaurant/world/kitchen_backdrop.gd").new()
 	if backdrop_script != null:
 		_backdrop.minute = int(backdrop_context.get("minute",540))
@@ -285,6 +295,35 @@ func _build_physics() -> void :
 func _draw() -> void :
 	pass
 
+func _draw_pointer_accent() -> void:
+	var ink := Color(1.0,.97,.87,_pointer_strength*.92)
+	var shadow := Color(.24,.17,.13,_pointer_strength*.46)
+	for tip: Vector2 in [Vector2(-12,-10),Vector2(12,10)]:
+		var a := tip + Vector2(-signf(tip.x)*7,0)
+		var b := tip + Vector2(0,-signf(tip.y)*7)
+		_pointer_accent.draw_polyline(PackedVector2Array([a+Vector2.DOWN,tip+Vector2.DOWN,b+Vector2.DOWN]),shadow,3.8,true)
+		_pointer_accent.draw_polyline(PackedVector2Array([a,tip,b]),ink,2.0,true)
+
+func _update_pointer_accent(point: Vector2,delta: float) -> void:
+	var free_hand:bool = controls_enabled and not _knife_held and not is_instance_valid(_held) and not has_active_utensil() and not pan.active and not lid.active and not plate.active
+	_pointer_probe += delta
+	if not free_hand:
+		_pointer_is_over = false
+	elif _pointer_at.distance_squared_to(point) > 9.0 or _pointer_probe > .075:
+		_pointer_probe = 0.0
+		_pointer_at = point
+		_pointer_is_over = _knife_handle_rect().has_point(point) or plate.hit_rect().has_point(point) or _food_at(point)!=null
+		if not _pointer_is_over:
+			for utensil in utensils:
+				if utensil.can_pick(point):
+					_pointer_is_over = true
+					break
+		if not _pointer_is_over:_pointer_is_over = pan.can_grab(point)
+	_pointer_accent.position = point+Vector2(13,-13)
+	_pointer_strength = move_toward(_pointer_strength,1.0 if _pointer_is_over else 0.0,delta*9.0)
+	_pointer_accent.visible = _pointer_strength>.01
+	if _pointer_accent.visible:_pointer_accent.queue_redraw()
+
 func _update_held_motion(delta: float, mouse: Vector2) -> void:
 	if is_instance_valid(_held) and controls_enabled:
 		if _pending_drop: return # Release intent retains the last event target.
@@ -336,6 +375,7 @@ func _process(delta: float) -> void :
 	else:
 		squeeze_pressure = move_toward(squeeze_pressure, 0.0, delta * 5.0)
 	_update_held_motion(delta, mouse)
+	_update_pointer_accent(to_local(mouse),delta)
 	if controls_enabled:
 		var next: = ""
 		for action in _stations:

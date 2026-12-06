@@ -60,18 +60,16 @@ func configure(value: Node) -> void:
             var id:String="AtticObject_"+str(i) if night==day else "AtticPast_%d_%d"%[night,i]
             var photo_id:String=object.get("photo","")
             if not photo_id.is_empty():
-                var found:bool=controller.journey.state.evidence.has(photo_id)
-                if object.get("reveal","")!="book" or found:
-                    PhotoView.place(self,photo_id,bounds)
-                _hotspot(id,title,bounds,_read_photo.bind(photo_id,i,night,object.get("reveal","")=="book" and not found))
+                PhotoView.place(self,photo_id,bounds)
+                _hotspot(id,title,bounds,_read_photo.bind(photo_id,i,night))
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
 
-func _read_photo(id:String,index:int,night:int,covered:bool)->void:
+func _read_photo(id:String,index:int,night:int)->void:
     PhotoView.show_photo(controller.host,id,
         func():controller.host._close();controller._build_loft(),
-        func():return controller.journey.inspect_attic(index,night),covered)
+        func():return controller.journey.inspect_attic(index,night))
 
 func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> void:
     var button := Button.new()

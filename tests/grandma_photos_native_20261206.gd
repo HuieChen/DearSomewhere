@@ -29,7 +29,7 @@ func run():
         await create_timer(.25).timeout
         var modal_name:String=str(host.modal.name) if is_instance_valid(host.modal) else "none"
         var status:String=host.view+" | "+modal_name
-        if is_instance_valid(host.modal) and host.modal.name=="KeptPhotoViewer":status+=" | "+host.modal.photo_id+" flipped="+str(host.modal.flipped)+" covered="+str(host.modal._covered)
+        if is_instance_valid(host.modal) and host.modal.name=="KeptPhotoViewer":status+=" | "+host.modal.photo_id+" flipped="+str(host.modal.flipped)
         if status!=last_status:
             last_status=status;print("NATIVE_PHOTO ",status)
             await shot("native_"+str(Time.get_ticks_msec()))

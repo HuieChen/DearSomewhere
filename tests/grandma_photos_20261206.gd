@@ -162,19 +162,11 @@ func run():
     check(root.find_child("AtticPast_1_0",true,false)!=null,"day one object persists on day two")
     check(root.find_child("AtticPast_3_0",true,false)==null,"future room does not leak")
     await click("AtticObject_0")
-    check(root.find_child("MoveOldBook",true,false)!=null,"departure photo is beneath a movable old book")
-    var book:Control=root.find_child("OldBookOverPhoto",true,false)
-    var grab:Vector2=book.get_global_rect().get_center()
-    var down:=InputEventMouseButton.new();down.position=grab;down.global_position=grab;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
-    root.push_input(down,true)
-    var drag:=InputEventMouseMotion.new();drag.position=grab-Vector2(260,0);drag.global_position=drag.position;drag.relative=Vector2(-260,0);drag.button_mask=MOUSE_BUTTON_MASK_LEFT
-    root.push_input(drag,true)
-    var up:=InputEventMouseButton.new();up.position=drag.position;up.global_position=up.position;up.button_index=MOUSE_BUTTON_LEFT
-    root.push_input(up,true);await create_timer(.4).timeout
-    check(not host.modal._covered,"quick down/move/up in one frame uncovers the photo")
+    check(root.find_child("MoveOldBook",true,false)==null and root.find_child("PhotoTurn",true,false)!=null,
+        "departure photo opens directly with its two photo actions")
     await key(KEY_ESCAPE)
     check(not host.campaign.journey.state.evidence.has("departure_photo"),"cancelled discovery does not collect")
-    await click("AtticObject_0");await click("MoveOldBook");await shot("attic_photo_revealed")
+    await click("AtticObject_0");await shot("attic_photo_open")
     await click("PhotoTurn");await click("SheetAction_0")
     check(host.campaign.journey.state.evidence.has("departure_photo"),"discovered photo saved by physical action")
     var loaded=State.new();loaded.path=host.campaign.journey.path;check(loaded.load_journey() and loaded.state.evidence.has("departure_photo"),"attic pickup survives reload")

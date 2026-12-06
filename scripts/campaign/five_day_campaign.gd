@@ -352,7 +352,9 @@ func _show_room_objects(index:int)->void:
 func _interaction_label(current:Dictionary)->String:
     match journey.token():
         "blank:1":return host._tr("出示布面信封","Show cloth envelope")
-        "maya_fracture:0","maya_truth:1":return host._tr("看节目单","See programme")
+        "maya_fracture:0":return host._tr("看节目单","Read the programme")
+        "maya_truth:1":return host._tr("对照节目单和原稿","Compare the programme and draft")
+        "maya_truth:2":return host._tr("把原稿交给 Maya","Show Maya the draft")
         "rae:1":return host._tr("核对信封","Check envelope")
         "performance:1":return host._tr("听录音","Recording")
     if current.kind=="sound":return host._tr("拾起贺卡","Pick up the card")
@@ -789,6 +791,8 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
         UI.place(receipt,root,Rect2(0,0,1600,900))
         receipt.configure(host,delivery)
         receipt.acknowledged.connect(func():_after_step_photo(expected,next))
+    elif expected=="grandmother:0":
+        _show_opening_tools.call_deferred()
     elif expected=="somewhere:2":
         host._change_scene(func():_show_next_step(next,true))
     else:
@@ -838,6 +842,36 @@ func offer_last_photo(done:Callable=Callable())->void:
         else:
             dialogue._locked=false
             host._show_save_problem(localized_error(journey.last_error)))
+
+func _show_opening_tools(lesson:=0)->void:
+    if not active() or not at("post_office") or journey.token()!="grandmother:1":return
+    host._close()
+    mount()
+    var guide:=preload("res://scripts/ui/opening_tool_guide.gd").new()
+    host.modal=guide
+    UI.place(guide,host,Rect2(0,0,1600,900))
+    guide.configure(host,lesson)
+    guide.tool_requested.connect(_try_opening_tool)
+    guide.finished.connect(func():_finish_opening_tools.call_deferred())
+
+func _try_opening_tool(id:String,lesson:int)->void:
+    var room:Control=host.stage
+    host._close()
+    host._quickbar_action(id)
+    var trial:Control=host.modal
+    if trial==null:
+        _show_opening_tools.call_deferred(lesson)
+        return
+    trial.tree_exited.connect(func():_restore_opening_tools.call_deferred(room,lesson),CONNECT_ONE_SHOT)
+
+func _restore_opening_tools(room:Control,lesson:int)->void:
+    if is_instance_valid(room) and room==host.stage and not is_instance_valid(host.modal):
+        _show_opening_tools(lesson)
+
+func _finish_opening_tools()->void:
+    if not is_instance_valid(host.modal) or host.modal.name!="OpeningToolGuide":return
+    host._close()
+    _show_pile()
 
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()

@@ -12,11 +12,6 @@ var area: Control
 var flipped := false
 var _turning := false
 var _closing := false
-var _covered := false
-var _book: TextureRect
-var _dragging := false
-var _drag_offset := Vector2.ZERO
-var _book_origin := Vector2.ZERO
 var _actions: Control
 
 static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
@@ -34,22 +29,22 @@ static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
     art.material = material
     return art
 
-static func show_photo(game: Control, id: String, done: Callable = Callable(), commit: Callable = Callable(), covered := false) -> Control:
+static func show_photo(game: Control, id: String, done: Callable = Callable(), commit: Callable = Callable()) -> Control:
     if not Photos.has(id): return null
     var root: Control = game._overlay(true,.54,true)
     root.set_script(load("res://scripts/ui/kept_photo_view.gd"))
-    root.configure(game,id,done,commit,covered)
+    root.configure(game,id,done,commit)
     return root
 
-func configure(game: Control, id: String, done: Callable, commit: Callable = Callable(), covered := false) -> void:
-    host=game;photo_id=id;on_put_back=done;accepting=commit;_covered=covered
+func configure(game: Control, id: String, done: Callable, commit: Callable = Callable()) -> void:
+    host=game;photo_id=id;on_put_back=done;accepting=commit
     name="KeptPhotoViewer"
     set_meta("photo_id",id)
     set_meta("bag_entry_id","campaign:"+id)
     area=Control.new();area.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(area,self,Rect2(0,0,1600,900))
     _build_photo()
-    if not _covered: _actions.get_node("PhotoTurn").grab_focus()
+    _actions.get_node("PhotoTurn").grab_focus()
     host.sound.play("paper",-6.0)
 
 func _build_photo() -> void:
@@ -71,10 +66,9 @@ func _build_photo() -> void:
     turn.name="PhotoTurn"
     var put:=UI.paper_action(_actions,host._tr("放回照片","Put it away"),Rect2(810,787,238,52),_accept)
     put.name="SheetAction_0"
-    if _covered: _cover_with_book()
 
 func _flip() -> void:
-    if _turning or _covered or _closing:return
+    if _turning or _closing:return
     _turning=true
     host.sound.play("paper",-8.0)
     var tween:=create_tween()
@@ -85,51 +79,8 @@ func _flip() -> void:
         _turning=false
         _actions.get_node("PhotoTurn").grab_focus())
 
-func _cover_with_book() -> void:
-    _actions.hide()
-    # Lift the existing painted book. This atlas is a crop of the room artwork,
-    # not a new illustration and never written over the source.
-    var atlas:=AtlasTexture.new()
-    atlas.atlas=load(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background"))
-    atlas.region=Rect2(104,517,316,133)
-    _book=UI.texture(area,"",Rect2(280,185,1040,438));_book.texture=atlas
-    _book.stretch_mode=TextureRect.STRETCH_SCALE
-    var cutout:=ShaderMaterial.new()
-    cutout.shader=preload("res://scripts/ui/attic_book_cutout.gdshader")
-    var atlas_size:=atlas.atlas.get_size()
-    cutout.set_shader_parameter("atlas_rect",Vector4(atlas.region.position.x/atlas_size.x,atlas.region.position.y/atlas_size.y,atlas.region.size.x/atlas_size.x,atlas.region.size.y/atlas_size.y))
-    _book.material=cutout
-    _book.name="OldBookOverPhoto";_book.mouse_filter=MOUSE_FILTER_STOP
-    _book.mouse_default_cursor_shape=CURSOR_DRAG
-    _book_origin=_book.position
-    _book.gui_input.connect(_book_input)
-    var lift:=UI.paper_action(area,host._tr("挪开旧书","Move the old book"),Rect2(640,790,320,52),_uncover)
-    lift.name="MoveOldBook";lift.grab_focus()
-
-func _book_input(event: InputEvent) -> void:
-    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-        _dragging=event.pressed
-        # Use this event's local position, not the latest OS cursor position:
-        # a complete quick drag can arrive in a single rendered frame.
-        _drag_offset=event.position
-        accept_event()
-    elif event is InputEventMouseMotion and _dragging:
-        _book.position+=event.position-_drag_offset
-        if _book.position.distance_to(_book_origin)>145: _uncover()
-        accept_event()
-
-func _uncover() -> void:
-    if not _covered:return
-    _covered=false;_dragging=false
-    host.sound.play("paper")
-    var book:=_book
-    book.mouse_filter=MOUSE_FILTER_IGNORE
-    var tween:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    tween.tween_property(book,"position",Vector2(-1100,140),.3)
-    tween.tween_callback(_build_photo)
-
 func _accept() -> void:
-    if _covered or _closing or _turning:return
+    if _closing or _turning:return
     if accepting.is_valid() and not accepting.call():
         host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error));return
     request_close()

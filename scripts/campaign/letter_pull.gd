@@ -80,6 +80,10 @@ func _update_grip() -> void:
     else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
     tooltip_text = accessibility_name
 
+func interaction_feedback_rect() -> Rect2:
+    if opened:return Rect2(bounds.get_center().x-72,bounds.position.y-59,144,65)
+    return bounds.grow(-26)
+
 func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)
 
@@ -118,7 +122,6 @@ func _pose(value: float) -> void:
 func _gui_input(event: InputEvent) -> void:
     if finishing:return
     if event.is_action_pressed("ui_accept") and not event.is_echo():
-        rustled.emit()
         _settle(true,opened)
         accept_event()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -127,7 +130,7 @@ func _gui_input(event: InputEvent) -> void:
             down_at = event.position
             dragging = true
             grab_focus()
-            rustled.emit()
+            if not opened:_pose(maxf(fold_position,.045))
         elif dragging:
             dragging = false
             var rise: float = down_at.y-event.position.y
@@ -151,9 +154,12 @@ func _settle(lift: bool, take_out: bool) -> void:
         if not is_inside_tree():return
         _update_grip()
     finishing = lift
+    if take_out:rustled.emit()
     var target := 2.0 if take_out else 1.0 if opened else 0.0
-    motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_method(_pose,fold_position,target,.26 if lift else .16)
+    var distance := absf(target-fold_position)
+    var duration := clampf(.12+.145*distance,.12,.32)
+    motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    motion.tween_method(_pose,fold_position,target,duration)
     motion.tween_callback(func():
         finishing = false
         if take_out:extracted.emit())

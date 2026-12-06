@@ -14,8 +14,7 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "柜台右边是工作桌。今天先从写给你的这封信开始。",
-            "遇到地址不清的信，先看信封，再去问人。拿不准就带回来，不必急着作决定。"
+            "你来了。你外婆的信，我给你留在柜台上了。"
           ],
           "turns": [
             {
@@ -40,18 +39,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "捏着这头，顺时针沿下面这颗扣子绕到头，再松手。旁边那个粉本子也给你，搭扣往外拨一下就能翻开。",
-              "en": "Take this end and follow it clockwise around the lower button. Once it’s clear, let go. That pink notebook is yours, too. Ease the clasp out to open the cover."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "旁边这两封也归我？有一封连名字都看不清。",
-              "en": "Are those two for my round? I can hardly read the name on this one."
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "放大镜就在桌上。先看看信封上能认出什么，摊开地图，去问问那儿的人。等人家认了，再把信交给他。",
-              "en": "The glass is right here. See what you can make out on the envelope. Find the place on your map and ask around. Let them tell you it’s theirs before you hand it over."
+              "zh": "旁边那两封也要送。来，桌上这几样我指给你看看，你等会儿就能自己找着了。",
+              "en": "The other two are for today’s round. Come, I’ll show you what’s on the desk so you’ll know where to find it."
             }
           ],
           "title_en": "Mossner"
@@ -1189,13 +1178,13 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "BEETMAN 寄来的配方只写了一半：甜根茎、酸味果汁、少量香草。先去菜摊核对。"
+            "BEETMAN 就给我写了三样：橙色的根、带伞的、还有一根绿皮瓜。你顺路去菜摊认一认？"
           ],
           "turns": [
             {
               "speaker": "咸鱼",
-              "zh": "BEETMAN 寄来的配方只写了一半：甜根茎、酸味果汁、少量香草。先去菜摊核对。",
-              "en": "BEETMAN sent me half a recipe. A sweet root, some sour juice, a little herb. See what they've got at the market, will you?"
+              "zh": "BEETMAN 就给我写了三样：橙色的根、带伞的、还有一根绿皮瓜。你顺路去菜摊认一认？",
+              "en": "BEETMAN gave me three clues: an orange root, something with a cap, and a green-skinned squash. Could you look at the market on your way?"
             },
             {
               "speaker": "咸鱼",
@@ -1210,17 +1199,17 @@
           "place": "market",
           "title": "今日食材",
           "pages": [
-            "甜菜：甜味根茎。\n柠檬：酸味果汁。\n罗勒：香草。\n盐：调味品。\n面包：主食。"
+            "胡萝卜：橙色的根。\n蘑菇：顶着一把小伞。\n西葫芦：细长的绿皮瓜。\n土豆：浅褐色的块茎。\n洋葱：剥开是一层一层的。"
           ],
           "gives": {
-            "ingredients": "配方对应甜菜、柠檬和罗勒。"
+            "ingredients": "配方上写的是胡萝卜、蘑菇和西葫芦。"
           },
           "title_en": "What's at the market today",
           "pages_en": [
-            "Beetroot: a sweet root vegetable.\nLemon: sour juice.\nBasil: a herb.\nSalt: seasoning.\nBread: a staple."
+            "Carrot: an orange root.\nMushroom: a little cap.\nZucchini: a long green squash.\nPotato: a pale brown tuber.\nOnion: layers under the skin."
           ],
           "gives_en": {
-            "ingredients": "The recipe calls for beetroot, lemon and basil."
+            "ingredients": "The recipe calls for carrot, mushroom and zucchini."
           }
         },
         {
@@ -1228,16 +1217,16 @@
           "place": "food_truck",
           "title": "试做一小份",
           "ingredients": [
-            "甜菜",
-            "柠檬",
-            "罗勒",
-            "盐",
-            "面包"
+            "胡萝卜",
+            "蘑菇",
+            "西葫芦",
+            "土豆",
+            "洋葱"
           ],
           "correct": [
-            "甜菜",
-            "柠檬",
-            "罗勒"
+            "胡萝卜",
+            "蘑菇",
+            "西葫芦"
           ],
           "actions": [
             "切碎",
@@ -1256,11 +1245,11 @@
             "Serve"
           ],
           "ingredients_en": [
-            "Beetroot",
-            "Lemon",
-            "Basil",
-            "Salt",
-            "Bread"
+            "Carrot",
+            "Mushroom",
+            "Zucchini",
+            "Potato",
+            "Onion"
           ]
         },
         {
@@ -3598,12 +3587,11 @@
       "title": "第二晚",
       "objects": [
         {
-          "title": "旧书下面",
-          "title_en": "Beneath the old book",
+          "title": "夹在书下的照片",
+          "title_en": "Photograph by the book",
           "text": "第二晚，在邮局阁楼的旧书下面找到的照片。那时候，她也想过离开。",
           "text_en": "I found this beneath an old book in the post office attic on my second evening. She had thought about leaving, too.",
-          "photo": "departure_photo",
-          "reveal": "book"
+          "photo": "departure_photo"
         },
         {
           "title": "划掉的日子",

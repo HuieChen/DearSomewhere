@@ -67,6 +67,10 @@ func _visible_insert() -> Rect2:
     rect.size.y = clampf(lip - rect.position.y, 0.0, rect.size.y)
     return rect
 
+func interaction_feedback_rect() -> Rect2:
+    if phase == Phase.INSIDE and is_instance_valid(envelope):return _visible_insert()
+    return FOLDED
+
 func _has_point(point: Vector2) -> bool:
     if phase == Phase.INSIDE and is_instance_valid(envelope):
         return _visible_insert().has_point(point)
@@ -120,7 +124,7 @@ func advance() -> void:
     completing = true
     dragging = false
     _stop_motion()
-    cue.emit("snap" if phase == Phase.INSIDE else "flip")
+    cue.emit("paper" if phase == Phase.INSIDE else "flip")
     motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(_pose, progress, 1.0, lerpf(.30,.09,progress))
     if phase == Phase.INSIDE:

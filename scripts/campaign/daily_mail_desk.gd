@@ -168,6 +168,7 @@ func _letter(id:String,index:int,total:int)->Button:
     face.name="LetterFace"
     face.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(face,btn,Rect2(0,0,w,h))
+    btn.set_meta("feedback_art",face)
     var shadow:Control
     if id == "grandmother":
         var atlas := AtlasTexture.new()

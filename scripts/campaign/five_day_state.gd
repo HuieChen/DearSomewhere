@@ -5,6 +5,7 @@ const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
+const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西葫芦","盐":"土豆","面包":"洋葱"}
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
 const DELIVERY_MILESTONES := {
@@ -360,8 +361,12 @@ func load_journey()->bool:
             for checkpoint:Dictionary in progress.work.values():
                 if checkpoint.has("answer"):answers.append(checkpoint.answer)
             for answer:Dictionary in answers:
+                if id=="recipe" and answer.get("ingredients") is Array:
+                    answer.ingredients=answer.ingredients.map(func(item:Variant):return OLD_RECIPE_STOCK.get(item,item))
                 for key:String in ["seen","prepared_pages","trace_marks"]:
                     if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
+        if state.evidence.has("ingredients"):
+            state.evidence.ingredients=event("recipe").steps[1].gives.ingredients
         _restore_mail_decisions()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
         Photos.restore_earned(state)
