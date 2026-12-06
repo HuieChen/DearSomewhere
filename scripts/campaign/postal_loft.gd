@@ -154,7 +154,9 @@ func _rest() -> void:
         var put_back:Array=controller.journey.state.attic.get(str(day),[])
         for index in controller.journey.catalog.nights[day-1].objects.size():
             if index not in put_back:
-                var item:=get_node_or_null("AtticObject_"+str(index)) as Button
+                var object:Dictionary=controller.journey.catalog.nights[day-1].objects[index]
+                var name_in_room:="AtticSelfLetters" if object.has("manuscript") else "AtticObject_"+str(index)
+                var item:=get_node_or_null(name_in_room) as Button
                 if item!=null:item.grab_focus()
                 break
     else:

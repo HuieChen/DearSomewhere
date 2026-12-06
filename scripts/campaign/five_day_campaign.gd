@@ -1118,7 +1118,7 @@ func show_mail_records(return_to:String="",scroll:float=0.0)->void:
         for index:int in journey.state.attic.get(str(night),[]):
             if index<0 or index>=objects.size():continue
             var keepsake:Dictionary=objects[index]
-            if keepsake.has("photo"):continue
+            if keepsake.has("photo") or keepsake.has("manuscript"):continue
             text+="\n"+host._tr("第 %d 晚 · %s","Night %d · %s")%[night,host._tr(keepsake.title,keepsake.title_en)]+"\n"+host._tr(keepsake.text,keepsake.text_en)+"\n"
     var full_records:=""
     for key:String in journey.state.evidence:
