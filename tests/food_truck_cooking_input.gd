@@ -83,7 +83,9 @@ func run():
 			await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out.path_join(locale+"_kitchen.png"))
 		game._record_feedback({"customer":"Siri","feedback":"谢谢","detail":"tomato","score":80})
 		var folder:String=view.storage_folder
-		game._request_exit();await create_timer(.3).timeout
+		game._show_pause();await process_frame
+		await click_exit(view)
+		await create_timer(.3).timeout
 		check(not is_instance_valid(host.modal),"leave returns to town")
 		check(host._street_road==road and host.core.state.location=="food_truck","same truck and street preserved")
 		check(Engine.physics_ticks_per_second==ticks,"town physics restored on exit")
@@ -102,6 +104,12 @@ func run():
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
+		host._open_food_truck_kitchen();await create_timer(.3).timeout
+		view=host.modal;game=view.kitchen
+		game._settle();await process_frame
+		await click_exit(view)
+		await create_timer(.2).timeout
+		check(not is_instance_valid(host.modal),"result paper button returns to town")
 	# A leisure activity must not steal a delivery or required chef conversation.
 	for scenario:Dictionary in [{"id":"mayor","step":3,"modal":"CampaignBoneTrade"},{"id":"recipe","step":0,"modal":""},{"id":"offer","step":1,"modal":"ShowCarriedLetter"}]:
 		var journey=host.campaign.journey
@@ -121,6 +129,22 @@ func run():
 	var report={"checks":checks,"failures":failures}
 	var f:=FileAccess.open(out.path_join("integration.json"),FileAccess.WRITE);f.store_string(JSON.stringify(report,"  "));f.close()
 	print("COOKING_INTEGRATION ",JSON.stringify(report));host.queue_free();await process_frame;quit(0 if failures.is_empty() else 1)
+
+func click_exit(view:Control) -> void:
+	var leave:Button
+	for button:Button in view.kitchen.modal_body.find_children("*","Button",true,false):
+		if button.text in ["收起围裙","Return to the truck"]:leave=button
+	check(leave!=null,"leave is available as a real paper button")
+	if leave==null:return
+	# Observe after the game's pressed callback, while the viewport is still
+	# dispatching the release. Removing it here breaks unhandled input routing.
+	var mounted_during_release:=[false]
+	leave.pressed.connect(func():mounted_during_release[0]=view.is_inside_tree())
+	var point:=leave.get_global_rect().get_center()
+	await pointer(view,point,"move")
+	await pointer(view,point,"down")
+	await pointer(view,point,"up")
+	check(mounted_during_release[0],"viewport stays mounted through mouse release dispatch")
 
 func pointer(view:Control,point:Vector2,kind:String):
 	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*point

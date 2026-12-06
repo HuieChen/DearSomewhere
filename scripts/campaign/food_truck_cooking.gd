@@ -110,7 +110,13 @@ func _leave() -> void:
 		error_label.text = host._tr("餐车记录未能保存。修复保存位置后，再点「收起围裙」重试。", "Kitchen notes could not be saved. Restore the save folder, then try leaving again.")
 		kitchen._show_pause()
 		return
-	host._close(true)
+	# The signal may originate inside SubViewportContainer's GUI dispatch.
+	# Keep its viewport mounted until the release/unhandled-input pass ends.
+	_finish_leave.call_deferred()
+
+func _finish_leave() -> void:
+	if not is_inside_tree() or not is_instance_valid(host):return
+	if host.modal==self:host._close(true)
 
 func _save_receipt() -> String:
 	if not kitchen._persist_letters():return "guest_notes"

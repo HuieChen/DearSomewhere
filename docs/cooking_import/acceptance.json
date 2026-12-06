@@ -2,6 +2,18 @@
   "source_parent": "6acfa8f8b941d81c13ae6c8930800e63ada5764a",
   "package_verified": true,
   "latest_updated": false,
+  "exit_button_followup": {
+    "before_runtime": "4189c1e6bf6d58a21adf845f86bc155e04063cac",
+    "before_checks": 166,
+    "before_failures": 4,
+    "source_after_checks": 166,
+    "source_after_failures": 0,
+    "source_after_engine_errors": 0,
+    "source_after_evidence": "D:/Codex-build-cache/cooking-1206/qa/exit-after-source-2",
+    "invalidated_storage_failure_evidence": "D:/Codex-build-cache/cooking-1206/qa/exit-after-source",
+    "diagnostic": "Native mouse and day-one recording reveal viewport removed during GUI dispatch; original helper-only exit coverage missed it.",
+    "final_patch_package": "pending release coordinator validation"
+  },
   "package": {
     "runtime_source": "4189c1e6bf6d58a21adf845f86bc155e04063cac",
     "directory": "D:/CodexDeliveries/DearSomewhere-DayOne-Demo-20261206/Windows-4189c1e",
