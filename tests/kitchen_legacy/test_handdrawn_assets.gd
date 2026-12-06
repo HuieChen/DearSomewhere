@@ -28,26 +28,42 @@ func run() -> void:
 		expect(FileAccess.get_sha256(entry.path) == entry.sha256, id + " source is byte-identical to supplied PNG")
 		var texture := Art.food(id)
 		var b: Array = entry.bounds
-		expect(texture != null and texture.get_size() == Vector2(b[2], b[3]), id + " uses visible bounds, not full empty canvas")
-		var source: Texture2D = load(entry.path)
-		var pixels := source.get_image()
-		if pixels.is_compressed(): pixels.decompress()
-		var authored := pixels.get_region(Rect2i(b[0], b[1], b[2], b[3]))
-		var display := texture.get_image()
-		var kept_alpha := true
-		var kept_interior := true
-		for y in authored.get_height():
-			for x in authored.get_width():
-				var before := authored.get_pixel(x,y)
-				var after := display.get_pixel(x,y)
-				kept_alpha = kept_alpha and is_equal_approx(before.a, after.a)
-				if before.a < 0.98 or before.is_equal_approx(after): continue
-				var boundary := false
-				for dy in range(-1,2):
-					for dx in range(-1,2):
-						if authored.get_pixel(clampi(x+dx,0,authored.get_width()-1),clampi(y+dy,0,authored.get_height()-1)).a < 0.02: boundary = true
-				if not boundary: kept_interior = false
-		expect(kept_alpha and kept_interior, id + " cleanup retains silhouette alpha and interior painting, only outer matte RGB may change")
+		if id == "tennis_ball":
+			var ball := texture.get_image()
+			expect(texture == preload("res://modules/restaurant/assets/truck_art.gd").texture("tennis_ball"), "the ball uses its separate shadow-free truck layer")
+			expect(absf(float(ball.get_width()) / ball.get_height() - 1.0) < .05, "the physical ball stays round")
+		elif texture == null or texture.get_size() != Vector2(b[2], b[3]):
+			expect(false, id + " original-size art missing")
+			continue
+		else:
+			expect(texture != null and texture.get_size() == Vector2(b[2], b[3]), id + " uses visible bounds, not full empty canvas")
+			var source: Texture2D = load(entry.path)
+			var pixels := source.get_image()
+			if pixels.is_compressed(): pixels.decompress()
+			var authored := pixels.get_region(Rect2i(b[0], b[1], b[2], b[3]))
+			var display := texture.get_image()
+			var kept_alpha := true
+			var kept_interior := true
+			for y in authored.get_height():
+				for x in authored.get_width():
+					var before := authored.get_pixel(x,y)
+					var after := display.get_pixel(x,y)
+					if not is_equal_approx(before.a, after.a):
+						# The seven separate pieces of confetti retain every stroke.
+						# Only isolated very low-opacity export dust may become transparent.
+						var dust: bool = id == "confetti" and after.a == 0.0 and before.a <= 20.0/255.0+.00001
+						if dust:
+							for dy in range(-1,2):
+								for dx in range(-1,2):
+									if authored.get_pixel(clampi(x+dx,0,authored.get_width()-1),clampi(y+dy,0,authored.get_height()-1)).a > .085: dust = false
+						kept_alpha = kept_alpha and dust
+					if before.a < 0.98 or before.is_equal_approx(after): continue
+					var boundary := false
+					for dy in range(-1,2):
+						for dx in range(-1,2):
+							if authored.get_pixel(clampi(x+dx,0,authored.get_width()-1),clampi(y+dy,0,authored.get_height()-1)).a < 0.02: boundary = true
+					if not boundary: kept_interior = false
+			expect(kept_alpha and kept_interior, id + " cleanup retains silhouette alpha and interior painting, only outer matte RGB may change")
 		game.storage_display.reveal_ingredient(id)
 		var slot := game.storage_display.find_child("Ingredient_" + id, true, false) as Button
 		expect(slot != null and slot.is_visible_in_tree(), id + " available on its kitchen shelf page")

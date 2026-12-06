@@ -62,7 +62,7 @@
     },
     "bell_pepper_brown": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_brown.png",
-      "sha256": "966ba55ee2015927ce01feada9860e1a60fa0ade4b1f3896e785f6192582850b",
+      "sha256": "35ca487f020b7396a075298d7642757839a3d8af1813fc8ea748e4d1595067ef",
       "support": [
         -28.8888893127441,
         -36.1111106872559,
@@ -72,7 +72,7 @@
     },
     "bell_pepper_gold": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_gold.png",
-      "sha256": "32ad8cf1033277284f796d3b4fd3fe4b50746445f991775184e0b62a4b2f7263",
+      "sha256": "ddafd0962f17d9750f27a8fba2f9f82971d8b3e2557925cef28f355a245d1d50",
       "support": [
         -29.5,
         -35.0,
@@ -82,7 +82,7 @@
     },
     "bell_pepper_green": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_green.png",
-      "sha256": "f20490214e7af085dc713e255e40e288f64169a0d5b3bb653c703ce3b3653ae9",
+      "sha256": "b79819213eb72949a1b64a5baccba0857d346e6634419dd19e9d197c3d55845c",
       "support": [
         -24.2666664123535,
         -39.0,
@@ -92,7 +92,7 @@
     },
     "bell_pepper_lavender": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_lavender.png",
-      "sha256": "bd5b9506f395c0defb7d7930edab2b347b24eb8c45e734d418801c92fc56ba3b",
+      "sha256": "74a32d455ff4814b7a72f3dfd6418f4ae7a460fab52a955e4bc33c1ba37fb84b",
       "support": [
         -18.0252094268799,
         -37.6890754699707,
@@ -112,7 +112,7 @@
     },
     "bell_pepper_purple": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_purple.png",
-      "sha256": "81ad41efb36d02a223f8ed4630b07bc6f2702144ab7a01db51f2f21702d1fa5f",
+      "sha256": "879e6802264b41ce303f8dbb381ab599d4f1cce70a48dc258a515162feff555f",
       "support": [
         -25.7234039306641,
         -36.5106391906738,
@@ -122,7 +122,7 @@
     },
     "bell_pepper_white": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_white.png",
-      "sha256": "7dd35ca7e92037726e66c197d15287189573803279ddeb749ffcae55b4467126",
+      "sha256": "6ada1b9a6a4e4e0dcef0fed8ae851846f5e91196eb8a1838609f7c5b976592dc",
       "support": [
         -25.5666656494141,
         -35.533332824707,
@@ -132,7 +132,7 @@
     },
     "bell_pepper_yellow": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_yellow.png",
-      "sha256": "da991816a4727e102b31a152ae463faae8d664e38d035cd8e48de1ffdfc20b0b",
+      "sha256": "7b2200214f7549d975e8bb42562b18a14e63acaeea27733e09d50c4ee3a1afd1",
       "support": [
         -29.5,
         -35.0,
@@ -222,7 +222,7 @@
     },
     "carrot": {
       "path": "res://modules/restaurant/assets/prepared_food/carrot.png",
-      "sha256": "d500debf146d93bb4933ba7522fe1755b9c44ffd509d7afb4b4b022132fd070f",
+      "sha256": "b85b2669fb8e121d28f2110352bf6362af14cb51a401ef4144fe8c3454847b91",
       "support": [
         -36.607364654541,
         -38.0429458618164,
@@ -302,7 +302,7 @@
     },
     "confetti": {
       "path": "res://modules/restaurant/assets/prepared_food/confetti.png",
-      "sha256": "3df5bfa33da4ddd8b03451fb4a40721829822d4a727dddc05a6f304efbed1878",
+      "sha256": "4c0e0794f81feed26df85789ded5d927d7f6646d3c35af6c8deff83c165fde1d",
       "support": [
         -38.4408569335938,
         -36.9032249450684,
@@ -392,7 +392,7 @@
     },
     "eggplant": {
       "path": "res://modules/restaurant/assets/prepared_food/eggplant.png",
-      "sha256": "57223f51b1a4cfe70b0e37553400cc815b44175f8e10c98d1f44a6c26f30a427",
+      "sha256": "28cfec93d070c09eea6651e6c69f4cf1229eab9ed8ca29d9c952544bf49237d3",
       "support": [
         -16.3428573608398,
         -39.0,
@@ -622,7 +622,7 @@
     },
     "onion": {
       "path": "res://modules/restaurant/assets/prepared_food/onion.png",
-      "sha256": "175ac7b3927c675e77b3ec0e622712440804a4bdb391f8b6de7dec6c13efe8ad",
+      "sha256": "4f83597b09651f4a6ef27bd8e08fbc6a19bdcbbe19873aee8413653763d51eb4",
       "support": [
         -19.9148941040039,
         -34.8510627746582,
@@ -682,7 +682,7 @@
     },
     "potato": {
       "path": "res://modules/restaurant/assets/prepared_food/potato.png",
-      "sha256": "a81a55acd9c022d805e9799fe32cb7c28ad0b9a1e728ce722170c431f8c08a5b",
+      "sha256": "5712c973d0d3b266b174deedd0bc72b240eb1c81919ac97398050e63d5740b43",
       "support": [
         -33.0759468078613,
         -35.0506324768066,
@@ -1022,7 +1022,7 @@
     },
     "zucchini": {
       "path": "res://modules/restaurant/assets/prepared_food/zucchini.png",
-      "sha256": "87ce04c0bb2a051d99d5a917dbd86f627d0fbe4da8315d50d0337effd52d5756",
+      "sha256": "2d2f37ac308f3e81ae69f1b1c48f0987cc39dbe4a8baa995303d1319430052a9",
       "support": [
         -29.1126766204834,
         -35.7042236328125,

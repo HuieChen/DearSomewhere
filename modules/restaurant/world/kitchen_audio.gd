@@ -126,10 +126,10 @@ func update_kitchen(world: Node2D) -> void:
 	for id in loops:
 		var player: AudioStreamPlayer = loops[id]
 		var ui_active: bool = ui_dispense_mode == id and id in ["squeeze", "pour", "powder"]
-		var active: bool = audible and ((world.controls_enabled and desired[id]) or ui_active)
+		var active: bool = audible and ((world.simulation_running and desired[id]) or ui_active)
 		if not active:
 			# A short recorded tail avoids a hard cut when a pour or stir ends.
-			if not audible or not world.controls_enabled: player.stop()
+			if not audible or not world.simulation_running: player.stop()
 			elif player.playing:
 				player.volume_db = move_toward(player.volume_db, -60.0, world.get_process_delta_time() * 160.0)
 				if player.volume_db <= -59.0: player.stop()

@@ -125,7 +125,7 @@ func advance_feedback(dt: float, velocity: Vector2, pressure: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var world = get_parent().get_parent() if get_parent() else null
-	if not is_instance_valid(world) or world.get("controls_enabled") == false:
+	if not is_instance_valid(world) or not world.get("simulation_running"):
 		_sampled = false
 		return
 	var dt := minf(delta, 1.0 / 30.0)

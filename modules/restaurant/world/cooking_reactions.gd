@@ -9,7 +9,7 @@ var clock := 0.0
 var _thermal_elapsed := 0.0
 
 func _physics_process(delta: float) -> void:
-	if world.controls_enabled:
+	if world.simulation_running:
 		_thermal_elapsed += delta
 		# Contact/CCD and hands remain at 120 Hz. Heat evolves slowly; consume
 		# its full elapsed time at 30 Hz rather than revisiting every body 120 times.

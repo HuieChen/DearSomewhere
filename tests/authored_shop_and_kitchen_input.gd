@@ -76,7 +76,8 @@ func run()->void:
 	host=get_tree().current_scene
 	await wait_s(.4)
 	root.mode=Window.MODE_WINDOWED
-	root.size=Vector2i(1100,619)
+	var width := clampi(int(OS.get_environment("TRUCK_TEST_WIDTH")),800,2560) if OS.has_environment("TRUCK_TEST_WIDTH") else 1100
+	root.size=Vector2i(width,roundi(width*9.0/16.0))
 	host.allow_display_changes=false
 	host.preferences.values.language=lang
 	host.core.new_game()
@@ -143,6 +144,8 @@ func run()->void:
 	check(room.window_note.on_window and room.window_note.mood == null and not room.window_note.heading.text.is_empty(), "ink goes directly on the room painting")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
 	check(is_instance_valid(room.canvas.get_node_or_null("TruckCook")) and is_instance_valid(room.canvas.get_node_or_null("WorktopForeground")), "cook has an original foreground")
+	if "--verify-all-stock" in OS.get_cmdline_user_args():
+		await inspect_stock(game,room)
 	await snap("truck")
 	await click(room.canvas.get_node("OpenShelf"),Vector2(.55,.24))
 	check(room.station=="shelf","cabinet zoom")
@@ -233,8 +236,9 @@ func run()->void:
 	check(float(material.profile(game._definition("soap_smooth")).friction)<float(material.profile(game._definition("mushroom")).friction),"soap slides more than mushroom")
 	var art = load("res://modules/restaurant/assets/truck_art.gd")
 	for id: String in ["toothpaste", "oil", "ketchup", "mustard"]:
-		var pixels: Image = art.texture(id).get_image()
-		var mouth: Array = art.parts()[id].nozzle_uv
+		var physical = preload("res://modules/restaurant/assets/sprite_library.gd")
+		var pixels: Image = physical.food(id).get_image()
+		var mouth: Array = physical.dispenser_geometry(id).nozzle_uv
 		var tip := Vector2i(Vector2(mouth[0], mouth[1]) * Vector2(pixels.get_size()))
 		check(pixels.get_pixelv(tip).a > .30, id + " dispenses at its painted mouth")
 	check(art.texture("toothpaste").get_width() > 3 * art.texture("toothpaste").get_height(), "tube bounds exclude distant shelf dust")
@@ -251,3 +255,68 @@ func run()->void:
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 
+
+func inspect_stock(game,room)->void:
+	var w=game.world
+	var bank:Dictionary=preload("res://modules/restaurant/assets/truck_art.gd").parts()
+	var sprites=preload("res://modules/restaurant/assets/sprite_library.gd")
+	for id: String in bank:
+		var bslot:Control=room.buttons[id]
+		var need := "fridge" if bank[id].group=="fridge" else ("shelf" if bslot.position.y<495 else "room")
+		if room.station!=need:
+			if room.station!="room":await click(room.back)
+			if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
+			elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
+		if id=="sock":await snap("sock-on-shelf")
+		var uv:=exposed(bslot,room)
+		check(uv!=Vector2.INF,"unobstructed paint in slot "+id)
+		if uv==Vector2.INF:continue
+		await click(bslot,uv)
+		check(is_instance_valid(w._held) and w._held.get_meta("id","")==id,"paint to hand "+id)
+		if not is_instance_valid(w._held) or w._held.get_meta("id","")!=id:break
+		var uid: String=w._held.get_meta("instance_uid")
+		var pt:Vector2=get_tree().root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(890,418)
+		var e:=InputEventMouseMotion.new()
+		e.position=pt
+		e.global_position=pt
+		Input.parse_input_event(e)
+		await wait_s(.53)
+		var texture:Texture2D=sprites.food(id)
+		var r:Rect2=sprites.fit(texture,Vector2.ZERO,Vector2(78,78))
+		var physical:Rect2=w._held_proxy.transform*r
+		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*physical)
+		var crop:=Rect2i(screen_rect.grow(4))
+		await RenderingServer.frame_post_draw
+		var screen:=get_viewport().get_texture().get_image()
+		crop=crop.intersection(Rect2i(Vector2i.ZERO,screen.get_size()))
+		check(crop.has_area(),"visible held paint "+id)
+		if crop.has_area():screen.get_region(crop).save_png(out+"held-"+id+".png")
+		if id=="sock":
+			check(r.size.y>r.size.x*1.5,"sock cuff, heel and toe retain the unprojected source aspect")
+			await snap("sock-in-hand")
+		check(w._held.get_meta("fragment_polygon").size()>=3,"collision surface "+id)
+		await click(game.hud.get_node("ReturnToTruck"))
+		if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
+		elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
+		await click(room.buttons[id],uv)
+		check(not is_instance_valid(w._held) and game._stock.get(id,false) and game._stock_bodies[id].get_meta("instance_uid")==uid,"return exactly one original "+id)
+		if is_instance_valid(w._held):break
+	if room.station!="room":await click(room.back)
+
+func exposed(b:Control,room:Control)->Vector2:
+	var siblings:=b.get_parent().get_children()
+	for row:int in range(2,19):
+		for col:int in range(2,19):
+			var uv:=Vector2(col,row)/20.0
+			var local:=b.size*uv
+			if not b._has_point(local):continue
+			var p:=b.get_global_transform_with_canvas()*local
+			if not Rect2(0,0,1600,900).has_point(p):continue
+			var clear:=true
+			for i:int in range(b.get_index()+1,siblings.size()):
+				var other=siblings[i]
+				if other is TextureButton and other.visible and other._has_point(other.get_global_transform_with_canvas().affine_inverse()*p):
+					clear=false
+					break
+			if clear:return uv
+	return Vector2.INF

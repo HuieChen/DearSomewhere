@@ -31,7 +31,7 @@ func emit_water(amount: float, origin: Vector2, velocity := Vector2.ZERO) -> voi
 	flights.append({"ml": amount, "p": origin, "v": velocity.limit_length(350) + Vector2(0, 28), "trail": PackedVector2Array([origin]), "age": 0.0, "floor": false})
 
 func _physics_process(dt: float) -> void:
-	if world.controls_enabled: advance(dt)
+	if world.simulation_running: advance(dt)
 	queue_redraw()
 
 func advance(dt: float) -> void:

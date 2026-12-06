@@ -15,8 +15,15 @@ func check(ok:bool,label:String):
 	if not ok:failures.append(label);printerr(label)
 func run():
 	root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
-	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true;host.campaign.journey.state.minute=780
+	if current_scene == null:
+		change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+		await scene_changed
+	host = current_scene
+	check(host is Host,"the production title scene opens before the kitchen")
+	host.allow_display_changes = false
+	host.size = Vector2(1600,900)
+	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
+	host.campaign.journey.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
 	var road=host._street_road
@@ -134,7 +141,11 @@ func run():
 	host.campaign.journey.state=state
 	var report={"checks":checks,"failures":failures}
 	var f:=FileAccess.open(out.path_join("integration.json"),FileAccess.WRITE);f.store_string(JSON.stringify(report,"  "));f.close()
-	print("COOKING_INTEGRATION ",JSON.stringify(report));host.queue_free();await process_frame;quit(0 if failures.is_empty() else 1)
+	print("COOKING_INTEGRATION ",JSON.stringify(report))
+	if failures.is_empty():
+		host._close_window_after_save()
+	else:
+		quit(1)
 
 func click_talk_prompt() -> void:
 	var cue := host.modal.get_node_or_null("TalkPrompt") as TextureButton

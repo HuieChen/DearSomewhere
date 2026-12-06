@@ -126,7 +126,7 @@ func _ready() -> void :
 	world.held_changed.connect( func(title: String):
 		if not title.is_empty():
 			_notify("手中：" + title + "。松手或点击台面放下。")
-		elif is_instance_valid(toast_label) and toast_label.text.begins_with("手中："):
+		elif is_instance_valid(toast_label) and (toast_label.text.begins_with("手中：") or toast_label.text.begins_with("Holding ")):
 			toast_time = 0
 			toast_label.visible = false)
 	if world.has_signal("food_entered_pan"):
@@ -153,7 +153,7 @@ func _exit_tree() -> void :
 
 func _process(delta: float) -> void :
 
-	if not is_instance_valid(modal) or (not modal.visible and not (is_instance_valid(truck_room) and truck_room.visible)):
+	if world.simulation_running:
 		session.heat_contact = world.pan.on_stove()
 		session.water_ml = world.pan.water_ml
 		session.water_heat = world.pan.water_heat
@@ -493,7 +493,7 @@ func _close_modal() -> void :
 	modal.visible = false
 	_modal_kind = ""
 	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
-	world.set_controls_enabled(not in_truck_room)
+	world.set_controls_enabled(not in_truck_room, in_truck_room)
 	if in_truck_room:
 		truck_room.introduce_storage()
 	_update_recipe_guide()
