@@ -1811,7 +1811,9 @@ func _bag_open_selected()->void:
 		"photo":_bag_photo_album(str(entry.path))
 		"recording":_bag_recordings(str(entry.path))
 		"evidence","campaign_evidence":
-			if str(entry.id)=="campaign:performance":campaign.replay_recording()
+			if str(entry.id)=="campaign:performance":
+				campaign.replay_recording()
+				modal.set_meta("on_dismiss",_bag.bind(str(entry.id),false,true))
 			elif str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
 			elif str(entry.id).begins_with("campaign:"):_bag_inspect_item(entry)
 			else:_observe(str(entry.id))

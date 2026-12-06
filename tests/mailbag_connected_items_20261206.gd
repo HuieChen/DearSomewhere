@@ -44,8 +44,11 @@ func run():
 			if id=="campaign:notebook":
 				check(host.modal.name=="GrandmaNotebook",locale+" original clasp notebook")
 				host._close();continue
-			check(host.modal.name in ["BagItemInspection","BagEvidenceDetail","KeptPhotoViewer"],locale+" dedicated surface: "+id)
-			check(str(host.modal.get_meta("bag_entry_id",""))==id,locale+" correct item content: "+id)
+			if str(evidence)=="performance":
+				check(host.modal.name=="SavedRaeRecording",locale+" opens Rae's own recording")
+			else:
+				check(host.modal.name in ["BagItemInspection","BagEvidenceDetail","KeptPhotoViewer"],locale+" dedicated surface: "+id)
+				check(str(host.modal.get_meta("bag_entry_id",""))==id,locale+" correct item content: "+id)
 			check(host.campaign.journey.token()==token,locale+" no mail advancement: "+id)
 			if preload("res://scripts/campaign/grandma_photos.gd").has(str(evidence)):
 				var print_art:Control=host.modal.find_child("KeptPhoto_*",true,false)
@@ -57,7 +60,7 @@ func run():
 			elif str(evidence)=="bone":
 				check(host.modal.find_child("InspectedBone",true,false)!=null and host.modal.find_child("BoneQuantity",true,false).text=="× %d"%host.campaign.journey.bone_count(),locale+" bone art and actual count")
 			elif str(evidence)=="performance":
-				var player=host.modal._recording
+				var player=host.modal.find_child("StoryRecording",true,false)
 				check(player.player.stream!=null and player.player.stream.get_length()>0,locale+" concert stream decodes")
 				player.button.pressed.emit();await create_timer(.5).timeout
 				check(player.player.playing,locale+" concert playback begins")
