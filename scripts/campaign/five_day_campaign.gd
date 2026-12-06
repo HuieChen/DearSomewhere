@@ -468,7 +468,8 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
                 open_current(false,from_dialogue_cue)
                 return true
     if active() and id=="lookout" and journey.last_photo_available() and not journey.state.evidence.has("last_photo"):
-        offer_last_photo()
+        if from_dialogue_cue:offer_last_photo()
+        else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
         return true
     if active() and id == "lookout" and journey.state.events.rae.done:
         var memories: Array = journey.event("rae").get("revisits", [])

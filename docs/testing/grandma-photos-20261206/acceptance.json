@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-06",
+  "isolated_root": "D:\\Codex-build-cache\\photos-1206",
+  "original_pngs": {
+    "count": 8,
+    "bytes": 5468035,
+    "hashes": "assets/authoring/grandma_photos_20261206/provenance.json",
+    "source_and_runtime_bytes_equal": true
+  },
+  "gpu_input": {
+    "checks": 425,
+    "display": "Windows",
+    "errors": [],
+    "failures": 0
+  },
+  "gpu_colour": {
+    "checks": 15,
+    "failures": [],
+    "renderer": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "samples": [
+      {
+        "aged": "ac6045ff",
+        "clean": "b74f30ff",
+        "recent": "b55335ff",
+        "source": "b74f30ff"
+      },
+      {
+        "aged": "4e888eff",
+        "clean": "30879eff",
+        "recent": "36879bff",
+        "source": "30879eff"
+      },
+      {
+        "aged": "27241fff",
+        "clean": "161411ff",
+        "recent": "191714ff",
+        "source": "161411ff"
+      },
+      {
+        "aged": "eee3caff",
+        "clean": "ede5d3ff",
+        "recent": "eee5d2ff",
+        "source": "ede5d3ff"
+      }
+    ]
+  },
+  "native_windows": {
+    "zh": [
+      "photo front -> mouse turn -> reverse -> put away -> bag -> double-click same print",
+      "D2 attic -> click old book -> mouse drag left -> uncover -> put away -> downstairs -> B -> scroll bag -> double-click departure photograph"
+    ],
+    "en": [
+      "Rae invitation -> mouse advance -> accept -> photograph -> turn -> reverse -> put away"
+    ],
+    "saved_last_photo": "第五天，Rae 带来录音时一起带来的照片。",
+    "logs": [
+      "native/revised.log",
+      "native/book-drag-fixed.log",
+      "native/en-final.log"
+    ],
+    "note": "Native isolated Godot source windows, not the final exported EXE. Entry checkpoints avoid modifying player saves."
+  },
+  "failed_attempts_preserved": [
+    "headless/input.log",
+    "gpu-final.log",
+    "gpu-accepted.log",
+    "native/attic.log",
+    "final-cue.log"
+  ],
+  "failures_fixed": [
+    "Fragment COLOR already included texture RGB, causing double multiplication; preserve vertex tint instead.",
+    "Initial QA pushed window-transformed coordinates as viewport-local input, missing portrait controls; use local viewport coordinates.",
+    "Fast native book drag sampled latest OS pointer; use each event position.",
+    "QA advance was sent before first dialogue entrance finished; await the actual entrance state.",
+    "The new evening-revisit fixture used a state-only checkpoint with morning clock; set its authored evening time and guard missing modals. Production resident scheduling was preserved."
+  ],
+  "delivery": "Unified executable, hash validation and three Latest entries owned by release chat; pending its final receipt.",
+  "final_integrated_input": {
+    "checks": 428,
+    "display": "headless",
+    "errors": [],
+    "failures": 0
+  },
+  "integrated_public_base": "30480ac",
+  "five_days_zh": {
+    "checks": 1034,
+    "failures": 0,
+    "log": "D:\\Codex-build-cache\\photos-1206\\five-zh.log",
+    "scope": "Photo runtime before later public shop/music integrations"
+  },
+  "five_days_en": {
+    "log": "D:\\Codex-build-cache\\photos-1206\\five-en.log",
+    "status": "running",
+    "scope": "Photo runtime including acc0edf; final package revalidation is separate"
+  },
+  "source_file_sha256": {
+    "scripts/ui/photo_paper.gdshader": "6fbe6bff8cb6f072818f859a75982adc24aef3af00c0eb3bd241663dfebd1029",
+    "scripts/ui/kept_photo_view.gd": "3becbbd1bce4b8cd609e52b5b567c9d1d43456b58fa4f5ad8e297bae7d23b1ed",
+    "scripts/ui/kept_photo_collection.gd": "04207bd6b6ac7d7830083b5fba71905922b02571c81039bbc80e158adf851dbc",
+    "scripts/campaign/grandma_photos.gd": "a882828ca841c84e91b24d9065fd8522e9520ec11b5fe680f160243f46cf29ac",
+    "scripts/campaign/postal_loft.gd": "bb14c1bbd5b7005dbaee3176c9252c87966567565affd5cd0c8bfd63bd96ee87",
+    "scripts/campaign/five_day_campaign.gd": "247d8058dccd5fb1f4c739606266b14c369170f6838e7c7c21e6579a02eb018f",
+    "scripts/campaign/five_day_state.gd": "55289ecdb4875d000a7b686bfa1beb7a09b3d26d0ff41c5f4a2cb737baf4c1d4",
+    "scripts/rebuild/final_playable.gd": "54fb74fe84abb8166211bb26ac91de21416c5daee99d8efd1a9238a7e0bab1df",
+    "data/campaign/grandma_photos.json": "da3206b82acf75fdf9b1f3a75d1902dc3b66de537a3a14a2401056275fbe23c8"
+  }
+}

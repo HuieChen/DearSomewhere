@@ -82,6 +82,7 @@ func state_checks():
             check(journey.decide_last_photo("keep"),"can accept later without replaying the delivery")
     check(journey.state.finished,"five days still reach the ending")
     check(Photos.owned(journey.state).size()==9,"eight supplied prints plus existing Xanni photo")
+    checkpoints[6]=journey.state.duplicate(true)
     var old:Dictionary=checkpoints[2].duplicate(true)
     for photo:String in ["childhood_photo","young_photo","food_truck_photo","maya_photo","departure_photo"]:old.evidence.erase(photo)
     journey.state=old;journey.save()
@@ -192,6 +193,13 @@ func run():
                 check(host.campaign.journey.state.evidence.has("last_photo"),"put-away final portrait enters bag "+locale)
                 var again=State.new();again.path=host.campaign.journey.path
                 check(again.load_journey() and Photos.owned(again.state).count("last_photo")==1,"final portrait reload exactly once "+locale)
+    host.campaign.journey.state=checkpoints[6].duplicate(true)
+    host.campaign.journey.state.evidence.erase("last_photo")
+    host.campaign.journey.state.minute=1195 # Rae is present in the evening.
+    host.campaign.intercept_actor("lookout")
+    check(is_instance_valid(host.modal) and host.modal.name=="ResidentDialogueCue","revisit offers Rae bubble before conversation")
+    await click("TalkPrompt")
+    check(is_instance_valid(host.modal) and host.modal.name=="LastPhotoInvitation","Rae bubble reopens the unclaimed portrait offer")
     host._close();host.queue_free();await process_frame;await process_frame
     var report:={"checks":checks,"failures":errors.size(),"errors":errors,"display":DisplayServer.get_name()}
     FileAccess.open(folder.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
