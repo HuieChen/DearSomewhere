@@ -24,9 +24,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/singers.jpg",
       "original_sha256": "190ccd8a7792c549941edc2cf35693fd25eeeb17d67d6924f98d77ca24231b39",
-      "local_derivatives": [
-        "p06.png"
-      ]
+      "local_derivatives": []
     },
     "train": {
       "name": "Empire State Express, photographed in motion",
@@ -38,9 +36,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/train.jpg",
       "original_sha256": "a3c7e00b81766d8475087b12bb88822fad5ec619248d6a914829c1368f9cafa1",
-      "local_derivatives": [
-        "p07.png"
-      ]
+      "local_derivatives": []
     },
     "violet": {
       "name": "Viola odorata",
@@ -52,9 +48,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/violet.png",
       "original_sha256": "95a5ed8348e9f331db48a41bacbf6818bb43d34633dfe989e523619693369065",
-      "local_derivatives": [
-        "p10.png"
-      ]
+      "local_derivatives": []
     },
     "harbor": {
       "name": "Old Gloucester Shore",
@@ -93,9 +87,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/bookseller.jpg",
       "original_sha256": "cb156a5b38d9b5519439f993e8f6f0bc1d1d1345cade065176dd8fc727ea92c5",
-      "local_derivatives": [
-        "p03.png"
-      ]
+      "local_derivatives": []
     },
     "chess_set": {
       "name": "Chess set (ca. 1800)",
@@ -146,7 +138,7 @@
       "download_filename": "sources/rail_ticket.jpg",
       "original_sha256": "6ee4f8e661ea3463259daad68e9763db4e9e5d28ab181647ddc29af3585b16be",
       "local_derivatives": [
-        "accent_p07.png"
+        "p07.png"
       ]
     },
     "folded_letter": {
@@ -175,9 +167,7 @@
       "usage": "Commercial reuse and modification permitted under the listed public-domain status or CC0 terms.",
       "download_filename": "sources/cup.jpg",
       "original_sha256": "21869f53368329fc819bebfb1f23c86d09a5b61a151011fd38eff4a2afdc5e46",
-      "local_derivatives": [
-        "p09.png"
-      ]
+      "local_derivatives": []
     },
     "jacket": {
       "name": "Sashiko Jacket",
@@ -190,7 +180,7 @@
       "download_filename": "sources/jacket.jpg",
       "original_sha256": "608378fae269038c59e0f205bbbb017e471ed56a6f6b96a4edba2eb3a7289d3e",
       "local_derivatives": [
-        "p10.png"
+        "p09.png"
       ]
     },
     "watch": {
@@ -233,7 +223,7 @@
       "download_filename": "sources/border.jpg",
       "original_sha256": "cd775aea32ad22ea961ac7431feba0dea8c399ae02eb1d2d6f27661b813692cd",
       "local_derivatives": [
-        "accent_p03.png"
+        "p03.png"
       ]
     },
     "edging": {
@@ -260,9 +250,7 @@
       "license": "Public domain image, The Met Open Access (CC0)",
       "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
       "attribution_required": false,
-      "local_derivatives": [
-        "accent_p06.png"
-      ],
+      "local_derivatives": [],
       "object_date": "1st century BCE–3rd century CE",
       "object_number": "81.6.64"
     },
@@ -276,9 +264,7 @@
       "license": "Public domain image, The Met Open Access (CC0)",
       "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
       "attribution_required": false,
-      "local_derivatives": [
-        "p12.png"
-      ],
+      "local_derivatives": [],
       "object_date": "1857",
       "object_number": "JP3174"
     },
@@ -292,9 +278,7 @@
       "license": "Public domain image, The Met Open Access (CC0)",
       "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
       "attribution_required": false,
-      "local_derivatives": [
-        "accent_p12.png"
-      ],
+      "local_derivatives": [],
       "object_date": "19th century",
       "object_number": "JP2007"
     },
@@ -308,9 +292,7 @@
       "license": "Public domain image, The Met Open Access (CC0)",
       "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
       "attribution_required": false,
-      "local_derivatives": [
-        "p05.png"
-      ],
+      "local_derivatives": [],
       "object_date": "ca. 1350–60",
       "object_number": "68.95"
     },
@@ -340,11 +322,7 @@
       "attribution_required": false,
       "download_filename": "sources/brussels.jpg",
       "original_sha256": "5bd6cec7ed58c60beafb353682bed6e7cfcbec8429476126a214c577af96f752",
-      "local_derivatives": [
-        "p03.png",
-        "p10.png",
-        "paper_p10.png"
-      ]
+      "local_derivatives": []
     },
     "points": {
       "name": "Lace with pendant triangular points (1920.884)",
@@ -356,9 +334,7 @@
       "attribution_required": false,
       "download_filename": "sources/points.jpg",
       "original_sha256": "76ecafab968fdd162d57e7ce14c10f02b15c200e7a7323842ea53f72a5f9b107",
-      "local_derivatives": [
-        "p09.png"
-      ]
+      "local_derivatives": []
     },
     "net": {
       "name": "Lace edging with open net and flowers (1919.761)",
@@ -370,9 +346,62 @@
       "attribution_required": false,
       "download_filename": "sources/net.jpg",
       "original_sha256": "725e1927524b318a3e4c85ff222841220cc50bd150566950d3eef5acf3a72550",
+      "local_derivatives": []
+    },
+    "camp_music": {
+      "name": "Migrant family from Arkansas playing hill-billy songs, 1939",
+      "author": "Dorothea Lange, Farm Security Administration",
+      "source_page": "https://www.loc.gov/pictures/item/2017771714/",
+      "original_url": "https://tile.loc.gov/storage-services/service/pnp/fsa/8b33000/8b33300/8b33352v.jpg",
+      "license": "Public domain in the U.S. (federal FSA); Library of Congress lists no known restrictions",
+      "license_url": "https://www.loc.gov/rr/print/res/071_fsab.html",
+      "attribution_required": false,
+      "download_filename": "sources/camp_music.jpg",
+      "original_sha256": "9e55395526b6f49460602dbb6a7c31e66b811d24602b7bce89898c2088b11db5",
       "local_derivatives": [
-        "p06.png",
-        "paper_p06.png"
+        "p06.png"
+      ]
+    },
+    "shell_button": {
+      "name": "Button (51.47.1523–.1547)",
+      "author": "Maker unidentified",
+      "source_page": "https://www.metmuseum.org/art/collection/search/115499",
+      "original_url": "https://images.metmuseum.org/CRDImages/ci/web-large/51.47.1523–.1547.jpg",
+      "license": "CC0, The Metropolitan Museum of Art Open Access",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "download_filename": "sources/shell_button.jpg",
+      "original_sha256": "596004b696f7e31d7c33953d14f399a3a8ef57cf01861ddc7bf8d156950ad013",
+      "local_derivatives": [
+        "p09.png"
+      ]
+    },
+    "wood_chess": {
+      "name": "Chessmen (30) and box (48.174.22a–o, aa–oo, r)",
+      "author": "Byron W. Stanton",
+      "source_page": "https://www.metmuseum.org/art/collection/search/199908",
+      "original_url": "https://images.metmuseum.org/CRDImages/es/web-large/LC-48_174_22-001.jpg",
+      "license": "CC0, The Metropolitan Museum of Art Open Access",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "download_filename": "sources/wood_chess.jpg",
+      "original_sha256": "2261229519dbaa8ec1e7f06ee3a5c7da31773c390acba090aed07fe48dc84c00",
+      "local_derivatives": [
+        "p05.png"
+      ]
+    },
+    "tailored_jacket": {
+      "name": "Suit (1987.37a, b)",
+      "author": "British maker, ca. 1900",
+      "source_page": "https://www.metmuseum.org/art/collection/search/92003",
+      "original_url": "https://images.metmuseum.org/CRDImages/ci/web-large/1987.37ab_F.jpg",
+      "license": "CC0, The Metropolitan Museum of Art Open Access",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "attribution_required": false,
+      "download_filename": "sources/tailored_jacket.jpg",
+      "original_sha256": "65d012f494d812e068c0cfc277089672e5f4f272dcc638f27e5ba8339c6d9474",
+      "local_derivatives": [
+        "p10.png"
       ]
     }
   },
@@ -417,16 +446,13 @@
     },
     "p03.png": {
       "sources": [
-        "bookseller",
-        "brussels"
-      ],
-      "treatment": "Warm Japanese bookseller print with a ribbon marking one side, the floral scrolls crossing its lower paper edge and a single broken patch of printed screen."
-    },
-    "accent_p03.png": {
-      "sources": [
         "border"
       ],
-      "treatment": "A cropped book ornament and a tiny open-book sketch on a margin."
+      "treatment": "A book-page corner with a ribbon and a small tally from the lunch counter; a chess scrap follows on the facing page."
+    },
+    "accent_p03.png": {
+      "sources": [],
+      "treatment": "A fragment of a chess position beside Arthur’s name."
     },
     "p04.png": {
       "sources": [
@@ -440,39 +466,35 @@
     },
     "p05.png": {
       "sources": [
-        "knight"
+        "wood_chess"
       ],
-      "treatment": "A cut ivory knight on an oblique unbacked checkerboard. A pink pencil traces an L along the squares."
+      "treatment": "A print of plain carved wooden pieces mounted on a few checkerboard squares."
     },
     "accent_p05.png": {
       "sources": [],
-      "treatment": "Three small pawn rubbings and an unfinished movement line."
+      "treatment": "Archived earlier decoration. The shipped leaf leaves the facing writing unillustrated."
     },
     "p06.png": {
       "sources": [
-        "singers",
-        "net"
+        "camp_music"
       ],
-      "treatment": "Rehearsal group in a dark proof print with a lower blank edge. The net flowers cross a corner of the photograph and expose the picture between their threads."
+      "treatment": "A pocket print of a gathering, cropped to hands and instruments. No musician is identified as Grandma."
     },
     "accent_p06.png": {
       "sources": [
-        "score",
-        "apollo"
+        "score"
       ],
-      "treatment": "One stave and a small print of a Roman carnelian engraving of Apollo with a lyre."
+      "treatment": "A pencil loop around the repeat sign remembers playing the same bar again."
     },
     "p07.png": {
       "sources": [
-        "train"
-      ],
-      "treatment": "One streak of a train image, with the speed of the photograph repeated in three pencil strokes."
-    },
-    "accent_p07.png": {
-      "sources": [
         "rail_ticket"
       ],
-      "treatment": "Rose rail ticket fixed at one edge with checked tape; its serial sits inside a pencil oval."
+      "treatment": "Only the punched edge and the numbers from a transfer ticket; no foreign place name added."
+    },
+    "accent_p07.png": {
+      "sources": [],
+      "treatment": "Archived; only the tucked ticket appears in this entry."
     },
     "p08.png": {
       "sources": [
@@ -482,26 +504,24 @@
     },
     "accent_p08.png": {
       "sources": [],
-      "treatment": "A single paperclip stain, quiet against the open paper."
+      "treatment": "Archived earlier decoration. The shipped leaf leaves the facing writing unillustrated."
     },
     "p09.png": {
       "sources": [
-        "cup",
-        "points"
+        "jacket",
+        "shell_button"
       ],
-      "treatment": "Venetian points slip below the porcelain cup, beside its own saucer. A thin interrupted tea ring touches the china."
+      "treatment": "A shell button on a cloth placket, with an empty buttonhole and a trailing thread beside the passage about her hands."
     },
     "accent_p09.png": {
       "sources": [],
-      "treatment": "A dried tea ring on the original stock and a spare translucent strip."
+      "treatment": "One cup ring by her reminder to buy better tea."
     },
     "p10.png": {
       "sources": [
-        "jacket",
-        "violet",
-        "brussels"
+        "tailored_jacket"
       ],
-      "treatment": "Indigo outfit against a lilac fitting oval. Loose floral lace drapes over the hem and transparent pink tape secures a pressed violet."
+      "treatment": "The jacket alone is cut from a public-domain suit photograph and reprinted in blue ink. A close-up of its own fabric sits beside it as a stitched swatch."
     },
     "accent_p10.png": {
       "sources": [
@@ -513,7 +533,7 @@
       "sources": [
         "harbor"
       ],
-      "treatment": "An unvisited port as one torn postcard panorama, a luggage tag fastened at its torn corner."
+      "treatment": "An unstamped, unaddressed postcard overlaps the printed view, opposite a list of places not yet visited."
     },
     "accent_p11.png": {
       "sources": [],
@@ -521,16 +541,13 @@
     },
     "p12.png": {
       "sources": [
-        "record",
-        "showers"
+        "record"
       ],
-      "treatment": "Rain-bridge print crosses the lower grooves of one shellac record. A narrow transparent hinge fixes the print."
+      "treatment": "An old record partly slipped back into its dusty rose sleeve."
     },
     "accent_p12.png": {
-      "sources": [
-        "oranges"
-      ],
-      "treatment": "Hand-cut fruit detail from Kubo Shunman beside two grocery ticks."
+      "sources": [],
+      "treatment": "A shopping list in the current reading language. The fourth item is smudged."
     },
     "paper_p01.png": {
       "sources": [],
@@ -553,10 +570,8 @@
       "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p06.png": {
-      "sources": [
-        "net"
-      ],
-      "treatment": "A torn ink-black concert programme carries the first half of the entry in light pencil. Real openwork catches the outside edge; the facing leaf stays in its original warm paper."
+      "sources": [],
+      "treatment": "A single black scrapbook leaf for the music; the old photo goes on the facing cream leaf."
     },
     "paper_p07.png": {
       "sources": [],
@@ -571,10 +586,8 @@
       "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     },
     "paper_p10.png": {
-      "sources": [
-        "brussels"
-      ],
-      "treatment": "A narrow plum placket carries a Brussels floral sample near the garment; the exposed stitches continue down to the hem."
+      "sources": [],
+      "treatment": "A short line of stitches next to the cloth sample."
     },
     "paper_p11.png": {
       "sources": [],
@@ -585,5 +598,5 @@
       "treatment": "Edge of the original paper with a small offset print or sewing mark. The writing surface retains its own texture."
     }
   },
-  "visual_reference": "Eleven private reference screenshots were reviewed for visual hierarchy, paper overlap, repetition and margins. Japanese magazine cutouts, turn-of-the-millennium spot colours and one Roman music cameo were composed for each manuscript entry. The screenshots are not reproduced."
+  "visual_reference": "The manuscript decides which object belongs beside each passage. Editorial crops, folded paper corners and ink marks follow the private reference spreads; no reference screenshot is reproduced."
 }

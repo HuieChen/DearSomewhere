@@ -25,11 +25,13 @@ func check_page(page: int, locale: String) -> void:
 	verify(sheet.texture == Notebook.DAY_PAPERS[int(data.day) - 1], "correct authored paper for " + id)
 	var art := node("JournalCollage") as TextureRect
 	var accent := node("JournalAccent") as TextureRect
-	verify(art != null and art.texture != null and accent != null and accent.texture != null, "both clippings render in " + id)
+	var single := page - 1 in Notebook.SINGLE_CLIPPING_ENTRIES
+	verify(art != null and art.texture != null, "the feature clipping renders in " + id)
+	verify((accent == null) if single else (accent != null and accent.texture != null), "entry has its authored number of clippings: " + id)
 	var rule: Array = Notebook.COMPOSITIONS[page-1]
 	var primary_side := int(rule[1])
 	verify(Notebook.PRINT_AREA[primary_side].grow(1).encloses(art.get_rect()), "feature is on its leaf")
-	verify(Notebook.PRINT_AREA[1-primary_side].grow(1).encloses(accent.get_rect()), "decoration is on its leaf")
+	if accent: verify(Notebook.PRINT_AREA[1-primary_side].grow(1).encloses(accent.get_rect()), "decoration is on its leaf")
 	var prior: Array[Rect2] = []
 	for i in data[locale].size():
 		var block := node("JournalParagraph%02d" % i) as RichTextLabel
@@ -44,13 +46,22 @@ func check_page(page: int, locale: String) -> void:
 			verify(Notebook.PRINT_AREA[side].grow(1).encloses(bounds), "inside paper: %s %s %d %s" % [id, locale, i, bounds])
 			verify(run.get_content_height() <= run.size.y, "fully printed: %s %s %d" % [id, locale, i])
 			copy.append(run.get_parsed_text())
-			verify(not bounds.intersects(art.get_rect()) and not bounds.intersects(accent.get_rect()), "ink clear of clippings: %s %s %d" % [id, locale, i])
+			verify(not bounds.intersects(art.get_rect()) and (accent == null or not bounds.intersects(accent.get_rect())), "ink clear of clippings: %s %s %d" % [id, locale, i])
 			for other: Rect2 in prior: verify(not bounds.intersects(other), "paragraphs stay apart")
 			prior.append(bounds)
 		var separator := " " if locale == "en" else ""
 		verify(separator.join(copy) == data[locale][i], "original manuscript after the line break")
 
 	if page == 2: verify(node("JournalMapClipping") != null, "map keeps its coastal postage stamp")
+	if page == 12 and accent:
+		var words := ["bread", "oranges", "soap"] if locale == "en" else ["面包", "橙子", "肥皂"]
+		var labels := accent.get_children()
+		verify(labels.size() == words.size(), "only the three legible items are printed")
+		for i in mini(labels.size(), words.size()):
+			var item := labels[i] as Label
+			verify(item != null and item.text == words[i], "grocery item in manuscript language")
+			if item: verify(Rect2(Vector2.ZERO, accent.size).encloses(item.get_rect()), "grocery handwriting fits its slip")
+
 
 func open_from_bag() -> void:
 	host._bag("campaign:notebook", false, true)

@@ -15,10 +15,12 @@ const COUNTS := [2, 4, 6, 8, 12]
 # Each leaf has a sequence of manuscript paragraphs and a break for a physical clipping.
 # Each row gives the split, side of the feature image, and insertion point in each leaf.
 const COMPOSITIONS := [
-	[3, 1, 1, 0], [3, 1, 2, 1], [3, 0, 1, 2], [3, 1, 2, 0],
-	[3, 1, 1, 1], [3, 0, 2, 1], [3, 1, 2, 1], [3, 1, 2, 2],
-	[4, 1, 1, 1], [4, 1, 2, 0], [4, 1, 2, 1], [4, 1, 2, 2]
+	[3, 1, 1, 0], [3, 1, 2, 1], [3, 0, 2, 1], [3, 1, 2, 0],
+	[2, 0, 2, 1], [3, 1, 2, 1], [3, 1, 2, 1], [3, 1, 1, 2],
+	[3, 0, 3, 3], [3, 0, 3, 1], [4, 1, 2, 0], [3, 1, 2, 1]
 ]
+# These entries keep a single physical object across both leaves.
+const SINGLE_CLIPPING_ENTRIES := [4, 6, 7]
 const PRINT_AREA := [Rect2(267, 122, 476, 605), Rect2(868, 122, 473, 605)]
 const INDENTS := [0, 26, 7, 43, 14, 31, 0, 20]
 # Where the voice changes direction, carry the next sentence to an indented line.
@@ -343,8 +345,14 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 	if insert == end - start: art_index = blocks.size()
 	var measured := 0.0
 	var font_size := 28
+	var has_picture := feature or not _page in SINGLE_CLIPPING_ENTRIES
 	var max_picture := 280.0 if feature else 144.0
+	if _page == 8 and feature: max_picture = 173.0
+	if _page == 11 and not feature: max_picture = 165.0
 	var min_picture := 115.0 if feature else 53.0
+	if not has_picture:
+		max_picture = 0
+		min_picture = 0
 	var gap := 12.0 if english else 17.0
 	while true:
 		measured = 0
@@ -365,7 +373,7 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 	# On shorter leaves some of the spare stock belongs between paragraphs.
 	gap += air * .5 / blocks.size()
 	for j in range(blocks.size() + 1):
-		if j == art_index:
+		if has_picture and j == art_index:
 			var bounds := Rect2(area.position.x, y, area.size.x, picture_height)
 			_place_clipping(bounds, feature)
 			y += picture_height + gap
@@ -380,6 +388,26 @@ func _place_clipping(bounds: Rect2, feature: bool) -> void:
 	var path := "res://assets/authoring/grandma_journal_20261205/%sp%02d.png" % ["" if feature else "accent_", _page + 1]
 	var piece := UI.texture(_leaf, path, bounds)
 	piece.name = "JournalCollage" if feature else "JournalAccent"
+	if _page == 11 and not feature:
+		_write_grocery_slip(piece)
+
+func _write_grocery_slip(piece: TextureRect) -> void:
+	# Match the printed slip's aspect-preserving fit in either text layout.
+	var stock := Vector2(piece.texture.get_size())
+	var fit := minf(piece.size.x / stock.x, piece.size.y / stock.y)
+	var print_origin := (piece.size - stock * fit) * .5
+	var english: bool = _host.preferences.values.language == "en"
+	var goods := ["bread", "oranges", "soap"] if english else ["面包", "橙子", "肥皂"]
+	var positions := [Vector2(54, 23), Vector2(252, 19), Vector2(55, 73)]
+	for i in goods.size():
+		var label := Label.new()
+		label.text = goods[i]
+		label.add_theme_font_override("font", Letter.EN_HAND if english else Letter.ZH_HAND)
+		label.add_theme_font_size_override("font_size", maxi(1, roundi((43 if english else 33) * fit)))
+		label.add_theme_color_override("font_color", INK)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UI.place(label, piece, Rect2(print_origin + positions[i] * fit, Vector2(170, 49) * fit))
+		label.rotation = deg_to_rad(-1)
 
 func _render_map(bounds: Rect2) -> void:
 	var map := UI.texture(_leaf, "", Rect2(bounds.position, Vector2(bounds.size.x - 52, bounds.size.y)))
