@@ -21,6 +21,8 @@ func run():
     check(step.turns.size()>4 and step.turns[0].speaker=="Mossner" and str(step.turns.back().zh).contains("放大镜"),"opening keeps the source exchange and reaches Mossner’s instructions")
     for lang:String in ["zh","en"]:
         host.preferences.values.language=lang;host.campaign._talk(step);await create_timer(.5).timeout
+        check(host.modal.name=="ResidentDialogueCue","resident offers the conversation")
+        host.modal.get_node("TalkPrompt").pressed.emit();await create_timer(.55).timeout
         var dialogue=host.modal;dialogue.set_text_rate(0)
         var pages:Array=[]
         var grouped:Array=[]
@@ -46,6 +48,8 @@ func run():
     check(not offer.turns[0].en.is_empty(),"offer English available")
     for lang:String in ["zh","en"]:
         host.preferences.values.language=lang;host.campaign._talk(offer);await create_timer(.5).timeout
+        check(host.modal.name=="ResidentDialogueCue","resident offers the conversation")
+        host.modal.get_node("TalkPrompt").pressed.emit();await create_timer(.55).timeout
         var dialogue=host.modal;dialogue.set_text_rate(0)
         var pages:Array=[]
         var grouped:Array=[]

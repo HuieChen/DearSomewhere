@@ -35,7 +35,7 @@ func run() -> void:
         await create_timer(.65).timeout
         check(host.modal.get_node("Speaker").text == "Arthur", "residential resident named Arthur in " + language)
         var line: String = host.modal.get_node("SpokenLine").get_parsed_text()
-        check(line.begins_with("我得去摆棋摊") if language == "zh" else line.begins_with("I'd better set up the board"), "street greeting in " + language)
+        check(line.begins_with("棋摊还要开") if language == "zh" else line.begins_with("I still have to open the chess stall"), "street greeting in " + language)
         check(host.modal._right_art == "cast/resident_portrait.png", "existing old man portrait")
         host._close()
     check(host.campaign.journey.new_journey(), "isolated campaign started")
@@ -60,6 +60,12 @@ func run() -> void:
             check(host.campaign.at("chess_stall"), "scene opens at its actual location")
             host.campaign.open_current()
             await create_timer(.65).timeout
+            if is_instance_valid(host.modal) and host.modal.name == "ShowCarriedLetter":
+                host.modal.get_node("PresentEnvelope").pressed.emit()
+                await create_timer(.65).timeout
+            if is_instance_valid(host.modal) and host.modal.name == "ResidentDialogueCue":
+                host.modal.get_node("TalkPrompt").pressed.emit()
+                await create_timer(.65).timeout
             var dialogue = host.modal
             var line: String = dialogue.get_node("SpokenLine").get_parsed_text()
             check(line.begins_with(str(step.turns[0][language]).left(12)), "authored opening in " + event_id + "/" + language)
