@@ -234,7 +234,10 @@ func _draw()->void:
 	if here!=null:
 		var pin:=here.position+Vector2(here.size.x*.5,here.size.y-5)
 		draw_circle(pin,8,Color("f6ecd4"));draw_circle(pin,4.5,Color("8c604c"))
-	var destination:=_pressed_destination if is_instance_valid(_pressed_destination) else (_focused_destination if _keyboard_navigation else _hovered_destination)
+	# Pointer feedback already lives in the stable, delayed caption. Keep the
+	# building outline for keyboard navigation so moving across the map cannot
+	# make a second highlight jump between buildings before that caption settles.
+	var destination:=_focused_destination if _keyboard_navigation else null
 	if is_instance_valid(destination):
 		var b:=destination.get_rect().grow(-3)
 		var edge:=PackedVector2Array([b.position+Vector2(9,0),Vector2(b.end.x-9,b.position.y+1),
