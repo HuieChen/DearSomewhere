@@ -206,7 +206,16 @@ func _paper(record: Dictionary) -> void:
         else:
             var width := 330.0 if kind == "portrait" else 550.0
             var ink: String = record.ink[1 if english else 0]
-            var lines := UI.body(sheet, ink, Rect2(side,149,width,178), 26)
+            var text_top:=149.0
+            if record.has("display_goods"):
+                text_top=218.0
+                for i in record.display_goods.size():
+                    var item:=preload("res://scripts/campaign/kitchen_piece.gd").new()
+                    item.role=record.display_goods[i]
+                    item.name="StallItem_"+item.role
+                    item.mouse_filter=MOUSE_FILTER_IGNORE
+                    UI.place(item,sheet,Rect2(side+i*112,100,98,100))
+            var lines := UI.body(sheet, ink, Rect2(side,text_top,width,365-text_top-14), 26)
             lines.name = "DocumentInk"
             lines.scroll_active = false
             lines.mouse_filter = MOUSE_FILTER_IGNORE
@@ -215,6 +224,8 @@ func _paper(record: Dictionary) -> void:
                     HORIZONTAL_ALIGNMENT_LEFT, width, 26)
             var footprint := Vector2(minf(width, measured.x + 14), minf(178, measured.y + 18))
             mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
+            if record.has("display_goods"):
+                mark=mark.merge(Rect2(OBJECT.position+Vector2(side,100),Vector2(546,100)))
     var detail := Control.new()
     detail.name = "InspectMark"
     detail.mouse_filter = MOUSE_FILTER_IGNORE

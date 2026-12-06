@@ -1586,9 +1586,8 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 	var id:=str(entry.get("id",""))
 	var key:=id.trim_prefix("campaign:")
 	if key in ["xanni_photo","theo_photo","rae_photo"]:return preload("res://scripts/ui/bag_item_view.gd").photo(parent,key,bounds)
-	if key=="attic_key":
-		var key_art:=preload("res://scripts/ui/bag_item_view.gd").LoftKey.new()
-		UI.place(key_art,parent,Rect2(bounds.position,bounds.size));key_art.scale=Vector2.ONE*minf(bounds.size.x/280.0,bounds.size.y/240.0);return key_art
+	if key=="attic_key":return preload("res://scripts/ui/bag_item_view.gd").loft_key(parent,bounds)
+	if key=="ingredients":return preload("res://scripts/ui/bag_item_view.gd").ingredient_note(parent,bounds)
 	match id:
 		"campaign:notebook":
 			var book := UI.texture(parent,"",bounds)

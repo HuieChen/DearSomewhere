@@ -360,6 +360,7 @@
     "pages": [
       {
         "material": "slip",
+        "display_goods": ["beet", "lemon", "basil", "salt", "bread"],
         "header": [
           "今日供应",
           "Today at the stall"

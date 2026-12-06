@@ -1,0 +1,53 @@
+{
+  "generator": "ImageGen",
+  "style_reference": "Approved Solmere loft, postal counter and in-game food colours. Newly generated prop silhouettes, cropped and downsampled with original alpha.",
+  "objects": {
+    "beet": {
+      "generation": "exec-5838523e-3eb6-487c-bf4b-924666dfe264",
+      "original_sha256": "352f189b197787e1d7cda4b727cbd8fcaa98f2d1c0703865e9d3686c2430ef2d",
+      "files": [
+        "beet.png",
+        "beet_cut.png"
+      ]
+    },
+    "lemon": {
+      "generation": "exec-02aa36d4-78a2-4d29-939a-2127193f0403",
+      "original_sha256": "e1d7d0a7478c418bd7654955223784f31a03f963cef958eff0555c01f34afab8",
+      "files": [
+        "lemon.png",
+        "lemon_cut.png"
+      ]
+    },
+    "basil": {
+      "generation": "exec-07b9e800-b5a3-4295-87e8-ddb225827bee",
+      "original_sha256": "5f2084b49442569a4a489a01b41755e616dc7d7117f2b818ed302b3f669d5b07",
+      "files": [
+        "basil.png",
+        "basil_cut.png"
+      ]
+    },
+    "salt": {
+      "generation": "exec-741b51e0-19b0-498a-8334-f128956cbbe0",
+      "original_sha256": "8a88f459ed975c575f3078e961ecde5cf1b90ed39f357f0df2026412f12073a8",
+      "files": [
+        "salt.png",
+        "salt_cut.png"
+      ]
+    },
+    "bread": {
+      "generation": "exec-e05c6ab2-a97a-4c02-aa76-7e2b8770e945",
+      "original_sha256": "32e81fc163e27baed470ad80aa1150467bf4c8e885836f852d282b16cb2b511a",
+      "files": [
+        "bread.png",
+        "bread_cut.png"
+      ]
+    },
+    "attic_key": {
+      "generation": "exec-9d152797-9686-4649-9b58-09165c743806",
+      "original_sha256": "de71d717079521b40f6ecb90fd02566645f2def9617668fe52cd2348e0ba2910",
+      "files": [
+        "attic_key.png"
+      ]
+    }
+  }
+}

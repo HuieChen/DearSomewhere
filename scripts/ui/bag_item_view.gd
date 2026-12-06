@@ -18,16 +18,37 @@ var _tune:Tween
 var _music:AudioStreamPlayer
 var _recording:Control
 
-class LoftKey extends Control:
-	func _init():mouse_filter=Control.MOUSE_FILTER_IGNORE
-	func _draw():
-		var ink:=Color("a27135");var gold:=Color("e5bb66")
-		draw_arc(Vector2(90,75),37,0,TAU,48,ink,18,true)
-		draw_arc(Vector2(90,72),34,0,TAU,48,gold,12,true)
-		draw_line(Vector2(117,100),Vector2(226,196),ink,18,true)
-		draw_line(Vector2(117,96),Vector2(226,192),gold,12,true)
-		draw_line(Vector2(194,170),Vector2(179,187),gold,15,true)
-		draw_line(Vector2(216,189),Vector2(200,207),gold,15,true)
+const KEY_ART=preload("res://assets/illustrated_objects_20261206/attic_key.png")
+const Kitchen=preload("res://scripts/campaign/kitchen_piece.gd")
+
+static func loft_key(parent:Control,bounds:Rect2)->Control:
+	var key:=UI.texture(parent,"",bounds)
+	key.name="InspectedLoftKey"
+	key.texture=KEY_ART
+	return key
+
+static func ingredient_note(parent:Control,bounds:Rect2,captions:Array=[])->Control:
+	var sheet:=Control.new()
+	sheet.name="IllustratedRecipe"
+	sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var paper_size:=Vector2(360,226)
+	var fit:=minf(bounds.size.x/paper_size.x,bounds.size.y/paper_size.y)
+	UI.place(sheet,parent,Rect2(bounds.get_center()-paper_size*fit*.5,paper_size))
+	sheet.scale=Vector2.ONE*fit
+	var stock:=Mail.place(sheet,"thanks_sheet",Rect2(0,0,paper_size.y,paper_size.x))
+	stock.rotation=-PI/2
+	stock.position=Vector2(0,paper_size.y)
+	var ingredients:=["beet","lemon","basil"]
+	for i in ingredients.size():
+		var ingredient:=Kitchen.new()
+		ingredient.role=ingredients[i]
+		ingredient.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(ingredient,sheet,Rect2(47+i*88,46 if not captions.is_empty() else 53,88,116))
+		if i<captions.size():
+			var caption:=UI.label(sheet,str(captions[i]),Rect2(42+i*88,157,98,35),17,Color("5d4631"))
+			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return sheet
 
 static func photo(parent:Control,key:String,bounds:Rect2)->Control:
 	var art:=UI.texture(parent,str(PHOTO_PATHS[key]),bounds)
@@ -39,7 +60,7 @@ func configure(owner_node:Control,item:Dictionary):
 	name="BagItemInspection";set_meta("bag_entry_id",str(entry.id))
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var key:=str(entry.id).trim_prefix("campaign:")
-	if key not in ["bone","mayor_identity","receipt","attic_key","music_card","performance","xanni_photo","theo_photo","rae_photo"]:
+	if key not in ["bone","mayor_identity","receipt","attic_key","ingredients","music_card","performance","xanni_photo","theo_photo","rae_photo"]:
 		name="BagEvidenceDetail"
 		var sheet:=preload("res://scripts/ui/paper_sheet.gd").new();add_child(sheet)
 		sheet.configure(str(entry.label),str(entry.get("description","")),[],request_close)
@@ -54,9 +75,11 @@ func configure(owner_node:Control,item:Dictionary):
 			UI.label(self,"× %d"%host.campaign.journey.bone_count(),Rect2(1090,470,100,50),30,Desk.INK).name="BoneQuantity"
 			var give:=UI.button(self,host._tr("找南星","Find Nanxing"),Rect2(630,725,340,54),_visit_nanxing)
 			give.name="FindNanxing"
-		"attic_key":
-			var key_art:=LoftKey.new();UI.place(key_art,self,Rect2(565,200,600,430));key_art.scale=Vector2.ONE*1.6
-			key_art.name="InspectedLoftKey"
+		"attic_key":loft_key(self,Rect2(590,240,420,310))
+		"ingredients":
+			var recipe:Dictionary=host.campaign.journey.event("recipe").steps[2]
+			var labels:Array=recipe.ingredients_en if host.preferences.values.language=="en" else recipe.ingredients
+			ingredient_note(self,Rect2(464,165,672,430),labels)
 		"mayor_identity":preload("res://scripts/campaign/delivery_receipt.gd").paw_art(self,Rect2(580,220,440,380))
 		"receipt":preload("res://scripts/campaign/delivery_receipt.gd").inventory_art(self,Rect2(500,175,600,450))
 		"xanni_photo","theo_photo","rae_photo":photo(self,key,Rect2(350,180,900,480))
