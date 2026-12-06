@@ -42,6 +42,22 @@ func click(button:Control, fraction:=Vector2(.5,.5))->void:
 		await get_tree().process_frame
 	await wait_s(.46)
 
+func key_enter_shop() -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_E
+		event.pressed = down
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+	await wait_s(.65)
+
+func place_at_door(shop: String, minute: int) -> void:
+	host.campaign.journey.state.minute = minute
+	host.core.state.minute = minute
+	host.walker.foot = Vector2(float(host._shop_fronts[shop].x), 872)
+	host._refresh_shop_fronts()
+	await get_tree().process_frame
+
 func snap(which:String)->void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out+which+"-"+lang+".png")
@@ -58,35 +74,53 @@ func run()->void:
 	host.core.new_game()
 	host.campaign.journey.new_journey()
 	host.campaign.journey.state.intro_seen=true
-	for shop:String in ["record_store","tarot_shop"]:
-		host.core.state.location="tarot_shop"
+	host.campaign.journey.state.day = 2
+	host.campaign.journey.state.minute = 780
+	for shop: String in ["record_store", "tarot_shop"]:
+		host.core.state.location = "tarot_shop"
 		host._world(shop)
 		await wait_s(.6)
-		var door=host._street_road.world.get_node("Enter_"+shop)
-		await click(door,Vector2(.5,.2))
-		await wait_s(1.2)
-		check(host.view==shop,"street door leads to "+shop)
-		if host.view!=shop:
-			host._shop_room(shop)
-		check(host.campaign.at(shop),"campaign and map recognise "+shop)
-		check(host.stage.get_node("AuthoredShopInterior").texture!=null,"supplied painting loads")
+		await place_at_door(shop, 1260)
+		var road = host._street_road.world
+		var notice := road.get_node("ClosedSign_" + shop) as Label
+		check(notice.visible and notice.text.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
+		check(not road.get_node("EntryHint_" + shop).visible and road.get_node("Enter_" + shop).disabled, "late storefront hides E and locks the door " + shop)
+		await key_enter_shop()
+		check(host.view == "world", "E cannot enter late " + shop)
+		await snap(shop + "-closed")
+		await place_at_door(shop, 780)
+		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "open storefront shows E instead of Closed " + shop)
+		await snap(shop + "-entrance")
+		await key_enter_shop()
+		check(host.view == shop, "E enters " + shop)
+		if host.view != shop:
+			get_tree().quit(1)
+			return
+		check(host.campaign.at(shop), "campaign and map recognise " + shop)
+		check(host.stage.get_node("AuthoredShopInterior").texture != null, "supplied painting loads")
+		var resident := host.stage.get_node_or_null("ShopResident") as TextureRect
+		var foreground := host.stage.get_node_or_null("CounterForeground") as Polygon2D
+		check(is_instance_valid(resident) and resident.texture != null and is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
+		check(not is_instance_valid(host.modal), "door opens without starting a conversation")
 		await snap(shop)
-		check(host.campaign.persist() and host.campaign.journey.state.location==shop,"saved shop identity")
+		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")
 		await click(host.stage.get_node("LeaveShop"))
 		await wait_s(.8)
-		check(host.view=="world" and host.campaign.at(shop),"returns to correct shop street")
-	host.core.state.location="food_truck"
+		check(host.view == "world" and host.campaign.at(shop), "returns to correct shop street")
+	host.core.state.location = "food_truck"
 	host._world("food_truck")
-	host._chef_conversation(0)
-	await wait_s(.4)
-	var cue:=host.modal.get_node_or_null("TalkPrompt") as TextureButton
-	check(is_instance_valid(cue),"chef offers a dialogue bubble before the cooking choices")
-	if not is_instance_valid(cue):
+	await place_at_door("food_truck", 1260)
+	check(host._shop_fronts.food_truck.closed.visible and not host._shop_fronts.food_truck.hint.visible, "late truck is closed")
+	await key_enter_shop()
+	check(not is_instance_valid(host.modal), "late E cannot open the truck")
+	await place_at_door("food_truck", 780)
+	check(host._shop_fronts.food_truck.hint.visible, "open truck shows E")
+	await key_enter_shop()
+	check(is_instance_valid(host.modal) and host.modal.name == "FoodTruckKitchen", "E enters the truck")
+	if not is_instance_valid(host.modal) or host.modal.name != "FoodTruckKitchen":
 		get_tree().quit(1)
 		return
-	await click(cue)
-	host.modal.chosen.emit("cook")
-	await wait_s(1.1)
+	await wait_s(.4)
 	var game=host.modal.kitchen
 	var room=game.truck_room
 	var b:Button
@@ -95,6 +129,10 @@ func run()->void:
 	check(is_instance_valid(b),"practice control")
 	if b:await click(b)
 	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens on authored room")
+	check(room.greeted and (room.fridge_entry.first_glimpse > .1 or room.cupboard_entry.first_glimpse > .1), "storage contours appear on first entry")
+	check(room.window_note.on_window and room.window_note.mood == null and not room.window_note.heading.text.is_empty(), "ink goes directly on the room painting")
+	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
+	check(is_instance_valid(room.canvas.get_node_or_null("TruckCook")) and is_instance_valid(room.canvas.get_node_or_null("WorktopForeground")), "cook has an original foreground")
 	await snap("truck")
 	await click(room.canvas.get_node("OpenShelf"),Vector2(.55,.24))
 	check(room.station=="shelf","cabinet zoom")
@@ -108,6 +146,7 @@ func run()->void:
 	if not is_instance_valid(game.world._held):
 		get_tree().quit(1);return
 	check(not game._stock.get("carrot",true),"one stock item")
+	check(game._order_paper.on_window and game._order_paper.full_text == room.window_note.full_text, "prep reads the same note on its painted paper")
 	await snap("prep")
 	await click(game.hud.get_node("ReturnToTruck"))
 	await click(room.canvas.get_node("OpenFridge"))

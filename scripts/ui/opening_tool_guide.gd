@@ -6,7 +6,7 @@ const Bar := preload("res://scripts/rebuild/authored_quickbar.gd")
 const Loupe := preload("res://scripts/ui/inspection_loupe.gd")
 const LetterSeal := preload("res://scripts/campaign/first_letter_seal.gd")
 const STEPS := [
-    ["letter","信封","Envelope","这封写的是你的名字。捏住绳头，顺时针绕过下面的扣子，再松手。等信纸露出一角，把它抽出来。", "This one has your name on it. Take the loose end, trace it clockwise around the lower button, then let go. Slide the letter out by its corner."],
+    ["letter","信封","Envelope","这封写的是你的名字。捏住绳头，往左沿着下面的扣子逆时针绕。绳子松了，再松手。等信纸露出一角，把它抽出来。", "This one has your name on it. Take the loose end and wind it left, counterclockwise around the lower button. Let go when it’s loose. Slide the letter out by its corner."],
     ["loupe","放大镜","Magnifier","看不清就把镜子拿起来，移到字上。路上谁问你凭什么找过来，你也好把信封拿给人家看。", "If you can’t make out the writing, pick up the glass and move it over the words. Then you can show people what brought you to their door."],
     ["bag","背包","Bag","拿到的信和随身的小东西都放在这儿。走到半路忘了带的是哪一封，打开再认一眼。", "Your letters and little things go in here. If you forget which envelope you picked up, have another look in your bag."],
     ["map","地图","Map","从邮局出去，你先看看地图。地址模糊也没关系，挑个像的地方去问问。走错了，再换一处就是。", "Have a look at the map before you head out. If the address is smudged, try somewhere that fits and ask around. You can always try another spot."],

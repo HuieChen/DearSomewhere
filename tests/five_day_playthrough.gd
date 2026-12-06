@@ -438,7 +438,7 @@ func unwind_cord(seal:Control)->void:
     await process_frame
     var point:=start
     for i in range(1,43):
-        var source:=pivot+radial.rotated((seal.UNWIND_ANGLE+.08)*float(i)/42.0)
+        var source:=pivot+radial.rotated(-(seal.UNWIND_ANGLE+.08)*float(i)/42.0)
         point=seal.get_global_transform()*((source-seal.BODY.position)/seal.BODY.size*seal.size)
         var move:=InputEventMouseMotion.new()
         move.position=root.get_final_transform()*point;move.global_position=move.position

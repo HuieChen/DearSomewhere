@@ -38,7 +38,7 @@ func key(code:Key)->void:
 func arc(angle:float,steps:int=32)->void:
     var vector:Vector2=seal.end_point-Seal.WINDING_CENTER
     for i in range(1,steps+1):
-        await move(Seal.WINDING_CENTER+vector.rotated(angle*float(i)/steps))
+        await move(Seal.WINDING_CENTER+vector.rotated(-angle*float(i)/steps))
 func shot(name:String)->void:
     if out.is_empty() or DisplayServer.get_name()=="headless":return
     await RenderingServer.frame_post_draw
@@ -105,14 +105,14 @@ func run()->void:
     await mouse(Seal.STRING_END,true)
     await move(pivot+ray*640.0)
     check(not seal.armed,"pulling the tied end straight to full reach stays sealed")
-    for i in range(1,17):await move(pivot+ray.rotated(2.4*i/16.0)*640.0)
+    for i in range(1,17):await move(pivot+ray.rotated(-2.4*i/16.0)*640.0)
     var paid_out:float=seal.unwound
     check(absf(paid_out-2.4)<.02,"winding continues outside the physical cord length")
-    await mouse(pivot+ray.rotated(2.4)*640.0,false)
+    await mouse(pivot+ray.rotated(-2.4)*640.0,false)
     check(not seal.opening and is_equal_approx(seal.unwound,paid_out),"letting go of the taut end keeps the completed turns")
     await mouse(seal.end_point,true)
     var resume:Vector2=seal.end_point-pivot
-    for i in range(1,17):await move(pivot+resume.normalized().rotated(2.05*i/16.0)*640.0)
+    for i in range(1,17):await move(pivot+resume.normalized().rotated(-2.05*i/16.0)*640.0)
     check(not seal.armed,"long upper-left pull cannot skip the remaining visible loop")
     await mouse(seal.end_point,false)
     check(not seal.opening,"partial upper-left release stays sealed")
@@ -151,11 +151,11 @@ func run()->void:
     await fresh()
     seal.grab_focus();await key(KEY_ENTER)
     check(not seal.opening,"keyboard confirm cannot bypass the winding")
-    for i in 8:await key(KEY_RIGHT)
+    for i in 8:await key(KEY_LEFT)
     var before:float=seal.unwound
-    for i in 4:await key(KEY_LEFT)
+    for i in 4:await key(KEY_RIGHT)
     check(seal.unwound<before,"keyboard reverse winds back")
-    for i in 20:await key(KEY_RIGHT)
+    for i in 20:await key(KEY_LEFT)
     await key(KEY_ENTER);await create_timer(.6).timeout
     check(seal.flap==1.0 and opened==11,"keyboard follows the same complete winding")
     print("CORD_UNWIND checks=%d failures=%d"%[checks,errors.size()])

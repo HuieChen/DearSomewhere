@@ -23,7 +23,7 @@ func move(p:Vector2):
  var e:=InputEventMouseMotion.new();e.position=screen(p);e.global_position=e.position;e.button_mask=MOUSE_BUTTON_MASK_LEFT;root.push_input(e,true);await process_frame
  traces.append({"factor":factor,"target":[p.x,p.y],"end":[seal.end_point.x,seal.end_point.y],"paid":seal.unwound,"pulling":seal.pulling,"focus_losses":focus_losses,"viewport":[root.size.x,root.size.y],"screen":[e.position.x,e.position.y]})
 func trace(start:Vector2,angle:float):
- for i in range(1,41):await move(Seal.WINDING_CENTER+(start-Seal.WINDING_CENTER).rotated(angle*i/40.0))
+ for i in range(1,41):await move(Seal.WINDING_CENTER+(start-Seal.WINDING_CENTER).rotated(-angle*i/40.0))
 func run():
  root.focus_exited.connect(func():focus_losses+=1)
  root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1280,720)
@@ -42,7 +42,7 @@ func run():
   await move(opposite)
   check(seal.end_point.distance_to(opposite)<.1,"held tip reaches the far side without regripping "+str(scale_value))
   check(absf(seal.unwound-paid)<.01,"crossing preserves progress without granting a turn "+str(scale_value))
-  var next:Vector2=Seal.WINDING_CENTER+(opposite-Seal.WINDING_CENTER).rotated(.24)
+  var next:Vector2=Seal.WINDING_CENTER+(opposite-Seal.WINDING_CENTER).rotated(-.24)
   await move(next)
   check(seal.end_point.distance_to(next)<.1,"same continuous drag immediately resumes "+str(scale_value))
   check(absf(seal.unwound-paid-.24)<.02,"continued pointer arc resumes exact progress "+str(scale_value))
