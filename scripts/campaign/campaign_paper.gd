@@ -74,7 +74,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     if step.has("desk_work"):
         answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
-    controller.hide_journey_note_for_closeup()
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
     var roadside_card: bool = step.kind == "sound"
     var bounds := Rect2(230,90,1140,720)
@@ -850,12 +849,12 @@ func _check_work() -> bool:
     var job: String = step.desk_work
     var reason := Reconciliation.Rules.discrepancy(job,answer)
     match reason:
-        "stub":notice.text=_tr("簿上的凭号和退件签下面那一联对不上。","The reference differs from the stub under the return label.")
-        "early":notice.text=_tr("信上的重投日期还没到这一行的生效日。","This entry takes effect after the dispatch date.")
-        "expired":notice.text=_tr("重投以前，同一凭号还有一次迁址。","The same reference changed address again before dispatch.")
-        "door":notice.text=_tr("看一下簿上写的是靠河的门，还是靠巷的门。","Check which entrance faces the river and which faces the lane.")
-        "sort":notice.text=_tr("还有牌和它所在的花色或点数对不上。","A card still differs from the suit or rank marked on its space.")
-        "gap":notice.text=_tr("在清单上点一下缺的那张牌的位置。","Mark the missing card’s space on the slip.")
+        "stub":notice.text=_tr("凭号不符","Reference mismatch")
+        "early":notice.text=_tr("该地址尚未生效","Address not yet in effect")
+        "expired":notice.text=_tr("该地址已过期","Address out of date")
+        "door":notice.text=_tr("入口不符","Entrance mismatch")
+        "sort":notice.text=_tr("花色或点数不符","Suit or rank mismatch")
+        "gap":notice.text=_tr("缺件位置未核实","Missing slot unconfirmed")
     if not reason.is_empty():return false
     if job=="forward":answer.actions=step.actions.duplicate()
     else:answer.choice="box"
@@ -1030,7 +1029,7 @@ func _set_piece(pos: Array, on_tray := false) -> void:
 
 func _rotate() -> void:
     if selected_item.is_empty():
-        notice.text = _tr("先挑一样东西，再转个方向。","Pick a piece to turn first.")
+        notice.text = _tr("尚未选中物件","No item selected")
         return
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
@@ -1059,7 +1058,7 @@ func _change_ingredient(ingredient: String) -> void:
     else:selected.append(ingredient)
     answer.ingredients = selected
     answer.actions = []
-    notice.text = _tr("食材换好了，重新切菜吧。","Ingredients changed. Start chopping again.") if not previous.get("actions",[]).is_empty() else ""
+    notice.text = _tr("食材已换","Ingredients changed") if not previous.get("actions",[]).is_empty() else ""
     if _persist():sound.play("tool")
     else:answer = previous
     _build()

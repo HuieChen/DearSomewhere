@@ -97,7 +97,6 @@ func _show_pile(take_loupe:=false)->void:
     tool.tool_lifted.connect(func():host.sound.play("tool"))
     if take_loupe:tool.take_from_tray()
     hand_over_batch=false
-    hide_journey_note_for_closeup()
 
 func pick_desk_letter(id:String)->void:
     if not at("post_office") or (host.busy and not opening):return
@@ -127,13 +126,26 @@ func _morning_handoff()->void:
     var day:=int(journey.state.day)
     var lines:Array=[
         ["","","",""],
-        ["这几封是今天到的。我把退件放在最上头了。","This is today’s post. I’ve left the returned letter on top.","跑完这一趟就随你了。海边有风，楼上的钥匙也在老地方。","When you’re done, take a stroll if you like. The upstairs key is in its usual spot."],
-        ["新信在柜台上。那封旧地址的，纸已经很脆了。","The new letters are here. Go gently with the one bearing the old address.","认不出的先带回来，我给你留着位置。","Bring back anything you can’t place. I’ll keep a space for it."],
-        ["今天这几封，你想先拿哪封都行。","Here’s today’s pile. Start with whichever one you like.","外面碰到有人托你带信，就等他们亲手交给你。","If someone in town has mail for you, let them hand it over themselves."],
-        ["这是前几天留下的音乐贺卡。今天也许能替它找到主人。","Here’s that musical card we kept. Perhaps today you’ll find its owner.","剩下的是几个约定。忙完就去走走，或者回来歇歇脚。","The rest are appointments. Take a walk afterward, or come back and put your feet up."]
+        ["退件搁在最上头了。路上碰到压坏的包裹，陪收件人把东西摆开，一起点清楚。","I put the returned letter on top. If a parcel turns up crushed, lay everything out with the owner and count it together.","缺哪件，留个空位，照实记。你和人家都能指着那一格说清楚。","Leave a space for anything missing and mark it down. Then you both have the same record."],
+        ["有个退件要转寄。掀起旧签，底下那联的凭号，能在迁址簿里找到。","We have a letter to forward. Lift the old label. The number on the stub is the one to look up in the register.","同一个人可能搬过两回。你得看看重投那天，他已经住在哪儿了。河边和巷里各有一扇门。","Someone might have moved twice. See where they lived on the dispatch date. There’s one door on the river and another in the lane."],
+        ["今天有几封旧信。先问问当事人愿意怎么收、怎么寄。拿不定主意的，柜台给你留着位置。","There are a few old letters today. Ask the people they belong to what they want done. There’s room at the counter for anything that needs to wait.","外面碰到有人托你带信，就等他们亲手交给你。","If someone in town has mail for you, let them hand it over themselves."],
+        ["这是前几天留下的音乐贺卡。今天也许能替它找到主人。","Here’s that musical card we kept. Perhaps today you’ll find its owner.","认领的人来了，让人家说说贺卡的模样。你们说得上同一张，再交到她手里。","When someone asks about it, have them describe it. Once you know you’re talking about the same card, it’s theirs."]
     ]
     var row:Array=lines[day-1]
-    _talk({"speaker":"Mossner","briefing":true,"ambient":true,"turns":[{"speaker":"Mossner","zh":row[0],"en":row[1]},{"speaker":"Mossner","zh":row[2],"en":row[3]}]})
+    var turns:Array=[{"speaker":"Mossner","zh":row[0],"en":row[1]}]
+    var questions:Dictionary={
+        2:["要是少了东西呢？","What if something’s missing?"],
+        3:["同一个名字，簿子里有两行呢？","What if the same name comes up twice?"],
+        4:["镇上还有人要寄东西吗？","Is anyone in town sending something too?"],
+        5:["有人来认，我怎么知道是她的？","If someone comes for it, how will I know it’s theirs?"]
+    }
+    var question:Array=questions[day]
+    turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
+    turns.append({"speaker":"Mossner","zh":row[2],"en":row[3]})
+    if day==3:
+        turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
+        turns.append({"speaker":"Mossner","zh":"把纸角迎着光抬一抬。墨会掉，笔尖压下去的印子还在。","en":"Lift a corner towards the light. The ink can go, but the marks the pen pressed into the paper stay."})
+    _talk({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
 
 func _finish_briefing()->bool:
     var had_briefings:bool=journey.state.has("briefings")
@@ -525,7 +537,6 @@ func open_current(during_passage:bool=false)->void:
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,0.19,true)
     root.name="ShowCarriedLetter"
-    hide_journey_note_for_closeup()
     if is_instance_valid(target) and target.visible:
         host._closeup_hidden_residents.append(weakref(target))
         target.hide()
@@ -595,13 +606,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     close.name="ClosePresentEnvelope"
     close.accessibility_name=host._tr("收回信封","Put the envelope away")
 
-func _talk(current:Dictionary)->void:
+func _talk(current:Dictionary, after_conversation:Callable=Callable())->void:
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
-    if not current.get("ambient",false) and journey.token()=="grandmother:0":
-        turns=turns.duplicate()
-        turns.append({"speaker":"Mossner","zh":"你的信和今天要送的两封都在桌上。拿起来看看吧。跑完可以在镇上走走，想休息了就回来上楼。","en":"Your letter’s on the counter with the two for today’s round. Pick one up. When you’re done, take a walk around town, or come back and head upstairs."})
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
@@ -653,6 +661,9 @@ func _talk(current:Dictionary)->void:
                 if journey.finish_rae_memory(int(current.revisit)):
                     host._close(true)
                     return
+                error=journey.last_error
+            elif after_conversation.is_valid():
+                if after_conversation.call():return
                 error=journey.last_error
             elif current.get("ambient",false):host._close(true);return
             else:
@@ -752,12 +763,6 @@ func _satchel_action(current:Dictionary)->String:
         "purchase":return host._tr("买骨头","Buy bones")
     return host._tr("接着做","Continue")
 
-func hide_journey_note_for_closeup()->void:
-    var guide:Control = host.tutorial_card
-    if is_instance_valid(guide) and guide.visible:
-        host._closeup_hidden_residents.append(weakref(guide))
-        guide.hide()
-
 func _satchel_button(parent:Control,caption:String,rect:Rect2,callback:Callable,over_scene:bool=false)->Button:
     var button := UI.button(parent,caption,rect,callback)
     var empty := StyleBoxEmpty.new()
@@ -848,7 +853,6 @@ func _observed_facts(id:String, english:bool)->Array:
 
 func journal()->void:
     var root:Control=host._overlay();root.name="CampaignJournal"
-    hide_journey_note_for_closeup()
     var paper:=UI.paper_leaf(root,Rect2(300,125,1000,650))
     paper.name="CampaignJournalPaper"
     var heading:=UI.label(paper,host._tr("小镇手记","Town journal"),Rect2(49,30,480,48),31)
@@ -908,31 +912,33 @@ func _reread_grandma()->void:
     preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)
 
 func localized_error(message:String)->String:
-    if host.preferences.values.language!="en" or message.is_empty():return message
-    return {
-        "这一步已经变化，请重新查看。":"This step has changed. Take another look.",
-        "先到信件所指的地点，再完成这一步。":"Go to the location on the letter first.",
-        "还有记录尚未核对，可以在本子里查看。":"There's still a clue to check. Look in the notebook.",
-        "先把骨头交给南星。":"Give Nanxing the bone first.",
-        "还有一页没有看过。":"There is still a page to read.",
-        "先听完这段交谈。":"Hear the conversation through first.",
-        "请选择一个处理方向。":"Choose how to handle this item.",
-        "记录还对不上，再看看信封上的信息。":"That doesn't match the record. Check the envelope again.",
-        "还有物件没有装好。":"There are still items to pack.",
-        "摆放位置无效。":"That position won't work.",
-        "物件要完整放进箱内。":"Fit the whole item inside the box.",
-        "物件重叠了，挪开一点再封装。":"The items overlap. Move them apart before sealing the box.",
-        "按物件当前状态继续操作。":"Check the item and try the next step again.",
-        "味道还没对上，再看看菜摊记录，可以重新试做。":"The taste is off. Check the market notes and try another batch.",
-        "这一份还没有完成。":"This batch isn't finished yet.",
-        "录音还在播放。":"The recording is still playing.",
-        "划改位置无效。":"That line can't be crossed out.",
-        "写下一句话就好。":"Write at least one line.",
-        "这张纸最多容纳两千字。":"This sheet can hold up to 2,000 characters.",
-        "先写上收件人。":"Add a recipient first.",
-        "走近声音的来源，再拿起贺卡。":"Go closer to the sound and pick up the card.",
-        "旅程记录暂时无法读取，原文件已保留。":"The original save is safe, but the journey couldn't be loaded.",
-    }.get(message,"This step couldn't be saved or completed. Please try again.")
+    if message.is_empty():return ""
+    var statuses:Dictionary={
+        "这一步已经变化，请重新查看。":["这一步已经变化，请重新查看。", "This step has changed. Take another look."],
+        "先到信件所指的地点，再完成这一步。":["先到信件所指的地点，再完成这一步。", "Go to the location on the letter first."],
+        "还有记录尚未核对，可以在本子里查看。":["凭据未核实", "Evidence unverified"],
+        "先把骨头交给南星。":["先把骨头交给南星。", "Give Nanxing the bone first."],
+        "还有一页没有看过。":["还有一页没有看过。", "There is still a page to read."],
+        "先听完这段交谈。":["先听完这段交谈。", "Hear the conversation through first."],
+        "请选择一个处理方向。":["请选择一个处理方向。", "Choose how to handle this item."],
+        "记录还对不上，再看看信封上的信息。":["记录不符", "Record mismatch"],
+        "还有物件没有装好。":["还有物件未入盒", "Items still outside the box"],
+        "摆放位置无效。":["摆放位置无效。", "That position won't work."],
+        "物件要完整放进箱内。":["物件超出盒边", "Item outside the box"],
+        "物件重叠了，挪开一点再封装。":["物件重叠", "Items overlap"],
+        "按物件当前状态继续操作。":["这一步尚未完成", "Step incomplete"],
+        "味道还没对上，再看看菜摊记录，可以重新试做。":["味道与配方不符", "Flavour doesn’t match the recipe"],
+        "这一份还没有完成。":["这一份还没有完成。", "This batch isn't finished yet."],
+        "录音还在播放。":["录音还在播放。", "The recording is still playing."],
+        "划改位置无效。":["划改位置无效。", "That line can't be crossed out."],
+        "写下一句话就好。":["写下一句话就好。", "Write at least one line."],
+        "这张纸最多容纳两千字。":["这张纸最多容纳两千字。", "This sheet can hold up to 2,000 characters."],
+        "先写上收件人。":["先写上收件人。", "Add a recipient first."],
+        "走近声音的来源，再拿起贺卡。":["贺卡不在手边", "Card out of reach"],
+        "旅程记录暂时无法读取，原文件已保留。":["旅程记录暂时无法读取，原文件已保留。", "The original save is safe, but the journey couldn't be loaded."],
+    }
+    if statuses.has(message):return str(statuses[message][1 if host.preferences.values.language=="en" else 0])
+    return host._tr(message,"This step couldn’t be saved or completed. Please try again.")
 
 func _journal_excerpt(value:String)->String:
     var one_line:String=value.replace("\n"," ").strip_edges()
@@ -971,6 +977,20 @@ func open_chess()->void:
     if not _chess_open():
         host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
         return
+    if journey.state.get("chess",[]).is_empty() and not journey.state.flags.get("arthur_explained_chess",false):
+        _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation)
+        return
+    _show_chessboard()
+
+func _accept_chess_invitation()->bool:
+    journey.state.flags.arthur_explained_chess=true
+    if not journey.save():
+        journey.state.flags.erase("arthur_explained_chess")
+        return false
+    _show_chessboard()
+    return true
+
+func _show_chessboard()->void:
     host._close()
     host._hide_courier_for_closeup()
     var board:=preload("res://scripts/campaign/arthur_board.gd").new()

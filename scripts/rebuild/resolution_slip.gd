@@ -18,8 +18,8 @@ const SEAL_HOME := Rect2(1208, 620, 104, 158)
 const SEAL_AREA := Rect2(939, 690, 110, 106)
 const REVIEW_AREA := Rect2(576, 762, 320, 39)
 const WORDS := {
-	"zh": {"title":"邮件处置单", "desk":"SOLMERE POST  /  DESK B", "facts":"已见记录", "determination":"我的事实判断", "disposition":"这件邮件的去向", "note":"依据／给下一班的说明", "empty":"尚未提供现场记录。", "review":"复核填写内容 →", "edit":"← 返回修改", "close":"收起", "seal":"拿起邮局章", "fact_note":"这些记录只说明你实际见过什么。", "draft_hint":"填写自己的判断和去向，再复核纸面。", "review_hint":"核对纸面。拿起右侧唯一的邮局章，拖到留出的盖章位置后松开。", "keyboard_hint":"方向键移章 · Enter 落章 · Esc 放回", "target":"邮局章", "missing_field":"请先填写：", "missing_action":"请先选定这件邮件的去向。", "missing_note":"这个去向需要留下简短说明。", "misplaced":"章放回原处。请落在纸面右下方的留章位置。", "pressed":"已盖章，等待工作记录。", "review_first":"先填写并复核这张处置单。", "reference":"来源："},
-	"en": {"title":"Postal Resolution Slip", "desk":"SOLMERE POST  /  DESK B", "facts":"Observed record", "determination":"My factual determination", "disposition":"Disposition of this item", "note":"Basis / note for the next shift", "empty":"No observed records supplied yet.", "review":"Review this slip →", "edit":"← Amend this slip", "close":"Put away", "seal":"Pick up desk seal", "fact_note":"These records describe only what you have seen.", "draft_hint":"Enter your determination and disposition, then review the slip.", "review_hint":"Check the slip. Pick up the one desk seal on the right, drag it to the reserved area, and release.", "keyboard_hint":"Arrow keys move seal · Enter stamps · Esc returns it", "target":"Desk seal", "missing_field":"Complete this field: ", "missing_action":"Select a disposition for this item.", "missing_note":"Leave a brief note for this disposition.", "misplaced":"The seal is back in its place. Lower it into the reserved area at the bottom right.", "pressed":"Stamped; awaiting the work record.", "review_first":"Complete and review this slip first.", "reference":"Source: "}
+	"zh": {"title":"邮件处置单", "desk":"SOLMERE POST  /  DESK B", "facts":"已见记录", "determination":"我的事实判断", "disposition":"这件邮件的去向", "note":"依据／给下一班的说明", "empty":"尚未提供现场记录。", "review":"复核填写内容 →", "edit":"← 返回修改", "close":"收起", "seal":"拿起邮局章", "keyboard_hint":"方向键移章 · Enter 落章 · Esc 放回", "target":"邮局章", "missing_field":"请先填写：", "missing_action":"请先选定这件邮件的去向。", "missing_note":"这个去向需要留下简短说明。", "misplaced":"未盖在留章处", "pressed":"已盖章，等待工作记录。", "review_first":"先填写并复核这张处置单。", "reference":"来源："},
+	"en": {"title":"Postal Resolution Slip", "desk":"SOLMERE POST  /  DESK B", "facts":"Observed record", "determination":"My factual determination", "disposition":"Disposition of this item", "note":"Basis / note for the next shift", "empty":"No observed records supplied yet.", "review":"Review this slip →", "edit":"← Amend this slip", "close":"Put away", "seal":"Pick up desk seal", "keyboard_hint":"Arrow keys move seal · Enter stamps · Esc returns it", "target":"Desk seal", "missing_field":"Complete this field: ", "missing_action":"Select a disposition for this item.", "missing_note":"Leave a brief note for this disposition.", "misplaced":"Outside the seal mark.", "pressed":"Stamped; awaiting the work record.", "review_first":"Complete and review this slip first.", "reference":"Source: "}
 }
 
 var _payload: Dictionary = {}
@@ -203,7 +203,7 @@ func _build() -> void:
 	_seal_button.gui_input.connect(_seal_input)
 	_seal_button.focus_entered.connect(queue_redraw)
 	_seal_button.focus_exited.connect(queue_redraw)
-	_notice = _label(_canvas, _t("draft_hint"), Rect2(165,844,1270,43), 18, INK)
+	_notice = _label(_canvas, "", Rect2(165,844,1270,43), 18, INK)
 	_notice.hide()
 	_notice.add_theme_color_override("font_outline_color", Color("f6f3df"))
 	_notice.add_theme_constant_override("outline_size", 4)
@@ -325,12 +325,12 @@ func _toggle_review() -> void:
 	_return_seal()
 	if _reviewing:
 		_reviewing = false
-		_notice.text = _t("draft_hint")
+		_notice.text = ""
 	else:
 		var error := _validation_error()
 		if not error.is_empty(): _notice.text = error; _notice.show(); return
 		_reviewing = true
-		_notice.text = _t("review_hint")
+		_notice.text = ""
 	_notice.hide()
 	_sync()
 	cue.emit("paper")
@@ -361,7 +361,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
-			if _holding: _return_seal(); _notice.text = _t("review_hint")
+			if _holding: _return_seal(); _notice.text = ""
 			elif not _pressing: request_close()
 		elif _holding and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_KP_ENTER]:
 			if event.keycode in [KEY_ENTER, KEY_KP_ENTER]: _drop_seal()

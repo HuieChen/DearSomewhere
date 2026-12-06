@@ -28,7 +28,6 @@ static func show_grandma(game: Control, id := "grandmother") -> void:
         return
     var overlay: Control = game._overlay(true, .39)
     overlay.name = "KeptLetterViewer"
-    game.campaign.hide_journey_note_for_closeup()
     var viewer = (load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
     viewer.name = "KeptLetterObject"
     UI.place(viewer, overlay, Rect2(0, 0, 1600, 900))

@@ -140,7 +140,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
     close.name="DeskClose"
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
     if mail_delivered and pending.is_empty():
-        var text:String=controller.host._tr("桌上的信已经收好了。","The mail is off the desk.")
+        var text:String=controller.host._tr("今日来信已取完","No mail left to collect")
         UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func _letter(id:String,index:int,total:int)->Button:

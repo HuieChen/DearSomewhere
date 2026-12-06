@@ -61,7 +61,6 @@ static func show_book(host: Control) -> void:
 		return
 	var root: Control = host._overlay(true, .39)
 	root.name = "GrandmaNotebook"
-	host.campaign.hide_journey_note_for_closeup()
 	var reader = (load("res://scripts/campaign/grandma_notebook.gd") as GDScript).new()
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))

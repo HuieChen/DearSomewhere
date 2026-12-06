@@ -26,7 +26,6 @@ func configure(value: Control, record: Dictionary) -> void:
     host = value
     name = "DeliveryReceipt"
     set_meta("delivery_token", record.token)
-    host.campaign.hide_journey_note_for_closeup()
     var shade := ColorRect.new()
     shade.color = Color(.115, .082, .07, .28)
     UI.place(shade, self, Rect2(0, 0, 1600, 900))

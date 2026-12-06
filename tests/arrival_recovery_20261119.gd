@@ -43,10 +43,10 @@ func run()->void:
     host.preferences.values.language="zh"
     host._apply_preference("language","zh")
     await key(KEY_ESCAPE)
-    verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._body.text.contains("Mossner") and host.tutorial_card._body.text.contains("柜台"),"the active journey note identifies the person and place")
+    verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     host.preferences.values.language="en"
     host._apply_preference("language","en")
-    verify(is_instance_valid(host.tutorial_card) and host.tutorial_card._title.text=="Post office" and host.tutorial_card._body.text.contains("counter") and host.tutorial_card._hint.text=="B · Bag","live language change localizes the campaign guide")
+    verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     await key(KEY_B)
     verify(node("CampaignNext").text=="Talk to Mossner","the English mailbag action names the person in the field guide")
     host._close();await host._save_to_title();await settle()

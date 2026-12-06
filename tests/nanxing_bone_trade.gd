@@ -114,12 +114,12 @@ func _run_route(locale:String)->void:
         var source := bone.texture as AtlasTexture
         verify(source.atlas == preload("res://scripts/campaign/campaign_bone_trade.gd").BONE and bone.material != null,"the bag uses the supplied bone and removes its white matte")
         await shot("bone-in-centered-backpack")
-    verify(not host.tutorial_card.visible,"world note clears the backpack")
+    verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     verify(node("SatchelRecordings")==null and node("SatchelPhotos")==null,"empty photo and recording collections add no items")
     await shot(locale+"_mailbag")
     await key(KEY_ESCAPE)
     await settle(.25)
-    verify(host.tutorial_card.visible,"closing the bag restores the world note")
+    verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     if not await travel("community_center"):
         return
     var neighbour := node("NanxingWorld")

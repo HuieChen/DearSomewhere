@@ -223,9 +223,9 @@ func run()->void:
             var day:int=journey.state.day
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
-            for speech in 10:
-                if node("ReadDialogue")==null:break
-                await click("ReadDialogue")
+            for speech in 24:
+                if node("CampaignConversation")==null:break
+                await key(KEY_SPACE)
             if host.modal!=null and host.modal.name=="DailyMailDesk" and journey.current_step().place!="post_office":
                 await key(KEY_ESCAPE)
             continue

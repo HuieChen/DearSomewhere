@@ -18,7 +18,6 @@ const Preferences = preload("res://scripts/ui/game_preferences.gd")
 const SettingsPage = preload("res://scripts/ui/coastal_settings.gd")
 const AuthoredCast = preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
-const TutorialCard = preload("res://scripts/rebuild/tutorial_card.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
 const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
@@ -47,8 +46,6 @@ var modal: Control:
 		modal=value
 		if is_instance_valid(modal):
 			modal.z_index=maxi(100,modal.z_index)
-			if modal is SceneDialogue and is_instance_valid(campaign):
-				campaign.hide_journey_note_for_closeup()
 var status: Label
 var _street_road:Control
 var clock: Label
@@ -63,7 +60,6 @@ var _tray_opened := false
 var _briefing_pending := false
 var _footer_shade: ColorRect
 var _footer_timer: Timer
-var tutorial_card: Control
 var _resolution_drafts: Dictionary = {}
 var _desk_surface: Control
 var post_office_room_index := 0
@@ -143,7 +139,6 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		if campaign!=null:campaign.refresh_stage_language()
 		_refresh_language_dialogue()
-		_refresh_tutorial_card()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":
 		if is_instance_valid(modal) and modal.get("interaction_sensitivity") != null:modal.interaction_sensitivity=float(_value)
@@ -390,43 +385,6 @@ func _say(message:String) -> void:
 	if is_instance_valid(status):status.text="";status.hide()
 	if is_instance_valid(_footer_shade):_footer_shade.hide()
 	if is_instance_valid(_footer_timer):_footer_timer.stop()
-	_refresh_tutorial_card()
-
-func _tutorial_step()->Dictionary:
-	var first:Dictionary=core.state.cases.case01
-	if not first.physical.inspected_front:
-		var in_bag: bool = first.owner == "courier"
-		return {"step":_tr("邮差手记 · 1 / 4","Field notes · 1 / 4"),"title":_tr("第一封信","The first letter"),
-			"body":_tr("从邮袋拿出那封信，看看信封上写了什么。","Take the letter from my bag and check the envelope.") if in_bag else _tr("到邮局的邮件箱取信，看看信封上写了什么。","Pick up the letter from the post office mail box and check the envelope."),
-			"hint":_tr("B · 邮袋","B · Bag") if in_bag else _tr("M · 地图","M · Map") if view=="world" else ""}
-	if str(first.disposition).is_empty():
-		var note := _tr("这封信写的是旧街名。去社区中心查查改名记录。","The envelope has an old street name. Check the records at the community centre.")
-		if core.has_evidence("ceramic_17") or core.has_evidence("street_renaming"):
-			note = _tr("把旧门牌、街名和信封对一对，再去问问住户。","Compare the old house number, street name, and envelope, then ask the resident.")
-		return {"step":_tr("邮差手记 · 2 / 4","Field notes · 2 / 4"),"title":_tr("信上的旧地址","The old address"),"body":note,"hint":_tr("M · 地图","M · Map") if view!="world" else _tr("J · 本子","J · Journal")}
-	if core.resolution_view("case01").is_empty():
-		return {"step":_tr("邮差手记 · 3 / 4","Field notes · 3 / 4"),"title":_tr("邮局的处理单","The post office slip"),
-			"body":_tr("回工作桌，把信的去向记在处理单上。","Return to the desk and note where the letter ended up."),"hint":_tr("M · 地图","M · Map") if view=="world" else ""}
-	return {"step":_tr("邮差手记 · 4 / 4","Field notes · 4 / 4"),"title":_tr("下一封待送的信","The next letter"),
-		"body":_tr("第一封已经记好了。看看邮袋里还有哪封待送。","The first letter is filed. Check the bag for the next one."),"hint":_tr("B · 邮袋","B · Bag")}
-
-func _tutorial_card()->void:
-	if _briefing_pending or campaign.active() or view not in ["world","post_office_room","counter"]:return
-	var old:=stage.get_node_or_null("TutorialCard")
-	if is_instance_valid(old):old.queue_free()
-	tutorial_card=TutorialCard.new();tutorial_card.name="TutorialCard"
-	var step:=_tutorial_step()
-	UI.place(tutorial_card,stage,Rect2(Vector2(42,128),TutorialCard.CARD_SIZE))
-	tutorial_card.configure(str(step.step),str(step.title),str(step.body),str(step.hint))
-	tutorial_card.z_index=2
-
-func _refresh_tutorial_card()->void:
-	if not is_instance_valid(tutorial_card):return
-	if campaign.active():
-		tutorial_card.hide()
-		return
-	var step:=_tutorial_step()
-	tutorial_card.configure(str(step.step),str(step.title),str(step.body),str(step.hint))
 
 func _save() -> void:
 	if (campaign.persist() if campaign.active() else core.save_game()):
@@ -676,7 +634,9 @@ func _begin_briefing() -> void:
 	briefing.advance_name="FinishBriefing"
 	modal=briefing
 	UI.place(briefing,self,Rect2(0,0,1600,900))
-	briefing.configure("主管 · 柜台另一端","早。右边那只手提箱是昨晚留下的。先看封面和封口，别急着问我。看见哪一处对得上，再回来。")
+	briefing.locale=preferences.values.language
+	briefing.authored_text_enabled=true
+	briefing.configure(_tr("主管","Supervisor"),_tr("先看看邮件箱里那封信。镇上换过街名，社区中心还留着登记簿。跑完回来，把你见到的和信的去向写在处理单上，盖个章。","Take a look at the letter in the mail box. The town changed some street names. The community centre kept the register. When you get back, write down what you saw and where the letter went, then stamp the slip."))
 	briefing.cue.connect(sound.play)
 	briefing.set_text_rate(preferences.text_rate())
 	briefing.advanced.connect(_finish_briefing)
@@ -836,7 +796,6 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
 	if show_carried:_refresh_selected_letter()
-	_tutorial_card()
 
 func _quickbar_action(action:String) -> void:
 	if busy or is_instance_valid(modal):return
@@ -867,7 +826,7 @@ func _recorder()->void:
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","TutorialCard"]:
+	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -905,7 +864,7 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","TutorialCard"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -1213,7 +1172,6 @@ func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 
 func _close(user_feedback:bool=false) -> void:
 	_modal_dismissing_id=0
-	var opening_conversation:bool=is_instance_valid(modal) and bool(modal.get_meta("opening_conversation",false))
 	if is_instance_valid(_modal_input_shield):
 		remove_child(_modal_input_shield)
 		_modal_input_shield.queue_free()
@@ -1251,8 +1209,6 @@ func _close(user_feedback:bool=false) -> void:
 	if is_instance_valid(walker):
 		walker.manual_enabled=view=="world"
 		if view=="world":walker.show()
-	if opening_conversation:_tutorial_card()
-	else:_refresh_tutorial_card()
 	_update_preference_save_notice()
 
 func _dismiss_modal(user_feedback:bool=false)->void:
@@ -1301,7 +1257,6 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name=="MailBag"
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
-	if campaign.active():campaign.hide_journey_note_for_closeup()
 	if _bag_photos_visible:
 		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)

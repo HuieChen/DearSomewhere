@@ -33,7 +33,6 @@ func configure(controller:Node,at_truck:bool)->void:
     expected_token = campaign.journey.token()
     purchase = at_truck
     mouse_filter = Control.MOUSE_FILTER_STOP
-    campaign.hide_journey_note_for_closeup()
     for control:Control in [campaign.target,campaign.supplied_actor]:
         if is_instance_valid(control) and control.visible:
             campaign.host._closeup_hidden_residents.append(weakref(control))

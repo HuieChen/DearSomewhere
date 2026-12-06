@@ -407,9 +407,9 @@ func _refresh_note() -> void:
     elif found:
         note.text = finding
     elif missed_preparation and trace!=null and trace.kind=="raking":
-        note.text="Try lifting a corner into the light." if english else "试着抬起一角，让光照过纸面。"
+        note.text="No impression visible at this angle" if english else "这个角度看不清压痕"
     elif misses>=2:
-        note.text="Try another spot." if english else "换个位置试试。"
+        note.text="No mark here" if english else "这里没有印迹"
     else:
         note.text=""
     note.visible=not note.text.is_empty()

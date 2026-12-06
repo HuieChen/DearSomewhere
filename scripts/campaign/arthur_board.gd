@@ -106,10 +106,10 @@ func _opponent()->void:
         return
     _refresh()
 func _refresh()->void:
-    if is_instance_valid(caption):caption.text=controller.host._tr("Arthur 在想下一步。","Arthur is thinking.") if thinking else controller.host._tr("轮到你 · 黑子先行，连成五子","Your turn. Black goes first. Make a line of five.")
-    if result==1:caption.text=controller.host._tr("你连成了五子。Arthur 点点头。","Five in a row. Arthur nods.")
-    elif result==2:caption.text=controller.host._tr("Arthur 连成了五子。再下一盘也不迟。","Arthur has five. There's time for another game.")
-    elif result==3:caption.text=controller.host._tr("棋盘满了，这盘算和棋。","The board is full. It's a draw.")
+    if is_instance_valid(caption):caption.text=controller.host._tr("Arthur 在想下一步。","Arthur is thinking.") if thinking else controller.host._tr("轮到你 · 黑子","Your turn · Black")
+    if result==1:caption.text=controller.host._tr("你赢了","You win")
+    elif result==2:caption.text=controller.host._tr("Arthur 赢了","Arthur wins")
+    elif result==3:caption.text=controller.host._tr("和棋","Draw")
     queue_redraw()
 func _reset()->void:
     if thinking:return

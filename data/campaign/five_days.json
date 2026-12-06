@@ -37,6 +37,21 @@
               "speaker": "Anne",
               "zh": "收件人是我，没错。让我看看……",
               "en": "It's addressed to me, all right. Let's see..."
+            },
+            {
+              "speaker": "Mossner",
+              "zh": "绳头在这边，轻轻一抽就松了。旁边那个粉本子也给你，搭扣往外拨一下就能翻开。",
+              "en": "Here’s the loose end. Give it a gentle pull. That pink notebook is yours, too. Ease the clasp out to open the cover."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "旁边这两封也归我？有一封连名字都看不清。",
+              "en": "Are those two for my round? I can hardly read the name on this one."
+            },
+            {
+              "speaker": "Mossner",
+              "zh": "放大镜就在桌上。先看看信封上能认出什么，摊开地图，去问问那儿的人。等人家认了，再把信交给他。",
+              "en": "The glass is right here. See what you can make out on the envelope. Find the place on your map and ask around. Let them tell you it’s theirs before you hand it over."
             }
           ],
           "title_en": "Mossner"
@@ -61,8 +76,8 @@
           "place": "post_office",
           "title": "这封信交给谁？",
           "title_en": "Who is this letter for?",
-          "retry": "再看看收件人的名字。",
-          "retry_en": "Take another look at the name on the front.",
+          "retry": "收件人不符",
+          "retry_en": "Addressee mismatch",
           "options": [
             {
               "id": "anne",
@@ -225,8 +240,8 @@
           "title": "交付公函",
           "title_en": "Deliver the official letter",
           "handoff_item": "bone",
-          "retry": "回执要由收件人签下。南星用爪印。",
-          "retry_en": "The recipient needs to sign. Nanxing uses a paw print.",
+          "retry": "收件人尚未签收",
+          "retry_en": "Recipient has not signed",
           "options": [
             {
               "id": "cici",
@@ -415,6 +430,16 @@
               "speaker": "周晓六",
               "zh": "这些要寄出去。简历别折到名字，附件放在文件夹旁边就行。",
               "en": "These are ready to go. Just don't fold the résumé through my name. The attachments can go beside the folder."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "文件夹横着放行吗？我怕压着里面那几张。",
+              "en": "Can I turn the folder sideways? I don’t want to crease those pages."
+            },
+            {
+              "speaker": "周晓六",
+              "zh": "行。各放各的，边角别露出来。合得上就贴邮票吧。",
+              "en": "Sure. Lay everything flat, nothing on top of anything else. If all the corners fit, it’s ready for a stamp."
             }
           ],
           "title_en": "Xiaoliu"
@@ -556,6 +581,11 @@
               "speaker": "Xanni",
               "zh": "这张照片你拿着。她挑唱片时很有主意，跟别人吵起音乐来可不客气。",
               "en": "Keep this photo. She had very definite opinions when she chose a record, and she did not pull her punches in an argument about music."
+            },
+            {
+              "speaker": "Xanni",
+              "zh": "你带相机了？哪天从这儿经过，也给这扇橱窗拍一张吧。店里的东西总在换。",
+              "en": "Is that a camera? Take a picture of this window next time you pass. I never keep it the same for long."
             }
           ],
           "title_en": "Xanni"
@@ -633,8 +663,13 @@
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "这张旧照片也是你外婆留下的。楼上的东西可以慢慢看，床也已经收拾好了。",
-              "en": "Your grandmother left this old photo, too. Take your time looking through the things upstairs. I've made the bed."
+              "zh": "这张旧照片也是你外婆留下的。",
+              "en": "Your grandma left this old photograph, too."
+            },
+            {
+              "speaker": "Mossner",
+              "zh": "钥匙给你。你外婆总把当天想再看一眼的东西拿上楼，看过就放回去。床在旁边，困了就睡。",
+              "en": "Here’s the upstairs key. Your grandma used to take a few things up for another look, then put them back. The bed’s right there when you’re ready."
             }
           ],
           "title_en": "Mossner",
@@ -699,6 +734,11 @@
               "zh": "南星，你是不想参加这个，还是不想再收到这种安排？",
               "en": "Nanxing, is it the event you dislike, or being told what your life ought to look like?",
               "speaker_en": "cici"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我替它回信。你看看，怎么说才像它的意思？",
+              "en": "I’ll write back for him. Will you read it and tell me if it sounds like what he wants?"
             }
           ],
           "title_en": "cici"
@@ -1031,6 +1071,11 @@
               "speaker": "Theo",
               "zh": "生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。",
               "en": "My birthday was three days ago. My aunt sent it from North Shore last week. Pale yellow, maybe? She likes new envelopes that look old."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我去翻翻积压件的索引。你说的日子和信封颜色，我都记住了。",
+              "en": "I’ll look in the register for unclaimed mail. I’ve got the day and the colour."
             }
           ],
           "title_en": "Theo"
@@ -1139,6 +1184,11 @@
               "speaker": "咸鱼",
               "zh": "BEETMAN 寄来的配方只写了一半：甜根茎、酸味果汁、少量香草。先去菜摊核对。",
               "en": "BEETMAN sent me half a recipe. A sweet root, some sour juice, a little herb. See what they've got at the market, will you?"
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "买回来先做一小锅。你切，我看火；下了锅记得搅一搅，盛一口给我尝。",
+              "en": "Let’s start with a little panful. You chop, I’ll watch the heat. Give it a stir once it’s in, then dish me up a taste."
             }
           ],
           "title_en": "Xianyu"
@@ -2026,6 +2076,11 @@
               "zh": "是的，那是几年前我和Xanni产生矛盾的时候，写给她的一封信。过去这么久我已经记不清我具体写了什么，我只记得那时我实在太生气了，在那封信里也有些口不择言。",
               "en": "Yes, I wrote it to Xanni when we fell out. I can't remember exactly what I wrote. I just remember how angry I was. I'm sure I said things I shouldn't have.",
               "source_id": "c20_0777"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我可以原封带给她，也可以先把它放回邮局，等你想好。",
+              "en": "I can take it to her as it is, or keep it at the post office while you think."
             }
           ],
           "title_en": "Naonao"
@@ -2203,6 +2258,11 @@
               "speaker": "Maya",
               "zh": "Anne，这封也能帮我寄一下吗？地址我已经写好了。",
               "en": "Anne, could you post this one for me too? I’ve already put the address on."
+            },
+            {
+              "speaker": "Maya",
+              "zh": "里面的话留给收信的人。照原来的折痕收好，替我把外封封上就行。",
+              "en": "The words inside are for the person getting it. Fold it along the old crease and seal the envelope for me."
             },
             {
               "speaker": "Anne",
@@ -2524,8 +2584,8 @@
           ],
           "correct": "rae",
           "title_en": "Who should get the letter?",
-          "retry": "Arthur 说过没赴过这个约。再想想谁留了录音。",
-          "retry_en": "Arthur said he never went to the meeting. Who kept the recording?"
+          "retry": "收件人未核实",
+          "retry_en": "Recipient unconfirmed"
         },
         {
           "kind": "talk",
@@ -2863,8 +2923,8 @@
           ],
           "correct": "wb17",
           "title_en": "Which shelf is it on?",
-          "retry": "这格对不上。再比一比取件单上的区、架号和编号。",
-          "retry_en": "This shelf doesn’t match. Check the district, shelf, and number on the slip."
+          "retry": "包裹与取件单不符",
+          "retry_en": "Parcel does not match slip"
         },
         {
           "kind": "talk",
@@ -2999,6 +3059,11 @@
               "speaker": "cici",
               "zh": "邻镇回信了，狗也能报名。南星想给那边的一位朋友寄点东西。",
               "en": "The town next door wrote back. Dogs can enter. Nanxing wants to send a few things to a friend over there."
+            },
+            {
+              "speaker": "cici",
+              "zh": "两张合照我都喜欢，你替南星挑一张吧。放在玩具旁边，别叫骨头把照片压弯了。",
+              "en": "I like both pictures. Pick one for Nanxing, would you? Slip it beside the toy, where the bone won’t bend it."
             }
           ],
           "title_en": "cici"
@@ -3198,6 +3263,11 @@
               "speaker": "周晓六",
               "zh": "我想投设计岗位。想让人看到我做过什么，不想全是「充满热情」。",
               "en": "I'm applying for a design job. I want them to see what I've made. I can't just fill a page with “I'm passionate.”"
+            },
+            {
+              "speaker": "周晓六",
+              "zh": "你觉得哪句是多余的，替我轻轻划一下。别擦，我还想看看自己原来写的是什么。",
+              "en": "Put a light line through anything you’d leave out. Don’t rub it out. I want to see what I had there before."
             }
           ],
           "title_en": "Xiaoliu"
@@ -3298,6 +3368,11 @@
             },
             {
               "speaker": "Mossner",
+              "zh": "回头你要是也想写信，纸和信封还在老地方。写给谁、写些什么，都由你。写好了，放进发信格，我来寄。",
+              "en": "If you feel like writing one yourself, the paper and envelopes are in the usual place. Who it’s for and what you say are up to you. Leave it in the outgoing slot and I’ll post it."
+            },
+            {
+              "speaker": "Mossner",
               "zh": "坐吧。那盏灯亮着。",
               "en": "Take a seat. The lamp’s on."
             }
@@ -3383,6 +3458,11 @@
               "speaker": "Rae",
               "zh": "这份就是给你的。",
               "en": "That copy’s yours."
+            },
+            {
+              "speaker": "Rae",
+              "zh": "想再听，随时放。写信写到一半也行。",
+              "en": "Play it whenever you like. Even halfway through writing a letter."
             }
           ],
           "title_en": "Rae"

@@ -37,19 +37,24 @@ func run()->void:
     verify(host.campaign.journey.token()==token,"closing conversation does not deliver mail")
     await host.campaign.open_current()
     for turn in 16:
-        if node("ReadDialogue")==null:break
-        await click("ReadDialogue")
+        if node("CampaignConversation")==null:break
+        await key(KEY_SPACE)
     if not is_instance_valid(host.modal) or host.modal.name!="DailyMailDesk":host.campaign.open_desk()
     await settle(.4)
     if not verify(is_instance_valid(host.modal) and host.modal.has_node("DeskLetter_grandmother"),"personal letter rests on the counter"):
         quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
     await click_at(letter.get_global_transform()*Vector2(69,120))
-    for control in ["FirstLetterSeal","FirstLetterSheet","FirstLetterSheet"]:
-        if not verify(node(control)!=null,"first letter interaction "+str(control)):
-            quit(1);return
-        node(control).grab_focus()
-        await key(KEY_ENTER);await settle(.5)
+    await unwind_cord(node("FirstLetterSeal"))
+    await settle(.65)
+    var sheet:=node("FirstLetterSheet")
+    if not verify(is_instance_valid(sheet),"the released cord exposes the first sheet"):
+        quit(1);return
+    var lip:Vector2=sheet.get_global_transform()*Vector2(518,124)
+    await slide_on_desk(lip,lip+Vector2(0,-115))
+    await settle(.65)
+    await click_at(node("FirstLetterSheet").get_global_transform()*Vector2(518,135))
+    await settle(.5)
     await click("PageNext");await key(KEY_ESCAPE)
     await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
     host.campaign.open_current();await settle()
@@ -80,6 +85,12 @@ func run()->void:
     host.campaign.journey.state.minute=660
     host.campaign.mount()
     await click("ArthurChess");await settle(1)
+    if not verify(node("CampaignConversation")!=null,"Arthur explains his game before the first move"):
+        quit(1);return
+    for turn in 4:
+        if node("CampaignConversation")==null:break
+        await key(KEY_SPACE)
+    await settle(.35)
     if not verify(is_instance_valid(node("Chess_4_4")), "Arthur opens the board during stall hours"):
         quit(1);return
     await click("Chess_4_4");await settle(.7)
@@ -96,7 +107,7 @@ func run()->void:
     await click("Cutout_star")
     host.modal.editor.text="写到一半，明天再接着写。";host.modal.editor.text_changed.emit()
     await key(KEY_ESCAPE);await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
-    await key(KEY_B);await click("BagLettersTab");await click("BagSelectedItemPreview")
+    await key(KEY_B);await click("BagLettersTab")
     verify(host.modal.editor.text=="写到一半，明天再接着写。","unsent letter draft survives Continue")
     verify(host.modal.answer.get("cutout","") == "star" and node("LetterCutout") != null, "collage survives Continue")
     verify(not host.campaign.journey.state.finished,"draft is not a posted letter")
