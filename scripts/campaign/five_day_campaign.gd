@@ -528,6 +528,11 @@ func interact_here()->bool:
         if room==null or room.transitioning:return false
         open_desk()
         return true
+    if host.view=="tarot_shop":
+        var note:=host.stage.get_node_or_null("CardTableNote") as TextureButton
+        if note!=null:
+            note.pressed.emit()
+            return true
     var current:Dictionary=journey.current_step()
     if current.is_empty() or not at(str(current.place)):return false
     open_current()

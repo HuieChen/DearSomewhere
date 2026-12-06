@@ -130,11 +130,13 @@ func card_route()->void:
     if not verify(host.view=="tarot_shop" and node("ShopConversation")==null and node("CardTableNote")!=null,"Wednesday's empty shop has the owner's note"):return
     verify(not journey.work("anonymous").get("read_shop_note",false),"entering the shop alone gives no knowledge")
     await shot("empty-shop")
-    node("CardTableNote").grab_focus()
-    await key(KEY_ENTER)
+    await key(KEY_E)
     var paper:=node("SheetBody") as RichTextLabel
     verify(paper!=null and ("community center" if english else "社区中心") in paper.text,"the handwritten message names the table’s location")
     await shot("opened-shop-note")
+    await key(KEY_ESCAPE)
+    if not await click("CardTableNote"):return
+    verify(node("SheetBody")!=null,"the same paper reopens by mouse")
     await key(KEY_ESCAPE)
     verify(journey.load_journey() and journey.work("anonymous").get("read_shop_note",false) and journey.token()=="anonymous:3","the read note survives reload without signing")
     await map_says("牌盒","box of cards","wednesday-note")
