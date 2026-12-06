@@ -144,12 +144,15 @@ func _build() -> void:
             arrow.add_theme_font_override("font",Sheet.EN_HAND)
             arrow.add_theme_font_size_override("font_size",34)
             arrow.focus_mode = FOCUS_NONE if arrow.disabled else FOCUS_ALL
-        var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(47,0),Vector2(94,40)),23)
+        var count := Label.new()
         count.name = "KeptLetterPageCount"
-        count.autowrap_mode = TextServer.AUTOWRAP_OFF
-        count.size.y = 40
+        count.text = "%d / %d"%[page+1,pages.size()]
+        count.mouse_filter = MOUSE_FILTER_IGNORE
         count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        count.add_theme_font_size_override("font_size",23)
+        count.add_theme_color_override("font_color",UI.INK)
+        UI.place(count,area,Rect2(footer-Vector2(47,0),Vector2(94,40)))
         if not next.disabled: next.grab_focus()
         else: previous.grab_focus()
 
