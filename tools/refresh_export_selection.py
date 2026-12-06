@@ -107,6 +107,12 @@ def selection(retained_paths=()):
     for artwork in sorted(mail.iterdir()):
         if artwork.suffix in {'.jpg', '.png'}:
             paths.add('res://' + artwork.relative_to(ROOT).as_posix())
+    # Recovered cooking loads ingredient art/audio through data manifests.
+    # Select their actual imported resources as well as script dependencies.
+    kitchen = ROOT / 'modules/restaurant'
+    for resource in kitchen.rglob('*'):
+        if resource.is_file() and resource.suffix.lower() in {'.gd', '.tscn', '.tres', '.gdshader', '.png', '.jpg', '.jpeg', '.ttf', '.wav', '.ogg'} and not resource.name.endswith('_test.gd'):
+            paths.add('res://' + resource.relative_to(ROOT).as_posix())
     # Upstream runtime types also refer to each other by class_name. Include
     # their resource graph explicitly instead of relying only on quoted paths.
     for addon in ('phantom_camera', 'dialogue_manager'):
@@ -194,6 +200,8 @@ def refreshed_source(source):
     patterns.extend(path[6:] for path in paths if path.endswith('.gdshaderinc'))
     patterns.append('data/dialogue/supplied_20261116.json')
     patterns.append('data/campaign/inspection_pages.json')
+    patterns.extend(path.relative_to(ROOT).as_posix() for path in (ROOT / 'modules/restaurant').rglob('*')
+                    if path.is_file() and path.suffix.lower() in {'.json', '.txt'})
     patterns.extend(['data/campaign/grandma_journal/p*.json',
                      'assets/authoring/grandma_journal_20261205/source_licenses.json'])
     patterns.append('assets/authoring/campaign_mail_20261204/catalog.json')

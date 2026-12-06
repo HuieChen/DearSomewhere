@@ -1,0 +1,109 @@
+extends SceneTree
+const Host=preload("res://scripts/rebuild/final_playable.gd")
+var host:Control
+var failures:Array[String]=[]
+var checks:=0
+var out:=""
+func _initialize():
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+	if out.is_empty() or not str(OS.get_cmdline_user_args()).contains("--final-save=user://qa/"):quit(2);return
+	create_timer(150).timeout.connect(func():printerr("Cooking integration timed out");quit(2))
+	run.call_deferred()
+func check(ok:bool,label:String):
+	checks+=1
+	if not ok:failures.append(label);printerr(label)
+func run():
+	root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
+	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
+	host.core.state.location="food_truck";host._world("food_truck")
+	await create_timer(.4).timeout
+	var road=host._street_road
+	var state:Dictionary=host.campaign.journey.state.duplicate(true)
+	var ticks:=Engine.physics_ticks_per_second
+	for locale:String in ["zh","en"]:
+		host.preferences.values.language=locale
+		host._chef_conversation(0);await process_frame
+		check(host.modal._choices.size()==3,"cooking, original chat and leave choices")
+		for choice:Dictionary in host.modal._choices:check(not str(choice.get("text","")).is_empty(),"entry choice has readable text")
+		host.modal.chosen.emit("cook");await create_timer(.5).timeout
+		var view=host.modal
+		check(view.name=="FoodTruckKitchen",locale+" dialogue opens physical kitchen")
+		if view.name!="FoodTruckKitchen":break
+		var game=view.kitchen
+		check(game.world.get_world_2d()!=road.get_world_2d(),"kitchen has independent physics world")
+		check(Engine.physics_ticks_per_second==120,"original 120 Hz physics restored")
+		check(game.world.backdrop_script.resource_path.ends_with("food_truck_backdrop.gd"),"food truck backdrop selected")
+		var players=game.world.find_children("*","AudioStreamPlayer",true,false)
+		check(players.size()>20,"recorded material audio retained")
+		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
+		var practice:Button
+		for button:Button in game.modal_body.find_children("*","Button",true,false):
+			if button.text in ["先在厨房练习","Practise first"]:practice=button
+		check(practice!=null,"practice is a real control")
+		if practice:
+			var point:Vector2=view.container.get_global_transform_with_canvas()*practice.get_global_rect().get_center()
+			point=root.get_final_transform()*point
+			var motion:=InputEventMouseMotion.new();motion.position=point;motion.global_position=point
+			Input.parse_input_event(motion);await process_frame
+			for down:bool in [true,false]:
+				var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_LEFT;mouse.pressed=down;mouse.position=point;mouse.global_position=point
+				mouse.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+				Input.parse_input_event(mouse);await process_frame
+		check(not game.modal.visible,"root mouse press and release actually begin practice")
+		var tomato:Button=game.storage_display.find_child("Ingredient_tomato",true,false)
+		check(tomato!=null,"original tomato is on the ingredient shelf")
+		if tomato:
+			var origin:Vector2=tomato.get_global_rect().get_center()
+			await pointer(view,origin,"move");await pointer(view,origin,"down")
+			check(is_instance_valid(game.world._held),"shelf mouse-down actually grips a physical tomato")
+			for step in range(1,45):await pointer(view,origin.lerp(Vector2(1190,727),step/44.0),"move")
+			await pointer(view,Vector2(1190,727),"up")
+			await create_timer(2.0).timeout
+			check(not game.world._dragging and not is_instance_valid(game.world._held),"mouse release completes a physical drop on the board")
+		await create_timer(.3).timeout
+		check(game.world._foods.get_child_count()>0,"real ingredient body added")
+		view.request_close();await process_frame
+		check(game.modal.visible and game._modal_kind=="pause","Escape opens pause rather than losing cooking")
+		view.request_close();await process_frame
+		check(not game.modal.visible,"pause returns to existing ingredients")
+		for width:int in [1280,1600,1920]:
+			root.size=Vector2i(width,width*9/16);await process_frame
+			check(Rect2(Vector2.ZERO,view.size).encloses(Rect2(view.container.position,view.container.size*view.container.scale)),"kitchen fits width "+str(width))
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out.path_join(locale+"_kitchen.png"))
+		game._record_feedback({"customer":"Siri","feedback":"谢谢","detail":"tomato","score":80})
+		var folder:String=view.storage_folder
+		game._request_exit();await create_timer(.3).timeout
+		check(not is_instance_valid(host.modal),"leave returns to town")
+		check(host._street_road==road and host.core.state.location=="food_truck","same truck and street preserved")
+		check(Engine.physics_ticks_per_second==ticks,"town physics restored on exit")
+		check(host.campaign.journey.state==state,"optional cooking does not change campaign")
+		var receipts:Variant=JSON.parse_string(FileAccess.get_file_as_string(folder+"/shifts.json"))
+		check(receipts is Dictionary and receipts.size()>0,"shift ledger persisted")
+		host._open_food_truck_kitchen();await create_timer(.3).timeout
+		view=host.modal;game=view.kitchen
+		check(not game._letters.is_empty(),"guest notes restored on reentry")
+		var original:String=view.storage_folder
+		var blocked:=original+"_blocked_"+locale+str(Time.get_ticks_usec());var file:=FileAccess.open(blocked,FileAccess.WRITE);file.store_string("obstruction");file.close()
+		view.storage_folder=blocked;game.context.letters_path=blocked+"/letters.json"
+		game._request_exit();await process_frame
+		check(is_instance_valid(host.modal) and not game._exit_emitted,"failed save keeps kitchen available for retry")
+		DirAccess.remove_absolute(blocked);game._request_exit();await create_timer(.25).timeout
+		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
+		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
+		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
+	var report={"checks":checks,"failures":failures}
+	var f:=FileAccess.open(out.path_join("integration.json"),FileAccess.WRITE);f.store_string(JSON.stringify(report,"  "));f.close()
+	print("COOKING_INTEGRATION ",JSON.stringify(report));host.queue_free();await process_frame;quit(0 if failures.is_empty() else 1)
+
+func pointer(view:Control,point:Vector2,kind:String):
+	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*point
+	if kind=="move":
+		var e:=InputEventMouseMotion.new();e.position=screen;e.global_position=screen;e.button_mask=MOUSE_BUTTON_MASK_LEFT if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0
+		Input.parse_input_event(e)
+	else:
+		var e:=InputEventMouseButton.new();e.position=screen;e.global_position=screen;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=kind=="down";e.button_mask=MOUSE_BUTTON_MASK_LEFT if e.pressed else 0
+		Input.parse_input_event(e)
+	await process_frame

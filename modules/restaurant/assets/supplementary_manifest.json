@@ -1,0 +1,770 @@
+{
+  "egg": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      686,
+      414,
+      193,
+      218
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "noodles": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      942,
+      437,
+      291,
+      201
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "bread": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      43,
+      678,
+      260,
+      249
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "shrimp": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      49,
+      45,
+      253,
+      235
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "cheese": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      365,
+      44,
+      316,
+      235
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "chicken": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      681,
+      69,
+      296,
+      192
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "pork": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      1030,
+      71,
+      285,
+      203
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "beef": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      37,
+      333,
+      263,
+      222
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "tofu": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      378,
+      337,
+      252,
+      221
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "cucumber": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      697,
+      339,
+      292,
+      210
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "cabbage": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      1054,
+      313,
+      269,
+      251
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "lettuce": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      26,
+      574,
+      284,
+      258
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "broccoli": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      371,
+      575,
+      272,
+      267
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "corn": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      692,
+      573,
+      291,
+      265
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "pumpkin": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      1037,
+      595,
+      287,
+      249
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "spinach": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      31,
+      849,
+      263,
+      275
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "lotus_root": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      367,
+      904,
+      265,
+      189
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "sausage": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      686,
+      871,
+      287,
+      209
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "squid": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_a.png",
+    "region": [
+      1025,
+      864,
+      296,
+      266
+    ],
+    "sha256": "71d1014354bb6d62b5f453d408b0928289e97088e86711b3e094a6cf88b194be",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "A"
+  },
+  "mussel": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      42,
+      85,
+      263,
+      215
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "bean_sprout": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      365,
+      50,
+      245,
+      255
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "seaweed": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      642,
+      63,
+      286,
+      249
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "chili": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      960,
+      52,
+      263,
+      240
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "ginger": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      46,
+      352,
+      258,
+      258
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "garlic": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      359,
+      353,
+      256,
+      256
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "grapes": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      667,
+      343,
+      251,
+      278
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "strawberry": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      1000,
+      346,
+      222,
+      267
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "banana": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      42,
+      639,
+      274,
+      254
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "apple": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      368,
+      636,
+      249,
+      264
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "mango": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      659,
+      657,
+      261,
+      240
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "peach": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      972,
+      660,
+      258,
+      236
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "watermelon": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      39,
+      924,
+      277,
+      272
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "lemon": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      364,
+      959,
+      256,
+      219
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "durian": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      659,
+      916,
+      273,
+      287
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "bitter_melon": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_b.png",
+    "region": [
+      981,
+      939,
+      243,
+      259
+    ],
+    "sha256": "459459ea2bd69199474c397cba2cc7b72ec2e71bb5d1b33017f6be74e98db66e",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "B"
+  },
+  "vinegar": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      110,
+      25,
+      146,
+      305
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "sugar": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      413,
+      83,
+      174,
+      239
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "soy_sauce": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      747,
+      57,
+      165,
+      273
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "cumin": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      1047,
+      82,
+      212,
+      241
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "chili_sauce": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      111,
+      353,
+      145,
+      296
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "sesame_oil": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      443,
+      349,
+      121,
+      300
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "curry": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      732,
+      401,
+      203,
+      237
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "mayonnaise": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      1077,
+      350,
+      160,
+      300
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "miso": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      66,
+      687,
+      246,
+      228
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "milk": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      415,
+      663,
+      188,
+      251
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "ice_cream": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      731,
+      672,
+      209,
+      233
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "honey": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      1056,
+      670,
+      210,
+      237
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "chocolate": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      52,
+      940,
+      279,
+      209
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "yogurt": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      416,
+      940,
+      201,
+      196
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "butter": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      713,
+      955,
+      251,
+      180
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "tea": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_c.png",
+    "region": [
+      1061,
+      921,
+      190,
+      231
+    ],
+    "sha256": "a4e76a8eb17faf9fe2410d96285bc5d3e7fa24f1f3a747855b55ef04b847edae",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "C"
+  },
+  "tapioca": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      35,
+      130,
+      262,
+      200
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "houttuynia": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      343,
+      41,
+      270,
+      306
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "century_egg": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      652,
+      118,
+      254,
+      217
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "stinky_tofu": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      973,
+      124,
+      244,
+      212
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "natto": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      37,
+      421,
+      268,
+      198
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "blue_cheese": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      370,
+      383,
+      229,
+      248
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "paper": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      348,
+      693,
+      267,
+      237
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "button": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      667,
+      703,
+      238,
+      225
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "spring": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      970,
+      707,
+      231,
+      224
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "toy_brick": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      50,
+      992,
+      256,
+      199
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "candle": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      407,
+      963,
+      152,
+      251
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "slipper": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      641,
+      994,
+      285,
+      209
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  },
+  "rock": {
+    "path": "res://modules/restaurant/assets/supplementary/flat_foods_d.png",
+    "region": [
+      980,
+      1002,
+      227,
+      186
+    ],
+    "sha256": "05dfccb8fa435f1050500adb2980af8535fa15442e3fcb81024d160e19b25d41",
+    "source": "image_gen 2026-09-28; generated derivative, team originals preserved",
+    "prompt_key": "D"
+  }
+}

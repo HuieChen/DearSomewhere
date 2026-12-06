@@ -32,6 +32,9 @@ func _process(_delta:float)->void:
 			# Restore after that visibility update, not while its opener is hidden.
 			_restore_opener.call_deferred()
 	if is_instance_valid(current):
+		# Embedded games have their own viewport focus owner. Re-grabbing a
+		# parent-window control every frame cancels a held button before release.
+		if current.get_meta("owns_viewport_focus",false):return
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused==null or not current.is_ancestor_of(focused):
 			var target:=_first_focusable(current)
