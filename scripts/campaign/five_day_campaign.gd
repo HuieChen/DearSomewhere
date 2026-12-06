@@ -390,7 +390,8 @@ func mount()->void:
         return
     var current:Dictionary=journey.current_step()
     if host.view in host.COASTAL_SHOPS:
-        if current.get("place","") == host.view:
+        var talks_at_bubble: bool = current.get("kind") == "talk" and host.stage.has_node("ShopConversation")
+        if current.get("place","") == host.view and not talks_at_bubble:
             target=UI.paper_action(host.stage,_interaction_label(current),Rect2(665,690,240,52),open_current)
             target.name="CampaignInteract"
         return

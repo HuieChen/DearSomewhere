@@ -88,8 +88,14 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
-        else:
+        elif host.view not in host.COASTAL_SHOPS:
             await key(KEY_E)
+    await wait_ready()
+    if not is_instance_valid(host.modal) and host.view in host.COASTAL_SHOPS:
+        if current.get("kind") == "talk":
+            if not await click("ShopConversation"):return false
+        elif not await click("CampaignInteract"):
+            return false
     await settle(.4)
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         for frame in 120:

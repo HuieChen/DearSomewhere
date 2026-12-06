@@ -116,6 +116,7 @@ func run()->void:
 	check(not is_instance_valid(host.modal), "late E cannot open the truck")
 	await place_at_door("food_truck", 780)
 	check(host._shop_fronts.food_truck.hint.visible, "open truck shows E")
+	await snap("truck-entrance")
 	await key_enter_shop()
 	check(is_instance_valid(host.modal) and host.modal.name == "FoodTruckKitchen", "E enters the truck")
 	if not is_instance_valid(host.modal) or host.modal.name != "FoodTruckKitchen":

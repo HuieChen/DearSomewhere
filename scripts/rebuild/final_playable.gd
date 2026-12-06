@@ -804,13 +804,25 @@ func _shop_room(place: String) -> void:
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
-	var actor:="record_clerk" if place=="record_store" else "TarotGuest"
-	if campaign.shop_open(place) and (not campaign.active() or campaign.resident_present(actor) or campaign.journey.current_step().get("place")==place):
-		_seat_shop_resident(place,art)
-		var label := _tr("与店员交谈","Speak to the clerk") if place=="record_store" else _tr("与夏透明交谈","Talk to Xia Touming")
+	var current: Dictionary = campaign.journey.current_step()
+	var actor := "record_clerk" if place == "record_store" else "TarotGuest"
+	if place == "record_store" and current.get("place") == place and current.get("speaker") == "Theo":
+		actor = "guitarist"
+	if campaign.shop_open(place):
+		_seat_shop_resident(place, actor, art)
+		var label: String = {
+			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
+			"TarotGuest": _tr("与夏透明交谈", "Talk to Xia Touming"),
+			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
+		}[actor]
 		var talk := _new_dialogue_bubble(label)
 		UI.place(talk,stage,Rect2(Vector2(1138,305) if place=="record_store" else Vector2(884,453),Vector2(104,69)))
-		talk.pressed.connect(func():_supplied_conversation(actor,true))
+		talk.pressed.connect(func():
+			var task: Dictionary = campaign.journey.current_step()
+			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
+				campaign.open_current(false, true)
+			else:
+				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
 	exit_door.name="LeaveShop"
@@ -818,7 +830,7 @@ func _shop_room(place: String) -> void:
 	_hud(place,false)
 	campaign.mount()
 
-func _seat_shop_resident(place:String,art:TextureRect)->void:
+func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
 	var painted_size:=art.texture.get_size()*scale_to_fit
 	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
@@ -826,7 +838,7 @@ func _seat_shop_resident(place:String,art:TextureRect)->void:
 	var portrait:TextureRect
 	var cover:PackedVector2Array
 	if record:
-		portrait=preload("res://scripts/rebuild/authored_dialogue_art.gd").portrait("cast/record_clerk_portrait.png")
+		portrait=preload("res://scripts/rebuild/authored_dialogue_art.gd").portrait("cast/" + actor + "_portrait.png")
 		UI.place(portrait,stage,Rect2(1001,312,209,403))
 		cover=PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	else:
@@ -839,6 +851,7 @@ func _seat_shop_resident(place:String,art:TextureRect)->void:
 		UI.place(portrait,stage,Rect2(692,398,192,411))
 		cover=PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	portrait.name="ShopResident"
+	portrait.set_meta("speaker", campaign.ACTORS[actor])
 	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 	front.name="CounterForeground"
 
