@@ -1,0 +1,180 @@
+extends "res://tests/five_day_playthrough.gd"
+## Start at the first street step. From there use the same map, actors and paper as the player.
+var journey
+var english:=false
+
+func run()->void:
+    english="--english" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    var folder:="user://qa/field-detours-%d/"%Time.get_ticks_usec()
+    host.core.save_path=folder+"world.json"
+    host.preferences.path=folder+"preferences.json"
+    host.preferences.values.language="en" if english else "zh"
+    host.preferences.values.text_speed="instant"
+    journey=host.campaign.journey
+    journey.path=folder+"campaign.json"
+    if "--other-rounds" in OS.get_cmdline_user_args():
+        await remaining_rounds()
+    else:
+        await food_route()
+        await cat_route()
+        await card_route()
+    print("RESIDENT_DETOURS ",checks," checks / ",errors.size()," failures")
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
+
+func start_route(id:String,step:int,day:int)->void:
+    host._close()
+    host.core.new_game()
+    journey.new_journey()
+    journey.state.intro_seen=true
+    journey.state.day=day
+    journey.state.briefings={str(day):true}
+    journey.state.selected=id
+    for dep in journey.event(id).get("after",[]):
+        journey.state.events[dep].done=true
+        journey.state.events[dep].step=journey.event(dep).steps.size()
+    var progress:Dictionary=journey.state.events[id]
+    progress.collected=true
+    progress.step=step
+    for prior:Dictionary in journey.event(id).steps.slice(0,step):
+        journey.state.evidence.merge(prior.get("gives",{}))
+    progress.choices["0"]={"seen":[0]}
+    journey.save()
+    host.core.state.location="post_office"
+    host._post_office_room(0)
+    await settle(.35)
+
+func finish_speech()->bool:
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
+    if not verify(node("ReadDialogue")!=null,"conversation opens at "+journey.token()):return false
+    for i in 50:
+        if node("ReadDialogue")==null:break
+        await click(host.modal.advance_name)
+    return verify(node("ReadDialogue")==null,"all authored pages can be heard")
+
+func map_says(zh:String,en:String,frame:String="")->bool:
+    await key(KEY_M)
+    var label:=node("MapLetterLead") as Label
+    var ok:=verify(label!=null and (en if english else zh) in label.text,"map remembers "+en+" at "+journey.token())
+    if ok and not frame.is_empty():await shot(frame)
+    await key(KEY_ESCAPE)
+    return ok
+
+func approach(id:String)->bool:
+    var actor:=node("Resident_"+id)
+    if not verify(actor!=null,"resident on screen "+id):return false
+    var hit:=actor.get_node("TalkToChef") as Control
+    var bubble:=actor.get_node("ChefCatBubble") as Control
+    if not bubble.is_visible_in_tree():await click_at(hit.get_global_rect().get_center())
+    for i in 12:
+        if bubble.is_visible_in_tree():break
+        await settle(.15)
+    if not verify(bubble.is_visible_in_tree(),"can approach "+id):return false
+    await click_at(bubble.get_global_rect().get_center())
+    return true
+
+func speak_here(token:String)->bool:
+    if not verify(journey.token()==token,"at story step "+token):return false
+    await key(KEY_E)
+    if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    return await finish_speech()
+
+func food_route()->void:
+    await start_route("food_application",1,2)
+    if not await travel("food_truck") or not await approach("chef"):return
+    if not await click("PresentEnvelope") or not await finish_speech():return
+    await map_says("集市","market")
+    if not await travel("market") or not await speak_here("food_application:1"):return
+    await map_says("树下棋摊","chess corner","siri-runs-ahead")
+    if not await travel("chess_stall") or not await speak_here("food_application:2"):return
+    verify(journey.load_journey() and journey.token()=="food_application:3","Arthur’s directions survive restart")
+    await map_says("餐车","food truck")
+    if not await travel("food_truck") or not await speak_here("food_application:3"):return
+    verify(journey.state.events.food_application.done,"Siri, Arthur and the chef all finish their turns")
+
+func cat_route()->void:
+    await start_route("cat_letter",1,2)
+    if not await travel("grocery") or not await approach("grocer"):return
+    if not await click("PresentEnvelope") or not await finish_speech():return
+    await map_says("海阶居民楼","seaside residences")
+    if not await travel("residential") or not await speak_here("cat_letter:1"):return
+    if not await click("Choice_outside"):return
+    verify(journey.token()=="cat_letter:5" and not journey.state.events.cat_letter.choices.has("3"),"keep the letter sealed")
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE)
+    await map_says("隔壁","next door","next-door")
+    if not await speak_here("cat_letter:5"):return
+    verify(journey.state.events.cat_letter.done,"the neighbour receives the unopened letter")
+
+func card_route()->void:
+    await start_route("anonymous",1,3)
+    if not await travel("food_truck") or not await approach("chef"):return
+    if not await click("PresentEnvelope") or not await finish_speech():return
+    await map_says("观景台","lookout")
+    if not await travel("lookout") or not await speak_here("anonymous:1"):return
+    if not await travel("grocery") or not await approach("grocer"):return
+    if not await click("PresentEnvelope") or not await finish_speech():return
+    await map_says("餐车","food truck")
+    if not await travel("food_truck") or not await speak_here("anonymous:2"):return
+    if not await travel("tarot_shop") or not await click("Enter_tarot_shop"):return
+    await wait_ready()
+    if not verify(host.view=="tarot_shop" and node("ShopConversation")==null and node("CardTableNote")!=null,"Wednesday's empty shop has the owner's note"):return
+    verify(not journey.work("anonymous").get("read_shop_note",false),"entering the shop alone gives no knowledge")
+    await shot("empty-shop")
+    node("CardTableNote").grab_focus()
+    await key(KEY_ENTER)
+    var paper:=node("SheetBody") as RichTextLabel
+    verify(paper!=null and ("community center" if english else "社区中心") in paper.text,"the handwritten message names the table’s location")
+    await shot("opened-shop-note")
+    await key(KEY_ESCAPE)
+    verify(journey.load_journey() and journey.work("anonymous").get("read_shop_note",false) and journey.token()=="anonymous:3","the read note survives reload without signing")
+    await map_says("牌盒","box of cards","wednesday-note")
+    await key(KEY_T)
+    await click("OpenMailRecords")
+    verify(("Note on the tarot shop table" if english else "塔罗店桌上的便条") in node("CampaignJournalText").text,"the record attributes the message to the shop note")
+    await key(KEY_ESCAPE)
+    if not await travel("community_center") or not await speak_here("anonymous:3"):return
+    verify(journey.state.events.anonymous.done,"the actual card reader accepts the third envelope")
+    await start_route("anonymous",3,4)
+    if not await travel("tarot_shop") or not await click("Enter_tarot_shop"):return
+    await wait_ready()
+    verify(node("CardTableNote")==null and node("ShopConversation")!=null,"on another day the card reader herself is in the shop")
+
+
+func remaining_rounds()->void:
+    for row:Array in [
+        ["returned_mayor",1,"food_truck","chef","community_center","昨天","yesterday"],
+        ["war_letter",2,"community_center","community","chess_stall","棋","chess"],
+        ["old_quarrel",1,"record_store","record_clerk","chess_stall","棋摊","chess corner"],
+        ["visible",1,"record_store","record_clerk","community_center","社区中心","community center"],
+        ["solmere",1,"food_truck","chef","community_center","社区中心","community center"],
+        ["rae",1,"record_store","record_clerk","lookout","观景台","lookout"],
+        ["music_home",2,"food_truck","chef","tarot_shop","塔罗店","tarot shop"],
+        ["blank",1,"food_truck","chef","food_truck","奶茶","milk-tea"]]:
+        var id:String=row[0]
+        var index:int=row[1]
+        var token:="%s:%d"%[id,index]
+        await start_route(id,index,int(journey.event(id).day))
+        if not await travel(row[2]) or not await approach(row[3]):continue
+        if not await click("PresentEnvelope") or not await finish_speech():continue
+        verify(journey.token()==token and journey.work(id).get("heard_referrals",[]).size()==1,"a witness cannot complete "+token)
+        await map_says(row[5],row[6])
+        if not await travel(row[4]):continue
+        await key(KEY_E)
+        await wait_ready()
+        if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+        var step:Dictionary=journey.current_step()
+        if step.get("kind")=="sort":
+            if not await click("Choice_"+str(step.correct)):continue
+        else:
+            await finish_speech()
+        verify(journey.token()!=token and journey.load_journey() and journey.token()!=token,"the intended recipient or desk advances and persists "+token)
