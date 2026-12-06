@@ -60,7 +60,7 @@ func run()->void:
             var pocket:Vector2=pull.get_global_transform()*(pull.bounds.position+pull.bounds.size*Vector2(.5,.85))
             await click_at(pocket)
             await slide_on_desk(pocket,pocket-Vector2(0,122))
-            verify(node("DrawOutLetter")==pull and not j.work(id).get("answer",{}).get("extracted",false),"tapping or dragging the fixed pocket leaves the insert inside")
+            if not verify(node("DrawOutLetter")==pull and not j.work(id).get("answer",{}).get("extracted",false),"tapping or dragging the fixed pocket leaves the insert inside"):break
             await click_at(pull.get_global_transform()*pull.grip())
         elif id=="last_letter":
             pull.grab_focus()

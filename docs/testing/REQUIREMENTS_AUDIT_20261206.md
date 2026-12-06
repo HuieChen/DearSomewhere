@@ -1,5 +1,7 @@
 # Dear Somewhere 五日版需求核对
 
+后续的逐项复测、开封权限及九张照片对照见[五日邮务复核](POSTAL_RECHECK_20261206.md)。
+
 2026-12-06。运行时 af50ae32b479920b5279ea8634a57396fb6720cb。PCK SHA-256 为 `83a38c675abfa784bcbf1cb4711e4e9ebbc94873d28ddd87ed03783395f58a29`。
 
 ## 来源和计数
