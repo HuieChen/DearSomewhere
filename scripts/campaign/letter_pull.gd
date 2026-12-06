@@ -80,10 +80,6 @@ func _update_grip() -> void:
     else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
     tooltip_text = accessibility_name
 
-func interaction_feedback_rect() -> Rect2:
-    if opened:return Rect2(bounds.get_center().x-72,bounds.position.y-59,144,65)
-    return bounds.grow(-26)
-
 func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)
 
