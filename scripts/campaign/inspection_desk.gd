@@ -43,6 +43,8 @@ var carrying := false
 var pointer_down := false
 var grip_offset := Vector2.ZERO
 var left_tray := false
+var regripped := false
+var press_point := Vector2.ZERO
 var english := false
 var spread: Array[Dictionary] = []
 var other_rows: Array[Dictionary] = []
@@ -413,7 +415,7 @@ func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         var centre:=tray_rect.position+tray_rect.size*Loupe.CENTER
         _carry(centre)
-        grip_offset=centre-get_local_mouse_position()
+        grip_offset=centre-dock.get_transform()*event.position
         pointer_down = true
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
@@ -427,6 +429,7 @@ func _carry(point: Vector2) -> void:
     grip_offset=Vector2.ZERO
     carrying = true
     left_tray=false
+    regripped=false
     lens.show()
     dock.modulate.a = 0.0
     queue_redraw()
@@ -507,6 +510,7 @@ func _input(event: InputEvent) -> void:
     var optical_point:=point+grip_offset
     if event is InputEventMouseMotion and carrying:
         if not tray_rect.has_point(point):left_tray=true
+        if regripped and point.distance_to(press_point)>5:regripped=false
         _move_lens(optical_point.clamp(move_rect.position,move_rect.end))
     elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -514,6 +518,10 @@ func _input(event: InputEvent) -> void:
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
         elif tray_rect.has_point(point):
+            if event.pressed and not carrying:
+                # The existing dock shortcut remains available between findings.
+                _return_lens()
+                return
             if event.pressed or left_tray:
                 _return_lens()
             pointer_down = false
@@ -521,12 +529,18 @@ func _input(event: InputEvent) -> void:
         elif not inspect_rect.has_point(optical_point):
             _return_lens()
             return # Navigation, close, or finish still receives this same click.
+        elif regripped and not event.pressed:
+            regripped=false
+            pointer_down=false
+            grip_offset=Vector2.ZERO
         elif carrying and (event.pressed or pointer_down):
             _place_lens(optical_point)
         elif event.pressed and lens.get_rect().has_point(point):
             var centre:=lens.position+lens.size*Loupe.CENTER
             _carry(centre)
             grip_offset=centre-point
+            press_point=point
+            regripped=true
             pointer_down = true
         else:
             return

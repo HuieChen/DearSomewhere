@@ -129,7 +129,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
         glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         glass.mouse_filter=MOUSE_FILTER_IGNORE
         UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.DESK_SIZE))
-        var centre:=Vector2(1128,708)
+        var centre:=Vector2(1126,708)
         CounterProjection.mount(tool,glass,centre,0.0)
         for uv:Vector2 in Loupe.silhouette():
             var offset:Vector2=(uv-Vector2(.5,.5))*Loupe.DESK_SIZE
