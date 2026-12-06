@@ -56,6 +56,10 @@ func start_route(id:String,step:int,day:int)->void:
     host._post_office_room(0)
     await settle(.35)
 
+func show_carried_letter()->bool:
+    if not await click("PresentEnvelope"):return false
+    return await click("OfferToResident")
+
 func finish_speech()->bool:
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     if not verify(node("ReadDialogue")!=null,"conversation opens at "+journey.token()):return false
@@ -73,6 +77,10 @@ func map_says(zh:String,en:String,frame:String="")->bool:
     return ok
 
 func approach(id:String)->bool:
+    if id=="record_clerk":
+        if not await click("Enter_record_store"):return false
+        await wait_ready()
+        return await click("ShopConversation")
     var actor:=node("Resident_"+id)
     if not verify(actor!=null,"resident on screen "+id):return false
     var hit:=actor.get_node("TalkToChef") as Control
@@ -87,14 +95,13 @@ func approach(id:String)->bool:
 
 func speak_here(token:String)->bool:
     if not verify(journey.token()==token,"at story step "+token):return false
-    await key(KEY_E)
-    if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    if not await open_current():return false
     return await finish_speech()
 
 func food_route()->void:
     await start_route("food_application",1,2)
     if not await travel("food_truck") or not await approach("chef"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("集市","market")
     if not await travel("market") or not await speak_here("food_application:1"):return
     await map_says("树下棋摊","chess corner","siri-runs-ahead")
@@ -107,7 +114,7 @@ func food_route()->void:
 func cat_route()->void:
     await start_route("cat_letter",1,2)
     if not await travel("grocery") or not await approach("grocer"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("海阶居民楼","seaside residences")
     if not await travel("residential") or not await speak_here("cat_letter:1"):return
     if not await click("Choice_outside"):return
@@ -120,11 +127,11 @@ func cat_route()->void:
 func card_route()->void:
     await start_route("anonymous",1,3)
     if not await travel("food_truck") or not await approach("chef"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("观景台","lookout")
     if not await travel("lookout") or not await speak_here("anonymous:1"):return
     if not await travel("grocery") or not await approach("grocer"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("餐车","food truck")
     if not await travel("food_truck") or not await speak_here("anonymous:2"):return
     if not await travel("tarot_shop") or not await click("Enter_tarot_shop"):return
@@ -169,13 +176,11 @@ func remaining_rounds()->void:
         var token:="%s:%d"%[id,index]
         await start_route(id,index,int(journey.event(id).day))
         if not await travel(row[2]) or not await approach(row[3]):continue
-        if not await click("PresentEnvelope") or not await finish_speech():continue
+        if not await show_carried_letter() or not await finish_speech():continue
         verify(journey.token()==token and journey.work(id).get("heard_referrals",[]).size()==1,"a witness cannot complete "+token)
         await map_says(row[5],row[6])
         if not await travel(row[4]):continue
-        await key(KEY_E)
-        await wait_ready()
-        if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+        if not await open_current():continue
         var step:Dictionary=journey.current_step()
         if step.get("kind")=="sort":
             if not await click("Choice_"+str(step.correct)):continue
