@@ -83,8 +83,9 @@ func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)
 
 func _has_point(point: Vector2) -> bool:
-    if bounds.has_point(point):return true
-    if not opened:return false
+    if not opened:return bounds.has_point(point)
+    # The pocket is in front of the insert. Only paper visible above its lip can be picked up.
+    if Geometry2D.is_point_in_polygon(front.get_transform().affine_inverse()*point,front.polygon):return false
     var surface := sheet.get_child(0)
     var on_sheet := sheet.get_transform().affine_inverse()*point
     if surface is Polygon2D and Geometry2D.is_point_in_polygon(on_sheet,surface.polygon):return true
@@ -93,7 +94,11 @@ func _has_point(point: Vector2) -> bool:
         var scale_to_fit := minf(sheet.size.x/paper_size.x,sheet.size.y/paper_size.y)
         var drawn := paper_size*scale_to_fit
         if Rect2((sheet.size-drawn)*.5,drawn).has_point(on_sheet):return true
-    return flap.scale.y != 0 and Geometry2D.is_point_in_polygon(flap.get_transform().affine_inverse()*point,flap.polygon)
+    return false
+
+func set_language(en:bool) -> void:
+    english=en
+    _update_grip()
 
 func _pose(value: float) -> void:
     fold_position = value

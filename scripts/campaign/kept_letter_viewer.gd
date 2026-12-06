@@ -12,6 +12,8 @@ var letter_id := "grandmother"
 var original: Dictionary
 var area: Control
 var english := false
+var heading: Label
+var close_button: Button
 
 static func show_grandma(game: Control, id := "grandmother") -> void:
     # Ownership is earned by reading this letter, not by selecting a future task.
@@ -40,17 +42,40 @@ func configure(game: Control, id: String) -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
     var frame := UI.paper_leaf(self, Rect2(314, 24, 972, 852))
     frame.name = "KeptLetterFrame"
-    var title:String=host._tr("外婆的第一封信", "Grandma’s first letter") if id=="grandmother" else host._tr("外婆的最后一封信","Grandma’s last letter")
-    UI.label(frame, title, Rect2(36, 21, 760, 43), 27)
-    var close := UI.paper_action(frame, "×", Rect2(886, 18, 54, 50), request_close)
-    close.name = "KeptLetterClose"
-    close.accessibility_name = host._tr("收好信件", "Put the letter away")
+    heading=UI.label(frame,"",Rect2(36,21,760,43),27)
+    close_button=UI.paper_action(frame,"×",Rect2(886,18,54,50),request_close)
+    close_button.name="KeptLetterClose"
+    _update_frame_text()
     area = Control.new()
     area.name = "KeptLetterContent"
     area.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(area, self, Rect2(344, 182, 1036, 685))
     area.scale = Vector2(.9, .9)
     _build()
+    host.preferences.changed.connect(_preference_changed)
+
+func _update_frame_text()->void:
+    heading.text=host._tr("外婆的第一封信","Grandma’s first letter") if letter_id=="grandmother" else host._tr("外婆的最后一封信","Grandma’s last letter")
+    close_button.accessibility_name=host._tr("收好信件","Put the letter away")
+
+func _preference_changed(key:String, value:Variant)->void:
+    if key!="language" or not is_inside_tree():return
+    english=str(value)=="en"
+    pages=original.get("pages_en",original.pages) if english else original.pages
+    page=clampi(page,0,pages.size()-1)
+    _update_frame_text()
+    if phase==Phase.READING:
+        var focus=get_viewport().gui_get_focus_owner()
+        var focus_name:String=focus.name if is_instance_valid(focus) else ""
+        _build()
+        var previous_focus:=find_child(focus_name,true,false) as Control if not focus_name.is_empty() else null
+        if previous_focus and previous_focus.focus_mode!=FOCUS_NONE:previous_focus.grab_focus()
+        return
+    var object:=area.get_child(0) as Control
+    if object is Seal:object.accessibility_name=host._tr("解开信绳","Unwind the envelope cord")
+    elif object is Sheet:
+        object.accessibility_name=host._tr("抽出信纸","Draw out the letter") if phase==Phase.INSIDE else host._tr("展开信纸","Unfold the letter")
+    else:object.set_language(english)
 
 func _build() -> void:
     for child in area.get_children():
