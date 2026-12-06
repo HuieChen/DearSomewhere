@@ -99,7 +99,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
-        elif str(step.place)!="post_office" and str(step.kind) in ["inspect","read","order","sort"]:
+        elif str(step.place)=="postal_loft" or (str(step.place)!="post_office" and str(step.kind) in ["inspect","read","order","sort"]):
             var backdrop:=ColorRect.new()
             backdrop.name="FieldInspectionShade"
             backdrop.color=Color(.075,.10,.12,.54)
