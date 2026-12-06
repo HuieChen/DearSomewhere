@@ -1,0 +1,429 @@
+{
+  "images": 40,
+  "transparent": 34,
+  "stock": {
+    "oil": {
+      "layer": "6D24A243-FC4F-4B3D-A64C-7EDB69A41B3B",
+      "shelf_origin": [
+        1696,
+        1114
+      ],
+      "size": [
+        84,
+        260
+      ]
+    },
+    "ketchup": {
+      "layer": "11651475-C8B8-491E-AC85-C647B1DC0986",
+      "shelf_origin": [
+        1639,
+        399
+      ],
+      "size": [
+        120,
+        307
+      ]
+    },
+    "mustard": {
+      "layer": "FE603E4A-CAA2-4FAC-AF29-F9674D5E9097",
+      "shelf_origin": [
+        1624,
+        1037
+      ],
+      "size": [
+        90,
+        298
+      ]
+    },
+    "onion": {
+      "layer": "D9AA5B34-B187-48C6-B75D-08C48FB43F62",
+      "shelf_origin": [
+        1127,
+        271
+      ],
+      "size": [
+        95,
+        158
+      ]
+    },
+    "carrot": {
+      "layer": "17B17E71-5634-4BD5-8C18-E7C56F8C32E8",
+      "shelf_origin": [
+        874,
+        846
+      ],
+      "size": [
+        325,
+        168
+      ]
+    },
+    "bell_pepper_yellow": {
+      "layer": "7F042AC9-9670-45FA-8323-91B864A3B97D",
+      "shelf_origin": [
+        1204,
+        301
+      ],
+      "size": [
+        112,
+        130
+      ]
+    },
+    "potato": {
+      "layer": "F86F6B42-1BFE-495E-AB62-1A2F55DD3BDB",
+      "shelf_origin": [
+        1313,
+        311
+      ],
+      "size": [
+        135,
+        122
+      ]
+    },
+    "zucchini": {
+      "layer": "8383355D-123D-4996-8A51-28D7A4D590BD",
+      "shelf_origin": [
+        706,
+        347
+      ],
+      "size": [
+        250,
+        80
+      ]
+    },
+    "bell_pepper_brown": {
+      "layer": "87BCF8A8-6DAD-4FA4-8200-1A89565660C7",
+      "shelf_origin": [
+        1258,
+        604
+      ],
+      "size": [
+        112,
+        136
+      ]
+    },
+    "mushroom": {
+      "layer": "F4253E8A-44F9-4C28-9DA6-AC76FB501117",
+      "shelf_origin": [
+        1020,
+        608
+      ],
+      "size": [
+        173,
+        134
+      ]
+    },
+    "bell_pepper_white": {
+      "layer": "ADC2B068-CC8F-41A0-97AF-0EBCD7FAD80C",
+      "shelf_origin": [
+        1164,
+        586
+      ],
+      "size": [
+        112,
+        152
+      ]
+    },
+    "eggplant": {
+      "layer": "404319B0-CD59-4AD9-92A0-049EC7F042E1",
+      "shelf_origin": [
+        1273,
+        789
+      ],
+      "size": [
+        204,
+        213
+      ]
+    },
+    "bell_pepper_lavender": {
+      "layer": "CF9285E5-208C-4E98-9255-D08795DAE319",
+      "shelf_origin": [
+        733,
+        880
+      ],
+      "size": [
+        211,
+        124
+      ]
+    },
+    "bell_pepper_purple": {
+      "layer": "28A111D3-49B6-4374-BAEA-9900E2E2328F",
+      "shelf_origin": [
+        735,
+        582
+      ],
+      "size": [
+        119,
+        164
+      ]
+    },
+    "bell_pepper_gold": {
+      "layer": "5C13A236-F5F0-480C-BF63-D98963906061",
+      "shelf_origin": [
+        828,
+        609
+      ],
+      "size": [
+        112,
+        130
+      ]
+    },
+    "bell_pepper_green": {
+      "layer": "1EB1C474-4AAD-43CC-86ED-C7F9ABBB286D",
+      "shelf_origin": [
+        1327,
+        556
+      ],
+      "size": [
+        132,
+        181
+      ]
+    },
+    "eraser": {
+      "layer": "4959E8E6-4B0B-4615-8FB7-38D226B5B8FA",
+      "shelf_origin": [
+        153,
+        706
+      ],
+      "size": [
+        98,
+        48
+      ]
+    },
+    "toilet_paper": {
+      "layer": "DBAE845E-F60E-4488-9B36-129ACC7F3B85",
+      "shelf_origin": [
+        61,
+        285
+      ],
+      "size": [
+        169,
+        120
+      ]
+    },
+    "toothpaste": {
+      "layer": "C0DD6BCE-8D72-4F4A-B4CE-13FEDB11BE3A",
+      "shelf_origin": [
+        10,
+        520
+      ],
+      "size": [
+        190,
+        56
+      ]
+    },
+    "sock": {
+      "layer": "B67E06F3-D6EB-4A97-94C4-340598C378E5",
+      "shelf_origin": [
+        17,
+        713
+      ],
+      "size": [
+        180,
+        58
+      ]
+    },
+    "confetti": {
+      "layer": "08D16FA8-F701-47F5-9EF5-9CDDB4D9497C",
+      "shelf_origin": [
+        8,
+        1126
+      ],
+      "size": [
+        206,
+        61
+      ]
+    },
+    "tennis_ball": {
+      "layer": "3F37D516-FD6A-43F8-8BB0-0C9E3CDB25B1",
+      "shelf_origin": [
+        167,
+        493
+      ],
+      "size": [
+        82,
+        80
+      ]
+    },
+    "soap_smooth": {
+      "layer": "4481F58C-F55A-49FF-AC7B-0435AE7C977B",
+      "shelf_origin": [
+        448,
+        1122
+      ],
+      "size": [
+        117,
+        59
+      ]
+    }
+  },
+  "corrected": {
+    "zucchini": {
+      "removed": 3,
+      "peak_removed": 5,
+      "old": [
+        250,
+        80
+      ],
+      "new": [
+        250,
+        80
+      ]
+    },
+    "bell_pepper_brown": {
+      "removed": 2,
+      "peak_removed": 5,
+      "old": [
+        112,
+        137
+      ],
+      "new": [
+        112,
+        136
+      ]
+    },
+    "bell_pepper_white": {
+      "removed": 2,
+      "peak_removed": 5,
+      "old": [
+        112,
+        152
+      ],
+      "new": [
+        112,
+        152
+      ]
+    },
+    "eggplant": {
+      "removed": 12,
+      "peak_removed": 14,
+      "old": [
+        204,
+        213
+      ],
+      "new": [
+        204,
+        213
+      ]
+    },
+    "bell_pepper_lavender": {
+      "removed": 863,
+      "peak_removed": 11,
+      "old": [
+        212,
+        124
+      ],
+      "new": [
+        211,
+        124
+      ]
+    },
+    "bell_pepper_purple": {
+      "removed": 501,
+      "peak_removed": 12,
+      "old": [
+        119,
+        164
+      ],
+      "new": [
+        119,
+        164
+      ]
+    },
+    "bell_pepper_gold": {
+      "removed": 2,
+      "peak_removed": 5,
+      "old": [
+        112,
+        130
+      ],
+      "new": [
+        112,
+        130
+      ]
+    },
+    "bell_pepper_green": {
+      "removed": 33,
+      "peak_removed": 15,
+      "old": [
+        132,
+        200
+      ],
+      "new": [
+        132,
+        181
+      ]
+    },
+    "toilet_paper": {
+      "removed": 2,
+      "peak_removed": 17,
+      "old": [
+        206,
+        253
+      ],
+      "new": [
+        169,
+        120
+      ]
+    },
+    "toothpaste": {
+      "removed": 12,
+      "peak_removed": 96,
+      "old": [
+        190,
+        400
+      ],
+      "new": [
+        190,
+        56
+      ]
+    },
+    "confetti": {
+      "removed": 4,
+      "peak_removed": 11,
+      "old": [
+        207,
+        61
+      ],
+      "new": [
+        206,
+        61
+      ]
+    },
+    "cup": {
+      "removed": 4,
+      "peak_removed": 51,
+      "old": [
+        287,
+        270
+      ],
+      "new": [
+        287,
+        270
+      ]
+    },
+    "basin": {
+      "removed": 3,
+      "peak_removed": 85,
+      "old": [
+        589,
+        108
+      ],
+      "new": [
+        589,
+        108
+      ]
+    },
+    "skillet": {
+      "removed": 203,
+      "peak_removed": 2,
+      "old": [
+        1774,
+        887
+      ],
+      "new": [
+        1774,
+        887
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "runtime": {
+    "runtime_source_commit": "24f1d3d28c8a1e34d048d88a337fe6c76a2571f0",
+    "pck_sha256": "1c639b5d1d60a3c7cb92043591ead05c6f7248db6a08fac2f21b3be7d1d482ef",
+    "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "base_source_commit": "02d2003dad3d1ea93db4423d922a3b14099be109",
+    "godot_version": "4.7.2-stable",
+    "files_required": [
+      "DearSomewhere.exe",
+      "DearSomewhere.pck"
+    ]
+  },
+  "native_windows": {
+    "zh": 16,
+    "en": 16
+  },
+  "kitchen_input": {
+    "zh": 66,
+    "en": 66
+  },
+  "physics": {
+    "test_knife_drag": 23,
+    "test_knife_physics": 38,
+    "test_manual_cutting": 18,
+    "test_material_physics": 368,
+    "test_quick_gestures": 58,
+    "test_recipe_diy": 81,
+    "test_slice_cooking_continuity": 37,
+    "test_spatula": 34,
+    "test_stock_volume_recipe": 26
+  },
+  "cutout_review": {
+    "images": 40,
+    "with_alpha": 34,
+    "stock_parts": 23,
+    "corrected": 14,
+    "original_procreate_sha256": "108cfe6e81d280ee21f0ebf4d36260d0cbfc8b401ac66eb783d77a93af5e2356"
+  }
+}
