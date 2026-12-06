@@ -72,6 +72,13 @@ func run()->void:
     var chef_bubble := node("Resident_chef").get_node("ChefCatBubble") as TextureButton
     await click_at(chef.get_global_rect().get_center())
     verify(chef_bubble.visible and host.modal==null,"approaching the chef displays a bubble and keeps speech closed")
+    var hover:=InputEventMouseMotion.new()
+    hover.position=root.get_final_transform()*chef_bubble.get_global_rect().get_center()
+    hover.global_position=hover.position
+    Input.parse_input_event(hover)
+    await settle(.12)
+    var picked:=root.gui_get_hovered_control()
+    print("CHEF_BUBBLE visible=",chef_bubble.is_visible_in_tree()," position=",chef_bubble.get_global_rect()," hovered=",picked.get_path() if picked!=null else "", " view=",host.view," minute=",host.core.state.minute)
     await click_at(chef_bubble.get_global_rect().get_center())
     await click("PresentEnvelope");await click("OfferToResident");await settle()
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null,"showing the envelope after choosing the chef bubble gets a direct answer")
