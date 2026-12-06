@@ -741,7 +741,10 @@ func _choices()->void:
     if expected_token=="grandmother:2":
         _first_envelope()
         return
-    var with_envelope := expected_token in ["rae:1", "blank:1", "mayor:4"]
+    if expected_token=="mayor:4":
+        _signature_choices()
+        return
+    var with_envelope := expected_token in ["rae:1", "blank:1"]
     if with_envelope:
         var role := AuthoredMail.sealed_for(event_id)
         AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12))
@@ -750,6 +753,23 @@ func _choices()->void:
         var option:Dictionary=step.options[i]
         var button:=_action(area,_localized(option,"label"),Rect2(0,8+i*75,button_width,58),func():answer.choice=option.id;_submit())
         button.name="Choice_"+str(option.id)
+
+func _signature_choices()->void:
+    title_label.text = _tr("投递回执","Delivery receipt")
+    AuthoredMail.place(area,AuthoredMail.sealed_for(event_id),Rect2(8,5,245,135))
+    _caption(area,_tr("请谁签收？","Who’s signing?"),Rect2(281,-12,390,33),20,Color("705b50"))
+    for i in step.options.size():
+        var option:Dictionary = step.options[i]
+        var caption := _tr("请 cici 代签","Ask cici to sign") if option.id=="cici" else _tr("请南星按爪印","Offer Nanxing the slip")
+        var button := preload("res://scripts/rebuild/scene_dialogue.gd").paper_button(area,caption,Rect2(278,24+68*i,391,53))
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        button.name = "Choice_"+str(option.id)
+        button.accessibility_name = _localized(option,"label")
+        button.pressed.connect(func():answer.choice=option.id;_submit())
+        var rule := ColorRect.new()
+        rule.color = Color("bca88b")
+        rule.mouse_filter = MOUSE_FILTER_IGNORE
+        UI.place(rule,area,Rect2(280,76+68*i,360,1))
 
 func _parcel_shelf() -> void:
     title_label.hide()
@@ -1027,7 +1047,12 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
         border.border_color=Color("916943")
         border.set_border_width_all(8)
         art.add_theme_stylebox_override("panel",border)
-        UI.texture(art,"res://assets/ui/inspection/paw_seal.png",Rect2(dimensions*.23,dimensions*.54)).mouse_filter=MOUSE_FILTER_IGNORE
+        # Show the caption on the back of the selected group photo in its frame.
+        var garden:bool = controller.journey.state.flags.get("dog_photo","garden")=="garden"
+        var where := _tr("在院子里","In the garden") if garden else _tr("在书桌旁","By the desk")
+        var caption := _caption(art,where,Rect2(dimensions*.10,dimensions*.8),16,Color("614e40"),true)
+        caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        caption.rotation=-.025
     else:
         var role: String = {"cv":"cici_sheet","portfolio":"zhou_open","attachments":"zhou_note"}[id]
         art = AuthoredMail.place(piece,role,box)

@@ -1,0 +1,56 @@
+extends Control
+## The gift carton takes its cardboard, paper band and tag from the parcel
+## painted on the left counter. The damaged radio parcel keeps its own clue art.
+const COUNTER := preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+const DESIGN := Vector2(260,208)
+
+# UV quads are inside the original faces, clear of the stack of books in front.
+const FRONT := [Vector2(399,987),Vector2(487,1022),Vector2(486,1230),Vector2(398,1173)]
+const SIDE := [Vector2(583,995),Vector2(604,987),Vector2(605,1003),Vector2(583,1011)]
+const TOP := [Vector2(247,899),Vector2(330,875),Vector2(403,904),Vector2(322,930)]
+const BAND := [Vector2(339,1000),Vector2(368,1012),Vector2(360,1134),Vector2(325,1113)]
+const LABEL := [Vector2(676,1010),Vector2(716,995),Vector2(716,1081),Vector2(677,1096)]
+const LEFT_FACE := [Vector2(8,61),Vector2(133,112),Vector2(130,205),Vector2(9,148)]
+const RIGHT_FACE := [Vector2(133,112),Vector2(252,66),Vector2(252,160),Vector2(130,205)]
+const COVER := [Vector2(8,61),Vector2(121,24),Vector2(252,66),Vector2(133,112)]
+var packing_step := 3
+var lid_only := false
+
+static func place(parent:Control,rect:Rect2,step:=3,only_lid:=false)->Control:
+    var carton := new()
+    carton.name = "GiftCartonLid" if only_lid else "GiftCarton"
+    carton.packing_step = step
+    carton.lid_only = only_lid
+    carton.mouse_filter = MOUSE_FILTER_IGNORE
+    carton.texture_filter = TEXTURE_FILTER_LINEAR
+    parent.add_child(carton)
+    carton.position = rect.position
+    carton.size = rect.size
+    return carton
+
+func _face(points:PackedVector2Array,pixels:PackedVector2Array)->void:
+    var uv := PackedVector2Array()
+    for pixel in pixels:uv.append(pixel/COUNTER.get_size())
+    draw_polygon(points,PackedColorArray([Color.WHITE]),uv,COUNTER)
+
+func _draw()->void:
+    var fit := minf(size.x/DESIGN.x,size.y/DESIGN.y)
+    var offset := (size-DESIGN*fit)*.5
+    if lid_only:offset.y += 33*fit
+    draw_set_transform(offset,0,Vector2.ONE*fit)
+    if not lid_only:
+        _face(LEFT_FACE,FRONT)
+        _face(RIGHT_FACE,SIDE)
+    if packing_step==0 and not lid_only:
+        draw_colored_polygon(COVER,Color("a4773e"))
+        draw_colored_polygon(PackedVector2Array([Vector2(17,62),Vector2(121,29),Vector2(242,66),Vector2(133,106)]),Color("674c34"))
+        return
+    _face(COVER,TOP)
+    if lid_only:
+        _face([Vector2(8,61),Vector2(133,112),Vector2(133,118),Vector2(8,67)],FRONT)
+        _face([Vector2(133,112),Vector2(252,66),Vector2(252,72),Vector2(133,118)],SIDE)
+    if packing_step>=2:
+        _face([Vector2(56,80),Vector2(169,39),Vector2(192,47),Vector2(79,90)],BAND)
+        _face([Vector2(56,80),Vector2(79,90),Vector2(77,181),Vector2(55,170)],BAND)
+    if packing_step>=3:
+        _face([Vector2(166,110),Vector2(215,91),Vector2(215,119),Vector2(166,138)],LABEL)

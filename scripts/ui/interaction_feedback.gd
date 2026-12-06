@@ -2,6 +2,7 @@ extends Node
 ## Gives scene hotspots and paper controls the same hover, focus and press accents.
 const HandPaperButton := preload("res://scripts/ui/hand_paper_button.gd")
 const WholeDoor := preload("res://scripts/ui/post_office_door.gd")
+const BagObjectButton := preload("res://scripts/ui/bag_object_item.gd")
 const CUE_NAME := &"InteractionAccent"
 
 class Accent extends Control:
@@ -79,32 +80,31 @@ class Accent extends Control:
 
     func _draw() -> void:
         if amount < .01 or is_instance_valid(moving_art) or not is_instance_valid(target) or not _enabled():return
-        var bounds: Rect2
-        if target.has_method("interaction_feedback_rect"):
-            bounds = target.interaction_feedback_rect()
-        else:
-            var extent := target.size.min(Vector2(192,126))
-            bounds = Rect2((target.size-extent)*.5,extent)
-        if bounds.size.x < 10.0 or bounds.size.y < 8.0:return
-        var tint := Color(1.0,.97,.87,.92*amount)
-        var shadow := Color(.24,.17,.13,.46*amount)
-        var label:bool = target is Button and not target.text.is_empty()
-        if label:
-            var width := minf(84.0,bounds.size.x*.55)
-            var point := Vector2(bounds.get_center().x,bounds.end.y-4.0)
-            _mark(point-Vector2(width*.5,0),point+Vector2(width*.5,0),tint,shadow)
+        # Painted labels already change ink on hover. Drag handles get a pencil
+        # ring exactly at the grip; keyboard-only hotspots keep a contrast mark.
+        var grip := target.has_method("interaction_feedback_rect")
+        if not grip and not target.has_focus():return
+        var bounds := Rect2(Vector2.ZERO,target.size)
+        if grip:bounds = target.interaction_feedback_rect()
+        if bounds.size.x<10 or bounds.size.y<8:return
+        var ink := Color("5e493b")
+        var paper := Color("faf0d5")
+        ink.a = amount*.9
+        paper.a = amount*.9
+        if grip:
+            var radius := clampf(minf(bounds.size.x,bounds.size.y)*.43,7.0,17.0)
+            if held:radius *= .82
+            draw_arc(bounds.get_center(),radius,-2.5,1.8,28,paper,3.2,true)
+            draw_arc(bounds.get_center(),radius,-2.5,1.8,28,ink,1.5,true)
             return
-        var inset := 4.0 if held else -2.0*amount
-        bounds = bounds.grow(-inset)
-        var length := clampf(minf(bounds.size.x,bounds.size.y)*.22,7.0,15.0)
-        for side: Vector2 in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
-            var corner := bounds.get_center() - side*bounds.size*.5
-            _mark(corner+Vector2(side.x*length,0),corner,tint,shadow)
-            _mark(corner,corner+Vector2(0,side.y*length),tint,shadow)
-
-    func _mark(from: Vector2,to: Vector2,tint: Color,shadow: Color) -> void:
-        draw_line(from+Vector2.DOWN,to+Vector2.DOWN,shadow,3.8,true)
-        draw_line(from,to,tint,2.0,true)
+        var width := minf(bounds.size.x*.6,46.0)
+        if target is Button and not target.text.is_empty():
+            var font := target.get_theme_font("font")
+            width = minf(bounds.size.x-8,font.get_string_size(target.text,HORIZONTAL_ALIGNMENT_LEFT,-1,target.get_theme_font_size("font_size")).x)
+        var middle := Vector2(bounds.get_center().x,bounds.end.y-4)
+        var half_line := Vector2(width*.5,0)
+        draw_line(middle-half_line+Vector2.DOWN,middle+half_line+Vector2.DOWN,paper,2.8,true)
+        draw_line(middle-half_line,middle+half_line,ink,1.7,true)
 
 func _ready() -> void:
     get_tree().node_added.connect(_consider_later)
@@ -125,7 +125,7 @@ func _consider_id(id: int) -> void:
 func _consider(node: Node) -> void:
     if not is_instance_valid(node) or not get_parent().is_ancestor_of(node):return
     var control := node as Control
-    if control == null or control is HandPaperButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
+    if control == null or control is HandPaperButton or control is BagObjectButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
     if control is WholeDoor or control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return
     if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:return
     var direct_manipulation := control.has_method("interaction_feedback_rect") or (

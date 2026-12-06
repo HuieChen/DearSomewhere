@@ -21,7 +21,6 @@ const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
 const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
-const BagFeathers = preload("res://scripts/ui/backpack_feathers.gdshader")
 const BagMail = preload("res://scripts/campaign/authored_mail.gd")
 const BagCampaignArt = preload("res://scripts/campaign/campaign_art.gd")
 const BagFirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
@@ -1374,19 +1373,10 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if feedback:sound.play("paper")
 		return
 
-	var contents:=Control.new();contents.name="BagContents";contents.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(contents);contents.size=Vector2(1600,900);contents.scale=Vector2.ONE*1.12
-	contents.position=Vector2(800,450)-Vector2(668,452)*1.12
+	var contents:=preload("res://scripts/ui/bag_item_view.gd").open_bag_surface(root)
 	_bag_entries=_collect_bag_entries()
 	_bag_slots.clear()
-	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
-	bag.texture=load("res://assets/authoring/backpack_20261205/mailbag_clear.png") as Texture2D
-	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var feathers:=ShaderMaterial.new();feathers.shader=BagFeathers
-	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
-	bag.material=feathers
-	UI.place(bag,contents,Rect2(277,-47,783,824))
+
 	UI.paper_close(contents,Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -1651,7 +1641,12 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 			texture=atlas
 		elif id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
 			return BagReceipt.inventory_art(parent,bounds)
-		elif id in ["radio","dog_gift"]:
+		elif id=="dog_gift":
+			var progress:Dictionary=campaign.journey.state.events.dog_gift
+			var packing:=3 if int(progress.step)>3 else 0
+			if int(progress.step)==3:packing=campaign.journey.work("dog_gift").get("answer",{}).get("actions",[]).size()
+			return preload("res://scripts/campaign/gift_parcel.gd").place(parent,bounds,packing)
+		elif id=="radio":
 			texture=preload("res://assets/ui/inspection/parcel_dent.png")
 		else:
 			return BagMail.place(parent,BagMail.sealed_for(id),bounds)

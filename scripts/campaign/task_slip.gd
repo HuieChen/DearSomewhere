@@ -39,9 +39,8 @@ static func mount(bar:Control,campaign:Node)->void:
 
 static func refresh(button:TextureButton,campaign:Node)->void:
     var summary:String=campaign._task_summary()
-    var caption:String=campaign.host._tr("任务 · ","Task · ")+summary
-    button.get_node("TaskCaption").text=caption
-    button.tooltip_text=caption+" · T"
+    button.get_node("TaskCaption").text=summary
+    button.tooltip_text=campaign.host._tr("便条","Task slip")+" · T\n"+summary
     button.accessibility_name=button.tooltip_text
 
 static func open(campaign:Node)->void:
