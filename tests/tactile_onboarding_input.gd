@@ -79,7 +79,9 @@ func run() -> void:
     await shot("letter-after-turn")
     await key(KEY_ESCAPE)
     journey.state.evidence.ingredients=journey.event("recipe").steps[1].gives.ingredients
-    host._bag_inspect_item({"id":"campaign:ingredients","label":"Ingredients","description":journey.state.evidence.ingredients})
+    host._bag("campaign:ingredients",false,true)
+    await settle(.30)
+    host._bag_open_selected()
     await settle(.35)
     var illustrated := node("IllustratedRecipe")
     if not verify(illustrated!=null,"actual bag detail opens the authored recipe image"):quit(1);return

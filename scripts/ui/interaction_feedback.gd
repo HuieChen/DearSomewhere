@@ -115,7 +115,11 @@ func _existing(parent: Node) -> void:
         _existing(child)
 
 func _consider_later(node: Node) -> void:
-    if node is Control:_consider.call_deferred(node)
+    if node is Control:_consider_id.call_deferred(node.get_instance_id())
+
+func _consider_id(id: int) -> void:
+    var node := instance_from_id(id) as Node
+    if is_instance_valid(node) and node.is_inside_tree():_consider(node)
 
 func _consider(node: Node) -> void:
     if not is_instance_valid(node) or not get_parent().is_ancestor_of(node):return
