@@ -82,11 +82,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     elif STORY_PAPER_SIZES.has(expected_token) and str(step.kind)!="sequence":
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-    elif expected_token=="radio:2" or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
+    elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=at_letter_desk or step.has("desk_work") or expected_token=="radio:2" or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -305,6 +305,9 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+            if event_id=="war_letter":pull.mark_cover(["请开封核实转交身份","Please open to verify the recipient"])
+            elif event_id=="visible":pull.mark_cover(["申请资料可供核实","Application enclosed for review"])
+            elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -740,7 +743,7 @@ func _page(direction:int)->void:
 
 func _choices()->void:
     finish_button.visible=false
-    if expected_token=="radio:2":
+    if expected_token in ["theo:2","radio:2"]:
         _parcel_shelf()
         return
     if expected_token=="grandmother:2":
@@ -778,38 +781,13 @@ func _signature_choices()->void:
 
 func _parcel_shelf() -> void:
     title_label.hide()
-    # Three parcels carry different addresses on the same shelf.
-    var parcels: Array[Rect2] = [Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
-    for i: int in step.options.size():
-        var option: Dictionary=step.options[i]
-        var box_rect := parcels[i]
-        box_rect.position -= area.global_position
-        var button := _action(area,"",box_rect,func():
-            answer.choice=option.id
-            _submit()
-            if not locked:_rustle_parcel(option.id))
-        button.name="Choice_"+str(option.id)
-        button.accessibility_name=_localized(option,"label")
-        button.tooltip_text=button.accessibility_name
-        if i == 0:
-            var box := UI.texture(button,"res://assets/ui/inspection/parcel_dent.png",Rect2(Vector2.ZERO,box_rect.size))
-            box.mouse_filter=MOUSE_FILTER_IGNORE
-        var label := _caption(button,button.accessibility_name,Rect2(3,box_rect.size.y*.50,box_rect.size.x-6,34),19,Color("413e32"),true)
-        label.add_theme_color_override("font_outline_color",Color("edcd93"))
-        label.add_theme_constant_override("outline_size",3)
+    var station:=preload("res://scripts/campaign/claim_pickup.gd").new()
+    station.name="ClaimPickup"
+    UI.place(station,area,Rect2(-area.global_position,Vector2(1600,900)))
+    station.configure(self)
     notice.position=Vector2(-126,530)
     notice.size=Vector2(720,84)
-    notice.add_theme_color_override("font_outline_color",Color("49382e"))
-    notice.add_theme_constant_override("outline_size",4)
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
-
-func _rustle_parcel(id: String) -> void:
-    var parcel := area.get_node("Choice_"+id) as Button
-    var rest := parcel.position.y
-    var motion:=parcel.create_tween().set_trans(Tween.TRANS_SINE)
-    motion.tween_property(parcel,"position:y",rest-6,.1)
-    motion.tween_property(parcel,"position:y",rest,.16)
-    sound.play("paper")
 
 func _first_envelope()->void:
     var handling:String=answer.get("handling","sealed")
@@ -842,7 +820,7 @@ func _handle_first_sheet(handling:String)->void:
     sheet.name="FirstLetterSheet"
     UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
-    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED)
+    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED,controller.journey.event("grandmother").steps[3].pages.size())
     sheet.cue.connect(sound.play)
     if inside:
         sheet.finished.connect(_save_handling.bind("folded"))
@@ -1293,19 +1271,32 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     for i:int in step.sentences.size():
         var row:=Rect2(paper.position+Vector2(43,45+i*line_spacing),Vector2(paper.size.x-86,line_spacing-14))
-        var button:=_action(area,str(_labels("sentences")[i]),row,func():
-            if i in strikes:strikes.erase(i)
-            else:strikes.append(i)
-            answer.strikes=strikes;_persist();_build())
+        var button:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
+        MailDesk.bare(button)
+        button.text=str(_labels("sentences")[i])
+        button.marked=i in strikes
         button.name="Sentence_"+str(i)
-        for style: String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
+        button.accessibility_name=button.text
+        button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+        button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
+        for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
             button.add_theme_color_override(style,Color("4e433b"))
+        button.add_theme_font_size_override("font_size",23)
         button.add_theme_constant_override("outline_size",0)
-        if i in strikes:
-            var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
-            var font := button.get_theme_font("font")
-            var width := minf(button.size.x - 32, font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 12)
-            UI.place(line,button,Rect2((button.size.x-width)*0.5,button.size.y*.5,width,2))
+        UI.place(button,area,row)
+        button.revised.connect(func(mark:bool):
+            var previous:Array=answer.get("strikes",[]).duplicate()
+            var changed:=previous.duplicate()
+            if mark and i not in changed:changed.append(i)
+            if not mark:changed.erase(i)
+            answer.strikes=changed
+            if _persist():
+                button.marked=mark
+                button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+                sound.play("paper")
+            else:answer.strikes=previous
+            button.queue_redraw())
+    if last_save_notice.is_empty():notice.text=_tr("从句首划到句末，反向划可以恢复。","Cross out a line from left to right. Stroke back to restore it.")
     finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:

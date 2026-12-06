@@ -7,8 +7,71 @@ var footer: Label
 var mood: Control
 var full_text := ""
 var reading_sections: Array[Dictionary] = []
+var on_window := false
+var english := false
+var page_lines := 6
 
 func _ready() -> void:
+	if on_window:
+		_setup_window_ink()
+		return
+	_setup_standalone_paper()
+
+func _setup_window_ink() -> void:
+	name = "WindowNoteInk"
+	clip_contents = true
+	focus_mode = Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	heading = _label(Vector2.ZERO, Vector2(size.x, 30), 23)
+	heading.clip_text = true
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	body = _label(Vector2(0, 40), Vector2(size.x, size.y - 68), 19)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	body.add_theme_constant_override("line_spacing", 4)
+	body.max_lines_visible = page_lines
+	footer = _label(Vector2(0, size.y - 22), Vector2(size.x, 22), 16)
+	footer.clip_text = true
+	footer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for line: Label in [heading, body, footer]:
+		line.add_theme_color_override("font_color", Color("4a3326"))
+	accessibility_name = "Note by the window" if english else "窗边的纸条"
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
+
+func update_window_note(npc: Dictionary, preference: String) -> void:
+	var title := "For the cook" if english else "给掌勺的人"
+	var words := "Start with a favourite.\nCheck the fridge and cupboard." if english else "先做道拿手菜。\n冰箱在右边。\n柜子里也有食材。"
+	if not npc.is_empty():
+		title = str(npc.get("name", ""))
+		words = str(npc.get("quote", ""))
+		if npc.has("ordered_recipe"):
+			var dish := str(npc.ordered_recipe.get("title", ""))
+			words += ("\n\nI'd like %s." if english else "\n\n想点《%s》。") % dish
+		if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
+			words += "\n\n" + preference.strip_edges()
+	if full_text == title + "\n\n" + words:
+		return
+	full_text = title + "\n\n" + words
+	heading.text = title
+	body.text = words
+	body.lines_skipped = 0
+	_update_window_footer.call_deferred()
+
+func _update_window_footer() -> void:
+	var pages := maxi(1, ceili(float(body.get_line_count()) / page_lines))
+	focus_mode = Control.FOCUS_ALL if pages > 1 else Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_STOP if pages > 1 else Control.MOUSE_FILTER_IGNORE
+	footer.text = ""
+	tooltip_text = ""
+	if pages > 1:
+		var page := floori(float(body.lines_skipped) / page_lines) + 1
+		footer.text = ("%d/%d · next" if english else "%d/%d · 续页") % [page, pages]
+		tooltip_text = "Read the next lines" if english else "接着往下读"
+
+
+func _setup_standalone_paper() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var paper = preload("res://modules/restaurant/ui/paper_surface.gd").new()
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -68,6 +131,10 @@ func update_order(npc: Dictionary, wait: float, preference: String) -> void:
 	full_text = heading.text + "\n\n" + body.text
 
 func _draw() -> void:
+	if on_window:
+		if has_focus():
+			draw_line(Vector2(0, 31), Vector2(minf(heading.get_minimum_size().x, size.x), 31), Color("5b4935"), 1.2, true)
+		return
 	# A short pencilled rule and an off-centre translucent tape tab.
 	draw_polyline(PackedVector2Array([Vector2(18,68),Vector2(size.x*.48,69),Vector2(size.x-22,67)]),Color("b59570",0.5),1.2,true)
 	# The original room has an empty clipped sheet. This replacement sheet covers
@@ -79,6 +146,13 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(83,8),Vector2(154,10),Vector2(152,22),Vector2(84,20)]),Color("bcad7c",0.42))
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	var clicked: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	if not clicked and not (on_window and event.is_action_pressed("ui_accept")):
+		return
+	if on_window:
+		var next := body.lines_skipped + page_lines
+		body.lines_skipped = next if next < body.get_line_count() else 0
+		_update_window_footer()
+	else:
 		opened.emit()
-		accept_event()
+	accept_event()

@@ -17,6 +17,7 @@ func move_pointer(point:Vector2)->void:
 	root.push_input(event,true);await process_frame
 func run():
 	root.unfocusable=true
+	Engine.max_fps=60
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	var game=load("res://scripts/rebuild/final_playable.gd").new();game.allow_display_changes=false;root.add_child(game);game.size=Vector2(1600,900)
@@ -60,9 +61,14 @@ func run():
 	var minute:int=game.core.state.minute
 	game._visit_map_destination("food_truck");await create_timer(1.7).timeout
 	check(game._nearest_landmark()=="food_truck" and int(game.core.state.minute)==minute,"Map arrives at selected landmark with no added time cost")
-	game._bag();await process_frame
-	var tab=game.modal.find_child("BagRecordingsTab",true,false);check(tab!=null,"Recordings accessible from bag")
-	tab.pressed.emit();await process_frame
+	var directory:String=game.core.save_path.get_base_dir().path_join("recordings")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var path:String=directory.path_join("Recording_navigation.wav")
+	var recording:=AudioStreamWAV.new();recording.mix_rate=22050;recording.stereo=true;recording.format=AudioStreamWAV.FORMAT_16_BITS
+	var samples:=PackedByteArray();samples.resize(22050*4);recording.data=samples;recording.save_to_wav(path)
+	game._bag(path,false);await process_frame
+	check(game._bag_entries.any(func(item:Dictionary):return item.kind=="recording" and item.path==path),"saved recording is a real bag item")
+	game._bag_open_selected();await process_frame
 	check(game.modal.name=="FieldRecorder" and game.modal.library.get_parent().visible,"Bag opens recording library")
 	game.modal.request_close();await process_frame
 	check(game.modal.name=="MailBag","Closing recordings returns to bag")

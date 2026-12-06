@@ -1,0 +1,73 @@
+extends SceneTree
+const Recorder=preload("res://scripts/ui/field_recorder.gd")
+const Metadata=preload("res://scripts/ui/media_metadata.gd")
+class Sound extends Node:
+    var recorder_focus:=false
+    var recorder_playback:=false
+var checks:=0
+var failures:Array[String]=[]
+var folder:=""
+func _initialize():
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):folder=arg.trim_prefix("--qa-out=")
+    if folder.is_empty():quit(2);return
+    run.call_deferred()
+func check(ok:bool,label:String):
+    checks+=1
+    if not ok:failures.append(label);printerr(label)
+func clip(seconds:float)->AudioStreamWAV:
+    var wave:=AudioStreamWAV.new();wave.mix_rate=22050;wave.stereo=true;wave.format=AudioStreamWAV.FORMAT_16_BITS
+    var bytes:=PackedByteArray();bytes.resize(int(seconds*22050)*4);wave.data=bytes;return wave
+func run():
+    root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900)
+    var original_buses:=AudioServer.bus_count
+    for name:String in ["SolmereAmbience","SolmereFoley"]:
+        if AudioServer.get_bus_index(name)<0:AudioServer.add_bus();AudioServer.set_bus_name(AudioServer.bus_count-1,name)
+    var good:=folder.path_join("qa/recordings");DirAccess.make_dir_recursive_absolute(good)
+    var first:=good.path_join("Recording_first.wav");clip(1.2).save_to_wav(first)
+    Metadata.write(first+".json",{"name":"my / 自己写的名字","location":"社区中心","seconds":1.2})
+    var sound:=Sound.new();root.add_child(sound)
+    var recorder:=Recorder.new();recorder.sound=sound;recorder.directory=good;recorder.locale="en";root.add_child(recorder)
+    recorder.size=Vector2(1600,900);await process_frame
+    check(recorder.library.get_item_text(0).contains("Community center") and not recorder.library.get_item_text(0).contains("社区中心"),"old recording place follows current English language")
+    check(recorder.library.get_item_text(0).contains("my / 自己写的名字"),"player-written title is never translated")
+    recorder.locale="zh"
+    Metadata.write(first+".json",{"name":"my / 自己写的名字","location":"Community center","seconds":1.2})
+    recorder._refresh_library()
+    check(recorder.library.get_item_text(0).contains("社区中心") and not recorder.library.get_item_text(0).contains("Community center"),"legacy English place follows current Chinese language")
+    check(recorder.library.get_item_tooltip(0)==recorder.library.get_item_text(0),"long recording title and place remain available in tooltip")
+    recorder.locale="en"
+    recorder.pending_audio=clip(3.4)
+    recorder.location_caption="社区中心";recorder.visited_locations=["社区中心"]
+    var exact:=recorder.pending_audio.data
+    var blocked:=folder.path_join("qa/not-a-directory");FileAccess.open(blocked,FileAccess.WRITE).store_string("block")
+    recorder.directory=blocked
+    recorder.toggle_recording();await process_frame;await process_frame
+    check(not recorder.recording and recorder.pending_audio!=null and recorder.pending_audio.data==exact,"save failure retains exact stopped recording")
+    check(recorder.clock_label.text=="00:03","failed recording keeps its own duration on the display")
+    check(recorder.play_button.disabled,"unsaved recording cannot pretend to replay the prior clip")
+    check(recorder.record_hint.text=="R · Retry" and recorder.mode_label.text=="UNSAVED","retained take visibly offers retry instead of new recording")
+    recorder.location_caption="Food truck";recorder.visited_locations=["Food truck"]
+    recorder.directory=good;recorder.toggle_recording();await process_frame
+    check(not recorder.recording and recorder.pending_audio==null,"retry saves without starting a second recording")
+    var saved:=recorder.last_path
+    check(saved!=first and AudioStreamWAV.load_from_file(saved).data==exact,"retry saves the retained audio once")
+    var saved_details:=Metadata.read(saved+".json")
+    check(saved_details.location_id=="community_center" and saved_details.location=="社区中心" and saved_details.locations==["社区中心"],"walking away before retry never changes the take's original place")
+    if recorder.recording:recorder.stop_recording()
+    var before:=recorder.paths.size()
+    recorder._pending_metadata={"name":"","location":"邮局","seconds":3.4}
+    recorder._pending_metadata_path=saved
+    DirAccess.make_dir_recursive_absolute(saved+".json.tmp")
+    recorder.toggle_recording()
+    check(not recorder.recording and not recorder._pending_metadata_path.is_empty(),"blocked details stay pending")
+    DirAccess.rename_absolute(saved+".json.tmp",saved+".blocked")
+    recorder.toggle_recording();await process_frame
+    check(not recorder.recording and recorder._pending_metadata_path.is_empty(),"details retry does not silently start recording")
+    check(recorder.paths.size()==before,"details retry never creates another WAV")
+    if recorder.recording:recorder.stop_recording()
+    recorder.queue_free();sound.queue_free();await process_frame;await process_frame
+    while AudioServer.bus_count>original_buses:AudioServer.remove_bus(AudioServer.bus_count-1)
+    var report:={"checks":checks,"failures":failures}
+    FileAccess.open(folder.path_join("receipt.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
+    print("RECORDER_DETAIL "+JSON.stringify(report));quit(0 if failures.is_empty() else 1)

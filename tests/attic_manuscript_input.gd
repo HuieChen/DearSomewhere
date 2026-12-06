@@ -30,6 +30,9 @@ func run()->void:
     verify(node("AtticMayaLetter")==null,"Maya letter absent before permission")
     await click("CampaignSleep")
     verify(int(j.state.day)==3,"bed blocks unfinished day")
+    if node("ReadDialogue")!=null:
+        await key(KEY_ESCAPE)
+        await wait_ready()
     await click("AtticSelfLetters")
     verify(node("DrawOutLetter")!=null and node("KeptLetterDocument")==null,"pick up sealed envelope")
     await key(KEY_ESCAPE)

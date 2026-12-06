@@ -16,6 +16,7 @@ const AuthoredCast=preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","residential":"海阶居民楼","food_truck":"餐车","record_store":"唱片店","market":"菜摊","chess_stall":"树下棋摊","tarot_shop":"塔罗店","bookstore":"书店","lookout":"观景台"}
 const FAMILIES={"grocery":"community","statue":"coastal","bus_stop":"residential","community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
+const ShopHours = preload("res://scripts/campaign/shop_hours.gd")
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹","grocer":"冥冥","guitarist":"Theo","resident":"Arthur","BEETMAN":"BEETMAN"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici","吉他手":"Guitarist","小浣熊":"Raccoon","海鸥":"Gull"}
 const LETTER_REFERRALS := {
@@ -263,12 +264,32 @@ func resident_present(id:String)->bool:
     match id:
         "lookout":return day>=4 and minute>=930
         "bookseller":return minute<1080 and day!=2
-        "record_clerk","grocer":return minute>=600 and minute<1110
+        "record_clerk":return ShopHours.regular_open("record_store",day,minute)
+        "grocer":return minute>=600 and minute<1110
+        "chef":return current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
         "FoodTruckGuest":return minute>=690 and minute<870
-        "TarotGuest":return day in [2,4,5] and minute>=660
+        "TarotGuest":return ShopHours.regular_open("tarot_shop",day,minute)
         "Siri":return day in [2,3,5] and minute<900
         "Naonao":return day>=2 and minute<1095
     return true
+
+func shop_open(place: String) -> bool:
+    var minute := int(host.core.state.minute)
+    var day := int(journey.state.get("day",1))
+    if active() and journey.current_step().get("place")==place:
+        # A visit written into the story is an appointment with that resident.
+        return true
+    if place=="tarot_shop" and active() and journey.token()=="anonymous:3" and journey.current_step().get("place")!="tarot_shop":
+        return false
+    return ShopHours.regular_open(place,day,minute)
+
+func can_enter_shop(place: String) -> bool:
+    if shop_open(place):
+        return true
+    if place != "tarot_shop" or not active() or journey.token() != "anonymous:3":
+        return false
+    var minute := int(host.core.state.minute)
+    return journey.current_step().get("place") == "community_center" and minute >= 660 and minute < 1200
 
 func sync_time()->void:
     if not active():return
@@ -407,7 +428,8 @@ func mount()->void:
             elif not away and note!=null:
                 host.stage.remove_child(note)
                 note.queue_free()
-        if current.get("place","") == host.view:
+        var talks_at_bubble: bool = current.get("kind") == "talk" and host.stage.has_node("ShopConversation")
+        if current.get("place","") == host.view and not talks_at_bubble:
             target=UI.paper_action(host.stage,_interaction_label(current),Rect2(665,690,240,52),open_current)
             target.name="CampaignInteract"
         return
@@ -696,31 +718,56 @@ func _show_attic_letter(id:String)->void:
 func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue:=false)->void:
     var root:Control=host._overlay(false,0.19,true)
     root.name="ShowCarriedLetter"
+    var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
+    var recipient_anchor:=Vector2(797,235)
+    var actor:Control = supplied_actor if other_person.is_empty() else null
+    if not is_instance_valid(actor) and host.view=="world":
+        for c:Control in host.stage.find_children("*","Control",true,false):
+            if c.is_visible_in_tree() and ACTORS.get(c.get_meta("campaign_resident",""),"")==person:
+                actor=c
+                break
+    if is_instance_valid(actor):
+        var center:Vector2=root.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()*(actor.size*Vector2(.5,.37))
+        if Rect2(46,64,1508,762).has_point(center):recipient_anchor=center
     if is_instance_valid(target) and target.visible:
         host._closeup_hidden_residents.append(weakref(target))
         target.hide()
-    var item:=Button.new()
+    var item:=preload("res://scripts/campaign/postal_object_transfer.gd").Source.new()
+    item.station=root
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var item_rect:=Rect2(516,297,568,355)
+    if item_rect.grow(58).has_point(recipient_anchor):
+        item_rect.position.y=132.0 if recipient_anchor.y>=450 else 516.0
     UI.place(item,root,item_rect)
+    var face:=Control.new()
+    face.name="Face"
+    face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(face,item,Rect2(Vector2.ZERO,item_rect.size))
     var role := AuthoredMail.sealed_for(journey.current_id())
     if role=="cloth_closed":
         item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
     var dimensions := AuthoredMail.envelope_size(role)*1.15
-    AuthoredMail.place(item,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
+    AuthoredMail.place(face,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
+    if journey.current_id() in ["rae","blank"]:
+        var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(104,165,360,42),22,Color("48392f"))
+        outside.name="RecipientOnly"
+        outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+        outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
     if journey.current_id() == "anonymous":
         var address: Array = current.get("outside", [])
         if address.size() == 2:
-            var inscription := UI.label(item, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
+            var inscription := UI.label(face, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
             inscription.add_theme_color_override("font_color",Color("51443c"))
             inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
             inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var caption:=Label.new()
     caption.name="PresentEnvelopeCaption"
-    caption.text=item.accessibility_name
+    var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
+    caption.text=host._tr("递给%s","Offer to %s")%addressee
     caption.add_theme_font_size_override("font_size",32)
     caption.add_theme_color_override("font_color",DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -729,6 +776,25 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     caption.add_theme_constant_override("outline_size",4)
     caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(caption,item,Rect2(54,270,460,55))
+    var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
+    recipient.name="OfferToResident"
+    recipient.station=root
+    DailyDesk.bare(recipient)
+    recipient.text=addressee
+    recipient.accessibility_name=caption.text
+    recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,12,1412),clampf(recipient_anchor.y-50,16,772)),Vector2(176,100))
+    UI.place(recipient,root,receive_at)
+    recipient.hide()
+    var lift:=func():
+        if recipient.visible:return
+        recipient.show()
+        host.sound.play("paper")
+    item.picked.connect(lift)
+    item.returned.connect(recipient.hide)
+    item.pressed.connect(func():
+        lift.call()
+        recipient.grab_focus())
     var facts := _observed_facts(journey.current_id(), host.preferences.values.language=="en")
     if not facts.is_empty():
         # The player can check Anne's own observations without leaving the resident.
@@ -742,9 +808,8 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
             host.sound.play("flip"))
         notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
-    item.pressed.connect(func():
+    var offer:=func():
         if host.modal!=root or journey.token()!=presented_token:return
-        var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
         if not other_person.is_empty():
@@ -759,7 +824,9 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
                 host._show_save_problem(localized_error(error))
             else:
                 _talk(journey.current_step())
-        elif at(str(current.place)):_talk(current,Callable(),from_dialogue_cue))
+        elif at(str(current.place)):_talk(current,Callable(),from_dialogue_cue)
+    recipient.pressed.connect(offer)
+    recipient.received.connect(func(_source):offer.call_deferred())
     var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+17,item_rect.position.y-12,56,56),host._dismiss_modal.bind(true)))
     close.name="ClosePresentEnvelope"
     close.add_theme_font_size_override("font_size",30)
@@ -1204,20 +1271,17 @@ func _task_summary()->String:
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
-func _open_record_item(id:String,body:RichTextLabel,open_item:Callable)->void:
-    var back:=show_mail_records.bind(id,body.get_v_scroll_bar().value)
-    var records:Control=host.modal
-    open_item.call()
-    if is_instance_valid(host.modal) and host.modal!=records:
-        host.modal.set_meta("on_dismiss",back)
-
-func show_mail_records(return_to:String="",scroll:float=0.0)->void:
+func show_mail_records()->void:
     var root:Control=host._overlay();root.name="MailRecords"
-    var paper:=UI.paper_leaf(root,Rect2(300,125,1000,650))
+    var paper:=TextureRect.new()
+    paper.texture=preload("res://scripts/campaign/task_slip.gd").texture("plain")
+    paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    paper.stretch_mode=TextureRect.STRETCH_SCALE
+    paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(paper,root,Rect2(470,95,660,710))
     paper.name="DeliveryRecordsPaper"
-    var heading:=UI.label(paper,host._tr("投递记录","Mail records"),Rect2(49,30,480,48),31)
-    heading.add_theme_font_override("font",UI.ACTION_FONT)
-    UI.paper_close(paper,Rect2(888,24,60,58),host._dismiss_modal.bind(true))
+    UI.label(paper,"Anne",Rect2(82,70,320,44),31,UI.INK)
+    UI.paper_close(paper,Rect2(535,60,48,48),host._dismiss_modal.bind(true))
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
         var receipt:Dictionary=journey.delivery_record(completed)
@@ -1262,45 +1326,17 @@ func show_mail_records(return_to:String="",scroll:float=0.0)->void:
             var keepsake:Dictionary=objects[index]
             if keepsake.has("photo") or keepsake.has("manuscript"):continue
             text+="\n"+host._tr("第 %d 晚 · %s","Night %d · %s")%[night,host._tr(keepsake.title,keepsake.title_en)]+"\n"+host._tr(keepsake.text,keepsake.text_en)+"\n"
-    var full_records:=""
     for key:String in journey.state.evidence:
         var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))
-        if record.is_empty():continue
-        full_records+=record+"\n\n"
-        text+="· "+_journal_excerpt(record)+"\n"
+        if not record.is_empty():text+="\n"+record+"\n"
     if text.is_empty():
-        text=host._tr("还没有投递记录。","No mail records yet.")
-    var body := UI.body(paper,text.strip_edges(),Rect2(45,105,905,387),25)
+        text=host._tr("今天还没记下什么。","Nothing written here yet.")
+    var body:=UI.body(paper,text.strip_edges(),Rect2(82,128,492,432),25)
     body.name="CampaignJournalText"
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
-    var text_height := float(body.get_content_height())
-    paper.size.y=clampf(text_height+263.0,350.0,650.0)
-    paper.position.y=(900.0-paper.size.y)*.5
-    body.size.y=paper.size.y-263.0
-    body.focus_mode=Control.FOCUS_ALL if text_height>body.size.y else Control.FOCUS_NONE
-    if journey.state.evidence.has("notebook"):
-        UI.paper_action(paper,host._tr("外婆的第一封信","Grandma’s first letter"),Rect2(565,28,310,56),_open_record_item.bind("KeptGrandmaLetter",body,_reread_grandma)).name="KeptGrandmaLetter"
-    var navigation_y:=paper.size.y-80
-    UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(45,navigation_y,240,48),show_tasks).name="BackToTasks"
-    var footer_y:=paper.size.y-138
-    if not full_records.is_empty():
-        var read_notes:=func():host._sheet(host._tr("信件记录","Mail notes"),full_records,[])
-        UI.paper_action(paper,host._tr("翻看信件记录","Read the notes"),Rect2(680,footer_y,270,54),_open_record_item.bind("JournalNotes",body,read_notes)).name="JournalNotes"
-    if int(journey.state.day)>=3 and journey.available("anonymous") and not journey.state.events.anonymous.done:
-        UI.paper_action(paper,host._tr("看看那三封匿名信","Three unsigned letters"),Rect2(45,footer_y,280,54),func():
-            if journey.select("anonymous"):mount();satchel())
-    if journey.state.evidence.has("performance"):
-        UI.paper_action(paper,host._tr("听演出录音","Hear the recording"),Rect2(343,footer_y,245,54),_open_record_item.bind("JournalRecording",body,replay_recording)).name="JournalRecording"
-    var open_album:=func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(host)
-    UI.paper_action(paper,host._tr("翻看照片","Look at photographs"),Rect2(365,navigation_y,270,48),_open_record_item.bind("JournalPhotographs",body,open_album)).name="JournalPhotographs"
-    UI.paper_action(paper,host._tr("回邮袋","Back to the mailbag"),Rect2(680,navigation_y,270,48),satchel).name="JournalBackToBag"
-    if not return_to.is_empty():
-        var previous:=paper.get_node_or_null(NodePath(return_to)) as Control
-        if previous!=null:previous.grab_focus()
-        body.get_v_scroll_bar().set_deferred("value",scroll)
-
-func _reread_grandma()->void:
-    preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(host)
+    body.focus_mode=Control.FOCUS_ALL
+    body.grab_focus()
+    preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(480,573,86,64),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"
 
 func localized_error(message:String)->String:
     if message.is_empty():return ""
@@ -1330,13 +1366,6 @@ func localized_error(message:String)->String:
     }
     if statuses.has(message):return str(statuses[message][1 if host.preferences.values.language=="en" else 0])
     return host._tr(message,"This step couldn’t be saved or completed. Please try again.")
-
-func _journal_excerpt(value:String)->String:
-    var one_line:String=value.replace("\n"," ").strip_edges()
-    var stop:int=one_line.find(". " if host.preferences.values.language=="en" else "。")
-    if stop>=0:one_line=one_line.left(stop+1)
-    if one_line.length()>54:one_line=one_line.left(53)+"…"
-    return one_line
 
 func open_attic()->void:
     if host.busy:return

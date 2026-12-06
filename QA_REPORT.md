@@ -1,3 +1,7 @@
+## 2026-12-07　外婆的第一封信与阁楼实物
+
+从统一成品 `67f0b4b` 点击阁楼原画上的信封，解绳、抽纸、展开、移动第一页，再放回桌面。中英文各 32 项，逐页核对三种分辨率。第二晚取照片及跨日存档 22 项、开封授权 71 项、阁楼其他手稿 145 项通过。[实机画面和复验记录](docs/testing/ATTIC_LETTER_HANDLING_20261207.md)
+
 ## 2026-12-07　走错之后如何送到下一站
 
 Windows 版本中，五天内全部 15 个可持信出示的步骤都走过一条先问错再找到收件人或办理处的路径。中英文投递共 1,100 项引擎输入检查，开场和背包另有 108 项。覆盖读完才保存、中断后再听、留住封蜡与次日返店。试验从独立存档的相应剧情节点开始。[路线、参考和验证范围](docs/testing/RESIDENT_DETOURS_20261207.md) · [成品画面](docs/testing/resident-detours-20261207.jpg)
@@ -1101,3 +1105,11 @@ Reproduced the four cream corner marks on the first shift's task slip in Windows
 - In an isolated new game in the Windows EXE, rendered the slip at rest, hovered, pressed and keyboard-focused. Both languages passed 12/12 opening and task checks, including mouse activation, Enter, T and Esc. Hover left all four corner regions pixel-identical to rest. The focused task retained its original underline.
 - Packaged postal input regression passed 32/32 in Chinese and 33/33 in English, including paper lift, pickup handover, page turn and return to the mailbag.
 - Independent build `b24ec898c3cbd249b3b6175cb987024c47bac65d`, PCK SHA-256 `bf640939b9a61ab62fe6434db96a62cbf47908e08ed35e11e01f9e889ca15ba8`. Retail logs, comparison and checks are in the build's QA folder.
+
+## 五日邮务与街区投递 · 2026-12-07
+
+同一中文试玩存档从首次到邮局走到寄出自己的信，31 个事件全部完成。Windows 发行包 67f0b4b 使用原稿信件、货架包裹和邮袋处理 Theo 与 Arthur 的取件、居民收件和手稿划改。成品中文/英文五日分别 1214/1229 项，取件 30/32 项、现场递信 100/110 项、街区线索 87/89 项通过。逐日记录、输入方式、旧候选失败及资源退出诊断见 [五日邮务试玩](docs/testing/POSTAL_HANDS_FIVE_DAYS.md)，地图、录音与相机见 [外勤工具验收](docs/testing/FIELD_TOOL_DETAILS_20261207.md)。
+
+后继 Windows 双文件发行包 `710f882` 同时包含上轮公开的 `332d7bf` 和餐车 `4598858`。它修正了实际点击厨师气泡时被店门抢走输入的问题。最终 PCK 为 `2430a2ae855cb841e569e62cb4c5e071f7542bcbd322def31374014b4ef880c5`。中文与英文从首班到结局分别通过 1209 和 1224 项。取件为 30/32 项，现场递信为 101/111 项，街区线索为 87/89 项。最终英文取件专项退出时记录 4 个资源仍在使用。包内逐项回读及两语原始日志在该版的 QA 目录。
+
+最终加入摊主便条及居民绕路路线的运行时为 `30c9242f6a7bef285ec49b35737f2a05b31210d3`，Windows PCK 为 `3cc785fbf1b77379b3a126ebbe4daa0d6eae999849e7d3b3618a8b3051304650`。首班至结局中文 1209、英文 1224 项通过；两组居民绕路回归分别为 159/170 与 222/236 项。实际 EXE 的老板对话和餐车门各语言 11 项，独立成品外勤工具 375 项。中文处理私信退出时仍有资源释放诊断。逐日经历、原件、检查方法与其余回执见[五日邮务试玩](docs/testing/POSTAL_HANDS_FIVE_DAYS.md)。

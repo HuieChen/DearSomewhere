@@ -68,7 +68,7 @@ func run()->void:
         seal.grab_focus()
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
-        for i in 20:await key(KEY_RIGHT)
+        for i in 20:await key(KEY_LEFT)
         await key(KEY_ENTER)
     else:
         await unwind_cord(seal)

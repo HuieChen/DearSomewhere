@@ -14,7 +14,7 @@ func request_close()->void:
 func _return_to_records()->void:
     if is_instance_valid(game) and game.modal==self:
         if has_meta("on_dismiss"):game._dismiss_modal(true)
-        else:game.campaign.show_mail_records()
+        else:game._dismiss_modal(true)
 
 static func show_collection(host:Control,on_dismiss:Callable=Callable())->void:
     if not host.campaign.active():return
@@ -43,6 +43,6 @@ static func show_collection(host:Control,on_dismiss:Callable=Callable())->void:
             View.show_photo(host,id,func():show_collection(host,back)))
         var caption:=UI.label(root,button.accessibility_name,Rect2(box.position+Vector2(0,174),Vector2(350,32)),20,Color("fff5e4"))
         caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    var back:=UI.paper_action(root,host._tr("回到投递记录","Back to mail records"),Rect2(650,814,300,50),root.request_close)
+    var back:=UI.paper_action(root,host._tr("放回照片","Put the photographs back"),Rect2(650,814,300,50),root.request_close)
     back.name="PhotoCollectionBack"
     back.grab_focus()

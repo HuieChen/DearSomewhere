@@ -127,6 +127,10 @@ func _consider(node: Node) -> void:
     var control := node as Control
     if control == null or control is HandPaperButton or control is BagObjectButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
     if control is WholeDoor or control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return
-    if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:return
+    var surface:Node=control.get_parent()
+    while surface!=null and surface!=get_parent():
+        if surface.get_meta("owns_interaction_feedback",false):return
+        surface=surface.get_parent()
+    if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
     if control is Button or control.has_meta("feedback_art") or control.has_method("interaction_feedback_rect"):
         Accent.new().bind(control)

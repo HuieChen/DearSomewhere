@@ -74,7 +74,7 @@ func run() -> void:
     if not await travel("food_truck"):quit(1);return
     verify(host.campaign.resident_present("FoodTruckGuest") and int(journey.state.minute)>=870,"recipient is present for her Wednesday rendezvous")
     host.campaign.intercept_actor("chef")
-    if not await click("PresentEnvelope"):quit(1);return
+    if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
     var cue := "milk-tea" if en else "环镇线"
     verify(host.modal._authored_text.contains(cue),"chef answers the evidence that was actually inspected")
     verify(journey.token()=="blank:1" and journey.delivery_record("blank:2").is_empty(),"asking the chef retains the letter")
@@ -89,7 +89,7 @@ func run() -> void:
     for tick in 32:
         if node("PresentEnvelope")!=null:break
         await settle(.2)
-    if not await click("PresentEnvelope"):quit(1);return
+    if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
     verify(journey.token()=="blank:2" and node("AdvanceDialogue")!=null,"guest begins the authored conversation after seeing the envelope")
     verify(journey.delivery_record("blank:2").is_empty(),"receipt waits for the recipient's confirmation")
     await shot("04-recipient")

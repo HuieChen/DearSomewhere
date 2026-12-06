@@ -12,20 +12,19 @@ var pages: Array = []
 var letter_id := "grandmother"
 var original: Dictionary
 var area: Control
-var frame: Control
+var stack: Control
 const MANUSCRIPTS = preload("res://data/campaign/attic_manuscripts.json")
 var manuscripts:Array=[]
 var sheet_index:=0
 var read_sheets:Array=[]
 var on_finished:Callable
 var english := false
-var heading: Label
 var close_button: Button
 
 static func show_grandma(game: Control, id := "grandmother") -> void:
     # Ownership is earned by reading this letter, not by selecting a future task.
     if id == "grandmother":
-        if not game.campaign.journey.state.evidence.has("notebook"):return
+        if game.view!="postal_loft" or not game.campaign.journey.state.evidence.has("notebook"):return
     elif id == "last_letter":
         var location:String=game.campaign.journey.state.flags.get("last_letter_place","")
         if location!="bag" and (location!="attic" or game.view!="postal_loft"):return
@@ -33,6 +32,12 @@ static func show_grandma(game: Control, id := "grandmother") -> void:
         return
     var overlay: Control = game._overlay(true, .39)
     overlay.name = "KeptLetterViewer"
+    if game.view=="postal_loft":
+        var desk_focus:=Vector2(1062,371) if id=="grandmother" else Vector2(974,367)
+        var zoom:=2.65
+        var room:=UI.texture(overlay,str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background")),Rect2(Vector2(800,452)-desk_focus*zoom,Vector2(1600,900)*zoom))
+        room.name="AtticWritingDesk"
+        room.mouse_filter=MOUSE_FILTER_IGNORE
     var viewer = (load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
     viewer.name = "KeptLetterObject"
     UI.place(viewer, overlay, Rect2(0, 0, 1600, 900))
@@ -58,11 +63,9 @@ func configure(game: Control, id: String) -> void:
         original = host.campaign.journey.event(id).steps[3 if id=="grandmother" else 1]
         pages = original.get("pages_en", original.pages) if english else original.pages
     mouse_filter = MOUSE_FILTER_IGNORE
-    frame = UI.paper_leaf(self, Rect2(314, 24, 972, 852))
-    frame.name = "KeptLetterFrame"
-    heading=UI.label(frame,"",Rect2(36,21,760,43),27)
     close_button=UI.paper_action(self,"×",Rect2(1200,42,54,50),request_close)
     close_button.name="KeptLetterClose"
+    close_button.z_index=3
     _update_frame_text()
     area = Control.new()
     area.name = "KeptLetterContent"
@@ -73,7 +76,6 @@ func configure(game: Control, id: String) -> void:
     host.preferences.changed.connect(_preference_changed)
 
 func _update_frame_text()->void:
-    heading.text=host._tr("外婆的第一封信","Grandma’s first letter") if letter_id=="grandmother" else host._tr("外婆的最后一封信","Grandma’s last letter")
     close_button.accessibility_name=host._tr("收好信件","Put the letter away")
 
 func _preference_changed(key:String, value:Variant)->void:
@@ -99,7 +101,6 @@ func _build() -> void:
     for child in area.get_children():
         area.remove_child(child)
         child.queue_free()
-    frame.visible=phase!=Phase.READING and manuscripts.is_empty()
     area.scale=Vector2(.9,.9)
     area.position=Vector2(344,182)
     close_button.position=Vector2(1200,42)
@@ -134,7 +135,7 @@ func _build() -> void:
         sheet.name = "FirstLetterSheet"
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
         if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,sheet_index)
-        sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED)
+        sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED,pages.size())
         sheet.focus_mode = FOCUS_ALL
         sheet.accessibility_name = host._tr("抽出信纸", "Draw out the letter") if phase == Phase.INSIDE else host._tr("展开信纸", "Unfold the letter")
         sheet.cue.connect(host.sound.play)
@@ -142,6 +143,14 @@ func _build() -> void:
         sheet.grab_focus()
     else:
         area.scale=Vector2.ONE
+        if manuscripts.is_empty():
+            area.position=Vector2.ZERO
+            stack=preload("res://scripts/campaign/loose_letter_pages.gd").new()
+            UI.place(stack,area,Rect2(0,0,1600,900))
+            stack.configure(pages,letter_id,original.get("pull_sheet",""),english,page)
+            stack.changed.connect(func(index:int):page=index;host.sound.play("flip"))
+            close_button.position=Vector2(1172,53)
+            return
         var paper:Rect2
         if letter_id=="last_letter":
             area.position=Vector2.ZERO
@@ -241,7 +250,9 @@ func _turn(direction: int) -> void:
 func _input(event: InputEvent) -> void:
     if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
     if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-        _turn(-1 if event.is_action_pressed("ui_left") else 1)
+        var direction:=-1 if event.is_action_pressed("ui_left") else 1
+        if manuscripts.is_empty():stack.turn(direction)
+        else:_turn(direction)
         get_viewport().set_input_as_handled()
 
 func request_close() -> void:

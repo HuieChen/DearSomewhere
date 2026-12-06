@@ -32,10 +32,13 @@ var effect:AudioEffectRecord
 var meter:AudioEffectCapture
 var playback:AudioStreamPlayer
 var pending_audio:AudioStreamWAV
+var _pending_take_details:Dictionary={}
 var _pending_metadata:Dictionary={}
 var _pending_metadata_path:=""
 var _selected_seconds:=0.0
 var record_button:Button
+var record_hint:Label
+var _retry_displayed:=false
 var play_button:Button
 var clock_label:Label
 var status:Label
@@ -53,6 +56,7 @@ var _replay_preparing:=false
 var _replay_job:Node
 var _replay_key:=""
 var _replay_cache:Dictionary={}
+func _init()->void:set_meta("owns_interaction_feedback",true)
 func t(zh:String,en:String)->String:return en if locale=="en" else zh
 func _ready()->void:
 	name="FieldRecorder";mouse_filter=Control.MOUSE_FILTER_STOP
@@ -77,8 +81,11 @@ func _ready()->void:
 	record_button.draw.connect(func():
 		if recording:
 			var stop:=StyleBoxFlat.new();stop.bg_color=UI.ACTION_PAPER;stop.set_corner_radius_all(4);record_button.draw_style_box(stop,Rect2(31,31,26,26))
+		elif _save_waiting():
+			record_button.draw_arc(Vector2(44,44),17,-PI*.9,PI*.65,28,UI.ACTION_PAPER,4,true)
+			record_button.draw_colored_polygon(PackedVector2Array([Vector2(31,53),Vector2(23,53),Vector2(29,62)]),UI.ACTION_PAPER)
 		else:record_button.draw_circle(Vector2(44,44),16,UI.ACTION_PAPER))
-	ToolUI.label(_page,"R",RECORD_HINT,18,HORIZONTAL_ALIGNMENT_CENTER)
+	record_hint=ToolUI.label(_page,"R",RECORD_HINT,18,HORIZONTAL_ALIGNMENT_CENTER)
 	play_button=button(t("P  回听","P  Play"),ToolUI.FIRST_ACTION,toggle_playback);play_button.name="PlaybackToggle"
 	library_button=button(t("录音列表","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
 	var close:=button("×",ToolUI.CLOSE,request_close);close.name="CloseRecorder";close.add_theme_font_size_override("font_size",30);close.tooltip_text=t("关闭录音机","Close recorder")
@@ -179,14 +186,19 @@ func _process(delta:float)->void:
 	if _wave_clock>=.05:
 		_wave_clock=0.0;_wave_history.append(clampf((linear_to_db(maxf(peak.length(),.00001))+60.0)/60.0,0.0,1.0))
 		if _wave_history.size()>55:_wave_history.pop_front()
-	mode_label.text=t("录制","REC") if recording else (t("回听","PLAY") if playback.playing else t("监听","MONITOR"))
+	var waiting:=_save_waiting()
+	if waiting!=_retry_displayed:_retry_displayed=waiting;record_button.queue_redraw()
+	record_hint.text=t("R · 重试","R · Retry") if waiting else "R"
+	record_button.tooltip_text=t("R · 重试保存","R · Retry saving") if waiting else t("R · 开始 / 停止录音","R · Start / stop recording")
+	record_button.accessibility_name=t("重试保存","Retry saving") if waiting else t("录音 / 停止","Record / stop")
+	mode_label.text=t("录制","REC") if recording else (t("待保存","UNSAVED") if pending_audio!=null else (t("待补记","DETAILS") if waiting else (t("回听","PLAY") if playback.playing else t("监听","MONITOR"))))
 	if recording:
 		elapsed+=delta
 		if elapsed>=MAX_SECONDS:stop_recording()
-	var seconds:=elapsed if recording else (playback.get_playback_position() if playback.playing else _selected_seconds)
+	var seconds:=elapsed if recording else (pending_audio.get_length() if pending_audio!=null else (playback.get_playback_position() if playback.playing else _selected_seconds))
 	clock_label.text="%02d:%02d"%[int(seconds)/60,int(seconds)%60]
-	library_button.disabled=recording
-	play_button.disabled=recording or (selected_path.is_empty() and last_path.is_empty())
+	library_button.disabled=recording or pending_audio!=null
+	play_button.disabled=recording or pending_audio!=null or (selected_path.is_empty() and last_path.is_empty())
 	status.tooltip_text=status.text
 	_ink.queue_redraw()
 func _draw_feedback()->void:
@@ -229,7 +241,7 @@ func _release_movement()->void:
 	for key:Key in MOVEMENT_KEYS:road.courier.set_tool_movement(key,false)
 	road.courier.cancel()
 func _set_library_visible(visible:bool)->bool:
-	if _closing or recording or (not visible and not _save_name()):return false
+	if _closing or recording or (visible and pending_audio!=null) or (not visible and not _save_name()):return false
 	if library.get_parent().visible==visible:
 		if visible:library.grab_focus()
 		return true
@@ -244,12 +256,15 @@ func _set_library_visible(visible:bool)->bool:
 	return true
 func toggle_recording()->void:
 	if recording:stop_recording();return
+	# A retry completes the stopped take. Starting another take is a new press.
+	if _save_waiting():
+		if _persist_pending():_refresh_library()
+		return
 	if effect==null or AudioServer.get_bus_index(BUS)<0:return
-	if pending_audio!=null and not _persist_pending():return
-	if not _persist_metadata():return
 	if not _save_name():return
 	if not _set_library_visible(false):return
-	stop_playback();library.mouse_filter=Control.MOUSE_FILTER_IGNORE;library.focus_mode=Control.FOCUS_NONE;title_edit.editable=false;record_button.grab_focus();effect.set_recording_active(true);elapsed=0;visited_locations=[location_caption];recording=true;status.text="";record_button.queue_redraw();cue.emit("recorder_start")
+	stop_playback();_pending_take_details.clear();library.mouse_filter=Control.MOUSE_FILTER_IGNORE;library.focus_mode=Control.FOCUS_NONE;title_edit.editable=false;record_button.grab_focus();effect.set_recording_active(true);elapsed=0;visited_locations=[location_caption];recording=true;status.text="";record_button.queue_redraw();cue.emit("recorder_start")
+func _save_waiting()->bool:return pending_audio!=null or not _pending_metadata_path.is_empty()
 func stop_recording()->bool:
 	if not recording:return _persist_pending()
 	effect.set_recording_active(false);recording=false;library.mouse_filter=Control.MOUSE_FILTER_STOP;library.focus_mode=Control.FOCUS_ALL;title_edit.editable=not paths.is_empty();record_button.queue_redraw()
@@ -258,16 +273,20 @@ func stop_recording()->bool:
 	var saved:=_persist_pending();cue.emit("recorder_stop");return saved
 func _persist_pending()->bool:
 	if pending_audio==null:return _persist_metadata()
-	if DirAccess.make_dir_recursive_absolute(directory)!=OK:status.text=t("未保存，请重试","Not saved. Retry.");return false
+	if _pending_take_details.is_empty():
+		# Freeze the place while this is still the stopped take, before any I/O
+		# can fail. Walking elsewhere before retry must not relabel the sound.
+		_pending_take_details={"version":2,"name":"","location":location_caption,"location_id":Metadata.location_id(location_caption),"locations":visited_locations.duplicate(),"seconds":pending_audio.get_length(),"captured_bus":BUS}
+	if DirAccess.make_dir_recursive_absolute(directory)!=OK or not DirAccess.dir_exists_absolute(directory):status.text=t("未保存，请重试","Not saved. Retry.");return false
 	var stamp:=Time.get_datetime_string_from_system().replace(":","").replace("-","")
 	var path:=directory.path_join("Recording_"+stamp+"_"+str(Time.get_ticks_usec())+".wav")
 	var temp:=path+".pending.wav"
 	if pending_audio.save_to_wav(temp)!=OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(path))!=OK:
 		status.text=t("未保存，请重试","Not saved. Retry.");return false
-	var data:={"version":2,"name":"","location":location_caption,"locations":visited_locations.duplicate(),"seconds":pending_audio.get_length(),"captured_bus":BUS}
+	var data:=_pending_take_details.duplicate(true)
 	_pending_metadata=data;_pending_metadata_path=path
 	var metadata_saved:=_persist_metadata()
-	last_path=path;selected_path=path;pending_audio=null;_refresh_library();recording_saved.emit(path)
+	last_path=path;selected_path=path;pending_audio=null;_pending_take_details.clear();_refresh_library();recording_saved.emit(path)
 	if metadata_saved:status.text=t("已保存","Saved")
 	return metadata_saved
 func _persist_metadata()->bool:
@@ -280,7 +299,8 @@ func _refresh_library()->void:
 	for i in paths.size():
 		var data:=_metadata(paths[i]);var name:String=data.get("name","")
 		if name.is_empty():name=t("录音 ","Recording ")+str(paths.size()-i)
-		library.add_item(name+" · "+str(data.get("location",""))+" · %ds"%maxi(1,ceili(float(data.get("seconds",0)))))
+		var entry:=name+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
+		library.add_item(entry);library.set_item_tooltip(i,entry)
 	if not paths.is_empty():
 		if selected_path not in paths:selected_path=paths[0]
 		library.select(paths.find(selected_path));title_edit.text=str(_metadata(selected_path).get("name",""))
@@ -349,7 +369,9 @@ func _save_name()->bool:
 	if not _write_metadata(selected_path,data):status.text=t("名称未保存","Name not saved");return false
 	status.text=t("已保存","Saved")
 	var i:=paths.find(selected_path)
-	if i>=0:library.set_item_text(i,(title_edit.text if not title_edit.text.is_empty() else t("录音","Recording"))+" · "+str(data.get("location",""))+" · %ds"%maxi(1,ceili(float(data.get("seconds",0)))))
+	if i>=0:
+		var entry:=(title_edit.text if not title_edit.text.is_empty() else t("录音","Recording"))+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
+		library.set_item_text(i,entry);library.set_item_tooltip(i,entry)
 	return true
 func _focus_lost()->void:
 	_release_movement()
