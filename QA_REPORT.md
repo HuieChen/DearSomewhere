@@ -1092,3 +1092,7 @@ Reproduced the four cream corner marks on the first shift's task slip in Windows
 - In an isolated new game in the Windows EXE, rendered the slip at rest, hovered, pressed and keyboard-focused. Both languages passed 12/12 opening and task checks, including mouse activation, Enter, T and Esc. Hover left all four corner regions pixel-identical to rest. The focused task retained its original underline.
 - Packaged postal input regression passed 32/32 in Chinese and 33/33 in English, including paper lift, pickup handover, page turn and return to the mailbag.
 - Independent build `b24ec898c3cbd249b3b6175cb987024c47bac65d`, PCK SHA-256 `bf640939b9a61ab62fe6434db96a62cbf47908e08ed35e11e01f9e889ca15ba8`. Retail logs, comparison and checks are in the build's QA folder.
+
+## 五日邮务与街区投递 · 2026-12-07
+
+同一中文试玩存档从首次到邮局走到寄出自己的信，31 个事件全部完成。Windows 发行包 67f0b4b 使用原稿信件、货架包裹和邮袋处理 Theo 与 Arthur 的取件、居民收件和手稿划改。成品中文/英文五日分别 1214/1229 项，取件 30/32 项、现场递信 100/110 项、街区线索 87/89 项通过。逐日记录、输入方式、旧候选失败及资源退出诊断见 [五日邮务试玩](docs/testing/POSTAL_HANDS_FIVE_DAYS.md)，地图、录音与相机见 [外勤工具验收](docs/testing/FIELD_TOOL_DETAILS_20261207.md)。
