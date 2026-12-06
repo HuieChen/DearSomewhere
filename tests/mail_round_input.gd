@@ -16,8 +16,9 @@ func run()->void:
     host.preferences.values.language="en" if english else "zh"
     j.new_journey();host.core.new_game();j.state.intro_seen=true;j.state.events.grandmother.step=1;j.save()
     host._post_office_room(0);await settle(.3)
-    await key(KEY_J)
-    var journal := node("CampaignJournalPaper")
+    await key(KEY_T)
+    await click("OpenMailRecords")
+    var journal := node("DeliveryRecordsPaper")
     var bag_link := node("JournalBackToBag")
     verify(journal!=null and bag_link!=null and journal.get_global_rect().grow(-30).encloses(bag_link.get_global_rect()),"campaign journal footer is inset from the paper")
     verify(journal==null or journal.size.y<450,"an empty campaign journal uses a short page")

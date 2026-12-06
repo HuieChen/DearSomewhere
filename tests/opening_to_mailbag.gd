@@ -42,11 +42,11 @@ func run()->void:
     host.sound.cue_played.connect(func(kind:String,sample:String):
         if kind=="paper":paper_samples.append(sample))
     var sound_peaks:Dictionary={"film":-200.0,"loft":-200.0,"resumed":-200.0,"paper":-200.0}
-    var fade_in_seen:=false
-    var fade_out_seen:=false
-    var resuming_fade_seen:=false
-    var sea_during_loft:=false
-    var last_movie_position:=0.0
+    var mixed_guitar:=false
+    var backwards:=false
+    var last_score_position:=0.0
+    var loft_first:=-1.0
+    var loft_last:=-1.0
     var loft_start := -1
     var loft_ms := -1
     var sunset_started := -1
@@ -54,8 +54,7 @@ func run()->void:
     var sunset_speed := 1.0
     var night_speed := 0.0
     var light_shots := {"lookout-sunset": 7.0, "lookout-brush": 8.20, "lookout-night": 9.35, "writing-desk": 12.50}
-    var resume_position:=-1.0
-    var ambient_bus:=AudioServer.get_bus_index("SolmereAmbience")
+    var music_bus:=AudioServer.get_bus_index("SolmereMusic")
     var paper_bus:=AudioServer.get_bus_index("SolmereFoley")
     while Time.get_ticks_msec()<deadline:
         var film := node("OpeningCinematic")
@@ -118,19 +117,17 @@ func run()->void:
                     var blue := image.get_pixel(image.get_width()/8, image.get_height()/2)
                     verify(blue.to_html(false) == "60d6d3", "the rendered title field matches the loading figure's ink")
             if is_instance_valid(music):
-                var sea:=root.find_child("TitleCardSea",true,false) as AudioStreamPlayer
                 var phase:="loft" if video.paused else ("resumed" if loft_seen else "film")
-                sound_peaks[phase]=maxf(sound_peaks[phase],AudioServer.get_bus_peak_volume_left_db(ambient_bus,0))
+                sound_peaks[phase]=maxf(sound_peaks[phase],AudioServer.get_bus_peak_volume_left_db(music_bus,0))
                 sound_peaks.paper=maxf(sound_peaks.paper,AudioServer.get_bus_peak_volume_left_db(paper_bus,0))
-                if phase=="film" and music.playing:
-                    last_movie_position=music.get_playback_position()
-                    if music.volume_db>-52 and music.volume_db<-9:fade_in_seen=true
-                if phase=="loft":
-                    if music.playing and music.volume_db<-9:fade_out_seen=true
-                    if not music.playing and is_instance_valid(sea) and sea.playing:sea_during_loft=true
-                if phase=="resumed" and music.playing:
-                    if resume_position<0:resume_position=music.get_playback_position()
-                    if music.volume_db>-52 and music.volume_db<-9:resuming_fade_seen=true
+                if film.visible and host.sound.music.playing:mixed_guitar=true
+                if music.playing:
+                    var score_position:=music.get_playback_position()
+                    if score_position+.1<last_score_position:backwards=true
+                    last_score_position=score_position
+                    if video.paused:
+                        if loft_first<0:loft_first=score_position
+                        loft_last=score_position
             if copy.modulate.a>.75 and not copy.text.is_empty():story_seen[copy.text]=true
             if not movie_seen and video.stream_position>.5 and music.playing and copy.modulate.a>.75:
                 movie_seen=true
@@ -138,7 +135,7 @@ func run()->void:
             elif not loft_seen and loft.modulate.a>.95 and video.paused and copy.modulate.a>.85:
                 loft_seen=true
                 await shot("loft-memory")
-            elif loft_seen and not resumed and not video.paused and music.playing and video.stream_position>6.0:resumed=true
+            elif loft_seen and not resumed and not video.paused and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
     verify(title_blend, "the first film frames dissolve over the live cover")
@@ -147,10 +144,10 @@ func run()->void:
     verify(sunset_speed < 0.75 and is_equal_approx(night_speed, 1.0) and sunset_ms >= 1050, "the filmed sunset eases through at %.3f speed over %d ms and returns to %.3f" % [sunset_speed, sunset_ms, night_speed])
     verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
     verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
-    verify(movie_seen and loft_seen and resumed,"movie decodes, supplied score plays, loft replaces the movie, music and frames resume")
-    verify(fade_in_seen and fade_out_seen and resuming_fade_seen,"the score fades on entry, yields to the loft and fades back in")
-    verify(sea_during_loft and absf(last_movie_position-resume_position)<1.0,"the loft carries the surf and the score resumes at its earlier position")
-    verify(sound_peaks.film>-90 and sound_peaks.loft>-90 and sound_peaks.resumed>-90,"ambient bus carries audio through every scene")
+    verify(movie_seen and loft_seen and resumed,"film and supplied score start, loft appears, then the movie resumes")
+    verify(not mixed_guitar and host.sound.music.playing,"only the supplied cue owns the opening and the guitar starts in the post office")
+    verify(not backwards and loft_last-loft_first>3.0,"the same original recording advances across both loft pages")
+    verify(sound_peaks.film>-90 and sound_peaks.loft>-90,"original soundtrack reaches the music bus in the film and loft")
     verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
     verify(story_seen.size()==11,"all eleven scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
     if not verify(node("OpeningMossner")!=null and node("OpeningMossnerBubble")!=null,"the actual opening reveals the chibi and its interaction"):
@@ -218,7 +215,7 @@ func run()->void:
     else:verify(false,"first letter remains selectable")
     print("OPENING_TO_MAILBAG checks=%d failures=%d"%[checks,errors.size()])
     var result := FileAccess.open(evidence+"receipt.json",FileAccess.WRITE)
-    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"music_position_before_loft":last_movie_position,"music_position_after_loft":resume_position,"loft_ms":loft_ms,"sunset_ms":sunset_ms}))
+    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"loft_score_first":loft_first,"loft_score_last":loft_last,"loft_ms":loft_ms,"sunset_ms":sunset_ms}))
     host.sound.shutdown()
     var audio_deadline := Time.get_ticks_msec() + 1000
     while host.sound.has_pending_playbacks() and Time.get_ticks_msec() < audio_deadline:
