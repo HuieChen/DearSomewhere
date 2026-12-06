@@ -996,3 +996,7 @@ The draft editor is printed on an actual painted leaf and no longer draws its ow
 ## 2026-12-06 五日邮务逐项复核
 
 最终运行时 `e18c9410e05cde667b07451c5123ae8e625157d1`。正式 Windows 程序在隔离存档下完成中文 992 项及英文 988 项。固定封袋不会抽出信纸，重读换语保留绳结与页码。开封专项并行时一次住宅区到达检查失败，同包单独重跑 76 项通过，初次日志留存。手帐、观察桌、物件插画、照片来源及已确认的电话遮挡见[逐项复核](docs/testing/POSTAL_RECHECK_20261206.md)。
+
+### 2026-12-06 · 图像化食材和随身物品
+
+[Windows 成品记录和截图](docs/testing/ILLUSTRATED_OBJECTS_20261206.md)。市场、配方、砧板状态与钥匙检视中英文各 42 项通过，五日中文 992、英文 1008 项通过。
