@@ -61,7 +61,7 @@
     "note": "Native isolated Godot source windows, not the final exported EXE. Entry checkpoints avoid modifying player saves."
   },
   "failed_attempts_preserved": [
-    "headless/input.log",
+    "headless/retry.log",
     "gpu-final.log",
     "gpu-accepted.log",
     "native/attic.log",
@@ -74,7 +74,7 @@
     "QA advance was sent before first dialogue entrance finished; await the actual entrance state.",
     "The new evening-revisit fixture used a state-only checkpoint with morning clock; set its authored evening time and guard missing modals. Production resident scheduling was preserved."
   ],
-  "delivery": "Unified executable, hash validation and three Latest entries owned by release chat; pending its final receipt.",
+  "delivery": "Frozen Windows photo release and three Latest entries verified; later integrated opening/task-paper releases are tracked separately.",
   "final_integrated_input": {
     "checks": 428,
     "display": "headless",
@@ -90,8 +90,9 @@
   },
   "five_days_en": {
     "log": "D:\\Codex-build-cache\\photos-1206\\five-en.log",
-    "status": "running",
-    "scope": "Photo runtime including acc0edf; final package revalidation is separate"
+    "scope": "Photo runtime including acc0edf; final package revalidation is separate",
+    "checks": 1034,
+    "failures": 0
   },
   "source_file_sha256": {
     "scripts/ui/photo_paper.gdshader": "6fbe6bff8cb6f072818f859a75982adc24aef3af00c0eb3bd241663dfebd1029",
@@ -103,5 +104,20 @@
     "scripts/campaign/five_day_state.gd": "55289ecdb4875d000a7b686bfa1beb7a09b3d26d0ff41c5f4a2cb737baf4c1d4",
     "scripts/rebuild/final_playable.gd": "54fb74fe84abb8166211bb26ac91de21416c5daee99d8efd1a9238a7e0bab1df",
     "data/campaign/grandma_photos.json": "da3206b82acf75fdf9b1f3a75d1902dc3b66de537a3a14a2401056275fbe23c8"
+  },
+  "runtime_source_commit": "1c7c2549e3628fb2186dd7a4366b7ee724287cb7",
+  "packaged_release": {
+    "directory": "D:/CodexDeliveries/DearSomewhere-Photos-1c7c2549",
+    "runtime": "1c7c2549e3628fb2186dd7a4366b7ee724287cb7",
+    "checks": {
+      "photos": 428,
+      "colour": 15,
+      "five_days_zh": 1117,
+      "five_days_en": 1128
+    },
+    "native_evidence": "D:/CodexDeliveries/DearSomewhere-Photos-1c7c2549/QA/native-photo/verified.json",
+    "native_scope": "Release owner used the actual Windows EXE with isolated data, opened the childhood photo from the bag, turned it over and returned it to the bag. Independently read the receipt and rendered photo evidence.",
+    "independent_hash_verification": "grandma-photos-20261206/independent-package.json",
+    "independent_latest_verification": "grandma-photos-20261206/independent-latest.json"
   }
 }

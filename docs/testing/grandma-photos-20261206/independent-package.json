@@ -1,0 +1,703 @@
+{
+  "runtime": "1c7c2549e3628fb2186dd7a4366b7ee724287cb7",
+  "delivery": "D:\\CodexDeliveries\\DearSomewhere-Photos-1c7c2549",
+  "files": [
+    {
+      "file": "DearSomewhere.exe",
+      "sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+      "matches": true
+    },
+    {
+      "file": "DearSomewhere.pck",
+      "sha256": "647981518b0849e5eabf483d684aef97f7b9de9176589b773e61ed8252442821",
+      "matches": true
+    },
+    {
+      "file": "DearSomewhereUpdate.zip",
+      "sha256": "450fac8bad1aaee45e2ca006f08b0a8651638415d9d95ce94f6c57d419909e62",
+      "matches": true
+    },
+    {
+      "file": "dear_update_mount.gd",
+      "sha256": "0d8073868a92194ebfe95b39dcbeaff226ac1ecac090d3c9e5594c972392c6fb",
+      "matches": true
+    },
+    {
+      "file": "override.cfg",
+      "sha256": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736",
+      "matches": true
+    }
+  ],
+  "git_resources": [
+    {
+      "file": "assets/audio/story/MUSIC_CARD_CREDITS.txt",
+      "sha256": "a0d6a838db09c5bb1f30ab1875178a1bff771a4336848c02975ea141b91b3548",
+      "matches_git": true
+    },
+    {
+      "file": "assets/audio/story/just_as_soon.mp3",
+      "sha256": "12018b3314e61df5df9f078f9b5415f55b7d553520641eaaa202ee6ae98ba5f6",
+      "matches_git": true
+    },
+    {
+      "file": "assets/audio/story/just_as_soon.mp3.import",
+      "sha256": "5a84ecbef10e08450ff3e8d710d994d07532eaf0017f334331a90d2c2ea810e1",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/coastal_shop_interiors_20261206/record_store.webp",
+      "sha256": "eb40dabe87e31d7790c75f59b70b0e79453b58c5715bff78d3aae51bdb39c031",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/coastal_shop_interiors_20261206/tarot_shop.webp",
+      "sha256": "7fdbdd041b7a63b5fdb423942ff4cf7a95ecf5402013911e3d76aeb20fac36cc",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/basin.webp",
+      "sha256": "3db7253fbc2c86225a5c2ebe04c7f020e2359a8e33b0bbaab98de1a0eaf5a006",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_brown.webp",
+      "sha256": "e03ebddbfd38f11db11b64424f7a7e5e2903db549eb279d7ea0b2d9356911519",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_gold.webp",
+      "sha256": "9cfc14e70d37443fb0ce2f13a956845d29da260b988348ecb4f63debf439e9be",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_green.webp",
+      "sha256": "93dafab0db4b68ebe22b0cb101713f873548d44422b2b0dc81e95c6a77d98538",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_lavender.webp",
+      "sha256": "8cf53ab37dd22e7933332051dbfa7b3839bb206551bd927e65226df9c35216fb",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_purple.webp",
+      "sha256": "e7defaf22b387dad7a586703518ec806bda7ac36e6875ffc8d48d2bbfaacfe20",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_white.webp",
+      "sha256": "b4f456e137d69eb4b3f278ffeead9cf067c827df0c2331bbb433edff2dfc06e7",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/bell_pepper_yellow.webp",
+      "sha256": "ab8dbc1ef66571af2040a23a6333d80f44f1db2170ff751f280bac4e2f62265e",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/board.webp",
+      "sha256": "cd6fa5d4c052f5632131f432001fe2df60a7247bb5692da67bc9239474ffa72d",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/carrot.webp",
+      "sha256": "29e36de4c2befa14bb5caab39011e718399a19d733f129ac5bbb055eeba8c2a7",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/confetti.webp",
+      "sha256": "0ab704f9eaf6e18a64d5f24d1dc4ed503e6423994f1e094e17b8c868d780e74b",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/counter.webp",
+      "sha256": "7a4f82899b3f4f710fd9ba07795574bf9f40f7e6b69d078dd143f07115043a43",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/cup.webp",
+      "sha256": "3f429b49832ee64cb2b80adc292e49c15a386ea462c8b6b63732b7296e8ee82e",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/eggplant.webp",
+      "sha256": "2c7fad41a09c78adab616f38fc7d12fabb96980d0227d554b788d8ef99a65655",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/eraser.webp",
+      "sha256": "3cbfd08fed821f77d019dbf5ce5d91c8d2faf40ef428472e7e3f7f5b4ad296a1",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/fridge_open.webp",
+      "sha256": "4d7d1e452d9e9be6f7a39ecab9932cb368808564560f8a970345611c5c4e924d",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/ketchup.webp",
+      "sha256": "79d9f5b8c51b44be4751396646c6d1b44f9d0b8fba25ab557f89015f927a0d95",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/knife.webp",
+      "sha256": "06e876fc19d50c31ac3e4fa767ab4f033c50a44b084cf7208d5a4684c28e3764",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/mushroom.webp",
+      "sha256": "2bed2829264e90f6efb2ba2606ec0ce31dd56504a512fb243be2920200269f29",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/mustard.webp",
+      "sha256": "77592c4a2c83843232f290c23ebda2ae84ebe6c4edac20eaea31011e105f99d8",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/oil.webp",
+      "sha256": "77249c930a8cac356f50f3289fe3ab30142fc473a4bd27e1ecfb542964f349ee",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/onion.webp",
+      "sha256": "eb4af2d65ca9a748c03214a115a5620895face965a375b85d4fbd4190663b37a",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/parts.json",
+      "sha256": "7623f476df53a3de19777c8fd8e1d26a218b9ef677e3bb3358d6a4aed74a5a79",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/potato.webp",
+      "sha256": "e70d90759954518b00d0f212b6608cd7d47723ca9a9012433c5135f40eec98f8",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/prep.webp",
+      "sha256": "422bf69cb49eb96d134d219f411155aac7232a795291273535da7f8a6b0c160f",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/room.webp",
+      "sha256": "861bba32d013e7a61fae06e749aaa3bc1a0cd675b918d419aba3a8ad440df838",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/skillet.webp",
+      "sha256": "5d79807918996da8c4b663ddc12c95c76e1251a33bcb89c78a0eea63832df4d9",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/soap_smooth.webp",
+      "sha256": "e2a0921609d17596aa264f648d483e23ada94835b19f2bfe834d82877439492b",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/sock.webp",
+      "sha256": "ce29cbf54586f2f175fa652cf92da814aca3457b620c55948cda99fc544d4215",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/spatula.webp",
+      "sha256": "5bd6e3fe1996dafdf7770ca6417b0c380afccc7c2138d9653af9cad4054880e1",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/tap.webp",
+      "sha256": "7c1b45d6c0c3a8bbb76f8d263a2c8ac02b7d5741545b64e57d5da5a002affd4d",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/tennis_ball.webp",
+      "sha256": "353f9ddf502234528c331d4507f988076ab9175776e7a54f219cd68fb760f10f",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/toilet_paper.webp",
+      "sha256": "88f349c767a88f2a4f8164c76feec3229f3ba0dd8b14e62ad3ffc2dfac0cc79e",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/toothpaste.webp",
+      "sha256": "674d8369003dca6ce7998eaf7224ae2dea9b3e80d3dcf1649dc7265644ea7fe7",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/wall.webp",
+      "sha256": "c90d0e9150ecc3958a3dfceb64592115619d51ce422824bb037ac743d9dd433d",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/window_morning.webp",
+      "sha256": "f81de19670f28af3165f1a6bf735add34938242390edc99d699d4f1cdcdc9c45",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/window_night.webp",
+      "sha256": "10f26496cdebf6b343f7c0b467f93ff345997cb814bae1fa8240d5dd5d750b62",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/window_noon.webp",
+      "sha256": "997f0694bbccc1c0aa0c877ecad74bb0c9e86f5cac04c910b199e6591e0bc496",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/window_sunset.webp",
+      "sha256": "790327f9aff7014dc4c05f2ca4dfdd58ce907eb138786f32efa0118e35ad257c",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/worktop.webp",
+      "sha256": "61bd6440b4e66bbe71b57255e8da91b96f986a8133038d2c593c53c5dc5c7123",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/food_truck_20261206/zucchini.webp",
+      "sha256": "8a044b7d29d9d246ee6c749b1e590a67f6d7cca4e40e4002398cedcf848961b5",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/childhood_photo.png",
+      "sha256": "1e9a7fae492e46ce123c3d153765d7a0eae1408a48b20df9ecfa177f73d6b1d6",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/childhood_photo.png.import",
+      "sha256": "61ecd722979f2c0cbf9428c0aaa20a3f23afd0a2248c178c4e7ff7d699383b87",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/departure_photo.png",
+      "sha256": "ce6cf79f658da238867745902cbbc53a287bebd216be2b4c6e1285a43bc6b3b5",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/departure_photo.png.import",
+      "sha256": "d13d3523c88feb8d7ec63e1fe8080099a4c074331d4cb380d3c70cd52d39bc58",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/food_truck_photo.png",
+      "sha256": "b7ae5ddfba3e4ba232b9c2a604ec85d920fbec9a5ff3a2cc6a06582f2a46415f",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/food_truck_photo.png.import",
+      "sha256": "c2142efeb7c5f4ffef3a3eae0fb842a36af793f406a357c606a5f9f8880a353d",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/last_photo.png",
+      "sha256": "d5ac1202f9d401edaac7fdd46bd51ec8324edb331fa005c14bdacb23c82f9dbe",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/last_photo.png.import",
+      "sha256": "0eb4c14a1e7b8f15b1cf9a363bea2c27a5379f8f27004a38e48db65ede459cc2",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/maya_photo.png",
+      "sha256": "b644e62df5b92fb71a3ad1177685d9928cdb52095bc28c12e43a2917977ae747",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/maya_photo.png.import",
+      "sha256": "7a8cf3cbafc26b0576660ffb47cfd2fe625d1445f5430e524aa5da78ee6f8a43",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/provenance.json",
+      "sha256": "c209fd1b183576a34eb1d71c8948e41c2550646e4902553dfe1361da91de161b",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/rae_photo.png",
+      "sha256": "efd1028b7cc00e3545122157fcdb47b9202455461b6ab5a6cb5855efb7da4cf4",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/rae_photo.png.import",
+      "sha256": "4f93fc7a77ecaf8101dd7d8555547b4fc91fb9dfae4cde55cae16ea20f337783",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/theo_photo.png",
+      "sha256": "6957c6603b33f98a23f0ce913cca2cfac6ef9d2d62249aee1cd3302cee16a81f",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/theo_photo.png.import",
+      "sha256": "5e175ab91913970418e0ba84980901562df20b92b307588c89a7a906bbfd70b5",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/young_photo.png",
+      "sha256": "cc4249df6c0f037ae9e0ff7247d48ad9a9490ac997be5a2fd9b8e1fbe1866314",
+      "matches_git": true
+    },
+    {
+      "file": "assets/authoring/grandma_photos_20261206/young_photo.png.import",
+      "sha256": "235bfc3f2635d6d2ff209fa1fa9c97c6c301c42f94f3dc139dbb46e014e79cf3",
+      "matches_git": true
+    },
+    {
+      "file": "data/campaign/five_days.json",
+      "sha256": "1e3fb34c3e663046e60233995ab651ba647e3c22e68db42a4dab347759ec8922",
+      "matches_git": true
+    },
+    {
+      "file": "data/campaign/grandma_photos.json",
+      "sha256": "da3206b82acf75fdf9b1f3a75d1902dc3b66de537a3a14a2401056275fbe23c8",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/assets/sprite_library.gd",
+      "sha256": "8dc577feb429a6022fa8ea117e9838f420450927e71fe2b58077a1b7a801f771",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/assets/truck_art.gd",
+      "sha256": "3f728d940adb35dbd2ec8823433a227e8ef6da0cc1cf2d57459a587d7d383991",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/data/material_response.json",
+      "sha256": "b6db878e0bdb28268df31a699f1e56cd45badeba19e09f1e138766db6ac86fce",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/domain/material_response.gd",
+      "sha256": "70889668e26793a849edc245926c0e227e3e005e3dc5437111d5d2991dd692af",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/restaurant.gd",
+      "sha256": "84a3ad964ee515504d91046af8873495e2d6490c1c4da7a2f2b6eabd16462b80",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/ui/truck_interior.gd",
+      "sha256": "cbf33a6699b0875dbc7d0d1867312de79b1a7d180c0ea55974e6812100a3ebe4",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/food_truck_backdrop.gd",
+      "sha256": "c539d699090f42f92954d55abf1f26b369233105189763f4fdc30c3fe04d2b47",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/kitchen_foreground.gd",
+      "sha256": "bba736225ed247c7650c87449501554c2a0e0cd906cd4835a44d422fdaca10db",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/pan_art.gd",
+      "sha256": "66130cd36029cd1ff764d76e8e2e4be985e6197a19c99c796b0159494c8157bd",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/pan_geometry.gd",
+      "sha256": "44c689c249b50ce7773b8baedada3da96fe13bc5fd0ff8b52b8f2edec786fbbc",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/sink_faucet.gd",
+      "sha256": "0ce2711bd1cf4dc0b5a9f0eabadc284653511826af9cc792b320aa21e9773846",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/spatula_tool.gd",
+      "sha256": "47f483740f1641f7e531eaae3168311ef5bc6bad7a5ebd035f11b97243dd76a7",
+      "matches_git": true
+    },
+    {
+      "file": "modules/restaurant/world/utensil_cup_front.gd",
+      "sha256": "61bd79ec2f0aaba5d7c5819f72dc9f824b0bcf693fe0656097033b91c4d218be",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/authored_mail.gd",
+      "sha256": "5384fc0dd642e34df4fb4c9167dd9a23ce1074db1f8eba64ab53f3c61da59cac",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/campaign_paper.gd",
+      "sha256": "128a3902148a935fe371af3a0ba7b388ec07f3c6eb1019f964767401371e2726",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/daily_mail_desk.gd",
+      "sha256": "b2a94e4e0590adaa507d3e84eb759b6dd51dd52d414ba31aae5741e00c6bd6bb",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/five_day_campaign.gd",
+      "sha256": "247d8058dccd5fb1f4c739606266b14c369170f6838e7c7c21e6579a02eb018f",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/five_day_state.gd",
+      "sha256": "55289ecdb4875d000a7b686bfa1beb7a09b3d26d0ff41c5f4a2cb737baf4c1d4",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/food_truck_cooking.gd",
+      "sha256": "315b1670f67006bd21b8978851b31c2032ca6ff6fbedb1731be280e71fa85862",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/grandma_photos.gd",
+      "sha256": "a882828ca841c84e91b24d9065fd8522e9520ec11b5fe680f160243f46cf29ac",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/campaign/postal_loft.gd",
+      "sha256": "bb14c1bbd5b7005dbaee3176c9252c87966567565affd5cd0c8bfd63bd96ee87",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/rebuild/authored_bitmap.gd",
+      "sha256": "e601b38968aa5bd6036de5becdb8411dd79c69df3a04279224db948cda400acf",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/rebuild/final_playable.gd",
+      "sha256": "54fb74fe84abb8166211bb26ac91de21416c5daee99d8efd1a9238a7e0bab1df",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/rebuild/food_truck_resident.gd",
+      "sha256": "e01401aca5e7cccc189a6c9df86b6d024e84a23d5ff81d65ef1bd4e325e1e6b3",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/ui/attic_book_cutout.gdshader",
+      "sha256": "0477ebf5304d618814e1f4327eab9bc2ba5f5c08ea13a12f54894986e23d67d0",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/ui/bag_item_view.gd",
+      "sha256": "ff246940e3171963df52630a96a8e171849362ddc5af4ab33339b30a99a7b6b3",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/ui/kept_photo_collection.gd",
+      "sha256": "04207bd6b6ac7d7830083b5fba71905922b02571c81039bbc80e158adf851dbc",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/ui/kept_photo_view.gd",
+      "sha256": "3becbbd1bce4b8cd609e52b5b567c9d1d43456b58fa4f5ad8e297bae7d23b1ed",
+      "matches_git": true
+    },
+    {
+      "file": "scripts/ui/photo_paper.gdshader",
+      "sha256": "6fbe6bff8cb6f072818f859a75982adc24aef3af00c0eb3bd241663dfebd1029",
+      "matches_git": true
+    }
+  ],
+  "originals": [
+    {
+      "id": "childhood_photo",
+      "sha256": "1e9a7fae492e46ce123c3d153765d7a0eae1408a48b20df9ecfa177f73d6b1d6",
+      "matches_original": true
+    },
+    {
+      "id": "young_photo",
+      "sha256": "cc4249df6c0f037ae9e0ff7247d48ad9a9490ac997be5a2fd9b8e1fbe1866314",
+      "matches_original": true
+    },
+    {
+      "id": "food_truck_photo",
+      "sha256": "b7ae5ddfba3e4ba232b9c2a604ec85d920fbec9a5ff3a2cc6a06582f2a46415f",
+      "matches_original": true
+    },
+    {
+      "id": "rae_photo",
+      "sha256": "efd1028b7cc00e3545122157fcdb47b9202455461b6ab5a6cb5855efb7da4cf4",
+      "matches_original": true
+    },
+    {
+      "id": "maya_photo",
+      "sha256": "b644e62df5b92fb71a3ad1177685d9928cdb52095bc28c12e43a2917977ae747",
+      "matches_original": true
+    },
+    {
+      "id": "theo_photo",
+      "sha256": "6957c6603b33f98a23f0ce913cca2cfac6ef9d2d62249aee1cd3302cee16a81f",
+      "matches_original": true
+    },
+    {
+      "id": "departure_photo",
+      "sha256": "ce6cf79f658da238867745902cbbc53a287bebd216be2b4c6e1285a43bc6b3b5",
+      "matches_original": true
+    },
+    {
+      "id": "last_photo",
+      "sha256": "d5ac1202f9d401edaac7fdd46bd51ec8324edb331fa005c14bdacb23c82f9dbe",
+      "matches_original": true
+    }
+  ],
+  "imports": [
+    {
+      "id": "childhood_photo",
+      "compiled": ".godot/imported/childhood_photo.png-e3a49b7bfea82366b9df095c8f32bf34.ctex",
+      "sha256": "5b61ab0a26167a8b573611c810cbae9ea5cc367e7b4849312ad23e9928e8cb6e",
+      "matches_source_import": true
+    },
+    {
+      "id": "young_photo",
+      "compiled": ".godot/imported/young_photo.png-67fc3b599b47387a7ecd1600a1bec33c.ctex",
+      "sha256": "edded33c2d95e7c28abfd63a69bf49dab36c55af5932356e939826f2ecc4d5b5",
+      "matches_source_import": true
+    },
+    {
+      "id": "food_truck_photo",
+      "compiled": ".godot/imported/food_truck_photo.png-11a58232c269d658687c0ccc590605e1.ctex",
+      "sha256": "b1ac51dd305124b7e896d752602654b30261fefb353973df9f9aaca533e7bfb2",
+      "matches_source_import": true
+    },
+    {
+      "id": "rae_photo",
+      "compiled": ".godot/imported/rae_photo.png-ff96f49593e6395be15a4f51b235b0de.ctex",
+      "sha256": "9c15a1fa34cf36119df644cba05a5986fe2f6da6729b5cbb702c5bb2e2688efb",
+      "matches_source_import": true
+    },
+    {
+      "id": "maya_photo",
+      "compiled": ".godot/imported/maya_photo.png-bb65176b1e4b32a67340d3fa934327ec.ctex",
+      "sha256": "ed2bbee503ff50b36424e196c00595caa8c707ff86940bc1f72d8457394dd09a",
+      "matches_source_import": true
+    },
+    {
+      "id": "theo_photo",
+      "compiled": ".godot/imported/theo_photo.png-b4df63ac691ced5c071d74239c7a30b7.ctex",
+      "sha256": "214dcd344a1f2d1ac4688d81648378bd2b04f50fa3b940c1aed286830a806e6e",
+      "matches_source_import": true
+    },
+    {
+      "id": "departure_photo",
+      "compiled": ".godot/imported/departure_photo.png-4849896b42b14aa70ecf6d62dd9639a0.ctex",
+      "sha256": "7d4c35f1a9affd5ad12cd8d3225643d4ec1fed1ae74712080839dc6b6c8c2b9d",
+      "matches_source_import": true
+    },
+    {
+      "id": "last_photo",
+      "compiled": ".godot/imported/last_photo.png-4ade0baabe084ec259f69e9acbe690b9.ctex",
+      "sha256": "6b74858ccd943dc9ec46acaa37790484ba4b2d84ebafdb89f4afa0562629f5f3",
+      "matches_source_import": true
+    }
+  ],
+  "remaps": [
+    {
+      "file": "modules/restaurant/assets/sprite_library.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/assets/truck_art.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/domain/material_response.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/restaurant.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/ui/truck_interior.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/food_truck_backdrop.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/kitchen_foreground.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/pan_art.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/pan_geometry.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/sink_faucet.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/spatula_tool.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "modules/restaurant/world/utensil_cup_front.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/authored_mail.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/campaign_paper.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/daily_mail_desk.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/five_day_campaign.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/five_day_state.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/food_truck_cooking.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/grandma_photos.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/campaign/postal_loft.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/rebuild/authored_bitmap.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/rebuild/final_playable.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/rebuild/food_truck_resident.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/ui/bag_item_view.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/ui/kept_photo_collection.gd.remap",
+      "valid": true
+    },
+    {
+      "file": "scripts/ui/kept_photo_view.gd.remap",
+      "valid": true
+    }
+  ],
+  "errors": [],
+  "zip_entries": 129
+}

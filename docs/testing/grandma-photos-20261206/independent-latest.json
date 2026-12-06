@@ -1,0 +1,98 @@
+[
+  {
+    "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-05\\new-chat\\outputs\\DearSomewhere-Latest",
+    "runtime": "1c7c2549e3628fb2186dd7a4366b7ee724287cb7",
+    "matches_frozen_runtime": true,
+    "files": [
+      {
+        "file": "DearSomewhere.exe",
+        "sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "matches_frozen": true
+      },
+      {
+        "file": "DearSomewhere.pck",
+        "sha256": "647981518b0849e5eabf483d684aef97f7b9de9176589b773e61ed8252442821",
+        "matches_frozen": true
+      },
+      {
+        "file": "DearSomewhereUpdate.zip",
+        "sha256": "450fac8bad1aaee45e2ca006f08b0a8651638415d9d95ce94f6c57d419909e62",
+        "matches_frozen": true
+      },
+      {
+        "file": "dear_update_mount.gd",
+        "sha256": "0d8073868a92194ebfe95b39dcbeaff226ac1ecac090d3c9e5594c972392c6fb",
+        "matches_frozen": true
+      },
+      {
+        "file": "override.cfg",
+        "sha256": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736",
+        "matches_frozen": true
+      }
+    ]
+  },
+  {
+    "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest",
+    "runtime": "1c7c2549e3628fb2186dd7a4366b7ee724287cb7",
+    "matches_frozen_runtime": true,
+    "files": [
+      {
+        "file": "DearSomewhere.exe",
+        "sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "matches_frozen": true
+      },
+      {
+        "file": "DearSomewhere.pck",
+        "sha256": "647981518b0849e5eabf483d684aef97f7b9de9176589b773e61ed8252442821",
+        "matches_frozen": true
+      },
+      {
+        "file": "DearSomewhereUpdate.zip",
+        "sha256": "450fac8bad1aaee45e2ca006f08b0a8651638415d9d95ce94f6c57d419909e62",
+        "matches_frozen": true
+      },
+      {
+        "file": "dear_update_mount.gd",
+        "sha256": "0d8073868a92194ebfe95b39dcbeaff226ac1ecac090d3c9e5594c972392c6fb",
+        "matches_frozen": true
+      },
+      {
+        "file": "override.cfg",
+        "sha256": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736",
+        "matches_frozen": true
+      }
+    ]
+  },
+  {
+    "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest-20261119",
+    "runtime": "1c7c2549e3628fb2186dd7a4366b7ee724287cb7",
+    "matches_frozen_runtime": true,
+    "files": [
+      {
+        "file": "DearSomewhere.exe",
+        "sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "matches_frozen": true
+      },
+      {
+        "file": "DearSomewhere.pck",
+        "sha256": "647981518b0849e5eabf483d684aef97f7b9de9176589b773e61ed8252442821",
+        "matches_frozen": true
+      },
+      {
+        "file": "DearSomewhereUpdate.zip",
+        "sha256": "450fac8bad1aaee45e2ca006f08b0a8651638415d9d95ce94f6c57d419909e62",
+        "matches_frozen": true
+      },
+      {
+        "file": "dear_update_mount.gd",
+        "sha256": "0d8073868a92194ebfe95b39dcbeaff226ac1ecac090d3c9e5594c972392c6fb",
+        "matches_frozen": true
+      },
+      {
+        "file": "override.cfg",
+        "sha256": "83a91b60ef5a57dde5207e0cf160959dc111765150e7dbe12f7e9683694d1736",
+        "matches_frozen": true
+      }
+    ]
+  }
+]
