@@ -2,8 +2,10 @@ extends Control
 ## Optional untimed five-in-a-row. Opponent prioritizes wins, then blocks threats.
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const AXES=[Vector2i(1,0),Vector2i(0,1),Vector2i(1,1),Vector2i(1,-1)]
-const ORIGIN=Vector2(500,210)
+const ORIGIN=Vector2(568,206)
 const CELL=58.0
+const FRAME := [Vector2(519,150),Vector2(1075,152),Vector2(1092,168),Vector2(1088,702),Vector2(1076,719),Vector2(526,721),Vector2(508,705),Vector2(509,168)]
+const BED := [Vector2(537,176),Vector2(1063,175),Vector2(1067,695),Vector2(536,697)]
 var controller:Node
 var sound:Node
 var moves:Array=[]
@@ -14,12 +16,24 @@ var preview := Vector2i(-1, -1)
 var caption:Label
 func configure(value:Node)->void:
     controller=value;sound=controller.host.sound;name="ArthurBoard"
-    var shade:=ColorRect.new();shade.color=Color(0.1,0.16,0.17,.25);UI.place(shade,self,Rect2(0,0,1600,900))
-    UI.stationery(self,Rect2(370,80,850,740))
-    UI.label(self,controller.host._tr("树下 · 五子棋","Five in a row"),Rect2(430,105,600,65),30)
-    UI.button(self,"×",Rect2(1130,100,60,60),request_close)
-    caption=UI.label(self,"",Rect2(440,732,610,55),23)
-    UI.paper_action(self,controller.host._tr("再下一盘","Play again"),Rect2(1030,730,160,55),_reset).name="ChessReset"
+    var shade:=ColorRect.new();shade.color=Color(0.12,0.16,0.16,.31);UI.place(shade,self,Rect2(0,0,1600,900))
+    var title_leaf:=UI.paper_leaf(self,Rect2(520,88,276,52))
+    var title:=Label.new()
+    title.name="ChessTitle"
+    title.text=controller.host._tr("树下 · 五子棋","Five in a row")
+    title.add_theme_font_size_override("font_size",28)
+    title.add_theme_color_override("font_color",UI.INK)
+    title.mouse_filter=MOUSE_FILTER_IGNORE
+    title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    UI.place(title,title_leaf,Rect2(22,0,232,52))
+    var close:=UI.paper_action(self,"×",Rect2(1036,90,53,48),request_close)
+    close.name="CloseChess"
+    close.accessibility_name=controller.host._tr("收起棋盘","Put the board away")
+    var footer:=UI.paper_leaf(self,Rect2(511,746,578,60))
+    caption=UI.label(footer,"",Rect2(22,9,535,44),21)
+    caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    UI.paper_action(self,controller.host._tr("再下一盘","Play again"),Rect2(1110,749,172,53),_reset).name="ChessReset"
     moves=controller.journey.state.get("chess",[]).duplicate(true)
     _restore()
     for y in 9:
@@ -112,10 +126,21 @@ func _draw()->void:
     pass
 func _ready()->void:
     var ink:=Node2D.new();ink.z_index=5;add_child(ink)
+    var frame:=PackedVector2Array(FRAME)
+    var bed:=PackedVector2Array(BED)
+    var shadow:=frame.duplicate()
+    for index:int in shadow.size():shadow[index]+=Vector2(6,10)
     ink.draw.connect(func():
+        ink.draw_colored_polygon(shadow,Color(0.16,0.09,0.05,.34))
+        ink.draw_colored_polygon(frame,Color("926847"))
+        ink.draw_colored_polygon(bed,Color("d7b27c"))
+        ink.draw_polyline(PackedVector2Array([Vector2(522,158),Vector2(1075,159),Vector2(1084,171)]),Color("e3bb87"),3.0,true)
+        ink.draw_polyline(PackedVector2Array([Vector2(516,705),Vector2(527,713),Vector2(1075,711)]),Color("704d35"),3.0,true)
         for i in 9:
-            ink.draw_line(ORIGIN+Vector2(i*CELL,0),ORIGIN+Vector2(i*CELL,8*CELL),Color("ab9470"),1.5)
-            ink.draw_line(ORIGIN+Vector2(0,i*CELL),ORIGIN+Vector2(8*CELL,i*CELL),Color("ab9470"),1.5)
+            ink.draw_line(ORIGIN+Vector2(i*CELL,0),ORIGIN+Vector2(i*CELL,8*CELL),Color("805b40"),1.6,true)
+            ink.draw_line(ORIGIN+Vector2(0,i*CELL),ORIGIN+Vector2(8*CELL,i*CELL),Color("805b40"),1.6,true)
+        for point:Vector2 in [Vector2(2,2),Vector2(6,2),Vector2(4,4),Vector2(2,6),Vector2(6,6)]:
+            ink.draw_circle(ORIGIN+point*CELL,3.0,Color("805b40"),true,-1.0,true)
         for point:Vector2i in grid:
             ink.draw_circle(ORIGIN+Vector2(point)*CELL+Vector2(2,3),22,Color(0,0,0,.12))
             ink.draw_circle(ORIGIN+Vector2(point)*CELL,21,Color("46524d") if grid[point]==1 else Color("fff9e9"))

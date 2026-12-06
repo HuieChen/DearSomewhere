@@ -278,8 +278,7 @@ func mount()->void:
             host.stage.remove_child(old)
             old.queue_free()
         if journey.state.evidence.has("attic_key"):
-            var attic:=UI.button(host.stage,host._tr("↑ 二楼","↑ Upstairs"),Rect2(1330,113,170,54),open_attic)
-            DailyDesk.bare(attic)
+            var attic:=UI.paper_action(host.stage,host._tr("↑ 二楼","↑ Upstairs"),Rect2(1330,113,170,54),open_attic)
             attic.name="AtticEntry";attic.z_index=3
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
@@ -950,25 +949,22 @@ func open_chess()->void:
         host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
         return
     host._close()
-    if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
+    host._hide_courier_for_closeup()
     var board:=preload("res://scripts/campaign/arthur_board.gd").new()
     host.modal=board;UI.place(board,host,Rect2(0,0,1600,900));board.configure(self)
 
 func replay_recording()->void:
     var root:Control=host._overlay()
     root.name="SavedRaeRecording"
-    var sleeve:=UI.stationery(root,Rect2(448,294,704,312))
-    UI.label(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(32,26,548,46),30,Color("435b57"))
-    var close:=UI.paper_action(sleeve,"×",Rect2(630,23,46,46),host._dismiss_modal.bind(true))
+    var sleeve:=UI.paper_leaf(root,Rect2(486,314,628,272))
+    UI.label(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(43,29,487,46),30,Color("59483a"))
+    var close:=UI.paper_close(sleeve,Rect2(541,25,46,46),host._dismiss_modal.bind(true))
     close.name="CloseRaeRecording"
-    var inset:=UI.panel(sleeve,Rect2(32,89,640,191),Color("f0e1c6"))
-    inset.add_theme_stylebox_override("panel",UI.style(Color("f0e1c6"),Color("e1cfad"),12))
-    var recorder_art:=UI.texture(inset,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(24,28,144,124))
-    recorder_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    UI.label(inset,host._tr("吉他演奏","Guitar recording"),Rect2(184,30,426,38),24,Color("634f3a"))
     var recording:=StoryRecording.new()
-    UI.place(recording,inset,Rect2(184,90,434,72))
-    recording.configure(host.sound,host.preferences.values.language)
+    recording.name="StoryRecording"
+    UI.place(recording,sleeve,Rect2(41,91,546,149))
+    recording.configure_copy(host.sound,host.preferences.values.language,
+        host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
     if not active() or host.view!="world" or not is_instance_valid(host.walker):return

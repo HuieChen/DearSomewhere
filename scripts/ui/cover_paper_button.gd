@@ -36,7 +36,6 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 
 func localize(locale:String, label:String, is_exit:bool=false)->void:
 	text=label
-	tooltip_text=label
 	if locale!="zh":
 		art.material=null
 		if is_instance_valid(translated_ink):translated_ink.hide()

@@ -105,6 +105,7 @@ func _ready()->void:
 	title_line.content_margin_left=8
 	title_line.content_margin_right=8
 	title_edit.add_theme_stylebox_override("normal",title_line)
+	title_edit.add_theme_stylebox_override("read_only",title_line)
 	title_edit.add_theme_stylebox_override("focus",UI.ink_focus())
 	title_edit.add_theme_color_override("font_color",UI.ACTION_INK);title_edit.add_theme_color_override("font_placeholder_color",Color("776f61"))
 	_ink=Control.new();UI.place(_ink,self,Rect2(0,0,1600,900));_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE;_ink.draw.connect(_draw_feedback)

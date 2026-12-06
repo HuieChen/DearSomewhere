@@ -216,12 +216,9 @@ func _caption(parent:Control,words:String,rect:Rect2,font_size:int,ink:Color,cen
     UI.place(label,parent,rect)
     return label
 
-func _paper_insert(parent:Control,rect:Rect2,paint:Color)->Panel:
-    var result:=UI.panel(parent,rect,paint)
-    result.add_theme_stylebox_override("panel",UI.style(paint,Color("e1cfad"),12))
-    return result
 func _action(parent:Node,caption:String,box:Rect2,callback:Callable,primary:bool=false)->Button:
     if on_counter:return MailDesk.bare(UI.button(parent,caption,box,callback))
+    if caption=="×":return UI.paper_close(parent,box,callback)
     return UI.paper_action(parent,caption,box,callback,primary)
 
 func _tr(zh:String,en:String)->String:
@@ -1191,7 +1188,7 @@ func _refresh_cutout(sidebar: Control) -> void:
         control.modulate = Color("ddd1ac") if id == chosen else Color.WHITE
         control.tooltip_text = _tr("揭下","Lift off") if id == chosen else control.accessibility_name
     var attached := LETTER_CUTOUTS.has(chosen)
-    var paper := editor.get_theme_stylebox("normal") as StyleBoxFlat
+    var paper := editor.get_theme_stylebox("normal")
     paper.content_margin_bottom = 92 if attached else 24
     if attached:
         _draw_cutout(area,Rect2(editor.size.x-104,editor.position.y+editor.size.y-86,82,72),chosen)
@@ -1206,16 +1203,13 @@ func _writing()->void:
     var sidebar:=Control.new()
     UI.place(sidebar,area,Rect2(sidebar_x,4,sidebar_width,area.size.y-8))
     AuthoredMail.place(sidebar,"zhou_address",Rect2(0,0,sidebar_width,150))
-    _caption(sidebar,controller.host._tr("收件人","To"),Rect2(18,23,sidebar_width-36,36),22,Color("634f3a")).name="RecipientCaption"
+    _caption(sidebar,controller.host._tr("收件人","To"),Rect2(65,23,sidebar_width-83,36),22,Color("634f3a")).name="RecipientCaption"
     recipient=OptionButton.new()
     recipient.name="LetterRecipient"
     UI.place(recipient,sidebar,Rect2(16,65,sidebar_width-32,50))
     UI.apply_button_style(recipient)
     UI.apply_stationery_action(recipient,false)
     var popup:=recipient.get_popup()
-    popup.add_theme_stylebox_override("panel",UI.style(Color("fff5e3"),Color("d6c3a0"),10))
-    popup.add_theme_font_override("font",UI.ACTION_FONT)
-    popup.add_theme_color_override("font_color",UI.ACTION_INK)
     popup.add_theme_constant_override("v_separation",9)
     for i:int in step.recipients.size():
         recipient.add_item(_recipient_label(step,i))
@@ -1234,18 +1228,18 @@ func _writing()->void:
     editor.add_theme_font_size_override("font_size",26)
     editor.add_theme_color_override("font_color",Color("534739"))
     editor.add_theme_color_override("font_placeholder_color",Color("887863"))
-    var stationery:=UI.style(Color("fff9eb"),Color("d9c7a7"),8)
-    stationery.content_margin_left=28
-    stationery.content_margin_right=28
-    stationery.content_margin_top=24
+    var letter_bounds:=Rect2(0,4,main_width,area.size.y-8)
+    UI.paper_leaf(area,letter_bounds,Color("fff9ee")).name="DraftWritingPaper"
+    var stationery:=StyleBoxEmpty.new()
+    stationery.content_margin_left=41
+    stationery.content_margin_right=41
+    stationery.content_margin_top=32
     stationery.content_margin_bottom=24
     editor.add_theme_stylebox_override("normal",stationery)
-    var outline:=UI.style(Color.TRANSPARENT,Color("af9e7e"),8)
-    outline.draw_center=false
-    editor.add_theme_stylebox_override("focus",outline)
+    editor.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     editor.placeholder_text=controller.host._tr("写一句也好。","A line or two will do.")
     editor.text=str(answer.get("text",""))
-    UI.place(editor,area,Rect2(0,4,main_width,area.size.y-8))
+    UI.place(editor,area,letter_bounds)
     draft_save=Timer.new()
     draft_save.wait_time=.8
     draft_save.one_shot=true
@@ -1289,12 +1283,12 @@ func _add_recording(rect:Rect2)->void:
     recording.configure(sound,controller.host.preferences.values.language)
 
 func _listening()->void:
-    var inset:=_paper_insert(area,Rect2(0,10,area.size.x,area.size.y-22),Color("f0e1c6"))
-    var player_art:=UI.texture(inset,"res://assets/authoring/quickbar_20261106/recorder.png",Rect2(24,22,144,124))
-    player_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    UI.label(inset,controller.host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),Rect2(184,27,inset.size.x-205,40),24,Color("634f3a"))
-    UI.label(inset,controller.host._tr("吉他演奏","Guitar recording"),Rect2(184,77,inset.size.x-205,33),20,Color("74634d"))
-    _add_recording(Rect2(184,131,inset.size.x-206,72))
+    var width:=minf(560.0,area.size.x-38)
+    recording=StoryRecording.new()
+    recording.name="StoryRecording"
+    UI.place(recording,area,Rect2((area.size.x-width)*.5,7,width,158))
+    recording.configure_copy(sound,controller.host.preferences.values.language,
+        _tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),_tr("吉他演奏","Guitar recording"))
     answer.kept=true
     finish_button.text=controller.host._tr("收进本子","Keep the recording")
 
