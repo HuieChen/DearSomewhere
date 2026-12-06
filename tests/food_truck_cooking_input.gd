@@ -24,6 +24,7 @@ func run():
 	host.size = Vector2(1600,900)
 	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
 	host.campaign.journey.state.minute=780
+	host.core.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
 	var road=host._street_road
