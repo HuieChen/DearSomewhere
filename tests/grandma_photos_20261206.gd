@@ -168,6 +168,36 @@ func run():
     await shot("attic_day2")
     check(root.find_child("AtticPast_1_0",true,false)!=null,"day one object persists on day two")
     check(root.find_child("AtticPast_3_0",true,false)==null,"future room does not leak")
+    var desktop_photo := root.find_child("KeptPhoto_young_photo",true,false) as Polygon2D
+    var desktop_hit := root.find_child("AtticPast_1_0",true,false) as Button
+    if is_instance_valid(desktop_photo) and is_instance_valid(desktop_hit):
+        var corners := desktop_photo.polygon
+        var rest := desktop_photo.position
+        check(corners.size()==4 and corners[0].x<corners[3].x and corners[1].y<corners[2].y,"photo follows the desk plane")
+        var center := desktop_hit.get_global_rect().get_center()
+        var pointer := InputEventMouseMotion.new()
+        pointer.position=center
+        pointer.global_position=center
+        root.push_input(pointer,true)
+        await create_timer(.18).timeout
+        check(desktop_photo.position==rest and desktop_hit.get_node_or_null("InteractionAccent")==null,"hover leaves the photo flat without generic feedback")
+        for pressed in [true,false]:
+            var event := InputEventMouseButton.new()
+            event.position=center
+            event.global_position=center
+            event.button_index=MOUSE_BUTTON_LEFT
+            event.pressed=pressed
+            root.push_input(event,true)
+            await process_frame
+        await create_timer(.07).timeout
+        check(desktop_photo.position.y<rest.y-6 and desktop_photo.scale.y>1,"one click lifts the photo from its projected footprint")
+        await create_timer(.31).timeout
+        check(is_instance_valid(host.modal) and host.modal.photo_id=="young_photo" and not desktop_photo.visible,"the lift opens the original print")
+        await key(KEY_ESCAPE)
+        var returned := root.find_child("KeptPhoto_young_photo",true,false) as Polygon2D
+        check(is_instance_valid(returned) and returned.visible and returned.position==rest and returned.scale==Vector2.ONE,"cancel returns the print to the surface")
+    else:
+        check(false,"the desk photograph and its hit target exist")
     await click("AtticObject_0")
     check(root.find_child("MoveOldBook",true,false)==null and root.find_child("PhotoTurn",true,false)!=null,
         "departure photo opens directly with its two photo actions")
