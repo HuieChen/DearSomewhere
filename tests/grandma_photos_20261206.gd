@@ -38,7 +38,7 @@ func key(code:Key):
         var e:=InputEventKey.new();e.keycode=code;e.pressed=down;root.push_input(e,true);await process_frame
     await create_timer(.25).timeout
 func shot(label:String):
-    if DisplayServer.get_name()=="headless":return
+    if DisplayServer.get_name()=="headless" or "--no-shots" in OS.get_cmdline_user_args():return
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png(folder.path_join(label+".png"))
 func state_checks():
