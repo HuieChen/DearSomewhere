@@ -360,7 +360,13 @@
     "pages": [
       {
         "material": "slip",
-        "display_goods": ["beet", "lemon", "basil", "salt", "bread"],
+        "display_goods": [
+          {"role": "beet", "label": ["甜菜\n甜根", "Beet\nSweet root"]},
+          {"role": "lemon", "label": ["柠檬\n酸汁", "Lemon\nTart juice"]},
+          {"role": "basil", "label": ["罗勒\n香草", "Basil\nHerb"]},
+          {"role": "salt", "label": ["盐", "Salt"]},
+          {"role": "bread", "label": ["面包", "Bread"]}
+        ],
         "header": [
           "今日供应",
           "Today at the stall"
