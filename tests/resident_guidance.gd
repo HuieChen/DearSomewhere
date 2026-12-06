@@ -1,0 +1,104 @@
+extends SceneTree
+## Check what players actually read before work begins and what remains during play.
+const Host = preload("res://scripts/rebuild/final_playable.gd")
+var host: Control
+var output := ""
+var failures: Array[String] = []
+var checks := 0
+
+func _initialize() -> void:
+    if not str(OS.get_cmdline_user_args()).contains("--final-save=user://qa/"):
+        quit(1)
+        return
+    for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="): output = arg.trim_prefix("--qa-out=")
+    run.call_deferred()
+
+func check(ok: bool, detail: String) -> void:
+    checks += 1
+    if not ok:
+        failures.append(detail)
+        push_error(detail)
+
+func conversation() -> Control:
+    return host.modal if is_instance_valid(host.modal) and host.modal.name == "CampaignConversation" else null
+
+func capture(filename: String) -> void:
+    if output.is_empty() or DisplayServer.get_name() == "headless": return
+    await RenderingServer.frame_post_draw
+    check(root.get_texture().get_image().save_png(output.path_join(filename + ".png")) == OK, filename)
+
+func hear_until_end(cue: String, filename: String) -> bool:
+    var found := false
+    for turn in 48:
+        var dialogue := conversation()
+        if dialogue == null: return found
+        await create_timer(.28).timeout
+        var spoken := dialogue.get_node("SpokenLine") as RichTextLabel
+        if cue.to_lower() in spoken.get_parsed_text().to_lower() and not found:
+            check(not (dialogue.get_node("Speaker") as Label).text.is_empty(), "visible speaker " + filename)
+            await capture(filename)
+            found = true
+        var advance := InputEventKey.new()
+        advance.keycode = KEY_SPACE
+        advance.pressed = true
+        Input.parse_input_event(advance)
+        await process_frame
+        advance = advance.duplicate()
+        advance.pressed = false
+        Input.parse_input_event(advance)
+        await process_frame
+    check(false, "conversation did not finish " + filename)
+    return found
+
+func run() -> void:
+    root.unfocusable = true
+    root.size = Vector2i(1280,720)
+    root.content_scale_size = Vector2i(1600,900)
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    host.core.new_game()
+    host.preferences.values.text_speed = "instant"
+    if not output.is_empty(): DirAccess.make_dir_recursive_absolute(output)
+    var journey = host.campaign.journey
+    for lang in ["zh","en"]:
+        host.preferences.set_value("language",lang)
+        host.core.state.location = "post_office"
+        journey.path = "user://qa/guidance-" + lang + "/campaign.json"
+        check(journey.new_journey(), "isolated progress " + lang)
+        var cues := ["放大镜","空位","迎着光","亲手","模样"] if lang == "zh" else ["glass","missing","towards the light","hand it over","describe"]
+        for day in range(1,6):
+            host._close()
+            journey.state.day = day
+            host._post_office_room(1)
+            host.campaign.open_desk()
+            check(conversation() != null, lang + " morning briefing " + str(day))
+            check(await hear_until_end(cues[day-1],lang+"-day-"+str(day)), lang+" spoken method "+str(day))
+        host._close()
+        journey.state.minute = 660
+        host.core.state.location = "chess_stall"
+        host._world("chess_stall")
+        host.campaign.open_chess()
+        check(conversation() != null and root.find_child("Chess_4_4",true,false) == null, "first visit starts with Arthur")
+        host._close()
+        check(not journey.state.flags.get("arthur_explained_chess",false), "leaving mid-turn preserves introduction")
+        host.campaign.open_chess()
+        check(await hear_until_end("黑子" if lang=="zh" else "black",lang+"-arthur"), "Arthur speaks the rules")
+        check(journey.state.flags.get("arthur_explained_chess",false), "intro recorded on completion")
+        host._close()
+        host.campaign.open_chess()
+        var tile: Node = host.modal.find_child("Chess_4_4",true,false)
+        check(tile != null and conversation()==null, "return goes straight to the board")
+        if tile != null:
+            check(host.modal.caption.text == ("轮到你 · 黑子" if lang=="zh" else "Your turn · Black"), "short board status")
+            await capture(lang+"-board")
+        check(root.find_child("TutorialCard",true,false)==null, "scene has no floating tutorial")
+        host._close()
+    print("RESIDENT_GUIDANCE checks=%d failures=%d" % [checks,failures.size()])
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(0 if failures.is_empty() else 1)
