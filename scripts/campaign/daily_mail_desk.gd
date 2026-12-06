@@ -8,7 +8,7 @@ const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office
 const FirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
 const CounterProjection = preload("res://scripts/campaign/counter_projection.gd")
 const INK := Color("fff0cf")
-const LOUPE_REST := Rect2(Vector2(1290, 418), Loupe.DESK_SIZE)
+const LOUPE_REST := Rect2(Vector2(1230, 194), Loupe.DESK_SIZE)
 const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
 const SLOT_DEPTH := [720,752,722,755]
 const BATCHES := [
@@ -83,17 +83,24 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",focus)
     return button
 
-func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->void:
+func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail_delivered:bool=true)->void:
     controller=owner_node
     small=room_view
     mouse_filter=MOUSE_FILTER_IGNORE if small else MOUSE_FILTER_STOP
+    if small:
+        var table:=bare(Button.new())
+        table.name="ApproachSortingTable"
+        table.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        table.accessibility_name=controller.host._tr("走近分信柜台","Approach the sorting counter")
+        UI.place(table,self,Rect2(712,641,498,160))
+        table.pressed.connect(controller.approach_sorting_counter)
     var day:int=controller.journey.state.day
     var pending:Array=[]
-    for id:String in BATCHES[day-1]:
+    var batch:Array=BATCHES[day-1]
+    for id:String in (batch if mail_delivered else []):
         var state:Dictionary=controller.journey.state.events[id]
         if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
             pending.append(id)
-    var batch:Array=BATCHES[day-1]
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
     # Let Mossner's handover settle before a new activation can pick a letter.
@@ -121,15 +128,19 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false)->vo
         glass.texture=Loupe.FRAME
         glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         glass.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.ROOM_SIZE))
-        tool.footprint=CounterProjection.mount(tool,glass,Vector2(1128,708),0.0)
+        UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.DESK_SIZE))
+        var centre:=Vector2(1126,708)
+        CounterProjection.mount(tool,glass,centre,0.0)
+        for uv:Vector2 in Loupe.silhouette():
+            var offset:Vector2=(uv-Vector2(.5,.5))*Loupe.DESK_SIZE
+            tool.footprint.append(CounterProjection.project(offset,centre,0.0)-tool.position)
         tool.pressed.connect(controller.take_counter_loupe)
         return
     var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
     close.name="DeskClose"
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
-    if pending.is_empty():
-        var text:String=controller.host._tr("桌上的信已经收好了。","The mail is off the desk.")
+    if mail_delivered and pending.is_empty():
+        var text:String=controller.host._tr("今日来信已取完","No mail left to collect")
         UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func _letter(id:String,index:int,total:int)->Button:
@@ -143,7 +154,7 @@ func _letter(id:String,index:int,total:int)->Button:
     var ink:String=LABELS[id][1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
     var spacing:=minf(160,355.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
-    var x:=(726.0 if small else 735.0)+(index-(total-1)*.5)*spacing
+    var x:=(726.0 if small else 620.0)+(index-(total-1)*.5)*spacing
     var w:=445.0
     var h:=242.0
     var y:float=SLOT_DEPTH[index%4] if small else 377.0+[0,82,-29,69][index%4]

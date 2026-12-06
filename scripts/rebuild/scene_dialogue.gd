@@ -116,8 +116,8 @@ func _speaker_emphasis()->void:
 	if is_instance_valid(_left_portrait):t.tween_property(_left_portrait,"self_modulate",Color.WHITE if player_speaks else Color(0.94,0.94,0.93),0.16)
 	if is_instance_valid(_right_portrait):t.tween_property(_right_portrait,"self_modulate",Color(0.94,0.94,0.93) if player_speaks else Color.WHITE,0.16)
 func _enter_dialogue()->void:
+	if not is_inside_tree():return
 	var tree:=get_tree()
-	if tree==null:return
 	await tree.process_frame
 	await tree.process_frame
 	if not is_inside_tree():return
@@ -300,8 +300,8 @@ func _process(delta:float) -> void:
 	_spoken.visible_characters=mini(int(_reveal),_spoken.get_total_character_count())
 	if _spoken.visible_characters>=_spoken.get_total_character_count():_spoken.visible_characters=-1
 func _sync_spoken_input(spoken:RichTextLabel) -> void:
+	if not is_inside_tree():return
 	var tree:=get_tree()
-	if tree==null:return
 	await tree.process_frame
 	if not is_instance_valid(spoken) or spoken!=_spoken or _showing_choices:return
 	spoken.scroll_active=float(spoken.get_content_height())>spoken.size.y

@@ -2,11 +2,22 @@ extends Control
 ## A live view through the measured opening in the generated frame.
 const FRAME = preload("res://assets/ui/inspection/loupe.png")
 const OPTICS = preload("res://scripts/ui/inspection_loupe.gdshader")
-const DESK_SIZE := Vector2(284, 284)
-const ROOM_SIZE := Vector2(248, 248)
+# A 220 mm envelope is drawn 445 units wide on the mail pile. The opening
+# occupies 763/1254 of the supplied image, giving this glass a 70 mm aperture.
+const DESK_SIZE := Vector2(232, 232)
 const CENTER = Vector2(499.5, 505.5) / 1254.0
 # Extend the optical surface a few pixels under the brass rim.
 const OPENING = Vector2(763, 781) / 1254.0
+
+# Includes the clear lens and handle, leaving wood in the transparent corners clickable.
+static func silhouette()->PackedVector2Array:
+    var points:=PackedVector2Array()
+    for i in 25:
+        var angle:=deg_to_rad(57.0+i*335.0/24.0)
+        points.append(CENTER+Vector2(cos(angle)*0.365,sin(angle)*0.37))
+    points.append_array(PackedVector2Array([Vector2(.96,.85),Vector2(.97,.91),
+            Vector2(.93,.96),Vector2(.86,.97),Vector2(.80,.92)]))
+    return points
 
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE

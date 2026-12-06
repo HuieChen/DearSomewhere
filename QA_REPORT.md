@@ -1,3 +1,30 @@
+## 2026-12-06　街景角色、出场地点与对话立绘
+
+BEETMAN 在罐头摊使用用户原稿《罐头姐(1).png》，进入对话后使用原常规立绘，关闭对话后恢复场景小人。咸鱼在餐车完成试做结算，尘缘按日程在餐车来访。Siri 回到原素材指定的菜筐旁。南星在社区中心、交骨头和退信时使用同一张 Q 版原稿。
+
+- 成品渲染及路由共 150 项通过。检查了四类街景、已有常规立绘的对话、周晓六与宇星晴的随剧情出场、南星的三个任务状态、罐头摊与餐车的分离。正式 EXE 实测从章节到罐头摊，点击 BEETMAN、用 Esc 恢复 Q 版，再从地图到餐车。
+- Windows 源码快照为 `748df160f5c1af44c74e64e56a53de3ec8fe06a5`。中文和英文五日各完成 109 步，语言回归 2007 项通过。成品包 1885 项资源逐一验证，包内检查 495 项通过，GPU 行走轮廓 26 项通过。
+- PCK SHA-256 为 `d53f098909b520f44e0323880ecaf0412edd0013bb518c3be3dcdf399d1e4ff5`。初次封包因写入空间不足出现字体哈希错误，重打后逐项通过。通用校验的行走阶段因输出盘满超时，随后用成品 PCK 在独立 D 盘目录重跑通过。
+
+## 2026-12-06　从柜台交班到第五天投信
+
+按《Pelican Post》的街区投递和《Genuine Article》的工作台检视改写五日共用操作。含居民引导的 Windows 包在中英文五日输入检查中分别通过 1003、980 项。[实机画面和分项验收](docs/testing/FIVE_DAY_REFERENCE_FLOW_20261206.md) · [31 个事件和 112 个步骤的参考](design/ux/FIVE_DAY_REFERENCE_FLOW_20261206.md)。
+
+## 2026-12-06　蓝底片名与首次进入柜台
+
+成品运行时 `1034051d092c6f70b027be20d0896aad6cd402bf` 接在常驻放大镜版本 `0eafa100` 之后。镜头从书桌淡入片名，底色取自六张加载小人的不透明笔画。中英文成品在片名停留时的屏幕像素均为 RGB(96, 214, 211)。标题先退去，加载纸、人物和进度依次显现。原视频和音轨沿用同一组媒体文件。
+
+Windows GPU 成品检查包括中英文完整开场各 41 项、加载动画 35 项、明信片交互 80 项。正式 EXE 另用鼠标走通 Start、跳过、柜台气泡和普通对话。一次同时跑多个图形验收的中文回放中，配乐在视频以前走到了结尾，回放检查有一项失败；单独重跑通过。两次记录均保存在成品的 QA 目录。
+
+使用同机独立启动的三个 Godot 进程比较首次打开成本。原包进入封面时准备加载帧的主线程中位耗时为 162 毫秒，新包为 0.10 毫秒。首次建立明信片架的中位耗时从 128 毫秒降到 4.9 毫秒，复访从 20.6 毫秒降到 4.2 毫秒。这里测的是该控件的建立时间。基线为 `e18c941`，保留系统磁盘与驱动缓存。原始读数、导入文件核对和成品哈希保存在 `QA/title-and-first-open.json`。
+
+## 2026-12-06　开信后的原稿信纸
+
+Windows 成品运行时为 `65577b09f6f8a80b42603b3b89f24de2e4ca0651`。普通信沿用浅纹原稿信纸，展开时使用从信封抽出的纸张。套在一起的信纸和申请信只做淡色差异。外婆原信和 Eileen 的原件继续按各自的纸张呈现。
+
+- 成品 PCK 中、英文各 35 项通过，检查开封、抽出、浅色变体、纸张尺寸、正文边距、页码和重读。源码中、英文各 76 项开封检查、各 38 项独立重读检查通过。外婆第一封信的正文在 1280×720、1600×900、1920×1080 三种尺寸完整显示。正式 Windows 窗口通过章节进邮局、从背包点击 Visible 信封、揭封、抽纸并翻到第二页。
+- 成品核对 1882 项资源、495 项包内检查、26 项行走轮廓检查及 EXE GPU 启动。PCK SHA-256 为 `00d608fc97b93cb9c9e4ee42a0762adbfb14cf33d13a1636d4fbaeeb6a4d4654`。初次导出中间 ZIP 缺少结束目录，改用 D 盘临时目录重新导出后通过。早期布局的外婆英文第二页发生溢出，调整纸内正文区域后复测通过。本轮验收聚焦开信与重读。
+
 ## 2026-12-06　从封面到 Mossner 的三段过渡
 
 Windows 成品运行时为 `67010f90203daacffd12a8a97fde449dedf1a980`。点击 Start 后，第一帧影片从仍在屏幕上的封面淡入。片尾或跳过时，加载纸先盖住影片，墨线人物和进度稍后显现。纸面完全盖住时才布置柜台、Mossner 和气泡；输入在邮局显现完毕后恢复。阁楼中原曲从淡出结束的位置接续。
@@ -992,3 +1019,15 @@ The draft editor is printed on an actual painted leaf and no longer draws its ow
 - Windows PCK renderer passed 21 Chinese and 21 English checks, including draft persistence and layout at 1280, 1920 and 2560, audio play/pause state, physical chess hits and reopening the same match. Native Windows input in the exact package entered the stall and confirmed the answering move and Esc.
 - The assembled source passed 76 permission/envelope checks and 38 retained-letter checks. The older broad experience fixture stopped at the first-letter sheet checkpoint. The same failure was reproduced at the unchanged 0cf60e2 baseline, and is excluded from this acceptance.
 - The first new export omitted two existing view scripts. After selecting both dependencies, the package verified 1,860 entries, 341 raw dependencies and the standard Windows GPU boot. Runtime 52a5e42032ac2a61e905dd8e364710fe9e605e94. PCK 606fc7e08fe512f1cb088d9670a75459518056c94f42361708bd7f4ed5c1a255.
+
+## 2026-12-06 五日邮务逐项复核
+
+最终运行时 `e18c9410e05cde667b07451c5123ae8e625157d1`。正式 Windows 程序在隔离存档下完成中文 992 项及英文 988 项。固定封袋不会抽出信纸，重读换语保留绳结与页码。开封专项并行时一次住宅区到达检查失败，同包单独重跑 76 项通过，初次日志留存。手帐、观察桌、物件插画、照片来源及已确认的电话遮挡见[逐项复核](docs/testing/POSTAL_RECHECK_20261206.md)。
+
+### 2026-12-06 · 图像化食材和随身物品
+
+[Windows 成品记录和截图](docs/testing/ILLUSTRATED_OBJECTS_20261206.md)。市场、配方、砧板状态与钥匙检视中英文各 42 项通过，五日中文 992、英文 1008 项通过。
+
+## 2026-12-06 · 放大镜常驻柜台
+
+从第一天交班前的空桌拿起镜子，至交班后直接观察信堆，已在中文 Windows 成品实操。两语图形检查各 26 项，五日路线分别 992 和 1,008 项。三个 Latest 已各自启动并回读。首封信声效加速夹具的一次失败、自然时钟对照及实机画面见[柜台上的放大镜](docs/testing/STANDING_LOUPE_20261206.md)。

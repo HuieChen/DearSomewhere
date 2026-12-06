@@ -165,13 +165,13 @@ func run()->void:
     host.preferences.set_value("language","zh")
     host.campaign._talk(recipe.steps[3])
     var recipe_dialogue=host.modal
-    recipe_dialogue.advanced.emit()
     await create_timer(.35).timeout
-    check(recipe_dialogue.get_node("Speaker").text=="BEETMAN","recipe reaches BEETMAN in source order")
+    check(recipe_dialogue.get_node("Speaker").text=="咸鱼","the food-truck owner finishes the recipe at her truck")
+    check(recipe.steps[3].turns.size()==1,"the recipe ending doesn't call the owner of the canned-food stall to the truck")
     var recipe_line:String=recipe_dialogue.get_node("SpokenLine").get_parsed_text()
     host.preferences.set_value("language","en")
-    check(recipe_dialogue.get_node("Speaker").text=="BEETMAN" and recipe_dialogue.get_node("SpokenLine").get_parsed_text()!=recipe_line,
-        "switching a later line keeps BEETMAN and updates the words")
+    check(recipe_dialogue.get_node("Speaker").text=="Xianyu" and recipe_dialogue.get_node("SpokenLine").get_parsed_text()!=recipe_line,
+        "the localized sign-off keeps the same food-truck owner")
     host.preferences.set_value("language","zh")
     check(recipe_dialogue.get_node("SpokenLine").get_parsed_text()==recipe_line,"mid-scene two-way switch restores the line")
     host._close()

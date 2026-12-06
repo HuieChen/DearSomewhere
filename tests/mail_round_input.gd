@@ -35,14 +35,14 @@ func run()->void:
         var prop_bounds := prop.get_global_rect()
         verify(Rect2(407,630,782,207).encloses(prop_bounds),"projected prop rests inside the empty stretch of wood")
     var tool_bounds:Rect2=host.stage.get_node("CounterMailPile/CounterMagnifier").get_global_rect()
-    verify(tool_bounds.size.x>=196 and Rect2(1000,630,223,207).encloses(tool_bounds),"the enlarged loupe fits between the mail and the telephone")
+    verify(tool_bounds.size.x>=170 and Rect2(1000,630,223,207).encloses(tool_bounds),"the loupe rests between the mail and the telephone")
     if not evidence.is_empty():await shot("room")
     if not await click("CounterMagnifier"):quit(1);return
     var glass:=node("InspectionLoupe")
     if not verify(is_instance_valid(glass) and glass.is_visible_in_tree(),"pick up the tool directly from the room"):quit(1);return
     var dock:=node("LoupeDock")
     var aperture:=node("OpticalAperture")
-    verify(glass.size.is_equal_approx(dock.size) and aperture.size.x>=170.0,"the resting and lifted glass share a full-size opening (%s, %s, %s)"%[glass.size,dock.size,aperture.size])
+    verify(glass.size.is_equal_approx(dock.size) and absf(aperture.size.x/445.0-70.0/220.0)<.01,"the resting and lifted glass share a hand-lens aperture relative to the envelope (%s, %s, %s)"%[glass.size,dock.size,aperture.size])
     verify(aperture.get_global_rect().get_center().distance_to(dock.get_global_transform() * (dock.size * glass.CENTER))<1.0,"lifting from the room starts at the dock's optical centre")
     var address:=host.modal.get_node("DeskLetter_offer") as Control
     await click_at(address.get_global_rect().get_center())
@@ -85,6 +85,11 @@ func run()->void:
     verify(envelope_button.get_global_rect().grow(-16).encloses(offer_caption.get_global_rect()),"the entire envelope caption sits inside the interactive group")
     verify(envelope_button.get_global_rect().grow(90).encloses(dismiss_offer.get_global_rect()),"dismiss stays beside the envelope")
     verify(absf(envelope_button.get_global_rect().get_center().x-800.0)<.1 and absf(envelope_button.get_global_rect().get_center().y-450.0)<40.0,"the handoff stays centered with room around it")
+    verify(host.walker.visible,"Anne remains in the street while showing the letter")
+    await click("ReadCarriedObservations")
+    var slip:=node("CarriedObservationSlip")
+    verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Xiaoliu")
+    if not evidence.is_empty():await shot("present-with-notes")
     if not evidence.is_empty():await shot("present")
     await click("PresentEnvelopeCaption")
     for page in 64:

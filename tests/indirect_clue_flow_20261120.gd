@@ -25,8 +25,7 @@ func run()->void:
     host.campaign.journey.state.intro_seen=true
     host._post_office_room()
     await create_timer(.1).timeout
-    host._tutorial_card()
-    check(not is_instance_valid(host.tutorial_card) or not host.tutorial_card.visible,"campaign has no persistent walkthrough card")
+    check(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     host.campaign.satchel()
     await process_frame
     var satchel:Control=host.get_node_or_null("CampaignSatchel")

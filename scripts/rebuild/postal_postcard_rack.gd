@@ -27,23 +27,37 @@ static func texture(path:String)->Texture2D:
 	return _textures[path]
 
 class CardHotspot extends Button:
-	var coverage:Image
-	var ink:Texture2D
+	static var masks: Dictionary[String, Image] = {}
+	static var highlights: Dictionary[String, Texture2D] = {}
+	var mask_path: String
+	var coverage: Image:
+		get:
+			if not masks.has(mask_path):
+				var pixels := Image.new()
+				var err := pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(mask_path))
+				masks[mask_path] = pixels if err == OK else null
+			return masks[mask_path]
 	var warmth:=0.0
 	func _ready():
 		flat=true;mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for state in ["normal","hover","pressed","focus","disabled"]:add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	func _has_point(point:Vector2)->bool:
-		if coverage==null or not Rect2(Vector2.ZERO,size).has_point(point):return false
-		var at:=Vector2i(point/size*Vector2(coverage.get_size()))
-		return coverage.get_pixelv(at).a>.35
+		if not Rect2(Vector2.ZERO, size).has_point(point):return false
+		var mask := coverage
+		return mask != null and mask.get_pixelv(Vector2i(point / size * Vector2(mask.get_size()))).a > 0.35
 	func _process(delta:float):
 		var wanted:=1.0 if not disabled and (is_hovered() or has_focus()) else 0.0
 		if warmth!=wanted:
 			warmth=move_toward(warmth,wanted,delta*9.0)
 			queue_redraw()
 	func _draw():
-		if warmth>0.001 and ink!=null:draw_texture_rect(ink,Rect2(Vector2.ZERO,size),false,Color(1,0.97,0.84,.16*warmth))
+		if warmth <= 0.001:return
+		if not highlights.has(mask_path):
+			var mask := coverage
+			if mask == null:return
+			mask.generate_mipmaps()
+			highlights[mask_path] = ImageTexture.create_from_image(mask)
+		draw_texture_rect(highlights[mask_path], Rect2(Vector2.ZERO,size), false, Color(1,0.97,0.84,.16*warmth))
 
 func _ready():
 	name="PostcardRack";mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -56,16 +70,13 @@ func _ready():
 		var box:Array=record.source_rect
 		var button:=CardHotspot.new()
 		button.name=str(record.id)
-		button.coverage=Image.load_from_file(str(record.hit_mask))
-		button.ink=texture(str(record.hit_mask))
+		button.mask_path = str(record.hit_mask)
 		add_child(button)
 		button.position=Vector2(box[0],box[1])*SOURCE_SCALE
 		button.size=Vector2(box[2],box[3])*SOURCE_SCALE
 		button.pressed.connect(func():
 			if held_id.is_empty() and (not allowed.is_valid() or allowed.call()):card_requested.emit(record,button.get_global_rect()))
 		hotspots.append(button)
-		# Small source textures are ready before the player first lifts a card.
-		texture(str(record.face));texture(str(record.removed_patch))
 
 func _process(_delta:float):
 	var blocked:bool=not held_id.is_empty() or (allowed.is_valid() and not allowed.call())

@@ -28,6 +28,8 @@ const LAST_SCENE := 6
 const DESK_HOLD_FROM := 17.0
 const DESK_FRAME := preload("res://assets/authoring/opening_20261204/desk_last_frame.webp")
 const TITLE_ART := preload("res://assets/authoring/opening_cover_20261204/elements/logo.png")
+# Dominant opaque stroke in the supplied six loading frames.
+const LOADING_INK := Color("#60d6d3")
 const LOFT_SCENE_INDEX := 2
 # Reflected light across the paper, matched to the left and right of the film frame.
 # The lookout's blue brush reaches the left edge before it reaches the right.
@@ -310,6 +312,11 @@ func _read_at_desk(pages: Array) -> void:
 		if _skip_requested:
 			return
 	_closing_title = true
+	# The last live desk is already covered by its exact held frame. Remove
+	# the black video tail underneath before dissolving the desk into the blue.
+	if _desk_hold.visible:
+		_video.hide()
+	_backdrop.color = LOADING_INK
 	var dissolve := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	dissolve.tween_property(_desk_hold, "modulate:a", 0.0, 0.85)
 	dissolve.tween_property(_video, "modulate:a", 0.0, 0.85)
@@ -366,7 +373,10 @@ func _reveal_and_finish() -> void:
 	if is_instance_valid(_handoff_cover):
 		_handoff_cover.guard_input = true
 		_handoff_cover.show()
-		await _handoff_cover.cover(true, -5.0, 0.68)
+		if _closing_title:
+			var title_out := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			title_out.tween_property(_end_title, "modulate:a", 0.0, 0.50)
+		await _handoff_cover.cover(true, -5.0, 0.88 if _closing_title else 0.68)
 	# Change rooms under opaque paper so the first postal frame includes Mossner.
 	hide()
 	loading_covered.emit()

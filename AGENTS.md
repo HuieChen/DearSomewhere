@@ -1,4 +1,7 @@
 # Dear Somewhere working rules
+
+2026-12-06 direct feedback: Use Pelican Post throughout the player journey and Genuine Article for puzzles and all post-office work. Map each playable step to an observed reference action and its result. Additional games may support a specific mechanic. See design/ux/FIVE_DAY_REFERENCE_FLOW_20261206.md.
+
 2026-12-05 direct feedback: Keep postal work on the objects and the supplied scene. The player should pick up, fold, inspect, insert, seal, and deliver things with readable physical results. Remove redundant card frames, flat backing panels and extra confirmation clicks. Preserve keyboard access, cancellation and recovery. Let Anne’s changing view of Grandma grow through the residents’ differing memories and shared daily life. Preserve supplied letter text, privacy and the player’s own words at the end.
 
 2026-12-04 latest shared postal UI: arrange letters and the magnifier on the wood of the supplied desk. Keep clear space between the objects. Use the supplied conversation frame for ordinary dialogue. A successful signed delivery is acknowledged after the recipient confirms and the save succeeds; a bone handoff uses the resident reaction.

@@ -18,7 +18,6 @@ const Preferences = preload("res://scripts/ui/game_preferences.gd")
 const SettingsPage = preload("res://scripts/ui/coastal_settings.gd")
 const AuthoredCast = preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
-const TutorialCard = preload("res://scripts/rebuild/tutorial_card.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
 const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
@@ -47,8 +46,6 @@ var modal: Control:
 		modal=value
 		if is_instance_valid(modal):
 			modal.z_index=maxi(100,modal.z_index)
-			if modal is SceneDialogue and is_instance_valid(campaign):
-				campaign.hide_journey_note_for_closeup()
 var status: Label
 var _street_road:Control
 var clock: Label
@@ -63,7 +60,6 @@ var _tray_opened := false
 var _briefing_pending := false
 var _footer_shade: ColorRect
 var _footer_timer: Timer
-var tutorial_card: Control
 var _resolution_drafts: Dictionary = {}
 var _desk_surface: Control
 var post_office_room_index := 0
@@ -127,7 +123,7 @@ func _ready() -> void:
 	if preferences.loaded:_apply_display_preferences()
 	campaign=preload("res://scripts/campaign/five_day_campaign.gd").new()
 	add_child(campaign);campaign.setup(self)
-	preload("res://scripts/ui/scene_passage.gd").warm_cache()
+	preload("res://scripts/ui/scene_passage.gd").prepare_frames()
 	_title()
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
@@ -143,7 +139,6 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		if campaign!=null:campaign.refresh_stage_language()
 		_refresh_language_dialogue()
-		_refresh_tutorial_card()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":
 		if is_instance_valid(modal) and modal.get("interaction_sensitivity") != null:modal.interaction_sensitivity=float(_value)
@@ -390,43 +385,6 @@ func _say(message:String) -> void:
 	if is_instance_valid(status):status.text="";status.hide()
 	if is_instance_valid(_footer_shade):_footer_shade.hide()
 	if is_instance_valid(_footer_timer):_footer_timer.stop()
-	_refresh_tutorial_card()
-
-func _tutorial_step()->Dictionary:
-	var first:Dictionary=core.state.cases.case01
-	if not first.physical.inspected_front:
-		var in_bag: bool = first.owner == "courier"
-		return {"step":_tr("邮差手记 · 1 / 4","Field notes · 1 / 4"),"title":_tr("第一封信","The first letter"),
-			"body":_tr("从邮袋拿出那封信，看看信封上写了什么。","Take the letter from my bag and check the envelope.") if in_bag else _tr("到邮局的邮件箱取信，看看信封上写了什么。","Pick up the letter from the post office mail box and check the envelope."),
-			"hint":_tr("B · 邮袋","B · Bag") if in_bag else _tr("M · 地图","M · Map") if view=="world" else ""}
-	if str(first.disposition).is_empty():
-		var note := _tr("这封信写的是旧街名。去社区中心查查改名记录。","The envelope has an old street name. Check the records at the community centre.")
-		if core.has_evidence("ceramic_17") or core.has_evidence("street_renaming"):
-			note = _tr("把旧门牌、街名和信封对一对，再去问问住户。","Compare the old house number, street name, and envelope, then ask the resident.")
-		return {"step":_tr("邮差手记 · 2 / 4","Field notes · 2 / 4"),"title":_tr("信上的旧地址","The old address"),"body":note,"hint":_tr("M · 地图","M · Map") if view!="world" else _tr("J · 本子","J · Journal")}
-	if core.resolution_view("case01").is_empty():
-		return {"step":_tr("邮差手记 · 3 / 4","Field notes · 3 / 4"),"title":_tr("邮局的处理单","The post office slip"),
-			"body":_tr("回工作桌，把信的去向记在处理单上。","Return to the desk and note where the letter ended up."),"hint":_tr("M · 地图","M · Map") if view=="world" else ""}
-	return {"step":_tr("邮差手记 · 4 / 4","Field notes · 4 / 4"),"title":_tr("下一封待送的信","The next letter"),
-		"body":_tr("第一封已经记好了。看看邮袋里还有哪封待送。","The first letter is filed. Check the bag for the next one."),"hint":_tr("B · 邮袋","B · Bag")}
-
-func _tutorial_card()->void:
-	if _briefing_pending or campaign.active() or view not in ["world","post_office_room","counter"]:return
-	var old:=stage.get_node_or_null("TutorialCard")
-	if is_instance_valid(old):old.queue_free()
-	tutorial_card=TutorialCard.new();tutorial_card.name="TutorialCard"
-	var step:=_tutorial_step()
-	UI.place(tutorial_card,stage,Rect2(Vector2(42,128),TutorialCard.CARD_SIZE))
-	tutorial_card.configure(str(step.step),str(step.title),str(step.body),str(step.hint))
-	tutorial_card.z_index=2
-
-func _refresh_tutorial_card()->void:
-	if not is_instance_valid(tutorial_card):return
-	if campaign.active():
-		tutorial_card.hide()
-		return
-	var step:=_tutorial_step()
-	tutorial_card.configure(str(step.step),str(step.title),str(step.body),str(step.hint))
 
 func _save() -> void:
 	if (campaign.persist() if campaign.active() else core.save_game()):
@@ -676,7 +634,9 @@ func _begin_briefing() -> void:
 	briefing.advance_name="FinishBriefing"
 	modal=briefing
 	UI.place(briefing,self,Rect2(0,0,1600,900))
-	briefing.configure("主管 · 柜台另一端","早。右边那只手提箱是昨晚留下的。先看封面和封口，别急着问我。看见哪一处对得上，再回来。")
+	briefing.locale=preferences.values.language
+	briefing.authored_text_enabled=true
+	briefing.configure(_tr("主管","Supervisor"),_tr("先看看邮件箱里那封信。镇上换过街名，社区中心还留着登记簿。跑完回来，把你见到的和信的去向写在处理单上，盖个章。","Take a look at the letter in the mail box. The town changed some street names. The community centre kept the register. When you get back, write down what you saw and where the letter went, then stamp the slip."))
 	briefing.cue.connect(sound.play)
 	briefing.set_text_rate(preferences.text_rate())
 	briefing.advanced.connect(_finish_briefing)
@@ -728,7 +688,7 @@ func _world(arrival:String="") -> void:
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
-	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",Vector2(11920,850),210.0,Rect2i(308,367,1386,2033)]]:
+	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",AuthoredCast.SIRI_WORLD_FOOT,210.0,Rect2i(308,367,1386,2033)]]:
 		if road.family!=figure[0]:continue
 		var subject := SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/"+figure[2],figure[5])
 		if subject == null:continue
@@ -751,19 +711,20 @@ func _world(arrival:String="") -> void:
 			talk.pressed.connect(func():
 				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
-	if str(core.state.location)=="food_truck":
-		var beetman:=_add_supplied_world_actor(road,"beetman_portrait","BEETMAN",Vector2(12580,850),street_height)
+	if road.family=="community":
+		var beetman:=_add_supplied_world_chibi(road,"BEETMAN","BEETMAN",AuthoredCast.BEETMAN_WORLD_FOOT,street_height)
 		var talk:=Button.new()
 		talk.name="Talk_Supplied_BEETMAN"
 		talk.flat=true
 		talk.z_index=2
+		talk.set_meta("campaign_resident","BEETMAN")
 		talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		UI.place(talk,road.world,Rect2(beetman.position,beetman.size))
 		talk.pressed.connect(func():
-			if road.can_walk.call():walker.walk_to(Vector2(12420,872),func():_supplied_conversation("BEETMAN")))
-	if str(core.state.location)=="community_center":
-		_add_supplied_world_actor(road,"nanxing_world","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
+			if road.can_walk.call():
+				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():_supplied_conversation("BEETMAN")))
+		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
@@ -788,14 +749,12 @@ func _world(arrival:String="") -> void:
 	_hud(str(core.state.location),false)
 	campaign.mount()
 
-func _add_supplied_world_actor(road:Control,key:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
+func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
 	var actor:=TextureRect.new()
 	actor.name=actor_name
-	if key=="nanxing_world":
-		# Keep this non-dialogue world cutout independent from dialogue atlas bounds.
-		actor.texture=SuppliedCast.world_texture("res://assets/authoring/cast_20261119/nanxing_world.png")
-	else:
-		actor.texture=SuppliedCast.texture(key)
+	actor.texture=SuppliedCast.chibi_texture(speaker)
+	actor.set_meta("campaign_resident",actor_name)
+	actor.set_meta("world_art",SuppliedCast.CHIBIS[speaker])
 	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -836,7 +795,6 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
 	if show_carried:_refresh_selected_letter()
-	_tutorial_card()
 
 func _quickbar_action(action:String) -> void:
 	if busy or is_instance_valid(modal):return
@@ -867,7 +825,7 @@ func _recorder()->void:
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","TutorialCard"]:
+	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -905,7 +863,7 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","TutorialCard"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -1192,28 +1150,27 @@ func _book() -> void:
 		if not core.state.ending.is_empty():_ending())
 	sound.play("paper")
 
-func _hide_courier_for_closeup() -> void:
+func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 	var carried_icon:=stage.find_child("CarriedLetter",true,false) if is_instance_valid(stage) else null
 	if is_instance_valid(carried_icon):carried_icon.hide()
 	# Residents share the actor layer; hide it too so feet cannot poke out below
 	# a large document while the player is examining its closeup.
-	if is_instance_valid(actors):actors.hide()
+	if not keep_people and is_instance_valid(actors):actors.hide()
 	# The authored street residents live inside Road.world, outside the legacy
 	# actor layer. Keep their feet and shadows behind the full document too.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.world):
 		for child:Node in _street_road.world.get_children():
 			var scene_cue:=child.name in [&"ArthurChess",&"CampaignInteract"]
-			if child is CanvasItem and child.visible and (scene_cue or str(child.name).begins_with("Resident_")):
+			if child is CanvasItem and child.visible and (scene_cue or (not keep_people and str(child.name).begins_with("Resident_"))):
 				_closeup_hidden_residents.append(weakref(child))
 				child.hide()
 	if not is_instance_valid(walker):return
 	walker.cancel()
 	walker.manual_enabled=false
-	walker.hide()
+	if not keep_people:walker.hide()
 
 func _close(user_feedback:bool=false) -> void:
 	_modal_dismissing_id=0
-	var opening_conversation:bool=is_instance_valid(modal) and bool(modal.get_meta("opening_conversation",false))
 	if is_instance_valid(_modal_input_shield):
 		remove_child(_modal_input_shield)
 		_modal_input_shield.queue_free()
@@ -1251,8 +1208,6 @@ func _close(user_feedback:bool=false) -> void:
 	if is_instance_valid(walker):
 		walker.manual_enabled=view=="world"
 		if view=="world":walker.show()
-	if opening_conversation:_tutorial_card()
-	else:_refresh_tutorial_card()
 	_update_preference_save_notice()
 
 func _dismiss_modal(user_feedback:bool=false)->void:
@@ -1271,11 +1226,11 @@ func _dismiss_modal(user_feedback:bool=false)->void:
 	PaperPresentation.leave(modal,func():
 		if is_instance_valid(modal) and modal.get_instance_id()==expected_id:_close())
 
-func _overlay(animate:bool=true,shade_alpha:float=0.22) -> Control:
+func _overlay(animate:bool=true,shade_alpha:float=0.22,keep_people:bool=false) -> Control:
 	_close()
 	modal=_mount_paper_overlay(shade_alpha)
 	if animate:PaperPresentation.fade_in(modal)
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(keep_people)
 	return modal
 
 func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
@@ -1301,7 +1256,6 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name=="MailBag"
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
-	if campaign.active():campaign.hide_journey_note_for_closeup()
 	if _bag_photos_visible:
 		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)

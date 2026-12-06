@@ -1,4 +1,5 @@
 extends Control
+const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 ## Interaction areas over the authored 1600 x 900 room composition.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
@@ -76,22 +77,19 @@ func _read(title: String, reading: String, index: int, tonight: bool, bounds: Re
     var motion := root.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_property(room,"scale",Vector2.ONE*zoom,.34)
     motion.parallel().tween_property(room,"position",corner,.34)
-    var gradient := Gradient.new()
-    gradient.set_color(0,Color(0.13,0.095,0.08,0))
-    gradient.set_color(1,Color(0.13,0.095,0.08,.92))
-    var shade := GradientTexture2D.new()
-    shade.gradient=gradient
-    shade.fill_from=Vector2(.5,0)
-    shade.fill_to=Vector2(.5,.8)
-    var lower := TextureRect.new()
-    lower.texture=shade
-    lower.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    lower.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(lower,root,Rect2(0,519,1600,381))
-    var words := UI.label(root,reading,Rect2(186,650,1228,175),28,Color("fff4df"))
-    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    words.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    # Anne's own words stay with the object she is holding, in the usual dialogue paper.
+    var frame := Dialogue.PAPER_RECT
+    Dialogue.paper_art(root)
+    var speaker_at := Dialogue.paper_point(frame,Dialogue.SPEAKER_CENTER)
+    var speaker := UI.label(root,"Anne",Rect2(speaker_at-Vector2(62,17),Vector2(124,34)),23)
+    speaker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var body_at := Dialogue.paper_point(frame,Vector2(250,198))
+    var words := UI.body(root,reading,Rect2(body_at,Vector2(824,149)),27)
+    words.name="AtticReflection"
+    words.scroll_active=false
+    words.selection_enabled=false
     words.mouse_filter=MOUSE_FILTER_IGNORE
+    preload("res://scripts/rebuild/character_handwriting.gd").apply(words,speaker,"Anne",reading)
     var put_back: String = controller.host._tr("放回原处","Put it back")
     var object := Button.new()
     object.name="SheetAction_0"
@@ -109,7 +107,8 @@ func _read(title: String, reading: String, index: int, tonight: bool, bounds: Re
         controller.host.sound.play("paper")
         controller.host._close())
     object.grab_focus()
-    var close := UI.button(root,"×",Rect2(1470,38,68,60),controller.host._close)
+    var close_at := Dialogue.paper_point(frame,Dialogue.CLOSE_CENTER)
+    var close := UI.button(root,"×",Rect2(close_at-Vector2(24,23),Vector2(48,46)),controller.host._close)
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(close)
     close.accessibility_name=controller.host._tr("回到房间","Back to the room")
     controller.host.sound.play("paper")

@@ -223,9 +223,9 @@ func run()->void:
             var day:int=journey.state.day
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
-            for speech in 10:
-                if node("ReadDialogue")==null:break
-                await click("ReadDialogue")
+            for speech in 24:
+                if node("CampaignConversation")==null:break
+                await key(KEY_SPACE)
             if host.modal!=null and host.modal.name=="DailyMailDesk" and journey.current_step().place!="post_office":
                 await key(KEY_ESCAPE)
             continue
@@ -304,6 +304,12 @@ func run()->void:
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
                     await click("SequenceAction")
                     await click("SequenceTarget")
+                    if token=="somewhere:1" and index==3:
+                        # Wait for the address to finish appearing, then pick up the addressed envelope.
+                        for frame in 90:
+                            if node("AddressInInk")==null:break
+                            await process_frame
+                        verify(node("AddressInInk")==null and journey.token()==token,"the pencil leaves the recipient on the envelope before posting")
             "order":
                 await click("PeelStub")
                 await click("Register_2")

@@ -41,11 +41,18 @@ var finding := ""
 var found := false
 var carrying := false
 var pointer_down := false
+var grip_offset := Vector2.ZERO
+var left_tray := false
+var regripped := false
+var press_point := Vector2.ZERO
 var english := false
 var spread: Array[Dictionary] = []
 var other_rows: Array[Dictionary] = []
 var reference: Array = []
 var showing_reference := false
+var reference_paper: Control
+var steady_origin := Vector2.ZERO
+var steady_seconds := 0.0
 var last_comparison := ""
 
 func configure(record: Dictionary, observed: bool, en: bool) -> void:
@@ -65,9 +72,17 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     _add_tool()
     _mount_notes()
     if not reference.is_empty():
+        reference_paper = UI.paper_leaf(self,Rect2(-252,59,254,229))
+        reference_paper.name = "OpenReferenceSlip"
+        var slip_title := UI.label(reference_paper, reference[int(en)], Rect2(21,19,213,46),20,INK)
+        slip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        var slip_ink := UI.body(reference_paper,reference[3 if en else 2],Rect2(21,66,213,143),20)
+        slip_ink.add_theme_font_override("normal_font",Trace.HAND)
+        reference_paper.hide()
         var tab := UI.button(self, reference[1 if en else 0], Rect2(805,405,277,35),func():
             showing_reference = not showing_reference
-            _refresh_note())
+            reference_paper.visible = showing_reference
+            handling_sound.emit("flip"))
         MailDesk.bare(tab)
         tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
         tab.name = "ComparisonSlip"
@@ -118,8 +133,22 @@ func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=
     mouse_filter = MOUSE_FILTER_IGNORE
     _add_tool()
 
+func align_to_counter(counter:Control) -> void:
+    var to_local_desk:=get_global_transform().affine_inverse()*counter.get_global_transform()
+    tray_rect=to_local_desk*MailDesk.LOUPE_REST
+    dock.position=tray_rect.position
+    dock.size=tray_rect.size
+    lens.size=tray_rect.size
+    move_rect=inspect_rect.merge(tray_rect)
+    queue_redraw()
+
+class LoupeButton extends TextureButton:
+    var outline:=Loupe.silhouette()
+    func _has_point(point:Vector2)->bool:
+        return Geometry2D.is_point_in_polygon(point/size,outline)
+
 func _add_tool() -> void:
-    dock = TextureButton.new()
+    dock = LoupeButton.new()
     dock.name = "LoupeDock"
     dock.texture_normal = Loupe.FRAME
     dock.ignore_texture_size = true
@@ -240,19 +269,20 @@ func _stall_goods(sheet:Control,goods:Array,left:float)->void:
 
 func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)
-    var leaf := AuthoredMail.place(surface,record.inside_sheet,Rect2(0,0,354,510))
-    leaf.rotation = -PI/2
-    leaf.position = Vector2(110,359)
-    var title := UI.label(surface,record.header[english_index],Rect2(166,56,380,49),25,INK)
+    var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-23,714,410),
+        record.get("inside_tint",Color.WHITE),true)
+    var heading_box:=Rect2(paper.position+Vector2(45,30),Vector2(paper.size.x-90,50))
+    var title := UI.label(surface,record.header[english_index],heading_box,25,INK)
     title.name = "OpenedLetterHeading"
-    var words := UI.body(surface,record.ink[english_index],Rect2(166,111,378,224),22)
+    var body_box:=paper.grow_individual(-45,-94,-45,-30)
+    var words := UI.body(surface,record.ink[english_index],body_box,24)
     words.name = "DocumentInk"
     words.add_theme_constant_override("line_separation",3)
     words.add_theme_font_override("normal_font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
     words.add_theme_color_override("default_color",INK)
     words.scroll_active = false
     words.mouse_filter = MOUSE_FILTER_IGNORE
-    mark = Rect2(OBJECT.position+Vector2(166,111),Vector2(378,224))
+    mark = Rect2(OBJECT.position+body_box.position,body_box.size)
     var target := Control.new()
     target.name = "InspectMark"
     target.mouse_filter = MOUSE_FILTER_IGNORE
@@ -372,16 +402,14 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
 
 func _refresh_note() -> void:
     if is_instance_valid(transcription):transcription.visible=found
-    if showing_reference:
-        note.text = reference[3 if english else 2]
-    elif not last_comparison.is_empty():
+    if not last_comparison.is_empty():
         note.text = last_comparison
     elif found:
         note.text = finding
     elif missed_preparation and trace!=null and trace.kind=="raking":
-        note.text="Try lifting a corner into the light." if english else "试着抬起一角，让光照过纸面。"
+        note.text="No impression visible at this angle" if english else "这个角度看不清压痕"
     elif misses>=2:
-        note.text="Try another spot." if english else "换个位置试试。"
+        note.text="No mark here" if english else "这里没有印迹"
     else:
         note.text=""
     note.visible=not note.text.is_empty()
@@ -394,7 +422,9 @@ func _draw() -> void:
 
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-        _carry(get_local_mouse_position())
+        var centre:=tray_rect.position+tray_rect.size*Loupe.CENTER
+        _carry(centre)
+        grip_offset=centre-dock.get_transform()*event.position
         pointer_down = true
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
@@ -405,19 +435,51 @@ func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2) -> void:
+    grip_offset=Vector2.ZERO
     carrying = true
+    left_tray=false
+    regripped=false
+    steady_origin = point
+    steady_seconds = 0.0
     lens.show()
     dock.modulate.a = 0.0
     queue_redraw()
     _move_lens(point)
     set_process_input(true)
+    set_process(is_instance_valid(note))
     tool_lifted.emit()
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER
     if trace != null: trace.sight(mark.grow(14).has_point(point))
+    if carrying and is_instance_valid(note) and steady_origin.distance_to(point)>7.0:
+        steady_origin = point
+        steady_seconds = 0.0
+        set_process(true)
+
+func _process(delta:float)->void:
+    if not carrying or not is_instance_valid(note):
+        set_process(false)
+        return
+    steady_seconds += delta
+    if steady_seconds < .42:return
+    set_process(false)
+    var point := lens.position + lens.size * Loupe.CENTER
+    # A passing sweep or an unprepared surface does not enter the journal.
+    for detail:Dictionary in spread:
+        if detail.rect.has_point(point):
+            if not detail.get("raking",false) or trace.ready_to_read:_observe_at(point)
+            return
+    if mark.has_point(point) and (trace==null or trace.ready_to_read):
+        _observe_at(point)
+    else:
+        for row:Dictionary in other_rows:
+            if row.rect.has_point(point):
+                _observe_at(point)
+                return
 
 func _place_lens(point: Vector2) -> void:
+    grip_offset=Vector2.ZERO
     _move_lens(point)
     carrying = false
     pointer_down = false
@@ -438,7 +500,6 @@ func _observe_at(point: Vector2) -> void:
             return
     for row: Dictionary in other_rows:
         if row.rect.has_point(point):
-            showing_reference = false
             last_comparison = row.note
             _refresh_note()
             return
@@ -448,7 +509,6 @@ func _observe_at(point: Vector2) -> void:
             _return_lens()
             _refresh_note()
             return
-        showing_reference = false
         last_comparison = ""
         if found:
             _refresh_note()
@@ -461,6 +521,7 @@ func _observe_at(point: Vector2) -> void:
         _refresh_note()
 
 func _return_lens() -> void:
+    grip_offset=Vector2.ZERO
     carrying = false
     pointer_down = false
     lens.hide()
@@ -481,26 +542,40 @@ func _input(event: InputEvent) -> void:
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
+    var optical_point:=point+grip_offset
     if event is InputEventMouseMotion and carrying:
-        _move_lens(point.clamp(move_rect.position,move_rect.end))
+        if not tray_rect.has_point(point):left_tray=true
+        if regripped and point.distance_to(press_point)>5:regripped=false
+        _move_lens(optical_point.clamp(move_rect.position,move_rect.end))
     elif event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
             _return_lens()
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
         elif tray_rect.has_point(point):
-            if event.pressed:
-                var was_parked := not carrying
+            if event.pressed and not carrying:
+                # The existing dock shortcut remains available between findings.
                 _return_lens()
-                if was_parked: return
+                return
+            if event.pressed or left_tray:
+                _return_lens()
             pointer_down = false
-        elif not inspect_rect.has_point(point):
+            grip_offset=Vector2.ZERO
+        elif not inspect_rect.has_point(optical_point):
             _return_lens()
             return # Navigation, close, or finish still receives this same click.
+        elif regripped and not event.pressed:
+            regripped=false
+            pointer_down=false
+            grip_offset=Vector2.ZERO
         elif carrying and (event.pressed or pointer_down):
-            _place_lens(point)
+            _place_lens(optical_point)
         elif event.pressed and lens.get_rect().has_point(point):
-            _carry(point)
+            var centre:=lens.position+lens.size*Loupe.CENTER
+            _carry(centre)
+            grip_offset=centre-point
+            press_point=point
+            regripped=true
             pointer_down = true
         else:
             return
