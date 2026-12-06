@@ -15,8 +15,10 @@ func run():
  DirAccess.make_dir_recursive_absolute(out)
  var game=Host.new();game.allow_display_changes=false;root.add_child(game);game.size=Vector2(1600,900)
  await create_timer(.6).timeout
- check(game.sound.location_id=="title" and game.sound.music.playing,"cover starts guitar")
+ check(game.sound.location_id=="title" and not game.sound.music.playing,"cover waits for the opening score")
  check(FileAccess.get_sha256("res://assets/audio/user_guitar_loop.wav")=="a29e290e8702404b178124729490ccb003a4d5a04c8235606f608f5adf4011c9","supplied guitar bytes preserved")
+ game._post_office_room()
+ await process_frame
  var playback_id:int=game.sound.music.get_stream_playback().get_instance_id()
  var bus:=AudioServer.get_bus_index(game.sound.MUSIC_BUS)
  var capture:=AudioEffectCapture.new();capture.buffer_length=1.0;AudioServer.add_bus_effect(bus,capture)
@@ -31,7 +33,7 @@ func run():
  game.core.state.location="community_center";game._world();await process_frame
  check(game.sound.music.get_stream_playback().get_instance_id()==playback_id,"world keeps the same playback")
  game._title();await create_timer(.3).timeout
- check(game.sound.music.get_stream_playback().get_instance_id()==playback_id,"return to title keeps playback continuous")
+ check(not game.sound.music.playing,"return to title ends gameplay music")
  game.sound.shutdown();game.queue_free();await process_frame;await process_frame
  FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"guitar_peak":peak,"method":"Actual PCK native audio mixer and Host scene transitions; no UI screenshot wait or listening acceptance."},"  "))
  print("TITLE_MUSIC_CONTINUITY ",checks," / ",failures.size());quit(0 if failures.is_empty() else 1)

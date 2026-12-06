@@ -57,7 +57,6 @@ var _closing_title := false
 var _backdrop: ColorRect
 var _video: VideoStreamPlayer
 var _music: AudioStreamPlayer
-var _ocean_tail: AudioStreamPlayer
 var _skip_button: Button
 var _handoff_cover: Control
 
@@ -84,8 +83,8 @@ func _ready() -> void:
 	_music = AudioStreamPlayer.new()
 	_music.name = "OriginalOpeningMusic"
 	_music.stream = load("res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg") as AudioStream
-	_music.bus = "SolmereAmbience"
-	_music.volume_db = -60.0
+	_music.bus = "SolmereMusic"
+	_music.volume_db = -5.0
 	add_child(_music)
 	_loft_scene = TextureRect.new()
 	_loft_scene.name = "LoftMemoryScene"
@@ -168,12 +167,13 @@ func _input(event:InputEvent) -> void:
 
 func start_sequence(handoff_cover:Control=null) -> void:
 	_handoff_cover=handoff_cover
+	if is_instance_valid(feedback):feedback.set_opening_active(true)
 	if _video.stream == null:
 		push_error("The supplied opening video could not be loaded.")
 		await _reveal_and_finish()
 		return
-	if is_instance_valid(feedback):feedback.opening_music_duck=true
 	_video.play()
+	_music.play()
 	# The live cover remains visible until the decoder advances.
 	var first_frame_deadline := Time.get_ticks_msec() + 1000
 	while _video.stream_position <= 0.0 and _video.is_playing() and not _skip_requested and Time.get_ticks_msec() < first_frame_deadline:
@@ -184,10 +184,7 @@ func start_sequence(handoff_cover:Control=null) -> void:
 	var entrance := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	entrance.tween_property(self, "modulate:a", 1.0, 0.66)
 	entrance.tween_callback(_backdrop.show)
-	_music.play()
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(_roll, "modulate:a", 0.98, 0.45)
-	var music_in:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	music_in.tween_property(_music,"volume_db",-5.0,0.85)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 	var lines:Array = EN_LINES if locale == "en" else ZH_LINES
@@ -236,29 +233,15 @@ func _process(_delta: float) -> void:
 
 func _show_loft_interlude(pages: Array) -> void:
 	_video.paused = true
-	var music_out := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	music_out.tween_property(_music, "volume_db", -60.0, 0.55)
-	_start_ocean_tail()
 	_turn_page(LOFT_SCENE_INDEX, pages[0], true)
-	await _wait_for_motion(music_out)
-	if _skip_requested:
-		return
-	var resume_position := _music.get_playback_position()
-	_music.stop()
-	await _wait_or_skip(_loft_reading_seconds(pages[0]) - 0.55)
+	await _wait_or_skip(_loft_reading_seconds(pages[0]))
 	if _skip_requested:
 		return
 	_turn_page(LOFT_SCENE_INDEX, pages[1], false)
 	await _wait_or_skip(_loft_reading_seconds(pages[1]))
 	if _skip_requested:
 		return
-	_music.play(resume_position)
 	_video.paused = false
-	var music_in := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	music_in.tween_property(_music, "volume_db", -5.0, 0.85)
-	if is_instance_valid(_ocean_tail) and _ocean_tail.playing:
-		music_in.parallel().tween_property(_ocean_tail, "volume_db", -60.0, 0.85)
-		music_in.finished.connect(_ocean_tail.stop)
 
 
 func _reading_seconds(copy: String, rate_en := 3.4, rate_zh := 6.4) -> float:
@@ -303,11 +286,6 @@ func _read_at_desk(pages: Array) -> void:
 	_reading_at_desk = true
 	for index: int in range(pages.size()):
 		_turn_page(LAST_SCENE, pages[index], index == 0)
-		if index == 1:
-			_start_ocean_tail()
-			if _music.playing:
-				var tail := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-				tail.tween_property(_music, "volume_db", -60.0, 1.2)
 		await _wait_or_skip(_reading_seconds(pages[index]))
 		if _skip_requested:
 			return
@@ -343,33 +321,10 @@ func _request_skip() -> void:
 	_skip_requested = true
 
 
-func _start_ocean_tail() -> void:
-	if is_instance_valid(_ocean_tail) and _ocean_tail.playing:return
-	var sea_stream:=load("res://assets/audio/foley/sea_bed.ogg") as AudioStreamOggVorbis
-	if sea_stream==null:
-		return
-	_ocean_tail=AudioStreamPlayer.new()
-	_ocean_tail.name="TitleCardSea"
-	var loop:AudioStreamOggVorbis=sea_stream.duplicate() as AudioStreamOggVorbis
-	loop.loop=true
-	_ocean_tail.stream=loop
-	_ocean_tail.bus="SolmereAmbience"
-	_ocean_tail.volume_db=-42.0
-	add_child(_ocean_tail)
-	_ocean_tail.play(1.0)
-	var rise:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	rise.tween_property(_ocean_tail,"volume_db",-32.0,0.65)
-
-
 func _reveal_and_finish() -> void:
 	if _revealed:return
 	_revealed = true
 	_skip_button.hide()
-	var tail := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	for player: AudioStreamPlayer in [_music, _ocean_tail]:
-		if is_instance_valid(player) and player.playing:
-			tail.tween_property(player, "volume_db", -60.0, 0.95)
-	tail.tween_interval(0.01)
 	if is_instance_valid(_handoff_cover):
 		_handoff_cover.guard_input = true
 		_handoff_cover.show()
@@ -382,14 +337,12 @@ func _reveal_and_finish() -> void:
 	loading_covered.emit()
 	if is_instance_valid(_handoff_cover):
 		_handoff_cover.set_progress(1.0)
-	if tail.is_running():
-		await tail.finished
 	_video.stop()
 	_music.stop()
-	if is_instance_valid(feedback):feedback.opening_music_duck=false
+	if is_instance_valid(feedback):feedback.set_opening_active(false)
 	if is_instance_valid(_handoff_cover):
 		await _handoff_cover.uncover(true, -5.0, 0.72)
 	completed.emit()
 
 func _exit_tree()->void:
-	if is_instance_valid(feedback):feedback.opening_music_duck=false
+	if is_instance_valid(feedback):feedback.set_opening_active(false)

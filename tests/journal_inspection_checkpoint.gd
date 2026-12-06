@@ -1,8 +1,9 @@
 extends "res://tests/five_day_playthrough.gd"
 
 func read_notes(first: String, second: String, expected: Vector2i) -> void:
-    await key(KEY_J)
-    if not verify(is_instance_valid(host.modal) and host.modal.name == "CampaignJournal", "J opens Anne's journal"):
+    await key(KEY_T)
+    await click("OpenMailRecords")
+    if not verify(is_instance_valid(host.modal) and host.modal.name == "MailRecords", "T opens the task list"):
         return
     var body: RichTextLabel = host.modal.find_children("*", "RichTextLabel", true, false)[0]
     verify(body.text.count(first) == expected.x, "observed envelope appears %d times" % expected.x)
@@ -41,6 +42,15 @@ func run() -> void:
     var pages: Array = preload("res://data/campaign/inspection_pages.json").data["returned_mayor:0"].pages
     var first: String = pages[0].note[locale]
     var second: String = pages[1].note[locale]
+    var book_icon:=node("OpenBook")
+    verify(book_icon!=null and not book_icon.is_visible_in_tree(), "unearned notebook has no toolbar icon")
+    await key(KEY_J)
+    verify(not is_instance_valid(host.modal), "J cannot open an unearned book")
+    await click("OpenTasks")
+    await shot("tasks-open")
+    verify(is_instance_valid(node("CurrentTask")) and not (node("CurrentTask") as Label).text.is_empty(), "task button opens a current, localized assignment")
+    await key(KEY_ESCAPE)
+    await settle(.4)
     await read_notes(first, second, Vector2i.ZERO)
     host.campaign.open_current()
     await settle(.4)

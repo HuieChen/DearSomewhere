@@ -76,7 +76,8 @@ func _ready()->void:
 func _layout()->void:
 	for i in range(IDS.size()):
 		if not buttons.has(IDS[i]):continue
-		buttons[IDS[i]].position=Vector2(size.x-112,24) if IDS[i]=="settings" else Vector2(32+i*88+(20 if i>=3 else 0),24)
+		var slot:=i-1 if i>1 and carries_notebook.is_valid() and not _has_notebook else i
+		buttons[IDS[i]].position=Vector2(size.x-112,24) if IDS[i]=="settings" else Vector2(32+slot*88+(20 if i>=3 else 0),24)
 func _localize()->void:
 	_last_locale=locale
 	for id:String in buttons:
@@ -84,18 +85,22 @@ func _localize()->void:
 		buttons[id].caption_size=16 if locale=="en" else 21
 		buttons[id].queue_redraw()
 	var book=buttons.book
+	book.visible=not carries_notebook.is_valid() or _has_notebook
+	book.focus_mode=Control.FOCUS_ALL if book.visible else Control.FOCUS_NONE
 	if _has_notebook:
 		book.texture_normal=preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
 		book.source_content_size=book.texture_normal.get_size()
 		book.caption="Notebook" if locale=="en" else "外婆的本子"
 		book.caption_size=16
-		book.tooltip_text="Grandma’s notebook" if locale=="en" else "外婆的本子"
+		book.tooltip_text="Grandma’s notebook · J" if locale=="en" else "外婆的本子 · J"
 	else:
 		book.texture_normal=artwork("book",2)
 		book.source_content_size=REGIONS[1].size
-		book.tooltip_text="Town journal · J" if locale=="en" else "小镇手记 · J"
+		book.tooltip_text="Notebook · J" if locale=="en" else "本子 · J"
 	book.accessibility_name=book.tooltip_text
 	book.queue_redraw()
+	_layout()
+	_link_focus()
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
 	var obtained:bool=carries_notebook.is_valid() and carries_notebook.call()
@@ -111,7 +116,9 @@ func _activate(id:String)->void:
 func _link_focus()->void:
 	var active:Array=[]
 	for id:String in IDS:
-		if buttons.has(id) and not buttons[id].disabled:active.append(buttons[id])
+		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
+	var tasks:=get_node_or_null("OpenTasks")
+	if tasks!=null:active.append(tasks)
 	for i in range(active.size()):
 		active[i].focus_neighbor_left=active[i].get_path_to(active[(i+active.size()-1)%active.size()])
 		active[i].focus_neighbor_right=active[i].get_path_to(active[(i+1)%active.size()])
