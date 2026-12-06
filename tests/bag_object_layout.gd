@@ -27,12 +27,12 @@ func run():
 			root.size=Vector2i(width,width*9/16)
 			game._bag("",false,true)
 			await create_timer(.3).timeout
-			check(game._bag_entries.size()==1 and game._bag_slots.size()==1,locale+" single letter has no placeholder cells "+str(width))
+			check(game._bag_entries.size()==1 and game._bag_slots.size()==1 and game._bag_entries[0].id=="campaign:childhood_photo",locale+" only the childhood photo is in the bag before handover "+str(width))
 			var bag:Control=game.modal.find_child("OpenedBackpackArtwork",true,false)
 			var selected:Control=game._bag_slots[game._bag_selected_index]
 			var art:Control=game.modal.find_child("SelectedItemArtwork",true,false)
 			check(bag.get_global_rect().encloses(selected.get_global_rect()),locale+" item stays inside bag "+str(width))
-			check(art.get_global_rect().size.x>=200.0,locale+" letter keeps its readable design size "+str(width))
+			check(art.get_global_rect().size.x>=200.0,locale+" keepsake keeps its readable design size "+str(width))
 			check(game.modal.find_children("SelectedItemArtwork","Control",true,false).size()==1,locale+" only one selected object is drawn")
 			var close:Control=game.modal.find_child("CloseBag",true,false)
 			check(not close.get_global_rect().intersects(selected.get_global_rect()),locale+" close and object never overlap")
@@ -42,6 +42,7 @@ func run():
 			check(not is_instance_valid(game.modal),locale+" Escape returns to scene")
 	# Many carried photos require real scrolling; focus must reveal the last.
 	game.campaign.journey.state={}
+	game._post_office_room()
 	var directory:String=game._photo_directory();DirAccess.make_dir_recursive_absolute(directory)
 	for index:int in 23:
 		var pixels:=Image.create(160,90,false,Image.FORMAT_RGB8);pixels.fill(Color.from_hsv(index/23.0,.25,.85))
@@ -50,18 +51,19 @@ func run():
 	game._bag_photos_visible=false;game._bag()
 	await create_timer(.3).timeout
 	check(game._bag_slots.size()==23,"every carried photo has one object hit area")
-	var first:Button=game._bag_slots.front()
+	var first:Button=game._bag_slots[1]
 	check(not first.has_node("InteractionAccent"),"a bag object never gets the shared corner frame")
 	var art:Control=first.artwork
 	var hitbox:=first.get_global_rect()
+	await RenderingServer.frame_post_draw
 	var rest:Vector2=first._rest
 	var move:=InputEventMouseMotion.new()
 	move.position=root.get_final_transform()*first.get_global_rect().get_center()
 	move.global_position=move.position
-	root.push_input(move,true);await create_timer(.28).timeout
+	Input.parse_input_event(move);await create_timer(.34).timeout
 	check(art.position.y<rest.y and art.scale.x>1.0 and hitbox.is_equal_approx(first.get_global_rect()),"hover lifts only the illustration")
 	move=InputEventMouseMotion.new();move.position=Vector2(5,5);move.global_position=move.position
-	root.push_input(move,true);await create_timer(.23).timeout
+	Input.parse_input_event(move);await create_timer(.30).timeout
 	check(art.position.is_equal_approx(rest) and art.scale.is_equal_approx(Vector2.ONE),"the illustration settles when the pointer leaves")
 	var last:Button=game._bag_slots.back();last.grab_focus()
 	await create_timer(.3).timeout

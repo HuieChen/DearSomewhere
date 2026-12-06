@@ -26,6 +26,8 @@ func run()->void:
     host._post_office_room()
     await create_timer(.1).timeout
     check(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
+    host.campaign.journey.state.events.grandmother.step=1
+    host.campaign.journey.state.events.grandmother.collected=true
     host.campaign.satchel()
     await process_frame
     var satchel:Control=host.get_node_or_null("CampaignSatchel")

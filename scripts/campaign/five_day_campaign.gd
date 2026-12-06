@@ -23,6 +23,15 @@ const LETTER_REFERRALS := {
         "咸鱼":["社区值班？我办餐车的手续时，社区中心的柜台就盖这个圆戳。","Community duty? The desk at the community center stamped my food truck papers with that round seal."],
         "Maya":["我见过这个戳。给书店送来的社区通知上也有，你拿去社区中心问问？","I’ve seen that stamp on the notices they send the bookshop. Have you tried the community center?"]
     },
+    "food_application:1": {
+        "咸鱼":["这角是我家的菜单。你去集市看看，有只猫老从摊子底下往我这儿跑。","That corner’s from my menu. Try the market. A cat’s always running over here from under the stalls."]
+    },
+    "cat_letter:1": {
+        "冥冥":["粘在蜡上的？我家菜筐里可没这颜色的毛。海阶居民楼那几个孩子，哪只猫都认得。","Caught in the wax? The fur in my vegetable crates is a different colour. The kids at the seaside residences know every cat."]
+    },
+    "anonymous:3": {
+        "cici":["周三她在我们社区中心铺蓝布，平时在塔罗店。我值班还得绕开那张桌子。","On Wednesdays she lays it out here at the community center. Other days she’s at the tarot shop. I have to squeeze past her table on duty."]
+    },
     "offer:1": {
         "Maya":["这张我没见过。你问问餐车老板？午饭那会儿，她能见到半个镇的人。","I haven’t seen that flyer. Ask at the food truck. Half the town comes by at lunch."],
         "咸鱼": [
@@ -53,7 +62,7 @@ const ROUND_LEADS := {
     "anonymous:2": ["谁会在收摊前留一份饭？","Who keeps a meal aside at closing time?",
         "我去餐车问问收摊时剩的那份饭。","I’ll ask at the food truck about the meal set aside at closing."],
     "anonymous:3": ["周三，谁会铺蓝布擦牌？","Who lays out a blue cloth for cards on Wednesdays?",
-        "信上写的是周三。我去社区中心看看那天摆桌子的地方。","The envelope says Wednesday. I’ll look for the card table at the community center."],
+        "周三在社区中心摆桌，平日有人在塔罗店擦牌。这封信上写的是哪一天？","The card table is at the community center on Wednesdays. The reader works at the tarot shop on other days. Which day was on the envelope?"],
     "old_quarrel:1": ["谁认得旧邮戳旁的缩写？","Who might know the initials by the old postmark?",
         "二十年前的事，我先去树下棋摊打听。","Twenty years ago. I’ll start with the people at the chess corner."],
     "visible:1": ["哪儿办社区的音乐交流？","Where do people sign up for the town music exchange?",
@@ -170,6 +179,10 @@ func _awaiting_pickup()->bool:
     var id:String=journey.current_id()
     var progress:Dictionary=journey.state.events.get(id,{})
     return id in DailyDesk.BATCHES[int(journey.state.day)-1] and not progress.get("collected",false) and (int(progress.step)==(1 if id=="grandmother" else 0)) and journey.work(id).is_empty()
+
+func has_current_bag_item()->bool:
+    if journey.token()=="grandmother:0":return false
+    return not _awaiting_pickup()
 
 func _morning_handoff()->void:
     var day:=int(journey.state.day)
@@ -1091,9 +1104,6 @@ func _task_summary()->String:
     if journey.current_step().get("place")=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
-        var step:Dictionary=journey.current_step()
-        if at(step.place):
-            return _satchel_action(step) if step.kind=="sort" and journey.token()!="blank:1" else host._tr("把信封拿给这里的人看看。","Show the envelope to someone here.")
         var heard:Array=journey.work(id).get("heard_referrals",[])
         if not heard.is_empty():
             return host._tr("摊开地图，看看刚记下的线索。","Open the map to see the lead you just noted.")

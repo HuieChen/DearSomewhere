@@ -1513,7 +1513,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 	if campaign.active():
 		var current_id:String=campaign.journey.current_id()
 		var current:Dictionary=campaign.journey.current_step()
-		if not current_id.is_empty() and not current.is_empty():
+		if not current_id.is_empty() and not current.is_empty() and campaign.has_current_bag_item():
 			var event:Dictionary=campaign.journey.event(current_id)
 			var description:String=campaign.mailbag_note()
 			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
