@@ -18,7 +18,7 @@ func run():
     check(host.campaign.journey.new_journey(),"isolated journey created")
     host.core.state.location="post_office";host._post_office_room();await create_timer(.4).timeout
     var step:Dictionary=host.campaign.journey.current_step()
-    check(step.turns.size()==4,"opening source turns connected")
+    check(step.turns.size()>4 and step.turns[0].speaker=="Mossner" and str(step.turns.back().zh).contains("放大镜"),"opening keeps the source exchange and reaches Mossner’s instructions")
     for lang:String in ["zh","en"]:
         host.preferences.values.language=lang;host.campaign._talk(step);await create_timer(.5).timeout
         var dialogue=host.modal;dialogue.set_text_rate(0)
@@ -33,7 +33,11 @@ func run():
             check(dialogue.get_node("Speaker").text==pages[i].speaker,"speaker "+lang+str(i))
             check(dialogue.get_node("SpokenLine").get_parsed_text()==pages[i].text,"line "+lang+str(i))
             check(dialogue.get_node("SpokenLine").get_content_height()<=dialogue.get_node("SpokenLine").size.y,"fit "+lang+str(i))
-            if i<pages.size()-1:dialogue._advance();await create_timer(.23).timeout
+            if i<pages.size()-1:
+                dialogue._advance()
+                for frame in 120:
+                    await process_frame
+                    if not dialogue._locked:break
         host._close();await create_timer(.15).timeout
         check(host.campaign.journey.token()=="grandmother:0","interruption does not advance "+lang)
     var offer:Dictionary=host.campaign.journey.event("offer").steps[1]
@@ -53,8 +57,12 @@ func run():
         for i:int in pages.size():
             check(dialogue.get_node("Speaker").text==pages[i].speaker,"offer speaker "+lang+str(i))
             check(dialogue.get_node("SpokenLine").get_parsed_text()==pages[i].text,"offer line "+lang+str(i))
-            check(dialogue.get_node("SpokenLine").get_content_height()<=dialogue.get_node("SpokenLine").size.y,"offer page fits "+lang+str(i))
-            if i<pages.size()-1:dialogue._advance();await create_timer(.23).timeout
+            check(dialogue.get_node("SpokenLine").get_content_height()<=dialogue.get_node("SpokenLine").size.y,"offer page fits %s %d (%d/%d): %s"%[lang,i,dialogue.get_node("SpokenLine").get_content_height(),dialogue.get_node("SpokenLine").size.y,pages[i].text])
+            if i<pages.size()-1:
+                dialogue._advance()
+                for frame in 120:
+                    await process_frame
+                    if not dialogue._locked:break
         host._close();await create_timer(.1).timeout
     host.sound.shutdown();host.queue_free();await process_frame
     FileAccess.open(output+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"));quit(0 if failures.is_empty() else 1)
