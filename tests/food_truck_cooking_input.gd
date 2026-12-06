@@ -54,21 +54,22 @@ func run():
 				mouse.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
 				Input.parse_input_event(mouse);await process_frame
 		check(not game.modal.visible,"root mouse press and release actually begin practice")
-		var tomato:Button=game.storage_display.find_child("Ingredient_tomato",true,false)
-		check(tomato!=null,"original tomato is on the ingredient shelf")
-		if tomato:
-			var origin:Vector2=tomato.get_global_rect().get_center()
-			await pointer(view,origin,"move");await pointer(view,origin,"down")
-			check(is_instance_valid(game.world._held),"shelf mouse-down actually grips a physical tomato")
-			for step in range(1,45):await pointer(view,origin.lerp(Vector2(1190,727),step/44.0),"move")
-			await pointer(view,Vector2(1190,727),"up")
-			await create_timer(2.0).timeout
-			check(not game.world._dragging and not is_instance_valid(game.world._held),"mouse release completes a physical drop on the board")
-		await create_timer(.3).timeout
+		await pick_painted_ingredient(view,"carrot",Vector2(.62,.60))
+		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","taking the painted carrot produces that food body")
+		var board_point:=Vector2(1190,727)
+		await pointer(view,board_point,"move")
+		await create_timer(.35).timeout
+		await pointer(view,board_point,"down")
+		await pointer(view,board_point,"up")
+		await create_timer(2.5).timeout
+		check(not game.world._dragging and not is_instance_valid(game.world._held),"mouse release completes a physical drop on the board")
 		check(game.world._foods.get_child_count()>0,"real ingredient body added")
-		var egg:Button=game.storage_display.find_child("Ingredient_egg",true,false)
-		await pointer(view,egg.get_global_rect().get_center(),"down")
-		check(is_instance_valid(game.world._held),"second ingredient can be picked up")
+		await press_control(view,game.hud.get_node("ReturnToTruck"))
+		await pick_painted_ingredient(view,"potato",Vector2(.54,.53))
+		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="potato","second ingredient can be picked up")
+		await pointer(view,board_point,"move")
+		await create_timer(.35).timeout
+		await pointer(view,board_point,"down")
 		var close_point:Vector2=view.container.get_transform().affine_inverse()*Vector2(1568,32)
 		await pointer(view,close_point,"move");await pointer(view,close_point,"up")
 		await create_timer(.2).timeout
@@ -170,3 +171,17 @@ func pointer(view:Control,point:Vector2,kind:String):
 		var e:=InputEventMouseButton.new();e.position=screen;e.global_position=screen;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=kind=="down";e.button_mask=MOUSE_BUTTON_MASK_LEFT if e.pressed else 0
 		Input.parse_input_event(e)
 	await process_frame
+
+func press_control(view:Control,control:Control,fraction:=Vector2(.5,.5)):
+	check(control.is_visible_in_tree(),"input targets visible "+str(control.name))
+	var point:Vector2=control.get_global_transform_with_canvas()*(control.size*fraction)
+	await pointer(view,point,"move")
+	await pointer(view,point,"down")
+	await pointer(view,point,"up")
+	await create_timer(.50).timeout
+
+func pick_painted_ingredient(view:Control,id:String,fraction:Vector2):
+	var room=view.kitchen.truck_room
+	await press_control(view,room.canvas.get_node("OpenFridge"))
+	check(room.station=="fridge" and room.fridge.is_visible_in_tree(),"open the painted fridge before taking food")
+	await press_control(view,room.buttons[id],fraction)
