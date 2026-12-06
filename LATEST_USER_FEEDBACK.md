@@ -1,5 +1,7 @@
 # Latest user feedback — authoritative order
 
+2026-12-06 direct character correction: Use Q-version artwork for the people in ordinary scenes and the matching regular-proportion portraits when conversations open. BEETMAN owns the canned-food stall at the market. Xianyu runs the food truck. Nanxing uses the supplied non-dialogue Q-version at the community center, including the gift and returned-letter encounters.
+
 2026-12-05 delivery-specific exception, synchronized with the postal desk window: a successfully delivered item may have its own feedback slip. Nanxing receives the supplied pink original letter; giving him a bone is a separate resident reaction and produces no receipt. Keep the pink article consistent from the counter through presentation, signed delivery and the later returned item. The dedicated signed slip uses the supplied paper, original tick and paw print after successful saving. Other reading and observation surfaces retain their existing wood and physical objects without an added full-panel backing.
 
 2026-12-04 direct postal character correction: “你既然有对话，肯定就有人物啊，为什么没有弄上人物啊？” The approved clean two-room painting does not mean empty dialogue. Show Anne and the supplied Mossner portrait in the standard left/right dialogue slots, behind the original notebook paper. Keep both visible during replies and Chinese/English changes. This supersedes the earlier implementation and checks requiring null postal portraits; keep the approved room asset and left/right navigation.
