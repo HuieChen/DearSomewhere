@@ -49,10 +49,6 @@ func _ready()->void:
     mouse_default_cursor_shape=CURSOR_DRAG
     set_process(false)
 
-func interaction_feedback_rect() -> Rect2:
-    var grip := (end_point-BODY.position)/BODY.size*size
-    return Rect2(grip-Vector2(18,18),Vector2(36,36))
-
 func _has_point(point:Vector2)->bool:
     var pixel:=BODY.position+point/size*BODY.size
     return pixel.distance_to(end_point)<=48.0

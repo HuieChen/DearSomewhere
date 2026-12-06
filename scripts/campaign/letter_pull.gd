@@ -97,10 +97,6 @@ func _update_grip() -> void:
             accessibility_name=outer_note.text+" · "+accessibility_name
             tooltip_text=accessibility_name
 
-func interaction_feedback_rect() -> Rect2:
-    if opened:return Rect2(bounds.get_center().x-72,bounds.position.y-59,144,65)
-    return bounds.grow(-26)
-
 func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)
 
