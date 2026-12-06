@@ -20,7 +20,7 @@ var finishing := false
 var english := false
 var motion: Tween
 
-func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false) -> void:
+func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE) -> void:
     name = "DrawOutLetter"
     focus_mode = FOCUS_ALL
     english = en
@@ -49,6 +49,7 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     flap = _piece(texture,region,tongue,tongue)
     var paper_size := bounds.size*Vector2(.88,.85)
     sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
+    sheet.modulate=tint
     var lip := PackedVector2Array([Vector2(.015,.065),Vector2(.5,.23),Vector2(.985,.065),Vector2(.985,.98),Vector2(.015,.98)])
     var lip_uv := PackedVector2Array([Vector2(.03,.68),Vector2(.5,.72),Vector2(.97,.68),Vector2(.97,.97),Vector2(.03,.97)])
     front = _piece(texture,region,lip,lip_uv)

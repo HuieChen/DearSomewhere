@@ -6,6 +6,7 @@ const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.j
 const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
 static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
+const COMMON_SHEET := "thanks_sheet"
 const ENVELOPES = {
     "offer:0": "zhou_ad", "cat_letter:0": "cat_closed",
     "food_application:0": "food_closed", "war_letter:0": "war_closed",
@@ -37,6 +38,32 @@ static func filter_paper(surface:CanvasItem)->void:
         paper_material.shader=STATIONERY
     surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
     surface.material=paper_material
+
+static func letter_tint(id:String, page:int=0)->Color:
+    match id:
+        "future_self":
+            return [Color("fffaf0"),Color("fcfaf6"),Color("f9fbff")][clampi(page,0,2)]
+        "visible":
+            return Color("f8fbff")
+        "food_application":
+            return Color("fffbef")
+        _:
+            return Color.WHITE
+
+## Returns the visible outline's bounds in parent coordinates, rather than the
+## surrounding fit box. Ink and page controls can then follow the actual paper.
+static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color.WHITE,landscape:=false)->Rect2:
+    var size_to_fit:=Vector2(box.size.y,box.size.x) if landscape else box.size
+    var frame:=place(parent,role,Rect2(box.position,size_to_fit))
+    if landscape:
+        frame.rotation=-PI/2
+        frame.position+=Vector2(0,box.size.y)
+    frame.modulate=tint
+    var shape:=frame.get_child(0) as Polygon2D
+    var bounds:=Rect2(shape.polygon[0],Vector2.ZERO)
+    for point:Vector2 in shape.polygon:
+        bounds=bounds.expand(point)
+    return frame.get_transform()*bounds
 
 # Both scans depict the same sheet. Keep its foot and physical width when the hinge folds.
 static func music_card_box(space:Rect2, role:String)->Rect2:

@@ -240,19 +240,20 @@ func _stall_goods(sheet:Control,goods:Array,left:float)->void:
 
 func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)
-    var leaf := AuthoredMail.place(surface,record.inside_sheet,Rect2(0,0,354,510))
-    leaf.rotation = -PI/2
-    leaf.position = Vector2(110,359)
-    var title := UI.label(surface,record.header[english_index],Rect2(166,56,380,49),25,INK)
+    var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-23,714,410),
+        record.get("inside_tint",Color.WHITE),true)
+    var heading_box:=Rect2(paper.position+Vector2(45,30),Vector2(paper.size.x-90,50))
+    var title := UI.label(surface,record.header[english_index],heading_box,25,INK)
     title.name = "OpenedLetterHeading"
-    var words := UI.body(surface,record.ink[english_index],Rect2(166,111,378,224),22)
+    var body_box:=paper.grow_individual(-45,-94,-45,-30)
+    var words := UI.body(surface,record.ink[english_index],body_box,24)
     words.name = "DocumentInk"
     words.add_theme_constant_override("line_separation",3)
     words.add_theme_font_override("normal_font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
     words.add_theme_color_override("default_color",INK)
     words.scroll_active = false
     words.mouse_filter = MOUSE_FILTER_IGNORE
-    mark = Rect2(OBJECT.position+Vector2(166,111),Vector2(378,224))
+    mark = Rect2(OBJECT.position+body_box.position,body_box.size)
     var target := Control.new()
     target.name = "InspectMark"
     target.mouse_filter = MOUSE_FILTER_IGNORE

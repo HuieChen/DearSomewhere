@@ -3,6 +3,7 @@ extends Control
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Sheet = preload("res://scripts/campaign/first_letter_sheet.gd")
+const Mail = preload("res://scripts/campaign/authored_mail.gd")
 enum Phase { SEALED, INSIDE, FOLDED, READING }
 var host: Control
 var phase := Phase.SEALED
@@ -11,6 +12,7 @@ var pages: Array = []
 var letter_id := "grandmother"
 var original: Dictionary
 var area: Control
+var frame: Control
 var english := false
 var heading: Label
 var close_button: Button
@@ -40,10 +42,10 @@ func configure(game: Control, id: String) -> void:
     original = host.campaign.journey.event(id).steps[3 if id=="grandmother" else 1]
     pages = original.get("pages_en", original.pages) if english else original.pages
     mouse_filter = MOUSE_FILTER_IGNORE
-    var frame := UI.paper_leaf(self, Rect2(314, 24, 972, 852))
+    frame = UI.paper_leaf(self, Rect2(314, 24, 972, 852))
     frame.name = "KeptLetterFrame"
     heading=UI.label(frame,"",Rect2(36,21,760,43),27)
-    close_button=UI.paper_action(frame,"×",Rect2(886,18,54,50),request_close)
+    close_button=UI.paper_action(self,"×",Rect2(1200,42,54,50),request_close)
     close_button.name="KeptLetterClose"
     _update_frame_text()
     area = Control.new()
@@ -81,10 +83,12 @@ func _build() -> void:
     for child in area.get_children():
         area.remove_child(child)
         child.queue_free()
+    frame.visible=phase!=Phase.READING
+    close_button.position=Vector2(1200,42)
     if phase == Phase.SEALED and letter_id=="last_letter":
         var pocket:=preload("res://scripts/campaign/letter_pull.gd").new()
         UI.place(pocket,area,Rect2(88,0,860,520))
-        pocket.configure(preload("res://scripts/campaign/authored_mail.gd").sealed_for(letter_id),original.pull_sheet,english)
+        pocket.configure(Mail.sealed_for(letter_id),original.pull_sheet,english,false,Mail.letter_tint(letter_id))
         pocket.rustled.connect(host.sound.play.bind("paper"))
         pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
         pocket.extracted.connect(func():host.sound.play("flip");_advance(Phase.READING))
@@ -109,19 +113,25 @@ func _build() -> void:
         sheet.finished.connect(_advance.bind(Phase.FOLDED if phase == Phase.INSIDE else Phase.READING))
         sheet.grab_focus()
     else:
+        area.scale=Vector2.ONE
+        var paper:Rect2
         if letter_id=="last_letter":
-            preload("res://scripts/campaign/authored_mail.gd").place(area,original.pull_sheet,Sheet.OPEN)
+            area.position=Vector2.ZERO
+            paper=Mail.place_reading_sheet(area,original.pull_sheet,Rect2(420,65,760,770),Mail.letter_tint(letter_id,page))
         else:
+            area.position=Vector2(800-Sheet.OPEN.get_center().x,44-Sheet.OPEN.position.y)
             var sheet := Sheet.new()
             UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
             sheet.configure(Sheet.Phase.READING)
-        var document := UI.body(area, str(pages[page]), Sheet.OPEN.grow_individual(-38,-35,-38,-36), 25 if english else 26)
+            paper=Sheet.OPEN
+        close_button.position=area.position+Vector2(paper.end.x+30,paper.position.y+12)
+        var document := UI.body(area,str(pages[page]),paper.grow_individual(-32,-35,-32,-73),25 if english else 26)
         document.name = "KeptLetterDocument"
         document.add_theme_font_override("normal_font", Sheet.EN_HAND if english else Sheet.ZH_HAND)
         document.add_theme_color_override("default_color", Color("423a34"))
-        document.add_theme_constant_override("line_separation", 3)
+        document.add_theme_constant_override("line_separation", 2)
         document.scroll_active = false
-        var footer := Vector2(Sheet.OPEN.get_center().x, Sheet.OPEN.end.y-49)
+        var footer := Vector2(paper.get_center().x,paper.end.y-65)
         var previous := UI.paper_action(area,"‹",Rect2(footer+Vector2(-108,0),Vector2(58,40)),_turn.bind(-1))
         previous.name = "KeptLetterPrevious"
         previous.accessibility_name = host._tr("上一页", "Previous page")
@@ -134,7 +144,10 @@ func _build() -> void:
             arrow.add_theme_font_override("font",Sheet.EN_HAND)
             arrow.add_theme_font_size_override("font_size",34)
             arrow.focus_mode = FOCUS_NONE if arrow.disabled else FOCUS_ALL
-        var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(40,0),Vector2(80,40)),23)
+        var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(47,0),Vector2(94,40)),23)
+        count.name = "KeptLetterPageCount"
+        count.autowrap_mode = TextServer.AUTOWRAP_OFF
+        count.size.y = 40
         count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         if not next.disabled: next.grab_focus()

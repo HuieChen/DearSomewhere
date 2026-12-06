@@ -23,6 +23,7 @@ const STORY_PAPER_SIZES:={
     "somewhere:0":Vector2(1056,637)
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
+const READING_WELL:=Rect2(12,-58,740,560)
 var on_counter:=false
 var kept_letter:=false
 var at_letter_desk:=false
@@ -263,7 +264,8 @@ func _build()->void:
             finish_button.hide()
             var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
-            pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",answer.get("flap_open",false))
+            pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
+                answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -315,49 +317,39 @@ func _pages()->void:
     if expected_token=="grandmother:3":
         _read_first_letter(pages,seen)
         return
+    if on_counter:
+        title_label.hide()
     if expected_token=="war_letter:1":
         _war_reader(pages,seen)
         return
-    var body_rect := Rect2(36,22,724,360)
-    if expected_token=="cat_letter:3":
-        AuthoredMail.place(area, "thanks_sheet", Rect2(160, 5, 488, 390))
-        body_rect = Rect2(297, 61, 213, 250)
-    elif event_id=="last_letter":
-        var leaf:=AuthoredMail.place(area,step.pull_sheet,Rect2(0,0,395,704))
-        leaf.rotation=-PI/2
-        leaf.position=Vector2(48,395)
-        body_rect=Rect2(150,48,495,305)
-    else:
-        UI.stationery(area,Rect2(8,0,768,395)).mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var document:=UI.body(area,str(pages[page]),body_rect,21 if expected_token=="cat_letter:3" else 28)
-    document.name="CampaignDocument"
-    if event_id=="last_letter":
-        document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
-        document.add_theme_constant_override("line_separation",3)
+    var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
+    var paper:=_reading_page(role,str(pages[page]),pages.size()>1)
     var lens := Desk.new()
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
-    lens.configure_reader(controller.host.preferences.values.language == "en")
+    lens.configure_reader(controller.host.preferences.values.language == "en",paper)
     lens.tool_lifted.connect(func():sound.play("tool"))
-    if event_id=="last_letter":
-        var prev:=_folio_arrow("‹",Vector2(290,339),-1)
-        prev.name="PagePrevious"
-        prev.disabled=page==0
-        var next:=_folio_arrow("›",Vector2(442,339),1)
-        next.name="PageNext"
-        next.disabled=page==pages.size()-1
-        var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(345,339,96,40),21,Color("65523e"))
-        count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        count.add_theme_font_override("font",FirstSheet.EN_HAND)
-        finish_button.disabled=seen.size()<pages.size()
-        return
-    var nav_y:=411
-    var prev:=_action(area,"←",Rect2(294,nav_y,100,50),func():_page(-1));prev.name="PagePrevious";prev.disabled=page==0
-    var count := UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(455,nav_y-1,140,48),22)
-    count.add_theme_color_override("font_color",MailDesk.INK)
-    count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    var next:=_action(area,"→",Rect2(640,nav_y,100,50),func():_page(1));next.name="PageNext";next.disabled=page==pages.size()-1
+    _reading_navigation(paper,pages.size())
     finish_button.disabled=seen.size()<pages.size()
+
+func _reading_page(role:String,words:String,has_footer:bool)->Rect2:
+    var paper:=AuthoredMail.place_reading_sheet(area,role,READING_WELL,AuthoredMail.letter_tint(event_id,page))
+    var document:=UI.body(area,words,paper.grow_individual(-39,-41,-39,-82 if has_footer else -40),27)
+    document.name="CampaignDocument"
+    document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
+    document.add_theme_color_override("default_color",Color("423a34"))
+    document.add_theme_constant_override("line_separation",5)
+    return paper
+
+func _reading_navigation(paper:Rect2,total:int)->void:
+    if total<=1:return
+    var at:=Vector2(paper.get_center().x,paper.end.y-53)
+    var prev:=_folio_arrow("‹",at+Vector2(-94,0),-1)
+    prev.name="PagePrevious"
+    prev.disabled=page==0
+    var next:=_folio_arrow("›",at+Vector2(41,0),1)
+    next.name="PageNext"
+    next.disabled=page==total-1
+    _caption(area,"%d / %d"%[page+1,total],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
 
 func pick_up_loupe()->void:
     for object:Node in area.get_children():
@@ -420,13 +412,13 @@ func _folio_arrow(glyph:String,at:Vector2,direction:int)->Button:
     return arrow
 
 func _war_reader(pages: Array, seen: Array) -> void:
-    var object := Rect2(30, 3, 720, 397)
+    var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
     if facsimile_page >= 0:
         var scroll := ScrollContainer.new()
         scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
         scroll.name = "WarFacsimileScroll"
-        UI.place(scroll,area,Rect2(30,3,720,397))
+        UI.place(scroll,area,READING_WELL.grow_individual(0,0,0,-54))
         var page_art := TextureRect.new()
         page_art.name = "WarFacsimile"
         var scan := AtlasTexture.new()
@@ -440,26 +432,17 @@ func _war_reader(pages: Array, seen: Array) -> void:
         page_art.custom_minimum_size = Vector2(698,1037)
         page_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
         scroll.add_child(page_art)
-        var back := _action(area,"←",Rect2(294,411,100,50),_show_facsimile.bind(facsimile_page-1))
+        var nav_y:=READING_WELL.end.y-52.0
+        var back := _action(area,"←",Rect2(248,nav_y,100,50),_show_facsimile.bind(facsimile_page-1))
         back.name = "FacsimilePrevious"
         back.disabled = facsimile_page == 0
-        var next := _action(area,"→",Rect2(640,411,100,50),_show_facsimile.bind(facsimile_page+1))
+        var next := _action(area,"→",Rect2(411,nav_y,100,50),_show_facsimile.bind(facsimile_page+1))
         next.name = "FacsimileNext"
         next.disabled = facsimile_page == 6
-        _caption(area,"%d / 7" % (facsimile_page+1),Rect2(455,411,140,50),21,Color("463d37"),true)
+        _caption(area,"%d / 7" % (facsimile_page+1),Rect2(347,nav_y,64,50),21,MailDesk.INK,true)
     else:
-        AuthoredMail.place(area,"war_sheet",object)
-        var document := UI.body(area,str(pages[page]),Rect2(275,41,230,326),24 if english else 23)
-        document.name = "CampaignDocument"
-        document.add_theme_color_override("default_color",Color("342820"))
-        document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
-        var prev := _action(area,"←",Rect2(294,411,100,50),_page.bind(-1))
-        prev.name = "PagePrevious"
-        prev.disabled = page == 0
-        var next := _action(area,"→",Rect2(640,411,100,50),_page.bind(1))
-        next.name = "PageNext"
-        next.disabled = page == pages.size()-1
-        _caption(area,"%d / %d" % [page+1,pages.size()],Rect2(455,411,140,50),21,Color("463d37"),true)
+        object=_reading_page("war_sheet",str(pages[page]),pages.size()>1)
+        _reading_navigation(object,pages.size())
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
@@ -587,6 +570,7 @@ func _inspection() -> void:
         desk.handling_sound.connect(sound.play)
         if step.has("pull_sheet"):
             record.inside_sheet = step.pull_sheet
+            record.inside_tint = AuthoredMail.letter_tint(event_id,page)
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
         if expected_token=="music_found:1":
@@ -1122,10 +1106,14 @@ func _cooking() -> void:
 
 func _strikes()->void:
     var strikes:Array=answer.get("strikes",[])
-    var page := AuthoredMail.place(area,"zhou_sheet",Rect2(84,-13,868,443))
-    page.name = "Manuscript"
+    var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
+    var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(10,-17,960,445),
+        AuthoredMail.letter_tint(event_id),true)
+    area.get_node("Authored_"+role).name="Manuscript"
+    var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     for i:int in step.sentences.size():
-        var button:=_action(area,str(_labels("sentences")[i]),Rect2(153,37+i*102,720,78),func():
+        var row:=Rect2(paper.position+Vector2(43,45+i*line_spacing),Vector2(paper.size.x-86,line_spacing-14))
+        var button:=_action(area,str(_labels("sentences")[i]),row,func():
             if i in strikes:strikes.erase(i)
             else:strikes.append(i)
             answer.strikes=strikes;_persist();_build())
@@ -1137,7 +1125,7 @@ func _strikes()->void:
             var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
             var font := button.get_theme_font("font")
             var width := minf(button.size.x - 32, font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 12)
-            UI.place(line,button,Rect2((button.size.x-width)*0.5,38,width,2))
+            UI.place(line,button,Rect2((button.size.x-width)*0.5,button.size.y*.5,width,2))
     finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:
