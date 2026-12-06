@@ -1,15 +1,29 @@
-extends RefCounted
+extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Photos=preload("res://scripts/campaign/grandma_photos.gd")
 const View=preload("res://scripts/ui/kept_photo_view.gd")
+
+var game:Control
+var returning := false
+
+func request_close()->void:
+    if returning:return
+    returning=true
+    _return_to_records.call_deferred()
+
+func _return_to_records()->void:
+    if is_instance_valid(game) and game.modal==self:
+        game.campaign.show_mail_records()
 
 static func show_collection(host:Control)->void:
     if not host.campaign.active():return
     var owned:=Photos.owned(host.campaign.journey.state)
     var root:Control=host._overlay(true,.67,true)
+    root.set_script(load("res://scripts/ui/kept_photo_collection.gd"))
+    root.game=host
     root.name="KeptPhotoCollection"
     UI.label(root,host._tr("留在身边的照片","Photographs I keep"),Rect2(244,53,1030,55),32,Color("fff5e4"))
-    UI.paper_close(root,Rect2(1394,48,60,54),host._close).name="ClosePhotoCollection"
+    UI.paper_close(root,Rect2(1394,48,60,54),root.request_close).name="ClosePhotoCollection"
     for index in owned.size():
         var id:String=owned[index]
         var column:int=index%3
@@ -25,6 +39,6 @@ static func show_collection(host:Control)->void:
         button.pressed.connect(func():View.show_photo(host,id,func():show_collection(host)))
         var caption:=UI.label(root,button.accessibility_name,Rect2(box.position+Vector2(0,174),Vector2(350,32)),20,Color("fff5e4"))
         caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    var back:=UI.paper_action(root,host._tr("回到手记","Back to the journal"),Rect2(650,814,300,50),host.campaign.journal)
+    var back:=UI.paper_action(root,host._tr("回到投递记录","Back to mail records"),Rect2(650,814,300,50),root.request_close)
     back.name="PhotoCollectionBack"
     back.grab_focus()

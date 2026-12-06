@@ -138,14 +138,24 @@ func run():
             check(host.campaign.journey.token()==original,"rereading never advances story")
     for resolution:Vector2i in [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080)]:
         root.size=resolution
-        host.campaign.journal();await create_timer(.2).timeout
+        host.campaign.show_tasks();await create_timer(.2).timeout
+        await click("OpenMailRecords")
         await click("JournalPhotographs")
         check(host.modal.name=="KeptPhotoCollection","journal opens collected prints")
         await click("CollectedPhoto_theo_photo");await click("PhotoTurn")
         var reverse:RichTextLabel=host.modal.find_child("PhotoProvenance",true,false)
         check(reverse!=null and reverse.get_content_height()<=reverse.size.y+1,"portrait reverse fits at "+str(resolution))
         await click("SheetAction_0")
-        check(host.modal.name=="KeptPhotoCollection","put away returns to journal collection")
+        check(host.modal.name=="KeptPhotoCollection","put away returns to the records' photographs")
+        await click("PhotoCollectionBack")
+        check(host.modal.name=="MailRecords","back from the collection returns to mail records")
+        await click("JournalPhotographs");await key(KEY_ESCAPE)
+        check(host.modal.name=="MailRecords","Escape returns to the same records")
+        await click("JournalPhotographs");await click("ClosePhotoCollection")
+        check(host.modal.name=="MailRecords","closing the collection returns to the same records")
+        await click("JournalPhotographs");await click("CollectedPhoto_theo_photo");await click("PhotoTurn")
+        check(host.modal.flipped,"a print can be revisited and turned after returning to records")
+        await click("SheetAction_0")
     root.size=Vector2i(1280,720)
     host._close();host.campaign.journey.state=checkpoints[2].duplicate(true);host.campaign.journey.save();host.campaign._build_loft();await create_timer(.3).timeout
     await shot("attic_day2")
