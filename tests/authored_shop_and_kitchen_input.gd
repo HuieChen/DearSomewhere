@@ -79,6 +79,12 @@ func run()->void:
 	host._world("food_truck")
 	host._chef_conversation(0)
 	await wait_s(.4)
+	var cue:=host.modal.get_node_or_null("TalkPrompt") as TextureButton
+	check(is_instance_valid(cue),"chef offers a dialogue bubble before the cooking choices")
+	if not is_instance_valid(cue):
+		get_tree().quit(1)
+		return
+	await click(cue)
 	host.modal.chosen.emit("cook")
 	await wait_s(1.1)
 	var game=host.modal.kitchen
