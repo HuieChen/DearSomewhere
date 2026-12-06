@@ -52,6 +52,12 @@ func hear_until_end(cue: String, filename: String) -> bool:
     return found
 
 func run() -> void:
+    var sample := "When someone asks about it, have them describe it. Once you know you’re talking about the same card, it’s theirs."
+    var pages: Array = preload("res://scripts/rebuild/supplied_dialogue.gd").paginate([{"text":sample}])
+    check(pages.size()==2 and pages[0].text.strip_edges().ends_with("describe it."), "end a spoken page at the sentence break")
+    var restored := ""
+    for page: Dictionary in pages: restored += str(page.text)
+    check(restored==sample, "pagination preserves every character")
     root.unfocusable = true
     root.size = Vector2i(1280,720)
     root.content_scale_size = Vector2i(1600,900)

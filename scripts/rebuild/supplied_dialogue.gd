@@ -35,17 +35,26 @@ static func playable_scenes(actor: String) -> Array:
 		if actor in scene.get("actors", []): result.append(scene.duplicate(true))
 	return result
 
+static func _page_break(text: String) -> int:
+	var limit := MAX_PAGE_CHARACTERS
+	for breaks: String in ["。！？.!?…\n", "，、；：,;:—", " \t"]:
+		for i in range(limit - 1, 0, -1):
+			if not text[i] in breaks: continue
+			# A period in an amount or a URL is part of the word.
+			if text[i] == "." and text[i + 1] not in " \t\n”’\")": continue
+			var end := i + 1
+			while end < limit and text[end] in "”’」』）)\" \t": end += 1
+			if text.left(end).strip_edges().is_empty(): continue
+			return end
+	return limit
+
 static func paginate(lines: Array) -> Array:
 	var result: Array = []
 	for line: Dictionary in lines:
 		var remaining := str(line.text)
 		# Keep a complete thought on the page whenever punctuation allows it.
 		while remaining.length() > MAX_PAGE_CHARACTERS:
-			var cut := MAX_PAGE_CHARACTERS
-			for i in range(MAX_PAGE_CHARACTERS-1, 34, -1):
-				if remaining[i] in ["。", "！", "？", "，", "；", "\n", ".", "!", "?", ",", ";", " "]:
-					cut = i + 1
-					break
+			var cut := _page_break(remaining)
 			var page := line.duplicate(true)
 			page.text = remaining.left(cut)
 			result.append(page)
