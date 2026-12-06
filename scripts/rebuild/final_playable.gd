@@ -710,7 +710,7 @@ func _install_shop_doors(road: Control) -> void:
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call() and campaign.shop_open(place):
+			if road.can_walk.call() and campaign.can_enter_shop(place):
 				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
 		var hint := preload("res://scripts/ui/hand_paper_button.gd").new()
 		hint.name="EntryHint_"+place
@@ -735,7 +735,7 @@ func _refresh_shop_fronts()->void:
 	if view!="world" or not is_instance_valid(walker):return
 	for place: String in _shop_fronts:
 		var front:Dictionary=_shop_fronts[place]
-		var open:bool=campaign.shop_open(place)
+		var open:bool=campaign.can_enter_shop(place)
 		var nearby := _near_shop_front(place)
 		var available:bool=not busy and not is_instance_valid(modal)
 		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
@@ -766,12 +766,12 @@ func _use_nearby_shop()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(walker):return false
 	for place:String in _shop_fronts:
 		if not _near_shop_front(place):continue
-		if campaign.shop_open(place):_enter_shop(place)
+		if campaign.can_enter_shop(place):_enter_shop(place)
 		return true
 	return false
 
 func _enter_shop(place:String)->void:
-	if view!="world" or busy or is_instance_valid(modal) or not campaign.shop_open(place):return
+	if view!="world" or busy or is_instance_valid(modal) or not campaign.can_enter_shop(place):return
 	if place=="food_truck":
 		_open_food_truck_kitchen()
 	else:
@@ -2204,7 +2204,8 @@ func _map() -> void:
 		button.name="Map_"+destination
 		for state:String in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	map.install_pet_regions()
-	if campaign.active() and campaign.has_mail_to_present():
+	var field_note:String=campaign.map_letter_note() if campaign.active() else ""
+	if not field_note.is_empty():
 		var thought:=UI.label(root,"",Rect2(185,817,1230,76),24,Color("fff2d8"))
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -2213,7 +2214,7 @@ func _map() -> void:
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		thought.add_theme_color_override("font_outline_color",Color("483729"))
 		thought.add_theme_constant_override("outline_size",6)
-		thought.text=campaign.round_question()
+		thought.text=field_note
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 
