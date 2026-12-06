@@ -783,12 +783,17 @@ func _sequence() -> void:
             excerpt.scroll_active = false
             var cutout := str(draft.get("cutout",""))
             if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(173,222,38,42),cutout)
-        elif count == total:
+        elif count == 3 or count == total:
             var form: Dictionary = controller.journey.event("somewhere").steps[0]
             var i: int = form.recipients.find(str(draft.get("recipient","")))
             if i >= 0:
-                var envelope: Control = hand.moving_art
-                _caption(envelope,_recipient_label(form,i),Rect2(56,108,200,32),18,Color("583b28"),true)
+                if count == total:
+                    _caption(hand.moving_art,_recipient_label(form,i),Rect2(56,108,200,32),18,Color("583b28"),true)
+                else:
+                    var ink := _caption(hand,_recipient_label(form,i),Rect2(hand.DEST.position+Vector2(81,108),Vector2(200,32)),18,Color("583b28"),true)
+                    ink.name="AddressInInk"
+                    ink.visible_ratio=0
+                    hand.writing_contact=ink
     hand.handled.connect(func():
         if count == total:
             _submit()
@@ -1237,7 +1242,7 @@ func _writing()->void:
     stationery.content_margin_top=32
     stationery.content_margin_bottom=24
     editor.add_theme_stylebox_override("normal",stationery)
-    editor.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    editor.add_theme_stylebox_override("focus",stationery)
     editor.placeholder_text=controller.host._tr("写一句也好。","A line or two will do.")
     editor.text=str(answer.get("text",""))
     UI.place(editor,area,letter_bounds)

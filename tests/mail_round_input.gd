@@ -85,6 +85,10 @@ func run()->void:
     verify(envelope_button.get_global_rect().grow(-16).encloses(offer_caption.get_global_rect()),"the entire envelope caption sits inside the interactive group")
     verify(envelope_button.get_global_rect().grow(90).encloses(dismiss_offer.get_global_rect()),"dismiss stays beside the envelope")
     verify(absf(envelope_button.get_global_rect().get_center().x-800.0)<.1 and absf(envelope_button.get_global_rect().get_center().y-450.0)<40.0,"the handoff stays centered with room around it")
+    await click("ReadCarriedObservations")
+    var slip:=node("CarriedObservationSlip")
+    verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Xiaoliu")
+    if not evidence.is_empty():await shot("present-with-notes")
     if not evidence.is_empty():await shot("present")
     await click("PresentEnvelopeCaption")
     for page in 64:

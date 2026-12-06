@@ -842,7 +842,7 @@ func _observed_facts(id:String, english:bool)->Array:
                     var finding:String=record.trace_notes[mark][int(english)]
                     if finding not in records:records.append(finding)
             else:
-                var entry_text:String=record.note[int(english)]
+                var entry_text:String=record.get("field_note",record.note)[int(english)]
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
     return records
 

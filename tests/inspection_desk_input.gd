@@ -115,6 +115,14 @@ func run() -> void:
                     matching.grab_focus()
                     await key(KEY_ENTER)
                     verify(desk.found and not desk.carrying, "the matching signed row can be chosen without the glass")
+                elif story.id=="offer":
+                    await click("LoupeDock")
+                    var move:=InputEventMouseMotion.new()
+                    move.position=root.get_final_transform()*node("InspectMark").get_global_rect().get_center()
+                    move.global_position=move.position
+                    Input.parse_input_event(move)
+                    await settle(.55)
+                    verify(desk.carrying and page_index in paper.answer.seen,"holding the glass over the printed pencil records the observation before release")
                 else:
                     await inspect_detail()
                 if is_instance_valid(trace):
