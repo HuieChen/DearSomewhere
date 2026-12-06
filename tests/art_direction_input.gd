@@ -59,12 +59,13 @@ func run()->void:
     for key_name:String in ["attic_key","ingredients"]:
         host._bag("campaign:"+key_name,false,true)
         await settle(.2)
-        await click("BagSelectedItemPreview")
+        var slot:Button=host._bag_slots[host._bag_selected_index]
+        await click(str(slot.name))
         verify(node("OpenedBackpackArtwork")!=null and node("PostalCounter")==null,"item stays against the actual bag")
         verify(node("InspectedItemTitle")!=null and node("CloseBagItem")!=null,"item has its readable name and return control")
         await shot(key_name)
         await click("CloseBagItem")
-        verify(is_instance_valid(node("BagItemSlots")),"closing the item returns to its bag")
+        verify(is_instance_valid(node("OpenedBackpackArtwork")),"closing the item returns to its bag")
         await key(KEY_ESCAPE)
     await key(KEY_M)
     if verify(node("Map_bookstore")!=null,"map opens with an actual destination"):

@@ -51,7 +51,7 @@ func run()->void:
     verify(kept_index>=0,"the owned letter has a direct mailbag entry")
     if kept_index<0:quit(1);return
     host._bag_select_entry(kept_index,false)
-    await click_at(host._bag_preview_button.get_global_rect().get_center())
+    await click_at(host._bag_slots[host._bag_selected_index].get_global_rect().get_center())
     verify(node("FirstLetterSeal")!=null,"mailbag opens the same envelope viewer")
     var seal=node("FirstLetterSeal")
     host.preferences.set_value("language","zh" if english else "en")

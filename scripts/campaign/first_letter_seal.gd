@@ -1,5 +1,6 @@
 extends Control
 ## Work in envelope coordinates so the grip follows the same fibres at every window size.
+signal grip_slipped
 signal opened
 signal cue(kind:String)
 
@@ -48,10 +49,6 @@ func _ready()->void:
     mouse_default_cursor_shape=CURSOR_DRAG
     set_process(false)
 
-func interaction_feedback_rect() -> Rect2:
-    var grip := (end_point-BODY.position)/BODY.size*size
-    return Rect2(grip-Vector2(18,18),Vector2(36,36))
-
 func _has_point(point:Vector2)->bool:
     var pixel:=BODY.position+point/size*BODY.size
     return pixel.distance_to(end_point)<=48.0
@@ -85,6 +82,7 @@ func _gui_input(event:InputEvent)->void:
             if not event.canceled and armed:
                 open_seal()
             else:
+                if not event.canceled and unwound<=grip_start_winding:grip_slipped.emit()
                 _settle()
         accept_event()
     elif event is InputEventMouseMotion and pulling:

@@ -128,8 +128,5 @@ func _consider(node: Node) -> void:
     if control == null or control is HandPaperButton or control is BagObjectButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
     if control is WholeDoor or control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return
     if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:return
-    var direct_manipulation := control.has_method("interaction_feedback_rect") or (
-        control.mouse_default_cursor_shape in [Control.CURSOR_POINTING_HAND,Control.CURSOR_DRAG,Control.CURSOR_CAN_DROP]
-        and not control.gui_input.get_connections().is_empty())
-    if control is BaseButton or control is Slider or control is ScrollBar or direct_manipulation:
+    if control is Button or control.has_meta("feedback_art") or control.has_method("interaction_feedback_rect"):
         Accent.new().bind(control)

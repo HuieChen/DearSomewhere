@@ -230,7 +230,7 @@ func run()->void:
     if not verify(is_instance_valid(bag) and bag.texture!=null and host._bag_slots.size()==host._bag_entries.size(),"the illustrated backpack contains only actual carried objects"):
         quit(1)
         return
-    var preview := node("BagSelectedItemPreview") as Control
+    var preview := host._bag_slots[host._bag_selected_index] as Control
     verify(preview != null and bag.get_global_rect().encloses(preview.get_global_rect()),"the letter is picked up from inside the illustrated bag")
     var artwork := node("SelectedItemArtwork") as Control
     if not verify(artwork!=null,"the bag displays the collected artwork"):
@@ -243,7 +243,7 @@ func run()->void:
         await settle(.15)
         verify(not node("BagItemTitle").text.is_empty() and node("BagItemDescription").text==host.campaign.mailbag_note(),"letter has its own title and preserves the current brief mailbag note")
         await shot("bag-after-opening")
-        await click("BagSelectedItemPreview")
+        await click_at(preview.get_global_rect().get_center())
         verify(node("CampaignSatchel")==null,"opening the selected item returns to the current letter")
     else:verify(false,"first letter remains selectable")
     print("OPENING_TO_MAILBAG checks=%d failures=%d"%[checks,errors.size()])

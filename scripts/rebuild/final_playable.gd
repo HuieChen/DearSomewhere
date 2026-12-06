@@ -79,7 +79,6 @@ var _bag_photo_scroll:=0
 var _bag_entries:Array[Dictionary]=[]
 var _bag_slots:Array[Button]=[]
 var _bag_selected_index:=0
-var _bag_preview_button:Button
 var _bag_title_label:Label
 var _bag_note_label:Label
 var _bag_photo_texture_cache:Dictionary={}
@@ -1419,7 +1418,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 					named_campaign_letter=named_campaign_letter or campaign_mode
 				"letter":slot.name="BagLetterItem_%02d"%index
 				"evidence","campaign_evidence":slot.name="BagEvidenceItem_%02d"%index
-		_bag_style_slot(slot,index==_bag_selected_index and not entry.is_empty())
+		slot.accessibility_name=str(entry.get("label",""))
 		grid.add_child(slot);_bag_slots.append(slot)
 		if entry.is_empty():slot.disabled=true;continue
 		var item_size:=slot.custom_minimum_size
@@ -1437,16 +1436,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		UI.place(caption,slot,Rect2(5,item_size.y-29,item_size.x-10,26))
 		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
-		slot.mouse_entered.connect(_bag_slot_hover.bind(index,true))
-		slot.mouse_exited.connect(_bag_slot_hover.bind(index,false))
-		slot.focus_entered.connect(_bag_slot_hover.bind(index,true))
-		slot.focus_exited.connect(_bag_slot_hover.bind(index,false))
-	_bag_preview_button=Button.new();_bag_preview_button.name="BagSelectedItemPreview"
-	_bag_preview_button.flat=true;_bag_preview_button.focus_mode=Control.FOCUS_NONE
-	_bag_preview_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:_bag_preview_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	contents.add_child(_bag_preview_button);_bag_preview_button.hide()
-	_bag_preview_button.pressed.connect(_bag_open_selected)
+		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
+		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
 	_bag_title_label=UI.label(contents,"",Rect2(402,639,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1468,7 +1459,6 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			_restore_inventory_focus.call_deferred(root.get_instance_id(),slot_button.get_instance_id())
 			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
-		_bag_preview_button.hide()
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.find_child("CloseBag",true,false).get_instance_id())
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=""
@@ -1513,7 +1503,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 	if campaign.active():
 		var current_id:String=campaign.journey.current_id()
 		var current:Dictionary=campaign.journey.current_step()
-		if not current_id.is_empty() and not current.is_empty():
+		if not current_id.is_empty() and not current.is_empty() and campaign.has_current_bag_item():
 			var event:Dictionary=campaign.journey.event(current_id)
 			var description:String=campaign.mailbag_note()
 			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
@@ -1569,18 +1559,6 @@ func _collect_bag_entries()->Array[Dictionary]:
 		if title.is_empty():title=path.get_file().get_basename()
 		entries.append({"kind":"recording","id":path,"path":path,"label":title,"description":_tr("现场录音","Field recording")})
 	return entries
-
-func _bag_style_slot(slot:Button,selected:bool,hovered:bool=false)->void:
-	slot.selected=selected
-	for state:String in ["normal","disabled","hover","focus","pressed"]:
-		slot.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-
-func _bag_slot_hover(index:int,inside:bool)->void:
-	if index<0 or index>=_bag_slots.size():return
-	var slot:Button=_bag_slots[index]
-	if is_instance_valid(slot):
-		_bag_style_slot(slot,index==_bag_selected_index,inside)
-		if inside and is_instance_valid(_bag_title_label):_bag_select_entry(index,false)
 
 func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 	var kind:String=str(entry.get("kind",""))
@@ -1683,10 +1661,8 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 		var icon:=item.find_child("SelectedItemArtwork",false,false)
 		if icon!=null:icon.name="ItemIcon"
 	slot.get_node("ItemIcon").name="SelectedItemArtwork"
-	if _bag_preview_button.get_parent()!=slot:_bag_preview_button.reparent(slot,false)
-	_bag_preview_button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_bag_preview_button.show();_bag_preview_button.tooltip_text=_bag_note_label.text
-	for slot_index:int in _bag_slots.size():_bag_style_slot(_bag_slots[slot_index],slot_index==index)
+	for item:Button in _bag_slots:
+		item.set_raised(item==slot)
 	if feedback:sound.play("paper")
 
 func _bag_open_selected()->void:
@@ -2087,6 +2063,16 @@ func _map() -> void:
 		button.name="Map_"+destination
 		for state:String in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	map.install_pet_regions()
+	if campaign.active() and campaign.has_mail_to_present():
+		var thought:=UI.label(root,"",Rect2(185,817,1230,76),24,Color("fff2d8"))
+		thought.name="MapLetterLead"
+		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		thought.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		thought.add_theme_color_override("font_outline_color",Color("483729"))
+		thought.add_theme_constant_override("outline_size",6)
+		thought.text=campaign.round_question()
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 

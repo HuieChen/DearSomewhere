@@ -91,8 +91,6 @@ func open_current()->bool:
         else:
             await key(KEY_E)
     await settle(.4)
-    if node("OpeningToolGuide")!=null:
-        await click("GuideSkip")
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         for frame in 120:
             if host.modal.handoff_pending==0:break

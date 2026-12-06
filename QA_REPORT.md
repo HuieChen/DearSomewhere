@@ -1,3 +1,7 @@
+## 2026-12-07　第一次领信和投递问路
+
+中文和英文正式包分别完成公函问路 83、85 项检查，开场 27、28 项。背包两语三尺寸共 43 项。用 Windows 成品启动到标题页；测试存档均已隔离。还没有陌生玩家独立游玩的观察记录。[过程、限制与画面](docs/testing/FIRST_ROUND_WAYFINDING_20261207.md)
+
 ## 2026-12-06　餐车原稿抠图与握持
 
 [原稿和实机对照](docs/testing/TRUCK_CUTOUTS_AND_HANDLING_20261206.md)。40 张运行图逐张检查，修正 14 张。Windows 系统鼠标操作中英文各 16 项，界面输入各 66 项，厨房专项 683 项通过。
@@ -1080,3 +1084,11 @@ Windows 成品位于 `D:/Solmere-Deliveries/DearSomewhere-Original-Dialogue-1206
 ## 2026-12-07 — tool trial return and evening recovery
 
 Fixed nested tool trials losing the opening lesson, stale room callbacks, ordinary attic objects losing inspection on Esc/close, and the bed's hidden refusal. Preserved cabb34f records navigation and 7e13009 authored attic manuscripts. OpenGL Chinese 76/0 and English 78/0; integrated records/evening input 47/0 in each language. Original failing logs remain. Native mouse reached the bag/photo/put-away path; user desktop activity interrupted later input, so native Esc/attic and the final shared package remain separately pending. Details: docs/testing/FLOW_RECOVERY_20261207.md. No shared Latest written by this pass.
+
+## 2026-12-07 · Task slip and postal interaction corners
+
+Reproduced the four cream corner marks on the first shift's task slip in Windows build 4a2e1b4. In runtime b24ec89 the shared feedback layer no longer draws corners. The supplied slip, its keyboard underline and the lift of the envelope itself are preserved.
+
+- In an isolated new game in the Windows EXE, rendered the slip at rest, hovered, pressed and keyboard-focused. Both languages passed 12/12 opening and task checks, including mouse activation, Enter, T and Esc. Hover left all four corner regions pixel-identical to rest. The focused task retained its original underline.
+- Packaged postal input regression passed 32/32 in Chinese and 33/33 in English, including paper lift, pickup handover, page turn and return to the mailbag.
+- Independent build `b24ec898c3cbd249b3b6175cb987024c47bac65d`, PCK SHA-256 `bf640939b9a61ab62fe6434db96a62cbf47908e08ed35e11e01f9e889ca15ba8`. Retail logs, comparison and checks are in the build's QA folder.

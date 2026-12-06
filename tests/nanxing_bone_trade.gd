@@ -104,6 +104,20 @@ func _run_route(locale:String)->void:
     var bag := node("OpenedBackpackArtwork")
     var stock := node("BagBones")
     if verify(bag!=null and stock!=null,"the actual backpack holds the purchased bone"):
+        stock.grab_focus()
+        await settle()
+        verify(node("BagItemTitle").text.contains("2"),"selecting the bone shows the actual quantity")
+        verify(not node("BagItemDescription").text.is_empty(),"selected bone has its handover note")
+        var preview := host._bag_slots[host._bag_selected_index] as Control
+        verify(preview.visible and bag.get_global_rect().encloses(preview.get_global_rect()),"the selected bone sits inside the bag")
+        var frame := node("SelectedItemArtwork") as Control
+        var bone := frame.get_child(0) as TextureRect
+        var source := bone.texture as AtlasTexture
+        verify(source.atlas == preload("res://scripts/campaign/campaign_bone_trade.gd").BONE and bone.material != null,"the bag uses the supplied bone and removes its white matte")
+        await shot("bone-in-centered-backpack")
+    verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
+    verify(node("SatchelRecordings")==null and node("SatchelPhotos")==null,"empty photo and recording collections add no items")
+    if is_instance_valid(stock):
         await click("BagBones")
         var enlarged := node("InspectedBone") as TextureRect
         if not verify(enlarged!=null,"the bag opens the actual bone"):return
