@@ -35,9 +35,9 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 	button_up.connect(func():_held=false;_refresh())
 	_arm.call_deferred()
 
-func localize(locale:String, label:String, is_exit:bool=false)->void:
+func localize(locale:String, label:String, is_exit:bool=false, custom_ink:bool=false)->void:
 	text=label
-	if locale!="zh":
+	if locale!="zh" and not custom_ink:
 		art.material=null
 		if is_instance_valid(translated_ink):translated_ink.hide()
 		return
@@ -85,6 +85,13 @@ void fragment() {
 			translated_ink.rotation=-.16
 	art.material=blank_ink
 	translated_ink.text=label
+	if custom_ink:
+		translated_ink.add_theme_font_override("font",PaperUI.ACTION_FONT)
+		translated_ink.add_theme_color_override("font_color",Color("2e6472"))
+		translated_ink.add_theme_font_size_override("font_size",27)
+		translated_ink.position=Vector2(art.size.x*.10,art.size.y*.12)
+		translated_ink.size=Vector2(art.size.x*.72,art.size.y*.66)
+		translated_ink.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	translated_ink.show()
 
 func _pointer_entered()->void:

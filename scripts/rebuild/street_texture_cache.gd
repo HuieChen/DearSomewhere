@@ -6,6 +6,34 @@ const MAX_FAMILIES:=2
 static var _families:Dictionary={}
 static var _clock:=0
 
+static func paths_for(family:String)->Array[String]:
+ var paths:Array[String]=[]
+ for phase:String in preload("res://scripts/rebuild/street_atmosphere.gd").PERIODS:
+  if family in ["community","residential"]:
+   paths.append("res://assets/authoring/streets_20261101/"+family+"_"+phase+(".jpg" if family=="residential" and phase=="night" else ".png"))
+  else:
+   paths.append("res://assets/authoring/town_20261029/"+("post_v2_" if family=="postal" else "clean_road_")+phase+".png")
+ return paths
+
+# During travel the previous scene stays live while the four original rasters
+# decode. Resource upload stays on the render thread and within the same LRU.
+static func prepare_arrival(tree:SceneTree,family:String)->void:
+ if _families.has(family):return
+ var paths:=paths_for(family)
+ var images:Array[Image]=[]
+ images.resize(paths.size())
+ var decode:=func(index:int):images[index]=Image.load_from_file(paths[index])
+ var task:=WorkerThreadPool.add_group_task(decode,paths.size(),2)
+ while not WorkerThreadPool.is_group_task_completed(task):
+  await tree.process_frame
+ WorkerThreadPool.wait_for_group_task_completion(task)
+ if images.has(null) or _families.has(family):return
+ var textures:Array[Texture2D]=[]
+ for img:Image in images:
+  textures.append(ImageTexture.create_from_image(img))
+  await tree.process_frame
+ _retain_family(family,paths,textures)
+
 static func acquire(family:String,paths:Array[String],selected_index:int)->Array[Texture2D]:
  var empty:Array[Texture2D]=[]
  if paths.size()!=4 or selected_index<0 or selected_index>=paths.size():return empty
@@ -28,14 +56,17 @@ static func acquire(family:String,paths:Array[String],selected_index:int)->Array
  # Failed period loads retain the old selected-image fallback, but are not
  # cached: a later successful load must not keep another period's fallback.
  if complete:
-  _families[family]={"paths":paths.duplicate(),"textures":textures,"used":_clock}
-  while _families.size()>MAX_FAMILIES:
-   var oldest:=""
-   var age:=_clock+1
-   for key:String in _families:
-    if int(_families[key].used)<age:oldest=key;age=int(_families[key].used)
-   _families.erase(oldest)
+  _retain_family(family,paths,textures)
  return _copy(textures)
+
+static func _retain_family(family:String,paths:Array[String],textures:Array[Texture2D])->void:
+ _families[family]={"paths":paths.duplicate(),"textures":textures,"used":_clock}
+ while _families.size()>MAX_FAMILIES:
+  var oldest:=""
+  var age:=_clock+1
+  for key:String in _families:
+   if int(_families[key].used)<age:oldest=key;age=int(_families[key].used)
+  _families.erase(oldest)
 
 static func _copy(textures:Array)->Array[Texture2D]:
  var result:Array[Texture2D]=[]

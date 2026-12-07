@@ -121,6 +121,21 @@ static func paper_close(parent:Node,rect:Rect2,callback:Callable)->Button:
 	action.add_theme_stylebox_override("focus",ink_focus())
 	return action
 
+static func ink_action(parent:Node,text:String,rect:Rect2,callback:Callable)->Button:
+	var action:=button(parent,text,rect,callback)
+	action.set_meta("owns_interaction_feedback",true)
+	var blank:=StyleBoxEmpty.new()
+	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
+		action.add_theme_stylebox_override(state,blank)
+	action.add_theme_stylebox_override("focus",ink_focus())
+	action.add_theme_color_override("font_color",Color("5f4938"))
+	action.add_theme_color_override("font_focus_color",Color("5f4938"))
+	action.add_theme_color_override("font_hover_color",Color("8d553a"))
+	action.add_theme_color_override("font_pressed_color",Color("795038"))
+	action.add_theme_color_override("font_outline_color",Color.TRANSPARENT)
+	action.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	return action
+
 static func ink_focus()->StyleBoxFlat:
 	var focus:=StyleBoxFlat.new()
 	focus.bg_color=Color.TRANSPARENT

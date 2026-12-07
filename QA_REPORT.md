@@ -1168,3 +1168,24 @@ The Windows build from cc7894f uses the existing surf, wind and birds. The produ
 The frozen executable and archive are in D:/CodexDeliveries/DearSomewhere-Cover-cc7894f. QA/cover-checks.json contains the Windows mixer results and input checks. The shared release from eb744ee failed 10 of the initial 19 checks. On cc7894f, Chinese and English passed 21 each using the WASAPI master and ambience buses at 1600×900 and 1280×720. Two process relaunches passed the saved ambience and master mute checks, three each. The bilingual cover/settings fixture passed 35 checks. The full film-to-mailbag route passed 49 per language. The photos of the pressed tag and task slip in QA were captured from the running EXE. Output was measured in the mixer. Speaker and headphone listening levels depend on the playback device.
 
 For the native regression, run the release in an isolated Windows profile with tests/cover_shore_input.gd mounted as an external QA autoload. Pass -- --cover-qa=<absolute output directory> --final-save=user://qa/cover.json and optional --english. Reuse only the test profile to run --check-muted-cover=ambience, then --check-muted-cover=master.
+## 2026-12-07　随身信件、问路与合图返回
+
+五日共 15 个寻人步骤使用玩家自己上次选择的地点圈记。居民完整说过的线索出现在当前信件手记最前面。点信看图、键盘 M 看图都可以回到邮袋原选件。第四天的拆阅许可和第五天的回邮局写信也有相应的路线文字。
+
+在 `504c49a` 成品上，问路中英 123/125、邮局到居民签收 112/122、完整五日 1213/1229 项均通过。首次中文全程中的系统内存错误保留在原日志，串行重跑两语言均无错误诊断。[验收范围及画面位置](docs/testing/LETTER_ROUTE_CONTINUITY_20261207.md)
+
+
+## 2026-12-07　把柜台上看见的邮戳带出门
+
+《Pelican Post》截图 4 里可以单独翻看随身邮件。《Genuine Article》把物件上的印记与查到的资料放在一起比对。本轮从这两个动作出发。玩家在柜台看见粉信上的爪印，出门后，袋里和地图旁的同一只信封都带着那枚戳；划过另一张红广告单，袋里回想的是广告单右下角印着的笔。从邮袋打开地图再收起，焦点会回到原先翻看的物件。已经听完的咸鱼原话在图下署名，圈哪栋房子由玩家决定。[官方画面与动作对照](design/ux/FIVE_DAY_REFERENCE_FLOW_20261206.md) · [邮袋悬停](docs/testing/field-comparison-bag-20261207.jpg) · [Windows 实机地图](docs/testing/field-comparison-20261207.jpg)
+
+成品对应源码 `dce1c8c63dad80ab233449da3a898f8e838b33b5`，PCK SHA-256 为 `0e48417dae2f31643afc3eed1d831919387e29a3257b2a979c1f065eb778eff9`。Godot 4.7.2 核对了 2722 个包内条目。用成品数据包及隔离存档复测共 1035 项通过。
+
+| 输入与观察 | 通过项 |
+| --- | --- |
+| 粉信问路，中文 1600×900、2560×1440，英文 1280×720。覆盖悬停另一封信、旧档没有观察、票角与杯印分开记录、匿名信外封、问错人及中断后回访 | 137、137、139 |
+| 柜台广告单到签收；邮袋物品悬停、键盘和滚动（中英三种尺寸） | 112、43 |
+| 中文餐车、猫信与周三店门便条；英文另外八次问路，回到原剧情推进与读档 | 159、236 |
+| 开场对话前可先拿起和放回放大镜，Mossner 仍在柜台，使用工具后存档一致 | 中文 36、英文 36 |
+
+另在正式 EXE 的 1280×720 窗口从封面进入专用存档，按 B、M、B、B 验证邮袋、摊图、返回邮袋和回街。关窗后爪印信与咸鱼的证词仍在原步骤。首次并行验证因本机内存不足，另两组绕路脚本第一次缺少继承的测试辅助函数；补齐外置测试入口并分批重跑，以上仅计入正常结束且无引擎错误的结果。此次核对画面和输入，音频使用 Dummy 驱动，首次玩家的独立试玩尚待进行。
