@@ -403,7 +403,7 @@ func run()->void:
                         var corner := node("PackingBox").global_position
                         await click_at(corner + Vector2(current.columns-1,3)*spacing + Vector2.ONE*spacing*.5)
                         verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
-                        verify(not node("CampaignNotice").text.is_empty(), "edge refusal explains where to place the item")
+                        verify(node("CampaignNotice").text.is_empty() and node("Pack_cv").position.is_equal_approx(node("Pack_cv").get_meta("resting_position")), "the sheet settles back onto the tray after catching the edge")
                         await click_at(corner + Vector2.ONE*spacing*.5)
                         verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
                         continue

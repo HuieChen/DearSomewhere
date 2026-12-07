@@ -874,7 +874,7 @@ func _shop_room(place: String) -> void:
 	stage.set_meta("keeper_location",whereabouts)
 	stage.set_meta("shop_actor",actor)
 	if whereabouts=="inside":
-		_seat_shop_resident(place, actor, art)
+		var resident:=_seat_shop_resident(place, actor, art)
 		var label: String = {
 			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
 			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
@@ -882,7 +882,7 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2({"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2(880,482)}[place],Vector2(104,69)))
+		UI.place(talk,stage,Rect2(resident.position+Vector2(resident.size.x*.85,resident.size.y*.08),Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -914,26 +914,28 @@ func _shop_room(place: String) -> void:
 	_hud(place,false)
 	campaign.mount()
 
-func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
+func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> TextureRect:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
 	var painted_size:=art.texture.get_size()*scale_to_fit
 	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
 	var record:=place=="record_store"
 	var portrait := AuthoredCast.scene_figure(actor)
 	var cover:=PackedVector2Array()
-	if place=="bookstore":
-		UI.place(portrait,stage,Rect2(746,359,228,363))
-	elif record:
-		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
+	# Foot positions sit on the shop floor, behind the painted furniture.
+	var foot:Vector2={"record_store":Vector2(1104,806),"tarot_shop":Vector2(794,828),"bookstore":Vector2(862,764)}[place]
+	var height:float={"record_store":570.0,"tarot_shop":590.0,"bookstore":527.0}[place]
+	var extent:=portrait.texture.get_size()*height/portrait.texture.get_height()
+	UI.place(portrait,stage,Rect2(foot-Vector2(extent.x*.5,extent.y),extent))
+	if record:
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
-	else:
-		UI.place(portrait, stage, Rect2(692, 440, 192, 334))
+	elif place=="tarot_shop":
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	portrait.name="ShopResident"
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
-	if cover.is_empty():return
-	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
-	front.name="CounterForeground"
+	if not cover.is_empty():
+		var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
+		front.name="CounterForeground"
+	return portrait
 
 func _street_family(location:String)->String:
 	if location in ["post_office","chess_stall"]:return "postal"

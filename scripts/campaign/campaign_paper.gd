@@ -999,13 +999,13 @@ func _packing()->void:
             _select_piece(item.id)
             if keyboard_packing:grid.grab_focus())
         piece.accessibility_name = _localized(item,"label")
-        piece.tooltip_text = piece.accessibility_name
         _piece_art(piece,item.id,shown_size)
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
         piece.add_theme_font_size_override("font_size", 18 if dimensions.x < 2 else 21)
         piece.size = shown_size
+        piece.set_meta("resting_position",at)
         piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
@@ -1112,7 +1112,15 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             if _persist():sound.play("snap")
             else:answer.positions = previous
         else:
-            notice.text = controller.localized_error(error)
+            var piece:Control=pieces[selected_item]
+            var attempted:Vector2=piece.position if not piece.position.is_equal_approx(piece.get_meta("resting_position")) else grid_origin+Vector2(pos[0],pos[1])*cell_size
+            # A sheet that catches the lip settles back at its last valid place.
+            _build()
+            var returned:Control=pieces[selected_item]
+            var rest:=returned.position
+            returned.position=rest+rest.direction_to(attempted)*minf(24.0,rest.distance_to(attempted))
+            returned.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(returned,"position",rest,.16)
+            return
         _build()
         return
 
