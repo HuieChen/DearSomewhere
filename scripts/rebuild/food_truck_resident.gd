@@ -7,7 +7,6 @@ var allowed:Callable
 var locale:Callable
 var foot:=Vector2(12260,817)
 var character_id:="chef"
-var art_key:="chef_chibi_source.jpg"
 var actor_height:=350.0
 var bubble:Control
 var greeting:Label
@@ -15,7 +14,7 @@ var portrait:TextureRect
 var ready_to_talk:=false
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	portrait=Art.portrait(art_key)
+	portrait=preload("res://scripts/rebuild/authored_cast.gd").scene_figure(character_id)
 	# People stay in front of the interaction cue, including the courier at z=2.
 	portrait.z_index=1
 	var actor_size:=portrait.texture.get_size()*actor_height/portrait.texture.get_height()

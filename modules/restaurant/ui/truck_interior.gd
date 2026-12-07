@@ -3,18 +3,11 @@ extends Control
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const DESIGN := Vector2(1600,900)
 const Foreground = preload("res://scripts/rebuild/scene_foreground.gd")
-const Cast = preload("res://scripts/rebuild/authored_dialogue_art.gd")
-const Edge = preload("res://scripts/ui/icon_white_edge.gdshader")
-const CONTOURS := {
-	"OpenShelf":[Vector2(3,3),Vector2(166,3),Vector2(166,484),Vector2(3,484)],
-	"OpenFridge":[Vector2(3,79),Vector2(37,44),Vector2(178,3),Vector2(178,526),Vector2(51,518),Vector2(3,458),Vector2(3,79)],
-	"PrepBoard":[Vector2(27,30),Vector2(345,28),Vector2(388,91),Vector2(40,103),Vector2(8,62),Vector2(27,30)],
-	"WashAtSink":[Vector2(42,35),Vector2(263,26),Vector2(321,51),Vector2(287,94),Vector2(48,107),Vector2(8,84),Vector2(42,35)],
-	"UtensilCup":[Vector2(29,33),Vector2(77,21),Vector2(99,31),Vector2(83,151),Vector2(46,159),Vector2(20,124),Vector2(29,33)],
-	"ServePlate":[Vector2(21,17),Vector2(115,18),Vector2(152,56),Vector2(125,99),Vector2(23,112)],
-	"PickPan":[Vector2(8,41),Vector2(19,17),Vector2(84,9),Vector2(130,22),Vector2(190,19),Vector2(196,31),Vector2(137,44),Vector2(122,69),Vector2(48,73),Vector2(8,41)],
-	"Stove":[Vector2(45,23),Vector2(301,19),Vector2(321,78),Vector2(26,76),Vector2(45,23)],
-}
+const Cast = preload("res://scripts/rebuild/authored_cast.gd")
+const FRIDGE_DOOR := [Vector2(1427,380),Vector2(1470,343),Vector2(1597,310),Vector2(1597,826),Vector2(1470,817),Vector2(1427,758)]
+const CUPBOARD_FACE := [Vector2(3,8),Vector2(165,8),Vector2(165,471),Vector2(3,471)]
+const PAN_BOWL_X := 1223.0
+const PAN_WIDTH := 248.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
@@ -30,50 +23,44 @@ var buttons := {}
 var captions := {}
 
 class ObjectButton extends Button:
-	var contour := PackedVector2Array()
-	var first_glimpse := 0.0:
-		set(strength):
-			first_glimpse = strength
-			queue_redraw()
+	var moving_art: CanvasItem
+	var cue: Tween
+	var taps := 0
 	func _ready() -> void:
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
-		focus_entered.connect(queue_redraw)
-		focus_exited.connect(queue_redraw)
-		button_down.connect(queue_redraw)
-		button_up.connect(queue_redraw)
+		mouse_entered.connect(nudge)
+		focus_entered.connect(nudge)
 	func owns_interaction_feedback() -> bool:
 		return true
-	func _draw() -> void:
-		var engaged := is_hovered() or has_focus()
-		var strength := 1.0 if engaged else first_glimpse
-		if strength <= .01 or contour.is_empty():
+	func nudge() -> void:
+		if not is_instance_valid(moving_art) or not is_visible_in_tree() or (cue and cue.is_running()):
 			return
-		var offset := Vector2(0, 1.5) if button_pressed else Vector2.ZERO
-		var points := PackedVector2Array()
-		for point: Vector2 in contour:
-			points.append(point + offset)
-		draw_polyline(points, Color(.31, .22, .16, .42 * strength), 5.8, true)
-		draw_polyline(points, Color(1.0, .98, .91, .86 * strength), 2.6, true)
+		taps += 1
+		var home: Vector2 = moving_art.position
+		cue = create_tween().set_trans(Tween.TRANS_SINE)
+		cue.tween_property(moving_art, "position", home + Vector2(2, -4), .10)
+		cue.tween_property(moving_art, "position", home, .20)
 
 class PartButton extends TextureButton:
 	var mask: BitMap
-	var edge: ShaderMaterial
+	var art: Texture2D
+	var moving_art: TextureRect
+	var cue: Tween
 	func _ready() -> void:
-		edge = ShaderMaterial.new()
-		edge.shader = Edge
-		material = edge
-		mouse_entered.connect(_show_edge)
-		focus_entered.connect(_show_edge)
-		mouse_exited.connect(_clear_edge)
-		focus_exited.connect(_clear_edge)
+		moving_art = TextureRect.new()
+		moving_art.texture = art
+		moving_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		moving_art.size = size
+		moving_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(moving_art)
+		mouse_entered.connect(_nudge)
+		focus_entered.connect(_nudge)
 	func owns_interaction_feedback() -> bool:
 		return true
-	func _show_edge() -> void:
-		edge.set_shader_parameter("radius_source_pixels", 2.5 * texture_normal.get_width() / maxf(size.x, 1))
-	func _clear_edge() -> void:
-		if not is_hovered() and not has_focus():
-			edge.set_shader_parameter("radius_source_pixels", 0.0)
+	func _nudge() -> void:
+		if cue and cue.is_running(): return
+		cue = create_tween().set_trans(Tween.TRANS_SINE)
+		cue.tween_property(moving_art, "position", Vector2(0,-4), .10)
+		cue.tween_property(moving_art, "position", Vector2.ZERO, .20)
 	func _has_point(point: Vector2) -> bool:
 		if not Rect2(Vector2.ZERO,size).has_point(point):return false
 		if mask==null:return true
@@ -96,7 +83,6 @@ func picture(parent: Control, art: Texture2D, rect: Rect2) -> TextureRect:
 
 func area(parent: Control,id: String,title: String,rect: Rect2,action: Callable) -> Button:
 	var b:=ObjectButton.new()
-	b.contour = PackedVector2Array(CONTOURS[id])
 	b.name=id
 	b.text=""
 	b.accessibility_name=title
@@ -127,18 +113,33 @@ func _ready()->void:
 	picture(canvas,Art.sky(int(kitchen.context.get("minute",540))),Rect2(310,104,995,557))
 	var painted_room := Rect2(Vector2.ZERO, DESIGN)
 	var room := Art.texture("room")
-	picture(canvas, room, painted_room)
-	_place_chef(room, painted_room)
-	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 202, 159, 202), 4)
-	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,245,490),zoom.bind("shelf"))
+	# The original window is transparent. The street figure is underneath the
+	# entire painting, so the sill, cups and window frame mask it naturally.
+	var chef := Cast.scene_figure("chef")
+	chef.name = "TruckCook"
+	chef.position = Vector2(831, 469)
+	chef.size = Vector2(155, 241)
+	canvas.add_child(chef)
+	var window := picture(canvas, room, painted_room)
+	window.name = "TruckWindowPainting"
+	var cupboard_face := moving_face(room, painted_room, CUPBOARD_FACE)
+	var fridge_door := moving_face(room, painted_room, FRIDGE_DOOR)
+	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 197, 159, 208), 5)
+	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
+	cupboard_entry.moving_art = cupboard_face
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
+	fridge_entry.moving_art = fridge_door
 	area(canvas,"PrepBoard",words("在菜板上备菜","Work at the cutting board"),Rect2(579,692,389,116),prep.bind("knife"))
 	area(canvas,"WashAtSink",words("使用水槽","Use the sink"),Rect2(247,680,328,122),prep.bind("sink"))
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(88,470,113,173),prep.bind("spatula"))
-	area(canvas,"ServePlate",words("摆盘","Plate the dish"),Rect2(0,690,160,130),prep.bind("plate"))
-	picture(canvas,Art.texture("skillet"),Rect2(1012,649,202,101))
-	area(canvas,"PickPan",words("拿平底锅","Use the skillet"),Rect2(1012,665,202,78),prep.bind("pan"))
-	area(canvas,"Stove",words("用平底锅做菜","Cook at the skillet"),Rect2(1078,813,350,87),prep.bind("pan"))
+	area(canvas,"ServePlate",words("摆盘","Plate the dish"),Rect2(0,699,155,119),prep.bind("plate"))
+	var skillet := Art.texture("skillet")
+	var pan_rect := Rect2(PAN_BOWL_X - PAN_WIDTH * .33, 646, PAN_WIDTH, PAN_WIDTH * skillet.get_height() / skillet.get_width())
+	var pan := picture(canvas, skillet, pan_rect)
+	pan.name = "SkilletOnRange"
+	var pick_pan := area(canvas,"PickPan",words("用平底锅","Use the skillet"),pan_rect,prep.bind("pan"))
+	pick_pan.moving_art = pan
+	area(canvas,"Stove",words("用平底锅做菜","Cook at the skillet"),Rect2(1110,778,325,122),prep.bind("pan"))
 	fridge=Control.new()
 	fridge.name="OpenRefrigerator"
 	fridge.size=DESIGN
@@ -155,17 +156,20 @@ func _ready()->void:
 		var inside:bool=part.group=="fridge"
 		if inside:pos.x+=293.0-540.0*.625
 		var b:=PartButton.new()
-		b.texture_normal=Art.texture(id)
+		b.art = Art.texture(id)
 		b.mask=BitMap.new()
-		b.mask.create_from_image_alpha(b.texture_normal.get_image(),.10)
+		b.mask.create_from_image_alpha(b.art.get_image(),.10)
 		b.ignore_texture_size=true
 		b.stretch_mode=TextureButton.STRETCH_SCALE
 		b.name="Pick_"+id
 		b.position=pos
 		b.size=Vector2(r[2],r[3])*.625
+		if id == "confetti":
+			b.position = Vector2(37, 703)
+			b.size = Vector2(72, 58)
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-		var title:=str(kitchen._definition(id).get("name",id))
+		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else str(kitchen._definition(id).get("name",id))
 		captions[id]=title
 		b.accessibility_name=title
 		b.tooltip_text=title
@@ -183,29 +187,20 @@ func _ready()->void:
 	supplies.position=Vector2(39,905)
 	refresh()
 
-func _place_chef(room: Texture2D, painted_room: Rect2) -> void:
-	var chef := Cast.portrait("chef_source.jpg")
-	chef.name = "TruckCook"
-	chef.position = Vector2(805, 333)
-	chef.size = Vector2(270, 664)
-	canvas.add_child(chef)
-	var silhouette := PackedVector2Array([
-		Vector2(759, 722), Vector2(989, 720), Vector2(1103, 699),
-		Vector2(1103, 900), Vector2(759, 900),
-	])
-	var front := Foreground.foreground(canvas, room, painted_room, silhouette)
-	front.name = "WorktopForeground"
+func moving_face(room: Texture2D, painted_room: Rect2, points: Array) -> Polygon2D:
+	var face := Foreground.foreground(canvas, room, painted_room, PackedVector2Array(points))
+	face.antialiased = false
+	return face
 
 func introduce_storage() -> void:
 	if greeted or not visible or station != "room":
 		return
 	greeted = true
-	var cue := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
-	cue.tween_property(fridge_entry, "first_glimpse", .8, .34).set_delay(.25)
-	cue.tween_property(cupboard_entry, "first_glimpse", .8, .34).set_delay(.48)
-	cue.chain().tween_interval(.48)
-	cue.chain().tween_property(fridge_entry, "first_glimpse", 0.0, .5)
-	cue.parallel().tween_property(cupboard_entry, "first_glimpse", 0.0, .5)
+	var cue := create_tween()
+	cue.tween_interval(.25)
+	cue.tween_callback(fridge_entry.nudge)
+	cue.tween_interval(.32)
+	cue.tween_callback(cupboard_entry.nudge)
 
 func other_stock()->void:
 	if moving:return
@@ -239,7 +234,7 @@ func zoom(next:String)->void:
 	if moving:return
 	moving=true
 	station=next
-	kitchen.world.audio.play_effect("tap", .28)
+	kitchen.world.audio.play_effect("truck_close" if next == "room" else "truck_open", .58 if next == "shelf" else .82)
 	var k:=1.0 if next=="room" else (1.65 if next=="shelf" else 1.32)
 	var offset:=Vector2.ZERO if next=="room" else (Vector2.ZERO if next=="shelf" else Vector2(1600*(1-k),-150))
 	if motion:motion.kill()
@@ -261,7 +256,8 @@ func zoom(next:String)->void:
 func select(id:String)->void:
 	if moving:return
 	if not kitchen._stock.get(id,true):
-		if is_instance_valid(kitchen.world._held):kitchen._return_to_storage(kitchen.world._held,true)
+		if is_instance_valid(kitchen.world._held) and kitchen._return_to_storage(kitchen.world._held, true) and id == "confetti":
+			kitchen.world.audio.play_effect("paper", .38)
 		refresh()
 		return
 	if station=="room" and Art.parts()[id].group=="shelf" and buttons[id].position.y<495:
@@ -271,23 +267,24 @@ func select(id:String)->void:
 		prep("counter")
 		return
 	# The same sprite leaves the painted slot and becomes the physical ingredient.
-	var button: TextureButton = buttons[id]
+	var button: PartButton = buttons[id]
 	var from_slot := button.get_global_transform_with_canvas()
 	var stock_rect := from_slot * Rect2(Vector2.ZERO, button.size)
 	var factor := maxf(stock_rect.size.x, stock_rect.size.y) / 78.0
 	var pose := Transform2D(0, Vector2.ONE * factor, 0, stock_rect.get_center())
-	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.texture_normal, "rest_angle": deg_to_rad(float(Art.parts()[id].get("shelf_rotation_degrees", 0)))})
+	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art, "rest_angle": deg_to_rad(float(Art.parts()[id].get("shelf_rotation_degrees", 0)))})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
+		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
 		button.hide()
 		prep("counter")
 
 func prep(which:String)->void:
 	if moving:return
 	moving=true
-	if which == "spatula" or which == "pan":
-		kitchen.world.audio.play_effect("pan", .22)
-	elif which in ["knife", "sink", "plate"]:
-		kitchen.world.audio.play_effect("tap", .24)
+	if which == "pan":
+		kitchen.world.audio.play_effect("pan", .38)
+	elif which == "plate":
+		kitchen.world.audio.play_effect("serve", .38)
 	kitchen.hud.show()
 	if motion:motion.kill()
 	motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

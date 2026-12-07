@@ -7,6 +7,13 @@ static func location_id(caption:String)->String:
 		if caption==id or caption in PLACES[id]:return id
 	return ""
 
+static func location_key(data:Dictionary)->String:
+	var id:=str(data.get("location_id",""))
+	if not PLACES.has(id):id=location_id(str(data.get("location","")))
+	if PLACES.has(id):return "place:"+id
+	var caption:=str(data.get("location",""))
+	return "" if caption.is_empty() else "custom:"+caption
+
 static func location_label(data:Dictionary,locale:String)->String:
 	var id:=str(data.get("location_id",""))
 	if not PLACES.has(id):id=location_id(str(data.get("location","")))

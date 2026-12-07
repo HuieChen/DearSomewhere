@@ -100,7 +100,7 @@ func start_storage_lift(view: Dictionary) -> void:
 		_slot_sprite.queue_free()
 		_slot_sprite = null
 	storage_pickup_view = view
-	if view.has("shelf_texture"):
+	if view.get("shelf_texture") is Texture2D:
 		_slot_sprite = Sprite2D.new()
 		_slot_sprite.texture = view.shelf_texture
 		_slot_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -237,6 +237,7 @@ func _ready() -> void :
 	var cup_front := preload("res://modules/restaurant/world/utensil_cup_front.gd").new()
 	add_child(cup_front)
 	audio = preload("res://modules/restaurant/world/kitchen_audio.gd").new()
+	audio.truck_mix = bool(backdrop_context.get("food_truck", false))
 	add_child(audio)
 	pan = preload("res://modules/restaurant/world/pan_controller.gd").new()
 	pan.world = self
