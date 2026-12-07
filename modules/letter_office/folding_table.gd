@@ -1,0 +1,211 @@
+extends Control
+## September letter-office folding gesture and finishing controller in the town workshop.
+signal finished(stamp:String)
+signal checkpoint
+const Finish=preload("res://modules/letter_office/finishing.gd")
+const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
+const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
+const WAX=preload("res://modules/letter_office/wax_imprint.png")
+const LETTER=Rect2(556,92,328,464)
+const NAMES=["Lemon","Lighthouse","Train"]
+var stage:="FOLDING"
+var preview:Texture2D
+var audio
+var envelope_inserted:=false
+var fold_visual:=0.0
+var pressing_edge:=false
+var start:=Vector2.ZERO
+var working
+var fold_tween:Tween
+var stamp:="Lighthouse"
+
+func _ready()->void:
+	size=Vector2(1440,810)
+	mouse_filter=Control.MOUSE_FILTER_STOP
+	focus_mode=Control.FOCUS_ALL
+	accessibility_name="Letter, envelope and sealing tools" if Text.locale=="en" else "信纸、信封与封缄工具"
+	working=Finish.new(self)
+	grab_focus()
+	say("")
+
+func _exit_tree()->void:
+	if fold_tween:fold_tween.kill()
+
+func say(_hint:String)->void:
+	if not working:return
+	var english:=Text.locale=="en"
+	var cues:Dictionary={
+		"FOLDING":["从下沿向上对折信纸。","Lift the bottom edge to fold the sheet."],
+		"ENVELOPE":["纸张从袋口插入，合上翻盖。","Slide the sheet through the mouth, then close the flap."],
+		"MATCH":["在火柴盒边划火柴，把火移到烛芯。","Strike a match and touch it to the wick."],
+		"PELLETS":["把蜡粒放进勺里。","Place the wax beads in the spoon."],
+		"MELT":["把勺底停在火尖上方。","Hold the bowl above the flame."],
+		"POUR":["对准封口，倾勺倒蜡。","Pour at the flap seam."],
+		"STAMP":["将印章压在蜡面上，停一下再松手。","Press the stamp into the pool and hold it."],
+		"COOL":["等封蜡冷却。","Let the seal cool."]}
+	var phase:String=working.phase if stage=="WAX_SEAL" else stage
+	var row:Array=cues.get(phase,["",""])
+	accessibility_description=row[int(english)]
+
+func changed()->void:
+	queue_redraw()
+	if stage!="SEND":checkpoint.emit()
+
+func build_ui()->void:
+	if stage=="SEND":
+		_file_when_ready.call_deferred()
+	else:say("")
+
+func _file_when_ready()->void:
+	if is_inside_tree() and stage=="SEND":finished.emit(stamp)
+
+func _process(delta:float)->void:
+	if not working or stage=="SEND":return
+	if stage in ["ENVELOPE","WAX_SEAL"]:
+		working.tick(delta)
+		if is_inside_tree():queue_redraw()
+
+func snapshot()->Dictionary:
+	return {"stage":stage,"postage":stamp,"fold":fold_visual,"finish":working.serialize()}
+
+func restore(saved:Dictionary)->void:
+	if saved.is_empty():return
+	stage=str(saved.get("stage","FOLDING"))
+	if stage not in ["FOLDING","ENVELOPE","WAX_SEAL"]:stage="FOLDING"
+	stamp=str(saved.get("postage","Lighthouse"))
+	working.restore(saved.get("finish",{}))
+	fold_visual=1 if stage!="FOLDING" else 0
+	say("");queue_redraw()
+
+func _fold_to(target:float)->void:
+	if fold_tween:fold_tween.kill()
+	pressing_edge=false
+	fold_tween=create_tween()
+	fold_tween.tween_method(_fold_frame,fold_visual,target,.26).set_trans(Tween.TRANS_SINE)
+	if target>0:
+		audio.play("PAPER_FOLD")
+		fold_tween.tween_callback(func():
+			stage="ENVELOPE"
+			working.letter_pos=LETTER.position+Finish.HALF_PAPER
+			say("");changed())
+
+func _fold_frame(value:float)->void:
+	fold_visual=value
+	queue_redraw()
+
+func postage_rect(i:int)->Rect2:
+	return Rect2(1020+i*94,356,76,58)
+
+func _gui_input(e:InputEvent)->void:
+	if not working:return
+	if e is InputEventKey and not e.echo:
+		if e.keycode in [KEY_ENTER,KEY_SPACE]:
+			key_action(e.pressed);accept_event()
+		elif e.pressed and stage in ["FOLDING","ENVELOPE"] and e.keycode in [KEY_1,KEY_2,KEY_3]:
+			stamp=NAMES[e.keycode-KEY_1];changed();accept_event()
+		return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			grab_focus();start=e.position
+			if stage in ["FOLDING","ENVELOPE"]:
+				for i in NAMES.size():
+					if postage_rect(i).has_point(e.position):stamp=NAMES[i];audio.play("STAMP_RELEASE");changed();return
+		if stage=="FOLDING":
+			if e.pressed:pressing_edge=Rect2(LETTER.position+Vector2(0,LETTER.size.y*.65),LETTER.size*Vector2(1,.35)).has_point(e.position)
+			elif pressing_edge:_fold_to(1 if start.y-e.position.y>=65 else 0)
+		elif stage!="SEND":
+			if not e.pressed and working.drag!="":working.mouse_move(e.position)
+			working.input(e.position,e.pressed)
+		accept_event()
+	elif e is InputEventMouseMotion:
+		if pressing_edge:_fold_frame(clampf((start.y-e.position.y)/(LETTER.size.y*.5),0,1))
+		elif stage!="FOLDING" and not working.drag.is_empty():working.mouse_move(e.position)
+
+func key_action(down:bool)->void:
+	if stage=="FOLDING":
+		if down:_fold_to(1)
+	elif stage=="ENVELOPE" and down:
+		if not working.inserted:
+			working.input(working.letter_pos,true)
+			working.mouse_move(Vector2(720,292));working.mouse_move(Vector2(720,535))
+			working.input(Vector2(720,535),false)
+		else:
+			working.input(Vector2(720,270),true);working.mouse_move(Finish.SEAM);working.input(Finish.SEAM,false)
+	elif stage=="WAX_SEAL":
+		match working.phase:
+			"MATCH":
+				if down:
+					working.input(working.match_pos,true)
+					working.mouse_move(Finish.BOX.position+Vector2(3,4));working.mouse_move(Finish.BOX.position+Vector2(120,4))
+					working.mouse_move(Finish.WICK);working.input(Finish.WICK,false)
+			"PELLETS":
+				if down:working.input(Vector2(310,600),true);working.input(working.spoon,false)
+			"MELT":
+				if down:working.input(working.spoon,true);working.mouse_move(Finish.WICK-Vector2(0,40));working.input(working.spoon,false)
+			"POUR":
+				if down:
+					working.input(working.spoon,true)
+					working.mouse_move(Finish.SEAM-Vector2(-32,2).rotated(-.46)-Vector2(0,55));working.input(working.spoon,false)
+			"STAMP":
+				if down:working.input(working.stamp,true);working.mouse_move(working.pool)
+				else:working.input(working.pool,false)
+
+func paper(rect:Rect2,color:Color)->void:
+	draw_rect(rect,color)
+
+func draw_ellipse_custom(center:Vector2,radius:Vector2,color:Color)->void:
+	var pts:=PackedVector2Array()
+	for i in 48:pts.append(center+Vector2.from_angle(i*TAU/48)*radius)
+	draw_colored_polygon(pts,color)
+
+func painted_polygon(points:PackedVector2Array,color:Color,_grain:float)->void:
+	draw_colored_polygon(points,color)
+
+func imprint_at(pool:Vector2)->void:
+	draw_texture_rect(WAX,Rect2(pool-Vector2(31,24),Vector2(62,48)),false)
+
+func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
+	var r:=Rect2(at-half,half*2)
+	if inside:r.size.y=minf(r.size.y,675-r.position.y)
+	if r.size.y<=0:return
+	draw_rect(r,Color("f3e8d1"))
+	draw_line(Vector2(r.position.x,r.end.y-2),r.end-Vector2(0,2),Color("c7b69b"),1.5,true)
+
+func _draw()->void:
+	if not working:return
+	if stage=="FOLDING":
+		var half:=LETTER.size.y*.5
+		var hinge:=LETTER.get_center().y
+		var top:=Rect2(LETTER.position,Vector2(LETTER.size.x,half))
+		var moving_height:=half*cos(PI*fold_visual)
+		draw_rect(top,Color("f3e8d1"))
+		if preview:draw_texture_rect_region(preview,top,Rect2(Vector2.ZERO,preview.get_size()*Vector2(1,.5)))
+		if absf(moving_height)>.15:
+			var moving:=Rect2(LETTER.position.x,hinge+minf(0,moving_height),LETTER.size.x,absf(moving_height))
+			draw_rect(moving,Color("f3e8d1"))
+			if preview and moving_height>0:draw_texture_rect_region(preview,moving,Rect2(Vector2(0,preview.get_height()*.5),preview.get_size()*Vector2(1,.5)))
+		draw_line(Vector2(top.position.x,hinge),top.end,Color("b6a895"),1,true)
+	else:working.draw()
+	if stage in ["FOLDING","ENVELOPE"]:
+		for i in NAMES.size():
+			var r:=postage_rect(i)
+			if stamp==NAMES[i]:r.position.y-=7
+			Paper.paint(self,r,i,false)
+			draw_stamp(r.get_center(),i,.62)
+	elif stage=="WAX_SEAL":
+		draw_stamp(Vector2(892,466),NAMES.find(stamp),.72)
+
+func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
+	draw_set_transform(at,0,Vector2.ONE*factor)
+	match kind:
+		0:
+			draw_colored_polygon(PackedVector2Array([Vector2(-25,0),Vector2(-12,-14),Vector2(8,-14),Vector2(26,0),Vector2(14,17),Vector2(-9,17)]),Color("d8b65a"))
+			draw_line(Vector2(0,-14),Vector2(11,-25),Color("72865e"),3,true);draw_circle(Vector2(14,-24),6,Color("85936d"))
+		1:
+			draw_colored_polygon(PackedVector2Array([Vector2(-13,18),Vector2(-7,-18),Vector2(6,-18),Vector2(13,18)]),Color("f6edcd"))
+			draw_rect(Rect2(-8,-19,17,8),Color("b67854"));draw_line(Vector2(-16,19),Vector2(18,19),Color("729395"),3,true);draw_line(Vector2(-23,25),Vector2(25,25),Color("729395"),2,true)
+			draw_colored_polygon(PackedVector2Array([Vector2(-12,-19),Vector2(0,-29),Vector2(13,-19)]),Color("82775c"))
+		_:
+			draw_rect(Rect2(-24,-8,34,23),Color("9c7056"));draw_rect(Rect2(8,-22,18,37),Color("8a9a8b"));draw_rect(Rect2(12,-17,9,12),Color("f4dfb6"))
+			draw_rect(Rect2(-18,-19,7,13),Color("746b55"));draw_circle(Vector2(-13,17),6,Color("56685c"));draw_circle(Vector2(17,17),6,Color("56685c"))
+	draw_set_transform(Vector2.ZERO)

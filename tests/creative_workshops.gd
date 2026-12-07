@@ -1,0 +1,248 @@
+extends SceneTree
+
+const Host = preload("res://scripts/rebuild/final_playable.gd")
+const Slugs = preload("res://modules/letter_office/type_slugs.gd")
+var host
+var errors: Array[String] = []
+var out := ""
+var english := false
+var checks := 0
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+		if arg=="--english":english=true
+	run.call_deferred()
+
+func check(ok:bool,what:String) -> bool:
+	checks+=1
+	if not ok:errors.append(what);push_error(what)
+	return ok
+
+func wait_for(seconds:float=.20) -> void:
+	await create_timer(seconds).timeout
+
+func click_at(at:Vector2) -> void:
+	var point:=root.get_final_transform()*at
+	var motion:=InputEventMouseMotion.new()
+	motion.position=point
+	motion.global_position=point
+	Input.parse_input_event(motion)
+	for pressed:bool in [true,false]:
+		var e:=InputEventMouseButton.new()
+		e.position=point;e.global_position=point;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=pressed
+		Input.parse_input_event(e)
+		await process_frame
+	await wait_for()
+
+func drag_at(start:Vector2,end:Vector2)->void:
+	for i in 4:
+		var point:=root.get_final_transform()*(start if i<2 else end)
+		if i==0 or i==2:
+			var e:=InputEventMouseMotion.new()
+			e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i==2 else 0
+			Input.parse_input_event(e)
+		else:
+			var e:=InputEventMouseButton.new()
+			e.position=point;e.global_position=point;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=i==1
+			e.button_mask=MOUSE_BUTTON_MASK_LEFT if e.pressed else 0
+			Input.parse_input_event(e)
+		await process_frame
+
+func drag_path(points:Array)->void:
+	for i in points.size():
+		var point:Vector2=root.get_final_transform()*points[i]
+		var e:=InputEventMouseMotion.new()
+		e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
+		Input.parse_input_event(e);await process_frame
+		if i==0 or i==points.size()-1:
+			var b:=InputEventMouseButton.new()
+			b.position=point;b.global_position=point;b.button_index=MOUSE_BUTTON_LEFT;b.pressed=i==0;b.button_mask=MOUSE_BUTTON_MASK_LEFT if b.pressed else 0
+			Input.parse_input_event(b);await process_frame
+	await wait_for(.2)
+
+func drag_hold(first:Vector2,last:Vector2,seconds:float)->void:
+	var down:=InputEventMouseButton.new()
+	down.position=root.get_final_transform()*first;down.global_position=down.position;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
+	Input.parse_input_event(down);await process_frame
+	var move:=InputEventMouseMotion.new()
+	move.position=root.get_final_transform()*last;move.global_position=move.position;move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move);await wait_for(seconds)
+	var up:=InputEventMouseButton.new()
+	up.position=move.position;up.global_position=up.position;up.button_index=MOUSE_BUTTON_LEFT
+	Input.parse_input_event(up);await process_frame
+
+func key(code:Key,unicode:int=0) -> void:
+	for pressed:bool in [true,false]:
+		var event:=InputEventKey.new()
+		event.keycode=code;event.physical_keycode=code;event.unicode=unicode;event.pressed=pressed
+		Input.parse_input_event(event)
+		await process_frame
+
+func shot(id:String) -> void:
+	if out.is_empty() or DisplayServer.get_name()=="headless":return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(id+".png"))
+
+func finish() -> void:
+	print("WORKSHOP_RESULT ",JSON.stringify({"checks":checks,"errors":errors}))
+	quit(0 if errors.is_empty() else 1)
+
+func run() -> void:
+	if not OS.get_user_data_dir().contains("workshop-qa"):
+		push_error("Use an isolated workshop-qa APPDATA directory.");quit(2);return
+	if not out.is_empty():DirAccess.make_dir_recursive_absolute(out)
+	root.content_scale_size=Vector2i(1600,900)
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+	host=Host.new()
+	host.allow_display_changes=false
+	root.add_child(host)
+	var journey=host.campaign.journey
+	journey.new_journey()
+	journey.state.day=2
+	journey.state.intro_seen=true
+	host.preferences.values.language="en" if english else "zh"
+	host._post_office_room(1)
+	await wait_for(.6)
+	var target=host.stage.find_child("RightDeskTypewriter",true,false)
+	if not check(target!=null and target.is_visible_in_tree(),"right-hand typewriter is available"):finish();return
+	await click_at(target.get_global_rect().get_center())
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","clicking the painted machine opened its workshop"):finish();return
+	var desk=host.modal.desk
+	var machine=desk.find_child("OfficeTypewriter",true,false)
+	if not check(machine!=null,"a sheet is in the carriage"):finish();return
+	check(Slugs.append("",Slugs.ALPHABET)==Slugs.ALPHABET,"all 52 supplied slugs including both cases")
+	check(Slugs.append("","A9!你é\nB b")=="A\nB b","unsupported marks stay off the page")
+	check(Slugs.lines("a".repeat(25)).size()==2,"automatic line feed")
+	var fit:=1600.0/1440.0
+	var switch_at:Vector2=machine.selector.get_global_rect().get_center()
+	await click_at(switch_at)
+	check(not machine.pixel,"the mechanical selector switches to regular type")
+	await click_at(switch_at)
+	check(machine.pixel,"the same selector returns to the supplied pixel slugs")
+	await key(KEY_A,97)
+	check(not machine.loaded and machine.letters.is_empty(),"empty platen cannot type")
+	var feed_start:Vector2=machine.STOCK.get_center()*machine.FIT*fit
+	var slot:Vector2=machine.SLOT.get_center()*machine.FIT*fit
+	await drag_at(feed_start,Vector2(900,760));await wait_for(.3)
+	check(not machine.loaded,"a sheet dropped away from the platen returns to the stack")
+	await drag_at(feed_start,slot);await wait_for(.35)
+	if not check(machine.loaded,"drag the actual desk paper into the painted roller"):finish();return
+	# Type through the root window like the player; no direct call to strike.
+	for c in "Dear Anne":
+		await key(int(c.to_upper().unicode_at(0)) as Key,c.unicode_at(0))
+		if not check(is_instance_valid(machine),"machine remains at the roller after "+c):finish();return
+	await key(KEY_9,57);await key(KEY_ENTER,13)
+	for c in "Love":await key(int(c.to_upper().unicode_at(0)) as Key,c.unicode_at(0))
+	if not check(is_instance_valid(machine),"sheet still mounted after Enter"):finish();return
+	check(machine.letters=="Dear Anne\nLove","keyboard reaches the sheet, excludes digits and feeds a new row")
+	await key(KEY_F2);await key(KEY_7,55);await key(KEY_PERIOD,46)
+	check(machine.letters.ends_with("7.") and machine.marks.ends_with("00"),"regular ribbon prints digits and punctuation")
+	await shot("01-typewriter")
+	var paper:Vector2=machine.sheet_area().get_center()*machine.FIT*fit
+	await drag_at(paper,paper-Vector2(0,115));await wait_for(.3)
+	if not check(desk.composer.typed_body=="Dear Anne\nLove7." and desk.composer.typed_styles.ends_with("00"),"the physical sheet carries both styles into the collage"):finish();return
+	var tape=desk.tape_work
+	var area:Rect2=tape.Tools.AREAS.tape
+	var page:Vector2=desk.composer.get_global_transform()*(desk.composer.PAGE.get_center())
+	await drag_path([area.get_center()*fit,(page+Vector2(-72,-25))*fit,(page+Vector2(-34,-48))*fit,(page+Vector2(15,-49))*fit,(page+Vector2(46,-28))*fit,(page+Vector2(31,-4))*fit,(page+Vector2(-16,6))*fit,(page+Vector2(-55,-5))*fit,(page+Vector2(-72,-25))*fit])
+	if not check(tape.anchored and tape.path.size()>=6,"pull the tape around a real loop"):finish();return
+	var cut:Vector2=(tape.roll_tip()+tape.path[0])*.5
+	await drag_path([tape.Tools.AREAS.knife.get_center()*fit,(cut-Vector2(0,32))*fit,(cut+Vector2(0,35))*fit])
+	if not check(not tape.anchored and desk.composer.fragments.size()==1,"cross the taut end with the craft knife"):finish();return
+	await shot("02-letter")
+	# A second, straight strip can be torn by hand, then cut into two movable pieces.
+	var first:Vector2=page+Vector2(-81,52)
+	var last:Vector2=page+Vector2(85,52)
+	await drag_path([area.get_center()*fit,first*fit,last*fit])
+	if not check(tape.anchored,"fresh strip stays on the roll"):finish();return
+	var pinch:Vector2=(tape.roll_tip()+tape.path[0])*.5
+	var perpendicular:Vector2=(tape.path[0]-tape.roll_tip()).normalized().orthogonal()
+	await drag_path([pinch*fit,(pinch+perpendicular*46)*fit])
+	if not check(not tape.anchored and desk.composer.fragments.size()==2,"a sideways tug tears off a strip by hand"):finish();return
+	var mid:Vector2=(first+last)*.5
+	await drag_path([tape.Tools.AREAS.knife.get_center()*fit,(mid+Vector2(0,27))*fit,(mid-Vector2(0,15))*fit])
+	if not check(desk.composer.fragments.size()==3,"slicing an attached strip leaves two independently movable pieces"):finish();return
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	check(not is_instance_valid(host.modal) and host.post_office_room_index==1,"close returns to the painted desk")
+	await click_at(target.get_global_rect().get_center())
+	desk=host.modal.desk
+	machine=desk.find_child("OfficeTypewriter",true,false)
+	check(not machine.loaded and desk.composer.typed_body.ends_with("Love7."),"the ejected letter stays on the desk after reopening")
+	await key(KEY_ESCAPE)
+	await wait_for()
+	check(desk.modal==null and host.modal!=null,"Escape returns the player to their collage")
+	await desk.begin_packaging()
+	check(is_instance_valid(desk.packing),"typed letter can be folded and put into its envelope")
+	await shot("03-fold")
+	var packing=desk.packing
+	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
+	var edge:=Vector2(720,535)
+	await drag_at(edge*fit,(edge-Vector2(0,132))*fit)
+	await wait_for(.5)
+	if not check(packing.stage=="ENVELOPE" and packing.working.HALF_PAPER*2==Vector2(328,232),"one fold keeps the full width and fits the pocket"):finish();return
+	await click_at(packing.postage_rect(1).get_center()*fit)
+	var w=packing.working
+	# Approach from outside the pocket; sliding over the face from the side cannot insert a sheet.
+	await drag_path([w.letter_pos*fit,Vector2(470,340)*fit,Vector2(470,550)*fit,Vector2(720,550)*fit])
+	check(not w.inserted,"the face of the envelope cannot swallow the sheet")
+	await drag_path([w.letter_pos*fit,Vector2(720,300)*fit,Vector2(720,477)*fit,Vector2(720,548)*fit])
+	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
+	await shot("03-open-pocket")
+	await drag_at(Vector2(720,270)*fit,Vector2(720,525)*fit);await wait_for(.18)
+	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
+	await drag_path([w.match_pos*fit,Vector2(112,693)*fit,Vector2(226,694)*fit,w.WICK*fit])
+	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")
+	await drag_at(Vector2(310,600)*fit,w.spoon*fit)
+	check(w.pellets and w.heat==0,"the cold spoon holds solid wax")
+	await drag_at(w.spoon*fit,(w.WICK-Vector2(0,40))*fit);await wait_for(1.2)
+	check(w.heat>0 and w.heat<1,"heat builds only above the burning wick")
+	await shot("04-wax-in-spoon")
+	await wait_for(2.4)
+	if not check(w.phase=="POUR","wax is liquid before the pour"):finish();return
+	var pouring_position:Vector2=w.SEAM-Vector2(-32,2).rotated(-.46)-Vector2(0,55)
+	await drag_at(w.spoon*fit,pouring_position*fit);await wait_for(.28)
+	check(w.phase=="POURING" and w.pour_good,"wax falls from the lip onto the closed seam")
+	await shot("05-pouring")
+	await wait_for(1.1)
+	await drag_hold(w.stamp*fit,w.pool*fit,1.15)
+	await shot("06-impression")
+	await wait_for(2.1)
+	if not check(desk.state.sent.size()==1,"one cooled impression files exactly one letter"):finish();return
+	check(desk.state.sent[0].typed_body=="Dear Anne\nLove7." and desk.state.sent[0].wax_seal=="sprig" and desk.state.sent[0].stamp=="Lighthouse","filed letter retains its text, postage and wax")
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	host.core.state.minute=13*60
+	journey.state.minute=13*60
+	host._shop_room("record_store")
+	await wait_for(.45)
+	var music=host.stage.find_child("RecordWorktable",true,false)
+	if not check(music!=null,"record player is available during shop hours"):finish();return
+	await click_at(music.get_global_rect().get_center())
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","painted turntable opens the studio"):finish();return
+	var studio=host.modal.desk
+	studio.add_sample()
+	studio.track.select(1);studio.samples.select(1);studio.add_sample()
+	var wav=studio.model.mix()
+	if not check(wav!=null and wav.get_length()>0 and studio.model.clips.size()==2,"two recorded sounds mix across two tracks"):finish();return
+	await studio.begin_press()
+	if not check(is_instance_valid(studio.press),"mix is loaded onto the original pressing table"):finish();return
+	var press=studio.press
+	press.title_input.text="Harbour";press.artist_input.text="Anne"
+	await press.advance()
+	await wait_for(.3)
+	await press.advance()
+	if not check(press.step==2 and press.cover!=null,"cover frozen and printed with the player's title"):finish();return
+	await shot("04-record-press")
+	for stage in range(2,11):
+		await press.complete_action()
+		check(press.step==stage+1,"press or sleeve step "+str(stage))
+	var records=studio.library.list_records()
+	if check(records.size()==1,"one record persists on the shelf"):
+		check(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved master and sleeve can be replayed")
+	await shot("05-record-shelf")
+	await press.advance()
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	check(host.view=="record_store" and not is_instance_valid(host.modal),"returns to the record shop")
+	finish()
+

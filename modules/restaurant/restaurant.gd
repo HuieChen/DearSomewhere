@@ -141,14 +141,13 @@ func _ready() -> void :
 	if context.get("food_truck",false):
 		truck_room=preload("res://modules/restaurant/ui/truck_interior.gd").new()
 		truck_room.kitchen=self
-		layer.add_child(truck_room)
-		layer.move_child(truck_room,modal.get_index())
-		var return_button:=_dock_button(hud,"回到餐车" if context.get("locale","zh")!="en" else "Truck interior",truck_room.reveal,150)
-		return_button.name="ReturnToTruck"
-		return_button.add_theme_color_override("font_color", DARK)
-		return_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
-		return_button.position=Vector2(47,22)
-		return_button.add_theme_color_override("font_color", Color("3b554e"))
+		var room_layer:=CanvasLayer.new()
+		room_layer.name="TruckRoomLayer"
+		room_layer.layer=-2
+		add_child(room_layer)
+		room_layer.add_child(truck_room)
+		world._backdrop.hide()
+		_order_paper.hide()
 		storage_display.hide()
 		_started = true
 		truck_room.reveal()
@@ -156,6 +155,17 @@ func _ready() -> void :
 	else:
 		world.set_controls_enabled(false)
 		_show_intro()
+
+func set_truck_storage_view(open:bool) -> void:
+	if open:
+		# Above world and HUD, below the order/pause paper.
+		if truck_room.get_parent()!=layer:truck_room.reparent(layer,false);layer.move_child(truck_room,modal.get_index())
+	else:
+		if truck_room.get_parent()==layer:truck_room.reparent(get_node("TruckRoomLayer"),false)
+		get_node("TruckRoomLayer").layer=-2
+	hud.visible=not open
+	world.visible=not open
+	world._backdrop.hide()
 
 func _exit_tree() -> void :
 	Input.mouse_mode = _saved_mouse_mode
@@ -297,7 +307,8 @@ func _build_ui() -> void :
 	customer_mood_icon = _order_paper.mood
 	if context.get("food_truck", false):
 		_stove_knob = preload("res://modules/restaurant/ui/stove_knob.gd").new()
-		_stove_knob.position = Vector2(895, 726)
+		_stove_knob.position = Vector2(1257, 766)
+		_stove_knob.scale = Vector2(.72,.72)
 		_stove_knob.size = Vector2(114, 92)
 		_stove_knob.english = context.get("locale", "zh") == "en"
 		_stove_knob.heat_selected.connect(_change_heat)
@@ -509,7 +520,8 @@ func _close_modal() -> void :
 	modal.visible = false
 	_modal_kind = ""
 	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
-	world.set_controls_enabled(not in_truck_room, in_truck_room)
+	var browsing:bool = in_truck_room and (truck_room.station!="room" or truck_room.moving)
+	world.set_controls_enabled(not browsing, browsing)
 	if in_truck_room:
 		truck_room.introduce_storage()
 	_update_recipe_guide()
@@ -717,6 +729,7 @@ func _change_heat(level: String) -> void :
 	elif session.set_heat_level(level):
 		session.set_heating(true, can_preheat)
 	world.set_cooking(session.heating)
+	
 	_notify(session.last_notice)
 	_update_hud()
 	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0
@@ -830,7 +843,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		success = world.spawn_ingredient(entry)
 	if success:
 		if not source_view.has("shelf_texture") and is_instance_valid(truck_room) and truck_room.visible:
-			truck_room.hide()
+			truck_room.reveal()
 			hud.show()
 			world.set_controls_enabled(true)
 		_stock[id] = false
