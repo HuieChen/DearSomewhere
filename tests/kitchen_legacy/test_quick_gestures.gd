@@ -38,7 +38,7 @@ func run() -> void:
 		expect(tool.active, tool.kind + " can be picked up again after settling")
 		mouse(tool.CUP_MOUTH.get_center(), "move")
 		mouse(tool.CUP_MOUTH.get_center(), "up")
-		await create_timer(3.0).timeout
+		for tick in 3 * Engine.physics_ticks_per_second: await physics_frame
 		expect(tool.docked and not tool.storing, tool.kind + " quick near-cup return completes smoothly")
 		# Native-window discovery: an angled tool laid on the far rim used to
 		# pull the whole skillet across the counter when returned to the cup.
@@ -52,7 +52,7 @@ func run() -> void:
 		expect(tool.active,tool.kind + " remains selectable beside the rim")
 		mouse(tool.CUP_MOUTH.get_center(),"move")
 		mouse(tool.CUP_MOUTH.get_center(),"up")
-		await create_timer(3.0).timeout
+		for tick in 3 * Engine.physics_ticks_per_second: await physics_frame
 		expect(tool.docked,tool.kind + " lifts clear before returning to the cup")
 		expect(w.pan.rigid.position.distance_to(pan_start)<8,tool.kind + " return does not drag the skillet off its burner")
 	# Quick rack-to-pan release must not strand a lagging lid on the handle.
