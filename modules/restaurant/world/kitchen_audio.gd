@@ -75,8 +75,9 @@ func _stream(group: String, looping: bool = false) -> AudioStreamWAV:
 	var index := _rng.randi_range(0, variants.size() - 1)
 	if variants.size() > 1 and index == previous: index = (index + 1) % variants.size()
 	_last_variant[group] = index
-	var sample := (_samples[variants[index]] as AudioStreamWAV).duplicate() as AudioStreamWAV
+	var sample := _samples[variants[index]] as AudioStreamWAV
 	if looping:
+		sample = sample.duplicate() as AudioStreamWAV
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		sample.loop_begin = 0
 		var bytes_per_frame := (2 if sample.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if sample.stereo else 1)
@@ -232,12 +233,13 @@ func play_food_stir(body: RigidBody2D, utensil_kind: String, travel: float = 20.
 	play_effect(profile, strength)
 	play_effect("stir_metal" if utensil_kind == "black" else "stir_wood", strength * 0.65)
 
-func play_chop(definition: Dictionary) -> void:
+func play_chop(definition: Dictionary, strength := 1.0) -> void:
 	var id := str(definition.get("id", ""))
+	var material := preload("res://modules/restaurant/domain/material_response.gd").profile(definition)
 	var group := "chop"
-	if id in ["tomato", "tofu", "cheese", "egg", "mushroom"] or "meat" in definition.get("tags", []): group = "chop_soft"
-	elif id in ["pumpkin", "carrot", "potato", "onion"]: group = "chop_hard"
-	play_effect(group)
+	if material.family == "hard_root" or id in ["pumpkin", "onion"]: group = "chop_hard"
+	elif material.family in ["leaf","protein","gel","fat"] or id in ["tomato","egg","mushroom"]: group = "chop_soft"
+	play_effect(group,strength)
 
 func play_food_drop(body: RigidBody2D) -> void:
 	if not is_instance_valid(body): return

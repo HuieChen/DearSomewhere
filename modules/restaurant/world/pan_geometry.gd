@@ -2,6 +2,8 @@ extends RefCounted
 ## Shared local-space vessel silhouette; rendering and pointer occlusion agree.
 const CENTER := Vector2(810, 582)
 const RADIUS := Vector2(124, 44)
+const ART_SCALE := Vector2(1.30, 1.20)
+const PROJECTED_RADIUS := RADIUS * ART_SCALE
 # The original top-view painting was squeezed into 76 px, flattening a 1.5 L
 # vessel. This projection leaves room for a visible curved, deep front wall.
 # Calibrated against the new single painting: source opening center (648,382),

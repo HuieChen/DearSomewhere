@@ -2,6 +2,14 @@ extends RefCounted
 
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const DIRECTORY := "res://assets/authoring/food_truck_20261206/"
+# Detached export flecks in the original texture coordinates. Keep the same
+# view bounds and use the cleaned image in the shelf, hand and cutting view.
+const EDGE_FLECKS := {
+	"basin":[Rect2i(240,105,4,1)],
+	"eggplant":[Rect2i(160,23,1,1),Rect2i(135,46,1,1),Rect2i(183,65,1,1),
+		Rect2i(4,176,1,1),Rect2i(101,190,1,1),Rect2i(37,209,1,1)],
+	"mushroom":[Rect2i(3,75,1,1)],
+}
 static var items: Dictionary = {}
 
 static func parts() -> Dictionary:
@@ -10,7 +18,17 @@ static func parts() -> Dictionary:
 	return items
 
 static func texture(id: String) -> Texture2D:
-	return Bitmap.texture(DIRECTORY + id + ".webp")
+	var path := DIRECTORY + id + ".webp"
+	if not EDGE_FLECKS.has(id): return Bitmap.texture(path)
+	if Bitmap.textures.has(path): return Bitmap.textures[path]
+	var pixels := Bitmap.take_image(path, false)
+	if pixels == null or pixels.is_empty(): return null
+	for fleck: Rect2i in EDGE_FLECKS[id]:
+		pixels.fill_rect(fleck, Color.TRANSPARENT)
+	pixels.generate_mipmaps()
+	var cleaned := ImageTexture.create_from_image(pixels)
+	Bitmap.textures[path] = cleaned
+	return cleaned
 
 static func sky(minute: int) -> Texture2D:
 	var period := "night" if minute < 360 or minute >= 1140 else ("sunset" if minute >= 1020 else ("noon" if minute >= 660 else "morning"))

@@ -6,6 +6,17 @@ const MOUNT_ANGLE := -2.22346095
 const BLADE_MID := Vector2(-44.4418, -2.4454)
 const GRIP := Vector2(53.1984, 15.2427)
 var pixels: Image
+var contact_angle := 0.0:
+	set(value):
+		contact_angle = value
+		queue_redraw()
+var contact_motion: Tween
+
+func cut_contact(resistance: float) -> void:
+	if contact_motion: contact_motion.kill()
+	contact_angle = lerpf(.014,.052,resistance)
+	contact_motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	contact_motion.tween_property(self,"contact_angle",0.0,lerpf(.08,.14,resistance))
 
 func hits(local_point: Vector2, handle_only: bool = false) -> bool:
 	if pixels == null:
@@ -29,13 +40,15 @@ func _draw() -> void :
 func paint(target: Node2D) -> void:
 	var tex := preload("res://modules/restaurant/assets/sprite_library.gd").gear(6)
 	if tex:
-		target.draw_set_transform(Vector2(1.2, 2.6), MOUNT_ANGLE)
+		var pivot := GRIP - GRIP.rotated(contact_angle)
+		var angle := MOUNT_ANGLE + contact_angle
+		target.draw_set_transform(pivot + Vector2(1.2, 2.6), angle)
 		target.draw_texture_rect(tex, ART_RECT, false, Color(0.36, 0.26, 0.19, 0.38))
-		target.draw_set_transform(Vector2.ZERO, MOUNT_ANGLE)
+		target.draw_set_transform(pivot, angle)
 		target.draw_texture_rect(tex, ART_RECT, false)
 		target.draw_set_transform(Vector2.ZERO)
 	if cutting_guide:
-		var gold := Color(1.0, 0.84, 0.43, 0.85)
+		var gold := Color(1.0, 0.84, 0.43, 0.55)
 		target.draw_circle(BLADE_MID, 3.0, gold)
 		target.draw_line(BLADE_MID + Vector2(0, 5), BLADE_MID + Vector2(0, 19), gold, 2.0, true)
 		target.draw_colored_polygon(PackedVector2Array([BLADE_MID + Vector2(-5, 15), BLADE_MID + Vector2(5, 15), BLADE_MID + Vector2(0, 22)]), gold)
