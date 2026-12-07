@@ -1048,10 +1048,10 @@ func map_letter_note()->String:
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
         "maya_truth:letter":
-            return host._tr("Maya 同意了。回邮局，到书桌边读 Jo 的信。","Maya said yes. I can read Jo’s letter at the writing desk in the post office.")
+            return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")
         "somewhere:0":
             if at("post_office"):return host._tr("坐下来，写一封自己的信。","Sit down and write a letter of my own.")
-            return host._tr("回邮局。我也想坐下来，给人写一封信。","Back to the post office. I’d like to sit down and write someone a letter.")
+            return host._tr("我也想回邮局写封信。","I’d like to write a letter back at the post office.")
         "food_application:2":
             return host._tr("Siri 把菜单推到我手边，转身往树下棋摊跑了。","Siri pushed the menu towards me, then ran off towards the chess corner.")
         "food_application:3":
@@ -1456,7 +1456,7 @@ func _task_summary()->String:
     if has_mail_to_present():
         var heard:Array=journey.work(id).get("heard_referrals",[])
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
-            return host._tr("摊开地图，看看刚记下的线索。","Open the map to see the lead you just noted.")
+            return map_letter_note()
         return round_question()
     var lead:=map_letter_note()
     if not lead.is_empty():return lead

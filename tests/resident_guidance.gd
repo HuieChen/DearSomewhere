@@ -99,11 +99,17 @@ func run() -> void:
         journey.state.selected = "solmere"
         journey.state.events.solmere.collected = true
         journey.state.events.solmere.step = 1
+        journey.state.evidence.merge(journey.event("solmere").steps[0].get("gives",{}))
         var readers := ["唱片店","书店","餐车","Arthur","公开栏"] if lang == "zh" else ["record shop","bookshop","food truck","Arthur","noticeboard"]
         for offset in readers.size():
             var step: Dictionary = journey.current_step()
             host.core.state.location = step.place
-            host._world(step.place)
+            if step.place in host.SHOP_INTERIORS:
+                host._shop_room(step.place)
+            else:
+                host._world(step.place)
+                host.walker.foot.x = host.campaign._anchor(step.place)
+            check(host.campaign.at(step.place),"fixture reaches "+str(step.place))
             host.campaign._talk(step)
             take_dialogue_cue()
             check(await hear_until_end(readers[offset],lang+"-reader-"+str(offset)),lang+" resident passes on the letter")

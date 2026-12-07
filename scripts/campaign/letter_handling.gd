@@ -24,7 +24,6 @@ const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
 var from_piece: Button
 var to_piece: Button
-var hint: Label
 var base_position: Vector2
 var down_at: Vector2
 var tracking := false
@@ -118,25 +117,26 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
         ])
         add_child(crease_ink)
-    hint = UI.label(self, "", Rect2(120, 340, 758, 66), 25, Desk.INK)
-    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hint.mouse_filter = MOUSE_FILTER_IGNORE
-    hint.add_theme_color_override("font_outline_color", Color("4e3527"))
-    hint.add_theme_constant_override("outline_size", 4)
     base_position = from_piece.position
     from_piece.gui_input.connect(_press_source)
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
         if held: _place()
-        else: _hint(true))
-    _hint()
+        elif not committing:
+            from_piece.grab_focus()
+            if crease:
+                _prepare_fold()
+                _pose_fold(.14)
+            elif is_instance_valid(moving_art):
+                moving_art.position.y = -5
+            _return_piece(false))
+    _name_handles()
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
     var button := Button.new()
     button.name = id
     button.flat = true
     button.accessibility_name = words
-    button.tooltip_text = words
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     Desk.bare(button)
     UI.place(button, self, rect)
@@ -151,18 +151,15 @@ func _material_cue(source: String, destination: String) -> String:
     if destination == "parcel" or source == "loupe": return "letter_wood"
     return "letter_slide"
 
-func _hint(recover := false) -> void:
+func _name_handles() -> void:
     var instruction: String
     if crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
         instruction = localized.call("把邮票贴在信封角上", "Place the stamp on the envelope corner")
-    elif held:
-        instruction = caption
     else:
         instruction = localized.call("先拿起左边的物件", "Pick up the item on the left")
-    hint.text = instruction if recover or held else caption
     from_piece.accessibility_name = caption if instruction==caption else caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
@@ -206,7 +203,6 @@ func _pick() -> void:
     if is_instance_valid(moving_art):
         moving_art.position = Vector2(0,-7)
         moving_art.rotation = -.028
-    _hint()
     queue_redraw()
     if not moving: to_piece.grab_focus()
 
@@ -259,7 +255,6 @@ func _return_piece(play_feedback: bool = true) -> void:
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
     if play_feedback: motion.chain().tween_callback(func():host_sound.play("letter_return"))
-    _hint(play_feedback)
     queue_redraw()
 
 func _press_source(event: InputEvent) -> void:

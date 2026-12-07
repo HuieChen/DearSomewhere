@@ -7,8 +7,6 @@ signal trace_prepared
 signal handling_sound(kind: String)
 const Trace = preload("res://scripts/campaign/envelope_trace.gd")
 var trace: Trace
-var misses:=0
-var missed_preparation:=false
 
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -329,8 +327,6 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         trace.prepared.connect(func():
             handling_sound.emit("snap")
             trace_prepared.emit()
-            missed_preparation=false
-            misses=0
             _refresh_note())
         trace.paper_moved.connect(func():handling_sound.emit("paper"))
     surface.name="EvidenceObject"
@@ -406,13 +402,9 @@ func _refresh_note() -> void:
         note.text = last_comparison
     elif found:
         note.text = finding
-    elif missed_preparation and trace!=null and trace.kind=="raking":
-        note.text="No impression visible at this angle" if english else "这个角度看不清压痕"
-    elif misses>=2:
-        note.text="No mark here" if english else "这里没有印迹"
     else:
         note.text=""
-    note.visible=not note.text.is_empty()
+    note.visible=not note.text.is_empty() and (not is_instance_valid(transcription) or not transcription.visible or not last_comparison.is_empty())
 
 func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
@@ -490,8 +482,8 @@ func _observe_at(point: Vector2) -> void:
     for index in spread.size():
         if spread[index].rect.has_point(point):
             if spread[index].get("raking",false) and not trace.ready_to_read:
-                missed_preparation=true
                 _return_lens()
+                trace.handle.grab_focus()
                 _refresh_note()
                 return
             found = true
@@ -506,8 +498,8 @@ func _observe_at(point: Vector2) -> void:
             return
     if mark.has_point(point):
         if trace != null and not trace.ready_to_read:
-            missed_preparation=true
             _return_lens()
+            if is_instance_valid(trace.handle): trace.handle.grab_focus()
             _refresh_note()
             return
         last_comparison = ""
@@ -517,9 +509,6 @@ func _observe_at(point: Vector2) -> void:
         found = true
         _refresh_note()
         examined.emit()
-    elif not found and (mark.has_area() or not spread.is_empty()):
-        misses+=1
-        _refresh_note()
 
 func _return_lens() -> void:
     grip_offset=Vector2.ZERO
