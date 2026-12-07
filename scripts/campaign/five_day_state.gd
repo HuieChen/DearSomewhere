@@ -123,6 +123,12 @@ func collect_mail(id:String,batch:Array)->bool:
     var before:=state.duplicate(true)
     state.events[id].collected=true
     state.selected=id
+    # Taking Anne's addressed envelope and acknowledging that pickup are one
+    # transaction. A failed second write used to leave it owned but at step 1.
+    if id=="grandmother" and token(id)=="grandmother:1":
+        if submit("grandmother:1",{"addressed_pickup":true},"post_office").is_empty():return true
+        state=before
+        return false
     if save():return true
     state=before
     return false
@@ -387,6 +393,12 @@ func load_journey()->bool:
         if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         state.day=int(state.day)
+        # Recover the older two-write pickup interruption without opening the
+        # letter, granting its contents, or changing any uncollected envelope.
+        var personal:Dictionary=state.events.grandmother
+        if personal.get("collected",false)==true and int(personal.step)==1:
+            personal.choices["1"]={"addressed_pickup":true}
+            personal.step=2
         var future:Dictionary=state.events.future_self
         future.erase("collected")
         # A pre-manuscript save may have seen the old counter summaries and

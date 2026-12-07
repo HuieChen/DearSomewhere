@@ -311,11 +311,19 @@ func _tool_shortcut(code:Key)->bool:
 	if is_instance_valid(modal):
 		# Only passive papers can be exchanged directly. Camera/recording saves,
 		# dialogue and editable documents keep their own close safeguards.
-		if modal.name not in ["MailBag","MapInspection","CampaignTasks"]:return false
+		var in_bag:=modal.name in ["MailBag","CampaignSatchel"]
+		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
-		if (modal.name=="CampaignTasks" and action=="tasks") or (modal.name=="MailBag" and action=="bag") or (modal.name=="MapInspection" and action=="map"):
+		var fold_map:=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.has_meta("on_dismiss")))
+		if fold_map or (in_bag and action=="bag") or (modal.name=="CampaignTasks" and action=="tasks"):
 			_dismiss_modal(true)
+			return true
+		if in_bag and action=="map":
+			var held_id:=""
+			if not _bag_photos_visible and _bag_selected_index>=0 and _bag_selected_index<_bag_entries.size():
+				held_id=str(_bag_entries[_bag_selected_index].get("id",""))
+			_map(_bag.bind(held_id,false,campaign.active()))
 			return true
 		_close()
 	_remember_tool_opener(action)
@@ -1826,14 +1834,14 @@ func _bag_open_selected()->void:
 		"campaign":
 			var step:Dictionary=entry.get("step",campaign.journey.current_step())
 			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
-			else:_map()
+			else:_map(_bag.bind(str(entry.id),false,true))
 		"campaign_letter":
 			if not campaign.journey.select(str(entry.id)):
 				_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 			campaign.mount()
 			var step:Dictionary=campaign.journey.current_step()
 			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
-			else:_map()
+			else:_map(_bag.bind(str(entry.id),false,true))
 
 func _bag_inspect_item(entry:Dictionary)->void:
 	var photo_id:=str(entry.id).trim_prefix("campaign:")
@@ -2187,14 +2195,18 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
-func _map() -> void:
+func _map(return_to_bag:Callable=Callable()) -> void:
 	if busy:return
 	var root:=_overlay()
 	root.name="MapInspection"
+	if return_to_bag.is_valid():
+		root.set_meta("on_dismiss",return_to_bag)
 	var map:=PaperMap.new()
 	map.current_destination=_nearest_landmark()
 	UI.place(map,root,Rect2(175,80,1250,740))
-	UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
+	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
+	close.name="ClosePaperMap"
+	close.accessibility_name=_tr("收起地图","Fold the map")
 	var art:=PaperMap.map_texture()
 	var scale_factor:=minf(map.size.x/art.get_width(),map.size.y/art.get_height())
 	var origin:=(map.size-art.get_size()*scale_factor)*0.5
@@ -2205,7 +2217,11 @@ func _map() -> void:
 		var button:=UI.button(map,"",Rect2(origin+area.position*scale_factor,area.size*scale_factor),func():
 			_visit_map_destination(destination))
 		button.name="Map_"+destination
+		var names:Array=PaperMap.DESTINATION_NAMES[destination]
+		button.accessibility_name=_tr(names[0],names[1])
 		for state:String in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	if campaign.active():
+		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
 	var field_note:String=campaign.map_letter_note() if campaign.active() else ""
 	if not field_note.is_empty():
@@ -2227,6 +2243,8 @@ func _visit_map_destination(destination:String)->void:
 		if not campaign.remember_map_guess(destination):return
 		# Reading the map at a landmark should not respawn Anne or restart its mix.
 		if view=="world" and campaign.at(destination):
+			# Choosing the place is a visit, even when Anne is already there.
+			if is_instance_valid(modal) and modal.has_meta("on_dismiss"):modal.remove_meta("on_dismiss")
 			_dismiss_modal(true)
 			return
 	sound.play("paper")

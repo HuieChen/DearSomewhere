@@ -40,7 +40,7 @@ func run()->void:
 	game=load("res://scripts/rebuild/final_playable.gd").new();game.allow_display_changes=false;view.add_child(game);game.size=Vector2(1600,900)
 	game.sound.cue_played.connect(func(kind:String,_sample:String):cues.append(kind))
 	await create_timer(.5).timeout
-	check(game.stage.get_node("UserCoverArt").texture.get_size()==Vector2(7262,4085),"full original background resolution")
+	check(game.stage.get_node("UserCoverArt").texture==load("res://assets/authoring/opening_cover_20261204/cover_background_2x.png"),"approved opening background")
 	check(game.stage.has_node("AuthoredTitle"),"separate authored logo")
 	check(game.stage.get_node("ContinueShift").disabled,"no save disables Continue")
 	check(game.stage.get_node("ContinueShift").focus_mode==Control.FOCUS_NONE,"keyboard skips unavailable Continue")
@@ -54,12 +54,12 @@ func run()->void:
 	await create_timer(.6).timeout
 	var guitar_samples:=guitar_capture.get_buffer(guitar_capture.get_frames_available());var guitar_peak:=0.0
 	for sample:Vector2 in guitar_samples:guitar_peak=maxf(guitar_peak,maxf(absf(sample.x),absf(sample.y)))
-	check(guitar_peak>0.00001,"cover music bus emits nonzero guitar samples")
+	check(guitar_peak<0.00001,"cover leaves the music bus silent before the film")
 	AudioServer.remove_bus_effect(music_bus,AudioServer.get_bus_effect_count(music_bus)-1)
 	game.preferences.set_value("music",0.0)
 	check(AudioServer.is_bus_mute(music_bus) and not AudioServer.is_bus_mute(AudioServer.get_bus_index(game.sound.AMBIENT_BUS)),"music mute leaves cover ocean independently controlled")
 	game.preferences.set_value("music",.75)
-	check(not AudioServer.is_bus_mute(music_bus),"music slider restores cover guitar")
+	check(not AudioServer.is_bus_mute(music_bus),"music slider restores the bus for the opening score")
 	var capture:=AudioEffectCapture.new();capture.buffer_length=2.0
 	var audio_bus:=AudioServer.get_bus_index(game.sound.AMBIENT_BUS)
 	AudioServer.add_bus_effect(audio_bus,capture)
@@ -75,7 +75,7 @@ func run()->void:
 	await shot("no_save")
 	var start:Button=game.stage.get_node("NewShift")
 	await move(start.get_global_rect().get_center());await create_timer(.2).timeout
-	check(start.art.scale==Vector2.ONE and start.art.position.is_equal_approx(Vector2(0,-3)),"hover lifts without stretching lettering or drifting sideways")
+	check(start.art.scale==Vector2.ONE and start.art.position.is_equal_approx(Vector2(0,-4)),"hover lifts without stretching lettering or drifting sideways")
 	var options:Button=game.stage.get_node("OpenSettings")
 	await move(options.get_global_rect().get_center());await create_timer(.2).timeout
 	check(start.art.position.is_zero_approx() and options.has_focus(),"pointer selects only one paper instead of retaining the previous focus highlight")
@@ -87,19 +87,27 @@ func run()->void:
 	check(start.art.scale==Vector2.ONE and start.art.position.y>0 and start.art.modulate.r<1,"held paper contacts surface without shrinking its label")
 	await shot("pressed")
 	await mouse(start.get_global_rect().get_center(),false);await create_timer(.5).timeout
-	check(game.view=="post_office_room","Start opens playable post office")
+	var film=game.get_node_or_null("OpeningCinematic")
+	check(is_instance_valid(film) and not game.sound.music.playing,"Start opens the authored film")
+	if is_instance_valid(film):
+		await click(film.get_node("SkipOpening"))
+		var deadline:=Time.get_ticks_msec()+12000
+		while game.busy and Time.get_ticks_msec()<deadline:await process_frame
+	check(game.view=="post_office_room","finishing the opening reveals the post office")
 	check(game.sound.music.get_instance_id()==guitar_id and game.sound.music.playing,"the post office owns the guitar after the film")
-	check(game.core.has_save(),"Start creates isolated save")
-	game.core.state.location="bus_stop";game.core.save_game();game._title();await create_timer(.4).timeout
+	check(game.campaign.journey.has_save(),"Start creates isolated campaign save")
+	game.core.state.location="bus_stop";game._world("bus_stop");game.campaign.persist();game._title();await create_timer(.4).timeout
 	check(game.sound.music.get_instance_id()==guitar_id and not game.sound.music.playing,"returning to title stops the guitar")
 	check(not game.stage.get_node("ContinueShift").disabled,"saved journey enables Continue")
 	await click(game.stage.get_node("ContinueShift"))
+	var travel_deadline:=Time.get_ticks_msec()+10000
+	while game.busy and Time.get_ticks_msec()<travel_deadline:await process_frame
 	check(game.view=="world" and game.core.state.location=="bus_stop","Continue restores saved location")
 	game._title();await create_timer(.4).timeout
-	var saved:=FileAccess.get_file_as_bytes(game.core.save_path)
+	var saved:=FileAccess.get_file_as_bytes(game.campaign.journey.path)
 	await click(game.stage.get_node("NewShift"))
 	check(is_instance_valid(game.modal),"Start with save asks before replacing progress")
-	check(saved==FileAccess.get_file_as_bytes(game.core.save_path),"confirmation leaves existing save intact")
+	check(saved==FileAccess.get_file_as_bytes(game.campaign.journey.path),"confirmation leaves existing save intact")
 	game._close();await create_timer(.2).timeout
 	for language:String in ["zh","en"]:
 		game.preferences.values.language=language;game._title();await create_timer(.4).timeout
