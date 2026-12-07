@@ -144,11 +144,12 @@ func run()->void:
 		await wait_s(.6)
 		await place_at_door(shop, 1260)
 		var road = host._street_road.world
-		var notice := road.get_node("ClosedSign_" + shop) as Label
-		check(notice.visible and notice.text.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
+		var notice := road.get_node("ClosedSign_" + shop) as Button
+		check(notice.text.is_empty() and notice.visible and notice.accessibility_name.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
 		check(not road.get_node("EntryHint_" + shop).visible and road.get_node("Enter_" + shop).disabled, "late storefront hides E and locks the door " + shop)
 		await key_enter_shop()
-		check(host.view == "world", "E cannot enter late " + shop)
+		check(host.view == "world" and is_instance_valid(host.modal), "closed door opens posted hours on paper " + shop)
+		host._close()
 		await snap(shop + "-closed")
 		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
 		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "an open shop also admits a walk-in " + shop)

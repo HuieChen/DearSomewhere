@@ -1,3 +1,11 @@
+## 2026-12-07 · 邮递进度、居民气泡和镇上的灯
+
+Windows 可玩版对应源码 `9377fedd`。PCK SHA-256 为 `74efb3791e4e145fb1fc948410c15916e01b3e3f48cce183aba67a89e602977e`，2956 个文件逐项通过包内校验。书店运行图与作者《未命名作品 36.png》的 2560 × 1440 RGBA 像素完全一致。Maya 单独站在柜台后，晾书时柜台留便条。开放的商店可直接进入，门口遇见店主时仍可接受带路邀请。
+
+- 发布包中文版 163 项检查通过。覆盖五天时段单调前进、可选信件、先取后送、街上等待、读档、居民唯一位置及听完或中断消息后的气泡。书店、两间邮局、餐车、唱片店、塔罗店、阁楼及街道使用同一剧情时段。[日夜实机画面](docs/testing/town-light-and-windows-20261207.jpg)
+- 发布包英文版 60 项开场与店主作息检查通过，包括找 Mossner、拿信、放大镜、进店与回访。棋摊与塔罗邀请 16 项输入检查通过。独立启动 Windows EXE，实际点击 Maya 的身体进入对话，查看了窗口截图。上述引擎日志均无脚本或资源加载错误。
+- 剧情状态检查 3640 项通过。另在合入店主带路动作后以实际引擎输入检查营业、关店、邀请、进店和回到街上，50 项通过。未进行首次玩家招募观察，尚无证据量化首次领信的理解率。
+
 ## 2026-12-07 · Food truck pickup size
 
 Windows runtime `7add384ac8610b52dddc0c0ed01c153dc1f1f55d`, PCK SHA-256 `bf1d483dc3f005282aef079cdfc704354222a86be06c90f55b710fa72459aac6`. The focused OpenGL checks compared the source painting and both displayed dimensions at pickup, during the lift, in hand, on the board, and on pickup from the board. All 163 checks passed at both 1280×720 and 1024×768.
@@ -1273,3 +1281,9 @@ The coastal shop now opens both readings after the resident invitation. The Godo
 ## 2026-12-07 · 普通塔罗抽牌
 
 店内改用 78 张公版韦特–史密斯印刷牌面。夏透明邀约后的桌面直接接提问、抽三张和解读。牌源、回归输入及实机结果见[塔罗店验收](docs/testing/TAROT_TABLE_20261207.md)。
+
+## 2026-12-07 · 六封作者原信与邮局对话
+
+第 8、9、20、22、23、29 章使用作者交付的完整中文原信。英文按六种写信人口吻分别改写。中英全文与各封信的制作备注见[双语稿](docs/narrative/SIX_LETTERS_ZH_EN_20261207.md)。
+
+Windows 试玩包源码为 a5cec5c20d91f296a1d5c9e53a27c020ee3569c6。PCK 的 SHA-256 为 647009128aa5d921e09d32bf11bda7c520f9c2f5424c4d0c6caabea5ae5b683e。双语原信逐页检查 260 项、开场对白检查 251 项、五个早班及居民传阅路线检查 232 项、纸面操作检查 37 项均通过。逐页测试核对了正文字符、翻页、纸面边界和返回。初测发现闹闹的一段长文和外婆英文末页在纸面空间不足，重新分页后复测通过。路线日志仍有控件离开场景树后请求焦点的引擎诊断。测试使用隔离存档。

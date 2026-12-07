@@ -82,15 +82,13 @@ func run()->void:
 	var bubble:=host.stage.get_node_or_null("ShopConversation") as Control
 	check(bubble!=null,"keeper present")
 	if bubble!=null:
-		for activity in ["reading","story"]:
-			await click(bubble)
-			await create_timer(.45).timeout
-			if not await choose("yes") or not await choose(activity):
-				check(false,"tarot "+activity)
-				break
-			check(host.modal.name=="TarotTable" and host.modal.session.mode==activity,"keeper starts "+activity)
+		await click(bubble)
+		await create_timer(.45).timeout
+		if await choose("yes"):
+			check(host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the reader invites Anne to ask her question")
 			await click(node("CloseTable"))
 			await create_timer(.3).timeout
+		else:check(false,"accept the reading")
 	print("CORNER_INPUT ",locale," ",checks," checks / ",failures)
 	finished=true
 	host.sound.shutdown()

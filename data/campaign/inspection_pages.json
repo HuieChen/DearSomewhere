@@ -31,8 +31,8 @@
           ""
         ],
         "note": [
-          "线还绕在扣子上。\nMossner 把信原样留给了我。",
-          "The thread is still wound round the button. Mossner kept it just as she left it."
+          "扣子上的线还绕得好好的。",
+          "The cord is still wound around the button."
         ]
       }
     ]
@@ -54,8 +54,8 @@
           "Community duty; a forepaw mark."
         ],
         "note": [
-          "粉纸上的圆戳里有一枚爪纹，戳边印着「社区值班」。",
-          "The round stamp on the pink envelope reads “community duty.” There’s a paw print in the middle."
+          "圆戳里有个爪印，边上写着「社区值班」。",
+          "A paw print inside the stamp. “Community duty” around the edge."
         ],
         "trace": "civic",
         "hint": [
@@ -252,8 +252,8 @@
         ],
         "match": 1,
         "note": [
-          "编号和爪印都相同。昨天有人签收过。",
-          "Same number and paw print. It was signed for yesterday."
+          "昨天的回执上也是 07，也是这个爪印。",
+          "Same 07, same paw print on yesterday’s receipt."
         ]
       }
     ]
@@ -380,8 +380,8 @@
           "Beet · sweet root       Lemon · tart juice\nBasil · herb       Salt       Bread"
         ],
         "note": [
-          "甜味和酸味各有来处，罗勒是添香的。",
-          "The beet is sweet, the lemon sour. The basil is there for its scent."
+          "甜菜是甜的，柠檬是酸的。还有罗勒。",
+          "Beets for sweetness, lemon for the sour bite. And basil."
         ]
       }
     ]
@@ -582,8 +582,8 @@
           "They withheld my pay. We were out of medicine at home."
         ],
         "note": [
-          "Maya 说了她为什么要走。",
-          "Maya gave a reason for leaving."
+          "Maya 提过没拿到的工钱，还有家里的药。",
+          "Maya mentioned the pay she never got and the medicine they needed at home."
         ]
       },
       {
@@ -597,8 +597,8 @@
           "“She lacked courage.”"
         ],
         "note": [
-          "那一整段到了纸上，就剩这几个字。",
-          "That whole passage came down to three words in print."
+          "登出来的只剩一句：「她缺少勇气。」",
+          "All they printed was “She lacked courage.”"
         ]
       }
     ]
@@ -643,8 +643,8 @@
           "To everyone who lent a hand that day: thank you.\nPlease pass this letter around."
         ],
         "note": [
-          "写信的人把传阅许可也写下来了。",
-          "The sender specifically asked for this one to be passed around."
+          "孩子们说，这封信大家都能看。",
+          "The children said everyone could read their letter."
         ]
       }
     ]
@@ -681,8 +681,8 @@
           "Theo recalled her listening habits.\nRae wanted to keep a recording of the show."
         ],
         "note": [
-          "记得她怎样听歌，和留下她的声音，是两件事。",
-          "Remembering how she listened and wanting to keep her sound are two different things."
+          "Theo 记得她怎么听歌。Rae 提过那场演出的录音。",
+          "Theo remembered how she listened. Rae mentioned a recording of the show."
         ]
       }
     ]
@@ -700,8 +700,8 @@
           "Post office · Shelves"
         ],
         "note": [
-          "修好的收音机。今晚下棋时，Arthur 又能听上了。",
-          "The repaired radio is here, addressed to Arthur."
+          "Arthur 的收音机修好了。",
+          "Arthur’s radio is back from the repair shop."
         ],
         "reference": [
           "Arthur 的取件条",
