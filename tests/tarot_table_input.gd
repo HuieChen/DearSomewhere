@@ -66,10 +66,21 @@ func snap(label:String)->void:
 func node(label:String)->Control:
 	return host.modal.find_child(label,true,false)
 
-func show_table()->void:
-	await click(host.stage.get_node("TarotDeck"))
-	await process_frame
-	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","physical deck opens reading table")
+func answer(id:String)->void:
+	for i in 8:
+		await create_timer(.17).timeout
+		var choice:=node("Choice_"+id)
+		if choice!=null:
+			await click(choice)
+			return
+		await key(KEY_SPACE)
+	check(false,"missing dialogue choice "+id)
+
+func show_table(activity:String="resume")->void:
+	await click(host.stage.get_node("ShopConversation"))
+	await answer("yes")
+	await answer(activity)
+	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","keeper opens chosen reading")
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
@@ -90,6 +101,9 @@ func run()->void:
 	await create_timer(.5).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
+	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
+	host._begin_shop_escort("tarot_shop")
+	await create_timer(1.35).timeout
 	await key(KEY_E)
 	await create_timer(.9).timeout
 	check(host.view=="tarot_shop","coastal street E enters the authored shop")
@@ -97,17 +111,10 @@ func run()->void:
 	check(host.stage.has_node("ShopConversation"),"resident conversation is still available")
 	await snap("shop")
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
-	await click(host.stage.get_node("ShopConversation"))
-	await create_timer(.55).timeout
-	for page in range(20):
-		if not is_instance_valid(host.modal):break
-		await key(KEY_SPACE)
-		await create_timer(.35).timeout
-	check(not host.stage.get_node("TarotDeck").disabled,"conversation leaves the deck in reach")
-	if host.stage.get_node("TarotDeck").disabled:quit(6);return
-	await show_table()
-	await snap("decks")
-	await click(node("ReadingDeck"))
+	await show_table("reading")
+	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
+	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
+	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
 	var input:=node("YourQuestion") as LineEdit
 	await click(input)
@@ -117,6 +124,11 @@ func run()->void:
 	check(host.modal.session.phase=="drawing","question Enter deals")
 	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
 	await snap("fan")
+	var keeper:=node("TarotReaderPortrait") as TextureRect
+	var free_cards := is_instance_valid(keeper) and keeper.texture != null
+	for card: Button in host.modal.fan:
+		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
+	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
 	await click(node("Fan0"))
 	await click(node("Fan2"))
 	await create_timer(.39).timeout
@@ -135,6 +147,7 @@ func run()->void:
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	await click(node("ContinueReading"))
 	await snap("reading")
+	check(node("TarotReaderPortrait")!=null and node("TarotReaderPortrait").texture!=null,"the reader delivers the spoken reading")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
 	await click(node("Gather"))
 	await click(node("StoryDeck"))

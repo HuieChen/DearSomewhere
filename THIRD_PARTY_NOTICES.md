@@ -27,3 +27,9 @@ Settings R3 sources (2026-10-17): exact original authored PDF JPEG layers (user 
 
 
 Chinese Settings typeface — 2026-10-18: ChillRoundF by ChillType, exact upstream font from Warren2060/ChillRound commit 46dda1602729b58de96e3fdee9f918d7aaa64727, source path ChillRound/ChillRoundF.ttf. Original font bytes/name and the complete SIL OFL1.1 notice are bundled as assets/fonts/ChillRoundF.ttf and ChillRoundF-OFL.txt. OFL permits commercial software embedding with the copyright and license retained; the font cannot be sold by itself. Primary source/license: https://github.com/Warren2060/ChillRound/blob/46dda1602729b58de96e3fdee9f918d7aaa64727/LICENSE. This replaces only Chinese Settings typography; no original art or story font is repainted.
+
+## Chess corner
+
+The ivory and slate chess pieces adapt the first set in Drummyfish’s “Chess pieces and a board” (OpenGameArt, CC0). The 52-pixel silhouettes retain the original forms and use the town’s warm ivory and blue-grey palette. [Source and license](https://opengameart.org/content/chess-pieces-and-a-board).
+
+The wooden piece uses the game’s existing Kenney foley. Stone contact and the two-stone capture use original synthesized impacts. The Godot rules and local opponents are implemented for this game. Reference implementations reviewed include [chess.js](https://github.com/jhlywa/chess.js), [Tenuki](https://github.com/aprescott/tenuki) and [gomoku-ai](https://github.com/SCOOP007/gomoku-ai).

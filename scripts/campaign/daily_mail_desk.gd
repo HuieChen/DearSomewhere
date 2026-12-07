@@ -232,7 +232,6 @@ func _letter(id:String,index:int,total:int)->Button:
             (btn.get_meta("arrival_tween") as Tween).kill()
         btn.z_index=1
         var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-        lift.tween_property(btn,"scale",btn.scale*1.085,.16)
         lift.tween_property(btn,"position:y",btn.position.y-(9 if small else 22),.16)
         lift.tween_property(btn,"rotation",0.0,.16)
         lift.tween_property(shadow,"position",Vector2(7,15),.16)

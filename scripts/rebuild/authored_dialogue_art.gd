@@ -4,6 +4,7 @@ const CAST_BASE="res://assets/authoring/cast_20261105/"
 const DIALOGUE_PAPER_FILE := "res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v2.png"
 const DIALOGUE_PAPER_AREA := Rect2i(90,192,2624,745)
 const REPLACEMENTS={"chef_source.jpg":"chef_portrait.png","chef_chibi_source.jpg":"chef_chibi.png","courier_source.jpg":"courier_portrait.png","cast/record_clerk_chibi.png":"record_clerk_source_20261105.png"}
+const TAROT_PORTRAIT := "cast/tarot_touming.png"
 static var cache:Dictionary={}
 static var bubble_mask:BitMap
 static var _opening_prepared := false
@@ -21,6 +22,14 @@ static func texture(file:String, crop:bool=true)->Texture2D:
 	if file.begins_with("supplied/"):return preload("res://scripts/rebuild/supplied_character_art.gd").texture(file)
 	var key:=file+str(crop)
 	if cache.has(key):return cache[key]
+	if file==TAROT_PORTRAIT:
+		var reader:=preload("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/neighbours_20261109/tarot_guest.png")
+		var portrait:=AtlasTexture.new()
+		portrait.atlas=reader
+		portrait.region=Rect2(2151,165,309,455)
+		portrait.filter_clip=true
+		cache[key]=portrait
+		return portrait
 	var path:String=CAST_BASE+REPLACEMENTS[file] if REPLACEMENTS.has(file) else (CAST_BASE+file.trim_prefix("cast/") if file.begins_with("cast/") else BASE+file)
 	if file=="paper_dialogue.png":path=DIALOGUE_PAPER_FILE
 	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)

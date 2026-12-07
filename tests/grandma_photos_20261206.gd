@@ -189,7 +189,7 @@ func run():
             root.push_input(event,true)
             await process_frame
         await create_timer(.07).timeout
-        check(desktop_photo.position.y<rest.y-6 and desktop_photo.scale.y>1,"one click lifts the photo from its projected footprint")
+        check(desktop_photo.position.y<rest.y-6 and desktop_photo.scale.is_equal_approx(Vector2.ONE),"one click lifts the projected photo at the same scale")
         await create_timer(.31).timeout
         check(is_instance_valid(host.modal) and host.modal.photo_id=="young_photo" and not desktop_photo.visible,"the lift opens the original print")
         await key(KEY_ESCAPE)
