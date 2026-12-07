@@ -1,0 +1,5240 @@
+{
+  "version": 1,
+  "concepts": {
+    "开始": [
+      "给尚未成形的可能一个起点",
+      "先做一次代价可控的小尝试",
+      "CHANGE,CREATION,FUTURE"
+    ],
+    "行动": [
+      "把想法转成能够看见的行动",
+      "选一个今天可以完成的步骤",
+      "CAREER,CHOICE,CREATION"
+    ],
+    "能力": [
+      "辨认手边已经拥有的技巧与资源",
+      "用一件小作品或一个例子表达你的能力",
+      "CAREER,STUDY,CREATION,PERCEPTION"
+    ],
+    "观察": [
+      "暂缓判断，留意尚未说清的信息",
+      "分开记录已知和未知，再问一个具体问题",
+      "SELF,PERCEPTION,STUDY"
+    ],
+    "照料": [
+      "给人和事物生长所需的支持",
+      "留一段时间照顾实际需要，而不只评价结果",
+      "FAMILY,LOVE,FRIENDSHIP"
+    ],
+    "结构": [
+      "让边界和责任变得清楚",
+      "写下谁负责什么，以及哪些事需要共同决定",
+      "CAREER,FAMILY,CHOICE"
+    ],
+    "学习": [
+      "向已有经验学习，也保留自己的判断",
+      "核对一个方法是否真的适合眼下的条件",
+      "STUDY,CREATION,CAREER"
+    ],
+    "连接": [
+      "留意双方是否真正作出回应",
+      "说清一项需要，再听对方如何理解它",
+      "LOVE,RELATIONSHIP,FRIENDSHIP,BELONGING"
+    ],
+    "选择": [
+      "让选择与重视的价值相互对照",
+      "比较选项守护的东西和需要付出的代价",
+      "CHOICE,LOVE,CHANGE"
+    ],
+    "坚持": [
+      "在阻力中保留方向与耐心",
+      "区分值得坚持的目标和可以调整的方法",
+      "STUDY,CAREER,FUTURE"
+    ],
+    "温和": [
+      "用耐心和理解处理力量",
+      "先把语气放慢，再说明自己的界限",
+      "CONFLICT,FAMILY,SELF"
+    ],
+    "内省": [
+      "向内回看真实的需要",
+      "留一点独处时间，但不切断必要的支持",
+      "SELF,CHOICE,BELONGING"
+    ],
+    "变化": [
+      "看见局面正在转换而非固定不动",
+      "区分可以调整的部分与暂时无法控制的部分",
+      "CHANGE,FUTURE,CHOICE"
+    ],
+    "公平": [
+      "让判断有可以核对的依据",
+      "对不同的人使用同一尺度，并说明理由",
+      "CONFLICT,CAREER,RELATIONSHIP"
+    ],
+    "停顿": [
+      "暂时停下惯常的推进方式",
+      "给自己一次换角度观察的机会",
+      "SELF,CHOICE,STUDY"
+    ],
+    "结束": [
+      "承认某一阶段需要收尾",
+      "分清需要告别的做法与值得保留的经验",
+      "CHANGE,RELATIONSHIP,FUTURE"
+    ],
+    "平衡": [
+      "持续调整不同需要之间的比例",
+      "比较两边的实际投入，先试一次小幅调整",
+      "RELATIONSHIP,FAMILY,MONEY"
+    ],
+    "束缚": [
+      "辨认习惯、依赖或条件造成的限制",
+      "找出一条可以重新协商的小边界",
+      "SELF,RELATIONSHIP,CONFLICT"
+    ],
+    "冲击": [
+      "检查原来被当成可靠的前提",
+      "先找出哪一个前提需要重新核实",
+      "CHANGE,CONFLICT,FUTURE"
+    ],
+    "希望": [
+      "给修复与新可能保留空间",
+      "找一件能恢复精力的小事，不催促结果",
+      "FUTURE,CREATION,SELF"
+    ],
+    "不确定": [
+      "留意想象与事实之间的距离",
+      "为最重要的一条推测找一个核实途径",
+      "PERCEPTION,FUTURE,CHOICE"
+    ],
+    "清晰": [
+      "把模糊的想法表达得更准确",
+      "用一句具体的话说出你真正想确认的事",
+      "PERCEPTION,STUDY,CONFLICT"
+    ],
+    "喜悦": [
+      "看见已有的满足与生命力",
+      "给一件已经做到的小事留出庆祝的空间",
+      "LOVE,FAMILY,FRIENDSHIP"
+    ],
+    "认可": [
+      "关注努力怎样被看见和回应",
+      "向一个具体的人索取具体反馈",
+      "PERCEPTION,CAREER,CREATION"
+    ],
+    "回顾": [
+      "把过去的经验带回今天重新理解",
+      "指出这次愿意作出的一个不同回应",
+      "SELF,CHANGE,STUDY"
+    ],
+    "完成": [
+      "把分散的经历整合成一个阶段",
+      "检查还有哪一个收尾没有完成",
+      "CAREER,STUDY,CREATION"
+    ],
+    "分歧": [
+      "辨认不同方向的努力为什么碰撞",
+      "先核对争的是目标、方法还是资源",
+      "CONFLICT,RELATIONSHIP,CAREER"
+    ],
+    "负担": [
+      "看清责任是否超过可承受的范围",
+      "删减或交接一件不必独自承担的事",
+      "CAREER,FAMILY,SELF"
+    ],
+    "疲惫": [
+      "允许精力与状态有真实的限度",
+      "安排一段真正停止任务的休息",
+      "SELF,STUDY,CAREER"
+    ],
+    "失落": [
+      "承认遗憾，也看见仍然留下的部分",
+      "分别写下失去的、保留的和能求助的",
+      "LOVE,CHANGE,SELF"
+    ],
+    "回忆": [
+      "让过去的经验参与理解现在",
+      "核对旧经验与这次处境有哪些不同",
+      "FAMILY,FRIENDSHIP,SELF"
+    ],
+    "合作": [
+      "让各自的能力在共同任务中接上",
+      "核对目标、分工和评价标准是否一致",
+      "CAREER,CREATION,FRIENDSHIP"
+    ],
+    "资源": [
+      "关注时间、金钱与精力的具体条件",
+      "列出目前可用的资源与必须保留的余量",
+      "MONEY,CAREER,FAMILY"
+    ],
+    "安全": [
+      "留意稳定与归属感的实际基础",
+      "说清你需要哪一种可靠的支持",
+      "BELONGING,FAMILY,MONEY"
+    ],
+    "分享": [
+      "检查给予和接受能否双向流动",
+      "询问对方需要什么，而不是替对方决定",
+      "FRIENDSHIP,FAMILY,RELATIONSHIP"
+    ],
+    "练习": [
+      "用持续的小改进代替一次到位",
+      "选一个细节反复练习并记录变化",
+      "STUDY,CREATION,CAREER"
+    ],
+    "独立": [
+      "辨认哪些生活安排可以自己负责",
+      "先建立一项不依赖他人评价的小习惯",
+      "SELF,MONEY,PERCEPTION"
+    ],
+    "释放": [
+      "松开已经不再适用的限制",
+      "尝试撤掉一条过度苛刻的自我要求",
+      "CHANGE,SELF,RELATIONSHIP"
+    ],
+    "错位": [
+      "留意意图、表达和配合没有对齐",
+      "请对方复述理解到的意思，再核对差别",
+      "PERCEPTION,CREATION,RELATIONSHIP"
+    ],
+    "过度": [
+      "检查某种力量是否用得太满",
+      "把投入减小一格，看看是否更能持续",
+      "CONFLICT,CAREER,MONEY"
+    ],
+    "迟滞": [
+      "辨认推进受阻的具体环节",
+      "先检查卡住的是资源、信息还是时机",
+      "FUTURE,STUDY,CHANGE"
+    ]
+  },
+  "mechanisms": {
+    "BLOCKED": "这种力量暂时不容易表现出来",
+    "INTERNALIZED": "变化可能先发生在内心而非外部",
+    "DELAYED": "过程需要更多时间或条件",
+    "EXCESSIVE": "原本有用的力量可能用得过满",
+    "DEFICIENT": "所需的支持或投入可能还不够",
+    "MISALIGNED": "意图、方式和实际配合可能没有对齐",
+    "RESISTED": "面对变化时可能存在保留或抵抗",
+    "PRIVATE": "某些感受还没有公开表达",
+    "RECONSIDERED": "原先的理解正在被重新考虑",
+    "DISTORTED": "表达出来的样子可能偏离本意",
+    "RELEASED": "原来的限制可能正在松动"
+  },
+  "contexts": {
+    "GENERAL": [
+      "一般困惑",
+      "眼下处境",
+      "观察,选择,变化",
+      "你最想先弄清楚的是哪一部分"
+    ],
+    "SELF": [
+      "认识自己",
+      "你如何对待自己的需要",
+      "内省,温和,独立",
+      "把自己的需要与别人的期待分开"
+    ],
+    "PERCEPTION": [
+      "他人怎么看我",
+      "表达与被理解之间的距离",
+      "认可,错位,清晰",
+      "寻找真实反馈，而不是替别人下结论"
+    ],
+    "LOVE": [
+      "爱情",
+      "关系中的期待与回应",
+      "连接,平衡,选择",
+      "向对方确认期待，不把想象当成回应"
+    ],
+    "RELATIONSHIP": [
+      "相处关系",
+      "彼此怎样建立联系",
+      "连接,分享,错位",
+      "核对双方理解的关系是否一致"
+    ],
+    "FRIENDSHIP": [
+      "友谊",
+      "朋友之间的来往与支持",
+      "分享,连接,合作",
+      "给对方表达需要和界限的机会"
+    ],
+    "FAMILY": [
+      "家庭",
+      "亲近关系里的责任与照料",
+      "照料,结构,安全",
+      "把关心与替别人决定分开"
+    ],
+    "CAREER": [
+      "工作",
+      "工作中的责任、能力与配合",
+      "能力,结构,合作",
+      "把期待转成一个可核对的工作目标"
+    ],
+    "STUDY": [
+      "学习",
+      "知识怎样变成自己的能力",
+      "学习,练习,坚持",
+      "选一个能够检查学习效果的小练习"
+    ],
+    "CREATION": [
+      "创作",
+      "想法怎样变成能被理解的作品",
+      "能力,希望,合作",
+      "把表达意图与别人实际读到的内容作比较"
+    ],
+    "CHOICE": [
+      "作出选择",
+      "不同选项的价值与代价",
+      "选择,观察,清晰",
+      "比较真实条件，而不要求牌替你作决定"
+    ],
+    "FUTURE": [
+      "接下来的方向",
+      "尚未发生的可能与准备",
+      "希望,变化,不确定",
+      "把预言式问题改为自己能准备什么"
+    ],
+    "CHANGE": [
+      "面对变化",
+      "旧条件与新条件的交接",
+      "变化,结束,开始",
+      "留意改变了什么，以及什么仍值得保留"
+    ],
+    "CONFLICT": [
+      "处理分歧",
+      "冲突的来源与沟通方式",
+      "分歧,公平,温和",
+      "先说清争议对象，再谈立场"
+    ],
+    "MONEY": [
+      "金钱与资源",
+      "资源安排和安全感",
+      "资源,安全,平衡",
+      "核对实际收支与风险，不依赖牌面作投资判断"
+    ],
+    "BELONGING": [
+      "归属",
+      "在哪里能够自在地参与",
+      "安全,连接,独立",
+      "分辨被接纳的需要与勉强迎合的代价"
+    ]
+  },
+  "cards": [
+    {
+      "id": "0",
+      "name_cn": "愚人",
+      "source_id": "0",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "开始",
+          "行动",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给尚未成形的可能一个起点；把想法转成能够看见的行动；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给尚未成形的可能一个起点",
+          "把想法转成能够看见的行动",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "不确定",
+          "迟滞"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "RESISTED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；留意想象与事实之间的距离；辨认推进受阻的具体环节"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "留意想象与事实之间的距离",
+          "辨认推进受阻的具体环节"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "为最重要的一条推测找一个核实途径",
+          "先检查卡住的是资源、信息还是时机"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "为最重要的一条推测找一个核实途径",
+          "先检查卡住的是资源、信息还是时机"
+        ]
+      }
+    },
+    {
+      "id": "1",
+      "name_cn": "魔术师",
+      "source_id": "1",
+      "art_id": "06",
+      "upright": {
+        "semantic_tags": [
+          "能力",
+          "行动",
+          "选择"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "辨认手边已经拥有的技巧与资源；把想法转成能够看见的行动；让选择与重视的价值相互对照"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认手边已经拥有的技巧与资源",
+          "把想法转成能够看见的行动",
+          "让选择与重视的价值相互对照"
+        ],
+        "reflection_prompts": [
+          "用一件小作品或一个例子表达你的能力",
+          "选一个今天可以完成的步骤",
+          "比较选项守护的东西和需要付出的代价"
+        ],
+        "advice_seeds": [
+          "用一件小作品或一个例子表达你的能力",
+          "选一个今天可以完成的步骤",
+          "比较选项守护的东西和需要付出的代价"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "能力",
+          "束缚"
+        ],
+        "mechanisms": [
+          "DISTORTED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；辨认手边已经拥有的技巧与资源；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "辨认手边已经拥有的技巧与资源",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "用一件小作品或一个例子表达你的能力",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "用一件小作品或一个例子表达你的能力",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "2",
+      "name_cn": "女祭司",
+      "source_id": "2",
+      "art_id": "18",
+      "upright": {
+        "semantic_tags": [
+          "观察",
+          "内省",
+          "不确定"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "暂缓判断，留意尚未说清的信息；向内回看真实的需要；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "暂缓判断，留意尚未说清的信息",
+          "向内回看真实的需要",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "分开记录已知和未知，再问一个具体问题",
+          "留一点独处时间，但不切断必要的支持",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "分开记录已知和未知，再问一个具体问题",
+          "留一点独处时间，但不切断必要的支持",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "观察",
+          "错位",
+          "内省"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "PRIVATE"
+        ],
+        "contextual_meanings": {
+          "core": "暂缓判断，留意尚未说清的信息；留意意图、表达和配合没有对齐；向内回看真实的需要"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "暂缓判断，留意尚未说清的信息",
+          "留意意图、表达和配合没有对齐",
+          "向内回看真实的需要"
+        ],
+        "reflection_prompts": [
+          "分开记录已知和未知，再问一个具体问题",
+          "请对方复述理解到的意思，再核对差别",
+          "留一点独处时间，但不切断必要的支持"
+        ],
+        "advice_seeds": [
+          "分开记录已知和未知，再问一个具体问题",
+          "请对方复述理解到的意思，再核对差别",
+          "留一点独处时间，但不切断必要的支持"
+        ]
+      }
+    },
+    {
+      "id": "3",
+      "name_cn": "皇后",
+      "source_id": "3",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "照料",
+          "资源",
+          "喜悦"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给人和事物生长所需的支持；关注时间、金钱与精力的具体条件；看见已有的满足与生命力"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给人和事物生长所需的支持",
+          "关注时间、金钱与精力的具体条件",
+          "看见已有的满足与生命力"
+        ],
+        "reflection_prompts": [
+          "留一段时间照顾实际需要，而不只评价结果",
+          "列出目前可用的资源与必须保留的余量",
+          "给一件已经做到的小事留出庆祝的空间"
+        ],
+        "advice_seeds": [
+          "留一段时间照顾实际需要，而不只评价结果",
+          "列出目前可用的资源与必须保留的余量",
+          "给一件已经做到的小事留出庆祝的空间"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "照料",
+          "束缚"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；给人和事物生长所需的支持；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "给人和事物生长所需的支持",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "留一段时间照顾实际需要，而不只评价结果",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "留一段时间照顾实际需要，而不只评价结果",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "4",
+      "name_cn": "皇帝",
+      "source_id": "4",
+      "art_id": "02",
+      "upright": {
+        "semantic_tags": [
+          "结构",
+          "安全",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让边界和责任变得清楚；留意稳定与归属感的实际基础；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让边界和责任变得清楚",
+          "留意稳定与归属感的实际基础",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "说清你需要哪一种可靠的支持",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "说清你需要哪一种可靠的支持",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "分歧",
+          "结构"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；辨认不同方向的努力为什么碰撞；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "辨认不同方向的努力为什么碰撞",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "先核对争的是目标、方法还是资源",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "先核对争的是目标、方法还是资源",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      }
+    },
+    {
+      "id": "5",
+      "name_cn": "教皇",
+      "source_id": "5",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "学习",
+          "结构",
+          "观察"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "向已有经验学习，也保留自己的判断；让边界和责任变得清楚；暂缓判断，留意尚未说清的信息"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向已有经验学习，也保留自己的判断",
+          "让边界和责任变得清楚",
+          "暂缓判断，留意尚未说清的信息"
+        ],
+        "reflection_prompts": [
+          "核对一个方法是否真的适合眼下的条件",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "分开记录已知和未知，再问一个具体问题"
+        ],
+        "advice_seeds": [
+          "核对一个方法是否真的适合眼下的条件",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "分开记录已知和未知，再问一个具体问题"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "选择",
+          "独立",
+          "变化"
+        ],
+        "mechanisms": [
+          "RECONSIDERED",
+          "RELEASED"
+        ],
+        "contextual_meanings": {
+          "core": "让选择与重视的价值相互对照；辨认哪些生活安排可以自己负责；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让选择与重视的价值相互对照",
+          "辨认哪些生活安排可以自己负责",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "比较选项守护的东西和需要付出的代价",
+          "先建立一项不依赖他人评价的小习惯",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "比较选项守护的东西和需要付出的代价",
+          "先建立一项不依赖他人评价的小习惯",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      }
+    },
+    {
+      "id": "6",
+      "name_cn": "恋人",
+      "source_id": "6",
+      "art_id": "11",
+      "upright": {
+        "semantic_tags": [
+          "连接",
+          "选择",
+          "平衡"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意双方是否真正作出回应；让选择与重视的价值相互对照；持续调整不同需要之间的比例"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意双方是否真正作出回应",
+          "让选择与重视的价值相互对照",
+          "持续调整不同需要之间的比例"
+        ],
+        "reflection_prompts": [
+          "说清一项需要，再听对方如何理解它",
+          "比较选项守护的东西和需要付出的代价",
+          "比较两边的实际投入，先试一次小幅调整"
+        ],
+        "advice_seeds": [
+          "说清一项需要，再听对方如何理解它",
+          "比较选项守护的东西和需要付出的代价",
+          "比较两边的实际投入，先试一次小幅调整"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "连接",
+          "分歧"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；留意双方是否真正作出回应；辨认不同方向的努力为什么碰撞"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "留意双方是否真正作出回应",
+          "辨认不同方向的努力为什么碰撞"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清一项需要，再听对方如何理解它",
+          "先核对争的是目标、方法还是资源"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清一项需要，再听对方如何理解它",
+          "先核对争的是目标、方法还是资源"
+        ]
+      }
+    },
+    {
+      "id": "7",
+      "name_cn": "战车",
+      "source_id": "7",
+      "art_id": "07",
+      "upright": {
+        "semantic_tags": [
+          "行动",
+          "坚持",
+          "结构"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把想法转成能够看见的行动；在阻力中保留方向与耐心；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把想法转成能够看见的行动",
+          "在阻力中保留方向与耐心",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "选一个今天可以完成的步骤",
+          "区分值得坚持的目标和可以调整的方法",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "选一个今天可以完成的步骤",
+          "区分值得坚持的目标和可以调整的方法",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "过度",
+          "迟滞"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "EXCESSIVE"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；检查某种力量是否用得太满；辨认推进受阻的具体环节"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "检查某种力量是否用得太满",
+          "辨认推进受阻的具体环节"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "把投入减小一格，看看是否更能持续",
+          "先检查卡住的是资源、信息还是时机"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "把投入减小一格，看看是否更能持续",
+          "先检查卡住的是资源、信息还是时机"
+        ]
+      }
+    },
+    {
+      "id": "8",
+      "name_cn": "力量",
+      "source_id": "8",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "温和",
+          "坚持",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "用耐心和理解处理力量；在阻力中保留方向与耐心；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "用耐心和理解处理力量",
+          "在阻力中保留方向与耐心",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "先把语气放慢，再说明自己的界限",
+          "区分值得坚持的目标和可以调整的方法",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "先把语气放慢，再说明自己的界限",
+          "区分值得坚持的目标和可以调整的方法",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "不确定",
+          "疲惫",
+          "温和"
+        ],
+        "mechanisms": [
+          "INTERNALIZED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；允许精力与状态有真实的限度；用耐心和理解处理力量"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "允许精力与状态有真实的限度",
+          "用耐心和理解处理力量"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "安排一段真正停止任务的休息",
+          "先把语气放慢，再说明自己的界限"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "安排一段真正停止任务的休息",
+          "先把语气放慢，再说明自己的界限"
+        ]
+      }
+    },
+    {
+      "id": "9",
+      "name_cn": "隐者",
+      "source_id": "9",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "内省",
+          "观察",
+          "学习"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "向内回看真实的需要；暂缓判断，留意尚未说清的信息；向已有经验学习，也保留自己的判断"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向内回看真实的需要",
+          "暂缓判断，留意尚未说清的信息",
+          "向已有经验学习，也保留自己的判断"
+        ],
+        "reflection_prompts": [
+          "留一点独处时间，但不切断必要的支持",
+          "分开记录已知和未知，再问一个具体问题",
+          "核对一个方法是否真的适合眼下的条件"
+        ],
+        "advice_seeds": [
+          "留一点独处时间，但不切断必要的支持",
+          "分开记录已知和未知，再问一个具体问题",
+          "核对一个方法是否真的适合眼下的条件"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "内省",
+          "安全",
+          "束缚"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "PRIVATE"
+        ],
+        "contextual_meanings": {
+          "core": "向内回看真实的需要；留意稳定与归属感的实际基础；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向内回看真实的需要",
+          "留意稳定与归属感的实际基础",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "留一点独处时间，但不切断必要的支持",
+          "说清你需要哪一种可靠的支持",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "留一点独处时间，但不切断必要的支持",
+          "说清你需要哪一种可靠的支持",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "10",
+      "name_cn": "命运之轮",
+      "source_id": "10",
+      "art_id": "03",
+      "upright": {
+        "semantic_tags": [
+          "变化",
+          "回顾",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看见局面正在转换而非固定不动；把过去的经验带回今天重新理解；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看见局面正在转换而非固定不动",
+          "把过去的经验带回今天重新理解",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "区分可以调整的部分与暂时无法控制的部分",
+          "指出这次愿意作出的一个不同回应",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "区分可以调整的部分与暂时无法控制的部分",
+          "指出这次愿意作出的一个不同回应",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "变化",
+          "不确定"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；看见局面正在转换而非固定不动；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "看见局面正在转换而非固定不动",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "11",
+      "name_cn": "正义",
+      "source_id": "11",
+      "art_id": "05",
+      "upright": {
+        "semantic_tags": [
+          "公平",
+          "清晰",
+          "回顾"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让判断有可以核对的依据；把模糊的想法表达得更准确；把过去的经验带回今天重新理解"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让判断有可以核对的依据",
+          "把模糊的想法表达得更准确",
+          "把过去的经验带回今天重新理解"
+        ],
+        "reflection_prompts": [
+          "对不同的人使用同一尺度，并说明理由",
+          "用一句具体的话说出你真正想确认的事",
+          "指出这次愿意作出的一个不同回应"
+        ],
+        "advice_seeds": [
+          "对不同的人使用同一尺度，并说明理由",
+          "用一句具体的话说出你真正想确认的事",
+          "指出这次愿意作出的一个不同回应"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "公平",
+          "结构"
+        ],
+        "mechanisms": [
+          "DISTORTED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；让判断有可以核对的依据；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "让判断有可以核对的依据",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "对不同的人使用同一尺度，并说明理由",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "对不同的人使用同一尺度，并说明理由",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      }
+    },
+    {
+      "id": "12",
+      "name_cn": "倒吊人",
+      "source_id": "12",
+      "art_id": "16",
+      "upright": {
+        "semantic_tags": [
+          "停顿",
+          "观察",
+          "释放"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "暂时停下惯常的推进方式；暂缓判断，留意尚未说清的信息；松开已经不再适用的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "暂时停下惯常的推进方式",
+          "暂缓判断，留意尚未说清的信息",
+          "松开已经不再适用的限制"
+        ],
+        "reflection_prompts": [
+          "给自己一次换角度观察的机会",
+          "分开记录已知和未知，再问一个具体问题",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ],
+        "advice_seeds": [
+          "给自己一次换角度观察的机会",
+          "分开记录已知和未知，再问一个具体问题",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "负担",
+          "停顿"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；看清责任是否超过可承受的范围；暂时停下惯常的推进方式"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "看清责任是否超过可承受的范围",
+          "暂时停下惯常的推进方式"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "删减或交接一件不必独自承担的事",
+          "给自己一次换角度观察的机会"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "删减或交接一件不必独自承担的事",
+          "给自己一次换角度观察的机会"
+        ]
+      }
+    },
+    {
+      "id": "13",
+      "name_cn": "死神",
+      "source_id": "13",
+      "art_id": "14",
+      "upright": {
+        "semantic_tags": [
+          "结束",
+          "变化",
+          "释放"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "承认某一阶段需要收尾；看见局面正在转换而非固定不动；松开已经不再适用的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认某一阶段需要收尾",
+          "看见局面正在转换而非固定不动",
+          "松开已经不再适用的限制"
+        ],
+        "reflection_prompts": [
+          "分清需要告别的做法与值得保留的经验",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ],
+        "advice_seeds": [
+          "分清需要告别的做法与值得保留的经验",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "回顾",
+          "束缚"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；把过去的经验带回今天重新理解；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "把过去的经验带回今天重新理解",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "指出这次愿意作出的一个不同回应",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "指出这次愿意作出的一个不同回应",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "14",
+      "name_cn": "节制",
+      "source_id": "14",
+      "art_id": "01",
+      "upright": {
+        "semantic_tags": [
+          "平衡",
+          "温和",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "持续调整不同需要之间的比例；用耐心和理解处理力量；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "持续调整不同需要之间的比例",
+          "用耐心和理解处理力量",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "比较两边的实际投入，先试一次小幅调整",
+          "先把语气放慢，再说明自己的界限",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "比较两边的实际投入，先试一次小幅调整",
+          "先把语气放慢，再说明自己的界限",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "错位",
+          "平衡"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；留意意图、表达和配合没有对齐；持续调整不同需要之间的比例"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "留意意图、表达和配合没有对齐",
+          "持续调整不同需要之间的比例"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "比较两边的实际投入，先试一次小幅调整"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "比较两边的实际投入，先试一次小幅调整"
+        ]
+      }
+    },
+    {
+      "id": "15",
+      "name_cn": "恶魔",
+      "source_id": "15",
+      "art_id": "12",
+      "upright": {
+        "semantic_tags": [
+          "束缚",
+          "资源",
+          "不确定"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "辨认习惯、依赖或条件造成的限制；关注时间、金钱与精力的具体条件；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认习惯、依赖或条件造成的限制",
+          "关注时间、金钱与精力的具体条件",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "找出一条可以重新协商的小边界",
+          "列出目前可用的资源与必须保留的余量",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "找出一条可以重新协商的小边界",
+          "列出目前可用的资源与必须保留的余量",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "释放",
+          "独立",
+          "变化"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "松开已经不再适用的限制；辨认哪些生活安排可以自己负责；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "松开已经不再适用的限制",
+          "辨认哪些生活安排可以自己负责",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "先建立一项不依赖他人评价的小习惯",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "先建立一项不依赖他人评价的小习惯",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      }
+    },
+    {
+      "id": "16",
+      "name_cn": "高塔",
+      "source_id": "16",
+      "art_id": "04",
+      "upright": {
+        "semantic_tags": [
+          "冲击",
+          "变化",
+          "清晰"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "检查原来被当成可靠的前提；看见局面正在转换而非固定不动；把模糊的想法表达得更准确"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查原来被当成可靠的前提",
+          "看见局面正在转换而非固定不动",
+          "把模糊的想法表达得更准确"
+        ],
+        "reflection_prompts": [
+          "先找出哪一个前提需要重新核实",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "用一句具体的话说出你真正想确认的事"
+        ],
+        "advice_seeds": [
+          "先找出哪一个前提需要重新核实",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "用一句具体的话说出你真正想确认的事"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "内省",
+          "迟滞",
+          "变化"
+        ],
+        "mechanisms": [
+          "INTERNALIZED",
+          "RESISTED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "向内回看真实的需要；辨认推进受阻的具体环节；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向内回看真实的需要",
+          "辨认推进受阻的具体环节",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "留一点独处时间，但不切断必要的支持",
+          "先检查卡住的是资源、信息还是时机",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "留一点独处时间，但不切断必要的支持",
+          "先检查卡住的是资源、信息还是时机",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      }
+    },
+    {
+      "id": "17",
+      "name_cn": "星星",
+      "source_id": "17",
+      "art_id": "08",
+      "upright": {
+        "semantic_tags": [
+          "希望",
+          "温和",
+          "喜悦"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给修复与新可能保留空间；用耐心和理解处理力量；看见已有的满足与生命力"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给修复与新可能保留空间",
+          "用耐心和理解处理力量",
+          "看见已有的满足与生命力"
+        ],
+        "reflection_prompts": [
+          "找一件能恢复精力的小事，不催促结果",
+          "先把语气放慢，再说明自己的界限",
+          "给一件已经做到的小事留出庆祝的空间"
+        ],
+        "advice_seeds": [
+          "找一件能恢复精力的小事，不催促结果",
+          "先把语气放慢，再说明自己的界限",
+          "给一件已经做到的小事留出庆祝的空间"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "希望",
+          "不确定",
+          "迟滞"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "INTERNALIZED"
+        ],
+        "contextual_meanings": {
+          "core": "给修复与新可能保留空间；留意想象与事实之间的距离；辨认推进受阻的具体环节"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给修复与新可能保留空间",
+          "留意想象与事实之间的距离",
+          "辨认推进受阻的具体环节"
+        ],
+        "reflection_prompts": [
+          "找一件能恢复精力的小事，不催促结果",
+          "为最重要的一条推测找一个核实途径",
+          "先检查卡住的是资源、信息还是时机"
+        ],
+        "advice_seeds": [
+          "找一件能恢复精力的小事，不催促结果",
+          "为最重要的一条推测找一个核实途径",
+          "先检查卡住的是资源、信息还是时机"
+        ]
+      }
+    },
+    {
+      "id": "18",
+      "name_cn": "月亮",
+      "source_id": "18",
+      "art_id": "15",
+      "upright": {
+        "semantic_tags": [
+          "不确定",
+          "观察",
+          "内省"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；暂缓判断，留意尚未说清的信息；向内回看真实的需要"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "暂缓判断，留意尚未说清的信息",
+          "向内回看真实的需要"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "分开记录已知和未知，再问一个具体问题",
+          "留一点独处时间，但不切断必要的支持"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "分开记录已知和未知，再问一个具体问题",
+          "留一点独处时间，但不切断必要的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "清晰",
+          "释放",
+          "希望"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "把模糊的想法表达得更准确；松开已经不再适用的限制；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把模糊的想法表达得更准确",
+          "松开已经不再适用的限制",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "用一句具体的话说出你真正想确认的事",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "用一句具体的话说出你真正想确认的事",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      }
+    },
+    {
+      "id": "19",
+      "name_cn": "太阳",
+      "source_id": "19",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "喜悦",
+          "认可",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看见已有的满足与生命力；关注努力怎样被看见和回应；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看见已有的满足与生命力",
+          "关注努力怎样被看见和回应",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "向一个具体的人索取具体反馈",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "向一个具体的人索取具体反馈",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "喜悦",
+          "不确定"
+        ],
+        "mechanisms": [
+          "DELAYED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；看见已有的满足与生命力；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "看见已有的满足与生命力",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "给一件已经做到的小事留出庆祝的空间",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "给一件已经做到的小事留出庆祝的空间",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "20",
+      "name_cn": "审判",
+      "source_id": "20",
+      "art_id": "17",
+      "upright": {
+        "semantic_tags": [
+          "回顾",
+          "变化",
+          "清晰"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把过去的经验带回今天重新理解；看见局面正在转换而非固定不动；把模糊的想法表达得更准确"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把过去的经验带回今天重新理解",
+          "看见局面正在转换而非固定不动",
+          "把模糊的想法表达得更准确"
+        ],
+        "reflection_prompts": [
+          "指出这次愿意作出的一个不同回应",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "用一句具体的话说出你真正想确认的事"
+        ],
+        "advice_seeds": [
+          "指出这次愿意作出的一个不同回应",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "用一句具体的话说出你真正想确认的事"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "不确定",
+          "回顾",
+          "过度"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "INTERNALIZED"
+        ],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；把过去的经验带回今天重新理解；检查某种力量是否用得太满"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "把过去的经验带回今天重新理解",
+          "检查某种力量是否用得太满"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "指出这次愿意作出的一个不同回应",
+          "把投入减小一格，看看是否更能持续"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "指出这次愿意作出的一个不同回应",
+          "把投入减小一格，看看是否更能持续"
+        ]
+      }
+    },
+    {
+      "id": "21",
+      "name_cn": "世界",
+      "source_id": "21",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "完成",
+          "喜悦",
+          "平衡"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把分散的经历整合成一个阶段；看见已有的满足与生命力；持续调整不同需要之间的比例"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把分散的经历整合成一个阶段",
+          "看见已有的满足与生命力",
+          "持续调整不同需要之间的比例"
+        ],
+        "reflection_prompts": [
+          "检查还有哪一个收尾没有完成",
+          "给一件已经做到的小事留出庆祝的空间",
+          "比较两边的实际投入，先试一次小幅调整"
+        ],
+        "advice_seeds": [
+          "检查还有哪一个收尾没有完成",
+          "给一件已经做到的小事留出庆祝的空间",
+          "比较两边的实际投入，先试一次小幅调整"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "完成",
+          "回顾"
+        ],
+        "mechanisms": [
+          "DELAYED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；把分散的经历整合成一个阶段；把过去的经验带回今天重新理解"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "把分散的经历整合成一个阶段",
+          "把过去的经验带回今天重新理解"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "检查还有哪一个收尾没有完成",
+          "指出这次愿意作出的一个不同回应"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "检查还有哪一个收尾没有完成",
+          "指出这次愿意作出的一个不同回应"
+        ]
+      }
+    },
+    {
+      "id": "22",
+      "name_cn": "权杖一",
+      "source_id": "22",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "开始",
+          "行动",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给尚未成形的可能一个起点；把想法转成能够看见的行动；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给尚未成形的可能一个起点",
+          "把想法转成能够看见的行动",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "希望",
+          "疲惫"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；给修复与新可能保留空间；允许精力与状态有真实的限度"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "给修复与新可能保留空间",
+          "允许精力与状态有真实的限度"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "找一件能恢复精力的小事，不催促结果",
+          "安排一段真正停止任务的休息"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "找一件能恢复精力的小事，不催促结果",
+          "安排一段真正停止任务的休息"
+        ]
+      }
+    },
+    {
+      "id": "23",
+      "name_cn": "权杖二",
+      "source_id": "23",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "选择",
+          "观察",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让选择与重视的价值相互对照；暂缓判断，留意尚未说清的信息；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让选择与重视的价值相互对照",
+          "暂缓判断，留意尚未说清的信息",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "比较选项守护的东西和需要付出的代价",
+          "分开记录已知和未知，再问一个具体问题",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "比较选项守护的东西和需要付出的代价",
+          "分开记录已知和未知，再问一个具体问题",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "不确定",
+          "错位",
+          "迟滞"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；留意意图、表达和配合没有对齐；辨认推进受阻的具体环节"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "留意意图、表达和配合没有对齐",
+          "辨认推进受阻的具体环节"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "请对方复述理解到的意思，再核对差别",
+          "先检查卡住的是资源、信息还是时机"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "请对方复述理解到的意思，再核对差别",
+          "先检查卡住的是资源、信息还是时机"
+        ]
+      }
+    },
+    {
+      "id": "24",
+      "name_cn": "权杖三",
+      "source_id": "24",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "行动",
+          "变化",
+          "观察"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把想法转成能够看见的行动；看见局面正在转换而非固定不动；暂缓判断，留意尚未说清的信息"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把想法转成能够看见的行动",
+          "看见局面正在转换而非固定不动",
+          "暂缓判断，留意尚未说清的信息"
+        ],
+        "reflection_prompts": [
+          "选一个今天可以完成的步骤",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "分开记录已知和未知，再问一个具体问题"
+        ],
+        "advice_seeds": [
+          "选一个今天可以完成的步骤",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "分开记录已知和未知，再问一个具体问题"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "错位",
+          "不确定"
+        ],
+        "mechanisms": [
+          "DELAYED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；留意意图、表达和配合没有对齐；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "留意意图、表达和配合没有对齐",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "请对方复述理解到的意思，再核对差别",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "请对方复述理解到的意思，再核对差别",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "25",
+      "name_cn": "权杖四",
+      "source_id": "25",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "喜悦",
+          "安全",
+          "连接"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看见已有的满足与生命力；留意稳定与归属感的实际基础；留意双方是否真正作出回应"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看见已有的满足与生命力",
+          "留意稳定与归属感的实际基础",
+          "留意双方是否真正作出回应"
+        ],
+        "reflection_prompts": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "说清你需要哪一种可靠的支持",
+          "说清一项需要，再听对方如何理解它"
+        ],
+        "advice_seeds": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "说清你需要哪一种可靠的支持",
+          "说清一项需要，再听对方如何理解它"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "安全",
+          "失落"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；留意稳定与归属感的实际基础；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "留意稳定与归属感的实际基础",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清你需要哪一种可靠的支持",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清你需要哪一种可靠的支持",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      }
+    },
+    {
+      "id": "26",
+      "name_cn": "权杖五",
+      "source_id": "26",
+      "art_id": "13",
+      "upright": {
+        "semantic_tags": [
+          "分歧",
+          "行动",
+          "合作"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "辨认不同方向的努力为什么碰撞；把想法转成能够看见的行动；让各自的能力在共同任务中接上"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认不同方向的努力为什么碰撞",
+          "把想法转成能够看见的行动",
+          "让各自的能力在共同任务中接上"
+        ],
+        "reflection_prompts": [
+          "先核对争的是目标、方法还是资源",
+          "选一个今天可以完成的步骤",
+          "核对目标、分工和评价标准是否一致"
+        ],
+        "advice_seeds": [
+          "先核对争的是目标、方法还是资源",
+          "选一个今天可以完成的步骤",
+          "核对目标、分工和评价标准是否一致"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "合作",
+          "温和",
+          "平衡"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "让各自的能力在共同任务中接上；用耐心和理解处理力量；持续调整不同需要之间的比例"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让各自的能力在共同任务中接上",
+          "用耐心和理解处理力量",
+          "持续调整不同需要之间的比例"
+        ],
+        "reflection_prompts": [
+          "核对目标、分工和评价标准是否一致",
+          "先把语气放慢，再说明自己的界限",
+          "比较两边的实际投入，先试一次小幅调整"
+        ],
+        "advice_seeds": [
+          "核对目标、分工和评价标准是否一致",
+          "先把语气放慢，再说明自己的界限",
+          "比较两边的实际投入，先试一次小幅调整"
+        ]
+      }
+    },
+    {
+      "id": "27",
+      "name_cn": "权杖六",
+      "source_id": "27",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "认可",
+          "喜悦",
+          "坚持"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "关注努力怎样被看见和回应；看见已有的满足与生命力；在阻力中保留方向与耐心"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "关注努力怎样被看见和回应",
+          "看见已有的满足与生命力",
+          "在阻力中保留方向与耐心"
+        ],
+        "reflection_prompts": [
+          "向一个具体的人索取具体反馈",
+          "给一件已经做到的小事留出庆祝的空间",
+          "区分值得坚持的目标和可以调整的方法"
+        ],
+        "advice_seeds": [
+          "向一个具体的人索取具体反馈",
+          "给一件已经做到的小事留出庆祝的空间",
+          "区分值得坚持的目标和可以调整的方法"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "认可",
+          "过度",
+          "不确定"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "EXCESSIVE"
+        ],
+        "contextual_meanings": {
+          "core": "关注努力怎样被看见和回应；检查某种力量是否用得太满；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "关注努力怎样被看见和回应",
+          "检查某种力量是否用得太满",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "向一个具体的人索取具体反馈",
+          "把投入减小一格，看看是否更能持续",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "向一个具体的人索取具体反馈",
+          "把投入减小一格，看看是否更能持续",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "28",
+      "name_cn": "权杖七",
+      "source_id": "28",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "坚持",
+          "结构",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "在阻力中保留方向与耐心；让边界和责任变得清楚；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "在阻力中保留方向与耐心",
+          "让边界和责任变得清楚",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "区分值得坚持的目标和可以调整的方法",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "区分值得坚持的目标和可以调整的方法",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "疲惫",
+          "迟滞",
+          "不确定"
+        ],
+        "mechanisms": [
+          "DEFICIENT",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "允许精力与状态有真实的限度；辨认推进受阻的具体环节；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "允许精力与状态有真实的限度",
+          "辨认推进受阻的具体环节",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "安排一段真正停止任务的休息",
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "安排一段真正停止任务的休息",
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "29",
+      "name_cn": "权杖八",
+      "source_id": "29",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "行动",
+          "变化",
+          "开始"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把想法转成能够看见的行动；看见局面正在转换而非固定不动；给尚未成形的可能一个起点"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把想法转成能够看见的行动",
+          "看见局面正在转换而非固定不动",
+          "给尚未成形的可能一个起点"
+        ],
+        "reflection_prompts": [
+          "选一个今天可以完成的步骤",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "先做一次代价可控的小尝试"
+        ],
+        "advice_seeds": [
+          "选一个今天可以完成的步骤",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "先做一次代价可控的小尝试"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "疲惫",
+          "变化"
+        ],
+        "mechanisms": [
+          "DELAYED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；允许精力与状态有真实的限度；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "允许精力与状态有真实的限度",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "安排一段真正停止任务的休息",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "安排一段真正停止任务的休息",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      }
+    },
+    {
+      "id": "30",
+      "name_cn": "权杖九",
+      "source_id": "30",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "坚持",
+          "结构",
+          "安全"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "在阻力中保留方向与耐心；让边界和责任变得清楚；留意稳定与归属感的实际基础"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "在阻力中保留方向与耐心",
+          "让边界和责任变得清楚",
+          "留意稳定与归属感的实际基础"
+        ],
+        "reflection_prompts": [
+          "区分值得坚持的目标和可以调整的方法",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "说清你需要哪一种可靠的支持"
+        ],
+        "advice_seeds": [
+          "区分值得坚持的目标和可以调整的方法",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "说清你需要哪一种可靠的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "疲惫",
+          "不确定",
+          "束缚"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "允许精力与状态有真实的限度；留意想象与事实之间的距离；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "允许精力与状态有真实的限度",
+          "留意想象与事实之间的距离",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "安排一段真正停止任务的休息",
+          "为最重要的一条推测找一个核实途径",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "安排一段真正停止任务的休息",
+          "为最重要的一条推测找一个核实途径",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "31",
+      "name_cn": "权杖十",
+      "source_id": "31",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "负担",
+          "坚持",
+          "资源"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看清责任是否超过可承受的范围；在阻力中保留方向与耐心；关注时间、金钱与精力的具体条件"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看清责任是否超过可承受的范围",
+          "在阻力中保留方向与耐心",
+          "关注时间、金钱与精力的具体条件"
+        ],
+        "reflection_prompts": [
+          "删减或交接一件不必独自承担的事",
+          "区分值得坚持的目标和可以调整的方法",
+          "列出目前可用的资源与必须保留的余量"
+        ],
+        "advice_seeds": [
+          "删减或交接一件不必独自承担的事",
+          "区分值得坚持的目标和可以调整的方法",
+          "列出目前可用的资源与必须保留的余量"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "释放",
+          "分享",
+          "合作"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "松开已经不再适用的限制；检查给予和接受能否双向流动；让各自的能力在共同任务中接上"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "松开已经不再适用的限制",
+          "检查给予和接受能否双向流动",
+          "让各自的能力在共同任务中接上"
+        ],
+        "reflection_prompts": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "询问对方需要什么，而不是替对方决定",
+          "核对目标、分工和评价标准是否一致"
+        ],
+        "advice_seeds": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "询问对方需要什么，而不是替对方决定",
+          "核对目标、分工和评价标准是否一致"
+        ]
+      }
+    },
+    {
+      "id": "32",
+      "name_cn": "权杖侍从",
+      "source_id": "32",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "开始",
+          "希望",
+          "学习"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给尚未成形的可能一个起点；给修复与新可能保留空间；向已有经验学习，也保留自己的判断"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给尚未成形的可能一个起点",
+          "给修复与新可能保留空间",
+          "向已有经验学习，也保留自己的判断"
+        ],
+        "reflection_prompts": [
+          "先做一次代价可控的小尝试",
+          "找一件能恢复精力的小事，不催促结果",
+          "核对一个方法是否真的适合眼下的条件"
+        ],
+        "advice_seeds": [
+          "先做一次代价可控的小尝试",
+          "找一件能恢复精力的小事，不催促结果",
+          "核对一个方法是否真的适合眼下的条件"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "迟滞",
+          "不确定"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；辨认推进受阻的具体环节；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "辨认推进受阻的具体环节",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "33",
+      "name_cn": "权杖骑士",
+      "source_id": "33",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "行动",
+          "变化",
+          "过度"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把想法转成能够看见的行动；看见局面正在转换而非固定不动；检查某种力量是否用得太满"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把想法转成能够看见的行动",
+          "看见局面正在转换而非固定不动",
+          "检查某种力量是否用得太满"
+        ],
+        "reflection_prompts": [
+          "选一个今天可以完成的步骤",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "把投入减小一格，看看是否更能持续"
+        ],
+        "advice_seeds": [
+          "选一个今天可以完成的步骤",
+          "区分可以调整的部分与暂时无法控制的部分",
+          "把投入减小一格，看看是否更能持续"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "疲惫",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；允许精力与状态有真实的限度；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "允许精力与状态有真实的限度",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "安排一段真正停止任务的休息",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "安排一段真正停止任务的休息",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "34",
+      "name_cn": "权杖王后",
+      "source_id": "34",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "认可",
+          "温和",
+          "能力"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "关注努力怎样被看见和回应；用耐心和理解处理力量；辨认手边已经拥有的技巧与资源"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "关注努力怎样被看见和回应",
+          "用耐心和理解处理力量",
+          "辨认手边已经拥有的技巧与资源"
+        ],
+        "reflection_prompts": [
+          "向一个具体的人索取具体反馈",
+          "先把语气放慢，再说明自己的界限",
+          "用一件小作品或一个例子表达你的能力"
+        ],
+        "advice_seeds": [
+          "向一个具体的人索取具体反馈",
+          "先把语气放慢，再说明自己的界限",
+          "用一件小作品或一个例子表达你的能力"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "不确定",
+          "过度",
+          "错位"
+        ],
+        "mechanisms": [
+          "INTERNALIZED",
+          "EXCESSIVE"
+        ],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；检查某种力量是否用得太满；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "检查某种力量是否用得太满",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "35",
+      "name_cn": "权杖国王",
+      "source_id": "35",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "结构",
+          "能力",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让边界和责任变得清楚；辨认手边已经拥有的技巧与资源；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让边界和责任变得清楚",
+          "辨认手边已经拥有的技巧与资源",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "用一件小作品或一个例子表达你的能力",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "用一件小作品或一个例子表达你的能力",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "结构",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；让边界和责任变得清楚；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "让边界和责任变得清楚",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "写下谁负责什么，以及哪些事需要共同决定",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "36",
+      "name_cn": "圣杯一",
+      "source_id": "36",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "开始",
+          "连接",
+          "照料"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给尚未成形的可能一个起点；留意双方是否真正作出回应；给人和事物生长所需的支持"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给尚未成形的可能一个起点",
+          "留意双方是否真正作出回应",
+          "给人和事物生长所需的支持"
+        ],
+        "reflection_prompts": [
+          "先做一次代价可控的小尝试",
+          "说清一项需要，再听对方如何理解它",
+          "留一段时间照顾实际需要，而不只评价结果"
+        ],
+        "advice_seeds": [
+          "先做一次代价可控的小尝试",
+          "说清一项需要，再听对方如何理解它",
+          "留一段时间照顾实际需要，而不只评价结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "连接",
+          "内省",
+          "迟滞"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "INTERNALIZED"
+        ],
+        "contextual_meanings": {
+          "core": "留意双方是否真正作出回应；向内回看真实的需要；辨认推进受阻的具体环节"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意双方是否真正作出回应",
+          "向内回看真实的需要",
+          "辨认推进受阻的具体环节"
+        ],
+        "reflection_prompts": [
+          "说清一项需要，再听对方如何理解它",
+          "留一点独处时间，但不切断必要的支持",
+          "先检查卡住的是资源、信息还是时机"
+        ],
+        "advice_seeds": [
+          "说清一项需要，再听对方如何理解它",
+          "留一点独处时间，但不切断必要的支持",
+          "先检查卡住的是资源、信息还是时机"
+        ]
+      }
+    },
+    {
+      "id": "37",
+      "name_cn": "圣杯二",
+      "source_id": "37",
+      "art_id": "09",
+      "upright": {
+        "semantic_tags": [
+          "连接",
+          "平衡",
+          "分享"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意双方是否真正作出回应；持续调整不同需要之间的比例；检查给予和接受能否双向流动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意双方是否真正作出回应",
+          "持续调整不同需要之间的比例",
+          "检查给予和接受能否双向流动"
+        ],
+        "reflection_prompts": [
+          "说清一项需要，再听对方如何理解它",
+          "比较两边的实际投入，先试一次小幅调整",
+          "询问对方需要什么，而不是替对方决定"
+        ],
+        "advice_seeds": [
+          "说清一项需要，再听对方如何理解它",
+          "比较两边的实际投入，先试一次小幅调整",
+          "询问对方需要什么，而不是替对方决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "连接",
+          "失落"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；留意双方是否真正作出回应；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "留意双方是否真正作出回应",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清一项需要，再听对方如何理解它",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清一项需要，再听对方如何理解它",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      }
+    },
+    {
+      "id": "38",
+      "name_cn": "圣杯三",
+      "source_id": "38",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "喜悦",
+          "连接",
+          "分享"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看见已有的满足与生命力；留意双方是否真正作出回应；检查给予和接受能否双向流动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看见已有的满足与生命力",
+          "留意双方是否真正作出回应",
+          "检查给予和接受能否双向流动"
+        ],
+        "reflection_prompts": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "说清一项需要，再听对方如何理解它",
+          "询问对方需要什么，而不是替对方决定"
+        ],
+        "advice_seeds": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "说清一项需要，再听对方如何理解它",
+          "询问对方需要什么，而不是替对方决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "错位",
+          "安全"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；留意意图、表达和配合没有对齐；留意稳定与归属感的实际基础"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "留意意图、表达和配合没有对齐",
+          "留意稳定与归属感的实际基础"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "说清你需要哪一种可靠的支持"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "说清你需要哪一种可靠的支持"
+        ]
+      }
+    },
+    {
+      "id": "39",
+      "name_cn": "圣杯四",
+      "source_id": "39",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "内省",
+          "停顿",
+          "失落"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "向内回看真实的需要；暂时停下惯常的推进方式；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向内回看真实的需要",
+          "暂时停下惯常的推进方式",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "留一点独处时间，但不切断必要的支持",
+          "给自己一次换角度观察的机会",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "留一点独处时间，但不切断必要的支持",
+          "给自己一次换角度观察的机会",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "开始",
+          "观察",
+          "希望"
+        ],
+        "mechanisms": [
+          "RECONSIDERED",
+          "RELEASED"
+        ],
+        "contextual_meanings": {
+          "core": "给尚未成形的可能一个起点；暂缓判断，留意尚未说清的信息；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给尚未成形的可能一个起点",
+          "暂缓判断，留意尚未说清的信息",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "先做一次代价可控的小尝试",
+          "分开记录已知和未知，再问一个具体问题",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "先做一次代价可控的小尝试",
+          "分开记录已知和未知，再问一个具体问题",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      }
+    },
+    {
+      "id": "40",
+      "name_cn": "圣杯五",
+      "source_id": "40",
+      "art_id": "10",
+      "upright": {
+        "semantic_tags": [
+          "失落",
+          "回顾",
+          "内省"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "承认遗憾，也看见仍然留下的部分；把过去的经验带回今天重新理解；向内回看真实的需要"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认遗憾，也看见仍然留下的部分",
+          "把过去的经验带回今天重新理解",
+          "向内回看真实的需要"
+        ],
+        "reflection_prompts": [
+          "分别写下失去的、保留的和能求助的",
+          "指出这次愿意作出的一个不同回应",
+          "留一点独处时间，但不切断必要的支持"
+        ],
+        "advice_seeds": [
+          "分别写下失去的、保留的和能求助的",
+          "指出这次愿意作出的一个不同回应",
+          "留一点独处时间，但不切断必要的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "释放",
+          "希望",
+          "温和"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "松开已经不再适用的限制；给修复与新可能保留空间；用耐心和理解处理力量"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "松开已经不再适用的限制",
+          "给修复与新可能保留空间",
+          "用耐心和理解处理力量"
+        ],
+        "reflection_prompts": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "找一件能恢复精力的小事，不催促结果",
+          "先把语气放慢，再说明自己的界限"
+        ],
+        "advice_seeds": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "找一件能恢复精力的小事，不催促结果",
+          "先把语气放慢，再说明自己的界限"
+        ]
+      }
+    },
+    {
+      "id": "41",
+      "name_cn": "圣杯六",
+      "source_id": "41",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "回忆",
+          "连接",
+          "喜悦"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让过去的经验参与理解现在；留意双方是否真正作出回应；看见已有的满足与生命力"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让过去的经验参与理解现在",
+          "留意双方是否真正作出回应",
+          "看见已有的满足与生命力"
+        ],
+        "reflection_prompts": [
+          "核对旧经验与这次处境有哪些不同",
+          "说清一项需要，再听对方如何理解它",
+          "给一件已经做到的小事留出庆祝的空间"
+        ],
+        "advice_seeds": [
+          "核对旧经验与这次处境有哪些不同",
+          "说清一项需要，再听对方如何理解它",
+          "给一件已经做到的小事留出庆祝的空间"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "回忆",
+          "束缚",
+          "迟滞"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "RESISTED"
+        ],
+        "contextual_meanings": {
+          "core": "让过去的经验参与理解现在；辨认习惯、依赖或条件造成的限制；辨认推进受阻的具体环节"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让过去的经验参与理解现在",
+          "辨认习惯、依赖或条件造成的限制",
+          "辨认推进受阻的具体环节"
+        ],
+        "reflection_prompts": [
+          "核对旧经验与这次处境有哪些不同",
+          "找出一条可以重新协商的小边界",
+          "先检查卡住的是资源、信息还是时机"
+        ],
+        "advice_seeds": [
+          "核对旧经验与这次处境有哪些不同",
+          "找出一条可以重新协商的小边界",
+          "先检查卡住的是资源、信息还是时机"
+        ]
+      }
+    },
+    {
+      "id": "42",
+      "name_cn": "圣杯七",
+      "source_id": "42",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "选择",
+          "不确定",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让选择与重视的价值相互对照；留意想象与事实之间的距离；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让选择与重视的价值相互对照",
+          "留意想象与事实之间的距离",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "比较选项守护的东西和需要付出的代价",
+          "为最重要的一条推测找一个核实途径",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "比较选项守护的东西和需要付出的代价",
+          "为最重要的一条推测找一个核实途径",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "清晰",
+          "选择",
+          "行动"
+        ],
+        "mechanisms": [
+          "RECONSIDERED",
+          "RELEASED"
+        ],
+        "contextual_meanings": {
+          "core": "把模糊的想法表达得更准确；让选择与重视的价值相互对照；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把模糊的想法表达得更准确",
+          "让选择与重视的价值相互对照",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "用一句具体的话说出你真正想确认的事",
+          "比较选项守护的东西和需要付出的代价",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "用一句具体的话说出你真正想确认的事",
+          "比较选项守护的东西和需要付出的代价",
+          "选一个今天可以完成的步骤"
+        ]
+      }
+    },
+    {
+      "id": "43",
+      "name_cn": "圣杯八",
+      "source_id": "43",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "结束",
+          "内省",
+          "变化"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "承认某一阶段需要收尾；向内回看真实的需要；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认某一阶段需要收尾",
+          "向内回看真实的需要",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "分清需要告别的做法与值得保留的经验",
+          "留一点独处时间，但不切断必要的支持",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "分清需要告别的做法与值得保留的经验",
+          "留一点独处时间，但不切断必要的支持",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "不确定",
+          "回顾"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "RECONSIDERED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；留意想象与事实之间的距离；把过去的经验带回今天重新理解"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "留意想象与事实之间的距离",
+          "把过去的经验带回今天重新理解"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径",
+          "指出这次愿意作出的一个不同回应"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径",
+          "指出这次愿意作出的一个不同回应"
+        ]
+      }
+    },
+    {
+      "id": "44",
+      "name_cn": "圣杯九",
+      "source_id": "44",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "喜悦",
+          "资源",
+          "完成"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看见已有的满足与生命力；关注时间、金钱与精力的具体条件；把分散的经历整合成一个阶段"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看见已有的满足与生命力",
+          "关注时间、金钱与精力的具体条件",
+          "把分散的经历整合成一个阶段"
+        ],
+        "reflection_prompts": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "列出目前可用的资源与必须保留的余量",
+          "检查还有哪一个收尾没有完成"
+        ],
+        "advice_seeds": [
+          "给一件已经做到的小事留出庆祝的空间",
+          "列出目前可用的资源与必须保留的余量",
+          "检查还有哪一个收尾没有完成"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "失落",
+          "喜悦",
+          "不确定"
+        ],
+        "mechanisms": [
+          "DEFICIENT",
+          "INTERNALIZED"
+        ],
+        "contextual_meanings": {
+          "core": "承认遗憾，也看见仍然留下的部分；看见已有的满足与生命力；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认遗憾，也看见仍然留下的部分",
+          "看见已有的满足与生命力",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "分别写下失去的、保留的和能求助的",
+          "给一件已经做到的小事留出庆祝的空间",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "分别写下失去的、保留的和能求助的",
+          "给一件已经做到的小事留出庆祝的空间",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "45",
+      "name_cn": "圣杯十",
+      "source_id": "45",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "连接",
+          "安全",
+          "喜悦"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意双方是否真正作出回应；留意稳定与归属感的实际基础；看见已有的满足与生命力"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意双方是否真正作出回应",
+          "留意稳定与归属感的实际基础",
+          "看见已有的满足与生命力"
+        ],
+        "reflection_prompts": [
+          "说清一项需要，再听对方如何理解它",
+          "说清你需要哪一种可靠的支持",
+          "给一件已经做到的小事留出庆祝的空间"
+        ],
+        "advice_seeds": [
+          "说清一项需要，再听对方如何理解它",
+          "说清你需要哪一种可靠的支持",
+          "给一件已经做到的小事留出庆祝的空间"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "安全",
+          "失落"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；留意稳定与归属感的实际基础；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "留意稳定与归属感的实际基础",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清你需要哪一种可靠的支持",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "说清你需要哪一种可靠的支持",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      }
+    },
+    {
+      "id": "46",
+      "name_cn": "圣杯侍从",
+      "source_id": "46",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "观察",
+          "开始",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "暂缓判断，留意尚未说清的信息；给尚未成形的可能一个起点；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "暂缓判断，留意尚未说清的信息",
+          "给尚未成形的可能一个起点",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "分开记录已知和未知，再问一个具体问题",
+          "先做一次代价可控的小尝试",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "分开记录已知和未知，再问一个具体问题",
+          "先做一次代价可控的小尝试",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "不确定",
+          "观察"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "INTERNALIZED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；留意想象与事实之间的距离；暂缓判断，留意尚未说清的信息"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "留意想象与事实之间的距离",
+          "暂缓判断，留意尚未说清的信息"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径",
+          "分开记录已知和未知，再问一个具体问题"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "为最重要的一条推测找一个核实途径",
+          "分开记录已知和未知，再问一个具体问题"
+        ]
+      }
+    },
+    {
+      "id": "47",
+      "name_cn": "圣杯骑士",
+      "source_id": "47",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "连接",
+          "行动",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意双方是否真正作出回应；把想法转成能够看见的行动；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意双方是否真正作出回应",
+          "把想法转成能够看见的行动",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "说清一项需要，再听对方如何理解它",
+          "选一个今天可以完成的步骤",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "说清一项需要，再听对方如何理解它",
+          "选一个今天可以完成的步骤",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "不确定",
+          "失落"
+        ],
+        "mechanisms": [
+          "DISTORTED",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；留意想象与事实之间的距离；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "留意想象与事实之间的距离",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "为最重要的一条推测找一个核实途径",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "为最重要的一条推测找一个核实途径",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      }
+    },
+    {
+      "id": "48",
+      "name_cn": "圣杯王后",
+      "source_id": "48",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "照料",
+          "观察",
+          "温和"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给人和事物生长所需的支持；暂缓判断，留意尚未说清的信息；用耐心和理解处理力量"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给人和事物生长所需的支持",
+          "暂缓判断，留意尚未说清的信息",
+          "用耐心和理解处理力量"
+        ],
+        "reflection_prompts": [
+          "留一段时间照顾实际需要，而不只评价结果",
+          "分开记录已知和未知，再问一个具体问题",
+          "先把语气放慢，再说明自己的界限"
+        ],
+        "advice_seeds": [
+          "留一段时间照顾实际需要，而不只评价结果",
+          "分开记录已知和未知，再问一个具体问题",
+          "先把语气放慢，再说明自己的界限"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "束缚",
+          "负担",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认习惯、依赖或条件造成的限制；看清责任是否超过可承受的范围；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认习惯、依赖或条件造成的限制",
+          "看清责任是否超过可承受的范围",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "找出一条可以重新协商的小边界",
+          "删减或交接一件不必独自承担的事",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "找出一条可以重新协商的小边界",
+          "删减或交接一件不必独自承担的事",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "49",
+      "name_cn": "圣杯国王",
+      "source_id": "49",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "温和",
+          "平衡",
+          "结构"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "用耐心和理解处理力量；持续调整不同需要之间的比例；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "用耐心和理解处理力量",
+          "持续调整不同需要之间的比例",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "先把语气放慢，再说明自己的界限",
+          "比较两边的实际投入，先试一次小幅调整",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "先把语气放慢，再说明自己的界限",
+          "比较两边的实际投入，先试一次小幅调整",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "内省",
+          "错位",
+          "过度"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "向内回看真实的需要；留意意图、表达和配合没有对齐；检查某种力量是否用得太满"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向内回看真实的需要",
+          "留意意图、表达和配合没有对齐",
+          "检查某种力量是否用得太满"
+        ],
+        "reflection_prompts": [
+          "留一点独处时间，但不切断必要的支持",
+          "请对方复述理解到的意思，再核对差别",
+          "把投入减小一格，看看是否更能持续"
+        ],
+        "advice_seeds": [
+          "留一点独处时间，但不切断必要的支持",
+          "请对方复述理解到的意思，再核对差别",
+          "把投入减小一格，看看是否更能持续"
+        ]
+      }
+    },
+    {
+      "id": "50",
+      "name_cn": "宝剑一",
+      "source_id": "50",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "清晰",
+          "开始",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把模糊的想法表达得更准确；给尚未成形的可能一个起点；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把模糊的想法表达得更准确",
+          "给尚未成形的可能一个起点",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "用一句具体的话说出你真正想确认的事",
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "用一句具体的话说出你真正想确认的事",
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "不确定",
+          "错位",
+          "观察"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "INTERNALIZED",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；留意意图、表达和配合没有对齐；暂缓判断，留意尚未说清的信息"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "留意意图、表达和配合没有对齐",
+          "暂缓判断，留意尚未说清的信息"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "请对方复述理解到的意思，再核对差别",
+          "分开记录已知和未知，再问一个具体问题"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "请对方复述理解到的意思，再核对差别",
+          "分开记录已知和未知，再问一个具体问题"
+        ]
+      }
+    },
+    {
+      "id": "51",
+      "name_cn": "宝剑二",
+      "source_id": "51",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "选择",
+          "停顿",
+          "不确定"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让选择与重视的价值相互对照；暂时停下惯常的推进方式；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让选择与重视的价值相互对照",
+          "暂时停下惯常的推进方式",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "比较选项守护的东西和需要付出的代价",
+          "给自己一次换角度观察的机会",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "比较选项守护的东西和需要付出的代价",
+          "给自己一次换角度观察的机会",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "过度",
+          "清晰"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；检查某种力量是否用得太满；把模糊的想法表达得更准确"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "检查某种力量是否用得太满",
+          "把模糊的想法表达得更准确"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "把投入减小一格，看看是否更能持续",
+          "用一句具体的话说出你真正想确认的事"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "把投入减小一格，看看是否更能持续",
+          "用一句具体的话说出你真正想确认的事"
+        ]
+      }
+    },
+    {
+      "id": "52",
+      "name_cn": "宝剑三",
+      "source_id": "52",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "失落",
+          "清晰",
+          "结束"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "承认遗憾，也看见仍然留下的部分；把模糊的想法表达得更准确；承认某一阶段需要收尾"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认遗憾，也看见仍然留下的部分",
+          "把模糊的想法表达得更准确",
+          "承认某一阶段需要收尾"
+        ],
+        "reflection_prompts": [
+          "分别写下失去的、保留的和能求助的",
+          "用一句具体的话说出你真正想确认的事",
+          "分清需要告别的做法与值得保留的经验"
+        ],
+        "advice_seeds": [
+          "分别写下失去的、保留的和能求助的",
+          "用一句具体的话说出你真正想确认的事",
+          "分清需要告别的做法与值得保留的经验"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "希望",
+          "释放",
+          "温和"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "给修复与新可能保留空间；松开已经不再适用的限制；用耐心和理解处理力量"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给修复与新可能保留空间",
+          "松开已经不再适用的限制",
+          "用耐心和理解处理力量"
+        ],
+        "reflection_prompts": [
+          "找一件能恢复精力的小事，不催促结果",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "先把语气放慢，再说明自己的界限"
+        ],
+        "advice_seeds": [
+          "找一件能恢复精力的小事，不催促结果",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "先把语气放慢，再说明自己的界限"
+        ]
+      }
+    },
+    {
+      "id": "53",
+      "name_cn": "宝剑四",
+      "source_id": "53",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "停顿",
+          "温和",
+          "内省"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "暂时停下惯常的推进方式；用耐心和理解处理力量；向内回看真实的需要"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "暂时停下惯常的推进方式",
+          "用耐心和理解处理力量",
+          "向内回看真实的需要"
+        ],
+        "reflection_prompts": [
+          "给自己一次换角度观察的机会",
+          "先把语气放慢，再说明自己的界限",
+          "留一点独处时间，但不切断必要的支持"
+        ],
+        "advice_seeds": [
+          "给自己一次换角度观察的机会",
+          "先把语气放慢，再说明自己的界限",
+          "留一点独处时间，但不切断必要的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "疲惫",
+          "迟滞",
+          "停顿"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "允许精力与状态有真实的限度；辨认推进受阻的具体环节；暂时停下惯常的推进方式"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "允许精力与状态有真实的限度",
+          "辨认推进受阻的具体环节",
+          "暂时停下惯常的推进方式"
+        ],
+        "reflection_prompts": [
+          "安排一段真正停止任务的休息",
+          "先检查卡住的是资源、信息还是时机",
+          "给自己一次换角度观察的机会"
+        ],
+        "advice_seeds": [
+          "安排一段真正停止任务的休息",
+          "先检查卡住的是资源、信息还是时机",
+          "给自己一次换角度观察的机会"
+        ]
+      }
+    },
+    {
+      "id": "54",
+      "name_cn": "宝剑五",
+      "source_id": "54",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "分歧",
+          "过度",
+          "失落"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "辨认不同方向的努力为什么碰撞；检查某种力量是否用得太满；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认不同方向的努力为什么碰撞",
+          "检查某种力量是否用得太满",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "先核对争的是目标、方法还是资源",
+          "把投入减小一格，看看是否更能持续",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "先核对争的是目标、方法还是资源",
+          "把投入减小一格，看看是否更能持续",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "温和",
+          "释放",
+          "合作"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "用耐心和理解处理力量；松开已经不再适用的限制；让各自的能力在共同任务中接上"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "用耐心和理解处理力量",
+          "松开已经不再适用的限制",
+          "让各自的能力在共同任务中接上"
+        ],
+        "reflection_prompts": [
+          "先把语气放慢，再说明自己的界限",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "核对目标、分工和评价标准是否一致"
+        ],
+        "advice_seeds": [
+          "先把语气放慢，再说明自己的界限",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "核对目标、分工和评价标准是否一致"
+        ]
+      }
+    },
+    {
+      "id": "55",
+      "name_cn": "宝剑六",
+      "source_id": "55",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "变化",
+          "释放",
+          "希望"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "看见局面正在转换而非固定不动；松开已经不再适用的限制；给修复与新可能保留空间"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "看见局面正在转换而非固定不动",
+          "松开已经不再适用的限制",
+          "给修复与新可能保留空间"
+        ],
+        "reflection_prompts": [
+          "区分可以调整的部分与暂时无法控制的部分",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "找一件能恢复精力的小事，不催促结果"
+        ],
+        "advice_seeds": [
+          "区分可以调整的部分与暂时无法控制的部分",
+          "尝试撤掉一条过度苛刻的自我要求",
+          "找一件能恢复精力的小事，不催促结果"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "回顾",
+          "束缚"
+        ],
+        "mechanisms": [
+          "RESISTED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；把过去的经验带回今天重新理解；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "把过去的经验带回今天重新理解",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "指出这次愿意作出的一个不同回应",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "指出这次愿意作出的一个不同回应",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "56",
+      "name_cn": "宝剑七",
+      "source_id": "56",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "观察",
+          "选择",
+          "错位"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "暂缓判断，留意尚未说清的信息；让选择与重视的价值相互对照；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "暂缓判断，留意尚未说清的信息",
+          "让选择与重视的价值相互对照",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "分开记录已知和未知，再问一个具体问题",
+          "比较选项守护的东西和需要付出的代价",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "分开记录已知和未知，再问一个具体问题",
+          "比较选项守护的东西和需要付出的代价",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "清晰",
+          "公平",
+          "释放"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "把模糊的想法表达得更准确；让判断有可以核对的依据；松开已经不再适用的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把模糊的想法表达得更准确",
+          "让判断有可以核对的依据",
+          "松开已经不再适用的限制"
+        ],
+        "reflection_prompts": [
+          "用一句具体的话说出你真正想确认的事",
+          "对不同的人使用同一尺度，并说明理由",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ],
+        "advice_seeds": [
+          "用一句具体的话说出你真正想确认的事",
+          "对不同的人使用同一尺度，并说明理由",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ]
+      }
+    },
+    {
+      "id": "57",
+      "name_cn": "宝剑八",
+      "source_id": "57",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "束缚",
+          "不确定",
+          "停顿"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "辨认习惯、依赖或条件造成的限制；留意想象与事实之间的距离；暂时停下惯常的推进方式"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认习惯、依赖或条件造成的限制",
+          "留意想象与事实之间的距离",
+          "暂时停下惯常的推进方式"
+        ],
+        "reflection_prompts": [
+          "找出一条可以重新协商的小边界",
+          "为最重要的一条推测找一个核实途径",
+          "给自己一次换角度观察的机会"
+        ],
+        "advice_seeds": [
+          "找出一条可以重新协商的小边界",
+          "为最重要的一条推测找一个核实途径",
+          "给自己一次换角度观察的机会"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "释放",
+          "清晰",
+          "变化"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "松开已经不再适用的限制；把模糊的想法表达得更准确；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "松开已经不再适用的限制",
+          "把模糊的想法表达得更准确",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "用一句具体的话说出你真正想确认的事",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "尝试撤掉一条过度苛刻的自我要求",
+          "用一句具体的话说出你真正想确认的事",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      }
+    },
+    {
+      "id": "58",
+      "name_cn": "宝剑九",
+      "source_id": "58",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "不确定",
+          "内省",
+          "疲惫"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意想象与事实之间的距离；向内回看真实的需要；允许精力与状态有真实的限度"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意想象与事实之间的距离",
+          "向内回看真实的需要",
+          "允许精力与状态有真实的限度"
+        ],
+        "reflection_prompts": [
+          "为最重要的一条推测找一个核实途径",
+          "留一点独处时间，但不切断必要的支持",
+          "安排一段真正停止任务的休息"
+        ],
+        "advice_seeds": [
+          "为最重要的一条推测找一个核实途径",
+          "留一点独处时间，但不切断必要的支持",
+          "安排一段真正停止任务的休息"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "希望",
+          "分享",
+          "释放"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "给修复与新可能保留空间；检查给予和接受能否双向流动；松开已经不再适用的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给修复与新可能保留空间",
+          "检查给予和接受能否双向流动",
+          "松开已经不再适用的限制"
+        ],
+        "reflection_prompts": [
+          "找一件能恢复精力的小事，不催促结果",
+          "询问对方需要什么，而不是替对方决定",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ],
+        "advice_seeds": [
+          "找一件能恢复精力的小事，不催促结果",
+          "询问对方需要什么，而不是替对方决定",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ]
+      }
+    },
+    {
+      "id": "59",
+      "name_cn": "宝剑十",
+      "source_id": "59",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "结束",
+          "失落",
+          "冲击"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "承认某一阶段需要收尾；承认遗憾，也看见仍然留下的部分；检查原来被当成可靠的前提"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认某一阶段需要收尾",
+          "承认遗憾，也看见仍然留下的部分",
+          "检查原来被当成可靠的前提"
+        ],
+        "reflection_prompts": [
+          "分清需要告别的做法与值得保留的经验",
+          "分别写下失去的、保留的和能求助的",
+          "先找出哪一个前提需要重新核实"
+        ],
+        "advice_seeds": [
+          "分清需要告别的做法与值得保留的经验",
+          "分别写下失去的、保留的和能求助的",
+          "先找出哪一个前提需要重新核实"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "希望",
+          "回顾",
+          "变化"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "给修复与新可能保留空间；把过去的经验带回今天重新理解；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给修复与新可能保留空间",
+          "把过去的经验带回今天重新理解",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "找一件能恢复精力的小事，不催促结果",
+          "指出这次愿意作出的一个不同回应",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "找一件能恢复精力的小事，不催促结果",
+          "指出这次愿意作出的一个不同回应",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      }
+    },
+    {
+      "id": "60",
+      "name_cn": "宝剑侍从",
+      "source_id": "60",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "学习",
+          "清晰",
+          "观察"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "向已有经验学习，也保留自己的判断；把模糊的想法表达得更准确；暂缓判断，留意尚未说清的信息"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向已有经验学习，也保留自己的判断",
+          "把模糊的想法表达得更准确",
+          "暂缓判断，留意尚未说清的信息"
+        ],
+        "reflection_prompts": [
+          "核对一个方法是否真的适合眼下的条件",
+          "用一句具体的话说出你真正想确认的事",
+          "分开记录已知和未知，再问一个具体问题"
+        ],
+        "advice_seeds": [
+          "核对一个方法是否真的适合眼下的条件",
+          "用一句具体的话说出你真正想确认的事",
+          "分开记录已知和未知，再问一个具体问题"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "过度",
+          "不确定"
+        ],
+        "mechanisms": [
+          "DISTORTED",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；检查某种力量是否用得太满；留意想象与事实之间的距离"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "检查某种力量是否用得太满",
+          "留意想象与事实之间的距离"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "把投入减小一格，看看是否更能持续",
+          "为最重要的一条推测找一个核实途径"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "把投入减小一格，看看是否更能持续",
+          "为最重要的一条推测找一个核实途径"
+        ]
+      }
+    },
+    {
+      "id": "61",
+      "name_cn": "宝剑骑士",
+      "source_id": "61",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "行动",
+          "坚持",
+          "变化"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把想法转成能够看见的行动；在阻力中保留方向与耐心；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把想法转成能够看见的行动",
+          "在阻力中保留方向与耐心",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "选一个今天可以完成的步骤",
+          "区分值得坚持的目标和可以调整的方法",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "选一个今天可以完成的步骤",
+          "区分值得坚持的目标和可以调整的方法",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "疲惫",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；允许精力与状态有真实的限度；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "允许精力与状态有真实的限度",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "安排一段真正停止任务的休息",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "安排一段真正停止任务的休息",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "62",
+      "name_cn": "宝剑王后",
+      "source_id": "62",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "清晰",
+          "独立",
+          "公平"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把模糊的想法表达得更准确；辨认哪些生活安排可以自己负责；让判断有可以核对的依据"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把模糊的想法表达得更准确",
+          "辨认哪些生活安排可以自己负责",
+          "让判断有可以核对的依据"
+        ],
+        "reflection_prompts": [
+          "用一句具体的话说出你真正想确认的事",
+          "先建立一项不依赖他人评价的小习惯",
+          "对不同的人使用同一尺度，并说明理由"
+        ],
+        "advice_seeds": [
+          "用一句具体的话说出你真正想确认的事",
+          "先建立一项不依赖他人评价的小习惯",
+          "对不同的人使用同一尺度，并说明理由"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "分歧",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；辨认不同方向的努力为什么碰撞；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "辨认不同方向的努力为什么碰撞",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "先核对争的是目标、方法还是资源",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "先核对争的是目标、方法还是资源",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "63",
+      "name_cn": "宝剑国王",
+      "source_id": "63",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "清晰",
+          "公平",
+          "结构"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "把模糊的想法表达得更准确；让判断有可以核对的依据；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "把模糊的想法表达得更准确",
+          "让判断有可以核对的依据",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "用一句具体的话说出你真正想确认的事",
+          "对不同的人使用同一尺度，并说明理由",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "用一句具体的话说出你真正想确认的事",
+          "对不同的人使用同一尺度，并说明理由",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "错位",
+          "结构"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；留意意图、表达和配合没有对齐；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "留意意图、表达和配合没有对齐",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      }
+    },
+    {
+      "id": "64",
+      "name_cn": "星币一",
+      "source_id": "64",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "开始",
+          "资源",
+          "安全"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给尚未成形的可能一个起点；关注时间、金钱与精力的具体条件；留意稳定与归属感的实际基础"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给尚未成形的可能一个起点",
+          "关注时间、金钱与精力的具体条件",
+          "留意稳定与归属感的实际基础"
+        ],
+        "reflection_prompts": [
+          "先做一次代价可控的小尝试",
+          "列出目前可用的资源与必须保留的余量",
+          "说清你需要哪一种可靠的支持"
+        ],
+        "advice_seeds": [
+          "先做一次代价可控的小尝试",
+          "列出目前可用的资源与必须保留的余量",
+          "说清你需要哪一种可靠的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "失落",
+          "错位"
+        ],
+        "mechanisms": [
+          "BLOCKED",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；承认遗憾，也看见仍然留下的部分；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "承认遗憾，也看见仍然留下的部分",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "分别写下失去的、保留的和能求助的",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "分别写下失去的、保留的和能求助的",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "65",
+      "name_cn": "星币二",
+      "source_id": "65",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "平衡",
+          "资源",
+          "变化"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "持续调整不同需要之间的比例；关注时间、金钱与精力的具体条件；看见局面正在转换而非固定不动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "持续调整不同需要之间的比例",
+          "关注时间、金钱与精力的具体条件",
+          "看见局面正在转换而非固定不动"
+        ],
+        "reflection_prompts": [
+          "比较两边的实际投入，先试一次小幅调整",
+          "列出目前可用的资源与必须保留的余量",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ],
+        "advice_seeds": [
+          "比较两边的实际投入，先试一次小幅调整",
+          "列出目前可用的资源与必须保留的余量",
+          "区分可以调整的部分与暂时无法控制的部分"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "错位",
+          "负担"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；留意意图、表达和配合没有对齐；看清责任是否超过可承受的范围"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "留意意图、表达和配合没有对齐",
+          "看清责任是否超过可承受的范围"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "删减或交接一件不必独自承担的事"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "请对方复述理解到的意思，再核对差别",
+          "删减或交接一件不必独自承担的事"
+        ]
+      }
+    },
+    {
+      "id": "66",
+      "name_cn": "星币三",
+      "source_id": "66",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "合作",
+          "能力",
+          "学习"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "让各自的能力在共同任务中接上；辨认手边已经拥有的技巧与资源；向已有经验学习，也保留自己的判断"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "让各自的能力在共同任务中接上",
+          "辨认手边已经拥有的技巧与资源",
+          "向已有经验学习，也保留自己的判断"
+        ],
+        "reflection_prompts": [
+          "核对目标、分工和评价标准是否一致",
+          "用一件小作品或一个例子表达你的能力",
+          "核对一个方法是否真的适合眼下的条件"
+        ],
+        "advice_seeds": [
+          "核对目标、分工和评价标准是否一致",
+          "用一件小作品或一个例子表达你的能力",
+          "核对一个方法是否真的适合眼下的条件"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "合作",
+          "能力"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；让各自的能力在共同任务中接上；辨认手边已经拥有的技巧与资源"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "让各自的能力在共同任务中接上",
+          "辨认手边已经拥有的技巧与资源"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "核对目标、分工和评价标准是否一致",
+          "用一件小作品或一个例子表达你的能力"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "核对目标、分工和评价标准是否一致",
+          "用一件小作品或一个例子表达你的能力"
+        ]
+      }
+    },
+    {
+      "id": "67",
+      "name_cn": "星币四",
+      "source_id": "67",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "安全",
+          "资源",
+          "结构"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意稳定与归属感的实际基础；关注时间、金钱与精力的具体条件；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意稳定与归属感的实际基础",
+          "关注时间、金钱与精力的具体条件",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "说清你需要哪一种可靠的支持",
+          "列出目前可用的资源与必须保留的余量",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "说清你需要哪一种可靠的支持",
+          "列出目前可用的资源与必须保留的余量",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "资源",
+          "释放"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "RELEASED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；关注时间、金钱与精力的具体条件；松开已经不再适用的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "关注时间、金钱与精力的具体条件",
+          "松开已经不再适用的限制"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "列出目前可用的资源与必须保留的余量",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "列出目前可用的资源与必须保留的余量",
+          "尝试撤掉一条过度苛刻的自我要求"
+        ]
+      }
+    },
+    {
+      "id": "68",
+      "name_cn": "星币五",
+      "source_id": "68",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "失落",
+          "资源",
+          "安全"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "承认遗憾，也看见仍然留下的部分；关注时间、金钱与精力的具体条件；留意稳定与归属感的实际基础"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "承认遗憾，也看见仍然留下的部分",
+          "关注时间、金钱与精力的具体条件",
+          "留意稳定与归属感的实际基础"
+        ],
+        "reflection_prompts": [
+          "分别写下失去的、保留的和能求助的",
+          "列出目前可用的资源与必须保留的余量",
+          "说清你需要哪一种可靠的支持"
+        ],
+        "advice_seeds": [
+          "分别写下失去的、保留的和能求助的",
+          "列出目前可用的资源与必须保留的余量",
+          "说清你需要哪一种可靠的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "希望",
+          "分享",
+          "安全"
+        ],
+        "mechanisms": [
+          "RELEASED",
+          "RECONSIDERED"
+        ],
+        "contextual_meanings": {
+          "core": "给修复与新可能保留空间；检查给予和接受能否双向流动；留意稳定与归属感的实际基础"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给修复与新可能保留空间",
+          "检查给予和接受能否双向流动",
+          "留意稳定与归属感的实际基础"
+        ],
+        "reflection_prompts": [
+          "找一件能恢复精力的小事，不催促结果",
+          "询问对方需要什么，而不是替对方决定",
+          "说清你需要哪一种可靠的支持"
+        ],
+        "advice_seeds": [
+          "找一件能恢复精力的小事，不催促结果",
+          "询问对方需要什么，而不是替对方决定",
+          "说清你需要哪一种可靠的支持"
+        ]
+      }
+    },
+    {
+      "id": "69",
+      "name_cn": "星币六",
+      "source_id": "69",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "分享",
+          "资源",
+          "平衡"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "检查给予和接受能否双向流动；关注时间、金钱与精力的具体条件；持续调整不同需要之间的比例"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查给予和接受能否双向流动",
+          "关注时间、金钱与精力的具体条件",
+          "持续调整不同需要之间的比例"
+        ],
+        "reflection_prompts": [
+          "询问对方需要什么，而不是替对方决定",
+          "列出目前可用的资源与必须保留的余量",
+          "比较两边的实际投入，先试一次小幅调整"
+        ],
+        "advice_seeds": [
+          "询问对方需要什么，而不是替对方决定",
+          "列出目前可用的资源与必须保留的余量",
+          "比较两边的实际投入，先试一次小幅调整"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "资源",
+          "束缚"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；关注时间、金钱与精力的具体条件；辨认习惯、依赖或条件造成的限制"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "关注时间、金钱与精力的具体条件",
+          "辨认习惯、依赖或条件造成的限制"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "列出目前可用的资源与必须保留的余量",
+          "找出一条可以重新协商的小边界"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "列出目前可用的资源与必须保留的余量",
+          "找出一条可以重新协商的小边界"
+        ]
+      }
+    },
+    {
+      "id": "70",
+      "name_cn": "星币七",
+      "source_id": "70",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "坚持",
+          "回顾",
+          "观察"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "在阻力中保留方向与耐心；把过去的经验带回今天重新理解；暂缓判断，留意尚未说清的信息"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "在阻力中保留方向与耐心",
+          "把过去的经验带回今天重新理解",
+          "暂缓判断，留意尚未说清的信息"
+        ],
+        "reflection_prompts": [
+          "区分值得坚持的目标和可以调整的方法",
+          "指出这次愿意作出的一个不同回应",
+          "分开记录已知和未知，再问一个具体问题"
+        ],
+        "advice_seeds": [
+          "区分值得坚持的目标和可以调整的方法",
+          "指出这次愿意作出的一个不同回应",
+          "分开记录已知和未知，再问一个具体问题"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "失落",
+          "过度"
+        ],
+        "mechanisms": [
+          "DELAYED",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；承认遗憾，也看见仍然留下的部分；检查某种力量是否用得太满"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "承认遗憾，也看见仍然留下的部分",
+          "检查某种力量是否用得太满"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "分别写下失去的、保留的和能求助的",
+          "把投入减小一格，看看是否更能持续"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "分别写下失去的、保留的和能求助的",
+          "把投入减小一格，看看是否更能持续"
+        ]
+      }
+    },
+    {
+      "id": "71",
+      "name_cn": "星币八",
+      "source_id": "71",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "练习",
+          "学习",
+          "能力"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "用持续的小改进代替一次到位；向已有经验学习，也保留自己的判断；辨认手边已经拥有的技巧与资源"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "用持续的小改进代替一次到位",
+          "向已有经验学习，也保留自己的判断",
+          "辨认手边已经拥有的技巧与资源"
+        ],
+        "reflection_prompts": [
+          "选一个细节反复练习并记录变化",
+          "核对一个方法是否真的适合眼下的条件",
+          "用一件小作品或一个例子表达你的能力"
+        ],
+        "advice_seeds": [
+          "选一个细节反复练习并记录变化",
+          "核对一个方法是否真的适合眼下的条件",
+          "用一件小作品或一个例子表达你的能力"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "疲惫",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；允许精力与状态有真实的限度；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "允许精力与状态有真实的限度",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "安排一段真正停止任务的休息",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "安排一段真正停止任务的休息",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "72",
+      "name_cn": "星币九",
+      "source_id": "72",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "独立",
+          "资源",
+          "喜悦"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "辨认哪些生活安排可以自己负责；关注时间、金钱与精力的具体条件；看见已有的满足与生命力"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认哪些生活安排可以自己负责",
+          "关注时间、金钱与精力的具体条件",
+          "看见已有的满足与生命力"
+        ],
+        "reflection_prompts": [
+          "先建立一项不依赖他人评价的小习惯",
+          "列出目前可用的资源与必须保留的余量",
+          "给一件已经做到的小事留出庆祝的空间"
+        ],
+        "advice_seeds": [
+          "先建立一项不依赖他人评价的小习惯",
+          "列出目前可用的资源与必须保留的余量",
+          "给一件已经做到的小事留出庆祝的空间"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "束缚",
+          "资源",
+          "错位"
+        ],
+        "mechanisms": [
+          "DEFICIENT",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认习惯、依赖或条件造成的限制；关注时间、金钱与精力的具体条件；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认习惯、依赖或条件造成的限制",
+          "关注时间、金钱与精力的具体条件",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "找出一条可以重新协商的小边界",
+          "列出目前可用的资源与必须保留的余量",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "找出一条可以重新协商的小边界",
+          "列出目前可用的资源与必须保留的余量",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    },
+    {
+      "id": "73",
+      "name_cn": "星币十",
+      "source_id": "73",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "安全",
+          "完成",
+          "资源"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "留意稳定与归属感的实际基础；把分散的经历整合成一个阶段；关注时间、金钱与精力的具体条件"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意稳定与归属感的实际基础",
+          "把分散的经历整合成一个阶段",
+          "关注时间、金钱与精力的具体条件"
+        ],
+        "reflection_prompts": [
+          "说清你需要哪一种可靠的支持",
+          "检查还有哪一个收尾没有完成",
+          "列出目前可用的资源与必须保留的余量"
+        ],
+        "advice_seeds": [
+          "说清你需要哪一种可靠的支持",
+          "检查还有哪一个收尾没有完成",
+          "列出目前可用的资源与必须保留的余量"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "分歧",
+          "资源",
+          "失落"
+        ],
+        "mechanisms": [
+          "MISALIGNED",
+          "BLOCKED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认不同方向的努力为什么碰撞；关注时间、金钱与精力的具体条件；承认遗憾，也看见仍然留下的部分"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认不同方向的努力为什么碰撞",
+          "关注时间、金钱与精力的具体条件",
+          "承认遗憾，也看见仍然留下的部分"
+        ],
+        "reflection_prompts": [
+          "先核对争的是目标、方法还是资源",
+          "列出目前可用的资源与必须保留的余量",
+          "分别写下失去的、保留的和能求助的"
+        ],
+        "advice_seeds": [
+          "先核对争的是目标、方法还是资源",
+          "列出目前可用的资源与必须保留的余量",
+          "分别写下失去的、保留的和能求助的"
+        ]
+      }
+    },
+    {
+      "id": "74",
+      "name_cn": "星币侍从",
+      "source_id": "74",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "学习",
+          "开始",
+          "行动"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "向已有经验学习，也保留自己的判断；给尚未成形的可能一个起点；把想法转成能够看见的行动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "向已有经验学习，也保留自己的判断",
+          "给尚未成形的可能一个起点",
+          "把想法转成能够看见的行动"
+        ],
+        "reflection_prompts": [
+          "核对一个方法是否真的适合眼下的条件",
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤"
+        ],
+        "advice_seeds": [
+          "核对一个方法是否真的适合眼下的条件",
+          "先做一次代价可控的小尝试",
+          "选一个今天可以完成的步骤"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "学习",
+          "疲惫"
+        ],
+        "mechanisms": [
+          "DELAYED",
+          "DEFICIENT"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；向已有经验学习，也保留自己的判断；允许精力与状态有真实的限度"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "向已有经验学习，也保留自己的判断",
+          "允许精力与状态有真实的限度"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "核对一个方法是否真的适合眼下的条件",
+          "安排一段真正停止任务的休息"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "核对一个方法是否真的适合眼下的条件",
+          "安排一段真正停止任务的休息"
+        ]
+      }
+    },
+    {
+      "id": "75",
+      "name_cn": "星币骑士",
+      "source_id": "75",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "坚持",
+          "练习",
+          "结构"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "在阻力中保留方向与耐心；用持续的小改进代替一次到位；让边界和责任变得清楚"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "在阻力中保留方向与耐心",
+          "用持续的小改进代替一次到位",
+          "让边界和责任变得清楚"
+        ],
+        "reflection_prompts": [
+          "区分值得坚持的目标和可以调整的方法",
+          "选一个细节反复练习并记录变化",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ],
+        "advice_seeds": [
+          "区分值得坚持的目标和可以调整的方法",
+          "选一个细节反复练习并记录变化",
+          "写下谁负责什么，以及哪些事需要共同决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "迟滞",
+          "束缚",
+          "过度"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DELAYED"
+        ],
+        "contextual_meanings": {
+          "core": "辨认推进受阻的具体环节；辨认习惯、依赖或条件造成的限制；检查某种力量是否用得太满"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "辨认推进受阻的具体环节",
+          "辨认习惯、依赖或条件造成的限制",
+          "检查某种力量是否用得太满"
+        ],
+        "reflection_prompts": [
+          "先检查卡住的是资源、信息还是时机",
+          "找出一条可以重新协商的小边界",
+          "把投入减小一格，看看是否更能持续"
+        ],
+        "advice_seeds": [
+          "先检查卡住的是资源、信息还是时机",
+          "找出一条可以重新协商的小边界",
+          "把投入减小一格，看看是否更能持续"
+        ]
+      }
+    },
+    {
+      "id": "76",
+      "name_cn": "星币王后",
+      "source_id": "76",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "照料",
+          "资源",
+          "安全"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "给人和事物生长所需的支持；关注时间、金钱与精力的具体条件；留意稳定与归属感的实际基础"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "给人和事物生长所需的支持",
+          "关注时间、金钱与精力的具体条件",
+          "留意稳定与归属感的实际基础"
+        ],
+        "reflection_prompts": [
+          "留一段时间照顾实际需要，而不只评价结果",
+          "列出目前可用的资源与必须保留的余量",
+          "说清你需要哪一种可靠的支持"
+        ],
+        "advice_seeds": [
+          "留一段时间照顾实际需要，而不只评价结果",
+          "列出目前可用的资源与必须保留的余量",
+          "说清你需要哪一种可靠的支持"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "错位",
+          "照料",
+          "负担"
+        ],
+        "mechanisms": [
+          "DEFICIENT",
+          "MISALIGNED"
+        ],
+        "contextual_meanings": {
+          "core": "留意意图、表达和配合没有对齐；给人和事物生长所需的支持；看清责任是否超过可承受的范围"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "留意意图、表达和配合没有对齐",
+          "给人和事物生长所需的支持",
+          "看清责任是否超过可承受的范围"
+        ],
+        "reflection_prompts": [
+          "请对方复述理解到的意思，再核对差别",
+          "留一段时间照顾实际需要，而不只评价结果",
+          "删减或交接一件不必独自承担的事"
+        ],
+        "advice_seeds": [
+          "请对方复述理解到的意思，再核对差别",
+          "留一段时间照顾实际需要，而不只评价结果",
+          "删减或交接一件不必独自承担的事"
+        ]
+      }
+    },
+    {
+      "id": "77",
+      "name_cn": "星币国王",
+      "source_id": "77",
+      "art_id": null,
+      "upright": {
+        "semantic_tags": [
+          "资源",
+          "能力",
+          "分享"
+        ],
+        "mechanisms": [],
+        "contextual_meanings": {
+          "core": "关注时间、金钱与精力的具体条件；辨认手边已经拥有的技巧与资源；检查给予和接受能否双向流动"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "关注时间、金钱与精力的具体条件",
+          "辨认手边已经拥有的技巧与资源",
+          "检查给予和接受能否双向流动"
+        ],
+        "reflection_prompts": [
+          "列出目前可用的资源与必须保留的余量",
+          "用一件小作品或一个例子表达你的能力",
+          "询问对方需要什么，而不是替对方决定"
+        ],
+        "advice_seeds": [
+          "列出目前可用的资源与必须保留的余量",
+          "用一件小作品或一个例子表达你的能力",
+          "询问对方需要什么，而不是替对方决定"
+        ]
+      },
+      "reversed": {
+        "semantic_tags": [
+          "过度",
+          "资源",
+          "错位"
+        ],
+        "mechanisms": [
+          "EXCESSIVE",
+          "DISTORTED"
+        ],
+        "contextual_meanings": {
+          "core": "检查某种力量是否用得太满；关注时间、金钱与精力的具体条件；留意意图、表达和配合没有对齐"
+        },
+        "question_category_meanings": "contexts",
+        "dialogue_fragments": [
+          "检查某种力量是否用得太满",
+          "关注时间、金钱与精力的具体条件",
+          "留意意图、表达和配合没有对齐"
+        ],
+        "reflection_prompts": [
+          "把投入减小一格，看看是否更能持续",
+          "列出目前可用的资源与必须保留的余量",
+          "请对方复述理解到的意思，再核对差别"
+        ],
+        "advice_seeds": [
+          "把投入减小一格，看看是否更能持续",
+          "列出目前可用的资源与必须保留的余量",
+          "请对方复述理解到的意思，再核对差别"
+        ]
+      }
+    }
+  ]
+}
