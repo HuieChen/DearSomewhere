@@ -5,6 +5,7 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const PhotoView = preload("res://scripts/ui/kept_photo_view.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
+const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const ROOM := Rect2(0, 0, 1600, 900)
 const BED := Rect2(426, 472, 501, 263)
 const NOTEBOOK := Rect2(69, 327, 186, 73)
@@ -24,6 +25,10 @@ const PHOTO_PLANES := {
 
 var controller: Node
 var lifting_photo := false
+var evening_items: Dictionary[int, Button] = {}
+const SELF_LETTERS := [Vector2(1242,339),Vector2(1315,337),Vector2(1326,369),Vector2(1251,374)]
+const UNSIGNED_LETTERS := [Vector2(966,285),Vector2(1039,286),Vector2(1053,318),Vector2(978,319)]
+const LAST_LETTER := [Vector2(944,355),Vector2(1007,353),Vector2(1012,378),Vector2(949,380)]
 
 func configure(value: Node) -> void:
     controller = value
@@ -45,8 +50,9 @@ func configure(value: Node) -> void:
         _hotspot("AtticFirstLetter",controller.host._tr("给 Anne · 外婆","For Anne · Grandma"),Rect2(1018,348,91,46),
             func():preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host))
     if controller.journey.state.flags.get("last_letter_place","")=="attic":
-        var letter_bounds:=Rect2(933,345,82,44)
-        var letter:=preload("res://scripts/campaign/authored_mail.gd").place(self,"ordinary_closed",letter_bounds)
+        var corners := PackedVector2Array(LAST_LETTER)
+        var letter_bounds := _bounds(corners)
+        var letter := Mail.ordinary_on_surface(self,corners,2)
         _hotspot("AtticKeptLetter",controller.host._tr("外婆的最后一封信","Grandma’s last letter"),letter_bounds,func():
             preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host,"last_letter")
             if is_instance_valid(controller.host.modal):
@@ -62,9 +68,9 @@ func configure(value: Node) -> void:
     _hotspot("JournalPhotographs",controller.host._tr("翻看照片","Look through the photographs"),Rect2(203,801,134,77),
         func():preload("res://scripts/ui/kept_photo_collection.gd").show_collection(controller.host))
     if day>=3 and controller.journey.available("anonymous") and not controller.journey.state.events.anonymous.done:
-        var bundle:=Rect2(964,277,94,53)
-        for i in 3:
-            preload("res://scripts/campaign/authored_mail.gd").place(self,"ordinary_closed",Rect2(bundle.position+Vector2(5,-3)*i,bundle.size))
+        var corners := PackedVector2Array(UNSIGNED_LETTERS)
+        var bundle := _bounds(corners)
+        _stack_on_surface(corners)
         _hotspot("AtticUnsignedLetters",controller.host._tr("三封无署名的信","Three unsigned letters"),bundle.grow(6),func():
             if not controller.journey.select("anonymous"):
                 controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
@@ -73,7 +79,9 @@ func configure(value: Node) -> void:
                 controller.host._post_office_room(1)
                 if controller.persist():controller.open_current(true)))
     if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
-        _letter("AtticSelfLetters","future_self","war_closed",Rect2(1250,334,83,40),controller.host._tr("给将来的我","For my future self"))
+        var corners := PackedVector2Array(SELF_LETTERS)
+        var letters := _letter("AtticSelfLetters","future_self",corners,controller.host._tr("给将来的我","For my future self"))
+        if day==3: _guide_item(letters,0,corners)
     var unlocked:int=controller.journey.attic_unlocked_day()
     for night in range(1,mini(4,unlocked)+1):
         var objects:Array=controller.journey.catalog.nights[night-1].objects
@@ -88,21 +96,37 @@ func configure(value: Node) -> void:
                 _photo_on_surface(id,title,photo_id,i,night)
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
-                _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
+                var item := _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
+                if night==day: _guide_item(item,i,_object_outline(night,bounds))
+    _hint_unread.call_deferred()
 
-func _letter(id:String,event_id:String,role:String,bounds:Rect2,title:String)->void:
-    var art:=preload("res://scripts/campaign/authored_mail.gd").place(self,role,bounds)
-    _hotspot(id,title,bounds,func():
+func _stack_on_surface(corners: PackedVector2Array) -> Array[Polygon2D]:
+    var stack: Array[Polygon2D] = []
+    for age: int in [2,1,0]:
+        var edge := corners.duplicate()
+        for i: int in edge.size(): edge[i] += Vector2(-age*4,age*2)
+        stack.append(Mail.ordinary_on_surface(self,edge,age))
+    return stack
+
+func _bounds(corners: PackedVector2Array) -> Rect2:
+    var bounds := Rect2(corners[0],Vector2.ZERO)
+    for corner: Vector2 in corners: bounds = bounds.expand(corner)
+    return bounds
+
+func _letter(id:String,event_id:String,corners:PackedVector2Array,title:String)->Button:
+    var stack := _stack_on_surface(corners)
+    return _hotspot(id,title,_bounds(corners).grow(4),func():
         controller._show_manuscript(event_id)
         if is_instance_valid(controller.host.modal):
-            art.hide()
-            controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT))
+            for art: Polygon2D in stack:
+                art.hide()
+                controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT))
 
 func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -1, night := -1) -> void:
     var corners := PackedVector2Array(PHOTO_PLANES[id])
     var bounds := Rect2(corners[0],Vector2.ZERO)
     for corner in corners:bounds = bounds.expand(corner)
-    var photo := PhotoView.place_on_surface(self,id,corners)
+    var photo := PhotoView.place_on_surface(self,id,corners.duplicate())
     var rest := photo.position
     var button := _hotspot(hotspot_id,title,bounds.grow(5),func():
         if lifting_photo or is_instance_valid(controller.host.modal):return
@@ -134,6 +158,52 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
         if not button.is_hovered() and not lifting_photo:photo.position = rest-Vector2(0,5))
     button.focus_exited.connect(func():
         if not lifting_photo:photo.position = rest)
+    if index >= 0 and night == int(controller.journey.state.day):
+        _guide_item(button,index,corners)
+
+func _object_outline(night: int, rect: Rect2) -> PackedVector2Array:
+    var offsets := [Vector2(5,2),Vector2(-3,5),Vector2(-8,-2),Vector2(2,-4)]
+    if night==4: offsets=[Vector2(4,14),Vector2(-14,0),Vector2(-6,-8),Vector2(8,-6)]
+    var corners := PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])
+    for i: int in corners.size(): corners[i] += offsets[i]
+    return corners
+
+func _guide_item(item: Button,index: int,outline: PackedVector2Array) -> void:
+    evening_items[index] = item
+    item.set_meta("owns_interaction_feedback",true)
+    item.tooltip_text = ""
+    item.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    var edge := Line2D.new()
+    edge.name = "ObjectEdge"
+    edge.closed = true
+    edge.antialiased = true
+    edge.joint_mode = Line2D.LINE_JOINT_ROUND
+    edge.width = 2.0
+    edge.default_color = Color("fff0d5")
+    edge.modulate.a = 0.0
+    for point: Vector2 in outline: edge.add_point(point-item.position)
+    item.add_child(edge)
+    var react := func():
+        edge.modulate.a = .9 if item.is_hovered() or item.has_focus() else 0.0
+    for event: Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
+        event.connect(react)
+
+func _hint_unread() -> void:
+    await get_tree().create_timer(.65).timeout
+    if not is_inside_tree():return
+    var day := int(controller.journey.state.day)
+    var read: Array = controller.journey.state.attic.get(str(day),[])
+    for index: int in evening_items:
+        if index in read or not controller.journey.day_complete() or is_instance_valid(controller.host.modal):continue
+        var item: Button = evening_items[index]
+        var edge := item.get_node("ObjectEdge") as Line2D
+        if item.has_focus() or item.is_hovered():continue
+        var pulse := create_tween().set_trans(Tween.TRANS_SINE)
+        pulse.tween_property(edge,"modulate:a",.57,.34)
+        pulse.tween_method(func(value:float):
+            edge.modulate.a = .9 if item.has_focus() or item.is_hovered() else value,.57,0.0,.54)
+        await pulse.finished
+        if not is_inside_tree():return
 
 func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> Button:
     var button := Button.new()
@@ -203,8 +273,8 @@ func _rest() -> void:
         var finished:bool=controller.journey.day_complete()
         controller._talk({"speaker":"Anne","ambient":true,"turns":[{
             "speaker":"Anne",
-            "zh":"睡前再看看今天带上来的东西吧。" if finished else "今天的信还没送完，先下楼吧。",
-            "en":"Before bed, I’ll look through what I brought upstairs today." if finished else "There’s still mail to deliver. I’ll head downstairs first."
+            "zh":"先看看外婆的东西吧。" if finished else "还有信没送完。",
+            "en":"I’ll have a look at Grandma’s things first." if finished else "I still have mail to deliver."
         }]},Callable(),true)
         controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
 

@@ -517,7 +517,7 @@ func _stage_plan(id:String) -> Dictionary:
 func _start() -> void:
 	if busy:return
 	if campaign.journey.has_save():
-		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("当前五日旅程会另存为备份，然后从第一天开始。","The current five-day journey will be backed up before starting again."),[[_tr("开始新旅程","Start over"),func():await _fresh()]])
+		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("当前五日旅程会另存为备份，然后从第一天开始。","The current five-day journey will be backed up before starting again."),[[_tr("开始新旅程","Start over"),func():await _fresh()]],true)
 		return
 	await _fresh()
 
@@ -1660,12 +1660,12 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	UI.place(shade,root,Rect2(0,0,1600,900))
 	return root
 
-func _sheet(title:String, copy:String, actions:Array) -> Control:
+func _sheet(title:String, copy:String, actions:Array, blue_primary:bool=false) -> Control:
 	var from_cover:=view=="title"
 	var root:=_overlay(true,.14 if from_cover else .22)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
 	root.add_child(paper)
-	paper.configure(title,copy,actions,_dismiss_modal.bind(true),true,from_cover)
+	paper.configure(title,copy,actions,_dismiss_modal.bind(true),true,from_cover,blue_primary)
 	if from_cover:_wire_cover_paper(paper)
 	return paper
 

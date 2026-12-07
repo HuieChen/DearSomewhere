@@ -3,6 +3,7 @@ extends Control
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const Desk = preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const LetterPocket = preload("res://scripts/campaign/letter_pull.gd")
 const WORK := {
     "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
     "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
@@ -20,7 +21,7 @@ const SOURCE := Rect2(70, 72, 335, 260)
 const DEST := Rect2(454, 44, 520, 311)
 const CENTRE := Rect2(169, 0, 698, 400)
 const INSERT_SHEET := Rect2(36, 84, 414, 288)
-const INSERT_ENVELOPE := Rect2(506, 31, 410, 391)
+const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
@@ -55,6 +56,8 @@ var inserting := false
 var envelope_mouth := Vector2.ZERO
 var envelope_face: Control
 var insert_cue: Control
+var reusable_envelope: LetterPocket
+var envelope_period := 1
 var contact_played := false
 
 func _ready() -> void:
@@ -65,6 +68,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     localized = tr_text
     host_sound = sound
     caption = words
+    if event_id == "future_self": envelope_period = 0
     # Use the paper the player just folded. The middle sheet of the three-age
     # letter becomes the outside layer when it wraps the younger one.
     paper_tint = Mail.letter_tint(event_id,1 if event_id=="future_self" and index==2 else 0)
@@ -100,13 +104,13 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     else:
         var receiver_role := destination
         if inserting and destination not in ["cici_open","collage_empty"]:
-            receiver_role = "plain_open"
+            receiver_role = "standard_envelope"
         receiver = _render(self, receiver_role, target_rect)
         if event_id=="future_self" and index==1:
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
         if inserting:
-            var outline := _mail_outline(receiver)
-            var lip := .39 if destination == "collage_empty" else .41
+            var outline := receiver.get_transform() * reusable_envelope.bounds if reusable_envelope else _mail_outline(receiver)
+            var lip := .20 if reusable_envelope else (.39 if destination == "collage_empty" else .41)
             envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
             target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
         if postage:
@@ -157,15 +161,19 @@ func _mail_outline(receiver: Control) -> Rect2:
     return receiver.get_transform() * mail.get_transform() * bounds
 
 func _mount_envelope_face(receiver: Control) -> void:
-    # Repeat just the front of the authored envelope over the moving paper.
-    envelope_face = Control.new()
-    envelope_face.name = "EnvelopeFront"
-    envelope_face.mouse_filter = MOUSE_FILTER_IGNORE
-    envelope_face.clip_contents = true
-    UI.place(envelope_face, self, Rect2(0, envelope_mouth.y, size.x, size.y - envelope_mouth.y))
-    var face := receiver.duplicate() as Control
-    envelope_face.add_child(face)
-    face.position = receiver.position - envelope_face.position
+    if reusable_envelope:
+        reusable_envelope.front.reparent(self)
+        reusable_envelope.front.name = "EnvelopeFront"
+    else:
+        # Repeat just the front of the supplied open envelope over the moving paper.
+        envelope_face = Control.new()
+        envelope_face.name = "EnvelopeFront"
+        envelope_face.mouse_filter = MOUSE_FILTER_IGNORE
+        envelope_face.clip_contents = true
+        UI.place(envelope_face, self, Rect2(0, envelope_mouth.y, size.x, size.y - envelope_mouth.y))
+        var face := receiver.duplicate() as Control
+        envelope_face.add_child(face)
+        face.position = receiver.position - envelope_face.position
     insert_cue = Control.new()
     insert_cue.name = "EnvelopeMouthCue"
     insert_cue.mouse_filter = MOUSE_FILTER_IGNORE
@@ -175,15 +183,27 @@ func _mount_envelope_face(receiver: Control) -> void:
 func _draw_insert_cue() -> void:
     if committing: return
     var ink := Color("eed8ae")
-    ink.a = .92 if held else .71
+    ink.a = .95 if held else .78
+    var start := Vector2(453, INSERT_SHEET.get_center().y + 4)
+    var end := start + Vector2(30, -13)
+    var shaft := Curve2D.new()
     if held:
-        var slit := envelope_mouth - Vector2(0, 4)
-        insert_cue.draw_line(slit - Vector2(66, 0), slit + Vector2(66, 0), ink, 2.5, true)
-        return
-    var start := Vector2(456, INSERT_SHEET.get_center().y)
-    var end := start + Vector2(43, -12)
-    insert_cue.draw_polyline(PackedVector2Array([start,start+Vector2(19,0),end]), ink, 2.5, true)
-    insert_cue.draw_polyline(PackedVector2Array([end+Vector2(-11,-4),end,end+Vector2(-6,10)]), ink, 2.5, true)
+        end = envelope_mouth - Vector2(0, 8)
+        start = end + Vector2(-40, -26)
+        shaft.add_point(start, Vector2.ZERO, Vector2(24, -5))
+        shaft.add_point(end, Vector2(-10, -13))
+    else:
+        shaft.add_point(start, Vector2.ZERO, Vector2(18, 2))
+        shaft.add_point(end, Vector2(-14, 5))
+    insert_cue.draw_polyline(shaft.tessellate(5, 2.0), ink, 2.6, true)
+    var direction := -shaft.get_point_in(1).normalized()
+    var across := Vector2(-direction.y, direction.x)
+    var wing := end - direction * 11.0
+    var head := Curve2D.new()
+    head.add_point(wing + across * 6.0, Vector2.ZERO, direction * 4.0)
+    head.add_point(end, across * 1.5, -across * 1.5)
+    head.add_point(wing - across * 6.0, direction * 4.0)
+    insert_cue.draw_polyline(head.tessellate(5, 2.0), ink, 2.6, true)
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
     var button := Button.new()
@@ -193,6 +213,8 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     button.tooltip_text = words
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     Desk.bare(button)
+    if inserting:
+        button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
     UI.place(button, self, rect)
     return button
 
@@ -260,6 +282,9 @@ func _pick() -> void:
     host_sound.play("letter_lift")
     held = true
     if crease: _prepare_fold()
+    if reusable_envelope:
+        motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,1.0,.18)
     if is_instance_valid(moving_art):
         moving_art.position = Vector2(0,-7)
         moving_art.rotation = -.028
@@ -281,6 +306,7 @@ func _place() -> void:
         motion.tween_method(_pose_fold,hinge_amount,1.0,.22)
     elif inserting:
         insert_cue.queue_redraw()
+        if reusable_envelope: reusable_envelope._pose(1.0)
         var lip := envelope_mouth - Vector2(from_piece.size.x*.5, from_piece.size.y*.71)
         motion.tween_property(from_piece,"position",lip,.09)
         motion.tween_property(moving_art,"rotation",0.0,.09)
@@ -320,6 +346,8 @@ func _return_piece(play_feedback: bool = true) -> void:
     motion.tween_property(from_piece,"position",base_position,.14)
     if is_instance_valid(fold_clip):
         motion.tween_method(_pose_fold,hinge_amount,0.0,.14)
+    if reusable_envelope:
+        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,0.0,.14)
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
@@ -452,12 +480,17 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             material.shader = Mail.STATIONERY
             material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
             envelope.get_child(0).material = material
-        "plain_open":
-            var envelope := Mail.place(art, "cici_open", box)
-            var material := ShaderMaterial.new()
-            material.shader = Mail.STATIONERY
-            material.set_shader_parameter("paper_dye", Color(.85, .73, .58, .98))
-            envelope.get_child(0).material = material
+        "standard_envelope":
+            reusable_envelope = LetterPocket.new()
+            UI.place(reusable_envelope,art,box)
+            reusable_envelope.configure("ordinary_closed","",false,false,Color.WHITE,box)
+            reusable_envelope.mouse_filter = MOUSE_FILTER_IGNORE
+            reusable_envelope.focus_mode = FOCUS_NONE
+            reusable_envelope.show_period(envelope_period)
+        "jo_sheet":
+            var stock := Mail.place(art,role,box)
+            stock.modulate = paper_tint
+            stock.get_child(0).material = Mail.period_finish(envelope_period)
         _: Mail.place(art,role,box).modulate=paper_tint
     return art
 

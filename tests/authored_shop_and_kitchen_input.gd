@@ -149,15 +149,18 @@ func run()->void:
 			return
 		check(host.campaign.at(shop), "campaign and map recognise " + shop)
 		check(host.stage.get_node("AuthoredShopInterior").texture != null, "supplied painting loads")
-		var resident := host.stage.get_node_or_null("ShopResident") as TextureRect
+		var resident := host.stage.get_node_or_null("ShopResident") as Control
 		var foreground := host.stage.get_node_or_null("CounterForeground") as Polygon2D
-		check(is_instance_valid(resident) and resident.texture != null, "the invited keeper reappears inside " + shop)
-		if shop != "bookstore":
-			check(is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
-		else:
-			check(resident.get_rect().end.y > 700.0, "Maya stands on the open bookshop floor")
 		var scene_id: String = host.SHOP_KEEPERS[shop]
-		check(resident.get_meta("scene_cast_id") == scene_id and resident.texture == SceneCast.scene_texture(scene_id), "shop resident uses the matching street cutout")
+		if shop == "bookstore":
+			check(resident is Button and resident.get_meta("scene_cast_id") == scene_id, "Maya has a hit area in the supplied staffed bookshop")
+			var art: TextureRect = host.stage.get_node("AuthoredShopInterior")
+			var staffed: Texture2D = preload("res://scripts/rebuild/authored_bitmap.gd").texture(host.SHOP_ART + "bookstore_inside.webp", false)
+			check(staffed != null and art.texture.get_image().get_data() == staffed.get_image().get_data(), "Maya is already behind the counter in the supplied painting")
+		else:
+			var portrait := resident as TextureRect
+			check(is_instance_valid(portrait) and portrait.get_meta("scene_cast_id") == scene_id and portrait.texture == SceneCast.scene_texture(scene_id), "the invited keeper reappears with the matching street cutout " + shop)
+			check(is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
 		check(not is_instance_valid(host.modal), "door opens without starting a conversation")
 		await snap(shop)
 		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")

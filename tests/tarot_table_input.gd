@@ -90,6 +90,9 @@ func run()->void:
 	await create_timer(.5).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
+	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
+	host._begin_shop_escort("tarot_shop")
+	await create_timer(1.35).timeout
 	await key(KEY_E)
 	await create_timer(.9).timeout
 	check(host.view=="tarot_shop","coastal street E enters the authored shop")
@@ -108,6 +111,7 @@ func run()->void:
 	await show_table()
 	await snap("decks")
 	await click(node("ReadingDeck"))
+	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
 	var input:=node("YourQuestion") as LineEdit
 	await click(input)
@@ -117,6 +121,7 @@ func run()->void:
 	check(host.modal.session.phase=="drawing","question Enter deals")
 	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
 	await snap("fan")
+	check(node("TarotReaderPortrait")!=null and not node("TarotReaderPortrait").get_rect().intersects(node("Fan21").get_rect()),"Xia Touming stays beside the draw without covering the cards")
 	await click(node("Fan0"))
 	await click(node("Fan2"))
 	await create_timer(.39).timeout
@@ -135,6 +140,7 @@ func run()->void:
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	await click(node("ContinueReading"))
 	await snap("reading")
+	check(node("TarotReaderPortrait")!=null and node("TarotReaderPortrait").texture!=null,"the reader delivers the spoken reading")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
 	await click(node("Gather"))
 	await click(node("StoryDeck"))
