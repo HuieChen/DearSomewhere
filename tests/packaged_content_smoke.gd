@@ -97,6 +97,12 @@ func _run() -> void:
 	for art_path:String in ["res://assets/authoring/quickbar_20261106/nameplate.png","res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png"]:
 		_check(load(art_path) is Texture2D,"paper stock source decodes: "+art_path.get_file())
 	_check(load("res://scripts/ui/stationery_grain_material.tres") is ShaderMaterial,"paper grain material decodes")
+	var manuscripts := load("res://data/campaign/attic_manuscripts.json") as JSON
+	_check(manuscripts!=null and manuscripts.data.has("self_first"),"original attic manuscripts load from the actual package")
+	var movie := load("res://assets/authoring/opening_20261204/solmere_opening_playback.ogv") as VideoStream
+	_check(movie!=null,"the lower-load opening movie decodes in the package")
+	var host_script := load("res://scripts/rebuild/final_playable.gd") as Script
+	_check(host_script!=null and host_script.can_instantiate(),"packaged host compiles with its complete runtime dependencies")
 	var dialogue_art := preload("res://scripts/rebuild/authored_dialogue_art.gd")
 	var original_leaf := dialogue_art.texture("paper_dialogue.png",false) as AtlasTexture
 	_check(FileAccess.get_sha256(dialogue_art.DIALOGUE_PAPER_FILE)=="b1f3a03970235ddd6bf606a97332514904654e5ee0f5211c67b50889e461df28","the package contains the exact original dialogue paper")

@@ -1468,11 +1468,18 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	return root
 
 func _sheet(title:String, copy:String, actions:Array) -> Control:
-	var root:=_overlay()
+	var from_cover:=view=="title"
+	var root:=_overlay(true,.14 if from_cover else .22)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
 	root.add_child(paper)
-	paper.configure(title,copy,actions,_dismiss_modal.bind(true))
+	paper.configure(title,copy,actions,_dismiss_modal.bind(true),true,from_cover)
+	if from_cover:_wire_cover_paper(paper)
 	return paper
+
+func _wire_cover_paper(paper:Control)->void:
+	paper.cover_action_confirmed.connect(func():sound.play("letter_slide"))
+	for child in paper.get_children():
+		if child is CoverPaperButton:child.paper_hovered.connect(func():sound.play("title_hover"))
 
 func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
 	if busy:return
@@ -2408,7 +2415,7 @@ func _request_quit()->void:
 	var from_title:=view=="title"
 	var from_settings:bool=is_instance_valid(modal) and modal.get_script()==SettingsPage
 	var return_pause:=bool(modal.get_meta("return_to_pause",true)) if from_settings else true
-	var root:=_overlay()
+	var root:=_overlay(true,.14 if from_title else .22)
 	root.set_script(preload("res://scripts/ui/quit_confirmation.gd"))
 	root.set_meta("quit_confirmation",true)
 	var cancel:=_cancel_quit.bind(from_title,from_settings,return_pause)
@@ -2416,7 +2423,8 @@ func _request_quit()->void:
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
 	paper.configure(_tr("退出游戏？","Quit game?"),
 		"" if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
-		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel)
+		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel,true,from_title)
+	if from_title:_wire_cover_paper(paper)
 	sound.play("paper")
 
 func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=true)->void:

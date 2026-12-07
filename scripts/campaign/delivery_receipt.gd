@@ -1,19 +1,18 @@
 extends Control
-## The signed delivery slip stays on the counter until the player puts it away.
+## A saved signature appears on a small postal slip over the current scene.
 signal acknowledged
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const Sheet = preload("res://scripts/campaign/first_letter_sheet.gd")
-const Art = preload("res://scripts/campaign/campaign_art.gd")
 const CHECK = preload("res://assets/authoring/nanxing_bone_20261204/complete.png")
 const CHECK_INK = preload("res://scripts/campaign/delivery_check.gdshader")
 const PAW = preload("res://assets/ui/inspection/paw_seal.png")
 const PAW_INK = preload("res://scripts/campaign/paw_imprint.gdshader")
 const INK := Color("4e3c35")
 const PENCIL := Color("705b50")
-const RED := Color("915649")
-const CARD := Rect2(363, 211, 874, 478)
+const RED := Color("795147")
+const CARD := Rect2(436, 269, 728, 362)
 
 var host: Control
 var paper: Control
@@ -27,38 +26,38 @@ func configure(value: Control, record: Dictionary) -> void:
     name = "DeliveryReceipt"
     set_meta("delivery_token", record.token)
     var shade := ColorRect.new()
-    shade.color = Color(.115, .082, .07, .28)
+    shade.color = Color(.115, .082, .07, .20)
     UI.place(shade, self, Rect2(0, 0, 1600, 900))
 
     paper = Control.new()
     paper.name = "DeliveryReceiptPaper"
     UI.place(paper, self, CARD)
     _receipt_stock(paper, CARD.size)
-    var title := _ink(_tr("送达成功", "Delivered"), Rect2(65, 37, 580, 64), 48, INK)
+    var title := _ink(_tr("送达成功", "Delivered"), Rect2(91, 24, 485, 48), 39, INK)
     title.name = "DeliveryHeading"
-    _rule(Vector2(68, 114), Vector2(805, 114))
-    _rule(Vector2(68, 378), Vector2(805, 378))
+    _rule(Vector2(47, 88), Vector2(681, 88))
+    _rule(Vector2(47, 287), Vector2(681, 287))
 
     var event := str(record.token).get_slice(":", 0)
     var parcel := event in ["radio", "dog_gift"]
     var item := _local(record, "item")
     if parcel:
-        _ink(_tr("包裹", "Parcel"), Rect2(75, 176, 300, 34), 21, PENCIL)
-        _ink(item, Rect2(75, 216, 310, 85), 37, INK)
+        var kind := _ink(_tr("包裹", "Parcel"), Rect2(45, 139, 227, 34), 24, PENCIL)
+        kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        var parcel_name := _ink(item, Rect2(45, 182, 227, 52), 32, INK)
+        parcel_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     else:
-        var envelope := Mail.place(paper, Mail.sealed_for(event), Rect2(77, 140, 295, 175))
+        var envelope := Mail.place(paper, Mail.sealed_for(event), Rect2(51, 109, 215, 132))
         envelope.name = "DeliveredEnvelope"
         envelope.pivot_offset = envelope.size * .5
-        envelope.rotation = -.048
+        envelope.rotation = -.028
         envelope.accessibility_description = item
-        var caption := _ink(item, Rect2(61, 322, 326, 38), 24, PENCIL)
+        var caption := _ink(item, Rect2(43, 244, 231, 31), 24, PENCIL)
         caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    _rule(Vector2(397, 146), Vector2(397, 344))
-    _ink(_tr("签收人", "Received by"), Rect2(438, 145, 275, 37), 22, PENCIL)
-    var recipient := _ink(_local(record, "recipient"), Rect2(438, 181, 349, 55), 36, INK)
+    _ink(_tr("签收人", "Received by"), Rect2(311, 108, 250, 31), 23, PENCIL)
+    var recipient := _ink(_local(record, "recipient"), Rect2(311, 141, 277 if event=="mayor" else 362, 47), 34, INK)
     recipient.name = "DeliveryRecipient"
-    _rule(Vector2(439, 244), Vector2(782, 244))
-    var proof := UI.body(paper, _local(record, "proof"), Rect2(439, 263, 345, 96), 24)
+    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 198, 361, 79), 24)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false
     proof.selection_enabled = false
@@ -68,22 +67,23 @@ func configure(value: Control, record: Dictionary) -> void:
     proof.add_theme_constant_override("line_separation", 2)
 
     if event == "mayor":
-        paw = paw_art(paper, Rect2(696, 160, 74, 64))
+        paw = paw_art(paper, Rect2(608, 117, 58, 50))
         paw.name = "NanxingPawPrint"
         paw.modulate.a = 0
     var next := _local(record, "next")
     if not next.is_empty():
-        _ink(next, Rect2(68, 393, 483, 48), 22, PENCIL)
-    mark = _cutout(paper, CHECK, Rect2(820, 420, 230, 180), Rect2(673, 48, 62, 49))
+        var next_line := _ink(next, Rect2(47, 305, 399, 34), 22, PENCIL)
+        next_line.name = "DeliveryFilingHint"
+    mark = _cutout(paper, CHECK, Rect2(820, 420, 230, 180), Rect2(48, 35, 31, 24))
     mark.name = "DeliveryCheck"
     var pigment := ShaderMaterial.new()
     pigment.shader = CHECK_INK
     mark.material = pigment
     mark.modulate.a = 0
-    var close := _action("×", Rect2(765, 39, 54, 54))
+    var close := _action("×", Rect2(634, 22, 54, 53))
     close.name = "CloseDeliveryReceipt"
     close.accessibility_name = _tr("关闭回执", "Close receipt")
-    var put_away := _action(_tr("收好回执", "Keep receipt"), Rect2(614, 389, 181, 56))
+    var put_away := _action(_tr("收好回执", "Keep receipt"), Rect2(482, 297, 199, 47), true)
     put_away.name = "DeliveryContinue"
     put_away.grab_focus()
 
@@ -111,16 +111,23 @@ static func inventory_art(parent: Control, box: Rect2) -> Control:
     art.mouse_filter = MOUSE_FILTER_IGNORE
     var factor := minf(box.size.x / CARD.size.x, box.size.y / CARD.size.y)
     var dimensions := CARD.size * factor
-    UI.place(art, parent, Rect2(box.get_center() - dimensions * .5, dimensions))
-    _receipt_stock(art, dimensions)
-    paw_art(art, Rect2(dimensions * Vector2(.56, .31), Vector2(147, 126) * factor))
+    UI.place(art, parent, Rect2(box.get_center() - dimensions * .5, CARD.size))
+    art.scale = Vector2.ONE*factor
+    _receipt_stock(art, CARD.size)
+    paw_art(art, Rect2(CARD.size * Vector2(.56, .31), Vector2(147, 126)))
     return art
 
 static func _receipt_stock(parent: Control, dimensions: Vector2) -> void:
-    # Turn the original sheet across the grain, retaining all four uneven edges.
-    var stock := _cutout(parent, Art.texture("grandmother_sheet"), Rect2(315, 90, 884, 1136),
-            Rect2(dimensions.x, 0, dimensions.y, dimensions.x))
-    stock.rotation = PI * .5
+    # Keep the small cut corners in proportion to a receipt instead of a label.
+    var edge_scale := .56
+    var stock := UI.stationery(parent,Rect2(Vector2.ZERO,dimensions/edge_scale))
+    stock.name = "ReceiptStock"
+    stock.scale = Vector2.ONE*edge_scale
+    stock.mouse_filter = MOUSE_FILTER_IGNORE
+    var paper_stock := stock.get_node("PaperStock") as CanvasItem
+    paper_stock.self_modulate = Color("fff9ef")
+    var grain := stock.get_node("PaperGrain") as CanvasItem
+    grain.self_modulate.a = .10
 
 static func paw_art(parent: Control, box: Rect2) -> TextureRect:
     var print_art := _cutout(parent, PAW, Rect2(150, 190, 500, 430), box)
@@ -143,7 +150,7 @@ static func _cutout(parent: Control, image: Texture2D, region: Rect2, box: Rect2
 func _rule(start: Vector2, end: Vector2) -> void:
     var rule := Line2D.new()
     rule.points = PackedVector2Array([start, end])
-    rule.default_color = Color(.42, .31, .24, .36)
+    rule.default_color = Color(.53, .40, .30, .27)
     rule.width = 1.3
     rule.antialiased = true
     paper.add_child(rule)
@@ -162,18 +169,18 @@ func _ink(words: String, box: Rect2, point_size: int, color: Color) -> Label:
     UI.place(label, paper, box)
     return label
 
-func _action(words: String, box: Rect2) -> Button:
+func _action(words: String, box: Rect2, primary := false) -> Button:
     var button := UI.button(paper, words, box, _acknowledge)
     var blank := StyleBoxEmpty.new()
     for state in ["normal", "pressed", "hover", "hover_pressed"]:
         button.add_theme_stylebox_override(state, blank)
-    var focus := StyleBoxFlat.new()
-    focus.bg_color = Color.TRANSPARENT
-    focus.border_color = RED
-    focus.border_width_bottom = 1
-    button.add_theme_stylebox_override("focus", focus)
+    if primary:
+        button.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e8d5"),Vector2(10,0)))
+        button.add_theme_stylebox_override("hover",UI.label_stock(Color("f7efdf"),Vector2(10,0)))
+        button.add_theme_stylebox_override("pressed",UI.label_stock(Color("eaddc5"),Vector2(10,0)))
+    button.add_theme_stylebox_override("focus", UI.ink_focus())
     button.add_theme_font_override("font", _font())
-    button.add_theme_font_size_override("font_size", 29)
+    button.add_theme_font_size_override("font_size", 27 if primary else 32)
     for state in ["font_color", "font_focus_color", "font_hover_color", "font_hover_pressed_color", "font_pressed_color"]:
         button.add_theme_color_override(state, INK if state == "font_color" else RED)
     return button

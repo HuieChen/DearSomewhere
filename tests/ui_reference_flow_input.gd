@@ -1,0 +1,78 @@
+extends "res://tests/five_day_playthrough.gd"
+const Tasks = preload("res://scripts/campaign/task_slip.gd")
+const CoverTag = preload("res://scripts/ui/cover_paper_button.gd")
+
+func run()->void:
+    root.unfocusable=true
+    root.content_scale_size=Vector2i(1600,900)
+    DirAccess.make_dir_recursive_absolute(evidence)
+    for locale in ["zh","en"]:
+        await inspect_locale(locale)
+    print("UI_REFERENCE_FLOW checks=%d failures=%d" % [checks,errors.size()])
+    FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors}))
+    quit(0 if errors.is_empty() else 1)
+
+func inspect_locale(locale:String)->void:
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    var path:="user://qa/ui-reference/"+locale+"/"
+    host.core.save_path=path+"legacy.json"
+    host.preferences.path=path+"settings.json"
+    host.preferences.values.language=locale
+    var journey=host.campaign.journey
+    journey.path=path+"story.json"
+    verify(journey.new_journey(),"write isolated existing journey "+locale)
+    var initial:=FileAccess.get_sha256(journey.path)
+    host._title()
+    await settle(.85)
+    if not await click("NewShift"):return
+    await settle(.35)
+    var paper:=node("PaperSheet")
+    var action:=node("SheetAction_0") as CoverTag
+    if not verify(paper!=null and node("CoverConfirmationPaper")!=null and action!=null,"restart uses cover colors and the original tag interaction"):
+        return
+    verify(action.art.texture.atlas==preload("res://assets/authoring/opening_cover_20261204/elements/start.png"),"restart uses original tag texture")
+    verify(action.translated_ink.text==("开始新旅程" if locale=="zh" else "Start over"),"restart has localized ink")
+    verify(paper.get_global_rect().grow(-22).encloses(node("SheetBody").get_global_rect()) and not node("SheetBody").get_global_rect().intersects(action.get_global_rect()),"backup explanation fits above the action")
+    for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
+        root.size=dimensions
+        await settle(.20)
+        verify(Rect2(0,0,1600,900).encloses(paper.get_global_rect()) and paper.get_global_rect().get_center().distance_to(Vector2(800,450))<2,"cover prompt remains centered "+locale+str(dimensions))
+        await shot("cover_"+locale+"_"+str(dimensions.x))
+    await key(KEY_ESCAPE)
+    verify(not is_instance_valid(host.modal) and FileAccess.get_sha256(journey.path)==initial,"Esc leaves the existing save byte-identical")
+    await click("NewShift")
+    await click("CloseSheet")
+    verify(not is_instance_valid(host.modal) and FileAccess.get_sha256(journey.path)==initial,"cross leaves the existing save byte-identical")
+    journey.state.intro_seen=true
+    host._post_office_room(0)
+    await settle(.7)
+    var task:=node("OpenTasks") as TextureButton
+    if not verify(task!=null and task.texture_normal==Tasks.texture("clipped") and task.texture_click_mask!=null,"task HUD uses the author’s red-clip sheet and real alpha hit target"):
+        return
+    verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),Tasks.REGIONS.clipped.size.aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
+    verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
+    verify(not node("TaskCaption").text.is_empty(),"task instruction starts inside a printed row")
+    await shot("hud_"+locale)
+    await click("OpenTasks")
+    await settle(.35)
+    paper=node("TaskSlip")
+    if not verify(paper!=null,"top-left paper opens its full checklist"):return
+    verify(paper.texture==task.texture_normal,"expanded task uses the same clipped paper")
+    for id in ["TaskSlipHeading","CurrentTask","TasksToBag","OpenMailRecords","CloseTaskSlip"]:
+        verify(paper.get_global_rect().grow(-5.0).encloses(node(id).get_global_rect()),"task field fits its paper "+id)
+    verify(node("TaskSlipHeading").get_global_rect().end.y<node("CurrentTask").get_global_rect().position.y,"heading stays above the first printed row")
+    await shot("slip_"+locale)
+    await click("OpenMailRecords")
+    await settle(.35)
+    paper=node("DeliveryRecordsPaper")
+    if not verify(paper!=null and paper.get_global_rect().grow(-25.0).encloses(node("CampaignJournalText").get_global_rect()),"task flip reads field notes on unprinted stock"):return
+    await shot("notes_"+locale)
+    await click("BackToTasks")
+    await click("CloseTaskSlip")
+    verify(not is_instance_valid(host.modal),"both sides of the task slip remain dismissible")
+    host.sound.shutdown()
+    host.queue_free()
+    await settle(.3)
