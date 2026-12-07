@@ -56,6 +56,28 @@ func click(button:Control)->void:
 		Input.parse_input_event(e)
 		await process_frame
 
+func pull(card:Control,offset:Vector2,cancel:=false)->void:
+	var start:Vector2=card.get_global_transform_with_canvas()*(card.size*Vector2(.06,.5))
+	for step in 4:
+		var p:=root.get_final_transform()*(start if step<2 else start+offset)
+		var event:InputEventMouse
+		if step==0 or step==2:
+			var move:=InputEventMouseMotion.new()
+			move.button_mask=MOUSE_BUTTON_MASK_LEFT if step==2 else 0
+			event=move
+		else:
+			var button:=InputEventMouseButton.new()
+			button.button_index=MOUSE_BUTTON_LEFT
+			button.pressed=step==1
+			event=button
+		event.position=p
+		event.global_position=p
+		Input.parse_input_event(event)
+		await process_frame
+		if step==2:
+			check(host.modal.sliding and host.modal.held>=0 and host.modal.fan[host.modal.held].position.distance_to(host.modal.origin)>20,"the held card follows the pointer")
+			if cancel:await key(KEY_ESCAPE)
+
 func snap(label:String)->void:
 	if not render:return
 	await RenderingServer.frame_post_draw
@@ -132,24 +154,43 @@ func run()->void:
 	await click(node("Reversals"))
 	check(host.modal.session.reversals,"the next deal allows reversed cards")
 	var input:=node("YourQuestion") as LineEdit
+	var heard:Array=[]
+	var capture:=AudioEffectCapture.new()
+	capture.buffer_length=1.0
+	var foley_bus:=AudioServer.get_bus_index(host.sound.SFX_BUS)
+	AudioServer.add_bus_effect(foley_bus,capture)
+	host.sound.cue_played.connect(func(kind,file):
+		if kind.begins_with("tarot_"):heard.append([kind,file]))
 	await click(input)
 	input.insert_text_at_caret("怎样和朋友相处？" if locale=="zh" else "How can I listen to my friend?")
 	await key(KEY_ENTER)
 	await create_timer(.85).timeout
+	var peak:=0.0
+	for frame:Vector2 in capture.get_buffer(capture.get_frames_available()):
+		peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
+	check(peak>.001,"shuffle reaches the foley mixer")
+	AudioServer.remove_bus_effect(foley_bus,AudioServer.get_bus_effect_count(foley_bus)-1)
 	check(host.modal.session.phase=="drawing","question Enter deals")
 	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
 	while host.modal.busy:await process_frame
-	check(host.modal.reading_engine.cards.size()==78 and host.modal.session.deck.size()==18,"the fan is dealt from the complete pack")
+	check(host.modal.reading_engine.cards.size()==78 and host.modal.session.deck.size()==78,"the fan contains the complete pack")
+	check(heard.filter(func(c):return c[0]=="tarot_shuffle").size()==3 and heard.any(func(c):return c[0]=="tarot_deal"),"three cuts and the fan played the original samples")
 	var unique_fan:Dictionary={}
 	for id in host.modal.session.deck:unique_fan[id]=true
-	check(unique_fan.size()==18,"each offered card is distinct")
+	check(unique_fan.size()==78,"each offered card is distinct")
 	await snap("fan")
 	var keeper:=node("TarotReaderPortrait") as TextureRect
 	var free_cards := is_instance_valid(keeper) and keeper.texture != null
 	for card: Button in host.modal.fan:
 		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
 	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
-	await click(node("Fan0"))
+	await pull(node("Fan77"),Vector2(36,8))
+	await create_timer(.24).timeout
+	check(host.modal.held==-1 and host.modal.session.order.is_empty(),"a sideways slip returns the card")
+	await pull(node("Fan77"),Vector2(-55,-135),true)
+	await create_timer(.24).timeout
+	check(is_instance_valid(host.modal) and host.modal.session.order.is_empty(),"Escape returns the held card without leaving")
+	await pull(node("Fan77"),Vector2(-122,-160))
 	await click(node("Fan2"))
 	await create_timer(.39).timeout
 	check(host.modal.session.order.size()==1,"rapid input reserves one card")
@@ -164,8 +205,21 @@ func run()->void:
 	await create_timer(.4).timeout
 	host.modal.cue.connect(func(kind):cues.append(kind))
 	await click(node("Fan14"))
-	await create_timer(1.75).timeout
-	check(cues.has("letter_lift") and cues.has("letter_slide") and cues.count("flip")==3,"draw, landing and all three flip cues")
+	await create_timer(.48).timeout
+	check(host.modal.session.phase=="turning" and host.modal.session.revealed.is_empty(),"three cards wait face down for the player")
+	await click(node("Laid2"))
+	await create_timer(.36).timeout
+	check(host.modal.session.revealed==[2] and node("Laid2").face_index>=0,"the player turns the right card first")
+	await key(KEY_ESCAPE)
+	await create_timer(.2).timeout
+	await show_table()
+	check(host.modal.session.revealed==[2],"returning preserves the turned print")
+	await click(node("Laid0"))
+	await create_timer(.36).timeout
+	node("Laid1").grab_focus()
+	await key(KEY_ENTER)
+	await create_timer(.38).timeout
+	check(heard.any(func(c):return c[0]=="tarot_slide" and str(c[1]).begins_with("tarot/slide-tight-")) and heard.any(func(c):return c[0]=="tarot_place" and str(c[1]).begins_with("tarot/place-tight-")),"contact and turnover use the original recordings")
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	var order:Array=host.modal.session.order
 	for i in range(3):
@@ -194,4 +248,6 @@ func run()->void:
 	check(host.view=="world","door returns to the coastal street")
 	print("TAROT_RESULT ",locale," checks=",checks," failures=",failures)
 	finished=true
-	quit(0 if failures.is_empty() else 1)
+	if failures.is_empty():
+		host._close_window_after_save()
+	else:quit(1)

@@ -4,12 +4,12 @@ signal closed
 signal cue(kind:String)
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Card = preload("res://scripts/tarot/printed_card.gd")
+const Motion = preload("res://scripts/tarot/deck_motion.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const Art = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
 const SPREAD_SIZE := 3
-const FAN_SIZE := 18
 const CREAM:=Color("#fff2d7")
 const INK:=Color("#453646")
 var locale := "zh"
@@ -24,6 +24,11 @@ var busy:=false
 var quitting:=false
 var rng:=RandomNumberGenerator.new()
 var pages:Array=[]
+var held := -1
+var press_at := Vector2.ZERO
+var origin := Vector2.ZERO
+var original_angle := 0.0
+var sliding := false
 
 func words(zh:String,en:String)->String:
 	return zh if locale=="zh" else en
@@ -51,18 +56,67 @@ func request_close()->void:
 	if quitting:return
 	if session.phase=="question" and is_instance_valid(draft):session.question=draft.text
 	quitting=true
-	cue.emit("letter_return")
 	closed.emit()
 
 func _input(event:InputEvent)->void:
 	if quitting or not is_visible_in_tree():return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		request_close()
+		if held >= 0:
+			_return_to_fan()
+		else:
+			request_close()
+		return
+	if busy or session.phase!="drawing":return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		var point:Vector2=layer.get_global_transform_with_canvas().affine_inverse()*event.position
+		if event.pressed and held<0:
+			for i in range(fan.size()-1,-1,-1):
+				var card := fan[i]
+				if card.visible and Rect2(Vector2.ZERO,card.size).has_point(card.get_transform().affine_inverse()*point):
+					held=i
+					press_at=point
+					origin=card.position
+					original_angle=card.rotation
+					card.grab_focus()
+					get_viewport().set_input_as_handled()
+					break
+		elif not event.pressed and held>=0:
+			get_viewport().set_input_as_handled()
+			var selected:=held
+			var pulled:=sliding
+			if pulled and point.y>press_at.y-fan[selected].size.y*.45:
+				_return_to_fan()
+			else:
+				held=-1
+				sliding=false
+				_pick(selected,pulled)
+	elif event is InputEventMouseMotion and held>=0:
+		var point:Vector2=layer.get_global_transform_with_canvas().affine_inverse()*event.position
+		var card := fan[held]
+		if not sliding and point.distance_to(press_at)>7:
+			sliding=true
+			card.z_index=5
+			cue.emit("tarot_slide")
+		if sliding:
+			card.position=origin+point-press_at
+			get_viewport().set_input_as_handled()
+
+func _return_to_fan()->void:
+	var card:=fan[held]
+	held=-1
+	sliding=false
+	busy=true
+	var settle:=create_tween().set_parallel(true)
+	settle.tween_property(card,"position",origin,.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	settle.tween_property(card,"rotation",original_angle,.16)
+	await settle.finished
+	card.z_index=0
+	busy=false
 
 func _reset()->void:
 	session.clear()
-	session.merge({"phase":"question","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":false})
+	session.merge({"phase":"question","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":false,"revealed":[]})
 	pages.clear()
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
@@ -87,6 +141,7 @@ func _render()->void:
 	match session.phase:
 		"question":_question()
 		"drawing":_draw_layout()
+		"turning":_turn_layout()
 		"result":_result()
 
 func _card(id:String,rect:Rect2,action:Callable,object_name:String,label:String)->Button:
@@ -163,20 +218,42 @@ func _begin_draw()->void:
 		var old:String=session.deck[i]
 		session.deck[i]=session.deck[j]
 		session.deck[j]=old
-	# Deal a playable fan from the whole shuffled pack. Each position is equally likely.
-	session.deck.resize(FAN_SIZE)
 	session.phase="drawing"
-	_render()
 	busy=true
-	cue.emit("paper")
-	var motion:=create_tween().set_parallel(true)
+	_render()
+	var poses:Array[Vector2]=[]
+	var angles:Array[float]=[]
+	for card in fan:
+		poses.append(card.position)
+		angles.append(card.rotation)
+		card.hide()
+	var piles:Array=[]
+	var deck_at:=Vector2(738,572)
+	for i in 3:
+		var pile:=_card("",Rect2(deck_at+Vector2(3,3)*i,Vector2(110,188)),Callable(),"Packet"+str(i),"")
+		pile.set("stack",true)
+		piles.append(pile)
+	await Motion.shuffle(self,piles,deck_at,cue.emit)
+	for pile in piles:
+		pile.hide()
+		pile.queue_free()
+	var start:=Vector2(1190,655)
 	for i in range(fan.size()):
-		var card:=fan[i]
-		var target:=card.position
-		card.position=Vector2(1172,567)
-		var delay:=.018*(fan.size()-1-i)
-		motion.tween_property(card,"position",target,.36).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	motion.chain().tween_callback(func():busy=false;_focus_available())
+		fan[i].position=start
+		fan[i].rotation=0
+		fan[i].show()
+	cue.emit("tarot_deal")
+	var motion:=create_tween()
+	motion.tween_method(func(progress:float):
+		for i in fan.size():
+			var end_at:=.18+(1.0-float(i)/maxi(1,fan.size()-1))*.82
+			var t:=smoothstep(0,1,clampf(progress/end_at,0,1))
+			fan[i].position=start.lerp(poses[i],t)
+			fan[i].rotation=lerpf(0,angles[i],t)
+	,0.0,1.0,1.35)
+	await motion.finished
+	busy=false
+	_focus_available()
 
 func _slot(index:int)->Rect2:
 	var width:=172.0
@@ -191,11 +268,10 @@ func _draw_layout()->void:
 		laid.append(_card("",_slot(i),Callable(),"Laid"+str(i),words("已抽的牌","Drawn card")))
 	for i in range(session.deck.size()):
 		# The original reader fans from the right along a shallow circular arc.
-		var t:=float(i)/float(session.deck.size()-1)
-		var angle:=lerpf(-.30,.30,t)
-		var pos:=Vector2(800+sin(angle)*1720,2170-cos(angle)*1620)-Vector2(49,0)
-		var b:=_card("",Rect2(pos,Vector2(98,148)),_pick.bind(i),"Fan"+str(i),words("第 %d 张牌","Card %d")%(i+1))
-		b.rotation=angle
+		var dimensions:=Vector2(65,111)
+		var pose:=Motion.fan_pose(i,session.deck.size(),dimensions)
+		var b:=_card("",Rect2(pose.position,dimensions),_pick.bind(i),"Fan"+str(i),words("第 %d 张牌","Card %d")%(i+1))
+		b.rotation=pose.angle
 		b.visible=not session.used.has(i)
 		fan.append(b)
 	_focus_available()
@@ -204,13 +280,14 @@ func _draw_prompt()->void:
 	prompt.text=words("从扇面抽一张牌","Choose a card from the fan")+"   %d / %d"%[session.order.size(),SPREAD_SIZE]
 
 func _focus_available()->void:
+	if busy:return
 	for b in fan:
 		if is_instance_valid(b) and b.visible:
 			b.grab_focus()
 			return
 
-func _pick(index:int)->void:
-	if busy or session.phase!="drawing" or session.used.has(index):return
+func _pick(index:int,already_sliding:=false)->void:
+	if busy or held>=0 or session.phase!="drawing" or session.used.has(index):return
 	busy=true
 	var id:String=session.deck[index]
 	var source:=fan[index]
@@ -218,43 +295,55 @@ func _pick(index:int)->void:
 	session.used.append(index)
 	session.order.append(id)
 	if session.order.size()==SPREAD_SIZE:
-		session.phase="result"
+		session.phase="turning"
+		session.revealed=[]
 		session.page=0
 	session.orient[id]="reversed" if session.reversals and rng.randf()<.5 else "upright"
 	var target:=_slot(session.order.size()-1)
-	var card:=_card("",Rect2(source.position,target.size),Callable(),"Laid"+str(laid.size()),"")
+	var card:=_card("",Rect2(source.position,source.size),Callable(),"Laid"+str(laid.size()),"")
 	laid.append(card)
 	card.rotation=source.rotation
-	card.scale=source.size/target.size
 	_draw_prompt()
-	cue.emit("letter_lift")
+	if not already_sliding:cue.emit("tarot_slide")
 	var travel:=create_tween().set_parallel(true)
 	travel.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	travel.tween_property(card,"position",target.position,.32)
-	travel.tween_property(card,"scale",Vector2.ONE,.32)
+	travel.tween_property(card,"size",target.size,.32)
 	travel.tween_property(card,"rotation",0,.32)
 	await travel.finished
-	cue.emit("letter_slide")
+	cue.emit("tarot_place")
 	if session.order.size()<SPREAD_SIZE:
 		busy=false
 		_focus_available()
 		return
-	for b in fan:b.hide()
-	prompt.text=words("翻开牌面","Turning the cards over")
-	for i in range(laid.size()):
-		var b:=laid[i]
-		var flip:=create_tween()
-		flip.tween_property(b,"scale:x",.025,.11)
-		await flip.finished
-		var face:String=session.order[i]
-		b.set("face_index",int(face))
-		b.set("caption",_name_for(face))
-		b.set("reversed",session.orient[face]=="reversed")
-		b.queue_redraw()
-		cue.emit("flip")
-		flip=create_tween()
-		flip.tween_property(b,"scale:x",1,.16)
-		await flip.finished
+	busy=false
+	_render()
+
+func _turn_layout()->void:
+	_speaker_portrait(false,Rect2(1309,178,196,294))
+	var next_card:Button
+	for i in session.order.size():
+		var shown:bool=session.revealed.has(i)
+		var face:String=session.order[i] if shown else ""
+		var turn:=Callable() if shown else _turn.bind(i)
+		var card:=_card(face,_slot(i),turn,"Laid"+str(i),words("翻第 %d 张牌","Turn card %d")%(i+1))
+		laid.append(card)
+		if not shown and next_card==null:next_card=card
+	if next_card:next_card.grab_focus()
+
+func _turn(index:int)->void:
+	if busy or session.phase!="turning" or session.revealed.has(index):return
+	busy=true
+	var card:=laid[index]
+	var show_face:=func():
+		session.revealed.append(index)
+		var face:String=session.order[index]
+		card.set("face_index",int(face))
+		card.set("caption",_name_for(face))
+		card.set("reversed",session.orient[face]=="reversed")
+		card.queue_redraw()
+		if session.revealed.size()==SPREAD_SIZE:session.phase="result"
+	await Motion.flip(self,card,show_face,cue.emit)
 	busy=false
 	_render()
 
@@ -312,11 +401,10 @@ func _page(delta:int)->void:
 func _reread_card(index:int)->void:
 	var card_pages:Array=[1,2,4]
 	session.page=card_pages[index]
-	cue.emit("paper")
 	_render()
 
 func _gather()->void:
 	if busy:return
-	cue.emit("letter_slide")
+	cue.emit("tarot_place")
 	_reset()
 	_render()

@@ -6,6 +6,14 @@ Windows 可玩版对应源码 `9377fedd`。PCK SHA-256 为 `74efb3791e4e145fb1fc
 - 发布包英文版 60 项开场与店主作息检查通过，包括找 Mossner、拿信、放大镜、进店与回访。棋摊与塔罗邀请 16 项输入检查通过。独立启动 Windows EXE，实际点击 Maya 的身体进入对话，查看了窗口截图。上述引擎日志均无脚本或资源加载错误。
 - 剧情状态检查 3640 项通过。另在合入店主带路动作后以实际引擎输入检查营业、关店、邀请、进店和回到街上，50 项通过。未进行首次玩家招募观察，尚无证据量化首次领信的理解率。
 
+## 2026-12-07　右桌写信、封缄、压片与原画餐车
+
+Windows 成品 `204abf4` 的 PCK 为 `c3de1db3bc090f904b1fb0b9b6f3c130e32697aab14e19566af0a230a26e70d4`。右桌的三个入口分别是后排分信格、前方信纸、右手打字机。中文 1280×720、英文 960×540 各通过 66 项。夹具从原画点击进入，向滚筒装纸，拨换两种字模，抽出同一页，绕拉、撕下和切开胶带。印字保留使用过的字模。侧面插错会退到袋口上方，再从上方插入、手动合盖。
+
+封缄恢复九月书信事务所的动作。拿火柴划盒、点塔罗店原烛芯，拿蜡粒放进勺碗、熔化、倾倒、按印和冷却。唱片恢复 Town Sound 的编曲、封面、压片和唱片库存储，实测完成后在磁盘读到 WAV 和封面。同包中英餐车切菜与火候共 204 项通过，商店与餐车实物 156 项通过。彩带可以从盘里拿起再放回，锅铲可以取出、翻动和放回。Windows 成品启动后正常退出。退出时引擎仍报 6 个对象未回收，测试无运行错误。截图与逐项回执位于同版 QA 目录。正式五日与三个 Latest 由统一发布窗口验收。
+
+打字机的键入和回车对照 [Typewriter Simulator](https://nowisgame.itch.io/typewriter-simulator)，另对照 [Typewriter Sim.](https://rubylovesbread.itch.io/typewriter-sim) 的重新装纸操作。贴纸制作与包装参考 [Sticky Business](https://store.steampowered.com/app/2303350/Sticky_Business/)，裁切后形状保留参考 [Snipperclips](https://media.nintendo.com/snipperclips/)。胶带的拉、绕、撕和刀尖割断依据本次用户指定的操作实现。
+
 ## 2026-12-07 · Food truck pickup size
 
 Windows runtime `7add384ac8610b52dddc0c0ed01c153dc1f1f55d`, PCK SHA-256 `bf1d483dc3f005282aef079cdfc704354222a86be06c90f55b710fa72459aac6`. The focused OpenGL checks compared the source painting and both displayed dimensions at pickup, during the lift, in hand, on the board, and on pickup from the board. All 163 checks passed at both 1280×720 and 1024×768.

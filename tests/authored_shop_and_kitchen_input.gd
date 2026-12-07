@@ -255,6 +255,7 @@ func run()->void:
 	# timed snapshot can land after the short door animation on a busy frame.
 	await hover_at(room.cupboard_entry, Vector2(.55, .24))
 	await wait_s(.32)
+	if room.fridge_entry.cue and room.fridge_entry.cue.is_running():await room.fridge_entry.cue.finished
 	var rest := door.position
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
@@ -266,8 +267,8 @@ func run()->void:
 	check(nudged, "hover nudges the painted fridge door")
 	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
-	var nudge_deadline := Time.get_ticks_msec() + 1000
-	while room.fridge_entry.cue != null and room.fridge_entry.cue.is_running() and Time.get_ticks_msec() < nudge_deadline:
+	deadline = Time.get_ticks_msec() + 700
+	while not door.position.is_equal_approx(rest) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	check(door.position.is_equal_approx(rest), "fridge settles in place with the mouse still above it")
 	root.grab_focus()
