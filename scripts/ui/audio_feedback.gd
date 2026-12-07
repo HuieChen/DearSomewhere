@@ -270,7 +270,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		for index: int in range(1, 4):
 			variants.append(("step_grass_%d.wav" % index) if surface == "grass" else ("soft_step_%s_%d.wav" % [surface, index]))
 	else:
-		variants = POOLS.get(kind, POOLS.paper)
+		variants = POOLS.tarot_place if kind=="tarot_settle" else POOLS.get(kind, POOLS.paper)
 	if settings_cue and kind=="paper":variants=["paper_1.wav","paper_2.wav"]
 	var index: int = _rng.randi_range(0, variants.size() - 1)
 	if variants.size() > 1 and index == int(_last_variant.get(feedback_key, -1)):
@@ -304,7 +304,8 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
 	gain+=gain_offset_db
 	if kind.begins_with("tarot_"):
-		_spawn(kind, str(variants[index]), -5.0 + gain_offset_db, SFX_BUS, 1.0)
+		var contact_gain := -14.0 if kind=="tarot_settle" else -5.0
+		_spawn(kind, str(variants[index]), contact_gain + gain_offset_db, SFX_BUS, 1.0)
 	else:
 		_spawn(kind, str(variants[index]), gain, SFX_BUS, _rng.randf_range(0.98, 1.02) if kind=="step" else _rng.randf_range(0.97, 1.03))
 
