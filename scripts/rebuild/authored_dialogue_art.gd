@@ -5,6 +5,7 @@ const DIALOGUE_PAPER_FILE := "res://assets/authoring/dialogue_20261105/paper_dia
 const DIALOGUE_PAPER_AREA := Rect2i(90,192,2624,745)
 const REPLACEMENTS={"chef_source.jpg":"chef_portrait.png","chef_chibi_source.jpg":"chef_chibi.png","courier_source.jpg":"courier_portrait.png","cast/record_clerk_chibi.png":"record_clerk_source_20261105.png"}
 static var cache:Dictionary={}
+static var bubble_mask:BitMap
 static var _opening_prepared := false
 static func prepare_first_conversation() -> void:
 	if _opening_prepared:return
@@ -25,8 +26,10 @@ static func texture(file:String, crop:bool=true)->Texture2D:
 	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)
 	if pixels==null:return null
 	var tex:=ImageTexture.create_from_image(pixels)
-	var bounds:=pixels.get_used_rect()
-	if file=="paper_dialogue.png":bounds=DIALOGUE_PAPER_AREA
+	var bounds:=DIALOGUE_PAPER_AREA if file=="paper_dialogue.png" else pixels.get_used_rect()
+	if file=="cat_bubble.png" and crop and bubble_mask==null:
+		bubble_mask=BitMap.new()
+		bubble_mask.create_from_image_alpha(pixels.get_region(bounds),0.1)
 	if file=="cast/record_clerk_chibi.png":
 		# Main subject only; omit the original file's isolated far-right paint fleck.
 		# This is an atlas sample. The supplied PNG bytes remain unchanged.

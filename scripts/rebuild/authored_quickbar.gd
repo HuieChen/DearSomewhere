@@ -18,13 +18,32 @@ var _last_locale:=""
 static var _nameplate:Texture2D
 static var _entry_nameplate:Texture2D
 static var _icon_textures:Dictionary={}
+const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+
+# Stage one unmodified toolbar sheet per frame. A quick skip or Continue
+# uses the same synchronous texture methods for anything not yet prepared.
+static func prepare_first_room(host:Node)->void:
+	var tree:=host.get_tree()
+	for key:String in IDS + ["nameplate"]:
+		if not is_instance_valid(host) or not host.is_inside_tree():return
+		if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):continue
+		var path:=ART+key+".png"
+		Bitmap.prepare_image(path,false)
+		while not Bitmap.ready_to_upload(path):
+			if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):break
+			await tree.process_frame
+			if not is_instance_valid(host) or not host.is_inside_tree():return
+		if key=="nameplate":nameplate_texture()
+		else:_icon_texture(key)
+		await tree.process_frame
+
 static func _icon_texture(id:String)->Texture2D:
 	# The six fixed original images are shared; each button keeps its own atlas
 	# crop, material, input state and animation. No arbitrary paths are retained.
 	if not id in IDS:return null
 	if _icon_textures.has(id):return _icon_textures[id]
-	var pixels:=Image.new()
-	if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(ART+id+".png"))!=OK:return null
+	var pixels:=Bitmap.take_image(ART+id+".png",false)
+	if pixels==null:return null
 	var texture:=ImageTexture.create_from_image(pixels)
 	_icon_textures[id]=texture
 	return texture
@@ -40,8 +59,8 @@ static func artwork(id:String,padding:float=0.0)->Texture2D:
 
 static func nameplate_texture()->Texture2D:
 	if _nameplate==null:
-		var pixels:=Image.new()
-		if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(ART+"nameplate.png"))!=OK:return null
+		var pixels:=Bitmap.take_image(ART+"nameplate.png",false)
+		if pixels==null:return null
 		var atlas:=AtlasTexture.new()
 		atlas.atlas=ImageTexture.create_from_image(pixels)
 		atlas.region=Rect2(550,387,820,306)

@@ -92,7 +92,7 @@ func _ready() -> void:
 	add_child(_music)
 	_loft_scene = TextureRect.new()
 	_loft_scene.name = "LoftMemoryScene"
-	_loft_scene.texture = load("res://assets/authoring/opening_cover_20261205/loft_bedroom.png") as Texture2D
+	_loft_scene.texture = preload("res://assets/authoring/opening_cover_20261205/loft_bedroom.png") as Texture2D
 	_loft_scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_loft_scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_loft_scene.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -108,7 +108,7 @@ func _ready() -> void:
 	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
 	_roll = TextureRect.new()
 	_roll.name = "RestoredScroll"
-	_roll.texture = load("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
+	_roll.texture = preload("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
 	_roll.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_roll.stretch_mode = TextureRect.STRETCH_SCALE
 	_roll.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

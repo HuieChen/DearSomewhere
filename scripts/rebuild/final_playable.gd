@@ -127,8 +127,19 @@ func _ready() -> void:
 	preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_first_conversation()
 	preload("res://scripts/ui/scene_passage.gd").prepare_frames()
 	_title()
+	_warm_arrival_art()
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
+
+func _warm_arrival_art()->void:
+	await AuthoredQuickbar.prepare_first_room(self)
+	if not is_inside_tree():return
+	# Resolve one original at a time while the title or movie is on screen.
+	var art=preload("res://scripts/rebuild/authored_dialogue_art.gd")
+	for file:String in ["cat_bubble.png","paper_dialogue.png","courier_source.jpg","supplied/mossner_portrait"]:
+		await get_tree().process_frame
+		if not is_inside_tree():return
+		art.texture(file,file!="paper_dialogue.png")
 
 func _exit_tree()->void:
 	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
@@ -564,7 +575,7 @@ func _mount_opening_mossner()->void:
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
 	var actor:=TextureRect.new()
 	actor.name="OpeningMossner"
-	actor.texture=load("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
+	actor.texture=preload("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
 	if actor.texture==null:
 		actor.queue_free()
 		return
@@ -595,9 +606,7 @@ func _mount_opening_mossner()->void:
 	bubble.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	bubble.focus_mode=Control.FOCUS_ALL
 	bubble.z_index=8
-	var click_mask:=BitMap.new()
-	click_mask.create_from_image_alpha(bubble.texture_normal.get_image(),0.1)
-	bubble.texture_click_mask=click_mask
+	bubble.texture_click_mask=preload("res://scripts/rebuild/authored_dialogue_art.gd").bubble_mask
 	var bubble_position:=Vector2(actor.get_rect().end.x+22.0,head_y+70.0)
 	var bubble_size:=Vector2(146,97)
 	UI.place(bubble,room.canvas,Rect2(bubble_position,bubble_size))
