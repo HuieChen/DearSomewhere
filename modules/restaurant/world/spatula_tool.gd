@@ -97,7 +97,7 @@ func _ready() -> void :
 	handle.shape = RectangleShape2D.new()
 	handle.shape.size = Vector2(82, 6)
 	handle.position = Vector2(49, 0)
-	if kind == "black":
+	if kind == "black" and world.backdrop_script != null:
 		var art := art_rect()
 		# The narrow shaft begins just beyond the slots in the artist's 270 px spatula.
 		handle.shape.size = Vector2(art.size.x * .65, art.size.y * .14)

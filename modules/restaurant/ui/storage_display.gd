@@ -83,7 +83,8 @@ func set_available(id: String, available: bool) -> void:
 		art.storage_clip = art.transform.affine_inverse() * button.get_meta("opening")
 		art.queue_redraw()
 	button.disabled = not available
-	button.mouse_filter = Control.MOUSE_FILTER_STOP if available else Control.MOUSE_FILTER_IGNORE
+	# Even an empty space still belongs to this shelf, above the pantry hotspot.
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.get_node("FoodArt").visible = available
 	button.get_node("IngredientName").text = str(button.get_meta("definition").name) if available else "空位"
 	if not available: button.get_node("IngredientName").hide()
