@@ -1,5 +1,6 @@
 extends Control
 signal opened
+signal ask_guest
 const Ink = preload("res://modules/restaurant/ui/paper_ink.gd")
 var heading: Label
 var body: Label
@@ -10,6 +11,7 @@ var reading_sections: Array[Dictionary] = []
 var on_window := false
 var english := false
 var page_lines := 6
+var can_ask_guest := false
 
 func _ready() -> void:
 	if on_window:
@@ -48,8 +50,10 @@ func update_window_note(npc: Dictionary, preference: String) -> void:
 		words += ("\n\nOrder: %s" if english else "\n\n本单：《%s》") % dish
 	if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
 		words += "\n\n" + preference.strip_edges()
-	if full_text == title + "\n\n" + words:
+	var can_ask := not npc.is_empty()
+	if full_text == title + "\n\n" + words and can_ask_guest == can_ask:
 		return
+	can_ask_guest = can_ask
 	full_text = title + "\n\n" + words
 	heading.text = title
 	body.text = words
@@ -58,11 +62,14 @@ func update_window_note(npc: Dictionary, preference: String) -> void:
 
 func _update_window_footer() -> void:
 	var pages := maxi(1, ceili(float(body.get_line_count()) / page_lines))
-	focus_mode = Control.FOCUS_ALL if pages > 1 else Control.FOCUS_NONE
-	mouse_filter = Control.MOUSE_FILTER_STOP if pages > 1 else Control.MOUSE_FILTER_IGNORE
+	focus_mode = Control.FOCUS_ALL if pages > 1 or can_ask_guest else Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_STOP if pages > 1 or can_ask_guest else Control.MOUSE_FILTER_IGNORE
 	footer.text = ""
 	tooltip_text = ""
-	if pages > 1:
+	if can_ask_guest and body.lines_skipped + page_lines >= body.get_line_count():
+		footer.text = "Ask about tastes" if english else "问问客人的口味"
+		tooltip_text = footer.text
+	elif pages > 1:
 		var page := floori(float(body.lines_skipped) / page_lines) + 1
 		footer.text = ("%d/%d · next" if english else "%d/%d · 续页") % [page, pages]
 		tooltip_text = "Read the next lines" if english else "接着往下读"
@@ -148,6 +155,12 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if on_window:
 		var next := body.lines_skipped + page_lines
+		if can_ask_guest and next >= body.get_line_count():
+			body.lines_skipped = 0
+			_update_window_footer()
+			accept_event()
+			ask_guest.emit()
+			return
 		body.lines_skipped = next if next < body.get_line_count() else 0
 		_update_window_footer()
 	else:
