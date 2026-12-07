@@ -33,6 +33,8 @@ func run()->void:
             routes.append(j.token())
             verify(host.campaign.ROUND_LEADS.has(j.token()),"authored lead for "+j.token())
             verify(not host.campaign.round_question().is_empty(),"readable before asking "+j.token())
+            verify(host.campaign.current_hunch().is_empty(),"a new inquiry starts with a clean map "+j.token())
+            verify(j.record_guess("bookstore") and host.campaign.current_hunch()=="bookstore","the mark belongs to this letter and step "+j.token())
             verify(not host.campaign._referral_words(j.token(),"Maya")[int(english)].is_empty(),"a wrong stop has a next move "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
     j.state=fresh
@@ -41,12 +43,14 @@ func run()->void:
     j.state.events.mayor.collected=true
     j.state.events.mayor.step=1
     j.state.events.mayor.choices["0"]={"seen":[0]}
+    j.state.evidence.notebook="外婆的本子"
     j.save()
     host.core.state.location="community_center"
     host._world("food_truck")
     await settle(.5)
     await key(KEY_M)
     var clue:=node("MapLetterLead") as Label
+    verify(host.modal.find_child("LetterPencilMark",true,false)==null,"before Anne chooses, no building is circled")
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
     verify(not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
     if DisplayServer.get_name()!="headless":
@@ -64,6 +68,19 @@ func run()->void:
         await process_frame
     await shot("stamp-on-map")
     await key(KEY_ESCAPE)
+    await key(KEY_B)
+    var notebook_index:=-1
+    for index in host._bag_entries.size():
+        if host._bag_entries[index].id=="campaign:notebook":notebook_index=index
+    if not verify(notebook_index>0,"the notebook is a different item further inside the bag"):quit(1);return
+    host._bag_slots[notebook_index].grab_focus()
+    await key(KEY_M)
+    await key(KEY_B)
+    verify(host.modal.name=="CampaignSatchel" and host._bag_selected_index==notebook_index and host._bag_slots[notebook_index].has_focus(),"B folds the map back to the same keepsake further inside the bag")
+    await key(KEY_M)
+    await click("Map_food_truck")
+    await wait_ready()
+    verify(not is_instance_valid(host.modal) and host.campaign.at("food_truck"),"choosing the current stop from a bag map returns to the resident")
     var chef:=node("TalkToChef")
     if not verify(chef!=null,"chef can be approached at the wrong stop"):quit(1);return
     await click_at(chef.get_global_rect().get_center())
@@ -102,6 +119,7 @@ func run()->void:
         if j.token()!="mayor:1":break
         await click(host.modal.advance_name)
     verify(j.token()=="mayor:2" and j.delivery_record("mayor:4").is_empty(),"hearing cici unlocks the duty desk, before signature")
+    verify(host.campaign.current_hunch().is_empty(),"the previous search ends when the duty desk is unlocked")
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()
