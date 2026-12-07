@@ -25,10 +25,10 @@ func _run() -> void:
 	_check(not bool(egg.get_meta("thermal", {}).get("egg_opened", false)), "dropping an egg in the pan leaves its shell intact")
 	world._pickup(egg)
 	_mouse(rim, true)
-	await process_frame
+	Input.flush_buffered_events()
+	_check(int(egg.get_meta("egg_taps", 0)) == 1 and egg.get_node("FoodArt").crack_progress > 0, "one rim strike visibly cracks the shell")
 	_mouse(rim, false)
-	await create_timer(0.12).timeout
-	_check(int(egg.get_meta("egg_taps", 0)) == 1, "one rim strike visibly cracks the shell")
+	Input.flush_buffered_events()
 	await create_timer(0.85).timeout
 	_check(world._held == null and bool(egg.get_meta("thermal", {}).get("egg_opened", false)), "one strike automatically pours white and yolk")
 	_check(egg.get_meta("thermal").egg_white_set == 0, "cold raw egg stays translucent")

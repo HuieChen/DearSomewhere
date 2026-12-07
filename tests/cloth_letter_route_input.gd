@@ -38,7 +38,7 @@ func run() -> void:
     if not verify(journey.token()=="blank:0" and node("InspectMark")!=null,"pick up the cloth envelope from the counter"):quit(1);return
     var desk = node("InspectMark").get_parent()
     verify(node("CampaignDocument")==null and node("DrawOutLetter")==null,"exterior inspection keeps private correspondence sealed")
-    verify(not desk.note.visible and node("CampaignFinish").disabled,"quiet desk before inspection")
+    verify(not desk.found and node("CampaignFinish").disabled,"quiet desk before inspection")
     await shot("01-sealed-envelope")
     var point:Vector2 = desk.get_global_transform()*desk.spread[1].rect.get_center()
     if en:
@@ -62,7 +62,7 @@ func run() -> void:
     await settle(.5)
     if not verify(node("InspectMark")!=null,"resume examining a collected letter"):quit(1);return
     desk = node("InspectMark").get_parent()
-    verify(desk.note.visible and not node("CampaignFinish").disabled and journey.work("blank").answer.trace_marks==expected,"returning preserves the actual finding")
+    verify(desk.found and not node("CampaignFinish").disabled and journey.work("blank").answer.trace_marks==expected,"returning preserves the actual finding")
     if en:
         await click("LoupeDock")
         await click_at(desk.get_global_transform()*desk.spread[1].rect.get_center())

@@ -7,7 +7,7 @@ const EXIT := -PI*.5-.61+TAU
 const WOUND_ARC := EXIT - ENTRY
 const RADIUS := 63.0
 
-static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float)->void:
+static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float,released_slack:float)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
     # Restore narrow strips from the adjacent original paper, including the
@@ -25,6 +25,7 @@ static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,u
     var tangent:=Vector2.from_angle(exit_angle+PI*.5)
     var control:=contact+tangent*minf(130.0,contact.distance_to(tip)*.45)
     control=Vector2(840,792).lerp(control,smoothstep(0.0,.65,unwound))
+    control.y+=minf(25.0,contact.distance_to(tip)*.12)*released_slack
     _curve(path,contact,control,tip,36)
     if slip>0:
         for i in path.size():path[i]+=Vector2(60,-100)*slip*float(i)/path.size()
