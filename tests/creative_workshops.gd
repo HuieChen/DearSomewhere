@@ -108,6 +108,7 @@ func run() -> void:
 	host.preferences.values.language="en" if english else "zh"
 	host._post_office_room(1)
 	await wait_for(.6)
+	await shot("00-right-room")
 	var target=host.stage.find_child("RightDeskTypewriter",true,false)
 	if not check(target!=null and target.is_visible_in_tree(),"right-hand typewriter is available"):finish();return
 	var sorting=host.stage.find_child("OpenPostalDesk",true,false)
@@ -198,7 +199,8 @@ func run() -> void:
 	# Approach from outside the pocket; sliding over the face from the side cannot insert a sheet.
 	await drag_path([w.letter_pos*fit,Vector2(470,340)*fit,Vector2(470,550)*fit,Vector2(720,550)*fit])
 	check(not w.inserted,"the face of the envelope cannot swallow the sheet")
-	await drag_path([w.letter_pos*fit,Vector2(720,300)*fit,Vector2(720,477)*fit,Vector2(720,548)*fit])
+	check(w.letter_pos.y+w.HALF_PAPER.y<430,"retry leaves the bottom edge above the envelope mouth")
+	await drag_path([w.letter_pos*fit,Vector2(720,477)*fit,Vector2(720,548)*fit])
 	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
 	await shot("03-open-pocket")
 	await drag_at(Vector2(720,270)*fit,Vector2(720,525)*fit);await wait_for(.18)
