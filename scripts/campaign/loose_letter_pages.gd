@@ -47,11 +47,16 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         words.add_theme_font_override("normal_font",Sheet.EN_HAND if english else Sheet.ZH_HAND)
         words.add_theme_color_override("default_color",Color("423a34"))
         words.add_theme_constant_override("line_separation",2)
-        var mark:=UI.label(leaf,"%d / %d"%[i+1,pages.size()],Rect2(bounds.position.x,bounds.end.y-60,bounds.size.x,37),23,UI.INK)
-        mark.name="PageNumber";mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        mark.autowrap_mode=TextServer.AUTOWRAP_OFF
-        mark.size=Vector2(bounds.size.x,37)
+        var mark:=Label.new()
+        mark.name="PageNumber"
+        mark.text="%d / %d"%[i+1,pages.size()]
+        mark.add_theme_font_override("font",Sheet.EN_HAND)
+        mark.add_theme_font_size_override("font_size",23)
+        mark.add_theme_color_override("font_color",UI.INK)
+        mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        mark.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         mark.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(mark,leaf,Rect2(bounds.position.x,bounds.end.y-60,bounds.size.x,37))
         leaf.accessibility_name=("Sheet %d of %d" if english else "第 %d 张，共 %d 张")%[i+1,pages.size()]
         documents.append(words)
         leaves.append(leaf)
