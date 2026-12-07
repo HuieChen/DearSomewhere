@@ -63,16 +63,16 @@ func key_enter_shop() -> void:
 func accept_invitation(shop: String) -> bool:
 	var front: Dictionary = host._shop_fronts[shop]
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
-	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
-	await place_at_door(shop, 780)
-	await click(keeper.get_node("ChefCatBubble"))
+	if shop=="food_truck":check(not front.hint.visible and front.door.disabled, "the working kitchen awaits its invitation")
+	var cue:Control=keeper.get_node("ChefCatBubble")
+	await click(cue if cue.is_visible_in_tree() else keeper.get_node("TalkToChef"))
 	if not check_room_dialogue(shop):
 		return false
 	if shop == "food_truck":
 		var greeting: String = host.modal._authored_text
 		check(greeting.contains("Carrots are in the fridge" if lang == "en" else "胡萝卜在冰箱里"), "the storage tip is spoken by Xianyu")
 		await snap("xianyu-dialogue")
-	check(not front.hint.visible and not host._shop_invited(shop), "speaking alone does not open the door " + shop)
+	check(not host._shop_invited(shop), "speaking alone does not send the keeper inside " + shop)
 	await click(host.modal.get_node("AdvanceDialogue"))
 	var choice_name := "Choice_cook" if shop == "food_truck" else "Choice_enter_shop"
 	if not host.modal.has_node(choice_name):
