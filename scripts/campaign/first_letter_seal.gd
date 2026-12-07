@@ -17,6 +17,22 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 # collider: the held free end must keep following the pointer over the cap.
 const MIN_GRIP_RADIUS := 52.0
 const KEY_TURN := PI / 12.0
+static func add_address(face:Control,bounds:Rect2,english:bool)->void:
+    var font:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆")
+    var origin:=bounds.position+bounds.size*Vector2(.085,.62)
+    var scale_factor:=bounds.size.x/628.0
+    for row in [["Anne",33,0],["Hold for collection" if english else "邮局留交",17,36]]:
+        var label:=Label.new()
+        label.name="OutsideAddress" if row[2]==0 else "HoldForCollection"
+        label.text=row[0]
+        label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        label.add_theme_font_override("font",font)
+        label.add_theme_font_size_override("font_size",row[1])
+        label.add_theme_color_override("font_color",Color("554236"))
+        face.add_child(label)
+        label.position=origin+Vector2(0,row[2])*scale_factor
+        label.scale=Vector2.ONE*scale_factor
+
 var art:Texture2D=Art.texture("grandmother_closed")
 var open_art:Texture2D=Art.texture("grandmother_opened")
 var cord_art:Texture2D=Art.texture("grandmother_cord")
