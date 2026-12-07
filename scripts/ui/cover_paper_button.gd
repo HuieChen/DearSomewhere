@@ -26,7 +26,6 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;art.stretch_mode=TextureRect.STRETCH_SCALE
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE;art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(art);art.size=size;art.pivot_offset=size*.5
-	art.modulate.a=.45 if disabled else 1.0
 	mouse_entered.connect(_pointer_entered)
 	mouse_exited.connect(_pointer_exited)
 	focus_entered.connect(func():_refresh(true))

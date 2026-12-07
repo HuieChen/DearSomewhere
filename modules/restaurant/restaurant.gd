@@ -18,9 +18,11 @@ const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const RecipeVignette = preload("res://modules/restaurant/ui/recipe_vignette.gd")
 const PaperInk = preload("res://modules/restaurant/ui/paper_ink.gd")
 const PaperPanel = preload("res://modules/restaurant/ui/paper_panel_style.gd")
-const CREAM: = Color("4b4033")
+const UI = preload("res://scripts/ui/paper_ui.gd")
+const Talk = preload("res://scripts/rebuild/scene_dialogue.gd")
+const CREAM: = UI.INK
 const MUTED: = Color("7b7060")
-const ACCENT: = Color("9a583d")
+const ACCENT: = UI.ACTION_INK
 const DARK: = Color("382e25")
 
 var session = Session.new()
@@ -243,16 +245,16 @@ func _build_ui() -> void :
 	theme.set_color("font_hover_color", "Button", DARK)
 	theme.set_color("font_pressed_color", "Button", DARK)
 	theme.set_color("font_disabled_color", "Button", MUTED)
-	theme.set_stylebox("normal", "Button", _style(Color("f3dfa1"), 0))
-	theme.set_stylebox("hover", "Button", _style(Color("ffe9a0"), 0))
-	theme.set_stylebox("pressed", "Button", _style(Color("e6c86f"), 0))
-	theme.set_stylebox("focus", "Button", _style(Color(0, 0, 0, 0), 10, ACCENT))
-	theme.set_stylebox("normal", "LineEdit", _style(Color("fffaf0"), 8))
-	theme.set_color("font_color", "LineEdit", CREAM)
-	theme.set_color("font_placeholder_color", "LineEdit", MUTED)
-	theme.set_stylebox("normal", "TextEdit", _style(Color("fffaf0"), 8))
-	theme.set_color("font_color", "TextEdit", CREAM)
-	theme.set_color("font_placeholder_color", "TextEdit", MUTED)
+	var sample := Button.new()
+	UI.apply_button_style(sample, true)
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		theme.set_stylebox(state, "Button", sample.get_theme_stylebox(state))
+	sample.free()
+	for field in ["LineEdit", "TextEdit"]:
+		theme.set_stylebox("normal", field, _style(Color("fff9ee")))
+		theme.set_stylebox("focus", field, UI.ink_focus())
+		theme.set_color("font_color", field, CREAM)
+		theme.set_color("font_placeholder_color", field, MUTED)
 	hud.theme = theme
 	var footer: = ColorRect.new()
 	footer.name = "DedicatedInstructionBar"
@@ -296,11 +298,30 @@ func _build_ui() -> void :
 	var fire_row: = HBoxContainer.new()
 	fire_row.name = "StoveHeatControls"
 	fire_row.position = Vector2(520, 841) if context.get("food_truck", false) else Vector2(718, 750)
-	fire_row.add_theme_constant_override("separation", 8)
+	fire_row.add_theme_constant_override("separation", 2)
 	hud.add_child(fire_row)
+	var heat_tag := Panel.new()
+	heat_tag.name = "StoveMarkings"
+	heat_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat_tag.add_theme_stylebox_override("panel", UI.label_stock(Color.WHITE, Vector2.ZERO))
+	hud.add_child(heat_tag)
+	hud.move_child(heat_tag, fire_row.get_index())
+	var fit_tag := func():
+		heat_tag.position = fire_row.position - Vector2(8, 3)
+		heat_tag.size = fire_row.size + Vector2(16, 6)
+	fire_row.resized.connect(fit_tag)
+	fit_tag.call()
 	var fire_group: = ButtonGroup.new()
 	for option in [["low", "小火"], ["medium", "中火"], ["high", "大火"], ["off", "关火"]]:
-		var fire_button: = _dock_button(fire_row, option[1], func(): _change_heat(option[0]), 48)
+		var fire_button := _tool_button(fire_row, option[1], func(): _change_heat(option[0]), 47)
+		fire_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fire_button.add_theme_font_size_override("font_size", 18)
+		var selected_ink := UI.ink_focus()
+		selected_ink.border_color = UI.ACTION_INK
+		selected_ink.expand_margin_left = -5
+		selected_ink.expand_margin_right = -5
+		for state in ["pressed", "hover_pressed"]:
+			fire_button.add_theme_stylebox_override(state, selected_ink)
 		fire_button.toggle_mode = true
 		fire_button.button_group = fire_group
 		_fire_buttons[option[0]] = fire_button
@@ -461,6 +482,10 @@ func _row(parent: Node) -> HBoxContainer:
 	return row
 
 func _open_modal(kind: String, title: String, width: float = 800) -> void :
+	var old_counter := modal.get_node_or_null("PlatingCounter")
+	if old_counter:
+		modal.remove_child(old_counter)
+		old_counter.queue_free()
 	_stash_recipe_draft()
 	if is_instance_valid(_plating_canvas): _plating_canvas.stop_gesture()
 	modal_panel.theme = null
@@ -507,19 +532,53 @@ func _close_modal() -> void :
 		truck_room.introduce_storage()
 	_update_recipe_guide()
 
-func _show_intro() -> void :
-	_open_modal("intro", "街角厨房", 820)
-	_paper_modal()
-	modal_panel.position.y = 205
-	_text("今天的午饭，就拜托你了。", 27, CREAM)
-	_text("先看看客人想吃什么。取好食材，切一切，再下锅。\n做好后装盘；喜欢的做法可以记进菜谱。", 21, MUTED)
-	_text("拖动取放 · 握住刀柄切菜 · 点盘子摆盘", 18, MUTED)
+# Use the registered speaker and ink locations on the actual conversation leaf.
+func _spoken_leaf(parent: Control, speaker: String, line: String, width: float) -> Control:
+	var leaf := Control.new()
+	leaf.name = "KitchenConversation"
+	var fit := width / Talk.PAPER_RECT.size.x
+	leaf.custom_minimum_size = Talk.PAPER_RECT.size * fit
+	parent.add_child(leaf)
+	var face := Control.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.scale = Vector2.ONE * fit
+	leaf.add_child(face)
+	var paper := Talk.paper_art(face)
+	paper.position = Vector2.ZERO
+	var caption := UI.label(face, speaker, Rect2(0,0,184,40), 22, Talk.WORDS)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.position = Talk.paper_point(paper.get_rect(), Talk.SPEAKER_CENTER) - caption.size * .5
+	var words := RichTextLabel.new()
+	words.name = "SpokenLine"
+	words.text = line
+	UI.place(words, face, Rect2(Talk.paper_point(paper.get_rect(), Vector2(245,205)), Vector2(848,119)))
+	Talk.Handwriting.apply(words, caption, speaker, line)
+	return face
+
+func _show_intro() -> void:
+	_open_modal("intro", "", 1030)
+	modal_body.get_child(0).hide()
+	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	modal_panel.position.y = 606
+	var speaker := "Chef" if context.get("locale", "zh") == "en" else "咸鱼"
+	var line := _word("胡萝卜在冰箱里。你先挑一根，拿到砧板上。")
 	if not str(context.get("procurement_note", "")).is_empty():
-		_text(str(context.procurement_note), 18, MUTED)
-	var row := _row(modal_body)
-	_button(row, "开始今天的营业", _start_shift, 260)
-	_button(row, "先在厨房练习", func(): _started = true;_close_modal();_notify("先试试手。准备好了，按 Esc 选「开始营业」。"), 230)
-	_paper_action(row, "收起围裙", _request_exit, "arrow", 200)
+		line += " " + str(context.procurement_note)
+	var face := _spoken_leaf(modal_body, speaker, line, 1030)
+	var arrow := UI.ink_action(face, "", Rect2(Talk.paper_point(Rect2(Vector2.ZERO, Talk.PAPER_RECT.size), Talk.CONTINUE_CENTER) - Vector2(40,22), Vector2(80,44)), _practise)
+	arrow.accessibility_name = _word("先在厨房练习")
+	var dismiss := UI.ink_action(face, "×", Rect2(Talk.paper_point(Rect2(Vector2.ZERO, Talk.PAPER_RECT.size), Talk.CLOSE_CENTER) - Vector2(19,19), Vector2(38,38)), _request_exit)
+	dismiss.accessibility_name = _word("收起围裙")
+	var row := _row(face)
+	row.position = Vector2(89,166)
+	_button(row, "先在厨房练习", _practise)
+	_button(row, "开始今天的营业", _start_shift)
+	_button(row, "收起围裙", _request_exit)
+
+func _practise() -> void:
+	_started = true
+	_close_modal()
 
 func _start_shift() -> void :
 	_started = true
@@ -772,8 +831,6 @@ func _refresh_pantry() -> void :
 		thumbnail.scale = Vector2.ONE * 0.82
 		thumbnail.visible = stocked or can_return
 		button.add_child(thumbnail)
-		var color: = Color(str(entry.get("color", "f0bf7d")))
-		button.add_theme_stylebox_override("normal", _style(Color("e8ddc4").lerp(color, 0.12), 9, color.darkened(0.3)))
 		# Reserve a separate image area so wide quantities and ingredient names
 		# never draw over the artwork, including in hover/disabled states.
 		for state in ["normal", "hover", "pressed", "disabled"]:
@@ -907,7 +964,7 @@ func _serve() -> void :
 	_open_modal("dish_showcase", "这道菜，做好了", 1030)
 	_paper_modal()
 	modal_panel.position.y = 24
-	_label(modal_body, "从锅里到盘中，每一块都是刚才亲手做的。", Vector2.ZERO, 21, MUTED)
+
 	var showcase := preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	showcase.name = "FinishedDishShowcase"
 	showcase.game = self
@@ -939,7 +996,7 @@ func _show_serve_feedback() -> void:
 	_reading_line(feedback_title, str(result.get("role", "食客")), 17)
 	_reading_line(feedback_title, str(result.get("reaction", "")), 18)
 	var taste := _reading_section(content, "这一餐的感受")
-	_reading_line(taste, "“%s”" % result.get("feedback", "谢谢招待。"), 25, CREAM)
+	_spoken_leaf(taste, str(result.get("customer", _word("客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
 	_reading_bullets(taste, Array(str(result.get("detail", "")).split("\n")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
 		_reading_bullets(taste, ["点单：《%s》，与菜谱实材匹配 %d%%。" % [result.ordered_recipe_title, roundi(maxf(0.0, float(result.get("recipe_match", 0.0))) * 100.0)]])
@@ -1041,26 +1098,13 @@ func _show_order_paper() -> void:
 
 func _open_authoring(kind: String, title: String) -> void :
 	_open_modal(kind, title, 1400)
-	modal_panel.add_theme_stylebox_override("panel", _style(Color("c9b793"), 0, Color("aa9576")))
 	modal_panel.position.y = 12
 	modal_body.add_theme_constant_override("separation",6)
 
 func _tool_button(parent: Node, text: String, callback: Callable, width: float = 0) -> Button:
 	var button: = _button(parent, text, callback, width)
 	button.custom_minimum_size.y = 34
-	button.add_theme_font_size_override("font_size", 16)
-	var normal: StyleBoxFlat = _style(Color("f3dfa1"))
-	normal.content_margin_top = 6
-	normal.content_margin_bottom = 6
-	normal.content_margin_left = 10
-	normal.content_margin_right = 10
-	button.add_theme_stylebox_override("normal", normal)
-	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = Color("ffe9a0")
-	button.add_theme_stylebox_override("hover", hover)
-	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.bg_color = Color("e6c86f")
-	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_font_size_override("font_size", 20)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return button
 
@@ -1399,7 +1443,7 @@ func _build_recipe_guide() -> void:
 	_guide_bar.name = "RecipeGuideFooter"
 	_guide_bar.position = Vector2(0, 900)
 	_guide_bar.size = Vector2(1600, 46)
-	var skin := _style(Color("eae0bd"))
+	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3
 	_guide_bar.add_theme_stylebox_override("panel", skin)
@@ -1599,28 +1643,47 @@ func _return_broth_action() -> void:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
 func _show_plating() -> void :
-	_open_modal("plating", "摆盘工作台", 1100)
-	modal_panel.position.y = 140
+	_open_modal("plating", "摆盘", 1330)
+	var counter := TextureRect.new()
+	counter.name = "PlatingCounter"
+	counter.texture = preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop")
+	counter.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	counter.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	counter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal.add_child(counter)
+	modal.move_child(counter, modal_panel.get_index())
+	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	modal_panel.position.y = 97
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
+	_plating_canvas.custom_minimum_size = Vector2(782, 462)
 	columns.add_child(_plating_canvas)
 	_plating_canvas.changed.connect(_plating_changed)
 	var tools: = VBoxContainer.new()
-	tools.custom_minimum_size.x = 330
+	tools.custom_minimum_size.x = 460
 	tools.add_theme_constant_override("separation", 8)
 	var tools_scroll: = ScrollContainer.new()
-	tools_scroll.custom_minimum_size = Vector2(340, 360)
+	tools_scroll.custom_minimum_size = Vector2(480, 500)
 	tools_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(tools_scroll)
 	tools_scroll.add_child(tools)
 	_label(tools, "选用成品容器", Vector2.ZERO, 19)
 	var vessel_row := _row(tools)
-	_tool_button(vessel_row, "平盘", func(): _set_serving_vessel("plate"), 138)
-	_tool_button(vessel_row, "汤碗", func(): _set_serving_vessel("bowl"), 138)
+	var dishes := ButtonGroup.new()
+	for choice in [["plate", "平盘"], ["bowl", "汤碗"]]:
+		var vessel_id: String = choice[0]
+		var control := _tool_button(vessel_row, choice[1], func(): _set_serving_vessel(vessel_id), 138)
+		control.button_group = dishes
+		control.toggle_mode = true
+		var sync := func(): control.set_pressed_no_signal(session.presentation.get("vessel", "plate") == vessel_id)
+		control.pressed.connect(sync)
+		_plating_canvas.changed.connect(sync)
+		sync.call()
 	_tool_button(tools, "从锅盛汤（100 ml）", _pour_broth_action, 280)
 	_tool_button(tools, "汤倒回锅", _return_broth_action, 280)
-	_label(tools, "按同一次切出的整组装盘", Vector2.ZERO, 19)
+
 	var all_food: Array = []
 	var batches: Dictionary = {}
 	for body in world._foods.get_children():
@@ -1630,6 +1693,7 @@ func _show_plating() -> void :
 		if not batches.has(batch_uid): batches[batch_uid] = []
 		batches[batch_uid].append(body)
 	if not all_food.is_empty():
+		_label(tools, "按同一次切出的整组装盘", Vector2.ZERO, 19)
 		_tool_button(tools, "全部装盘（%d 块）" % all_food.size(), func(): _plate_bodies(all_food), 280)
 	for batch_uid in batches:
 		var batch_bodies: Array = batches[batch_uid]
@@ -1637,20 +1701,27 @@ func _show_plating() -> void :
 		_tool_button(tools, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 280)
 	var modes: = _row(tools)
 	_tool_button(modes, "移动食物", func(): _plating_canvas.mode = "move", 144)
-	_tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
+	var sauce_action := _tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
 	var sauces: = OptionButton.new()
+	UI.apply_button_style(sauces, true)
 	sauces.custom_minimum_size = Vector2(300, 38)
 	var first_available_sauce := -1
 	for id in ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "honey"]:
 		var bottle := _plating_bottle(id)
 		var remaining := float(bottle.get_meta("remaining_ml", 0.0)) if bottle != null else 0.0
-		sauces.add_item("%s  %.0f ml" % [_definition(id).get("name", id), remaining])
+		sauces.add_item("%s  %.0f ml" % [_word(str(_definition(id).get("name", id))), remaining])
 		sauces.set_item_metadata(sauces.item_count - 1, id)
 		sauces.set_item_disabled(sauces.item_count - 1, remaining <= 0.001)
 		if first_available_sauce < 0 and remaining > 0.001: first_available_sauce = sauces.item_count - 1
 	if first_available_sauce >= 0:
 		sauces.select(first_available_sauce)
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(first_available_sauce))
+	sauce_action.disabled = first_available_sauce < 0
+	sauces.disabled = sauce_action.disabled
+	if sauces.disabled:
+		sauces.add_item(_word("先从架上取出酱瓶。"))
+		sauces.select(sauces.item_count - 1)
+	sauces.tooltip_text = _word("先从架上取出酱瓶。") if sauces.disabled else ""
 	sauces.item_selected.connect( func(index: int): _plating_canvas.stop_gesture();_plating_canvas.sauce_id = str(sauces.get_item_metadata(index));_plating_canvas.mode = "sauce")
 	tools.add_child(sauces)
 	var rotation_row: = _row(tools)
@@ -1659,9 +1730,10 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
 	var description: = _label(tools, "拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。", Vector2.ZERO, 16, MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.custom_minimum_size.x = 300
-	var status_label: = _label(modal_body, "照片只记录当前餐具中的实际食物和汤。选择交给客人，或带进 DIY 菜谱继续拼贴。", Vector2.ZERO, 17, MUTED)
-	_plating_canvas.status.connect( func(message: String): status_label.text = message)
+	description.custom_minimum_size.x = 430
+	var status_label := _label(modal_body, "", Vector2.ZERO, 19, MUTED)
+	status_label.custom_minimum_size.y = 32
+	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
 	var actions: = _row(modal_body)
 	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label), 280)
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
@@ -1677,7 +1749,8 @@ func _plate_bodies(bodies: Array) -> void:
 func _photograph_and_serve(status_label: Label) -> void:
 	await _photograph_plating()
 	if _photo.is_empty():
-		status_label.text = "照片没有生成，请再试一次。"
+		status_label.show()
+		status_label.text = _word("照片没有生成，请再试一次。")
 		return
 	_close_modal()
 	_serve()
@@ -1685,7 +1758,8 @@ func _photograph_and_serve(status_label: Label) -> void:
 func _photograph_and_recipe(status_label: Label) -> void:
 	await _photograph_plating()
 	if _photo.is_empty():
-		status_label.text = "照片没有生成，请再试一次。"
+		status_label.show()
+		status_label.text = _word("照片没有生成，请再试一次。")
 		return
 	_last_dish = session.plate()
 	_show_recipe_editor()
@@ -1737,7 +1811,7 @@ func _show_letters() -> void:
 	for index in range(_letters.size() - 1, -1, -1):
 		var entry: Dictionary = _letters[index]
 		var paper := PanelContainer.new()
-		paper.add_theme_stylebox_override("panel", _style(Color("fff8df"), 0, Color("e3bd58")))
+		paper.add_theme_stylebox_override("panel", PaperPanel.new())
 		list.add_child(paper)
 		var body := VBoxContainer.new()
 		paper.add_child(body)
@@ -1801,6 +1875,7 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 		if state == "pressed": box.border_width_bottom = 2
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_focus_color", Color("fff0ce"))
 	button.add_theme_color_override("font_color", Color("ecd6b6"))
 	button.add_theme_color_override("font_hover_color", Color("fff0ce"))
 	button.add_theme_color_override("font_pressed_color", Color("fff0ce"))

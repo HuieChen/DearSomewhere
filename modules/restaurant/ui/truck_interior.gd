@@ -212,9 +212,9 @@ func introduce_storage() -> void:
 	greeted = true
 	var cue := create_tween()
 	cue.tween_interval(.25)
-	cue.tween_callback(fridge_entry.nudge)
-	cue.tween_interval(.32)
-	cue.tween_callback(cupboard_entry.nudge)
+	cue.tween_callback(func():
+		if visible and not moving and station == "room": fridge_entry.nudge())
+
 
 func other_stock()->void:
 	if moving:return

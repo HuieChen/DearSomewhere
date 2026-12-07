@@ -147,7 +147,7 @@ func run()->void:
 	if b:await click(b)
 	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens on authored room")
 	await wait_s(.3)
-	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
+	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps == 0, "the first cue indicates the fridge named by the cook")
 	check(room.window_note.on_window and room.window_note.mood == null and not room.window_note.heading.text.is_empty(), "ink goes directly on the room painting")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
 	var chef: TextureRect = room.canvas.get_node("TruckCook")
