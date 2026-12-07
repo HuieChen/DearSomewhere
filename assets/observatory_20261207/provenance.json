@@ -1,0 +1,79 @@
+{
+  "source_project": "Slice-of-Days/extensions/observatory",
+  "original_bytes_unchanged": true,
+  "assets": [
+    {
+      "file": "pillars.jpg",
+      "sha256": "3dfcd16bb0a6cf11fb09d51d81686156d3a23401deef335a2613f5689992ff20",
+      "source_git_blob": "2fbea757c5792511954499a08807d893de12a4d4",
+      "bytes": 6016506
+    },
+    {
+      "file": "eta_carinae.jpg",
+      "sha256": "791c2f2a0ca02f3facb809aae7c7d3cf4b2519c13189800e4a03453cb2300f2d",
+      "source_git_blob": "2a8ffd7a2a319b93299d099acd210a4bc097c474",
+      "bytes": 340822
+    },
+    {
+      "file": "crab.jpg",
+      "sha256": "f8fcd7b8b97ea9329f22d13df410317d9ec4688b52e27d6cf8a18905733bd937",
+      "source_git_blob": "659aa662d813db83236a14cd125625cddf6b303a",
+      "bytes": 1587481
+    },
+    {
+      "file": "cygnus_loop.jpg",
+      "sha256": "f5cac8ac7df8a55e297a8a9ee9ce45d5852a3097d6b2e3d5566a3a343cd2b071",
+      "source_git_blob": "dbdf5fcb7a3fe40d3289c18bc104beb485f5b42c",
+      "bytes": 665360
+    },
+    {
+      "file": "casa.jpg",
+      "sha256": "8ba0beccbc67b89270f3ded9115bc4b07e04b591a9a87ff9b26d2987139b81ec",
+      "source_git_blob": "0464721f3b476aad203b712c978414757dcc341e",
+      "bytes": 3815439
+    },
+    {
+      "file": "carina_4k.jpg",
+      "sha256": "0c36eb0d1d7ccb097652895e9597cc0678a35148ab494697a387f1a55889230f",
+      "url": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2205a.jpg",
+      "bytes": 2433041,
+      "credit": "NASA, ESA, CSA, and STScI"
+    },
+    {
+      "file": "veil_4k.jpg",
+      "sha256": "04693aed140418b83d70ef9710fc2797b1dc5dd7e9ac5c5f64ad35f863a09e41",
+      "url": "https://cdn.esahubble.org/archives/images/publicationjpg/potw2113a.jpg",
+      "bytes": 4119702,
+      "credit": "ESA/Hubble & NASA, Z. Levay"
+    },
+    {
+      "file": "starmap_8k.jpg",
+      "sha256": "ec28e645863d55d4c0513a07fc846eaf06fc4f4b2246e4a6b10535f990309360",
+      "url": "https://svs.gsfc.nasa.gov/vis/a000000/a003800/a003895/starmap_8k.jpg",
+      "bytes": 7200691,
+      "credit": "NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright"
+    },
+    {
+      "file": "casa_4k.jpg",
+      "bytes": 3524198,
+      "sha256": "ab2eeee4baebc35bc274432babb16ed74a4ee145704df37c04d275ed6a1cdac7",
+      "url": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2330a.jpg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "crab_4k.jpg",
+      "bytes": 4019668,
+      "sha256": "fa9f930861eeb87ef37eca4f5ed40d9ef3dcfc3d336c3245583beac34dc30849",
+      "url": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2326a.jpg",
+      "credit": "NASA, ESA, CSA, STScI, T. Temim (Princeton University)",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "runtime_replacements": {
+    "eta_carinae.jpg": "Carina Cosmic Cliffs 4000 x 2317 (different field; original preserved)",
+    "cygnus_loop.jpg": "Veil Nebula / Cygnus Loop 4000 x 2802",
+    "casa.jpg": "Clean NIRCam observation 3493 x 4000; original with inset and annotation retained as historical source",
+    "crab.jpg": "Webb observation 4000 x 3483; previous mosaic edge rejected in 360 degree presentation, source retained"
+  },
+  "presentation": "Photograph-derived relief geometry, on a 360-degree 3D sky. Artistic depth, placement and enlarged apparent scale; not measured tomography or astronomical coordinates. Original source files unchanged."
+}

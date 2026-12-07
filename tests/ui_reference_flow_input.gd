@@ -35,6 +35,7 @@ func inspect_locale(locale:String)->void:
         return
     verify(action.art.texture.atlas==preload("res://assets/authoring/opening_cover_20261204/elements/start.png"),"restart uses original tag texture")
     verify(action.translated_ink.text==("开始新旅程" if locale=="zh" else "Start over"),"restart has localized ink")
+    verify(action.blank_ink.get_shader_parameter("sky_blue") and action.translated_ink.get_theme_color("font_color")==Color.WHITE,"the restart tag keeps its original silhouette with blue paper and white ink")
     verify(paper.get_global_rect().grow(-22).encloses(node("SheetBody").get_global_rect()) and not node("SheetBody").get_global_rect().intersects(action.get_global_rect()),"backup explanation fits above the action")
     for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size=dimensions
@@ -54,13 +55,13 @@ func inspect_locale(locale:String)->void:
         return
     verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),Tasks.REGIONS.clipped.size.aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
     verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
-    verify(not node("TaskCaption").text.is_empty(),"task instruction starts inside a printed row")
+    verify(node("TaskCaption").text==host._tr("任务单","Task slip") and node("TaskCaption1")==null,"closed paper shows its name without printing the next instruction")
     await shot("hud_"+locale)
     await click("OpenTasks")
     await settle(.35)
     paper=node("TaskSlip")
     if not verify(paper!=null,"top-left paper opens its full checklist"):return
-    verify(paper.texture==task.texture_normal,"expanded task uses the same clipped paper")
+    verify(paper.texture==Tasks.checklist_texture(1) and paper.size.y<task.texture_normal.get_height(),"single task keeps the original clip and removes the two empty printed rows")
     for id in ["TaskSlipHeading","CurrentTask","TasksToBag","OpenMailRecords","CloseTaskSlip"]:
         verify(paper.get_global_rect().grow(-5.0).encloses(node(id).get_global_rect()),"task field fits its paper "+id)
     verify(node("TaskSlipHeading").get_global_rect().end.y<node("CurrentTask").get_global_rect().position.y,"heading stays above the first printed row")

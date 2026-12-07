@@ -23,6 +23,11 @@ func check(ok: bool, detail: String) -> void:
 func conversation() -> Control:
     return host.modal if is_instance_valid(host.modal) and host.modal.name == "CampaignConversation" else null
 
+func take_dialogue_cue() -> void:
+    if not is_instance_valid(host.modal): return
+    var bubble := host.modal.get_node_or_null("TalkPrompt") as BaseButton
+    if bubble: bubble.pressed.emit()
+
 func capture(filename: String) -> void:
     if output.is_empty() or DisplayServer.get_name() == "headless": return
     await RenderingServer.frame_post_draw
@@ -35,6 +40,7 @@ func hear_until_end(cue: String, filename: String) -> bool:
         if dialogue == null: return found
         await create_timer(.28).timeout
         var spoken := dialogue.get_node("SpokenLine") as RichTextLabel
+        check(spoken.get_content_height() <= spoken.size.y + 1, "spoken page fits " + filename)
         if cue.to_lower() in spoken.get_parsed_text().to_lower() and not found:
             check(not (dialogue.get_node("Speaker") as Label).text.is_empty(), "visible speaker " + filename)
             await capture(filename)
@@ -75,34 +81,56 @@ func run() -> void:
         host.core.state.location = "post_office"
         journey.path = "user://qa/guidance-" + lang + "/campaign.json"
         check(journey.new_journey(), "isolated progress " + lang)
-        var cues := ["放大镜","空位","迎着光","亲手","模样"] if lang == "zh" else ["glass","missing","towards the light","hand it over","describe"]
+        var cues := ["放大镜","那格就空着","迎着光","还想不想寄","这卡是送谁的"] if lang == "zh" else ["magnifying glass","missing","towards the light","still want to send it","who it was for"]
         for day in range(1,6):
             host._close()
             journey.state.day = day
-            host._post_office_room(1)
-            host.campaign.open_desk()
+            host._post_office_room(0)
+            if day == 1:
+                host._open_mossner_guide()
+            else:
+                host.campaign.open_desk()
+                take_dialogue_cue()
             check(conversation() != null, lang + " morning briefing " + str(day))
             check(await hear_until_end(cues[day-1],lang+"-day-"+str(day)), lang+" spoken method "+str(day))
+        # Follow the shared letter from reader to reader, up to the real posting step.
         host._close()
+        journey.state.day = 4
+        for prerequisite in journey.event("solmere").get("after",[]):journey.state.events[prerequisite].done=true
+        journey.state.minute=journey.event("solmere").minute
+        journey.state.selected = "solmere"
+        journey.state.events.solmere.collected = true
+        journey.state.events.solmere.step = 1
+        journey.state.evidence.merge(journey.event("solmere").steps[0].get("gives",{}))
+        var readers := ["唱片店","书店","餐车","Arthur","公开栏"] if lang == "zh" else ["record shop","bookshop","food truck","Arthur","noticeboard"]
+        for offset in readers.size():
+            var step: Dictionary = journey.current_step()
+            host.core.state.location = step.place
+            if step.place in host.SHOP_INTERIORS:
+                host._shop_room(step.place)
+            else:
+                host._world(step.place)
+                host.walker.foot.x = host.campaign._anchor(step.place)
+            check(host.campaign.at(step.place),"fixture reaches "+str(step.place))
+            host.campaign._talk(step)
+            take_dialogue_cue()
+            check(await hear_until_end(readers[offset],lang+"-reader-"+str(offset)),lang+" resident passes on the letter")
+            check(journey.token()=="solmere:"+str(offset+2),lang+" the spoken handoff advances one reader")
+            host._close()
+        check(journey.current_step().place=="post_office" and journey.current_step().kind=="sequence",lang+" letter returns to the public board")
+        journey.state.day = 5
         journey.state.minute = 660
         host.core.state.location = "chess_stall"
         host._world("chess_stall")
-        host.campaign.open_chess()
-        check(host.modal.name=="ResidentInvitation" and host.modal._choices.is_empty() and root.find_child("Chess_4_4",true,false)==null, "Arthur asks about the empty side before offering a game")
+        var visitor=host._street_road.world.get_node("ChessVisitor")
+        visitor.invite()
+        check(host.modal.name=="ChessInvitation" and host.modal.has_node("SpokenLine"),"guest invitation precedes game")
+        check(not host.modal.get_node("SpokenLine").text.is_empty(),"authored invitation in "+lang)
+        await capture(lang+"-invitation")
         host._close()
-        check(not journey.state.flags.get("arthur_explained_chess",false), "leaving mid-turn preserves introduction")
-        host.campaign.open_chess()
-        host.modal.advanced.emit()
-        host.modal.chosen.emit("accept")
-        check(await hear_until_end("黑子" if lang=="zh" else "black",lang+"-arthur"), "Arthur speaks the rules")
-        check(journey.state.flags.get("arthur_explained_chess",false), "intro recorded on completion")
-        host._close()
-        host.campaign.open_chess()
-        var tile: Node = host.modal.find_child("Chess_4_4",true,false)
-        check(tile != null and conversation()==null, "return goes straight to the board")
-        if tile != null:
-            check(host.modal.caption.text == ("轮到你 · 黑子" if lang=="zh" else "Your turn · Black"), "short board status")
-            await capture(lang+"-board")
+        check(journey.state.get("chess_corner",{}).is_empty(),"leaving the invitation makes no move")
+        visitor.invite()
+        check(host.modal.name=="ChessInvitation","return starts with the resident")
         check(root.find_child("TutorialCard",true,false)==null, "scene has no floating tutorial")
         host._close()
     print("RESIDENT_GUIDANCE checks=%d failures=%d" % [checks,failures.size()])

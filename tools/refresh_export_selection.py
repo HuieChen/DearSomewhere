@@ -45,7 +45,8 @@ def selection(retained_paths=()):
     for name, expected in card_data['files'].items():
         if Path(name).name != name or not name.endswith('.png') or hashlib.sha256((card_dir/name).read_bytes()).hexdigest() != expected:
             raise ValueError('Postcard layer export differs from its source receipt.')
-    paths = {'res://data/campaign/five_days.json',
+    paths = {'res://assets/ui/nameplate_control.png',
+             'res://data/campaign/five_days.json',
              'res://assets/authoring/post_office_20261120/post_office_base_no_clock.png',
              'res://assets/authoring/post_office_20261120/post_office_counter_foreground.png',
              'res://scenes/final_slice.tscn',
@@ -70,6 +71,7 @@ def selection(retained_paths=()):
                   'res://assets/authoring/postal_loft_20261205/loft.png'})
     paths.update('res://assets/ui/inspection/' + name + '.png' for name in ('paw_seal', 'parcel_dent', 'bent_case'))
     paths.update({
+        'res://assets/chess_corner/carved_pieces.png',
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
         'res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png',
         'res://assets/authoring/opening_cover_20261205/loft_bedroom.png',
@@ -219,6 +221,8 @@ def refreshed_source(source):
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])
     # The letter font is loaded from its original bytes, including in updates.
     patterns.extend(['assets/fonts/grandma_20261205/*.ttf', 'assets/fonts/grandma_20261205/*.txt', 'assets/fonts/grandma_20261205/*.json'])
+    patterns.extend(['assets/observatory_20261207/*.jpg', 'assets/observatory_20261207/*.json',
+                     'assets/observatory_20261207/*.md', 'data/observatory/*.json'])
     patterns.append('assets/authoring/courier_walk_20261110/walk.json')
     patterns.append('assets/authoring/courier_walk_20261110/runtime_registration.json')
     patterns.extend(['assets/authoring/post_office_20261116/room_pair.png', 'assets/authoring/post_office_20261116/provenance.json'])

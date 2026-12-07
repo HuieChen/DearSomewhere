@@ -33,6 +33,9 @@ var _spoon_velocity: = Vector2.ZERO
 var _residue: = {"volume_ml": 0.0, "composition_ml": {}, "mixedness": 0.0, "layered": false, "colour_model": "weighted_srgb_visual_approximation"}
 var _pick_image: Image
 var stir_feedback := 0.0
+func cup_mouth()->Rect2:
+	return Rect2(57,546,126,158) if world.backdrop_context.get("food_truck",false) else CUP_MOUTH
+
 func cooking_angle() -> float:
 	return -0.24 if kind == "spoon" else -0.52
 
@@ -139,7 +142,15 @@ func _draw() -> void :
 
 func paint(target: Node2D) -> void :
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind])
-	if tex: target.draw_texture_rect(tex, art_rect(), false)
+	var bounds:=art_rect()
+	if kind=="black" and world.backdrop_context.get("food_truck",false) and active:
+		var turn:=maxf(stir_feedback,clampf(absf(angle_difference(rotation,cooking_angle()))/.9,0,1))
+		if turn>.30:
+			tex=preload("res://modules/restaurant/assets/truck_art.gd").texture("spatula_turn")
+			var h:=lerpf(bounds.size.y,bounds.size.y*.52,turn)
+			bounds.position.y+=(bounds.size.y-h)*.5
+			bounds.size.y=h
+	if tex:target.draw_texture_rect(tex,bounds,false)
 	if kind == "spoon" and float(_residue.get("volume_ml", 0.0)) > 0.01:
 		target.draw_circle(Vector2(-25, 4), clampf(3.0 + sqrt(float(_residue.volume_ml)) * 1.6, 3.0, 10.0), Color("a75d3d").lerp(Color("d0965a"), float(_residue.get("mixedness", 0.0)) * 0.4))
 
@@ -203,7 +214,7 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 func release_tool(finish_motion := false) -> void :
 	if not active and not releasing: return
 	active = false
-	if finish_motion and world.controls_enabled and CUP_MOUTH.has_point(world.to_local(grip.target)):
+	if finish_motion and world.controls_enabled and cup_mouth().has_point(world.to_local(grip.target)):
 		_finish_release(true)
 		return
 	if finish_motion and world.controls_enabled and rigid.to_global(grip.local_anchor).distance_to(grip.target) > 14.0:
@@ -219,7 +230,7 @@ func _finish_release(at_cup := false) -> void:
 	rigid.angular_velocity = clampf(rigid.angular_velocity, -2.0, 2.0)
 	# A deliberate release over the opening starts the handoff even if the
 	# metal head is lagging at the pan. A cancelled drag must be near the cup.
-	if at_cup or (CUP_MOUTH.has_point(world.to_local(grip.target)) and CUP_MOUTH.grow(50).has_point(rigid.position)):
+	if at_cup or (cup_mouth().has_point(world.to_local(grip.target)) and cup_mouth().grow(50).has_point(rigid.position)):
 		_begin_storing()
 	else:
 		rigid.freeze = not world.controls_enabled
@@ -408,7 +419,7 @@ func _apply_hand(dt: float) -> void:
 	# Returning to the upright cup includes lifting the working end out of the
 	# pan. A straight screen-space pull otherwise hooks the rim and drags the
 	# entire skillet. Contacts stay enabled; the hand still uses bounded forces.
-	if CUP_MOUTH.has_point(world.to_local(requested)) and absf(world.pan.angle)<0.35 and Rect2(655,520,325,160).has_point(pan_local):
+	if cup_mouth().has_point(world.to_local(requested)) and absf(world.pan.angle)<0.35 and Rect2(655,520,325,160).has_point(pan_local):
 		var clear_y: float = world.pan.point(Vector2(pan_local.x,508)).y
 		grip.target = rigid.to_global(grip.local_anchor) + Vector2(0,clear_y-rigid.position.y)
 	grip.apply(rigid,dt)

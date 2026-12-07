@@ -178,6 +178,10 @@ static func resident_bounds(key:String)->Rect2:
 	return RESIDENT_PORTRAIT if Authored.is_character(key) else Rect2(1160,180,420,720)
 
 func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
+	if key.begins_with("figure/"):
+		var figure:=Cast.scene_figure(key.trim_prefix("figure/"))
+		UI.place(figure,self,rect)
+		return figure
 	if Authored.is_character(key):
 		var portrait:=Authored.portrait(key)
 		portrait.material=null

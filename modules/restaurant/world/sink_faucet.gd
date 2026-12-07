@@ -11,7 +11,7 @@ func _process(_dt: float) -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(basin): basin.queue_free()
 # Native projected outline of the bowl, measured on the artist's 589 by 108 cutout.
-const BASIN_RECT := Rect2(13, 645, 430, 78.8455)
+const BASIN_RECT := Rect2(207,717,405,75)
 const INTERIOR := [Vector2(190, 14), Vector2(567, 16), Vector2(486, 92), Vector2(35, 87)]
 const FLOOR := [Vector2(213, 70), Vector2(405, 72), Vector2(392, 83), Vector2(192, 81)]
 
@@ -48,15 +48,15 @@ func _draw_basin() -> void:
 		var t := .17+i*.19+sin(controller.world._time*1.7+i)*.02
 		basin.draw_line(left.lerp(right,t),left.lerp(right,t+.09),Color(.82,.9,.85,.15*fill),1.2,true)
 const HANDLE_RECT := Rect2(158, 593, 66, 52)
-const TRUCK_TAP := Rect2(111, 532, 110, 113)
-const TRUCK_OUTLET := Vector2(200, 600)
+const TRUCK_TAP := Rect2(413,690,49,50)
+const TRUCK_OUTLET := Vector2(450,720)
 
 func outlet() -> Vector2:
 	return TRUCK_OUTLET if controller.world.backdrop_script != null else Vector2(200, 562)
 
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
-	return Rect2(104, 610, 39, 40).has_point(p) or Rect2(191, 610, 38, 40).has_point(p)
+	return Rect2(407,718,23,27).has_point(p) or Rect2(445,718,23,27).has_point(p)
 
 func _draw_truck_tap() -> void:
 	var tex := preload("res://modules/restaurant/assets/truck_art.gd").texture("tap")

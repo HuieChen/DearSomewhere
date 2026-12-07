@@ -27,22 +27,42 @@ func run():
 	host.core.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
-	var road=host._street_road
-	var state:Dictionary=host.campaign.journey.state.duplicate(true)
-	var ticks:=Engine.physics_ticks_per_second
-	for locale:String in ["zh","en"]:
-		host.preferences.values.language=locale
-		host._chef_conversation(0);await process_frame
-		check(host.modal.name=="ResidentDialogueCue","the optional cooking conversation waits for the bubble")
+	var state: Dictionary = host.campaign.journey.state.duplicate(true)
+	var ticks := Engine.physics_ticks_per_second
+	for locale: String in ["zh", "en"]:
+		host.preferences.values.language = locale
+		host._world("food_truck")
+		await create_timer(.4).timeout
+		var road = host._street_road
+		host._chef_conversation(0)
+		await process_frame
+		check(host.modal.name == "ResidentDialogueCue", "the optional cooking conversation waits for the bubble")
 		await click_talk_prompt()
-		check(host.modal.name=="ResidentInvitation" and host.modal._choices.is_empty(),"the chef speaks before offering a shift")
-		for turn in 2:host.modal.advanced.emit()
-		check(host.modal._choices.size()==3,"cooking, original chat and leave choices")
-		for choice:Dictionary in host.modal._choices:check(not str(choice.get("text","")).is_empty(),"entry choice has readable text")
-		host.modal.chosen.emit("accept");await create_timer(.5).timeout
-		var view=host.modal
-		check(view.name=="FoodTruckKitchen",locale+" dialogue opens physical kitchen")
-		if view.name!="FoodTruckKitchen":break
+		check(is_instance_valid(host.modal) and host.modal.has_node("AdvanceDialogue") and host.modal._speaker == ("咸鱼" if locale == "zh" else "Xianyu"), "the chef speaks before offering a shift")
+		if not is_instance_valid(host.modal): break
+		await create_timer(.32).timeout
+		for turn in 2:
+			if host.modal.has_node("Choice_cook"): break
+			await click_root_control(host.modal.get_node("AdvanceDialogue"))
+		var invitation: Button = host.modal.get_node_or_null("Choice_cook")
+		check(is_instance_valid(invitation), "the spoken invitation offers cooking")
+		if not is_instance_valid(invitation): break
+		await click_root_control(invitation)
+		await create_timer(1.43).timeout
+		check(host._shop_invited("food_truck") and not is_instance_valid(host.modal), "the chef walks in before the door is available")
+		host.walker.foot = Vector2(host._shop_fronts.food_truck.x, 872)
+		host._refresh_shop_fronts()
+		for down: bool in [true, false]:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_E
+			key.pressed = down
+			Input.parse_input_event(key)
+			await process_frame
+		await create_timer(.4).timeout
+		var view = host.modal
+		check(is_instance_valid(view) and view.name == "FoodTruckKitchen", locale + " E enters the invited kitchen")
+		if not is_instance_valid(view) or view.name != "FoodTruckKitchen": break
+		var entry_state: Dictionary = host.campaign.journey.state.duplicate(true)
 		var game=view.kitchen
 		check(game.world.get_world_2d()!=road.get_world_2d(),"kitchen has independent physics world")
 		check(Engine.physics_ticks_per_second==120,"original 120 Hz physics restored")
@@ -50,23 +70,11 @@ func run():
 		var players=game.world.find_children("*","AudioStreamPlayer",true,false)
 		check(players.size()>20,"recorded material audio retained")
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
-		var practice:Button
-		for button:Button in game.modal_body.find_children("*","Button",true,false):
-			if button.text in ["先在厨房练习","Practise first"]:practice=button
-		check(practice!=null,"practice is a real control")
-		if practice:
-			var point:Vector2=view.container.get_global_transform_with_canvas()*practice.get_global_rect().get_center()
-			point=root.get_final_transform()*point
-			var motion:=InputEventMouseMotion.new();motion.position=point;motion.global_position=point
-			Input.parse_input_event(motion);await process_frame
-			for down:bool in [true,false]:
-				var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_LEFT;mouse.pressed=down;mouse.position=point;mouse.global_position=point
-				mouse.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
-				Input.parse_input_event(mouse);await process_frame
-		check(not game.modal.visible,"root mouse press and release actually begin practice")
+		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
+		check(game.truck_room.open_service.visible,"orders can start from the truck bottom rail")
 		await pick_painted_ingredient(view,"carrot",Vector2(.62,.60))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","taking the painted carrot produces that food body")
-		var board_point:=Vector2(1190,727)
+		var board_point:Vector2=game.world.cutting_board.rect().get_center()
 		await pointer(view,board_point,"move")
 		await create_timer(.35).timeout
 		await pointer(view,board_point,"down")
@@ -74,7 +82,30 @@ func run():
 		await create_timer(2.5).timeout
 		check(not game.world._dragging and not is_instance_valid(game.world._held),"mouse release completes a physical drop on the board")
 		check(game.world._foods.get_child_count()>0,"real ingredient body added")
-		await press_control(view,game.hud.get_node("ReturnToTruck"))
+		check(game.truck_room.visible and game.world.controls_enabled and game.truck_room.station=="room","the painted truck remains the working kitchen")
+		var blade:Node2D=game.world._knife_visual
+		var grip:Vector2=blade.to_global(blade.GRIP)
+		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
+		var food:RigidBody2D=game.world._foods.get_child(0)
+		var middle:Vector2=food.global_position
+		var initial_count:int=game.world._foods.get_child_count()
+		await pointer(view,grip,"move")
+		await pointer(view,grip,"down")
+		check(game.world._knife_held,"the painted knife handle grips the physics knife")
+		await pointer(view,middle+edge_offset-Vector2(0,77),"move")
+		await pointer(view,middle+edge_offset+Vector2(0,77),"move")
+		await pointer(view,middle+edge_offset+Vector2(0,77),"up")
+		await create_timer(.25).timeout
+		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
+		var dial:Control=game._stove_knob
+		await press_control(view,dial,Vector2(.36,.26))
+		check(game.session.heating and game.session.heat_level=="low","gas dial ignites the empty burner")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"-burner.png"))
+		for level in ["medium","high","off"]:
+			await press_control(view,dial,{"medium":Vector2(.64,.26),"high":Vector2(.81,.42),"off":Vector2(.20,.42)}[level])
+			check((not game.session.heating) if level=="off" else game.session.heat_level==level,"gas dial selects "+level)
 		await pick_painted_ingredient(view,"potato",Vector2(.54,.53))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="potato","second ingredient can be picked up")
 		await pointer(view,board_point,"move")
@@ -102,7 +133,7 @@ func run():
 		check(not is_instance_valid(host.modal),"leave returns to town")
 		check(host._street_road==road and host.core.state.location=="food_truck","same truck and street preserved")
 		check(Engine.physics_ticks_per_second==ticks,"town physics restored on exit")
-		check(host.campaign.journey.state==state,"optional cooking does not change campaign")
+		check(host.campaign.journey.state==entry_state,"optional cooking does not change campaign")
 		var receipts:Variant=JSON.parse_string(FileAccess.get_file_as_string(folder+"/shifts.json"))
 		check(receipts is Dictionary and receipts.size()>0,"shift ledger persisted")
 		host._open_food_truck_kitchen();await create_timer(.3).timeout
@@ -113,7 +144,23 @@ func run():
 		view.storage_folder=blocked;game.context.letters_path=blocked+"/letters.json"
 		game._request_exit();await process_frame
 		check(is_instance_valid(host.modal) and not game._exit_emitted,"failed save keeps kitchen available for retry")
-		DirAccess.remove_absolute(blocked);game._request_exit();await create_timer(.25).timeout
+		check(game._modal_kind=="result" and game.modal.visible and not game.world.controls_enabled,"a closed shift keeps its tally and retry control after a save failure")
+		var notice := game.modal_body.get_node_or_null("SettlementSaveNotice") as Label
+		check(is_instance_valid(notice) and not notice.text.is_empty(), "the tally explains how to retry")
+		view.request_close()
+		await create_timer(.18).timeout
+		check(game._modal_kind == "result" and not game.world.controls_enabled, "Escape retries the same tally without resuming a closed shift")
+		check(is_instance_valid(notice) and notice == game.modal_body.get_node_or_null("SettlementSaveNotice"), "a second failed save keeps the same paper in place")
+		if is_instance_valid(notice):
+			check(game.modal_panel.get_global_rect().encloses(notice.get_global_rect()), "the save message is inside the paper")
+		for button: Button in game.modal_body.find_children("*", "Button", true, false):
+			check(game.modal_panel.get_global_rect().encloses(button.get_global_rect()), "each settlement action is inside the paper")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"_ledger_retry.png"))
+		DirAccess.remove_absolute(blocked)
+		await click_exit(view)
+		await create_timer(.25).timeout
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
@@ -152,13 +199,25 @@ func run():
 
 func click_talk_prompt() -> void:
 	var cue := host.modal.get_node_or_null("TalkPrompt") as TextureButton
-	if cue == null:return
-	var point := root.get_final_transform()*cue.get_global_rect().get_center()
-	for pressed in [true,false]:
+	if is_instance_valid(cue): await click_root_control(cue)
+
+func click_root_control(control: Control) -> void:
+	var point := root.get_final_transform() * (control.get_global_transform_with_canvas() * (control.size * .5))
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	Input.parse_input_event(motion)
+	await process_frame
+	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
-		event.position=point;event.global_position=point;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=pressed
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
 		Input.parse_input_event(event)
 		await process_frame
+	await create_timer(.24).timeout
 
 func click_exit(view:Control) -> void:
 	var leave:Button

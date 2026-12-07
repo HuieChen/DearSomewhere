@@ -106,6 +106,11 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
     # Let Mossner's handover settle before a new activation can pick a letter.
     # A quick second Enter from the final dialogue page must not collect the
     # first envelope merely because keyboard focus moved to the new surface.
+    # Mossner sets Anne's personal letter down last. Only its own paper moves;
+    # the other envelopes remain available after the handover.
+    if from_mossner and day == 1 and "grandmother" in pending:
+        pending.erase("grandmother")
+        pending.append("grandmother")
     handoff_pending=pending.size() if from_mossner else 0
     for i in pending.size():
         var letter:=_letter(pending[i],batch.find(pending[i]),batch.size())
@@ -113,7 +118,7 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
             var rest:=letter.position
             letter.position+=Vector2(-26,-118-i*9)
             var deal:=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-            deal.tween_property(letter,"position",rest,.31).set_delay(.055*i)
+            deal.tween_property(letter,"position",rest,.31).set_delay(.16*i if day==1 else .055*i)
             deal.finished.connect(func():handoff_pending=maxi(0,handoff_pending-1))
             letter.set_meta("arrival_tween",deal)
     if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
@@ -227,7 +232,6 @@ func _letter(id:String,index:int,total:int)->Button:
             (btn.get_meta("arrival_tween") as Tween).kill()
         btn.z_index=1
         var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-        lift.tween_property(btn,"scale",btn.scale*1.085,.16)
         lift.tween_property(btn,"position:y",btn.position.y-(9 if small else 22),.16)
         lift.tween_property(btn,"rotation",0.0,.16)
         lift.tween_property(shadow,"position",Vector2(7,15),.16)

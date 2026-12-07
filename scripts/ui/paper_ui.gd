@@ -12,6 +12,8 @@ const CORAL = Color("b86f5e")
 const PAINTED_PAPER = preload("res://assets/ui/confirmation_20261109/rounded_paper.png")
 const PAINTED_PAPER_REGION := Rect2(32,130,2108,464)
 const LABEL_PAPER := preload("res://assets/authoring/quickbar_20261106/nameplate.png")
+# Reduced from LABEL_REGION at 1:5 so the nine-patch preserves each painted corner at UI scale.
+const CONTROL_PAPER := preload("res://assets/ui/nameplate_control.png")
 const LABEL_REGION := Rect2(550,387,820,306)
 const NOTEBOOK_PAPER := preload("res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png")
 const NOTEBOOK_GRAIN := Rect2(456,410,1970,364)
@@ -111,9 +113,7 @@ static func stationery(parent:Node,rect:Rect2)->Control:
 	return sheet
 
 static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,primary:bool=false)->Button:
-	var action := button(parent,text,rect,callback)
-	apply_stationery_action(action,primary)
-	return action
+	return button(parent,text,rect,callback,primary)
 
 static func paper_close(parent:Node,rect:Rect2,callback:Callable)->Button:
 	var action:=button(parent,"×",rect,callback)
@@ -148,8 +148,9 @@ static func ink_focus()->StyleBoxFlat:
 
 static func label_stock(tint:Color,margins:Vector2)->StyleBoxTexture:
 	var slip:=StyleBoxTexture.new()
-	slip.texture=LABEL_PAPER
-	slip.region_rect=LABEL_REGION
+	slip.texture=CONTROL_PAPER
+	for edge:Side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		slip.set_texture_margin(edge,10)
 	slip.modulate_color=tint
 	slip.content_margin_left=margins.x
 	slip.content_margin_right=margins.x
@@ -197,7 +198,36 @@ const ACTION_HOVER = Color("e8f0e8")
 const ACTION_PRESSED = Color("d9e5dc")
 const ACTION_FONT = preload("res://assets/fonts/DearRounded.tres")
 
-static func apply_button_style(button:BaseButton, embedded:bool=false)->void:
+static func theme_writing_controls(book:Theme)->void:
+	var page:=label_stock(Color("fff4df"),Vector2(12,8))
+	var wash:=style(Color("dce5d7"),Color.TRANSPARENT,3)
+	for editor:String in ["LineEdit","TextEdit"]:
+		book.set_stylebox("normal",editor,page)
+		book.set_stylebox("read_only",editor,page)
+		book.set_stylebox("focus",editor,ink_focus())
+		book.set_color("font_color",editor,INK)
+		book.set_color("font_placeholder_color",editor,Color("796f60"))
+		book.set_color("caret_color",editor,ACTION_INK)
+		book.set_color("selection_color",editor,Color("c1d1b8"))
+		book.set_color("font_selected_color",editor,INK)
+	book.set_stylebox("panel","PopupMenu",page)
+	book.set_stylebox("hover","PopupMenu",wash)
+	book.set_color("font_color","PopupMenu",INK)
+	book.set_color("font_hover_color","PopupMenu",INK)
+	book.set_color("font_disabled_color","PopupMenu",Color("796f60"))
+	book.set_color("font_accelerator_color","PopupMenu",Color("6b766a"))
+	for bar:String in ["VScrollBar","HScrollBar"]:
+		var track:=StyleBoxEmpty.new()
+		var axis:=SIDE_LEFT if bar=="VScrollBar" else SIDE_TOP
+		track.set_content_margin(axis,8)
+		book.set_stylebox("scroll",bar,track)
+		for state:String in ["grabber","grabber_highlight","grabber_pressed"]:
+			var thumb:=StyleBoxFlat.new()
+			thumb.bg_color=Color("ae9576") if state=="grabber" else Color("866f56")
+			thumb.set_corner_radius_all(4)
+			book.set_stylebox(state,bar,thumb)
+
+static func apply_button_style(button:BaseButton, embedded:bool=false, primary:bool=false)->void:
 	button.add_theme_font_override("font",ACTION_FONT)
 	button.add_theme_constant_override("outline_size",0)
 	button.add_theme_color_override("font_color",ACTION_INK)
@@ -206,25 +236,19 @@ static func apply_button_style(button:BaseButton, embedded:bool=false)->void:
 	button.add_theme_color_override("font_hover_pressed_color",ACTION_INK)
 	button.add_theme_color_override("font_focus_color",ACTION_INK)
 	button.add_theme_color_override("font_disabled_color",Color("747f74"))
-	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		var fill:Color=ACTION_PAPER
-		if embedded:fill=Color.TRANSPARENT
-		if state=="hover":fill=ACTION_HOVER
-		elif state in ["pressed","hover_pressed"]:fill=ACTION_PRESSED
-		elif state=="disabled" and not embedded:fill=Color("f1eee6")
-		var box:=style(fill,Color.TRANSPARENT,14)
-		box.set_border_width_all(0)
-		box.content_margin_left=8;box.content_margin_right=8
-		box.content_margin_top=0;box.content_margin_bottom=0
-		button.add_theme_stylebox_override(state,box)
-	var focus:=style(Color.TRANSPARENT,CORAL,14)
-	focus.set_border_width_all(2)
-	focus.content_margin_left=0;focus.content_margin_right=0
-	focus.content_margin_top=0;focus.content_margin_bottom=0
-	button.add_theme_stylebox_override("focus",focus)
+	if embedded:
+		for state:String in ["normal","disabled"]:
+			button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		for state:String in ["hover","pressed","hover_pressed"]:
+			var tint:=ACTION_HOVER if state=="hover" else ACTION_PRESSED
+			button.add_theme_stylebox_override(state,label_stock(tint,Vector2(8,0)))
+		button.add_theme_stylebox_override("focus",ink_focus())
+	else:
+		apply_stationery_action(button,primary)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state:String in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:button.add_theme_color_override(state,ACTION_INK)
 	if button is OptionButton:
+		button.add_theme_constant_override("modulate_arrow",1)
 		var menu:PopupMenu=button.get_popup()
 		menu.add_theme_font_override("font",ACTION_FONT)
 		menu.add_theme_font_size_override("font_size",21)
@@ -237,7 +261,7 @@ static func button(parent: Node, text: String, rect: Rect2, callback: Callable, 
 	var b = Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", 21)
-	apply_button_style(b)
+	apply_button_style(b,false,primary)
 	if text=="×":
 		b.add_theme_font_size_override("font_size",32)
 		b.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -264,7 +288,7 @@ static func texture(parent: Node, path: String, rect: Rect2) -> TextureRect:
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists(path):
+	if not path.is_empty() and ResourceLoader.exists(path):
 		t.texture = load(path)
 	place(t, parent, rect)
 	return t

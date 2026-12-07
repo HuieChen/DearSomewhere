@@ -32,11 +32,11 @@ func mark_cover(words:Array)->void:
     outer_note.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
     _update_grip()
 
-func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE) -> void:
+func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE, pocket:=POCKET) -> void:
     name = "DrawOutLetter"
     focus_mode = FOCUS_ALL
     english = en
-    face = Mail.place(self,envelope_role,POCKET)
+    face = Mail.place(self,envelope_role,pocket)
     var surface := face.get_child(0)
     var texture: Texture2D
     var region: Rect2
@@ -49,8 +49,8 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
         texture = polygon.texture
         region = Rect2(polygon.uv[0],Vector2.ZERO)
         for uv in polygon.uv:region = region.expand(uv)
-    var fit := minf(POCKET.size.x/region.size.x,POCKET.size.y/region.size.y)
-    bounds = Rect2(POCKET.get_center()-region.size*fit*.5,region.size*fit)
+    var fit := minf(pocket.size.x/region.size.x,pocket.size.y/region.size.y)
+    bounds = Rect2(pocket.get_center()-region.size*fit*.5,region.size*fit)
     # Paper from below the seal supplies the interior. The moving flap retains
     # the original drawing and wax on its outer face.
     var outline := PackedVector2Array([Vector2(.015,.018),Vector2(.984,.018),Vector2(.984,.98),Vector2(.015,.98)])
@@ -60,8 +60,9 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     var tongue := PackedVector2Array([Vector2(.015,.02),Vector2(.985,.02),Vector2(.62,.50),Vector2(.60,.62),Vector2(.47,.64),Vector2(.40,.51)])
     flap = _piece(texture,region,tongue,tongue)
     var paper_size := bounds.size*Vector2(.88,.85)
-    sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
-    sheet.modulate=tint
+    if not sheet_role.is_empty():
+        sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
+        sheet.modulate=tint
     var lip := PackedVector2Array([Vector2(.015,.065),Vector2(.5,.23),Vector2(.985,.065),Vector2(.985,.98),Vector2(.015,.98)])
     var lip_uv := PackedVector2Array([Vector2(.03,.68),Vector2(.5,.72),Vector2(.97,.68),Vector2(.97,.97),Vector2(.03,.97)])
     front = _piece(texture,region,lip,lip_uv)
@@ -69,6 +70,13 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     opened = already_open
     _pose(1.0 if opened else 0.0)
     _update_grip()
+
+func show_period(period: int) -> void:
+    var finish := Mail.period_finish(period, true)
+    for piece: CanvasItem in [face.get_child(0), lining, flap, front]:
+        piece.material = finish
+    if is_instance_valid(sheet):
+        sheet.get_child(0).material = Mail.period_finish(period)
 
 func _piece(texture: Texture2D, region: Rect2, shape: PackedVector2Array, sampling: PackedVector2Array) -> Polygon2D:
     var pixels := PackedVector2Array()
@@ -126,11 +134,13 @@ func _pose(value: float) -> void:
     lining.visible = not face.visible
     flap.visible = lining.visible
     front.visible = lining.visible
-    sheet.visible = value > .45
     flap.scale.y = cos(hinge*PI)*lerpf(1.0,.82,hinge)
+    flap.position.y = bounds.position.y + bounds.size.y * .03 * hinge
     flap.modulate = Color.WHITE.darkened(.12*sin(hinge*PI))
-    sheet.position = Vector2(bounds.get_center().x-sheet.size.x*.5,bounds.position.y+22-69*hinge-144*progress)
-    sheet.rotation = -.035*progress
+    if is_instance_valid(sheet):
+        sheet.visible = value > .45
+        sheet.position = Vector2(bounds.get_center().x-sheet.size.x*.5,bounds.position.y+22-69*hinge-144*progress)
+        sheet.rotation = -.035*progress
 
 func _gui_input(event: InputEvent) -> void:
     if finishing:return

@@ -54,6 +54,9 @@ var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new(
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
 
+func home_offset() -> Vector2:
+	return Vector2(376,110) if world.backdrop_context.get("food_truck",false) else HOME
+
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
 	placing = false
@@ -62,7 +65,7 @@ func recover_to_stove() -> void:
 	_tipping = false
 	grip.begin(rigid, rigid.global_position)
 	grip.target_angle = 0.0
-	grip.target = world.to_global(PIVOT + HOME - Vector2(0, 60))
+	grip.target = world.to_global(PIVOT + home_offset() - Vector2(0, 60))
 	world.focus_changed.emit("平底锅", "扶正，放回灶上。")
 var residue = preload("res://modules/restaurant/world/pan_residue.gd").new()
 
@@ -144,7 +147,7 @@ func _build_rigid_pan() -> void:
 	rigid.freeze = not world.controls_enabled
 
 func on_stove() -> bool:
-	return absf(offset.x - HOME.x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling and not placing
+	return absf(offset.x - home_offset().x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling and not placing
 
 func tap_impact() -> Vector2:
 	var spout: Vector2 = faucet_art.outlet()
@@ -167,7 +170,7 @@ func under_tap() -> bool:
 	return (not is_instance_valid(lid) or not lid.covered) and tap_impact().is_finite()
 
 func above_sink() -> bool:
-	return absf(809 + offset.x - SINK_X) < 70 and absf(offset.y - HOME.y) < 30
+	return absf(809 + offset.x - (433.0 if world.backdrop_context.get("food_truck",false) else SINK_X)) < 70 and absf(offset.y - HOME.y) < 30
 
 func _process(_delta: float) -> void:
 	pan_back.queue_redraw()
@@ -263,6 +266,7 @@ func can_grab(p: Vector2) -> bool:
 	return rim.length() > 0.86 and rim.length() < 1.12 and world._food_at(p) == null
 
 func grab(p: Vector2) -> void:
+	if world.backdrop_context.get("food_truck",false):world.audio.play_effect("pan",.52)
 	recovering = false
 	placing = false
 	active = true
@@ -337,9 +341,9 @@ func _physics_process(delta: float) -> void:
 	if not active and not recovering and (rigid.position.x < 100 or rigid.position.x > 1470 or rigid.position.y > 920 or rigid.position.y < 50): recover_to_stove()
 	if recovering:
 		var upright := absf(angle_difference(rigid.rotation, 0.0)) < 0.18
-		grip.target = world.to_global(PIVOT + HOME - Vector2(0, 0 if upright else 80))
+		grip.target = world.to_global(PIVOT + home_offset() - Vector2(0, 0 if upright else 80))
 		grip.apply(rigid, delta)
-		if upright and rigid.position.distance_to(PIVOT + HOME) < 5 and rigid.linear_velocity.length() < 12:
+		if upright and rigid.position.distance_to(PIVOT + home_offset()) < 5 and rigid.linear_velocity.length() < 12:
 			recovering = false
 			grip.release()
 	if placing:

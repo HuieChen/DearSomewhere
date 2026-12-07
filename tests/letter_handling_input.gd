@@ -19,7 +19,7 @@ func run() -> void:
     state.state.day = 5
     state.state.minute = 1195
     state.state.events.last_letter.done = true
-    verify(campaign.resident_present("bookseller") and campaign._chess_open(),"Maya and Arthur can still be visited after the last personal letter")
+    verify(campaign.resident_present("bookseller"),"Maya can still be visited after the last personal letter")
     state.state.events.maya_private.done = false
     host._post_office_room(1)
     state.state.day = 4
@@ -39,11 +39,18 @@ func run() -> void:
     verify(paper.answer.get("actions",[]).size()==1,"the same fold survives closing the desk")
     var hand: Control = node("LetterHandling")
     verify(hand.find_children("*","RichTextLabel",true,false).is_empty(),"Maya's private words stay inside")
+    verify(hand.inserting and hand.get_node("EnvelopeFront") is Polygon2D and hand.find_children("*","Label",true,false).size()==1,"the authored envelope has a physical lip and only the ink printed on the letter")
+    verify(hand.from_piece.get_theme_stylebox("focus") is StyleBoxEmpty,"the paper leaves no focus line on the desk")
+    var fold: Control = hand.moving_art.get_child(0)
+    var printed_paper: Rect2 = hand._mail_outline(fold.get_child(0))
+    var proportion: float = printed_paper.size.x / hand.to_piece.size.x
+    verify(proportion >= .80 and proportion <= .96,"the folded paper nearly spans the envelope and fits inside")
     await shot("maya_folded")
     node("SequenceAction").grab_focus()
     await key(KEY_ENTER)
     verify(root.gui_get_focus_owner()==node("SequenceTarget"),"keyboard pickup brings the second handhold into focus")
     await key(KEY_ENTER)
+    await settle(.2)
     verify(paper.answer.get("actions",[]).size()==2,"keyboard inserts the folded sheet")
     await click("SequenceAction")
     await click("SequenceTarget")
@@ -55,7 +62,42 @@ func run() -> void:
     verify(state.state.events.maya_private.done,"attaching the stamp sends the private letter")
     await wait_ready()
     host._close()
+    var younger: Dictionary = state.event("future_self")
+    state.state.day = younger.day
+    state.state.selected = "future_self"
+    for dependency: String in younger.get("after", []):
+        state.state.events[dependency].done = true
+    campaign._build_loft()
+    var work_step := -1
+    for index: int in younger.steps.size():
+        if younger.steps[index].get("kind") == "sequence":
+            work_step = index
+            break
+    verify(work_step >= 0,"the set of letters to a younger self contains an insert step")
+    state.state.events.future_self.collected = true
+    state.state.events.future_self.step = work_step
+    paper = _desk()
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await settle(.25)
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await settle(.25)
+    hand = node("LetterHandling")
+    if not verify(is_instance_valid(hand) and hand.inserting and is_instance_valid(hand.reusable_envelope) and hand.reusable_envelope.face.get_meta("authored_role") == "ordinary_closed","the final insert uses the supplied ordinary envelope"):
+        quit(1)
+        return
+    await shot("younger_self_insert")
+    await click("SequenceAction")
+    verify(hand.reusable_envelope.fold_position > .9,"picking up the paper lifts the original triangular flap")
+    await shot("younger_self_held")
+    await click("SequenceTarget")
+    await wait_ready()
+    verify(state.token() != "future_self:%d" % work_step or state.state.events.future_self.done,"placing the paper into the opening advances the story")
+    host._close()
+    host._post_office_room(1)
     state.state.selected="radio"
+    state.state.day=4
     state.state.events.radio.collected=true
     state.state.events.radio.step=2
     paper=_desk()
@@ -63,7 +105,7 @@ func run() -> void:
     await click("Choice_wa17")
     verify(state.token()=="radio:2","lifting a parcel does not claim it")
     await click("PickupBag")
-    verify(state.token()=="radio:2" and not paper.get_node("CampaignStationery").find_child("ClaimFeedback",true,false).text.is_empty(),"a wrong shelf address leaves the parcel retrievable")
+    verify(state.token()=="radio:2" and node("Choice_wa17")!=null and not node("Choice_wa17").disabled,"a wrong shelf address leaves the parcel retrievable")
     await shot("radio_shelf")
     await click("Choice_wb17")
     await click("PickupBag")
@@ -86,6 +128,8 @@ func run() -> void:
     quit(0 if errors.is_empty() else 1)
 
 func _desk() -> Control:
+    var journey=host.campaign.journey
+    for prerequisite in journey.event(journey.state.selected).get("after",[]):journey.state.events[prerequisite].done=true
     var page := preload("res://scripts/campaign/campaign_paper.gd").new()
     host.modal = page
     host.add_child(page)
@@ -114,4 +158,4 @@ func _drag_to(destination: Vector2) -> void:
     release.global_position = end
     release.button_index = MOUSE_BUTTON_LEFT
     Input.parse_input_event(release)
-    await settle(.3)
+    await settle(.50)

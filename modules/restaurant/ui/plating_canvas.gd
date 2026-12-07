@@ -220,7 +220,8 @@ func _notification(what: int) -> void :
 func _exit_tree() -> void : stop_gesture()
 
 func _draw() -> void :
-	draw_rect(Rect2(Vector2.ZERO, size), Color("b59a70"))
+	if render_only:
+		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop"), Rect2(Vector2.ZERO, size), false)
 	var presentation := presentation_data()
 	if str(presentation.get("vessel", "plate")) == "bowl":
 		_ellipse(center() + Vector2(0, 10), radius() + Vector2(22, 13), Color("88785b"))

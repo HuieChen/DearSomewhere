@@ -75,11 +75,18 @@ func travel(place:String)->bool:
     await wait_ready()
     if place=="post_office":await key(KEY_E);await wait_ready()
     return verify(host.campaign.at(place),"map arrives at "+place)
+func enter_story_shop(place: String) -> bool:
+    await key(KEY_E)
+    await wait_ready()
+    return verify(host.view == place, "entered the open shop " + place)
+
 func open_current()->bool:
     if node("DeliveryContinue")!=null:
         await click("DeliveryContinue")
     var current:Dictionary=host.campaign.journey.current_step()
     if not await travel(str(current.place)):return false
+    if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
+        if not await enter_story_shop(str(current.place)):return false
     if not is_instance_valid(host.modal):
         if host.view=="postal_loft":
             if not await click("AtticSelfLetters"):return false
@@ -111,6 +118,11 @@ func open_current()->bool:
         if not verify(letter!=null,"current letter on the counter"):return false
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
+    if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
+        for line in 5:
+            if node("Choice_mail")!=null:break
+            if not await click("AdvanceDialogue"):return false
+        if not await click("Choice_mail"):return false
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
         await click("OfferToResident")
@@ -119,7 +131,12 @@ func open_current()->bool:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
-    if node("DrawOutLetter")!=null:await extract_sheet()
+    var pocket:=node("DrawOutLetter")
+    if pocket!=null:
+        var handling:=node("LetterHandling")
+        if handling!=null and handling.is_ancestor_of(pocket):
+            if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
+        else:await extract_sheet()
     return true
 
 func answer_invitation(choice:String)->bool:
