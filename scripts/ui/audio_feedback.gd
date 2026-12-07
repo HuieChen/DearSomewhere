@@ -47,6 +47,8 @@ const POOLS := {
 	"dog": ["puppy_bark_cc0.wav"],
 	"water": ["water_touch_1.wav", "water_touch_2.wav", "water_touch_3.wav"]
 }
+# Enter on an audible swell after the long fade-in of the original surf recording.
+const COVER_SURF_START := 98.0
 const BEDS := ["sea_bed.ogg", "town_bed.ogg", "wind_bed.ogg", "room_bed.ogg"]
 var _weather_wind:=.25
 var _weather_swell:=.5
@@ -122,7 +124,10 @@ func _ready() -> void:
 			stream.loop = true
 			bed.stream = stream
 			bed.volume_db = -80
-			bed.play(_rng.randf_range(0.0, maxf(0.0, stream.get_length() - 1.0)))
+			var start := _rng.randf_range(0.0, maxf(0.0, stream.get_length() - 1.0))
+			if file == "sea_bed.ogg" and location_id == "title":
+				start = minf(COVER_SURF_START, stream.get_length() * .9)
+			bed.play(start)
 		_beds[file] = bed
 		_bed_gains[file] = 0.0
 	ambience = _beds["sea_bed.ogg"]
@@ -150,6 +155,12 @@ func settings_music(enabled:bool)->void:
 
 func set_opening_active(enabled: bool) -> void:
 	_opening_active = enabled
+	if enabled and location_id == "title":
+		for shot in _shots:
+			if is_instance_valid(shot) and shot.bus == AMBIENT_BUS and shot.playing:
+				var fade := shot.create_tween()
+				fade.tween_property(shot, "volume_db", -80.0, .18)
+				fade.tween_callback(shot.queue_free)
 	_sync_score()
 	# Keep the surf continuous while the opening score gives way to the desk.
 	if is_instance_valid(leaf_player):
@@ -166,6 +177,7 @@ func _sync_score() -> void:
 		music.play()
 
 func set_location(id: String, at_minute: int = 540, inside: bool = false) -> void:
+	var entering_cover := _configured and location_id != "title" and id == "title"
 	var changed: bool = not _configured or id != location_id or inside != indoors
 	location_id = id
 	_sync_score()
@@ -174,7 +186,9 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 	_configured = true
 	var levels: Dictionary = {}
 	if id == "title":
-		levels = {"sea_bed.ogg": -15.0}
+		levels = {"sea_bed.ogg": -2.0, "wind_bed.ogg": -20.0}
+		if entering_cover and ambience.stream:
+			ambience.play(minf(COVER_SURF_START, ambience.stream.get_length() * .9))
 	elif inside:
 		levels = {"room_bed.ogg": -20.0, "sea_bed.ogg": -40.0}
 	else:
@@ -196,7 +210,7 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 		# Keep a gentle layer of local detail present without turning the streets
 		# into a loop of obvious one-shots.
 		_detail_after = _rng.randf_range(7.0, 13.0)
-		if id == "title": _detail_after = 1.5
+		if id == "title": _detail_after = 1.1
 		# A location transition must not leave the previous tram/bird one-shot
 		# audible indoors or in an unrelated courtyard.
 		for shot: AudioStreamPlayer in _shots:
@@ -477,7 +491,8 @@ func _process(delta: float) -> void:
 			destination=db_to_linear(-28.0) if file=="sea_bed.ogg" else 0.0
 		# Roughly two seconds of perceptual, click-free crossfade.
 		if recorder_focus and positional_field:destination*=.28
-		current = lerpf(current, destination, 1.0 - exp(-delta * 1.6))
+		var fade_rate := 5.0 if location_id == "title" else 1.6
+		current = lerpf(current, destination, 1.0 - exp(-delta * fade_rate))
 		_bed_gains[file] = current
 		(_beds[file] as AudioStreamPlayer).volume_db = linear_to_db(maxf(current, 0.0001))
 	if is_instance_valid(leaf_player):
@@ -503,10 +518,15 @@ func _process(delta: float) -> void:
 		if not _settings_mode and _menu_gain<0.0002:menu_music.stop()
 	_detail_after -= delta
 	if _detail_after <= 0.0:
+		if location_id == "title":
+			_detail_after = _rng.randf_range(10.0, 17.0)
+			if not _opening_active and not muted and _ambience_volume > 0.0:
+				_spawn("cover_bird", "birds.wav", -13.0, AMBIENT_BUS)
+			return
 		_detail_after = _rng.randf_range(16.0, 30.0) * (1.4 if minute >= 1020 else 1.0)
 		# Streets already own spatial birds, chess and tram voices. A second
 		# non-spatial copy competes with them and ignores the recorder's aim.
-		if muted or indoors or _quiet or _settings_feedback_mode or location_id=="title" or positional_field:return
+		if muted or indoors or _quiet or _settings_feedback_mode or _opening_active or positional_field:return
 		if location_id == "bus_stop" and _rng.randf() < 0.55:
 			_spawn("tram_ambient", "tram_pass.wav", -29.0, AMBIENT_BUS, _rng.randf_range(0.96, 1.02))
 		elif location_id == "chess_stall" and _rng.randf() < 0.35:
