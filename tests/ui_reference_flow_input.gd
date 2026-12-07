@@ -55,7 +55,7 @@ func inspect_locale(locale:String)->void:
         return
     verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),Tasks.REGIONS.clipped.size.aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
     verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
-    verify(not node("TaskCaption").text.is_empty(),"task instruction starts inside a printed row")
+    verify(node("TaskCaption").text==host._tr("任务单","Task slip") and node("TaskCaption1")==null,"closed paper shows its name without printing the next instruction")
     await shot("hud_"+locale)
     await click("OpenTasks")
     await settle(.35)

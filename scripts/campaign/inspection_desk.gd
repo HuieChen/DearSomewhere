@@ -474,6 +474,7 @@ func _observe_at(point: Vector2) -> void:
         if spread[index].rect.has_point(point):
             if spread[index].get("raking",false) and not trace.ready_to_read:
                 _return_lens()
+                trace.handle.grab_focus()
                 _refresh_note()
                 return
             last_comparison = ""
@@ -490,6 +491,7 @@ func _observe_at(point: Vector2) -> void:
     if mark.has_point(point):
         if trace != null and not trace.ready_to_read:
             _return_lens()
+            if is_instance_valid(trace.handle): trace.handle.grab_focus()
             _refresh_note()
             return
         last_comparison = ""

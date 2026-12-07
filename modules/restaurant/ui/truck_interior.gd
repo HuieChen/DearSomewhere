@@ -368,15 +368,27 @@ func _process(_delta:float)->void:
 		var flame:=canvas.get_node_or_null("GasFlame")
 		if flame:flame.queue_redraw()
 
+var pending_slot:PartButton
+
 func _input(event:InputEvent)->void:
-	# The ribbon rests on top of the serving plate. Give its actual silhouette first pick.
-	if station!="room" or moving or not is_visible_in_tree() or kitchen.modal.visible:return
-	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:return
+	if not event is InputEventMouseButton or event.button_index!=MOUSE_BUTTON_LEFT:return
+	if station!="room" or moving or not is_visible_in_tree() or kitchen.modal.visible:
+		pending_slot=null
+		return
+	# These slots share the physical plate's footprint. Consume the down event,
+	# then lift on release, just like the nearby stock buttons.
+	if not event.pressed:
+		if not is_instance_valid(pending_slot):return
+		var slot:=pending_slot
+		pending_slot=null
+		if slot.is_visible_in_tree() and slot._has_point(slot.get_global_transform_with_canvas().affine_inverse()*event.position):
+			select(str(slot.name).trim_prefix("Pick_"))
+		get_viewport().set_input_as_handled()
+		return
 	var held:RigidBody2D=kitchen.world._held
 	var id:String=str(held.get_meta("id","")) if is_instance_valid(held) else "confetti"
 	var slot:PartButton=buttons.get(id)
 	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent()!=canvas:return
-	var local:Vector2=slot.get_global_transform_with_canvas().affine_inverse()*event.position
-	if slot._has_point(local):
-		select(id)
+	if slot._has_point(slot.get_global_transform_with_canvas().affine_inverse()*event.position):
+		pending_slot=slot
 		get_viewport().set_input_as_handled()
