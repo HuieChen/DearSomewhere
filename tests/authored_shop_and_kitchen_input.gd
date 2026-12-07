@@ -204,6 +204,8 @@ func run()->void:
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
+		root.grab_focus()
+		await wait_s(.18)
 	await snap("truck")
 	var ribbon: Control = room.buttons["confetti"]
 	var pick: Vector2 = exposed(ribbon, room)
@@ -226,11 +228,19 @@ func run()->void:
 	await click(room.back)
 	check(rack._last_effect.has("shelf_close"), "leaving the cabinet plays its closing cue")
 	var door: Polygon2D = room.fridge_entry.moving_art
+	# Arm the mouse-enter edge after returning from the cupboard. A single
+	# timed snapshot can land after the short door animation on a busy frame.
+	await hover_at(room.cupboard_entry, Vector2(.55, .24))
+	await wait_s(.32)
 	var rest := door.position
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
-	await wait_s(.10)
-	check(room.fridge_entry.is_hovered() and door.position != rest, "hover nudges the painted fridge door")
+	var deadline := Time.get_ticks_msec() + 400
+	var nudged := false
+	while not nudged and Time.get_ticks_msec() < deadline:
+		nudged = room.fridge_entry.is_hovered() and door.position.distance_to(rest) > .05
+		await get_tree().process_frame
+	check(nudged, "hover nudges the painted fridge door")
 	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
 	await wait_s(.27)
