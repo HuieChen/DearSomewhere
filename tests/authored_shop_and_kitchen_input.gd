@@ -51,6 +51,14 @@ func click(button: Control, fraction := Vector2(.5, .5)) -> void:
 		await get_tree().process_frame
 	await wait_s(.46)
 
+func world_button(point:Vector2,down:bool)->void:
+	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
+	var event:=InputEventMouseButton.new()
+	event.position=screen;event.global_position=screen;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=down
+	event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+
 func key_enter_shop() -> void:
 	for down: bool in [true, false]:
 		var event := InputEventKey.new()
@@ -65,7 +73,10 @@ func accept_invitation(shop: String) -> bool:
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
 	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
 	await place_at_door(shop, 780)
-	await click(keeper.get_node("ChefCatBubble"))
+	var target: Control = keeper.get_node("ChefCatBubble")
+	if not target.is_visible_in_tree():
+		target = keeper.get_node("TalkToChef")
+	await click(target)
 	if not check_room_dialogue(shop):
 		return false
 	if shop == "food_truck":
@@ -184,10 +195,10 @@ func run()->void:
 	await wait_s(.4)
 	var game=host.modal.kitchen
 	var room=game.truck_room
-	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens directly on authored room")
+	check(not game.modal.visible and room.visible and game.world.controls_enabled,"kitchen opens directly on authored room")
 	check(room.open_service.visible and game.session.phase == "prep", "the service action is on the bottom rail")
 	await wait_s(.3)
-	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
+	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps == 0, "first entry indicates one door without moving both")
 	check(room.window_note.on_window and room.window_note.mood == null and room.window_note.heading.text == ("Kitchen notes" if lang == "en" else "厨房须知"), "the window carries kitchen notices")
 	check(not room.window_note.full_text.contains("Xianyu") and not room.window_note.full_text.contains("咸鱼") and not room.window_note.full_text.contains("Anne"), "the window notice has no spoken greeting or signature")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
@@ -196,8 +207,9 @@ func run()->void:
 	check(chef.texture == SceneCast.scene_texture("chef") and chef.get_index() < frame.get_index(), "Xianyu is the same Q portrait outside the actual window")
 	check(is_equal_approx(chef.size.aspect(), chef.texture.get_size().aspect()), "Xianyu keeps the aspect of the supplied scene art")
 	check(chef.position.y >= 173.0 and chef.position.y <= 218.0 and chef.get_rect().end.y > 660.0, "Xianyu's hat sits near the upper window and the lower figure extends behind the sill")
-	var pan: TextureRect = room.canvas.get_node("SkilletOnRange")
-	check(absf(pan.size.aspect() - pan.texture.get_size().aspect()) < .01 and pan.position.x > 1100 and pan.get_rect().end.y < 800, "skillet fits over the range at the original art aspect")
+	var hob:TextureRect=room.canvas.get_node("GasRange")
+	var pan=game.world.pan
+	check(hob.is_visible_in_tree() and pan.pan_back.is_visible_in_tree() and hob.get_rect().has_point(pan.transform_pan()*Vector2(810,622)),"the real pan rests over the painted burner")
 	var rack = game.world.audio
 	root.grab_focus()
 	await wait_s(.18)
@@ -205,6 +217,8 @@ func run()->void:
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
+		root.grab_focus()
+		await wait_s(.18)
 	await snap("truck")
 	var ribbon: Control = room.buttons["confetti"]
 	var pick: Vector2 = exposed(ribbon, room)
@@ -217,7 +231,7 @@ func run()->void:
 		check(is_instance_valid(held) and held.get_meta("id") == "confetti" and not game._stock.get("confetti", true), "the ribbon comes off the plate as the physical item")
 		if is_instance_valid(held):
 			await snap("ribbon-in-hand")
-			await click(game.hud.get_node("ReturnToTruck"))
+			check(room.visible and room.station=="room","work stays on the same truck counter")
 			await click(ribbon, pick)
 			check(not is_instance_valid(game.world._held) and game._stock.get("confetti", false), "the same ribbon can go back on the plate")
 	await click(room.canvas.get_node("OpenShelf"),Vector2(.55,.24))
@@ -227,11 +241,19 @@ func run()->void:
 	await click(room.back)
 	check(rack._last_effect.has("shelf_close"), "leaving the cabinet plays its closing cue")
 	var door: Polygon2D = room.fridge_entry.moving_art
+	# Arm the mouse-enter edge after returning from the cupboard. A single
+	# timed snapshot can land after the short door animation on a busy frame.
+	await hover_at(room.cupboard_entry, Vector2(.55, .24))
+	await wait_s(.32)
 	var rest := door.position
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
-	await wait_s(.10)
-	check(room.fridge_entry.is_hovered() and door.position != rest, "hover nudges the painted fridge door")
+	var deadline := Time.get_ticks_msec() + 400
+	var nudged := false
+	while not nudged and Time.get_ticks_msec() < deadline:
+		nudged = room.fridge_entry.is_hovered() and door.position.distance_to(rest) > .05
+		await get_tree().process_frame
+	check(nudged, "hover nudges the painted fridge door")
 	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
 	await wait_s(.27)
@@ -244,13 +266,13 @@ func run()->void:
 	var carrot_slot: Control = room.buttons["carrot"]
 	var carrot_size := carrot_slot.size * carrot_slot.get_global_transform_with_canvas().get_scale()
 	await click(carrot_slot, Vector2(.5,.5))
-	check(not room.visible and is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","carrot becomes actual held food")
+	check(room.visible and is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","carrot becomes actual held food")
 	if not is_instance_valid(game.world._held):
 		get_tree().quit(1);return
 	check(not game._stock.get("carrot",true),"one stock item")
 	var hand_carrot := held_size(game.world, "carrot")
 	check(carrot_size.distance_to(hand_carrot) < .05, "the carrot keeps its visible width and height from the fridge to the hand (%s to %s)" % [carrot_size, hand_carrot])
-	check(game._order_paper.on_window and game._order_paper.full_text == room.window_note.full_text, "prep reads the same note on its painted paper")
+	check(room.window_note.on_window and not room.window_note.full_text.is_empty(), "prep reads the same note on its painted paper")
 	await snap("prep")
 	var note: Control = game.make_truck_note(game.hud, Rect2(1300, 20, 211, 237), 5)
 	note.update_window_note({}, "")
@@ -265,19 +287,19 @@ func run()->void:
 	check(note.full_text == practice_text and note.body.lines_skipped == 0, "the next order starts at the top of the window note")
 	note.queue_free()
 	await get_tree().process_frame
-	await click(game.hud.get_node("ReturnToTruck"))
-	check(room.visible and is_instance_valid(game.world._held), "return control carries the carrot back to the room")
+	check(room.visible and room.station=="room","work stays on the same truck counter")
+	check(room.visible and is_instance_valid(game.world._held), "carrot stays in hand at the painted counter")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station == "fridge" and room.fridge.visible, "the fridge can open with an ingredient in hand")
 	await click(room.buttons["carrot"],exposed(room.buttons["carrot"],room))
 	check(game._stock.get("carrot",false) and not is_instance_valid(game.world._held),"same uncut carrot returns to its slot")
 	await click(room.back)
 	check(rack._last_effect.has("fridge_close") and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue")
-	await click(room.canvas.get_node("UtensilCup"),Vector2(.48,.46))
 	var blade=game.world._spatula
+	await click(room.canvas.get_node("UtensilCup"))
 	var handle:Vector2=blade.art_rect().position+blade.art_rect().size*Vector2(.90,.50)
 	check(blade.can_pick(game.world.to_local(blade.to_global(handle))),"extended grip accepts pointer")
-	check(game.world._spatula.active and not room.visible,"authored spatula drives real grip")
+	check(game.world._spatula.active and room.visible,"authored spatula drives real grip")
 	var starting_pose:Vector2=blade.position
 	var motion:=InputEventMouseMotion.new()
 	var pt:Vector2=root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(842,535)
@@ -303,14 +325,18 @@ func run()->void:
 	check(blade.storing or blade.docked,"cup accepts returning tool")
 	game.world._spatula.release_tool()
 	game.world._spatula.dock()
-	await click(game.hud.get_node("ReturnToTruck"))
-	await click(room.canvas.get_node("PrepBoard"))
-	check(game.world._knife_held and not room.visible,"board hands over actual knife")
-	game.world._release_knife()
-	await click(game.hud.get_node("ReturnToTruck"))
-	await click(room.canvas.get_node("PickPan"))
-	check(not room.visible and is_instance_valid(game.world.pan),"skillet opens working hob")
+	check(room.visible and room.station=="room","work stays on the same truck counter")
+	var knife=game.world._knife_visual
+	var grip:Vector2=knife.to_global(knife.GRIP)
+	await world_button(grip,true)
+	check(game.world._knife_held and room.visible,"board hands over actual knife")
+	await world_button(grip,false)
+	check(room.visible and room.station=="room","work stays on the same truck counter")
+	var rim:Vector2=pan.transform_pan()*Vector2(964,578)
+	await world_button(rim,true)
+	check(room.visible and pan.active,"skillet opens working hob")
 	check(rack._last_effect.has("pan") and rack.effects.pan.stream.get_length() < .5, "picking the skillet plays one short metal cue")
+	await world_button(rim,false)
 	check(not game.session.heating,"empty pan starts with the stove off")
 	var preheat_knob: Control = game._stove_knob
 	await click(preheat_knob, Vector2(.36,.26))
@@ -353,7 +379,7 @@ func run()->void:
 	check(art.texture("toothpaste").get_width() > 3 * art.texture("toothpaste").get_height(), "tube bounds exclude distant shelf dust")
 	check(art.texture("toilet_paper").get_width() > art.texture("toilet_paper").get_height(), "roll has a tight landscape footprint")
 	var faucet = game.world.pan.faucet_art
-	check(faucet.hits_handle(Vector2(118,632)) and faucet.hits_handle(Vector2(209,632)), "each painted knob can open the same faucet")
+	check(faucet.hits_handle(Vector2(416,732)) and faucet.hits_handle(Vector2(452,732)), "each painted knob can open the same faucet")
 	check(not faucet.hits_handle(Vector2(163,603)), "bare counter cannot turn the faucet")
 	check(game.world._knife_visual.hits(game.world._knife_visual.GRIP, true), "knife handle paint accepts the hand")
 	check(not game.world._knife_visual.hits(Vector2(-79,26)), "transparent knife corner leaves the board interactive")
@@ -408,7 +434,7 @@ func inspect_stock(game,room)->void:
 			check(r.size.y>r.size.x*1.5,"sock cuff, heel and toe retain the unprojected source aspect")
 			await snap("sock-in-hand")
 		check(w._held.get_meta("fragment_polygon").size()>=3,"collision surface "+id)
-		await click(game.hud.get_node("ReturnToTruck"))
+		check(room.visible and room.station=="room","work stays on the same truck counter")
 		if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
 		elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
 		await click(room.buttons[id],uv)

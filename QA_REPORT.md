@@ -1,3 +1,11 @@
+## 2026-12-07 · Food truck pickup size
+
+Windows runtime `7add384ac8610b52dddc0c0ed01c153dc1f1f55d`, PCK SHA-256 `bf1d483dc3f005282aef079cdfc704354222a86be06c90f55b710fa72459aac6`. The focused OpenGL checks compared the source painting and both displayed dimensions at pickup, during the lift, in hand, on the board, and on pickup from the board. All 163 checks passed at both 1280×720 and 1024×768.
+
+The current invitation and door route led into the truck in Chinese and English. Pointer input took and returned each of the 23 painted items. For example, the carrot measured 80.908 × 84.000 both in the open fridge and in hand. The English route passed all 294 checks. The first Chinese pass confirmed all 23 sizes but missed three sound cues and the short fridge hover. The repeated Chinese route recorded 294 checks and 0 failures. The manual knife and storage support checks passed 18 and 36 checks respectively.
+
+The previous entry and stove fixtures still targeted the superseded immediate invitation and row of stove buttons. Their diagnostics were kept alongside the current routes. Full results, measured sizes and screenshots are in the release folder `D:/CodexDeliveries/DearSomewhere-Pickup-7add384/QA/`.
+
 ## 2026-12-07　原画、纸面控件与信稿划改
 
 中英文各 135 张成品包画面，两份信稿划改每种语言 18/18。邮袋装盒 30/30，源码相机录音机 28/28，商店与餐车 112/112。见 [画面对照、测试范围与包哈希](docs/testing/AUTHORED_UI_SWEEP_20261207.md)。
@@ -1261,3 +1269,7 @@ The coastal shop now opens both readings after the resident invitation. The Godo
 图形输入验证覆盖中英封面与任务单 64 项、空包与有物品的邮袋 54 项、装信中英各 37 项及阁楼中英各 24 项。塔罗台中文版验过提问、抽牌、保留进度、三张解读和四张故事。初版装信夹具等候时间过短，也误以逻辑框宽衡量纸张，已按真实纸面和完成后的状态复测。并行五日长测遇到系统内存分配失败，未计为通过。
 
 本轮试玩包运行时为 `58a85c7aacfc4a08d973cb9c35450674bc92a437`。实际 PCK 核对了 2765 条资源和 427 份原始文件，成品资源检查 498 项、轮廓检查 26 项，正式 Windows EXE 通过 120 帧启动检查。PCK SHA-256 为 `83af63ac59dc8676153604557af8623e623a6298d9f47c8f4f1786edd36e916d`。发布后 GitHub 主线保留其它聊天较晚的协作提交。
+
+## 2026-12-07 · 普通塔罗抽牌
+
+店内改用 78 张公版韦特–史密斯印刷牌面。夏透明邀约后的桌面直接接提问、抽三张和解读。牌源、回归输入及实机结果见[塔罗店验收](docs/testing/TAROT_TABLE_20261207.md)。

@@ -6,16 +6,17 @@ const SIZE := Vector2(125.0 * 455 / 113, 125.0)
 const START := Vector2(1225, 732.5) - SIZE * .5
 
 func _ready() -> void:
-	position = START
+	position = Vector2(671,708) if world.backdrop_context.get("food_truck",false) else START
 	# The board rests below the raised pan handle, food and knife.
 	z_index = 3
 	world._stations["chop"] = rect()
 	queue_redraw()
 
 func rect() -> Rect2:
-	return Rect2(position, SIZE)
+	return Rect2(position, Vector2(292,83) if world.backdrop_context.get("food_truck",false) else SIZE)
 
 func _draw() -> void:
+	if world.backdrop_context.get("food_truck",false):return
 	var texture := preload("res://modules/restaurant/assets/sprite_library.gd").gear(2)
 	if texture:
 		var bounds := rect()

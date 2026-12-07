@@ -81,7 +81,17 @@ const LONGEST_SIDE_PX := {
 	"button":23.0, "eraser":33.0, "lipstick":43.0,
 	"confetti":28.0, "sponge":44.0
 }
+# Truck slots use their supplied crop; other storage uses the recipe illustration.
+static func art_id(definition: Dictionary) -> String:
+	return str(definition.get("pickup_art", definition.get("id", "")))
+
+static func displayed_scale(definition: Dictionary) -> Vector2:
+	var size: Array = definition.get("pickup_scale", [])
+	if size.size() == 2: return Vector2(size[0], size[1])
+	return Vector2.ONE * physical_art_scale(art_id(definition))
+
 static func physical_art_scale(id: String) -> float:
+	if id.begins_with("truck/"): return 1.0
 	# The artist's ten rack bottles are calibrated against their actual slots.
 	if CONTAINER_SCALES.has(id): return float(CONTAINER_SCALES[id])
 	if _physical_scales.has(id): return float(_physical_scales[id])
@@ -319,7 +329,7 @@ static func _bleed_matte_edge(pixels: Image) -> void:
 
 static var _portion_samples: Dictionary = {}
 
-static func cut_ratio(id: String, polygon: PackedVector2Array, offset: Vector2, normal: Vector2, distance: float) -> float:
+static func cut_ratio(id: String, polygon: PackedVector2Array, offset: Vector2, normal: Vector2, distance: float, size_ratio := Vector2.ONE) -> float:
 	# Convex collision support includes air between stems and the hollow of a curved item.
 	# Estimate each piece's material from the actual source alpha within the parent slice.
 	if not _portion_samples.has(id):
@@ -345,7 +355,7 @@ static func cut_ratio(id: String, polygon: PackedVector2Array, offset: Vector2, 
 	var total := 0.0
 	var intersects_paint := false
 	for sample: Vector3 in _portion_samples[id]:
-		var p := Vector2(sample.x,sample.y)+offset
+		var p := Vector2(sample.x,sample.y)*size_ratio+offset
 		if not Geometry2D.is_point_in_polygon(p,polygon): continue
 		var side := p.dot(normal)-distance
 		intersects_paint = intersects_paint or absf(side) < 1.5
@@ -393,6 +403,7 @@ static func alpha_at(id: String, art_point: Vector2) -> float:
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 
 static func food(id: String) -> Texture2D:
+	if id.begins_with("truck/"): return TruckArt.texture(id.trim_prefix("truck/"))
 	if id == "tennis_ball": return TruckArt.texture(id)
 	# Existing Solmere procurement art, shared by the street and the real kitchen.
 	if id in ["herbs", "sea_beans", "star_salt"]:
