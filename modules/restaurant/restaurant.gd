@@ -129,6 +129,7 @@ func _ready() -> void :
 	world.interaction.connect(_interact)
 	world.focus_changed.connect(_focus)
 	world.held_changed.connect( func(title: String):
+		if is_instance_valid(truck_room): truck_room.refresh()
 		if is_instance_valid(storage_display):
 			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
 		if not title.is_empty():

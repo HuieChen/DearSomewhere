@@ -45,7 +45,9 @@ func run() -> void:
 		room.reveal()
 		var slot=room.buttons[id]
 		room.zoom("fridge" if room.fridge.is_ancestor_of(slot) else "shelf")
-		await create_timer(.45).timeout
+		var deadline := Time.get_ticks_msec() + 2000
+		while room.moving and Time.get_ticks_msec() < deadline: await process_frame
+		expect(not room.moving, id + " storage finishes opening")
 		var expected:=extent(slot.moving_art.get_global_transform_with_canvas(),slot.moving_art.size)
 		if id=="carrot": await snapshot("carrot-before")
 		slot.pressed.emit()
