@@ -308,6 +308,9 @@ func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
+		var telescope:=stage.find_child("LookoutTelescope",true,false) if is_instance_valid(stage) else null
+		if is_instance_valid(telescope) and not busy and not is_instance_valid(modal) and telescope.near():
+			telescope.approach();get_viewport().set_input_as_handled();return
 		if _use_nearby_shop() or (is_instance_valid(campaign) and campaign.interact_here()):
 			get_viewport().set_input_as_handled()
 
@@ -965,6 +968,40 @@ func _world(arrival:String="") -> void:
 	if old_map!=null:old_map.hide()
 	_hud(str(core.state.location),false)
 	campaign.mount()
+	if road.family=="residential":
+		var telescope:=preload("res://scripts/observatory/telescope_hotspot.gd").new()
+		telescope.name="LookoutTelescope";telescope.road=road;telescope.locale=preferences.values.language
+		UI.place(telescope,road.world,Rect2(Vector2.ZERO,road.world.size))
+		telescope.requested.connect(_open_telescope)
+
+func _open_telescope()->void:
+	if busy or is_instance_valid(modal) or view!="world":return
+	if not is_instance_valid(_street_road) or _street_road.family!="residential":return
+	walker.cancel();walker.manual_enabled=false
+	var observation:=preload("res://scripts/observatory/telescope_view.gd").new()
+	observation.locale=preferences.values.language
+	observation.save_directory=_photo_directory()
+	var flags:Dictionary=campaign.journey.state.flags if campaign.active() else core.state.world_flags
+	var previous:Variant=flags.get("telescope",{})
+	observation.state=previous.duplicate(true) if previous is Dictionary else {}
+	observation.save_state=func(value:Dictionary)->bool:
+		var had:=flags.has("telescope");var old:Variant=flags.get("telescope")
+		flags["telescope"]=value
+		var saved:bool=campaign.journey.save() if campaign.active() else core.save_game()
+		if not saved:
+			if had:flags["telescope"]=old
+			else:flags.erase("telescope")
+		return saved
+	modal=observation
+	observation.cue.connect(sound.play)
+	observation.photo_saved.connect(func(_path:String):_bag_photos_visible=true)
+	observation.closed.connect(func():
+		_close()
+		var telescope:=stage.find_child("LookoutTelescope",true,false)
+		if is_instance_valid(telescope):telescope.hint.grab_focus.call_deferred())
+	UI.place(observation,self,Rect2(0,0,1600,900))
+	PaperPresentation.fade_in(observation)
+	sound.play("tool")
 
 func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
 	var actor := AuthoredCast.scene_figure(speaker)

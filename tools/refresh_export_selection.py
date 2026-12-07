@@ -219,6 +219,8 @@ def refreshed_source(source):
     patterns.extend(['assets/fonts/handwriting/*.txt', 'assets/fonts/handwriting/provenance.json'])
     # The letter font is loaded from its original bytes, including in updates.
     patterns.extend(['assets/fonts/grandma_20261205/*.ttf', 'assets/fonts/grandma_20261205/*.txt', 'assets/fonts/grandma_20261205/*.json'])
+    patterns.extend(['assets/observatory_20261207/*.jpg', 'assets/observatory_20261207/*.json',
+                     'assets/observatory_20261207/*.md', 'data/observatory/*.json'])
     patterns.append('assets/authoring/courier_walk_20261110/walk.json')
     patterns.append('assets/authoring/courier_walk_20261110/runtime_registration.json')
     patterns.extend(['assets/authoring/post_office_20261116/room_pair.png', 'assets/authoring/post_office_20261116/provenance.json'])
