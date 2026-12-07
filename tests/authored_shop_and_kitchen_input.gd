@@ -151,6 +151,8 @@ func run()->void:
 	var chef: TextureRect = room.canvas.get_node("TruckCook")
 	var frame: TextureRect = room.canvas.get_node("TruckWindowPainting")
 	check(chef.texture == SceneCast.scene_texture("chef") and chef.get_index() < frame.get_index(), "Xianyu is the same Q portrait outside the actual window")
+	check(is_equal_approx(chef.size.aspect(), chef.texture.get_size().aspect()), "Xianyu keeps the aspect of the supplied scene art")
+	check(chef.position.y >= 173.0 and chef.position.y <= 218.0 and chef.get_rect().end.y > 660.0, "Xianyu's hat sits near the upper window and the lower figure extends behind the sill")
 	var pan: TextureRect = room.canvas.get_node("SkilletOnRange")
 	check(absf(pan.size.aspect() - pan.texture.get_size().aspect()) < .01 and pan.position.x > 1100 and pan.get_rect().end.y < 800, "skillet fits over the range at the original art aspect")
 	var rack = game.world.audio
