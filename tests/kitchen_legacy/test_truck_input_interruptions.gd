@@ -31,17 +31,11 @@ func run() -> void:
 	var room = game.truck_room
 	var world = game.world
 	world.audio.muted = true
-	var cup := preload("res://modules/restaurant/assets/truck_art.gd").texture("cup").get_image()
-	var factor := 112.0 / cup.get_width()
-	var cup_origin := Vector2(543,649 - cup.get_height() * factor)
 	var tool = world._spatula
-	var art: Rect2 = tool.art_rect()
-	for fraction: float in [.78, .88, .98]:
-		var point: Vector2 = tool.to_global(art.position + art.size * Vector2(fraction,.5))
-		var pixel := Vector2i((point - cup_origin) / factor)
-		check(Rect2i(Vector2i.ZERO,cup.get_size()).has_point(pixel) and cup.get_pixelv(pixel).a > .5, "docked spatula shaft stays behind the painted cup")
-	var heat_controls := game.hud.get_node("StoveHeatControls") as Control
-	check(heat_controls.position.y >= 800, "the fire choices clear the pan and cutting board")
+	var seated_grip: Vector2 = tool.to_global(tool.art_rect().position + tool.art_rect().size * Vector2(.90,.5))
+	check(tool.cup_mouth().has_point(seated_grip), "docked handle rests inside the original painted cup")
+	var knob: Control = game.hud.get_node("StoveKnob")
+	check(not game.hud.has_node("StoveHeatControls") and knob.get_global_rect().get_center().distance_to(world.plate.center) > 100, "the physical stove dial has its own hit area")
 	room.prep("knife")
 	game._show_pause()
 	var at: float = game.session.elapsed
@@ -49,16 +43,29 @@ func run() -> void:
 	check(game._modal_kind == "pause" and not world.controls_enabled and not world._knife_held, "changing stations cannot put a knife in the hand behind Pause")
 	check(is_equal_approx(at,game.session.elapsed), "a station fade cannot restart the paused clock")
 	game._close_modal()
-	check(world.controls_enabled and not room.visible, "resume reaches the counter")
+	check(world.controls_enabled and room.visible and room.station == "room", "resume reaches the counter")
 	world.put_knife_back()
 	await physics_frame
 
-	mouse(Vector2(210,630), true)
-	mouse(Vector2(210,682), false)
+	mouse(Vector2(417,730), true)
+	mouse(Vector2(417,792), false)
 	check(world.pan.faucet_amount > .80 and not world.pan.faucet_dragging, "a quick downward turn opens the faucet at the release position")
+	var dishcloth = world.cloth
+	var dry_spot: Vector2 = dishcloth.position
+	var nozzle: Vector2 = world.pan.faucet_art.outlet()
+	mouse(dry_spot, true)
+	var rinse := InputEventMouseMotion.new()
+	rinse.position = root.get_final_transform() * (nozzle + Vector2(0, 22))
+	rinse.global_position = rinse.position
+	rinse.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(rinse)
+	await create_timer(.2).timeout
+	check(dishcloth.active and dishcloth.wetness > .04, "the cloth actually gets wet under the painted spout")
+	mouse(dry_spot, false)
+	check(not world.pan.faucet_art.can_rinse(Vector2(160, 690), Vector2(28, 16)), "a sponge away from the painted sink cannot rinse")
 	if world.pan.faucet_amount < .80: world.pan.faucet_amount = .84
-	mouse(Vector2(210,630), true)
-	mouse(Vector2(210,567), false)
+	mouse(Vector2(417,730), true)
+	mouse(Vector2(417,668), false)
 	check(is_zero_approx(world.pan.faucet_amount), "a quick upward turn closes the faucet")
 	world.pan.faucet_amount = 0
 
@@ -70,8 +77,8 @@ func run() -> void:
 	check(plate.center.distance_to(destination) < 2 and not game.modal.visible, "a quick plate drag moves the plate and does not open the editor")
 	if game.modal.visible: game._close_modal()
 	plate.move_to(destination)
-	mouse(Vector2(1450,562), true)
-	mouse(Vector2(1450,562), false)
+	mouse(start, true)
+	mouse(start, false)
 	check(not game.modal.visible, "the empty counter above the old plate cannot open plating")
 	if game.modal.visible: game._close_modal()
 	var knife = world._knife_visual
@@ -91,7 +98,7 @@ func run() -> void:
 	mouse(end,false)
 	check(cloth.position.distance_to(end) < 1 and cloth.absorbed_kg > 0 and not cloth.active, "the last wipe gathers residue and leaves the cloth where released")
 
-	var wall := Vector2(200,300)
+	var wall := Vector2(700,325)
 	var move := InputEventMouseMotion.new()
 	move.position = root.get_final_transform() * wall
 	move.global_position = move.position
@@ -144,7 +151,7 @@ func run() -> void:
 	var bottle = world._held
 	if is_instance_valid(bottle):
 		var kitchen_point := Vector2(1210,425)
-		world.start_storage_lift({"transform":Transform2D(0,kitchen_point),"shelf_texture":preload("res://modules/restaurant/assets/truck_art.gd").texture("mustard")})
+		world.start_storage_lift({"align_grip":true,"transform":Transform2D(0,kitchen_point),"shelf_texture":preload("res://modules/restaurant/assets/truck_art.gd").texture("mustard")})
 		check(bottle.global_position.distance_to(kitchen_point) < 1 and bottle.linear_velocity.is_zero_approx(), "shelf pixels and the physical bottle leave the same point")
 		var aim:Vector2 = world._squeeze_region().get_center()
 		world._update_held_motion(.016,aim)
@@ -156,7 +163,7 @@ func run() -> void:
 	tool.take(tool.to_global(Vector2(-24,0)))
 	var pan_origin: Vector2 = world.pan.rigid.position
 	tool.rigid.position = world.pan.point(Vector2(943,530))
-	tool.grip.target = world.to_global(tool.CUP_MOUTH.get_center())
+	tool.grip.target = world.to_global(tool.cup_mouth().get_center())
 	tool.release_tool(true)
 	check(tool.storing and not tool.releasing, "a fast release into the cup starts lifting the utensil clear of the rim")
 	for tick in 3 * Engine.physics_ticks_per_second: await physics_frame

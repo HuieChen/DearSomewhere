@@ -47,7 +47,8 @@ func run()->void:
     var recorder=node("FieldRecorder")
     verify(not recorder.last_path.is_empty() and FileAccess.file_exists(recorder.last_path),"recorder saves a real ambient clip from the telescope")
     verify(not host.walker.manual_enabled,"recording cannot move hidden courier")
-    await key(KEY_ESCAPE);await settle(.4)
+    await native_escape()
+    verify(not is_instance_valid(host.modal) and host._observation==object,"native logical Escape closes recorder despite mismatched physical key")
     await key(KEY_C);await settle(.4)
     verify(node("FieldCamera")!=null,"C opens normal camera over nebula")
     await click("CameraShutter");await settle(1.5)
@@ -59,8 +60,8 @@ func run()->void:
         print("SAVED_PHOTO ",paths[0])
         var meta:Dictionary=preload("res://scripts/ui/field_camera.gd").photo_metadata(paths[0])
         verify(meta.get("telescope",false) and meta.get("sources",[]).size()==5 and not str(meta.get("credit","")).is_empty(),"saved photo retains sources and reconstruction attribution")
-    await key(KEY_ESCAPE);await settle(.5)
-    if is_instance_valid(host.modal):await key(KEY_ESCAPE);await settle(.4)
+    await native_escape()
+    if is_instance_valid(host.modal):await native_escape()
     verify(not is_instance_valid(host.modal) and host._observation==object,"camera closes to original telescope")
     verify(not host.walker.manual_enabled,"courier stays still behind tools")
     await click("FindStarChart");await click("ChooseNebula_casa");await settle(.4)
@@ -75,6 +76,15 @@ func run()->void:
     verify(host._observation.selected==4,"selected nebula survives reload")
     await key(KEY_ESCAPE);await settle(.4)
     finish()
+func native_escape()->void:
+    # Observed Windows input: the logical Escape is correct while the
+    # physical scan code maps to Pause. Keep the actual pair in this regression.
+    var event:=InputEventKey.new()
+    event.keycode=KEY_ESCAPE;event.physical_keycode=KEY_PAUSE;event.pressed=true
+    Input.parse_input_event(event);await process_frame
+    event=InputEventKey.new()
+    event.keycode=KEY_ESCAPE;event.physical_keycode=KEY_PAUSE;event.pressed=false
+    Input.parse_input_event(event);await settle(.5)
 func drag_sky(start:Vector2,end:Vector2)->void:
     var previous:=root.get_final_transform()*start
     var down:=InputEventMouseButton.new();down.position=previous;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
@@ -88,4 +98,8 @@ func drag_sky(start:Vector2,end:Vector2)->void:
 func finish()->void:
     DirAccess.make_dir_recursive_absolute(evidence)
     FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors},"\t"))
-    print("TELESCOPE_TOWN ",checks," ",JSON.stringify(errors));quit(0 if errors.is_empty() else 1)
+    print("TELESCOPE_TOWN ",checks," ",JSON.stringify(errors))
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)

@@ -317,6 +317,13 @@ func _input(event:InputEvent)->void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+		# Telescope tools keep their own save/review close rules, before a focused
+		# shutter or paper control can consume the cancel key in GUI dispatch.
+		if view=="observatory" and not busy and (event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE):
+			if is_instance_valid(modal) and modal.has_method("request_close"):
+				get_viewport().set_input_as_handled()
+				modal.request_close()
+				return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
 		if view=="observatory":return
 		var telescope:=stage.find_child("LookoutTelescope",true,false) if is_instance_valid(stage) else null
