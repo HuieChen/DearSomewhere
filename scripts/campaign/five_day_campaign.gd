@@ -738,7 +738,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         if heard >= 0 and heard < memories.size():
             _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
-    if id=="TarotGuest" and host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck") and host.has_method("_open_tarot_table"):
+    if id=="TarotGuest" and host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck"):
         Invitation.offer(host,"cards_return",_take_up_cards)
         return true
     if active():
@@ -1093,6 +1093,11 @@ func _mount_card_table_note()->void:
         _refresh_task_caption())
 
 func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dialogue_cue:=false)->void:
+    if not after_conversation.is_valid() and current.get("ambient",false) and current.get("speaker","")=="夏透明" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck") and not host.stage.get_meta("tarot_invited", false):
+        current=current.duplicate(true)
+        current.turns.append({"speaker":"Anne","zh":"你牌背上的鸟，倒过来看也在飞。","en":"The birds on your cards still fly when you turn them upside down."})
+        current.turns.append({"speaker":"夏透明","zh":"我画了两只，一头一只。要坐一会儿吗？挑几张，我讲给你听。","en":"I drew two, one at each end. Can you stay a minute? Pick a few cards and I’ll read them for you."})
+        after_conversation=host._leave_tarot_deck_ready
     if from_dialogue_cue:
         _start_conversation(current,after_conversation)
         return
@@ -1280,7 +1285,7 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
                 if expected=="recipe:3":Invitation.offer(host,"after_trial",host._open_food_truck_kitchen.bind(true))
                 else:_show_next_step(next))
             return
-    if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck") and host.has_method("_open_tarot_table"):
+    if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck"):
         host._close()
         mount()
         Invitation.offer(host,"cards",_take_up_cards)
@@ -1617,8 +1622,8 @@ func open_chess()->void:
     _show_chessboard()
 
 func _take_up_cards()->void:
-    if host.has_method("_leave_tarot_deck_ready"):host.call("_leave_tarot_deck_ready")
-    if host.has_method("_open_tarot_table"):host.call("_open_tarot_table")
+    host._leave_tarot_deck_ready()
+    host._open_tarot_table()
 
 func _explain_chess()->void:
     _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation,true)

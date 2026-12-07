@@ -1211,3 +1211,7 @@ Windows 包源码 `2759311eefed5e2e5933ff64e7b959c7c6a5b47b`，PCK SHA-256 `0b5c
 ## 2026-12-07　开场邮局镜头与音乐连续性
 
 “多年后”和“窗边、柜台、门旁的椅子”两页停在右侧工作间。旧字淡去后沿原片擦拭，到第一人称柜台才开始“回到旧书桌”这一页，随后进入蓝底片名、加载和 Mossner 气泡。合版 b54e7e9 在 Windows OpenGL 从 Start 播到邮局，中英文各 17 项通过；两种语言的八张带字画面均与对应的源影片镜头吻合。黄昏错闪修复只改变第 269 帧（从零计），原配乐的淡入淡出已从音频总线核对。截图、剩余长帧与试跑限制见[开场验证记录](docs/testing/OPENING_FRAME_AND_ROOM_CONTINUITY_20261207.md)。
+
+## 2026-12-07 - Tarot table
+
+The coastal shop now opens both readings after the resident invitation. The Godot window route passed 17 checks at each of three sizes in Chinese and English. See [tarot table QA](docs/testing/TAROT_TABLE_20261207.md).
