@@ -216,24 +216,30 @@ func has_current_bag_item()->bool:
 
 func _morning_handoff()->void:
     var day:=int(journey.state.day)
-    var lines:Array=[
-        ["","","",""],
-        ["退件搁在最上头了。路上碰到压坏的包裹，陪收件人把东西摆开，一起点清楚。","I put the returned letter on top. If a parcel turns up crushed, lay everything out with the owner and count it together.","缺哪件，留个空位，照实记。你和人家都能指着那一格说清楚。","Leave a space for anything missing and mark it down. Then you both have the same record."],
-        ["有个退件要转寄。掀起旧签，底下那联的凭号，能在迁址簿里找到。","We have a letter to forward. Lift the old label. The number on the stub is the one to look up in the register.","同一个人可能搬过两回。你得看看重投那天，他已经住在哪儿了。河边和巷里各有一扇门。","Someone might have moved twice. See where they lived on the dispatch date. There’s one door on the river and another in the lane."],
-        ["今天有几封旧信。先问问当事人愿意怎么收、怎么寄。拿不定主意的，柜台给你留着位置。","There are a few old letters today. Ask the people they belong to what they want done. There’s room at the counter for anything that needs to wait.","外面碰到有人托你带信，就等他们亲手交给你。","If someone in town has mail for you, let them hand it over themselves."],
-        ["这是前几天留下的音乐贺卡。今天也许能替它找到主人。","Here’s that musical card we kept. Perhaps today you’ll find its owner.","认领的人来了，让人家说说贺卡的模样。你们说得上同一张，再交到她手里。","When someone asks about it, have them describe it. Once you know you’re talking about the same card, it’s theirs."]
-    ]
-    var row:Array=lines[day-1]
-    var turns:Array=[{"speaker":"Mossner","zh":row[0],"en":row[1]}]
-    var questions:Dictionary={
-        2:["要是少了东西呢？","What if something’s missing?"],
-        3:["同一个名字，簿子里有两行呢？","What if the same name comes up twice?"],
-        4:["镇上还有人要寄东西吗？","Is anyone in town sending something too?"],
-        5:["有人来认，我怎么知道是她的？","If someone comes for it, how will I know it’s theirs?"]
-    }
-    var question:Array=questions[day]
-    turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
-    turns.append({"speaker":"Mossner","zh":row[2],"en":row[3]})
+    var turns:Array
+    match day:
+        2:
+            turns=[
+                {"speaker":"Mossner","zh":"退回来的那封，跟昨天的回执对一对。还有，路上遇见压坏的包裹，别急着拆。","en":"Check the returned letter against yesterday’s receipt. One more thing. If a parcel turns up dented, hold off on opening it."},
+                {"speaker":"Anne","zh":"等收件人来了，一起看？","en":"Wait till the person it’s for can look with me?"},
+                {"speaker":"Mossner","zh":"对，先问人家一声。照清单一件件摆，缺哪件，那格就空着。","en":"Yes. Ask them first. Lay the pieces out against the list. If something’s missing, leave that space empty."}]
+        3:
+            turns=[
+                {"speaker":"Mossner","zh":"这封要转寄。旧签底下压着一张存根，拿上面的号去查迁址簿。","en":"This one needs forwarding. There’s a stub under the old label. Look up its number in the change-of-address book."},
+                {"speaker":"Anne","zh":"要是同一个人搬过两回呢？","en":"What if they moved twice?"},
+                {"speaker":"Mossner","zh":"看看重投是哪天。那天人住在哪儿，就往哪儿送。","en":"Check the date it went back out. You want the address they were living at that day."}]
+        4:
+            turns=[
+                {"speaker":"Mossner","zh":"你瞧这封退件，邮戳都快褪了。","en":"Look at the postmark on this old letter. It’s nearly faded away."},
+                {"speaker":"Anne","zh":"隔了这么久，写信的人还想寄吗？","en":"After all this time, do you think they still want it sent?"},
+                {"speaker":"Mossner","zh":"可以先搁柜台上，问问写信的人。要是有人托你寄新的，也等人家亲手递给你。","en":"Leave it here while you ask them. And if someone has a new letter for you, let them hand it to you when they’re ready."}]
+        5:
+            turns=[
+                {"speaker":"Mossner","zh":"还记得那张一打开就唱歌的卡吗？还在待认领格里。","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
+                {"speaker":"Anne","zh":"要是有人认得那首曲子呢？","en":"What if I meet someone who knows the tune?"},
+                {"speaker":"Mossner","zh":"先听人家哼一段，再回来对一对。要是遇上做卡的人，记得问一句：这张卡原本想送给谁？","en":"Let them hum a bit, then come back and listen to the card. If you find the person who made it, ask who they made it for."}]
+        _:
+            return
     if day==3:
         turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
         turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})

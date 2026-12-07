@@ -39,13 +39,18 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "写着 Anne 的这封给你。名字底下还有一行小字，我也是借了手边这面镜子才看清。旁边两封先搁这儿。",
-              "en": "This one’s yours, Anne. There’s a tiny line under your name. I had to borrow this glass to read it. I’ll leave the other two here."
+              "zh": "名字底下还有一行小字。看不清的话，放大镜就在你手边。",
+              "en": "There’s a little line under your name. Here’s the magnifying glass if you need it."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "旁边这两封，今天也归我送？",
+              "en": "And the other two? Am I taking those round today?"
             },
             {
               "speaker": "Mossner",
-              "zh": "这封是给你的。旁边那两封要原样交到人家手里。要是请你拆开核对，寄信人会在封面留句话。",
-              "en": "This one is yours. The other two go to their owners just like this. If someone needs you to check inside, look for their note on the envelope."
+              "zh": "对。你先读外婆的信。那两封照原样送。谁托你拆开核对，会在信封上写明白。",
+              "en": "Yes. Read your grandma’s letter first. Take the other two as they are. If a sender wants you to look inside, they’ll say so on the envelope."
             }
           ],
           "title_en": "Mossner"
@@ -2428,13 +2433,16 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "写给整个镇子的啊。让我读一下，再带给其他人。"
+            "写给全镇的？等我把这一段念给他们听。",
+            "那可是我最喜欢的唱片之一！看来那张唱片找到了更喜欢它的人！",
+            "我记得我是送了一本关于失眠的书，小孩子应该也会有睡眠的烦恼吧\n难道不会吗？！",
+            "那我也带去唱片店给 Xanni 看看。她肯定想听听那张唱片的下落。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "写给整个镇子的啊。让我读一下，再带给其他人。",
-              "en": "For the whole town? Let me have a look, then I'll take it round."
+              "zh": "写给全镇的？等我把这一段念给他们听。",
+              "en": "It’s for the whole town? Let me read this bit to everyone here."
             },
             {
               "speaker": "闹闹",
@@ -2447,6 +2455,11 @@
               "zh": "我记得我是送了一本关于失眠的书，小孩子应该也会有睡眠的烦恼吧\n难道不会吗？！",
               "en": "I remember I sent a book about insomnia. Children must have trouble sleeping too.\nDon't they?!",
               "source_id": "c23_0818"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "那我也带去唱片店给 Xanni 看看。她肯定想听听那张唱片的下落。",
+              "en": "I’ll take it by the record shop. Xanni would love to hear where that record ended up."
             }
           ],
           "title_en": "cici"
@@ -2457,13 +2470,13 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "我记得那次大家一起帮忙。谢谢你带来。"
+            "他们在学校里也能听唱片了？真好。哎，这里还写了书的事。带去书店让 Maya 也读读？"
           ],
           "turns": [
             {
               "speaker": "Xanni",
-              "zh": "我记得那次大家一起帮忙。谢谢你带来。",
-              "en": "I remember everyone pitching in that day. Thanks for bringing it."
+              "zh": "他们在学校里也能听唱片了？真好。哎，这里还写了书的事。带去书店让 Maya 也读读？",
+              "en": "They can play records at school now? Oh, good. Look, there’s a bit about the books too. Could you drop by the bookshop and show Maya?"
             }
           ],
           "title_en": "Xanni"
@@ -2474,13 +2487,13 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "放在大家能读到的地方吧。"
+            "这句我想再读一遍……好了，给你。你路过餐车也给咸鱼看一眼吧。饭点一到，哪儿还走得开。"
           ],
           "turns": [
             {
               "speaker": "Maya",
-              "zh": "放在大家能读到的地方吧。",
-              "en": "Leave it somewhere everyone can read it."
+              "zh": "这句我想再读一遍……好了，给你。你路过餐车也给咸鱼看一眼吧。饭点一到，哪儿还走得开。",
+              "en": "Let me read that line again… Thanks. Here you go. Could you stop by the food truck? Once it gets busy, Xianyu can’t get away."
             }
           ],
           "title_en": "Maya"
@@ -2508,19 +2521,20 @@
           "title": "Arthur",
           "speaker": "Arthur",
           "lines": [
-            "嗯。读过的人也可以再读一次，别收进只有邮员能打开的柜子。"
+            "一套五子棋！我想那一定能在学校里培养出棋类高手，如果能和我下一场就好了。",
+            "读完了，给。你回邮局把它贴在公开栏吧，我明早路过还想再看一眼。"
           ],
           "turns": [
-            {
-              "speaker": "Arthur",
-              "zh": "信就放这儿吧。想再看一遍的人，也不用跑去邮局找。",
-              "en": "Leave the letter here. If someone wants another look, they won't have to go to the post office for it."
-            },
             {
               "speaker": "Arthur",
               "zh": "一套五子棋！我想那一定能在学校里培养出棋类高手，如果能和我下一场就好了。",
               "en": "A gomoku set! I bet they’ll have some fine players at that school. I'd love a game with one of them.",
               "source_id": "c23_0820"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "读完了，给。你回邮局把它贴在公开栏吧，我明早路过还想再看一眼。",
+              "en": "Here you go. Pin it on the post office noticeboard, will you? I’d like another look on my way past tomorrow."
             }
           ],
           "title_en": "Arthur"
@@ -3178,7 +3192,8 @@
           "speaker": "宇星晴",
           "lines": [
             "你说的那段旋律，我做过一张会响的卡。是准备送给夏透明的。",
-            "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。"
+            "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
+            "你把开头哼给我听听？我回邮局拿出来对一对。要是那张，我就带去塔罗店给她。"
           ],
           "requires": [
             "music_card"
@@ -3193,6 +3208,11 @@
               "speaker": "宇星晴",
               "zh": "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
               "en": "I had my binoculars with me that day. I must've lost the card while I was packing up. She's at the tarot shop."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "你把开头哼给我听听？我回邮局拿出来对一对。要是那张，我就带去塔罗店给她。",
+              "en": "Could you hum the first bit? I’ll check it against the card at the post office. If they match, I’ll take it to her at the tarot shop."
             }
           ],
           "title_en": "Yu Xingqing"
