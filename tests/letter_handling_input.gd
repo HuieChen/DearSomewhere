@@ -128,6 +128,8 @@ func run() -> void:
     quit(0 if errors.is_empty() else 1)
 
 func _desk() -> Control:
+    var journey=host.campaign.journey
+    for prerequisite in journey.event(journey.state.selected).get("after",[]):journey.state.events[prerequisite].done=true
     var page := preload("res://scripts/campaign/campaign_paper.gd").new()
     host.modal = page
     host.add_child(page)

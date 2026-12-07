@@ -48,6 +48,9 @@ func run()->void:
                     continue
                 await click("ReadEnclosedLetter")
             for index in pages.size():
+                for frame in 90:
+                    if not paper.turning_page:break
+                    await process_frame
                 var doc:=node("CampaignDocument") as RichTextLabel
                 var tag:="%s-%s-%d"%[lang,id,index]
                 if not verify(is_instance_valid(doc),"page present "+tag):break
