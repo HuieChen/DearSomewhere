@@ -39,8 +39,7 @@ func appointment() -> bool:
 
 func refresh() -> void:
 	if is_instance_valid(host.modal):return
-	var day:=int(host.campaign.journey.state.get("day",1))
-	var next:=visitor_for(day,int(host.core.state.minute),appointment())
+	var next:String=host.campaign.chess_guest()
 	if next==guest:
 		_update_caption()
 		return

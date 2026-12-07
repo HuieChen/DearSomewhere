@@ -30,7 +30,12 @@ static func texture(id: String) -> Texture2D:
 	Bitmap.textures[path] = cleaned
 	return cleaned
 
-static func sky(minute: int) -> Texture2D:
-	var period := "night" if minute < 360 or minute >= 1140 else ("sunset" if minute >= 1020 else ("noon" if minute >= 660 else "morning"))
-	return texture("window_" + period)
+# The four window paintings crossfade at the exact same stops as the community street.
+const Atmosphere=preload("res://scripts/rebuild/street_atmosphere.gd")
+static func sky_layers(minute:int)->Array:
+	var blend:=Atmosphere.time_pair(minute)
+	return [texture("window_"+Atmosphere.PERIODS[int(blend.x)]),texture("window_"+Atmosphere.PERIODS[int(blend.y)]),blend.z]
 
+static func sky(minute:int)->Texture2D:
+	var layers:=sky_layers(minute)
+	return layers[0] if float(layers[2])<.5 else layers[1]
