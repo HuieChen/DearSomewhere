@@ -1572,11 +1572,11 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
-	_bag_title_label=UI.label(contents,"",Rect2(402,639,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_title_label=UI.label(contents,"",Rect2(402,629,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bag_note_label=UI.label(contents,"",Rect2(405,682,494,62),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label=UI.label(contents,"",Rect2(405,663,494,74),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_note_label.clip_text=true
@@ -1647,7 +1647,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var progress:Dictionary=campaign.journey.state.events[id]
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
-			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
+			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":campaign.mailbag_note(str(id))})
 		var bone_count:int=campaign.journey.bone_count()
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
@@ -1768,7 +1768,7 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		elif id=="radio":
 			texture=preload("res://assets/ui/inspection/parcel_dent.png")
 		else:
-			return BagMail.place(parent,BagMail.sealed_for(id),bounds)
+			return campaign.place_carried_exterior(parent,id,bounds)
 	else:
 		texture=_bag_entry_texture(entry,thumbnail)
 	if kind=="photo" and texture!=null:
@@ -2195,7 +2195,13 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 		root.set_meta("on_dismiss",return_to_bag)
 	var map:=PaperMap.new()
 	map.current_destination=_nearest_landmark()
-	UI.place(map,root,Rect2(175,80,1250,740))
+	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
+	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
+	var bounds:=Rect2(175,80,1250,740)
+	if not facts.is_empty():
+		bounds=Rect2(458,80,1090,740)
+		_place_map_letter(root,held_id,facts)
+	UI.place(map,root,bounds)
 	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
@@ -2228,6 +2234,28 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 		thought.text=field_note
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
+
+func _place_map_letter(root:Control,id:String,facts:Array)->void:
+	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne")
+	var slip:=Control.new()
+	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(slip,root,Rect2(45,428,388,160))
+	slip.name="MapObservationSlip"
+	var ink:=UI.label(slip,"",Rect2(29,23,330,38),25,UI.INK)
+	ink.name="MapObservedMarks"
+	ink.add_theme_font_override("font",hand)
+	ink.text="\n".join(facts)
+	ink.size.y=ink.get_minimum_size().y
+	slip.size.y=ink.size.y+50
+	# Use a short piece of the same blank writing stock as the desk.
+	var paper:=BagMail.place(slip,BagMail.COMMON_SHEET,Rect2(0,0,388,492))
+	paper.scale.y=slip.size.y/492.0
+	slip.move_child(paper,0)
+	# Keep the ink and the sealed piece together on the margin of the map.
+	slip.position.y=clampf(475-slip.size.y*.35,298,440)
+	var letter:Control=campaign.place_carried_exterior(root,id,Rect2(72,slip.position.y-178,325,184))
+	letter.pivot_offset=letter.size*.5
+	letter.rotation=-.055
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return

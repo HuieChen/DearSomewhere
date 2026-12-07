@@ -10,6 +10,7 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
+    if "--wide" in OS.get_cmdline_user_args():root.size=Vector2i(2560,1440)
     var folder:="user://qa/wayfinding-%d/"%Time.get_ticks_usec()
     host.core.save_path=folder+"world.json"
     host.preferences.path=folder+"preferences.json"
@@ -37,18 +38,64 @@ func run()->void:
             verify(j.record_guess("bookstore") and host.campaign.current_hunch()=="bookstore","the mark belongs to this letter and step "+j.token())
             verify(not host.campaign._referral_words(j.token(),"Maya")[int(english)].is_empty(),"a wrong stop has a next move "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
+    j.state=fresh.duplicate(true)
+    j.state.day=3
+    j.state.selected="blank"
+    var cloth:Dictionary=j.state.events.blank
+    cloth.collected=true
+    cloth.step=1
+    cloth.choices["0"]={"seen":[0],"trace_marks":[1]}
+    var bus:=host.campaign.carried_observations("blank") as Array
+    verify(bus.size()==1 and ("ticket" if english else "票角") in bus[0],"observing just the ticket does not add the unseen cup ring")
+    var next:Dictionary=j.state.events.anonymous
+    next.collected=true
+    next.step=2
+    var anonymous:=host.campaign.place_carried_exterior(host,"anonymous",Rect2(0,0,325,184)) as Control
+    var address:=anonymous.get_node_or_null("OutsideAddress") as Label
+    verify(address!=null and address.text==j.current_step("anonymous").outside[int(english)],"the carried anonymous envelope bears only its current outside address")
+    host.remove_child(anonymous)
+    anonymous.queue_free()
     j.state=fresh
     j.state.intro_seen=true
     j.state.selected="mayor"
     j.state.events.mayor.collected=true
     j.state.events.mayor.step=1
+    host.core.state.location="community_center"
+    host._world("food_truck")
+    await settle(.4)
+    await key(KEY_M)
+    verify(node("MapObservedMarks")==null,"an older save without observations does not gain the missing stamp")
+    await key(KEY_ESCAPE)
     j.state.events.mayor.choices["0"]={"seen":[0]}
     j.state.evidence.notebook="外婆的本子"
+    j.state.events.offer.collected=true
+    j.state.events.offer.step=1
+    j.state.events.offer.choices["0"]={"seen":[0]}
     j.save()
     host.core.state.location="community_center"
     host._world("food_truck")
     await settle(.5)
+    await key(KEY_B)
+    var marks:String="paw print" if english else "爪纹"
+    var pen:String="pen printed" if english else "一支笔"
+    if not verify(node("BagItemDescription")!=null and marks in node("BagItemDescription").text,"the held stamp can be seen in the mailbag"):quit(1);return
+    for slot:Button in host._bag_slots:
+        var entry:Dictionary=host._bag_entries[slot.get_meta("bag_index")]
+        if entry.id!="offer":continue
+        var hover:=InputEventMouseMotion.new()
+        hover.position=root.get_final_transform()*slot.get_global_rect().get_center()
+        hover.global_position=hover.position
+        Input.parse_input_event(hover)
+        await settle(.3)
+        verify(pen in node("BagItemDescription").text and marks not in node("BagItemDescription").text,"hover remembers the flyer's own ink")
+        await shot("flyer-in-bag")
     await key(KEY_M)
+    verify(j.token()=="mayor:1" and j.work("mayor").get("hypothesis","")=="","previewing another letter does not switch the round or choose a destination")
+    var observations:=node("MapObservedMarks") as Label
+    if not verify(observations!=null and marks in observations.text and pen not in observations.text,"the map carries the active envelope's observed marks"):quit(1);return
+    verify(node("PrintedPaw")!=null,"the civic ink from the desk appears on the map envelope")
+    verify(node("MapObservationSlip").get_global_rect().encloses(observations.get_global_rect()),"the handwritten clue fits its slip")
+    verify(not node("MapObservationSlip").get_global_rect().intersects(node("Map_tarot_shop").get_global_rect()),"the slip leaves the map buildings accessible")
     var clue:=node("MapLetterLead") as Label
     verify(host.modal.find_child("LetterPencilMark",true,false)==null,"before Anne chooses, no building is circled")
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
@@ -67,7 +114,10 @@ func run()->void:
         clue.show()
         await process_frame
     await shot("stamp-on-map")
-    await key(KEY_ESCAPE)
+    await key(KEY_B)
+    verify(node("CampaignSatchel")!=null and j.token()=="mayor:1","B returns to the same letter")
+    await key(KEY_B)
+    verify(not is_instance_valid(host.modal),"the campaign bag closes with its own shortcut")
     await key(KEY_B)
     var notebook_index:=-1
     for index in host._bag_entries.size():
@@ -101,7 +151,11 @@ func run()->void:
     await key(KEY_M)
     var direction:=node("MapLetterLead") as Label
     verify(direction!=null and ("food truck papers" if english else "餐车的手续") in direction.text,"the map now recalls the witness")
+    verify(("Xianyu" if english else "咸鱼") in direction.text and marks in node("MapObservedMarks").text,"the witness and the physical trace retain separate sources")
     await shot("remembered-stamp")
+    await key(KEY_B)
+    var description:=node("BagItemDescription") as Label
+    verify(description!=null and marks in description.text,"returning to the mailbag still shows the physical stamp")
     await key(KEY_ESCAPE)
     if not await travel("community_center"):quit(1);return
     await key(KEY_E)
