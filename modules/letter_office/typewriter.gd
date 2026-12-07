@@ -28,8 +28,6 @@ var feeding:=false
 var press_key:=""
 var press_time:=0.0
 var typing_navigation:=false
-var mode_ink:Label
-var status:Label
 var selector:Button
 
 func _ready()->void:
@@ -44,24 +42,16 @@ func _ready()->void:
 	feed=1.0 if loaded else 0.0
 	selector=office.button(self,"",Rect2((Vector2(671,376)-Vector2(17,11))*FIT,Vector2(34,22)*FIT),change_mode,true)
 	selector.name="SelectRibbon"
-	mode_ink=office.label(self,"",Rect2(66,522,119,37),16,Color("665442"))
-	mode_ink.rotation=.032
-	status=office.label(self,"",Rect2(197,516,213,50),15,Color("4f4a43"))
-	status.rotation=.032
-	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	refresh()
 	grab_focus()
 
 func refresh()->void:
-	selector.tooltip_text=office.t("切换像素或常规字模  ·  F2","Switch pixel or regular type  ·  F2")
+	selector.accessibility_description=office.t("F2 切换字模","F2 switches the type slugs")
 	selector.accessibility_name=office.t("字模 · 像素","Type · Pixel") if pixel else office.t("字模 · 常规","Type · Regular")
-	mode_ink.text=(office.t("像素","Pixel") if pixel else office.t("常规","Regular"))+"  ·  F2"
-	if feeding:status.text=""
-	elif loaded:status.text=office.t("Enter 换行，向上抽纸","Enter for a new line. Pull up to take.")
-	elif held=="stock":status.text=office.t("把纸的下沿送进滚筒","Guide the lower edge into the roller")
-	else:status.text=office.t("拿起左下角的信纸，送入滚筒","Take the loose sheet at lower left and feed it into the roller")
-	accessibility_description=status.text
+	if feeding:accessibility_description=""
+	elif loaded:accessibility_description=office.t("Enter 换行，向上抽纸","Enter for a new line. Pull up to take.")
+	elif held=="stock":accessibility_description=office.t("把纸的下沿送进滚筒","Guide the lower edge into the roller")
+	else:accessibility_description=office.t("拿起左下角的信纸，送入滚筒","Take the loose sheet at lower left and feed it into the roller")
 	queue_redraw()
 
 func change_mode()->void:
@@ -74,11 +64,6 @@ func change_mode()->void:
 func _draw()->void:
 	Desk.draw(self,Desk.TYPE,loaded or feeding or held=="stock")
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
-	var slip:=PackedVector2Array([Vector2(45,344),Vector2(296,352),Vector2(279,393),Vector2(27,386)])
-	var shadow:=PackedVector2Array()
-	for pt in slip:shadow.append(pt+Vector2(2,3))
-	draw_colored_polygon(shadow,Color("55341f"))
-	draw_colored_polygon(slip,Color("e8d6ae"))
 	if held=="stock":
 		var stock_at:=Vector2(18,400)+pointer-grip_start
 		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,Vector2(181,199)),false)
