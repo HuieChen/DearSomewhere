@@ -784,7 +784,7 @@ func _install_shop_doors(road: Control) -> void:
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call() and _shop_invited(place) and campaign.can_enter_shop(place):
+			if road.can_walk.call() and _shop_door_ready(place) and campaign.can_enter_shop(place):
 				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
 		var hint := preload("res://scripts/ui/hand_paper_button.gd").new()
 		hint.name="EntryHint_"+place
@@ -814,7 +814,7 @@ func _refresh_shop_fronts()->void:
 		var available:bool=not busy and not is_instance_valid(modal)
 		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
 		var closed_title:=_tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
-		var invited := open and _shop_invited(place)
+		var invited := open and _shop_door_ready(place)
 		front.door.disabled = not invited
 		front.door.tooltip_text = _tr("进店","Enter") if invited else ("" if open else closed_title+" · "+ShopHours.posted_hours(place))
 		var caption:=_tr("进店","Enter")
@@ -849,11 +849,15 @@ func _use_nearby_shop()->bool:
 	for place:String in _shop_fronts:
 		if not _near_shop_front(place):continue
 		if not campaign.can_enter_shop(place):return true
-		if _shop_invited(place):
+		if _shop_door_ready(place):
 			_enter_shop(place)
 			return true
 		if _shop_fronts[place].admission == "escorting":return true
 	return false
+
+func _shop_door_ready(place:String)->bool:
+	if not _shop_fronts.has(place) or _shop_fronts[place].admission=="escorting":return false
+	return place in SHOP_INTERIORS or _shop_invited(place)
 
 func _shop_invited(place: String) -> bool:
 	return _shop_fronts.has(place) and _shop_fronts[place].admission == "ready"
@@ -873,6 +877,11 @@ func _begin_shop_escort(place: String) -> void:
 	var arrived := func():
 		if view == "world" and _shop_fronts.get(place, {}) == front:
 			front.admission = "ready"
+			if campaign.active() and place in SHOP_INTERIORS:
+				var visits:Dictionary=campaign.journey.state.get("keeper_entered",{}).duplicate()
+				visits[place]=[int(campaign.journey.state.day),int(core.state.minute)]
+				campaign.journey.state.keeper_entered=visits
+				_save()
 			_refresh_shop_fronts()
 	keeper.enter_door(Vector2(front.x, 848), arrived)
 	_refresh_shop_fronts()
@@ -912,7 +921,7 @@ func _offer_shop_entry(place: String) -> void:
 		else:_close.call_deferred())
 
 func _enter_shop(place:String)->void:
-	if view!="world" or busy or is_instance_valid(modal) or not _shop_invited(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
+	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
 	if place=="food_truck":
 		if campaign.active() and campaign.journey.token()=="recipe:2":campaign.open_current()
 		else:_open_food_truck_kitchen()
@@ -999,6 +1008,8 @@ func _shop_room(place: String) -> void:
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
 	if place=="tarot_shop" and whereabouts=="inside":
 		_install_tarot_deck()
+	if place=="record_store" and campaign.shop_open(place):
+		_workshop_target("RecordWorktable", _tr("唱片制作台","Record-making table"),Rect2(12,748,465,67),"records")
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
@@ -1450,10 +1461,23 @@ func _post_office_room(index:int=0) -> void:
 	var desk:=_surface_hotspot(stage,"OpenPostalDesk","",Rect2(Vector2(550,760)*source_scale,Vector2(1280,280)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
+	var tools := preload("res://modules/letter_office/desk_tools.gd").new()
+	tools.name="WritingDeskTools"
+	tools.position=Vector2(517.5,492.5)
+	tools.scale=Vector2(.5,.5)
+	stage.add_child(tools)
+	tools.visible=post_office_room_index==1
+	var craft := _workshop_target("WritingDeskSupplies",_tr("信纸和封缄工具","Stationery and sealing tools"),Rect2(684,668,426,147),"collage")
+	craft.visible=tools.visible
+	var machine := _workshop_target("RightDeskTypewriter",_tr("打字机 · 书信事务所","Typewriter · Letter Office"),Rect2(1120,570,279,210),"letters")
+	machine.visible=post_office_room_index==1
 	exit.visible=post_office_room_index==0
 	reference.visible=campaign.active() and post_office_room_index==0
 	desk.visible=campaign.active() and post_office_room_index==1
 	room.room_changed.connect(func(next_index:int):
+		machine.visible=next_index==1
+		tools.visible=machine.visible
+		craft.visible=machine.visible
 		post_office_room_index=next_index
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0
@@ -1462,6 +1486,23 @@ func _post_office_room(index:int=0) -> void:
 	_footer()
 	campaign.mount()
 	_mount_opening_mossner()
+
+func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Button:
+	var action:=func():
+		var interior:=stage.get_node_or_null("PostOfficeInterior")
+		if busy or is_instance_valid(modal) or (interior and interior.transitioning):return
+		var overlay:=_overlay(false,.35)
+		overlay.name="CreativeWorkshop"
+		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
+		overlay.closed.connect(_close.bind(true))
+		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day))
+	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
+	hit.tooltip_text=caption
+	hit.accessibility_name=caption
+	var focus:=StyleBoxFlat.new()
+	focus.bg_color=Color.TRANSPARENT;focus.set_border_width_all(2);focus.border_color=Color("f6deb6")
+	hit.add_theme_stylebox_override("focus",focus)
+	return hit
 
 func _inspect_postcard(card:Dictionary,origin:Rect2,room:Control)->void:
 	if busy or is_instance_valid(modal) or not is_instance_valid(room) or room.room_index!=0:return
