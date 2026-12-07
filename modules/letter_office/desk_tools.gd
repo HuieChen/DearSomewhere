@@ -32,10 +32,9 @@ static func paint_candle(canvas:CanvasItem,rect:Rect2,lit:bool)->void:
 	canvas.draw_line(wick,wick-Vector2(0,rect.size.y*.036),Color("614535"),maxf(1,rect.size.x*.022),true)
 
 static func paint(canvas:CanvasItem,id:String,rect:Rect2)->void:
-	canvas.draw_texture_rect(ART[id],rect,false)
+	if id=="candle":paint_candle(canvas,rect,false)
+	else:canvas.draw_texture_rect(ART[id],rect,false)
 
 func _draw()->void:
-	for id:String in AREAS:
-		if id=="candle":paint_candle(self,AREAS[id],false)
-		else:paint(self,id,AREAS[id])
+	for id:String in AREAS:paint(self,id,AREAS[id])
 

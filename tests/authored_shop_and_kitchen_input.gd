@@ -68,11 +68,14 @@ func key_enter_shop() -> void:
 		await get_tree().process_frame
 	await wait_s(.65)
 
+# Visit while the keeper is available at their painted doorway.
+const DOORSTEP_MINUTE={"bookstore":740,"record_store":1075,"tarot_shop":670,"food_truck":780}
+
 func accept_invitation(shop: String) -> bool:
 	var front: Dictionary = host._shop_fronts[shop]
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
 	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
-	await place_at_door(shop, 780)
+	await place_at_door(shop, DOORSTEP_MINUTE[shop])
 	await click(keeper.get_node("ChefCatBubble"))
 	if not check_room_dialogue(shop):
 		return false
@@ -132,7 +135,7 @@ func run()->void:
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
 	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
-		host.campaign.journey.state.day = 1 if shop == "bookstore" else 2
+		host.campaign.journey.state.day = 2 if shop == "tarot_shop" else 1
 		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
 		await wait_s(.6)
@@ -144,7 +147,7 @@ func run()->void:
 		await key_enter_shop()
 		check(host.view == "world", "E cannot enter late " + shop)
 		await snap(shop + "-closed")
-		await place_at_door(shop, 780)
+		await place_at_door(shop, DOORSTEP_MINUTE[shop])
 		check(not road.get_node("EntryHint_" + shop).visible and not notice.visible, "business hours alone do not grant entry " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
