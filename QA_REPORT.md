@@ -1147,3 +1147,12 @@ Reproduced the four cream corner marks on the first shift's task slip in Windows
 第四天，在书店得到 Maya 许可后，Anne 到邮局右侧书桌的打字机旁拿起信封。中、英文引擎输入在两种窗口尺寸下各通过 210 项：从书店对话、拿起、取消、重新抽纸、逐页读完，到第五天在同一处重读时保持原投递进度。外婆留给自己的三张手记仍在阁楼的同一只信封里。旧存档保留同意与读毕记录。运行使用隔离存档；引擎退出时仍会报告资源未释放。
 
 作者已确认第 20 章指闹闹写给 Xanni 的争吵信，第 13 章已交英文，尚缺中文版。按实际交稿重新核对，第 8、9、20、22、23、29 章需补中文原信，第 13 章只补中文。先前把章节拟信登记成作者定稿的结论已更正。另列南星的回函、Maya 的访谈对照和周晓六的求职草稿三处玩家可见文字。[作者补稿表](design/ux/可拆阅信件与作者补稿_20261207.docx) · [实机书桌](docs/testing/maya-post-office-desk-20261207.jpg)
+核对作者第 8、9、20、22、23、29 章和十二月给出的四份信文后，目前可拆信件中只有第 29 章缺作者中文正文。第 29 章工作表保留的是 Anne 的读后反应。游戏里的三页改写仍待作者替换。[补稿表](design/ux/可拆阅信件与作者补稿_20261207.docx) · [实机书桌](docs/testing/maya-post-office-desk-20261207.jpg)
+
+## December 7, 2026 — cover shore, paper input and the opening handoff
+
+The Windows build from cc7894f uses the existing surf, wind and birds. The production cover had sought to a random part of the surf, excluded title birds and set no wind level. Its generic focus underline could overlap the painted tag. The task slip also drew its own line and repeated the caption in a tooltip. The cover now uses an audible passage of the recording, eases in the wind and plays the first call while idle. Pressing a tag lowers its artwork immediately. A completed release makes a paper slide, while releasing outside cancels. The task's existing paper and accessible name carry the feedback.
+
+The frozen executable and archive are in D:/CodexDeliveries/DearSomewhere-Cover-cc7894f. QA/cover-checks.json contains the Windows mixer results and input checks. The shared release from eb744ee failed 10 of the initial 19 checks. On cc7894f, Chinese and English passed 21 each using the WASAPI master and ambience buses at 1600×900 and 1280×720. Two process relaunches passed the saved ambience and master mute checks, three each. The bilingual cover/settings fixture passed 35 checks. The full film-to-mailbag route passed 49 per language. The photos of the pressed tag and task slip in QA were captured from the running EXE. Output was measured in the mixer. Speaker and headphone listening levels depend on the playback device.
+
+For the native regression, run the release in an isolated Windows profile with tests/cover_shore_input.gd mounted as an external QA autoload. Pass -- --cover-qa=<absolute output directory> --final-save=user://qa/cover.json and optional --english. Reuse only the test profile to run --check-muted-cover=ambience, then --check-muted-cover=master.
