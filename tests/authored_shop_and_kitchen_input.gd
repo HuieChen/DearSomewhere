@@ -123,6 +123,7 @@ func run()->void:
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
 	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
+		host.campaign.journey.state.day = 1 if shop == "bookstore" else 2
 		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
 		await wait_s(.6)
@@ -149,7 +150,11 @@ func run()->void:
 		check(host.stage.get_node("AuthoredShopInterior").texture != null, "supplied painting loads")
 		var resident := host.stage.get_node_or_null("ShopResident") as TextureRect
 		var foreground := host.stage.get_node_or_null("CounterForeground") as Polygon2D
-		check(is_instance_valid(resident) and resident.texture != null and is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
+		check(is_instance_valid(resident) and resident.texture != null, "the invited keeper reappears inside " + shop)
+		if shop != "bookstore":
+			check(is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
+		else:
+			check(resident.get_rect().end.y > 700.0, "Maya stands on the open bookshop floor")
 		var scene_id: String = host.SHOP_KEEPERS[shop]
 		check(resident.get_meta("scene_cast_id") == scene_id and resident.texture == SceneCast.scene_texture(scene_id), "shop resident uses the matching street cutout")
 		check(not is_instance_valid(host.modal), "door opens without starting a conversation")
@@ -178,12 +183,8 @@ func run()->void:
 	await wait_s(.4)
 	var game=host.modal.kitchen
 	var room=game.truck_room
-	var b:Button
-	for button:Button in game.modal_body.find_children("*","Button",true,false):
-		if button.text in ["先在厨房练习","Practise first"]:b=button
-	check(is_instance_valid(b),"practice control")
-	if b:await click(b)
-	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens on authored room")
+	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens directly on authored room")
+	check(room.open_service.visible and game.session.phase == "prep", "the service action is on the bottom rail")
 	await wait_s(.3)
 	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
 	check(room.window_note.on_window and room.window_note.mood == null and room.window_note.heading.text == ("Kitchen notes" if lang == "en" else "厨房须知"), "the window carries kitchen notices")
@@ -309,7 +310,13 @@ func run()->void:
 	await click(room.canvas.get_node("PickPan"))
 	check(not room.visible and is_instance_valid(game.world.pan),"skillet opens working hob")
 	check(rack._last_effect.has("pan") and rack.effects.pan.stream.get_length() < .5, "picking the skillet plays one short metal cue")
-	check(not game.session.heating,"empty pan stays off")
+	check(not game.session.heating,"empty pan starts with the stove off")
+	var preheat_knob: Control = game._stove_knob
+	await click(preheat_knob, Vector2(.36,.26))
+	check(game.session.heating and game.session.heat_level == "low", "the physical burner can preheat the empty pan")
+	await snap("stove-low")
+	await click(preheat_knob, Vector2(.20,.42))
+	check(not game.session.heating, "the first stop extinguishes the preheating flame")
 	game._take_ingredient(game._definition("potato"))
 	game.world.drop_into_pan()
 	await wait_s(.9)

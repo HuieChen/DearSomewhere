@@ -144,10 +144,14 @@ func _ready() -> void :
 		return_button.name="ReturnToTruck"
 		return_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
 		return_button.position=Vector2(47,22)
+		return_button.add_theme_color_override("font_color", Color("3b554e"))
 		storage_display.hide()
+		_started = true
 		truck_room.reveal()
-	world.set_controls_enabled(false)
-	_show_intro()
+		truck_room.introduce_storage()
+	else:
+		world.set_controls_enabled(false)
+		_show_intro()
 
 func _exit_tree() -> void :
 	Input.mouse_mode = _saved_mouse_mode
@@ -270,6 +274,9 @@ func _build_ui() -> void :
 	settings.position = Vector2(203, 22) if context.get("food_truck", false) else Vector2(1440, 28)
 	if context.get("food_truck", false):
 		money_label.position.x = 645
+		for info: Label in [clock_label, money_label]:
+			info.add_theme_color_override("font_color", Color("3b554e"))
+		settings.add_theme_color_override("font_color", Color("3b554e"))
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	hud.add_child(_recipe_stand)
 	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
@@ -525,7 +532,9 @@ func _start_shift() -> void :
 	_started = true
 	session.start_shift()
 	_close_modal()
-	_notify("客人来了。先看看右边的点菜单。")
+	if is_instance_valid(truck_room):
+		truck_room.refresh()
+	_notify("来客了。")
 
 func _show_pause() -> void :
 	_open_modal("pause", "歇一会儿", 640)
@@ -667,9 +676,9 @@ func _update_hud() -> void :
 	var start_minute := int(context.get("start_minute", 600))
 	var shift_minutes := int(context.get("shift_minutes", 240))
 	var shift_minute := start_minute + roundi(shift_minutes * clampf(session.elapsed / maxf(session.duration, 1.0), 0.0, 1.0))
-	clock_label.text = "准备营业（不限时）" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
+	clock_label.text = "备菜" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
 	if str(context.get("locale","zh"))=="en":
-		clock_label.text="Practice · no timer" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
+		clock_label.text="Prep" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
 	money_label.text = "¥ %.2f" % session.revenue
 	var npc: Dictionary = session.current_customer
 	var preference := _preference_text(npc) + "\n" + str(npc.get("habit", ""))
@@ -698,13 +707,14 @@ func _change_heat(level: String) -> void :
 		session.set_heating(false)
 		_notify("先关水，等水退下去再开火。")
 		return
+	var can_preheat := is_instance_valid(_stove_knob)
 	if level == "off":
-		session.set_heating(false)
+		session.set_heating(false, can_preheat)
 	elif world.plated:
 		_notify("料理已装盘。先点击平底锅回锅，再调整火力。")
 		return
 	elif session.set_heat_level(level):
-		session.set_heating(true)
+		session.set_heating(true, can_preheat)
 	world.set_cooking(session.heating)
 	_notify(session.last_notice)
 	_update_hud()
@@ -773,7 +783,7 @@ func _refresh_pantry() -> void :
 		thumbnail.name = "FoodArt"
 		thumbnail.definition = entry.duplicate(true)
 		thumbnail.position = Vector2(99, 42)
-		thumbnail.scale = Vector2.ONE * 0.82
+		thumbnail.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(entry.id))
 		thumbnail.visible = not button.disabled
 		button.add_child(thumbnail)
 		var color: = Color(str(entry.get("color", "f0bf7d")))
@@ -827,7 +837,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		if not world.get_dispense_mode(entry).is_empty():
 			_notify(world.ingredient_operation_hint(entry))
 		else:
-			_notify("拿起%s。移动到台面点击放下；拖进锅里下锅。" % entry["name"])
+			_notify("点台面放下。")
 	else:
 		if modal.visible:
 			_text("请先把手里的物品放下；台面最多保留 64 个实体。", 17, ACCENT)

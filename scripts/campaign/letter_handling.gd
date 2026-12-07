@@ -8,7 +8,7 @@ const WORK := {
     "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
     "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
-    "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","war_closed"]],
+    "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","ordinary_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
@@ -16,9 +16,9 @@ const WORK := {
     "cover_letter":[["zhou_sheet","zhou_open"],["zhou_note","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "somewhere":[["personal_sheet","fold"],["folded","collage_empty"],["flap","collage_open"],["pencil","collage_closed"],["collage_closed","outbox"]]
 }
-const SOURCE := Rect2(96, 58, 312, 202)
-const DEST := Rect2(539, 58, 362, 202)
-const CENTRE := Rect2(288, 6, 414, 323)
+const SOURCE := Rect2(70, 72, 335, 260)
+const DEST := Rect2(454, 44, 520, 311)
+const CENTRE := Rect2(169, 0, 698, 400)
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
@@ -79,7 +79,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if crease:
         var paper_rect := CENTRE
         if source in ["folded","flap"]:
-            paper_rect = Rect2(300,55,390,217)
+            paper_rect = Rect2(196,12,644,373)
         fold_art = _render(self, source if source != "flap" else destination, paper_rect)
         source_rect = Rect2(paper_rect.position, Vector2(paper_rect.size.x, paper_rect.size.y * .47))
         target_rect = Rect2(paper_rect.position + Vector2(0,paper_rect.size.y * .53), Vector2(paper_rect.size.x, paper_rect.size.y * .47))
@@ -94,12 +94,12 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         elif event_id=="future_self" and index==2:
             receiver.get_child(0).modulate=Color.WHITE
         if postage:
-            target_rect = Rect2(DEST.position+Vector2(229,28),Vector2(98,86))
+            target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
             if destination == "zhou_address":
                 # Reuse the paper immediately below the original stamp for
                 # the unstamped state. Put the original stamp back at its
                 # authored corner when the player applies it.
-                var postage_on_paper := Rect2(DEST.position+Vector2(27,4),Vector2(51,50))
+                var postage_on_paper := Rect2(DEST.position+DEST.size*Vector2(.075,.020),Vector2(73,72))
                 _postage_texture(self,postage_on_paper,Rect2(298,708,68,66))
                 target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
@@ -117,7 +117,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
         ])
         add_child(crease_ink)
-    hint = UI.label(self, "", Rect2(120, 340, 758, 66), 25, Desk.INK)
+    hint = UI.label(self, "", Rect2(120, 410, 758, 66), 25, Desk.INK)
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hint.mouse_filter = MOUSE_FILTER_IGNORE
     hint.add_theme_color_override("font_outline_color", Color("4e3527"))
@@ -324,7 +324,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             _render(fold,folded_stock,Rect2(0,-visible_half.y,visible_half.x,visible_half.y*2))
 
         "personal_sheet","private_verso":
-            UI.paper_leaf(art,box,Color("fff9ee"))
+            Mail.place(art,Mail.COMMON_SHEET,box).modulate=Color("fbf3e6")
             if role=="private_verso":
                 var outside:=UI.label(art,localized.call("收信人亲启","For the recipient only"),Rect2(box.size*Vector2(.10,.66),box.size*Vector2(.8,.26)),19,UI.INK)
                 outside.name="PrivateOutside"
@@ -373,6 +373,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             nib.polygon=PackedVector2Array([Vector2(-14,6),Vector2(0,0),Vector2(0,12)])
             nib.color=Color("554636")
             shaft.add_child(nib)
+        "ordinary_closed":
+            var envelope := Mail.place(art, role, box)
+            var material := ShaderMaterial.new()
+            material.shader = Mail.STATIONERY
+            material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
+            envelope.get_child(0).material = material
         _: Mail.place(art,role,box).modulate=paper_tint
     return art
 

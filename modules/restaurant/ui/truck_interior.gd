@@ -17,6 +17,7 @@ var cupboard_entry: Button
 var fridge_entry: Button
 var greeted := false
 var back: Button
+var open_service: Button
 var fridge: Control
 var station := "room"
 var motion: Tween
@@ -191,6 +192,9 @@ func _ready()->void:
 	back=kitchen._dock_button(self,words("回到餐车","Back to the truck"),func():zoom("room"),142)
 	back.position=Vector2(710,905)
 	back.hide()
+	open_service = kitchen._dock_button(self, words("开门营业", "Open for orders"), kitchen._start_shift, 150)
+	open_service.name = "TruckOpenService"
+	open_service.position = Vector2(714, 905)
 	var counter_button:Button=kitchen._dock_button(self,words("在台面做饭","Work at the counter"),prep.bind("counter"),158)
 	counter_button.position=Vector2(1385,905)
 	counter_button.name="WorkAtCounter"
@@ -219,6 +223,8 @@ func other_stock()->void:
 
 func refresh()->void:
 	if not is_instance_valid(canvas):return
+	if is_instance_valid(open_service):
+		open_service.visible = station == "room" and kitchen.session.phase == "prep"
 	for id:String in buttons:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
@@ -260,6 +266,7 @@ func zoom(next:String)->void:
 	elif fridge.visible:
 		motion.tween_property(fridge,"modulate:a",0.0,.17)
 	back.visible=next!="room"
+	open_service.visible = false
 	motion.chain().tween_callback(func():
 		fridge.visible=station=="fridge"
 		moving=false

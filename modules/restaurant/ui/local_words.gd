@@ -25,6 +25,7 @@ const EN := {
 	"先看看客人想吃什么。取好食材，切一切，再下锅。\n做好后装盘；喜欢的做法可以记进菜谱。":"Read the order, choose ingredients, chop and cook.\nPlate your food and keep your favourite dishes in the cookbook.",
 	"拖动取放 · 握住刀柄切菜 · 点盘子摆盘":"Drag to pick up · Hold the knife handle to cut · Select the plate to arrange food",
 	"开始今天的营业":"Start cooking for guests", "先在厨房练习":"Practise first",
+	"来客了。":"Someone’s here.", "点台面放下。":"Click the counter to put it down.", "已关火":"Heat off",
 	"收起围裙":"Return to the truck", "歇一会儿":"Take a break",
 	"火和时钟都停在这里，回来接着做。":"The stove and clock are paused until you return.",
 	"继续操作":"Keep cooking", "准备好了，开始营业":"Open for guests",
