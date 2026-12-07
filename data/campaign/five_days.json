@@ -19,18 +19,18 @@
             "时候未到。先拆开面前的这一封吧。",
             "收件人是我没错，让我看看……",
             "名字底下还有一行小字。看不清的话，放大镜就在你手边。",
-            "还是她的字。外婆去世以后，我好几次想来这儿，来了又不知道该从哪儿收拾。",
-            "先坐会儿吧。楼上那些东西都还在，你哪天想看，我给你拿钥匙。",
-            "我今年休学一年，时间倒是有。我还想走走她以前送信的路。小时候听她说起这里，我连这个柜台有多高都想象不出来。",
-            "她开这间邮局的时候也很年轻。后来她有事来不了，就喊我来帮忙。头几回有人进门，看见是我，张口就问她去哪儿了。",
-            "那我今天也替她跑一趟。旁边这两封也是要送的？有一封连门牌号都没写。",
-            "眼睛挺尖。我这儿常收到这样的信。",
-            "他们怎么不把地址写清楚再寄呢？",
-            "有的是真忘了。也有写得好好的，半路淋了雨，剩那点墨，换谁也认不出来。",
-            "那也有人是故意空着的？",
-            "我想有。有些话，当着人家的面怎么也说不出口，写下来，投进邮筒，心里就松快一点。可要是真有人问「我帮你送到他手上，好不好」，说不定他又想把信要回去了。",
-            "嗯。那这两封我先看看信封，出去问问。",
-            "对。要你帮忙看里面的，人家会在信封上留话。你外婆这封，倒是等你来拆很久了。"
+            "是她的字。外婆去世以后，我一直想来收拾她的东西。真到了这儿，又不知道先碰哪样。",
+            "那就先坐会儿。东西都在楼上，钥匙在我这儿。",
+            "嗯，我今年休学，有的是时间。她以前天天给人送信，我也想走一趟，看看她一天都去哪儿。",
+            "她开这间邮局那会儿，还很年轻呢。后来她来不了，就叫我替她看店。人家一进门就问我：「她今天不在啊？」",
+            "那我今天就能去？这两封是要送的吗？这封连门牌号都没有。",
+            "嗯，这样的信我们常收。",
+            "怎么会有人地址都没写全就寄了？",
+            "有人忘了写。也有本来写得好好的，路上一场雨，墨就洇开了。",
+            "也有人故意不写吗？",
+            "有吧。有些话当面说不出口，写下来，往邮筒里一塞，心里能好受点。你真替他找着了人，他没准还要说，哎，别给。",
+            "那我带上这两封，照着信封去问问。",
+            "行。要是想让你拆开看，寄信的人会在信封上留话。你外婆这封，先拆了吧。"
           ],
           "turns": [
             {
@@ -60,63 +60,63 @@
             },
             {
               "speaker": "Anne",
-              "zh": "还是她的字。外婆去世以后，我好几次想来这儿，来了又不知道该从哪儿收拾。",
-              "en": "That’s her writing. Since she died I’ve thought about coming here so many times. Now I’m here, I don’t know where to start with her things."
+              "zh": "是她的字。外婆去世以后，我一直想来收拾她的东西。真到了这儿，又不知道先碰哪样。",
+              "en": "That’s her writing. Ever since Grandma died I’ve been meaning to come and sort through her things. Now I’m here I can’t quite bring myself to start."
             },
             {
               "speaker": "Mossner",
-              "zh": "先坐会儿吧。楼上那些东西都还在，你哪天想看，我给你拿钥匙。",
-              "en": "Come and sit down a minute. Her things are still upstairs. Whenever you feel like going through them, just ask me for the key."
+              "zh": "那就先坐会儿。东西都在楼上，钥匙在我这儿。",
+              "en": "Sit with me a minute. Her things are upstairs. I’ve got the key."
             },
             {
               "speaker": "Anne",
-              "zh": "我今年休学一年，时间倒是有。我还想走走她以前送信的路。小时候听她说起这里，我连这个柜台有多高都想象不出来。",
-              "en": "I’m taking a year off school, so I’ve got time. I’d like to do her round, too. When I was little she used to tell me about this place. I couldn’t even picture how tall this counter was."
+              "zh": "嗯，我今年休学，有的是时间。她以前天天给人送信，我也想走一趟，看看她一天都去哪儿。",
+              "en": "I’ve got time. I’m taking a year off school. I’d like to do her round while I’m here. See where she went every day."
             },
             {
               "speaker": "Mossner",
-              "zh": "她开这间邮局的时候也很年轻。后来她有事来不了，就喊我来帮忙。头几回有人进门，看见是我，张口就问她去哪儿了。",
-              "en": "She was young herself when she opened this place. Later on, when she couldn’t be here, she’d ask me to fill in. Those first few times, people would take one look at me and ask where she was."
+              "zh": "她开这间邮局那会儿，还很年轻呢。后来她来不了，就叫我替她看店。人家一进门就问我：「她今天不在啊？」",
+              "en": "She was young when she opened this place. Later on I’d mind it when she couldn’t come in. People would take one look at me and go, “Oh, is she not in today?”"
             },
             {
               "speaker": "Anne",
-              "zh": "那我今天也替她跑一趟。旁边这两封也是要送的？有一封连门牌号都没写。",
-              "en": "I’d like to take her round today. Are those two going out? This one doesn’t even have a house number."
+              "zh": "那我今天就能去？这两封是要送的吗？这封连门牌号都没有。",
+              "en": "Could I go today? Are these two going out? There’s no house number on this one."
             },
             {
               "speaker": "Mossner",
-              "zh": "眼睛挺尖。我这儿常收到这样的信。",
-              "en": "Good eye. We get quite a few like that."
+              "zh": "嗯，这样的信我们常收。",
+              "en": "Mm. We get quite a few like that."
             },
             {
               "speaker": "Anne",
-              "zh": "他们怎么不把地址写清楚再寄呢？",
-              "en": "Why would someone post a letter before they’d finished the address?"
+              "zh": "怎么会有人地址都没写全就寄了？",
+              "en": "How come people send them with half the address missing?"
             },
             {
               "speaker": "Mossner",
-              "zh": "有的是真忘了。也有写得好好的，半路淋了雨，剩那点墨，换谁也认不出来。",
-              "en": "Somebody forgets. Or they write it out just fine, but the mail gets wet on the way here. Try reading a house number after the ink’s run."
+              "zh": "有人忘了写。也有本来写得好好的，路上一场雨，墨就洇开了。",
+              "en": "Sometimes they forget. Sometimes the address was there when they posted it, but the rain got to it before we did."
             },
             {
               "speaker": "Anne",
-              "zh": "那也有人是故意空着的？",
-              "en": "Does anyone leave it blank on purpose?"
+              "zh": "也有人故意不写吗？",
+              "en": "Do you think anyone leaves it off on purpose?"
             },
             {
               "speaker": "Mossner",
-              "zh": "我想有。有些话，当着人家的面怎么也说不出口，写下来，投进邮筒，心里就松快一点。可要是真有人问「我帮你送到他手上，好不好」，说不定他又想把信要回去了。",
-              "en": "I think so. There are things you just can’t say to someone’s face. You write them down, drop the letter in the box, and breathe a little easier. But if someone said, “Shall I put it right in their hands?” you might ask for it back."
+              "zh": "有吧。有些话当面说不出口，写下来，往邮筒里一塞，心里能好受点。你真替他找着了人，他没准还要说，哎，别给。",
+              "en": "I reckon so. Some things you can’t say to somebody’s face. You write it all down, put it in the post, and that helps. Find the person for them, though, and you might hear, “Oh, don’t give them that.”"
             },
             {
               "speaker": "Anne",
-              "zh": "嗯。那这两封我先看看信封，出去问问。",
-              "en": "I see. I can look at the envelopes and ask around."
+              "zh": "那我带上这两封，照着信封去问问。",
+              "en": "I’ll take those two, then. I can show people the envelopes."
             },
             {
               "speaker": "Mossner",
-              "zh": "对。要你帮忙看里面的，人家会在信封上留话。你外婆这封，倒是等你来拆很久了。",
-              "en": "That’s right. If someone needs you to look inside, they’ll leave a note on the envelope. Now, your grandma’s letter’s been waiting a long time for you to open it."
+              "zh": "行。要是想让你拆开看，寄信的人会在信封上留话。你外婆这封，先拆了吧。",
+              "en": "Go ahead. If the sender wants you to open one, they’ll say so on the envelope. Why don’t you open yours first?"
             }
           ],
           "title_en": "Mossner"
@@ -730,9 +730,9 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "收工了？给，今天早上说的钥匙。床我铺好了。还有这张照片，你带上去看看。",
-            "这是外婆？看着跟我差不多大。我怎么从来没见过这张。",
-            "是她。今晚想看的话，就上阁楼坐坐。箱子慢慢收，累了就睡。"
+            "回来了？阁楼的钥匙给你。床铺好了。对了，这张照片你见过吗？",
+            "没见过。这是外婆？她看着跟我差不多大。",
+            "是她。带上去吧。箱子明天收也行，今晚困了就睡。"
           ],
           "gives": {
             "attic_key": "阁楼可以使用；每天收工后可上楼整理遗物、睡觉。",
@@ -741,18 +741,18 @@
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "收工了？给，今天早上说的钥匙。床我铺好了。还有这张照片，你带上去看看。",
-              "en": "All done? Here’s that key I promised you. I’ve made up the bed. Take this photo up with you, too."
+              "zh": "回来了？阁楼的钥匙给你。床铺好了。对了，这张照片你见过吗？",
+              "en": "Back already? Here’s the key to the loft. Your bed’s made up. Oh, have you seen this photo?"
             },
             {
               "speaker": "Anne",
-              "zh": "这是外婆？看着跟我差不多大。我怎么从来没见过这张。",
-              "en": "Is that Grandma? I’ve never seen this one. She looks about my age."
+              "zh": "没见过。这是外婆？她看着跟我差不多大。",
+              "en": "No. Is that Grandma? She looks about my age."
             },
             {
               "speaker": "Mossner",
-              "zh": "是她。今晚想看的话，就上阁楼坐坐。箱子慢慢收，累了就睡。",
-              "en": "That’s her. Go on up to the loft if you feel like a look tonight. The boxes can wait. Get some sleep when you’re tired."
+              "zh": "是她。带上去吧。箱子明天收也行，今晚困了就睡。",
+              "en": "It is. Take it up with you. The boxes will keep till morning if you’re tired."
             }
           ],
           "title_en": "Mossner",
@@ -944,10 +944,10 @@
           },
           "title_en": "The folded note",
           "pages_en": [
-            "Dear Doubao’s family,\n\nHello! It’s Niangao. I’m so mad about something that I got someone to write this down for me.\n\nYour dog keeps coming over and eating out of my bowl. The first time, I thought he was just passing by. Now he comes every day, and guess who gets to eat more? Him.",
-            "Last time I’d had TWO bites when he stuck his whole head in my bowl. I meowed at him and meowed at him. He pretended he couldn’t hear me!\n\nI know he likes food. So do I. Does he have to do this every single day?",
-            "Please do something about your dog. My dinner belongs to me. Just because he gets there faster doesn’t mean he gets the lot.\n\nIf he’s that hungry, he can go find his own dinner. I’d like to eat mine.",
-            "Also, I’ve started keeping track of when he comes over. The next time I catch him, I won’t be nearly this polite.\n\nNiangao"
+            "Dear Doubao’s family,\n\nHello. It’s Niangao. I’m mad enough that I got someone to write this for me.\n\nYour dog keeps helping himself to my dinner. The first time he came by, I thought he was just passing. Now he’s at my bowl every day. He eats more of it than I do.",
+            "Last time I’d had two bites. Two! Then he stuck his whole head in my bowl. I meowed right in his ear and he pretended he couldn’t hear me.\n\nHe likes his food. Fine. Does he have to take mine every day?",
+            "Please do something about him. It’s my dinner even if he gets to it first.\n\nIf he’s hungry, he can go and find something to eat. Leave mine alone.",
+            "I know what time he comes over now. Next time I catch him, I won’t be this polite.\n\nNiangao"
           ],
           "pull_sheet": "thanks_sheet"
         },
@@ -1047,10 +1047,10 @@
             "好了，我已经替它说完了。\n\n总之，以后我们的食物就交给你安排了。记得准备两份，我的那份要多一点，毕竟我是老大。\n\n还有，千万不要把我们的食物分给其他动物。我会知道的。\n\n小浣熊"
           ],
           "letter_pages_en": [
-            "Dear Nanxing,\n\nWe’ve decided to write to you because there’s something important we need you to take care of. We haven’t been getting enough to eat.",
-            "Raccoon here. I think this should go right to the top of your list. It’s a lot of trouble looking for food every day. Sometimes I go all that way and there’s nothing good to eat.\n\nWhat we’d like is a regular meal. I like nuts, fruit, and little dried fish. Every day, please. I don’t want to turn up tomorrow and find there’s nothing.",
-            "The gull has something to say.\n\nMe too! But I don’t want nuts. I want fish! Fresh fish if you can get it. And bread. More bread than last time. That was hardly any!\n\nRight. That was the gull.",
-            "We’ll leave the food to you from now on. Two helpings, remember. Mine should be a little bigger. I’m the boss, after all.\n\nAnd don’t go giving our food to any other animals. I’ll know.\n\nRaccoon"
+            "Dear Nanxing,\n\nWe’ve got a problem for you. There hasn’t been enough food to go around lately.",
+            "Raccoon here. I think you should see to this first. I spend ages looking for food every day and sometimes there’s nothing worth eating.\n\nWe’d like regular meals. Nuts, fruit and little dried fish for me. Every day, mind. No good feeding us today if there’s nothing for us tomorrow.",
+            "The gull wants a word.\n\nMe too! Not the nuts. Fish for me! Fresh if you’ve got it. And bread. More than last time, please. That was nowhere near enough.\n\nRight, that’s the gull done.",
+            "We’ll leave it to you, then. Two helpings. Mine should be a bit bigger since I’m in charge.\n\nAnd don’t give any of ours to the other animals. I’ll know.\n\nRaccoon"
           ]
         },
         {
@@ -1145,13 +1145,13 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "是写给南星的。清单我看一眼……哎，海鸥连上回面包给少了都记得。我把信转给南星。"
+            "给南星的？我替你捎给他。让我瞧瞧……上回面包给少了，海鸥还记着呢。"
           ],
           "turns": [
             {
               "speaker": "咸鱼",
-              "zh": "是写给南星的。清单我看一眼……哎，海鸥连上回面包给少了都记得。我把信转给南星。",
-              "en": "It’s for Nanxing. Let me see that list… The gull still remembers being short on bread last time! I’ll pass the letter on to Nanxing."
+              "zh": "给南星的？我替你捎给他。让我瞧瞧……上回面包给少了，海鸥还记着呢。",
+              "en": "For Nanxing? I’ll pass it on. Let’s see… The gull still remembers how little bread it got last time."
             }
           ],
           "title_en": "Xianyu"
@@ -2194,7 +2194,7 @@
           "lines": [
             "这封还在啊？我还以为早就丢了。",
             "是的，那是几年前我和Xanni产生矛盾的时候，写给她的一封信。过去这么久我已经记不清我具体写了什么，我只记得那时我实在太生气了，在那封信里也有些口不择言。",
-            "我可以原封带给她，也可以先把它放回邮局，等你想好。"
+            "你想好了我再送。要不，我先替你放在邮局？"
           ],
           "turns": [
             {
@@ -2210,8 +2210,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "我可以原封带给她，也可以先把它放回邮局，等你想好。",
-              "en": "I can take it to her as it is, or keep it at the post office while you think."
+              "zh": "你想好了我再送。要不，我先替你放在邮局？",
+              "en": "I can take it to her just as it is. Want me to hang on to it at the post office while you think?"
             }
           ],
           "title_en": "Naonao"
@@ -2251,7 +2251,7 @@
           "title": "闹闹",
           "speaker": "闹闹",
           "lines": [
-            "给她吧。她现在看见，大概会想起当年的我们。"
+            "给她吧。也不知道她还记不记得那天。"
           ],
           "when": {
             "key": "quarrel_route",
@@ -2260,8 +2260,8 @@
           "turns": [
             {
               "speaker": "闹闹",
-              "zh": "给她吧。她现在看见，大概会想起当年的我们。",
-              "en": "Give it to her. It'll probably remind her what we were like then."
+              "zh": "给她吧。也不知道她还记不记得那天。",
+              "en": "Go on, give it to her. I wonder if she remembers that day."
             }
           ],
           "title_en": "Naonao"
@@ -2301,7 +2301,7 @@
           "sentences_en": [
             "I was so angry with you.",
             "Do you ever think about it?",
-            "There’s something I’ve wanted to ask you all this time. Why didn’t you come that day?"
+            "I’ve wanted to ask you this for years. Why didn’t you come?"
           ],
           "pull_sheet": "cici_sheet",
           "letter_pages": [
@@ -2313,12 +2313,12 @@
             "这些年过去了，我偶尔还是会想起那天。\n\n不知道你现在还记不记得。\n\n我其实一直想问你，那天你到底为什么没有来？\n\n……"
           ],
           "letter_pages_en": [
-            "Xanni,\n\nI’ve started this letter over so many times. I’m going to send it this time.\n\nDo you remember that show twenty years ago?",
-            "I got there ages before it started. I waited for you by the door. I remember how cold it was, and then it started to rain. I kept thinking you’d be there any minute. The show started. Still no sign of you.",
-            "I was so angry with you.\n\nWe’d said we’d go together. I’d even saved you a seat. After the show I walked home on my own, going over the whole thing. It didn’t add up.",
-            "I think I could’ve taken it if you hadn’t come. What got to me was that you never said a word.",
-            "We had that fight afterward. I know I said some pretty ugly things. Looking back, I think we were both too stubborn to be the first to say sorry.",
-            "It still comes back to me sometimes, even after all these years.\n\nDo you ever think about it?\n\nThere’s something I’ve wanted to ask you all this time. Why didn’t you come that day?\n\n…"
+            "Xanni,\n\nI keep crossing things out and starting again. This time I’m sending it.\n\nDo you remember that show twenty years ago?",
+            "I got there early and waited by the door. I still remember the cold. Then it started raining. I kept thinking you’d be there in a minute, right up until the show started without you.",
+            "I was so angry with you.\n\nWe’d said we’d go together. I’d saved you a seat. I walked home on my own afterward, still trying to make sense of it.",
+            "I could’ve lived with you missing the show. You could’ve told me, though.",
+            "I know what I said when we fought about it. Some of it was ugly. Maybe we were both too stubborn to say sorry first.",
+            "I still think about that day sometimes.\n\nDo you ever think about it?\n\nI’ve wanted to ask you this for years. Why didn’t you come?\n\n…"
           ]
         },
         {
@@ -2347,7 +2347,7 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "给我吧。我们早就和好了。我倒想看看，那时候她是怎么跟我生气的。"
+            "给我吧。我们早就和好了。那时候她气成那样，我还真想知道她写了什么。"
           ],
           "variants": {
             "flag": "quarrel_route",
@@ -2372,8 +2372,8 @@
           "turns": [
             {
               "speaker": "Xanni",
-              "zh": "给我吧。我们早就和好了。我倒想看看，那时候她是怎么跟我生气的。",
-              "en": "Here, I’ll take it. We made up ages ago. I’m curious what she had to say to me back then."
+              "zh": "给我吧。我们早就和好了。那时候她气成那样，我还真想知道她写了什么。",
+              "en": "Here, let me see. We made up ages ago. She was furious with me. I do wonder what she wrote."
             }
           ],
           "title_en": "Xanni"
@@ -2490,10 +2490,10 @@
           ],
           "title_en": "A request with forwarding instructions",
           "pages_en": [
-            "Hi everyone at the Solmere music exchange!\n\nMy name’s Jin Shuai. My English name is Visible, and I live way out in the mountains.\n\nI heard about your music exchange and I really, really want to come!",
-            "Rap is my favorite. I listen to music all the time. Sometimes I make up my own words and rap along. My lyrics aren’t that good yet, but one day I’m going to be a really good rapper. I mean it.\n\nNot many people here are into rap, so I mostly listen on my own. I wonder if kids in other places have the same favorite songs as me.",
-            "If I come, will I get to meet other kids who love music? Can we write a song together? I want to see how people record songs, too. Do you need a huge studio?\n\nOh! Is Xanni coming?\n\nI hear she’s amazing. I’d love to meet her! I have about a million questions. Do you think she’d listen to some lyrics I wrote?",
-            "It’s a long way from here, so I’ll need time to get the money together for the trip and pack my things. Please let me know if I can come!\n\nI hope you pick me!\n\nJin Shuai (Visible)"
+            "Hi everyone at the Solmere music exchange!\n\nMy name’s Jin Shuai. My English name is Visible. I live way out in the mountains.\n\nI heard about your music exchange. I’d love to come!",
+            "Rap is my favorite. Sometimes when I’m listening to a song I make up my own words to go with it. They’re not that good yet. Someday I’m going to be a really good rapper, though.\n\nHardly anyone here likes rap, so I usually listen by myself. I wonder if anybody there likes the same songs I do.",
+            "Will there be other kids who like music? Could we write a song together? I’d love to see how you record one. Does the studio have to be really big?\n\nOh, is Xanni coming?\n\nI hear she’s amazing! I’ve got so much I want to ask her. Do you think she’d listen to some of my lyrics?",
+            "Please let me know if I can come. It’s a long way from here and I’ll need time to get my fare together and pack.\n\nI hope you pick me!\n\nJin Shuai (Visible)"
           ],
           "pull_sheet": "cici_sheet"
         },
@@ -2527,13 +2527,13 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "音乐交流这边收。联系方式写得清楚，我们会回信给 Visible。"
+            "是报名音乐交流的？给我吧。金帅……Visible。地址有了，我们给她回信。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "音乐交流这边收。联系方式写得清楚，我们会回信给 Visible。",
-              "en": "The music exchange can take this. They've left us a way to get in touch. We'll write back to Visible."
+              "zh": "是报名音乐交流的？给我吧。金帅……Visible。地址有了，我们给她回信。",
+              "en": "For the music exchange? I’ll take it. Jin Shuai… Visible. Here’s her address. We’ll write back."
             }
           ],
           "title_en": "cici"
@@ -2572,11 +2572,11 @@
             "不知道你们那里是什么样子的？有没有很大的海？有没有好玩的地方？\n\n如果有一天我们能去Solmere就好了。\n\n祝你们每天都有好心情！\n\n收到礼物的同学们"
           ],
           "letter_pages_en": [
-            "Dear everyone in Solmere,\n\nHello from our class! Your package got here a few days ago. When we opened it, everybody crowded around to see inside.\n\nThere were books and school supplies and things we can use every day. Everybody found something they liked.",
-            "I got a box of colored pencils. I love to draw. My old pencils were nearly used up, and a few of them hardly left any color on the paper. Now I can finish a whole picture!\n\nThe boy who sits next to me got a storybook. He’s read it a few times already. He keeps saying one of the characters is just like somebody in our class.",
-            "Some of us got new schoolbags and notebooks. We’re so happy with them. We use them in class every day.\n\nWe don’t know who these things belonged to before, or what made you think of sending them to us. We wanted you to know we really like them. We’ll take good care of them.",
-            "We talked it over and decided we should write you a letter. So thank you for the presents! We’d like to send you something too, if we get the chance.\n\nWhat’s it like where you live? Is the sea really big? Where do you go for fun?",
-            "We’d love to come to Solmere one day.\n\nWe hope you all have a good day tomorrow, and the day after that too!\n\nFrom all the kids who got your presents"
+            "Dear everyone in Solmere,\n\nHello! Your package came a few days ago. We all crowded around to see what was inside.\n\nWe found books and school supplies and things for everyday use. There was something for everybody.",
+            "I got the colored pencils. I love drawing, but I’d worn my old ones down so far that some colors hardly showed up. Now I can finish a whole picture!\n\nThe boy who sits next to me got a storybook. He’s read it a few times already. He keeps saying somebody in our class is just like one of the characters.",
+            "Some of us got new schoolbags and notebooks. We bring them out in class every day. We’re really happy with them.\n\nWe don’t know whose things these used to be or how you thought of sending them to our school. We really like them. We’ll look after them.",
+            "We talked about it in class and decided to write to you. Thank you for our presents! We’d like to send you something sometime, too.\n\nWhat’s it like in Solmere? Is the sea really big? Where do you go for fun?",
+            "We’d love to come and see for ourselves one day.\n\nHope things are going well for all of you!\n\nFrom all the kids who got your presents"
           ]
         },
         {
@@ -2622,13 +2622,13 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "你看，这本书他都翻了好几遍了。你路过书店，也给 Maya 看看？"
+            "都读了好几遍啦？让 Maya 也看看，你待会儿过书店吗？"
           ],
           "turns": [
             {
               "speaker": "Xanni",
-              "zh": "你看，这本书他都翻了好几遍了。你路过书店，也给 Maya 看看？",
-              "en": "He’s read the book a few times already. Would you show Maya when you pass the bookshop?"
+              "zh": "都读了好几遍啦？让 Maya 也看看，你待会儿过书店吗？",
+              "en": "He’s read it how many times? Maya would love this. Going past the bookshop?"
             }
           ],
           "title_en": "Xanni"
@@ -2639,13 +2639,13 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "等一下，我还想再读一遍。……好了，给。你路过餐车，也让咸鱼看看吧。"
+            "等会儿，我还没看完。……好了。咸鱼看过没？你到餐车的时候给他瞧瞧。"
           ],
           "turns": [
             {
               "speaker": "Maya",
-              "zh": "等一下，我还想再读一遍。……好了，给。你路过餐车，也让咸鱼看看吧。",
-              "en": "Hang on, let me read that again. … Here you go. If you’re passing the food truck, show Xianyu too, will you?"
+              "zh": "等会儿，我还没看完。……好了。咸鱼看过没？你到餐车的时候给他瞧瞧。",
+              "en": "Hang on, I’m still reading. … There. Has Xianyu seen it? Let him have a look when you get to the truck."
             }
           ],
           "title_en": "Maya"
@@ -2656,13 +2656,13 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "我读完了。Arthur 还在树下，带给他看看。"
+            "给。Arthur 还在树底下呢，你叫他也读读。"
           ],
           "turns": [
             {
               "speaker": "咸鱼",
-              "zh": "我读完了。Arthur 还在树下，带给他看看。",
-              "en": "I've read it. Arthur's still under the tree. Take it over to him."
+              "zh": "给。Arthur 还在树底下呢，你叫他也读读。",
+              "en": "Here you go. Arthur’s still under the tree. Take it over to him, will you?"
             }
           ],
           "title_en": "Xianyu"
@@ -3532,14 +3532,16 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "Anne，抽屉里还有一封给你的。我答应她，等你在这里住惯一点，再拿出来。",
-            "坐吧。那盏灯亮着。"
+            "Anne，抽屉里这封也是你的。你外婆叫我等一等，说等你在这儿住惯了再给你。",
+            "我在这儿读，可以吗？",
+            "当然。坐这儿吧，灯开着呢。",
+            "待会儿要是也想写一封，老地方有纸和信封。写好了搁发信格，我替你寄。"
           ],
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "Anne，抽屉里还有一封给你的。我答应她，等你在这里住惯一点，再拿出来。",
-              "en": "Anne, there’s one more letter for you in the drawer. I promised her I’d wait until you’d settled in a little."
+              "zh": "Anne，抽屉里这封也是你的。你外婆叫我等一等，说等你在这儿住惯了再给你。",
+              "en": "Anne, this one in the drawer is yours too. Your grandma asked me to hold on to it till you’d settled in."
             },
             {
               "speaker": "Anne",
@@ -3548,13 +3550,13 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "回头你要是也想写信，纸和信封还在老地方。写给谁、写些什么，都由你。写好了，放进发信格，我来寄。",
-              "en": "If you feel like writing one yourself, the paper and envelopes are in the usual place. Who it’s for and what you say are up to you. Leave it in the outgoing slot and I’ll post it."
+              "zh": "当然。坐这儿吧，灯开着呢。",
+              "en": "Of course. Sit here, the light’s on."
             },
             {
               "speaker": "Mossner",
-              "zh": "坐吧。那盏灯亮着。",
-              "en": "Take a seat. The lamp’s on."
+              "zh": "待会儿要是也想写一封，老地方有纸和信封。写好了搁发信格，我替你寄。",
+              "en": "You know where the paper and envelopes are if you feel like writing. Leave it with the outgoing mail and I’ll post it for you."
             }
           ],
           "title_en": "Mossner"
@@ -3574,14 +3576,14 @@
             "至于我，你不需要把我记得那么完整。\n\n记住那些让你开心的事情就好了。\n\n爱你的，\n\n外婆"
           ],
           "pages_en": [
-            "My dear Anne,\n\nIf you’re reading this, you’ve made it this far.\n\nI wonder how you are. Perhaps you know half the town by now. Or perhaps it still feels a little strange to be here. Either way, I hope you’ve had a few days when you could take it easy.",
-            "I used to think I ought to know exactly where I was headed. When I was young there were so many things I wanted to do. Later on there were things I felt I had to finish, and others I couldn’t bear to give up. It took getting older to see how much time I’d spent worrying about things that hadn’t even happened.",
-            "I still get scared sometimes.\n\nI worry I’ll run out of time. There are things I want to say, places I’ve never been, things I’d still like to do.",
-            "I’ve made some good friends lately. We have meals together and sit around talking. Sometimes we’ll spend half the afternoon disagreeing about the silliest little thing. It’s been a while since my days were this lively.",
-            "Anne, there’s no hurry to decide who you’re going to be.\n\nIt’s all right if you don’t quite know what you like yet. Go down and look at the sea. Make a friend, or try a place you’ve never been. Or do none of those things and have a good long sleep.",
-            "There are so many things in life with no one right answer. I was a long time learning that.\n\nI hope you won’t feel you ought to choose one way or another just because you know my story.",
-            "This is your life, love.\n\nIf you find somewhere you feel at home, stay a little longer. You needn’t rush away. You needn’t decide just yet what to call it, either.",
-            "And as for me, don’t worry about remembering every last thing.\n\nThe bits that made you happy will do.\n\nAll my love,\n\nGrandma"
+            "Dear Anne,\n\nSo you’ve made it this far.\n\nI wonder how you’re getting on. Do you know many people in town yet? It may still feel strange there. I hope you’ve had a few easy days, anyway.",
+            "When I was young I thought I ought to know where I was going. I had so many things I wanted to do. Then there were things I had to finish, things I couldn’t bring myself to give up. Looking back, I wish I’d spent less time worrying about what might happen.",
+            "I do still get scared.\n\nI worry I’ll run out of time. There’s so much I haven’t done, places I haven’t been. And there are things I’d hate to leave unsaid.",
+            "I’ve met some lovely people lately. We eat together and talk. You’d be surprised how long we can keep an argument going over some little thing. I’d forgotten how nice it was to have company.",
+            "Anne, you’ve got time to work out who you want to be.\n\nIt’s all right if you don’t know what you like yet. You could go down to the sea, meet somebody new, go somewhere you’ve never been. Or just have a good long sleep.",
+            "It took me years to realize how often there’s more than one right answer.\n\nJust because I’ve told you about my life, I hope you don’t feel you have to go one way or another.",
+            "You have a life of your own, love.\n\nIf you find a place where you feel at home, stay a while. There’s no hurry to leave. You don’t have to decide what to call it yet, either.",
+            "And Anne, you don’t have to remember every last thing about me.\n\nThe bits that made you happy will do.\n\nAll my love,\n\nGrandma"
           ],
           "title_en": "For Anne",
           "finish": "把信纸折回去",
@@ -3769,8 +3771,8 @@
         {
           "title": "周四的本子",
           "title_en": "The Thursday note",
-          "text": "「周四」……后面这个字糊了。外婆，你自己还认得出来吗？",
-          "text_en": "“Thursday”… The next bit’s all smudged. Could you read your own writing here, Grandma?"
+          "text": "「周四」……外婆，这后头写的什么呀？都糊了。",
+          "text_en": "“Thursday”… What did you write after that, Grandma? It’s all smudged."
         }
       ]
     },
@@ -3787,8 +3789,8 @@
         {
           "title": "划掉的日子",
           "title_en": "Crossed-out dates",
-          "text": "这些日子她都划掉了。今天 Arthur 说他周四常在棋摊，可她想见的是他吗？",
-          "text_en": "She crossed out all these dates. Arthur said he’s usually at the chess stall on Thursdays. Was it him she wanted to see?"
+          "text": "这几个日子都划掉了。Arthur 今天说，周四他一般在棋摊。外婆，你那天是想去找他吗？",
+          "text_en": "These dates are all crossed out. Arthur said he’s usually at the chess stall on Thursdays. Were you going to see him, Grandma?"
         }
       ]
     },
