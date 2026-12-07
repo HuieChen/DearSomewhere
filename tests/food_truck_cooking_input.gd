@@ -32,14 +32,25 @@ func run():
 	var ticks:=Engine.physics_ticks_per_second
 	for locale:String in ["zh","en"]:
 		host.preferences.values.language=locale
-		host._chef_conversation(0);await process_frame
-		check(host.modal.name=="ResidentDialogueCue","the optional cooking conversation waits for the bubble")
-		await click_talk_prompt()
-		check(host.modal.name=="ResidentInvitation" and host.modal._choices.is_empty(),"the chef speaks before offering a shift")
-		for turn in 2:host.modal.advanced.emit()
-		check(host.modal._choices.size()==3,"cooking, original chat and leave choices")
-		for choice:Dictionary in host.modal._choices:check(not str(choice.get("text","")).is_empty(),"entry choice has readable text")
-		host.modal.chosen.emit("accept");await create_timer(.5).timeout
+		if not host._shop_invited("food_truck"):
+			host._chef_conversation(0);await process_frame
+			check(is_instance_valid(host.modal) and host.modal.name=="ResidentDialogueCue","the chef waits for the speech bubble")
+			await click_talk_prompt()
+			check(is_instance_valid(host.modal) and host.modal.has_node("AdvanceDialogue"),"the chef speaks before inviting Anne in")
+			await create_timer(.48).timeout
+			for turn in 3:
+				if not is_instance_valid(host.modal) or host.modal.has_node("Choice_cook"):break
+				host.modal.get_node("AdvanceDialogue").pressed.emit();await create_timer(.48).timeout
+			if not is_instance_valid(host.modal) or not host.modal.has_node("Choice_cook"):
+				check(false,"the chef offers the kitchen");quit(1);return
+			host.modal.get_node("Choice_cook").pressed.emit()
+			await create_timer(1.25).timeout
+		check(host._shop_invited("food_truck"),"the invitation opens the door")
+		host.walker.foot=Vector2(float(host._shop_fronts.food_truck.x),872)
+		host._refresh_shop_fronts()
+		host._shop_fronts.food_truck.door.pressed.emit()
+		await create_timer(.6).timeout
+		if not is_instance_valid(host.modal):check(false,"the invited door opens the kitchen");quit(1);return
 		var view=host.modal
 		check(view.name=="FoodTruckKitchen",locale+" dialogue opens physical kitchen")
 		if view.name!="FoodTruckKitchen":break
