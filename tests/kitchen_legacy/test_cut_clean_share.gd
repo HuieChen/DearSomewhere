@@ -32,7 +32,7 @@ func run() -> void:
 	whole.set_meta("surface_sauce", {"volume_ml":10.0,"composition_ml":{"olive_oil":10.0}})
 	var initial_mass: float = whole.mass
 	var halves: Array = world.split_food(whole, Vector2.RIGHT, Vector2.INF, 4)
-	await process_frame
+	# Record the impulse before a slow renderer can advance several physics steps.
 	expect(halves.size() == 2, "real cut produces two pieces")
 	if halves.size() != 2: quit(1); return
 	var p: Vector2 = halves[0].position
