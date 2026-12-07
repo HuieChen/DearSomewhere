@@ -28,9 +28,9 @@ const RIGHT_ROOM_HOLD := 13.74
 const COUNTER_REVEALED := 14.60
 # Each pair marks a quiet frame for extra reading time, and the next original cut.
 const FILM_CUES := [
-	[Vector2(1.18, 1.60), Vector2(3.06, 3.72)], [Vector2(4.97, 5.50)], [],
-	[Vector2(6.53, 6.87), Vector2(7.48, 7.92)], [Vector2(10.57, 11.33)],
-	[Vector2(12.20, 12.54), Vector2(13.37, RIGHT_ROOM_HOLD)]
+	[Vector2(0.70, 1.60), Vector2(2.77, 3.72)], [Vector2(4.97, 5.50)], [],
+	[Vector2(6.67, 6.87), Vector2(7.48, 7.92)], [Vector2(10.57, 11.33)],
+	[Vector2(12.33, 12.54), Vector2(13.37, RIGHT_ROOM_HOLD)]
 ]
 const LAST_SCENE := 6
 const DESK_HOLD_FROM := 17.0
