@@ -654,9 +654,6 @@ func _inspection() -> void:
             else:
                 record.ink = [printed[page],printed[page]]
         desk.configure(record, page in seen, english)
-    if has_node("FieldInspectionShade"):
-        desk.note.add_theme_constant_override("outline_size",5)
-        desk.note.add_theme_color_override("font_outline_color",Color("34302b"))
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
@@ -814,7 +811,6 @@ func _first_envelope()->void:
     seal.focus_mode=Control.FOCUS_ALL
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
-    seal.grip_slipped.connect(func():notice.text=tip)
 
 func _save_handling(next:String)->void:
     var previous:String=answer.get("handling","sealed")
@@ -1000,7 +996,6 @@ func _packing()->void:
             _select_piece(item.id)
             if keyboard_packing:grid.grab_focus())
         piece.accessibility_name = _localized(item,"label")
-        piece.tooltip_text = piece.accessibility_name
         for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
             piece.add_theme_stylebox_override(state,StyleBoxEmpty.new())
         _piece_art(piece,item.id,shown_size)
@@ -1009,10 +1004,12 @@ func _packing()->void:
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
         piece.add_theme_font_size_override("font_size", 18 if dimensions.x < 2 else 21)
         piece.size = shown_size
+        piece.set_meta("resting_position",at)
         piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
     var rotate:=_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
+    rotate.disabled=selected_item.is_empty()
     var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():
         var previous: Dictionary = answer.positions
         answer.positions={}
@@ -1053,6 +1050,8 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
 
 func _select_piece(id: String) -> void:
     selected_item = id
+    var rotate:=area.get_node_or_null("PackRotate") as Button
+    if rotate:rotate.disabled=false
     for key: String in pieces:
         pieces[key].modulate=Color("ffe5b6") if key==id else Color.WHITE
 
@@ -1108,14 +1107,20 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             if _persist():sound.play("snap")
             else:answer.positions = previous
         else:
-            notice.text = controller.localized_error(error)
+            var piece:Control=pieces[selected_item]
+            var attempted:Vector2=piece.position if not piece.position.is_equal_approx(piece.get_meta("resting_position")) else grid_origin+Vector2(pos[0],pos[1])*cell_size
+            # A sheet that catches the lip settles back at its last valid place.
+            _build()
+            var returned:Control=pieces[selected_item]
+            var rest:=returned.position
+            returned.position=rest+rest.direction_to(attempted)*minf(24.0,rest.distance_to(attempted))
+            returned.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(returned,"position",rest,.16)
+            return
         _build()
         return
 
 func _rotate() -> void:
-    if selected_item.is_empty():
-        notice.text = _tr("尚未选中物件","No item selected")
-        return
+    if selected_item.is_empty():return
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
