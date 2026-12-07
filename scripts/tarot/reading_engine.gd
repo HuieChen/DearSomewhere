@@ -1,7 +1,6 @@
 extends RefCounted
 
 const VERSION := "solmere-reading-2"
-const ART_SOURCE := {"01":"14","02":"4","03":"10","04":"16","05":"11","06":"1","07":"7","08":"17","09":"37","10":"40","11":"6","12":"15","13":"26","14":"13","15":"18","16":"12","17":"20","18":"2"}
 const POSITIONS := ["带来的背景", "眼下的处境", "可探索的方向"]
 const CATEGORY_WORDS := {
 	"PERCEPTION":["怎么看我","看待我","觉得我","印象","看见我的","理解我","别人眼","评价我"],
@@ -30,14 +29,11 @@ const SPECIAL := [
 var source: Dictionary={}
 var cards: Dictionary={}
 var data: Dictionary={}
-var visible_art: Dictionary={}
 
 func _init() -> void:
 	data=JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/cards_solmere.json"))
 	for card in data.cards: cards[card.id]=card
 	for card in JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/cards_source.json")).cards: source[card.id]=card
-	for card in JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/deck.json")):
-		visible_art[ART_SOURCE[card.id]]=str(card.core).replace("\n","")
 
 func classify(question: String,override: String="AUTO") -> Dictionary:
 	var scores: Dictionary={}
@@ -185,7 +181,6 @@ func compose(reading: Dictionary,context: Array,seed_value: int) -> Array:
 		var orientation: String="正位" if chosen.orientation=="upright" else "逆位"
 		var framing: Array=["作为背景，它更像一个值得回看的出发点，不是对你过去的定论。", "放在眼下的位置，它让我想核对目前的感受、行动和现实条件是否一致。", "落在最后的位置，我会把它当作可以探索的方向，而不是某件事必然发生的保证。"]
 		var text: String="第%s张是%s的「%s」，在‘%s’的位置。我先注意%s，再看%s：%s，也%s。%s" % [["一","二","三"][i],orientation,cn,POSITIONS[i],p,q,data.concepts[p][0],data.concepts[q][0],framing[i]]
-		if visible_art.has(chosen.id): text="先看「%s」的画面：%s\n" % [cn,visible_art[chosen.id]]+text
 		if chosen.orientation=="reversed":
 			text+="这里的逆位不是一个‘坏’字：%s。" % data.mechanisms[chosen.mechanisms[0]]
 		else: text+="正位强调这种主题如何展开，但仍需与你实际的经历对照。"
