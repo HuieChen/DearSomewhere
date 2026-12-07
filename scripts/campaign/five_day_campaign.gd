@@ -260,6 +260,7 @@ const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","recor
 
 func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
+    if host._shop_invited(place):return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
@@ -279,6 +280,8 @@ func refresh_street_residents()->void:
         var id:=str(child.get_meta("campaign_resident"))
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
+        elif child.has_meta("shop_keeper"):
+            child.visible=can_enter_shop(str(child.get_meta("shop_keeper")))
         elif KEEPER_SHOPS.has(id):
             child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
         else:
@@ -809,7 +812,8 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
-        host._change_scene(func():host._shop_room(str(current.place));open_current(true))
+        if not host._shop_invited(str(current.place)):
+            host._offer_shop_entry(str(current.place))
         return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false

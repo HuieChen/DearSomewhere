@@ -40,6 +40,29 @@ func run():
 			root.get_texture().get_image().save_png(out.path_join(locale+"_single_"+str(width)+".png"))
 			await key(KEY_ESCAPE);await create_timer(.25).timeout
 			check(not is_instance_valid(game.modal),locale+" Escape returns to scene")
+	# Day-end directions live in the task sheet, including when the satchel is empty.
+	var journey=game.campaign.journey
+	for entry:Dictionary in journey.catalog.events:
+		if int(entry.day)==int(journey.state.day):
+			journey.state.events[entry.id].done=true
+	journey.state.evidence.clear()
+	journey.state.selected=""
+	check(journey.day_complete(),"the postal round is actually finished")
+	for locale:String in ["zh","en"]:
+		game.preferences.values.language=locale
+		for has_item:bool in [false,true]:
+			if has_item:journey.state.evidence["notebook"]="Grandma’s notebook"
+			else:journey.state.evidence.clear()
+			game._bag("",false,true)
+			await create_timer(.3).timeout
+			var footer: Array = game.modal.find_children("*","Label",true,false).filter(func(label:Label):return "Rest upstairs" in label.text or "邮局二楼休息" in label.text)
+			check(footer.is_empty(),locale+" no day-end footer in the bag")
+			check((game._bag_entries.size()>0)==has_item,locale+" checks both empty and occupied bag")
+			if not has_item:
+				check(absf(game._bag_title_label.get_rect().get_center().y-516)<2,locale+" empty state is centered in the lining")
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+("_day_end_occupied.png" if has_item else "_day_end_empty.png")))
+			await key(KEY_ESCAPE);await create_timer(.25).timeout
 	# Many carried photos require real scrolling; focus must reveal the last.
 	game.campaign.journey.state={}
 	game._post_office_room()

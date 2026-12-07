@@ -210,16 +210,19 @@ func chop() -> bool:
 	last_notice = "切配完成，摆盘会更整齐。" if changed else "这些食材已经切配过了。"
 	return changed
 
-func set_heating(enabled: bool, preheat := false) -> void :
+func set_heating(enabled: bool, allow_preheat := false) -> void :
 	if phase == "closed":
 		heating = false
 		return
-	if enabled and not preheat and dish.is_empty() and water_ml <= 0:
+	if enabled and not allow_preheat and dish.is_empty() and water_ml <= 0:
 		heating = false
 		last_notice = "锅里还是空的，先加点食材。"
 		return
 	heating = enabled
-	last_notice = "正在加热：注意食材熟度；火力越大，熟得越快，也越容易焦。" if heating else "已经关火，可以装盘出餐。"
+	if allow_preheat:
+		last_notice = {"low":"小火", "medium":"中火", "high":"大火"}.get(heat_level, "中火") if heating else "已关火"
+	else:
+		last_notice = "正在加热：注意食材熟度；火力越大，熟得越快，也越容易焦。" if heating else "已经关火，可以装盘出餐。"
 
 func set_heat_level(level: String) -> bool:
 	if phase == "closed" or not HEAT_RATES.has(level): return false

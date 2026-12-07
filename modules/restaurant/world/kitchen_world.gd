@@ -1,5 +1,6 @@
 extends Node2D
 const MaterialResponse = preload("res://modules/restaurant/domain/material_response.gd")
+const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 
 
 signal interaction(action: String, payload: String)
@@ -93,28 +94,17 @@ var _held_proxy: Node2D
 var _held_proxy_source: Node2D
 var storage_pickup_view: Dictionary = {}
 var _storage_lift_time := 0.0
-var _slot_sprite: Sprite2D
-
 func start_storage_lift(view: Dictionary) -> void:
-	if is_instance_valid(_slot_sprite):
-		_slot_sprite.hide()
-		_slot_sprite.queue_free()
-		_slot_sprite = null
 	storage_pickup_view = view
-	if view.get("shelf_texture") is Texture2D:
+	if view.get("align_grip", false) and is_instance_valid(_held):
 		# A shelf in the room view and the workstation share viewport coordinates.
 		# Start the body and its visible lift at the same item, even after a return.
-		if is_instance_valid(_held):
-			var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
-			_held.global_position = _reachable_grip(slot_center)
-			_held.linear_velocity = Vector2.ZERO
-			_held.angular_velocity = 0.0
-			_held.reset_physics_interpolation()
-			held_grip.begin(_held, _held.global_position)
-		_slot_sprite = Sprite2D.new()
-		_slot_sprite.texture = view.shelf_texture
-		_slot_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_held_foreground.add_child(_slot_sprite)
+		var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
+		_held.global_position = _reachable_grip(slot_center)
+		_held.linear_velocity = Vector2.ZERO
+		_held.angular_velocity = 0.0
+		_held.reset_physics_interpolation()
+		held_grip.begin(_held, _held.global_position)
 	_storage_lift_time = 0.0
 	_sync_held_foreground()
 var _sound: AudioStreamPlayer
@@ -206,6 +196,7 @@ func _ready() -> void :
 	material_play.world = self
 	add_child(material_play)
 	var surfaces: = preload("res://modules/restaurant/world/worktop_art.gd").new()
+	surfaces.world = self
 	surfaces.z_index = -1
 	add_child(surfaces)
 	cutting_board = preload("res://modules/restaurant/world/cutting_board.gd").new()
@@ -675,7 +666,7 @@ func _make_food_visual(body: RigidBody2D, definition: Dictionary) -> void :
 		visual.name = "FoodArt"
 		visual.set_script(_food_art)
 		visual.set("definition", definition)
-		visual.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(definition.get("id", "")))
+		visual.scale = Vector2.ONE * Sprites.physical_art_scale(str(definition.get("id", "")))
 		body.add_child(visual)
 	else:
 		var sprite: = Polygon2D.new()
@@ -1413,10 +1404,6 @@ func get_held_operation_hint() -> String:
 func _sync_held_foreground() -> void :
 	if not is_instance_valid(_held_foreground):
 		return
-	if is_instance_valid(_slot_sprite) and (storage_pickup_view.is_empty() or not is_instance_valid(_held)):
-		_slot_sprite.hide()
-		_slot_sprite.queue_free()
-		_slot_sprite = null
 	var source: Node2D
 	if is_instance_valid(_held):
 		source = _held.get_node_or_null("FoodArt")
@@ -1460,21 +1447,19 @@ func _sync_held_foreground() -> void :
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
+		if source.name == "FoodArt" and not _held.get_meta("cut", false) and is_zero_approx(float(_held.get_meta("cooking_heat", 0.0))) and not _squeezing:
+			# Storage, worktop and hand share the calibrated whole-ingredient size.
+			var held_scale := Vector2.ONE * Sprites.physical_art_scale(str(_held.get_meta("id", "")))
+			_held_proxy.transform = Transform2D(_held_proxy.rotation, held_scale, 0.0, _held_proxy.position)
 		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:
 			_held_proxy.storage_clip = Rect2(-10000, -10000, 20000, 20000)
 			if not storage_pickup_view.is_empty():
 				var progress := smoothstep(0.0, 0.24, _storage_lift_time)
-				_held_proxy.transform = (storage_pickup_view.transform as Transform2D).interpolate_with(_held_proxy.transform, progress)
-				if is_instance_valid(_slot_sprite):
-					var handoff := smoothstep(0.0, 0.82, progress)
-					var start: Transform2D = storage_pickup_view.transform
-					var pixel_scale := 78.0 / maxf(_slot_sprite.texture.get_width(), _slot_sprite.texture.get_height())
-					start.origin = _held_proxy.transform.origin
-					_slot_sprite.transform = start.scaled_local(Vector2.ONE * pixel_scale)
-					_slot_sprite.modulate.a = 1.0 - handoff
-					_held_proxy.modulate.a = handoff
-					_held_proxy.rotation += float(storage_pickup_view.get("rest_angle", 0.0)) * (1.0-progress)
+				var start: Transform2D = storage_pickup_view.transform
+				var destination := _held_proxy.transform
+				var angle := lerp_angle(start.get_rotation(), destination.get_rotation(), progress)
+				_held_proxy.transform = Transform2D(angle, destination.get_scale(), 0.0, start.origin.lerp(destination.origin, progress))
 				if storage_pickup_view.has("opening"):
 					var aperture: Rect2 = storage_pickup_view.opening
 					# Width opens as the object is drawn toward the player, but the front

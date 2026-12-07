@@ -861,11 +861,11 @@ func _sequence() -> void:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
         if count == 0:
             var paper: Control = hand.fold_art
-            var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(88,32,130,205),17)
+            var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(paper.size*Vector2(.36,.08),paper.size*Vector2(.28,.65)),22)
             excerpt.mouse_filter = MOUSE_FILTER_IGNORE
             excerpt.scroll_active = false
             var cutout := str(draft.get("cutout",""))
-            if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(173,222,38,42),cutout)
+            if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(paper.size*Vector2(.54,.69),Vector2(48,53)),cutout)
         elif count == 3 or count == total:
             var form: Dictionary = controller.journey.event("somewhere").steps[0]
             var i: int = form.recipients.find(str(draft.get("recipient","")))

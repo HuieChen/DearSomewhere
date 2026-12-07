@@ -50,20 +50,8 @@ func run():
 		var players=game.world.find_children("*","AudioStreamPlayer",true,false)
 		check(players.size()>20,"recorded material audio retained")
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
-		var practice:Button
-		for button:Button in game.modal_body.find_children("*","Button",true,false):
-			if button.text in ["先在厨房练习","Practise first"]:practice=button
-		check(practice!=null,"practice is a real control")
-		if practice:
-			var point:Vector2=view.container.get_global_transform_with_canvas()*practice.get_global_rect().get_center()
-			point=root.get_final_transform()*point
-			var motion:=InputEventMouseMotion.new();motion.position=point;motion.global_position=point
-			Input.parse_input_event(motion);await process_frame
-			for down:bool in [true,false]:
-				var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_LEFT;mouse.pressed=down;mouse.position=point;mouse.global_position=point
-				mouse.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
-				Input.parse_input_event(mouse);await process_frame
-		check(not game.modal.visible,"root mouse press and release actually begin practice")
+		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
+		check(game.truck_room.open_service.visible,"orders can start from the truck bottom rail")
 		await pick_painted_ingredient(view,"carrot",Vector2(.62,.60))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","taking the painted carrot produces that food body")
 		var board_point:Vector2=game.world.cutting_board.rect().get_center()
@@ -89,14 +77,14 @@ func run():
 		await pointer(view,middle+edge_offset+Vector2(0,77),"up")
 		await create_timer(.25).timeout
 		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
-		var dial:Control=game.truck_room.canvas.get_node("StoveDial")
-		await press_control(view,dial)
+		var dial:Control=game._stove_knob
+		await press_control(view,dial,Vector2(.36,.26))
 		check(game.session.heating and game.session.heat_level=="low","gas dial ignites the empty burner")
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join(locale+"-burner.png"))
 		for level in ["medium","high","off"]:
-			await press_control(view,dial)
+			await press_control(view,dial,{"medium":Vector2(.64,.26),"high":Vector2(.81,.42),"off":Vector2(.20,.42)}[level])
 			check((not game.session.heating) if level=="off" else game.session.heat_level==level,"gas dial selects "+level)
 		await pick_painted_ingredient(view,"potato",Vector2(.54,.53))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="potato","second ingredient can be picked up")
