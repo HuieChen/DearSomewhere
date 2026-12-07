@@ -120,8 +120,9 @@ var opening:=false
 var hand_over_batch:=false
 var supplied_actor:TextureRect
 
-func has_mail_to_present()->bool:
-    var item:Dictionary=journey.event(journey.current_id())
+func has_mail_to_present(id:String="")->bool:
+    if id.is_empty():id=journey.current_id()
+    var item:Dictionary=journey.event(id)
     if item.is_empty():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
@@ -329,14 +330,52 @@ func setup(value:Control)->void:
 
 func active()->bool:return journey.active()
 
-func current_hunch()->String:
-    if not has_mail_to_present():return ""
-    return str(journey.work(journey.current_id()).get("hypothesis",""))
+func current_hunch(id:String="")->String:
+    if id.is_empty():id=journey.current_id()
+    if not has_mail_to_present(id):return ""
+    return str(journey.work(id).get("hypothesis",""))
 
-func mailbag_note()->String:
-    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(current_hunch(),[])
-    if names.is_empty():return ""
-    return host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1])
+func carried_observations(id:String)->Array:
+    if not has_mail_to_present(id):return []
+    return _observed_facts(id,host.preferences.values.language=="en")
+
+func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
+    var role:=AuthoredMail.sealed_for(id)
+    var face:=AuthoredMail.place(parent,role,box)
+    if not has_mail_to_present(id):return face
+    var native_size:=AuthoredMail.envelope_size(role)
+    var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
+    var offset:=(box.size-native_size*ratio)*.5
+    if id=="anonymous":
+        var address:Array=journey.current_step(id).get("outside",[])
+        if address.size()==2:
+            var ink:=UI.label(face,"",Rect2(offset+Vector2(40,127)*ratio,Vector2(336,84)),20,DailyDesk.INK)
+            ink.name="OutsideAddress"
+            ink.scale=Vector2.ONE*ratio
+            ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            ink.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
+            ink.text=host._tr(address[0],address[1])
+    var inspection:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(id+":0",{})
+    var pages:Array=inspection.get("pages",[])
+    if pages.is_empty() or 0 not in journey.state.events[id].choices.get("0",{}).get("seen",[]):return face
+    var mark:String=pages[0].get("trace","")
+    if mark in ["civic","returned","fur"]:
+        var trace:=preload("res://scripts/campaign/envelope_trace.gd").new()
+        UI.place(trace,face,Rect2(offset,native_size))
+        trace.scale=Vector2.ONE*ratio
+        trace.configure(mark,true,face,host.preferences.values.language=="en")
+    return face
+
+func mailbag_note(id:String="")->String:
+    if id.is_empty():id=journey.current_id()
+    if not has_mail_to_present(id):return ""
+    var notes:=PackedStringArray()
+    var facts:=carried_observations(id)
+    if not facts.is_empty():notes.append(facts.back())
+    var guess:=current_hunch(id)
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[])
+    if not names.is_empty():notes.append(host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1]))
+    return "\n".join(notes)
 
 func persist()->bool:
     if not active():return true
@@ -785,20 +824,13 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     if role=="cloth_closed":
         item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
     var dimensions := AuthoredMail.envelope_size(role)*1.15
-    AuthoredMail.place(face,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
+    place_carried_exterior(face,journey.current_id(),Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
     if journey.current_id() in ["rae","blank"]:
         var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(104,165,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
         outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    if journey.current_id() == "anonymous":
-        var address: Array = current.get("outside", [])
-        if address.size() == 2:
-            var inscription := UI.label(face, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
-            inscription.add_theme_color_override("font_color",Color("51443c"))
-            inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
-            inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var caption:=Label.new()
     caption.name="PresentEnvelopeCaption"
     var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
@@ -895,7 +927,17 @@ func round_question()->String:
     return ROUND_LEADS.get(token,["翻看随信笔记，再找人认认信封。","Check the field notes and show someone the envelope."])[en]
 
 func map_letter_note()->String:
-    if has_mail_to_present():return round_question()
+    if has_mail_to_present():
+        var words:=round_question()
+        var work:Dictionary=journey.work(journey.current_id())
+        if journey.token()=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
+            return host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % words
+        var heard:Array=work.get("heard_referrals",[])
+        if not heard.is_empty():
+            var speaker:=_referral_voice(journey.token(),heard.back())
+            if speaker!="Anne":
+                return host._tr("%s：「%s」","%s: “%s”") % [host._tr(speaker,EN_SPEAKERS.get(speaker,speaker)),words]
+        return words
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
     # These directions are only known after finishing the preceding conversation.
