@@ -142,6 +142,7 @@ func _warm_arrival_art()->void:
 		art.texture(file,file!="paper_dialogue.png")
 
 func _exit_tree()->void:
+	Walker.finish_preparation()
 	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 
 func _tr(zh:String,en:String) -> String:
@@ -560,6 +561,7 @@ func _fresh() -> void:
 	await opening.start_sequence(fade)
 
 func _finish_opening(opening:Control)->void:
+	Walker.queue_walk()
 	if is_instance_valid(opening):remove_child(opening);opening.queue_free()
 	if is_instance_valid(_opening_passage):
 		remove_child(_opening_passage);_opening_passage.queue_free()
