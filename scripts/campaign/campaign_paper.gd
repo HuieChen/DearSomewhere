@@ -879,8 +879,7 @@ func _sequence() -> void:
     hand.handled.connect(func():
         if count == total:
             _submit()
-            if locked: sound.play(hand.placement_cue)
-            else: _build()
+            if not locked: _build()
             return
         var updated := actions.duplicate()
         updated.append(step.actions[count])
@@ -890,7 +889,6 @@ func _sequence() -> void:
             _build()
             return
         var is_last := updated.size() == total
-        sound.play(hand.placement_cue)
         if is_last and not last_letter:
             _submit()
             if not locked:_build()

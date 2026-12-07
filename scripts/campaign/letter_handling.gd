@@ -47,6 +47,7 @@ var packing_step := 0
 var placement_cue := "letter_settle"
 var hinge_amount := 0.0
 var postage := false
+var contact_played := false
 
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
@@ -232,13 +233,20 @@ func _place() -> void:
         if postage:
             moving_art.pivot_offset = moving_art.size*.5
             motion.chain().tween_property(moving_art,"scale",Vector2(.96,.92),.06)
+            motion.chain().tween_callback(_contact)
             motion.chain().tween_property(moving_art,"scale",Vector2.ONE,.10)
         else:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
+    if not postage: motion.chain().tween_callback(_contact)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
         motion.chain().tween_interval(.12)
     motion.chain().tween_callback(func(): handled.emit())
+
+func _contact() -> void:
+    if contact_played: return
+    contact_played = true
+    host_sound.play(placement_cue)
 
 func _return_piece(play_feedback: bool = true) -> void:
     held = false
@@ -253,7 +261,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
-    if play_feedback: host_sound.play("letter_return")
+    if play_feedback: motion.chain().tween_callback(func():host_sound.play("letter_return"))
     _describe_handles()
     queue_redraw()
 
