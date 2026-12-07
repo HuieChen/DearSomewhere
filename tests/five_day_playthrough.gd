@@ -118,15 +118,15 @@ func open_current()->bool:
         if not verify(letter!=null,"current letter on the counter"):return false
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
-    if node("PresentEnvelope")!=null:
-        await click("PresentEnvelope")
-        await click("OfferToResident")
-    if node("TalkPrompt")!=null:await click("TalkPrompt")
     if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
         for line in 5:
             if node("Choice_mail")!=null:break
             if not await click("AdvanceDialogue"):return false
         if not await click("Choice_mail"):return false
+    if node("PresentEnvelope")!=null:
+        await click("PresentEnvelope")
+        await click("OfferToResident")
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
     if node("ResidentInvitation")!=null:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
