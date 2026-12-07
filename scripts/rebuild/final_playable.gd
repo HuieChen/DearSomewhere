@@ -841,6 +841,10 @@ func _use_chess_bubble()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(_street_road):return false
 	var visitor:Control=_street_road.world.get_node_or_null("ChessVisitor") as Control
 	if not is_instance_valid(visitor) or absf(walker.foot.x-ChessVisitor.FOOT.x)>245:return false
+	if campaign.active() and campaign.at("chess_stall") and get_viewport().gui_get_focus_owner()!=visitor.bubble:
+		var step:Dictionary=campaign.journey.current_step()
+		if step.get("place")=="chess_stall" and step.get("kind")=="sound":
+			return false
 	visitor.bubble.pressed.emit()
 	return true
 
