@@ -784,7 +784,7 @@ func _install_shop_doors(road: Control) -> void:
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call() and _shop_invited(place) and campaign.can_enter_shop(place):
+			if road.can_walk.call() and _shop_door_ready(place) and campaign.can_enter_shop(place):
 				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
 		var hint:=_door_mark(road.world,Vector2(x+8,door_y+96),true)
 		hint.name="EntryHint_"+place
@@ -828,7 +828,7 @@ func _refresh_shop_fronts()->void:
 		var available:bool=not busy and not is_instance_valid(modal)
 		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
 		var closed_title:=_tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
-		var invited:=open and _shop_invited(place)
+		var invited:=open and _shop_door_ready(place)
 		front.door.disabled=not invited
 		front.hint.accessibility_name=_tr("进店","Enter shop")
 		front.closed.accessibility_name=closed_title+" · "+ShopHours.posted_hours(place)
@@ -859,11 +859,15 @@ func _use_nearby_shop()->bool:
 		if not campaign.can_enter_shop(place):
 			_show_closed_hours(place)
 			return true
-		if _shop_invited(place):
+		if _shop_door_ready(place):
 			_enter_shop(place)
 			return true
 		if _shop_fronts[place].admission == "escorting":return true
 	return false
+
+func _shop_door_ready(place:String)->bool:
+	if not _shop_fronts.has(place) or _shop_fronts[place].admission=="escorting":return false
+	return place in SHOP_INTERIORS or _shop_invited(place)
 
 func _shop_invited(place: String) -> bool:
 	return _shop_fronts.has(place) and _shop_fronts[place].admission == "ready"
@@ -883,6 +887,11 @@ func _begin_shop_escort(place: String) -> void:
 	var arrived := func():
 		if view == "world" and _shop_fronts.get(place, {}) == front:
 			front.admission = "ready"
+			if campaign.active() and place in SHOP_INTERIORS:
+				var visits:Dictionary=campaign.journey.state.get("keeper_entered",{}).duplicate()
+				visits[place]=[int(campaign.journey.state.day),int(core.state.minute)]
+				campaign.journey.state.keeper_entered=visits
+				_save()
 			_refresh_shop_fronts()
 	keeper.enter_door(Vector2(front.x, 848), arrived)
 	_refresh_shop_fronts()
@@ -922,7 +931,7 @@ func _offer_shop_entry(place: String) -> void:
 		else:_close.call_deferred())
 
 func _enter_shop(place:String)->void:
-	if view!="world" or busy or is_instance_valid(modal) or not _shop_invited(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
+	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
 	if place=="food_truck":
 		if campaign.active() and campaign.journey.token()=="recipe:2":campaign.open_current()
 		else:_open_food_truck_kitchen()
