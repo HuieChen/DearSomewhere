@@ -8,9 +8,9 @@ const UI:=preload("res://scripts/ui/paper_ui.gd")
 const GAMES:=["chess","go","gomoku"]
 const NAMES:=[["国际象棋","Chess"],["围棋","Go"],["五子棋","Gomoku"]]
 const RULES:=[
-	["你执白。选一枚棋子，再选落点。","You play White. Pick a piece, then its square."],
+	["选一枚白棋，再选它的落点。","Pick a white piece, then its square."],
 	["你执黑。围住对方的棋子即可提子。双方停着后数子，白贴 6.5 点。","You play Black. Surround stones to capture. Two passes start area scoring. White gets 6.5 points."],
-	["你执黑。横、竖或斜向连成五子即胜。","You play Black. Make a line of five or more in any direction."]
+	["横、竖或斜向连成五子即胜。","Make a line of five or more in any direction."]
 ]
 var english:=false
 var opponent:String
@@ -37,24 +37,33 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	var leaf:=UI.paper_leaf(self,Rect2(948,118,455,665))
 	leaf.name="ScorePaper"
-	var heading:=UI.label(leaf,words("树下棋摊","Chess corner"),Rect2(47,40,336,53),36,Color("#493e37"))
-	heading.autowrap_mode=TextServer.AUTOWRAP_OFF
-	heading.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	title=UI.label(leaf,"",Rect2(46,39,305,62),33,UI.INK)
+	title.name="GameTitle"
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var close:=UI.paper_close(leaf,Rect2(369,35,48,49),func():leave.emit())
 	close.name="LeaveTable"
 	close.accessibility_name=words("起身离桌","Leave the table")
-	var name_tag:=UI.label(leaf,words("对座  ·  ","Playing with  ·  ")+opponent,Rect2(47,119,363,60),28,Color("#6d5341"))
-	name_tag.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var name_tag:=UI.label(leaf,words("对座　","Playing with ")+opponent,Rect2(47,110,361,62),25,UI.INK)
 	name_tag.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	title=UI.label(leaf,"",Rect2(47,198,360,56),32,Color("#393f3a"))
-	status=UI.label(leaf,"",Rect2(47,266,363,88),27,Color("#735036"))
-	detail=UI.label(leaf,"",Rect2(47,355,362,65),20,Color("#5c564a"))
-	rule=UI.label(leaf,"",Rect2(47,423,361,109),21,Color("#554e42"))
+	var notes:=VBoxContainer.new()
+	notes.add_theme_constant_override("separation",16)
+	UI.place(notes,leaf,Rect2(47,204,361,0))
+	status=UI.label(notes,"",Rect2(),27,UI.ACTION_INK)
+	detail=UI.label(notes,"",Rect2(),21,UI.INK)
+	rule=UI.label(notes,"",Rect2(),21,UI.INK)
+	status.name="Turn"
+	detail.name="Score"
+	rule.name="Rules"
 	for label in [status,detail,rule]:
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		label.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	actions=HBoxContainer.new()
-	UI.place(actions,leaf,Rect2(40,533,373,48))
-	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(45,603,176,44),_restart_request)
+	actions.name="MoveActions"
+	actions.add_theme_constant_override("separation",8)
+	notes.add_child(actions)
+	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(47,581,176,48),_restart_request)
+	restart.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	restart.name="NewGame"
 	select(mode,false)
 

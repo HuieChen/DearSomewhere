@@ -148,6 +148,9 @@ func run()->void:
 	check(host.modal.session.phase=="question" and node("YourQuestion")!=null,"the table opens directly on the question")
 	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
 	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
+	var note:=node("QuestionPaper").get_global_rect()
+	for id in ["YourQuestion","Reversals","Shuffle"]:
+		check(note.encloses(node(id).get_global_rect()),id+" fits on the question paper")
 	check(whole_pack_reads(host.modal),"all 78 cards have upright and reversed readings in both languages")
 	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
