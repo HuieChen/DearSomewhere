@@ -28,8 +28,18 @@ The source overlay mounts before the host against the actual `664aa02` PCK, SHA-
 
 - `verified-zh`, `verified-en`: **49/0 each**.
 - `recovery-zh`, `recovery-en`: **93/0 and 95/0**.
-- Full five-day combined regression: in progress; this line must be updated before final handoff.
+- Full five-day overlay regression reached `war_letter:2` before being deliberately stopped to release system commit memory for the unified package (about 1.2 GB remained). The English five-day process was not started. This partial route is retained and is not a five-day pass. Final combined-package regression belongs to the unified release owner.
 
 The focused processes exit 0 without SCRIPT ERROR/ERROR lines. Six ObjectDB instances are reported at shutdown, also observed in the unchanged 664aa02 recovery fixture; they are not described as a warning-free exit. Two early rejected runs remain in the evidence directory: a malformed PowerShell argument list and an inferred-type GDScript compile error. Neither counts as passed.
 
 These are engine-routed mouse/key events and rendered frames. Operating-system mouse acceptance of this new failure/repair path and final distribution remain with the unified release owner. The previous street-position fix has a separate native receipt at `D:/CodexDeliveries/DearSomewhere-Street-Continue-664aa02/QA/native-save-continue-01/`; it is not evidence of this new atomic pickup fix. This chat does not write the three Latest destinations.
+
+Public runtime commit: `13f5744b276884f2603b93030f7c5769f04aab6b`, normal fast-forward after preserving public `84b90b2`. Both changed script hashes match the tested overlay after rebase. The release owner independently used the original failed save from `before/` for cold-start recovery: old package 2 failures of 38, corrected overlay 38/0, all other mail states preserved. A direct packaged run is still required before distributing the combined candidate.
+
+## Combined-package receipt
+
+The independent direct packaged run is now complete. Candidate: `D:/CodexDeliveries/DearSomewhere-LetterRoutes-504c49a/DearSomewhere.exe` and its adjacent PCK, source `504c49a9275a998ef9a4b2dc3eefdfb8a8084b18`. PCK SHA-256 was independently recomputed as `78f9ccc56e3b6a312a658e7fdc857ec6879693306189faf577443db4c85a1c3d`.
+
+Using the actual PCK without a runtime overlay, `release-504c49a-zh` and `release-504c49a-en` each passed **49/0**, exited 0, and emitted no SCRIPT ERROR/ERROR lines. The same six ObjectDB shutdown instances remain reported. Chinese uses 1600×900 and English 1280×720. `D:/Codex-build-cache/pickup-recovery-1207/release-verification.json` records both lanes; their directories contain rendered fault states and full logs. The release owner also reported **38/0 per language** for cold-starting this exact package with the real historical interrupted save. These two suites test complementary paths.
+
+The full five-day helper was copied outside the pack; its English launch flag was normalized to the helper's language setting before that lane could run. That lane was never started after the deliberate memory-pressure stop. No full-five-day result is inferred from it. Shared Latest writes, final native/five-day acceptance and distribution remain with the release owner.
