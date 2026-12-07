@@ -54,6 +54,7 @@ func _ready()->void:
 	greeting.size=Vector2(80,42)
 	bubble.hide()
 func set_daily_stop(new_foot:Vector2,kind:String)->void:
+	if entering_shop: return
 	var offset:=new_foot-foot
 	if offset!=Vector2.ZERO:
 		for child in get_children():
@@ -74,9 +75,15 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 	get_node("TalkToChef").hide()
 	var origin := portrait.position
 	var destination := door - Vector2(portrait.size.x * .5, portrait.size.y)
-	var walk := create_tween().set_trans(Tween.TRANS_SINE)
-	walk.tween_property(portrait, "position", destination, clampf(origin.distance_to(destination) / 360.0, .44, 1.15))
-	walk.tween_property(portrait, "self_modulate:a", 0.0, .20)
+	var distance := origin.distance_to(destination)
+	var steps := maxf(1.0, distance / 45.0)
+	var move := func(progress: float):
+		var lift := absf(sin(progress * steps * TAU)) * sin(progress * PI) * 3.0
+		portrait.position = origin.lerp(destination, progress) - Vector2(0, lift)
+	var walk := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	walk.tween_method(move, 0.0, 1.0, clampf(distance / 340.0, .46, 1.15))
+	walk.tween_property(portrait, "position", destination + Vector2(0, -6), .22)
+	walk.parallel().tween_property(portrait, "self_modulate:a", 0.0, .22)
 	walk.tween_callback(func():
 		portrait.hide()
 		arrived.call())

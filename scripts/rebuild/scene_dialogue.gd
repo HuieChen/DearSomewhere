@@ -52,6 +52,8 @@ var _managed_session:RefCounted
 var _managed_serial:=0
 var _left_portrait:TextureRect
 var _right_portrait:TextureRect
+var _scene_actors: Array[CanvasItem] = []
+var _scene_opacity := PackedFloat32Array()
 # Same world light as the small actors; paper remains readable UI.
 var light_source:CanvasItem
 var ambient_light:=Color.WHITE
@@ -223,45 +225,90 @@ func _render() -> void:
 	_speaker_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_speaker_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	_speaker_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	if _showing_choices:
-		var first:=_choice_page*CHOICES_PER_PAGE
-		for index in range(first,mini(first+CHOICES_PER_PAGE,_choices.size())):
-			var choice:Dictionary=_choices[index]
-			var button:=_text_button(str(choice.get("text","")),Rect2(378,696+(index-first)*37,850,36))
-			button.name="Choice_"+str(choice.get("id",index));button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-			button.add_theme_font_size_override("font_size",23)
-			button.add_theme_font_override("font",Handwriting.font_for("Anne"))
-			button.pressed.connect(func():_choose(str(choice.get("id",index))))
-		if _choice_page>0:
-			var previous:=_text_button("‹ 上一页" if choice_navigation_words else "‹",Rect2(389,831,130 if choice_navigation_words else 84,45));previous.name="ChoicePagePrevious"
-			if choice_navigation_words:previous.add_theme_font_size_override("font_size",20)
-			previous.pressed.connect(func():_choice_page-=1;cue.emit("flip");_render())
-		if first+CHOICES_PER_PAGE<_choices.size():
-			var next_page:=_text_button("下一页 ›" if choice_navigation_words else "›",Rect2(1100 if choice_navigation_words else 1178,831,130 if choice_navigation_words else 84,45));next_page.name="ChoicePageNext"
-			if choice_navigation_words:next_page.add_theme_font_size_override("font_size",20)
-			next_page.pressed.connect(func():_choice_page+=1;cue.emit("flip");_render())
-	else:
-		var reading_area:=_text_button("",Rect2())
-		reading_area.name="ReadDialogue"
-		reading_area.focus_mode=Control.FOCUS_NONE
-		reading_area.hide()
-		reading_area.pressed.connect(_advance)
-		_spoken=RichTextLabel.new();_spoken.name="SpokenLine";_spoken.text=_authored_text if authored_text_enabled else SPOKEN_TEXT;_spoken.scroll_active=true
-		_spoken.add_theme_color_override("default_color",WORDS)
-		_spoken.add_theme_font_size_override("normal_font_size",26)
-		_spoken.add_theme_constant_override("line_separation",6)
-		var ink_rect:=Rect2(_paper_point(Vector2(250,210)),Vector2(2100,360)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
-		UI.place(_spoken,self,ink_rect)
-		Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT)
-		# The supplied paper already contains its drawn down arrow.
-		var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
-		next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
-		_sync_spoken_input.call_deferred(_spoken)
-		_reveal=0.0
-		_spoken.visible_characters=0 if _text_rate>0.0 else -1
+	var reading_area:=_text_button("",Rect2())
+	reading_area.name="ReadDialogue"
+	reading_area.focus_mode=Control.FOCUS_NONE
+	reading_area.hide()
+	reading_area.pressed.connect(_advance)
+	_spoken=RichTextLabel.new();_spoken.name="SpokenLine";_spoken.text=_authored_text if authored_text_enabled else SPOKEN_TEXT;_spoken.scroll_active=true
+	_spoken.add_theme_color_override("default_color",WORDS)
+	_spoken.add_theme_font_size_override("normal_font_size",26)
+	_spoken.add_theme_constant_override("line_separation",6)
+	var ink_rect:=Rect2(_paper_point(Vector2(250,210)),Vector2(2100,360)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
+	UI.place(_spoken,self,ink_rect)
+	Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT)
+	# The supplied paper already contains its drawn down arrow.
+	var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
+	next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
+	_sync_spoken_input.call_deferred(_spoken)
+	_reveal=0.0
+	_spoken.visible_characters=0 if _text_rate>0.0 else -1
 	_align_paper_controls()
 	_focus_paper()
+
+func _render_choice_page() -> void:
+	for control in get_children():
+		if control == _spoken or control.name in [&"ReadDialogue", advance_name, &"ChoicePagePrevious", &"ChoicePageNext"] or str(control.name).begins_with("Choice_"):
+			remove_child(control)
+			control.queue_free()
+	_spoken = null
+	if not has_node("ChoiceArrowCover"):
+		_cover_advance_arrow()
+
+	# Use the writing area inside the supplied leaf, below the name tab.
+	var ink_start := _paper_point(Vector2(317, 220))
+	var ink_end := _paper_point(Vector2(2307, 579))
+	var ink := Rect2(ink_start, ink_end - ink_start)
+	var first := _choice_page * CHOICES_PER_PAGE
+	var last := mini(first + CHOICES_PER_PAGE, _choices.size())
+	var count := last - first
+	var row_height := minf(41.0, ink.size.y / maxf(1, count))
+	var top := ink.get_center().y - row_height * count * .5
+	for index in range(first, last):
+		var choice: Dictionary = _choices[index]
+		var id := str(choice.get("id", index))
+		var position := Vector2(ink.position.x, top + row_height * (index - first))
+		var button := _text_button(str(choice.get("text", "")), Rect2(position, Vector2(ink.size.x, row_height)))
+		button.name = "Choice_" + id
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size", 23)
+		button.add_theme_font_override("font", Handwriting.font_for("Anne"))
+		button.pressed.connect(_choose.bind(id))
+
+	if _choice_page > 0:
+		var previous := _text_button("‹ 上一页" if choice_navigation_words else "‹", Rect2(389, 831, 130 if choice_navigation_words else 84, 45))
+		previous.name = "ChoicePagePrevious"
+		if choice_navigation_words: previous.add_theme_font_size_override("font_size", 20)
+		previous.pressed.connect(_turn_choice_page.bind(-1))
+	if last < _choices.size():
+		var next_page := _text_button("下一页 ›" if choice_navigation_words else "›", Rect2(1100 if choice_navigation_words else 1178, 831, 130 if choice_navigation_words else 84, 45))
+		next_page.name = "ChoicePageNext"
+		if choice_navigation_words: next_page.add_theme_font_size_override("font_size", 20)
+		next_page.pressed.connect(_turn_choice_page.bind(1))
+	_focus_paper()
+
+func _cover_advance_arrow() -> void:
+	# The supplied arrow advances spoken text. A page of replies uses its own controls.
+	var paper := _leaf.texture as AtlasTexture
+	if paper == null: return
+	var region := Rect2(CONTINUE_CENTER - Vector2(43, 40), Vector2(86, 80))
+	var grain := AtlasTexture.new()
+	grain.atlas = paper.atlas
+	grain.region = Rect2(paper.region.position + region.position - Vector2(104, 0), region.size)
+	var cover := TextureRect.new()
+	cover.name = "ChoiceArrowCover"
+	cover.texture = grain
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(cover, self, Rect2(_paper_point(region.position), region.size / PAPER_SOURCE_SIZE * _leaf.size))
+
+func _turn_choice_page(direction: int) -> void:
+	if _locked or _closing:
+		return
+	_choice_page += direction
+	cue.emit("flip")
+	_render_choice_page()
 
 func _paper_point(source_point:Vector2)->Vector2:
 	return paper_point(_leaf.get_rect(),source_point)
@@ -297,8 +344,31 @@ func set_text_rate(rate:float) -> void:
 	_text_rate=maxf(rate,0.0);_reveal=0.0
 	if is_instance_valid(_spoken):_spoken.visible_characters=0 if _text_rate>0.0 else -1
 
+func track_scene_actors(courier: CanvasItem, resident: CanvasItem) -> void:
+	_scene_actors.assign([courier, resident])
+	_scene_opacity.clear()
+	for actor in _scene_actors:
+		_scene_opacity.append(actor.self_modulate.a if is_instance_valid(actor) else 1.0)
+
+func _blend_scene_actors() -> void:
+	var closeups := [_left_portrait, _right_portrait]
+	for i in _scene_actors.size():
+		var actor := _scene_actors[i]
+		if not is_instance_valid(actor): continue
+		var portrait: TextureRect = closeups[i]
+		var fully_drawn := is_instance_valid(portrait) and portrait.texture != null
+		var opacity := _scene_opacity[i] * (1.0 - modulate.a if fully_drawn else 1.0)
+		if not is_equal_approx(actor.self_modulate.a, opacity):
+			actor.self_modulate.a = opacity
+
+func _exit_tree() -> void:
+	for i in _scene_actors.size():
+		if is_instance_valid(_scene_actors[i]):
+			_scene_actors[i].self_modulate.a = _scene_opacity[i]
+
 func _process(delta:float) -> void:
 	_sync_scene_light()
+	_blend_scene_actors()
 	if _entering or _showing_choices or _locked or not is_instance_valid(_spoken) or _spoken.visible_characters<0:return
 	_reveal+=delta*_text_rate
 	_spoken.visible_characters=mini(int(_reveal),_spoken.get_total_character_count())
@@ -341,7 +411,9 @@ func _advance() -> void:
 	get_viewport().set_input_as_handled();cue.emit("flip")
 	if _managed_session!=null:_advance_managed()
 	elif _choices.is_empty():_locked=true;advanced.emit()
-	else:_showing_choices=true;_render()
+	else:
+		_showing_choices = true
+		_render_choice_page()
 func _choose(id:String) -> void:
 	if _locked:return
 	_locked=true;get_viewport().set_input_as_handled();cue.emit("paper");chosen.emit(id)

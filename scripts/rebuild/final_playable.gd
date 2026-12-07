@@ -920,6 +920,27 @@ func _begin_shop_escort(place: String) -> void:
 	keeper.enter_door(Vector2(front.x, 848), arrived)
 	_refresh_shop_fronts()
 
+func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> void:
+	var resident: CanvasItem
+	var courier: CanvasItem
+	if view == "world" and is_instance_valid(_street_road):
+		courier = walker
+		var actor: Control = _street_road.world.get_node_or_null("Resident_" + actor_id)
+		if is_instance_valid(actor): resident = actor.portrait
+	elif view in SHOP_INTERIORS:
+		resident = stage.get_node_or_null("ShopResident") as TextureRect
+	dialogue.track_scene_actors(courier, resident)
+
+func _after_shop_conversation(dialogue: SceneDialogue, action: Callable) -> void:
+	if modal != dialogue:
+		return
+	dialogue.finish()
+	await dialogue.closed
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	if is_inside_tree() and not is_instance_valid(modal):
+		action.call()
+
 func _offer_shop_entry(place: String) -> void:
 	if view != "world" or not _shop_fronts.has(place) or not campaign.can_enter_shop(place):
 		return
@@ -932,9 +953,10 @@ func _offer_shop_entry(place: String) -> void:
 	var speaker: String = campaign.ACTORS[keeper]
 	var localized: String = campaign.EN_SPEAKERS.get(speaker, speaker)
 	_close()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue := SceneDialogue.new()
 	dialogue.name = "ShopInvitation"
+	_track_conversation_actors(dialogue, keeper)
 	dialogue.authored_text_enabled = true
 	dialogue.locale = preferences.values.language
 	dialogue.light_source = walker
@@ -950,9 +972,9 @@ func _offer_shop_entry(place: String) -> void:
 		{"id":"leave", "text":_tr("下次再来", "Maybe later")}
 	], "courier_source.jpg", SuppliedCast.portrait_key(speaker))
 	dialogue.chosen.connect(func(action: String):
-		if action == "enter_shop":_begin_shop_escort.call_deferred(place)
-		elif action == "chat":_supplied_conversation.call_deferred(keeper, true)
-		else:_close.call_deferred())
+		if action == "enter_shop": _after_shop_conversation(dialogue, _begin_shop_escort.bind(place))
+		elif action == "chat": _after_shop_conversation(dialogue, _supplied_conversation.bind(keeper, true))
+		else: dialogue.finish())
 
 func _enter_shop(place:String)->void:
 	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
@@ -2858,8 +2880,9 @@ func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 		modal.configure_managed_chef(index)
 		return
 	_close()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new();dialogue.light_source=walker;modal=dialogue
+	_track_conversation_actors(dialogue, "chef")
 	dialogue.set_meta("chef_page",index)
 	dialogue.refresh_language=func():dialogue.configure_managed_chef(int(dialogue.get_meta("chef_page",index)))
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
@@ -2880,9 +2903,9 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		offer_dialogue_cue(str(lines[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true))
 		return true
 	_close()
-	_hide_shop_speaker()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue, actor_id)
 	dialogue.authored_text_enabled=true
 	dialogue.light_source=walker
 	dialogue.locale=preferences.values.language
@@ -2924,8 +2947,9 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _food_truck_offer()->void:
 	_close()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue, "chef")
 	dialogue.authored_text_enabled=true
 	dialogue.light_source=walker
 	dialogue.locale=preferences.values.language
@@ -2940,9 +2964,9 @@ func _food_truck_offer()->void:
 		{"id":"leave","text":_tr("下次再来","Maybe later")}
 	],"courier_source.jpg","chef_source.jpg")
 	dialogue.chosen.connect(func(id:String):
-		if id=="cook":_begin_shop_escort.call_deferred("food_truck")
-		elif id=="chat":_chef_conversation.call_deferred(0,false,true)
-		else:_close.call_deferred())
+		if id == "cook": _after_shop_conversation(dialogue, _begin_shop_escort.bind("food_truck"))
+		elif id == "chat": _after_shop_conversation(dialogue, _chef_conversation.bind(0, false, true))
+		else: dialogue.finish())
 
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return

@@ -1211,13 +1211,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
-    host._hide_shop_speaker(not portrait.is_empty())
-    if host.view=="world" and not portrait.is_empty():
-        host._hide_courier_for_closeup()
-        for figure:CanvasItem in host._street_road.ambient_figures:
-            if is_instance_valid(figure) and figure.visible:
-                host._closeup_hidden_residents.append(weakref(figure))
-                figure.hide()
+    if host.view == "world":
+        host._hide_courier_for_closeup(true)
+    host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
     # The approved room painting and the conversational cast are separate layers.
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
