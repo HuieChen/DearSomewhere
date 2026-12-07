@@ -80,8 +80,11 @@ func run()->void:
         if not verify(host.view==shop and node("ShopConversation")!=null and node("ShopResident").get_meta("scene_cast_id")==id,"enter and meet the correct keeper in "+shop):quit(1);return
         if shop=="bookstore":
             var room_art:=node("AuthoredShopInterior") as TextureRect
-            verify(room_art.texture.get_size()==Vector2(2560,1440) and host.stage.has_node("CounterForeground"),"Maya stands behind the original full-resolution bookshop counter")
+            verify(room_art.texture.get_size()==Vector2(2560,1440) and node("ShopResident") is Button,"the original 2560-pixel staffed painting has an active counter")
             await shot("maya-inside")
+            await click("ShopResident")
+            verify(is_instance_valid(host.modal),"clicking Maya in the supplied drawing starts her conversation")
+            await key(KEY_ESCAPE)
             verify(host.campaign.persist() and host.campaign.resume() and host.view==shop,"the bookshop restores as its own interior")
             await settle(.3)
         await click("LeaveShop")
