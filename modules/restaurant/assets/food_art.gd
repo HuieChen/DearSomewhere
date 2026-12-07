@@ -70,7 +70,8 @@ func _draw() -> void :
 		material = null
 		_fried_egg()
 		return
-	var painted: Texture2D = preload("res://modules/restaurant/assets/sprite_library.gd").food(id)
+	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
+	var painted: Texture2D = library.food(library.art_id(definition))
 	if cut:
 		var sliced := preload("res://modules/restaurant/assets/cut_state_library.gd").texture(id, "slice")
 		if sliced != null: painted = sliced
@@ -95,7 +96,7 @@ func _draw() -> void :
 			draw_arc(Vector2(2,11),12.0+liquid*12.0,0.3,2.3,18,base.lightened(0.24),1.8,true)
 			if solid<0.025: return
 			rect=Rect2(rect.position*sqrt(solid),rect.size*sqrt(solid))
-		if id == "sock" and (absf(flex) > 0.01 or dangling > 0.01):
+		if id == "sock" and not definition.has("pickup_scale") and (absf(flex) > 0.01 or dangling > 0.01):
 			_draw_cloth(painted, rect)
 		elif definition.get("dispense_mode", "") == "squeeze" and compression > 0.0001:
 			_draw_grip_mesh(painted, rect)
