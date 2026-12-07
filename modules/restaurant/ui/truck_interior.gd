@@ -26,9 +26,19 @@ class ObjectButton extends Button:
 	var moving_art: CanvasItem
 	var cue: Tween
 	var taps := 0
+	var paint_mask: BitMap
 	func _ready() -> void:
 		mouse_entered.connect(nudge)
 		focus_entered.connect(nudge)
+	func _has_point(point: Vector2) -> bool:
+		if not Rect2(Vector2.ZERO, size).has_point(point): return false
+		if moving_art is Polygon2D:
+			return Geometry2D.is_point_in_polygon(moving_art.to_local(get_global_transform() * point), moving_art.polygon)
+		if moving_art is TextureRect and paint_mask != null:
+			var uv: Vector2 = moving_art.get_global_transform().affine_inverse() * (get_global_transform() * point) / moving_art.size
+			if not Rect2(0,0,1,1).has_point(uv): return false
+			return paint_mask.get_bitv(Vector2i(uv * Vector2(paint_mask.get_size())))
+		return true
 	func owns_interaction_feedback() -> bool:
 		return true
 	func nudge() -> void:
@@ -62,10 +72,12 @@ class PartButton extends TextureButton:
 		cue.tween_property(moving_art, "position", Vector2(0,-4), .10)
 		cue.tween_property(moving_art, "position", Vector2.ZERO, .20)
 	func _has_point(point: Vector2) -> bool:
-		if not Rect2(Vector2.ZERO,size).has_point(point):return false
-		if mask==null:return true
-		var px:=Vector2i(point / size * Vector2(mask.get_size()))
-		return mask.get_bitv(px.clamp(Vector2i.ZERO,mask.get_size()-Vector2i.ONE))
+		# Keep the resting silhouette reachable while the paint lifts under the pointer.
+		if _paint_at(point): return true
+		return is_instance_valid(moving_art) and _paint_at(point - moving_art.position)
+	func _paint_at(point: Vector2) -> bool:
+		if not Rect2(Vector2.ZERO,size).has_point(point): return false
+		return mask == null or mask.get_bitv(Vector2i(point / size * Vector2(mask.get_size())))
 
 func words(zh: String,en: String) -> String:
 	return en if kitchen.context.get("locale","zh")=="en" else zh
@@ -139,6 +151,8 @@ func _ready()->void:
 	pan.name = "SkilletOnRange"
 	var pick_pan := area(canvas,"PickPan",words("用平底锅","Use the skillet"),pan_rect,prep.bind("pan"))
 	pick_pan.moving_art = pan
+	pick_pan.paint_mask = BitMap.new()
+	pick_pan.paint_mask.create_from_image_alpha(skillet.get_image(), .1)
 	area(canvas,"Stove",words("用平底锅做菜","Cook at the skillet"),Rect2(1110,778,325,122),prep.bind("pan"))
 	fridge=Control.new()
 	fridge.name="OpenRefrigerator"
@@ -213,6 +227,10 @@ func refresh()->void:
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
 		var b:TextureButton=buttons[id]
 		b.visible=stocked or held
+		# An adjacent bottle cannot take a return click meant for the item in hand.
+		var selectable := held or not is_instance_valid(kitchen.world._held)
+		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
+		b.focus_mode = Control.FOCUS_ALL if selectable else Control.FOCUS_NONE
 		b.modulate.a=1.0 if stocked else .3
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 
@@ -271,7 +289,7 @@ func select(id:String)->void:
 		return
 	# The same sprite leaves the painted slot and becomes the physical ingredient.
 	var button: PartButton = buttons[id]
-	var from_slot := button.get_global_transform_with_canvas()
+	var from_slot := button.moving_art.get_global_transform_with_canvas()
 	var stock_rect := from_slot * Rect2(Vector2.ZERO, button.size)
 	var factor := maxf(stock_rect.size.x, stock_rect.size.y) / 78.0
 	var pose := Transform2D(0, Vector2.ONE * factor, 0, stock_rect.get_center())
@@ -295,7 +313,7 @@ func prep(which:String)->void:
 	motion.tween_callback(func():
 		hide()
 		moving=false
-		activate(which))
+		if not kitchen.modal.visible: activate(which))
 
 func activate(which:String)->void:
 	kitchen.world.set_controls_enabled(true)
