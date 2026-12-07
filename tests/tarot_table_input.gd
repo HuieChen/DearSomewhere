@@ -66,10 +66,21 @@ func snap(label:String)->void:
 func node(label:String)->Control:
 	return host.modal.find_child(label,true,false)
 
-func show_table()->void:
-	await click(host.stage.get_node("TarotDeck"))
-	await process_frame
-	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","physical deck opens reading table")
+func answer(id:String)->void:
+	for i in 8:
+		await create_timer(.17).timeout
+		var choice:=node("Choice_"+id)
+		if choice!=null:
+			await click(choice)
+			return
+		await key(KEY_SPACE)
+	check(false,"missing dialogue choice "+id)
+
+func show_table(activity:String="resume")->void:
+	await click(host.stage.get_node("ShopConversation"))
+	await answer("yes")
+	await answer(activity)
+	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","keeper opens chosen reading")
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
@@ -97,17 +108,8 @@ func run()->void:
 	check(host.stage.has_node("ShopConversation"),"resident conversation is still available")
 	await snap("shop")
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
-	await click(host.stage.get_node("ShopConversation"))
-	await create_timer(.55).timeout
-	for page in range(20):
-		if not is_instance_valid(host.modal):break
-		await key(KEY_SPACE)
-		await create_timer(.35).timeout
-	check(not host.stage.get_node("TarotDeck").disabled,"conversation leaves the deck in reach")
-	if host.stage.get_node("TarotDeck").disabled:quit(6);return
-	await show_table()
-	await snap("decks")
-	await click(node("ReadingDeck"))
+	await show_table("reading")
+	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
 	var input:=node("YourQuestion") as LineEdit
 	await click(input)

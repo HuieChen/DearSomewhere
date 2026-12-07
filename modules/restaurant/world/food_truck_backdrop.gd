@@ -17,4 +17,3 @@ func _draw() -> void:
 	draw_texture_rect(Art.texture("prep"),Rect2(0,-35,1600,690),false,tint)
 	draw_texture_rect(Art.texture("worktop"),Rect2(0,520,1600,299),false,tint)
 	draw_texture_rect(Art.texture("basin"),preload("res://modules/restaurant/world/sink_faucet.gd").BASIN_RECT,false,tint)
-	_draw_bell()

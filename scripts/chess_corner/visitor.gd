@@ -1,0 +1,178 @@
+extends Control
+const UI:=preload("res://scripts/ui/paper_ui.gd")
+const Cast:=preload("res://scripts/rebuild/authored_cast.gd")
+const Table:=preload("res://scripts/chess_corner/table.gd")
+const Words:=preload("res://scripts/chess_corner/words.gd")
+const Dialogue:=preload("res://scripts/rebuild/scene_dialogue.gd")
+const FOOT:=Vector2(814,832)
+const PROFILES:={
+	"resident":["Arthur","Arthur",2,"cast/resident_portrait.png"],
+	"Naonao":["闹闹","Naonao",1,"figure/Naonao"],
+	"南星":["南星","Nanxing",0,"supplied/nanxing_smile"],
+	"chef":["咸鱼","Xianyu",0,"chef_source.jpg"],
+	"community":["cici","cici",0,"cast/community_portrait.png"]
+}
+var host
+var guest:=""
+var figure:TextureRect
+var bubble:TextureButton
+
+static func visitor_for(day:int,minute:int,appointment:bool) -> String:
+	if appointment:return "resident"
+	# Twenty visiting periods repeat across the five-day week. A fixed permutation
+	# keeps returning to the same street or reloading from rerolling its guest.
+	var period:=clampi((minute-540)/140,0,3)
+	var slot:=posmod(((day-1)*4+period)*7,20)
+	if slot<9:return "resident"
+	if slot<14:return "Naonao"
+	if slot<16:return "南星"
+	if slot<18:return "chef"
+	return "community"
+
+func _ready() -> void:
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	refresh()
+
+func appointment() -> bool:
+	var task:Dictionary=host.campaign.journey.current_step() if host.campaign.active() else {}
+	return task.get("speaker","")=="Arthur" and task.get("place","")=="chess_stall"
+
+func refresh() -> void:
+	if is_instance_valid(host.modal):return
+	var day:=int(host.campaign.journey.state.get("day",1))
+	var next:=visitor_for(day,int(host.core.state.minute),appointment())
+	if next==guest:
+		_update_caption()
+		return
+	guest=next
+	if is_instance_valid(figure):remove_child(figure);figure.queue_free()
+	figure=Cast.scene_figure(guest)
+	figure.name="ChessResident"
+	var height:float=200.0 if guest=="南星" else (Cast.CICI_WORLD_HEIGHT if guest=="community" else Cast.NEIGHBOUR_WORLD_HEIGHT)
+	var dims:=figure.texture.get_size()*height/figure.texture.get_height()
+	UI.place(figure,self,Rect2(FOOT-Vector2(dims.x*.5,height),dims))
+	if not is_instance_valid(bubble):
+		bubble=host._new_dialogue_bubble("")
+		bubble.name="ChessConversation"
+		UI.place(bubble,self,Rect2(0,0,104,69))
+		bubble.pressed.connect(approach)
+	move_child(bubble,-1)
+	bubble.position=FOOT+Vector2(dims.x*.18,-height-45)
+	_update_caption()
+
+func _update_caption() -> void:
+	var title:String=host._tr("和 %s 交谈","Talk to %s")%guest_name()
+	bubble.accessibility_name=title
+	bubble.tooltip_text=title
+
+func guest_name() -> String:
+	return host._tr(PROFILES[guest][0],PROFILES[guest][1])
+
+func approach() -> void:
+	if host.busy or is_instance_valid(host.modal):return
+	host.walker.walk_to(Vector2(FOOT.x-125,872),invite)
+
+func invite() -> void:
+	if host.busy or is_instance_valid(host.modal):return
+	refresh()
+	host.get_node("ModalFocus").remember_opener(bubble)
+	_dialogue(false)
+
+func _dialogue(choosing:bool,page:=0) -> void:
+	var options:Array=[]
+	var ids:Array=["chess","go","gomoku"] if choosing else ["yes","no"]
+	var likes_gomoku:=guest in ["Naonao","chef"]
+	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
+	if not choosing and appointment():ids.push_front("mail")
+	var dog_story:=guest=="南星" and not choosing
+	if not dog_story or page==2:
+		for id:String in ids:
+			options.append({"id":id,"text":_words("favorite" if likes_gomoku and id=="gomoku" else id)})
+	var d:=new_dialogue(host,"ChessInvitation")
+	var who:="Anne" if choosing or (dog_story and page==1) else guest_name()
+	var line:=_words("choose") if choosing else _words(guest)
+	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
+	d.configure(who,line,options,"courier_source.jpg",PROFILES[guest][3])
+	if dog_story and page<2:
+		d.advanced.connect(_dialogue.bind(false,page+1))
+	d.chosen.connect(_answer.bind(d))
+
+func _answer(id:String,dialogue:Control) -> void:
+	match id:
+		"mail":
+			host._close()
+			host.campaign.open_current(false,true)
+		"no":dialogue.finish()
+		"yes":_dialogue(true)
+		_:_sit(id)
+
+static func new_dialogue(game,id:String) -> Control:
+	game._close()
+	game._hide_courier_for_closeup()
+	var d:=Dialogue.new()
+	d.name=id
+	d.authored_text_enabled=true
+	d.locale=game.preferences.values.language
+	d.set_text_rate(game.preferences.text_rate())
+	game.modal=d
+	UI.place(d,game,Rect2(0,0,1600,900))
+	d.cue.connect(game.sound.play)
+	d.closed.connect(game._close)
+	return d
+
+func _words(key:String) -> String:
+	var pair:Array=Words.LINES[key]
+	return host._tr(pair[0],pair[1])
+
+func _sit(mode:String) -> void:
+	var key:=guest+"/"+mode
+	var records:Dictionary=host.campaign.journey.state.get("chess_corner",{}) if host.campaign.active() else host.corner_practice
+	var stored:Dictionary=records.get(key,{})
+	if not records.has(key) and key=="resident/gomoku" and host.campaign.active():
+		var old:Array=host.campaign.journey.state.get("chess",[])
+		if not old.is_empty():
+			var chain:Array=[]
+			for row:Array in old:chain.append(int(row[1])*9+int(row[0]))
+			stored={"size":9,"moves":chain}
+	var root:Control=host._overlay(true,.39,false)
+	root.name="ChessTable"
+	var table:=Table.new()
+	table.english=host.preferences.values.language=="en"
+	table.opponent=guest_name()
+	table.skill=PROFILES[guest][2]
+	table.mode=mode
+	table.saved=stored
+	table.persist=func(next:Dictionary):return _save_game(key,next)
+	table.cue.connect(host.sound.play)
+	table.leave.connect(host._dismiss_modal.bind(true))
+	UI.place(table,root,Rect2(0,0,1600,900))
+	host.sound.play("wood",-3)
+
+func _save_game(key:String,next:Dictionary) -> bool:
+	if not host.campaign.active():
+		host.corner_practice[key]=next
+		return true
+	var state:Dictionary=host.campaign.journey.state
+	var before:Dictionary=state.get("chess_corner",{})
+	var after:=before.duplicate()
+	after[key]=next
+	state.chess_corner=after
+	if host.campaign.journey.save():return true
+	state.chess_corner=before
+	return false
+
+static func tarot_invite(game,choosing:=false) -> void:
+	var d:=new_dialogue(game,"TarotInvitation")
+	var response:Array=[]
+	var choices:Array=["reading","story","later"] if choosing else ["yes","later"]
+	if choosing and game._tarot_session.get("phase","welcome")!="welcome":choices.push_front("resume")
+	for id:String in choices:
+		var pair:Array=Words.LINES["tarot_"+id]
+		response.append({"id":id,"text":game._tr(pair[0],pair[1])})
+	var greeting:Array=Words.LINES.tarot_choose if choosing else Words.LINES.tarot
+	d.configure(game._tr("夏透明","Xia Touming"),game._tr(greeting[0],greeting[1]),response,"courier_source.jpg","figure/TarotGuest")
+	d.chosen.connect(func(id:String):
+		if id=="later":d.finish();return
+		if id=="yes":tarot_invite(game,true);return
+		game._close()
+		game._open_tarot_table(id))
