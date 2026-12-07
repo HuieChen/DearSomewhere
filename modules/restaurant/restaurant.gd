@@ -184,9 +184,6 @@ func _process(delta: float) -> void :
 	if customer_id != last_customer:
 		last_customer = customer_id
 		world.set_customer(session.current_customer)
-		if not customer_id.is_empty():
-			world._backdrop.ring_bell()
-			world.audio.play_effect("bell")
 	world.set_cooking(session.heating)
 	world.set_heat_level(session.heat_level)
 	world.set_dish(session.dish, session.ingredients)
@@ -587,6 +584,7 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.position = bounds.position
 	note.size = bounds.size
 	parent.add_child(note)
+	note.ask_guest.connect(_interact.bind("talk"))
 	return note
 
 func _focus(title: String, hint: String) -> void :
@@ -898,8 +896,6 @@ func _serve() -> void :
 	recipe_guide.active = false
 	_update_recipe_guide()
 	world.audio.play_effect("serve", .72 if context.get("food_truck", false) else 1.0)
-	world._backdrop.ring_bell()
-	if not context.get("food_truck", false): world.audio.play_effect("bell")
 	_last_dish = snapshot
 	if not (_photo_is_plating and _plating_photo_revision == _plating_revision): _photo = ""
 	_pending_serve_result = result.duplicate(true)

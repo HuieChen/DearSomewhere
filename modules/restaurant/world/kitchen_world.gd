@@ -171,7 +171,7 @@ func _ready() -> void :
 	_backdrop = backdrop_script.new() if backdrop_script != null else preload("res://modules/restaurant/world/kitchen_backdrop.gd").new()
 	if backdrop_script != null:
 		_stations.erase("pantry") # The truck uses its painted cupboards and inventory button.
-		_stations.talk = Rect2(1008, 147, 40, 52) # The service bell hangs from the window.
+		_stations.erase("talk") # In the truck, the guest's order is on the window note.
 		_backdrop.minute = int(backdrop_context.get("minute",540))
 		_backdrop.locale = str(backdrop_context.get("locale","zh"))
 	_backdrop.z_index = -5
