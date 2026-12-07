@@ -121,10 +121,16 @@ func run():
 		game._request_exit();await process_frame
 		check(is_instance_valid(host.modal) and not game._exit_emitted,"failed save keeps kitchen available for retry")
 		check(game._modal_kind=="result" and game.modal.visible and not game.world.controls_enabled,"a closed shift keeps its tally and retry control after a save failure")
-		check(not view.error_label.text.is_empty(),"the tally explains how to retry")
+		var notice := game.modal_body.get_node_or_null("SettlementSaveNotice") as Label
+		check(is_instance_valid(notice) and not notice.text.is_empty(), "the tally explains how to retry")
 		view.request_close()
-		await process_frame
+		await create_timer(.18).timeout
 		check(game._modal_kind == "result" and not game.world.controls_enabled, "Escape retries the same tally without resuming a closed shift")
+		check(is_instance_valid(notice) and notice == game.modal_body.get_node_or_null("SettlementSaveNotice"), "a second failed save keeps the same paper in place")
+		if is_instance_valid(notice):
+			check(game.modal_panel.get_global_rect().encloses(notice.get_global_rect()), "the save message is inside the paper")
+		for button: Button in game.modal_body.find_children("*", "Button", true, false):
+			check(game.modal_panel.get_global_rect().encloses(button.get_global_rect()), "each settlement action is inside the paper")
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join(locale+"_ledger_retry.png"))
