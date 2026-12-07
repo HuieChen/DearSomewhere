@@ -319,7 +319,7 @@ func _set_room_zoom(zoom_level: float) -> void:
 		if button.get_parent() == canvas:
 			button.scale = Vector2.ONE / zoom_level
 
-func select(id:String)->void:
+func select(id:String, press_position:Vector2 = Vector2.INF)->void:
 	if moving:return
 	if not kitchen._stock.get(id,true):
 		var held: RigidBody2D = kitchen.world._held
@@ -340,7 +340,7 @@ func select(id:String)->void:
 	var art_size := preload("res://modules/restaurant/assets/sprite_library.gd").fit(button.art, Vector2.ZERO, Vector2(78, 78)).size
 	var pose := from_slot.scaled_local(button.moving_art.size / art_size)
 	pose.origin = from_slot * (button.moving_art.size * 0.5)
-	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art, "align_grip": true})
+	kitchen._take_ingredient(kitchen._definition(id), press_position, {"transform": pose, "shelf_texture": button.art, "align_grip": true})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
 		button.hide()
@@ -378,5 +378,5 @@ func _input(event:InputEvent)->void:
 	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent()!=canvas:return
 	var local:Vector2=slot.get_global_transform_with_canvas().affine_inverse()*event.position
 	if slot._has_point(local):
-		select(id)
+		select(id, event.position)
 		get_viewport().set_input_as_handled()
