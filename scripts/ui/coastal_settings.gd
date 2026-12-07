@@ -39,7 +39,6 @@ var _option_texts:Dictionary={}
 var surface:Node2D
 var _headline:Font
 var _paper_masks:Array[Image]=[]
-var _paper_materials:Array[ShaderMaterial]=[]
 var field:RefCounted
 var _flow_material:ShaderMaterial
 var _last_body_poses:Array[Vector3]=[]
@@ -131,7 +130,6 @@ func _build() -> void:
 	var lemon_blend:=CanvasItemMaterial.new();lemon_blend.blend_mode=CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	lemon_layer.material=lemon_blend
 	_paper_masks.clear()
-	_paper_materials.clear()
 	for key:String in ["settings_paper_shadow","settings_papers","settings_tape","settings_stationery","settings_postcards"]:
 		var paper:=_image(key,Rect2(0,0,1600,900));var matte:=ShaderMaterial.new();matte.shader=MatteShader
 		if key in ["settings_tape","settings_papers"]:
@@ -140,7 +138,6 @@ func _build() -> void:
 			if key=="settings_papers":matte.set_shader_parameter("pigment_uv",Vector2(795.5/1920.0,45.5/1080.0))
 		elif key=="settings_stationery":matte.shader=ColorMatteShader
 		paper.material=matte;paper.name="PDF_"+key
-		_paper_materials.append(matte)
 		_paper_masks.append(paper.texture.get_image())
 	var heading:=_label(_t("设置","Settings"),Rect2(510,18,534,109),96 if preferences.values.language=="zh" else 94,Color("0059ae"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -455,8 +452,6 @@ func _on_paper(point:Vector2)->bool:
 	return false
 func _set_page_opacity(value:float)->void:
 	modulate.a=value
-	# Authored matte shaders supply their own COLOR, so inherit alpha explicitly.
-	for material:ShaderMaterial in _paper_materials:material.set_shader_parameter("opacity",value)
 
 func _play_entrance()->void:
 	# Opacity on the full sheet; a short slide only on non-interactive original paper.

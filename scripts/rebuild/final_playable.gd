@@ -1815,6 +1815,7 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	root.set_meta("paper_overlay",true)
 	var shade:=ColorRect.new()
 	shade.color=Color(0.10,0.16,0.17,shade_alpha)
+	shade.material=preload("res://scripts/ui/paper_presentation.gd").shade_material()
 	UI.place(shade,root,Rect2(0,0,1600,900))
 	return root
 
