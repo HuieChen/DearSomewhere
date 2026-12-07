@@ -64,9 +64,6 @@ func change_mode()->void:
 func _draw()->void:
 	Desk.draw(self,Desk.TYPE,loaded or feeding or held=="stock")
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
-	if held=="stock":
-		var stock_at:=Vector2(18,400)+pointer-grip_start
-		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,Vector2(181,199)),false)
 	if loaded or feeding:
 		var rows:=Slugs.wrap_all(letters)
 		var strike_y:float=-37.0-(rows.size()-1)*PITCH.y
@@ -90,6 +87,10 @@ func _draw()->void:
 	draw_set_transform(Vector2(671,376)*FIT,.18,Vector2.ONE*FIT)
 	draw_line(Vector2(-11,0),Vector2(11,0),Color("362f29"),5,true)
 	draw_circle(Vector2(-9 if pixel else 9,0),5,Color("c4b19b"),true,-1,true)
+	if held=="stock":
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
+		var stock_at:=Vector2(18,400)+pointer-grip_start
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,Vector2(181,199)),false)
 	draw_set_transform(Vector2.ZERO)
 
 var grip_start:=Vector2.ZERO
