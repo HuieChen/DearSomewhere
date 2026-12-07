@@ -131,7 +131,12 @@ func open_current()->bool:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
-    if node("DrawOutLetter")!=null:await extract_sheet()
+    var pocket:=node("DrawOutLetter")
+    if pocket!=null:
+        if current.has("pull_sheet"):
+            await extract_sheet()
+        elif not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):
+            return false
     return true
 
 func answer_invitation(choice:String)->bool:
