@@ -68,22 +68,19 @@ func key_enter_shop() -> void:
 		await get_tree().process_frame
 	await wait_s(.65)
 
-# Visit while the keeper is available at their painted doorway.
-const DOORSTEP_MINUTE={"bookstore":740,"record_store":1075,"tarot_shop":670,"food_truck":780}
-
 func accept_invitation(shop: String) -> bool:
 	var front: Dictionary = host._shop_fronts[shop]
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
-	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
-	await place_at_door(shop, DOORSTEP_MINUTE[shop])
-	await click(keeper.get_node("ChefCatBubble"))
+	if shop=="food_truck":check(not front.hint.visible and front.door.disabled, "the working kitchen awaits its invitation")
+	var cue:Control=keeper.get_node("ChefCatBubble")
+	await click(cue if cue.is_visible_in_tree() else keeper.get_node("TalkToChef"))
 	if not check_room_dialogue(shop):
 		return false
 	if shop == "food_truck":
 		var greeting: String = host.modal._authored_text
 		check(greeting.contains("Carrots are in the fridge" if lang == "en" else "胡萝卜在冰箱里"), "the storage tip is spoken by Xianyu")
 		await snap("xianyu-dialogue")
-	check(not front.hint.visible and not host._shop_invited(shop), "speaking alone does not open the door " + shop)
+	check(not host._shop_invited(shop), "speaking alone does not send the keeper inside " + shop)
 	await click(host.modal.get_node("AdvanceDialogue"))
 	var choice_name := "Choice_cook" if shop == "food_truck" else "Choice_enter_shop"
 	if not host.modal.has_node(choice_name):
@@ -147,8 +144,8 @@ func run()->void:
 		await key_enter_shop()
 		check(host.view == "world", "E cannot enter late " + shop)
 		await snap(shop + "-closed")
-		await place_at_door(shop, DOORSTEP_MINUTE[shop])
-		check(not road.get_node("EntryHint_" + shop).visible and not notice.visible, "business hours alone do not grant entry " + shop)
+		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
+		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "an open shop also admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)
@@ -197,7 +194,7 @@ func run()->void:
 	check(not game.modal.visible and room.visible and game.world.controls_enabled,"kitchen opens directly on authored room")
 	check(room.open_service.visible and game.session.phase == "prep", "the service action is on the bottom rail")
 	await wait_s(.3)
-	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
+	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps == 0, "first entry indicates one door without moving both")
 	check(room.window_note.on_window and room.window_note.mood == null and room.window_note.heading.text == ("Kitchen notes" if lang == "en" else "厨房须知"), "the window carries kitchen notices")
 	check(not room.window_note.full_text.contains("Xianyu") and not room.window_note.full_text.contains("咸鱼") and not room.window_note.full_text.contains("Anne"), "the window notice has no spoken greeting or signature")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
@@ -216,6 +213,8 @@ func run()->void:
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
+		root.grab_focus()
+		await wait_s(.18)
 	await snap("truck")
 	var ribbon: Control = room.buttons["confetti"]
 	var pick: Vector2 = exposed(ribbon, room)
@@ -238,11 +237,19 @@ func run()->void:
 	await click(room.back)
 	check(rack._last_effect.has("shelf_close"), "leaving the cabinet plays its closing cue")
 	var door: Polygon2D = room.fridge_entry.moving_art
+	# Arm the mouse-enter edge after returning from the cupboard. A single
+	# timed snapshot can land after the short door animation on a busy frame.
+	await hover_at(room.cupboard_entry, Vector2(.55, .24))
+	await wait_s(.32)
 	var rest := door.position
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
-	await wait_s(.10)
-	check(room.fridge_entry.is_hovered() and door.position != rest, "hover nudges the painted fridge door")
+	var deadline := Time.get_ticks_msec() + 400
+	var nudged := false
+	while not nudged and Time.get_ticks_msec() < deadline:
+		nudged = room.fridge_entry.is_hovered() and door.position.distance_to(rest) > .05
+		await get_tree().process_frame
+	check(nudged, "hover nudges the painted fridge door")
 	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
 	await wait_s(.27)

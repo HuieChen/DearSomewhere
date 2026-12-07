@@ -5,25 +5,13 @@ var accent := Color("9a583d")
 func _ready() -> void:
 	alignment = HORIZONTAL_ALIGNMENT_LEFT
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	add_theme_font_override("font", preload("res://modules/restaurant/ui/paper_ink.gd").font())
+	preload("res://scripts/ui/paper_ui.gd").apply_button_style(self, true)
 	add_theme_font_size_override("font_size", 22)
-	add_theme_color_override("font_color", Color("4b4033"))
-	add_theme_color_override("font_hover_color", Color("382e25"))
-	add_theme_color_override("font_pressed_color", Color("382e25"))
-	add_theme_color_override("font_disabled_color", Color("8a9184"))
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var skin := StyleBoxFlat.new()
-		skin.bg_color = Color.TRANSPARENT if state in ["normal", "disabled"] else Color("c29b60", 0.12)
-		if state == "focus":
-			skin.bg_color = Color.TRANSPARENT
-			skin.border_color = accent
-			skin.set_border_width_all(2)
-		skin.set_corner_radius_all(2)
-		skin.content_margin_left = 54 if not symbol.is_empty() else 14
-		skin.content_margin_right = 14
-		skin.content_margin_top = 10
-		skin.content_margin_bottom = 10
-		add_theme_stylebox_override(state, skin)
+	for state in ["normal", "hover", "hover_pressed", "pressed", "disabled"]:
+		var box := get_theme_stylebox(state).duplicate() as StyleBox
+		box.content_margin_left = 54 if not symbol.is_empty() else 10
+		box.content_margin_right = 10
+		add_theme_stylebox_override(state, box)
 	resized.connect(queue_redraw)
 
 func _draw() -> void:

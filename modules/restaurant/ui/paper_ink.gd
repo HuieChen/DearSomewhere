@@ -1,14 +1,8 @@
 extends RefCounted
-const FONT = preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
-const FALLBACK = preload("res://modules/restaurant/assets/fonts/noto_sans_sc.ttf")
-static var _font: FontVariation
+const UI = preload("res://scripts/ui/paper_ui.gd")
 
 static func font() -> Font:
-	if _font == null:
-		_font = FontVariation.new()
-		_font.base_font = FONT
-		_font.fallbacks = [FALLBACK]
-	return _font
+	return UI.ACTION_FONT
 
 static func style(edit: Control, size_px := 24, ink := Color("514737")) -> void:
 	edit.add_theme_font_override("font",font())

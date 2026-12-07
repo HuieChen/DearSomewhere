@@ -264,6 +264,7 @@ const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","recor
 func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
     if host._shop_invited(place):return "inside"
+    if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
@@ -329,12 +330,10 @@ func refresh_street_residents()->void:
     for child:Node in host._street_road.world.get_children():
         if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
         var id:=str(child.get_meta("campaign_resident"))
-        if child.has_method("set_daily_stop") and AuthoredCast.RESIDENTS.has(id):
-            child.set_daily_stop(resident_foot(id),resident_cue(id))
+        if child.has_method("set_daily_stop"):
+            child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id))
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
-        elif child.has_meta("shop_keeper"):
-            child.visible=can_enter_shop(str(child.get_meta("shop_keeper")))
         elif KEEPER_SHOPS.has(id):
             child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
         else:
@@ -886,8 +885,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
-        if not host._shop_invited(str(current.place)):
-            host._offer_shop_entry(str(current.place))
+        host._enter_shop(str(current.place))
         return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
