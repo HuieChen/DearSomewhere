@@ -79,6 +79,8 @@ func run()->void:
         await wait_ready()
         if not verify(host.view==shop and node("ShopConversation")!=null and node("ShopResident").get_meta("scene_cast_id")==id,"enter and meet the correct keeper in "+shop):quit(1);return
         if shop=="bookstore":
+            var room_art:=node("AuthoredShopInterior") as TextureRect
+            verify(room_art.texture.get_size()==Vector2(1280,720) and node("CounterForeground")!=null,"Maya stands behind the counter of the original opening shot")
             await shot("maya-inside")
             verify(host.campaign.persist() and host.campaign.resume() and host.view==shop,"the bookshop restores as its own interior")
             await settle(.3)

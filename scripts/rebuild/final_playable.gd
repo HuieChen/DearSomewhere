@@ -882,7 +882,7 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2({"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2(880,482)}[place],Vector2(104,69)))
+		UI.place(talk,stage,Rect2({"record_store":Vector2(1155,389),"bookstore":Vector2(368,318),"tarot_shop":Vector2(880,482)}[place],Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -892,7 +892,7 @@ func _shop_room(place: String) -> void:
 		talk.name="ShopConversation"
 	elif whereabouts=="doorstep":
 		var notes:Dictionary={
-			"bookstore":[Vector2(16,611),"在门口晾书。","Airing books outside."],
+			"bookstore":[Vector2(28,619),"在门口晾书。","Airing books outside."],
 			"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
 			"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
 		}
@@ -922,7 +922,8 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var portrait := AuthoredCast.scene_figure(actor)
 	var cover:=PackedVector2Array()
 	if place=="bookstore":
-		UI.place(portrait,stage,Rect2(746,359,228,363))
+		UI.place(portrait,stage,Rect2(147,292,202,320))
+		cover=PackedVector2Array([Vector2(0,651),Vector2(190,554),Vector2(342,543),Vector2(354,546),Vector2(354,900),Vector2(0,900)])
 	elif record:
 		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
