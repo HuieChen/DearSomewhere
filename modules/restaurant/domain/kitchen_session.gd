@@ -210,11 +210,11 @@ func chop() -> bool:
 	last_notice = "切配完成，摆盘会更整齐。" if changed else "这些食材已经切配过了。"
 	return changed
 
-func set_heating(enabled: bool) -> void :
+func set_heating(enabled: bool, preheat := false) -> void :
 	if phase == "closed":
 		heating = false
 		return
-	if enabled and dish.is_empty() and water_ml <= 0:
+	if enabled and not preheat and dish.is_empty() and water_ml <= 0:
 		heating = false
 		last_notice = "锅里还是空的，先加点食材。"
 		return

@@ -1,7 +1,7 @@
 extends Node2D
 var controller: Node2D
 func _draw() -> void :
-	if controller.world.cooking and controller.on_stove():
+	if controller.world.cooking and not controller.world.backdrop_context.get("food_truck",false) and controller.on_stove():
 		_draw_burner_flame()
 	var tex: = preload("res://modules/restaurant/world/pan_geometry.gd").texture()
 	# This texture is the horizontal opening; the separate front supplies depth.

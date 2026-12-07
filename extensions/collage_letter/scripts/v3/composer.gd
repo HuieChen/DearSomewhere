@@ -1,0 +1,104 @@
+extends Control
+signal changed
+signal picked
+const Piece=preload("res://extensions/collage_letter/scripts/v3/paper_object.gd")
+const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
+const PAGE=Rect2(568,154,414,585)
+var fragments:Array=[]
+var mode="HELP"
+var owner_name="Mara"
+var selected
+var read_only=false
+var paper_style=1
+var typed_body := ""
+var typed_styles := ""
+const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
+func _ready() -> void:
+ mouse_filter=Control.MOUSE_FILTER_IGNORE;size=Vector2(1440,810)
+func _draw() -> void:
+ Paper.paint(self,PAGE,paper_style,true)
+ texture_filter=TEXTURE_FILTER_NEAREST
+ preload("res://modules/letter_office/type_slugs.gd").paint_mixed(self,typed_body,typed_styles,PAGE.position+Vector2(20,32),Vector2(15,24))
+func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
+ var p=Piece.new()
+ var word=str(d.get("word",""))
+ var shown=preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(word)
+ var text_width=CutStyle.font_for(d).get_string_size(shown,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x
+ var dimensions=Vector2(clampf(text_width+16,36,340),43)
+ if d.has("asset_path"):dimensions=Vector2(153,128) if d.kind=="photo" else Vector2(78,96)
+ if d.get("kind","")=="tape":
+  var ext:Array=d.get("extent",[128,34]);dimensions=Vector2(ext[0],ext[1])
+ p.setup(d,at,dimensions);p.data.fragment=true;p.resizable=true;p.movable=not read_only
+ if read_only:p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ p.picked.connect(func(paper):selected=paper;picked.emit())
+ p.changed.connect(func(_p):changed.emit())
+ p.examined.connect(func(paper):selected=paper)
+ p.dropped.connect(func(_p):changed.emit())
+ add_child(p);fragments.append(p);changed.emit();return p
+func placed() -> Array:
+ var result=[]
+ for p in fragments:
+  if is_instance_valid(p) and PAGE.has_point(p.get_transform()*(p.size/2)):result.append(p.data)
+ return result
+func serialize() -> Array:
+ var out=[]
+ for p in get_children():
+  if not p in fragments or not is_instance_valid(p):continue
+  out.append({"data":p.data.duplicate(true),"position":[p.position.x,p.position.y],"rotation":p.rotation,"scale":[p.scale.x,p.scale.y]})
+ return out
+func restore(saved:Array) -> void:
+ for p in fragments:if is_instance_valid(p):p.queue_free()
+ fragments.clear()
+ for d in saved:
+  var p=add_fragment(d.data,Vector2(d.position[0],d.position[1]));p.rotation=float(d.rotation);p.scale=Vector2(d.scale[0],d.scale[1])
+func remove_selected() -> void:
+ if not is_instance_valid(selected):return
+ fragments.erase(selected);selected.queue_free();selected=null;changed.emit()
+func lower_selected() -> void:
+ if is_instance_valid(selected):move_child(selected,0);changed.emit()
+
+func split_selected() -> bool:
+ if not is_instance_valid(selected) or selected.data.has("asset_path") or selected.data.get("kind","")=="tape":return false
+ var old=selected;var word=preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(str(old.data.word))
+ if word.length()<2:return false
+ var at=old.position;var angle=old.rotation;var zoom=old.scale;var base=old.data.duplicate(true)
+ var parent_id=str(base.get("instance_id",base.id))
+ fragments.erase(old);old.queue_free();selected=null
+ var offset_x=0.0
+ for i in word.length():
+  var part=base.duplicate(true);part.word=word[i];part.id=parent_id+"_char_"+str(i);part.instance_id=part.id
+  part.phrase_id=parent_id;part.segment_index=i;part.segment_count=word.length();part.original_tags=base.get("tags",{});part.tags={}
+  var piece=add_fragment(part,at+Vector2(offset_x,0).rotated(angle));piece.scale=zoom;piece.rotation=angle
+  offset_x+=(piece.size.x+3)*zoom.x
+ changed.emit();return true
+
+func add_tape_path(points:PackedVector2Array):
+ if points.size()<2:return
+ var bounds:=Rect2(points[0],Vector2.ZERO)
+ for pt in points:bounds=bounds.expand(pt)
+ bounds=bounds.grow(7)
+ var local:Array=[]
+ for pt in points:
+  var offset:=pt-bounds.position
+  local.append([offset.x,offset.y])
+ var tape=add_fragment({"kind":"tape","id":"tape","word":"","fragment":true,"path":local,"extent":[bounds.size.x,bounds.size.y]},bounds.position)
+ selected=tape
+ return tape
+
+func slice_tape_at(a:Vector2,b:Vector2)->bool:
+ if a.distance_to(b)<3:return false
+ for i in range(fragments.size()-1,-1,-1):
+  var part=fragments[i]
+  if not is_instance_valid(part) or part.data.get("kind","")!="tape":continue
+  var coords:PackedVector2Array=[]
+  for pt:Array in part.data.get("path",[]):coords.append(part.get_transform()*Vector2(pt[0],pt[1]))
+  for j in range(1,coords.size()):
+   var cross=Geometry2D.segment_intersects_segment(a,b,coords[j-1],coords[j])
+   if cross==null:continue
+   if cross.distance_to(coords[0])<8 or cross.distance_to(coords[-1])<8:continue
+   var first:=coords.slice(0,j);first.append(cross)
+   var second:=PackedVector2Array([cross]);second.append_array(coords.slice(j))
+   fragments.remove_at(i);part.queue_free()
+   add_tape_path(first);add_tape_path(second);changed.emit()
+   return true
+ return false

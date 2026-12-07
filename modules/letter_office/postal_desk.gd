@@ -1,0 +1,231 @@
+extends Node2D
+
+const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
+const Composer=preload("res://extensions/collage_letter/scripts/v3/composer.gd")
+const CutSheet=preload("res://extensions/collage_letter/scripts/v3/cut_sheet.gd")
+const Packing=preload("res://extensions/collage_letter/scripts/v3/packaging.gd")
+const Source=preload("res://extensions/collage_letter/scripts/v3/case_data.gd")
+const Desk=preload("res://modules/letter_office/desk_view.gd")
+const Tools=preload("res://modules/letter_office/desk_tools.gd")
+const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
+const SAVE:="user://postal_writing_desk.json"
+var audio
+var composer
+var modal:Control
+var packing
+var ui:Control
+var status:Label
+var state:Dictionary={"draft":{},"sent":[]}
+var stocks:Array=[]
+var stock_index:=0
+var busy:=false
+var delay:Timer
+var preview:Texture2D
+var tape_work
+
+func _ready()->void:
+	Text.locale=str(get_meta("workshop_locale","zh"))
+	if FileAccess.file_exists(SAVE):
+		var saved=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		if saved is Dictionary and saved.get("draft") is Dictionary and saved.get("sent") is Array:state=saved
+	audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd").new()
+	add_child(audio)
+	delay=Timer.new();delay.one_shot=true;delay.wait_time=.35;add_child(delay);delay.timeout.connect(save_game)
+	for item:Dictionary in Source.objects():
+		if item.id in ["receipt","train","mic","record","literature"]:stocks.append(item)
+	load_page()
+
+func t(zh:String,en:String)->String:return en if Text.locale=="en" else zh
+
+func draft()->Dictionary:return state.draft
+
+func load_page()->void:
+	composer=Composer.new()
+	composer.name="LetterOnRightDesk"
+	composer.typed_body=str(draft().get("typed_body",""))
+	composer.typed_styles=str(draft().get("typed_styles",""))
+	composer.paper_style=int(draft().get("paper_style",1))
+	add_child(composer)
+	composer.position=Vector2(-125,318)
+	composer.scale=Vector2(1,.48)
+	composer.rotation=-.055
+	composer.restore(draft().get("pieces",[]))
+	composer.changed.connect(defer_save)
+	composer.picked.connect(func():audio.play("PAPER_PICK"))
+	if is_instance_valid(tape_work):remove_child(tape_work);tape_work.queue_free()
+	tape_work=preload("res://modules/letter_office/tape_work.gd").new()
+	add_child(tape_work)
+	surface_tools()
+
+func _draw()->void:
+	Desk.draw(self,Desk.TABLE)
+	if not is_instance_valid(packing):
+		for id:String in Tools.AREAS:
+			if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
+			Tools.paint(self,id,Tools.AREAS[id])
+
+func label(parent:Node,caption:String,r:Rect2,point:=20,color:=Color("473b31"))->Label:
+	var l:=Label.new()
+	l.text=Text.show(caption);l.position=r.position;l.size=r.size
+	l.add_theme_font_override("font",FONT);l.add_theme_font_size_override("font_size",point)
+	l.add_theme_color_override("font_color",color);l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l);return l
+
+func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Button:
+	var b:=Button.new();b.position=r.position;b.size=r.size;b.text=Text.show(caption)
+	b.add_theme_font_override("font",FONT);b.add_theme_font_size_override("font_size",20)
+	var theme_rules=load("res://scripts/ui/paper_ui.gd")
+	if quiet:
+		for style:String in ["normal","hover","pressed","hover_pressed","disabled"]:b.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("focus",theme_rules.ink_focus())
+	else:
+		theme_rules.apply_button_style(b,false)
+		theme_rules.apply_stationery_action(b,false)
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.pressed.connect(action);parent.add_child(b);return b
+
+func surface_tools()->void:
+	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
+	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
+	if packing!=null:return
+	var machine=button(ui,"",Rect2(1240,210,186,242),open_typewriter,true)
+	machine.name="UseTypewriter";machine.tooltip_text=t("打字机","Typewriter");machine.accessibility_name=machine.tooltip_text
+	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
+		var hit=button(ui,"",Tools.AREAS[tool[0]].grow(8),tool[3],true)
+		hit.name=tool[1];hit.tooltip_text=tool[2];hit.accessibility_name=tool[2]
+	var actions:=[ [t("换信纸","Change paper"),cycle_paper], [t("折信封缄","Fold and seal"),begin_packaging] ]
+	for i in actions.size():button(ui,actions[i][0],Rect2(462+i*280,712,237,48),actions[i][1])
+	status=label(ui,t("拖动纸片 · 滚轮旋转 · Delete 移走","Drag scraps · Scroll to turn · Delete to remove"),Rect2(70,765,1315,38),19,Color("ffefd5"))
+
+func open_typewriter()->void:
+	if busy:return
+	close_modal()
+	ui.hide()
+	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
+	var machine=preload("res://modules/letter_office/typewriter.gd").new()
+	machine.office=self;modal.add_child(machine);machine.page_taken.connect(close_modal)
+
+func open_stock()->void:
+	close_modal()
+	ui.hide()
+	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
+	var sheet=CutSheet.new()
+	sheet.position=Vector2(430,132);sheet.size=Vector2(555,506)
+	sheet.data=stocks[stock_index];sheet.scissors=true
+	sheet.removed=draft().get("cuts",{}).get(sheet.data.id,[]).duplicate()
+	sheet.sound.connect(func(event):audio.play(event))
+	sheet.cut.connect(func(region:Dictionary,index:int):take_cut(sheet,region,index))
+	modal.add_child(sheet)
+	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock())
+	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock())
+	button(modal,"×",Rect2(992,138,60,46),close_modal)
+	var cut:=button(modal,t("沿虚线剪下","Cut along seam"),Rect2(581,646,250,50),func():
+		for index in sheet.visible_indices():
+			if not sheet.removed.has(index):
+				sheet.removed.append(index);take_cut(sheet,sheet.data.cuts[index],index);break)
+	cut.tooltip_text=t("也可以用鼠标沿四个角剪开","Or trace the four corners with the mouse")
+
+func take_cut(sheet,region:Dictionary,index:int)->void:
+	var id:String=sheet.data.id
+	if not draft().has("cuts"):draft().cuts={}
+	draft().cuts[id]=sheet.removed.duplicate()
+	var data:=region.duplicate(true)
+	data.merge({"id":id+"_"+str(index),"source":id,"fragment":true})
+	var piece=composer.add_fragment(data,Composer.PAGE.position+Vector2(46,96+26*(composer.fragments.size()%10)))
+	composer.selected=piece
+	audio.play("PAPER_CUT");close_modal();save_game()
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and event.keycode==KEY_DELETE and not is_instance_valid(modal) and not is_instance_valid(packing):
+		composer.remove_selected();get_viewport().set_input_as_handled()
+
+func cycle_paper()->void:
+	composer.paper_style=(composer.paper_style+1)%4
+	composer.queue_redraw();audio.play("PAPER_SLIDE");defer_save()
+
+func begin_packaging()->void:
+	if busy or packing!=null:return
+	if tape_work.anchored:
+		status.text=t("先用刻刀割断卷筒上的胶带。","Cut the tape free from the roll first.");return
+	if composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty():
+		status.text=t("先在信纸上留一点字或纸片。","Type or place a scrap on the sheet first.");return
+	if not save_game():return
+	busy=true
+	var capture:=SubViewport.new()
+	capture.size=Vector2i(1440,810);capture.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	add_child(capture)
+	var copy=Composer.new()
+	copy.read_only=true;copy.paper_style=composer.paper_style;copy.typed_body=composer.typed_body
+	copy.typed_styles=composer.typed_styles
+	capture.add_child(copy);copy.restore(composer.serialize())
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(capture):return
+	var pixels=capture.get_texture().get_image()
+	preview=ImageTexture.create_from_image(pixels.get_region(Rect2i(Composer.PAGE)))
+	capture.queue_free();busy=false
+	composer.hide();tape_work.hide()
+	packing=Packing.new();packing.name="FoldAndSeal";packing.mode="SEND";packing.preview=preview
+	packing.sound.connect(func(event):audio.play(event))
+	packing.finished.connect(on_sent)
+	surface_tools();add_child(packing);move_child(ui,-1)
+	status=label(ui,"",Rect2(91,42,1243,50),25,Color("fff6de"))
+	packing.hint.connect(func(value):status.text=Text.show(value))
+	status.text=t("拿住信纸下沿，轻轻向上折。","Lift the lower edge and fold the sheet up.")
+	button(ui,t("放回桌上","Return to desk"),Rect2(64,712,194,49),cancel_packaging)
+	queue_redraw()
+
+func cancel_packaging()->void:
+	if not is_instance_valid(packing):return
+	remove_child(packing);packing.queue_free();packing=null
+	composer.show();tape_work.show();surface_tools();queue_redraw()
+
+func on_sent(mark:String)->void:
+	var completed:=draft().duplicate(true)
+	completed.stamp=mark
+	completed.wax_seal="sprig"
+	state.sent.append(completed)
+	var old_draft:=draft()
+	state.draft={}
+	if not write_state():
+		state.sent.pop_back();state.draft=old_draft;cancel_packaging()
+		status.text=t("封好的信仍在桌上，请再试一次。","Your letter is still on the desk. Please try again.");return
+	cancel_packaging()
+	remove_child(composer);composer.queue_free()
+	load_page()
+	status.text=t("信封已经收好了。","Your sealed letter is filed.")
+
+func close_modal()->void:
+	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
+	modal=null
+	if is_instance_valid(ui):ui.show()
+
+func step_back()->bool:
+	if busy:return true
+	if not is_instance_valid(modal) and not is_instance_valid(packing) and tape_work.cancel():return true
+	if is_instance_valid(modal):
+		var machine=modal.get_node_or_null("OfficeTypewriter")
+		if machine!=null:machine.cancel_sheet()
+		else:close_modal()
+		return true
+	if is_instance_valid(packing):cancel_packaging();return true
+	return false
+
+func defer_save()->void:delay.start()
+
+func save_game()->bool:
+	if is_instance_valid(composer):
+		draft().pieces=composer.serialize();draft().paper_style=composer.paper_style
+	var ok:=write_state()
+	if not ok and is_instance_valid(status):status.text=t("纸张还没存好，请再试一次。","Could not save the page. Please try again.")
+	return ok
+
+func write_state()->bool:
+	var file:=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
+	if not file:return false
+	file.store_string(JSON.stringify(state));file.flush()
+	var err:=file.get_error();file.close()
+	return err==OK and DirAccess.rename_absolute(SAVE+".tmp",SAVE)==OK
+
+func _exit_tree()->void:
+	if is_instance_valid(audio):audio.shutdown()
+

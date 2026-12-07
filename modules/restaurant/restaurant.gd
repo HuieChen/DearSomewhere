@@ -140,17 +140,28 @@ func _ready() -> void :
 	if context.get("food_truck",false):
 		truck_room=preload("res://modules/restaurant/ui/truck_interior.gd").new()
 		truck_room.kitchen=self
-		layer.add_child(truck_room)
-		layer.move_child(truck_room,modal.get_index())
-		var return_button:=_dock_button(hud,"回到餐车" if context.get("locale","zh")!="en" else "Truck interior",truck_room.reveal,150)
-		return_button.name="ReturnToTruck"
-		return_button.add_theme_color_override("font_color", DARK)
-		return_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
-		return_button.position=Vector2(47,22)
+		var room_layer:=CanvasLayer.new()
+		room_layer.name="TruckRoomLayer"
+		room_layer.layer=-2
+		add_child(room_layer)
+		room_layer.add_child(truck_room)
+		world._backdrop.hide()
+		_order_paper.hide()
 		storage_display.hide()
 		truck_room.reveal()
 	world.set_controls_enabled(false)
 	_show_intro()
+
+func set_truck_storage_view(open:bool) -> void:
+	if open:
+		# Above world and HUD, below the order/pause paper.
+		if truck_room.get_parent()!=layer:truck_room.reparent(layer,false);layer.move_child(truck_room,modal.get_index())
+	else:
+		if truck_room.get_parent()==layer:truck_room.reparent(get_node("TruckRoomLayer"),false)
+		get_node("TruckRoomLayer").layer=-2
+	hud.visible=not open
+	world.visible=not open
+	world._backdrop.hide()
 
 func _exit_tree() -> void :
 	Input.mouse_mode = _saved_mouse_mode
@@ -499,7 +510,8 @@ func _close_modal() -> void :
 	modal.visible = false
 	_modal_kind = ""
 	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
-	world.set_controls_enabled(not in_truck_room, in_truck_room)
+	var browsing:bool = in_truck_room and (truck_room.station!="room" or truck_room.moving)
+	world.set_controls_enabled(not browsing, browsing)
 	if in_truck_room:
 		truck_room.introduce_storage()
 	_update_recipe_guide()
@@ -698,8 +710,9 @@ func _change_heat(level: String) -> void :
 		_notify("料理已装盘。先点击平底锅回锅，再调整火力。")
 		return
 	elif session.set_heat_level(level):
-		session.set_heating(true)
+		session.set_heating(true, is_instance_valid(truck_room))
 	world.set_cooking(session.heating)
+	if is_instance_valid(truck_room):truck_room.canvas.get_node("StoveDial").queue_redraw()
 	_notify(session.last_notice)
 	_update_hud()
 	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0
@@ -809,7 +822,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		success = world.spawn_ingredient(entry)
 	if success:
 		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.visible:
-			truck_room.hide()
+			truck_room.reveal()
 			hud.show()
 			world.set_controls_enabled(true)
 		_stock[id] = false
