@@ -1029,7 +1029,6 @@ func _open_tarot_table()->void:
 	table.closed.connect(_close)
 	modal=table
 	UI.place(table,self,Rect2(0,0,1600,900))
-	sound.play("letter_lift")
 
 func _hide_shop_speaker(has_portrait:=true)->void:
 	if view not in SHOP_INTERIORS:return

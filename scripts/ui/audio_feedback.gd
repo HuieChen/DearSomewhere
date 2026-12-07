@@ -9,6 +9,10 @@ const MUSIC_BUS := "SolmereMusic"
 const SFX_BUS := "SolmereFoley"
 const AMBIENT_BUS := "SolmereAmbience"
 const POOLS := {
+	"tarot_shuffle": ["tarot/shuffle-stroke.wav"],
+	"tarot_deal": ["tarot/fan-spread.wav"],
+	"tarot_slide": ["tarot/slide-tight-1.wav", "tarot/slide-tight-2.wav"],
+	"tarot_place": ["tarot/place-tight-1.wav", "tarot/place-tight-2.wav"],
 	"chess_wood":["wood_piece.wav"],
 	"chess_stone":["chess_stone.wav"],
 	"chess_capture":["chess_gather.wav"],
@@ -299,7 +303,10 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	# Match the denser recording to the other paper variants; retain the source.
 	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
 	gain+=gain_offset_db
-	_spawn(kind, str(variants[index]), gain, SFX_BUS, _rng.randf_range(0.98, 1.02) if kind=="step" else _rng.randf_range(0.97, 1.03))
+	if kind.begins_with("tarot_"):
+		_spawn(kind, str(variants[index]), -5.0 + gain_offset_db, SFX_BUS, 1.0)
+	else:
+		_spawn(kind, str(variants[index]), gain, SFX_BUS, _rng.randf_range(0.98, 1.02) if kind=="step" else _rng.randf_range(0.97, 1.03))
 
 
 func quiet_case(enabled: bool) -> void:
@@ -354,7 +361,7 @@ func _stream(file: String) -> AudioStream:
 			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
 		elif file=="sea_bed.ogg" and FileAccess.file_exists(ROOT+"gentle_ocean_cc0.mp3"):
 			_streams[file]=AudioStreamMP3.load_from_file(ROOT+"gentle_ocean_cc0.mp3")
-		elif file.begins_with("soft_step_"):
+		elif file.begins_with("soft_step_") or file.begins_with("tarot/"):
 			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
 		elif file=="cat_meow_cc0.mp3":
 			_streams[file]=AudioStreamMP3.load_from_file(ROOT+file)

@@ -203,7 +203,8 @@ func on_sent(mark:String)->void:
 	var completed:=draft().duplicate(true)
 	completed.erase("folding")
 	completed.stamp=mark
-	completed.wax_seal="sprig"
+	completed.wax_seal="sprig" if packing.working.impression_good else "partial"
+	completed.wax_position=[packing.working.pool.x,packing.working.pool.y]
 	state.sent.append(completed)
 	var old_draft:=draft()
 	state.draft={}
