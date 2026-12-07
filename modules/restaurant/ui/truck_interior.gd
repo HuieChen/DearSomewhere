@@ -29,6 +29,7 @@ class ObjectButton extends Button:
 	var moving_art: CanvasItem
 	var cue: Tween
 	var taps := 0
+	var rest_pose := Vector2.ZERO
 	var paint_mask: BitMap
 	func _ready() -> void:
 		mouse_entered.connect(nudge)
@@ -36,7 +37,11 @@ class ObjectButton extends Button:
 	func _has_point(point: Vector2) -> bool:
 		if not Rect2(Vector2.ZERO, size).has_point(point): return false
 		if moving_art is Polygon2D:
-			return Geometry2D.is_point_in_polygon(moving_art.to_local(get_global_transform() * point), moving_art.polygon)
+			var local: Vector2 = moving_art.to_local(get_global_transform() * point)
+			if Geometry2D.is_point_in_polygon(local, moving_art.polygon): return true
+			# The lifted edge should not leave and re-enter a stationary cursor.
+			var offset: Vector2 = moving_art.position - rest_pose
+			return cue != null and cue.is_running() and Geometry2D.is_point_in_polygon(local + offset, moving_art.polygon)
 		if moving_art is TextureRect and paint_mask != null:
 			var uv: Vector2 = moving_art.get_global_transform().affine_inverse() * (get_global_transform() * point) / moving_art.size
 			if not Rect2(0,0,1,1).has_point(uv): return false
@@ -48,10 +53,10 @@ class ObjectButton extends Button:
 		if not is_instance_valid(moving_art) or not is_visible_in_tree() or (cue and cue.is_running()):
 			return
 		taps += 1
-		var home: Vector2 = moving_art.position
+		rest_pose = moving_art.position
 		cue = create_tween().set_trans(Tween.TRANS_SINE)
-		cue.tween_property(moving_art, "position", home + Vector2(2, -4), .10)
-		cue.tween_property(moving_art, "position", home, .20)
+		cue.tween_property(moving_art, "position", rest_pose + Vector2(2, -4), .10)
+		cue.tween_property(moving_art, "position", rest_pose, .20)
 
 class PartButton extends TextureButton:
 	var mask: BitMap
@@ -343,8 +348,8 @@ func select(id:String)->void:
 	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art, "align_grip": true})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
-		button.hide()
 		prep("counter")
+		refresh()
 
 func prep(which:String)->void:
 	if station!="room":reveal()

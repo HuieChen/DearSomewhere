@@ -145,14 +145,14 @@ func run()->void:
 		await place_at_door(shop, 1260)
 		var road = host._street_road.world
 		var notice := road.get_node("ClosedSign_" + shop) as Button
-		check(notice.text.is_empty() and notice.visible and notice.accessibility_name.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
+		check(notice.visible and notice.get_node("DoorCaption").text.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
 		check(not road.get_node("EntryHint_" + shop).visible and road.get_node("Enter_" + shop).disabled, "late storefront hides E and locks the door " + shop)
 		await key_enter_shop()
 		check(host.view == "world" and is_instance_valid(host.modal), "closed door opens posted hours on paper " + shop)
 		host._close()
 		await snap(shop + "-closed")
 		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
-		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "an open shop also admits a walk-in " + shop)
+		check(road.get_node("EntryHint_" + shop).visible and road.get_node("EntryHint_" + shop + "/DoorCaption").text.begins_with("E ") and not notice.visible, "an open shop also admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)
@@ -182,8 +182,11 @@ func run()->void:
 	host._world("food_truck")
 	await place_at_door("food_truck", 1260)
 	check(host._shop_fronts.food_truck.closed.visible and not host._shop_fronts.food_truck.hint.visible, "late truck is closed")
+	check(host._shop_fronts.food_truck.closed.get_node("DoorCaption").text == ("已关门" if lang == "zh" else "Closed"), "the truck posts a visible closed sign")
+	await snap("truck-closed")
 	await key_enter_shop()
-	check(not is_instance_valid(host.modal), "late E cannot open the truck")
+	check(host.view == "world" and is_instance_valid(host.modal) and host.modal.name != "FoodTruckKitchen", "late E reads the hours without opening the truck")
+	host._close()
 	await place_at_door("food_truck", 780)
 	check(not host._shop_fronts.food_truck.hint.visible, "the truck has no entry affordance before the invitation")
 	await snap("truck-entrance")
@@ -263,8 +266,10 @@ func run()->void:
 	check(nudged, "hover nudges the painted fridge door")
 	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
-	await wait_s(.27)
-	check(door.position == rest, "fridge settles in place with the mouse still above it")
+	var nudge_deadline := Time.get_ticks_msec() + 1000
+	while room.fridge_entry.cue != null and room.fridge_entry.cue.is_running() and Time.get_ticks_msec() < nudge_deadline:
+		await get_tree().process_frame
+	check(door.position.is_equal_approx(rest), "fridge settles in place with the mouse still above it")
 	root.grab_focus()
 	await wait_s(.12)
 	check(root.has_focus() and rack.focused, "the truck window has focus before the fridge foley")
@@ -311,9 +316,13 @@ func run()->void:
 	await click(room.buttons["carrot"],exposed(room.buttons["carrot"],room))
 	check(game._stock.get("carrot",false) and not is_instance_valid(game.world._held),"same uncut carrot returns to its slot")
 	check(not game.world.is_visible_in_tree(),"the worktop stays out of the open fridge after the carrot is put away")
+	root.grab_focus()
+	await wait_s(.15)
+	var listening: bool = root.has_focus() and rack.focused and not rack.muted
 	var last_fridge_close := int(rack._last_effect.get("fridge_close", -1))
 	await click(room.back)
-	check(int(rack._last_effect.get("fridge_close", -1)) > last_fridge_close and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue")
+	var close_played := int(rack._last_effect.get("fridge_close", -1)) > last_fridge_close
+	check(room.station == "room" and listening and close_played and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue (focus %s, played %s)" % [listening, close_played])
 	var blade=game.world._spatula
 	await click(room.canvas.get_node("UtensilCup"))
 	var handle:Vector2=blade.art_rect().position+blade.art_rect().size*Vector2(.90,.50)
