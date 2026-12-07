@@ -24,14 +24,18 @@ static func chibi_texture(speaker:String)->Texture2D:
 	var area:Array=entry.region
 	return world_texture(entry.path,Rect2i(area[0],area[1],area[2],area[3]))
 
+static func prepare_portrait(key:String)->void:
+	var entry:=_asset(key)
+	if not entry.is_empty() and not cache.has(key):
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.path))
+
 static func texture(key:String)->Texture2D:
 	key=key.trim_prefix("supplied/")
 	if cache.has(key):return cache[key]
 	var entry:=_asset(key)
 	if entry.is_empty():return null
-	var pixels:=Image.load_from_file(str(entry.path))
+	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(str(entry.path))
 	if pixels==null:return null
-	pixels.generate_mipmaps()
 	var atlas:=AtlasTexture.new()
 	atlas.atlas=ImageTexture.create_from_image(pixels)
 	var r:Array=entry.region

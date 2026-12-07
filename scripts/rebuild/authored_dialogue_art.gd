@@ -5,6 +5,15 @@ const DIALOGUE_PAPER_FILE := "res://assets/authoring/dialogue_20261105/paper_dia
 const DIALOGUE_PAPER_AREA := Rect2i(90,192,2624,745)
 const REPLACEMENTS={"chef_source.jpg":"chef_portrait.png","chef_chibi_source.jpg":"chef_chibi.png","courier_source.jpg":"courier_portrait.png","cast/record_clerk_chibi.png":"record_clerk_source_20261105.png"}
 static var cache:Dictionary={}
+static var _opening_prepared := false
+static func prepare_first_conversation() -> void:
+	if _opening_prepared:return
+	_opening_prepared=true
+	var images=preload("res://scripts/rebuild/authored_bitmap.gd")
+	for path:String in [BASE+"cat_bubble.png",CAST_BASE+"courier_portrait.png",DIALOGUE_PAPER_FILE]:
+		images.prepare_image(path)
+	preload("res://scripts/rebuild/supplied_character_art.gd").prepare_portrait("mossner_portrait")
+
 static func is_character(file:String)->bool:
 	return REPLACEMENTS.has(file) or file.begins_with("cast/") or file.begins_with("supplied/")
 static func texture(file:String, crop:bool=true)->Texture2D:
@@ -13,9 +22,8 @@ static func texture(file:String, crop:bool=true)->Texture2D:
 	if cache.has(key):return cache[key]
 	var path:String=CAST_BASE+REPLACEMENTS[file] if REPLACEMENTS.has(file) else (CAST_BASE+file.trim_prefix("cast/") if file.begins_with("cast/") else BASE+file)
 	if file=="paper_dialogue.png":path=DIALOGUE_PAPER_FILE
-	var pixels:=Image.load_from_file(path)
+	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)
 	if pixels==null:return null
-	pixels.generate_mipmaps()
 	var tex:=ImageTexture.create_from_image(pixels)
 	var bounds:=pixels.get_used_rect()
 	if file=="paper_dialogue.png":bounds=DIALOGUE_PAPER_AREA

@@ -34,12 +34,12 @@
   },
   "interactive_video": {
     "file": "solmere_opening_playback.ogv",
-    "sha256": "755a545e6d5897d23791e953c2bd6c8fb9f63f4e02a9e9d765ca1f0111913f9f",
-    "bytes": 50835338,
+    "sha256": "88623d37ba3cabdb4b8f5bbd61faf8944993843a0a0ff1cef430829108676f91",
+    "bytes": 50830855,
     "dimensions_px": [1600, 900],
     "frame_rate_fps": 30,
     "frame_count": 626,
-    "transform": "Lanczos downscale of the preserved 4K runtime master. Each source frame is encoded independently as Theora, so playback retains all 626 original frame times. The separate original soundtrack is unchanged."
+    "transform": "Lanczos downscale of the preserved 4K runtime master. Each source frame is encoded independently as Theora, so playback retains all 626 original frame times. Frame 269 uses the preceding night frame in place of a single stray sunset exposure. All other video packets and presentation times are unchanged. The separate original soundtrack is unchanged."
   },
   "opening_sequence": {
     "order": [

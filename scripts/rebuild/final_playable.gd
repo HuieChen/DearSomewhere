@@ -124,10 +124,14 @@ func _ready() -> void:
 	campaign=preload("res://scripts/campaign/five_day_campaign.gd").new()
 	add_child(campaign);campaign.setup(self)
 	add_child(preload("res://scripts/ui/interaction_feedback.gd").new())
+	preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_first_conversation()
 	preload("res://scripts/ui/scene_passage.gd").prepare_frames()
 	_title()
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
+
+func _exit_tree()->void:
+	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 
 func _tr(zh:String,en:String) -> String:
 	return en if is_instance_valid(preferences) and preferences.values.language=="en" else zh
@@ -821,7 +825,7 @@ func _shop_room(place: String) -> void:
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
-	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
+	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location("tarot_shop",int(core.state.minute),true)
 	_hud(place,false)
@@ -852,6 +856,12 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 	front.name="CounterForeground"
 
+func _street_family(location:String)->String:
+	if location in ["post_office","chess_stall"]:return "postal"
+	if location in ["community_center","food_truck","market","grocery"]:return "community"
+	if location in ["residential","lookout","bus_stop"]:return "residential"
+	return "coastal"
+
 func _world(arrival:String="") -> void:
 	_shop_fronts.clear()
 	campaign.sync_time()
@@ -861,9 +871,9 @@ func _world(arrival:String="") -> void:
 	road.weather_time=float(Time.get_ticks_msec())/1000.0
 	road.minute=int(core.state.minute)
 	road.locale=preferences.values.language
-	road.postal=str(core.state.location) in ["post_office","chess_stall"]
-	if str(core.state.location) in ["community_center","food_truck","market","grocery"]:road.district="community"
-	elif str(core.state.location) in ["residential","lookout","bus_stop"]:road.district="residential"
+	var family:=_street_family(str(core.state.location))
+	road.postal=family=="postal"
+	road.district="coastal" if road.postal else family
 	road.can_walk=func():return not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return not busy and not is_instance_valid(modal)
 	UI.place(road,stage,Rect2(0,0,1600,900))
@@ -1209,7 +1219,7 @@ func _post_office_room(index:int=0) -> void:
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		sound.play("door")
-		_change_scene(func():core.state.location="post_office";_world("post_office");_save()))
+		_change_scene(func():core.state.location="post_office";_world("post_office");_save(),false,"postal"))
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
@@ -2230,14 +2240,16 @@ func _visit_map_destination(destination:String)->void:
 		"residential","lookout","bus_stop","chess_stall":pass
 		_:location="tarot_shop"
 	# Preserve the current leisurely map semantics: no hidden time charge.
-	_change_scene(func():core.state.location=location;_world(destination);_save())
+	_change_scene(func():core.state.location=location;_world(destination);_save(),false,_street_family(location))
 
-func _change_scene(build:Callable, overnight:=false)->void:
+func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	if busy or not build.is_valid():return
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
+	if not arrival_family.is_empty():
+		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
 	await fade.cover(false)
 	if not is_inside_tree():
 		busy=false
@@ -2282,6 +2294,7 @@ func _depart(id:String,minutes:int,_map:Control=null) -> void:
 	var fade:=_make_scene_passage(show_loading)
 	await fade.cover(show_loading)
 	fade.set_progress(0.42)
+	await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),_street_family(id))
 	var error:String=core.travel(id,minutes)
 	if error.is_empty():
 		_save()
