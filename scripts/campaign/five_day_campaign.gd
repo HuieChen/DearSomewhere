@@ -738,6 +738,9 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         if heard >= 0 and heard < memories.size():
             _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
+    if id=="TarotGuest" and host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck") and host.has_method("_open_tarot_table"):
+        Invitation.offer(host,"cards_return",_take_up_cards)
+        return true
     if active():
         var turns := _resident_after_work(id)
         if not turns.is_empty():
@@ -804,6 +807,8 @@ func _resident_after_work(id: String) -> Array:
                     {"speaker":"Rae","zh":"你看我这只袜子。","en":"Look at my sock."}]
     return []
 
+const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
+
 func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
@@ -834,6 +839,12 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.kind=="manuscript":
         _show_manuscript(journey.current_id())
         return
+    if journey.token()=="recipe:2" and journey.work("recipe").get("answer",{}).is_empty():
+        Invitation.offer(host,"trial",_open_paper.bind(current))
+        return
+    _open_paper(current)
+
+func _open_paper(current:Dictionary)->void:
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
 
@@ -1264,8 +1275,15 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
     for key:String in step.get("gives",{}):
         if Photos.has(key):
             host._close();mount()
-            PhotoView.show_photo(host,key,func():_show_next_step(next))
+            PhotoView.show_photo(host,key,func():
+                if expected=="recipe:3":Invitation.offer(host,"after_trial",host._open_food_truck_kitchen)
+                else:_show_next_step(next))
             return
+    if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck") and host.has_method("_open_tarot_table"):
+        host._close()
+        mount()
+        Invitation.offer(host,"cards",_take_up_cards)
+        return
     _show_next_step(next)
 
 func offer_last_photo(done:Callable=Callable())->void:
@@ -1592,9 +1610,16 @@ func open_chess()->void:
         host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
         return
     if journey.state.get("chess",[]).is_empty() and not journey.state.flags.get("arthur_explained_chess",false):
-        _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation)
+        Invitation.offer(host,"board",_explain_chess)
         return
     _show_chessboard()
+
+func _take_up_cards()->void:
+    if host.has_method("_leave_tarot_deck_ready"):host.call("_leave_tarot_deck_ready")
+    if host.has_method("_open_tarot_table"):host.call("_open_tarot_table")
+
+func _explain_chess()->void:
+    _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation,true)
 
 func _accept_chess_invitation()->bool:
     journey.state.flags.arthur_explained_chess=true

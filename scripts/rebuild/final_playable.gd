@@ -832,7 +832,8 @@ func _use_nearby_shop()->bool:
 func _enter_shop(place:String)->void:
 	if view!="world" or busy or is_instance_valid(modal) or not campaign.can_enter_shop(place):return
 	if place=="food_truck":
-		_open_food_truck_kitchen()
+		if campaign.active() and campaign.journey.token()=="recipe:2":campaign.open_current()
+		else:_open_food_truck_kitchen()
 	else:
 		_change_scene(func():_shop_room(place);_save())
 
@@ -2556,6 +2557,9 @@ func _failure() -> void:
 # It does not award invented case evidence or overwrite campaign progress.
 func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	if index==0 and offer_cooking:
+		if campaign.active() and campaign.journey.token()=="recipe:2" and campaign.at("food_truck"):
+			campaign.open_current(false,via_cue)
+			return
 		# Story work takes priority over the optional kitchen.
 		var step:Dictionary=campaign.journey.current_step() if campaign.active() else {}
 		var required_talk:=str(step.get("kind",""))=="talk" and str(step.get("speaker",""))==str(campaign.ACTORS.get("chef",""))
@@ -2640,26 +2644,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _food_truck_offer()->void:
-	_close()
-	_hide_courier_for_closeup()
-	var dialogue:=SceneDialogue.new()
-	dialogue.authored_text_enabled=true
-	dialogue.light_source=walker
-	dialogue.locale=preferences.values.language
-	dialogue.set_text_rate(preferences.text_rate())
-	modal=dialogue
-	UI.place(dialogue,self,Rect2(0,0,1600,900))
-	dialogue.cue.connect(sound.play)
-	dialogue.closed.connect(_close)
-	dialogue.configure(_tr("咸鱼","Xianyu"),_tr("想做点吃的吗？锅和菜板都在车里。", "Feel like cooking? The pan and chopping board are in the truck."),[
-		{"id":"cook","text":_tr("去餐车做饭","Cook in the food truck")},
-		{"id":"chat","text":_tr("聊一会儿","Stay and chat")},
-		{"id":"leave","text":_tr("下次再来","Maybe later")}
-	],"courier_source.jpg","chef_source.jpg")
-	dialogue.chosen.connect(func(id:String):
-		if id=="cook":_open_food_truck_kitchen.call_deferred()
-		elif id=="chat":_chef_conversation.call_deferred(0,false,true)
-		else:_close.call_deferred())
+	preload("res://scripts/campaign/resident_invitation.gd").offer(self,"kitchen",_open_food_truck_kitchen,_chef_conversation.bind(0,false,true))
 
 func _open_food_truck_kitchen()->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community" or not campaign.shop_open("food_truck"):return

@@ -115,10 +115,20 @@ func open_current()->bool:
         await click("PresentEnvelope")
         await click("OfferToResident")
     if node("TalkPrompt")!=null:await click("TalkPrompt")
+    if node("ResidentInvitation")!=null:
+        if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
     if node("DrawOutLetter")!=null:await extract_sheet()
     return true
+
+func answer_invitation(choice:String)->bool:
+    var dialog:=node("ResidentInvitation")
+    if not verify(dialog!=null and node("Choice_accept")==null,"the invitation starts as a conversation"):return false
+    for turn in 12:
+        if node("Choice_"+choice)!=null:return await click("Choice_"+choice)
+        await click("AdvanceDialogue")
+    return verify(false,"the resident waits for Anne’s reply")
 
 func read_attic_sheets()->void:
     var reader=node("AtticLetterObject")
@@ -450,6 +460,8 @@ func run()->void:
         if node("KeptPhotoViewer")!=null:
             await click("SheetAction_0")
             await settle()
+        if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
+            await answer_invitation("later")
         if not verify(journey.token()!=token,"input completes "+token):
             await shot("failure_"+token.replace(":","_"));break
         # Inspect the stored step after every interaction, without changing live state.

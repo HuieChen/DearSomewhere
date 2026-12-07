@@ -1010,6 +1010,7 @@ func _packing()->void:
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
     var rotate:=_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
+    rotate.disabled=selected_item.is_empty()
     var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():
         var previous: Dictionary = answer.positions
         answer.positions={}
@@ -1057,6 +1058,8 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
 
 func _select_piece(id: String) -> void:
     selected_item = id
+    var rotate:=area.get_node_or_null("PackRotate") as Button
+    if rotate:rotate.disabled=false
     for key: String in pieces:
         pieces[key].modulate=Color("ffe5b6") if key==id else Color.WHITE
 
@@ -1125,9 +1128,7 @@ func _set_piece(pos: Array, on_tray := false) -> void:
         return
 
 func _rotate() -> void:
-    if selected_item.is_empty():
-        notice.text = _tr("尚未选中物件","No item selected")
-        return
+    if selected_item.is_empty():return
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
