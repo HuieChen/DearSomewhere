@@ -1234,7 +1234,9 @@ func _leave_telescope()->void:
 	_observation_hidden.clear();view="world"
 	walker.manual_enabled=true
 	var telescope:=stage.find_child("LookoutTelescope",true,false)
-	if is_instance_valid(telescope):telescope.hint.grab_focus.call_deferred()
+	if is_instance_valid(telescope):
+		telescope.hint.show();telescope.hint.focus_mode=Control.FOCUS_ALL
+		telescope.hint.grab_focus.call_deferred()
 
 func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
 	var actor := AuthoredCast.scene_figure(speaker)

@@ -33,3 +33,8 @@ Chinese Settings typeface — 2026-10-18: ChillRoundF by ChillType, exact upstre
 The ivory and slate chess pieces adapt the first set in Drummyfish’s “Chess pieces and a board” (OpenGameArt, CC0). The 52-pixel silhouettes retain the original forms and use the town’s warm ivory and blue-grey palette. [Source and license](https://opengameart.org/content/chess-pieces-and-a-board).
 
 The wooden piece uses the game’s existing Kenney foley. Stone contact and the two-stone capture use original synthesized impacts. The Godot rules and local opponents are implemented for this game. Reference implementations reviewed include [chess.js](https://github.com/jhlywa/chess.js), [Tenuki](https://github.com/aprescott/tenuki) and [gomoku-ai](https://github.com/SCOOP007/gomoku-ai).
+
+
+## Observatory
+
+NASA / ESA / CSA / STScI telescope photographs and NASA/GSFC/SVS star-map credits, source links, licenses and rendering treatment are recorded in [assets/observatory_20261207/SOURCES.md](assets/observatory_20261207/SOURCES.md). CC BY credits are also displayed in the observation and preserved with captured photographs. The spatial relief and sky arrangement are an artistic reconstruction, not measured tomography.

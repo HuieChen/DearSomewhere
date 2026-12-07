@@ -52,11 +52,19 @@
       "url": "https://svs.gsfc.nasa.gov/vis/a000000/a003800/a003895/starmap_8k.jpg",
       "bytes": 7200691,
       "credit": "NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright"
+    },
+    {
+      "file": "casa_4k.jpg",
+      "bytes": 3524198,
+      "sha256": "ab2eeee4baebc35bc274432babb16ed74a4ee145704df37c04d275ed6a1cdac7",
+      "url": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2330a.jpg",
+      "license": "CC BY 4.0"
     }
   ],
   "runtime_replacements": {
     "eta_carinae.jpg": "Carina Cosmic Cliffs 4000 x 2317 (different field; original preserved)",
-    "cygnus_loop.jpg": "Veil Nebula / Cygnus Loop 4000 x 2802"
+    "cygnus_loop.jpg": "Veil Nebula / Cygnus Loop 4000 x 2802",
+    "casa.jpg": "Clean NIRCam observation 3493 x 4000; original with inset and annotation retained as historical source"
   },
   "presentation": "Photograph-derived relief geometry, on a 360-degree 3D sky. Artistic depth, placement and enlarged apparent scale; not measured tomography or astronomical coordinates. Original source files unchanged."
 }

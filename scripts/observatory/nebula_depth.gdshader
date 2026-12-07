@@ -9,7 +9,8 @@ void fragment(){
  vec3 photo=texture(source_image,photo_uv).rgb;
  vec2 p=abs(photo_uv*2.-1.);
  float edge=(1.-smoothstep(.70,1.,p.x))*(1.-smoothstep(.72,1.,p.y));
- float l=max(photo.r,max(photo.g,photo.b));
+ vec3 coverage=textureLod(source_image,photo_uv,6.).rgb;
+ float l=max(coverage.r,max(coverage.g,coverage.b));
  ALBEDO=photo;
- ALPHA=edge*smoothstep(.01,.09,l);
+ ALPHA=edge*smoothstep(.012,.15,l);
 }

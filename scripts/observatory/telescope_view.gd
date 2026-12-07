@@ -46,7 +46,7 @@ func _ready()->void:
 	back.add_theme_color_override("font_color",Color("ede5ce"))
 	status=UI.label(self,"",Rect2(350,803,850,48),22,Color("ece7d9"))
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	credit=UI.label(self,"",Rect2(54,837,1120,57),16,Color("d5d9dc"))
+	credit=UI.label(self,"",Rect2(54,827,1120,69),16,Color("d5d9dc"))
 	credit.name="ObservationCredit";credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	credit.add_theme_color_override("font_shadow_color",Color.BLACK);credit.add_theme_constant_override("shadow_offset_x",1);credit.add_theme_constant_override("shadow_offset_y",1)
 	_load_target();plane.grab_focus()
@@ -102,10 +102,8 @@ func _process(_delta:float)->void:
 	if not _enabled():
 		dragging=false
 		if is_instance_valid(selector):_fold_selector()
-	var actual:=Vector2i(get_window().size)
-	var in_motion:=dragging or Time.get_ticks_msec()-view_changed_at<220
-	var target:=Vector2i(maxi(1920,actual.x),maxi(1080,actual.y)) if in_motion and not snapshot_busy else Vector2i(maxi(3840,actual.x),maxi(2160,actual.y))
-	if render.size!=target:render.size=target
+	# Keep the simple 3D scene at native 4K during dragging as well as still capture.
+	if render.size!=Vector2i(3840,2160):render.size=Vector2i(3840,2160)
 func persist()->bool:
 	if not dirty:return true
 	state.selected=selected
@@ -125,7 +123,7 @@ func toggle_selector()->void:
 		b.name="ChooseNebula_"+str(row.id)
 		if i==selected:b.grab_focus()
 	var entry:Dictionary=entries[selected]
-	var info:=UI.body(selector,str(entry.credit)+" · "+str(entry.license)+"\n\nNASA/GSFC/SVS · Ernie Wright\n"+t("星云纵深为游戏空间重建。","Nebula depth is an artistic reconstruction."),Rect2(34,330,556,156),19)
+	var info:=UI.body(selector,str(entry.credit)+" · "+str(entry.license)+"\n\nNASA/GSFC/SVS · Ernie Wright\n"+t("星云纵深为游戏空间重建。","Nebula depth is an artistic reconstruction."),Rect2(34,314,556,200),18)
 	info.name="ModelSourceCredit"
 	var link:=LinkButton.new();link.text=t("原始资料 ↗","Original data ↗");link.uri=str(entry.source)
 	link.add_theme_font_override("font",UI.ACTION_FONT);link.add_theme_font_size_override("font_size",21)
@@ -136,7 +134,8 @@ func select_target(index:int)->void:
 	selected=clampi(index,0,entries.size()-1);_load_target();dirty=true;persist();_fold_selector()
 func _fold_selector()->void:
 	if is_instance_valid(selector):remove_child(selector);selector.queue_free()
-	selector=null;plane.grab_focus()
+	selector=null
+	if plane.focus_mode!=FOCUS_NONE and plane.is_visible_in_tree():plane.grab_focus()
 func request_close()->void:
 	if is_instance_valid(selector):_fold_selector();return
 	if snapshot_busy or not persist():return
