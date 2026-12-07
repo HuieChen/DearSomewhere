@@ -38,11 +38,16 @@ func run() -> void:
             for dependency in story.get("after", []): journey.state.events[dependency].done = true
             journey.state.selected = story.id
             journey.state.events[story.id].step = index
+            if story.id == "maya_truth":
+                # Comparison follows Maya's permission and reading the authorised letter upstairs.
+                journey.state.flags.maya_letter_permission = true
+                journey.state.flags.maya_letter_read = true
+            if not verify(journey.current_step().get("kind") == "inspect", "active inspection for "+str(story.id)):break
             var paper := Paper.new()
             host.modal = paper
             host.add_child(paper)
             paper.size = Vector2(1600,900)
-            paper.configure(host.campaign, step)
+            paper.configure(host.campaign, journey.current_step())
             await settle(.3)
             if node("DrawOutLetter")!=null:await extract_sheet()
             var counter := paper.find_child("PostalCounter", true, false) as NinePatchRect
