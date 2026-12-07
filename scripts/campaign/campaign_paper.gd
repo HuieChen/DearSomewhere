@@ -418,40 +418,28 @@ func _letter_loupe(object_bounds:Rect2)->Desk:
 
 func _read_first_letter(pages:Array,seen:Array)->void:
     var english:bool=controller.host.preferences.values.language=="en"
-    var leaf := _new_page_leaf()
-    var paper:=FirstSheet.new()
-    UI.place(paper,leaf,Rect2(Vector2.ZERO,Vector2(1036,685)))
-    paper.configure(FirstSheet.Phase.READING)
-    var rect:=FirstSheet.OPEN.grow_individual(-38,-35,-38,-36)
-    var document:=UI.body(leaf,str(pages[page]),rect,25 if english else 26)
-    document.name="CampaignDocument"
-    document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
-    document.add_theme_color_override("default_color",Color("423a34"))
-    document.add_theme_constant_override("line_separation",3)
-    document.scroll_active=false
+    var pile:=preload("res://scripts/campaign/loose_letter_pages.gd").new()
+    UI.place(pile,_new_page_leaf(),Rect2(FirstSheet.OPEN.position-pile.REST,area.size))
+    pile.configure(pages,"grandmother","",english,page,&"CampaignDocument")
+    pile.leaves[page].get_node("PageNumber").name="LetterFolioCount"
+    pile.changed.connect(func(index:int):
+        if turning_page:
+            _build()
+        else:
+            _page(index-page,false))
     _letter_loupe(FirstSheet.OPEN)
-    var corner:=Button.new()
-    corner.name="LetterCorner"
-    corner.flat=true
-    MailDesk.bare(corner)
-    corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    corner.accessibility_name=_tr("翻到背面","Turn the sheet over") if page==0 else _tr("把信收好","Put the letter away")
-    UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(118,108),Vector2(118,108)))
-    corner.pressed.connect(func():
-        if page+1<pages.size():_page(1)
-        else:_submit())
+    if page==pages.size()-1:
+        var corner:=MailDesk.bare(Button.new())
+        corner.name="LetterCorner"
+        corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        corner.accessibility_name=_tr("把信收好","Put the letter away")
+        UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(80,80),Vector2(80,80)))
+        corner.pressed.connect(_submit)
     var footer:=Vector2(FirstSheet.OPEN.get_center().x,FirstSheet.OPEN.end.y-49)
     var prev:=_folio_arrow("‹",footer+Vector2(-92,0),-1)
     prev.name="PagePrevious";prev.disabled=page==0
     var next:=_folio_arrow("›",footer+Vector2(39,0),1)
     next.name="PageNext";next.disabled=page==pages.size()-1
-    var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(40,0),Vector2(80,40)),23,Color("65523e"))
-    count.name="LetterFolioCount"
-    count.add_theme_font_override("font",FirstSheet.EN_HAND)
-    count.autowrap_mode=TextServer.AUTOWRAP_OFF
-    count.size=Vector2(80,40)
-    count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
 
 func _folio_arrow(glyph:String,at:Vector2,direction:int)->Button:
@@ -727,19 +715,25 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.tween_property(leaf,"modulate:a",1.0,.15)
     landing.chain().tween_callback(func():turning_page=false)
 
-func _page(direction:int)->void:
+func _page(direction:int,animate:=true)->void:
     if turning_page:return
     var count := _labels("pages").size()
     var next := clampi(page+direction,0,maxi(0,count-1)) if count>0 else page+direction
     if next==page:return
     var previous_page := page
+    var previous_seen:Array=answer.get("seen",[])
+    if expected_token=="grandmother:3" and next not in previous_seen:
+        answer.seen=previous_seen+[next]
     answer.page=next
     if not kept_letter and not _persist():
         answer.page=previous_page
+        if expected_token=="grandmother:3":
+            answer.seen=previous_seen
+            _build()
         return
     sound.play("letter_fold" if expected_token=="music_found:1" else "flip")
     _build()
-    _ease_in_leaf(Vector2(24.0*direction,3),true)
+    if animate:_ease_in_leaf(Vector2(24.0*direction,3),true)
 
 func _choices()->void:
     finish_button.visible=false

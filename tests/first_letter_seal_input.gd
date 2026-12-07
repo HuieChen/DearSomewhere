@@ -132,7 +132,16 @@ func run()->void:
     verify(pages.size()==2,"the complete letter occupies two sheets")
     for page_index in pages.size():
         if page_index > 0:
-            await click("LetterCorner")
+            var leaf:=node("Leaf_0") as Control
+            var grip:=leaf.get_global_rect().get_center()
+            await slide_on_desk(grip,grip-Vector2(32,0))
+            await settle(.25)
+            verify(host.modal.page==0 and node("CampaignFinish").disabled,"a short pull settles on the unread stack")
+            await slide_on_desk(grip,grip-Vector2(200,0))
+            await settle(.25)
+            var restored=load("res://scripts/campaign/five_day_state.gd").new()
+            restored.path=journey.path
+            verify(restored.load_journey() and restored.work("grandmother").answer.page==1 and 1 in restored.work("grandmother").answer.seen,"moving the sheet saves the page and its reading checkpoint")
         document=node("CampaignDocument")
         verify(document.text==pages[page_index],"complete text on page %d" % (page_index+1))
         verify(document.get_content_height()<=document.size.y,"page %d fits the stationery" % (page_index+1))

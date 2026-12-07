@@ -13,8 +13,12 @@ var start:=Vector2.ZERO
 var at_rest:=Vector2.ZERO
 var direction:=0
 var motion:Tween
+var returning:Control
+var documents:Array[RichTextLabel]=[]
+var active_document:StringName
 
-func configure(pages:Array,id:String,role:String,english:bool,index:int)->void:
+func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument")->void:
+    active_document=document_name
     mouse_filter=MOUSE_FILTER_IGNORE
     for i in pages.size():
         var leaf:=Control.new()
@@ -47,6 +51,7 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int)->void:
         mark.name="PageNumber";mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         mark.mouse_filter=MOUSE_FILTER_IGNORE
         leaf.accessibility_name=("Sheet %d of %d" if english else "第 %d 张，共 %d 张")%[i+1,pages.size()]
+        documents.append(words)
         leaves.append(leaf)
         leaf.gui_input.connect(_handle.bind(i))
     current=clampi(index,0,leaves.size()-1)
@@ -58,19 +63,31 @@ func _arrange()->void:
         var read_already:=i<current
         leaf.position=REST+Vector2(-235+(i-current+1)*14,24+(i-current+1)*4) if read_already else REST+Vector2(18,6)*(i-current)
         leaf.rotation=deg_to_rad(-4.0) if read_already else deg_to_rad(0.8*(i-current))
-        leaf.z_index=i+1 if read_already else leaves.size()*2-i
         leaf.mouse_filter=MOUSE_FILTER_STOP if i==current or i==current-1 else MOUSE_FILTER_IGNORE
         leaf.focus_mode=FOCUS_ALL if i==current or i==current-1 else FOCUS_NONE
-        var words:=leaf.get_node("LetterText")
-        words.name="KeptLetterDocument" if i==current else "LetterText"
+        documents[i].name=active_document if i==current else &"LetterText"
+    _stack_in_order()
     leaves[current].grab_focus()
+
+func _stack_in_order()->void:
+    # Sibling order governs both painting and pointer hits within this stack.
+    for index in current:
+        move_child(leaves[index],-1)
+    for index in range(leaves.size()-1,current-1,-1):
+        move_child(leaves[index],-1)
+
+func _finish_return()->void:
+    if motion and motion.is_valid():
+        motion.kill()
+    if is_instance_valid(returning):
+        returning.position=at_rest
+        returning=null
 
 func turn(step:int)->void:
     var next:=clampi(current+step,0,leaves.size()-1)
     if next==current:return
-    for leaf in leaves:
-        var doc:=leaf.get_node_or_null("KeptLetterDocument")
-        if doc!=null:doc.name="LetterText"
+    _finish_return()
+    held=null
     current=next
     _arrange()
     changed.emit(current)
@@ -78,35 +95,35 @@ func turn(step:int)->void:
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed:
-            if motion and motion.is_valid():motion.kill()
+            _finish_return()
             held=leaves[index]
-            held.z_index=leaves.size()*3
+            move_child(held,-1)
             direction=1 if index==current else -1
             start=event.global_position
             at_rest=held.position
         elif held!=null:
+            accept_event()
             var travel:float=(start.x-event.global_position.x)*direction
             var card:=held
             held=null
             if not event.canceled and travel>77 and current+direction>=0 and current+direction<leaves.size():
                 turn(direction)
             else:
-                card.z_index=index+1 if index<current else leaves.size()*2-index
+                _stack_in_order()
+                returning=card
                 motion=create_tween()
                 motion.tween_property(card,"position",at_rest,.16)
+            return
         accept_event()
     elif event is InputEventMouseMotion and held!=null:
         held.position=at_rest+Vector2(clampf(event.global_position.x-start.x,-260,260),clampf(event.global_position.y-start.y,-38,38))
         accept_event()
     elif event.is_action_pressed("ui_accept"):
-        turn(1 if index==current else -1)
         accept_event()
+        turn(1 if index==current else -1)
 
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held!=null:
         held.position=at_rest
         held=null
-        for leaf in leaves:
-            var doc:=leaf.get_node_or_null("KeptLetterDocument")
-            if doc!=null:doc.name="LetterText"
         _arrange()
