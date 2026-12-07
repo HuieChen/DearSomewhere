@@ -95,6 +95,40 @@ func run()->void:
     if verify(node("Chess_4_4")!=null,"accepted game opens Arthur’s real board"):
         await click("Chess_4_4")
         verify(not j.state.chess.is_empty(),"the played position is saved")
+    host._close()
+    j.state.day=2
+    j.state.minute=780
+    host.core.state.minute=780
+    j.state.events.tarot_damage.step=2
+    j.state.selected="tarot_damage"
+    host._shop_room("tarot_shop")
+    await settle(.4)
+    if not verify(j.token()=="tarot_damage:2","the customer's deck has been counted for return"):quit(1);return
+    await click("ShopConversation")
+    for turn in 35:
+        if node("ResidentInvitation")!=null:break
+        if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+        elif node("OfferToResident")!=null:await click("OfferToResident")
+        elif node("TalkPrompt")!=null:await click("TalkPrompt")
+        elif node("DeliveryContinue")!=null:await click("DeliveryContinue")
+        elif node("AdvanceDialogue")!=null:await key(KEY_SPACE)
+        else:await settle(.1)
+    if not verify(node("ResidentInvitation")!=null and j.state.events.tarot_damage.done,"return is saved before Xia offers her own cards"):quit(1);return
+    await answer_invitation("later")
+    verify(not is_instance_valid(host.modal) and not node("TarotDeck").disabled,"her own deck stays on the table after declining")
+    host._shop_room("tarot_shop")
+    await settle(.3)
+    verify(not node("TarotDeck").disabled,"returning to the shop preserves the invitation")
+    await click("TarotDeck")
+    await click("StoryDeck")
+    await settle(.85)
+    await click("Fan0")
+    await settle(.45)
+    verify(host.modal.session.order.size()==1,"player draws one real card from Xia’s deck")
+    await key(KEY_ESCAPE)
+    await click("TarotDeck")
+    verify(host.modal.session.order.size()==1 and not node("Fan0").visible,"returning to the table preserves the drawn card")
+    host._close()
     var receipt:=FileAccess.open(evidence+"resident-round.json",FileAccess.WRITE)
     receipt.store_string(JSON.stringify({"checks":checks,"failures":errors}))
     print("RESIDENT_ROUND ",checks," / ",errors)
