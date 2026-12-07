@@ -37,7 +37,7 @@ func configure(controller: Node) -> void:
     hide()
 
 func _draw_stamp() -> void:
-    var impression := not current.get("key", "").is_empty()
+    var impression := not str(current.get("key", "")).is_empty()
     var color := RED if current.get("finished", false) else GREEN
     var center := Vector2(27.5, 27.5)
     stamp.draw_arc(center, 24, 0, TAU, 48, color, 3.0, true)
