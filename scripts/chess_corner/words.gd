@@ -1,10 +1,13 @@
 extends RefCounted
 const LINES:={
-	"resident":["你站着看了两步了。坐下？下一步你来。","You’ve watched a couple of moves. Have a seat? You can make the next one."],
-	"Naonao":["刚才那盘，我晚一步才看见自己能赢。安妮，陪我再下一盘？","I saw how I could’ve won my last game. One move too late. Play me, Anne?"],
-	"南星":["南星用鼻尖把棋盒拱到安妮手边，爪子还搭在盒盖上。安妮蹲下来：“想跟我下呀？你得先让我把盖子打开。”","Nanxing noses the box over to Anne, one paw still on the lid. Anne crouches down. “Want a game? You’ll have to let me open the box first.”"],
-	"chef":["锅还在别人手里，我能坐一会儿。你陪我下盘棋？上回我连自己怎么输的都没看清。","Someone’s watching the stove. I’ve got time for a game, if you do. Last time I lost before I even saw it coming."],
-	"community":["我每回看 Arthur 下，都觉得自己学会了。你坐我对面，让我试试？","Every time I watch Arthur play, I think I’ve got the hang of it. Sit across from me? Let’s see if I have."],
+	"resident":["看了这么久，要不要过来下一局？","You’ve been watching a while. Want to sit down and play?"],
+	"Naonao":["怎么老输，好烦啊！安妮，你能不能陪我下盘五子棋？","Why do I keep losing? Ugh! Anne, will you play a round of gomoku with me?"],
+	"南星":["给我买根骨头，我就陪你下。","Buy me a bone and I’ll play."],
+	"bone_reply":["听说狗一天吃超过三根骨头，就会变笨。","I heard dogs get dumber if they eat more than three bones in a day."],
+	"bone_invite":["啊，真的吗？那算了，我们直接下吧。","Wait, really? Never mind the bone. Let’s just play."],
+	"chef":["我今天真的不想上班了，还是过来玩会儿五子棋吧。安妮，来一盘？","I really don’t feel like working today. I’d rather play gomoku for a bit. Anne, you in?"],
+	"community":["我的棋艺比南星好多了。要不要跟我试试？咱俩切磋切磋。我要是赢了，你就给我买那个新出的小猫发卡。","I’m way better at this than Nanxing. Want to play me and see? If I win, you buy me that new kitten hair clip."],
+	"favorite":["好啊，就下五子棋。","Sure, let’s play gomoku."],
 	"yes":["好，我坐这边。","Sure. I’ll take this side."],
 	"no":["今天先不了，改天陪你下。","I’ll pass today. Another time?"],
 	"mail":["我先跟你说说信的事。","Can we talk about the mail first?"],

@@ -78,16 +78,23 @@ func invite() -> void:
 	host.get_node("ModalFocus").remember_opener(bubble)
 	_dialogue(false)
 
-func _dialogue(choosing:bool) -> void:
+func _dialogue(choosing:bool,page:=0) -> void:
 	var options:Array=[]
 	var ids:Array=["chess","go","gomoku"] if choosing else ["yes","no"]
+	var likes_gomoku:=guest in ["Naonao","chef"]
+	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
 	if not choosing and appointment():ids.push_front("mail")
-	for id:String in ids:options.append({"id":id,"text":_words(id)})
+	var dog_story:=guest=="南星" and not choosing
+	if not dog_story or page==2:
+		for id:String in ids:
+			options.append({"id":id,"text":_words("favorite" if likes_gomoku and id=="gomoku" else id)})
 	var d:=new_dialogue(host,"ChessInvitation")
-	var who:=guest_name()
-	# Anne interprets the mayor's gesture; the dog keeps his own portrait.
-	if guest=="南星" or choosing:who="Anne"
-	d.configure(who,_words("choose") if choosing else _words(guest),options,"courier_source.jpg",PROFILES[guest][3])
+	var who:="Anne" if choosing or (dog_story and page==1) else guest_name()
+	var line:=_words("choose") if choosing else _words(guest)
+	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
+	d.configure(who,line,options,"courier_source.jpg",PROFILES[guest][3])
+	if dog_story and page<2:
+		d.advanced.connect(_dialogue.bind(false,page+1))
 	d.chosen.connect(_answer.bind(d))
 
 func _answer(id:String,dialogue:Control) -> void:
