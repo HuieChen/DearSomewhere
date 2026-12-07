@@ -38,7 +38,7 @@ func run() -> void:
     await key(KEY_ENTER)
     verify(is_instance_valid(host.modal) and host.modal.name=="CampaignTasks","keyboard can activate the focused task slip")
     await key(KEY_ESCAPE)
-    await click("OpeningMossnerBubble")
+    await click("TalkToOpeningMossner")
     for i in 12:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
@@ -48,14 +48,14 @@ func run() -> void:
     var envelope := host.modal.get_node("DeskLetter_grandmother") as Button
     await settle(.15)
     var accent := envelope.get_node_or_null("InteractionAccent")
-    verify(accent!=null,"physical mail has the shared feedback")
+    verify(accent==null and envelope.tooltip_text.is_empty(),"physical mail owns its feedback")
     var point := root.get_final_transform()*envelope.get_global_rect().get_center()
     var event := InputEventMouseMotion.new()
     event.position=point
     event.global_position=point
     Input.parse_input_event(event)
     await settle(.22)
-    if accent:verify(accent.amount>.8 and envelope.get_node("LetterFace").position.y<0,"hover lifts the art without moving the button")
+    verify(envelope.get_node("LetterFace").position.y<0,"hover lifts the art without moving the button")
     await shot("mail-hover")
     await key(KEY_ESCAPE)
     journey.state.events.grandmother.step=3

@@ -151,6 +151,16 @@ func run() -> void:
 		check(world.pan.local_point(world.held_grip.target).y <= 471 and not world._squeezing, "aiming a bottle clears the pan rim before a squeeze")
 	else:
 		check(false,"mustard available for the physical shelf and pan check")
+	world.discard_held()
+	tool.dock()
+	tool.take(tool.to_global(Vector2(-24,0)))
+	var pan_origin: Vector2 = world.pan.rigid.position
+	tool.rigid.position = world.pan.point(Vector2(943,530))
+	tool.grip.target = world.to_global(tool.CUP_MOUTH.get_center())
+	tool.release_tool(true)
+	check(tool.storing and not tool.releasing, "a fast release into the cup starts lifting the utensil clear of the rim")
+	for tick in 3 * Engine.physics_ticks_per_second: await physics_frame
+	check(tool.docked and world.pan.rigid.position.distance_to(pan_origin)<8, "the full spatula seats in the cup without dragging the pan")
 	game.queue_free()
 	await process_frame
 	for failure in failures: push_error(failure)
