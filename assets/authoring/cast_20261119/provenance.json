@@ -1,5 +1,5 @@
 {
-  "source_kind": "user_supplied_exact_png_bytes",
+  "source_kind": "user_supplied_exact_image_bytes",
   "ai_generated": false,
   "crop_policy": "Non-destructive atlas sampling; aligned expressions; only distant isolated marks outside the subject omitted.",
   "assets": {
@@ -138,6 +138,20 @@
         2685,
         2978
       ]
+    },
+    "chenyuan_portrait": {
+      "character": "尘缘",
+      "source_filename": "npc_chenyuan_LOCKED.jpeg",
+      "path": "res://assets/authoring/cast_20261119/chenyuan_portrait.jpg",
+      "region": [
+        0,
+        0,
+        1019,
+        2180
+      ],
+      "matte": "connected_white",
+      "source_kind": "user_supplied_exact_jpeg_bytes",
+      "sha256": "b7ced62b1783ea3ef7666b3c6fb235526a19d5d23996620161ef192c2bc35427"
     }
   }
 }
