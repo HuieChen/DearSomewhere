@@ -119,8 +119,10 @@ func run()->void:
 		await snap(shop)
 		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")
 		await click(host.stage.get_node("LeaveShop"))
-		await wait_s(.8)
-		check(host.view == "world" and host.campaign.at(shop), "returns to correct shop street")
+		for attempt in 40:
+			if not host.busy: break
+			await wait_s(.1)
+		check(not host.busy and host.view == "world" and host.campaign.at(shop), "returns to correct shop street")
 	host.core.state.location = "food_truck"
 	host._world("food_truck")
 	await place_at_door("food_truck", 1260)
@@ -185,10 +187,11 @@ func run()->void:
 	check(rack._last_effect.has("shelf_close"), "leaving the cabinet plays its closing cue")
 	var door: Polygon2D = room.fridge_entry.moving_art
 	var rest := door.position
+	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
 	await wait_s(.10)
 	check(room.fridge_entry.is_hovered() and door.position != rest, "hover nudges the painted fridge door")
-	check(not rack._last_effect.has("fridge_open"), "hovering the fridge stays silent")
+	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
 	await wait_s(.27)
 	check(door.position == rest, "fridge settles in place with the mouse still above it")
