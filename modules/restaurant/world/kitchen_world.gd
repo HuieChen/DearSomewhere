@@ -21,6 +21,7 @@ var held_grip = preload("res://modules/restaurant/world/physical_grip.gd").new()
 var _pending_drop := false
 var _pending_drop_elapsed := 0.0
 var _foods: Node2D
+var _egg_actions := Node2D.new()
 var _egg_shells: Node2D
 var shell_waste_kg := 0.0
 var _pan_area: Area2D
@@ -160,6 +161,8 @@ func _ready() -> void :
 	add_child(_pointer_accent)
 	_backdrop = backdrop_script.new() if backdrop_script != null else preload("res://modules/restaurant/world/kitchen_backdrop.gd").new()
 	if backdrop_script != null:
+		_stations.erase("pantry") # The truck uses its painted cupboards and inventory button.
+		_stations.talk = Rect2(1008, 147, 40, 52) # The service bell hangs from the window.
 		_backdrop.minute = int(backdrop_context.get("minute",540))
 		_backdrop.locale = str(backdrop_context.get("locale","zh"))
 	_backdrop.z_index = -5
@@ -182,7 +185,8 @@ func _ready() -> void :
 	_egg_shells = Node2D.new()
 	_egg_shells.name = "EggShells"
 	_egg_shells.z_index = 8
-	add_child(_egg_shells)
+	add_child(_egg_actions)
+	_egg_actions.add_child(_egg_shells)
 	var held_layer: = CanvasLayer.new()
 	held_layer.name = "HeldIngredientForeground"
 	held_layer.layer = 2
@@ -221,8 +225,9 @@ func _ready() -> void :
 	_spatula = preload("res://modules/restaurant/world/spatula_tool.gd").new()
 	_spatula.name = "CookingSpatula"
 	_spatula.world = self
-	_spatula.home = Vector2(625, 505)
-	_spatula.home_angle = 2.0
+	# The supplied long handle seats near the centre of the painted cat cup.
+	_spatula.home = Vector2(625, 447) if backdrop_script != null else Vector2(625, 505)
+	_spatula.home_angle = 1.77 if backdrop_script != null else 2.0
 	add_child(_spatula)
 	utensils.append(_spatula)
 	for variant in [["wooden", "木铲", Vector2(552, 506), 1.15], ["spoon", "木勺", Vector2(584, 530), 1.46]]:
@@ -325,7 +330,7 @@ func _update_pointer_accent(point: Vector2,delta: float) -> void:
 	elif _pointer_at.distance_squared_to(point) > 9.0 or _pointer_probe > .075:
 		_pointer_probe = 0.0
 		_pointer_at = point
-		_pointer_is_over = _knife_visual.hits(_knife_visual.to_local(to_global(point))) or pan.faucet_art.hits_handle(point) or plate.hit_rect().has_point(point) or _food_at(point)!=null
+		_pointer_is_over = _knife_visual.hits(_knife_visual.to_local(to_global(point))) or pan.faucet_art.hits_handle(point) or plate.hits(point) or _food_at(point)!=null
 		if not _pointer_is_over:
 			for utensil in utensils:
 				if utensil.can_pick(point):
@@ -345,7 +350,7 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 		if _is_whole_egg(_held) and int(_held.get_meta("egg_taps", 0)) == 1:
 			held_grip.target = to_global(_held.get_meta("egg_tap_point", _held.position))
 		elif not _dragging:
-			held_grip.target = Vector2(clampf(mouse.x, 727.0 + pan.offset.x, 895.0 + pan.offset.x), minf(mouse.y, 470.0 + pan.offset.y)) if _squeezing else mouse + (_food_drag_offset if _dragging else Vector2.ZERO)
+			held_grip.target = Vector2(clampf(mouse.x, 727.0 + pan.offset.x, 895.0 + pan.offset.x), minf(mouse.y, 470.0 + pan.offset.y)) if _squeezing else _reachable_grip(mouse)
 		if _squeezing:
 			var mode: = get_dispense_mode(_held.get_meta("definition", {}))
 			# The art adapter owns mouth orientation; rotating here as well
@@ -378,17 +383,14 @@ func _process(delta: float) -> void :
 	_backdrop.set("customer", _customer)
 	_backdrop.set("time", _time)
 	_backdrop.set("knife_held", _knife_held)
-	_time += delta
+	if simulation_running: _time += delta
 	_chop_flash = maxf(0, _chop_flash - delta)
 	var mouse := hand_pointer()
 	_mouse_velocity = (mouse - _last_mouse) / maxf(delta, 0.001)
 	_last_mouse = mouse
 	_update_pointer_accent(to_local(mouse),delta)
 	if controls_enabled:
-		var next: = ""
-		for action in _stations:
-			if _stations[action].has_point(mouse):
-				next = action
+		var next := _station_at(to_local(mouse))
 		if next != _focus:
 			_focus = next
 			if is_instance_valid(_spatula) and has_active_utensil():
@@ -455,7 +457,7 @@ func _physics_process(_delta: float) -> void :
 			_on_pan_entered(body)
 	for body in _foods.get_children():
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("plated", false): continue
-		if body.get_meta("poured", false) and not pan.contains(body.position) and plate.hit_rect().has_point(body.position):
+		if body.get_meta("poured", false) and not pan.contains(body.position) and plate.hits(body.position):
 			_land_on_plate(body)
 		elif body.get_meta("enrolled", false) and not pan.contains(body.position):
 			_on_pan_exited(body)
@@ -473,6 +475,14 @@ func _land_on_plate(body: RigidBody2D) -> void :
 		_update_plated_flag()
 		interaction.emit("notice", "食物已经倒进盘中，可以继续倒菜或直接出餐。")
 	else: body.set_meta("plated", false)
+
+func _station_at(point: Vector2) -> String:
+	var station := ""
+	for action: String in _stations:
+		if not _stations[action].has_point(point): continue
+		if action == "plate" and not plate.hits(point): continue
+		station = action
+	return station
 
 func hand_pointer() -> Vector2:
 	return _event_pointer if _event_pointer.is_finite() else get_global_mouse_position()
@@ -519,6 +529,7 @@ func _unhandled_input(event: InputEvent) -> void :
 			return
 		if event.pressed:
 			if is_instance_valid(_held):
+				if _held.get_meta("egg_opening", false): return
 				var held_pointer: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 				if _pending_drop and food_hit(_held,held_pointer):
 					# A release in transit is still the player's object. Regrip the
@@ -550,7 +561,7 @@ func _unhandled_input(event: InputEvent) -> void :
 				else:
 					# Click-carried bottles need the same retained release destination
 					# as dragged food. The OS pointer can arrive before the rigid body.
-					held_grip.target = to_global(held_pointer)
+					held_grip.target = _reachable_grip(to_global(held_pointer))
 					_food_drag_from_storage = false
 					_food_drag_moved = true
 					_finish_food_drag()
@@ -569,8 +580,9 @@ func _unhandled_input(event: InputEvent) -> void :
 				elif _knife_visual.hits(_knife_visual.to_local(to_global(pointer))):
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
-				elif not _focus.is_empty():
-					interaction.emit(_focus, "")
+				else:
+					var station := _station_at(pointer)
+					if not station.is_empty(): interaction.emit(station, "")
 		elif _dragging:
 			_dragging = false
 			if is_instance_valid(_held):
@@ -613,6 +625,7 @@ func set_controls_enabled(value: bool, browsing_stock := false) -> void :
 	if not value and (_dragging or _pending_drop): _finish_food_drag(true)
 	controls_enabled = value
 	simulation_running = value or browsing_stock
+	_egg_actions.process_mode = PROCESS_MODE_INHERIT if simulation_running else PROCESS_MODE_DISABLED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for tool in utensils: tool.set_paused(not simulation_running)
 	if is_instance_valid(_foods):
@@ -702,7 +715,7 @@ func _food_at(pos: Vector2) -> RigidBody2D:
 	bodies.sort_custom(func(a, b): return a.z_index < b.z_index or (a.z_index == b.z_index and a.get_index() < b.get_index()))
 	bodies.reverse()
 	for body in bodies:
-		if body.is_queued_for_deletion() or body == _held or body.get_meta("overflow", false): continue
+		if body.is_queued_for_deletion() or body == _held or body.get_meta("overflow", false) or body.get_meta("egg_cracking", false): continue
 		if body.z_index + _foods.z_index < pan.pan_front.z_index and preload("res://modules/restaurant/world/pan_geometry.gd").front_occludes(pan.local_point(pos)): continue
 		if food_hit(body, pos): return body
 	return null
@@ -789,10 +802,14 @@ func begin_food_drag(pointer: Vector2, from_storage: = false) -> void :
 	held_grip.begin(_held, to_global(pointer))
 	_move_dragged_food(pointer)
 
+func _reachable_grip(point: Vector2) -> Vector2:
+	# A captured mouse can release over the window border or an outer HUD.
+	return to_global(to_local(point).clamp(Vector2(30, 35), Vector2(1570, 756)))
+
 func _move_dragged_food(pointer: Vector2) -> void :
 	if not _dragging or not is_instance_valid(_held): return
 	if pointer.distance_to(_food_drag_origin) > 6: _food_drag_moved = true
-	held_grip.target = to_global(pointer)
+	held_grip.target = _reachable_grip(to_global(pointer))
 	_sync_held_foreground()
 
 func _finish_food_drag(force: = false) -> void :
@@ -852,7 +869,7 @@ func _release_drag_group() -> void :
 			body.freeze = true
 			body.set_meta("on_board", true)
 			body.linear_velocity = Vector2.ZERO
-		elif is_instance_valid(plate) and plate.hit_rect().has_point(body.position):
+		elif is_instance_valid(plate) and plate.hits(body.position):
 			_land_on_plate(body)
 		else:
 			body.set_meta("on_board", false)
@@ -893,6 +910,7 @@ func drop_held(throw_item: = false, allow_storage_return := true) -> void :
 	_food_drag_offset = Vector2.ZERO
 	if not is_instance_valid(_held):
 		return
+	if _held.get_meta("egg_opening", false): return
 	if lid.covered and (pan.contains(_held.position) or lid.blocks(_held.position)):
 		interaction.emit("notice", "锅盖挡住了锅口，先把盖子拖开。")
 		return
@@ -919,7 +937,7 @@ func drop_held(throw_item: = false, allow_storage_return := true) -> void :
 		var release_spin := body.angular_velocity
 		body.linear_velocity = Vector2.ZERO
 		body.begin_board_settle(Rect2(_board_food_min(), _board_food_max() - _board_food_min()), release_velocity, release_spin, 10.0)
-	if is_instance_valid(plate) and plate.hit_rect().has_point(body.position) and not body.get_meta("is_container", false):
+	if is_instance_valid(plate) and plate.hits(body.position) and not body.get_meta("is_container", false):
 		_land_on_plate(body)
 	if throw_item:
 		body.linear_velocity += _mouse_velocity.limit_length(260.0) * 0.35
@@ -980,7 +998,12 @@ func _tap_egg(point: Vector2) -> void:
 	_sync_held_foreground()
 	interaction.emit("notice", "敲开了，蛋液落进锅里。")
 	# A single deliberate tap has a visible fissure, then opens automatically.
-	get_tree().create_timer(0.18).timeout.connect(func():
+	var strike_timer := Timer.new()
+	strike_timer.one_shot = true
+	_egg_actions.add_child(strike_timer)
+	strike_timer.start(.18)
+	strike_timer.timeout.connect(func():
+		strike_timer.queue_free()
 		if is_instance_valid(egg) and not egg.is_queued_for_deletion() and _held == egg:
 			_crack_egg(egg.position)
 	)
@@ -988,6 +1011,7 @@ func _tap_egg(point: Vector2) -> void:
 func _crack_egg(point: Vector2) -> void:
 	var body: RigidBody2D = _held
 	if not is_instance_valid(body): return
+	body.remove_meta("egg_opening")
 	var total_mass := body.mass
 	var shell_mass := total_mass * 0.12
 	var edible_mass := total_mass - shell_mass
@@ -1043,7 +1067,7 @@ func _crack_egg(point: Vector2) -> void:
 	effect.origin = point
 	effect.target = body.position
 	effect.z_index = 12
-	add_child(effect)
+	_egg_actions.add_child(effect)
 	effect.finished.connect(func() -> void:
 		if is_instance_valid(body) and not body.is_queued_for_deletion():
 			body.set_meta("egg_cracking", false)
@@ -1051,8 +1075,8 @@ func _crack_egg(point: Vector2) -> void:
 			if is_instance_valid(art): art.visible = true
 			body.collision_layer = 16
 			body.collision_mask = 17
-			body.freeze = not controls_enabled
-			if not controls_enabled: body.set_meta("modal_freeze", false)
+			body.remove_meta("modal_freeze")
+			body.freeze = false
 			body.sleeping = false
 			body.linear_velocity = Vector2(0, 20)
 			body.z_index = 0
@@ -1804,7 +1828,11 @@ func _rotate_knife() -> void:
 	_rotate_knife_by(-PI / 2.0)
 
 func _rotate_knife_by(amount: float) -> void:
+	var grip_point := _knife_visual.global_position - _knife_drag_offset
+	var local_grip := _knife_visual.to_local(grip_point)
 	_knife_visual.rotation = wrapf(_knife_visual.rotation + amount, -PI, PI)
+	_knife_visual.global_position += grip_point - _knife_visual.to_global(local_grip)
+	_knife_drag_offset = _knife_visual.global_position - grip_point
 	# Rotation alone never cuts. The next stroke starts at the new edge position.
 	_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 	_knife_stroke_origin = _previous_blade_tip

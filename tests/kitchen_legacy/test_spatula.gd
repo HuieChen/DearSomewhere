@@ -27,7 +27,7 @@ func _run() -> void:
 	_mouse(tool.to_global(Vector2(-24, 0)), "down")
 	await process_frame
 	_expect(tool.active and world.get_held_name() == "锅铲", "pressing the exposed spatula above its cup grabs the correct tool")
-	await create_timer(0.8).timeout
+	for tick in ceili(0.8 * Engine.physics_ticks_per_second): await physics_frame
 	_expect(absf(angle_difference(tool.rotation, tool.cooking_angle()))<0.15, "pickup settles into a comfortable cooking angle")
 	_expect(not world.spawn_ingredient(game._definition("egg")) and not world.pickup_knife(), "spatula occupies the hand exclusively")
 	# Contact fixture: put the real tool below real food, then lift its hand target.

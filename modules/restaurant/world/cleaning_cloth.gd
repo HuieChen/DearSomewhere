@@ -2,6 +2,7 @@ extends Node2D
 ## One reusable cloth; travel while in contact transfers finite residue into the cloth.
 var world: Node2D
 var active := false
+var grab_offset := Vector2.ZERO
 var wetness := 0.0
 var absorbed_kg := 0.0
 var _last_sound := -10.0
@@ -60,10 +61,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var point: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
 		if not event.pressed and active:
-			release_tool()
+			_drag_to(point)
+			release_tool(world.backdrop_script != null)
 			get_viewport().set_input_as_handled()
 		elif event.pressed and Rect2(position-Vector2(50,26), Vector2(100,52)).has_point(point) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
 			active = true
+			grab_offset = position - point
 			world.held_changed.emit("抹布")
 			world.focus_changed.emit("抹布", "先关火、装盘；在水龙头下打湿，再按住拖过空锅的残留")
 			get_viewport().set_input_as_handled()
@@ -71,14 +74,18 @@ func _input(event: InputEvent) -> void:
 		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			release_tool()
 			return
-		var next: Vector2 = (world.get_global_transform_with_canvas().affine_inverse() * event.position).clamp(Vector2(50,530),Vector2(1550,765))
-		wipe_segment(position, next)
-		position = next
+		_drag_to(world.get_global_transform_with_canvas().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 
-func release_tool() -> void:
+func _drag_to(point: Vector2) -> void:
+	var next := (point + grab_offset).clamp(Vector2(50,530),Vector2(1550,765))
+	wipe_segment(position, next)
+	position = next
+
+func release_tool(leave_on_counter := false) -> void:
+	if not active: return
 	active = false
-	position = HOME
+	if not leave_on_counter: position = HOME
 	world.held_changed.emit("")
 
 func _notification(what: int) -> void:

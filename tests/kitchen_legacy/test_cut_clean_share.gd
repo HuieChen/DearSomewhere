@@ -42,7 +42,7 @@ func run() -> void:
 	await create_timer(0.1).timeout
 	expect(halves[0].position == p and halves[0].rotation == r, "modal pause suspends board settling")
 	world.set_controls_enabled(true)
-	await create_timer(0.18).timeout
+	for tick in ceili(.18 * Engine.physics_ticks_per_second): await physics_frame
 	expect(halves[0].position.distance_to(p) > 0.5 and absf(halves[0].rotation-r) > 0.03, "piece moves and tips after knife leaves")
 	await create_timer(0.9).timeout
 	expect(not halves[0].board_settling and is_zero_approx(halves[0].board_height), "friction settles pieces onto fixed support")
