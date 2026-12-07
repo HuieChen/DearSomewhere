@@ -39,6 +39,9 @@ func run() -> void:
     verify(paper.answer.get("actions",[]).size()==1,"the same fold survives closing the desk")
     var hand: Control = node("LetterHandling")
     verify(hand.find_children("*","RichTextLabel",true,false).is_empty(),"Maya's private words stay inside")
+    verify(hand.inserting and hand.get_node("EnvelopeFront").clip_contents and hand.hint.text.is_empty(),"the open envelope shows where the paper goes without a text-only action")
+    var fold: Control = hand.moving_art.get_child(0)
+    verify(fold.size.x >= 390 and fold.size.x < hand.to_piece.size.x,"the folded paper nearly spans the envelope and fits inside")
     await shot("maya_folded")
     node("SequenceAction").grab_focus()
     await key(KEY_ENTER)
@@ -55,7 +58,33 @@ func run() -> void:
     verify(state.state.events.maya_private.done,"attaching the stamp sends the private letter")
     await wait_ready()
     host._close()
+    var younger: Dictionary = state.event("future_self")
+    state.state.day = younger.day
+    state.state.selected = "future_self"
+    var work_step := -1
+    for index: int in younger.steps.size():
+        if younger.steps[index].get("kind") == "sequence":
+            work_step = index
+            break
+    verify(work_step >= 0,"the set of letters to a younger self contains an insert step")
+    state.state.events.future_self.collected = true
+    state.state.events.future_self.step = work_step
+    paper = _desk()
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    hand = node("LetterHandling")
+    verify(hand.inserting and hand.hint.text.is_empty(),"the regular envelope is open before the final insert")
+    await shot("younger_self_insert")
+    await click("SequenceAction")
+    await shot("younger_self_held")
+    await click("SequenceTarget")
+    await wait_ready()
+    verify(state.token() != "future_self:%d" % work_step or state.state.events.future_self.done,"placing the paper into the opening advances the story")
+    host._close()
     state.state.selected="radio"
+    state.state.day=4
     state.state.events.radio.collected=true
     state.state.events.radio.step=2
     paper=_desk()

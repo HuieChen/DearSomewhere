@@ -19,6 +19,8 @@ const WORK := {
 const SOURCE := Rect2(70, 72, 335, 260)
 const DEST := Rect2(454, 44, 520, 311)
 const CENTRE := Rect2(169, 0, 698, 400)
+const INSERT_SHEET := Rect2(38, 94, 410, 274)
+const INSERT_ENVELOPE := Rect2(507, 9, 452, 432)
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
@@ -49,6 +51,10 @@ var packing_step := 0
 var placement_cue := "letter_settle"
 var hinge_amount := 0.0
 var postage := false
+var inserting := false
+var envelope_mouth := Vector2.ZERO
+var envelope_face: Control
+var insert_cue: Control
 
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
@@ -74,8 +80,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     postage = source == "stamp"
     crease = destination in ["fold","unfold"] or source == "flap"
     unfolding = destination == "unfold"
-    var source_rect := SOURCE
-    var target_rect := DEST
+    inserting = (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
+        and destination in ["ordinary_closed","cat_closed","cici_open","thanks_open","zhou_open","collage_empty"])
+    var source_rect := INSERT_SHEET if inserting else SOURCE
+    var target_rect := INSERT_ENVELOPE if inserting else DEST
+    var receiver: Control
     if crease:
         var paper_rect := CENTRE
         if source in ["folded","flap"]:
@@ -88,11 +97,17 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             source_rect = target_rect
             target_rect = first_edge
     else:
-        var receiver:=_render(self, destination, target_rect)
+        var receiver_role := destination
+        if inserting and destination not in ["cici_open","collage_empty"]:
+            receiver_role = "plain_open"
+        receiver = _render(self, receiver_role, target_rect)
         if event_id=="future_self" and index==1:
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
-        elif event_id=="future_self" and index==2:
-            receiver.get_child(0).modulate=Color.WHITE
+        if inserting:
+            var outline := _mail_outline(receiver)
+            var lip := .39 if destination == "collage_empty" else .41
+            envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
+            target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
         if postage:
             target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
             if destination == "zhou_address":
@@ -117,6 +132,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
         ])
         add_child(crease_ink)
+    if inserting:
+        _mount_envelope_face(receiver)
     hint = UI.label(self, "", Rect2(120, 410, 758, 66), 25, Desk.INK)
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hint.mouse_filter = MOUSE_FILTER_IGNORE
@@ -129,6 +146,43 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         if held: _place()
         else: _hint(true))
     _hint()
+
+func _mail_outline(receiver: Control) -> Rect2:
+    var mail := receiver.get_child(0) as Control
+    var shape := mail.get_child(0) as Polygon2D
+    var bounds := Rect2(shape.polygon[0], Vector2.ZERO)
+    for point: Vector2 in shape.polygon:
+        bounds = bounds.expand(point)
+    return receiver.get_transform() * mail.get_transform() * bounds
+
+func _mount_envelope_face(receiver: Control) -> void:
+    # Repeat just the front of the authored envelope over the moving paper.
+    envelope_face = Control.new()
+    envelope_face.name = "EnvelopeFront"
+    envelope_face.mouse_filter = MOUSE_FILTER_IGNORE
+    envelope_face.clip_contents = true
+    UI.place(envelope_face, self, Rect2(0, envelope_mouth.y, size.x, size.y - envelope_mouth.y))
+    var face := receiver.duplicate() as Control
+    envelope_face.add_child(face)
+    face.position = receiver.position - envelope_face.position
+    insert_cue = Control.new()
+    insert_cue.name = "EnvelopeMouthCue"
+    insert_cue.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(insert_cue, self, Rect2(Vector2.ZERO, size))
+    insert_cue.draw.connect(_draw_insert_cue)
+
+func _draw_insert_cue() -> void:
+    if committing: return
+    var ink := Color("eed8ae")
+    ink.a = .92 if held else .71
+    if held:
+        var slit := envelope_mouth - Vector2(0, 4)
+        insert_cue.draw_line(slit - Vector2(66, 0), slit + Vector2(66, 0), ink, 2.5, true)
+        return
+    var start := Vector2(456, INSERT_SHEET.get_center().y)
+    var end := start + Vector2(43, -12)
+    insert_cue.draw_polyline(PackedVector2Array([start,start+Vector2(19,0),end]), ink, 2.5, true)
+    insert_cue.draw_polyline(PackedVector2Array([end+Vector2(-11,-4),end,end+Vector2(-6,10)]), ink, 2.5, true)
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
     var button := Button.new()
@@ -152,7 +206,10 @@ func _material_cue(source: String, destination: String) -> String:
 
 func _hint(recover := false) -> void:
     var instruction: String
-    if crease:
+    if inserting:
+        instruction = localized.call("把信纸滑进开口", "Slide the paper into the opening") if held else localized.call("拿起信纸", "Pick up the paper")
+        insert_cue.queue_redraw()
+    elif crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
@@ -161,7 +218,7 @@ func _hint(recover := false) -> void:
         instruction = caption
     else:
         instruction = localized.call("先拿起左边的物件", "Pick up the item on the left")
-    hint.text = instruction if recover or held else caption
+    hint.text = (instruction if recover else "") if inserting else (instruction if recover or held else caption)
     from_piece.accessibility_name = caption if instruction==caption else caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
@@ -221,6 +278,13 @@ func _place() -> void:
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if crease:
         motion.tween_method(_pose_fold,hinge_amount,1.0,.22)
+    elif inserting:
+        insert_cue.queue_redraw()
+        var lip := envelope_mouth - Vector2(from_piece.size.x*.5, from_piece.size.y*.71)
+        motion.tween_property(from_piece,"position",lip,.12)
+        motion.tween_property(moving_art,"rotation",0.0,.12)
+        motion.tween_property(moving_art,"position",Vector2.ZERO,.12)
+        motion.chain().tween_property(from_piece,"position",lip+Vector2(0,from_piece.size.y*.72),.16)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
@@ -295,7 +359,7 @@ func _input(event: InputEvent) -> void:
             _return_piece()
 
 func _draw() -> void:
-    if not held or not is_instance_valid(to_piece): return
+    if inserting or not held or not is_instance_valid(to_piece): return
     # Mark the contact edge only while an item is in hand.
     var target := to_piece.get_rect()
     if postage:
@@ -316,7 +380,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var mid := box.size*.5
     match role:
         "folded":
-            var visible_half := Vector2(box.size.x*.79,box.size.y*.63)
+            var visible_half := Vector2(box.size.x*.96,box.size.y*.66) if inserting else Vector2(box.size.x*.79,box.size.y*.63)
             var fold := Control.new()
             fold.mouse_filter = MOUSE_FILTER_IGNORE
             fold.clip_contents = true
@@ -378,6 +442,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var material := ShaderMaterial.new()
             material.shader = Mail.STATIONERY
             material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
+            envelope.get_child(0).material = material
+        "plain_open":
+            var envelope := Mail.place(art, "cici_open", box)
+            var material := ShaderMaterial.new()
+            material.shader = Mail.STATIONERY
+            material.set_shader_parameter("paper_dye", Color(.85, .73, .58, .98))
             envelope.get_child(0).material = material
         _: Mail.place(art,role,box).modulate=paper_tint
     return art

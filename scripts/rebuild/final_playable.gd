@@ -1739,11 +1739,12 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bag_note_label=UI.label(contents,"",Rect2(405,663,494,74),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label=UI.label(contents,"",Rect2(405,663,494,52),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_note_label.clip_text=true
-	_bag_note_label.max_lines_visible=3
+	_bag_note_label.max_lines_visible=2
+	_bag_note_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	if not _bag_entries.is_empty():
 		var focus_index:=0
 		if not focus_letter.is_empty():
@@ -1757,13 +1758,9 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.find_child("CloseBag",true,false).get_instance_id())
+		_bag_title_label.position.y=499
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=""
-	if campaign_mode and campaign.active() and campaign.journey.day_complete() and not campaign.journey.state.finished:
-		_bag_note_label.max_lines_visible=2;_bag_note_label.size.y=42
-		var closing:=UI.label(contents,_tr("今日邮务已结束 · 邮局二楼休息","Mail rounds done · Rest upstairs at the post office"),Rect2(405,733,494,30),17,Color("624c37"))
-		closing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		closing.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if feedback:sound.play("paper")
 
 func _restore_inventory_focus(bag_id: int, item_id: int) -> void:

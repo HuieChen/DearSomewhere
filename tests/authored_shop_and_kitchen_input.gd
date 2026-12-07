@@ -98,6 +98,7 @@ func place_at_door(shop: String, minute: int) -> void:
 	host.core.state.minute = minute
 	host._street_road.set_time_of_day(float(minute))
 	host.walker.foot = Vector2(float(host._shop_fronts[shop].x), 872)
+	host.campaign.refresh_street_residents()
 	host._refresh_shop_fronts()
 	await get_tree().process_frame
 
