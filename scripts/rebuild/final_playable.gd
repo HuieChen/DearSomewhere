@@ -49,6 +49,8 @@ var status: Label
 var _street_road:Control
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
+const ChessVisitor:=preload("res://scripts/chess_corner/visitor.gd")
+var corner_practice:Dictionary={}
 var _shop_fronts:Dictionary={}
 var _outdoor_minutes:=0.0
 var clock: Label
@@ -98,6 +100,7 @@ func _ready() -> void:
 	var th:=Theme.new()
 	th.default_font=load("res://assets/fonts/DearRounded.tres")
 	th.default_font_size=22
+	UI.theme_writing_controls(th)
 	th.set_stylebox("panel","TooltipPanel",UI.label_stock(Color("fff1dc"),Vector2(19,8)))
 	th.set_color("font_color","TooltipLabel",Color("59473a"))
 	th.set_font_size("font_size","TooltipLabel",18)
@@ -312,7 +315,7 @@ func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
-		if _use_nearby_shop() or (is_instance_valid(campaign) and campaign.interact_here()):
+		if _use_nearby_shop() or _use_chess_bubble() or (is_instance_valid(campaign) and campaign.interact_here()):
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
@@ -533,6 +536,7 @@ func _fresh() -> void:
 		var backup_error:=DirAccess.copy_absolute(old_path,old_path+".before-new-"+str(Time.get_unix_time_from_system()))
 		if backup_error!=OK:_show_save_problem(_tr("旧旅程未能备份，暂未开始新旅程。","The previous journey could not be backed up. A new one hasn’t been started."));return
 	core.new_game()
+	corner_practice.clear()
 	if not campaign.journey.new_journey():_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 	carried=""
 	_tray_opened=false
@@ -831,6 +835,13 @@ func _near_shop_front(place: String) -> bool:
 		low = float(front.x) - SHOP_DOOR_REACH
 	return walker.foot.x > low and walker.foot.x < high
 
+func _use_chess_bubble()->bool:
+	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(_street_road):return false
+	var visitor:Control=_street_road.world.get_node_or_null("ChessVisitor") as Control
+	if not is_instance_valid(visitor) or absf(walker.foot.x-ChessVisitor.FOOT.x)>245:return false
+	visitor.bubble.pressed.emit()
+	return true
+
 func _use_nearby_shop()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(walker):return false
 	for place:String in _shop_fronts:
@@ -914,6 +925,8 @@ func _process(delta:float)->void:
 			_outdoor_minutes-=1.0
 			core.state.minute=int(core.state.minute)+1
 			if campaign.active():campaign.journey.state.minute=int(core.state.minute)
+			var visitor:Control=_street_road.world.get_node_or_null("ChessVisitor")
+			if visitor!=null:visitor.refresh()
 			campaign.refresh_street_residents()
 			_street_road.set_time_of_day(float(core.state.minute))
 	_refresh_shop_fronts()
@@ -957,6 +970,7 @@ func _shop_room(place: String) -> void:
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
 				campaign.open_current(false, true)
+			elif place=="tarot_shop":ChessVisitor.tarot_invite(self)
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
@@ -996,38 +1010,22 @@ func _install_tarot_deck()->void:
 	var deck:=preload("res://scripts/tarot/printed_card.gd").new()
 	deck.name="TarotDeck"
 	deck.stack=true
-	deck.accessibility_name=_tr("坐下抽牌","Sit down to draw cards")
 	UI.place(deck,stage,Rect2(750,660,80,75))
 	deck.rotation=-.09
-	deck.pressed.connect(_open_tarot_table)
-	var returned:bool=campaign.active() and campaign.journey.state.events.tarot_damage.done
-	stage.set_meta("tarot_invited",returned or not _tarot_session.is_empty())
-	deck.disabled=not stage.get_meta("tarot_invited")
-	deck.interactive=not deck.disabled
-	deck.focus_mode=Control.FOCUS_NONE if deck.disabled else Control.FOCUS_ALL
-	deck.mouse_filter=Control.MOUSE_FILTER_IGNORE if deck.disabled else Control.MOUSE_FILTER_STOP
+	deck.disabled=true
+	deck.interactive=false
+	deck.focus_mode=Control.FOCUS_NONE
+	deck.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
-func _leave_tarot_deck_ready()->bool:
-	_close()
-	var deck:=stage.get_node_or_null("TarotDeck") as Button
-	if deck==null:return true
-	stage.set_meta("tarot_invited",true)
-	deck.disabled=false
-	deck.set("interactive",true)
-	deck.focus_mode=Control.FOCUS_ALL
-	deck.mouse_filter=Control.MOUSE_FILTER_STOP
-	deck.grab_focus()
-	deck.queue_redraw()
-	return true
-
-func _open_tarot_table()->void:
+func _open_tarot_table(activity:String)->void:
 	if view!="tarot_shop" or busy or is_instance_valid(modal):return
 	var table:=TarotTable.new()
 	table.name="TarotTable"
 	table.locale=preferences.values.language
 	table.session=_tarot_session
+	table.initial_activity=activity
 	table.cue.connect(sound.play)
-	get_node("ModalFocus").remember_opener(stage.get_node("TarotDeck"))
+	get_node("ModalFocus").remember_opener(stage.get_node("ShopConversation"))
 	table.closed.connect(_close)
 	modal=table
 	UI.place(table,self,Rect2(0,0,1600,900))
@@ -1142,6 +1140,12 @@ func _world(arrival:String="") -> void:
 		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	# The doorway stays reachable around residents; their visible speech bubbles take the click.
 	_install_shop_doors(road)
+	if road.family=="postal":
+		var visitor:=ChessVisitor.new()
+		visitor.name="ChessVisitor"
+		visitor.host=self
+		visitor.z_index=3
+		road.world.add_child(visitor)
 	var cast:Dictionary=AuthoredCast.RESIDENTS.duplicate()
 	if road.family == "coastal":
 		cast["TarotGuest"] = {"family":"coastal", "foot":Vector2(1170, 850), "height":street_height}
@@ -1589,7 +1593,7 @@ func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 	# actor layer. Keep their feet and shadows behind the full document too.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.world):
 		for child:Node in _street_road.world.get_children():
-			var scene_cue:=child.name in [&"ArthurChess",&"CampaignInteract"]
+			var scene_cue:=child.name in [&"ChessVisitor",&"CampaignInteract"]
 			if child is CanvasItem and child.visible and (scene_cue or (not keep_people and str(child.name).begins_with("Resident_"))):
 				_closeup_hidden_residents.append(weakref(child))
 				child.hide()

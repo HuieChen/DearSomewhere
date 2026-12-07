@@ -29,6 +29,8 @@ var pages:Array=[]
 func words(zh:String,en:String)->String:
 	return zh if locale=="zh" else en
 
+var initial_activity:=""
+
 func _ready()->void:
 	z_index=60
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -47,8 +49,12 @@ func _ready()->void:
 	var exit:=UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	exit.name="CloseTable"
 	exit.accessibility_name=words("离开牌桌","Leave the table")
-	if session.is_empty():_reset()
-	_render()
+	if initial_activity in ["reading","story"]:
+		_reset()
+		_choose(initial_activity)
+	else:
+		if session.is_empty():_reset()
+		_render()
 
 func request_close()->void:
 	if quitting:return
