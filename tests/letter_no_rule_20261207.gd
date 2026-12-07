@@ -24,4 +24,7 @@ func run()->void:
   hand.queue_free();await process_frame;count=0
  print("LETTER_NO_RULE ",checks," ",errors)
  FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors}))
- host.sound.shutdown();quit(0 if errors.is_empty() else 1)
+ if errors.is_empty():
+  root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+ else:
+  quit(1)
