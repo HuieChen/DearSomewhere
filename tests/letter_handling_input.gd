@@ -61,6 +61,8 @@ func run() -> void:
     var younger: Dictionary = state.event("future_self")
     state.state.day = younger.day
     state.state.selected = "future_self"
+    for dependency: String in younger.get("after", []):
+        state.state.events[dependency].done = true
     var work_step := -1
     for index: int in younger.steps.size():
         if younger.steps[index].get("kind") == "sequence":

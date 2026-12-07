@@ -44,6 +44,18 @@ var _cold_catalog: Array = []
 var _odd_catalog: Array = []
 var _settling: Dictionary = {}
 
+var _carried_id := ""
+
+func set_carried_slot(id: String) -> void:
+	if _carried_id == id: return
+	var previous := _carried_id
+	_carried_id = id
+	for changed in [previous, id]:
+		if changed == "": continue
+		var button := find_child("Ingredient_" + str(changed), true, false) as Button
+		if button and button.disabled:
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE if changed == id else Control.MOUSE_FILTER_STOP
+
 func pickup_view(id: String) -> Dictionary:
 	var button := find_child("Ingredient_" + id, true, false) as Button
 	if button == null: return {}
@@ -84,7 +96,9 @@ func set_available(id: String, available: bool) -> void:
 		art.storage_clip = art.transform.affine_inverse() * button.get_meta("opening")
 		art.queue_redraw()
 	button.disabled = not available
-	button.mouse_filter = Control.MOUSE_FILTER_STOP if available else Control.MOUSE_FILTER_IGNORE
+	# Let the physical hand release its own item here. All other empty
+	# spaces still belong to the shelf above the pantry hotspot.
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE if not available and id == _carried_id else Control.MOUSE_FILTER_STOP
 	button.get_node("FoodArt").visible = available
 	button.get_node("IngredientName").text = str(button.get_meta("definition").name) if available else "空位"
 	if not available: button.get_node("IngredientName").hide()

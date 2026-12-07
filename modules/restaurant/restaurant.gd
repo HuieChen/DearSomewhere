@@ -125,6 +125,8 @@ func _ready() -> void :
 	world.interaction.connect(_interact)
 	world.focus_changed.connect(_focus)
 	world.held_changed.connect( func(title: String):
+		if is_instance_valid(storage_display):
+			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
 		if not title.is_empty():
 			_notify("手中：" + title + "。松手或点击台面放下。")
 		elif is_instance_valid(toast_label) and (toast_label.text.begins_with("手中：") or toast_label.text.begins_with("Holding ")):
@@ -142,6 +144,7 @@ func _ready() -> void :
 		layer.move_child(truck_room,modal.get_index())
 		var return_button:=_dock_button(hud,"回到餐车" if context.get("locale","zh")!="en" else "Truck interior",truck_room.reveal,150)
 		return_button.name="ReturnToTruck"
+		return_button.add_theme_color_override("font_color", DARK)
 		return_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
 		return_button.position=Vector2(47,22)
 		return_button.add_theme_color_override("font_color", Color("3b554e"))
@@ -274,9 +277,8 @@ func _build_ui() -> void :
 	settings.position = Vector2(203, 22) if context.get("food_truck", false) else Vector2(1440, 28)
 	if context.get("food_truck", false):
 		money_label.position.x = 645
-		for info: Label in [clock_label, money_label]:
-			info.add_theme_color_override("font_color", Color("3b554e"))
-		settings.add_theme_color_override("font_color", Color("3b554e"))
+		for label: Label in [money_label, clock_label]: label.add_theme_color_override("font_color", DARK)
+		settings.add_theme_color_override("font_color", DARK)
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	hud.add_child(_recipe_stand)
 	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
@@ -482,7 +484,7 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 	if is_instance_valid(_guide_bar): _guide_bar.visible = false
 	modal_panel.position = Vector2((1600.0 - width) / 2.0, 80)
 	modal_panel.size = Vector2(width, 0)
-	world.set_controls_enabled(false)
+	world.set_controls_enabled(false, kind == "pantry" and is_instance_valid(truck_room))
 	var title_row: = _row(modal_body)
 	var heading := Label.new()
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -525,7 +527,7 @@ func _show_intro() -> void :
 		_text(str(context.procurement_note), 18, MUTED)
 	var row := _row(modal_body)
 	_button(row, "开始今天的营业", _start_shift, 260)
-	_button(row, "先在厨房练习", func(): _started = true;_close_modal();_notify("先试试手。准备好了，从右上角开始营业。"), 230)
+	_button(row, "先在厨房练习", func(): _started = true;_close_modal();_notify("先试试手。准备好了，按 Esc 选「开始营业」。"), 230)
 	_paper_action(row, "收起围裙", _request_exit, "arrow", 200)
 
 func _start_shift() -> void :
@@ -761,30 +763,30 @@ func _refresh_pantry() -> void :
 	for child in _pantry_grid.get_children():
 		_pantry_grid.remove_child(child)
 		child.queue_free()
+	var query := _pantry_search.strip_edges().to_lower()
 	for entry in session.active_ingredients():
 		if _pantry_category != "all" and entry.get("category", "basic") != _pantry_category: continue
-		if not _pantry_search.is_empty() and not str(entry.get("name", "")).contains(_pantry_search) and not str(entry.get("id", "")).contains(_pantry_search): continue
-		var button: = _button(_pantry_grid, "%s\n%.0f g · %s" % [entry["name"], float(entry.get("mass", 0.15)) * 1000.0, _word("需做熟" if entry.get("needs_cook", false) else "自由处理")], func(): _take_ingredient(entry), 198)
+		if not query.is_empty() and not str(entry.name).to_lower().contains(query) and not str(entry.id).contains(query): continue
+		var stocked := bool(_stock.get(str(entry.id), true))
+		var occupied := is_instance_valid(truck_room) and is_instance_valid(world._held)
+		var in_hand := occupied and str(world._held.get_meta("id","")) == str(entry.id)
+		var can_return := in_hand and _can_restock(world._held)
+		var action := _return_from_pantry if can_return else _take_ingredient.bind(entry)
+		var button := _button(_pantry_grid, "%s\n%.0f g · %s" % [entry["name"], float(entry.get("mass", 0.15)) * 1000.0, _word("需做熟" if entry.get("needs_cook", false) else "自由处理")], action, 198)
 		button.custom_minimum_size.y = 162
 		button.name = "Pantry_" + str(entry.id)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.disabled = not bool(_stock.get(str(entry.id), true))
-		if is_instance_valid(truck_room) and button.disabled and is_instance_valid(world._held) and world._held.get_meta("id","")==entry.id:
-			button.disabled=false
-			for connection:Dictionary in button.pressed.get_connections():button.pressed.disconnect(connection.callable)
-			button.pressed.connect(func():
-				if _return_to_storage(world._held,true):
-					_close_modal()
-					truck_room.reveal())
-			button.tooltip_text="Return to storage" if context.get("locale","zh")=="en" else "放回原位"
-		button.text += "\n"+_word("剩余 1 件" if not button.disabled else "已取走")
+		button.disabled = (occupied or not stocked) and not can_return
+		var status := "剩余 1 件" if stocked else "已取走"
+		if in_hand: status = "放回原位" if can_return else "已加工"
+		button.text += "\n" + _word(status)
 		button.add_theme_font_size_override("font_size", 15)
 		var thumbnail := preload("res://modules/restaurant/assets/food_art.gd").new()
 		thumbnail.name = "FoodArt"
 		thumbnail.definition = entry.duplicate(true)
 		thumbnail.position = Vector2(99, 42)
 		thumbnail.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(entry.id))
-		thumbnail.visible = not button.disabled
+		thumbnail.visible = stocked or can_return
 		button.add_child(thumbnail)
 		var color: = Color(str(entry.get("color", "f0bf7d")))
 		button.add_theme_stylebox_override("normal", _style(Color("e8ddc4").lerp(color, 0.12), 9, color.darkened(0.3)))
@@ -795,9 +797,16 @@ func _refresh_pantry() -> void :
 			card.content_margin_top = 82
 			card.content_margin_bottom = 8
 			button.add_theme_stylebox_override(state, card)
-		button.tooltip_text = "质量 %.2f kg，摩擦 %.2f，弹性 %.2f\n怪异度 %d%%" % [entry.get("mass", 0.15), entry.get("friction", 0.6), entry.get("bounce", 0.1), int(float(entry.get("weirdness", 0)) * 100)]
+		button.tooltip_text = _word("质量 %.2f kg，摩擦 %.2f，弹性 %.2f\n怪异度 %d%%") % [entry.get("mass", 0.15), entry.get("friction", 0.6), entry.get("bounce", 0.1), int(float(entry.get("weirdness", 0)) * 100)]
 		if not world.get_dispense_mode(entry).is_empty():
-			button.tooltip_text += "\n" + world.ingredient_operation_hint(entry)
+			button.tooltip_text += "\n" + _word(world.ingredient_operation_hint(entry))
+		if can_return: button.tooltip_text = _word("放回原位")
+		elif occupied and stocked: button.tooltip_text = _word("先放下手中物品。")
+
+func _return_from_pantry() -> void:
+	if is_instance_valid(world._held) and _return_to_storage(world._held, true):
+		_close_modal()
+		truck_room.reveal()
 
 func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_view: Dictionary = {}) -> void :
 	var id := str(entry.get("id", ""))
@@ -844,13 +853,17 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		else:
 			_notify("先把手里的物品放到台面。台面最多保留 64 个实体。")
 
+func _can_restock(body: RigidBody2D) -> bool:
+	if body.get_meta("egg_opening", false) or body.get_meta("thermal", {}).get("egg_opened", false): return false
+	return not (body.get_meta("cut", false) or body.get_meta("dispensed", false) or float(body.get_meta("saved_heat", 0.0)) > 0.0 or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 0.0)
+
 func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 	var id := str(body.get_meta("id", ""))
 	if bool(_stock.get(id, true)): return false
 	# Only deliberate hand targets return a lagging body to its shelf.
 	if not selected_slot and not storage_display.slot_at(id, world.held_grip.target): return false
 	if not selected_slot and not storage_display.slot_at(id, body.global_position): return false
-	if body.get_meta("cut", false) or body.get_meta("dispensed", false) or float(body.get_meta("saved_heat", 0.0)) > 0.0 or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 0.0:
+	if not _can_restock(body):
 		_notify("加工过的食材请留在菜板、锅或盘子里，不能放回原料格。")
 		return false
 	var seating_view: Transform2D = body.get_node("FoodArt").get_global_transform_with_canvas()
