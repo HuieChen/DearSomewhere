@@ -1,6 +1,5 @@
 extends Control
 ## Work in envelope coordinates so the grip follows the same fibres at every window size.
-signal grip_slipped
 signal opened
 signal cue(kind:String)
 
@@ -57,7 +56,10 @@ var motion:Tween
 var end_point:=STRING_END
 var grab_offset:=Vector2.ZERO
 var unwound:=0.0
-var grip_start_winding:=0.0
+var released_slack:=0.0:
+    set(value):
+        released_slack=value
+        queue_redraw()
 var keyboard_grip:=false
 
 func _ready()->void:
@@ -90,7 +92,7 @@ func _gui_input(event:InputEvent)->void:
             pulling=true
             keyboard_grip=false
             rubbed=false
-            grip_start_winding=unwound
+            released_slack=0.0
             grab_offset=end_point-(BODY.position+event.position/size*BODY.size)
         elif pulling:
             _track(event.position)
@@ -98,7 +100,6 @@ func _gui_input(event:InputEvent)->void:
             if not event.canceled and armed:
                 open_seal()
             else:
-                if not event.canceled and unwound<=grip_start_winding:grip_slipped.emit()
                 _settle()
         accept_event()
     elif event is InputEventMouseMotion and pulling:
@@ -145,7 +146,9 @@ func _settle()->void:
     var visible_tip:=tip.clamp(view.position,view.end)
     if not visible_tip.is_equal_approx(tip):
         end_point=BODY.position+(canvas.affine_inverse()*visible_tip)/size*BODY.size
-    grip_start_winding=unwound
+    released_slack=1.0
+    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(self,"released_slack",0.0,.24)
     queue_redraw()
 
 func open_seal()->void:
@@ -177,8 +180,8 @@ func _draw()->void:
     var opacity:=1.0-smoothstep(.04,.86,flap)
     draw_set_transform(-BODY.position*ratio,0.0,ratio)
     draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
-    if pulling or keyboard_grip or end_point!=STRING_END or opening:
-        Cord.draw_on(self,cord_art,art,end_point,unwound,slip,opacity)
+    if pulling or keyboard_grip or end_point!=STRING_END or released_slack>0.0 or opening:
+        Cord.draw_on(self,cord_art,art,end_point,unwound,slip,opacity,released_slack)
         _button_face(BUTTON,Vector2(65,58),opacity)
         _button_face(WINDING_CENTER,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)

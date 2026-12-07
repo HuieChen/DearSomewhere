@@ -1031,6 +1031,16 @@
               "speaker": "Arthur",
               "zh": "把清单交给咸鱼吧。",
               "en": "Take the list to Xianyu."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "你吃饭的时候，棋摊也摆着？",
+              "en": "Do you leave the board out while you eat?"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "摆着。等你送完回来，我把黑子留给你。",
+              "en": "I do. Come back when you’ve finished your round. I’ll leave the black stones for you."
             }
           ],
           "title_en": "Arthur",
@@ -1356,6 +1366,21 @@
               "speaker": "夏透明",
               "zh": "退给寄件人吧。这包裹本来也不是我的，是一个客人托我保管的。现在我少了一张牌，得跟人家说清楚。",
               "en": "Send it back to the sender. The parcel wasn't mine to begin with. A customer left it with me. Now I'm one card short, and I owe them an explanation."
+            },
+            {
+              "speaker": "夏透明",
+              "zh": "你说，一张牌丢了，是不是也说明点什么？",
+              "en": "Do you think it means something when a card goes missing?"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "说明清单上要写“缺件”。",
+              "en": "It means I have to write “item missing” on the list."
+            },
+            {
+              "speaker": "夏透明",
+              "zh": "你这人真没劲。不过我喜欢。行了，麻烦你了。",
+              "en": "You’re no fun. I like you, though. All right. Thanks for taking care of it."
             }
           ],
           "title_en": "Xia Touming"

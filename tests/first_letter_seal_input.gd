@@ -28,8 +28,7 @@ func run()->void:
     var film=root.find_child("OpeningCinematic",true,false)
     if is_instance_valid(film):film._request_skip()
     await wait_ready()
-    if node("OpeningMossnerBubble")!=null:
-        await click("OpeningMossnerBubble")
+    await click("TalkToOpeningMossner")
     for turn in range(12):
         if journey.token()!="grandmother:0":break
         if not await click("ReadDialogue"):break
@@ -53,8 +52,8 @@ func run()->void:
     await click_at(fastener)
     verify(not seal.opening and journey.token()=="grandmother:2","a click cannot unwind the cord")
     var direction:="counterclockwise" if english else "逆时针"
-    verify(direction in host.modal.notice.text,"a missed grip reveals the direction on the real envelope")
-    verify(seal.get_tooltip().is_empty(),"the direction stays beside the letter and the pointer leaves the cord visible")
+    verify(host.modal.notice.text.is_empty() and direction in seal.accessibility_name,"a loose grip settles the cord; direction remains available to assistive input")
+    verify(seal.get_tooltip().is_empty(),"the pointer leaves the cord visible")
     verify(("Left arrow" if english else "左方向键") in seal.accessibility_name,"keyboard hint names the control that actually unwinds the cord")
     await shot("cord-guidance")
     await gesture(fastener,true)

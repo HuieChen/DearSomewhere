@@ -3,6 +3,8 @@ extends Node
 const ROOT:="res://assets/audio/foley/"
 var road:Control
 var sources:Array[Dictionary]=[]
+# Multiple sources share the same sample. Players and spatial effects stay independent.
+var _samples:Dictionary={}
 var focused:=false
 var aim:=Vector2.ZERO
 var _clock:=0.0
@@ -42,14 +44,19 @@ func enable_arthur_radio()->void:
 
 func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay:float)->void:
 	var path:=file if file.begins_with("res://") else ROOT+file
-	var stream:AudioStream
-	if path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
-	elif path.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(path)
-	else:stream=AudioStreamOggVorbis.load_from_file(path)
-	if stream==null:return
-	if loop:
-		if stream is AudioStreamWAV:stream.loop_mode=AudioStreamWAV.LOOP_FORWARD;stream.loop_end=int(stream.get_length()*stream.mix_rate)
-		else:stream.set("loop",true)
+	var sample_key:=path+"#loop" if loop else path
+	var stream:AudioStream=_samples.get(sample_key)
+	if stream==null:
+		if path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
+		elif path.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(path)
+		else:stream=AudioStreamOggVorbis.load_from_file(path)
+		if stream==null:return
+		if loop:
+			if stream is AudioStreamWAV:
+				stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+				stream.loop_end=int(stream.get_length()*stream.mix_rate)
+			else:stream.set("loop",true)
+		_samples[sample_key]=stream
 	var bus:="DearField_%s_%s"%[get_instance_id(),sources.size()]
 	AudioServer.add_bus();var index:=AudioServer.bus_count-1;AudioServer.set_bus_name(index,bus);AudioServer.set_bus_send(index,"SolmereAmbience")
 	var pan:=AudioEffectPanner.new();AudioServer.add_bus_effect(index,pan)

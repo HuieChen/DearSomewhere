@@ -80,8 +80,8 @@ func map_says(zh:String,en:String,frame:String="")->bool:
 
 func enter_front(place:String)->bool:
     if not await click("Enter_"+place):return false
-    for frame in 240:
-        if host.view==place and not host.busy:break
+    var until:=Time.get_ticks_msec()+9000
+    while (host.view!=place or host.busy) and Time.get_ticks_msec()<until:
         await process_frame
     if host.view!=place:
         print("SHOP_VISIT ",place," view=",host.view," minute=",host.core.state.minute," day=",journey.state.day," token=",journey.token()," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO)
