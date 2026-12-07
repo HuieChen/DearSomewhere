@@ -237,6 +237,7 @@ func _ready() -> void :
 	var cup_front := preload("res://modules/restaurant/world/utensil_cup_front.gd").new()
 	add_child(cup_front)
 	audio = preload("res://modules/restaurant/world/kitchen_audio.gd").new()
+	audio.truck_mix = bool(backdrop_context.get("food_truck", false))
 	add_child(audio)
 	pan = preload("res://modules/restaurant/world/pan_controller.gd").new()
 	pan.world = self

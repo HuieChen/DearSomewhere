@@ -28,7 +28,6 @@ const SECTIONS := ["人物", "见闻", "信件", "推断"]
 const SECTIONS_EN := ["People", "Sources", "Letters", "Draft"]
 const PAGE_SIZE := 6
 const NAVIGATION_META := &"field_book_navigation"
-const PORTRAITS := {"chenyuan":"CHAR_chenyuan","mira_vale":"CHAR_mira","june_arlen":"CHAR_june","elsie_moran":"CHAR_elsie","community_clerk":"CHAR_clerk"}
 const PLACE_NAMES := {"post_office": "邮局", "community_center": "社区中心", "residential": "居民楼", "bus_stop": "公交站", "lookout": "观景台", "chess_stall": "棋摊", "tarot_shop": "塔罗店"}
 const SOURCE_NAMES := {"community_notice": "市政通知", "residential_wall": "旧瓷牌", "public_resident_note": "住户公示", "mira_home": "Mira 门口", "equipment_checkout_sheet": "器材借还簿", "public_bus_timetable": "站点时刻表", "local_service_guide": "本地邮件服务规则", "physical_label": "修复后的转寄标签", "current_resident_list": "现行住户表", "public_volunteer_roster": "志愿者收信登记", "case04_envelope_back": "旧件背面", "community_archive_photo": "历年活动照片", "current_volunteer_board": "现行志愿者公告", "old_desk_ledger": "旧值台账簿", "old_shift_rota": "旧值班表", "official_procedure_guide": "正式处置规则"}
 const FIELD_LABELS := {"recipient": "收件人", "address": "地址", "return": "回信地址", "sender": "寄件人", "date": "日期", "service_mark": "服务标记", "counter_note": "柜台附记", "status": "类别", "back": "背面", "archive_mark": "档案标记", "original_address": "原地址", "forwarding_recipient": "转寄姓名", "forwarding_destination": "转寄地点", "forwarding_valid_from": "起始日期", "forwarding_valid_until": "终止日期"}
@@ -334,11 +333,9 @@ func _draw_person() -> void:
 	var portrait_rect := Rect2(322,263,316,326)
 	# Use the same submitted cutout that the player actually encountered in town.
 	var source: Texture2D
-	if encountered and selected_id=="chenyuan":
-		source=preload("res://scripts/rebuild/supplied_character_art.gd").world_texture(
-			"res://assets/authoring/neighbours_20261109/hoodie_guest.png",Rect2i(1514,155,380,771))
-	elif encountered and PORTRAITS.has(selected_id):
-		source=Art.texture(str(PORTRAITS[selected_id]))
+	if encountered:
+		var scene_id: String = {"chenyuan":"FoodTruckGuest", "community_clerk":"community"}.get(selected_id, "")
+		source = preload("res://scripts/rebuild/authored_cast.gd").scene_texture(scene_id)
 	if source != null:
 		var portrait := TextureRect.new()
 		portrait.name = "KnownPortrait"
