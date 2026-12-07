@@ -43,10 +43,10 @@ static func mount(bar:Control,campaign:Node)->void:
         caption.add_theme_font_override("font",UI.ACTION_FONT)
         caption.add_theme_constant_override("line_spacing",0)
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
-    var shade:=func():
-        var active:=button.has_focus() or button.is_hovered()
-        button.modulate=Color(.88,.84,.77) if button.button_pressed else (Color(1.06,1.04,1) if active else Color.WHITE)
-    for change:Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_down,button.button_up]:
+    var shade := func():
+        var active := button.has_focus() or button.is_hovered()
+        button.modulate = Color(.83,.79,.70) if button.button_pressed else (Color(1.08,1.06,1) if active else Color.WHITE)
+    for change: Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_down,button.button_up]:
         change.connect(shade)
     bar._link_focus()
     refresh(button,campaign)

@@ -6,6 +6,7 @@ const BagObjectButton := preload("res://scripts/ui/bag_object_item.gd")
 const CUE_NAME := &"InteractionAccent"
 
 class Accent extends Control:
+    var controller: Node
     var target: Control
     var amount := 0.0
     var held := false
@@ -14,7 +15,8 @@ class Accent extends Control:
     var moving_art: Control
     var art_home := Vector2.ZERO
 
-    func bind(control: Control) -> void:
+    func bind(control: Control, manager: Node) -> void:
+        controller = manager
         target = control
         name = CUE_NAME
         if control.has_meta("feedback_art"):moving_art = control.get_meta("feedback_art") as Control
@@ -80,23 +82,14 @@ class Accent extends Control:
 
     func _draw() -> void:
         if amount < .01 or is_instance_valid(moving_art) or not is_instance_valid(target) or not _enabled():return
-        # Painted labels already change ink on hover. Drag handles get a pencil
-        # ring exactly at the grip; keyboard-only hotspots keep a contrast mark.
-        var grip := target.has_method("interaction_feedback_rect")
-        if not grip and not target.has_focus():return
+        # Keep keyboard-only hotspots visible when navigating without a pointer.
+        if not target.has_focus(true) or not controller.get("keyboard_navigation"):return
         var bounds := Rect2(Vector2.ZERO,target.size)
-        if grip:bounds = target.interaction_feedback_rect()
         if bounds.size.x<10 or bounds.size.y<8:return
         var ink := Color("5e493b")
         var paper := Color("faf0d5")
         ink.a = amount*.9
         paper.a = amount*.9
-        if grip:
-            var radius := clampf(minf(bounds.size.x,bounds.size.y)*.43,7.0,17.0)
-            if held:radius *= .82
-            draw_arc(bounds.get_center(),radius,-2.5,1.8,28,paper,3.2,true)
-            draw_arc(bounds.get_center(),radius,-2.5,1.8,28,ink,1.5,true)
-            return
         var width := minf(bounds.size.x*.6,46.0)
         if target is Button and not target.text.is_empty():
             var font := target.get_theme_font("font")
@@ -105,6 +98,23 @@ class Accent extends Control:
         var half_line := Vector2(width*.5,0)
         draw_line(middle-half_line+Vector2.DOWN,middle+half_line+Vector2.DOWN,paper,2.8,true)
         draw_line(middle-half_line,middle+half_line,ink,1.7,true)
+
+var keyboard_navigation := false
+
+func _input(event: InputEvent) -> void:
+    var active := keyboard_navigation
+    if event is InputEventKey or event is InputEventJoypadButton:
+        if event.pressed:active = true
+    elif event is InputEventJoypadMotion:
+        if absf(event.axis_value) > .5:active = true
+    elif event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch:
+        active = false
+    if active == keyboard_navigation:return
+    keyboard_navigation = active
+    var focused := get_viewport().gui_get_focus_owner()
+    if focused:
+        var accent := focused.get_node_or_null(NodePath(CUE_NAME)) as Control
+        if accent:accent.queue_redraw()
 
 func _ready() -> void:
     get_tree().node_added.connect(_consider_later)
@@ -133,4 +143,4 @@ func _consider(node: Node) -> void:
         surface=surface.get_parent()
     if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
     if control is Button or control.has_meta("feedback_art") or control.has_method("interaction_feedback_rect"):
-        Accent.new().bind(control)
+        Accent.new().bind(control,self)

@@ -6,7 +6,7 @@ var art:TextureRect
 var translated_ink:Label
 var blank_ink:ShaderMaterial
 var _motion:Tween
-var _hovered:=false
+var _confirming:=false
 var _held:=false
 var _armed:=false
 var _pointer_focus:=false
@@ -31,7 +31,7 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 	mouse_exited.connect(_pointer_exited)
 	focus_entered.connect(func():_refresh(true))
 	focus_exited.connect(func():_held=false;_refresh())
-	button_down.connect(func():_held=true;_refresh())
+	button_down.connect(_press_paper)
 	button_up.connect(func():_held=false;_refresh())
 	_arm.call_deferred()
 
@@ -96,14 +96,12 @@ void fragment() {
 
 func _pointer_entered()->void:
 	if disabled:return
-	_hovered=true
 	_pointer_focus=true
 	# One selected paper, shared by pointer and keyboard navigation.
 	if not has_focus():grab_focus()
 	else:_refresh(true)
 
 func _pointer_exited()->void:
-	_hovered=false
 	if _pointer_focus and has_focus():release_focus()
 	_pointer_focus=false
 	_refresh()
@@ -119,15 +117,28 @@ func _arm()->void:
 	if not is_inside_tree() or is_queued_for_deletion():return
 	_armed=true
 
+func _press_paper() -> void:
+	if disabled or _confirming:return
+	_held = true
+	if _motion and _motion.is_valid():_motion.kill()
+	art.position = Vector2(0, 4)
+	art.modulate = Color(.89, .92, .94)
+
+func confirm_pickup() -> void:
+	_confirming = true
+	if _motion and _motion.is_valid():_motion.kill()
+	_motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_motion.tween_property(art, "position", Vector2(0, -8), .14)
+	_motion.tween_property(art, "modulate", Color.WHITE, .14)
+	await _motion.finished
+	_confirming = false
+	_refresh()
+
 func _refresh(with_sound:bool=false)->void:
-	if disabled:return
-	var selected:=has_focus()
+	if disabled or _confirming or _held:return
 	if with_sound and _armed:paper_hovered.emit()
 	if is_instance_valid(_motion):_motion.kill()
 	_motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	# Keep the lettering crisp and the paper's width fixed: a light lift,
-	# contact on press, then a short settle. No zoom, diagonal drift or wobble.
-	var offset:=Vector2(0,2) if _held else (Vector2(0,-3) if selected else Vector2.ZERO)
-	var tint:=Color(.94,.96,.97,1) if _held else Color.WHITE
-	_motion.tween_property(art,"position",offset,.06 if _held else .12)
-	_motion.tween_property(art,"modulate",tint,.06 if _held else .12)
+	var offset := Vector2(0,-4) if has_focus() else Vector2.ZERO
+	_motion.tween_property(art,"position",offset,.12)
+	_motion.tween_property(art,"modulate",Color.WHITE,.12)

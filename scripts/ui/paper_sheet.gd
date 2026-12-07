@@ -1,5 +1,6 @@
 extends Control
 ## Shared game prompts are written on the same painted stock as field notes.
+signal cover_action_confirmed
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Handwriting = preload("res://scripts/rebuild/character_handwriting.gd")
 const PaperAction = preload("res://scripts/ui/confirmation_paper_button.gd")
@@ -16,6 +17,7 @@ var _heading:Label
 var _width:=760.0
 var _cover_style:=false
 var _action_size:=ACTION_SIZE
+var _cover_action_pending:=false
 
 func configure(title:String,copy:String,actions:Array,close_action:Callable,focus_on_open:bool=true,cover_style:bool=false)->void:
 	name="PaperSheet"
@@ -58,13 +60,23 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		if cover_style:
 			button.configure(COVER_ACTION,Rect2(Vector2.ZERO,COVER_ACTION.get_size()),button.text)
 			button.localize("",button.text,false,true)
+			button.pressed.connect(_activate_cover_action.bind(button,actions[i][1]))
+		else:
+			button.pressed.connect(actions[i][1])
 		button.pivot_offset=button.size*.5
-		button.pressed.connect(actions[i][1])
 		_actions.append(button)
 	_layout()
 	_layout.call_deferred()
 	if focus_on_open:_focus_primary.call_deferred()
 	preload("res://scripts/ui/paper_presentation.gd").enter.call_deferred(self)
+
+func _activate_cover_action(button:CoverTag,action:Callable)->void:
+	if _cover_action_pending:return
+	_cover_action_pending=true
+	cover_action_confirmed.emit()
+	await button.confirm_pickup()
+	if is_inside_tree() and not is_queued_for_deletion():action.call()
+	_cover_action_pending=false
 
 func _cover_paper()->void:
 	var stock:=Panel.new()
