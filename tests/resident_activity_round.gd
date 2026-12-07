@@ -45,6 +45,7 @@ func run()->void:
             j.state.events[e.id].done=true
             j.state.events[e.id].step=e.steps.size()
     j.state.events.recipe.done=false
+    j.state.evidence.merge(j.event("recipe").steps[1].gives,true)
     j.state.events.recipe.step=2
     j.state.selected="recipe"
     host.core.state.location="food_truck"

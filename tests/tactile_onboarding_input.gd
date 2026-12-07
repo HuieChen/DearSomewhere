@@ -38,7 +38,7 @@ func run() -> void:
     await key(KEY_ENTER)
     verify(is_instance_valid(host.modal) and host.modal.name=="CampaignTasks","keyboard can activate the focused task slip")
     await key(KEY_ESCAPE)
-    await click("OpeningMossnerBubble")
+    await click("TalkToOpeningMossner")
     for i in 12:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)

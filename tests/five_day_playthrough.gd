@@ -261,9 +261,9 @@ func run()->void:
         await settle(.65)
         await click("SkipOpening")
     var dialogue_deadline:=Time.get_ticks_msec()+12000
-    while node("OpeningMossnerBubble")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
-    if node("OpeningMossnerBubble")!=null:
-        await click("OpeningMossnerBubble")
+    while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
+    if node("TalkToOpeningMossner")!=null:
+        await click("TalkToOpeningMossner")
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
