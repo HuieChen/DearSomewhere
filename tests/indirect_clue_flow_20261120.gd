@@ -79,14 +79,14 @@ func run()->void:
         var desk=desk_class.new()
         root.add_child(desk)
         desk.configure(records["food_application:0"].pages[0],false,locale=="en")
-        check(desk.note.text.is_empty() and not desk.note.visible,"no initial inspection instructions "+locale)
+        check(not desk.found and desk.find_child("ObservationNote",true,false)==null,"no initial inspection instructions "+locale)
         desk._observe_at(Vector2(6,6))
-        check(desk.note.text.is_empty(),"one miss stays quiet "+locale)
+        check(not desk.found,"one miss stays quiet "+locale)
         desk._observe_at(Vector2(6,6))
-        check(desk.note.text==("Try another spot." if locale=="en" else "换个位置试试。"),"a second miss gives a small recovery cue "+locale)
+        check(not desk.found and desk.dock.accessibility_description==desk.tool_directions,"repeated misses leave the paper and directions alone "+locale)
         if desk.trace==null or desk.trace.ready_to_read:
             desk._observe_at(desk.mark.get_center())
-            check(desk.found and desk.note.visible and desk.note.text==desk.finding,"successful look records the observation "+locale)
+            check(desk.found and desk.dock.accessibility_description.ends_with(desk.finding),"successful look records the observation "+locale)
         desk.queue_free()
     host.sound.shutdown()
     host.queue_free();await process_frame
