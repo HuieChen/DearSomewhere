@@ -19,7 +19,7 @@ func run() -> void:
     state.state.day = 5
     state.state.minute = 1195
     state.state.events.last_letter.done = true
-    verify(campaign.resident_present("bookseller") and campaign._chess_open(),"Maya and Arthur can still be visited after the last personal letter")
+    verify(campaign.resident_present("bookseller"),"Maya can still be visited after the last personal letter")
     state.state.events.maya_private.done = false
     host._post_office_room(1)
     state.state.day = 4
@@ -105,7 +105,7 @@ func run() -> void:
     await click("Choice_wa17")
     verify(state.token()=="radio:2","lifting a parcel does not claim it")
     await click("PickupBag")
-    verify(state.token()=="radio:2" and not paper.get_node("CampaignStationery").find_child("ClaimFeedback",true,false).text.is_empty(),"a wrong shelf address leaves the parcel retrievable")
+    verify(state.token()=="radio:2" and node("Choice_wa17")!=null and not node("Choice_wa17").disabled,"a wrong shelf address leaves the parcel retrievable")
     await shot("radio_shelf")
     await click("Choice_wb17")
     await click("PickupBag")

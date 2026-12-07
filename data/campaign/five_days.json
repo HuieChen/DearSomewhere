@@ -2305,15 +2305,19 @@
           ],
           "pull_sheet": "cici_sheet",
           "letter_pages": [
-            "Xanni：\n\n这封信我写了又删，删了又写，最后还是决定寄给你。\n\n还记得二十年前那场演出吗？\n\n那天我提前很久就到了会场，一直在门口等你。我还记得那天特别冷，后来又下起了雨。我本来以为你很快就会来，结果等到演出开始，也没看到你。",
+            "Xanni：\n\n这封信我写了又删，删了又写，最后还是决定寄给你。\n\n还记得二十年前那场演出吗？",
+            "那天我提前很久就到了会场，一直在门口等你。我还记得那天特别冷，后来又下起了雨。我本来以为你很快就会来，结果等到演出开始，也没看到你。",
             "我当时真的很生气。\n\n我们之前明明说好了要一起去，我甚至还特意帮你留了位置。后来演出结束了，我一个人回去，路上越想越觉得不对劲。",
-            "其实我最在意的不是你没来，而是你连一句话都没有告诉我。\n\n后来我们因为这件事吵了一架。说实话，那时候我也说了不少不好听的话。现在想想，可能我们两个都有点倔，谁也不肯先低头。",
+            "其实我最在意的不是你没来，而是你连一句话都没有告诉我。",
+            "后来我们因为这件事吵了一架。说实话，那时候我也说了不少不好听的话。现在想想，可能我们两个都有点倔，谁也不肯先低头。",
             "这些年过去了，我偶尔还是会想起那天。\n\n不知道你现在还记不记得。\n\n我其实一直想问你，那天你到底为什么没有来？\n\n……"
           ],
           "letter_pages_en": [
-            "Xanni,\n\nI’ve started this letter over so many times. I’m going to send it this time.\n\nDo you remember that show twenty years ago?\n\nI got there ages before it started. I waited for you by the door. I remember how cold it was, and then it started to rain. I kept thinking you’d be there any minute. The show started. Still no sign of you.",
+            "Xanni,\n\nI’ve started this letter over so many times. I’m going to send it this time.\n\nDo you remember that show twenty years ago?",
+            "I got there ages before it started. I waited for you by the door. I remember how cold it was, and then it started to rain. I kept thinking you’d be there any minute. The show started. Still no sign of you.",
             "I was so angry with you.\n\nWe’d said we’d go together. I’d even saved you a seat. After the show I walked home on my own, going over the whole thing. It didn’t add up.",
-            "I think I could’ve taken it if you hadn’t come. What got to me was that you never said a word.\n\nWe had that fight afterward. I know I said some pretty ugly things. Looking back, I think we were both too stubborn to be the first to say sorry.",
+            "I think I could’ve taken it if you hadn’t come. What got to me was that you never said a word.",
+            "We had that fight afterward. I know I said some pretty ugly things. Looking back, I think we were both too stubborn to be the first to say sorry.",
             "It still comes back to me sometimes, even after all these years.\n\nDo you ever think about it?\n\nThere’s something I’ve wanted to ask you all this time. Why didn’t you come that day?\n\n…"
           ]
         },
@@ -3561,17 +3565,23 @@
           "title": "给 Anne",
           "pages": [
             "亲爱的Anne：\n\n如果你读到这封信，说明你已经走到了这里。\n\n我不知道你现在是什么样子。也许你已经在这个小镇认识了不少人，也许你还是不太习惯这里的生活。不过，我希望你至少有几天是过得轻松的。",
-            "我以前总觉得，人生应该有一个明确的方向。年轻的时候想做很多事情，后来又觉得有些事情必须完成，还有一些事情不能放弃。等到年纪大了，才发现自己花了太多时间担心还没有发生的事。\n\n我有时候也会害怕。",
-            "害怕时间不够，害怕有些话来不及说，害怕还有很多地方没有去过，还有很多想做的事情没有做完。\n\n不过，最近我认识了一些很有意思的人。我们会一起吃饭，聊天，偶尔也会为了很小的事情争论半天。生活好像又变得热闹起来了。\n\n我想告诉你的是，你不用急着成为一个什么样的人。",
-            "如果现在还不知道自己喜欢什么，也没有关系。可以先去看看海，认识一些新朋友，去没去过的地方，或者什么也不做，只是好好睡一觉。\n\n人生有很多事情没有标准答案。我花了很长时间才慢慢明白这一点。\n\n我也不希望你因为我的故事，就觉得自己应该做出什么选择。\n\n你有自己的生活。",
-            "如果有一天，你找到了一个让自己觉得自在的地方，那就在那里多待一会儿吧。不必急着离开，也不必急着给它取一个名字。\n\n至于我，你不需要把我记得那么完整。\n\n记住那些让你开心的事情就好了。\n\n爱你的，\n\n外婆"
+            "我以前总觉得，人生应该有一个明确的方向。年轻的时候想做很多事情，后来又觉得有些事情必须完成，还有一些事情不能放弃。等到年纪大了，才发现自己花了太多时间担心还没有发生的事。",
+            "我有时候也会害怕。\n\n害怕时间不够，害怕有些话来不及说，害怕还有很多地方没有去过，还有很多想做的事情没有做完。",
+            "不过，最近我认识了一些很有意思的人。我们会一起吃饭，聊天，偶尔也会为了很小的事情争论半天。生活好像又变得热闹起来了。\n\n我想告诉你的是，你不用急着成为一个什么样的人。",
+            "如果现在还不知道自己喜欢什么，也没有关系。可以先去看看海，认识一些新朋友，去没去过的地方，或者什么也不做，只是好好睡一觉。",
+            "人生有很多事情没有标准答案。我花了很长时间才慢慢明白这一点。\n\n我也不希望你因为我的故事，就觉得自己应该做出什么选择。",
+            "你有自己的生活。\n\n如果有一天，你找到了一个让自己觉得自在的地方，那就在那里多待一会儿吧。不必急着离开，也不必急着给它取一个名字。",
+            "至于我，你不需要把我记得那么完整。\n\n记住那些让你开心的事情就好了。\n\n爱你的，\n\n外婆"
           ],
           "pages_en": [
             "My dear Anne,\n\nIf you’re reading this, you’ve made it this far.\n\nI wonder how you are. Perhaps you know half the town by now. Or perhaps it still feels a little strange to be here. Either way, I hope you’ve had a few days when you could take it easy.",
-            "I used to think I ought to know exactly where I was headed. When I was young there were so many things I wanted to do. Later on there were things I felt I had to finish, and others I couldn’t bear to give up. It took getting older to see how much time I’d spent worrying about things that hadn’t even happened.\n\nI still get scared sometimes.",
-            "I worry I’ll run out of time. There are things I want to say, places I’ve never been, things I’d still like to do.\n\nI’ve made some good friends lately. We have meals together and sit around talking. Sometimes we’ll spend half the afternoon disagreeing about the silliest little thing. It’s been a while since my days were this lively.\n\nAnne, there’s no hurry to decide who you’re going to be.",
-            "It’s all right if you don’t quite know what you like yet. Go down and look at the sea. Make a friend, or try a place you’ve never been. Or do none of those things and have a good long sleep.\n\nThere are so many things in life with no one right answer. I was a long time learning that.\n\nI hope you won’t feel you ought to choose one way or another just because you know my story.",
-            "This is your life, love.\n\nIf you find somewhere you feel at home, stay a little longer. You needn’t rush away. You needn’t decide just yet what to call it, either.\n\nAnd as for me, don’t worry about remembering every last thing.\n\nThe bits that made you happy will do.\n\nAll my love,\n\nGrandma"
+            "I used to think I ought to know exactly where I was headed. When I was young there were so many things I wanted to do. Later on there were things I felt I had to finish, and others I couldn’t bear to give up. It took getting older to see how much time I’d spent worrying about things that hadn’t even happened.",
+            "I still get scared sometimes.\n\nI worry I’ll run out of time. There are things I want to say, places I’ve never been, things I’d still like to do.",
+            "I’ve made some good friends lately. We have meals together and sit around talking. Sometimes we’ll spend half the afternoon disagreeing about the silliest little thing. It’s been a while since my days were this lively.",
+            "Anne, there’s no hurry to decide who you’re going to be.\n\nIt’s all right if you don’t quite know what you like yet. Go down and look at the sea. Make a friend, or try a place you’ve never been. Or do none of those things and have a good long sleep.",
+            "There are so many things in life with no one right answer. I was a long time learning that.\n\nI hope you won’t feel you ought to choose one way or another just because you know my story.",
+            "This is your life, love.\n\nIf you find somewhere you feel at home, stay a little longer. You needn’t rush away. You needn’t decide just yet what to call it, either.",
+            "And as for me, don’t worry about remembering every last thing.\n\nThe bits that made you happy will do.\n\nAll my love,\n\nGrandma"
           ],
           "title_en": "For Anne",
           "finish": "把信纸折回去",

@@ -96,6 +96,8 @@ func run() -> void:
         # Follow the shared letter from reader to reader, up to the real posting step.
         host._close()
         journey.state.day = 4
+        for prerequisite in journey.event("solmere").get("after",[]):journey.state.events[prerequisite].done=true
+        journey.state.minute=journey.event("solmere").minute
         journey.state.selected = "solmere"
         journey.state.events.solmere.collected = true
         journey.state.events.solmere.step = 1
