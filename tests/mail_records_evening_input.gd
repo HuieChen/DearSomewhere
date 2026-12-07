@@ -25,7 +25,11 @@ func run()->void:
             j.state.events[event.id].done=true
             j.state.events[event.id].step=event.steps.size()
     campaign._build_loft()
-    await settle(.4)
+    await settle(.95)
+    var photo_edge := node("AtticObject_0").get_node("ObjectEdge") as Line2D
+    verify(photo_edge.modulate.a>.20 and photo_edge.points.size()==4,"the unread print briefly shows its own angled edge on entry")
+    verify(node("AtticPast_1_1").get_node_or_null("ObjectEdge")==null,"previous nights do not compete with today's objects")
+    await shot("loft-entry-cue")
     var night:Dictionary=j.catalog.nights[1].objects[1]
     var wording:String=night.text_en if english else night.text
     campaign.show_mail_records()

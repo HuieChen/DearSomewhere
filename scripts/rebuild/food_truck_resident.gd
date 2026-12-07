@@ -13,6 +13,7 @@ var greeting:Label
 var portrait:TextureRect
 var ready_to_talk:=false
 var conversation_kind:="news"
+var entering_shop := false
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	portrait=preload("res://scripts/rebuild/authored_cast.gd").scene_figure(character_id)
@@ -61,10 +62,25 @@ func set_daily_stop(new_foot:Vector2,kind:String)->void:
 	greeting.text="!" if kind=="delivery" else "…"
 func _process(_delta:float)->void:
 	if not is_instance_valid(courier):return
-	ready_to_talk=is_visible_in_tree() and (not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
+	ready_to_talk=not entering_shop and is_visible_in_tree() and (not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
 	bubble.visible=ready_to_talk and not conversation_kind.is_empty()
 	portrait.modulate=courier.modulate
+func enter_door(door: Vector2, arrived: Callable) -> void:
+	entering_shop = true
+	ready_to_talk = false
+	bubble.hide()
+	get_node("TalkToChef").hide()
+	var origin := portrait.position
+	var destination := door - Vector2(portrait.size.x * .5, portrait.size.y)
+	var walk := create_tween().set_trans(Tween.TRANS_SINE)
+	walk.tween_property(portrait, "position", destination, clampf(origin.distance_to(destination) / 360.0, .44, 1.15))
+	walk.tween_property(portrait, "self_modulate:a", 0.0, .20)
+	walk.tween_callback(func():
+		portrait.hide()
+		arrived.call())
+
 func _approach()->void:
+	if entering_shop:return
 	if allowed.is_valid() and not allowed.call():return
 	if ready_to_talk:_talk()
 	elif conversation_kind.is_empty():courier.walk_to(foot-Vector2(160,0),_talk)

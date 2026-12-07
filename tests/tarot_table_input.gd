@@ -101,6 +101,9 @@ func run()->void:
 	await create_timer(.5).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
+	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
+	host._begin_shop_escort("tarot_shop")
+	await create_timer(1.35).timeout
 	await key(KEY_E)
 	await create_timer(.9).timeout
 	check(host.view=="tarot_shop","coastal street E enters the authored shop")
@@ -109,6 +112,8 @@ func run()->void:
 	await snap("shop")
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
 	await show_table("reading")
+	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
+	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
 	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
 	var input:=node("YourQuestion") as LineEdit
@@ -119,6 +124,11 @@ func run()->void:
 	check(host.modal.session.phase=="drawing","question Enter deals")
 	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
 	await snap("fan")
+	var keeper:=node("TarotReaderPortrait") as TextureRect
+	var free_cards := is_instance_valid(keeper) and keeper.texture != null
+	for card: Button in host.modal.fan:
+		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
+	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
 	await click(node("Fan0"))
 	await click(node("Fan2"))
 	await create_timer(.39).timeout
@@ -137,6 +147,7 @@ func run()->void:
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	await click(node("ContinueReading"))
 	await snap("reading")
+	check(node("TarotReaderPortrait")!=null and node("TarotReaderPortrait").texture!=null,"the reader delivers the spoken reading")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
 	await click(node("Gather"))
 	await click(node("StoryDeck"))

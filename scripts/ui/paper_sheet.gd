@@ -19,7 +19,7 @@ var _cover_style:=false
 var _action_size:=ACTION_SIZE
 var _cover_action_pending:=false
 
-func configure(title:String,copy:String,actions:Array,close_action:Callable,focus_on_open:bool=true,cover_style:bool=false)->void:
+func configure(title:String,copy:String,actions:Array,close_action:Callable,focus_on_open:bool=true,cover_style:bool=false,blue_primary:bool=false)->void:
 	name="PaperSheet"
 	_cover_style=cover_style
 	_width=(565.0 if copy.is_empty() else 700.0) if cover_style else (620.0 if copy.is_empty() else 760.0)
@@ -60,6 +60,7 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		if cover_style:
 			button.configure(COVER_ACTION,Rect2(Vector2.ZERO,COVER_ACTION.get_size()),button.text)
 			button.localize("",button.text,false,true)
+			if i==0 and blue_primary:button.use_sky_stock()
 			button.pressed.connect(_activate_cover_action.bind(button,actions[i][1]))
 		else:
 			button.pressed.connect(actions[i][1])
