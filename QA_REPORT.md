@@ -1215,3 +1215,13 @@ Windows 包源码 `2759311eefed5e2e5933ff64e7b959c7c6a5b47b`，PCK SHA-256 `0b5c
 ## 2026-12-07 - Tarot table
 
 The coastal shop now opens both readings after the resident invitation. The Godot window route passed 17 checks at each of three sizes in Chinese and English. See [tarot table QA](docs/testing/TAROT_TABLE_20261207.md).
+
+## 2026-12-07 · 书店原画、看店作息与邮局首封信
+
+十一月附件里的 `1.png` 是开场书店，`未命名作品 31.png` 画有中央柜台后的 Maya，`未命名作品 29.png` 画的是她离开后的柜台。三张尺寸均为 2560 × 1440。将游戏使用的三张 WebP 解码后与对应原稿逐像素比较，RGBA 完全相同。Maya 的交谈区域叠在画中的人物上。[Windows 游戏窗口截图](docs/testing/original-bookshop-native-20261207.jpg)
+
+从书店外的独立测试存档进入 Windows 发行版，按 E 进店，点原画里的 Maya，看到她说刚收回的书脊还潮着。另用全新存档从标题进入邮局，等 Anne 主动找 Mossner 交谈，拿起属于她的信，用放大镜读到「邮局留交」。店主出门后留条、返回、约定优先，以及中断开场后重新交谈，均用游戏输入复测。参考动作与场景的对应关系见[五日流程](design/ux/FIVE_DAY_REFERENCE_FLOW_20261206.md)。
+
+可执行版本对应 `daa98b4f4910be80e0752f6e588aeb93481bf864`。Godot 4.7.2 对最终 PCK 的 2757 个条目逐项核验。EXE 的 SHA-256 为 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`，PCK 为 `20fd080d34d9e97548bafa4fe0462e0d286d54607b1af32a11913eae932f30e1`。开场和作息专项中文 57 项、英文 60 项全部通过。放大镜专项 36 项、塔罗牌桌 17 项全部通过。开场线索对陌生玩家的可发现性仍待真人首玩观察。
+
+背包在中英文和三个窗口宽度下通过 43 项检查，鼠标移入时只有物件轻弹，移出后归位。走错地点后向居民问信的两组路线分别通过 159 项和 236 项。英文绕路试跑起初在唱片店门前提前结束等待，改为按实际经过的时间等待进店后，三次进店和接续对话均完成。打包时第一次写入中断，已从同一份清单重新打包并核对全部条目，使用独立存档实测了这组 EXE 和 PCK。
