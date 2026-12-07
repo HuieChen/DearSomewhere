@@ -100,6 +100,7 @@ func _ready() -> void:
 	var th:=Theme.new()
 	th.default_font=load("res://assets/fonts/DearRounded.tres")
 	th.default_font_size=22
+	UI.theme_writing_controls(th)
 	th.set_stylebox("panel","TooltipPanel",UI.label_stock(Color("fff1dc"),Vector2(19,8)))
 	th.set_color("font_color","TooltipLabel",Color("59473a"))
 	th.set_font_size("font_size","TooltipLabel",18)
