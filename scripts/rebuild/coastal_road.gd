@@ -125,8 +125,7 @@ func _ready()->void:
   fountain.material=water_material
   # Reuse the user's imported water frames. Community has the same statue,
   # registered against its fixed bird and basin landmarks in source pixels.
-  var fountain_rect:=Rect2((5390.0 if postal else 4104.0), (91.0 if postal else 93.0),337,430)
-  if district in ["community","residential"]:fountain_rect=Rect2(386.5,86.7,335.46,427.96)
+  var fountain_rect:=preload("res://scripts/rebuild/fountain_paint.gd").placement(family)
   # Every panorama, including postal, contains the old painted water.
   # Clear only that water behind the supplied animation to avoid doubled edges.
   fountain_background=preload("res://scripts/rebuild/fountain_background_patch.gd").new()
@@ -192,9 +191,7 @@ func set_time_of_day(value:float)->void:
   cloud_material.set_shader_parameter("light_mix",blend.z)
   cloud_material.set_shader_parameter("night_a",1.0 if ids.x==3 else 0.0)
   cloud_material.set_shader_parameter("night_b",1.0 if ids.y==3 else 0.0)
- # Stall illumination starts only after sunset has become night.
- var lamps:=smoothstep(1140.0,1200.0,display_minute)
- if display_minute<360.0:lamps=1.0-smoothstep(300.0,360.0,display_minute)
+ var lamps:=preload("res://scripts/rebuild/room_light.gd").lamp_level(display_minute)
  atmosphere_material.set_shader_parameter("night_lights",lamps)
  if is_instance_valid(courier):courier.modulate=Atmosphere.LIGHTS[ids.x].lerp(Atmosphere.LIGHTS[ids.y],blend.z)
  for figure:CanvasItem in ambient_figures:

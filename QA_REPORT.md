@@ -1,3 +1,21 @@
+## 2026-12-07 · Food truck pickup size
+
+Windows runtime `7add384ac8610b52dddc0c0ed01c153dc1f1f55d`, PCK SHA-256 `bf1d483dc3f005282aef079cdfc704354222a86be06c90f55b710fa72459aac6`. The focused OpenGL checks compared the source painting and both displayed dimensions at pickup, during the lift, in hand, on the board, and on pickup from the board. All 163 checks passed at both 1280×720 and 1024×768.
+
+The current invitation and door route led into the truck in Chinese and English. Pointer input took and returned each of the 23 painted items. For example, the carrot measured 80.908 × 84.000 both in the open fridge and in hand. The English route passed all 294 checks. The first Chinese pass confirmed all 23 sizes but missed three sound cues and the short fridge hover. The repeated Chinese route recorded 294 checks and 0 failures. The manual knife and storage support checks passed 18 and 36 checks respectively.
+
+The previous entry and stove fixtures still targeted the superseded immediate invitation and row of stove buttons. Their diagnostics were kept alongside the current routes. Full results, measured sizes and screenshots are in the release folder `D:/CodexDeliveries/DearSomewhere-Pickup-7add384/QA/`.
+
+## 2026-12-07　原画、纸面控件与信稿划改
+
+中英文各 135 张成品包画面，两份信稿划改每种语言 18/18。邮袋装盒 30/30，源码相机录音机 28/28，商店与餐车 112/112。见 [画面对照、测试范围与包哈希](docs/testing/AUTHORED_UI_SWEEP_20261207.md)。
+
+## 2026-12-07　餐车账本与客人留言中断恢复
+
+原成品 `cdfccb5` 复现账本主文件缺失、截断或备份替换受阻时丢失旧班次。账本和客人留言现沿用原来的 JSON 格式，优先读有效主文件，必要时从上一份备份恢复。重复收班保留同一班第一次记下的结果。主备都无法读取时不覆盖旧文件。Windows 源码回归 27 项通过，涵盖旧字段、主文件缺失、截断、重复关闭和发布失败重试。1280×720 中英文餐车进出、旧留言恢复、故障解锁后原班次保存等 190 项通过。
+
+餐车打开时暂停被完全遮住的街景绘制与更新，出来恢复原街景状态。32 次连续进出共通过 255 项，包括每次写入唯一班次、街上时钟位置、恢复物理帧率与节点计数。1280×720 OpenGL 同窗口前后对照，两个暂停样本每帧提交中位数 186 次，街景也运行时 189 次。旧候选 `eca3380` 真实包内存不足的并发跑保留为失败，同包隔离串行复测 190 项通过，退出仍有 6 条既有引用对象回收诊断。
+
 ## 2026-12-07　邮务接触、取消归位与关键声音
 
 材质声跟随折痕闭合、纸件到位和邮票压实；取消归位声由回弹动画拥有，重抓/关闭撤销旧声。十声部满载时保留关键接触、签收和快门，旧尾音短淡出，活跃声部仍有上限。未改变原音频、成功签收存档条件或普通对话纸框。基线24项8失败，修复后32/0；两语失败重试24/0、旧手工各24/0、签收134/0、混音PCM8/0、基础音频79/0、修正前置后的退出40/0。补齐新主线原书店图后中英五日1211/1226无断言或运行错误；之前缺图两轮保留为拒收。正式d6包无运行时覆盖，32+8通过且三脚本与原图身份一致。统一窗口做中英实鼠标封口贴票与中文错放并核同期WAV，耳机听感仍单列。详情 [POSTAL_CONTACT_SOUND_20261207](docs/testing/POSTAL_CONTACT_SOUND_20261207.md)。
@@ -1202,6 +1220,8 @@ Windows 成品 `9fd66c8` 用实际中断的旧档恢复后，系统鼠标可从�
 
 按用户截图将咸鱼的 Q 版原画等比放大，帽顶贴近服务窗上沿，窗台遮住下半身。中文版 1280×720、英文版 1920×1080 图形测试各通过 101 项，覆盖餐车进出、窗口留言、原图比例与遮挡顺序、储物柜和冰箱、拿放食材及台面工具。
 
+
+2026-12-07　开场中英各 13 页按全字清晰后的停留时间校准。冷启动对照中，地图首次打开由 57 降至 8 毫秒，邮局街道挂载由 570 降至 271 毫秒。中文、英文五日流程分别通过 1213 和 1229 项。[逐页计时与街区测量](docs/testing/OPENING_READING_AND_TRAVEL_20261207.md)
 ## 2026-12-07　餐车移植复核、刀具、锅盖与描边
 
 保留原始素材。尘缘的对话 JPEG 去除连通纸底并还原半透明边缘，清理水槽、茄子、蘑菇的少量游离像素。锅口、锅盖画面和锅盖碰撞共用投影尺寸，火力按钮移到画面底边。刀绕手柄抓点转动，切割用刀刃实际出入食材轮廓的路径，按材质控制切开的回弹及录音音量。柜门、冰箱、锅、彩带与出餐使用独立的动作声音。
@@ -1215,3 +1235,41 @@ Windows 包源码 `2759311eefed5e2e5933ff64e7b959c7c6a5b47b`，PCK SHA-256 `0b5c
 ## 2026-12-07 - Tarot table
 
 The coastal shop now opens both readings after the resident invitation. The Godot window route passed 17 checks at each of three sizes in Chinese and English. See [tarot table QA](docs/testing/TAROT_TABLE_20261207.md).
+
+## 2026-12-07 · 书店原画、看店作息与邮局首封信
+
+十一月附件里的 `1.png` 是开场书店，`未命名作品 31.png` 画有中央柜台后的 Maya，`未命名作品 29.png` 画的是她离开后的柜台。三张尺寸均为 2560 × 1440。将游戏使用的三张 WebP 解码后与对应原稿逐像素比较，RGBA 完全相同。Maya 的交谈区域叠在画中的人物上。[Windows 游戏窗口截图](docs/testing/original-bookshop-native-20261207.jpg)
+
+从书店外的独立测试存档进入 Windows 发行版，按 E 进店，点原画里的 Maya，看到她说刚收回的书脊还潮着。另用全新存档从标题进入邮局，等 Anne 主动找 Mossner 交谈，拿起属于她的信，用放大镜读到「邮局留交」。店主出门后留条、返回、约定优先，以及中断开场后重新交谈，均用游戏输入复测。参考动作与场景的对应关系见[五日流程](design/ux/FIVE_DAY_REFERENCE_FLOW_20261206.md)。
+
+可执行版本对应 `daa98b4f4910be80e0752f6e588aeb93481bf864`。Godot 4.7.2 对最终 PCK 的 2757 个条目逐项核验。EXE 的 SHA-256 为 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`，PCK 为 `20fd080d34d9e97548bafa4fe0462e0d286d54607b1af32a11913eae932f30e1`。开场和作息专项中文 57 项、英文 60 项全部通过。放大镜专项 36 项、塔罗牌桌 17 项全部通过。开场线索对陌生玩家的可发现性仍待真人首玩观察。
+
+背包在中英文和三个窗口宽度下通过 43 项检查，鼠标移入时只有物件轻弹，移出后归位。走错地点后向居民问信的两组路线分别通过 159 项和 236 项。英文绕路试跑起初在唱片店门前提前结束等待，改为按实际经过的时间等待进店后，三次进店和接续对话均完成。打包时第一次写入中断，已从同一份清单重新打包并核对全部条目，使用独立存档实测了这组 EXE 和 PCK。
+
+## 2026-12-07 餐车车窗与悬空物件
+
+运行时 50171d8。车窗四个时段与原画像素一致，检查了 41 个场景画面。中文五日 1229 项、英文五日 1244 项、餐车 192 项均通过。[完整检查和车窗对照](docs/testing/FLOATING_PROP_REVIEW_20261207.md)
+
+## 2026-12-07 树下棋摊与店长邀约
+
+到邮局街的树下棋摊，点当值居民头上原有样式的对话气泡。安妮可以答应、婉拒，或在有 Arthur 的邮件剧情时先谈信件。接受后以对白选国际象棋、九路围棋或十五路自由五子棋。每位棋友保留各自的局面，旧版 Arthur 的九路五子棋可续下。五天的二十个到访时段中，Arthur 九次、闹闹五次，南星、咸鱼和 cici 各两次。Arthur 的剧情约定优先。台词由「文本」聊天交回，南星和安妮的三句玩笑不消耗骨头。塔罗店从夏透明的气泡进入，选问事或听故事后直接接入原牌桌。
+
+34 项规则检查通过，覆盖开局着数、将杀、王车易位、吃过路兵、升变、提子、禁自杀、全局同形、停着数子和四个方向的五连。最终包逐一走过五位棋友的 25 项角色、对白、棋种和棋力检查。中文 1280×720 和英文 1920×1080 图形窗口各通过 17 项输入检查，包括棋友应手、旧存档、返回、木棋与棋石音效派发，以及店长的两种牌桌选择。独立原生 Windows 鼠标在合并前的同一棋摊实现中从气泡走到白兵 e2–e4，黑方实际回了一步。音量与三档棋力的真人主观体验待反馈。
+
+保留原街景与居民原画。国际象棋使用重新配色的 Drummyfish CC0 棋子，木子落盘、石子落盘及提子有各自的声音。棋盘只在移动的子、被提的子和最近落点上显示反馈。初次英文窗口发现纸上标题与正文叠字，已在最终窗口复核。中间两次直接导出遇到磁盘写入中断，最终以已验证的书店发行包为基础，通过校验原始条目与替换资源重建，核对全部 2755 个条目。源码 `98468d41e1581122cc969779bc1e436508877309`，PCK SHA-256 `44ca9de952e9e62f0de7310f05b9ec498747b90f59c667a97825185a64af6c00`。图形测试退出时 Godot 报告对象未全部释放。
+
+[街上气泡](docs/testing/chess-corner-20261207/street-zh.jpg) · [国际象棋](docs/testing/chess-corner-20261207/chess-zh.jpg) · [围棋](docs/testing/chess-corner-20261207/go-zh.jpg) · [五子棋](docs/testing/chess-corner-20261207/gomoku-zh.jpg)
+
+## 2026-12-07 邮务界面与阁楼指引
+
+红夹任务单按实际条目收拢，邮袋的日尾提示归回任务单。封面的重开按钮沿用原标签形状，天蓝底配白字。撰写和装信沿用原信纸及三角封舌，弧箭指向实际开口。三封自述信沿用同一信封底稿，按时期调整纸色、纤维和火漆。阁楼只短暂提示当晚未查看的物件，新添信件沿原木面的角度摆放。
+
+阁楼引导参考 [Genuine Article 的实物检查](https://skuchypets.itch.io/genuine-article)与 [Unpacking 的屋内物件叙事](https://www.unpackinggame.com/)。塔罗桌由安妮提问时用原安妮立绘，店主引导和解读时用夏透明原画的上身裁切。素材中尚未找到单独的夏透明常规比例立绘。
+
+图形输入验证覆盖中英封面与任务单 64 项、空包与有物品的邮袋 54 项、装信中英各 37 项及阁楼中英各 24 项。塔罗台中文版验过提问、抽牌、保留进度、三张解读和四张故事。初版装信夹具等候时间过短，也误以逻辑框宽衡量纸张，已按真实纸面和完成后的状态复测。并行五日长测遇到系统内存分配失败，未计为通过。
+
+本轮试玩包运行时为 `58a85c7aacfc4a08d973cb9c35450674bc92a437`。实际 PCK 核对了 2765 条资源和 427 份原始文件，成品资源检查 498 项、轮廓检查 26 项，正式 Windows EXE 通过 120 帧启动检查。PCK SHA-256 为 `83af63ac59dc8676153604557af8623e623a6298d9f47c8f4f1786edd36e916d`。发布后 GitHub 主线保留其它聊天较晚的协作提交。
+
+## 2026-12-07 · 普通塔罗抽牌
+
+店内改用 78 张公版韦特–史密斯印刷牌面。夏透明邀约后的桌面直接接提问、抽三张和解读。牌源、回归输入及实机结果见[塔罗店验收](docs/testing/TAROT_TABLE_20261207.md)。

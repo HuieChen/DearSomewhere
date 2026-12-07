@@ -23,8 +23,8 @@ var _last_appearance: Dictionary = {}
 
 func _ready() -> void:
 	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
-	var source_scale: float = library.physical_art_scale(str(definition.get("id", "")))
-	var source: Texture2D = library.food(str(definition.get("id", "")))
+	var source_scale: Vector2 = library.displayed_scale(definition)
+	var source: Texture2D = library.food(library.art_id(definition))
 	source_rect = library.fit(source, Vector2.ZERO, Vector2(78, 78))
 	source_rect = Rect2(source_rect.position * source_scale, source_rect.size * source_scale)
 	# Direct polygon UVs cut the original silhouette in one draw. Each fragment
@@ -59,8 +59,8 @@ func _update_face() -> void:
 	_flesh = preload("res://modules/restaurant/assets/cooking_appearance.gd").edge_color(definition, heat)
 	queue_redraw()
 
-func _build_cut_edges(library: Script, scale_factor: float) -> void:
-	var id := str(definition.get("id", ""))
+func _build_cut_edges(library: Script, scale_factor: Vector2) -> void:
+	var id: String = library.art_id(definition)
 	for i in polygon.size():
 		var a := polygon[i]
 		var b := polygon[(i+1) % polygon.size()]

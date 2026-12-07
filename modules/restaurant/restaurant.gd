@@ -7,6 +7,7 @@ signal poster_published(data: Dictionary)
 
 const Session = preload("res://modules/restaurant/domain/kitchen_session.gd")
 const Repository = preload("res://modules/restaurant/storage/recipe_repository.gd")
+const Archive = preload("res://modules/restaurant/storage/kitchen_archive.gd")
 const KitchenWorld = preload("res://modules/restaurant/world/kitchen_world.gd")
 const PosterCanvas = preload("res://modules/restaurant/ui/poster_canvas.gd")
 const PosterStore = preload("res://modules/restaurant/ui/poster_store.gd")
@@ -17,9 +18,11 @@ const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const RecipeVignette = preload("res://modules/restaurant/ui/recipe_vignette.gd")
 const PaperInk = preload("res://modules/restaurant/ui/paper_ink.gd")
 const PaperPanel = preload("res://modules/restaurant/ui/paper_panel_style.gd")
-const CREAM: = Color("4b4033")
+const UI = preload("res://scripts/ui/paper_ui.gd")
+const Talk = preload("res://scripts/rebuild/scene_dialogue.gd")
+const CREAM: = UI.INK
 const MUTED: = Color("7b7060")
-const ACCENT: = Color("9a583d")
+const ACCENT: = UI.ACTION_INK
 const DARK: = Color("382e25")
 
 var session = Session.new()
@@ -38,6 +41,7 @@ var money_label: Label
 var hint_label: Label
 var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
+var _stove_knob: Control
 var _order_paper: Control
 var customer_label: Label
 var customer_mood_icon: Control
@@ -139,17 +143,31 @@ func _ready() -> void :
 	if context.get("food_truck",false):
 		truck_room=preload("res://modules/restaurant/ui/truck_interior.gd").new()
 		truck_room.kitchen=self
-		layer.add_child(truck_room)
-		layer.move_child(truck_room,modal.get_index())
-		var return_button:=_dock_button(hud,"回到餐车" if context.get("locale","zh")!="en" else "Truck interior",truck_room.reveal,150)
-		return_button.name="ReturnToTruck"
-		return_button.add_theme_color_override("font_color", DARK)
-		return_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
-		return_button.position=Vector2(47,22)
+		var room_layer:=CanvasLayer.new()
+		room_layer.name="TruckRoomLayer"
+		room_layer.layer=-2
+		add_child(room_layer)
+		room_layer.add_child(truck_room)
+		world._backdrop.hide()
+		_order_paper.hide()
 		storage_display.hide()
+		_started = true
 		truck_room.reveal()
-	world.set_controls_enabled(false)
-	_show_intro()
+		truck_room.introduce_storage()
+	else:
+		world.set_controls_enabled(false)
+		_show_intro()
+
+func set_truck_storage_view(open:bool) -> void:
+	if open:
+		# Above world and HUD, below the order/pause paper.
+		if truck_room.get_parent()!=layer:truck_room.reparent(layer,false);layer.move_child(truck_room,modal.get_index())
+	else:
+		if truck_room.get_parent()==layer:truck_room.reparent(get_node("TruckRoomLayer"),false)
+		get_node("TruckRoomLayer").layer=-2
+	hud.visible=not open
+	world.visible=not open
+	world._backdrop.hide()
 
 func _exit_tree() -> void :
 	Input.mouse_mode = _saved_mouse_mode
@@ -184,9 +202,6 @@ func _process(delta: float) -> void :
 	if customer_id != last_customer:
 		last_customer = customer_id
 		world.set_customer(session.current_customer)
-		if not customer_id.is_empty():
-			world._backdrop.ring_bell()
-			world.audio.play_effect("bell")
 	world.set_cooking(session.heating)
 	world.set_heat_level(session.heat_level)
 	world.set_dish(session.dish, session.ingredients)
@@ -242,16 +257,16 @@ func _build_ui() -> void :
 	theme.set_color("font_hover_color", "Button", DARK)
 	theme.set_color("font_pressed_color", "Button", DARK)
 	theme.set_color("font_disabled_color", "Button", MUTED)
-	theme.set_stylebox("normal", "Button", _style(Color("f3dfa1"), 0))
-	theme.set_stylebox("hover", "Button", _style(Color("ffe9a0"), 0))
-	theme.set_stylebox("pressed", "Button", _style(Color("e6c86f"), 0))
-	theme.set_stylebox("focus", "Button", _style(Color(0, 0, 0, 0), 10, ACCENT))
-	theme.set_stylebox("normal", "LineEdit", _style(Color("fffaf0"), 8))
-	theme.set_color("font_color", "LineEdit", CREAM)
-	theme.set_color("font_placeholder_color", "LineEdit", MUTED)
-	theme.set_stylebox("normal", "TextEdit", _style(Color("fffaf0"), 8))
-	theme.set_color("font_color", "TextEdit", CREAM)
-	theme.set_color("font_placeholder_color", "TextEdit", MUTED)
+	var sample := Button.new()
+	UI.apply_button_style(sample, true)
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		theme.set_stylebox(state, "Button", sample.get_theme_stylebox(state))
+	sample.free()
+	for field in ["LineEdit", "TextEdit"]:
+		theme.set_stylebox("normal", field, _style(Color("fff9ee")))
+		theme.set_stylebox("focus", field, UI.ink_focus())
+		theme.set_color("font_color", field, CREAM)
+		theme.set_color("font_placeholder_color", field, MUTED)
 	hud.theme = theme
 	var footer: = ColorRect.new()
 	footer.name = "DedicatedInstructionBar"
@@ -292,25 +307,31 @@ func _build_ui() -> void :
 		_order_paper.opened.connect(_show_order_paper)
 	customer_label = _order_paper.body
 	customer_mood_icon = _order_paper.mood
-	var fire_row: = HBoxContainer.new()
-	fire_row.name = "StoveHeatControls"
-	fire_row.position = Vector2(520, 841) if context.get("food_truck", false) else Vector2(718, 750)
-	fire_row.add_theme_constant_override("separation", 8)
-	hud.add_child(fire_row)
-	var fire_group: = ButtonGroup.new()
-	for option in [["low", "小火"], ["medium", "中火"], ["high", "大火"], ["off", "关火"]]:
-		var fire_button: = _dock_button(fire_row, option[1], func(): _change_heat(option[0]), 48)
-		fire_button.toggle_mode = true
-		fire_button.button_group = fire_group
-		_fire_buttons[option[0]] = fire_button
-	heat_guide = preload("res://modules/restaurant/ui/heat_guide.gd").new()
-	heat_guide.locale = str(context.get("locale","zh"))
-	heat_guide.position = Vector2(520, 803)
-	heat_guide.size = Vector2(715, 90)
 	if context.get("food_truck", false):
-		heat_guide.position = Vector2(805, 824)
-		heat_guide.size = Vector2(590, 76)
-	hud.add_child(heat_guide)
+		_stove_knob = preload("res://modules/restaurant/ui/stove_knob.gd").new()
+		_stove_knob.position = Vector2(1257, 766)
+		_stove_knob.scale = Vector2(.72,.72)
+		_stove_knob.size = Vector2(114, 92)
+		_stove_knob.english = context.get("locale", "zh") == "en"
+		_stove_knob.heat_selected.connect(_change_heat)
+		hud.add_child(_stove_knob)
+	else:
+		var fire_row: = HBoxContainer.new()
+		fire_row.name = "StoveHeatControls"
+		fire_row.position = Vector2(718, 750)
+		fire_row.add_theme_constant_override("separation", 8)
+		hud.add_child(fire_row)
+		var fire_group: = ButtonGroup.new()
+		for option in [["low", "小火"], ["medium", "中火"], ["high", "大火"], ["off", "关火"]]:
+			var fire_button: = _dock_button(fire_row, option[1], func(): _change_heat(option[0]), 48)
+			fire_button.toggle_mode = true
+			fire_button.button_group = fire_group
+			_fire_buttons[option[0]] = fire_button
+		heat_guide = preload("res://modules/restaurant/ui/heat_guide.gd").new()
+		heat_guide.locale = str(context.get("locale","zh"))
+		heat_guide.position = Vector2(520, 803)
+		heat_guide.size = Vector2(715, 90)
+		hud.add_child(heat_guide)
 	var dock: = HBoxContainer.new()
 	dock.name = "KitchenActionDock"
 	dock.position = Vector2(48, 853)
@@ -460,6 +481,11 @@ func _row(parent: Node) -> HBoxContainer:
 	return row
 
 func _open_modal(kind: String, title: String, width: float = 800) -> void :
+	_clear_guest_conversation()
+	var old_counter := modal.get_node_or_null("PlatingCounter")
+	if old_counter:
+		modal.remove_child(old_counter)
+		old_counter.queue_free()
 	_stash_recipe_draft()
 	if is_instance_valid(_plating_canvas): _plating_canvas.stop_gesture()
 	modal_panel.theme = null
@@ -489,6 +515,7 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 		else: _button(title_row, "关闭  ×", _close_modal)
 
 func _close_modal() -> void :
+	_clear_guest_conversation()
 	if _modal_kind == "recipe": _recipe_turning = false
 	if _modal_kind == "dish_showcase":
 		_show_serve_feedback()
@@ -501,30 +528,94 @@ func _close_modal() -> void :
 	modal.visible = false
 	_modal_kind = ""
 	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
-	world.set_controls_enabled(not in_truck_room, in_truck_room)
+	var browsing:bool = in_truck_room and (truck_room.station!="room" or truck_room.moving)
+	world.set_controls_enabled(not browsing, browsing)
 	if in_truck_room:
 		truck_room.introduce_storage()
 	_update_recipe_guide()
 
-func _show_intro() -> void :
-	_open_modal("intro", "街角厨房", 820)
-	_paper_modal()
-	modal_panel.position.y = 205
-	_text("今天的午饭，就拜托你了。", 27, CREAM)
-	_text("先看看客人想吃什么。取好食材，切一切，再下锅。\n做好后装盘；喜欢的做法可以记进菜谱。", 21, MUTED)
-	_text("拖动取放 · 握住刀柄切菜 · 点盘子摆盘", 18, MUTED)
+# Use the registered speaker and ink locations on the actual conversation leaf.
+func _spoken_leaf(parent: Control, speaker: String, line: String, width: float) -> Control:
+	var leaf := Control.new()
+	leaf.name = "KitchenConversation"
+	var fit := width / Talk.PAPER_RECT.size.x
+	leaf.custom_minimum_size = Talk.PAPER_RECT.size * fit
+	parent.add_child(leaf)
+	var face := Control.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.scale = Vector2.ONE * fit
+	leaf.add_child(face)
+	var paper := Talk.paper_art(face)
+	paper.position = Vector2.ZERO
+	var caption := UI.label(face, speaker, Rect2(0,0,184,40), 22, Talk.WORDS)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.position = Talk.paper_point(paper.get_rect(), Talk.SPEAKER_CENTER) - caption.size * .5
+	var words := RichTextLabel.new()
+	words.name = "SpokenLine"
+	words.text = line
+	UI.place(words, face, Rect2(Talk.paper_point(paper.get_rect(), Vector2(245,205)), Vector2(848,119)))
+	Talk.Handwriting.apply(words, caption, speaker, line)
+	return face
+
+func _ask_guest() -> void:
+	var reply: String = session.talk()
+	if session.current_customer.is_empty():
+		_notify(reply)
+		return
+	last_model_notice = session.last_notice
+	_update_hud()
+	_open_modal("guest_talk", "", 1030)
+	modal_panel.hide()
+	var conversation := Talk.new()
+	conversation.name = "GuestConversation"
+	conversation.locale = str(context.get("locale", "zh"))
+	conversation.authored_text_enabled = true
+	UI.place(conversation, modal, Rect2(0, 24, 1600, 900))
+	var npc: Dictionary = session.current_customer
+	conversation.configure(_word(str(npc.name)), _word(str(npc.last_chat)))
+	conversation.advanced.connect(conversation.finish)
+	conversation.closed.connect(_close_modal)
+	conversation.cue.connect(func(_kind: String): world.audio.play_effect("paper", .45))
+
+func _clear_guest_conversation() -> void:
+	var conversation := modal.get_node_or_null("GuestConversation")
+	if conversation:
+		modal.remove_child(conversation)
+		conversation.queue_free()
+	modal_panel.show()
+
+func _show_intro() -> void:
+	_open_modal("intro", "", 1030)
+	modal_body.get_child(0).hide()
+	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	modal_panel.position.y = 606
+	var speaker := "Chef" if context.get("locale", "zh") == "en" else "咸鱼"
+	var line := _word("从食材架上挑一根胡萝卜，拿到砧板上。")
 	if not str(context.get("procurement_note", "")).is_empty():
-		_text(str(context.procurement_note), 18, MUTED)
-	var row := _row(modal_body)
-	_button(row, "开始今天的营业", _start_shift, 260)
-	_button(row, "先在厨房练习", func(): _started = true;_close_modal();_notify("先试试手。准备好了，按 Esc 选「开始营业」。"), 230)
-	_paper_action(row, "收起围裙", _request_exit, "arrow", 200)
+		line += " " + str(context.procurement_note)
+	var face := _spoken_leaf(modal_body, speaker, line, 1030)
+	var arrow := UI.ink_action(face, "", Rect2(Talk.paper_point(Rect2(Vector2.ZERO, Talk.PAPER_RECT.size), Talk.CONTINUE_CENTER) - Vector2(40,22), Vector2(80,44)), _practise)
+	arrow.accessibility_name = _word("先在厨房练习")
+	var dismiss := UI.ink_action(face, "×", Rect2(Talk.paper_point(Rect2(Vector2.ZERO, Talk.PAPER_RECT.size), Talk.CLOSE_CENTER) - Vector2(19,19), Vector2(38,38)), _request_exit)
+	dismiss.accessibility_name = _word("收起围裙")
+	var row := _row(face)
+	row.position = Vector2(89,166)
+	_button(row, "先在厨房练习", _practise)
+	_button(row, "开始今天的营业", _start_shift)
+	_button(row, "收起围裙", _request_exit)
+
+func _practise() -> void:
+	_started = true
+	_close_modal()
 
 func _start_shift() -> void :
 	_started = true
 	session.start_shift()
 	_close_modal()
-	_notify("客人来了。先看看右边的点菜单。")
+	if is_instance_valid(truck_room):
+		truck_room.refresh()
+	_notify("来客了。")
 
 func _show_pause() -> void :
 	_open_modal("pause", "歇一会儿", 640)
@@ -587,6 +678,7 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.position = bounds.position
 	note.size = bounds.size
 	parent.add_child(note)
+	note.ask_guest.connect(_interact.bind("talk"))
 	return note
 
 func _focus(title: String, hint: String) -> void :
@@ -620,9 +712,7 @@ func _interact(action: String, payload: String = "") -> void :
 			session.set_heating(false)
 			_show_plating()
 		"serve": _serve()
-		"talk":
-			_notify(session.talk())
-			_update_hud()
+		"talk": _ask_guest()
 		"trash":
 			session.clear_dish()
 			world.clear_workspace()
@@ -666,26 +756,30 @@ func _update_hud() -> void :
 	var start_minute := int(context.get("start_minute", 600))
 	var shift_minutes := int(context.get("shift_minutes", 240))
 	var shift_minute := start_minute + roundi(shift_minutes * clampf(session.elapsed / maxf(session.duration, 1.0), 0.0, 1.0))
-	clock_label.text = "准备营业（不限时）" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
+	clock_label.text = "备菜" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
 	if str(context.get("locale","zh"))=="en":
-		clock_label.text="Practice · no timer" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
+		clock_label.text="Prep" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
 	money_label.text = "¥ %.2f" % session.revenue
 	var npc: Dictionary = session.current_customer
-	var preference := _preference_text(npc) + "\n" + str(npc.get("habit", ""))
+	var preference := _preference_text(npc) + "\n" + _word(str(npc.get("habit", "")))
 	if is_instance_valid(truck_room):
 		_order_paper.update_window_note(npc, preference)
 		truck_room.window_note.update_window_note(npc, preference)
 	else:
 		_order_paper.update_order(npc, session.customer_wait, preference)
-	for level in _fire_buttons:
-		_fire_buttons[level].set_pressed_no_signal(level == (session.heat_level if session.heating else "off"))
-		_fire_buttons[level].disabled = session.phase == "closed"
-	var vessel := {"pan_c":world.reactions.pan_c,"water_ml":world.pan.water_ml,
-		"heating":world.cooking,"covered":world.lid.covered,"lid_hot_seconds":world.lid._hot_seconds,
-		"lid_pop_seconds":preload("res://modules/restaurant/domain/physical_tuning.gd").number("lid","pop_after_hot_seconds"),
-		"fire":world.material_play.fire,"oil_ml":world.material_play.hot_oil,"power_out":world.material_play.power_out}
-	var feedback := preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish, session.ingredients, vessel, recipe_guide.record if recipe_guide.active else {})
-	heat_guide.present(feedback)
+	var active_heat: String = session.heat_level if session.heating else "off"
+	if is_instance_valid(_stove_knob):
+		_stove_knob.sync_heat(active_heat, world.reactions.pan_c, session.phase != "closed")
+	else:
+		for level in _fire_buttons:
+			_fire_buttons[level].set_pressed_no_signal(level == active_heat)
+			_fire_buttons[level].disabled = session.phase == "closed"
+		var vessel := {"pan_c":world.reactions.pan_c,"water_ml":world.pan.water_ml,
+			"heating":world.cooking,"covered":world.lid.covered,"lid_hot_seconds":world.lid._hot_seconds,
+			"lid_pop_seconds":preload("res://modules/restaurant/domain/physical_tuning.gd").number("lid","pop_after_hot_seconds"),
+			"fire":world.material_play.fire,"oil_ml":world.material_play.hot_oil,"power_out":world.material_play.power_out}
+		var feedback := preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish, session.ingredients, vessel, recipe_guide.record if recipe_guide.active else {})
+		heat_guide.present(feedback)
 
 func _change_heat(level: String) -> void :
 	if modal.visible or session.phase == "closed": return
@@ -693,20 +787,24 @@ func _change_heat(level: String) -> void :
 		session.set_heating(false)
 		_notify("先关水，等水退下去再开火。")
 		return
+	var can_preheat := is_instance_valid(_stove_knob)
 	if level == "off":
-		session.set_heating(false)
+		session.set_heating(false, can_preheat)
 	elif world.plated:
 		_notify("料理已装盘。先点击平底锅回锅，再调整火力。")
 		return
 	elif session.set_heat_level(level):
-		session.set_heating(true)
+		session.set_heating(true, can_preheat)
 	world.set_cooking(session.heating)
+	
 	_notify(session.last_notice)
 	_update_hud()
 	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0
 
 func _preference_text(npc: Dictionary) -> String:
 	var tags: = {"fresh": "清爽", "vegetable": "蔬菜", "protein": "蛋白质", "comfort": "家常", "spicy": "辣味", "sweet": "甜味", "odd": "怪味", "seafood": "海鲜", "dairy": "奶香", "umami": "鲜味", "rich": "浓郁", "sour": "酸味", "herbal": "草本", "bold": "浓烈", "fruit": "水果", "grain": "主食"}
+	if context.get("locale", "zh") == "en":
+		return "Likes: %s\nAvoids: %s" % [", ".join(npc.get("likes", [])), ", ".join(npc.get("dislikes", []))]
 	var like_names: PackedStringArray = []
 	var dislike_names: PackedStringArray = []
 	for tag in npc.get("likes", []): like_names.append(str(tags.get(tag, _definition(str(tag)).get("name", tag))))
@@ -754,7 +852,7 @@ func _refresh_pantry() -> void :
 		var occupied := is_instance_valid(truck_room) and is_instance_valid(world._held)
 		var in_hand := occupied and str(world._held.get_meta("id","")) == str(entry.id)
 		var can_return := in_hand and _can_restock(world._held)
-		var action := _return_from_pantry if can_return else _take_ingredient.bind(entry)
+		var action := _return_from_pantry if can_return else _take_from_pantry.bind(entry)
 		var button := _button(_pantry_grid, "%s\n%.0f g · %s" % [entry["name"], float(entry.get("mass", 0.15)) * 1000.0, _word("需做熟" if entry.get("needs_cook", false) else "自由处理")], action, 198)
 		button.custom_minimum_size.y = 162
 		button.name = "Pantry_" + str(entry.id)
@@ -768,11 +866,9 @@ func _refresh_pantry() -> void :
 		thumbnail.name = "FoodArt"
 		thumbnail.definition = entry.duplicate(true)
 		thumbnail.position = Vector2(99, 42)
-		thumbnail.scale = Vector2.ONE * 0.82
+		thumbnail.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(entry.id))
 		thumbnail.visible = stocked or can_return
 		button.add_child(thumbnail)
-		var color: = Color(str(entry.get("color", "f0bf7d")))
-		button.add_theme_stylebox_override("normal", _style(Color("e8ddc4").lerp(color, 0.12), 9, color.darkened(0.3)))
 		# Reserve a separate image area so wide quantities and ingredient names
 		# never draw over the artwork, including in hover/disabled states.
 		for state in ["normal", "hover", "pressed", "disabled"]:
@@ -785,6 +881,10 @@ func _refresh_pantry() -> void :
 			button.tooltip_text += "\n" + _word(world.ingredient_operation_hint(entry))
 		if can_return: button.tooltip_text = _word("放回原位")
 		elif occupied and stocked: button.tooltip_text = _word("先放下手中物品。")
+
+func _take_from_pantry(entry: Dictionary) -> void:
+	var thumbnail: Node2D = _pantry_grid.get_node("Pantry_" + str(entry.id) + "/FoodArt")
+	_take_ingredient(entry, Vector2.INF, {"transform": thumbnail.get_global_transform_with_canvas()})
 
 func _return_from_pantry() -> void:
 	if is_instance_valid(world._held) and _return_to_storage(world._held, true):
@@ -809,8 +909,8 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 	else:
 		success = world.spawn_ingredient(entry)
 	if success:
-		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.visible:
-			truck_room.hide()
+		if not source_view.has("shelf_texture") and is_instance_valid(truck_room) and truck_room.visible:
+			truck_room.reveal()
 			hud.show()
 			world.set_controls_enabled(true)
 		_stock[id] = false
@@ -829,7 +929,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		if not world.get_dispense_mode(entry).is_empty():
 			_notify(world.ingredient_operation_hint(entry))
 		else:
-			_notify("拿起%s。移动到台面点击放下；拖进锅里下锅。" % entry["name"])
+			_notify("点台面放下。")
 	else:
 		if modal.visible:
 			_text("请先把手里的物品放下；台面最多保留 64 个实体。", 17, ACCENT)
@@ -898,15 +998,13 @@ func _serve() -> void :
 	recipe_guide.active = false
 	_update_recipe_guide()
 	world.audio.play_effect("serve", .72 if context.get("food_truck", false) else 1.0)
-	world._backdrop.ring_bell()
-	if not context.get("food_truck", false): world.audio.play_effect("bell")
 	_last_dish = snapshot
 	if not (_photo_is_plating and _plating_photo_revision == _plating_revision): _photo = ""
 	_pending_serve_result = result.duplicate(true)
 	_open_modal("dish_showcase", "这道菜，做好了", 1030)
 	_paper_modal()
 	modal_panel.position.y = 24
-	_label(modal_body, "从锅里到盘中，每一块都是刚才亲手做的。", Vector2.ZERO, 21, MUTED)
+
 	var showcase := preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	showcase.name = "FinishedDishShowcase"
 	showcase.game = self
@@ -938,7 +1036,7 @@ func _show_serve_feedback() -> void:
 	_reading_line(feedback_title, str(result.get("role", "食客")), 17)
 	_reading_line(feedback_title, str(result.get("reaction", "")), 18)
 	var taste := _reading_section(content, "这一餐的感受")
-	_reading_line(taste, "“%s”" % result.get("feedback", "谢谢招待。"), 25, CREAM)
+	_spoken_leaf(taste, str(result.get("customer", _word("客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
 	_reading_bullets(taste, Array(str(result.get("detail", "")).split("\n")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
 		_reading_bullets(taste, ["点单：《%s》，与菜谱实材匹配 %d%%。" % [result.ordered_recipe_title, roundi(maxf(0.0, float(result.get("recipe_match", 0.0))) * 100.0)]])
@@ -1040,26 +1138,13 @@ func _show_order_paper() -> void:
 
 func _open_authoring(kind: String, title: String) -> void :
 	_open_modal(kind, title, 1400)
-	modal_panel.add_theme_stylebox_override("panel", _style(Color("c9b793"), 0, Color("aa9576")))
 	modal_panel.position.y = 12
 	modal_body.add_theme_constant_override("separation",6)
 
 func _tool_button(parent: Node, text: String, callback: Callable, width: float = 0) -> Button:
 	var button: = _button(parent, text, callback, width)
 	button.custom_minimum_size.y = 34
-	button.add_theme_font_size_override("font_size", 16)
-	var normal: StyleBoxFlat = _style(Color("f3dfa1"))
-	normal.content_margin_top = 6
-	normal.content_margin_bottom = 6
-	normal.content_margin_left = 10
-	normal.content_margin_right = 10
-	button.add_theme_stylebox_override("normal", normal)
-	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = Color("ffe9a0")
-	button.add_theme_stylebox_override("hover", hover)
-	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.bg_color = Color("e6c86f")
-	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_font_size_override("font_size", 20)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return button
 
@@ -1398,7 +1483,7 @@ func _build_recipe_guide() -> void:
 	_guide_bar.name = "RecipeGuideFooter"
 	_guide_bar.position = Vector2(0, 900)
 	_guide_bar.size = Vector2(1600, 46)
-	var skin := _style(Color("eae0bd"))
+	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3
 	_guide_bar.add_theme_stylebox_override("panel", skin)
@@ -1598,28 +1683,47 @@ func _return_broth_action() -> void:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
 func _show_plating() -> void :
-	_open_modal("plating", "摆盘工作台", 1100)
-	modal_panel.position.y = 140
+	_open_modal("plating", "摆盘", 1330)
+	var counter := TextureRect.new()
+	counter.name = "PlatingCounter"
+	counter.texture = preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop")
+	counter.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	counter.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	counter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal.add_child(counter)
+	modal.move_child(counter, modal_panel.get_index())
+	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	modal_panel.position.y = 97
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
+	_plating_canvas.custom_minimum_size = Vector2(782, 462)
 	columns.add_child(_plating_canvas)
 	_plating_canvas.changed.connect(_plating_changed)
 	var tools: = VBoxContainer.new()
-	tools.custom_minimum_size.x = 330
+	tools.custom_minimum_size.x = 460
 	tools.add_theme_constant_override("separation", 8)
 	var tools_scroll: = ScrollContainer.new()
-	tools_scroll.custom_minimum_size = Vector2(340, 360)
+	tools_scroll.custom_minimum_size = Vector2(480, 500)
 	tools_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(tools_scroll)
 	tools_scroll.add_child(tools)
 	_label(tools, "选用成品容器", Vector2.ZERO, 19)
 	var vessel_row := _row(tools)
-	_tool_button(vessel_row, "平盘", func(): _set_serving_vessel("plate"), 138)
-	_tool_button(vessel_row, "汤碗", func(): _set_serving_vessel("bowl"), 138)
+	var dishes := ButtonGroup.new()
+	for choice in [["plate", "平盘"], ["bowl", "汤碗"]]:
+		var vessel_id: String = choice[0]
+		var control := _tool_button(vessel_row, choice[1], func(): _set_serving_vessel(vessel_id), 138)
+		control.button_group = dishes
+		control.toggle_mode = true
+		var sync := func(): control.set_pressed_no_signal(session.presentation.get("vessel", "plate") == vessel_id)
+		control.pressed.connect(sync)
+		_plating_canvas.changed.connect(sync)
+		sync.call()
 	_tool_button(tools, "从锅盛汤（100 ml）", _pour_broth_action, 280)
 	_tool_button(tools, "汤倒回锅", _return_broth_action, 280)
-	_label(tools, "按同一次切出的整组装盘", Vector2.ZERO, 19)
+
 	var all_food: Array = []
 	var batches: Dictionary = {}
 	for body in world._foods.get_children():
@@ -1629,6 +1733,7 @@ func _show_plating() -> void :
 		if not batches.has(batch_uid): batches[batch_uid] = []
 		batches[batch_uid].append(body)
 	if not all_food.is_empty():
+		_label(tools, "按同一次切出的整组装盘", Vector2.ZERO, 19)
 		_tool_button(tools, "全部装盘（%d 块）" % all_food.size(), func(): _plate_bodies(all_food), 280)
 	for batch_uid in batches:
 		var batch_bodies: Array = batches[batch_uid]
@@ -1636,20 +1741,27 @@ func _show_plating() -> void :
 		_tool_button(tools, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 280)
 	var modes: = _row(tools)
 	_tool_button(modes, "移动食物", func(): _plating_canvas.mode = "move", 144)
-	_tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
+	var sauce_action := _tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
 	var sauces: = OptionButton.new()
+	UI.apply_button_style(sauces, true)
 	sauces.custom_minimum_size = Vector2(300, 38)
 	var first_available_sauce := -1
 	for id in ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "honey"]:
 		var bottle := _plating_bottle(id)
 		var remaining := float(bottle.get_meta("remaining_ml", 0.0)) if bottle != null else 0.0
-		sauces.add_item("%s  %.0f ml" % [_definition(id).get("name", id), remaining])
+		sauces.add_item("%s  %.0f ml" % [_word(str(_definition(id).get("name", id))), remaining])
 		sauces.set_item_metadata(sauces.item_count - 1, id)
 		sauces.set_item_disabled(sauces.item_count - 1, remaining <= 0.001)
 		if first_available_sauce < 0 and remaining > 0.001: first_available_sauce = sauces.item_count - 1
 	if first_available_sauce >= 0:
 		sauces.select(first_available_sauce)
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(first_available_sauce))
+	sauce_action.disabled = first_available_sauce < 0
+	sauces.disabled = sauce_action.disabled
+	if sauces.disabled:
+		sauces.add_item(_word("先从架上取出酱瓶。"))
+		sauces.select(sauces.item_count - 1)
+	sauces.tooltip_text = _word("先从架上取出酱瓶。") if sauces.disabled else ""
 	sauces.item_selected.connect( func(index: int): _plating_canvas.stop_gesture();_plating_canvas.sauce_id = str(sauces.get_item_metadata(index));_plating_canvas.mode = "sauce")
 	tools.add_child(sauces)
 	var rotation_row: = _row(tools)
@@ -1658,9 +1770,10 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
 	var description: = _label(tools, "拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。", Vector2.ZERO, 16, MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.custom_minimum_size.x = 300
-	var status_label: = _label(modal_body, "照片只记录当前餐具中的实际食物和汤。选择交给客人，或带进 DIY 菜谱继续拼贴。", Vector2.ZERO, 17, MUTED)
-	_plating_canvas.status.connect( func(message: String): status_label.text = message)
+	description.custom_minimum_size.x = 430
+	var status_label := _label(modal_body, "", Vector2.ZERO, 19, MUTED)
+	status_label.custom_minimum_size.y = 32
+	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
 	var actions: = _row(modal_body)
 	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label), 280)
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
@@ -1676,7 +1789,8 @@ func _plate_bodies(bodies: Array) -> void:
 func _photograph_and_serve(status_label: Label) -> void:
 	await _photograph_plating()
 	if _photo.is_empty():
-		status_label.text = "照片没有生成，请再试一次。"
+		status_label.show()
+		status_label.text = _word("照片没有生成，请再试一次。")
 		return
 	_close_modal()
 	_serve()
@@ -1684,7 +1798,8 @@ func _photograph_and_serve(status_label: Label) -> void:
 func _photograph_and_recipe(status_label: Label) -> void:
 	await _photograph_plating()
 	if _photo.is_empty():
-		status_label.text = "照片没有生成，请再试一次。"
+		status_label.show()
+		status_label.text = _word("照片没有生成，请再试一次。")
 		return
 	_last_dish = session.plate()
 	_show_recipe_editor()
@@ -1697,31 +1812,17 @@ func _letters_path() -> String:
 
 func _load_letters() -> void:
 	_letters.clear()
-	if not FileAccess.file_exists(_letters_path()): return
-	var value = JSON.parse_string(FileAccess.get_file_as_string(_letters_path()))
+	var value: Variant = Archive.read(_letters_path(), TYPE_ARRAY).value
 	if value is Array:
 		for entry in value.slice(-40):
 			if entry is Dictionary: _letters.append(entry.duplicate(true))
 
 func _persist_letters() -> bool:
 	var path := _letters_path()
-	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:return false
-	var temporary := path+".tmp"
-	var file := FileAccess.open(temporary, FileAccess.WRITE)
-	if file == null:return false
-	file.store_string(JSON.stringify(_letters, "  "))
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error != OK or not JSON.parse_string(FileAccess.get_file_as_string(temporary)) is Array:return false
-	var backup := path+".bak"
-	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(backup) and DirAccess.remove_absolute(backup) != OK:return false
-		if DirAccess.rename_absolute(path,backup) != OK:return false
-	if DirAccess.rename_absolute(temporary,path) != OK:
-		if FileAccess.file_exists(backup):DirAccess.rename_absolute(backup,path)
-		return false
-	return true
+	var saved := Archive.read(path, TYPE_ARRAY)
+	if saved.unreadable:return false
+	if saved.primary_valid and saved.value == _letters:return true
+	return Archive.write(path, _letters, saved.primary_valid).is_empty()
 
 func _record_feedback(result: Dictionary) -> int:
 	_letters.append({"customer": str(result.get("customer", "客人")), "customer_id": str(result.get("customer_id", "guest")), "score": int(result.get("score", 0)), "feedback": str(result.get("feedback", "")), "detail": str(result.get("detail", "")), "reply": "", "time": Time.get_datetime_string_from_system()})
@@ -1750,7 +1851,7 @@ func _show_letters() -> void:
 	for index in range(_letters.size() - 1, -1, -1):
 		var entry: Dictionary = _letters[index]
 		var paper := PanelContainer.new()
-		paper.add_theme_stylebox_override("panel", _style(Color("fff8df"), 0, Color("e3bd58")))
+		paper.add_theme_stylebox_override("panel", PaperPanel.new())
 		list.add_child(paper)
 		var body := VBoxContainer.new()
 		paper.add_child(body)
@@ -1814,6 +1915,7 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 		if state == "pressed": box.border_width_bottom = 2
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_focus_color", Color("fff0ce"))
 	button.add_theme_color_override("font_color", Color("ecd6b6"))
 	button.add_theme_color_override("font_hover_color", Color("fff0ce"))
 	button.add_theme_color_override("font_pressed_color", Color("fff0ce"))

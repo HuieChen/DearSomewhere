@@ -75,11 +75,32 @@ func travel(place:String)->bool:
     await wait_ready()
     if place=="post_office":await key(KEY_E);await wait_ready()
     return verify(host.campaign.at(place),"map arrives at "+place)
+func enter_story_shop(place: String) -> bool:
+    if not host._shop_invited(place):
+        await key(KEY_E)
+        if node("AdvanceDialogue") == null:
+            var keeper: Node = host._street_road.world.get_node_or_null("Resident_" + host.SHOP_KEEPERS[place])
+            if not verify(is_instance_valid(keeper), "keeper available for the story appointment " + place):return false
+            var cue := keeper.get_node("ChefCatBubble") as Control
+            if not verify(cue.is_visible_in_tree(), "visible shopkeeper cue " + place):return false
+            await click_at(cue.get_global_rect().get_center())
+        if not await click("AdvanceDialogue"):return false
+        if node("Choice_enter_shop") == null:
+            if not await click("AdvanceDialogue"):return false
+        if not await click("Choice_enter_shop"):return false
+        await settle(1.5)
+    if not verify(host._shop_invited(place), "shopkeeper arrives inside first " + place):return false
+    await key(KEY_E)
+    await wait_ready()
+    return verify(host.view == place, "entered the invited shop " + place)
+
 func open_current()->bool:
     if node("DeliveryContinue")!=null:
         await click("DeliveryContinue")
     var current:Dictionary=host.campaign.journey.current_step()
     if not await travel(str(current.place)):return false
+    if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
+        if not await enter_story_shop(str(current.place)):return false
     if not is_instance_valid(host.modal):
         if host.view=="postal_loft":
             if not await click("AtticSelfLetters"):return false
@@ -115,10 +136,20 @@ func open_current()->bool:
         await click("PresentEnvelope")
         await click("OfferToResident")
     if node("TalkPrompt")!=null:await click("TalkPrompt")
+    if node("ResidentInvitation")!=null:
+        if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
     if node("DrawOutLetter")!=null:await extract_sheet()
     return true
+
+func answer_invitation(choice:String)->bool:
+    var dialog:=node("ResidentInvitation")
+    if not verify(dialog!=null and node("Choice_accept")==null,"the invitation starts as a conversation"):return false
+    for turn in 12:
+        if node("Choice_"+choice)!=null:return await click("Choice_"+choice)
+        await click("AdvanceDialogue")
+    return verify(false,"the resident waits for Anne’s reply")
 
 func read_attic_sheets()->void:
     var reader=node("AtticLetterObject")
@@ -251,9 +282,9 @@ func run()->void:
         await settle(.65)
         await click("SkipOpening")
     var dialogue_deadline:=Time.get_ticks_msec()+12000
-    while node("OpeningMossnerBubble")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
-    if node("OpeningMossnerBubble")!=null:
-        await click("OpeningMossnerBubble")
+    while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
+    if node("TalkToOpeningMossner")!=null:
+        await click("TalkToOpeningMossner")
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
@@ -403,7 +434,7 @@ func run()->void:
                         var corner := node("PackingBox").global_position
                         await click_at(corner + Vector2(current.columns-1,3)*spacing + Vector2.ONE*spacing*.5)
                         verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
-                        verify(not node("CampaignNotice").text.is_empty(), "edge refusal explains where to place the item")
+                        verify(node("CampaignNotice").text.is_empty() and node("Pack_cv").position.is_equal_approx(node("Pack_cv").get_meta("resting_position")), "the sheet settles back onto the tray after catching the edge")
                         await click_at(corner + Vector2.ONE*spacing*.5)
                         verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
                         continue
@@ -450,6 +481,8 @@ func run()->void:
         if node("KeptPhotoViewer")!=null:
             await click("SheetAction_0")
             await settle()
+        if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
+            await answer_invitation("later")
         if not verify(journey.token()!=token,"input completes "+token):
             await shot("failure_"+token.replace(":","_"));break
         # Inspect the stored step after every interaction, without changing live state.

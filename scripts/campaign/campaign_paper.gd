@@ -226,6 +226,7 @@ func _configure_story_paper()->void:
     _hide_street_target()
 
 func _hide_street_target() -> void:
+    if not is_instance_valid(controller.target):return
     var hotspot:Control=controller.target
     if is_instance_valid(hotspot) and hotspot.visible:
         controller.host._closeup_hidden_residents.append(weakref(hotspot))
@@ -653,9 +654,6 @@ func _inspection() -> void:
             else:
                 record.ink = [printed[page],printed[page]]
         desk.configure(record, page in seen, english)
-    if has_node("FieldInspectionShade"):
-        desk.note.add_theme_constant_override("outline_size",5)
-        desk.note.add_theme_color_override("font_outline_color",Color("34302b"))
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
@@ -813,7 +811,6 @@ func _first_envelope()->void:
     seal.focus_mode=Control.FOCUS_ALL
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
-    seal.grip_slipped.connect(func():notice.text=tip)
 
 func _save_handling(next:String)->void:
     var previous:String=answer.get("handling","sealed")
@@ -864,11 +861,11 @@ func _sequence() -> void:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
         if count == 0:
             var paper: Control = hand.fold_art
-            var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(88,32,130,205),17)
+            var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(paper.size*Vector2(.36,.08),paper.size*Vector2(.28,.65)),22)
             excerpt.mouse_filter = MOUSE_FILTER_IGNORE
             excerpt.scroll_active = false
             var cutout := str(draft.get("cutout",""))
-            if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(173,222,38,42),cutout)
+            if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(paper.size*Vector2(.54,.69),Vector2(48,53)),cutout)
         elif count == 3 or count == total:
             var form: Dictionary = controller.journey.event("somewhere").steps[0]
             var i: int = form.recipients.find(str(draft.get("recipient","")))
@@ -944,11 +941,9 @@ func _packing()->void:
         var envelope_size := Vector2(step.columns,step.rows)*cell_size
         AuthoredMail.place(area,"zhou_open",Rect2(grid_origin-Vector2(38,63),envelope_size+Vector2(76,103)))
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
-    var cardboard := StyleBoxFlat.new()
-    cardboard.bg_color = Color("e5d4b3") if expected_token=="portfolio:1" else Color("cbae81")
-    cardboard.border_color = Color("926c4f")
-    cardboard.set_border_width_all(5)
-    grid.add_theme_stylebox_override("panel",cardboard)
+    grid.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+    if expected_token!="portfolio:1":
+        preload("res://scripts/campaign/gift_parcel.gd").packing_tray(grid)
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
     grid.accessibility_name=_tr("箱底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
@@ -984,8 +979,8 @@ func _packing()->void:
         var limit: int = step.columns if axis == 0 else step.rows
         for slot: int in range(1,limit):
             var line := Line2D.new()
-            line.width = 1.5
-            line.default_color = Color("aa906b")
+            line.width = 1.2
+            line.default_color = Color("73583e",0.35)
             var offset := slot*cell_size
             line.points = PackedVector2Array([Vector2(offset,5),Vector2(offset,grid.size.y-5)]) if axis==0 else PackedVector2Array([Vector2(5,offset),Vector2(grid.size.x-5,offset)])
             grid.add_child(line)
@@ -1001,17 +996,20 @@ func _packing()->void:
             _select_piece(item.id)
             if keyboard_packing:grid.grab_focus())
         piece.accessibility_name = _localized(item,"label")
-        piece.tooltip_text = piece.accessibility_name
+        for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
+            piece.add_theme_stylebox_override(state,StyleBoxEmpty.new())
         _piece_art(piece,item.id,shown_size)
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
         piece.add_theme_font_size_override("font_size", 18 if dimensions.x < 2 else 21)
         piece.size = shown_size
+        piece.set_meta("resting_position",at)
         piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
     var rotate:=_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
+    rotate.disabled=selected_item.is_empty()
     var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():
         var previous: Dictionary = answer.positions
         answer.positions={}
@@ -1027,19 +1025,12 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
     if id=="bone":
         art = BoneArt._bone(piece,box)
     elif id=="toy":
-        art = Control.new()
-        UI.place(art,piece,box)
-        art.draw.connect(func():
-            var radius := minf(art.size.x,art.size.y)*.45
-            art.draw_circle(art.size*.5,radius,Color("af6d50"),true,-1,true)
-            art.draw_arc(art.size*.5-Vector2(radius*.17,0),radius*.82,-1.33,1.42,24,Color("e9bb77"),4,true))
+        var ball:=UI.texture(piece,"",box.grow(-3))
+        ball.texture=preload("res://modules/restaurant/assets/truck_art.gd").texture("tennis_ball")
+        art=ball
     elif id=="frame":
-        art = UI.panel(piece,box,Color("c99f70"))
-        var border := StyleBoxFlat.new()
-        border.bg_color=Color("ebe1bf")
-        border.border_color=Color("916943")
-        border.set_border_width_all(8)
-        art.add_theme_stylebox_override("panel",border)
+        art=UI.paper_leaf(piece,box,Color("bf986e"))
+        UI.paper_leaf(art,box.grow(-6),Color("ede2c7"))
         # Show the caption on the back of the selected group photo in its frame.
         var garden:bool = controller.journey.state.flags.get("dog_photo","garden")=="garden"
         var where := _tr("在院子里","In the garden") if garden else _tr("在书桌旁","By the desk")
@@ -1059,6 +1050,8 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
 
 func _select_piece(id: String) -> void:
     selected_item = id
+    var rotate:=area.get_node_or_null("PackRotate") as Button
+    if rotate:rotate.disabled=false
     for key: String in pieces:
         pieces[key].modulate=Color("ffe5b6") if key==id else Color.WHITE
 
@@ -1114,14 +1107,20 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             if _persist():sound.play("snap")
             else:answer.positions = previous
         else:
-            notice.text = controller.localized_error(error)
+            var piece:Control=pieces[selected_item]
+            var attempted:Vector2=piece.position if not piece.position.is_equal_approx(piece.get_meta("resting_position")) else grid_origin+Vector2(pos[0],pos[1])*cell_size
+            # A sheet that catches the lip settles back at its last valid place.
+            _build()
+            var returned:Control=pieces[selected_item]
+            var rest:=returned.position
+            returned.position=rest+rest.direction_to(attempted)*minf(24.0,rest.distance_to(attempted))
+            returned.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(returned,"position",rest,.16)
+            return
         _build()
         return
 
 func _rotate() -> void:
-    if selected_item.is_empty():
-        notice.text = _tr("尚未选中物件","No item selected")
-        return
+    if selected_item.is_empty():return
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
@@ -1276,11 +1275,18 @@ func _strikes()->void:
         AuthoredMail.letter_tint(event_id),true)
     area.get_node("Authored_"+role).name="Manuscript"
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
+    title_label.hide()
+    var sentences:=_labels("sentences")
+    var font:=get_theme_font("font","Button")
+    var longest:=1.0
+    for sentence:String in sentences:
+        longest=maxf(longest,font.get_string_size(sentence,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
+    var print_size:=mini(23,floori(23.0*(paper.size.x-72.0)/longest))
     for i:int in step.sentences.size():
-        var row:=Rect2(paper.position+Vector2(43,45+i*line_spacing),Vector2(paper.size.x-86,line_spacing-14))
+        var row:=Rect2(paper.position+Vector2(28,45+i*line_spacing),Vector2(paper.size.x-56,line_spacing-14))
         var button:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
         MailDesk.bare(button)
-        button.text=str(_labels("sentences")[i])
+        button.text=str(sentences[i])
         button.marked=i in strikes
         button.name="Sentence_"+str(i)
         button.accessibility_name=button.text
@@ -1288,7 +1294,8 @@ func _strikes()->void:
         button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
         for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
             button.add_theme_color_override(style,Color("4e433b"))
-        button.add_theme_font_size_override("font_size",23)
+        button.add_theme_font_override("font",font)
+        button.add_theme_font_size_override("font_size",print_size)
         button.add_theme_constant_override("outline_size",0)
         UI.place(button,area,row)
         button.revised.connect(func(mark:bool):

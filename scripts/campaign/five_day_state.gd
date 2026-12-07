@@ -31,7 +31,7 @@ func _init()->void:
 func active()->bool:return not state.is_empty()
 func new_journey()->bool:
     var previous:=state.duplicate(true)
-    state={"format":FORMAT,"version":1,"day":1,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
+    state={"format":FORMAT,"version":1,"day":1,"minute":540,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
     for event:Dictionary in catalog.events:
         state.events[event.id]={"step":0,"done":false,"work":{},"choices":{}}
     Photos.restore_earned(state)
@@ -47,11 +47,31 @@ func event(id:String)->Dictionary:
 func available(id:String)->bool:
     var item:=event(id)
     if not active() or item.is_empty() or int(item.day)>int(state.day):return false
-    # The morning pile can be handled in any order. Stories collected out in town keep their authored prerequisites.
-    if id!="future_self" and state.events[id].get("collected",false) and int(item.day)==int(state.day):return true
+    # A carried envelope is physical inventory. The prior delivery unlocks its story.
     for dependency:String in item.get("after",[]):
         if not state.events.get(dependency,{}).get("done",false):return false
     return true
+
+# Keys are the next step after the committed interaction. Event starts use the
+# minutes supplied in the five-day manuscript. Optional mail never moves the sun.
+const STEP_MINUTES := {
+    "mayor":{4:675,5:705}, "offer":{1:738}, "portfolio":{2:930}, "xanni":{1:1075},
+    "cat_letter":{1:668}, "recipe":{3:990}, "tarot_damage":{1:1090,2:1150},
+    "maya_fracture":{1:1125}, "old_quarrel":{5:738}, "rae":{2:1075},
+    "music_home":{1:668}, "last_letter":{2:1010}, "performance":{1:1110}
+}
+
+func progress_minute()->int:
+    for item:Dictionary in catalog.events:
+        if int(item.day)!=int(state.day) or item.get("optional",false):continue
+        var progress:Dictionary=state.events[item.id]
+        if progress.done:continue
+        var minute:=int(item.minute)
+        var stops:Dictionary=STEP_MINUTES.get(item.id,{})
+        for step:int in stops:
+            if int(progress.step)>=step:minute=maxi(minute,int(stops[step]))
+        return minute
+    return 1200
 
 func current_id()->String:
     if not active():return ""
@@ -122,7 +142,7 @@ func collect_mail(id:String,batch:Array)->bool:
     if state.events[id].done:return false
     var before:=state.duplicate(true)
     state.events[id].collected=true
-    state.selected=id
+    if available(id):state.selected=id
     # Taking Anne's addressed envelope and acknowledging that pickup are one
     # transaction. A failed second write used to leave it owned but at step 1.
     if id=="grandmother" and token(id)=="grandmother:1":
@@ -239,6 +259,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         state.journal.append({"id":id,"day":state.day,"title":item.title,"text":item.get("memory",item.title)})
         state.selected=""
         if id=="somewhere":state.finished=true
+    state.minute=progress_minute()
     if save():return ""
     state=before
     return last_error
@@ -427,6 +448,7 @@ func load_journey()->bool:
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
         Photos.restore_earned(state)
         state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
+        state.minute=progress_minute()
         recovered_backup=candidate.ends_with(".bak")
         return true
     last_error="旅程记录暂时无法读取，原文件已保留。"

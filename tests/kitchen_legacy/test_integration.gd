@@ -197,6 +197,11 @@ func _test_physics_and_service() -> void:
 	_expect(body.freeze and body.global_position.is_equal_approx(resting_position), "pause freezes loose ingredient physics")
 	game._close_modal()
 	game._interact("talk")
+	var reply := game.modal.get_node_or_null("GuestConversation") as Control
+	_expect(is_instance_valid(reply) and reply.has_node("DialogueLeaf"), "guest speaks on the town conversation paper")
+	if is_instance_valid(reply):
+		reply.request_close()
+		await create_timer(.25).timeout
 	for frame in 150:
 		if game.world.pan.local_point(body.position).y >= 575.0: break
 		await physics_frame

@@ -45,7 +45,8 @@ def selection(retained_paths=()):
     for name, expected in card_data['files'].items():
         if Path(name).name != name or not name.endswith('.png') or hashlib.sha256((card_dir/name).read_bytes()).hexdigest() != expected:
             raise ValueError('Postcard layer export differs from its source receipt.')
-    paths = {'res://data/campaign/five_days.json',
+    paths = {'res://assets/ui/nameplate_control.png',
+             'res://data/campaign/five_days.json',
              'res://assets/authoring/post_office_20261120/post_office_base_no_clock.png',
              'res://assets/authoring/post_office_20261120/post_office_counter_foreground.png',
              'res://scenes/final_slice.tscn',

@@ -26,7 +26,6 @@ func configure(texture:Texture2D,region:Rect2,label:String)->void:
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;art.stretch_mode=TextureRect.STRETCH_SCALE
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE;art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(art);art.size=size;art.pivot_offset=size*.5
-	art.modulate.a=.45 if disabled else 1.0
 	mouse_entered.connect(_pointer_entered)
 	mouse_exited.connect(_pointer_exited)
 	focus_entered.connect(func():_refresh(true))
@@ -47,6 +46,8 @@ func localize(locale:String, label:String, is_exit:bool=false, custom_ink:bool=f
 shader_type canvas_item;
 uniform vec4 lettering_bounds;
 uniform bool slanted_tag = false;
+uniform bool sky_blue = false;
+uniform vec4 sky_stock : source_color = vec4(0.22, 0.47, 0.65, 1.0);
 varying vec4 paper_tint;
 void vertex() {
     paper_tint = COLOR;
@@ -61,6 +62,9 @@ void fragment() {
         if (texel.g > 0.56) {
             texel.rgb = vec3(0.994);
         }
+    }
+    if (sky_blue) {
+        texel.rgb = sky_stock.rgb * mix(0.71, 1.0, smoothstep(0.31, 0.96, texel.g));
     }
     COLOR = texel * paper_tint;
 }
@@ -93,6 +97,11 @@ void fragment() {
 		translated_ink.size=Vector2(art.size.x*.72,art.size.y*.66)
 		translated_ink.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	translated_ink.show()
+
+func use_sky_stock() -> void:
+	blank_ink.set_shader_parameter("sky_blue",true)
+	blank_ink.set_shader_parameter("sky_stock",Color("387ba8"))
+	translated_ink.add_theme_color_override("font_color",Color.WHITE)
 
 func _pointer_entered()->void:
 	if disabled:return

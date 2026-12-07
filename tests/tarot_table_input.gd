@@ -64,12 +64,34 @@ func snap(label:String)->void:
 	im.save_jpg(out+"/"+label+"-"+locale+".jpg",.87)
 
 func node(label:String)->Control:
-	return host.modal.find_child(label,true,false)
+	return host.modal.find_child(label,true,false) if is_instance_valid(host.modal) else null
+
+func answer(id:String)->void:
+	for i in 8:
+		await create_timer(.17).timeout
+		var choice:=node("Choice_"+id)
+		if choice!=null:
+			await click(choice)
+			return
+		await key(KEY_SPACE)
+	check(false,"missing dialogue choice "+id)
 
 func show_table()->void:
-	await click(host.stage.get_node("TarotDeck"))
-	await process_frame
-	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","physical deck opens reading table")
+	await click(host.stage.get_node("ShopConversation"))
+	await answer("yes")
+	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","accepting the keeper's invitation opens the table")
+
+func whole_pack_reads(table)->bool:
+	var engine=table.reading_engine
+	for first in range(0,78,3):
+		for orientation in ["upright","reversed"]:
+			var spread:Array=[]
+			for id in range(first,first+3):
+				spread.append({"id":str(id),"orientation":orientation})
+			var result:Dictionary=engine.generate("友情",spread)
+			if not result.valid or result.segments.size()<6:return false
+			if table.Words.reading(result,engine).size()<6:return false
+	return true
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
@@ -90,6 +112,9 @@ func run()->void:
 	await create_timer(.5).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
+	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
+	host._begin_shop_escort("tarot_shop")
+	await create_timer(1.35).timeout
 	await key(KEY_E)
 	await create_timer(.9).timeout
 	check(host.view=="tarot_shop","coastal street E enters the authored shop")
@@ -97,18 +122,15 @@ func run()->void:
 	check(host.stage.has_node("ShopConversation"),"resident conversation is still available")
 	await snap("shop")
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
-	await click(host.stage.get_node("ShopConversation"))
-	await create_timer(.55).timeout
-	for page in range(20):
-		if not is_instance_valid(host.modal):break
-		await key(KEY_SPACE)
-		await create_timer(.35).timeout
-	check(not host.stage.get_node("TarotDeck").disabled,"conversation leaves the deck in reach")
-	if host.stage.get_node("TarotDeck").disabled:quit(6);return
 	await show_table()
-	await snap("decks")
-	await click(node("ReadingDeck"))
+	check(host.modal.session.phase=="question" and node("YourQuestion")!=null,"the table opens directly on the question")
+	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
+	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
+	check(whole_pack_reads(host.modal),"all 78 cards have upright and reversed readings in both languages")
+	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
+	await click(node("Reversals"))
+	check(host.modal.session.reversals,"the next deal allows reversed cards")
 	var input:=node("YourQuestion") as LineEdit
 	await click(input)
 	input.insert_text_at_caret("怎样和朋友相处？" if locale=="zh" else "How can I listen to my friend?")
@@ -116,16 +138,28 @@ func run()->void:
 	await create_timer(.85).timeout
 	check(host.modal.session.phase=="drawing","question Enter deals")
 	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
+	while host.modal.busy:await process_frame
+	check(host.modal.reading_engine.cards.size()==78 and host.modal.session.deck.size()==18,"the fan is dealt from the complete pack")
+	var unique_fan:Dictionary={}
+	for id in host.modal.session.deck:unique_fan[id]=true
+	check(unique_fan.size()==18,"each offered card is distinct")
 	await snap("fan")
+	var keeper:=node("TarotReaderPortrait") as TextureRect
+	var free_cards := is_instance_valid(keeper) and keeper.texture != null
+	for card: Button in host.modal.fan:
+		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
+	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
 	await click(node("Fan0"))
 	await click(node("Fan2"))
 	await create_timer(.39).timeout
 	check(host.modal.session.order.size()==1,"rapid input reserves one card")
+	var reserved_cards:Array=host.modal.session.order.duplicate()
+	var reserved_slots:Array=host.modal.session.used.duplicate()
 	await key(KEY_ESCAPE)
 	await create_timer(.25).timeout
 	check(not is_instance_valid(host.modal),"Escape leaves mid-deal")
 	await show_table()
-	check(host.modal.session.order.size()==1 and not node("Fan0").visible,"return restores the card and its gap")
+	check(host.modal.session.order==reserved_cards and host.modal.session.used==reserved_slots and reserved_slots.size()==1 and not node("Fan"+str(reserved_slots[0])).visible,"return restores the same card and its gap")
 	await click(node("Fan8"))
 	await create_timer(.4).timeout
 	host.modal.cue.connect(func(kind):cues.append(kind))
@@ -133,28 +167,28 @@ func run()->void:
 	await create_timer(1.75).timeout
 	check(cues.has("letter_lift") and cues.has("letter_slide") and cues.count("flip")==3,"draw, landing and all three flip cues")
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
-	await click(node("ContinueReading"))
+	var order:Array=host.modal.session.order
+	for i in range(3):
+		var face=node("Face"+str(i))
+		check(face.face_index==int(order[i]) and face.caption==host.modal._name_for(order[i]),"visible print matches the drawn card "+str(i))
+	await click(node("Face2"))
+	check(host.modal.session.page==4,"selecting the last print opens its interpretation")
 	await snap("reading")
+	check(node("TarotReaderPortrait")!=null and node("TarotReaderPortrait").texture!=null,"the reader delivers the spoken reading")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
 	await click(node("Gather"))
-	await click(node("StoryDeck"))
-	await create_timer(.78).timeout
-	for i in [2,7,10,15]:
-		await click(node("Fan"+str(i)))
-		await create_timer(.38).timeout
-	await create_timer(1.7).timeout
-	check(host.modal.pages.size()==7 and host.modal.session.order.size()==4,"four cards lead directly into seven story passages")
-	await snap("story")
-	var before:Array=host.modal.session.order.duplicate()
-	var first_pages:Array=host.modal.pages.duplicate()
-	while node("ContinueReading")!=null:await click(node("ContinueReading"))
-	await click(node("Arrange"))
-	await click(node("Scene0"))
-	await click(node("Scene3"))
-	await click(node("Retell"))
-	check(host.modal.session.order.front()==before.back() and host.modal.pages.back()!=first_pages.back(),"swapping first and last changes the story ending")
+	check(host.modal.session.phase=="question" and host.modal.session.question.is_empty() and host.modal.session.order.is_empty(),"gathering starts a clean reading")
 	await click(node("CloseTable"))
 	check(not is_instance_valid(host.modal),"visible close returns to the room")
+	host.campaign.journey.state.events.tarot_damage.done=true
+	host.campaign.journey.state.events.music_home.done=false
+	await click(host.stage.get_node("ShopConversation"))
+	await answer("later")
+	check(not is_instance_valid(host.modal),"deferred return invitation leaves the player in the room")
+	await click(host.stage.get_node("ShopConversation"))
+	await answer("accept")
+	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the saved return invitation opens the same reading")
+	await key(KEY_ESCAPE)
 	await click(host.stage.get_node("LeaveShop"))
 	await create_timer(.9).timeout
 	check(host.view=="world","door returns to the coastal street")
