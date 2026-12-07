@@ -1,5 +1,6 @@
 extends Node
 const SceneCast = preload("res://scripts/rebuild/authored_cast.gd")
+const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 var host
 var lang: String
 var out: String
@@ -59,11 +60,45 @@ func key_enter_shop() -> void:
 		await get_tree().process_frame
 	await wait_s(.65)
 
+func accept_invitation(shop: String) -> bool:
+	var front: Dictionary = host._shop_fronts[shop]
+	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
+	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
+	await place_at_door(shop, 780)
+	await click(keeper.get_node("ChefCatBubble"))
+	if not check_room_dialogue(shop):
+		return false
+	if shop == "food_truck":
+		var greeting: String = host.modal._authored_text
+		check(greeting.contains("Carrots are in the fridge" if lang == "en" else "胡萝卜在冰箱里"), "the storage tip is spoken by Xianyu")
+		await snap("xianyu-dialogue")
+	check(not front.hint.visible and not host._shop_invited(shop), "speaking alone does not open the door " + shop)
+	await click(host.modal.get_node("AdvanceDialogue"))
+	var choice_name := "Choice_cook" if shop == "food_truck" else "Choice_enter_shop"
+	if not host.modal.has_node(choice_name):
+		await click(host.modal.get_node("AdvanceDialogue"))
+	var choice: Button = host.modal.get_node_or_null(choice_name)
+	if not is_instance_valid(choice):
+		check(false, "the conversation offers an invitation at " + shop)
+		return false
+	await click(choice)
+	await wait_s(1.22)
+	check(host._shop_invited(shop) and not keeper.portrait.visible, "keeper goes through the door first " + shop)
+	check(front.hint.visible and not front.door.disabled, "only then does the entrance appear " + shop)
+	await snap(shop + "-invited")
+	return host._shop_invited(shop)
+
+func check_room_dialogue(shop: String) -> bool:
+	var opened: bool = is_instance_valid(host.modal) and host.modal.has_node("AdvanceDialogue")
+	check(opened, "keeper opens their conversation " + shop)
+	return opened
+
 func place_at_door(shop: String, minute: int) -> void:
 	host.campaign.journey.state.minute = minute
 	host.core.state.minute = minute
 	host._street_road.set_time_of_day(float(minute))
 	host.walker.foot = Vector2(float(host._shop_fronts[shop].x), 872)
+	host.campaign.refresh_street_residents()
 	host._refresh_shop_fronts()
 	await get_tree().process_frame
 
@@ -88,8 +123,9 @@ func run()->void:
 	host.campaign.journey.state.intro_seen=true
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
-	for shop: String in ["record_store", "tarot_shop"]:
-		host.core.state.location = "tarot_shop"
+	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
+		host.campaign.journey.state.day = 1 if shop == "bookstore" else 2
+		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
 		await wait_s(.6)
 		await place_at_door(shop, 1260)
@@ -101,8 +137,11 @@ func run()->void:
 		check(host.view == "world", "E cannot enter late " + shop)
 		await snap(shop + "-closed")
 		await place_at_door(shop, 780)
-		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "open storefront shows E instead of Closed " + shop)
+		check(not road.get_node("EntryHint_" + shop).visible and not notice.visible, "business hours alone do not grant entry " + shop)
 		await snap(shop + "-entrance")
+		if not await accept_invitation(shop):
+			get_tree().quit(1)
+			return
 		await key_enter_shop()
 		check(host.view == shop, "E enters " + shop)
 		if host.view != shop:
@@ -110,11 +149,12 @@ func run()->void:
 			return
 		check(host.campaign.at(shop), "campaign and map recognise " + shop)
 		check(host.stage.get_node("AuthoredShopInterior").texture != null, "supplied painting loads")
-		var resident := host.stage.get_node_or_null("ShopResident") as TextureRect
+		var portrait := host.stage.get_node_or_null("ShopResident") as TextureRect
 		var foreground := host.stage.get_node_or_null("CounterForeground") as Polygon2D
-		check(is_instance_valid(resident) and resident.texture != null and is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
-		var scene_id := "record_clerk" if shop == "record_store" else "TarotGuest"
-		check(resident.get_meta("scene_cast_id") == scene_id and resident.texture == SceneCast.scene_texture(scene_id), "shop resident uses the matching street cutout")
+		var scene_id: String = host.SHOP_KEEPERS[shop]
+		check(is_instance_valid(portrait) and portrait.get_meta("scene_cast_id") == scene_id and portrait.texture == SceneCast.scene_texture(scene_id), "the invited keeper reappears with the matching street cutout " + shop)
+		check(is_instance_valid(foreground) and is_instance_valid(portrait) and foreground.get_index() > portrait.get_index(), "resident sits behind the authored foreground")
+		if shop == "bookstore":check(host.stage.has_node("TalkToMaya"), "Maya herself is clickable behind the green lamp")
 		check(not is_instance_valid(host.modal), "door opens without starting a conversation")
 		await snap(shop)
 		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")
@@ -130,8 +170,11 @@ func run()->void:
 	await key_enter_shop()
 	check(not is_instance_valid(host.modal), "late E cannot open the truck")
 	await place_at_door("food_truck", 780)
-	check(host._shop_fronts.food_truck.hint.visible, "open truck shows E")
+	check(not host._shop_fronts.food_truck.hint.visible, "the truck has no entry affordance before the invitation")
 	await snap("truck-entrance")
+	if not await accept_invitation("food_truck"):
+		get_tree().quit(1)
+		return
 	await key_enter_shop()
 	check(is_instance_valid(host.modal) and host.modal.name == "FoodTruckKitchen", "E enters the truck")
 	if not is_instance_valid(host.modal) or host.modal.name != "FoodTruckKitchen":
@@ -140,16 +183,13 @@ func run()->void:
 	await wait_s(.4)
 	var game=host.modal.kitchen
 	var room=game.truck_room
-	var b:Button
-	for button:Button in game.modal_body.find_children("*","Button",true,false):
-		if button.text in ["先在厨房练习","Practise first"]:b=button
-	check(is_instance_valid(b),"practice control")
-	if b:await click(b)
-	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens on authored room")
+	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens directly on authored room")
+	check(room.open_service.visible and game.session.phase == "prep", "the service action is on the bottom rail")
 	check(not game.world.is_visible_in_tree(), "the covered worktop does not draw behind the storage room")
 	await wait_s(.3)
 	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
-	check(room.window_note.on_window and room.window_note.mood == null and not room.window_note.heading.text.is_empty(), "ink goes directly on the room painting")
+	check(room.window_note.on_window and room.window_note.mood == null and room.window_note.heading.text == ("Kitchen notes" if lang == "en" else "厨房须知"), "the window carries kitchen notices")
+	check(not room.window_note.full_text.contains("Xianyu") and not room.window_note.full_text.contains("咸鱼") and not room.window_note.full_text.contains("Anne"), "the window notice has no spoken greeting or signature")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
 	var chef: TextureRect = room.canvas.get_node("TruckCook")
 	var frame: TextureRect = room.canvas.get_node("TruckWindowPainting")
@@ -201,22 +241,31 @@ func run()->void:
 	await snap("truck-fridge-hover")
 	await wait_s(.27)
 	check(door.position == rest, "fridge settles in place with the mouse still above it")
+	root.grab_focus()
+	await wait_s(.12)
+	check(root.has_focus() and rack.focused, "the truck window has focus before the fridge foley")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station=="fridge" and room.fridge.visible,"fridge opens on original layers")
+	check(room.canvas.visible and room.canvas.scale.is_equal_approx(Vector2.ONE), "the same window remains alongside the open fridge")
 	check(int(rack._last_effect.get("fridge_open", -1)) > last_fridge_open and rack.effects.fridge_open.stream != rack.effects.shelf_open.stream, "fridge click plays a different opening cue")
 	await snap("fridge")
-	await click(room.buttons["carrot"],Vector2(.62,.60))
+	var carrot_slot: Control = room.buttons["carrot"]
+	var carrot_size := carrot_slot.size * carrot_slot.get_global_transform_with_canvas().get_scale()
+	await click(carrot_slot, Vector2(.5,.5))
 	check(not room.visible and is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","carrot becomes actual held food")
 	check(game.world.is_visible_in_tree(), "taking the vegetable reveals the prep bench")
 	if not is_instance_valid(game.world._held):
 		get_tree().quit(1);return
 	check(not game._stock.get("carrot",true),"one stock item")
+	var hand_carrot := held_size(game.world, "carrot")
+	check(carrot_size.distance_to(hand_carrot) < .05, "the carrot keeps its visible width and height from the fridge to the hand (%s to %s)" % [carrot_size, hand_carrot])
 	check(game._order_paper.on_window and game._order_paper.full_text == room.window_note.full_text, "prep reads the same note on its painted paper")
 	await snap("prep")
 	var note: Control = game.make_truck_note(game.hud, Rect2(1300, 20, 211, 237), 5)
 	note.update_window_note({}, "")
 	var practice_text: String = note.full_text
-	note.update_window_note({"name":"Anne", "quote": "One more line." + ("\nAnother line. Here it is again.").repeat(8)}, "")
+	note.update_window_note({"name":"Anne", "quote":"Do not print this line.", "preferences_known":true}, ("\nKeep the serving plate warm.").repeat(8).strip_edges())
+	check(not note.full_text.contains("Do not print this line."), "spoken lines stay out of the order notes")
 	await get_tree().process_frame
 	check(note.focus_mode == Control.FOCUS_ALL and not note.footer.text.is_empty(), "a long order offers a continuation on the same sheet")
 	await click(note)
@@ -235,7 +284,7 @@ func run()->void:
 	await snap("carrot-carry-room")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station == "fridge" and room.fridge.visible, "the fridge can open with an ingredient in hand")
-	await click(room.buttons["carrot"],Vector2(.62,.60))
+	await click(room.buttons["carrot"],exposed(room.buttons["carrot"],room))
 	check(game._stock.get("carrot",false) and not is_instance_valid(game.world._held),"same uncut carrot returns to its slot")
 	check(not game.world.is_visible_in_tree(),"once the carrot is put away the worktop stops drawing behind the fridge")
 	var last_fridge_close := int(rack._last_effect.get("fridge_close", -1))
@@ -279,12 +328,27 @@ func run()->void:
 	await click(room.canvas.get_node("PickPan"))
 	check(not room.visible and is_instance_valid(game.world.pan),"skillet opens working hob")
 	check(rack._last_effect.has("pan") and rack.effects.pan.stream.get_length() < .5, "picking the skillet plays one short metal cue")
-	check(game.hud.get_node("StoveHeatControls").position.y > 820.0, "heat buttons stay off the painted skillet")
-	check(not game.session.heating,"empty pan stays off")
+	check(not game.session.heating,"empty pan starts with the stove off")
+	var preheat_knob: Control = game._stove_knob
+	await click(preheat_knob, Vector2(.36,.26))
+	check(game.session.heating and game.session.heat_level == "low", "the physical burner can preheat the empty pan")
+	await snap("stove-low")
+	await click(preheat_knob, Vector2(.20,.42))
+	check(not game.session.heating, "the first stop extinguishes the preheating flame")
 	game._take_ingredient(game._definition("potato"))
 	game.world.drop_into_pan()
 	await wait_s(.9)
-	game._change_heat("medium")
+	var knob: Control = game._stove_knob
+	check(is_instance_valid(knob) and not game.hud.has_node("StoveHeatControls"), "the truck uses a physical stove knob")
+	await click(knob, Vector2(.65,.26))
+	check(game.session.heating and game.session.heat_level == "medium", "turning the knob selects medium heat")
+	await snap("stove-medium")
+	await click(knob, Vector2(.82,.42))
+	check(game.session.heating and game.session.heat_level == "high", "turning the knob farther selects high heat")
+	await snap("stove-high")
+	await click(knob, Vector2(.20,.42))
+	check(not game.session.heating, "turning to the first stop shuts the burner off")
+	await click(knob, Vector2(.65,.26))
 	check(game.session.heating,"live heat control")
 	var material=load("res://modules/restaurant/domain/material_response.gd")
 	var bank:Dictionary=load("res://modules/restaurant/assets/truck_art.gd").parts()
@@ -333,9 +397,12 @@ func inspect_stock(game,room)->void:
 		var uv:=exposed(bslot,room)
 		check(uv!=Vector2.INF,"unobstructed paint in slot "+id)
 		if uv==Vector2.INF:continue
+		var stocked_size := bslot.size * bslot.get_global_transform_with_canvas().get_scale()
 		await click(bslot,uv)
 		check(is_instance_valid(w._held) and w._held.get_meta("id","")==id,"paint to hand "+id)
 		if not is_instance_valid(w._held) or w._held.get_meta("id","")!=id:break
+		var hand_extent := held_size(w, id)
+		check(stocked_size.distance_to(hand_extent) < .05, "unscaled handoff %s (%s to %s)" % [id, stocked_size, hand_extent])
 		var uid: String=w._held.get_meta("instance_uid")
 		var pt:Vector2=get_tree().root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(890,418)
 		var e:=InputEventMouseMotion.new()
@@ -348,11 +415,12 @@ func inspect_stock(game,room)->void:
 		var physical:Rect2=w._held_proxy.transform*r
 		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*physical)
 		var crop:=Rect2i(screen_rect.grow(4))
-		await RenderingServer.frame_post_draw
-		var screen:=get_viewport().get_texture().get_image()
-		crop=crop.intersection(Rect2i(Vector2i.ZERO,screen.get_size()))
+		crop = crop.intersection(Rect2i(Vector2i.ZERO, Vector2i(get_viewport().get_visible_rect().size)))
 		check(crop.has_area(),"visible held paint "+id)
-		if crop.has_area():screen.get_region(crop).save_png(out+"held-"+id+".png")
+		if crop.has_area() and id in ["carrot", "toilet_paper", "sock", "confetti"]:
+			await RenderingServer.frame_post_draw
+			var screen := get_viewport().get_texture().get_image()
+			screen.get_region(crop).save_png(out+"held-"+id+".png")
 		if id=="sock":
 			check(r.size.y>r.size.x*1.5,"sock cuff, heel and toe retain the unprojected source aspect")
 			await snap("sock-in-hand")
@@ -365,13 +433,20 @@ func inspect_stock(game,room)->void:
 		if is_instance_valid(w._held):break
 	if room.station!="room":await click(room.back)
 
+func held_size(world: Node, id: String) -> Vector2:
+	var texture := Sprites.food(id)
+	return Sprites.fit(texture, Vector2.ZERO, Vector2(78, 78)).size * world._held_proxy.transform.get_scale()
+
 func exposed(b:Control,room:Control)->Vector2:
 	var siblings:=b.get_parent().get_children()
-	for row:int in range(2,19):
-		for col:int in range(2,19):
+	var samples := [10, 9, 11, 8, 12, 7, 13, 6, 14, 5, 15, 4, 16, 3, 17, 2, 18]
+	for row: int in samples:
+		for col: int in samples:
 			var uv:=Vector2(col,row)/20.0
 			var local:=b.size*uv
 			if not b._has_point(local):continue
+			if not b._has_point(local + Vector2(2, 0)) or not b._has_point(local - Vector2(2, 0)):continue
+			if not b._has_point(local + Vector2(0, 2)) or not b._has_point(local - Vector2(0, 2)):continue
 			var p:=b.get_global_transform_with_canvas()*local
 			if not Rect2(0,0,1600,900).has_point(p):continue
 			var clear:=true

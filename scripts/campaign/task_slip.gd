@@ -7,6 +7,8 @@ const REGIONS = {
 }
 const FRONT := Rect2(705,284,510,511)
 const ROW_TOP := [397.0,523.0,653.0]
+const TAIL_START := 563
+const SEAM_BLEND := 10
 const HUD_SCALE := .39
 const HUD_INK := 16
 static var stock:Dictionary={}
@@ -18,6 +20,29 @@ static func texture(kind:String)->Texture2D:
     var cut:=image.get_region(Rect2i(REGIONS[kind]))
     var result:=ImageTexture.create_from_image(cut)
     stock[kind]=result
+    return result
+
+static func checklist_texture(row_count: int) -> Texture2D:
+    if row_count >= ROW_TOP.size(): return texture("clipped")
+    var key := "clipped_%d" % row_count
+    if stock.has(key): return stock[key]
+    var original := texture("clipped").get_image()
+    var width := original.get_width()
+    var seam := int(ROW_TOP[row_count-1] - REGIONS.clipped.position.y) + 98
+    var tail_height := original.get_height() - TAIL_START
+    var sheet := Image.create(width,seam+tail_height,false,original.get_format())
+    sheet.blit_rect(original,Rect2i(0,0,width,seam),Vector2i.ZERO)
+    sheet.blit_rect(original,Rect2i(0,TAIL_START,width,tail_height),Vector2i(0,seam))
+    # Crossfade only the plain paper between the rows so the back sheet's edge
+    # does not jump where the unused rows were folded out of the layout.
+    for line: int in SEAM_BLEND:
+        var weight := smoothstep(0.0,1.0,float(line+1)/SEAM_BLEND)
+        for x: int in width:
+            var from_top := original.get_pixel(x,seam-SEAM_BLEND+line)
+            var from_tail := original.get_pixel(x,TAIL_START-SEAM_BLEND+line)
+            sheet.set_pixel(x,seam-SEAM_BLEND+line,from_top.lerp(from_tail,weight))
+    var result := ImageTexture.create_from_image(sheet)
+    stock[key] = result
     return result
 
 static func mount(bar:Control,campaign:Node)->void:
@@ -87,26 +112,25 @@ static func open(campaign:Node)->void:
     var root:Control=host._overlay(false,.20,true)
     root.name="CampaignTasks"
     var region:Rect2=REGIONS.clipped
-    # Every stock sheet was painted on the same 1920x1080 canvas.
-    # Align that original canvas to keep the writing inside the printed rows.
-    var offset:=Vector2(800,456)-FRONT.get_center()
+    var rows:Array[String]=[campaign._task_summary()]
+    for item:Dictionary in journey.catalog.events:
+        var progress:Dictionary=journey.state.events[item.id]
+        if rows.size()==ROW_TOP.size():break
+        if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
+            rows.append(host._bag_mail_label(str(item.id),item))
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
-    paper.texture=texture("clipped")
+    paper.texture=checklist_texture(rows.size())
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(paper,root,Rect2(region.position+offset,region.size))
+    var height_removed := region.size.y - paper.texture.get_height()
+    var offset := Vector2(800,456)-FRONT.get_center()+Vector2(0,height_removed*.5)
+    UI.place(paper,root,Rect2(region.position+offset,paper.texture.get_size()))
     var title:=UI.label(paper,"",Rect2(Vector2(808,344)-region.position,Vector2(293,43)),28)
     title.name="TaskSlipHeading"
     title.autowrap_mode=TextServer.AUTOWRAP_OFF
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    var rows:Array[String]=[campaign._task_summary()]
-    for item:Dictionary in journey.catalog.events:
-        var progress:Dictionary=journey.state.events[item.id]
-        if rows.size()==3:break
-        if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
-            rows.append(host._bag_mail_label(str(item.id),item))
     for i in rows.size():
         var caption:=UI.label(paper,"",Rect2(Vector2(792,ROW_TOP[i]+5)-region.position,Vector2(339,64)),23)
         caption.name="CurrentTask" if i==0 else "PendingTask%d"%i
@@ -120,9 +144,11 @@ static func open(campaign:Node)->void:
     var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
-    var bag:=UI.ink_action(paper,host._tr("邮袋","Mailbag"),Rect2(Vector2(866,735)-region.position,Vector2(188,48)),campaign.satchel)
+    close.add_theme_font_size_override("font_size", 26)
+    var footer:=Vector2(0,height_removed)
+    var bag:=UI.paper_action(paper,host._tr("邮袋","Mailbag"),Rect2(Vector2(884,735)-region.position-footer,Vector2(152,42)),campaign.satchel)
     bag.name="TasksToBag"
-    corner(paper,Rect2(Vector2(1130,732)-region.position,Vector2(73,54)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
+    corner(paper,Rect2(Vector2(1130,732)-region.position-footer,Vector2(73,54)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 static func corner(parent:Control,bounds:Rect2,description:String,action:Callable)->Button:
