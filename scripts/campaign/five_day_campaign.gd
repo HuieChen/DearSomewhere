@@ -191,14 +191,14 @@ func pick_desk_letter(id:String)->void:
         open_desk()
         return
     var batch:Array=DailyDesk.BATCHES[int(journey.state.day)-1]
+    var personal_pickup:bool=id=="grandmother" and journey.token(id)=="grandmother:1"
     if not journey.collect_mail(id,batch):
         host._show_save_problem(localized_error(journey.last_error))
         return
     host.sound.play("paper")
     mount()
-    if journey.token()=="grandmother:1":
-        var error:=complete("grandmother:1",{"addressed_pickup":true},"post_office")
-        if not error.is_empty():host._show_save_problem(localized_error(error))
+    if personal_pickup:
+        _after_committed_step("grandmother:1")
         return
     if at(journey.current_step().place):open_current()
     else:
@@ -1077,6 +1077,10 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     if not at(place):return "请回到这封信所对应的地点。"
     var error:String=journey.submit(expected,answer,place)
     if not error.is_empty():return error
+    _after_committed_step(expected)
+    return ""
+
+func _after_committed_step(expected:String)->void:
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS
     if expected=="somewhere:1":
@@ -1104,7 +1108,6 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
         host._change_scene(func():_show_next_step(next,true))
     else:
         _after_step_photo(expected,next)
-    return ""
 
 func _after_step_photo(expected:String,next:Dictionary)->void:
     if expected=="performance:0":
