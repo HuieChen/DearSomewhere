@@ -494,7 +494,6 @@ func mount()->void:
     target.name="CampaignInteract";target.z_index=3
     DailyDesk.bare(target)
     target.accessibility_name=label
-    target.tooltip_text=label
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position
         target.size=supplied_actor.size
@@ -558,7 +557,6 @@ func refresh_stage_language()->void:
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
             var label:=_interaction_label(step)
-            target.tooltip_text=label
             target.accessibility_name=label
             if not target.text.is_empty():target.text=label
 
@@ -810,6 +808,8 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     item.station=root
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
+    item.set_meta("owns_interaction_feedback",true)
+    item.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,24,1400),clampf(recipient_anchor.y-50,80,740)),Vector2(176,100))
@@ -832,45 +832,33 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
         outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var caption:=Label.new()
-    caption.name="PresentEnvelopeCaption"
-    var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
-    caption.text=host._tr("递给%s","Offer to %s")%addressee
-    caption.add_theme_font_size_override("font_size",28)
-    caption.add_theme_color_override("font_color",DailyDesk.INK)
-    caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    caption.add_theme_color_override("font_outline_color",Color("513425"))
-    caption.add_theme_constant_override("outline_size",4)
-    caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(caption,item,Rect2(22,247,416,49))
     var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
     recipient.name="OfferToResident"
     recipient.station=root
     DailyDesk.bare(recipient)
     recipient.set_meta("owns_interaction_feedback",true)
     recipient.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    recipient.accessibility_name=caption.text
-    recipient.tooltip_text=caption.text
+    var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
+    recipient.accessibility_name=host._tr("递给%s","Offer to %s")%addressee
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(recipient,root,receive_at)
-    recipient.draw.connect(func():
-        # Keep the landing mark under the resident so it never covers a face.
-        var near:bool=recipient.is_hovered() or recipient.has_focus()
-        recipient.draw_line(Vector2(57,88),Vector2(119,88),Color(.12,.15,.13,.64),5,true)
-        recipient.draw_line(Vector2(57,87),Vector2(119,87),Color(1,.97,.90,1 if near else .72),2.4,true))
-    recipient.mouse_entered.connect(recipient.queue_redraw)
-    recipient.mouse_exited.connect(recipient.queue_redraw)
-    recipient.focus_entered.connect(recipient.queue_redraw)
-    recipient.focus_exited.connect(recipient.queue_redraw)
     recipient.hide()
     var lift:=func():
         if recipient.visible:return
         recipient.show()
         host.sound.play("paper")
+    item.focus_entered.connect(func():face.position.y=-5.0)
+    item.focus_exited.connect(func():face.position.y=-10.0 if recipient.visible else 0.0)
+    # The held original turns toward the resident when their hand has focus.
+    var hand_tilt:float=signf(receive_at.get_center().x-item_rect.get_center().x)*.045
+    face.pivot_offset=item_rect.size*.5
+    recipient.focus_entered.connect(func():face.rotation=hand_tilt)
+    recipient.focus_exited.connect(func():face.rotation=0.0)
     item.picked.connect(lift)
-    item.returned.connect(recipient.hide)
+    item.returned.connect(func():
+        recipient.hide()
+        face.position.y=-5.0 if item.has_focus() else 0.0
+        face.rotation=0.0)
     item.pressed.connect(func():
         lift.call()
         item.create_tween().tween_property(face,"position:y",-10.0,.14).set_trans(Tween.TRANS_SINE)
@@ -890,9 +878,16 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
     var offer:=func():
-        if host.modal!=root or journey.token()!=presented_token:return
+        if host.modal!=root or journey.token()!=presented_token or root.get_meta("offering",false):return
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
+        root.set_meta("offering",true)
+        var handoff:=root.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        handoff.tween_property(face,"position",receive_at.get_center()-item_rect.position-face.pivot_offset,.14)
+        handoff.tween_property(face,"scale",Vector2(.33,.33),.14)
+        handoff.tween_property(face,"rotation",hand_tilt,.14)
+        await handoff.finished
+        if host.modal!=root or journey.token()!=presented_token:return
         if not other_person.is_empty():
             var words := _referral_words(presented_token,person)
             var voice := _referral_voice(presented_token,person)
@@ -902,6 +897,10 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"food_truck")
             if not error.is_empty():
+                root.set_meta("offering",false)
+                face.position=Vector2.ZERO
+                face.scale=Vector2.ONE
+                face.rotation=0.0
                 host._show_save_problem(localized_error(error))
             else:
                 _talk(journey.current_step())

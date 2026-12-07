@@ -46,21 +46,11 @@ class DeskLetter extends Button:
 
     func rest_pose()->void:
         if picked_up:return
-        queue_redraw()
         if hover_motion: hover_motion.kill()
         var raised:=has_focus() or is_hovered()
         hover_motion=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
         hover_motion.tween_property(face,"position:y",-5.0 if raised else 0.0,.12)
         hover_motion.tween_property(shadow,"position",Vector2(3,7) if raised else Vector2(2,4),.12)
-
-    func _draw()->void:
-        if picked_up or disabled or not (is_hovered() or has_focus()) or footprint.size()<3:return
-        var edge:=footprint.duplicate()
-        var centre:=size*.5
-        for i:int in edge.size():
-            edge[i]+=(edge[i]-centre).normalized()*3.0+Vector2(0,-3)
-        edge.append(edge[0])
-        draw_polyline(edge,Color(.995,.97,.9,.90),2.7,true)
 
 static func counter(parent:Control)->void:
     var wood:=NinePatchRect.new()
@@ -156,9 +146,6 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
     close.name="DeskClose"
     close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
-    if mail_delivered and pending.is_empty():
-        var text:String=controller.host._tr("今日来信已取完","No mail left to collect")
-        UI.label(self,text,Rect2(470,390,660,90),28,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func _letter(id:String,index:int,total:int)->Button:
     var btn:=DeskLetter.new()
@@ -175,7 +162,6 @@ func _letter(id:String,index:int,total:int)->Button:
     var role := AuthoredMail.sealed_for(id)
     if role == "cloth_closed":
         btn.accessibility_name=controller.host._tr("布面信封","Cloth envelope")
-        btn.tooltip_text=btn.accessibility_name
     var physical_size := AuthoredMail.envelope_size(role)
     var w:=physical_size.x
     var h:=physical_size.y
@@ -188,10 +174,10 @@ func _letter(id:String,index:int,total:int)->Button:
     face.name="LetterFace"
     face.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(face,btn,Rect2(0,0,w,h))
-    btn.set_meta("feedback_art",face)
+    btn.set_meta("owns_interaction_feedback",true)
     var shadow:Control
     if id == "grandmother":
-        btn.tooltip_text=controller.host._tr("写给 Anne 的信封","Envelope addressed to Anne")
+        btn.accessibility_name=controller.host._tr("写给 Anne 的信封","Envelope addressed to Anne")
         var atlas := AtlasTexture.new()
         atlas.atlas = Art.texture("grandmother_closed")
         atlas.region = FirstSeal.BODY.grow(3)
@@ -238,7 +224,6 @@ func _letter(id:String,index:int,total:int)->Button:
         if small and is_instance_valid(controller.host.modal):return
         lifting=true
         btn.picked_up=true
-        btn.queue_redraw()
         if btn.hover_motion:btn.hover_motion.kill()
         if btn.has_meta("arrival_tween"):
             (btn.get_meta("arrival_tween") as Tween).kill()

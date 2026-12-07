@@ -653,9 +653,6 @@ func _inspection() -> void:
             else:
                 record.ink = [printed[page],printed[page]]
         desk.configure(record, page in seen, english)
-    if has_node("FieldInspectionShade"):
-        desk.note.add_theme_constant_override("outline_size",5)
-        desk.note.add_theme_color_override("font_outline_color",Color("34302b"))
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
@@ -812,7 +809,6 @@ func _first_envelope()->void:
     seal.focus_mode=Control.FOCUS_ALL
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
-    seal.grip_slipped.connect(func():notice.text=tip)
 
 func _save_handling(next:String)->void:
     var previous:String=answer.get("handling","sealed")
