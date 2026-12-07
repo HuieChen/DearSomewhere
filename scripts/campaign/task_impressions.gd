@@ -8,7 +8,7 @@ const ORIGIN := Vector2(23, 120)
 var campaign: Node
 var pending: Array[Dictionary] = []
 var current: Dictionary = {}
-var paper: Control
+var paper: NinePatchRect
 var stamp: Control
 var heading: Label
 var subject: Label
@@ -21,15 +21,27 @@ func configure(controller: Node) -> void:
     name = "TaskImpressions"
     mouse_filter = MOUSE_FILTER_IGNORE
     z_index = 16
-    paper = UI.painted_paper(self, Rect2(0, 0, 430, 178))
+    # Use the binding holes, stock and lower edge of the actual task pad.
+    var source := preload("res://scripts/campaign/task_slip.gd").texture("plain").get_image()
+    var sheet := Image.create(source.get_width(),111,false,source.get_format())
+    sheet.blit_rect(source,Rect2i(0,0,source.get_width(),91),Vector2i.ZERO)
+    sheet.blit_rect(source,Rect2i(0,source.get_height()-20,source.get_width(),20),Vector2i(0,91))
+    paper = NinePatchRect.new()
+    paper.texture = ImageTexture.create_from_image(sheet)
+    paper.patch_margin_left = 16
+    paper.patch_margin_right = 16
+    paper.patch_margin_top = 56
+    paper.patch_margin_bottom = 16
+    paper.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(paper,self,Rect2(0,0,430,176))
     paper.name = "TaskImpressionPaper"
-    heading = UI.label(paper, "", Rect2(91, 19, 309, 29), 22, GREEN)
-    subject = UI.label(paper, "", Rect2(91, 48, 309, 56), 25, INK)
-    next_line = UI.label(paper, "", Rect2(35, 111, 361, 51), 20, INK)
+    heading = UI.label(paper, "", Rect2(91, 33, 309, 29), 22, GREEN)
+    subject = UI.label(paper, "", Rect2(91, 63, 309, 56), 25, INK)
+    next_line = UI.label(paper, "", Rect2(31, 126, 370, 51), 20, INK)
     for label: Label in [heading, subject, next_line]:
         label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     stamp = Control.new()
-    UI.place(stamp, paper, Rect2(26, 28, 55, 55))
+    UI.place(stamp, paper, Rect2(24, 45, 55, 55))
     stamp.mouse_filter = MOUSE_FILTER_IGNORE
     stamp.pivot_offset = stamp.size * .5
     stamp.rotation = -.12
@@ -107,10 +119,12 @@ func _prepare() -> void:
     subject.text = next if key.is_empty() else describe(key)
     next_line.text = "" if key.is_empty() or next.is_empty() else host._tr("接下来 · ", "Next · ") + next
     if key.is_empty():
-        subject.position = Vector2(91,49)
-        subject.size = Vector2(308,105)
+        paper.size.y = 155
+        subject.position = Vector2(91,63)
+        subject.size = Vector2(308,78)
     else:
-        subject.position = Vector2(91,48)
+        paper.size.y = 190 if not next.is_empty() else 141
+        subject.position = Vector2(91,63)
         subject.size = Vector2(308,60)
     _fit(subject,25)
     _fit(next_line,20)
@@ -120,7 +134,7 @@ func _prepare() -> void:
 func _fit(label: Label, ideal: int) -> void:
     for font_size: int in range(ideal, 14, -1):
         label.add_theme_font_size_override("font_size",font_size)
-        if label.get_line_count()*label.get_line_height() <= (104 if label==subject and str(current.key).is_empty() else (60 if label==subject else 51)):break
+        if label.get_line_count()*label.get_line_height() <= (78 if label==subject and str(current.key).is_empty() else (60 if label==subject else 51)):break
 
 func describe(key: String) -> String:
     var host: Control = campaign.host
@@ -148,7 +162,7 @@ func describe(key: String) -> String:
             var event: Dictionary = journey.event(id)
             var record: Dictionary = journey.delivery_record(id+":"+index)
             if not record.is_empty():
-                return host._tr(str(record.recipient)+" 已签收", "Received by "+str(record.recipient_en))
+                return host._tr(str(record.recipient)+" 已收下", "Received by "+str(record.recipient_en))
             entry = event.steps[int(index)]
             if int(index)==event.steps.size()-1:entry=event
     return host._tr(str(entry.get("title","")),str(entry.get("title_en","")))
