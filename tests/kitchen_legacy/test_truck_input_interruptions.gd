@@ -140,6 +140,17 @@ func run() -> void:
 		game._close_modal()
 	await create_timer(.95).timeout
 	check(egg.get_meta("enrolled",false) and not egg.freeze and world._egg_shells.get_child_count() == 2, "the same egg finishes pouring after resume")
+	game._take_ingredient(game._definition("mustard"))
+	var bottle = world._held
+	if is_instance_valid(bottle):
+		var kitchen_point := Vector2(1210,425)
+		world.start_storage_lift({"transform":Transform2D(0,kitchen_point),"shelf_texture":preload("res://modules/restaurant/assets/truck_art.gd").texture("mustard")})
+		check(bottle.global_position.distance_to(kitchen_point) < 1 and bottle.linear_velocity.is_zero_approx(), "shelf pixels and the physical bottle leave the same point")
+		var aim:Vector2 = world._squeeze_region().get_center()
+		world._update_held_motion(.016,aim)
+		check(world.pan.local_point(world.held_grip.target).y <= 471 and not world._squeezing, "aiming a bottle clears the pan rim before a squeeze")
+	else:
+		check(false,"mustard available for the physical shelf and pan check")
 	game.queue_free()
 	await process_frame
 	for failure in failures: push_error(failure)

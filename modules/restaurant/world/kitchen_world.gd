@@ -102,6 +102,15 @@ func start_storage_lift(view: Dictionary) -> void:
 		_slot_sprite = null
 	storage_pickup_view = view
 	if view.get("shelf_texture") is Texture2D:
+		# A shelf in the room view and the workstation share viewport coordinates.
+		# Start the body and its visible lift at the same item, even after a return.
+		if is_instance_valid(_held):
+			var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
+			_held.global_position = _reachable_grip(slot_center)
+			_held.linear_velocity = Vector2.ZERO
+			_held.angular_velocity = 0.0
+			_held.reset_physics_interpolation()
+			held_grip.begin(_held, _held.global_position)
 		_slot_sprite = Sprite2D.new()
 		_slot_sprite.texture = view.shelf_texture
 		_slot_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -350,7 +359,12 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 		if _is_whole_egg(_held) and int(_held.get_meta("egg_taps", 0)) == 1:
 			held_grip.target = to_global(_held.get_meta("egg_tap_point", _held.position))
 		elif not _dragging:
-			held_grip.target = Vector2(clampf(mouse.x, 727.0 + pan.offset.x, 895.0 + pan.offset.x), minf(mouse.y, 470.0 + pan.offset.y)) if _squeezing else _reachable_grip(mouse)
+			held_grip.target = _reachable_grip(mouse)
+			if _squeezing or (_held_is_sauce_bottle() and _squeeze_region().has_point(to_local(mouse))):
+				# Approach from above before pressing. The bottle should not lever
+				# the pan off the burner while the player is aiming its nozzle.
+				var aim: Vector2 = pan.local_point(to_local(mouse))
+				held_grip.target = to_global(pan.point(Vector2(clampf(aim.x,727,895),minf(aim.y,470))))
 		if _squeezing:
 			var mode: = get_dispense_mode(_held.get_meta("definition", {}))
 			# The art adapter owns mouth orientation; rotating here as well
