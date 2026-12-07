@@ -16,16 +16,16 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if world.backdrop_script == null:
 		return
-	var outline := PackedVector2Array([Vector2(645, 691),Vector2(929, 691),Vector2(1003, 782),Vector2(606, 782)])
+	var outline := PackedVector2Array([Vector2(645, 691),Vector2(929, 691),Vector2(1003, 804),Vector2(606, 804)])
 	draw_colored_polygon(PackedVector2Array([Vector2(606, 782),Vector2(1003, 782),Vector2(990, 819),Vector2(613, 819)]),Color("52443a"))
 	draw_colored_polygon(outline,Color("797064"))
-	draw_line(Vector2(614, 786),Vector2(994, 786),Color("998672"),3.0,true)
-	_ring(Vector2(779, 765),Vector2(111, 28),Color("322d2b"))
-	_ring(Vector2(779, 753),Vector2(99, 24),Color("4c4540"))
+	draw_line(Vector2(614, 806),Vector2(994, 806),Color("998672"),3.0,true)
+	_ring(Vector2(779, 780),Vector2(111, 25),Color("322d2b"))
+	_ring(Vector2(779, 767),Vector2(99, 24),Color("4c4540"))
 	if flame_level > 0.0:
 		for i in 8:
 			var x := 695.0 + i * 24.0
-			var base := 779.0 + sin(i * PI / 7.0) * 8
+			var base := 795.0 + sin(i * PI / 7.0) * 10
 			var height := 8.0 + flame_level * (21.0 + 2.5 * sin(world._time * 14.0 + i))
 			_flame(Vector2(x, base), height)
 	for x in [690.0, 861.0]:

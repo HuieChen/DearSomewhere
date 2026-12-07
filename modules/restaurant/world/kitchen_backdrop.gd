@@ -44,8 +44,7 @@ func _process(delta: float) -> void:
 		bell_time = maxf(0.0, bell_time - delta)
 		queue_redraw()
 
-func _draw_bell() -> void:
-	var pivot := Vector2(1028, 151)
+func _draw_bell(pivot := Vector2(1028, 151)) -> void:
 	var swing := sin((1.0 - bell_time) * 32.0) * bell_time * 0.18
 	var center := pivot + Vector2(0, 29).rotated(swing)
 	draw_line(pivot, center + Vector2(0, -11).rotated(swing), Color("355a52"), 5.0, true)

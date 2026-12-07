@@ -256,6 +256,57 @@ func _finish_briefing()->bool:
     _show_pile()
     return true
 
+const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","record_clerk":"record_store"}
+
+func keeper_location(place:String)->String:
+    if not shop_open(place):return "away"
+    if host._shop_invited(place):return "inside"
+    if active() and journey.current_step().get("place")==place:return "inside"
+    var minute:=int(host.core.state.minute)
+    var day:=int(journey.state.get("day",1))
+    match place:
+        "bookstore":
+            if day in [1,4] and minute>=730 and minute<755:return "doorstep"
+        "tarot_shop":
+            if day in [2,5] and minute>=660 and minute<680:return "doorstep"
+        "record_store":
+            if day in [1,4] and minute>=1070 and minute<1085:return "doorstep"
+    return "inside"
+
+func refresh_street_residents()->void:
+    if host.view!="world" or not is_instance_valid(host._street_road):return
+    for child:Node in host._street_road.world.get_children():
+        if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
+        var id:=str(child.get_meta("campaign_resident"))
+        if child.name=="WednesdayCardReader":
+            child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
+        elif child.has_meta("shop_keeper"):
+            child.visible=can_enter_shop(str(child.get_meta("shop_keeper")))
+        elif KEEPER_SHOPS.has(id):
+            child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
+        else:
+            child.visible=resident_present(id)
+
+func mount_weekday_stall(road:Control)->void:
+    var figure:=AuthoredCast.scene_figure("TarotGuest")
+    figure.name="WednesdayCardReader"
+    figure.set_meta("campaign_resident","TarotGuest")
+    var height:=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
+    var dims:=figure.texture.get_size()*height/figure.texture.get_height()
+    var x:=_anchor("community_center")-375.0
+    UI.place(figure,road.world,Rect2(Vector2(x-dims.x*.5,850-height),dims))
+    figure.z_index=1
+    road.ambient_figures.append(figure)
+    var talk:=DailyDesk.bare(Button.new())
+    talk.name="TalkAtCardTable"
+    talk.accessibility_name=host._tr("和夏透明说话","Talk to Xia Touming")
+    talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    UI.place(talk,figure,Rect2(Vector2.ZERO,dims))
+    talk.pressed.connect(func():
+        if road.can_walk.call() and figure.is_visible_in_tree():
+            host.walker.walk_to(Vector2(x-105,872),func():
+                if figure.is_visible_in_tree():host._supplied_conversation("TarotGuest",true)))
+
 func resident_present(id:String)->bool:
     if not active():return true
     var current:Dictionary=journey.current_step()
@@ -264,24 +315,30 @@ func resident_present(id:String)->bool:
     var who:String=str(current.get("speaker",""))
     if day==5 and journey.state.events.last_letter.done and id=="bookseller":return true
     if id=="resident":return (who=="Arthur" and current.place=="residential") or (day==1 and minute<960)
-    if id == "TarotGuest" and journey.token() == "anonymous:3" and current.place == "community_center":
+    if id=="TarotGuest" and _wednesday_stall():
         return host.view=="world" and is_instance_valid(host._street_road) and host._street_road.family == "community"
     if ACTORS.get(id,"-")==who:return true
+    if KEEPER_SHOPS.has(id):return keeper_location(KEEPER_SHOPS[id])!="away"
     match id:
         "lookout":return day>=4 and minute>=930
-        "bookseller":return minute<1080 and day!=2
-        "record_clerk":return ShopHours.regular_open("record_store",day,minute)
         "grocer":return minute>=600 and minute<1110
         "chef":return current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
         "FoodTruckGuest":return minute>=690 and minute<870
-        "TarotGuest":return ShopHours.regular_open("tarot_shop",day,minute)
         "Siri":return day in [2,3,5] and minute<900
         "Naonao":return day>=2 and minute<1095
     return true
 
+func _wednesday_stall()->bool:
+    if not active():return false
+    var place:String=journey.current_step().get("place","")
+    var minute:=int(host.core.state.minute)
+    if journey.token()=="anonymous:3" and place=="community_center":return minute>=660 and minute<1200
+    return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
+
 func shop_open(place: String) -> bool:
     var minute := int(host.core.state.minute)
     var day := int(journey.state.get("day",1))
+    if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
     if active() and journey.current_step().get("place")==place:
         # A visit written into the story is an appointment with that resident.
         return true
@@ -292,10 +349,7 @@ func shop_open(place: String) -> bool:
 func can_enter_shop(place: String) -> bool:
     if shop_open(place):
         return true
-    if place != "tarot_shop" or not active() or journey.token() != "anonymous:3":
-        return false
-    var minute := int(host.core.state.minute)
-    return journey.current_step().get("place") == "community_center" and minute >= 660 and minute < 1200
+    return place=="tarot_shop" and _wednesday_stall()
 
 func sync_time()->void:
     if not active():return
@@ -379,7 +433,7 @@ func mailbag_note(id:String="")->String:
 
 func persist()->bool:
     if not active():return true
-    journey.state.location=host._nearest_landmark() if host.view=="world" or host.view in host.COASTAL_SHOPS else "post_office"
+    journey.state.location=host._nearest_landmark() if host.view=="world" or host.view in host.SHOP_INTERIORS else "post_office"
     journey.state.room=host.post_office_room_index
     journey.state["view"]=host.view
     journey.state["exploration"]=host.core.state.duplicate(true)
@@ -395,9 +449,9 @@ func resume()->bool:
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
     if not journey.state.get("intro_seen",false):
-        begin_arrival();open_current.call_deferred(true);return true
+        begin_arrival();return true
     if journey.state.get("view")=="postal_loft":_build_loft()
-    elif journey.state.get("view","") in host.COASTAL_SHOPS:
+    elif journey.state.get("view","") in host.SHOP_INTERIORS:
         host._shop_room(str(journey.state.view))
     elif journey.state.get("view","post_office_room")=="world":
         var destination:String=journey.state.location
@@ -416,7 +470,7 @@ func _anchor(place:String)->float:
     return 12100.0 if place=="food_truck" else float(Arrival.SOURCE_X.get(place,0))*1.5-180.0
 
 func at(place:String)->bool:
-    if host.view in host.COASTAL_SHOPS:return place==host.view
+    if host.view in host.SHOP_INTERIORS:return place==host.view
     if place=="postal_loft":return host.view=="postal_loft"
     if place=="post_office":return host.view=="post_office_room"
     if host.view!="world" or not is_instance_valid(host._street_road) or not is_instance_valid(host.walker):return false
@@ -436,10 +490,7 @@ func mount()->void:
         supplied_actor.get_parent().remove_child(supplied_actor);supplied_actor.queue_free()
     supplied_actor=null
     if host.view=="world":
-        for child:Node in host._street_road.world.get_children():
-            if child.has_meta("campaign_resident") and child is CanvasItem:
-                var shop: String = child.get_meta("shop_keeper", "")
-                child.visible = can_enter_shop(shop) if not shop.is_empty() else resident_present(str(child.get_meta("campaign_resident")))
+        refresh_street_residents()
         _mount_supplied_actor()
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
@@ -472,10 +523,13 @@ func mount()->void:
         _show_room_objects(host.post_office_room_index)
         return
     var current:Dictionary=journey.current_step()
-    if host.view in host.COASTAL_SHOPS:
+    if host.view in host.SHOP_INTERIORS:
+        if host.stage.get_meta("keeper_location")!=keeper_location(host.view) or host.stage.get_meta("shop_actor")!=host._shop_actor(host.view):
+            host._shop_room(host.view)
+            return
         if host.view=="tarot_shop":
             var note:=host.stage.get_node_or_null("CardTableNote") as Control
-            var away:bool=journey.token()=="anonymous:3" and current.get("place","")=="community_center"
+            var away:=_wednesday_stall()
             if away and note==null:_mount_card_table_note()
             elif not away and note!=null:
                 host.stage.remove_child(note)
@@ -487,6 +541,7 @@ func mount()->void:
         return
     if current.is_empty() or host.view!="world":return
     var place:String=current.place
+    if place in host.SHOP_INTERIORS:return
     if host._street_road.family!=FAMILIES.get(place,""):return
     var label:String=_interaction_label(current)
     target=UI.button(host._street_road.world,label,Rect2(_anchor(place)-60,670,140,55),func():
@@ -518,6 +573,9 @@ func _mount_maya_letter()->void:
     address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
 
 func _show_room_objects(index:int)->void:
+    for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner","MossnerHoldingLetter"]:
+        var opening_item:=host.stage.find_child(item_name,true,false) as Control
+        if opening_item!=null:opening_item.visible=index==0 and journey.token()=="grandmother:0"
     var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
     var attic:=host.stage.get_node_or_null("AtticEntry") as Control
     if pile!=null:pile.visible=index==0
@@ -614,12 +672,18 @@ func interact_here()->bool:
     if at("post_office"):
         var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if room==null or room.transitioning:return false
-        open_desk()
+        if room.room_index==0 and journey.token()=="grandmother:0":host._open_mossner_guide()
+        else:open_desk()
         return true
     if host.view=="tarot_shop":
         var note:=host.stage.get_node_or_null("CardTableNote") as TextureButton
         if note!=null:
             note.pressed.emit()
+            return true
+    if host.view in host.SHOP_INTERIORS:
+        var bubble:=host.stage.get_node_or_null("ShopConversation") as BaseButton
+        if bubble!=null and not host.stage.has_node("CampaignInteract"):
+            bubble.pressed.emit()
             return true
     var current:Dictionary=journey.current_step()
     if current.is_empty() or not at(str(current.place)):return false
@@ -684,6 +748,10 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         if not turns.is_empty():
             _talk({"speaker":ACTORS[id],"ambient":true,"turns":turns},Callable(),from_dialogue_cue)
             return true
+    var habit:=_habit_words(id)
+    if not habit.is_empty():
+        _talk({"speaker":ACTORS[id],"ambient":true,"turns":[{"speaker":ACTORS[id],"zh":habit[0],"en":habit[1]}]},Callable(),from_dialogue_cue)
+        return true
     if AMBIENT.has(id):
         var greeting:Array=AMBIENT[id]
         _talk({"speaker":ACTORS[id],"ambient":true,"turns":[
@@ -691,6 +759,25 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         ]},Callable(),from_dialogue_cue)
         return true
     return false
+
+func _habit_words(id:String)->Array:
+    var minute:=int(host.core.state.minute)
+    if host.view=="world" and KEEPER_SHOPS.has(id) and keeper_location(KEEPER_SHOPS[id])=="doorstep":
+        match id:
+            "bookseller":return ["你摸摸这本的书脊，还有点潮。摊开吹一会儿，合上才不会黏。","Feel the spine. Still damp. If I shut it now the pages will stick."]
+            "TarotGuest":return ["帮我捏住这个角？昨天那桌撒了一把饼干屑，我一收牌，全兜进布里了。","Hold this corner? Someone had biscuits yesterday. I folded all the crumbs up with the cards."]
+            "record_clerk":return ["在店里看着像一道划痕。你看，对着天光转半圈……是根头发。","I thought it was scratched. Tilt it towards the sky like this… Oh. Just a hair."]
+    match id:
+        "bookseller":
+            if host.view=="bookstore":return ["窗台上那几本，晒到书脊就得挪回来。你挑里头的看。","I bring the window books in as soon as the sun reaches their spines. Browse the ones in here."]
+        "TarotGuest":
+            if host.view=="world" and _wednesday_stall():return ["这边风比店里大。抽一张就压一张，上礼拜我追着一张牌跑了半条街。","It’s windier out here. I weigh each card down as I turn it. Last week I chased one halfway down the street."]
+            if host.view=="tarot_shop":return ["先坐。布角又卷起来了，我拿牌盒压一压。","Have a seat. That corner keeps curling. I’ll weigh it down with the card box."]
+        "grocer":
+            if minute<720:return ["叶子朝里放。这边早上晒得快，摆反了，中午就蔫。","Leaves facing in. The sun hits this side early. Other way round and they’ll wilt by lunch."]
+        "FoodTruckGuest":
+            if minute>=720 and minute<780:return ["我的那份先搁着，它还冒气呢。我每天都忍不住先咬一口，每天都烫。","Mine can sit a minute. Still steaming. Every day I bite too soon and burn my tongue."]
+    return []
 
 func _resident_after_work(id: String) -> Array:
     var events: Dictionary = journey.state.events
@@ -727,7 +814,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
-    if host.view=="world" and str(current.place) in host.COASTAL_SHOPS:
+    if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
         if not host._shop_invited(str(current.place)):
             host._offer_shop_entry(str(current.place))
         return
@@ -990,8 +1077,8 @@ func _mount_card_table_note()->void:
     ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     ink.text=title
     note.pressed.connect(func():
-        if host.busy or is_instance_valid(host.modal) or journey.token()!="anonymous:3":return
-        if not journey.work("anonymous").get("read_shop_note",false):
+        if host.busy or is_instance_valid(host.modal):return
+        if journey.token()=="anonymous:3" and not journey.work("anonymous").get("read_shop_note",false):
             if not journey.remember("anonymous","read_shop_note",true):
                 host._show_save_problem(localized_error(journey.last_error))
                 return

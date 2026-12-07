@@ -242,10 +242,13 @@ func reveal()->void:
 	show()
 
 func zoom(next:String)->void:
-	if moving:return
+	if moving or next == station:return
+	var opening := next != "room"
+	var storage := next if opening else station
+	var cue := storage + ("_open" if opening else "_close")
+	kitchen.world.audio.play_effect(cue)
 	moving=true
 	station=next
-	kitchen.world.audio.play_effect("truck_close" if next == "room" else "truck_open", .58 if next == "shelf" else .82)
 	var k:=1.65 if next=="shelf" else 1.0
 	if motion:motion.kill()
 	motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -297,7 +300,7 @@ func prep(which:String)->void:
 	if moving:return
 	moving=true
 	if which == "pan":
-		kitchen.world.audio.play_effect("pan", .38)
+		kitchen.world.audio.play_effect("pan", .52)
 	elif which == "plate":
 		kitchen.world.audio.play_effect("serve", .38)
 	kitchen.hud.show()

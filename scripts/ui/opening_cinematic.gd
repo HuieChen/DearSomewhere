@@ -23,7 +23,10 @@ const ZH_LINES: Array = [
 	["多年后，我站在那张邮局桌前，手搁在木头上，差点想起什么。", "窗边、柜台、门旁的椅子，我都试过了。\n信纸放下又拿起，还是想不起来。", "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"]
 ]
 # Seconds on the authored 30 fps film, excluding the inserted loft memory.
-const FILM_PAGE_ENDS := [[1.60, 3.72], [5.50], [], [7.92], [11.33], [14.15]]
+# Hold the actual right-hand writing room just before the original wipe.
+const RIGHT_ROOM_HOLD := 13.74
+const COUNTER_REVEALED := 14.60
+const FILM_PAGE_ENDS := [[1.60, 3.72], [5.50], [], [7.92], [11.33], [RIGHT_ROOM_HOLD]]
 const LAST_SCENE := 6
 const DESK_HOLD_FROM := 17.0
 const DESK_FRAME := preload("res://assets/authoring/opening_20261204/desk_last_frame.webp")
@@ -285,12 +288,28 @@ func _turn_page(scene: int, copy: String, new_scene: bool) -> void:
 
 
 func _read_at_desk(pages: Array) -> void:
-	_reading_at_desk = true
-	for index: int in range(pages.size()):
+	_video.paused = true
+	var last_page := pages.size() - 1
+	for index in range(last_page):
 		_turn_page(LAST_SCENE, pages[index], index == 0)
 		await _wait_or_skip(_reading_seconds(pages[index]))
-		if _skip_requested:
-			return
+		if _skip_requested:return
+	# Clear the earlier words on their own side of the post office. Run the
+	# supplied wipe once, then bring up the final words over the writing hand.
+	if _page_ink:_page_ink.kill()
+	var clear_ink:=create_tween().set_trans(Tween.TRANS_SINE)
+	clear_ink.tween_property(_copy,"modulate:a",0.0,0.14)
+	await _wait_for_motion(clear_ink)
+	if _skip_requested:return
+	_copy.text=""
+	_reading_at_desk=true
+	_video.paused=false
+	while _video.is_playing() and _video.stream_position<COUNTER_REVEALED and not _skip_requested:
+		await get_tree().process_frame
+	if _skip_requested:return
+	_turn_page(LAST_SCENE,pages[last_page],false)
+	await _wait_or_skip(_reading_seconds(pages[last_page]))
+	if _skip_requested:return
 	_closing_title = true
 	# The last live desk is already covered by its exact held frame. Remove
 	# the black video tail underneath before dissolving the desk into the blue.
