@@ -927,18 +927,21 @@ func _shop_room(place: String) -> void:
 	UI.place(wall,stage,Rect2(0,0,1600,900))
 	var art:=TextureRect.new()
 	art.name="AuthoredShopInterior"
-	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+place+".webp",false)
+	var whereabouts:String=campaign.keeper_location(place)
+	var painting:=place
+	if place=="bookstore" and whereabouts in ["inside","doorstep"]:
+		painting+="_"+whereabouts
+	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+painting+".webp",false)
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
 	var actor:=_shop_actor(place)
-	var whereabouts:String=campaign.keeper_location(place)
 	stage.set_meta("keeper_location",whereabouts)
 	stage.set_meta("shop_actor",actor)
 	if whereabouts=="inside":
-		_seat_shop_resident(place, actor, art)
+		if place!="bookstore":_seat_shop_resident(place, actor, art)
 		var label: String = {
 			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
 			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
@@ -946,7 +949,7 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		var cue_position:Vector2={"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2.ZERO}[place]
+		var cue_position:Vector2={"record_store":Vector2(1155,389),"bookstore":Vector2(774,221),"tarot_shop":Vector2.ZERO}[place]
 		if place=="tarot_shop":
 			var keeper:=stage.get_node("ShopResident") as TextureRect
 			cue_position=keeper.position+keeper.size*Vector2(.85,.08)
@@ -958,9 +961,15 @@ func _shop_room(place: String) -> void:
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
+		if place=="bookstore":
+			# Maya is already in the supplied staffed painting. The other illustration shows the same counter empty.
+			var person:=_surface_hotspot(stage,"ShopResident",label,Rect2(645,294,104,218),talk.pressed.emit)
+			person.accessibility_name=label
+			person.focus_mode=Control.FOCUS_NONE
+			person.set_meta("scene_cast_id",actor)
 	elif whereabouts=="doorstep":
 		var notes:Dictionary={
-			"bookstore":[Vector2(16,611),"在门口晾书。","Airing books outside."],
+			"bookstore":[Vector2(28,619),"在门口晾书。","Airing books outside."],
 			"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
 			"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
 		}
@@ -1032,9 +1041,7 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var record:=place=="record_store"
 	var portrait := AuthoredCast.scene_figure(actor)
 	var cover:=PackedVector2Array()
-	if place=="bookstore":
-		UI.place(portrait,stage,Rect2(746,359,228,363))
-	elif record:
+	if record:
 		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	else:

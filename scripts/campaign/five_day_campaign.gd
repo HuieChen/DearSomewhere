@@ -769,7 +769,7 @@ func _habit_words(id:String)->Array:
             "record_clerk":return ["在店里看着像一道划痕。你看，对着天光转半圈……是根头发。","I thought it was scratched. Tilt it towards the sky like this… Oh. Just a hair."]
     match id:
         "bookseller":
-            if host.view=="bookstore":return ["窗台上那几本，晒到书脊就得挪回来。你挑里头的看。","I bring the window books in as soon as the sun reaches their spines. Browse the ones in here."]
+            if host.view=="bookstore":return ["梯子旁边的书刚收回来，书脊还潮着。你先翻架上那本吧。","The books by the ladder just came in. The spines are still damp. Try the one on the shelf."]
         "TarotGuest":
             if host.view=="world" and _wednesday_stall():return ["这边风比店里大。抽一张就压一张，上礼拜我追着一张牌跑了半条街。","It’s windier out here. I weigh each card down as I turn it. Last week I chased one halfway down the street."]
             if host.view=="tarot_shop":return ["先坐。布角又卷起来了，我拿牌盒压一压。","Have a seat. That corner keeps curling. I’ll weigh it down with the card box."]
