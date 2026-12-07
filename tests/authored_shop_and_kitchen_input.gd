@@ -174,9 +174,12 @@ func run()->void:
 		check(not is_instance_valid(host.modal), "door opens without starting a conversation")
 		await snap(shop)
 		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")
-		await click(host.stage.get_node("LeaveShop"))
 		for attempt in 40:
 			if not host.busy: break
+			await wait_s(.1)
+		await click(host.stage.get_node("LeaveShop"))
+		for attempt in 40:
+			if not host.busy and host.view == "world": break
 			await wait_s(.1)
 		check(not host.busy and host.view == "world" and host.campaign.at(shop), "returns to correct shop street")
 	host.core.state.location = "food_truck"
@@ -184,7 +187,8 @@ func run()->void:
 	await place_at_door("food_truck", 1260)
 	check(host._shop_fronts.food_truck.closed.visible and not host._shop_fronts.food_truck.hint.visible, "late truck is closed")
 	await key_enter_shop()
-	check(not is_instance_valid(host.modal), "late E cannot open the truck")
+	check(is_instance_valid(host.modal) and host.modal.name != "FoodTruckKitchen", "a closed truck shows its posted hours")
+	host._close()
 	await place_at_door("food_truck", 780)
 	check(not host._shop_fronts.food_truck.hint.visible, "the truck has no entry affordance before the invitation")
 	await snap("truck-entrance")
