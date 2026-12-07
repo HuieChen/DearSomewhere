@@ -1277,7 +1277,7 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
         if Photos.has(key):
             host._close();mount()
             PhotoView.show_photo(host,key,func():
-                if expected=="recipe:3":Invitation.offer(host,"after_trial",host._open_food_truck_kitchen)
+                if expected=="recipe:3":Invitation.offer(host,"after_trial",host._open_food_truck_kitchen.bind(true))
                 else:_show_next_step(next))
             return
     if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck") and host.has_method("_open_tarot_table"):
@@ -1604,6 +1604,7 @@ func _chess_open() -> bool:
     var current: Dictionary = journey.current_step()
     var minute := int(journey.state.get("minute",540))
     if int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
+    if int(journey.state.day)==2 and journey.day_complete():return true
     return (current.get("speaker","")=="Arthur" and current.get("place","")=="chess_stall") or (minute>=600 and minute<=1080)
 
 func open_chess()->void:

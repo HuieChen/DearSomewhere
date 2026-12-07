@@ -40,7 +40,10 @@ func run()->void:
             await key(KEY_ESCAPE)
             verify(actor.visible and bubble.visible,"keeper and speech bubble return to the room")
         if is_instance_valid(host.modal):host._close()
-    for e:Dictionary in j.catalog.events:j.state.events[e.id].done=true
+    for e:Dictionary in j.catalog.events:
+        if e.day<2 or e.id in ["returned_mayor","cat_letter","food_application","theo"]:
+            j.state.events[e.id].done=true
+            j.state.events[e.id].step=e.steps.size()
     j.state.events.recipe.done=false
     j.state.events.recipe.step=2
     j.state.selected="recipe"
@@ -58,8 +61,11 @@ func run()->void:
     host._chef_conversation(0,true,true)
     await answer_invitation("accept")
     verify(node("Ingredient_0")!=null and j.token()=="recipe:2","accepting the chapter offer opens the trial recipe")
-    host._close()
-    j.state.events.recipe.step=3
+    var cook:Dictionary=j.current_step()
+    for i in 3:await click("Ingredient_"+str(i))
+    for action in cook.actions:await click("CookAction")
+    await click("CampaignFinish")
+    verify(j.token()=="recipe:3","the actual trial dish is finished")
     host.campaign.open_current(false,true)
     for i in 22:
         if node("KeptPhotoViewer")!=null:break
@@ -75,6 +81,8 @@ func run()->void:
     host.core.state.minute=720
     host.core.state.location="chess_stall"
     host._world("chess_stall")
+    j.state.minute=720
+    host.core.state.minute=720
     host.campaign.open_chess()
     await answer_invitation("later")
     verify(j.state.get("chess",[]).is_empty() and not j.state.flags.get("arthur_explained_chess",false),"Arthur leaves the empty seat available")

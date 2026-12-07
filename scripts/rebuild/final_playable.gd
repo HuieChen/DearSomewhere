@@ -2656,8 +2656,9 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 func _food_truck_offer()->void:
 	preload("res://scripts/campaign/resident_invitation.gd").offer(self,"kitchen",_open_food_truck_kitchen,_chef_conversation.bind(0,false,true))
 
-func _open_food_truck_kitchen()->void:
-	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community" or not campaign.shop_open("food_truck"):return
+func _open_food_truck_kitchen(invited_after_service:=false)->void:
+	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
+	if not invited_after_service and not campaign.shop_open("food_truck"):return
 	_close()
 	_hide_courier_for_closeup()
 	var kitchen_view:=preload("res://scripts/campaign/food_truck_cooking.gd").new()
