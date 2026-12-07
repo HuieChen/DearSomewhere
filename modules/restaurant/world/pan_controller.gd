@@ -3,7 +3,7 @@ const Tuning=preload("res://modules/restaurant/domain/physical_tuning.gd")
 
 const SINK_X: = 211.0
 const HOME: = Vector2(-25, 110)
-const ART_SCALE: = Vector2(1.30, 1.20)
+const ART_SCALE := preload("res://modules/restaurant/world/pan_geometry.gd").ART_SCALE
 const PIVOT: = Vector2(809, 599)
 var world: Node2D
 var active: = false

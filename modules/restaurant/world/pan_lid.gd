@@ -5,7 +5,8 @@ const Tuning=preload("res://modules/restaurant/domain/physical_tuning.gd")
 const Geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
 const HOME := Vector2(1216,554)
 const REST_ANGLE := -1.12
-const REST_SCALE := Vector2(0.68,0.9)
+const REST_SCALE := Vector2(0.74,0.9)
+const RIM := Geometry.PROJECTED_RADIUS
 var world: Node2D
 var rigid: RigidBody2D
 var grip = preload("res://modules/restaurant/world/physical_grip.gd").new()
@@ -68,7 +69,7 @@ func release_near_pan(pointer: Vector2) -> void:
 func _ready() -> void:
 	z_index = 34
 	_stand = Node2D.new()
-	_stand.position = HOME + Vector2(0,104)
+	_stand.position = HOME + Vector2(0,115)
 	_stand.z_index = 33
 	world.add_child(_stand)
 	_stand.draw.connect(_draw_stand)
@@ -94,7 +95,7 @@ func _ready() -> void:
 	rigid.physics_material_override.bounce = 0.12
 	_shape = CollisionShape2D.new()
 	_shape.shape = RectangleShape2D.new()
-	_shape.shape.size = Vector2(322,6)
+	_shape.shape.size = Vector2(RIM.x * 2.0,6)
 	# Side-view collision sits on the rear upper lip; painted dome projects below it.
 	_shape.position = Vector2(0,-25.0)
 	rigid.add_child(_shape)
@@ -102,7 +103,7 @@ func _ready() -> void:
 	rest_lid()
 
 func hit(point: Vector2) -> bool:
-	return ((to_local(world.to_global(point))-Vector2(0,-11))/Vector2(165,72)).length()<=1.0
+	return ((to_local(world.to_global(point))-Vector2(0,-8))/(RIM + Vector2(3,11))).length()<=1.0
 
 func blocks(point: Vector2) -> bool:
 	return covered and ((world.pan.local_point(point)-Geometry.CENTER)/(Geometry.RADIUS+Vector2(5,8))).length()<=1.12
@@ -369,12 +370,12 @@ func _exit_tree() -> void:
 
 func _draw_stand() -> void:
 	_stand.draw_style_box(_stand_style(), Rect2(-59, -8, 118, 15))
-	_stand.draw_line(Vector2(-36, -3), Vector2(-18, -25), Color("788574"), 5.0, true)
-	_stand.draw_line(Vector2(34, -3), Vector2(22, -25), Color("788574"), 5.0, true)
+	_stand.draw_line(Vector2(-36, -3), Vector2(-18, -25), Color("66615b"), 5.0, true)
+	_stand.draw_line(Vector2(34, -3), Vector2(22, -25), Color("66615b"), 5.0, true)
 
 func _stand_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("7c8876")
+	style.bg_color = Color("6e6961")
 	style.set_corner_radius_all(5)
 	style.shadow_color = Color(0.2, 0.23, 0.17, 0.22)
 	style.shadow_size = 3
@@ -393,26 +394,24 @@ func _draw() -> void:
 
 func paint(target: Node2D) -> void:
 	_paint_target = target
-	# Match the pan mouth projection and preserve the existing warm painted palette.
-	_ellipse(Vector2(3, 9), Vector2(161, 54), Color(0.18, 0.21, 0.18, 0.19))
-	_ellipse(Vector2.ZERO, Vector2(161, 53), Color("454f47"))
-	_ellipse(Vector2(0, -8), Vector2(157, 54), Color("bbc2ad"))
-	_ellipse(Vector2(0, -13), Vector2(150, 51), Color("d6dbc1"))
-	_ellipse(Vector2(0, -15), Vector2(137, 44), Color("e8e7cf"))
-	_ellipse(Vector2(0, -9), Vector2(155, 53), Color("657d6b"), true)
-	for i in 7:
-		var x := -92.0 + i * 28.0
-		_paint_target.draw_line(Vector2(x, -20), Vector2(x + 10, -23), Color(0.95, 0.96, 0.88, 0.21), 1.0, true)
-	_ellipse(Vector2(0, -18), Vector2(34, 11), Color(0.21, 0.28, 0.22, 0.18))
+	# The visible steel edge and the grab/collision size share the skillet rim.
+	_ellipse(Vector2(3, 7), RIM, Color(0.17, 0.16, 0.14, 0.20))
+	_ellipse(Vector2.ZERO, RIM, Color("292a2d"))
+	_ellipse(Vector2(0, -4), RIM - Vector2(2,1), Color("706b64"))
+	_ellipse(Vector2(0, -7), RIM - Vector2(8,5), Color("8d8e86"))
+	_ellipse(Vector2(0, -9), RIM - Vector2(14,8), Color("aaa79c"))
+	_ellipse(Vector2(0, -9), RIM - Vector2(8,5), Color("bdb8ac"), true)
+	_ellipse(Vector2(-37, -31), Vector2(66,5), Color(0.98, 0.95, 0.88, 0.15))
+	_ellipse(Vector2(0, -18), Vector2(34, 11), Color(0.16, 0.16, 0.16, 0.23))
 	_paint_target.draw_style_box(_knob_style(), Rect2(-27, -42, 54, 23))
-	_paint_target.draw_line(Vector2(-17, -37), Vector2(14, -37), Color("879083"), 3.0, true)
+	_paint_target.draw_line(Vector2(-17, -37), Vector2(14, -37), Color("62615e"), 3.0, true)
 	if covered:
 		var fog := clampf(steam_ml / 4.0, 0.0, 1.0)
 		for i in 9:
 			var p := Vector2(sin(i * 4.1) * 113, cos(i * 5.3) * 28 - 8)
 			_paint_target.draw_circle(p, 2.0 + fog * 1.2, Color(0.97, 0.98, 0.93, fog * 0.65))
 		if pressure > 0.1:
-			for side in [-1, 1]: _steam(Vector2(side * 149, -1), pressure, false)
+			for side in [-1, 1]: _steam(Vector2(side * (RIM.x - 12), -1), pressure, false)
 
 func _paint_atmosphere() -> void:
 	_paint_target = _atmosphere
@@ -451,7 +450,7 @@ func _draw_flight_shadow() -> void:
 
 func _knob_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("4d574c")
+	style.bg_color = Color("303137")
 	style.set_corner_radius_all(8)
 	style.shadow_color = Color(0.18, 0.23, 0.18, 0.25)
 	style.shadow_size = 3

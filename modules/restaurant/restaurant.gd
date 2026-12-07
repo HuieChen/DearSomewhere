@@ -294,7 +294,7 @@ func _build_ui() -> void :
 	customer_mood_icon = _order_paper.mood
 	var fire_row: = HBoxContainer.new()
 	fire_row.name = "StoveHeatControls"
-	fire_row.position = Vector2(48,815) if context.get("food_truck",false) else Vector2(718,750)
+	fire_row.position = Vector2(520, 841) if context.get("food_truck", false) else Vector2(718, 750)
 	fire_row.add_theme_constant_override("separation", 8)
 	hud.add_child(fire_row)
 	var fire_group: = ButtonGroup.new()
@@ -305,8 +305,11 @@ func _build_ui() -> void :
 		_fire_buttons[option[0]] = fire_button
 	heat_guide = preload("res://modules/restaurant/ui/heat_guide.gd").new()
 	heat_guide.locale = str(context.get("locale","zh"))
-	heat_guide.position = Vector2(520,824) if context.get("food_truck",false) else Vector2(520,803)
-	heat_guide.size = Vector2(715, 76 if context.get("food_truck",false) else 90)
+	heat_guide.position = Vector2(520, 803)
+	heat_guide.size = Vector2(715, 90)
+	if context.get("food_truck", false):
+		heat_guide.position = Vector2(805, 824)
+		heat_guide.size = Vector2(590, 76)
 	hud.add_child(heat_guide)
 	var dock: = HBoxContainer.new()
 	dock.name = "KitchenActionDock"

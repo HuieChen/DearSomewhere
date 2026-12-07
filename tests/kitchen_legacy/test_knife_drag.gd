@@ -84,6 +84,7 @@ func _run() -> void:
 	await process_frame
 	var fragments := _fragments()
 	_expect(fragments.size() == 2, "actual held mouse motion drives blade sweep and splits food")
+	_expect(world._knife_visual.contact_angle > 0.0, "the knife responds visually to real ingredient contact")
 	if fragments.size() == 2:
 		_expect(is_equal_approx(fragments[0].mass + fragments[1].mass, 0.18), "input-driven split conserves food mass")
 	_release(Vector2(210, 330))
@@ -97,6 +98,10 @@ func _run() -> void:
 	_expect(_fragments().size() == 2, "mouse-up movement cannot make accidental extra cuts")
 	_press(world._knife_visual.global_position + Vector2(40,24))
 	await process_frame
+	var wrist: Vector2 = world._knife_visual.to_local(previous_pointer)
+	world._rotate_knife_by(-PI / 2.0)
+	_expect(world._knife_visual.to_global(wrist).distance_to(previous_pointer) < .05, "rotation keeps the grabbed point under the pointer")
+	_expect(_fragments().size() == 2, "rotation without a stroke does not cut food")
 	world.set_controls_enabled(false)
 	_expect(not world._knife_held and not world._knife_cutting, "opening a modal terminates an active knife drag")
 	_release(Vector2(800, 200))

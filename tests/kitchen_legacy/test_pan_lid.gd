@@ -1,4 +1,5 @@
 extends SceneTree
+const Geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
 var game
 var checks:=0
 var failures: Array[String]=[]
@@ -21,6 +22,7 @@ func run() -> void:
 	var pan=w.pan
 	check(lid.hit(lid.HOME),"parked hand-painted lid can be selected")
 	check(lid.rigid.collision_layer==0,"parked lid has no invisible full-size collider")
+	check(is_equal_approx(lid._shape.shape.size.x,2.0 * Geometry.PROJECTED_RADIUS.x),"lid collision matches the painted diameter of the actual pan mouth")
 	w.spawn_ingredient(game._definition("chicken"))
 	var food: RigidBody2D=w._held
 	w.drop_into_pan()
