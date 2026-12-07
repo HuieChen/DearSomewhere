@@ -367,10 +367,11 @@ func _process(_delta:float)->void:
 		if flame:flame.queue_redraw()
 
 func _input(event:InputEvent)->void:
-	# A held stock item can be returned to its painted slot, even over the plate.
-	if station!="room" or moving or not is_visible_in_tree() or not is_instance_valid(kitchen.world._held):return
+	# The ribbon rests on top of the serving plate. Give its actual silhouette first pick.
+	if station!="room" or moving or not is_visible_in_tree() or kitchen.modal.visible:return
 	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:return
-	var id:String=kitchen.world._held.get_meta("id","")
+	var held:RigidBody2D=kitchen.world._held
+	var id:String=str(held.get_meta("id","")) if is_instance_valid(held) else "confetti"
 	var slot:PartButton=buttons.get(id)
 	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent()!=canvas:return
 	var local:Vector2=slot.get_global_transform_with_canvas().affine_inverse()*event.position
