@@ -19,6 +19,7 @@ const WORK := {
 const SOURCE := Rect2(96, 58, 312, 202)
 const DEST := Rect2(539, 58, 362, 202)
 const CENTRE := Rect2(288, 6, 414, 323)
+const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
@@ -348,7 +349,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
-            preload("res://scripts/campaign/gift_parcel.gd").place(art,box,packing_step,role=="lid")
+            GiftCarton.place(art,box,packing_step,role=="lid")
         "outbox":
             var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
@@ -365,12 +366,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var tag := role == "tag"
             var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))
             if tag:
-                _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
+                GiftCarton.swatch(art,rect,GiftCarton.LABEL)
                 _strip(art,rect.position+Vector2(14,26),Vector2(63,2),Color("78654f"))
                 _strip(art,rect.position+Vector2(14,39),Vector2(49,2),Color("78654f"))
             else:
                 _postage_texture(art,rect,APPLICATION_POSTAGE)
-        "band": _strip(art,mid-Vector2(108,10),Vector2(216,20),Color("ddc59b"))
+        "band": GiftCarton.swatch(art,Rect2(mid-Vector2(108,10),Vector2(216,20)),[GiftCarton.BAND[3],GiftCarton.BAND[0],GiftCarton.BAND[1],GiftCarton.BAND[2]])
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
             _strip(art,mid-Vector2(10,13),Vector2(20,17),Color("9d5448"))
