@@ -547,7 +547,6 @@ func mount()->void:
     target.name="CampaignInteract";target.z_index=3
     DailyDesk.bare(target)
     target.accessibility_name=label
-    target.tooltip_text=label
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position
         target.size=supplied_actor.size
@@ -614,7 +613,6 @@ func refresh_stage_language()->void:
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
             var label:=_interaction_label(step)
-            target.tooltip_text=label
             target.accessibility_name=label
             if not target.text.is_empty():target.text=label
 
@@ -740,6 +738,9 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         if heard >= 0 and heard < memories.size():
             _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
+    if id=="TarotGuest" and host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck"):
+        Invitation.offer(host,"cards_return",_take_up_cards)
+        return true
     if active():
         var turns := _resident_after_work(id)
         if not turns.is_empty():
@@ -766,7 +767,7 @@ func _habit_words(id:String)->Array:
             "record_clerk":return ["在店里看着像一道划痕。你看，对着天光转半圈……是根头发。","I thought it was scratched. Tilt it towards the sky like this… Oh. Just a hair."]
     match id:
         "bookseller":
-            if host.view=="bookstore":return ["窗台上那几本，晒到书脊就得挪回来。你挑里头的看。","I bring the window books in as soon as the sun reaches their spines. Browse the ones in here."]
+            if host.view=="bookstore":return ["梯子旁边的书刚收回来，书脊还潮着。你先翻架上那本吧。","The books by the ladder just came in. The spines are still damp. Try the one on the shelf."]
         "TarotGuest":
             if host.view=="world" and _wednesday_stall():return ["这边风比店里大。抽一张就压一张，上礼拜我追着一张牌跑了半条街。","It’s windier out here. I weigh each card down as I turn it. Last week I chased one halfway down the street."]
             if host.view=="tarot_shop":return ["先坐。布角又卷起来了，我拿牌盒压一压。","Have a seat. That corner keeps curling. I’ll weigh it down with the card box."]
@@ -806,6 +807,8 @@ func _resident_after_work(id: String) -> Array:
                     {"speaker":"Rae","zh":"你看我这只袜子。","en":"Look at my sock."}]
     return []
 
+const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
+
 func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
@@ -836,6 +839,12 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.kind=="manuscript":
         _show_manuscript(journey.current_id())
         return
+    if journey.token()=="recipe:2" and journey.work("recipe").get("answer",{}).is_empty():
+        Invitation.offer(host,"trial",_open_paper.bind(current))
+        return
+    _open_paper(current)
+
+func _open_paper(current:Dictionary)->void:
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
 
@@ -895,6 +904,8 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     item.station=root
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
+    item.set_meta("owns_interaction_feedback",true)
+    item.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,24,1400),clampf(recipient_anchor.y-50,80,740)),Vector2(176,100))
@@ -917,45 +928,33 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
         outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var caption:=Label.new()
-    caption.name="PresentEnvelopeCaption"
-    var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
-    caption.text=host._tr("递给%s","Offer to %s")%addressee
-    caption.add_theme_font_size_override("font_size",28)
-    caption.add_theme_color_override("font_color",DailyDesk.INK)
-    caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    caption.add_theme_color_override("font_outline_color",Color("513425"))
-    caption.add_theme_constant_override("outline_size",4)
-    caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-    caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(caption,item,Rect2(22,247,416,49))
     var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
     recipient.name="OfferToResident"
     recipient.station=root
     DailyDesk.bare(recipient)
     recipient.set_meta("owns_interaction_feedback",true)
     recipient.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    recipient.accessibility_name=caption.text
-    recipient.tooltip_text=caption.text
+    var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
+    recipient.accessibility_name=host._tr("递给%s","Offer to %s")%addressee
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(recipient,root,receive_at)
-    recipient.draw.connect(func():
-        # Keep the landing mark under the resident so it never covers a face.
-        var near:bool=recipient.is_hovered() or recipient.has_focus()
-        recipient.draw_line(Vector2(57,88),Vector2(119,88),Color(.12,.15,.13,.64),5,true)
-        recipient.draw_line(Vector2(57,87),Vector2(119,87),Color(1,.97,.90,1 if near else .72),2.4,true))
-    recipient.mouse_entered.connect(recipient.queue_redraw)
-    recipient.mouse_exited.connect(recipient.queue_redraw)
-    recipient.focus_entered.connect(recipient.queue_redraw)
-    recipient.focus_exited.connect(recipient.queue_redraw)
     recipient.hide()
     var lift:=func():
         if recipient.visible:return
         recipient.show()
         host.sound.play("paper")
+    item.focus_entered.connect(func():face.position.y=-5.0)
+    item.focus_exited.connect(func():face.position.y=-10.0 if recipient.visible else 0.0)
+    # The held original turns toward the resident when their hand has focus.
+    var hand_tilt:float=signf(receive_at.get_center().x-item_rect.get_center().x)*.045
+    face.pivot_offset=item_rect.size*.5
+    recipient.focus_entered.connect(func():face.rotation=hand_tilt)
+    recipient.focus_exited.connect(func():face.rotation=0.0)
     item.picked.connect(lift)
-    item.returned.connect(recipient.hide)
+    item.returned.connect(func():
+        recipient.hide()
+        face.position.y=-5.0 if item.has_focus() else 0.0
+        face.rotation=0.0)
     item.pressed.connect(func():
         lift.call()
         item.create_tween().tween_property(face,"position:y",-10.0,.14).set_trans(Tween.TRANS_SINE)
@@ -975,9 +974,16 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
     var offer:=func():
-        if host.modal!=root or journey.token()!=presented_token:return
+        if host.modal!=root or journey.token()!=presented_token or root.get_meta("offering",false):return
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
+        root.set_meta("offering",true)
+        var handoff:=root.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        handoff.tween_property(face,"position",receive_at.get_center()-item_rect.position-face.pivot_offset,.14)
+        handoff.tween_property(face,"scale",Vector2(.33,.33),.14)
+        handoff.tween_property(face,"rotation",hand_tilt,.14)
+        await handoff.finished
+        if host.modal!=root or journey.token()!=presented_token:return
         if not other_person.is_empty():
             var words := _referral_words(presented_token,person)
             var voice := _referral_voice(presented_token,person)
@@ -987,6 +993,10 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"food_truck")
             if not error.is_empty():
+                root.set_meta("offering",false)
+                face.position=Vector2.ZERO
+                face.scale=Vector2.ONE
+                face.rotation=0.0
                 host._show_save_problem(localized_error(error))
             else:
                 _talk(journey.current_step())
@@ -1125,6 +1135,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
+    host._hide_shop_speaker(not portrait.is_empty())
     if host.view=="world" and not portrait.is_empty():
         host._hide_courier_for_closeup()
         for figure:CanvasItem in host._street_road.ambient_figures:
@@ -1270,8 +1281,15 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
     for key:String in step.get("gives",{}):
         if Photos.has(key):
             host._close();mount()
-            PhotoView.show_photo(host,key,func():_show_next_step(next))
+            PhotoView.show_photo(host,key,func():
+                if expected=="recipe:3":Invitation.offer(host,"after_trial",host._open_food_truck_kitchen.bind(true))
+                else:_show_next_step(next))
             return
+    if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck"):
+        host._leave_tarot_deck_ready()
+        mount()
+        Invitation.offer(host,"cards",_take_up_cards)
+        return
     _show_next_step(next)
 
 func offer_last_photo(done:Callable=Callable())->void:
@@ -1591,6 +1609,7 @@ func _chess_open() -> bool:
     var current: Dictionary = journey.current_step()
     var minute := int(journey.state.get("minute",540))
     if int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
+    if int(journey.state.day)==2 and journey.day_complete():return true
     return (current.get("speaker","")=="Arthur" and current.get("place","")=="chess_stall") or (minute>=600 and minute<=1080)
 
 func open_chess()->void:
@@ -1598,9 +1617,16 @@ func open_chess()->void:
         host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
         return
     if journey.state.get("chess",[]).is_empty() and not journey.state.flags.get("arthur_explained_chess",false):
-        _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation)
+        Invitation.offer(host,"board",_explain_chess)
         return
     _show_chessboard()
+
+func _take_up_cards()->void:
+    host._leave_tarot_deck_ready()
+    host._open_tarot_table()
+
+func _explain_chess()->void:
+    _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation,true)
 
 func _accept_chess_invitation()->bool:
     journey.state.flags.arthur_explained_chess=true

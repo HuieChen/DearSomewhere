@@ -316,10 +316,21 @@ func place_source_points(source_points:Array[Vector2]) -> void:
 	queue_redraw()
 
 static var _town_texture:Texture2D
+const MAP_PATH := "res://assets/authoring/map_20261105/scroll_map_v2.png"
+const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+
+static func prepare_map(host: Node) -> void:
+	if _town_texture != null:return
+	Bitmap.prepare_image(MAP_PATH, false)
+	while _town_texture == null and not Bitmap.ready_to_upload(MAP_PATH):
+		await host.get_tree().process_frame
+		if not host.is_inside_tree():return
+	map_texture()
+
 static func map_texture()->Texture2D:
 	if _town_texture==null:
-		var pixels:=Image.new()
-		if pixels.load("res://assets/authoring/map_20261105/scroll_map_v2.png")==OK:
+		var pixels:=Bitmap.take_image(MAP_PATH, false)
+		if pixels != null and not pixels.is_empty():
 			var atlas:=AtlasTexture.new()
 			atlas.atlas=ImageTexture.create_from_image(pixels)
 			atlas.region=SOURCE_REGION;atlas.filter_clip=true

@@ -47,6 +47,8 @@ var modal: Control:
 			modal.z_index=maxi(100,modal.z_index)
 var status: Label
 var _street_road:Control
+const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
+var _street_scene_script:Script
 var _shop_fronts:Dictionary={}
 var _outdoor_minutes:=0.0
 var clock: Label
@@ -140,6 +142,8 @@ func _warm_arrival_art()->void:
 		await get_tree().process_frame
 		if not is_inside_tree():return
 		art.texture(file,file!="paper_dialogue.png")
+	await get_tree().process_frame
+	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
 	Walker.finish_preparation()
@@ -551,6 +555,7 @@ func _fresh() -> void:
 	opening.name="OpeningCinematic"
 	opening.z_index=220
 	opening.locale=preferences.values.language
+	opening.text_speed=preferences.values.text_speed
 	opening.feedback=sound
 	var fade:=_make_scene_passage(false,false)
 	fade.z_index=opening.z_index+1
@@ -835,7 +840,8 @@ func _use_nearby_shop()->bool:
 func _enter_shop(place:String)->void:
 	if view!="world" or busy or is_instance_valid(modal) or not campaign.can_enter_shop(place):return
 	if place=="food_truck":
-		_open_food_truck_kitchen()
+		if campaign.active() and campaign.journey.token()=="recipe:2":campaign.open_current()
+		else:_open_food_truck_kitchen()
 	else:
 		_change_scene(func():_shop_room(place);_save())
 
@@ -866,6 +872,7 @@ func _shop_room(place: String) -> void:
 	UI.place(wall,stage,Rect2(0,0,1600,900))
 	var art:=TextureRect.new()
 	art.name="AuthoredShopInterior"
+	var whereabouts:String=campaign.keeper_location(place)
 	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+place+".webp",false)
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -873,11 +880,10 @@ func _shop_room(place: String) -> void:
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
 	var actor:=_shop_actor(place)
-	var whereabouts:String=campaign.keeper_location(place)
 	stage.set_meta("keeper_location",whereabouts)
 	stage.set_meta("shop_actor",actor)
 	if whereabouts=="inside":
-		_seat_shop_resident(place, actor, art)
+		var resident:=_seat_shop_resident(place, actor, art)
 		var label: String = {
 			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
 			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
@@ -885,11 +891,7 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		var cue_position:Vector2={"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2.ZERO}[place]
-		if place=="tarot_shop":
-			var keeper:=stage.get_node("ShopResident") as TextureRect
-			cue_position=keeper.position+keeper.size*Vector2(.85,.08)
-		UI.place(talk,stage,Rect2(cue_position,Vector2(104,69)))
+		UI.place(talk,stage,Rect2(resident.position+Vector2(resident.size.x+6,resident.size.y*.08),Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -897,9 +899,15 @@ func _shop_room(place: String) -> void:
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
+		if place=="bookstore":
+			var face:=resident.get_rect()
+			var visible_body:=Rect2(face.position+face.size*Vector2(.27,.1),Vector2(face.size.x*.46,540-face.position.y-face.size.y*.1))
+			var person:=_surface_hotspot(stage,"TalkToMaya",label,visible_body,talk.pressed.emit)
+			person.accessibility_name=label
+			person.focus_mode=Control.FOCUS_NONE
 	elif whereabouts=="doorstep":
 		var notes:Dictionary={
-			"bookstore":[Vector2(16,611),"在门口晾书。","Airing books outside."],
+			"bookstore":[Vector2(431,538),"在门口晾书。","Airing books outside."],
 			"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
 			"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
 		}
@@ -928,11 +936,11 @@ func _install_tarot_deck()->void:
 	deck.name="TarotDeck"
 	deck.stack=true
 	deck.accessibility_name=_tr("坐下抽牌","Sit down to draw cards")
-	deck.tooltip_text=deck.accessibility_name
 	UI.place(deck,stage,Rect2(750,660,80,75))
 	deck.rotation=-.09
 	deck.pressed.connect(_open_tarot_table)
-	stage.set_meta("tarot_invited",not _tarot_session.is_empty())
+	var returned:bool=campaign.active() and campaign.journey.state.events.tarot_damage.done
+	stage.set_meta("tarot_invited",returned or not _tarot_session.is_empty())
 	deck.disabled=not stage.get_meta("tarot_invited")
 	deck.interactive=not deck.disabled
 	deck.focus_mode=Control.FOCUS_NONE if deck.disabled else Control.FOCUS_ALL
@@ -964,27 +972,39 @@ func _open_tarot_table()->void:
 	UI.place(table,self,Rect2(0,0,1600,900))
 	sound.play("letter_lift")
 
-func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
+func _hide_shop_speaker(has_portrait:=true)->void:
+	if view not in SHOP_INTERIORS:return
+	for id:String in ["ShopResident","ShopConversation","TalkToMaya"]:
+		if id=="ShopResident" and not has_portrait:continue
+		var scenery:=stage.get_node_or_null(id) as Control
+		if scenery!=null and scenery.visible:
+			_closeup_hidden_residents.append(weakref(scenery))
+			scenery.hide()
+
+func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> TextureRect:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
 	var painted_size:=art.texture.get_size()*scale_to_fit
 	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
 	var record:=place=="record_store"
 	var portrait := AuthoredCast.scene_figure(actor)
 	var cover:=PackedVector2Array()
-	if place=="bookstore":
-		UI.place(portrait,stage,Rect2(746,359,228,363))
-	elif record:
-		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
+	# Foot positions sit on the shop floor, behind the painted furniture.
+	var foot:Vector2={"record_store":Vector2(1104,806),"tarot_shop":Vector2(794,828),"bookstore":Vector2(606,764)}[place]
+	var height:float={"record_store":570.0,"tarot_shop":590.0,"bookstore":527.0}[place]
+	var extent:=portrait.texture.get_size()*height/portrait.texture.get_height()
+	UI.place(portrait,stage,Rect2(foot-Vector2(extent.x*.5,extent.y),extent))
+	if record:
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
-	else:
-		var extent:=portrait.texture.get_size()*590.0/portrait.texture.get_height()
-		UI.place(portrait,stage,Rect2(Vector2(794,828)-extent*Vector2(.5,1),extent))
+	elif place=="tarot_shop":
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
+	elif place=="bookstore":
+		cover = PackedVector2Array([Vector2(350,540),Vector2(743,540),Vector2(754,485),Vector2(755,446),Vector2(907,446),Vector2(930,485),Vector2(930,757),Vector2(350,757)])
 	portrait.name="ShopResident"
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
-	if cover.is_empty():return
-	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
-	front.name="CounterForeground"
+	if not cover.is_empty():
+		var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
+		front.name="CounterForeground"
+	return portrait
 
 func _street_family(location:String)->String:
 	if location in ["post_office","chess_stall"]:return "postal"
@@ -996,7 +1016,8 @@ func _world(arrival:String="") -> void:
 	_shop_fronts.clear()
 	campaign.sync_time()
 	_new_stage("world")
-	var road=load("res://scripts/rebuild/coastal_road.gd").new()
+	if _street_scene_script==null:_street_scene_script=load(STREET_SCENE_SCRIPT)
+	var road=_street_scene_script.new()
 	_street_road=road
 	road.weather_time=float(Time.get_ticks_msec())/1000.0
 	road.minute=int(core.state.minute)
@@ -2430,7 +2451,13 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
 	if not arrival_family.is_empty():
+		var loading_street:=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
 		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
+		if loading_street:
+			while ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				await get_tree().process_frame
+			if ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_LOADED:
+				_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT)
 	await fade.cover(false)
 	if not is_inside_tree():
 		busy=false
@@ -2605,6 +2632,9 @@ func _failure() -> void:
 # It does not award invented case evidence or overwrite campaign progress.
 func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	if index==0 and offer_cooking:
+		if campaign.active() and campaign.journey.token()=="recipe:2" and campaign.at("food_truck"):
+			campaign.open_current(false,via_cue)
+			return
 		# Story work takes priority over the optional kitchen.
 		var step:Dictionary=campaign.journey.current_step() if campaign.active() else {}
 		var required_talk:=str(step.get("kind",""))=="talk" and str(step.get("speaker",""))==str(campaign.ACTORS.get("chef",""))
@@ -2647,6 +2677,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		offer_dialogue_cue(str(lines[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true))
 		return true
 	_close()
+	_hide_shop_speaker()
 	_hide_courier_for_closeup()
 	var dialogue:=SceneDialogue.new()
 	dialogue.authored_text_enabled=true
@@ -2689,29 +2720,11 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _food_truck_offer()->void:
-	_close()
-	_hide_courier_for_closeup()
-	var dialogue:=SceneDialogue.new()
-	dialogue.authored_text_enabled=true
-	dialogue.light_source=walker
-	dialogue.locale=preferences.values.language
-	dialogue.set_text_rate(preferences.text_rate())
-	modal=dialogue
-	UI.place(dialogue,self,Rect2(0,0,1600,900))
-	dialogue.cue.connect(sound.play)
-	dialogue.closed.connect(_close)
-	dialogue.configure(_tr("咸鱼","Xianyu"),_tr("想做点吃的吗？锅和菜板都在车里。", "Feel like cooking? The pan and chopping board are in the truck."),[
-		{"id":"cook","text":_tr("去餐车做饭","Cook in the food truck")},
-		{"id":"chat","text":_tr("聊一会儿","Stay and chat")},
-		{"id":"leave","text":_tr("下次再来","Maybe later")}
-	],"courier_source.jpg","chef_source.jpg")
-	dialogue.chosen.connect(func(id:String):
-		if id=="cook":_open_food_truck_kitchen.call_deferred()
-		elif id=="chat":_chef_conversation.call_deferred(0,false,true)
-		else:_close.call_deferred())
+	preload("res://scripts/campaign/resident_invitation.gd").offer(self,"kitchen",_open_food_truck_kitchen,_chef_conversation.bind(0,false,true))
 
-func _open_food_truck_kitchen()->void:
-	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community" or not campaign.shop_open("food_truck"):return
+func _open_food_truck_kitchen(invited_after_service:=false)->void:
+	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
+	if not invited_after_service and not campaign.shop_open("food_truck"):return
 	_close()
 	_hide_courier_for_closeup()
 	var kitchen_view:=preload("res://scripts/campaign/food_truck_cooking.gd").new()

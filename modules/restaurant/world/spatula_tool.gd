@@ -12,6 +12,7 @@ var _release_elapsed := 0.0
 var docked := true
 var storing := false
 var _store_elapsed := 0.0
+var _store_clearance := 12.0
 var _store_origin := Vector2.ZERO
 var _store_angle := 0.0
 const CUP_MOUTH := Rect2(543, 480, 105, 151)
@@ -202,23 +203,23 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 func release_tool(finish_motion := false) -> void :
 	if not active and not releasing: return
 	active = false
+	if finish_motion and world.controls_enabled and CUP_MOUTH.has_point(world.to_local(grip.target)):
+		_finish_release(true)
+		return
 	if finish_motion and world.controls_enabled and rigid.to_global(grip.local_anchor).distance_to(grip.target) > 14.0:
 		releasing = true
 		_release_elapsed = 0.0
 		return
 	_finish_release()
 
-func _finish_release() -> void:
+func _finish_release(at_cup := false) -> void:
 	releasing = false
 	grip.release()
 	rigid.linear_velocity = rigid.linear_velocity.limit_length(180.0)
 	rigid.angular_velocity = clampf(rigid.angular_velocity, -2.0, 2.0)
-	# Only a release at the physical cup stores the utensil. Else it remains
-	# an independent body on the worktop, including across menus/focus loss.
-	# Use the player's release target as well as physical proximity. A quick
-	# outward pull must not snap back just because the heavy tool is still lagging;
-	# the small approach margin accepts the handle/head at the cup's open mouth.
-	if CUP_MOUTH.has_point(world.to_local(grip.target)) and CUP_MOUTH.grow(50).has_point(rigid.position):
+	# A deliberate release over the opening starts the handoff even if the
+	# metal head is lagging at the pan. A cancelled drag must be near the cup.
+	if at_cup or (CUP_MOUTH.has_point(world.to_local(grip.target)) and CUP_MOUTH.grow(50).has_point(rigid.position)):
 		_begin_storing()
 	else:
 		rigid.freeze = not world.controls_enabled
@@ -237,6 +238,8 @@ func _begin_storing() -> void:
 	storing = true
 	_store_elapsed = 0.0
 	_store_origin = rigid.position
+	var rim_height: float = world.pan.point(Vector2(810, 500)).y
+	_store_clearance = clampf(_store_origin.y - rim_height + 18.0, 12.0, 120.0) if world.pan.contains(_store_origin) or world.pan.local_point(_store_origin).distance_to(Vector2(810,550)) < 195 else 12.0
 	_store_angle = rigid.rotation
 	grip.begin(rigid, rigid.global_position)
 	# The cup is a storage socket behind the work surface. Its approach uses
@@ -249,7 +252,7 @@ func _advance_storage(dt: float) -> void:
 	_store_elapsed += dt
 	var progress := clampf(_store_elapsed / 0.65, 0.0, 1.0)
 	var eased := smoothstep(0.0, 1.0, progress)
-	var approach := _store_origin.lerp(home, eased) - Vector2(0, sin(progress * PI) * 12.0)
+	var approach := _store_origin.lerp(home, eased) - Vector2(0, sin(progress * PI) * _store_clearance)
 	grip.target = world.to_global(approach)
 	grip.target_angle = lerp_angle(_store_angle, home_angle, eased)
 	grip.apply(rigid, dt)

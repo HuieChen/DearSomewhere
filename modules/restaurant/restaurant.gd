@@ -7,6 +7,7 @@ signal poster_published(data: Dictionary)
 
 const Session = preload("res://modules/restaurant/domain/kitchen_session.gd")
 const Repository = preload("res://modules/restaurant/storage/recipe_repository.gd")
+const Archive = preload("res://modules/restaurant/storage/kitchen_archive.gd")
 const KitchenWorld = preload("res://modules/restaurant/world/kitchen_world.gd")
 const PosterCanvas = preload("res://modules/restaurant/ui/poster_canvas.gd")
 const PosterStore = preload("res://modules/restaurant/ui/poster_store.gd")
@@ -184,9 +185,6 @@ func _process(delta: float) -> void :
 	if customer_id != last_customer:
 		last_customer = customer_id
 		world.set_customer(session.current_customer)
-		if not customer_id.is_empty():
-			world._backdrop.ring_bell()
-			world.audio.play_effect("bell")
 	world.set_cooking(session.heating)
 	world.set_heat_level(session.heat_level)
 	world.set_dish(session.dish, session.ingredients)
@@ -587,6 +585,7 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.position = bounds.position
 	note.size = bounds.size
 	parent.add_child(note)
+	note.ask_guest.connect(_interact.bind("talk"))
 	return note
 
 func _focus(title: String, hint: String) -> void :
@@ -898,8 +897,6 @@ func _serve() -> void :
 	recipe_guide.active = false
 	_update_recipe_guide()
 	world.audio.play_effect("serve", .72 if context.get("food_truck", false) else 1.0)
-	world._backdrop.ring_bell()
-	if not context.get("food_truck", false): world.audio.play_effect("bell")
 	_last_dish = snapshot
 	if not (_photo_is_plating and _plating_photo_revision == _plating_revision): _photo = ""
 	_pending_serve_result = result.duplicate(true)
@@ -1705,31 +1702,17 @@ func _letters_path() -> String:
 
 func _load_letters() -> void:
 	_letters.clear()
-	if not FileAccess.file_exists(_letters_path()): return
-	var value = JSON.parse_string(FileAccess.get_file_as_string(_letters_path()))
+	var value: Variant = Archive.read(_letters_path(), TYPE_ARRAY).value
 	if value is Array:
 		for entry in value.slice(-40):
 			if entry is Dictionary: _letters.append(entry.duplicate(true))
 
 func _persist_letters() -> bool:
 	var path := _letters_path()
-	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:return false
-	var temporary := path+".tmp"
-	var file := FileAccess.open(temporary, FileAccess.WRITE)
-	if file == null:return false
-	file.store_string(JSON.stringify(_letters, "  "))
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error != OK or not JSON.parse_string(FileAccess.get_file_as_string(temporary)) is Array:return false
-	var backup := path+".bak"
-	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(backup) and DirAccess.remove_absolute(backup) != OK:return false
-		if DirAccess.rename_absolute(path,backup) != OK:return false
-	if DirAccess.rename_absolute(temporary,path) != OK:
-		if FileAccess.file_exists(backup):DirAccess.rename_absolute(backup,path)
-		return false
-	return true
+	var saved := Archive.read(path, TYPE_ARRAY)
+	if saved.unreadable:return false
+	if saved.primary_valid and saved.value == _letters:return true
+	return Archive.write(path, _letters, saved.primary_valid).is_empty()
 
 func _record_feedback(result: Dictionary) -> int:
 	_letters.append({"customer": str(result.get("customer", "客人")), "customer_id": str(result.get("customer_id", "guest")), "score": int(result.get("score", 0)), "feedback": str(result.get("feedback", "")), "detail": str(result.get("detail", "")), "reply": "", "time": Time.get_datetime_string_from_system()})

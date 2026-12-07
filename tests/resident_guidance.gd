@@ -88,10 +88,12 @@ func run() -> void:
         host.core.state.location = "chess_stall"
         host._world("chess_stall")
         host.campaign.open_chess()
-        check(conversation() != null and root.find_child("Chess_4_4",true,false) == null, "first visit starts with Arthur")
+        check(host.modal.name=="ResidentInvitation" and host.modal._choices.is_empty() and root.find_child("Chess_4_4",true,false)==null, "Arthur asks about the empty side before offering a game")
         host._close()
         check(not journey.state.flags.get("arthur_explained_chess",false), "leaving mid-turn preserves introduction")
         host.campaign.open_chess()
+        host.modal.advanced.emit()
+        host.modal.chosen.emit("accept")
         check(await hear_until_end("黑子" if lang=="zh" else "black",lang+"-arthur"), "Arthur speaks the rules")
         check(journey.state.flags.get("arthur_explained_chess",false), "intro recorded on completion")
         host._close()
