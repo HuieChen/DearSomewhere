@@ -54,13 +54,13 @@ func _draw()->void:
 	if face_index<0:
 		if back:draw_texture_rect(back,inner,false)
 	elif atlas:
-		var cell:=atlas.get_size()/Vector2(6,3)
-		var region:=Rect2(Vector2(face_index%6,floori(face_index/6.0))*cell,cell).grow(-2)
+		var cell:=atlas.get_size()/Vector2(13,6)
+		var region:=Rect2(Vector2(face_index%13,floori(face_index/13.0))*cell,cell)
 		var illustration:=inner
-		illustration.size.y*=.84
-		var print_width:=illustration.size.y*region.size.x/region.size.y
-		illustration.position.x+=(illustration.size.x-print_width)*.5
-		illustration.size.x=print_width
+		var caption_height := maxf(20.0, size.y * .10)
+		illustration.size.y -= caption_height
+		var print_size := region.size * minf(illustration.size.x / region.size.x, illustration.size.y / region.size.y)
+		illustration = Rect2(illustration.get_center() - print_size * .5, print_size)
 		if reversed:
 			draw_set_transform(illustration.get_center()*2,PI)
 		draw_texture_rect_region(atlas,illustration,region)

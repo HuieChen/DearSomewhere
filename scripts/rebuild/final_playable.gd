@@ -963,7 +963,8 @@ func _shop_room(place: String) -> void:
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
 				campaign.open_current(false, true)
-			elif place=="tarot_shop":ChessVisitor.tarot_invite(self)
+			elif place=="tarot_shop":
+				if not campaign.offer_tarot_return():ChessVisitor.tarot_invite(self)
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
@@ -1015,13 +1016,12 @@ func _install_tarot_deck()->void:
 	deck.focus_mode=Control.FOCUS_NONE
 	deck.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
-func _open_tarot_table(activity:String)->void:
+func _open_tarot_table()->void:
 	if view!="tarot_shop" or busy or is_instance_valid(modal):return
 	var table:=TarotTable.new()
 	table.name="TarotTable"
 	table.locale=preferences.values.language
 	table.session=_tarot_session
-	table.initial_activity=activity
 	table.cue.connect(sound.play)
 	get_node("ModalFocus").remember_opener(stage.get_node("ShopConversation"))
 	table.closed.connect(_close)

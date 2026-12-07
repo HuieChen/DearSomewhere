@@ -7,14 +7,14 @@ const Card = preload("res://scripts/tarot/printed_card.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const Art = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
-const Story = preload("res://scripts/tarot/story_composer.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
+const SPREAD_SIZE := 3
+const FAN_SIZE := 18
 const CREAM:=Color("#fff2d7")
 const INK:=Color("#453646")
 var locale := "zh"
 var session:Dictionary
 var reading_engine
-var cards_by_id:Dictionary={}
 var layer:Control
 var fan:Array[Button]=[]
 var laid:Array[Button]=[]
@@ -22,22 +22,17 @@ var prompt:Label
 var draft:LineEdit
 var busy:=false
 var quitting:=false
-var swap_from:=-1
 var rng:=RandomNumberGenerator.new()
 var pages:Array=[]
 
 func words(zh:String,en:String)->String:
 	return zh if locale=="zh" else en
 
-var initial_activity:=""
-
 func _ready()->void:
 	z_index=60
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	rng.randomize()
 	reading_engine=EngineScript.new()
-	for row:Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/deck.json")):
-		cards_by_id[row.id]=row
 	var backdrop:=TextureRect.new()
 	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -49,12 +44,8 @@ func _ready()->void:
 	var exit:=UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	exit.name="CloseTable"
 	exit.accessibility_name=words("离开牌桌","Leave the table")
-	if initial_activity in ["reading","story"]:
-		_reset()
-		_choose(initial_activity)
-	else:
-		if session.is_empty():_reset()
-		_render()
+	if session.is_empty():_reset()
+	_render()
 
 func request_close()->void:
 	if quitting:return
@@ -71,8 +62,7 @@ func _input(event:InputEvent)->void:
 
 func _reset()->void:
 	session.clear()
-	session.merge({"phase":"welcome","mode":"","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":false})
-	swap_from=-1
+	session.merge({"phase":"question","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":false})
 	pages.clear()
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
@@ -95,20 +85,15 @@ func _render()->void:
 	fan.clear()
 	laid.clear()
 	match session.phase:
-		"welcome":_welcome()
 		"question":_question()
 		"drawing":_draw_layout()
 		"result":_result()
-		"arrange":_arrange()
-	if session.phase in ["question","drawing"]:
-		var replace_deck:=UI.paper_action(layer,words("换一叠","Switch decks"),Rect2(79,61,192,55),_gather)
-		replace_deck.name="SwitchDecks"
 
 func _card(id:String,rect:Rect2,action:Callable,object_name:String,label:String)->Button:
 	var card:=Card.new()
 	card.name=object_name
 	if id!="":
-		card.face_index=int(id)-1
+		card.face_index=int(id)
 		card.caption=_name_for(id)
 		card.reversed=session.orient.get(id,"upright")=="reversed"
 	card.accessibility_name=label
@@ -122,8 +107,7 @@ func _card(id:String,rect:Rect2,action:Callable,object_name:String,label:String)
 	return card
 
 func _name_for(id:String)->String:
-	var row:Dictionary=cards_by_id[id]
-	return str(row.cn) if locale=="zh" else str(row.en).capitalize()
+	return reading_engine.cards[id].name_cn if locale=="zh" else reading_engine.source[id].name
 
 func _speaker_portrait(anne:bool, rect:Rect2)->TextureRect:
 	var key := "courier_source.jpg" if anne else Art.TAROT_PORTRAIT
@@ -134,29 +118,6 @@ func _speaker_portrait(anne:bool, rect:Rect2)->TextureRect:
 	portrait.set_meta("speaker","Anne" if anne else "Xia Touming")
 	UI.place(portrait,layer,rect)
 	return portrait
-
-func _welcome()->void:
-	_speaker_portrait(false,Rect2(1284,203,218,329))
-	_message(words("今天想抽哪一叠？","Which deck shall we use?"),Rect2(330,135,940,78),38)
-	var reading:=_card("",Rect2(485,282,204,318),_choose.bind("reading"),"ReadingDeck",words("塔罗 · 问一个问题","Ask the tarot a question"))
-	reading.stack=true
-	reading.rotation=-.055
-	var story:=_card("08",Rect2(912,282,204,318),_choose.bind("story"),"StoryDeck",words("万景图 · 听一个故事","Draw a panorama story"))
-	story.stack=true
-	story.rotation=.055
-	_message(words("塔罗 · 问一件事","Tarot · Ask a question"),Rect2(337,639,500,66))
-	_message(words("万景图 · 听一个故事","Panorama · Hear a story"),Rect2(767,639,500,66))
-	reading.grab_focus()
-
-func _choose(mode:String)->void:
-	if busy or session.phase!="welcome":return
-	cue.emit("letter_lift")
-	session.mode=mode
-	if mode=="story":
-		_begin_draw()
-	else:
-		session.phase="question"
-		_render()
 
 func _question()->void:
 	_speaker_portrait(true,Rect2(108,269,230,344))
@@ -195,13 +156,15 @@ func _submit_question()->void:
 	_begin_draw()
 
 func _begin_draw()->void:
-	session.deck=cards_by_id.keys()
+	session.deck=reading_engine.cards.keys()
 	# Fisher–Yates from the original reader's shuffle_with_rng.
 	for i in range(session.deck.size()-1,0,-1):
 		var j:=rng.randi_range(0,i)
 		var old:String=session.deck[i]
 		session.deck[i]=session.deck[j]
 		session.deck[j]=old
+	# Deal a playable fan from the whole shuffled pack. Each position is equally likely.
+	session.deck.resize(FAN_SIZE)
 	session.phase="drawing"
 	_render()
 	busy=true
@@ -215,20 +178,17 @@ func _begin_draw()->void:
 		motion.tween_property(card,"position",target,.36).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	motion.chain().tween_callback(func():busy=false;_focus_available())
 
-func _count()->int:
-	return 3 if session.mode=="reading" else 4
-
-func _slot(index:int,total:int)->Rect2:
-	var width:=156.0
-	var step:=193.0 if session.mode=="reading" else 165.0
-	return Rect2(800-(total-1)*step*.5-width*.5+index*step,216,width,234)
+func _slot(index:int)->Rect2:
+	var width:=172.0
+	var step:=216.0
+	return Rect2(800-(SPREAD_SIZE-1)*step*.5-width*.5+index*step,199,width,263)
 
 func _draw_layout()->void:
 	_speaker_portrait(false,Rect2(1309,178,196,294))
 	prompt=_message("",Rect2(270,87,1060,96),32)
 	_draw_prompt()
 	for i in range(session.order.size()):
-		laid.append(_card("",_slot(i,_count()),Callable(),"Laid"+str(i),words("已抽的牌","Drawn card")))
+		laid.append(_card("",_slot(i),Callable(),"Laid"+str(i),words("已抽的牌","Drawn card")))
 	for i in range(session.deck.size()):
 		# The original reader fans from the right along a shallow circular arc.
 		var t:=float(i)/float(session.deck.size()-1)
@@ -241,7 +201,7 @@ func _draw_layout()->void:
 	_focus_available()
 
 func _draw_prompt()->void:
-	prompt.text=words("从扇面抽一张牌","Choose a card from the fan")+"   %d / %d"%[session.order.size(),_count()]
+	prompt.text=words("从扇面抽一张牌","Choose a card from the fan")+"   %d / %d"%[session.order.size(),SPREAD_SIZE]
 
 func _focus_available()->void:
 	for b in fan:
@@ -257,11 +217,11 @@ func _pick(index:int)->void:
 	source.hide()
 	session.used.append(index)
 	session.order.append(id)
-	if session.order.size()==_count():
+	if session.order.size()==SPREAD_SIZE:
 		session.phase="result"
 		session.page=0
-	session.orient[id]="reversed" if session.mode=="reading" and session.reversals and rng.randf()<.5 else "upright"
-	var target:=_slot(session.order.size()-1,_count())
+	session.orient[id]="reversed" if session.reversals and rng.randf()<.5 else "upright"
+	var target:=_slot(session.order.size()-1)
 	var card:=_card("",Rect2(source.position,target.size),Callable(),"Laid"+str(laid.size()),"")
 	laid.append(card)
 	card.rotation=source.rotation
@@ -275,7 +235,7 @@ func _pick(index:int)->void:
 	travel.tween_property(card,"rotation",0,.32)
 	await travel.finished
 	cue.emit("letter_slide")
-	if session.order.size()<_count():
+	if session.order.size()<SPREAD_SIZE:
 		busy=false
 		_focus_available()
 		return
@@ -287,7 +247,7 @@ func _pick(index:int)->void:
 		flip.tween_property(b,"scale:x",.025,.11)
 		await flip.finished
 		var face:String=session.order[i]
-		b.set("face_index",int(face)-1)
+		b.set("face_index",int(face))
 		b.set("caption",_name_for(face))
 		b.set("reversed",session.orient[face]=="reversed")
 		b.queue_redraw()
@@ -299,12 +259,9 @@ func _pick(index:int)->void:
 	_render()
 
 func _compose()->Array:
-	if session.mode=="story":
-		if locale=="zh":return Story.compose(session.order)
-		return Words.story(session.order)
 	var spread:Array=[]
 	for id:String in session.order:
-		spread.append({"id":EngineScript.ART_SOURCE[id],"orientation":session.orient[id]})
+		spread.append({"id":id,"orientation":session.orient[id]})
 	var category:=Words.english_context(session.question) if locale=="en" else "AUTO"
 	var snapshot:Dictionary=reading_engine.generate(session.question,spread,category)
 	if locale=="en":return Words.reading(snapshot,reading_engine)
@@ -316,9 +273,9 @@ func _result()->void:
 	_speaker_portrait(false,Rect2(1320,154,220,330))
 	for i in range(session.order.size()):
 		var id:String=session.order[i]
-		var rect:=_slot(i,_count())
-		rect.position.y=106
-		rect.size.y=300
+		var rect:=_slot(i)
+		rect.position.y=88
+		rect.size.y=304
 		_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id))
 	var paper:=TextureRect.new()
 	paper.name="SpokenPaper"
@@ -340,8 +297,6 @@ func _result()->void:
 		next=UI.paper_action(layer,words("接着听","Continue"),Rect2(1050,766,218,56),_page.bind(1))
 		next.name="ContinueReading"
 	else:
-		if session.mode=="story":
-			UI.paper_action(layer,words("换一下牌序","Rearrange"),Rect2(561,766,218,56),_start_arrange).name="Arrange"
 		next=UI.paper_action(layer,words("收起这副牌","Gather the cards"),Rect2(963,766,302,56),_gather)
 		next.name="Gather"
 	var arrow:=UI.ink_action(layer,"",Rect2(748,674,104,56),next.pressed.emit)
@@ -356,7 +311,7 @@ func _page(delta:int)->void:
 
 func _reread_card(index:int)->void:
 	var card_pages:Array=[1,2,4]
-	session.page=index+1 if session.mode=="story" else card_pages[index]
+	session.page=card_pages[index]
 	cue.emit("paper")
 	_render()
 
@@ -364,38 +319,4 @@ func _gather()->void:
 	if busy:return
 	cue.emit("letter_slide")
 	_reset()
-	_render()
-
-func _start_arrange()->void:
-	session.phase="arrange"
-	swap_from=-1
-	_render()
-
-func _arrange()->void:
-	_speaker_portrait(false,Rect2(1309,210,196,294))
-	_message(words("点选两张小景，交换它们的位置","Choose two scenes to swap their places"),Rect2(250,94,1100,100),31)
-	for i in range(4):
-		var id:String=session.order[i]
-		var rect:=_slot(i,4)
-		rect.position.y=300 if swap_from!=i else 279
-		var b:=_card(id,rect,_swap.bind(i),"Scene"+str(i),_name_for(id))
-		if i==maxi(0,swap_from):b.grab_focus()
-	UI.paper_action(layer,words("按这个顺序听","Hear this story"),Rect2(620,658,360,65),_retell).name="Retell"
-
-func _swap(index:int)->void:
-	if swap_from<0:
-		swap_from=index
-		cue.emit("letter_lift")
-	else:
-		var old:String=session.order[swap_from]
-		session.order[swap_from]=session.order[index]
-		session.order[index]=old
-		swap_from=-1
-		cue.emit("letter_slide")
-	_render()
-
-func _retell()->void:
-	session.page=0
-	session.phase="result"
-	pages.clear()
 	_render()

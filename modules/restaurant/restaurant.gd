@@ -770,7 +770,7 @@ func _refresh_pantry() -> void :
 		var occupied := is_instance_valid(truck_room) and is_instance_valid(world._held)
 		var in_hand := occupied and str(world._held.get_meta("id","")) == str(entry.id)
 		var can_return := in_hand and _can_restock(world._held)
-		var action := _return_from_pantry if can_return else _take_ingredient.bind(entry)
+		var action := _return_from_pantry if can_return else _take_from_pantry.bind(entry)
 		var button := _button(_pantry_grid, "%s\n%.0f g · %s" % [entry["name"], float(entry.get("mass", 0.15)) * 1000.0, _word("需做熟" if entry.get("needs_cook", false) else "自由处理")], action, 198)
 		button.custom_minimum_size.y = 162
 		button.name = "Pantry_" + str(entry.id)
@@ -802,6 +802,10 @@ func _refresh_pantry() -> void :
 		if can_return: button.tooltip_text = _word("放回原位")
 		elif occupied and stocked: button.tooltip_text = _word("先放下手中物品。")
 
+func _take_from_pantry(entry: Dictionary) -> void:
+	var thumbnail: Node2D = _pantry_grid.get_node("Pantry_" + str(entry.id) + "/FoodArt")
+	_take_ingredient(entry, Vector2.INF, {"transform": thumbnail.get_global_transform_with_canvas()})
+
 func _return_from_pantry() -> void:
 	if is_instance_valid(world._held) and _return_to_storage(world._held, true):
 		_close_modal()
@@ -825,7 +829,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 	else:
 		success = world.spawn_ingredient(entry)
 	if success:
-		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.visible:
+		if not source_view.has("shelf_texture") and is_instance_valid(truck_room) and truck_room.visible:
 			truck_room.hide_room()
 			hud.show()
 			world.set_controls_enabled(true)

@@ -160,18 +160,16 @@ func _save_game(key:String,next:Dictionary) -> bool:
 	state.chess_corner=before
 	return false
 
-static func tarot_invite(game,choosing:=false) -> void:
+static func tarot_invite(game) -> void:
 	var d:=new_dialogue(game,"TarotInvitation")
 	var response:Array=[]
-	var choices:Array=["reading","story","later"] if choosing else ["yes","later"]
-	if choosing and game._tarot_session.get("phase","welcome")!="welcome":choices.push_front("resume")
-	for id:String in choices:
-		var pair:Array=Words.LINES["tarot_"+id]
+	var continuing:bool=not game._tarot_session.is_empty()
+	for id:String in ["yes","later"]:
+		var pair:Array=Words.LINES.tarot_resume if id=="yes" and continuing else Words.LINES["tarot_"+id]
 		response.append({"id":id,"text":game._tr(pair[0],pair[1])})
-	var greeting:Array=Words.LINES.tarot_choose if choosing else Words.LINES.tarot
+	var greeting:Array=Words.LINES.tarot_return if continuing else Words.LINES.tarot
 	d.configure(game._tr("夏透明","Xia Touming"),game._tr(greeting[0],greeting[1]),response,"courier_source.jpg","figure/TarotGuest")
 	d.chosen.connect(func(id:String):
 		if id=="later":d.finish();return
-		if id=="yes":tarot_invite(game,true);return
 		game._close()
-		game._open_tarot_table(id))
+		game._open_tarot_table())
