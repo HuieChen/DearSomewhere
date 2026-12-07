@@ -56,6 +56,7 @@ var recipient:OptionButton
 var locked:=false
 var unfolded_music_card := true
 var last_save_notice := ""
+var manuscript_page := -1
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
 
@@ -330,6 +331,9 @@ func _build_contents()->void:
                 if answer.get("extracted",false):_ease_in_leaf(Vector2(0,16),false))
             return
         finish_button.show()
+    if step.has("letter_pages") and manuscript_page >= 0:
+        _read_enclosure()
+        return
     if step.has("desk_work"):
         _reconciliation()
         return
@@ -345,6 +349,39 @@ func _build_contents()->void:
         "sound":
             _music_card()
         "listen":_listening()
+    if step.has("letter_pages"):
+        var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(802,385,150,48),_enclosure_page.bind(0))
+        read_letter.name="ReadEnclosedLetter"
+
+func _enclosure_page(index:int)->void:
+    manuscript_page=index
+    sound.play("flip")
+    _build()
+    var active:=area.get_node_or_null("EnclosureNext") as Button
+    if active and not active.disabled:active.grab_focus()
+    else:
+        var back:=area.get_node_or_null("EnclosureBack") as Button
+        if back:back.grab_focus()
+
+func _read_enclosure()->void:
+    var pages:=_labels("letter_pages")
+    manuscript_page=clampi(manuscript_page,0,pages.size()-1)
+    finish_button.hide()
+    title_label.hide()
+    var bounds:=_reading_page(step.pull_sheet,pages[manuscript_page],true)
+    var at:=Vector2(bounds.get_center().x,bounds.end.y-53)
+    var previous:=_action(area,"‹",Rect2(at+Vector2(-97,0),Vector2(53,43)),_enclosure_page.bind(manuscript_page-1))
+    previous.name="EnclosurePrevious"
+    previous.disabled=manuscript_page==0
+    previous.accessibility_name=_tr("上一页","Previous page")
+    var next:=_action(area,"›",Rect2(at+Vector2(44,0),Vector2(53,43)),_enclosure_page.bind(manuscript_page+1))
+    next.name="EnclosureNext"
+    next.disabled=manuscript_page==pages.size()-1
+    next.accessibility_name=_tr("下一页","Next page")
+    _caption(area,"%d / %d"%[manuscript_page+1,pages.size()],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,MailDesk.INK,true)
+    var back:=UI.paper_action(area,_tr("放回信纸","Put the pages back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
+    back.name="EnclosureBack"
+
 
 func _pages()->void:
     var pages:Array=_labels("pages")
@@ -388,6 +425,8 @@ func _reading_page(role:String,words:String,has_footer:bool)->Rect2:
     document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
     document.add_theme_color_override("default_color",Color("423a34"))
     document.add_theme_constant_override("line_separation",5)
+    if event_id in ["cat_letter","food_application","old_quarrel","visible","solmere","last_letter"]:
+        preload("res://scripts/campaign/letter_ink.gd").apply(document,leaf,paper,event_id,words,controller.host.preferences.values.language=="en",manuscript_page if manuscript_page>=0 else page)
     return paper
 
 func _reading_navigation(paper:Rect2,total:int)->void:
@@ -404,7 +443,6 @@ func _reading_navigation(paper:Rect2,total:int)->void:
         corner.name = "LetterCorner"
         corner.mouse_default_cursor_shape = CURSOR_POINTING_HAND
         corner.accessibility_name = _tr("翻到下一页","Turn to the next page")
-        corner.tooltip_text = corner.accessibility_name
         UI.place(corner,area,Rect2(paper.end-Vector2(58,74),Vector2(58,74)))
         corner.pressed.connect(_page.bind(1))
     _caption(area,"%d / %d"%[page+1,total],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
@@ -1290,7 +1328,7 @@ func _strikes()->void:
         button.marked=i in strikes
         button.name="Sentence_"+str(i)
         button.accessibility_name=button.text
-        button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+        button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
         button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
         for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
             button.add_theme_color_override(style,Color("4e433b"))
@@ -1306,11 +1344,11 @@ func _strikes()->void:
             answer.strikes=changed
             if _persist():
                 button.marked=mark
-                button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+                button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
                 sound.play("paper")
             else:answer.strikes=previous
             button.queue_redraw())
-    if last_save_notice.is_empty():notice.text=_tr("从句首划到句末，反向划可以恢复。","Cross out a line from left to right. Stroke back to restore it.")
+
     finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:
