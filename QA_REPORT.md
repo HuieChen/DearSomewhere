@@ -1314,6 +1314,11 @@ Windows 成品运行时 `e4b2c4f1329762eed7c401f32b9fa4dffb0af351`，PCK SHA-256
 
 同包原始记录在发行目录的 `QA/round-zh`、`QA/round-en`、`QA/cooking-zh`、`QA/service-window` 和 `QA/verified.json`。早期失败记录保留供比较。
 
+## 2026-12-07 餐车与小镇界面统一
+
+Windows 版运行时为 `67a7e5f974570895cd063ae89fd86b045d0cc5f2`。正式包实测了三个窗口尺寸的两种语言、23 件物品的拿取和归位、原画摆盘和炉火、指定对话纸，以及冲洗和切菜。截图、动态画面、失败记录和复跑结果见[餐车与小镇界面实机复验](docs/testing/KITCHEN_UI_AND_HANDLING_20261207.md)。
+
+
 
 ## 2026-12-07 · 全屏三维观星与看信横线
 
