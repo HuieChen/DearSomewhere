@@ -241,6 +241,7 @@ func run()->void:
 	# timed snapshot can land after the short door animation on a busy frame.
 	await hover_at(room.cupboard_entry, Vector2(.55, .24))
 	await wait_s(.32)
+	if room.fridge_entry.cue and room.fridge_entry.cue.is_running():await room.fridge_entry.cue.finished
 	var rest := door.position
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
