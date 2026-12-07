@@ -133,10 +133,10 @@ func open_current()->bool:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
     var pocket:=node("DrawOutLetter")
     if pocket!=null:
-        if current.has("pull_sheet"):
-            await extract_sheet()
-        elif not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):
-            return false
+        var handling:=node("LetterHandling")
+        if handling!=null and handling.is_ancestor_of(pocket):
+            if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
+        else:await extract_sheet()
     return true
 
 func answer_invitation(choice:String)->bool:
