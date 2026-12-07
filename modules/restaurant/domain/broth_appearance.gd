@@ -17,7 +17,20 @@ const PALETTE := {
 	"paprika": ["bd7749", 3500.0], "flour": ["ded1ad", 1800.0],
 	"cheese": ["d7bf78", 500.0], "chocolate": ["856149", 2400.0],
 	"coffee": ["88654d", 2600.0], "pepper": ["938266", 110.0],
+	"chili": ["bf844e", 220.0], "lettuce": ["b6ba85", 140.0], "cucumber": ["bbc397", 100.0],
+	"eggplant": ["b2a48a", 110.0], "lotus_root": ["c9bb91", 120.0],
+	"bean_sprout": ["d1c7a2", 90.0], "seaweed": ["889676", 420.0],
+	"miso": ["c4a67b", 2300.0], "honey": ["c2954d", 1900.0],
+	"vinegar": ["806048", 2400.0], "cumin": ["af9668", 150.0],
+	"ginger": ["ccbd88", 130.0], "garlic": ["d8cba4", 100.0],
+	"houttuynia": ["b2aa7e", 110.0], "bitter_melon": ["a9b680", 130.0],
+	"bell_pepper": ["c4ad68", 160.0], "bell_pepper_yellow": ["ceb870", 170.0],
+	"bell_pepper_lavender": ["b4a18c", 90.0], "bell_pepper_gold": ["c9ae61", 180.0],
+	"bell_pepper_purple": ["a49886", 120.0], "bell_pepper_brown": ["b39a74", 120.0],
+	"bell_pepper_white": ["d0c79e", 80.0], "bell_pepper_orange": ["c99b62", 210.0],
+	"bell_pepper_green": ["acb37a", 140.0], "herbs": ["a4ae79", 200.0],
 }
+const SOLUBLE := ["ketchup","chili_sauce","soy_sauce","soy","milk","cream","mayonnaise","mustard","miso","honey","vinegar","curry","turmeric","paprika","coffee"]
 var pigments: Dictionary = {}
 var extracted: Dictionary = {}
 var oil_ml := 0.0
@@ -77,7 +90,7 @@ func advance_sources(sources: Dictionary, water_ml: float, temperature_c: float,
 		var capacity := maxf(0.0, float(source.units))
 		var released := float(extracted.get(key, 0.0))
 		var available := maxf(0.0, capacity - released)
-		var liquid := id in ["ketchup", "chili_sauce", "soy_sauce", "soy", "milk", "cream", "mayonnaise", "mustard"]
+		var liquid := id in SOLUBLE
 		var rate := 1.4 if liquid else lerpf(0.007, 0.075, warmth)
 		if not liquid and bool(source.get("exposed", false)): rate *= 2.7
 		rate *= 1.0 + agitation * 1.7

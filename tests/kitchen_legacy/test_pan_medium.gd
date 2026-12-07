@@ -54,6 +54,10 @@ func run() -> void:
 	expect(not Medium.valid_portion({"pigments": {"salt": 2.0}}), "reject unsupported imported pigment")
 	expect(not Medium.valid_portion({"pigments": {"tomato": NAN}}), "reject non-finite imported tint")
 	expect(Medium.valid_portion(JSON.parse_string(JSON.stringify(portion))), "broth colour survives JSON round trip")
+	var ingredients: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/data/ingredients.json"))
+	for ingredient: Dictionary in ingredients:
+		if "vegetable" in ingredient.get("tags", []):
+			expect(not Medium.profile(str(ingredient.id)).is_empty(), "actual vegetable has a calibrated broth profile: " + str(ingredient.id))
 	game = preload("res://modules/restaurant/restaurant.tscn").instantiate()
 	game.configure({"food_truck": true, "repository_path": "user://medium/book.json", "letters_path": "user://medium/letters.json"})
 	root.add_child(game)
@@ -62,6 +66,13 @@ func run() -> void:
 	await process_frame
 	game.world.set_controls_enabled(false)
 	var pan = game.world.pan
+	var all_pigments := {}
+	for id: String in Medium.PALETTE: all_pigments[id] = 0.1
+	var record := {"ingredients":[{"id":"tomato"}],"presentation":{"broth_ml":100.0,"broth_appearance":{"pigments":all_pigments}}}
+	var validated: Dictionary = game.repository._validate_dish(record,false)
+	expect(validated.ok and validated.dish.presentation.broth_appearance.pigments.size() == all_pigments.size(), "recipe round trip retains every supported pigment, not just the first forty")
+	record.presentation.broth_appearance.pigments["tomato"] = -0.5
+	expect(not game.repository._validate_dish(record,false).ok, "import rejects invalid broth state before rendering or overwriting a recipe")
 	pan.water_ml = 500.0
 	pan.medium.merge(portion)
 	game._show_plating()

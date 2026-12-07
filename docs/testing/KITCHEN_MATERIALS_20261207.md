@@ -82,3 +82,43 @@ Still required: final merged-source regressions, two languages, final responsive
 images, native mouse cooking/return/cleaning, simultaneous audio output evidence,
 save/re-entry compatibility, package/source identity and normal GitHub main push.
 Audio events, PCM checks and subjective headphone listening remain separate.
+
+## Follow-up: actual-window findings and recovery
+
+The code is now merged with public 50171d8. English screenshots exposed untranslated
+plating buttons, live soup amounts and default guests. `kitchen_en.json` and the
+local formatted-text adapter fix those actual producers without changing the
+host locale or translating arbitrary player-written recipe text. The real six
+page routes and guest notes passed 308 English checks; 106 Chinese checks retain
+the original text. The counter now samples the broad original 2512px layer.
+The small tap uses smooth, two-tone contours traced from the original alpha and
+colour; its source bitmap, outlet, knob pivots and hit positions are retained.
+
+First native session: `qa/native-material-zh-220410/`. CUA visibly verified the
+uniquely titled live window after harmless Shift activation; an earlier occluded
+screenshot showed another game and was not clicked or accepted. The session
+used operating-system clicks for opening, stock pickup, food placement/entry,
+bottle handling, R recovery and ignition. It recorded 362.272 seconds of the
+actual restaurant bus, stereo 48kHz PCM. `pcm-audit.json` separates event peaks
+(0.08–0.18), silence and pending subjective hearing. This is engine mix output,
+not an operating-system loopback recording.
+
+The native input log proved that the brief drag contained a 17ms press/release:
+no oil was dispensed. A provisional chat statement about pouring was corrected;
+the bottle's movement is not counted as a successful pour. Fast horizontal pan
+placement also lost the pointer destination before its massive body could reach
+it. `test_fast_pan_place-221532673` reproduced that failure. The pan now retains
+that counter-height placement and follows it with bounded physical forces;
+lifted or tilted releases remain free-body tosses. `test_fast_pan_place-222959352`
+passed 5/0. No body position is teleported by mouse release.
+
+P now offers an explicit keyboard start/stop for the same continuous dispensing
+mechanism. Esc, focus loss and modal entry cancel it. Empty bottles stay inactive.
+The mouse hold route remains. `test_keyboard_pouring-223008308` passed 9/0 and
+the existing truck interruption route passed 30/0 at `222623142`. A fresh native
+pour/water/cleaning/plating retest is still required.
+
+The wider vegetable and storage audit found the missing cucumber tint profile.
+After adding it, `test_pan_medium-223118350` passed 54/0, including all actual
+vegetable IDs and the full bounded palette through recipe import validation.
+Recipe colour data rejects negative/unknown pigments before rendering or saving.

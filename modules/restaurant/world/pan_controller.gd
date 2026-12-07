@@ -47,12 +47,15 @@ var outflow_ml_s := 0.0
 var _paused_velocity := Vector2.ZERO
 var _paused_spin := 0.0
 var recovering := false
+var placing := false
+var _placing_time := 0.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
+	placing = false
 	active = false
 	recovering = true
 	_tipping = false
@@ -140,7 +143,7 @@ func _build_rigid_pan() -> void:
 	rigid.freeze = not world.controls_enabled
 
 func on_stove() -> bool:
-	return absf(offset.x - HOME.x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling
+	return absf(offset.x - HOME.x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling and not placing
 
 func tap_impact() -> Vector2:
 	var spout: Vector2 = faucet_art.outlet()
@@ -220,7 +223,7 @@ func _input(event: InputEvent) -> void :
 		move_pointer(world.get_global_transform_with_canvas().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and active and event.pressed:
-		if event.physical_keycode in [KEY_Q, KEY_ESCAPE]: release_pan()
+		if event.physical_keycode in [KEY_Q, KEY_ESCAPE]: release_pan(false)
 		elif event.physical_keycode in [KEY_A, KEY_D]:
 			set_angle(angle + deg_to_rad(15) * (1 if event.physical_keycode == KEY_D else -1))
 			get_viewport().set_input_as_handled()
@@ -258,6 +261,7 @@ func can_grab(p: Vector2) -> bool:
 
 func grab(p: Vector2) -> void:
 	recovering = false
+	placing = false
 	active = true
 	falling = false
 	_tipping = false
@@ -298,11 +302,17 @@ func _sync_pose() -> void:
 func set_angle(value: float) -> void:
 	grip.target_angle = clampf(value, deg_to_rad(-125), deg_to_rad(125))
 
-func release_pan() -> void:
+func release_pan(assist_placement := true) -> void:
 	if not active: return
 	active = false
 	_tipping = false
-	grip.release()
+	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
+	var intended: Vector2 = world.to_local(grip.target - arm)
+	# Retain a fast horizontal placement that reached the counter before the
+	# heavy body did. A lifted/flicked/tilted release remains a free-body toss.
+	placing = assist_placement and absf(intended.y - (PIVOT.y+HOME.y)) < 45.0 and absf(grip.target_angle) < 0.20 and intended.distance_to(rigid.position) > 45.0
+	_placing_time = 0.0
+	if not placing: grip.release()
 	falling = rigid.linear_velocity.length() > 8 or offset.y < HOME.y - 8
 	world.held_changed.emit("")
 
@@ -328,6 +338,13 @@ func _physics_process(delta: float) -> void:
 		grip.apply(rigid, delta)
 		if upright and rigid.position.distance_to(PIVOT + HOME) < 5 and rigid.linear_velocity.length() < 12:
 			recovering = false
+			grip.release()
+	if placing:
+		_placing_time += delta
+		grip.apply(rigid, delta)
+		var anchor: Vector2 = rigid.to_global(grip.local_anchor)
+		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 35.0) or _placing_time > 2.2:
+			placing = false
 			grip.release()
 	if active:
 		if _tipping: set_angle(move_toward(grip.target_angle, deg_to_rad(110), delta * 0.85))
@@ -400,13 +417,15 @@ func _land() -> void:
 	falling = false
 
 func is_carrying(body: Node) -> bool:
-	return (active or falling) and is_instance_valid(body) and contains(body.position) and body.get_meta("enrolled",false)
+	return (active or falling or placing) and is_instance_valid(body) and contains(body.position) and body.get_meta("enrolled",false)
 
 func transporting() -> bool:
-	return active or falling
+	return active or falling or placing
 
 func suspend() -> void:
-	release_pan()
+	release_pan(false)
+	placing = false
+	grip.release()
 	faucet_dragging = false
 	# Pause preserves water and velocities; no instantaneous landing/emptying.
 

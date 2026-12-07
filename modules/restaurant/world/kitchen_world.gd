@@ -462,6 +462,19 @@ func hand_pointer() -> Vector2:
 	return _event_pointer if _event_pointer.is_finite() else get_global_mouse_position()
 
 func _input(event: InputEvent) -> void :
+	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		if event.physical_keycode == KEY_P and _held_is_sauce_bottle():
+			if _squeezing: _stop_squeezing()
+			elif lid.covered: interaction.emit("notice", "先揭开锅盖，再加入调味料。")
+			elif _squeeze_region().has_point(to_local(_nozzle_world_position())):
+				_begin_squeezing()
+			else: interaction.emit("notice", "把瓶口移到锅上方，再按 P 出料。")
+			get_viewport().set_input_as_handled()
+			return
+		if event.physical_keycode == KEY_ESCAPE and _squeezing:
+			_stop_squeezing()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouse:
 		_event_pointer = get_canvas_transform().affine_inverse() * event.position
 
@@ -522,12 +535,7 @@ func _unhandled_input(event: InputEvent) -> void :
 					get_viewport().set_input_as_handled()
 					return
 				if _held_is_sauce_bottle() and _squeeze_region().has_point(held_pointer):
-					_squeezing = true
-					_squeeze_elapsed = 0.0
-					_squeeze_dispensed = false
-					_squeeze_distance = 0.0
-					_squeeze_last_nozzle = _nozzle_world_position()
-					_dragging = false
+					_begin_squeezing()
 					get_viewport().set_input_as_handled()
 					return
 				elif _stations.trash.has_point(held_pointer):
@@ -1405,7 +1413,7 @@ func ingredient_operation_hint(definition: Dictionary) -> String:
 			return "硬质奇物，菜刀切不开；可以整件放入锅中实验"
 		return "拖到砧板切配，或拖入锅中；松手放下"
 	var action: String = {"powder": "撒粉", "pour": "倾倒", "squeeze": "挤酱"}[mode]
-	return "移到锅上方，按住左键持续%s；松开停止" % action
+	return "移到锅上方，按住左键%s；松开停止。P 开始/停止，Esc 取消。" % action
 
 func get_held_operation_hint() -> String:
 	if _knife_held:
@@ -1568,6 +1576,22 @@ func _container_art_transform() -> Transform2D:
 	# Local grip mesh deformation happens inside FoodArt; nozzle/cap stay fixed.
 	return Transform2D(angle + _held.feedback_angle, Vector2.ZERO)
 
+func _begin_squeezing() -> void:
+	if not _held_is_sauce_bottle(): return
+	if float(_held.get_meta("remaining_ml", 0.0)) <= 0.001:
+		interaction.emit("notice", "瓶里已经空了。")
+		return
+	if lid.covered:
+		interaction.emit("notice", "先揭开锅盖，再加入调味料。")
+		return
+	_squeezing = true
+	_squeeze_elapsed = 0.0
+	_squeeze_dispensed = false
+	_squeeze_distance = 0.0
+	_squeeze_last_nozzle = _nozzle_world_position()
+	_dragging = false
+	interaction.emit("notice", "P 开始/停止出料 · Esc 取消")
+
 func _stop_squeezing() -> void :
 	_squeezing = false
 	_squeeze_elapsed = 0.0
@@ -1689,7 +1713,7 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	_foods.add_child(body)
 	body.global_position = Vector2(clampf(_nozzle_world_position().x, 735 + pan.offset.x, 886 + pan.offset.x), minf(_nozzle_world_position().y, 554 + pan.offset.y))
 	body.linear_velocity = Vector2(0, 100)
-	interaction.emit("notice", "%s一份%s，实际落锅后计入料理；松开左键停止。" % [action, definition.get("name", "调料")])
+	focus_changed.emit(str(definition.get("name", "调料")), "剩余 %.0f ml · P 开始/停止出料" % maxf(0.0, remaining_ml-volume_ml))
 	return body
 
 func _update_landed_seasoning() -> void :
