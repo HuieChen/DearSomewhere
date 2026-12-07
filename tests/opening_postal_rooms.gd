@@ -17,12 +17,25 @@ func run()->void:
 	await settle(.6)
 	if not await click("NewShift"):quit(1);return
 	var observed:Dictionary={}
+	var exposure:Dictionary={}
+	var previous_text:=""
+	var previous_stamp:=Time.get_ticks_usec()
+	var expected:Array=[]
+	var film_script=preload("res://scripts/ui/opening_cinematic.gd")
+	for group:Array in (film_script.EN_LINES if english else film_script.ZH_LINES):
+		expected.append_array(group)
 	var misplaced:=false
-	var deadline:=Time.get_ticks_msec()+95000
+	var deadline:=Time.get_ticks_msec()+150000
 	while Time.get_ticks_msec()<deadline:
 		await RenderingServer.frame_post_draw
 		var film=host.get_node_or_null("OpeningCinematic")
 		if not is_instance_valid(film):break
+		var now:=Time.get_ticks_usec()
+		var clear_text:String=film._copy.text if film.modulate.a*film._copy.modulate.a*film._copy.self_modulate.a>=.95 and not film._closing_title else ""
+		if not clear_text.is_empty() and clear_text==previous_text:
+			exposure[clear_text]=float(exposure.get(clear_text,0.0))+(now-previous_stamp)/1000000.0
+		previous_text=clear_text
+		previous_stamp=now
 		var pages:Array=film.EN_LINES[-1] if english else film.ZH_LINES[-1]
 		var page:=pages.find(film._copy.text)
 		var seconds:float=film._video.stream_position
@@ -47,7 +60,12 @@ func run()->void:
 	if is_instance_valid(node("OpeningMossnerBubble")):
 		await click("OpeningMossnerBubble")
 		verify(is_instance_valid(node("CampaignConversation")),"clicking starts dialogue")
-	var receipt={"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
+	for words:String in expected:
+		var units:=words.replace("\n"," ").split(" ",false).size() if english else words.replace("\n","").length()
+		var minimum:=maxf(2.1, units/(3.0 if english else 7.2))
+		verify(float(exposure.get(words,0.0))+.22>=minimum,"full-contrast reading time: "+words)
+	verify(exposure.size()==expected.size(),"every page belongs to the selected language")
+	var receipt={"readable_seconds":exposure,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
 	FileAccess.open(evidence+"postal-rooms.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))
 	print("OPENING_POSTAL_ROOMS checks=%d failures=%d"%[checks,errors.size()])
 	quit(1 if errors.size() else 0)
