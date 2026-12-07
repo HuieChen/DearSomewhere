@@ -110,7 +110,6 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
         photo.z_index = 2
         var lift := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
         lift.tween_property(photo,"position",rest-Vector2(0,25),.17)
-        lift.tween_property(photo,"scale",Vector2(1.22,1.36),.17)
         lift.chain().tween_callback(func():
             lifting_photo = false
             if is_instance_valid(controller.host.modal):

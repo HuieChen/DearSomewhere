@@ -3,6 +3,7 @@ extends Control
 signal ingredient_chosen(definition: Dictionary, press_position: Vector2)
 
 const FoodArt = preload("res://modules/restaurant/assets/food_art.gd")
+const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const Support = preload("res://modules/restaurant/ui/storage_geometry.gd")
 const ROOM = preload("res://modules/restaurant/assets/kitchen_reference_no_recipe_stand.png")
 const FRIDGE: = Rect2(30, 175, 330, 360)
@@ -273,7 +274,7 @@ func _build_items() -> void :
 	_fridge_items.size = Vector2(_fridge_max_offset() + FRIDGE_VIEW.size.x, FRIDGE_VIEW.size.y)
 	_fridge_view.add_child(_fridge_items)
 	for i in _cold_catalog.size():
-		_slot(_fridge_items, _cold_catalog[i], _cold_position(i), Vector2(90, 69), 0.76, Color("344854"), "fridge")
+		_slot(_fridge_items, _cold_catalog[i], _cold_position(i), Vector2(90, 69), Sprites.physical_art_scale(str(_cold_catalog[i].id)), Color("344854"), "fridge")
 	_fridge_rail = Control.new()
 	_fridge_rail.name = "FridgePull"
 	_fridge_rail.position = Vector2(342, 284)
@@ -286,7 +287,7 @@ func _build_items() -> void :
 	_apply_fridge_offset()
 	var counter: = ["ketchup", "mayonnaise", "mustard", "chili_sauce", "vinegar"]
 	for i in counter.size():
-		if catalog.has(counter[i]): _slot(_content, catalog[counter[i]], Vector2(688 + i * 77, 495), Vector2(75, 92), preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(counter[i]), Color("fff0d5"), "rack")
+		if catalog.has(counter[i]): _slot(_content, catalog[counter[i]], Vector2(688 + i * 77, 495), Vector2(75, 92), Sprites.physical_art_scale(counter[i]), Color("fff0d5"), "rack")
 	# The authored room already has the rack's front board. Repainting it in
 	# the HUD placed that rear board in front of the skillet's upper rim.
 	# Separate condiment rack at the exact left-hand position in the source.
@@ -305,7 +306,9 @@ func _build_items() -> void :
 	for i in odd_count:
 		var shelf_row := (2 - i / 4) if odd_count < 12 else i / 4
 		var floor_y := 300.0 + shelf_row * 105.0
-		_slot(_content, odd[odd_page * 12 + i], Vector2(1326 + (i % 4) * 67, floor_y - 75.0), Vector2(64, 75), 0.70, Color("fff0d5"), "odd")
+		var item: Dictionary = odd[odd_page * 12 + i]
+		var art_scale := Sprites.physical_art_scale(str(item.id))
+		_slot(_content, item, Vector2(1326 + (i % 4) * 67, floor_y - 75.0), Vector2(64, 75), art_scale, Color("fff0d5"), "odd")
 	_page_controls("odd", Vector2(1340, 518), 242, odd_page, ceili(odd.size() / 12.0))
 	var browse: = Button.new()
 	browse.name = "BrowseIngredientCupboard"

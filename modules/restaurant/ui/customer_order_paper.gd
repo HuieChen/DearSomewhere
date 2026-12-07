@@ -41,16 +41,13 @@ func _setup_window_ink() -> void:
 	focus_exited.connect(queue_redraw)
 
 func update_window_note(npc: Dictionary, preference: String) -> void:
-	var title := "Anne," if english else "Anne："
-	var words := "Carrots are in the fridge.\nSpare rolls up top.\n— Xianyu" if english else "胡萝卜在冰箱里。\n柜里还有纸卷。\n——咸鱼"
-	if not npc.is_empty():
-		title = str(npc.get("name", ""))
-		words = str(npc.get("quote", ""))
-		if npc.has("ordered_recipe"):
-			var dish := str(npc.ordered_recipe.get("title", ""))
-			words += ("\n\nI'd like %s." if english else "\n\n想点《%s》。") % dish
-		if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
-			words += "\n\n" + preference.strip_edges()
+	var title := "Kitchen notes" if english else "厨房须知"
+	var words := "Turn off the heat.\nPut tools away." if english else "用完关火。\n刀具放回原处。"
+	if npc.has("ordered_recipe"):
+		var dish := str(npc.ordered_recipe.get("title", ""))
+		words += ("\n\nOrder: %s" if english else "\n\n本单：《%s》") % dish
+	if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
+		words += "\n\n" + preference.strip_edges()
 	if full_text == title + "\n\n" + words:
 		return
 	full_text = title + "\n\n" + words

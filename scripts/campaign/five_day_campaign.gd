@@ -438,7 +438,8 @@ func mount()->void:
     if host.view=="world":
         for child:Node in host._street_road.world.get_children():
             if child.has_meta("campaign_resident") and child is CanvasItem:
-                child.visible=resident_present(str(child.get_meta("campaign_resident")))
+                var shop: String = child.get_meta("shop_keeper", "")
+                child.visible = can_enter_shop(shop) if not shop.is_empty() else resident_present(str(child.get_meta("campaign_resident")))
         _mount_supplied_actor()
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
@@ -727,7 +728,8 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if host.view=="world" and str(current.place) in host.COASTAL_SHOPS:
-        host._change_scene(func():host._shop_room(str(current.place));open_current(true))
+        if not host._shop_invited(str(current.place)):
+            host._offer_shop_entry(str(current.place))
         return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false

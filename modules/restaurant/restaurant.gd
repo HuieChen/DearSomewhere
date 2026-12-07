@@ -38,6 +38,7 @@ var money_label: Label
 var hint_label: Label
 var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
+var _stove_knob: Control
 var _order_paper: Control
 var customer_label: Label
 var customer_mood_icon: Control
@@ -287,22 +288,30 @@ func _build_ui() -> void :
 		_order_paper.opened.connect(_show_order_paper)
 	customer_label = _order_paper.body
 	customer_mood_icon = _order_paper.mood
-	var fire_row: = HBoxContainer.new()
-	fire_row.name = "StoveHeatControls"
-	fire_row.position = Vector2(718, 750)
-	fire_row.add_theme_constant_override("separation", 8)
-	hud.add_child(fire_row)
-	var fire_group: = ButtonGroup.new()
-	for option in [["low", "小火"], ["medium", "中火"], ["high", "大火"], ["off", "关火"]]:
-		var fire_button: = _dock_button(fire_row, option[1], func(): _change_heat(option[0]), 48)
-		fire_button.toggle_mode = true
-		fire_button.button_group = fire_group
-		_fire_buttons[option[0]] = fire_button
-	heat_guide = preload("res://modules/restaurant/ui/heat_guide.gd").new()
-	heat_guide.locale = str(context.get("locale","zh"))
-	heat_guide.position = Vector2(520, 803)
-	heat_guide.size = Vector2(715, 90)
-	hud.add_child(heat_guide)
+	if context.get("food_truck", false):
+		_stove_knob = preload("res://modules/restaurant/ui/stove_knob.gd").new()
+		_stove_knob.position = Vector2(895, 726)
+		_stove_knob.size = Vector2(114, 92)
+		_stove_knob.english = context.get("locale", "zh") == "en"
+		_stove_knob.heat_selected.connect(_change_heat)
+		hud.add_child(_stove_knob)
+	else:
+		var fire_row: = HBoxContainer.new()
+		fire_row.name = "StoveHeatControls"
+		fire_row.position = Vector2(718, 750)
+		fire_row.add_theme_constant_override("separation", 8)
+		hud.add_child(fire_row)
+		var fire_group: = ButtonGroup.new()
+		for option in [["low", "小火"], ["medium", "中火"], ["high", "大火"], ["off", "关火"]]:
+			var fire_button: = _dock_button(fire_row, option[1], func(): _change_heat(option[0]), 48)
+			fire_button.toggle_mode = true
+			fire_button.button_group = fire_group
+			_fire_buttons[option[0]] = fire_button
+		heat_guide = preload("res://modules/restaurant/ui/heat_guide.gd").new()
+		heat_guide.locale = str(context.get("locale","zh"))
+		heat_guide.position = Vector2(520, 803)
+		heat_guide.size = Vector2(715, 90)
+		hud.add_child(heat_guide)
 	var dock: = HBoxContainer.new()
 	dock.name = "KitchenActionDock"
 	dock.position = Vector2(48, 853)
@@ -669,15 +678,19 @@ func _update_hud() -> void :
 		truck_room.window_note.update_window_note(npc, preference)
 	else:
 		_order_paper.update_order(npc, session.customer_wait, preference)
-	for level in _fire_buttons:
-		_fire_buttons[level].set_pressed_no_signal(level == (session.heat_level if session.heating else "off"))
-		_fire_buttons[level].disabled = session.phase == "closed"
-	var vessel := {"pan_c":world.reactions.pan_c,"water_ml":world.pan.water_ml,
-		"heating":world.cooking,"covered":world.lid.covered,"lid_hot_seconds":world.lid._hot_seconds,
-		"lid_pop_seconds":preload("res://modules/restaurant/domain/physical_tuning.gd").number("lid","pop_after_hot_seconds"),
-		"fire":world.material_play.fire,"oil_ml":world.material_play.hot_oil,"power_out":world.material_play.power_out}
-	var feedback := preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish, session.ingredients, vessel, recipe_guide.record if recipe_guide.active else {})
-	heat_guide.present(feedback)
+	var active_heat: String = session.heat_level if session.heating else "off"
+	if is_instance_valid(_stove_knob):
+		_stove_knob.sync_heat(active_heat, world.reactions.pan_c, session.phase != "closed")
+	else:
+		for level in _fire_buttons:
+			_fire_buttons[level].set_pressed_no_signal(level == active_heat)
+			_fire_buttons[level].disabled = session.phase == "closed"
+		var vessel := {"pan_c":world.reactions.pan_c,"water_ml":world.pan.water_ml,
+			"heating":world.cooking,"covered":world.lid.covered,"lid_hot_seconds":world.lid._hot_seconds,
+			"lid_pop_seconds":preload("res://modules/restaurant/domain/physical_tuning.gd").number("lid","pop_after_hot_seconds"),
+			"fire":world.material_play.fire,"oil_ml":world.material_play.hot_oil,"power_out":world.material_play.power_out}
+		var feedback := preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish, session.ingredients, vessel, recipe_guide.record if recipe_guide.active else {})
+		heat_guide.present(feedback)
 
 func _change_heat(level: String) -> void :
 	if modal.visible or session.phase == "closed": return
