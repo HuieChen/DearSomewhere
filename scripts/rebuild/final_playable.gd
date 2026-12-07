@@ -50,7 +50,6 @@ var _street_road:Control
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
 var _shop_fronts:Dictionary={}
-var _outdoor_minutes:=0.0
 var clock: Label
 var carried := ""
 var view := "title"
@@ -423,6 +422,8 @@ func _save() -> void:
 	if (campaign.persist() if campaign.active() else core.save_game()):
 		_clear_save_problem()
 	elif campaign.active():_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+	for painted:CanvasItem in get_tree().get_nodes_in_group("town_room_light"):
+		RoomLight.set_minute(painted,int(core.state.minute),true)
 	if is_instance_valid(sound):sound.set_time_of_day(int(core.state.minute))
 	if is_instance_valid(_street_road):_street_road.transition_time_of_day(float(core.state.minute))
 
@@ -753,13 +754,13 @@ func _resume() -> void:
 
 const SHOP_ART := "res://assets/authoring/coastal_shop_interiors_20261206/"
 const COASTAL_SHOPS := ["record_store","tarot_shop"]
+const RoomLight=preload("res://scripts/rebuild/room_light.gd")
 const SHOP_INTERIORS := ["bookstore","record_store","tarot_shop"]
 const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
 const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
 const TarotTable := preload("res://scripts/tarot/reading_table.gd")
 var _tarot_session:Dictionary={}
 const SHOP_DOOR_REACH := 235.0
-const OUTDOOR_MINUTES_PER_SECOND := .25
 const TRUCK_DOOR_X := 12475.0
 
 func _install_shop_doors(road: Control) -> void:
@@ -844,17 +845,9 @@ func _enter_shop(place:String)->void:
 	else:
 		_change_scene(func():_shop_room(place);_save())
 
-func _process(delta:float)->void:
-	if view!="world" or not is_instance_valid(_street_road):return
-	if not busy and not is_instance_valid(modal) and int(core.state.minute)<1350:
-		_outdoor_minutes += delta*OUTDOOR_MINUTES_PER_SECOND
-		if _outdoor_minutes>=1.0:
-			_outdoor_minutes-=1.0
-			core.state.minute=int(core.state.minute)+1
-			if campaign.active():campaign.journey.state.minute=int(core.state.minute)
-			campaign.refresh_street_residents()
-			_street_road.set_time_of_day(float(core.state.minute))
-	_refresh_shop_fronts()
+func _process(_delta:float)->void:
+	if view=="world" and is_instance_valid(_street_road):
+		_refresh_shop_fronts()
 
 func _shop_actor(place:String)->String:
 	var current:Dictionary=campaign.journey.current_step()
@@ -872,20 +865,18 @@ func _shop_room(place: String) -> void:
 	var art:=TextureRect.new()
 	art.name="AuthoredShopInterior"
 	var whereabouts:String=campaign.keeper_location(place)
-	var painting:=place
-	if place=="bookstore" and whereabouts in ["inside","doorstep"]:
-		painting+="_"+whereabouts
-	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+painting+".webp",false)
+	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+place+".webp",false)
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
+	RoomLight.attach(art,place,int(core.state.minute))
 	var actor:=_shop_actor(place)
 	stage.set_meta("keeper_location",whereabouts)
 	stage.set_meta("shop_actor",actor)
 	if whereabouts=="inside":
-		if place!="bookstore":_seat_shop_resident(place, actor, art)
+		_seat_shop_resident(place, actor, art)
 		var label: String = {
 			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
 			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
@@ -906,11 +897,16 @@ func _shop_room(place: String) -> void:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
 		if place=="bookstore":
-			# Maya is already in the supplied staffed painting. The other illustration shows the same counter empty.
-			var person:=_surface_hotspot(stage,"ShopResident",label,Rect2(645,294,104,218),talk.pressed.emit)
+			# The counter hides her lower body. Only the visible part takes the click.
+			var person:=_surface_hotspot(stage,"TalkToBookshopKeeper",label,Rect2(626,291,116,248),talk.pressed.emit)
 			person.accessibility_name=label
 			person.focus_mode=Control.FOCUS_NONE
-			person.set_meta("scene_cast_id",actor)
+		else:
+			var keeper:=stage.get_node("ShopResident") as TextureRect
+			var head:=Rect2(keeper.position+keeper.size*Vector2(.15,.06),keeper.size*Vector2(.70,.44))
+			var face:=_surface_hotspot(stage,"TalkToShopKeeper",label,head,talk.pressed.emit)
+			face.accessibility_name=label
+			face.focus_mode=Control.FOCUS_NONE
 	elif whereabouts=="doorstep":
 		var notes:Dictionary={
 			"bookstore":[Vector2(28,619),"在门口晾书。","Airing books outside."],
@@ -982,10 +978,14 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
 	var painted_size:=art.texture.get_size()*scale_to_fit
 	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
-	var record:=place=="record_store"
 	var portrait := AuthoredCast.scene_figure(actor)
 	var cover:=PackedVector2Array()
-	if record:
+	if place=="bookstore":
+		var height:=416.0
+		var extent:=Vector2(height*portrait.texture.get_size().aspect(),height)
+		UI.place(portrait,stage,Rect2(Vector2(678,676)-extent*Vector2(.5,1),extent))
+		cover=PackedVector2Array([Vector2(352,540),Vector2(754,540),Vector2(754,447),Vector2(910,447),Vector2(910,805),Vector2(352,805)])
+	elif place=="record_store":
 		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	else:
@@ -993,10 +993,12 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 		UI.place(portrait,stage,Rect2(Vector2(794,828)-extent*Vector2(.5,1),extent))
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	portrait.name="ShopResident"
+	RoomLight.attach(portrait,"person",int(core.state.minute))
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
 	if cover.is_empty():return
 	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 	front.name="CounterForeground"
+	front.material=art.material
 
 func _street_family(location:String)->String:
 	if location in ["post_office","chess_stall"]:return "postal"
@@ -1350,6 +1352,8 @@ func _post_office_room(index:int=0) -> void:
 	UI.place(room,stage,Rect2(0,0,1600,900))
 	# The production host owns Escape and pause; the standalone review close
 	# button has no campaign action and is not part of this room.
+	for painted:TextureRect in [room.image,room.previous_image,room.counter_foreground,room.previous_counter]:
+		RoomLight.attach(painted,"post_office",int(core.state.minute))
 	room.set_process_unhandled_key_input(false)
 	room.close_button.hide()
 	var source_scale:=Vector2(1600,900)/Vector2(1920,1080)

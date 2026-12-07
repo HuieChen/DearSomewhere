@@ -1,0 +1,57 @@
+extends RefCounted
+## Texture-space lighting leaves dialogue, item text, controls and silhouettes intact.
+const Atmosphere=preload("res://scripts/rebuild/street_atmosphere.gd")
+const PAINT=preload("res://scripts/rebuild/room_light.gdshader")
+const ROOM_COLORS=[Color("fff9f0"),Color.WHITE,Color("f4d4b7"),Color("abb0bf")]
+const SKY_COLORS=[Color("f6f6ff"),Color.WHITE,Color("f5b5a0"),Color("434f79")]
+const PANES={
+    "post_office":[Vector4(.17,.156,.353,.508),Vector4(.036,.23,.121,.468),Vector4(.632,.305,.84,.600)],
+    "tarot_shop":[Vector4(.337,.092,.593,.543)],
+    "postal_loft":[Vector4(.44,.033,.586,.215)]
+}
+const BULBS={
+    "bookstore":[Vector4(.501,.163,.024,.043),Vector4(.079,.565,.026,.012)],
+    "tarot_shop":[Vector4(.677,.69,.012,.022)],
+    "postal_loft":[Vector4(.561,.186,.021,.018),Vector4(.734,.113,.032,.057)],
+    "record_store":[Vector4(.79,-.045,.065,.095)],
+    "post_office":[Vector4(.288,-.036,.047,.079),Vector4(.716,-.035,.045,.074)],
+    "food_truck":[Vector4(.55,-.06,.09,.14)]
+}
+static func lamp_level(minute:float)->float:
+    var m:=fposmod(minute,1440.0)
+    if m<540.0:return 1.0-smoothstep(360.0,540.0,m)
+    return smoothstep(1020.0,1140.0,m)
+
+static func color_at(minute:float,colors:Array)->Color:
+    var blend:=Atmosphere.time_pair(minute)
+    return colors[int(blend.x)].lerp(colors[int(blend.y)],blend.z)
+
+static func attach(node:CanvasItem,room:String,minute:int)->void:
+    var mat:=ShaderMaterial.new()
+    mat.shader=PAINT
+    var panes:Array=PANES.get(room,[])
+    var lamps:Array=BULBS.get(room,[])
+    for i in panes.size():mat.set_shader_parameter(["pane_a","pane_b","pane_c"][i],panes[i])
+    for i in lamps.size():mat.set_shader_parameter("bulb_a" if i==0 else "bulb_b",lamps[i])
+    mat.set_shader_parameter("painted_bulb",1.0 if room in ["bookstore","postal_loft","tarot_shop"] else 0.0)
+    node.material=mat
+    node.add_to_group("town_room_light")
+    set_minute(node,minute,false)
+
+static func set_minute(node:CanvasItem,minute:int,animate:bool)->void:
+    var prior:=float(node.get_meta("light_target",minute))
+    if animate and int(prior)==minute:return
+    node.set_meta("light_target",minute)
+    var tween:Tween=node.get_meta("light_tween") if node.has_meta("light_tween") else null
+    if tween and tween.is_valid():tween.kill()
+    var apply:=func(value:float):
+        node.set_meta("light_minute",value)
+        var mat:=node.material as ShaderMaterial
+        mat.set_shader_parameter("room_tint",color_at(value,ROOM_COLORS))
+        mat.set_shader_parameter("sky_tint",color_at(value,SKY_COLORS))
+        mat.set_shader_parameter("lamps",lamp_level(value))
+    if animate and node.is_inside_tree():
+        tween=node.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        node.set_meta("light_tween",tween)
+        tween.tween_method(apply,float(node.get_meta("light_minute",prior)),float(minute),1.4)
+    else:apply.call(float(minute))

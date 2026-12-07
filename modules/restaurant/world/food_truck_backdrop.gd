@@ -9,8 +9,12 @@ func _ready() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,1600,946),Color("514438"))
-	draw_texture_rect(Art.sky(minute),Rect2(0,0,1600,520),false)
-	draw_texture_rect(Art.texture("prep"),Rect2(0,-35,1600,690),false)
-	draw_texture_rect(Art.texture("worktop"),Rect2(0,520,1600,299),false)
-	draw_texture_rect(Art.texture("basin"),preload("res://modules/restaurant/world/sink_faucet.gd").BASIN_RECT,false)
+	var sky:=Art.sky_layers(minute)
+	var tint:Color=preload("res://scripts/rebuild/room_light.gd").color_at(minute,preload("res://scripts/rebuild/room_light.gd").ROOM_COLORS)
+	var opening:=Rect2(0,0,1600,520)
+	draw_texture_rect(sky[0],opening,false)
+	draw_texture_rect(sky[1],opening,false,Color(1,1,1,float(sky[2])))
+	draw_texture_rect(Art.texture("prep"),Rect2(0,-35,1600,690),false,tint)
+	draw_texture_rect(Art.texture("worktop"),Rect2(0,520,1600,299),false,tint)
+	draw_texture_rect(Art.texture("basin"),preload("res://modules/restaurant/world/sink_faucet.gd").BASIN_RECT,false,tint)
 	_draw_bell()

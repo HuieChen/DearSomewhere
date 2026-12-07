@@ -191,9 +191,7 @@ func set_time_of_day(value:float)->void:
   cloud_material.set_shader_parameter("light_mix",blend.z)
   cloud_material.set_shader_parameter("night_a",1.0 if ids.x==3 else 0.0)
   cloud_material.set_shader_parameter("night_b",1.0 if ids.y==3 else 0.0)
- # Stall illumination starts only after sunset has become night.
- var lamps:=smoothstep(1140.0,1200.0,display_minute)
- if display_minute<360.0:lamps=1.0-smoothstep(300.0,360.0,display_minute)
+ var lamps:=preload("res://scripts/rebuild/room_light.gd").lamp_level(display_minute)
  atmosphere_material.set_shader_parameter("night_lights",lamps)
  if is_instance_valid(courier):courier.modulate=Atmosphere.LIGHTS[ids.x].lerp(Atmosphere.LIGHTS[ids.y],blend.z)
  for figure:CanvasItem in ambient_figures:
