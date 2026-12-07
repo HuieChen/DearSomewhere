@@ -433,6 +433,7 @@ func _sprite(parent:Node, key:String, rect:Rect2, preserve_aspect:bool=false) ->
 	return art
 
 func _title() -> void:
+	_tarot_session.clear()
 	_new_stage("title")
 	sound.set_location("title",540,false)
 	PhysicalArt.reload_manifest()
@@ -750,6 +751,8 @@ const COASTAL_SHOPS := ["record_store","tarot_shop"]
 const SHOP_INTERIORS := ["bookstore","record_store","tarot_shop"]
 const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
 const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
+const TarotTable := preload("res://scripts/tarot/reading_table.gd")
+var _tarot_session:Dictionary={}
 const SHOP_DOOR_REACH := 235.0
 const OUTDOOR_MINUTES_PER_SECOND := .25
 const TRUCK_DOOR_X := 12475.0
@@ -882,7 +885,11 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2({"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2(880,482)}[place],Vector2(104,69)))
+		var cue_position:Vector2={"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2.ZERO}[place]
+		if place=="tarot_shop":
+			var keeper:=stage.get_node("ShopResident") as TextureRect
+			cue_position=keeper.position+keeper.size*Vector2(.85,.08)
+		UI.place(talk,stage,Rect2(cue_position,Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -908,11 +915,54 @@ func _shop_room(place: String) -> void:
 		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor]))
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
+	if place=="tarot_shop" and whereabouts=="inside":
+		_install_tarot_deck()
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
 	campaign.mount()
+
+func _install_tarot_deck()->void:
+	var deck:=preload("res://scripts/tarot/printed_card.gd").new()
+	deck.name="TarotDeck"
+	deck.stack=true
+	deck.accessibility_name=_tr("坐下抽牌","Sit down to draw cards")
+	deck.tooltip_text=deck.accessibility_name
+	UI.place(deck,stage,Rect2(750,660,80,75))
+	deck.rotation=-.09
+	deck.pressed.connect(_open_tarot_table)
+	stage.set_meta("tarot_invited",not _tarot_session.is_empty())
+	deck.disabled=not stage.get_meta("tarot_invited")
+	deck.interactive=not deck.disabled
+	deck.focus_mode=Control.FOCUS_NONE if deck.disabled else Control.FOCUS_ALL
+	deck.mouse_filter=Control.MOUSE_FILTER_IGNORE if deck.disabled else Control.MOUSE_FILTER_STOP
+
+func _leave_tarot_deck_ready()->bool:
+	_close()
+	var deck:=stage.get_node_or_null("TarotDeck") as Button
+	if deck==null:return true
+	stage.set_meta("tarot_invited",true)
+	deck.disabled=false
+	deck.set("interactive",true)
+	deck.focus_mode=Control.FOCUS_ALL
+	deck.mouse_filter=Control.MOUSE_FILTER_STOP
+	deck.grab_focus()
+	deck.queue_redraw()
+	return true
+
+func _open_tarot_table()->void:
+	if view!="tarot_shop" or busy or is_instance_valid(modal):return
+	var table:=TarotTable.new()
+	table.name="TarotTable"
+	table.locale=preferences.values.language
+	table.session=_tarot_session
+	table.cue.connect(sound.play)
+	get_node("ModalFocus").remember_opener(stage.get_node("TarotDeck"))
+	table.closed.connect(_close)
+	modal=table
+	UI.place(table,self,Rect2(0,0,1600,900))
+	sound.play("letter_lift")
 
 func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
@@ -927,7 +977,8 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	else:
-		UI.place(portrait, stage, Rect2(692, 440, 192, 334))
+		var extent:=portrait.texture.get_size()*590.0/portrait.texture.get_height()
+		UI.place(portrait,stage,Rect2(Vector2(794,828)-extent*Vector2(.5,1),extent))
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	portrait.name="ShopResident"
 	portrait.set_meta("speaker", campaign.ACTORS[actor])

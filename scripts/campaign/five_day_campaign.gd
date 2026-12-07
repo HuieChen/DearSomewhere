@@ -1083,6 +1083,11 @@ func _mount_card_table_note()->void:
         _refresh_task_caption())
 
 func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dialogue_cue:=false)->void:
+    if not after_conversation.is_valid() and current.get("ambient",false) and current.get("speaker","")=="夏透明" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck") and not host.stage.get_meta("tarot_invited", false):
+        current=current.duplicate(true)
+        current.turns.append({"speaker":"Anne","zh":"你牌背上的鸟，倒过来看也在飞。","en":"The birds on your cards still fly when you turn them upside down."})
+        current.turns.append({"speaker":"夏透明","zh":"我画了两只，一头一只。要坐一会儿吗？挑几张，我讲给你听。","en":"I drew two, one at each end. Can you stay a minute? Pick a few cards and I’ll read them for you."})
+        after_conversation=host._leave_tarot_deck_ready
     if from_dialogue_cue:
         _start_conversation(current,after_conversation)
         return
