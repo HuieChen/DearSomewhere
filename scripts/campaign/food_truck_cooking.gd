@@ -1,6 +1,7 @@
 extends Control
 ## Adapter for the recovered physical kitchen. The town scene and campaign remain mounted.
 const Kitchen = preload("res://modules/restaurant/restaurant.tscn")
+const Archive = preload("res://modules/restaurant/storage/kitchen_archive.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const DESIGN := Vector2i(1600, 946)
 var host: Control
@@ -14,11 +15,22 @@ var previous_steps := 8
 var submitting := false
 var error_label: Label
 var _installed := false
+var _street_stage: Control
+var _street_visibility := true
+var _street_process_mode := Node.PROCESS_MODE_INHERIT
 
 func _ready() -> void:
 	name = "FoodTruckKitchen"
 	set_meta("owns_viewport_focus",true)
 	storage_folder = host.core.save_path.get_basename() + "_kitchen"
+	_street_stage = host.stage
+	if is_instance_valid(_street_stage):
+		_street_visibility = _street_stage.visible
+		_street_process_mode = _street_stage.process_mode
+		# An opaque kitchen covers the whole window. Keep the exact street
+		# state for the return trip without drawing or updating it underneath.
+		_street_stage.hide()
+		_street_stage.process_mode = Node.PROCESS_MODE_DISABLED
 	previous_ticks = Engine.physics_ticks_per_second
 	previous_steps = Engine.max_physics_steps_per_frame
 	Engine.physics_ticks_per_second = 120
@@ -121,35 +133,21 @@ func _finish_leave() -> void:
 func _save_receipt() -> String:
 	if not kitchen._persist_letters():return "guest_notes"
 	if result.is_empty():return "missing_result"
-	var path := storage_folder+"/shifts.json"
-	var receipts: Dictionary = {}
-	if FileAccess.file_exists(path):
-		var existing: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if not existing is Dictionary:return "unreadable_ledger"
-		receipts = existing
 	var id := str(result.get("session_id",""))
 	if id.is_empty():return "missing_session"
-	if receipts.has(id):return ""
-	receipts[id] = result.duplicate(true)
-	if DirAccess.make_dir_recursive_absolute(storage_folder) != OK:return "directory"
-	var temporary := path+".tmp"
-	var file := FileAccess.open(temporary,FileAccess.WRITE)
-	if file == null:return "write"
-	file.store_string(JSON.stringify(receipts,"  "))
-	file.flush()
-	var error := file.get_error()
-	file.close()
-	if error != OK or not JSON.parse_string(FileAccess.get_file_as_string(temporary)) is Dictionary:return "verify"
-	var backup := path+".bak"
-	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(backup) and DirAccess.remove_absolute(backup) != OK:return "backup"
-		if DirAccess.rename_absolute(path,backup) != OK:return "backup"
-	if DirAccess.rename_absolute(temporary,path) != OK:
-		if FileAccess.file_exists(backup):DirAccess.rename_absolute(backup,path)
-		return "publish"
-	return ""
+	var path := storage_folder+"/shifts.json"
+	var saved := Archive.read(path, TYPE_DICTIONARY)
+	if saved.unreadable:return "unreadable_ledger"
+	var receipts: Dictionary = saved.value if saved.value != null else {}
+	if saved.primary_valid and receipts.has(id):return ""
+	# A retry may have recovered the very same receipt. Keep its first result.
+	if not receipts.has(id):receipts[id] = result.duplicate(true)
+	return Archive.write(path, receipts, saved.primary_valid)
 
 func _exit_tree() -> void:
 	if _installed:
 		Engine.physics_ticks_per_second = previous_ticks
 		Engine.max_physics_steps_per_frame = previous_steps
+	if is_instance_valid(_street_stage) and _street_stage.is_inside_tree():
+		_street_stage.process_mode = _street_process_mode
+		_street_stage.visible = _street_visibility

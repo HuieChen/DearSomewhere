@@ -39,7 +39,7 @@ func run() -> void:
     verify(paper.answer.get("actions",[]).size()==1,"the same fold survives closing the desk")
     var hand: Control = node("LetterHandling")
     verify(hand.find_children("*","RichTextLabel",true,false).is_empty(),"Maya's private words stay inside")
-    verify(hand.inserting and hand.get_node("EnvelopeFront") is Polygon2D and hand.hint.text.is_empty(),"the authored envelope has a physical lip without a text-only action")
+    verify(hand.inserting and hand.get_node("EnvelopeFront") is Polygon2D and hand.find_children("*","Label",true,false).size()==1,"the authored envelope has a physical lip and only the ink printed on the letter")
     verify(hand.from_piece.get_theme_stylebox("focus") is StyleBoxEmpty,"the paper leaves no focus line on the desk")
     var fold: Control = hand.moving_art.get_child(0)
     var printed_paper: Rect2 = hand._mail_outline(fold.get_child(0))

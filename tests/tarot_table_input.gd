@@ -104,6 +104,11 @@ func run()->void:
 	await create_timer(.55).timeout
 	for page in range(20):
 		if not is_instance_valid(host.modal):break
+		var choice:=node("Choice_accept")
+		if is_instance_valid(choice) and choice.is_visible_in_tree():
+			await click(choice)
+			await create_timer(.35).timeout
+			break
 		await key(KEY_SPACE)
 		await create_timer(.35).timeout
 	check(not host.stage.get_node("TarotDeck").disabled,"conversation leaves the deck in reach")

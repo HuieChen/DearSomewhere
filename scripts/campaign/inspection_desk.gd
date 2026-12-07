@@ -7,8 +7,7 @@ signal trace_prepared
 signal handling_sound(kind: String)
 const Trace = preload("res://scripts/campaign/envelope_trace.gd")
 var trace: Trace
-var misses:=0
-var missed_preparation:=false
+var inspecting_evidence:=false
 
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -35,7 +34,7 @@ var key_rect:Rect2=OBJECT
 var lens: Control
 var dock: LoupeButton
 var transcription:RichTextLabel
-var note: Label
+var tool_directions := ""
 var mark := Rect2()
 var finding := ""
 var found := false
@@ -70,7 +69,7 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
         if not record.trace_marks.is_empty():
             finding=spread[int(record.trace_marks.back())].note
     _add_tool()
-    _mount_notes()
+    inspecting_evidence=true
     if not reference.is_empty():
         reference_paper = UI.paper_leaf(self,Rect2(-252,59,254,229))
         reference_paper.name = "OpenReferenceSlip"
@@ -86,7 +85,7 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
         MailDesk.bare(tab)
         tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
         tab.name = "ComparisonSlip"
-        tab.tooltip_text = "Compare with the register" if en else "与登记簿核对"
+        tab.accessibility_name = "Compare with the register" if en else "与登记簿核对"
     _refresh_note()
 
 func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -> void:
@@ -111,17 +110,11 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         var region := Rect2(paper.position + ink.position, ink.size)
         spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
     _add_tool()
-    _mount_notes()
+    inspecting_evidence=true
     if not seen.is_empty():
         found = true
         finding = spread[clampi(int(seen.back()),0,1)].note
     _refresh_note()
-
-func _mount_notes() -> void:
-    note = UI.label(self, "", Rect2(805,254,300,140), 24, MailDesk.INK)
-    note.name = "ObservationNote"
-    note.add_theme_constant_override("line_spacing", 5)
-    note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=TRAY)->void:
     inspect_rect=paper_bounds
@@ -158,6 +151,7 @@ func _add_tool() -> void:
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     dock.accessibility_name = "Magnifier" if english else "放大镜"
     dock.accessibility_description = "Enter to lift, arrow keys to move, Enter to examine." if english else "回车拿起，方向键移动，回车观察。"
+    tool_directions=dock.accessibility_description
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(func():dock.self_modulate=Color(1.12,1.12,1.12))
@@ -329,8 +323,6 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         trace.prepared.connect(func():
             handling_sound.emit("snap")
             trace_prepared.emit()
-            missed_preparation=false
-            misses=0
             _refresh_note())
         trace.paper_moved.connect(func():handling_sound.emit("paper"))
     surface.name="EvidenceObject"
@@ -402,17 +394,8 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
 
 func _refresh_note() -> void:
     if is_instance_valid(transcription):transcription.visible=found
-    if not last_comparison.is_empty():
-        note.text = last_comparison
-    elif found:
-        note.text = finding
-    elif missed_preparation and trace!=null and trace.kind=="raking":
-        note.text="No impression visible at this angle" if english else "这个角度看不清压痕"
-    elif misses>=2:
-        note.text="No mark here" if english else "这里没有印迹"
-    else:
-        note.text=""
-    note.visible=not note.text.is_empty()
+    var observed:=last_comparison if not last_comparison.is_empty() else (finding if found else "")
+    dock.accessibility_description=tool_directions if observed.is_empty() else tool_directions+" "+observed
 
 func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
@@ -447,19 +430,19 @@ func _carry(point: Vector2) -> void:
     queue_redraw()
     _move_lens(point)
     set_process_input(true)
-    set_process(is_instance_valid(note))
+    set_process(inspecting_evidence)
     tool_lifted.emit()
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER
     if trace != null: trace.sight(mark.grow(14).has_point(point))
-    if carrying and is_instance_valid(note) and steady_origin.distance_to(point)>7.0:
+    if carrying and inspecting_evidence and steady_origin.distance_to(point)>7.0:
         steady_origin = point
         steady_seconds = 0.0
         set_process(true)
 
 func _process(delta:float)->void:
-    if not carrying or not is_instance_valid(note):
+    if not carrying or not inspecting_evidence:
         set_process(false)
         return
     steady_seconds += delta
@@ -490,10 +473,10 @@ func _observe_at(point: Vector2) -> void:
     for index in spread.size():
         if spread[index].rect.has_point(point):
             if spread[index].get("raking",false) and not trace.ready_to_read:
-                missed_preparation=true
                 _return_lens()
                 _refresh_note()
                 return
+            last_comparison = ""
             found = true
             finding = spread[index].note
             _refresh_note()
@@ -506,7 +489,6 @@ func _observe_at(point: Vector2) -> void:
             return
     if mark.has_point(point):
         if trace != null and not trace.ready_to_read:
-            missed_preparation=true
             _return_lens()
             _refresh_note()
             return
@@ -517,9 +499,6 @@ func _observe_at(point: Vector2) -> void:
         found = true
         _refresh_note()
         examined.emit()
-    elif not found and (mark.has_area() or not spread.is_empty()):
-        misses+=1
-        _refresh_note()
 
 func _return_lens() -> void:
     grip_offset=Vector2.ZERO

@@ -59,7 +59,7 @@ func run() -> void:
             verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
             for page_index in step.pages.size():
                 if step.get("folio","") == "comparison":
-                    if page_index==0:verify(not node("ObservationNote").visible,"no finding before the two sources have been examined")
+                    if page_index==0:verify(node("ObservationNote")==null,"no finding before the two sources have been examined")
                     await click("LoupeDock")
                     await click_at(node("ComparisonText"+str(page_index)).get_global_rect().get_center())
                     verify(page_index in paper.answer.seen, "independent comparison sheet")
@@ -77,7 +77,7 @@ func run() -> void:
                     var address:=face.to_global(bounds.position+bounds.size*Vector2(.30,.88))
                     var hit:=node("InspectMark").get_global_rect()
                     verify(hit.has_point(pencil) and not hit.has_point(address),"the printed pencil is observable separately from the contact line")
-                verify(not paper.title_label.visible and not desk.note.visible and desk.note.text.is_empty(),"unexamined paper carries no instruction or finding")
+                verify(not paper.title_label.visible and node("ObservationNote")==null,"unexamined paper carries no instruction or finding")
                 verify(not dock.accessibility_description.is_empty(),"keyboard handling stays available on the magnifier")
                 verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")
                 if desk.other_rows.size() > 0:
@@ -89,7 +89,7 @@ func run() -> void:
                     verify(desk.showing_reference and desk.reference_paper.visible and not desk.reference_paper.get_global_rect().intersects(node("InspectMark").get_global_rect()), "claim slip opens beside the register")
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * desk.other_rows[0].rect.get_center())
-                    verify(not desk.found and desk.reference_paper.visible and desk.note.text == desk.other_rows[0].note, "a nonmatching row and the original slip remain readable together")
+                    verify(not desk.found and desk.reference_paper.visible and desk.dock.accessibility_description.ends_with(desk.other_rows[0].note), "a nonmatching row and the original slip remain readable together")
                     var cancel := InputEventMouseButton.new()
                     cancel.button_index = MOUSE_BUTTON_RIGHT
                     cancel.pressed = true
@@ -136,13 +136,12 @@ func run() -> void:
                         verify(foley.count("snap:paper_slide.wav")==1,"the paper settles exactly once using its slide recording")
                         verify(page_index in journey.work(story.id).get("answer",{}).get("prepared_pages",[]),"the solved physical arrangement survives closing the page")
                 verify(page_index in paper.answer.seen, "examined "+str(story.id)+" page "+str(page_index))
-                verify(desk.note.text == desk.finding, "entry records observed detail")
-                verify(desk.note.get_line_count() <= 6, "note fits side paper")
+                verify(desk.dock.accessibility_description.ends_with(desk.finding), "entry records observed detail")
                 if story.id=="offer":
-                    verify(trace==null and not desk.note.visible and node("DocumentInk")==null,"the original flyer has no added drawing, caption or transcription")
+                    verify(trace==null and node("ObservationNote")==null and node("DocumentInk")==null,"the original flyer has no added drawing, caption or transcription")
                 if is_instance_valid(trace) and trace.kind in ["civic","fur"]:
                     for person in ["周晓六","晓六","南星","Xiaoliu","Nanxing"]:
-                        verify(not (paper.accessibility_name+desk.note.text).contains(person),"the evidence identifies a mark, not the addressee")
+                        verify(not (paper.accessibility_name+desk.finding).contains(person),"the evidence identifies a mark, not the addressee")
                 if capture:
                     await shot(tag+"-after")
                     print("LENS_CENTER ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
