@@ -12,6 +12,7 @@ var bubble:Control
 var greeting:Label
 var portrait:TextureRect
 var ready_to_talk:=false
+var conversation_requested := false
 var conversation_kind:="news"
 var entering_shop := false
 func _ready()->void:
@@ -63,7 +64,8 @@ func set_daily_stop(new_foot:Vector2,kind:String)->void:
 func _process(_delta:float)->void:
 	if not is_instance_valid(courier):return
 	ready_to_talk=not entering_shop and is_visible_in_tree() and (not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
-	bubble.visible=ready_to_talk and not conversation_kind.is_empty()
+	# An open shop still needs its invitation after the resident's news is read.
+	bubble.visible = ready_to_talk and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
 	portrait.modulate=courier.modulate
 func enter_door(door: Vector2, arrived: Callable) -> void:
 	entering_shop = true
@@ -82,13 +84,14 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 func _approach()->void:
 	if entering_shop:return
 	if allowed.is_valid() and not allowed.call():return
-	if ready_to_talk:_talk()
-	elif conversation_kind.is_empty():courier.walk_to(foot-Vector2(160,0),_talk)
-	else:courier.walk_to(foot-Vector2(160,0))
+	conversation_requested = true
+	if not ready_to_talk:
+		courier.walk_to(foot - Vector2(160, 0))
 func _talk()->void:
 	if allowed.is_valid() and not allowed.call():return
 	if absf(courier.foot.x-foot.x)>300:return
+	conversation_requested = false
 	courier.cancel();bubble.hide();talk_requested.emit()
 func _unhandled_key_input(event:InputEvent)->void:
-	if ready_to_talk and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
+	if is_instance_valid(bubble) and bubble.is_visible_in_tree() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
 		get_viewport().set_input_as_handled();_talk()

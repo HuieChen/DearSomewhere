@@ -27,33 +27,42 @@ func run():
 	host.core.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
-	var road=host._street_road
-	var state:Dictionary=host.campaign.journey.state.duplicate(true)
-	var ticks:=Engine.physics_ticks_per_second
-	for locale:String in ["zh","en"]:
-		host.preferences.values.language=locale
-		if not host._shop_invited("food_truck"):
-			host._chef_conversation(0);await process_frame
-			check(is_instance_valid(host.modal) and host.modal.name=="ResidentDialogueCue","the chef waits for the speech bubble")
-			await click_talk_prompt()
-			check(is_instance_valid(host.modal) and host.modal.has_node("AdvanceDialogue"),"the chef speaks before inviting Anne in")
-			await create_timer(.48).timeout
-			for turn in 3:
-				if not is_instance_valid(host.modal) or host.modal.has_node("Choice_cook"):break
-				host.modal.get_node("AdvanceDialogue").pressed.emit();await create_timer(.48).timeout
-			if not is_instance_valid(host.modal) or not host.modal.has_node("Choice_cook"):
-				check(false,"the chef offers the kitchen");quit(1);return
-			host.modal.get_node("Choice_cook").pressed.emit()
-			await create_timer(1.25).timeout
-		check(host._shop_invited("food_truck"),"the invitation opens the door")
-		host.walker.foot=Vector2(float(host._shop_fronts.food_truck.x),872)
+	var state: Dictionary = host.campaign.journey.state.duplicate(true)
+	var ticks := Engine.physics_ticks_per_second
+	for locale: String in ["zh", "en"]:
+		host.preferences.values.language = locale
+		host._world("food_truck")
+		await create_timer(.4).timeout
+		var road = host._street_road
+		host._chef_conversation(0)
+		await process_frame
+		check(host.modal.name == "ResidentDialogueCue", "the optional cooking conversation waits for the bubble")
+		await click_talk_prompt()
+		check(is_instance_valid(host.modal) and host.modal.has_node("AdvanceDialogue") and host.modal._speaker == ("咸鱼" if locale == "zh" else "Xianyu"), "the chef speaks before offering a shift")
+		if not is_instance_valid(host.modal): break
+		await create_timer(.32).timeout
+		for turn in 2:
+			if host.modal.has_node("Choice_cook"): break
+			await click_root_control(host.modal.get_node("AdvanceDialogue"))
+		var invitation: Button = host.modal.get_node_or_null("Choice_cook")
+		check(is_instance_valid(invitation), "the spoken invitation offers cooking")
+		if not is_instance_valid(invitation): break
+		await click_root_control(invitation)
+		await create_timer(1.43).timeout
+		check(host._shop_invited("food_truck") and not is_instance_valid(host.modal), "the chef walks in before the door is available")
+		host.walker.foot = Vector2(host._shop_fronts.food_truck.x, 872)
 		host._refresh_shop_fronts()
-		host._shop_fronts.food_truck.door.pressed.emit()
-		await create_timer(.6).timeout
-		if not is_instance_valid(host.modal):check(false,"the invited door opens the kitchen");quit(1);return
-		var view=host.modal
-		check(view.name=="FoodTruckKitchen",locale+" dialogue opens physical kitchen")
-		if view.name!="FoodTruckKitchen":break
+		for down: bool in [true, false]:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_E
+			key.pressed = down
+			Input.parse_input_event(key)
+			await process_frame
+		await create_timer(.4).timeout
+		var view = host.modal
+		check(is_instance_valid(view) and view.name == "FoodTruckKitchen", locale + " E enters the invited kitchen")
+		if not is_instance_valid(view) or view.name != "FoodTruckKitchen": break
+		var entry_state: Dictionary = host.campaign.journey.state.duplicate(true)
 		var game=view.kitchen
 		check(game.world.get_world_2d()!=road.get_world_2d(),"kitchen has independent physics world")
 		check(Engine.physics_ticks_per_second==120,"original 120 Hz physics restored")
@@ -124,7 +133,7 @@ func run():
 		check(not is_instance_valid(host.modal),"leave returns to town")
 		check(host._street_road==road and host.core.state.location=="food_truck","same truck and street preserved")
 		check(Engine.physics_ticks_per_second==ticks,"town physics restored on exit")
-		check(host.campaign.journey.state==state,"optional cooking does not change campaign")
+		check(host.campaign.journey.state==entry_state,"optional cooking does not change campaign")
 		var receipts:Variant=JSON.parse_string(FileAccess.get_file_as_string(folder+"/shifts.json"))
 		check(receipts is Dictionary and receipts.size()>0,"shift ledger persisted")
 		host._open_food_truck_kitchen();await create_timer(.3).timeout
@@ -135,7 +144,23 @@ func run():
 		view.storage_folder=blocked;game.context.letters_path=blocked+"/letters.json"
 		game._request_exit();await process_frame
 		check(is_instance_valid(host.modal) and not game._exit_emitted,"failed save keeps kitchen available for retry")
-		DirAccess.remove_absolute(blocked);game._request_exit();await create_timer(.25).timeout
+		check(game._modal_kind=="result" and game.modal.visible and not game.world.controls_enabled,"a closed shift keeps its tally and retry control after a save failure")
+		var notice := game.modal_body.get_node_or_null("SettlementSaveNotice") as Label
+		check(is_instance_valid(notice) and not notice.text.is_empty(), "the tally explains how to retry")
+		view.request_close()
+		await create_timer(.18).timeout
+		check(game._modal_kind == "result" and not game.world.controls_enabled, "Escape retries the same tally without resuming a closed shift")
+		check(is_instance_valid(notice) and notice == game.modal_body.get_node_or_null("SettlementSaveNotice"), "a second failed save keeps the same paper in place")
+		if is_instance_valid(notice):
+			check(game.modal_panel.get_global_rect().encloses(notice.get_global_rect()), "the save message is inside the paper")
+		for button: Button in game.modal_body.find_children("*", "Button", true, false):
+			check(game.modal_panel.get_global_rect().encloses(button.get_global_rect()), "each settlement action is inside the paper")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"_ledger_retry.png"))
+		DirAccess.remove_absolute(blocked)
+		await click_exit(view)
+		await create_timer(.25).timeout
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
@@ -174,13 +199,25 @@ func run():
 
 func click_talk_prompt() -> void:
 	var cue := host.modal.get_node_or_null("TalkPrompt") as TextureButton
-	if cue == null:return
-	var point := root.get_final_transform()*cue.get_global_rect().get_center()
-	for pressed in [true,false]:
+	if is_instance_valid(cue): await click_root_control(cue)
+
+func click_root_control(control: Control) -> void:
+	var point := root.get_final_transform() * (control.get_global_transform_with_canvas() * (control.size * .5))
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	Input.parse_input_event(motion)
+	await process_frame
+	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
-		event.position=point;event.global_position=point;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=pressed
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
 		Input.parse_input_event(event)
 		await process_frame
+	await create_timer(.24).timeout
 
 func click_exit(view:Control) -> void:
 	var leave:Button

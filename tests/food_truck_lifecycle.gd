@@ -32,6 +32,9 @@ func verify_visits() -> void:
 	window.core.state.location = "food_truck"
 	window._world("food_truck")
 	await create_timer(.55).timeout
+	window._begin_shop_escort("food_truck")
+	await create_timer(1.45).timeout
+	check(window._shop_invited("food_truck"), "the chef has opened the truck for the route")
 	var street: Control = window.stage
 	var road: Control = window._street_road
 	var initial_rate := Engine.physics_ticks_per_second
@@ -42,8 +45,14 @@ func verify_visits() -> void:
 	var successful_shifts := 0
 	var folder := ""
 	for visit in visits:
-		window._open_food_truck_kitchen(true)
-		await process_frame
+		window.walker.foot = Vector2(window._shop_fronts.food_truck.x, 872)
+		window._refresh_shop_fronts()
+		for down: bool in [true, false]:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_E
+			key.pressed = down
+			Input.parse_input_event(key)
+			await process_frame
 		var adapter: Control = window.modal
 		check(is_instance_valid(adapter), "visit %d enters through the production host" % (visit + 1))
 		if not is_instance_valid(adapter): break
