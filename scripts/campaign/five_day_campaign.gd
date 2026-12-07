@@ -357,6 +357,22 @@ func mount_weekday_stall(road:Control)->void:
             host.walker.walk_to(Vector2(x-105,872),func():
                 if figure.is_visible_in_tree():host._supplied_conversation("TarotGuest",true)))
 
+func chess_guest()->String:
+    var day:=int(journey.state.get("day",1))
+    var minute:=int(host.core.state.minute)
+    var current:Dictionary=journey.current_step() if active() else {}
+    var place:String=current.get("place","")
+    var speaker:String=current.get("speaker","")
+    var appointment:=speaker=="Arthur" and place=="chess_stall"
+    var guest:String=preload("res://scripts/chess_corner/visitor.gd").visitor_for(day,minute,appointment)
+    if not active() or appointment:return guest
+    var reserved:bool=speaker==ACTORS.get(guest,"-") or (guest=="南星" and place=="community_center")
+    if guest=="community":
+        reserved=reserved or place=="community_center" or (day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done)
+    if guest=="chef":reserved=reserved or place=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+    if reserved:return "Naonao" if speaker!="闹闹" else "resident"
+    return guest
+
 func resident_present(id:String)->bool:
     if id=="Naonao" and host.view=="world" and is_instance_valid(host._street_road):
         var visitor:Node=host._street_road.world.get_node_or_null("ChessVisitor")
@@ -366,6 +382,8 @@ func resident_present(id:String)->bool:
     var day:=int(journey.state.day)
     var minute:=int(journey.state.get("minute",540))
     var who:String=str(current.get("speaker",""))
+    var chess_id:="南星" if id=="NanxingWorld" else id
+    if host.view=="world" and chess_id in ["resident","Naonao","chef","community","南星"] and chess_guest()==chess_id:return false
     if day==5 and journey.state.events.last_letter.done and id=="bookseller":return true
     if id=="resident":return (who=="Arthur" and current.place=="residential") or (day==1 and minute<960)
     if id=="TarotGuest" and _wednesday_stall():

@@ -85,6 +85,11 @@ func run()->void:
     await settle(.5)
     var resident:=node("Resident_community")
     verify(is_instance_valid(resident) and resident.foot==host.campaign.resident_foot("community") and resident.foot.x!=3450,"cici visits the market during her errand")
+    verify(host.campaign.chess_guest()!="community","a market errand reserves cici away from the chess table")
+    j.state.day=1
+    j.state.minute=540
+    host.campaign.sync_time()
+    verify(host.campaign.chess_guest()=="resident" and not host.campaign.resident_present("resident"),"Arthur cannot be at home and at the board")
     var original:int=j.state.minute
     host._process(120.0)
     verify(host.core.state.minute==original and j.state.minute==original,"waiting in the street preserves the story hour")
@@ -100,6 +105,12 @@ func run()->void:
         await settle(.3)
         host._open_food_truck_kitchen(true)
         await settle(.4)
+        var game=host.modal.kitchen
+        for choice:Button in game.modal_body.find_children("*","Button",true,false):
+            if choice.text in ["先在厨房练习","Practise first"]:
+                choice.pressed.emit()
+                break
+        await settle(.25)
         var window:=node("TruckWindowPainting")
         verify(window!=null and window.material!=null,"the working truck room has lighting")
         var sky:=TruckArt.sky_layers(minute)
