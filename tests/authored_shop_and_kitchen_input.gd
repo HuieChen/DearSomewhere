@@ -1,4 +1,5 @@
 extends Node
+const SceneCast = preload("res://scripts/rebuild/authored_cast.gd")
 var host
 var lang: String
 var out: String
@@ -111,6 +112,8 @@ func run()->void:
 		var resident := host.stage.get_node_or_null("ShopResident") as TextureRect
 		var foreground := host.stage.get_node_or_null("CounterForeground") as Polygon2D
 		check(is_instance_valid(resident) and resident.texture != null and is_instance_valid(foreground) and foreground.get_index() > resident.get_index(), "resident sits behind the authored foreground")
+		var scene_id := "record_clerk" if shop == "record_store" else "TarotGuest"
+		check(resident.get_meta("scene_cast_id") == scene_id and resident.texture == SceneCast.scene_texture(scene_id), "shop resident uses the matching street cutout")
 		check(not is_instance_valid(host.modal), "door opens without starting a conversation")
 		await snap(shop)
 		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")
@@ -140,21 +143,43 @@ func run()->void:
 	check(is_instance_valid(b),"practice control")
 	if b:await click(b)
 	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens on authored room")
-	check(room.greeted and (room.fridge_entry.first_glimpse > .1 or room.cupboard_entry.first_glimpse > .1), "storage contours appear on first entry")
+	await wait_s(.3)
+	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
 	check(room.window_note.on_window and room.window_note.mood == null and not room.window_note.heading.text.is_empty(), "ink goes directly on the room painting")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
-	check(is_instance_valid(room.canvas.get_node_or_null("TruckCook")) and is_instance_valid(room.canvas.get_node_or_null("WorktopForeground")), "cook has an original foreground")
+	var chef: TextureRect = room.canvas.get_node("TruckCook")
+	var frame: TextureRect = room.canvas.get_node("TruckWindowPainting")
+	check(chef.texture == SceneCast.scene_texture("chef") and chef.get_index() < frame.get_index(), "Xianyu is the same Q portrait outside the actual window")
+	var pan: TextureRect = room.canvas.get_node("SkilletOnRange")
+	check(absf(pan.size.aspect() - pan.texture.get_size().aspect()) < .01 and pan.position.x > 1100 and pan.get_rect().end.y < 800, "skillet fits over the range at the original art aspect")
+	check(game.world.audio.truck_mix and game.world.audio.effects.truck_open.stream != game.world.audio.effects.truck_close.stream, "kitchen uses separate soft door recordings")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
 	await snap("truck")
+	var ribbon: Control = room.buttons["confetti"]
+	var pick: Vector2 = exposed(ribbon, room)
+	check(pick != Vector2.INF, "painted ribbon has a reachable hit area on the plate")
+	if pick != Vector2.INF:
+		await click(ribbon, pick)
+		var held = game.world._held
+		check(is_instance_valid(held) and held.get_meta("id") == "confetti" and not game._stock.get("confetti", true), "the ribbon comes off the plate as the physical item")
+		if is_instance_valid(held):
+			await snap("ribbon-in-hand")
+			await click(game.hud.get_node("ReturnToTruck"))
+			await click(ribbon, pick)
+			check(not is_instance_valid(game.world._held) and game._stock.get("confetti", false), "the same ribbon can go back on the plate")
 	await click(room.canvas.get_node("OpenShelf"),Vector2(.55,.24))
 	check(room.station=="shelf","cabinet zoom")
 	await snap("cupboard")
 	await click(room.back)
+	var door: Polygon2D = room.fridge_entry.moving_art
+	var rest := door.position
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
-	await wait_s(.22)
-	check(room.fridge_entry.is_hovered() and room.fridge_entry.owns_interaction_feedback(), "the fridge responds to the mouse over the painting")
+	await wait_s(.10)
+	check(room.fridge_entry.is_hovered() and door.position != rest, "hover nudges the painted fridge door")
 	await snap("truck-fridge-hover")
+	await wait_s(.27)
+	check(door.position == rest, "fridge settles in place with the mouse still above it")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station=="fridge" and room.fridge.visible,"fridge opens on original layers")
 	await snap("fridge")

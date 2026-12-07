@@ -878,9 +878,9 @@ func _serve() -> void :
 		return
 	recipe_guide.active = false
 	_update_recipe_guide()
-	world.audio.play_effect("serve")
+	world.audio.play_effect("serve", .72 if context.get("food_truck", false) else 1.0)
 	world._backdrop.ring_bell()
-	world.audio.play_effect("bell")
+	if not context.get("food_truck", false): world.audio.play_effect("bell")
 	_last_dish = snapshot
 	if not (_photo_is_plating and _plating_photo_revision == _plating_revision): _photo = ""
 	_pending_serve_result = result.duplicate(true)

@@ -815,7 +815,7 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2(Vector2(1138,305) if place=="record_store" else Vector2(884,453),Vector2(104,69)))
+		UI.place(talk,stage,Rect2(Vector2(1155,389) if place=="record_store" else Vector2(880,482),Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -834,21 +834,14 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var painted_size:=art.texture.get_size()*scale_to_fit
 	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
 	var record:=place=="record_store"
-	var portrait:TextureRect
-	var cover:PackedVector2Array
+	var portrait := AuthoredCast.scene_figure(actor)
+	var cover: PackedVector2Array
 	if record:
-		portrait=preload("res://scripts/rebuild/authored_dialogue_art.gd").portrait("cast/" + actor + "_portrait.png")
-		UI.place(portrait,stage,Rect2(1001,312,209,403))
-		cover=PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
+		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
+		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	else:
-		portrait=TextureRect.new()
-		portrait.texture=SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/tarot_guest.png",Rect2i(2151,165,309,750))
-		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		UI.place(portrait,stage,Rect2(692,398,192,411))
-		cover=PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
+		UI.place(portrait, stage, Rect2(692, 440, 192, 334))
+		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	portrait.name="ShopResident"
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
 	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
@@ -881,17 +874,18 @@ func _world(arrival:String="") -> void:
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
-	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",AuthoredCast.SIRI_WORLD_FOOT,210.0,Rect2i(308,367,1386,2033)]]:
+	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],["community","FoodTruckGuest",Vector2(11730,850),street_height],["coastal","TarotGuest",Vector2(1220,850),street_height],["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,210.0]]:
 		if road.family!=figure[0]:continue
 		if figure[1]=="TarotGuest" and campaign.shop_open("tarot_shop"):continue
-		var subject := SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/"+figure[2],figure[5])
-		if subject == null:continue
-		var neighbour:=TextureRect.new();neighbour.name=figure[1];neighbour.texture=subject
-		neighbour.set_meta("campaign_resident",str(figure[1]))
-		neighbour.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;neighbour.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		neighbour.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var dims:Vector2=subject.get_size()*float(figure[4])/subject.get_height()
-		UI.place(neighbour,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
+		var neighbour := AuthoredCast.scene_figure(figure[1])
+		neighbour.name=figure[1]
+		neighbour.set_meta("campaign_resident",figure[1])
+		var subject := neighbour.texture
+		if subject == null:
+			neighbour.free()
+			continue
+		var dims: Vector2 = subject.get_size() * float(figure[3]) / subject.get_height()
+		UI.place(neighbour, road.world, Rect2(figure[2] - Vector2(dims.x * .5, dims.y), dims))
 		neighbour.modulate=walker.modulate
 		road.ambient_figures.append(neighbour)
 		if figure[1] in ["FoodTruckGuest","Naonao","TarotGuest","Siri"]:
@@ -900,8 +894,8 @@ func _world(arrival:String="") -> void:
 			talk.set_meta("campaign_resident",actor_id)
 			talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 			for button_state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(button_state,StyleBoxEmpty.new())
-			UI.place(talk,road.world,Rect2(figure[3]-Vector2(dims.x*.5,dims.y),dims))
-			var destination:Vector2=figure[3]+Vector2(150 if actor_id=="FoodTruckGuest" else -160,0)
+			UI.place(talk,road.world,Rect2(figure[2]-Vector2(dims.x*.5,dims.y),dims))
+			var destination:Vector2=figure[2]+Vector2(150 if actor_id=="FoodTruckGuest" else -160,0)
 			talk.pressed.connect(func():
 				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
@@ -932,7 +926,6 @@ func _world(arrival:String="") -> void:
 		actor.character_id=character_id
 		actor.foot=resident.foot
 		actor.actor_height=resident.height
-		actor.art_key="cast/"+character_id+"_chibi.png"
 		actor.courier=walker
 		actor.allowed=road.can_walk
 		actor.locale=func():return preferences.values.language
@@ -947,15 +940,10 @@ func _world(arrival:String="") -> void:
 	campaign.mount()
 
 func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
-	var actor:=TextureRect.new()
+	var actor := AuthoredCast.scene_figure(speaker)
 	actor.name=actor_name
-	actor.texture=SuppliedCast.chibi_texture(speaker)
 	actor.set_meta("campaign_resident",actor_name)
 	actor.set_meta("world_art",SuppliedCast.CHIBIS[speaker])
-	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var dims:=actor.texture.get_size()*height/actor.texture.get_height()
 	UI.place(actor,road.world,Rect2(foot-Vector2(dims.x*0.5,height),dims))
 	actor.modulate=walker.modulate
@@ -2474,7 +2462,12 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		dialogue.set_line_immediately(str(lines[index].speaker),str(lines[index].text))
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
-	var portrait:="cast/record_clerk_portrait.png" if actor_id=="record_clerk" else ""
+	var speaker: String = campaign.ACTORS.get(actor_id, "")
+	var bindings: Dictionary = preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits", {})
+	var portrait: String = bindings.get(speaker, SuppliedCast.portrait_key(speaker))
+	dialogue.speaker_portraits = bindings.duplicate()
+	for name: String in bindings:
+		dialogue.speaker_portraits[campaign.EN_SPEAKERS.get(name, name)] = bindings[name]
 	dialogue.configure(str(lines[0].speaker),str(lines[0].text),[],"courier_source.jpg",portrait)
 	# A chibi is not substituted for a missing full portrait.
 	dialogue.set_text_rate(preferences.text_rate())

@@ -543,16 +543,12 @@ func _mount_supplied_actor()->void:
         arthur_at_chess=true;place="chess_stall"
     if (key.is_empty() and not arthur_at_chess and not at_card_table) or family!=FAMILIES.get(place,""):return
     var height:float=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
-    supplied_actor=TextureRect.new();supplied_actor.name="SuppliedCampaignActor"
-    if at_card_table:
-        supplied_actor.texture = SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/tarot_guest.png",Rect2i(2151,165,309,750))
-    elif arthur_at_chess:
-        supplied_actor.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/resident_chibi.png")
-    else:
-        supplied_actor.texture=SuppliedCast.chibi_texture("周晓六" if visiting_xiaoliu else speaker)
-    supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    supplied_actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    var scene_id: String = speaker
+    if at_card_table: scene_id = "TarotGuest"
+    elif arthur_at_chess: scene_id = "resident"
+    elif visiting_xiaoliu: scene_id = "周晓六"
+    supplied_actor = AuthoredCast.scene_figure(scene_id)
+    supplied_actor.name = "SuppliedCampaignActor"
     var dims:Vector2=supplied_actor.texture.get_size()*height/supplied_actor.texture.get_height()
     UI.place(supplied_actor,host._street_road.world,Rect2(Vector2(_anchor(place)-240.0-dims.x*.5,850-height),dims))
     supplied_actor.modulate=host.walker.modulate

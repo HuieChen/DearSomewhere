@@ -23,3 +23,31 @@ const RESIDENTS = {
 	"guitarist":{"family":"coastal","foot":Vector2(3370,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"吉他手","en":"Guitarist"},
 	"record_clerk":{"family":"coastal","foot":Vector2(3730,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"Xanni","en":"Xanni"}
 }
+
+## Scene art is a separate lookup from the dialogue portrait bindings.
+const NEIGHBOUR_ART := {
+	"Naonao": ["naonao.png", Rect2i(112,91,306,799)],
+	"FoodTruckGuest": ["hoodie_guest.png", Rect2i(1514,155,380,771)],
+	"TarotGuest": ["tarot_guest.png", Rect2i(2151,165,309,750)],
+	"Siri": ["siri.png", Rect2i(308,367,1386,2033)],
+}
+
+static func scene_texture(id: String) -> Texture2D:
+	const Supplied = preload("res://scripts/rebuild/supplied_character_art.gd")
+	const DialogueArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
+	if NEIGHBOUR_ART.has(id):
+		var entry: Array = NEIGHBOUR_ART[id]
+		return Supplied.world_texture("res://assets/authoring/neighbours_20261109/" + str(entry[0]), entry[1])
+	if RESIDENTS.has(id):
+		return DialogueArt.texture("cast/" + id + "_chibi.png")
+	return Supplied.chibi_texture(id)
+
+static func scene_figure(id: String) -> TextureRect:
+	var figure := TextureRect.new()
+	figure.texture = scene_texture(id)
+	figure.set_meta("scene_cast_id", id)
+	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	figure.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return figure

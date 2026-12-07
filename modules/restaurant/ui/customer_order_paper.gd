@@ -41,8 +41,8 @@ func _setup_window_ink() -> void:
 	focus_exited.connect(queue_redraw)
 
 func update_window_note(npc: Dictionary, preference: String) -> void:
-	var title := "For the cook" if english else "给掌勺的人"
-	var words := "Start with a favourite.\nCheck the fridge and cupboard." if english else "先做道拿手菜。\n冰箱在右边。\n柜子里也有食材。"
+	var title := "Anne," if english else "Anne："
+	var words := "Carrots are in the fridge.\nSpare rolls up top.\n— Xianyu" if english else "胡萝卜在冰箱里。\n柜里还有纸卷。\n——咸鱼"
 	if not npc.is_empty():
 		title = str(npc.get("name", ""))
 		words = str(npc.get("quote", ""))
