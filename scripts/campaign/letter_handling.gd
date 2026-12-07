@@ -19,8 +19,8 @@ const WORK := {
 const SOURCE := Rect2(70, 72, 335, 260)
 const DEST := Rect2(454, 44, 520, 311)
 const CENTRE := Rect2(169, 0, 698, 400)
-const INSERT_SHEET := Rect2(38, 94, 410, 274)
-const INSERT_ENVELOPE := Rect2(507, 9, 452, 432)
+const INSERT_SHEET := Rect2(36, 84, 414, 288)
+const INSERT_ENVELOPE := Rect2(506, 31, 410, 391)
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
@@ -389,7 +389,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var mid := box.size*.5
     match role:
         "folded":
-            var visible_half := Vector2(box.size.x*.96,box.size.y*.66) if inserting else Vector2(box.size.x*.79,box.size.y*.63)
+            var visible_half := Vector2(box.size.x*.95,box.size.y*.74) if inserting else Vector2(box.size.x*.79,box.size.y*.63)
             var fold := Control.new()
             fold.mouse_filter = MOUSE_FILTER_IGNORE
             fold.clip_contents = true

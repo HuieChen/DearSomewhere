@@ -47,6 +47,7 @@ func run() -> void:
     await key(KEY_ENTER)
     verify(root.gui_get_focus_owner()==node("SequenceTarget"),"keyboard pickup brings the second handhold into focus")
     await key(KEY_ENTER)
+    await settle(.2)
     verify(paper.answer.get("actions",[]).size()==2,"keyboard inserts the folded sheet")
     await click("SequenceAction")
     await click("SequenceTarget")
@@ -63,6 +64,7 @@ func run() -> void:
     state.state.selected = "future_self"
     for dependency: String in younger.get("after", []):
         state.state.events[dependency].done = true
+    campaign._build_loft()
     var work_step := -1
     for index: int in younger.steps.size():
         if younger.steps[index].get("kind") == "sequence":
@@ -85,6 +87,7 @@ func run() -> void:
     await wait_ready()
     verify(state.token() != "future_self:%d" % work_step or state.state.events.future_self.done,"placing the paper into the opening advances the story")
     host._close()
+    host._post_office_room(1)
     state.state.selected="radio"
     state.state.day=4
     state.state.events.radio.collected=true
