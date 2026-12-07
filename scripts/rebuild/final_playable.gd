@@ -315,7 +315,8 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
-		if (modal.name=="CampaignTasks" and action=="tasks") or (in_bag and action=="bag") or (modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.has_meta("on_dismiss")))):
+		var fold_map:=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.has_meta("on_dismiss")))
+		if fold_map or (in_bag and action=="bag") or (modal.name=="CampaignTasks" and action=="tasks"):
 			_dismiss_modal(true)
 			return true
 		if in_bag and action=="map":
@@ -2238,7 +2239,7 @@ func _visit_map_destination(destination:String)->void:
 		# Reading the map at a landmark should not respawn Anne or restart its mix.
 		if view=="world" and campaign.at(destination):
 			# Choosing the place is a visit, even when Anne is already there.
-			if modal.has_meta("on_dismiss"):modal.remove_meta("on_dismiss")
+			if is_instance_valid(modal) and modal.has_meta("on_dismiss"):modal.remove_meta("on_dismiss")
 			_dismiss_modal(true)
 			return
 	sound.play("paper")

@@ -43,6 +43,7 @@ func run()->void:
     j.state.events.mayor.collected=true
     j.state.events.mayor.step=1
     j.state.events.mayor.choices["0"]={"seen":[0]}
+    j.state.evidence.notebook="外婆的本子"
     j.save()
     host.core.state.location="community_center"
     host._world("food_truck")
@@ -67,6 +68,19 @@ func run()->void:
         await process_frame
     await shot("stamp-on-map")
     await key(KEY_ESCAPE)
+    await key(KEY_B)
+    var notebook_index:=-1
+    for index in host._bag_entries.size():
+        if host._bag_entries[index].id=="campaign:notebook":notebook_index=index
+    if not verify(notebook_index>0,"the notebook is a different item further inside the bag"):quit(1);return
+    host._bag_slots[notebook_index].grab_focus()
+    await key(KEY_M)
+    await key(KEY_B)
+    verify(host.modal.name=="CampaignSatchel" and host._bag_selected_index==notebook_index and host._bag_slots[notebook_index].has_focus(),"B folds the map back to the same keepsake further inside the bag")
+    await key(KEY_M)
+    await click("Map_food_truck")
+    await wait_ready()
+    verify(not is_instance_valid(host.modal) and host.campaign.at("food_truck"),"choosing the current stop from a bag map returns to the resident")
     var chef:=node("TalkToChef")
     if not verify(chef!=null,"chef can be approached at the wrong stop"):quit(1);return
     await click_at(chef.get_global_rect().get_center())
