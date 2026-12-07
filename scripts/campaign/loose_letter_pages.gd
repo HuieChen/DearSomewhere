@@ -49,6 +49,8 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         words.add_theme_constant_override("line_separation",2)
         var mark:=UI.label(leaf,"%d / %d"%[i+1,pages.size()],Rect2(bounds.position.x,bounds.end.y-60,bounds.size.x,37),23,UI.INK)
         mark.name="PageNumber";mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        mark.autowrap_mode=TextServer.AUTOWRAP_OFF
+        mark.size=Vector2(bounds.size.x,37)
         mark.mouse_filter=MOUSE_FILTER_IGNORE
         leaf.accessibility_name=("Sheet %d of %d" if english else "第 %d 张，共 %d 张")%[i+1,pages.size()]
         documents.append(words)

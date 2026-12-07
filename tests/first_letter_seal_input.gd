@@ -148,7 +148,11 @@ func run()->void:
         if page_index < pages.size()-1:
             verify(node("CampaignFinish").disabled,"unread pages keep the letter open")
     verify(document.text.ends_with("With love,\nGrandma" if english else "爱你的，\n外婆"),"Grandma signs the final page")
-    await click("PagePrevious")
+    var previous_leaf:=node("Leaf_0") as Control
+    var exposed:Vector2=previous_leaf.get_global_transform()*Vector2(70,220)
+    await slide_on_desk(exposed,exposed+Vector2(205,0))
+    await settle(.25)
+    verify(host.modal.page==0 and node("CampaignDocument").text==pages[0],"the exposed first sheet can be pulled back by its own edge")
     await click("PageNext")
     await click("CampaignFinish")
     verify(journey.state.evidence.has("notebook"),"finished letter grants Grandma’s notebook")
