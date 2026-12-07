@@ -65,7 +65,10 @@ func accept_invitation(shop: String) -> bool:
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
 	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
 	await place_at_door(shop, 780)
-	await click(keeper.get_node("ChefCatBubble"))
+	var target: Control = keeper.get_node("ChefCatBubble")
+	if not target.is_visible_in_tree():
+		target = keeper.get_node("TalkToChef")
+	await click(target)
 	if not check_room_dialogue(shop):
 		return false
 	if shop == "food_truck":
