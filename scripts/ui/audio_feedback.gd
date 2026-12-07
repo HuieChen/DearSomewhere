@@ -9,6 +9,9 @@ const MUSIC_BUS := "SolmereMusic"
 const SFX_BUS := "SolmereFoley"
 const AMBIENT_BUS := "SolmereAmbience"
 const POOLS := {
+	"chess_wood":["wood_piece.wav"],
+	"chess_stone":["chess_stone.wav"],
+	"chess_capture":["chess_gather.wav"],
 	"journal_clasp": ["tool_metal.wav"],
 	"journal_cover": ["paper_1.wav"],
 	"cord_friction": ["cord_friction.wav"],
@@ -347,7 +350,7 @@ static func _safe_volume(value: Variant, fallback: float) -> float:
 
 func _stream(file: String) -> AudioStream:
 	if not _streams.has(file):
-		if file in ["camera_shutter_soft.wav","door_open_soft.wav","door_close_soft.wav","puppy_bark_cc0.wav"]:
+		if file in ["chess_stone.wav","chess_gather.wav","camera_shutter_soft.wav","door_open_soft.wav","door_close_soft.wav","puppy_bark_cc0.wav"]:
 			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
 		elif file=="sea_bed.ogg" and FileAccess.file_exists(ROOT+"gentle_ocean_cc0.mp3"):
 			_streams[file]=AudioStreamMP3.load_from_file(ROOT+"gentle_ocean_cc0.mp3")

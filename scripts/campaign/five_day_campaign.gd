@@ -260,6 +260,7 @@ const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","recor
 
 func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
+    if host._shop_invited(place):return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
@@ -279,6 +280,8 @@ func refresh_street_residents()->void:
         var id:=str(child.get_meta("campaign_resident"))
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
+        elif child.has_meta("shop_keeper"):
+            child.visible=can_enter_shop(str(child.get_meta("shop_keeper")))
         elif KEEPER_SHOPS.has(id):
             child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
         else:
@@ -305,6 +308,9 @@ func mount_weekday_stall(road:Control)->void:
                 if figure.is_visible_in_tree():host._supplied_conversation("TarotGuest",true)))
 
 func resident_present(id:String)->bool:
+    if id=="Naonao" and host.view=="world" and is_instance_valid(host._street_road):
+        var visitor:Node=host._street_road.world.get_node_or_null("ChessVisitor")
+        if visitor!=null and visitor.guest=="Naonao":return false
     if not active():return true
     var current:Dictionary=journey.current_step()
     var day:=int(journey.state.day)
@@ -492,13 +498,6 @@ func mount()->void:
     if host.view=="world" and host._street_road.family=="postal" and int(journey.state.day)>=2:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
-        var board := host._street_road.world.get_node_or_null("ArthurChess") as Button
-        if board == null:
-            board=UI.paper_action(host._street_road.world,"",Rect2(570,598,170,55),func():
-                if host.busy or is_instance_valid(host.modal):return
-                host.walker.walk_to(Vector2(645,872),open_chess))
-            board.name="ArthurChess";board.z_index=3
-        board.text = host._tr("对弈","Play chess") if _chess_open() else host._tr("查看摆摊时间","Stall hours")
     if host.view=="post_office_room":
         var old_pile:=host.stage.get_node_or_null("CounterMailPile") as Control
         if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
@@ -539,6 +538,7 @@ func mount()->void:
     if current.is_empty() or host.view!="world":return
     var place:String=current.place
     if place in host.SHOP_INTERIORS:return
+    if place=="chess_stall" and current.get("speaker")=="Arthur":return
     if host._street_road.family!=FAMILIES.get(place,""):return
     var label:String=_interaction_label(current)
     target=UI.button(host._street_road.world,label,Rect2(_anchor(place)-60,670,140,55),func():
@@ -606,9 +606,7 @@ func refresh_stage_language()->void:
         notice.accessibility_name=title
         notice.tooltip_text=title
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
-    var board:Button=host.stage.find_child("ArthurChess",true,false) as Button
     if attic!=null:attic.text=host._tr("↑ 二楼","↑ Upstairs")
-    if board!=null:board.text=host._tr("对弈","Play chess")
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
@@ -633,8 +631,7 @@ func _mount_supplied_actor()->void:
         supplied_actor=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
         return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
-    if host._street_road.family=="postal" and int(journey.state.day)>=2 and (evening or int(journey.state.get("minute",540)) in range(600,1081)) and key.is_empty():
-        arthur_at_chess=true;place="chess_stall"
+    if arthur_at_chess:return # The chess visitor owns Arthur and his speech bubble here.
     if (key.is_empty() and not arthur_at_chess and not at_card_table) or family!=FAMILIES.get(place,""):return
     var height:float=AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
     var scene_id: String = speaker
@@ -815,7 +812,8 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
-        host._change_scene(func():host._shop_room(str(current.place));open_current(true))
+        if not host._shop_invited(str(current.place)):
+            host._offer_shop_entry(str(current.place))
         return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
@@ -1093,11 +1091,6 @@ func _mount_card_table_note()->void:
         _refresh_task_caption())
 
 func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dialogue_cue:=false)->void:
-    if not after_conversation.is_valid() and current.get("ambient",false) and current.get("speaker","")=="夏透明" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck") and not host.stage.get_meta("tarot_invited", false):
-        current=current.duplicate(true)
-        current.turns.append({"speaker":"Anne","zh":"你牌背上的鸟，倒过来看也在飞。","en":"The birds on your cards still fly when you turn them upside down."})
-        current.turns.append({"speaker":"夏透明","zh":"我画了两只，一头一只。要坐一会儿吗？挑几张，我讲给你听。","en":"I drew two, one at each end. Can you stay a minute? Pick a few cards and I’ll read them for you."})
-        after_conversation=host._leave_tarot_deck_ready
     if from_dialogue_cue:
         _start_conversation(current,after_conversation)
         return
@@ -1286,7 +1279,7 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
                 else:_show_next_step(next))
             return
     if expected=="tarot_damage:2" and host.view=="tarot_shop" and host.stage.has_node("TarotDeck"):
-        host._leave_tarot_deck_ready()
+        host._close()
         mount()
         Invitation.offer(host,"cards",_take_up_cards)
         return
@@ -1605,42 +1598,13 @@ func _sleep()->void:
         host._post_office_room(0)
         if persist():_morning_handoff(),true)
 
-func _chess_open() -> bool:
-    var current: Dictionary = journey.current_step()
-    var minute := int(journey.state.get("minute",540))
-    if int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
-    if int(journey.state.day)==2 and journey.day_complete():return true
-    return (current.get("speaker","")=="Arthur" and current.get("place","")=="chess_stall") or (minute>=600 and minute<=1080)
+func _take_up_cards()->void:
+    preload("res://scripts/chess_corner/visitor.gd").tarot_invite(host,true)
 
 func open_chess()->void:
-    if not _chess_open():
-        host._say(host._tr("棋子收起来了。Arthur 通常十点到傍晚在这里摆摊。","The pieces are put away. Arthur sets up here from ten until early evening."))
-        return
-    if journey.state.get("chess",[]).is_empty() and not journey.state.flags.get("arthur_explained_chess",false):
-        Invitation.offer(host,"board",_explain_chess)
-        return
-    _show_chessboard()
-
-func _take_up_cards()->void:
-    host._leave_tarot_deck_ready()
-    host._open_tarot_table()
-
-func _explain_chess()->void:
-    _talk({"speaker":"Arthur","ambient":true,"turns":[{"speaker":"Arthur","zh":"黑子给你，你先来。横着、竖着、斜着都算，谁先连上五颗谁赢。","en":"You take black and go first. Five in a row wins. Across, down, on the slant. All count."}]},_accept_chess_invitation,true)
-
-func _accept_chess_invitation()->bool:
-    journey.state.flags.arthur_explained_chess=true
-    if not journey.save():
-        journey.state.flags.erase("arthur_explained_chess")
-        return false
-    _show_chessboard()
-    return true
-
-func _show_chessboard()->void:
-    host._close()
-    host._hide_courier_for_closeup()
-    var board:=preload("res://scripts/campaign/arthur_board.gd").new()
-    host.modal=board;UI.place(board,host,Rect2(0,0,1600,900));board.configure(self)
+    if host.view!="world" or not is_instance_valid(host._street_road):return
+    var visitor:Node=host._street_road.world.get_node_or_null("ChessVisitor")
+    if visitor!=null:visitor.approach()
 
 func replay_recording()->void:
     var root:Control=host._overlay()

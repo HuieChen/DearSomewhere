@@ -1,5 +1,6 @@
 extends Node2D
 const MaterialResponse = preload("res://modules/restaurant/domain/material_response.gd")
+const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 
 
 signal interaction(action: String, payload: String)
@@ -93,7 +94,6 @@ var _held_proxy: Node2D
 var _held_proxy_source: Node2D
 var storage_pickup_view: Dictionary = {}
 var _storage_lift_time := 0.0
-const FoodSprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 
 func start_storage_lift(view: Dictionary) -> void:
 	if view.is_empty() or not is_instance_valid(_held): return
@@ -102,31 +102,33 @@ func start_storage_lift(view: Dictionary) -> void:
 	var size_at_pickup := (_foods.get_global_transform_with_canvas().affine_inverse() * pose).get_scale().abs()
 	var definition: Dictionary = _held.get_meta("definition")
 	var id := str(definition.id)
-	definition.pickup_art = "truck/" + id if view.has("shelf_texture") else id
+	definition.pickup_art = id
+	if view.has("shelf_texture") and view.shelf_texture != Sprites.food(id):
+		definition.pickup_art = "truck/" + id
 	definition.pickup_scale = [size_at_pickup.x, size_at_pickup.y]
 	var art: Node2D = _held.get_node("FoodArt")
 	art.set("definition", definition)
 	_held.set_pickup_scale(size_at_pickup)
-	var art_key := FoodSprites.art_id(definition)
-	var outline := FoodSprites.body_outline(art_key)
+	var art_key := Sprites.art_id(definition)
+	var outline := Sprites.body_outline(art_key)
 	if not outline.is_empty():
-		var ratio := size_at_pickup / FoodSprites.physical_art_scale(art_key)
-		var fitted := Transform2D.IDENTITY.scaled(ratio) * outline
+		var ratio := size_at_pickup / Sprites.physical_art_scale(art_key)
+		var fitted := Geometry2D.convex_hull(Transform2D.IDENTITY.scaled(ratio) * outline)
+		fitted.resize(fitted.size() - 1)
 		var shape := ConvexPolygonShape2D.new()
 		shape.points = fitted
 		_held.get_node("CollisionShape2D").shape = shape
 		_held.set_meta("fragment_polygon", fitted)
 	if is_instance_valid(_held_proxy): _held_proxy.set("definition", definition)
-	if view.get("shelf_texture") is Texture2D:
+	if view.get("align_grip", false):
 		# A shelf in the room view and the workstation share viewport coordinates.
 		# Start the body and its visible lift at the same item, even after a return.
-		if is_instance_valid(_held):
-			var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
-			_held.global_position = _reachable_grip(slot_center)
-			_held.linear_velocity = Vector2.ZERO
-			_held.angular_velocity = 0.0
-			_held.reset_physics_interpolation()
-			held_grip.begin(_held, _held.global_position)
+		var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
+		_held.global_position = _reachable_grip(slot_center)
+		_held.linear_velocity = Vector2.ZERO
+		_held.angular_velocity = 0.0
+		_held.reset_physics_interpolation()
+		held_grip.begin(_held, _held.global_position)
 	_storage_lift_time = 0.0
 	_sync_held_foreground()
 var _sound: AudioStreamPlayer
@@ -218,6 +220,7 @@ func _ready() -> void :
 	material_play.world = self
 	add_child(material_play)
 	var surfaces: = preload("res://modules/restaurant/world/worktop_art.gd").new()
+	surfaces.world = self
 	surfaces.z_index = -1
 	add_child(surfaces)
 	cutting_board = preload("res://modules/restaurant/world/cutting_board.gd").new()
@@ -683,7 +686,7 @@ func _make_food_visual(body: RigidBody2D, definition: Dictionary) -> void :
 		visual.name = "FoodArt"
 		visual.set_script(_food_art)
 		visual.set("definition", definition)
-		visual.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(definition.get("id", "")))
+		visual.scale = Vector2.ONE * Sprites.physical_art_scale(str(definition.get("id", "")))
 		body.add_child(visual)
 	else:
 		var sprite: = Polygon2D.new()
@@ -714,7 +717,7 @@ func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 			if not Geometry2D.is_point_in_polygon(p, polygon): return false
 			var definition: Dictionary = body.get_meta("definition")
-			return FoodSprites.alpha_at(FoodSprites.art_id(definition), (p - visual.art_offset) / FoodSprites.displayed_scale(definition)) > .12
+			return Sprites.alpha_at(Sprites.art_id(definition), (p - visual.art_offset) / Sprites.displayed_scale(definition)) > .12
 		if str(body.get_meta("id", "")) == "noodles":
 			return (p / Vector2(lerpf(27, 67, visual.softness) + 2, lerpf(18, 12, visual.softness) + 7)).length() <= 1.0
 		var thermal: Dictionary = body.get_meta("thermal", {})
@@ -727,7 +730,7 @@ func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 			p /= sqrt(solid)
 		if str(body.get_meta("id", "")) == "egg" and bool(thermal.get("egg_opened", false)):
 			return (p / Vector2(38, 24)).length() <= 1.0
-		return preload("res://modules/restaurant/assets/sprite_library.gd").alpha_at(FoodSprites.art_id(body.get_meta("definition", {})), p) > 0.12
+		return preload("res://modules/restaurant/assets/sprite_library.gd").alpha_at(Sprites.art_id(body.get_meta("definition", {})), p) > 0.12
 	visual = body.get_node_or_null("SauceBlob")
 	if visual == null: return false
 	var fullness := clampf(sqrt(float(visual.liquid_state.get("volume_ml", 3.0)) / 3.0), 0.55, 2.25)
@@ -1464,13 +1467,19 @@ func _sync_held_foreground() -> void :
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
+		if source.name == "FoodArt" and not _held.get_meta("definition", {}).has("pickup_scale") and not _held.get_meta("cut", false) and is_zero_approx(float(_held.get_meta("cooking_heat", 0.0))) and not _squeezing:
+			# Storage, worktop and hand share the calibrated whole-ingredient size.
+			var held_scale := Vector2.ONE * Sprites.physical_art_scale(str(_held.get_meta("id", "")))
+			_held_proxy.transform = Transform2D(_held_proxy.rotation, held_scale, 0.0, _held_proxy.position)
 		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:
 			_held_proxy.storage_clip = Rect2(-10000, -10000, 20000, 20000)
 			if not storage_pickup_view.is_empty():
 				var progress := smoothstep(0.0, 0.24, _storage_lift_time)
-				var slot: Transform2D = storage_pickup_view.transform
-				_held_proxy.position = slot.origin.lerp(_held_proxy.position, progress)
+				var start: Transform2D = storage_pickup_view.transform
+				var destination := _held_proxy.transform
+				var angle := lerp_angle(start.get_rotation(), destination.get_rotation(), progress)
+				_held_proxy.transform = Transform2D(angle, destination.get_scale(), 0.0, start.origin.lerp(destination.origin, progress))
 				if storage_pickup_view.has("opening"):
 					var aperture: Rect2 = storage_pickup_view.opening
 					# Width opens as the object is drawn toward the player, but the front
@@ -1926,9 +1935,9 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		return result
 	var art_offset: Vector2 = body.get_meta("art_offset", Vector2.ZERO)
 	var original: Dictionary = body.get_meta("definition")
-	var art_key := FoodSprites.art_id(original)
-	var size_ratio := FoodSprites.displayed_scale(original) / FoodSprites.physical_art_scale(art_key)
-	var share := FoodSprites.cut_ratio(art_key, polygon, art_offset, local_normal, cut_origin.dot(local_normal), size_ratio)
+	var art_key := Sprites.art_id(original)
+	var size_ratio := Sprites.displayed_scale(original) / Sprites.physical_art_scale(art_key)
+	var share := Sprites.cut_ratio(art_key, polygon, art_offset, local_normal, cut_origin.dot(local_normal), size_ratio)
 	if is_nan(share): share = _polygon_area(first) / _polygon_area(polygon)
 	if share <= .005 or share >= .995: return result
 	if bool(body.get_meta("enrolled", false)):

@@ -4,10 +4,12 @@ const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const DESIGN := Vector2(1600,900)
 const Foreground = preload("res://scripts/rebuild/scene_foreground.gd")
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
+const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const FRIDGE_DOOR := [Vector2(1427,380),Vector2(1470,343),Vector2(1597,310),Vector2(1597,826),Vector2(1470,817),Vector2(1427,758)]
 const CUPBOARD_FACE := [Vector2(3,8),Vector2(165,8),Vector2(165,471),Vector2(3,471)]
 const PAN_BOWL_X := 1223.0
 const PAN_WIDTH := 248.0
+const OPEN_FRIDGE_X := 575.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
@@ -15,6 +17,7 @@ var cupboard_entry: Button
 var fridge_entry: Button
 var greeted := false
 var back: Button
+var open_service: Button
 var fridge: Control
 var station := "room"
 var motion: Tween
@@ -159,8 +162,7 @@ func _ready()->void:
 	fridge.size=DESIGN
 	fridge.mouse_filter=MOUSE_FILTER_STOP
 	add_child(fridge)
-	picture(fridge,Art.texture("wall"),Rect2(0,0,1600,900))
-	picture(fridge,Art.texture("fridge_open"),Rect2(293,0,1025,900))
+	picture(fridge,Art.texture("fridge_open"),Rect2(OPEN_FRIDGE_X,0,1025,900))
 	var stacking:=Art.parts().keys()
 	stacking.reverse()
 	for id: String in stacking:
@@ -168,19 +170,29 @@ func _ready()->void:
 		var r: Array=part.rect
 		var pos:=Vector2(r[0],r[1])*.625
 		var inside:bool=part.group=="fridge"
-		if inside:pos.x+=293.0-540.0*.625
+		if inside:pos.x+=OPEN_FRIDGE_X-540.0*.625
 		var b:=PartButton.new()
-		b.art = Art.texture(id)
+		b.art = Sprites.food(id)
+		if b.art == null:
+			b.art = Art.texture(id)
 		b.mask=BitMap.new()
 		b.mask.create_from_image_alpha(b.art.get_image(),.10)
 		b.ignore_texture_size=true
 		b.stretch_mode=TextureButton.STRETCH_SCALE
 		b.name="Pick_"+id
-		b.position=pos
-		b.size=Vector2(r[2],r[3])*.625
+		var slot := Rect2(pos, Vector2(r[2], r[3]) * .625)
 		if id == "confetti":
-			b.position = Vector2(37, 703)
-			b.size = Vector2(72, 58)
+			slot = Rect2(37, 703, 72, 58)
+		b.size = Sprites.fit(b.art, Vector2.ZERO, Vector2(78, 78)).size * Sprites.physical_art_scale(id)
+		b.rotation_degrees = float(part.get("shelf_rotation_degrees", 0))
+		b.pivot_offset = b.size * .5
+		var anchor := slot.get_center()
+		if id != "confetti":
+			# Scale around the painted shelf contact when the cupboard is opened.
+			var half_height := (absf(sin(b.rotation)) * b.size.x + absf(cos(b.rotation)) * b.size.y) * .5
+			b.pivot_offset += Vector2(0, half_height).rotated(-b.rotation)
+			anchor.y = slot.end.y
+		b.position = anchor - b.pivot_offset
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else str(kitchen._definition(id).get("name",id))
@@ -194,6 +206,9 @@ func _ready()->void:
 	back=kitchen._dock_button(self,words("回到餐车","Back to the truck"),func():zoom("room"),142)
 	back.position=Vector2(710,905)
 	back.hide()
+	open_service = kitchen._dock_button(self, words("开门营业", "Open for orders"), kitchen._start_shift, 150)
+	open_service.name = "TruckOpenService"
+	open_service.position = Vector2(714, 905)
 	var counter_button:Button=kitchen._dock_button(self,words("在台面做饭","Work at the counter"),prep.bind("counter"),158)
 	counter_button.position=Vector2(1385,905)
 	counter_button.name="WorkAtCounter"
@@ -222,6 +237,8 @@ func other_stock()->void:
 
 func refresh()->void:
 	if not is_instance_valid(canvas):return
+	if is_instance_valid(open_service):
+		open_service.visible = station == "room" and kitchen.session.phase == "prep"
 	for id:String in buttons:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
@@ -238,7 +255,7 @@ func reveal()->void:
 	if motion:motion.kill()
 	station="room"
 	moving=false
-	canvas.scale=Vector2.ONE
+	_set_room_zoom(1.0)
 	canvas.position=Vector2.ZERO
 	back.hide()
 	fridge.hide()
@@ -256,12 +273,10 @@ func zoom(next:String)->void:
 	kitchen.world.audio.play_effect(cue)
 	moving=true
 	station=next
-	var k:=1.0 if next=="room" else (1.65 if next=="shelf" else 1.32)
-	var offset:=Vector2.ZERO if next=="room" else (Vector2.ZERO if next=="shelf" else Vector2(1600*(1-k),-150))
+	var k:=1.65 if next=="shelf" else 1.0
 	if motion:motion.kill()
 	motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	motion.tween_property(canvas,"scale",Vector2.ONE*k,.28)
-	motion.tween_property(canvas,"position",offset,.28)
+	motion.tween_method(_set_room_zoom, canvas.scale.x, k, .28)
 	if next=="fridge":
 		fridge.show()
 		fridge.modulate.a=0
@@ -269,16 +284,25 @@ func zoom(next:String)->void:
 	elif fridge.visible:
 		motion.tween_property(fridge,"modulate:a",0.0,.17)
 	back.visible=next!="room"
+	open_service.visible = false
 	motion.chain().tween_callback(func():
 		fridge.visible=station=="fridge"
 		moving=false
 		refresh())
 
+func _set_room_zoom(zoom_level: float) -> void:
+	canvas.scale = Vector2.ONE * zoom_level
+	for button: PartButton in buttons.values():
+		if button.get_parent() == canvas:
+			button.scale = Vector2.ONE / zoom_level
+
 func select(id:String)->void:
 	if moving:return
 	if not kitchen._stock.get(id,true):
-		if is_instance_valid(kitchen.world._held) and kitchen._return_to_storage(kitchen.world._held, true) and id == "confetti":
-			kitchen.world.audio.play_effect("paper", .38)
+		var held: RigidBody2D = kitchen.world._held
+		if is_instance_valid(held) and held.get_meta("id", "") == id:
+			if kitchen._return_to_storage(held, true) and id == "confetti":
+				kitchen.world.audio.play_effect("paper", .38)
 		refresh()
 		return
 	if station=="room" and Art.parts()[id].group=="shelf" and buttons[id].position.y<495:
@@ -293,7 +317,7 @@ func select(id:String)->void:
 	var art_size := preload("res://modules/restaurant/assets/sprite_library.gd").fit(button.art, Vector2.ZERO, Vector2(78, 78)).size
 	var pose := from_slot.scaled_local(button.moving_art.size / art_size)
 	pose.origin = from_slot * (button.moving_art.size * 0.5)
-	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art})
+	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art, "align_grip": true})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
 		button.hide()
