@@ -126,7 +126,11 @@ func run()->void:
 	check(host.modal.session.phase=="drawing","question Enter deals")
 	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
 	await snap("fan")
-	check(node("TarotReaderPortrait")!=null and not node("TarotReaderPortrait").get_rect().intersects(node("Fan21").get_rect()),"Xia Touming stays beside the draw without covering the cards")
+	var keeper:=node("TarotReaderPortrait") as TextureRect
+	var free_cards := is_instance_valid(keeper) and keeper.texture != null
+	for card: Button in host.modal.fan:
+		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
+	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
 	await click(node("Fan0"))
 	await click(node("Fan2"))
 	await create_timer(.39).timeout

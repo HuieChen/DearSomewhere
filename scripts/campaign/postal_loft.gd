@@ -26,9 +26,9 @@ const PHOTO_PLANES := {
 var controller: Node
 var lifting_photo := false
 var evening_items: Dictionary[int, Button] = {}
-const SELF_LETTERS := [Vector2(1242,339),Vector2(1315,337),Vector2(1326,369),Vector2(1251,374)]
-const UNSIGNED_LETTERS := [Vector2(966,285),Vector2(1039,286),Vector2(1053,318),Vector2(978,319)]
-const LAST_LETTER := [Vector2(944,355),Vector2(1007,353),Vector2(1012,378),Vector2(949,380)]
+const SELF_LETTERS := [Vector2(1224,348),Vector2(1285,345),Vector2(1290,366),Vector2(1232,372)]
+const UNSIGNED_LETTERS := [Vector2(985,394),Vector2(1061,389),Vector2(1068,411),Vector2(991,416)]
+const LAST_LETTER := [Vector2(958,357),Vector2(1011,353),Vector2(1018,376),Vector2(968,382)]
 
 func configure(value: Node) -> void:
     controller = value
