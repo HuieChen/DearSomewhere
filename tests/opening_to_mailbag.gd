@@ -49,6 +49,7 @@ func run()->void:
     var mixed_guitar:=false
     var backwards:=false
     var last_score_position:=0.0
+    var source_score_length:=0.0
     var loft_first:=-1.0
     var loft_last:=-1.0
     var loft_start := -1
@@ -129,6 +130,7 @@ func run()->void:
                 sound_peaks[phase]=maxf(sound_peaks[phase],AudioServer.get_bus_peak_volume_left_db(music_bus,0))
                 sound_peaks.paper=maxf(sound_peaks.paper,AudioServer.get_bus_peak_volume_left_db(paper_bus,0))
                 if film.visible and host.sound.music.playing:mixed_guitar=true
+                source_score_length=music.stream.get_length()
                 if music.playing:
                     var score_position:=music.get_playback_position()
                     if score_position+.1<last_score_position:backwards=true
@@ -159,7 +161,7 @@ func run()->void:
     verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
     verify(movie_seen and loft_seen and resumed,"film and supplied score start, loft appears, then the movie resumes")
     verify(not mixed_guitar and host.sound.music.playing,"only the supplied cue owns the opening and the guitar starts in the post office")
-    verify(not backwards and last_score_position>19.0 and (english or loft_last-loft_first>3.0),"the score runs to its own ending independently of page holds")
+    verify(not backwards and source_score_length>19.0 and last_score_position>=source_score_length-.35,"the score runs to its own ending independently of page holds")
     verify(sound_peaks.film>-90 and (english or sound_peaks.loft>-90),"original score reaches its bus during the film")
     verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
     verify(story_seen.size()==13,"all thirteen scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
