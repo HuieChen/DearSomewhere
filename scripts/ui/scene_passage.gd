@@ -62,6 +62,7 @@ var _paper: TextureRect
 var _art: TextureRect
 var _caption: Label
 var _snapshot: TextureRect
+var _frozen_frame: SubViewport
 
 func _ready() -> void:
     name = "SceneTransition"
@@ -195,10 +196,20 @@ func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duratio
         _snapshot.texture=null
         await get_tree().process_frame
         if DisplayServer.get_name() != "headless":
+            # Copy the last drawn scene once on the GPU. Freeze the target
+            # before showing it, so it never captures its own crossfade.
+            _frozen_frame = SubViewport.new()
+            _frozen_frame.disable_3d = true
+            _frozen_frame.size = Vector2i(get_viewport().get_texture().get_size())
+            _frozen_frame.render_target_update_mode = SubViewport.UPDATE_ONCE
+            add_child(_frozen_frame)
+            var source := TextureRect.new()
+            source.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            source.size = Vector2(_frozen_frame.size)
+            source.texture = get_viewport().get_texture()
+            _frozen_frame.add_child(source)
             await RenderingServer.frame_post_draw
-            var image := get_viewport().get_texture().get_image()
-            if not image.is_empty():
-                _snapshot.texture = ImageTexture.create_from_image(image)
+            _snapshot.texture = _frozen_frame.get_texture()
         coverage = 1.0
         return
     _frame_time = 0.0
@@ -233,3 +244,6 @@ func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, durat
     motion.tween_property(self, "coverage", 0.0, duration if duration >= 0.0 else (0.50 if show_loading else 0.38))
     await motion.finished
     _snapshot.texture=null
+    if is_instance_valid(_frozen_frame):
+        _frozen_frame.queue_free()
+        _frozen_frame = null

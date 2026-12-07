@@ -100,7 +100,7 @@ func start_storage_lift(view: Dictionary) -> void:
 		_slot_sprite.queue_free()
 		_slot_sprite = null
 	storage_pickup_view = view
-	if view.has("shelf_texture"):
+	if view.get("shelf_texture") is Texture2D:
 		_slot_sprite = Sprite2D.new()
 		_slot_sprite.texture = view.shelf_texture
 		_slot_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

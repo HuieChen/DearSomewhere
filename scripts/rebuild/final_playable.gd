@@ -124,10 +124,25 @@ func _ready() -> void:
 	campaign=preload("res://scripts/campaign/five_day_campaign.gd").new()
 	add_child(campaign);campaign.setup(self)
 	add_child(preload("res://scripts/ui/interaction_feedback.gd").new())
+	preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_first_conversation()
 	preload("res://scripts/ui/scene_passage.gd").prepare_frames()
 	_title()
+	_warm_arrival_art()
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
+
+func _warm_arrival_art()->void:
+	await AuthoredQuickbar.prepare_first_room(self)
+	if not is_inside_tree():return
+	# Resolve one original at a time while the title or movie is on screen.
+	var art=preload("res://scripts/rebuild/authored_dialogue_art.gd")
+	for file:String in ["cat_bubble.png","paper_dialogue.png","courier_source.jpg","supplied/mossner_portrait"]:
+		await get_tree().process_frame
+		if not is_inside_tree():return
+		art.texture(file,file!="paper_dialogue.png")
+
+func _exit_tree()->void:
+	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 
 func _tr(zh:String,en:String) -> String:
 	return en if is_instance_valid(preferences) and preferences.values.language=="en" else zh
@@ -560,7 +575,7 @@ func _mount_opening_mossner()->void:
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
 	var actor:=TextureRect.new()
 	actor.name="OpeningMossner"
-	actor.texture=load("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
+	actor.texture=preload("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
 	if actor.texture==null:
 		actor.queue_free()
 		return
@@ -591,9 +606,7 @@ func _mount_opening_mossner()->void:
 	bubble.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	bubble.focus_mode=Control.FOCUS_ALL
 	bubble.z_index=8
-	var click_mask:=BitMap.new()
-	click_mask.create_from_image_alpha(bubble.texture_normal.get_image(),0.1)
-	bubble.texture_click_mask=click_mask
+	bubble.texture_click_mask=preload("res://scripts/rebuild/authored_dialogue_art.gd").bubble_mask
 	var bubble_position:=Vector2(actor.get_rect().end.x+22.0,head_y+70.0)
 	var bubble_size:=Vector2(146,97)
 	UI.place(bubble,room.canvas,Rect2(bubble_position,bubble_size))
@@ -829,7 +842,7 @@ func _shop_room(place: String) -> void:
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
-	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
+	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location("tarot_shop",int(core.state.minute),true)
 	_hud(place,false)
@@ -853,6 +866,12 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 	front.name="CounterForeground"
 
+func _street_family(location:String)->String:
+	if location in ["post_office","chess_stall"]:return "postal"
+	if location in ["community_center","food_truck","market","grocery"]:return "community"
+	if location in ["residential","lookout","bus_stop"]:return "residential"
+	return "coastal"
+
 func _world(arrival:String="") -> void:
 	_shop_fronts.clear()
 	campaign.sync_time()
@@ -862,9 +881,9 @@ func _world(arrival:String="") -> void:
 	road.weather_time=float(Time.get_ticks_msec())/1000.0
 	road.minute=int(core.state.minute)
 	road.locale=preferences.values.language
-	road.postal=str(core.state.location) in ["post_office","chess_stall"]
-	if str(core.state.location) in ["community_center","food_truck","market","grocery"]:road.district="community"
-	elif str(core.state.location) in ["residential","lookout","bus_stop"]:road.district="residential"
+	var family:=_street_family(str(core.state.location))
+	road.postal=family=="postal"
+	road.district="coastal" if road.postal else family
 	road.can_walk=func():return not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return not busy and not is_instance_valid(modal)
 	UI.place(road,stage,Rect2(0,0,1600,900))
@@ -1210,7 +1229,7 @@ func _post_office_room(index:int=0) -> void:
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		sound.play("door")
-		_change_scene(func():core.state.location="post_office";_world("post_office");_save()))
+		_change_scene(func():core.state.location="post_office";_world("post_office");_save(),false,"postal"))
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
@@ -1447,11 +1466,18 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	return root
 
 func _sheet(title:String, copy:String, actions:Array) -> Control:
-	var root:=_overlay()
+	var from_cover:=view=="title"
+	var root:=_overlay(true,.14 if from_cover else .22)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
 	root.add_child(paper)
-	paper.configure(title,copy,actions,_dismiss_modal.bind(true))
+	paper.configure(title,copy,actions,_dismiss_modal.bind(true),true,from_cover)
+	if from_cover:_wire_cover_paper(paper)
 	return paper
+
+func _wire_cover_paper(paper:Control)->void:
+	paper.cover_action_confirmed.connect(func():sound.play("letter_slide"))
+	for child in paper.get_children():
+		if child is CoverPaperButton:child.paper_hovered.connect(func():sound.play("title_hover"))
 
 func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) -> void:
 	if busy:return
@@ -1572,11 +1598,11 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
-	_bag_title_label=UI.label(contents,"",Rect2(402,639,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_title_label=UI.label(contents,"",Rect2(402,629,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bag_note_label=UI.label(contents,"",Rect2(405,682,494,62),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label=UI.label(contents,"",Rect2(405,663,494,74),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_note_label.clip_text=true
@@ -1647,7 +1673,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var progress:Dictionary=campaign.journey.state.events[id]
 			if str(id)==current_id or not progress.get("collected",false) or progress.get("done",false):continue
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
-			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
+			entries.append({"kind":"campaign_letter","id":str(id),"label":label,"description":campaign.mailbag_note(str(id))})
 		var bone_count:int=campaign.journey.bone_count()
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
@@ -1768,7 +1794,7 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		elif id=="radio":
 			texture=preload("res://assets/ui/inspection/parcel_dent.png")
 		else:
-			return BagMail.place(parent,BagMail.sealed_for(id),bounds)
+			return campaign.place_carried_exterior(parent,id,bounds)
 	else:
 		texture=_bag_entry_texture(entry,thumbnail)
 	if kind=="photo" and texture!=null:
@@ -2195,7 +2221,13 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 		root.set_meta("on_dismiss",return_to_bag)
 	var map:=PaperMap.new()
 	map.current_destination=_nearest_landmark()
-	UI.place(map,root,Rect2(175,80,1250,740))
+	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
+	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
+	var bounds:=Rect2(175,80,1250,740)
+	if not facts.is_empty():
+		bounds=Rect2(458,80,1090,740)
+		_place_map_letter(root,held_id,facts)
+	UI.place(map,root,bounds)
 	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
@@ -2229,6 +2261,28 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 
+func _place_map_letter(root:Control,id:String,facts:Array)->void:
+	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne")
+	var slip:=Control.new()
+	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(slip,root,Rect2(45,428,388,160))
+	slip.name="MapObservationSlip"
+	var ink:=UI.label(slip,"",Rect2(29,23,330,38),25,UI.INK)
+	ink.name="MapObservedMarks"
+	ink.add_theme_font_override("font",hand)
+	ink.text="\n".join(facts)
+	ink.size.y=ink.get_minimum_size().y
+	slip.size.y=ink.size.y+50
+	# Use a short piece of the same blank writing stock as the desk.
+	var paper:=BagMail.place(slip,BagMail.COMMON_SHEET,Rect2(0,0,388,492))
+	paper.scale.y=slip.size.y/492.0
+	slip.move_child(paper,0)
+	# Keep the ink and the sealed piece together on the margin of the map.
+	slip.position.y=clampf(475-slip.size.y*.35,298,440)
+	var letter:Control=campaign.place_carried_exterior(root,id,Rect2(72,slip.position.y-178,325,184))
+	letter.pivot_offset=letter.size*.5
+	letter.rotation=-.055
+
 func _visit_map_destination(destination:String)->void:
 	if busy:return
 	if campaign.active():
@@ -2247,14 +2301,16 @@ func _visit_map_destination(destination:String)->void:
 		"residential","lookout","bus_stop","chess_stall":pass
 		_:location="tarot_shop"
 	# Preserve the current leisurely map semantics: no hidden time charge.
-	_change_scene(func():core.state.location=location;_world(destination);_save())
+	_change_scene(func():core.state.location=location;_world(destination);_save(),false,_street_family(location))
 
-func _change_scene(build:Callable, overnight:=false)->void:
+func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	if busy or not build.is_valid():return
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
+	if not arrival_family.is_empty():
+		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
 	await fade.cover(false)
 	if not is_inside_tree():
 		busy=false
@@ -2299,6 +2355,7 @@ func _depart(id:String,minutes:int,_map:Control=null) -> void:
 	var fade:=_make_scene_passage(show_loading)
 	await fade.cover(show_loading)
 	fade.set_progress(0.42)
+	await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),_street_family(id))
 	var error:String=core.travel(id,minutes)
 	if error.is_empty():
 		_save()
@@ -2356,7 +2413,7 @@ func _request_quit()->void:
 	var from_title:=view=="title"
 	var from_settings:bool=is_instance_valid(modal) and modal.get_script()==SettingsPage
 	var return_pause:=bool(modal.get_meta("return_to_pause",true)) if from_settings else true
-	var root:=_overlay()
+	var root:=_overlay(true,.14 if from_title else .22)
 	root.set_script(preload("res://scripts/ui/quit_confirmation.gd"))
 	root.set_meta("quit_confirmation",true)
 	var cancel:=_cancel_quit.bind(from_title,from_settings,return_pause)
@@ -2364,7 +2421,8 @@ func _request_quit()->void:
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
 	paper.configure(_tr("退出游戏？","Quit game?"),
 		"" if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
-		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel)
+		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel,true,from_title)
+	if from_title:_wire_cover_paper(paper)
 	sound.play("paper")
 
 func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=true)->void:

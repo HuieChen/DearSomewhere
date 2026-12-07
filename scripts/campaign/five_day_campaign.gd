@@ -120,8 +120,9 @@ var opening:=false
 var hand_over_batch:=false
 var supplied_actor:TextureRect
 
-func has_mail_to_present()->bool:
-    var item:Dictionary=journey.event(journey.current_id())
+func has_mail_to_present(id:String="")->bool:
+    if id.is_empty():id=journey.current_id()
+    var item:Dictionary=journey.event(id)
     if item.is_empty():return false
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
@@ -329,14 +330,52 @@ func setup(value:Control)->void:
 
 func active()->bool:return journey.active()
 
-func current_hunch()->String:
-    if not has_mail_to_present():return ""
-    return str(journey.work(journey.current_id()).get("hypothesis",""))
+func current_hunch(id:String="")->String:
+    if id.is_empty():id=journey.current_id()
+    if not has_mail_to_present(id):return ""
+    return str(journey.work(id).get("hypothesis",""))
 
-func mailbag_note()->String:
-    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(current_hunch(),[])
-    if names.is_empty():return ""
-    return host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1])
+func carried_observations(id:String)->Array:
+    if not has_mail_to_present(id):return []
+    return _observed_facts(id,host.preferences.values.language=="en")
+
+func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
+    var role:=AuthoredMail.sealed_for(id)
+    var face:=AuthoredMail.place(parent,role,box)
+    if not has_mail_to_present(id):return face
+    var native_size:=AuthoredMail.envelope_size(role)
+    var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
+    var offset:=(box.size-native_size*ratio)*.5
+    if id=="anonymous":
+        var address:Array=journey.current_step(id).get("outside",[])
+        if address.size()==2:
+            var ink:=UI.label(face,"",Rect2(offset+Vector2(40,127)*ratio,Vector2(336,84)),20,DailyDesk.INK)
+            ink.name="OutsideAddress"
+            ink.scale=Vector2.ONE*ratio
+            ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            ink.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
+            ink.text=host._tr(address[0],address[1])
+    var inspection:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(id+":0",{})
+    var pages:Array=inspection.get("pages",[])
+    if pages.is_empty() or 0 not in journey.state.events[id].choices.get("0",{}).get("seen",[]):return face
+    var mark:String=pages[0].get("trace","")
+    if mark in ["civic","returned","fur"]:
+        var trace:=preload("res://scripts/campaign/envelope_trace.gd").new()
+        UI.place(trace,face,Rect2(offset,native_size))
+        trace.scale=Vector2.ONE*ratio
+        trace.configure(mark,true,face,host.preferences.values.language=="en")
+    return face
+
+func mailbag_note(id:String="")->String:
+    if id.is_empty():id=journey.current_id()
+    if not has_mail_to_present(id):return ""
+    var notes:=PackedStringArray()
+    var facts:=carried_observations(id)
+    if not facts.is_empty():notes.append(facts.back())
+    var guess:=current_hunch(id)
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[])
+    if not names.is_empty():notes.append(host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1]))
+    return "\n".join(notes)
 
 func persist()->bool:
     if not active():return true
@@ -751,7 +790,7 @@ func _show_manuscript(id:String)->void:
             host.modal.tree_exited.connect(envelope.show,CONNECT_ONE_SHOT)
 
 func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue:=false)->void:
-    var root:Control=host._overlay(false,0.19,true)
+    var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
     var recipient_anchor:=Vector2(797,235)
@@ -773,9 +812,10 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     DailyDesk.bare(item)
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    var item_rect:=Rect2(516,297,568,355)
-    if item_rect.grow(58).has_point(recipient_anchor):
-        item_rect.position.y=132.0 if recipient_anchor.y>=450 else 516.0
+    var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,24,1400),clampf(recipient_anchor.y-50,80,740)),Vector2(176,100))
+    var item_rect:=Rect2(570,275,460,303)
+    if item_rect.grow(30).intersects(receive_at):
+        item_rect.position.x=907.0 if recipient_anchor.x<800.0 else 233.0
     UI.place(item,root,item_rect)
     var face:=Control.new()
     face.name="Face"
@@ -785,41 +825,45 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     if role=="cloth_closed":
         item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
     var dimensions := AuthoredMail.envelope_size(role)*1.15
-    AuthoredMail.place(face,role,Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (256.0-dimensions.y)*.5),dimensions))
+    place_carried_exterior(face,journey.current_id(),Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (247.0-dimensions.y)*.5),dimensions))
     if journey.current_id() in ["rae","blank"]:
-        var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(104,165,360,42),22,Color("48392f"))
+        var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(50,160,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
         outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    if journey.current_id() == "anonymous":
-        var address: Array = current.get("outside", [])
-        if address.size() == 2:
-            var inscription := UI.label(face, host._tr(address[0],address[1]),Rect2(133,175,302,67),21,DailyDesk.INK)
-            inscription.add_theme_color_override("font_color",Color("51443c"))
-            inscription.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
-            inscription.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var caption:=Label.new()
     caption.name="PresentEnvelopeCaption"
     var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
     caption.text=host._tr("递给%s","Offer to %s")%addressee
-    caption.add_theme_font_size_override("font_size",32)
+    caption.add_theme_font_size_override("font_size",28)
     caption.add_theme_color_override("font_color",DailyDesk.INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_color_override("font_outline_color",Color("513425"))
     caption.add_theme_constant_override("outline_size",4)
+    caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(caption,item,Rect2(54,270,460,55))
+    UI.place(caption,item,Rect2(22,247,416,49))
     var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
     recipient.name="OfferToResident"
     recipient.station=root
     DailyDesk.bare(recipient)
-    recipient.text=addressee
+    recipient.set_meta("owns_interaction_feedback",true)
+    recipient.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     recipient.accessibility_name=caption.text
+    recipient.tooltip_text=caption.text
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,12,1412),clampf(recipient_anchor.y-50,16,772)),Vector2(176,100))
     UI.place(recipient,root,receive_at)
+    recipient.draw.connect(func():
+        # Keep the landing mark under the resident so it never covers a face.
+        var near:bool=recipient.is_hovered() or recipient.has_focus()
+        recipient.draw_line(Vector2(57,88),Vector2(119,88),Color(.12,.15,.13,.64),5,true)
+        recipient.draw_line(Vector2(57,87),Vector2(119,87),Color(1,.97,.90,1 if near else .72),2.4,true))
+    recipient.mouse_entered.connect(recipient.queue_redraw)
+    recipient.mouse_exited.connect(recipient.queue_redraw)
+    recipient.focus_entered.connect(recipient.queue_redraw)
+    recipient.focus_exited.connect(recipient.queue_redraw)
     recipient.hide()
     var lift:=func():
         if recipient.visible:return
@@ -829,18 +873,20 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     item.returned.connect(recipient.hide)
     item.pressed.connect(func():
         lift.call()
+        item.create_tween().tween_property(face,"position:y",-10.0,.14).set_trans(Tween.TRANS_SINE)
         recipient.grab_focus())
     var facts := _observed_facts(journey.current_id(), host.preferences.values.language=="en")
     if not facts.is_empty():
         # The player can check Anne's own observations without leaving the resident.
-        var slip := UI.paper_leaf(root,Rect2(1102,374,346,210))
+        var slip := UI.stationery(root,Rect2(item_rect.position.x+22,item_rect.end.y+55,416,166))
         slip.name="CarriedObservationSlip"
         slip.hide()
-        var ink := UI.body(slip,"\n\n".join(facts),Rect2(24,20,298,168),22)
+        var ink := UI.body(slip,"\n\n".join(facts),Rect2(42,28,332,110),22)
+        ink.focus_mode=Control.FOCUS_ALL
         ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
-        var notes := UI.paper_action(root,host._tr("翻看随信笔记","Field notes"),Rect2(1102,600,220,52),func():
+        var notes := DailyDesk.bare(UI.button(root,host._tr("随信手记","Field notes"),Rect2(item_rect.get_center().x-110,item_rect.end.y+1,220,48),func():
             slip.visible=not slip.visible
-            host.sound.play("flip"))
+            host.sound.play("flip")))
         notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
     var offer:=func():
@@ -862,7 +908,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         elif at(str(current.place)):_talk(current,Callable(),from_dialogue_cue)
     recipient.pressed.connect(offer)
     recipient.received.connect(func(_source):offer.call_deferred())
-    var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+17,item_rect.position.y-12,56,56),host._dismiss_modal.bind(true)))
+    var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+12,item_rect.position.y-8,52,52),host._dismiss_modal.bind(true)))
     close.name="ClosePresentEnvelope"
     close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=host._tr("收回信封","Put the envelope away")
@@ -895,7 +941,17 @@ func round_question()->String:
     return ROUND_LEADS.get(token,["翻看随信笔记，再找人认认信封。","Check the field notes and show someone the envelope."])[en]
 
 func map_letter_note()->String:
-    if has_mail_to_present():return round_question()
+    if has_mail_to_present():
+        var words:=round_question()
+        var work:Dictionary=journey.work(journey.current_id())
+        if journey.token()=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
+            return host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % words
+        var heard:Array=work.get("heard_referrals",[])
+        if not heard.is_empty():
+            var speaker:=_referral_voice(journey.token(),heard.back())
+            if speaker!="Anne":
+                return host._tr("%s：「%s」","%s: “%s”") % [host._tr(speaker,EN_SPEAKERS.get(speaker,speaker)),words]
+        return words
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
     # These directions are only known after finishing the preceding conversation.
@@ -1319,16 +1375,11 @@ func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
 func show_mail_records()->void:
-    var root:Control=host._overlay();root.name="MailRecords"
-    var paper:=TextureRect.new()
-    paper.texture=preload("res://scripts/campaign/task_slip.gd").texture("plain")
-    paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    paper.stretch_mode=TextureRect.STRETCH_SCALE
-    paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    UI.place(paper,root,Rect2(470,95,660,710))
+    var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
+    var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
-    UI.label(paper,"Anne",Rect2(82,70,320,44),31,UI.INK)
-    UI.paper_close(paper,Rect2(535,60,48,48),host._dismiss_modal.bind(true))
+    UI.label(paper,host._tr("Anne 的随信手记","Anne’s field notes"),Rect2(65,41,449,47),29,UI.INK).name="MailRecordsHeading"
+    UI.ink_action(paper,"×",Rect2(530,34,48,48),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
         var receipt:Dictionary=journey.delivery_record(completed)
@@ -1386,12 +1437,13 @@ func show_mail_records()->void:
         if not record.is_empty():text+="\n"+record+"\n"
     if text.is_empty():
         text=host._tr("今天还没记下什么。","Nothing written here yet.")
-    var body:=UI.body(paper,text.strip_edges(),Rect2(82,128,492,432),25)
+    var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),25)
     body.name="CampaignJournalText"
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
-    preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(480,573,86,64),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"
+    preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(488,552,86,57),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"
+    preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 func localized_error(message:String)->String:
     if message.is_empty():return ""

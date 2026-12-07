@@ -5,6 +5,10 @@ const REGIONS = {
     "plain": Rect2(704,284,511,513), "lemon": Rect2(705,283,511,513),
     "clipped": Rect2(688,181,558,636), "rows": Rect2(769,394,405,78)
 }
+const FRONT := Rect2(705,284,510,511)
+const ROW_TOP := [397.0,523.0,653.0]
+const HUD_SCALE := .39
+const HUD_INK := 16
 static var stock:Dictionary={}
 
 static func texture(kind:String)->Texture2D:
@@ -19,16 +23,25 @@ static func texture(kind:String)->Texture2D:
 static func mount(bar:Control,campaign:Node)->void:
     var button:=TextureButton.new()
     button.name="OpenTasks"
-    button.texture_normal=texture("rows")
+    button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    var art:=texture("clipped")
+    button.texture_normal=art
     button.ignore_texture_size=true
     button.stretch_mode=TextureButton.STRETCH_SCALE
-    UI.place(button,bar,Rect2(1120,38,344,67))
-    var text:=UI.label(button,"",Rect2(13,4,299,59),20)
-    text.name="TaskCaption"
-    text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    text.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    text.max_lines_visible=2
-    text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    if art!=null:
+        var mask:=BitMap.new()
+        mask.create_from_image_alpha(art.get_image(),.45)
+        button.texture_click_mask=mask
+    UI.place(button,bar,Rect2(Vector2(36,124),REGIONS.clipped.size*HUD_SCALE))
+    for i in ROW_TOP.size():
+        var row:=Rect2((Vector2(786,ROW_TOP[i]+3)-REGIONS.clipped.position)*HUD_SCALE,Vector2(348,72)*HUD_SCALE)
+        var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
+        caption.name="TaskCaption" if i==0 else "TaskCaption"+str(i)
+        caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+        caption.clip_text=true
+        caption.add_theme_font_override("font",UI.ACTION_FONT)
+        caption.add_theme_constant_override("line_spacing",0)
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
         var active := button.has_focus() or button.is_hovered()
@@ -40,26 +53,54 @@ static func mount(bar:Control,campaign:Node)->void:
 
 static func refresh(button:TextureButton,campaign:Node)->void:
     var summary:String=campaign._task_summary()
-    button.get_node("TaskCaption").text=summary
-    button.accessibility_name=campaign.host._tr("便条","Task slip")+" · T\n"+summary
+    var hint:String=campaign.host._tr("任务单","Task slip")+" · T\n"+summary
+    if button.accessibility_name==hint:return
+    button.accessibility_name=hint
+    var lines:=_hud_lines(summary,348*HUD_SCALE)
+    for i in ROW_TOP.size():
+        var label:=button.get_node("TaskCaption" if i==0 else "TaskCaption"+str(i)) as Label
+        label.text=lines[i] if i<lines.size() else ""
+
+static func _hud_lines(summary:String,width:float)->PackedStringArray:
+    var lines:=PackedStringArray()
+    var rest:=summary.strip_edges()
+    while not rest.is_empty() and lines.size()<ROW_TOP.size():
+        var end:=1
+        while end<rest.length() and UI.ACTION_FONT.get_string_size(rest.left(end+1),HORIZONTAL_ALIGNMENT_LEFT,-1,HUD_INK).x<=width:
+            end+=1
+        var row:=rest.left(end)
+        if end<rest.length() and rest[end]!=" ":
+            var boundary:=row.rfind(" ")
+            if boundary>6:end=boundary
+        row=rest.left(end).strip_edges()
+        rest=rest.substr(end).strip_edges()
+        if lines.size()==ROW_TOP.size()-1 and not rest.is_empty():
+            while UI.ACTION_FONT.get_string_size(row+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,HUD_INK).x>width:
+                row=row.left(-1)
+            row+="…"
+        lines.append(row)
+    return lines
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host
     var journey=campaign.journey
-    var root:Control=host._overlay()
+    var root:Control=host._overlay(false,.20,true)
     root.name="CampaignTasks"
-    var kind:="lemon" if journey.current_id().is_empty() else ("clipped" if campaign._morning_seen() else "plain")
-    var region:Rect2=REGIONS[kind]
+    var region:Rect2=REGIONS.clipped
     # Every stock sheet was painted on the same 1920x1080 canvas.
     # Align that original canvas to keep the writing inside the printed rows.
-    var offset:=Vector2(-160,-100)
+    var offset:=Vector2(800,456)-FRONT.get_center()
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
-    paper.texture=texture(kind)
+    paper.texture=texture("clipped")
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(paper,root,Rect2(region.position+offset,region.size))
-    var title:=UI.label(root,host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day),Rect2(Vector2(800,337)+offset,Vector2(337,52)),28)
+    var title:=UI.label(paper,"",Rect2(Vector2(808,344)-region.position,Vector2(293,43)),28)
+    title.name="TaskSlipHeading"
+    title.autowrap_mode=TextServer.AUTOWRAP_OFF
+    title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     var rows:Array[String]=[campaign._task_summary()]
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
@@ -67,7 +108,7 @@ static func open(campaign:Node)->void:
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
     for i in rows.size():
-        var caption:=UI.label(root,"",Rect2(Vector2(780,396+i*127)+offset,Vector2(365,75)),23)
+        var caption:=UI.label(paper,"",Rect2(Vector2(792,ROW_TOP[i]+5)-region.position,Vector2(339,64)),23)
         caption.name="CurrentTask" if i==0 else "PendingTask%d"%i
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -76,20 +117,30 @@ static func open(campaign:Node)->void:
         caption.clip_text=true
         caption.text=rows[i]
         caption.tooltip_text=rows[i]
-    UI.paper_close(root,Rect2(982,229,58,52),host._dismiss_modal.bind(true))
-    corner(root,Rect2(region.end+offset-Vector2(97,85),Vector2(76,58)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
-    UI.paper_action(root,host._tr("邮袋","Mailbag"),Rect2(689,725,225,57),campaign.satchel).name="TasksToBag"
+    var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
+    close.name="CloseTaskSlip"
+    close.accessibility_name=host._tr("合上任务单","Put the task slip away")
+    var bag:=UI.ink_action(paper,host._tr("邮袋","Mailbag"),Rect2(Vector2(866,735)-region.position,Vector2(188,48)),campaign.satchel)
+    bag.name="TasksToBag"
+    corner(paper,Rect2(Vector2(1130,732)-region.position,Vector2(73,54)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
+    preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 static func corner(parent:Control,bounds:Rect2,description:String,action:Callable)->Button:
     var edge:=Button.new()
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(edge)
+    edge.set_meta("owns_interaction_feedback",true)
+    edge.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     edge.accessibility_name=description
     edge.tooltip_text=description
     edge.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(edge,parent,bounds)
+    edge.mouse_entered.connect(edge.queue_redraw)
+    edge.mouse_exited.connect(edge.queue_redraw)
+    edge.focus_entered.connect(edge.queue_redraw)
+    edge.focus_exited.connect(edge.queue_redraw)
     edge.draw.connect(func():
         var fold:=PackedVector2Array([Vector2(bounds.size.x-42,bounds.size.y-7),bounds.size-Vector2(6,7),bounds.size-Vector2(6,40)])
-        edge.draw_colored_polygon(fold,Color("ded0ad"))
-        edge.draw_line(fold[0],fold[2],Color("897657"),2,true))
+        edge.draw_colored_polygon(fold,Color("fff5dc") if edge.is_hovered() or edge.has_focus() else Color("e4d2aa"))
+        edge.draw_line(fold[0],fold[2],Color("9d8462"),1.5,true))
     edge.pressed.connect(action)
     return edge
