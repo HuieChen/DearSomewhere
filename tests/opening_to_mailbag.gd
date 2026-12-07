@@ -24,7 +24,7 @@ func run()->void:
     if not await click("NewShift"):
         quit(1)
         return
-    var deadline:=Time.get_ticks_msec()+80000
+    var deadline:=Time.get_ticks_msec()+150000
     var title_blend := false
     var film_to_paper := false
     var paper_to_room := false
@@ -91,9 +91,9 @@ func run()->void:
             var desk := node("ClosingDeskStill") as TextureRect
             var title := node("OpeningEndTitle") as TextureRect
             var scroll := node("RestoredScroll") as TextureRect
-            if video.paused and loft_start < 0:
+            if loft.modulate.a>.95 and loft_start < 0:
                 loft_start = Time.get_ticks_msec()
-            elif not video.paused and loft_start >= 0 and loft_ms < 0:
+            elif loft.modulate.a<.95 and loft_start >= 0 and loft_ms < 0:
                 loft_ms = Time.get_ticks_msec() - loft_start
             if video.stream_position >= 7.8 and sunset_started < 0:
                 sunset_started = Time.get_ticks_msec()
@@ -125,7 +125,7 @@ func run()->void:
                     var blue := image.get_pixel(image.get_width()/8, image.get_height()/2)
                     verify(blue.to_html(false) == "60d6d3", "the rendered title field matches the loading figure's ink")
             if is_instance_valid(music):
-                var phase:="loft" if video.paused else ("resumed" if loft_seen else "film")
+                var phase:="loft" if loft.modulate.a>.95 else ("resumed" if loft_seen else "film")
                 sound_peaks[phase]=maxf(sound_peaks[phase],AudioServer.get_bus_peak_volume_left_db(music_bus,0))
                 sound_peaks.paper=maxf(sound_peaks.paper,AudioServer.get_bus_peak_volume_left_db(paper_bus,0))
                 if film.visible and host.sound.music.playing:mixed_guitar=true
@@ -133,7 +133,7 @@ func run()->void:
                     var score_position:=music.get_playback_position()
                     if score_position+.1<last_score_position:backwards=true
                     last_score_position=score_position
-                    if video.paused:
+                    if loft.modulate.a>.95:
                         if loft_first<0:loft_first=score_position
                         loft_last=score_position
             if copy.modulate.a>.75 and not copy.text.is_empty():
@@ -153,16 +153,16 @@ func run()->void:
         await process_frame
     verify(title_blend, "the first film frames dissolve over the live cover")
     verify(film_to_paper and paper_to_room and not early_swap, "the loading paper fully covers the film-to-counter swap and input stays guarded")
-    verify(loft_ms >= 5000 and loft_ms < (12000 if english else 9000), "both loft pages have a shorter timed interval: %d ms" % loft_ms)
+    verify(loft_ms >= (13500 if english else 7000) and loft_ms < (20000 if english else 11500), "both loft pages receive their localized reading time: %d ms" % loft_ms)
     verify(sunset_speed < 0.75 and is_equal_approx(night_speed, 1.0) and sunset_ms >= 1050, "the filmed sunset eases through at %.3f speed over %d ms and returns to %.3f" % [sunset_speed, sunset_ms, night_speed])
     verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
     verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
     verify(movie_seen and loft_seen and resumed,"film and supplied score start, loft appears, then the movie resumes")
     verify(not mixed_guitar and host.sound.music.playing,"only the supplied cue owns the opening and the guitar starts in the post office")
-    verify(not backwards and loft_last-loft_first>3.0,"the same original recording advances across both loft pages")
-    verify(sound_peaks.film>-90 and sound_peaks.loft>-90,"original soundtrack reaches the music bus in the film and loft")
+    verify(not backwards and last_score_position>19.0 and (english or loft_last-loft_first>3.0),"the score runs to its own ending independently of page holds")
+    verify(sound_peaks.film>-90 and (english or sound_peaks.loft>-90),"original score reaches its bus during the film")
     verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
-    verify(story_seen.size()==11,"all eleven scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
+    verify(story_seen.size()==13,"all thirteen scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
     verify(captions_fit,"all larger captions fit on the supplied scroll")
     verify(playback_size.is_equal_approx(Vector2(1600,900)),"window-sized video is the active playback source")
     verify(skip_visible,"the opening names its Esc skip action")

@@ -27,7 +27,7 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
  if family in ["community","residential","postal"]:
   var prefix:="postal" if family=="postal" else "community"
   for suffix:String in ["alpha","backmap"]:assets.append(mask_root+prefix+"_foregrass_"+suffix+".png")
- for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png"]:
+ for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png","_foliage_clearance.png"]:
   var path:=mask_root+family+suffix
   if FileAccess.file_exists(path):assets.append(path)
  for index in 3:assets.append("res://assets/authoring/fountain_20261030/frame_%d.png"%index)

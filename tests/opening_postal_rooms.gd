@@ -18,7 +18,7 @@ func run()->void:
 	if not await click("NewShift"):quit(1);return
 	var observed:Dictionary={}
 	var misplaced:=false
-	var deadline:=Time.get_ticks_msec()+95000
+	var deadline:=Time.get_ticks_msec()+150000
 	while Time.get_ticks_msec()<deadline:
 		await RenderingServer.frame_post_draw
 		var film=host.get_node_or_null("OpeningCinematic")

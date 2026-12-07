@@ -140,6 +140,8 @@ func _warm_arrival_art()->void:
 		await get_tree().process_frame
 		if not is_inside_tree():return
 		art.texture(file,file!="paper_dialogue.png")
+	await get_tree().process_frame
+	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
 	Walker.finish_preparation()
@@ -550,6 +552,7 @@ func _fresh() -> void:
 	opening.name="OpeningCinematic"
 	opening.z_index=220
 	opening.locale=preferences.values.language
+	opening.text_speed=preferences.values.text_speed
 	opening.feedback=sound
 	var fade:=_make_scene_passage(false,false)
 	fade.z_index=opening.z_index+1
