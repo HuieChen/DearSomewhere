@@ -2,8 +2,9 @@ extends RefCounted
 ## The original thread pixels peel around the lower paper button.
 const PATCH := Rect2(720, 737, 334, 212)
 const PIVOT := Vector2(769,990)
-const ENTRY := -PI*.5-.61
-const EXIT := -PI*.5+.61-TAU
+const ENTRY := -PI*.5+.61
+const EXIT := -PI*.5-.61+TAU
+const WOUND_ARC := EXIT - ENTRY
 const RADIUS := 63.0
 
 static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float)->void:
@@ -16,14 +17,14 @@ static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,u
     _restore(canvas,paper,Vector2(832,747),Vector2(941,760),Vector2(1046,824),Vector2(0,-24),tint)
     var path:=PackedVector2Array()
     var entry:=PIVOT+Vector2.from_angle(ENTRY)*RADIUS
-    _curve(path,Vector2(737,797),Vector2(728,873),entry,16)
-    var exit_angle:=minf(ENTRY,EXIT+unwound)
+    _curve(path,Vector2(800,794),Vector2(818,873),entry,16)
+    var exit_angle:=maxf(ENTRY,EXIT-unwound)
     for i in range(1,49):
         path.append(PIVOT+Vector2.from_angle(lerpf(ENTRY,exit_angle,float(i)/48.0))*RADIUS)
     var contact:Vector2=path[-1]
     var tangent:=Vector2.from_angle(exit_angle+PI*.5)
     var control:=contact+tangent*minf(130.0,contact.distance_to(tip)*.45)
-    control=Vector2(822,690).lerp(control,smoothstep(0.0,.65,unwound))
+    control=Vector2(840,792).lerp(control,smoothstep(0.0,.65,unwound))
     _curve(path,contact,control,tip,36)
     if slip>0:
         for i in path.size():path[i]+=Vector2(60,-100)*slip*float(i)/path.size()

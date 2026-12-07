@@ -45,6 +45,7 @@ var crease_ink: Line2D
 var motion: Tween
 var over_target := false
 var committing := false
+var packing_step := 0
 var placement_cue := "letter_settle"
 var hinge_amount := 0.0
 var postage := false
@@ -68,6 +69,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     var pair: Array = WORK[event_id][index]
     var source: String = pair[0]
     var destination: String = pair[1]
+    packing_step = index
     placement_cue = _material_cue(source, destination)
     postage = source == "stamp"
     crease = destination in ["fold","unfold"] or source == "flap"
@@ -156,11 +158,11 @@ func _hint(recover := false) -> void:
     elif postage:
         instruction = localized.call("把邮票贴在信封角上", "Place the stamp on the envelope corner")
     elif held:
-        instruction = localized.call("放到右侧的落点", "Place it on the right")
+        instruction = caption
     else:
-        instruction = localized.call("可拖动，也可点按", "Drag or click")
+        instruction = localized.call("先拿起左边的物件", "Pick up the item on the left")
     hint.text = instruction if recover or held else caption
-    from_piece.accessibility_name = caption + " · " + instruction
+    from_piece.accessibility_name = caption if instruction==caption else caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
 func _prepare_fold() -> void:
@@ -323,6 +325,11 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
 
         "personal_sheet","private_verso":
             UI.paper_leaf(art,box,Color("fff9ee"))
+            if role=="private_verso":
+                var outside:=UI.label(art,localized.call("收信人亲启","For the recipient only"),Rect2(box.size*Vector2(.10,.66),box.size*Vector2(.8,.26)),19,UI.INK)
+                outside.name="PrivateOutside"
+                outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+                outside.mouse_filter=MOUSE_FILTER_IGNORE
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
@@ -333,16 +340,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
-            var parcel := UI.texture(art,"res://assets/ui/inspection/parcel_dent.png",box)
-            parcel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            parcel.mouse_filter = MOUSE_FILTER_IGNORE
-            if role == "lid":
-                var top := Polygon2D.new()
-                top.texture = parcel.texture
-                top.uv = PackedVector2Array([Vector2(5,58),Vector2(668,8),Vector2(890,188),Vector2(69,251)])
-                top.polygon = PackedVector2Array([Vector2(27,75),Vector2(232,60),Vector2(288,109),Vector2(49,129)])
-                parcel.hide()
-                art.add_child(top)
+            preload("res://scripts/campaign/gift_parcel.gd").place(art,box,packing_step,role=="lid")
         "outbox":
             var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)

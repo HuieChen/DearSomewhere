@@ -32,12 +32,12 @@ func _ready() -> void:
 	phantom.set_process(false)
 	phantom.set_physics_process(false)
 
-func frame_foot(at: float, world_width: float) -> void:
+func frame_foot(at: float, world_width: float, immediate: bool = false) -> void:
 	limit = maxf(0.0, world_width - 1600.0)
 	target.position = Vector2(clampf(at - ANCHOR_X, 0.0, limit), 0.0)
 	# Map arrivals and saved positions must be framed before the scene reveal,
 	# instead of taking the player on an unwanted pan across the entire town.
-	if not _initialized or absf(at - _last_foot) > 450.0:
+	if immediate or not _initialized or absf(at - _last_foot) > 450.0:
 		phantom.teleport_position()
 		scroll = target.position.x
 		_sampled_target = target.position

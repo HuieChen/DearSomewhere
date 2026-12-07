@@ -1,6 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
 ## Regression: real nested modal input, interrupted inspection, and bedtime recovery.
-const Guide=preload("res://scripts/ui/opening_tool_guide.gd")
 const State=preload("res://scripts/campaign/five_day_state.gd")
 
 func run()->void:
@@ -23,36 +22,53 @@ func run()->void:
     for i in 12:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
-    verify(host.modal is Guide,"conversation reaches visual guide")
-    await click("GuideNext");await click("GuideNext");await click("GuideTry")
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk" and journey.token()=="grandmother:1","Mossner leaves actual uncollected mail within reach"):
+        host.queue_free();await process_frame;quit(1);return
+    verify(node("OpeningToolGuide")==null,"actual handover is not interrupted by old practice pages")
+    await key(KEY_ESCAPE)
+    var handover:String=journey.token()
+    await save_and_continue()
+    verify(journey.token()==handover and not journey.state.events.grandmother.get("collected",false),"uncollected handover survives title and continue")
+    verify(node("DeskLetter_grandmother")!=null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"all three uncollected originals remain on the counter after continue")
+    await key(KEY_B)
     var bag_slot:=""
     for button:BaseButton in host.modal.find_children("*","BaseButton",true,false):
         if button.has_meta("bag_index") and host._bag_entries[int(button.get_meta("bag_index"))].id=="campaign:childhood_photo":bag_slot=button.name
     verify(not bag_slot.is_empty(),"carried childhood photo has a real bag slot")
     if not bag_slot.is_empty():await click(bag_slot)
-    verify(node("KeptPhotoViewer")!=null,"bag opens photograph")
-    await click("PhotoTurn");await settle(.4);await click("SheetAction_0")
-    verify(host.modal.name=="CampaignSatchel","putting away the print returns to bag")
+    if verify(node("KeptPhotoViewer")!=null,"bag opens photograph"):
+        await click("PhotoTurn");await settle(.4);await click("SheetAction_0")
+    verify(is_instance_valid(host.modal) and host.modal.name=="CampaignSatchel","putting away the print returns to the bag")
     await key(KEY_ESCAPE)
-    verify(host.modal is Guide and host.modal.index==2,"nested photo then bag close returns to lesson 2")
-    await shot("guide-after-photo")
-    # Independent recovery setup permits recording all old-version failures.
-    host.campaign._show_opening_tools(4);await settle();await click("GuideTry")
-    await click("OpenMailRecords")
-    var tasks:=node("BackToTasks");var photos:=node("JournalPhotographs")
-    verify(tasks!=null and photos!=null and not tasks.get_global_rect().intersects(photos.get_global_rect()),"task and photograph targets do not overlap")
-    await click("JournalPhotographs");await click("CollectedPhoto_childhood_photo")
-    await click("SheetAction_0");await click("PhotoCollectionBack")
-    await click("BackToTasks")
-    verify(node("OpenMailRecords")!=null,"task return actually reaches task slip")
-    host._close();await settle()
-    verify(host.modal is Guide and host.modal.index==4,"nested records return preserves lesson 4")
-    host.campaign._show_opening_tools(8);await settle();await click("GuideTry")
-    await click("SettingsQuitGame");await key(KEY_ESCAPE);await click("CloseSettings");await settle(.7)
-    verify(host.modal is Guide and host.modal.index==8,"cancel quit and close settings returns to lesson 8")
-    host.campaign._show_opening_tools(2);await settle();await click("GuideTry")
-    host._world("community_center");await settle(.6)
-    verify(node("OpeningToolGuide")==null and host.view=="world","leaving the tutorial room does not resurrect its guide")
+    verify(not is_instance_valid(host.modal) and host.view=="post_office_room","nested bag close returns to the same post office")
+    verify(journey.token()==handover and not journey.state.events.grandmother.get("collected",false),"tool use does not collect or advance the waiting letter")
+    await key(KEY_T);await click("OpenMailRecords")
+    verify(node("BackToTasks")!=null,"task paper has a return corner")
+    await click("BackToTasks");verify(node("OpenMailRecords")!=null,"return corner shows the front of the task paper")
+    await key(KEY_ESCAPE)
+    verify(not is_instance_valid(host.modal) and host.view=="post_office_room","task paper closes to the same room")
+    await click("OpenSettings");await click("SettingsQuitGame");await key(KEY_ESCAPE);await click("CloseSettings");await settle(.5)
+    verify(not is_instance_valid(host.modal) and host.view=="post_office_room","cancel quit then close settings keeps the same room")
+    verify(journey.token()==handover,"cancelled quit does not advance campaign")
+    await key(KEY_E)
+    if verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","return to the actual waiting pile"):
+        var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
+        await click_at(letter.get_global_transform()*Vector2(69,120));await settle(.5)
+        verify(journey.state.events.grandmother.get("collected",false) and journey.token()=="grandmother:2","actual envelope pickup is committed before opening")
+        await key(KEY_ESCAPE)
+        var picked_events:Dictionary=journey.state.events.duplicate(true)
+        for round_trip in 2:
+            await save_and_continue()
+            verify(journey.state.events==picked_events,"repeated continue neither repeats pickup nor advances the unopened letter")
+            verify(node("DeskLetter_grandmother")==null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"collected letter stays off the counter while the other originals stay put")
+            await key(KEY_B)
+            var owned:int=0
+            for entry:Dictionary in host._bag_entries:
+                if entry.get("id","")=="grandmother":owned+=1
+            verify(owned==1,"the picked envelope appears exactly once in the bag")
+            await key(KEY_ESCAPE)
+    await key(KEY_B);host._world("community_center");await settle(.6)
+    verify(node("OpeningToolGuide")==null and host.view=="world","room departure never resurrects an obsolete guide")
     # A valid end-of-day fixture isolates attic input from delivery puzzle coverage.
     verify(journey.new_journey(),"fresh evening fixture")
     journey.state.intro_seen=true
@@ -97,3 +113,9 @@ func run()->void:
     FileAccess.open(evidence.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
     print("FLOW_RECOVERY ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown();host.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+
+func save_and_continue()->void:
+    await key(KEY_ESCAPE);await click("SheetAction_2");await wait_ready()
+    verify(host.view=="title","save and title succeeds")
+    await click("ContinueShift");await wait_ready()
+    verify(host.view=="post_office_room","continue returns to the post office")

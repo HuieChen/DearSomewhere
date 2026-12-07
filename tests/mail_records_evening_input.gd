@@ -38,12 +38,14 @@ func run()->void:
     verify(node("AtticObject_0").has_focus(),"bed points at the first unread object")
     await key(KEY_ENTER)
     verify(node("PhotoTurn")!=null and node("MoveOldBook")==null,"second evening opens the actual print directly")
+    await shot("departure-photo")
     await click("PhotoTurn")
     await click("SheetAction_0")
     await click("CampaignSleep")
     await key(KEY_ESCAPE)
     await settle(.3)
     verify(node("AtticObject_1").has_focus(),"bed points to the still-unread dates after putting the print away")
+    await shot("unread-object")
     await key(KEY_ENTER)
     verify(node("AtticReflection")!=null and node("AtticReflection").get_parsed_text()==wording,"read the original reflection in the room")
     await click("SheetAction_0")
@@ -56,36 +58,11 @@ func run()->void:
     await click("OpenMailRecords")
     var body:=node("CampaignJournalText") as RichTextLabel
     verify(body.text.count(wording)==1,"the observed reflection appears once in the records")
-    var tabs:Array=[node("BackToTasks"),node("JournalPhotographs"),node("JournalBackToBag")]
-    for i in tabs.size():
-        for k in range(i+1,tabs.size()):
-            verify(not tabs[i].get_global_rect().intersects(tabs[k].get_global_rect()),"footer controls have separate hit areas")
-    await settle(.25)
-    body.get_v_scroll_bar().value=body.get_v_scroll_bar().max_value
-    var scroll:float=body.get_v_scroll_bar().value
-    verify(scroll>0,"late records contain more than one screen of reading")
-    await shot("mail-records")
-    for item:String in ["JournalNotes","JournalRecording","KeptGrandmaLetter","JournalPhotographs"]:
-        await click(item)
-        if item=="JournalPhotographs":
-            await click("CollectedPhoto_departure_photo")
-            await click("PhotoTurn")
-            await key(KEY_ESCAPE)
-            await click("ClosePhotoCollection")
-        elif item=="JournalRecording":
-            await click("CloseRaeRecording")
-        else:
-            await key(KEY_ESCAPE)
-        await settle(.4)
-        body=node("CampaignJournalText") as RichTextLabel
-        if not verify(body!=null,item+" returns to the records"):break
-        verify(is_equal_approx(body.get_v_scroll_bar().value,scroll),item+" restores scroll position")
-        verify(node(item).has_focus(),item+" restores keyboard focus")
+    verify(node("KeptGrandmaLetter")==null and node("JournalBackToBag")==null,"field notes do not present a letter-reading menu")
+    await shot("field-notes")
     await click("BackToTasks")
-    verify(node("CampaignTasks")!=null,"Tasks button opens by mouse")
-    await click("OpenMailRecords")
-    await click("JournalBackToBag")
-    verify(node("CampaignSatchel")!=null,"mailbag button opens by mouse")
+    await click("TasksToBag")
+    verify(node("CampaignSatchel")!=null,"the task slip returns to the mailbag")
     host._close()
     j.state.view="postal_loft";j.state.exploration={"location":"post_office","minute":1200}
     verify(j.sleep(),"sleep checkpoint commits before the fade")

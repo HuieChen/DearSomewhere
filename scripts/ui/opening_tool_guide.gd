@@ -6,16 +6,21 @@ const Bar := preload("res://scripts/rebuild/authored_quickbar.gd")
 const Loupe := preload("res://scripts/ui/inspection_loupe.gd")
 const LetterSeal := preload("res://scripts/campaign/first_letter_seal.gd")
 const STEPS := [
-    ["letter","信封","Envelope","这封写的是你的名字。捏住绳头，顺时针绕过下面的扣子，再松手。等信纸露出一角，把它抽出来。", "This one has your name on it. Take the loose end, trace it clockwise around the lower button, then let go. Slide the letter out by its corner."],
-    ["loupe","放大镜","Magnifier","看不清就把镜子拿起来，移到字上。路上谁问你凭什么找过来，你也好把信封拿给人家看。", "If you can’t make out the writing, pick up the glass and move it over the words. Then you can show people what brought you to their door."],
-    ["bag","背包","Bag","拿到的信和随身的小东西都放在这儿。走到半路忘了带的是哪一封，打开再认一眼。", "Your letters and little things go in here. If you forget which envelope you picked up, have another look in your bag."],
-    ["map","地图","Map","从邮局出去，你先看看地图。地址模糊也没关系，挑个像的地方去问问。走错了，再换一处就是。", "Have a look at the map before you head out. If the address is smudged, try somewhere that fits and ask around. You can always try another spot."],
-    ["tasks","任务便条","Task slip","一时拿不准先做哪件事，就看看这张纸。我把手头那一桩写在最上面了。", "If you’re unsure what’s next, look at this slip. I put the thing you’re working on at the top."],
-    ["book","外婆的本子","Grandma’s notebook","粉本子是你外婆的。拿到以后，拨开搭扣再翻。镇上听见的话，也能从任务便条里的投递记录回看。", "The pink notebook is your grandmother’s. When you pick it up, undo the clasp and turn the pages. You can find your notes on deliveries from the task slip."],
-    ["camera","相机","Camera","想留住眼前的样子，就拍一张。照片会吐出来，等它慢慢显影。", "If you’d like to keep the view, take a picture. The print will slide out. Give it a moment to develop."],
-    ["recorder","录音机","Recorder","有些声音纸上写不出来。按一下开始，再按一下停，回头还能听。", "Some sounds just don’t fit on paper. Press once to record, and again to stop. You can listen back later."],
-    ["settings","设置","Settings","字太快，或者声音太响，点右上角那个小东西。照你舒服的来。", "If the words go by too fast or the sound’s a bit loud, use the little tool in the top right. Set it where it feels right."]
+    ["letter","信封","Envelope","这封是给你的。捏住绳头，往左，逆时针绕开下面的扣子，再松手。信角露出来就能抽了。","This one’s yours. Take the loose end left, counterclockwise around the lower button, then let go. Pull the letter out by its corner."],
+    ["loupe","放大镜","Magnifier","地址上这几个小字，拿放大镜凑近看看。","See that tiny writing on the envelope? Hold the glass over it."],
+    ["bag","邮袋","Mailbag","信放这儿。路上想再看一眼，从袋里拿出来就好。","I keep the letters in here. You can take one out for another look on the road."],
+    ["map","地图","Map","想去哪儿，就在图上点那一处。记不清门牌，先到附近问问。","Pick a place on the map to go there. If you’re unsure of the address, ask someone nearby."],
+    ["tasks","便条","Task slip","今天先跑哪一趟，我写在头一行了。","I put your first round at the top of the slip."],
+    ["book","外婆的本子","Grandma’s notebook","你外婆那个粉本子有个搭扣。等拿到了，拨开就能翻。","Your grandma kept a pink notebook. When you find it, slip the clasp open and have a look."],
+    ["camera","相机","Camera","按一下快门。相纸出来了，等一等，画面就有了。","Press the shutter. When the print slides out, give it a moment to develop."],
+    ["recorder","录音机","Recorder","按一下录，按一下停。要听的时候，再把这段翻出来。","Press once to record, then again to stop. You can play the tape back later."],
+    ["settings","设置","Settings","嫌声音响，或者字跑得快，就去右上角调一调。","Too loud? Words going by too fast? You can change both up in the right corner."]
 ]
+const TRY_LABELS := {
+    "bag":["打开邮袋","Open bag"], "map":["展开地图","Open map"],
+    "tasks":["读便条","Read slip"], "camera":["拿起相机","Use camera"],
+    "recorder":["拿录音机","Use recorder"], "settings":["打开设置","Settings"]
+}
 signal finished
 signal tool_requested(id: String, index: int)
 
@@ -98,7 +103,8 @@ func _show_lesson() -> void:
     counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     counter.mouse_filter = MOUSE_FILTER_IGNORE
     if practice:
-        var trial := UI.paper_action(page,_say("打开看看","Try it"),Rect2(744,578,159,44),_try_tool.bind(id))
+        var verb:Array = TRY_LABELS[id]
+        var trial := UI.paper_action(page,_say(verb[0],verb[1]),Rect2(744,578,159,44),_try_tool.bind(id))
         trial.name = "GuideTry"
     var back := UI.paper_action(page,_say("上一样","Back"),Rect2(917,578,152,44),_previous)
     back.name = "GuideBack"

@@ -38,6 +38,8 @@ func start_route(id:String,step:int,day:int)->void:
     journey.new_journey()
     journey.state.intro_seen=true
     journey.state.day=day
+    journey.state.minute=720
+    host.core.state.minute=720
     journey.state.briefings={str(day):true}
     journey.state.selected=id
     for dep in journey.event(id).get("after",[]):
@@ -53,6 +55,12 @@ func start_route(id:String,step:int,day:int)->void:
     host.core.state.location="post_office"
     host._post_office_room(0)
     await settle(.35)
+
+func show_carried_letter()->bool:
+    if node("PresentEnvelope")==null:
+        print("LETTER_VISIT ",host.view," ",journey.token()," time=",host.core.state.minute," state=",journey.state.minute," busy=",host.busy," modal=",host.modal)
+    if not await click("PresentEnvelope"):return false
+    return await click("OfferToResident")
 
 func finish_speech()->bool:
     if node("TalkPrompt")!=null:await click("TalkPrompt")
@@ -70,7 +78,19 @@ func map_says(zh:String,en:String,frame:String="")->bool:
     await key(KEY_ESCAPE)
     return ok
 
+func enter_front(place:String)->bool:
+    if not await click("Enter_"+place):return false
+    for frame in 240:
+        if host.view==place and not host.busy:break
+        await process_frame
+    if host.view!=place:
+        print("SHOP_VISIT ",place," view=",host.view," minute=",host.core.state.minute," day=",journey.state.day," token=",journey.token()," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO)
+    return verify(host.view==place and not host.busy,"walk into the open doorway "+place)
+
 func approach(id:String)->bool:
+    if id=="record_clerk":
+        if not await enter_front("record_store"):return false
+        return await click("ShopConversation")
     var actor:=node("Resident_"+id)
     if not verify(actor!=null,"resident on screen "+id):return false
     var hit:=actor.get_node("TalkToChef") as Control
@@ -85,14 +105,13 @@ func approach(id:String)->bool:
 
 func speak_here(token:String)->bool:
     if not verify(journey.token()==token,"at story step "+token):return false
-    await key(KEY_E)
-    if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    if not await open_current():return false
     return await finish_speech()
 
 func food_route()->void:
     await start_route("food_application",1,2)
     if not await travel("food_truck") or not await approach("chef"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("集市","market")
     if not await travel("market") or not await speak_here("food_application:1"):return
     await map_says("树下棋摊","chess corner","siri-runs-ahead")
@@ -105,7 +124,7 @@ func food_route()->void:
 func cat_route()->void:
     await start_route("cat_letter",1,2)
     if not await travel("grocery") or not await approach("grocer"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("海阶居民楼","seaside residences")
     if not await travel("residential") or not await speak_here("cat_letter:1"):return
     if not await click("Choice_outside"):return
@@ -118,14 +137,14 @@ func cat_route()->void:
 func card_route()->void:
     await start_route("anonymous",1,3)
     if not await travel("food_truck") or not await approach("chef"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("观景台","lookout")
     if not await travel("lookout") or not await speak_here("anonymous:1"):return
     if not await travel("grocery") or not await approach("grocer"):return
-    if not await click("PresentEnvelope") or not await finish_speech():return
+    if not await show_carried_letter() or not await finish_speech():return
     await map_says("餐车","food truck")
     if not await travel("food_truck") or not await speak_here("anonymous:2"):return
-    if not await travel("tarot_shop") or not await click("Enter_tarot_shop"):return
+    if not await travel("tarot_shop") or not await enter_front("tarot_shop"):return
     await wait_ready()
     if not verify(host.view=="tarot_shop" and node("ShopConversation")==null and node("CardTableNote")!=null,"Wednesday's empty shop has the owner's note"):return
     verify(not journey.work("anonymous").get("read_shop_note",false),"entering the shop alone gives no knowledge")
@@ -147,7 +166,7 @@ func card_route()->void:
     if not await travel("community_center") or not await speak_here("anonymous:3"):return
     verify(journey.state.events.anonymous.done,"the actual card reader accepts the third envelope")
     await start_route("anonymous",3,4)
-    if not await travel("tarot_shop") or not await click("Enter_tarot_shop"):return
+    if not await travel("tarot_shop") or not await enter_front("tarot_shop"):return
     await wait_ready()
     verify(node("CardTableNote")==null and node("ShopConversation")!=null,"on another day the card reader herself is in the shop")
 
@@ -167,13 +186,11 @@ func remaining_rounds()->void:
         var token:="%s:%d"%[id,index]
         await start_route(id,index,int(journey.event(id).day))
         if not await travel(row[2]) or not await approach(row[3]):continue
-        if not await click("PresentEnvelope") or not await finish_speech():continue
+        if not await show_carried_letter() or not await finish_speech():continue
         verify(journey.token()==token and journey.work(id).get("heard_referrals",[]).size()==1,"a witness cannot complete "+token)
         await map_says(row[5],row[6])
         if not await travel(row[4]):continue
-        await key(KEY_E)
-        await wait_ready()
-        if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+        if not await open_current():continue
         var step:Dictionary=journey.current_step()
         if step.get("kind")=="sort":
             if not await click("Choice_"+str(step.correct)):continue

@@ -69,12 +69,14 @@ func run()->void:
     await click_at(chef.get_global_rect().get_center())
     await click("ChefCatBubble")
     await click("PresentEnvelope")
+    await click("OfferToResident")
     verify(node("ReadDialogue")!=null and node("TalkPrompt")==null,"the resident answers when shown the stamp")
     await shot("ask-about-stamp")
     await key(KEY_ESCAPE)
     verify(j.token()=="mayor:1" and j.work("mayor").get("heard_referrals",[]).is_empty(),"interrupting a witness leaves their account available")
     await click("ChefCatBubble")
     await click("PresentEnvelope")
+    await click("OfferToResident")
     for i in 6:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
@@ -87,12 +89,14 @@ func run()->void:
     if not await travel("community_center"):quit(1);return
     await key(KEY_E)
     await click("PresentEnvelope")
+    await click("OfferToResident")
     await click("TalkPrompt")
     if not verify(node("ReadDialogue")!=null,"cici still has the original conversation"):quit(1);return
     await key(KEY_ESCAPE)
     verify(j.token()=="mayor:1" and j.delivery_record("mayor:4").is_empty(),"leaving cici mid-conversation never signs the letter")
     await key(KEY_E)
     await click("PresentEnvelope")
+    await click("OfferToResident")
     await click("TalkPrompt")
     for i in 35:
         if j.token()!="mayor:1":break

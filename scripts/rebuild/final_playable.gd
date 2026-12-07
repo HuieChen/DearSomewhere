@@ -21,7 +21,6 @@ const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
 const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
-const BagFeathers = preload("res://scripts/ui/backpack_feathers.gdshader")
 const BagMail = preload("res://scripts/campaign/authored_mail.gd")
 const BagCampaignArt = preload("res://scripts/campaign/campaign_art.gd")
 const BagFirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
@@ -48,6 +47,8 @@ var modal: Control:
 			modal.z_index=maxi(100,modal.z_index)
 var status: Label
 var _street_road:Control
+var _shop_fronts:Dictionary={}
+var _outdoor_minutes:=0.0
 var clock: Label
 var carried := ""
 var view := "title"
@@ -291,7 +292,7 @@ func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
-		if is_instance_valid(campaign) and campaign.interact_here():
+		if _use_nearby_shop() or (is_instance_valid(campaign) and campaign.interact_here()):
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
@@ -688,21 +689,103 @@ func _resume() -> void:
 
 const SHOP_ART := "res://assets/authoring/coastal_shop_interiors_20261206/"
 const COASTAL_SHOPS := ["record_store","tarot_shop"]
+const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
+const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
+const SHOP_DOOR_REACH := 235.0
+const OUTDOOR_MINUTES_PER_SECOND := .25
+const TRUCK_DOOR_X := 12475.0
 
 func _install_shop_doors(road: Control) -> void:
-	for place: String in COASTAL_SHOPS:
-		var x := float(preload("res://scripts/rebuild/street_arrival.gd").SOURCE_X[place])*1.5-180.0
+	for place: String in COASTAL_SHOPS if road.family=="coastal" else ["food_truck"]:
+		var arrival: float = campaign._anchor(place)
+		var x: float = {"food_truck": TRUCK_DOOR_X, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
 		var door := Button.new()
 		door.name = "Enter_" + place
-		var label := _tr("进唱片店","Enter the record shop") if place=="record_store" else _tr("进塔罗店","Enter the tarot shop")
-		door.tooltip_text = label
-		door.accessibility_name = label
+		var title: String = campaign.NAMES[place] if preferences.values.language=="zh" else {
+			"record_store":"Record shop", "tarot_shop":"Tarot shop", "food_truck":"Food truck"}[place]
+		door.accessibility_name = title
 		preload("res://scripts/campaign/daily_mail_desk.gd").bare(door)
 		door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		UI.place(door,road.world,Rect2(x-76,535,176,226))
+		var door_y := 526.0 if place=="food_truck" else 535.0
+		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call():
-				walker.walk_to(Vector2(x,872),func():_change_scene(func():_shop_room(place);_save())))
+			if road.can_walk.call() and campaign.can_enter_shop(place):
+				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
+		var hint := preload("res://scripts/ui/hand_paper_button.gd").new()
+		hint.name="EntryHint_"+place
+		hint.caption_size=22
+		hint.nameplate_texture=preload("res://scripts/rebuild/authored_quickbar.gd").entry_nameplate_texture()
+		hint.z_index=4
+		UI.place(hint,road.world,Rect2(x-71,door_y-60,150,68))
+		hint.pressed.connect(_enter_shop.bind(place))
+		hint.hide()
+		var shut := UI.label(road.world,"",Rect2(x-102,door_y-37,204,56),21,Color("fff6dc"))
+		shut.name="ClosedSign_"+place
+		shut.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		shut.add_theme_color_override("font_outline_color",Color("40362c"))
+		shut.add_theme_constant_override("outline_size",5)
+		shut.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		shut.z_index=4
+		shut.hide()
+		_shop_fronts[place]={"door":door,"hint":hint,"closed":shut,"x":x, "arrival":arrival}
+	_refresh_shop_fronts()
+
+func _refresh_shop_fronts()->void:
+	if view!="world" or not is_instance_valid(walker):return
+	for place: String in _shop_fronts:
+		var front:Dictionary=_shop_fronts[place]
+		var open:bool=campaign.can_enter_shop(place)
+		var nearby := _near_shop_front(place)
+		var available:bool=not busy and not is_instance_valid(modal)
+		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
+		var closed_title:=_tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
+		front.door.disabled=not open
+		front.door.tooltip_text=_tr("进店","Enter") if open else closed_title+" · "+ShopHours.posted_hours(place)
+		var caption:=_tr("E  进入","E  Enter")
+		if front.hint.caption!=caption:
+			front.hint.caption=caption
+			front.hint.accessibility_name=caption
+			front.hint.queue_redraw()
+		front.hint.visible=available and nearby and open
+		front.closed.visible=available and nearby and not open
+		var notice:=closed_title+"\n"+ShopHours.posted_hours(place)
+		if front.closed.text!=notice:front.closed.text=notice
+
+func _near_shop_front(place: String) -> bool:
+	var front: Dictionary = _shop_fronts[place]
+	var low := minf(front.x, front.arrival) - SHOP_DOOR_REACH
+	var high := maxf(front.x, front.arrival) + SHOP_DOOR_REACH
+	# The food-truck story speaks to the chef by the service hatch. The
+	# physical entry remains a separate interaction by the door.
+	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
+		low = float(front.x) - SHOP_DOOR_REACH
+	return walker.foot.x > low and walker.foot.x < high
+
+func _use_nearby_shop()->bool:
+	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(walker):return false
+	for place:String in _shop_fronts:
+		if not _near_shop_front(place):continue
+		if campaign.can_enter_shop(place):_enter_shop(place)
+		return true
+	return false
+
+func _enter_shop(place:String)->void:
+	if view!="world" or busy or is_instance_valid(modal) or not campaign.can_enter_shop(place):return
+	if place=="food_truck":
+		_open_food_truck_kitchen()
+	else:
+		_change_scene(func():_shop_room(place);_save())
+
+func _process(delta:float)->void:
+	if view!="world" or not is_instance_valid(_street_road):return
+	if not busy and not is_instance_valid(modal) and int(core.state.minute)<1350:
+		_outdoor_minutes += delta*OUTDOOR_MINUTES_PER_SECOND
+		if _outdoor_minutes>=1.0:
+			_outdoor_minutes-=1.0
+			core.state.minute=int(core.state.minute)+1
+			if campaign.active():campaign.journey.state.minute=int(core.state.minute)
+			_street_road.set_time_of_day(float(core.state.minute))
+	_refresh_shop_fronts()
 
 func _shop_room(place: String) -> void:
 	if place not in COASTAL_SHOPS:return
@@ -720,12 +803,25 @@ func _shop_room(place: String) -> void:
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
-	var actor:="record_clerk" if place=="record_store" else "TarotGuest"
-	if not campaign.active() or campaign.resident_present(actor):
-		var label := _tr("与店员交谈","Speak to the clerk") if place=="record_store" else _tr("与夏透明交谈","Talk to Xia Touming")
+	var current: Dictionary = campaign.journey.current_step()
+	var actor := "record_clerk" if place == "record_store" else "TarotGuest"
+	if place == "record_store" and current.get("place") == place and current.get("speaker") == "Theo":
+		actor = "guitarist"
+	if campaign.shop_open(place):
+		_seat_shop_resident(place, actor, art)
+		var label: String = {
+			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
+			"TarotGuest": _tr("与夏透明交谈", "Talk to Xia Touming"),
+			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
+		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2(1030,650,104,69))
-		talk.pressed.connect(func():_supplied_conversation(actor,true))
+		UI.place(talk,stage,Rect2(Vector2(1138,305) if place=="record_store" else Vector2(884,453),Vector2(104,69)))
+		talk.pressed.connect(func():
+			var task: Dictionary = campaign.journey.current_step()
+			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
+				campaign.open_current(false, true)
+			else:
+				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save()))
 	exit_door.name="LeaveShop"
@@ -733,7 +829,33 @@ func _shop_room(place: String) -> void:
 	_hud(place,false)
 	campaign.mount()
 
+func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
+	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
+	var painted_size:=art.texture.get_size()*scale_to_fit
+	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
+	var record:=place=="record_store"
+	var portrait:TextureRect
+	var cover:PackedVector2Array
+	if record:
+		portrait=preload("res://scripts/rebuild/authored_dialogue_art.gd").portrait("cast/" + actor + "_portrait.png")
+		UI.place(portrait,stage,Rect2(1001,312,209,403))
+		cover=PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
+	else:
+		portrait=TextureRect.new()
+		portrait.texture=SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/tarot_guest.png",Rect2i(2151,165,309,750))
+		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(portrait,stage,Rect2(692,398,192,411))
+		cover=PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
+	portrait.name="ShopResident"
+	portrait.set_meta("speaker", campaign.ACTORS[actor])
+	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
+	front.name="CounterForeground"
+
 func _world(arrival:String="") -> void:
+	_shop_fronts.clear()
 	campaign.sync_time()
 	_new_stage("world")
 	var road=load("res://scripts/rebuild/coastal_road.gd").new()
@@ -761,6 +883,7 @@ func _world(arrival:String="") -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao","naonao.png",Vector2(1060,850),street_height,Rect2i(112,91,306,799)],["community","FoodTruckGuest","hoodie_guest.png",Vector2(11730,850),street_height,Rect2i(1514,155,380,771)],["coastal","TarotGuest","tarot_guest.png",Vector2(1220,850),street_height,Rect2i(2151,165,309,750)],["community","Siri","siri.png",AuthoredCast.SIRI_WORLD_FOOT,210.0,Rect2i(308,367,1386,2033)]]:
 		if road.family!=figure[0]:continue
+		if figure[1]=="TarotGuest" and campaign.shop_open("tarot_shop"):continue
 		var subject := SuppliedCast.world_texture("res://assets/authoring/neighbours_20261109/"+figure[2],figure[5])
 		if subject == null:continue
 		var neighbour:=TextureRect.new();neighbour.name=figure[1];neighbour.texture=subject
@@ -796,10 +919,13 @@ func _world(arrival:String="") -> void:
 			if road.can_walk.call():
 				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():_supplied_conversation("BEETMAN")))
 		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
+	# The doorway stays reachable around residents; their visible speech bubbles take the click.
+	if road.family in ["coastal","community"]:_install_shop_doors(road)
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
 		if resident.family!=road.family:continue
+		if character_id=="record_clerk" and campaign.shop_open("record_store"):continue
 		var actor=preload("res://scripts/rebuild/food_truck_resident.gd").new()
 		actor.name="Resident_"+character_id
 		actor.set_meta("campaign_resident",character_id)
@@ -814,7 +940,6 @@ func _world(arrival:String="") -> void:
 		actor.talk_requested.connect(func():
 			if character_id=="chef":_chef_conversation(0,true,true)
 			else:_resident_conversation(character_id,0,true))
-	if road.family=="coastal":_install_shop_doors(road)
 	sound.set_location(str(core.state.location),int(core.state.minute),false)
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
 	if old_map!=null:old_map.hide()
@@ -884,6 +1009,9 @@ func _quickbar_action(action:String) -> void:
 
 func _recorder()->void:
 	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return
+	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
+	if is_instance_valid(postal_room) and postal_room.transitioning:return
+	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var recorder:=preload("res://scripts/ui/field_recorder.gd").new()
 	recorder.locale=preferences.values.language
@@ -1373,19 +1501,10 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if feedback:sound.play("paper")
 		return
 
-	var contents:=Control.new();contents.name="BagContents";contents.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(contents);contents.size=Vector2(1600,900);contents.scale=Vector2.ONE*1.12
-	contents.position=Vector2(800,450)-Vector2(668,452)*1.12
+	var contents:=preload("res://scripts/ui/bag_item_view.gd").open_bag_surface(root)
 	_bag_entries=_collect_bag_entries()
 	_bag_slots.clear()
-	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
-	bag.texture=load("res://assets/authoring/backpack_20261205/mailbag_clear.png") as Texture2D
-	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var feathers:=ShaderMaterial.new();feathers.shader=BagFeathers
-	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
-	bag.material=feathers
-	UI.place(bag,contents,Rect2(277,-47,783,824))
+
 	UI.paper_close(contents,Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -1525,12 +1644,11 @@ func _collect_bag_entries()->Array[Dictionary]:
 			var label:String=_bag_mail_label(str(id),campaign.journey.event(str(id)))
 			entries.append({"kind":"campaign_letter","id":str(id),"label":label})
 		var bone_count:int=campaign.journey.bone_count()
-		if campaign.journey.state.evidence.has("notebook"):
-			entries.append({"kind":"kept_letter","id":"grandmother","label":_tr("外婆的第一封信","Grandma’s first letter")})
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
 		if bone_count>0:
-			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count})
+			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count,
+				"description":_tr("在餐车买的，给南星留着。","I picked this up at the food truck for Nanxing.")})
 		var english_notes:Dictionary={}
 		if preferences.values.language=="en":
 			for event:Dictionary in campaign.journey.catalog.events:
@@ -1559,15 +1677,23 @@ func _collect_bag_entries()->Array[Dictionary]:
 		var data:Dictionary=FieldCamera.photo_metadata(path)
 		var label:String=str(data.get("caption","")).strip_edges()
 		if label.is_empty():label=_tr("照片","Photo")
-		var place:String=str(data.get("location","")).strip_edges()
+		var place:String=FieldCamera.Metadata.location_label(data,preferences.values.language).strip_edges()
 		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
 	var record_directory:String=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
 	if not DirAccess.dir_exists_absolute(record_directory):return entries
-	for path:String in preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory):
+	var recorded_paths:=preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory)
+	for index:int in recorded_paths.size():
+		var path:String=recorded_paths[index]
 		var metadata:Dictionary=FieldCamera.Metadata.read(path+".json")
 		var title:String=str(metadata.get("name",""))
-		if title.is_empty():title=path.get_file().get_basename()
-		entries.append({"kind":"recording","id":path,"path":path,"label":title,"description":_tr("现场录音","Field recording")})
+		if title.is_empty():title=_tr("录音 %d","Recording %d")%(recorded_paths.size()-index)
+		var details:=PackedStringArray([_tr("现场录音","Field recording")])
+		var place:=FieldCamera.Metadata.location_label(metadata,preferences.values.language)
+		if not place.is_empty():details.append(place)
+		var duration:=maxf(0,float(metadata.get("seconds",0)))
+		var seconds:=int(duration)
+		if duration>0:details.append("%02d:%02d"%[seconds/60,seconds%60])
+		entries.append({"kind":"recording","id":path,"path":path,"label":title,"description":" · ".join(details)})
 	return entries
 
 func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
@@ -1629,7 +1755,12 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 			texture=atlas
 		elif id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
 			return BagReceipt.inventory_art(parent,bounds)
-		elif id in ["radio","dog_gift"]:
+		elif id=="dog_gift":
+			var progress:Dictionary=campaign.journey.state.events.dog_gift
+			var packing:=3 if int(progress.step)>3 else 0
+			if int(progress.step)==3:packing=campaign.journey.work("dog_gift").get("answer",{}).get("actions",[]).size()
+			return preload("res://scripts/campaign/gift_parcel.gd").place(parent,bounds,packing)
+		elif id=="radio":
 			texture=preload("res://assets/ui/inspection/parcel_dent.png")
 		else:
 			return BagMail.place(parent,BagMail.sealed_for(id),bounds)
@@ -1680,7 +1811,10 @@ func _bag_open_selected()->void:
 		"photo":_bag_photo_album(str(entry.path))
 		"recording":_bag_recordings(str(entry.path))
 		"evidence","campaign_evidence":
-			if str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
+			if str(entry.id)=="campaign:performance":
+				campaign.replay_recording()
+				modal.set_meta("on_dismiss",_bag.bind(str(entry.id),false,true))
+			elif str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
 			elif str(entry.id).begins_with("campaign:"):_bag_inspect_item(entry)
 			else:_observe(str(entry.id))
 		"bone":_bag_inspect_item(entry)
@@ -2214,7 +2348,7 @@ func _request_quit()->void:
 	root.cancel_requested.connect(cancel)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
 	paper.configure(_tr("退出游戏？","Quit game?"),
-		_tr("要结束本次游玩吗？","Ready to leave?") if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
+		"" if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
 		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel)
 	sound.play("paper")
 
@@ -2379,7 +2513,7 @@ func _food_truck_offer()->void:
 		else:_close.call_deferred())
 
 func _open_food_truck_kitchen()->void:
-	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
+	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community" or not campaign.shop_open("food_truck"):return
 	_close()
 	_hide_courier_for_closeup()
 	var kitchen_view:=preload("res://scripts/campaign/food_truck_cooking.gd").new()

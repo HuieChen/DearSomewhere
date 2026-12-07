@@ -39,9 +39,8 @@ static func mount(bar:Control,campaign:Node)->void:
 
 static func refresh(button:TextureButton,campaign:Node)->void:
     var summary:String=campaign._task_summary()
-    var caption:String=campaign.host._tr("任务 · ","Task · ")+summary
-    button.get_node("TaskCaption").text=caption
-    button.tooltip_text=caption+" · T"
+    button.get_node("TaskCaption").text=summary
+    button.tooltip_text=campaign.host._tr("便条","Task slip")+" · T\n"+summary
     button.accessibility_name=button.tooltip_text
 
 static func open(campaign:Node)->void:
@@ -78,5 +77,19 @@ static func open(campaign:Node)->void:
         caption.text=rows[i]
         caption.tooltip_text=rows[i]
     UI.paper_close(root,Rect2(982,229,58,52),host._dismiss_modal.bind(true))
-    UI.paper_action(root,host._tr("投递记录","Mail records"),Rect2(559,725,225,57),campaign.show_mail_records).name="OpenMailRecords"
-    UI.paper_action(root,host._tr("邮袋","Mailbag"),Rect2(810,725,225,57),campaign.satchel).name="TasksToBag"
+    corner(root,Rect2(region.end+offset-Vector2(97,85),Vector2(76,58)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
+    UI.paper_action(root,host._tr("邮袋","Mailbag"),Rect2(689,725,225,57),campaign.satchel).name="TasksToBag"
+
+static func corner(parent:Control,bounds:Rect2,description:String,action:Callable)->Button:
+    var edge:=Button.new()
+    preload("res://scripts/campaign/daily_mail_desk.gd").bare(edge)
+    edge.accessibility_name=description
+    edge.tooltip_text=description
+    edge.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    UI.place(edge,parent,bounds)
+    edge.draw.connect(func():
+        var fold:=PackedVector2Array([Vector2(bounds.size.x-42,bounds.size.y-7),bounds.size-Vector2(6,7),bounds.size-Vector2(6,40)])
+        edge.draw_colored_polygon(fold,Color("ded0ad"))
+        edge.draw_line(fold[0],fold[2],Color("897657"),2,true))
+    edge.pressed.connect(action)
+    return edge

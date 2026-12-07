@@ -82,11 +82,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     elif STORY_PAPER_SIZES.has(expected_token) and str(step.kind)!="sequence":
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-    elif expected_token=="radio:2" or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
+    elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=at_letter_desk or step.has("desk_work") or expected_token=="radio:2" or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -305,6 +305,9 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+            if event_id=="war_letter":pull.mark_cover(["请开封核实转交身份","Please open to verify the recipient"])
+            elif event_id=="visible":pull.mark_cover(["申请资料可供核实","Application enclosed for review"])
+            elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -415,40 +418,28 @@ func _letter_loupe(object_bounds:Rect2)->Desk:
 
 func _read_first_letter(pages:Array,seen:Array)->void:
     var english:bool=controller.host.preferences.values.language=="en"
-    var leaf := _new_page_leaf()
-    var paper:=FirstSheet.new()
-    UI.place(paper,leaf,Rect2(Vector2.ZERO,Vector2(1036,685)))
-    paper.configure(FirstSheet.Phase.READING)
-    var rect:=FirstSheet.OPEN.grow_individual(-38,-35,-38,-36)
-    var document:=UI.body(leaf,str(pages[page]),rect,25 if english else 26)
-    document.name="CampaignDocument"
-    document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if english else FirstSheet.ZH_HAND)
-    document.add_theme_color_override("default_color",Color("423a34"))
-    document.add_theme_constant_override("line_separation",3)
-    document.scroll_active=false
+    var pile:=preload("res://scripts/campaign/loose_letter_pages.gd").new()
+    UI.place(pile,_new_page_leaf(),Rect2(FirstSheet.OPEN.position-pile.REST,area.size))
+    pile.configure(pages,"grandmother","",english,page,&"CampaignDocument")
+    pile.leaves[page].get_node("PageNumber").name="LetterFolioCount"
+    pile.changed.connect(func(index:int):
+        if turning_page:
+            _build()
+        else:
+            _page(index-page,false))
     _letter_loupe(FirstSheet.OPEN)
-    var corner:=Button.new()
-    corner.name="LetterCorner"
-    corner.flat=true
-    MailDesk.bare(corner)
-    corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    corner.accessibility_name=_tr("翻到背面","Turn the sheet over") if page==0 else _tr("把信收好","Put the letter away")
-    UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(118,108),Vector2(118,108)))
-    corner.pressed.connect(func():
-        if page+1<pages.size():_page(1)
-        else:_submit())
+    if page==pages.size()-1:
+        var corner:=MailDesk.bare(Button.new())
+        corner.name="LetterCorner"
+        corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        corner.accessibility_name=_tr("把信收好","Put the letter away")
+        UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(80,80),Vector2(80,80)))
+        corner.pressed.connect(_submit)
     var footer:=Vector2(FirstSheet.OPEN.get_center().x,FirstSheet.OPEN.end.y-49)
     var prev:=_folio_arrow("‹",footer+Vector2(-92,0),-1)
     prev.name="PagePrevious";prev.disabled=page==0
     var next:=_folio_arrow("›",footer+Vector2(39,0),1)
     next.name="PageNext";next.disabled=page==pages.size()-1
-    var count:=UI.label(area,"%d / %d"%[page+1,pages.size()],Rect2(footer-Vector2(40,0),Vector2(80,40)),23,Color("65523e"))
-    count.name="LetterFolioCount"
-    count.add_theme_font_override("font",FirstSheet.EN_HAND)
-    count.autowrap_mode=TextServer.AUTOWRAP_OFF
-    count.size=Vector2(80,40)
-    count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     finish_button.disabled=seen.size()<pages.size()
 
 func _folio_arrow(glyph:String,at:Vector2,direction:int)->Button:
@@ -724,29 +715,38 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.tween_property(leaf,"modulate:a",1.0,.15)
     landing.chain().tween_callback(func():turning_page=false)
 
-func _page(direction:int)->void:
+func _page(direction:int,animate:=true)->void:
     if turning_page:return
     var count := _labels("pages").size()
     var next := clampi(page+direction,0,maxi(0,count-1)) if count>0 else page+direction
     if next==page:return
     var previous_page := page
+    var previous_seen:Array=answer.get("seen",[])
+    if expected_token=="grandmother:3" and next not in previous_seen:
+        answer.seen=previous_seen+[next]
     answer.page=next
     if not kept_letter and not _persist():
         answer.page=previous_page
+        if expected_token=="grandmother:3":
+            answer.seen=previous_seen
+            _build()
         return
     sound.play("letter_fold" if expected_token=="music_found:1" else "flip")
     _build()
-    _ease_in_leaf(Vector2(24.0*direction,3),true)
+    if animate:_ease_in_leaf(Vector2(24.0*direction,3),true)
 
 func _choices()->void:
     finish_button.visible=false
-    if expected_token=="radio:2":
+    if expected_token in ["theo:2","radio:2"]:
         _parcel_shelf()
         return
     if expected_token=="grandmother:2":
         _first_envelope()
         return
-    var with_envelope := expected_token in ["rae:1", "blank:1", "mayor:4"]
+    if expected_token=="mayor:4":
+        _signature_choices()
+        return
+    var with_envelope := expected_token in ["rae:1", "blank:1"]
     if with_envelope:
         var role := AuthoredMail.sealed_for(event_id)
         AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12))
@@ -756,40 +756,32 @@ func _choices()->void:
         var button:=_action(area,_localized(option,"label"),Rect2(0,8+i*75,button_width,58),func():answer.choice=option.id;_submit())
         button.name="Choice_"+str(option.id)
 
+func _signature_choices()->void:
+    title_label.text = _tr("投递回执","Delivery receipt")
+    AuthoredMail.place(area,AuthoredMail.sealed_for(event_id),Rect2(8,5,245,135))
+    _caption(area,_tr("请谁签收？","Who’s signing?"),Rect2(281,-12,390,33),20,Color("705b50"))
+    for i in step.options.size():
+        var option:Dictionary = step.options[i]
+        var caption := _tr("请 cici 代签","Ask cici to sign") if option.id=="cici" else _tr("请南星按爪印","Offer Nanxing the slip")
+        var button := preload("res://scripts/rebuild/scene_dialogue.gd").paper_button(area,caption,Rect2(278,24+68*i,391,53))
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        button.name = "Choice_"+str(option.id)
+        button.accessibility_name = _localized(option,"label")
+        button.pressed.connect(func():answer.choice=option.id;_submit())
+        var rule := ColorRect.new()
+        rule.color = Color("bca88b")
+        rule.mouse_filter = MOUSE_FILTER_IGNORE
+        UI.place(rule,area,Rect2(280,76+68*i,360,1))
+
 func _parcel_shelf() -> void:
     title_label.hide()
-    # Three parcels carry different addresses on the same shelf.
-    var parcels: Array[Rect2] = [Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
-    for i: int in step.options.size():
-        var option: Dictionary=step.options[i]
-        var box_rect := parcels[i]
-        box_rect.position -= area.global_position
-        var button := _action(area,"",box_rect,func():
-            answer.choice=option.id
-            _submit()
-            if not locked:_rustle_parcel(option.id))
-        button.name="Choice_"+str(option.id)
-        button.accessibility_name=_localized(option,"label")
-        button.tooltip_text=button.accessibility_name
-        if i == 0:
-            var box := UI.texture(button,"res://assets/ui/inspection/parcel_dent.png",Rect2(Vector2.ZERO,box_rect.size))
-            box.mouse_filter=MOUSE_FILTER_IGNORE
-        var label := _caption(button,button.accessibility_name,Rect2(3,box_rect.size.y*.50,box_rect.size.x-6,34),19,Color("413e32"),true)
-        label.add_theme_color_override("font_outline_color",Color("edcd93"))
-        label.add_theme_constant_override("outline_size",3)
+    var station:=preload("res://scripts/campaign/claim_pickup.gd").new()
+    station.name="ClaimPickup"
+    UI.place(station,area,Rect2(-area.global_position,Vector2(1600,900)))
+    station.configure(self)
     notice.position=Vector2(-126,530)
     notice.size=Vector2(720,84)
-    notice.add_theme_color_override("font_outline_color",Color("49382e"))
-    notice.add_theme_constant_override("outline_size",4)
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
-
-func _rustle_parcel(id: String) -> void:
-    var parcel := area.get_node("Choice_"+id) as Button
-    var rest := parcel.position.y
-    var motion:=parcel.create_tween().set_trans(Tween.TRANS_SINE)
-    motion.tween_property(parcel,"position:y",rest-6,.1)
-    motion.tween_property(parcel,"position:y",rest,.16)
-    sound.play("paper")
 
 func _first_envelope()->void:
     var handling:String=answer.get("handling","sealed")
@@ -803,9 +795,9 @@ func _first_envelope()->void:
     _letter_loupe(FirstSheet.ENVELOPE.grow(22))
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
-    var tip:=_tr("捏住绳头，绕下方的扣子顺时针转一圈。","Hold the loose end and wind it clockwise around the lower button.")
+    var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
     seal.tooltip_text=tip
-    seal.accessibility_name=tip+" "+_tr("键盘：按右方向键绕绳，回车松开。","Keyboard: Right to wind, Enter to release.")
+    seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
     seal.grip_slipped.connect(func():notice.text=tip)
 
 func _save_handling(next:String)->void:
@@ -822,7 +814,7 @@ func _handle_first_sheet(handling:String)->void:
     sheet.name="FirstLetterSheet"
     UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
-    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED)
+    sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED,controller.journey.event("grandmother").steps[3].pages.size())
     sheet.cue.connect(sound.play)
     if inside:
         sheet.finished.connect(_save_handling.bind("folded"))
@@ -1035,7 +1027,12 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
         border.border_color=Color("916943")
         border.set_border_width_all(8)
         art.add_theme_stylebox_override("panel",border)
-        UI.texture(art,"res://assets/ui/inspection/paw_seal.png",Rect2(dimensions*.23,dimensions*.54)).mouse_filter=MOUSE_FILTER_IGNORE
+        # Show the caption on the back of the selected group photo in its frame.
+        var garden:bool = controller.journey.state.flags.get("dog_photo","garden")=="garden"
+        var where := _tr("在院子里","In the garden") if garden else _tr("在书桌旁","By the desk")
+        var caption := _caption(art,where,Rect2(dimensions*.10,dimensions*.8),16,Color("614e40"),true)
+        caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        caption.rotation=-.025
     else:
         var role: String = {"cv":"cici_sheet","portfolio":"zhou_open","attachments":"zhou_note"}[id]
         art = AuthoredMail.place(piece,role,box)
@@ -1268,19 +1265,32 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     for i:int in step.sentences.size():
         var row:=Rect2(paper.position+Vector2(43,45+i*line_spacing),Vector2(paper.size.x-86,line_spacing-14))
-        var button:=_action(area,str(_labels("sentences")[i]),row,func():
-            if i in strikes:strikes.erase(i)
-            else:strikes.append(i)
-            answer.strikes=strikes;_persist();_build())
+        var button:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
+        MailDesk.bare(button)
+        button.text=str(_labels("sentences")[i])
+        button.marked=i in strikes
         button.name="Sentence_"+str(i)
-        for style: String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
+        button.accessibility_name=button.text
+        button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+        button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
+        for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
             button.add_theme_color_override(style,Color("4e433b"))
+        button.add_theme_font_size_override("font_size",23)
         button.add_theme_constant_override("outline_size",0)
-        if i in strikes:
-            var line:=ColorRect.new();line.color=Color("685e57");line.mouse_filter=MOUSE_FILTER_IGNORE
-            var font := button.get_theme_font("font")
-            var width := minf(button.size.x - 32, font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 12)
-            UI.place(line,button,Rect2((button.size.x-width)*0.5,button.size.y*.5,width,2))
+        UI.place(button,area,row)
+        button.revised.connect(func(mark:bool):
+            var previous:Array=answer.get("strikes",[]).duplicate()
+            var changed:=previous.duplicate()
+            if mark and i not in changed:changed.append(i)
+            if not mark:changed.erase(i)
+            answer.strikes=changed
+            if _persist():
+                button.marked=mark
+                button.tooltip_text=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+                sound.play("paper")
+            else:answer.strikes=previous
+            button.queue_redraw())
+    if last_save_notice.is_empty():notice.text=_tr("从句首划到句末，反向划可以恢复。","Cross out a line from left to right. Stroke back to restore it.")
     finish_button.text=_tr("保留现在的文字","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:

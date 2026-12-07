@@ -15,7 +15,6 @@ const QUANTITY_SLOT := Rect2(662,38,231,146)
 const HANDOFF_SLOT := Rect2(425,38,456,146)
 const PURCHASE_PAPER := Color("f4ebd8")
 const HANDOFF_PAPER := Color("f0ebe0")
-const GOLD_INK := Color("e3e2c7")
 
 var campaign:Node
 var expected_token:String
@@ -26,6 +25,9 @@ var sheet:Control
 var amount:Label
 var decrease:Button
 var increase:Button
+var carried:TextureRect
+var bone_in_slot:TextureRect
+var resident:TextureRect
 var notice:Label
 
 func configure(controller:Node,at_truck:bool)->void:
@@ -51,17 +53,19 @@ func _render(bone_given:bool)->void:
         _figure("Chef","chef_source.jpg",Dialogue.resident_bounds("chef_source.jpg"))
         _purchase_controls()
     else:
-        _figure("Nanxing","supplied/nanxing_smile",Dialogue.resident_bounds("supplied/nanxing_smile"))
+        var pose := "supplied/nanxing_happy" if bone_given else "supplied/nanxing_smile"
+        resident = _figure("Nanxing",pose,Dialogue.resident_bounds(pose))
         if bone_given:
             _bone_given_controls()
         else:
             _handoff_controls()
 
-func _figure(node_name:String,key:String,bounds:Rect2)->void:
+func _figure(node_name:String,key:String,bounds:Rect2)->TextureRect:
     var portrait := Portrait.portrait(key)
     portrait.name = node_name
     portrait.material = null
     UI.place(portrait,sheet,bounds)
+    return portrait
 
 func _purchase_controls()->void:
     var card := Rect2(556,300,488,117.5)
@@ -99,8 +103,14 @@ func _handoff_controls()->void:
     var inset := row.size/ROW_SOURCE.size
     var slot := Rect2(HANDOFF_SLOT.position*inset,HANDOFF_SLOT.size*inset)
     _caption(row,_tr("骨头","Bone"),Rect2(16,slot.position.y,slot.position.x-32,slot.size.y),25).name = "BoneName"
-    _bone(row,slot.grow_individual(-18,-7,-18,-7)).name = "BoneInSlot"
-    _dialogue(_tr("南星","Nanxing"),_tr("南星闻了闻你的邮袋，尾巴摇了起来。","Nanxing sniffs your bag. His tail starts to wag."))
+    bone_in_slot = _bone(row,slot.grow_individual(-18,-7,-18,-7))
+    bone_in_slot.name = "BoneInSlot"
+    if campaign.journey.bone_count()>0:
+        bone_in_slot.mouse_filter = MOUSE_FILTER_STOP
+        bone_in_slot.mouse_default_cursor_shape = CURSOR_DRAG
+        bone_in_slot.gui_input.connect(_handle_bone)
+        bone_in_slot.tooltip_text = _tr("把骨头递给南星","Offer the bone to Nanxing")
+    _dialogue(_tr("安妮","Anne"),_tr("南星，你闻见啦？来，给你。","You smelled it, didn’t you, Nanxing? Here you go."))
     var give := _paper_action(_tr("交给南星","Give to Nanxing"),_confirm)
     give.name = "GiveBone"
     give.disabled = campaign.journey.bone_count()<1
@@ -109,12 +119,65 @@ func _handoff_controls()->void:
     else:
         give.grab_focus()
 
+# The supplied portrait is aspect-fitted inside a taller control. Place the prop
+# against the painted muzzle, using coordinates within the cropped portrait.
+func _dog_art_rect()->Rect2:
+    var pixels := resident.texture.get_size()
+    var drawn := pixels*minf(resident.size.x/pixels.x,resident.size.y/pixels.y)
+    return Rect2(resident.position+(resident.size-drawn)*.5,drawn)
+
+func _handle_bone(event:InputEvent)->void:
+    if locked:return
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        if event.pressed and not event.canceled:
+            if is_instance_valid(carried):return
+            carried = _bone(sheet,Rect2(Vector2.ZERO,Vector2(106,44)))
+            carried.name = "CarriedBone"
+            carried.mouse_filter = MOUSE_FILTER_IGNORE
+            carried.z_index = 4
+            bone_in_slot.self_modulate.a = 0.0
+            _move_bone(event.position)
+        elif is_instance_valid(carried):
+            var point:Vector2 = sheet.get_global_transform().affine_inverse()*(bone_in_slot.get_global_transform()*event.position)
+            var dog := _dog_art_rect()
+            var relative:Vector2 = (point-dog.position)/dog.size
+            var in_reach := Rect2(.14,.03,.55,.60).has_point(relative)
+            _put_back()
+            if in_reach and not event.canceled:
+                _confirm()
+        accept_event()
+    elif event is InputEventMouseMotion and is_instance_valid(carried):
+        _move_bone(event.position)
+        accept_event()
+
+func _move_bone(local_pointer:Vector2)->void:
+    carried.position = sheet.get_global_transform().affine_inverse()*(bone_in_slot.get_global_transform()*local_pointer)-carried.size*.5
+
+func _put_back()->void:
+    if not is_instance_valid(carried):return
+    carried.hide()
+    carried.queue_free()
+    carried = null
+    bone_in_slot.self_modulate.a = 1.0
+
+func _notification(what:int)->void:
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        _put_back()
+
 func _bone_given_controls()->void:
-    var rays := _art(sheet,SUBMITTED,Rect2(499,250,922,554),Rect2(600,218,400,240))
+    var dog := _dog_art_rect()
+    var mouth := dog.position+dog.size*Vector2(.36,.243)
+    var rays := _art(sheet,SUBMITTED,Rect2(499,250,922,554),Rect2(mouth-Vector2(68,40),Vector2(136,80)))
     rays.name = "SubmissionRays"
-    rays.self_modulate = GOLD_INK
-    _bone(sheet,Rect2(678,287,244,102)).name = "SubmittedBone"
-    _dialogue(_tr("南星","Nanxing"),_tr("南星叼住骨头，坐了下来。现在可以摊开回执了。","Nanxing takes the bone and sits. You can unfold the receipt now."))
+    rays.modulate.a = .52
+    var settle := rays.create_tween()
+    settle.tween_property(rays,"modulate:a",0.0,.32)
+    settle.tween_callback(rays.queue_free)
+    var accepted := _bone(sheet,Rect2(mouth-Vector2(45,17),Vector2(90,34)))
+    accepted.name = "SubmittedBone"
+    accepted.pivot_offset = accepted.size*.5
+    accepted.rotation = -.12
+    _dialogue(_tr("安妮","Anne"),_tr("慢点吃，回执我来拿。","Easy, Nanxing. I’ll get the receipt."))
     var next := _paper_action(_tr("摊开回执","Unfold receipt"),campaign.open_current)
     next.name = "BoneHandoffContinue"
     next.accessibility_name = _tr("已交给南星，继续签收","Bone given. Continue to the receipt.")
@@ -140,7 +203,7 @@ func _dialogue(speaker:String,line:String)->void:
     body.selection_enabled = false
     body.scroll_active = false
     body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    Handwriting.apply(body,name_label,"咸鱼" if purchase else "南星",line)
+    Handwriting.apply(body,name_label,"咸鱼" if purchase else "安妮",line)
     body.add_theme_font_size_override("normal_font_size",26)
     body.add_theme_constant_override("line_separation",6)
     notice = _caption(sheet,"",Rect2(line_at.x,787,824,24),18)
@@ -177,7 +240,7 @@ func _confirm()->void:
         campaign.host.sound.play("paper")
         _render(true)
         return
-    notice.text = _tr("这一步没有保存。请重试。","This step could not be saved. Please try again.")
+    notice.text = _tr("没能存下来，再试一次。","Couldn’t save. Try again.")
     locked = false
 
 func _tr(zh:String,en:String)->String:

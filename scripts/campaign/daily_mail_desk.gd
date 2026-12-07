@@ -209,7 +209,8 @@ func _letter(id:String,index:int,total:int)->Button:
         UI.place(cut,face,Rect2(0,0,w,h))
         var image_width := atlas.get_width()*h/atlas.get_height()
         var address_x := (w-image_width)*.5+image_width*.11
-        UI.label(face,"Anne",Rect2(address_x,151,170,41),27,Color("51422e")).add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
+        var address:=UI.label(face,controller.host._tr("Anne 亲启","For Anne"),Rect2(address_x,151,180,41),24,Color("51422e"))
+        address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
     else:
         if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
         AuthoredMail.place(face,role,Rect2(0,0,w,h))

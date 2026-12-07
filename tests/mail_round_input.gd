@@ -19,9 +19,7 @@ func run()->void:
     await key(KEY_T)
     await click("OpenMailRecords")
     var journal := node("DeliveryRecordsPaper")
-    var bag_link := node("JournalBackToBag")
-    verify(journal!=null and bag_link!=null and journal.get_global_rect().grow(-30).encloses(bag_link.get_global_rect()),"campaign journal footer is inset from the paper")
-    verify(journal==null or journal.size.y<450,"an empty campaign journal uses a short page")
+    verify(journal!=null and node("CampaignJournalText")!=null and node("KeptGrandmaLetter")==null,"the task slip holds field notes only")
     await key(KEY_ESCAPE)
     verify(host.stage.has_node("CounterMailPile/DeskLetter_offer"),"morning mail is already visible in the room")
     var far_letter := host.stage.get_node("CounterMailPile/DeskLetter_offer") as Control
@@ -74,15 +72,22 @@ func run()->void:
     var chef_bubble := node("Resident_chef").get_node("ChefCatBubble") as TextureButton
     await click_at(chef.get_global_rect().get_center())
     verify(chef_bubble.visible and host.modal==null,"approaching the chef displays a bubble and keeps speech closed")
+    var hover:=InputEventMouseMotion.new()
+    hover.position=root.get_final_transform()*chef_bubble.get_global_rect().get_center()
+    hover.global_position=hover.position
+    Input.parse_input_event(hover)
+    await settle(.12)
+    var picked:=root.gui_get_hovered_control()
+    verify(picked==chef_bubble,"the visible conversation bubble receives input ahead of the food truck door")
     await click_at(chef_bubble.get_global_rect().get_center())
-    await click("PresentEnvelope");await settle()
+    await click("PresentEnvelope");await click("OfferToResident");await settle()
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null,"showing the envelope after choosing the chef bubble gets a direct answer")
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"a reply in progress is not a journal entry")
     await key(KEY_ESCAPE)
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"leaving the unfinished reply does not record it")
     await click_at(chef_bubble.get_global_rect().get_center())
-    await click("PresentEnvelope")
+    await click("PresentEnvelope");await click("OfferToResident")
     for reply in 4:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
@@ -101,10 +106,11 @@ func run()->void:
     var notes := node("CampaignJournalText") as RichTextLabel
     var phrase := "She always heads back towards the Sea Steps flats." if english else "她吃完总往海阶居民楼那边走。"
     verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
-    verify(node("DeliveryRecordsPaper")!=null and notes!=null and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the recorded evidence is readable on the delivery records page")
+    var record_page:=node("DeliveryRecordsPaper")
+    verify(record_page!=null and notes!=null and record_page.get_global_rect().encloses(notes.get_global_rect()) and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the map mark, reply and printed observation stay readable on the records page")
     verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
     if not evidence.is_empty():await shot("heard-referral")
-    await click("JournalBackToBag")
+    await click("BackToTasks");await click("TasksToBag")
     verify(host.modal.name=="CampaignSatchel" and j.token()=="offer:1","returning to the bag keeps the current letter")
     await key(KEY_ESCAPE)
     await click_at(chef.get_global_rect().get_center())
@@ -113,6 +119,13 @@ func run()->void:
     verify(node("ReadDialogue")!=null and node("PresentEnvelope")==null,"revisiting the chef starts everyday conversation")
     if not evidence.is_empty():await shot("chef-return")
     await key(KEY_ESCAPE)
+    # The chef's conversation can return to the food truck's actions.
+    # Close each visible surface through its normal control before opening the map.
+    for depth in 3:
+        if not is_instance_valid(host.modal):break
+        print("Closing ",host.modal.name," before resuming the mail route")
+        await key(KEY_ESCAPE)
+    if not verify(not is_instance_valid(host.modal),"the chef's reply can be closed back to the street"):quit(1);return
     if not await travel("residential"):quit(1);return
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
     await key(KEY_E);await settle()
@@ -122,14 +135,25 @@ func run()->void:
     var dismiss_offer:=node("ClosePresentEnvelope")
     verify(envelope_button.get_global_rect().grow(-16).encloses(offer_caption.get_global_rect()),"the entire envelope caption sits inside the interactive group")
     verify(envelope_button.get_global_rect().grow(90).encloses(dismiss_offer.get_global_rect()),"dismiss stays beside the envelope")
-    verify(absf(envelope_button.get_global_rect().get_center().x-800.0)<.1 and absf(envelope_button.get_global_rect().get_center().y-450.0)<40.0,"the handoff stays centered with room around it")
+    var hand_target:=node("OfferToResident").get_global_rect()
+    verify(Rect2(0,0,1600,900).encloses(envelope_button.get_global_rect()) and not envelope_button.get_global_rect().has_point(hand_target.get_center()),"both the letter and the resident's receiving point remain reachable")
     verify(host.walker.visible,"Anne remains in the street while showing the letter")
     await click("ReadCarriedObservations")
     var slip:=node("CarriedObservationSlip")
     verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Xiaoliu")
     if not evidence.is_empty():await shot("present-with-notes")
     if not evidence.is_empty():await shot("present")
-    await click("PresentEnvelopeCaption")
+    var saved_before:=FileAccess.get_file_as_bytes(j.path)
+    var held_at:=envelope_button.get_global_rect().get_center()
+    await slide_on_desk(held_at,Vector2(80,805))
+    verify(not node("OfferToResident").visible and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==saved_before,"putting the envelope down in the street does not sign or save a delivery")
+    if english:
+        envelope_button.grab_focus();await key(KEY_ENTER)
+        verify(node("OfferToResident").visible and root.gui_get_focus_owner()==node("OfferToResident"),"the resident is reachable by keyboard while holding the original")
+        await key(KEY_ENTER)
+    else:
+        await slide_on_desk(held_at,hand_target.get_center())
+    verify(node("TalkPrompt")!=null and j.token()=="offer:1","physically offering the item waits for the resident to speak")
     await click("TalkPrompt")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break

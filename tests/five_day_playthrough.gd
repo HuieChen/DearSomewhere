@@ -82,14 +82,25 @@ func open_current()->bool:
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
         if host.view=="postal_loft":
-            if not await click("AtticSelfLetters" if host.campaign.journey.current_id()=="future_self" else "AtticMayaLetter"):return false
+            if not await click("AtticSelfLetters"):return false
+        elif host.view=="post_office_room" and host.campaign.journey.token()=="maya_truth:letter":
+            if host.post_office_room_index==0:
+                if not await click("ToWorkroom"):return false
+                await settle(.6)
+            if not await click("DeskMayaLetter"):return false
         elif host.view=="post_office_room" and host.preferences.values.language=="zh":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
-        else:
+        elif host.view not in host.COASTAL_SHOPS:
             await key(KEY_E)
+    await wait_ready()
+    if not is_instance_valid(host.modal) and host.view in host.COASTAL_SHOPS:
+        if current.get("kind") == "talk":
+            if not await click("ShopConversation"):return false
+        elif not await click("CampaignInteract"):
+            return false
     await settle(.4)
     if is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk":
         for frame in 120:
@@ -100,7 +111,9 @@ func open_current()->bool:
         if not verify(letter!=null,"current letter on the counter"):return false
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
-    if node("PresentEnvelope")!=null:await click("PresentEnvelope")
+    if node("PresentEnvelope")!=null:
+        await click("PresentEnvelope")
+        await click("OfferToResident")
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
@@ -151,12 +164,15 @@ func drag_piece(id:String,destination:Vector2)->void:
 func slide_on_desk(from:Vector2,to:Vector2)->void:
     var origin:Vector2=root.get_final_transform()*from
     var destination:Vector2=root.get_final_transform()*to
+    var hover:=InputEventMouseMotion.new()
+    hover.position=origin;hover.global_position=origin;Input.parse_input_event(hover)
+    await process_frame
     var down:=InputEventMouseButton.new()
     down.position=origin;down.global_position=origin;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
     Input.parse_input_event(down);await process_frame
     for index in range(1,7):
         var move:=InputEventMouseMotion.new()
-        move.position=origin.lerp(destination,index/6.0);move.global_position=move.position;move.button_mask=MOUSE_BUTTON_MASK_LEFT
+        move.position=origin.lerp(destination,index/6.0);move.global_position=move.position;move.relative=(destination-origin)/6.0;move.button_mask=MOUSE_BUTTON_MASK_LEFT
         Input.parse_input_event(move);await process_frame
     var up:=InputEventMouseButton.new()
     up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false
@@ -175,14 +191,14 @@ func finish_unsigned_round() -> void:
     var journey=host.campaign.journey
     await wait_ready()
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
-    await key(KEY_T)
-    await click("OpenMailRecords")
-    var pickup: Button
-    if is_instance_valid(host.modal):
-        for control: Node in host.modal.find_children("*", "Button", true, false):
-            if control.text in ["看看那三封匿名信", "Three unsigned letters"]:pickup=control
-    if not verify(is_instance_valid(pickup), "task list offers the three unsigned letters after the ending"):return
-    await click_at(pickup.get_global_rect().get_center())
+    if not await travel("post_office"):return
+    if host.post_office_room_index==0:
+        var room:Node=host.stage.get_node("PostOfficeInterior")
+        await click_at(room.next_arrow.get_global_rect().get_center())
+        await settle(.7)
+    await click("AtticEntry");await wait_ready()
+    if not await click("AtticUnsignedLetters"):return
+    await wait_ready()
     if not verify(journey.current_id()=="anonymous", "unsigned round selected"):return
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     for step in 4:
@@ -282,6 +298,9 @@ func run()->void:
             # desk a returning player sees. The collected letter and mark must persist.
             await inspect_detail()
             await key(KEY_ESCAPE)
+            if is_instance_valid(host.modal):
+                verify(not node("InspectionLoupe").visible,"Escape puts the magnifier back before leaving the desk")
+                await key(KEY_ESCAPE)
             await wait_ready()
             if language=="en":
                 if host.post_office_room_index==1:
@@ -342,7 +361,9 @@ func run()->void:
                     await click("CampaignFinish")
                 elif token=="blank:1":
                     verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
-                else:await click("Choice_"+chosen)
+                else:
+                    await click("Choice_"+chosen)
+                    if token in ["theo:2","radio:2"]:await click("PickupBag")
             "sequence":
                 for index in current.actions.size() + (1 if token == "somewhere:1" else 0):
                     await click("SequenceTarget")
@@ -393,7 +414,19 @@ func run()->void:
                     await settle()
                 await shot("packed_"+journey.current_id())
                 await click("CampaignFinish")
-            "strike":await click("Sentence_0");await click("CampaignFinish")
+            "strike":
+                var sentence:=node("Sentence_0")
+                var span:Vector2=sentence.text_span()
+                var position:Vector2=sentence.global_position+Vector2(0,sentence.size.y*.5)
+                await slide_on_desk(position+Vector2(span.x,0),position+Vector2((span.x+span.y)*.5,0))
+                verify(0 not in host.modal.answer.get("strikes",[]),"lifting halfway leaves the original words intact")
+                await slide_on_desk(position+Vector2(span.x,0),position+Vector2(span.y,0))
+                verify(0 in host.modal.answer.get("strikes",[]),"the submitted stroke crosses the words on the original sheet")
+                await slide_on_desk(position+Vector2(span.y,0),position+Vector2(span.x,0))
+                verify(0 not in host.modal.answer.get("strikes",[]),"stroking back restores the same words")
+                sentence.grab_focus();await key(KEY_ENTER)
+                verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
+                await click("CampaignFinish")
             "sound":await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
@@ -438,7 +471,7 @@ func unwind_cord(seal:Control)->void:
     await process_frame
     var point:=start
     for i in range(1,43):
-        var source:=pivot+radial.rotated((seal.UNWIND_ANGLE+.08)*float(i)/42.0)
+        var source:=pivot+radial.rotated(-(seal.UNWIND_ANGLE+.08)*float(i)/42.0)
         point=seal.get_global_transform()*((source-seal.BODY.position)/seal.BODY.size*seal.size)
         var move:=InputEventMouseMotion.new()
         move.position=root.get_final_transform()*point;move.global_position=move.position

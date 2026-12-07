@@ -1,0 +1,159 @@
+{
+  "checks": 38,
+  "failures": [],
+  "readback": {
+    "res://assets/authoring/grandma_photos_20261206/childhood_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/childhood_photo.png",
+      "sha256": "1e9a7fae492e46ce123c3d153765d7a0eae1408a48b20df9ecfa177f73d6b1d6"
+    },
+    "res://assets/authoring/grandma_photos_20261206/departure_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/departure_photo.png",
+      "sha256": "ce6cf79f658da238867745902cbbc53a287bebd216be2b4c6e1285a43bc6b3b5"
+    },
+    "res://assets/authoring/grandma_photos_20261206/food_truck_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/food_truck_photo.png",
+      "sha256": "b7ae5ddfba3e4ba232b9c2a604ec85d920fbec9a5ff3a2cc6a06582f2a46415f"
+    },
+    "res://assets/authoring/grandma_photos_20261206/last_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/last_photo.png",
+      "sha256": "d5ac1202f9d401edaac7fdd46bd51ec8324edb331fa005c14bdacb23c82f9dbe"
+    },
+    "res://assets/authoring/grandma_photos_20261206/maya_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/maya_photo.png",
+      "sha256": "b644e62df5b92fb71a3ad1177685d9928cdb52095bc28c12e43a2917977ae747"
+    },
+    "res://assets/authoring/grandma_photos_20261206/rae_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/rae_photo.png",
+      "sha256": "efd1028b7cc00e3545122157fcdb47b9202455461b6ab5a6cb5855efb7da4cf4"
+    },
+    "res://assets/authoring/grandma_photos_20261206/theo_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/theo_photo.png",
+      "sha256": "6957c6603b33f98a23f0ce913cca2cfac6ef9d2d62249aee1cd3302cee16a81f"
+    },
+    "res://assets/authoring/grandma_photos_20261206/young_photo.png": {
+      "effective_path": "res://assets/authoring/grandma_photos_20261206/young_photo.png",
+      "sha256": "cc4249df6c0f037ae9e0ff7247d48ad9a9490ac997be5a2fd9b8e1fbe1866314"
+    },
+    "res://assets/authoring/opening_20261204/provenance.json": {
+      "effective_path": "res://assets/authoring/opening_20261204/provenance.json",
+      "sha256": "4d346cc228c05ab71bf3a2391cc65e86dacdc8d6f91e13a3065ccfe8efa965ff"
+    },
+    "res://assets/authoring/opening_20261204/solmere_opening_playback.ogv": {
+      "effective_path": "res://assets/authoring/opening_20261204/solmere_opening_playback.ogv",
+      "sha256": "755a545e6d5897d23791e953c2bd6c8fb9f63f4e02a9e9d765ca1f0111913f9f"
+    },
+    "res://data/campaign/attic_manuscripts.json": {
+      "effective_path": "res://data/campaign/attic_manuscripts.json",
+      "sha256": "b12b3758b49d6ce4112158abfd4507534dbbd425efcaa29d0aaafe3e9048c4ec"
+    },
+    "res://data/campaign/five_days.json": {
+      "effective_path": "res://data/campaign/five_days.json",
+      "sha256": "e025744fe17edf402bc4a19648a59ad79de46ee03ce20b2c9214d98ce642989d"
+    },
+    "res://scripts/campaign/attic_object_view.gd": {
+      "effective_path": "res://scripts/campaign/attic_object_view.gd",
+      "sha256": "1250e9f82b5f136742fc51301638eac80aa737888325575f422659ad35e93042"
+    },
+    "res://scripts/campaign/authored_mail.gd": {
+      "effective_path": "res://scripts/campaign/authored_mail.gd",
+      "sha256": "a24220c33548ff5ac58f63d27904e90c9aae40cd341de988e1f4e7088bf67f84"
+    },
+    "res://scripts/campaign/campaign_paper.gd": {
+      "effective_path": "res://scripts/campaign/campaign_paper.gd",
+      "sha256": "fa214eab03826ddafd674c5a442fe6449f13af0e58050754a71d0b5abb25a6a9"
+    },
+    "res://scripts/campaign/daily_mail_desk.gd": {
+      "effective_path": "res://scripts/campaign/daily_mail_desk.gd",
+      "sha256": "4cfc6883989cb53c0f70cc8c4e1b975b42a25d3f4ec868681dcd236e459d327f"
+    },
+    "res://scripts/campaign/first_letter_sheet.gd": {
+      "effective_path": "res://scripts/campaign/first_letter_sheet.gd",
+      "sha256": "b00f9d126016ce9cafae03fd3231afc8bb2f099c5290574fb634ab2b71fb61c4"
+    },
+    "res://scripts/campaign/five_day_campaign.gd": {
+      "effective_path": "res://scripts/campaign/five_day_campaign.gd",
+      "sha256": "a9660271f0b026ee649c8dfabcecef68c176bffeae9c9ff1e1884280edc739f9"
+    },
+    "res://scripts/campaign/five_day_state.gd": {
+      "effective_path": "res://scripts/campaign/five_day_state.gd",
+      "sha256": "e99001a5989cdd548264abaf5fbc8edb0761f4e029b9d916500611773d5fb343"
+    },
+    "res://scripts/campaign/grandma_notebook.gd": {
+      "effective_path": "res://scripts/campaign/grandma_notebook.gd",
+      "sha256": "bbad23c6606c2eb1df1251aaeaeda58e1a5fddb55dbeaafb8c23a17c5da67425"
+    },
+    "res://scripts/campaign/inspection_desk.gd": {
+      "effective_path": "res://scripts/campaign/inspection_desk.gd",
+      "sha256": "ebc1d7e7db1dbdc417a40bf537d13aab90f4b07fbe6a22691f825cfe957fa5ed"
+    },
+    "res://scripts/campaign/journal_binding.gd": {
+      "effective_path": "res://scripts/campaign/journal_binding.gd",
+      "sha256": "f34951c3d0c1b7dfb7fe09eaba8acbe0ef58e02c58744749873b822c901813b0"
+    },
+    "res://scripts/campaign/kept_letter_viewer.gd": {
+      "effective_path": "res://scripts/campaign/kept_letter_viewer.gd",
+      "sha256": "ab033bd89692f537d6d781822d7e7c1ac5008d0d56a3095a5e4dbd67f9adf1fa"
+    },
+    "res://scripts/campaign/letter_handling.gd": {
+      "effective_path": "res://scripts/campaign/letter_handling.gd",
+      "sha256": "bfe1502dc9cdaff09d7328fed5365c75c8d520b0d997bf10ee1affb5956c32ed"
+    },
+    "res://scripts/campaign/postal_loft.gd": {
+      "effective_path": "res://scripts/campaign/postal_loft.gd",
+      "sha256": "7bf67804480bccb3f5c0ff0230573906e8b131001e71799a651636f8959615af"
+    },
+    "res://scripts/rebuild/final_paper_map.gd": {
+      "effective_path": "res://scripts/rebuild/final_paper_map.gd",
+      "sha256": "43649593acbe4871bf9435a3d662b5d6c365881d4f7da354dc9dac0614c44528"
+    },
+    "res://scripts/rebuild/final_playable.gd": {
+      "effective_path": "res://scripts/rebuild/final_playable.gd",
+      "sha256": "8928491abdfa9b6260ac04ac910e003163dc2ea73da70195971f8bcdd25afe55"
+    },
+    "res://scripts/rebuild/postal_desk.gd": {
+      "effective_path": "res://scripts/rebuild/postal_desk.gd",
+      "sha256": "59e1fed8b97a091ebab4f7d75efcc2bd66a88a39a574b660702a27c1460b0715"
+    },
+    "res://scripts/ui/audio_feedback.gd": {
+      "effective_path": "res://scripts/ui/audio_feedback.gd",
+      "sha256": "6716996a40c9f926cff9fdc60b699f3607b15417aabe40d9bf88c0f4d8870759"
+    },
+    "res://scripts/ui/field_camera.gd": {
+      "effective_path": "res://scripts/ui/field_camera.gd",
+      "sha256": "a106cca6eee7235b47abafaba059cf35aa639311851ec1ff7864391c0ae91fb7"
+    },
+    "res://scripts/ui/field_recorder.gd": {
+      "effective_path": "res://scripts/ui/field_recorder.gd",
+      "sha256": "cd93c69076364948af5922dcf4d2d7bbc4b274d1a0d20ffd7751bca4be0ca6ae"
+    },
+    "res://scripts/ui/interaction_feedback.gd": {
+      "effective_path": "res://scripts/ui/interaction_feedback.gd",
+      "sha256": "00f883f42f6278ed389e1e6add69bdcfd2960e610d1ebb83f996127c0aef449f"
+    },
+    "res://scripts/ui/kept_photo_collection.gd": {
+      "effective_path": "res://scripts/ui/kept_photo_collection.gd",
+      "sha256": "862a21e989058c5a0821752095792e1e09ef82cdc09b9654394319a4ae79c26f"
+    },
+    "res://scripts/ui/kept_photo_view.gd": {
+      "effective_path": "res://scripts/ui/kept_photo_view.gd",
+      "sha256": "ff7fd19f75f3e89858dace5f3c9d9dc3b378fef1652d5561b183f24037d23a0d"
+    },
+    "res://scripts/ui/media_metadata.gd": {
+      "effective_path": "res://scripts/ui/media_metadata.gd",
+      "sha256": "a5e8e86e88b6a533c887c22219aff6d9faa2807662210d50fe9528881d66f5b8"
+    },
+    "res://scripts/ui/opening_cinematic.gd": {
+      "effective_path": "res://scripts/ui/opening_cinematic.gd",
+      "sha256": "4294b127c5aae3980ddadbd94813699cf271abf1df3dbecc0aba17091319f5e9"
+    },
+    "res://scripts/ui/post_office_door.gd": {
+      "effective_path": "res://scripts/ui/post_office_door.gd",
+      "sha256": "ae16f0dc37dde13611faa5794d6d4ce2b6ed231aebe4310a25f5ee19ee623c0d"
+    },
+    "res://scripts/ui/scene_passage.gd": {
+      "effective_path": "res://scripts/ui/scene_passage.gd",
+      "sha256": "c8c00ad76eebff6b227387aa0cf43cac284d2eb8b2f6e248b1f352430287689b"
+    }
+  },
+  "source": "6eba05d515f8c1c43347c29288515e182bfc533b"
+}

@@ -30,6 +30,9 @@ func run()->void:
     verify(node("AtticMayaLetter")==null,"Maya letter absent before permission")
     await click("CampaignSleep")
     verify(int(j.state.day)==3,"bed blocks unfinished day")
+    if node("ReadDialogue")!=null:
+        await key(KEY_ESCAPE)
+        await wait_ready()
     await click("AtticSelfLetters")
     verify(node("DrawOutLetter")!=null and node("KeptLetterDocument")==null,"pick up sealed envelope")
     await key(KEY_ESCAPE)
@@ -78,8 +81,11 @@ func run()->void:
     verify(int(j.state.day)==4 and host.view=="post_office_room" and host.post_office_room_index==0,"wake at the counter on day four")
     host._close()
     advance_to("maya_truth:0")
-    host.campaign._build_loft()
-    verify(node("AtticMayaLetter")==null,"even on day four consent is required")
+    host._post_office_room(1)
+    await settle(.5)
+    verify(node("DeskMayaLetter")==null,"desk letter absent before permission on day four")
+    host.campaign._show_manuscript("maya_truth")
+    verify(not is_instance_valid(host.modal),"permission cannot be bypassed")
     if not await travel("bookstore"):quit(1);return
     host.campaign.open_current()
     if node("TalkPrompt")!=null:await click("TalkPrompt")
@@ -90,8 +96,23 @@ func run()->void:
     verify(j.submit("maya_truth:1",{"seen":[0,1]},"bookstore")!="","cannot compare before reading")
     host.campaign._build_loft()
     await settle(.5)
-    await shot("two-envelopes-in-loft")
-    await click("AtticMayaLetter")
+    verify(node("AtticMayaLetter")==null,"no copy in the loft after permission")
+    verify(j.submit(j.token(),{"read_sheets":["maya"]},"postal_loft")!="","wrong room cannot advance the manuscript")
+    if not await travel("post_office"):quit(1);return
+    if host.post_office_room_index==1:
+        await click("ToCounter")
+        await settle(.6)
+    var envelope:=node("DeskMayaLetter") as Button
+    if not verify(is_instance_valid(envelope) and not envelope.visible,"envelope absent from public sorting counter"):quit(1);return
+    host.campaign._show_manuscript("maya_truth")
+    verify(not is_instance_valid(host.modal),"left room cannot open the desk letter")
+    await click("ToWorkroom")
+    await settle(.6)
+    await shot("maya-post-office-desk")
+    await click("DeskMayaLetter")
+    await key(KEY_ESCAPE)
+    verify(j.token()=="maya_truth:letter" and envelope.visible,"cancel restores the same envelope with no reading credit")
+    await click("DeskMayaLetter")
     if not verify(node("DrawOutLetter")!=null,"picked the letter rather than a nearby photo"):quit(1);return
     await extract_sheet()
     await read_attic_sheets()
@@ -100,6 +121,15 @@ func run()->void:
     saved.path=j.path
     verify(saved.load_journey() and saved.state.flags.get("maya_letter_read",false) and saved.token()=="maya_truth:1","permission and reading survive reload")
     verify(not j.event("maya_private").steps.any(func(s:Dictionary):return s.has("manuscripts") or s.has("pages")),"outgoing private letter stays unreadable")
+    advance_to("last_letter:0")
+    if not errors.is_empty():quit(1);return
+    host._post_office_room(1)
+    await settle(.6)
+    var task_before:String=j.token()
+    if not await click("DeskMayaLetter"):quit(1);return
+    await extract_sheet()
+    await read_attic_sheets()
+    verify(int(j.state.day)==5 and j.token()==task_before,"rereading at the desk on day five preserves the active delivery")
     verify_legacy_letters(saved)
     print("ATTIC_INPUT checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)

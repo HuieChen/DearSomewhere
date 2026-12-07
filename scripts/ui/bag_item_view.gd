@@ -20,6 +20,20 @@ var _recording:Control
 const KEY_ART=preload("res://assets/illustrated_objects_20261206/attic_key.png")
 const Kitchen=preload("res://scripts/campaign/kitchen_piece.gd")
 
+static func open_bag_surface(parent:Control)->Control:
+	var contents:=Control.new();contents.name="BagContents";contents.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(contents);contents.size=Vector2(1600,900);contents.scale=Vector2.ONE*1.12
+	contents.position=Vector2(800,450)-Vector2(668,452)*1.12
+	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
+	bag.texture=load("res://assets/authoring/backpack_20261205/mailbag_clear.png") as Texture2D
+	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var feathers:=ShaderMaterial.new();feathers.shader=preload("res://scripts/ui/backpack_feathers.gdshader")
+	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
+	bag.material=feathers
+	UI.place(bag,contents,Rect2(277,-47,783,824))
+	return contents
+
 static func loft_key(parent:Control,bounds:Rect2)->Control:
 	var key:=UI.texture(parent,"",bounds)
 	key.name="InspectedLoftKey"
@@ -61,35 +75,38 @@ func configure(owner_node:Control,item:Dictionary):
 		var sheet:=preload("res://scripts/ui/paper_sheet.gd").new();add_child(sheet)
 		sheet.configure(str(entry.label),str(entry.get("description","")),[],request_close)
 		return
-	Desk.counter(self)
-	UI.label(self,str(entry.label),Rect2(240,65,1040,50),30,Desk.INK).name="InspectedItemTitle"
-	var close:=Desk.bare(UI.button(self,"×",Rect2(1400,205,58,58),request_close))
+	var lining:=open_bag_surface(self)
+	UI.label(lining,str(entry.label),Rect2(409,340,500,43),26,UI.INK).name="InspectedItemTitle"
+	var close:=UI.paper_close(lining,Rect2(1019,128,58,58),request_close)
 	close.name="CloseBagItem";close.accessibility_name=host._tr("收回物件","Put the item away")
 	match key:
 		"bone":
-			preload("res://scripts/campaign/campaign_bone_trade.gd")._bone(self,Rect2(480,260,640,300)).name="InspectedBone"
-			UI.label(self,"× %d"%host.campaign.journey.bone_count(),Rect2(1090,470,100,50),30,Desk.INK).name="BoneQuantity"
-			var give:=UI.paper_action(self,host._tr("找南星","Find Nanxing"),Rect2(692,735,216,50),_visit_nanxing)
+			preload("res://scripts/campaign/campaign_bone_trade.gd")._bone(lining,Rect2(457,408,334,155)).name="InspectedBone"
+			UI.label(lining,"× %d"%host.campaign.journey.bone_count(),Rect2(811,465,88,48),25,UI.INK).name="BoneQuantity"
+			var give:=UI.paper_action(lining,host._tr("找南星","Find Nanxing"),Rect2(548,686,216,46),_visit_nanxing)
 			give.name="FindNanxing"
-		"attic_key":loft_key(self,Rect2(590,240,420,310))
+		"attic_key":loft_key(lining,Rect2(474,390,365,221))
 		"ingredients":
 			var recipe:Dictionary=host.campaign.journey.event("recipe").steps[2]
 			var labels:Array=recipe.ingredients_en if host.preferences.values.language=="en" else recipe.ingredients
-			ingredient_note(self,Rect2(464,165,672,430),labels)
-		"mayor_identity":preload("res://scripts/campaign/delivery_receipt.gd").paw_art(self,Rect2(580,220,440,380))
-		"receipt":preload("res://scripts/campaign/delivery_receipt.gd").inventory_art(self,Rect2(500,175,600,450))
-		"xanni_photo","theo_photo","rae_photo":photo(self,key,Rect2(350,180,900,480))
+			ingredient_note(lining,Rect2(453,384,409,262),labels)
+		"mayor_identity":preload("res://scripts/campaign/delivery_receipt.gd").paw_art(lining,Rect2(536,390,245,216))
+		"receipt":preload("res://scripts/campaign/delivery_receipt.gd").inventory_art(lining,Rect2(490,385,335,245))
+		"xanni_photo","theo_photo","rae_photo":photo(lining,key,Rect2(457,384,400,245))
 		"music_card":
-			_card_area=Control.new();UI.place(_card_area,self,Rect2(380,165,840,485))
+			_card_area=Control.new();UI.place(_card_area,lining,Rect2(453,382,415,258))
 			_music=AudioStreamPlayer.new();_music.stream=host.campaign.music.stream;_music.bus=host.campaign.music.bus;_music.volume_db=-18;add_child(_music)
 			_draw_card()
 		"performance":
-			host._bag_place_entry_art(self,entry,Rect2(580,200,440,320),false)
-			_recording=StoryRecording.new();UI.place(_recording,self,Rect2(510,565,580,90))
+			host._bag_place_entry_art(lining,entry,Rect2(531,384,252,165),false)
+			_recording=StoryRecording.new();UI.place(_recording,lining,Rect2(431,537,451,83))
 			_recording.configure(host.sound,host.preferences.values.language)
-	var note:=UI.body(self,str(entry.get("description","")),Rect2(320,655,960,65),23)
-	note.add_theme_color_override("default_color",Desk.INK)
+	var note:=UI.body(lining,str(entry.get("description","")),Rect2(406,626 if key=="bone" else 645,506,60 if key=="bone" else 83),21)
+	note.add_theme_color_override("default_color",UI.INK)
 	note.name="InspectedItemRecord";note.selection_enabled=false
+	if key=="ingredients":
+		lining.accessibility_description=note.get_parsed_text()
+		note.hide()
 	close.grab_focus()
 
 func _draw_card():

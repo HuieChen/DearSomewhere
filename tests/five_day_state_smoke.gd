@@ -120,8 +120,8 @@ func run()->void:
         check(recovered.save(),"recovered journey can save")
         check(FileAccess.get_file_as_string(state.path+".bak")==good,"recovery preserves last good backup")
         var previous:Dictionary=recovered.state.duplicate(true)
-        recovered.path="res://project.godot/not-a-directory/save.json"
-        check(not recovered.remember("anonymous","probe",1),"completed object cannot be mutated")
+        recovered.path=state.path.path_join("not-a-directory/save.json")
+        check(not recovered.remember("anonymous","probe",1),"save below an existing file is rejected")
         check(recovered.state==previous,"failed write/mutation preserves memory")
     print("FIVE_DAY_STATE checks=%d failures=%d"%[checks,failures.size()])
     quit(0 if failures.is_empty() else 1)

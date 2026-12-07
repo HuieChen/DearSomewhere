@@ -62,6 +62,7 @@ func run() -> void:
             await create_timer(.65).timeout
             if is_instance_valid(host.modal) and host.modal.name == "ShowCarriedLetter":
                 host.modal.get_node("PresentEnvelope").pressed.emit()
+                host.modal.get_node("OfferToResident").pressed.emit()
                 await create_timer(.65).timeout
             if is_instance_valid(host.modal) and host.modal.name == "ResidentDialogueCue":
                 host.modal.get_node("TalkPrompt").pressed.emit()

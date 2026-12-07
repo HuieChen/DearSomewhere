@@ -117,10 +117,17 @@ func _run_route(locale:String)->void:
         await shot("bone-in-centered-backpack")
     verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     verify(node("SatchelRecordings")==null and node("SatchelPhotos")==null,"empty photo and recording collections add no items")
-    await shot(locale+"_mailbag")
-    await key(KEY_ESCAPE)
+    if is_instance_valid(stock):
+        await click("BagBones")
+        var enlarged := node("InspectedBone") as TextureRect
+        if not verify(enlarged!=null,"the bag opens the actual bone"):return
+        verify(node("BoneQuantity").text.contains("2"),"the enlarged bone shows the carried quantity")
+        var source := enlarged.texture as AtlasTexture
+        verify(source.atlas == preload("res://scripts/campaign/campaign_bone_trade.gd").BONE and enlarged.material != null,"the bag shows the supplied matted bone")
+        await shot(locale+"_mailbag")
+        await key(KEY_ESCAPE)
+    if host.modal!=null:await key(KEY_ESCAPE)
     await settle(.25)
-    verify(host.find_child("TutorialCard",true,false)==null,"no tutorial prose overlays the scene")
     if not await travel("community_center"):
         return
     var neighbour := node("NanxingWorld")
@@ -153,14 +160,24 @@ func _run_route(locale:String)->void:
     var stamp_cues:Array[String]=[]
     host.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind=="stamp":stamp_cues.append(kind))
-    journey.path = "res://project.godot/not-a-directory/failed-bone.json"
+    journey.path = valid_path+"/blocked/failed-bone.json"
     await click("GiveBone")
     verify(journey.bone_count()==2 and not journey.bone_given(),"failed handoff write keeps both bones and permits retry")
     journey.path = valid_path
-    await click("GiveBone")
-    var rays := node("SubmissionRays") as Control
+    var begin := node("BoneInSlot").get_global_rect().get_center()
+    await _drag_bone(begin,Vector2(790,230))
+    verify(not journey.bone_given() and journey.bone_count()==2 and node("CarriedBone")==null,"dropping outside Nanxing puts the bone back")
+    var trade = node("Nanxing").get_parent().get_parent()
+    var dog_rect:Rect2 = trade._dog_art_rect()
+    var muzzle := dog_rect.position+dog_rect.size*Vector2(.36,.243)
+    if locale=="zh":
+        await _drag_bone(begin,muzzle)
+    else:
+        node("GiveBone").grab_focus()
+        await key(KEY_ENTER)
     var submitted := node("SubmittedBone") as Control
-    verify(rays!=null and submitted!=null and rays.get_global_rect().get_center().is_equal_approx(submitted.get_global_rect().get_center()),"submitted bone centers inside the authored rays")
+    if not verify(submitted!=null and submitted.get_global_rect().grow(3).has_point(muzzle),"one bone lands at Nanxing's mouth"):return
+    verify(node("Nanxing").texture==DialogueArt.texture("supplied/nanxing_happy"),"the supplied happy expression responds")
     verify(node("TradeDialoguePaper").get_global_rect().encloses(node("BoneHandoffContinue").get_global_rect()) and not node("TradeLine").get_global_rect().intersects(node("BoneHandoffContinue").get_global_rect()),"receipt action uses the original dialogue paper without another backing card")
     _verify_trade_text("BoneHandoffContinue")
     verify(node("DeliveryCheck")==null and journey.delivery_record("mayor:4").is_empty(),"giving a bone never shows the imported delivery check")
@@ -178,7 +195,7 @@ func _run_route(locale:String)->void:
     await click("Choice_cici")
     verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null,"wrong signer leaves receipt pending without success feedback")
     valid_path=journey.path
-    journey.path="res://project.godot/not-a-directory/failed-receipt.json"
+    journey.path=valid_path+"/blocked/failed-receipt.json"
     await click("Choice_paw")
     verify(journey.token()=="mayor:4" and node("DeliveryReceipt")==null and journey.delivery_record("mayor:4").is_empty(),"failed signing save shows no delivered check and remains retryable")
     verify(stamp_cues.is_empty(),"invalid signer and failed save produce no delivery stamp")
@@ -207,7 +224,16 @@ func _run_route(locale:String)->void:
     else:
         await click("CloseDeliveryReceipt")
     await key(KEY_B)
-    verify(str(node("BagItemDescription").text).contains("Receipt awaiting filing" if locale=="en" else "回执待归档") and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
+    var mayor_slot:Button
+    for index in host._bag_entries.size():
+        if str(host._bag_entries[index].id)=="mayor":
+            mayor_slot=host._bag_slots[index]
+    if not verify(mayor_slot!=null,"the signed mayor letter is in the bag"):return
+    var hover:=InputEventMouseMotion.new()
+    hover.position=root.get_final_transform()*mayor_slot.get_global_rect().get_center()
+    Input.parse_input_event(hover)
+    await settle(.1)
+    verify(str(node("BagItemDescription").text).contains("Awaiting filing" if locale=="en" else "待归档") and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
     await key(KEY_ESCAPE);await settle(.3)
     if not await open_current():
         return
@@ -223,6 +249,23 @@ func _run_route(locale:String)->void:
     host.queue_free()
     await process_frame
     await process_frame
+
+func _drag_bone(start:Vector2,end:Vector2)->void:
+    var first := root.get_final_transform()*start
+    var last := root.get_final_transform()*end
+    var press := InputEventMouseButton.new()
+    press.position=first;press.global_position=first;press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true
+    Input.parse_input_event(press)
+    await process_frame
+    var move := InputEventMouseMotion.new()
+    move.position=last;move.global_position=last;move.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(move)
+    await settle(.12)
+    verify(node("CarriedBone")!=null,"the painted bone follows the pointer")
+    var release := InputEventMouseButton.new()
+    release.position=last;release.global_position=last;release.button_index=MOUSE_BUTTON_LEFT
+    Input.parse_input_event(release)
+    await settle()
 
 func _verify_trade_text(action_name:String)->void:
     var leaf := node("TradeDialoguePaper").get_global_rect()
