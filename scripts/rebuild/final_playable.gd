@@ -883,7 +883,7 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2(resident.position+Vector2(resident.size.x*.85,resident.size.y*.08),Vector2(104,69)))
+		UI.place(talk,stage,Rect2(resident.position+Vector2(resident.size.x+6,resident.size.y*.08),Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -914,6 +914,14 @@ func _shop_room(place: String) -> void:
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
 	campaign.mount()
+
+func _hide_shop_speaker()->void:
+	if view not in SHOP_INTERIORS:return
+	for id:String in ["ShopResident","ShopConversation"]:
+		var scenery:=stage.get_node_or_null(id) as Control
+		if scenery!=null and scenery.visible:
+			_closeup_hidden_residents.append(weakref(scenery))
+			scenery.hide()
 
 func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> TextureRect:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
@@ -2602,6 +2610,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		offer_dialogue_cue(str(lines[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true))
 		return true
 	_close()
+	_hide_shop_speaker()
 	_hide_courier_for_closeup()
 	var dialogue:=SceneDialogue.new()
 	dialogue.authored_text_enabled=true

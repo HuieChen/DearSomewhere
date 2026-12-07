@@ -29,6 +29,7 @@ const ACCEPT := {
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
     host._close()
+    host._hide_shop_speaker()
     var paper=new()
     paper.name="ResidentInvitation"
     paper.authored_text_enabled=true
