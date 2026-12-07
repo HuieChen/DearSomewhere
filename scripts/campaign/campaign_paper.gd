@@ -129,11 +129,16 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             surface=UI.stationery(self,bounds)
     surface.name="CampaignStationery"
     title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
+    title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    title_label.max_lines_visible=2
+    title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     if expected_token=="blank:0":
         title_label.text=_tr("布面信封","Cloth envelope")
     var close:=_action(surface,"×",Rect2(bounds.size.x-105,29,56,52),request_close)
     close.name="CampaignClose"
     close.add_theme_font_size_override("font_size",30)
+    close.accessibility_name=_tr("合上并放回","Put it back")
+    close.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     if on_counter:close.position=Vector2(1460,745)-bounds.position
     area=Control.new()
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
@@ -753,8 +758,18 @@ func _choices()->void:
     var button_width := 443.0 if with_envelope else area.size.x
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
-        var button:=_action(area,_localized(option,"label"),Rect2(0,8+i*75,button_width,58),func():answer.choice=option.id;_submit())
+        var box:=Rect2(0,8+i*75,button_width,58)
+        var button:=UI.ink_action(area,_localized(option,"label"),box,func():answer.choice=option.id;_submit())
+        button.add_theme_font_size_override("font_size",23)
+        button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         button.name="Choice_"+str(option.id)
+        var baseline:=Line2D.new()
+        baseline.default_color=Color(.48,.36,.25,.26)
+        baseline.width=1.0
+        baseline.antialiased=true
+        baseline.points=PackedVector2Array([box.position+Vector2(0,62),box.position+Vector2(button_width-12,62)])
+        area.add_child(baseline)
 
 func _signature_choices()->void:
     title_label.text = _tr("投递回执","Delivery receipt")
