@@ -117,8 +117,8 @@ func _ready()->void:
 	# entire painting, so the sill, cups and window frame mask it naturally.
 	var chef := Cast.scene_figure("chef")
 	chef.name = "TruckCook"
-	chef.position = Vector2(831, 469)
-	chef.size = Vector2(155, 241)
+	chef.size = Vector2(610.0 * chef.texture.get_size().aspect(), 610.0)
+	chef.position = Vector2(908.0 - chef.size.x * .5, 188.0)
 	canvas.add_child(chef)
 	var window := picture(canvas, room, painted_room)
 	window.name = "TruckWindowPainting"
