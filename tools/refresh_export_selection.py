@@ -71,6 +71,7 @@ def selection(retained_paths=()):
                   'res://assets/authoring/postal_loft_20261205/loft.png'})
     paths.update('res://assets/ui/inspection/' + name + '.png' for name in ('paw_seal', 'parcel_dent', 'bent_case'))
     paths.update({
+        'res://assets/chess_corner/carved_pieces.png',
         'res://assets/authoring/opening_cover_20261204/cover_background_2x.png',
         'res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png',
         'res://assets/authoring/opening_cover_20261205/loft_bedroom.png',

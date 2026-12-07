@@ -1,3 +1,11 @@
+## 2026-12-07 · Food truck pickup size
+
+Windows runtime `7add384ac8610b52dddc0c0ed01c153dc1f1f55d`, PCK SHA-256 `bf1d483dc3f005282aef079cdfc704354222a86be06c90f55b710fa72459aac6`. The focused OpenGL checks compared the source painting and both displayed dimensions at pickup, during the lift, in hand, on the board, and on pickup from the board. All 163 checks passed at both 1280×720 and 1024×768.
+
+The current invitation and door route led into the truck in Chinese and English. Pointer input took and returned each of the 23 painted items. For example, the carrot measured 80.908 × 84.000 both in the open fridge and in hand. The English route passed all 294 checks. The first Chinese pass confirmed all 23 sizes but missed three sound cues and the short fridge hover. The repeated Chinese route recorded 294 checks and 0 failures. The manual knife and storage support checks passed 18 and 36 checks respectively.
+
+The previous entry and stove fixtures still targeted the superseded immediate invitation and row of stove buttons. Their diagnostics were kept alongside the current routes. Full results, measured sizes and screenshots are in the release folder `D:/CodexDeliveries/DearSomewhere-Pickup-7add384/QA/`.
+
 ## 2026-12-07　原画、纸面控件与信稿划改
 
 中英文各 135 张成品包画面，两份信稿划改每种语言 18/18。邮袋装盒 30/30，源码相机录音机 28/28，商店与餐车 112/112。见 [画面对照、测试范围与包哈希](docs/testing/AUTHORED_UI_SWEEP_20261207.md)。
