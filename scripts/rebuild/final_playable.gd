@@ -321,7 +321,7 @@ func _remember_tool_opener(action:String)->void:
 		focus.remember_opener(stage.find_child(names[action],true,false))
 
 func _tool_shortcut(code:Key)->bool:
-	if busy or _modal_dismissing_id!=0 or view not in ["world","counter","post_office_room","tarot_shop","record_store","postal_loft"]:return false
+	if busy or _modal_dismissing_id!=0 or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","postal_loft"]:return false
 	if view=="postal_loft" and code not in [KEY_B,KEY_J,KEY_T]:return false
 	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_T:"tasks",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
@@ -436,6 +436,7 @@ func _sprite(parent:Node, key:String, rect:Rect2, preserve_aspect:bool=false) ->
 	return art
 
 func _title() -> void:
+	_tarot_session.clear()
 	_new_stage("title")
 	sound.set_location("title",540,false)
 	PhysicalArt.reload_manifest()
@@ -605,6 +606,7 @@ func _mount_opening_mossner()->void:
 	UI.place(actor,actor_layer,Rect2(actor_position,actor_size))
 	var bubble:=TextureButton.new()
 	bubble.name="OpeningMossnerBubble"
+	bubble.accessibility_name=_tr("和 Mossner 说话","Talk to Mossner")
 	bubble.texture_normal=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
 	bubble.ignore_texture_size=true
 	bubble.stretch_mode=TextureButton.STRETCH_SCALE
@@ -638,15 +640,51 @@ func _mount_opening_mossner()->void:
 		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		motion.tween_property(bubble,"position:y",bubble_position.y,0.16))
 	bubble.pressed.connect(_open_mossner_guide)
+	# The painted door is a sibling above the panorama. Match only the visible
+	# pixels of Mossner on that same input layer, leaving the doorway reachable.
+	var body:=TextureButton.new()
+	body.name="TalkToOpeningMossner"
+	var crop:=AtlasTexture.new()
+	crop.atlas=actor.texture
+	crop.region=Rect2(0,0,actor.texture.get_width(),645)
+	body.texture_normal=crop
+	body.ignore_texture_size=true
+	body.stretch_mode=TextureButton.STRETCH_SCALE
+	var mask:=BitMap.new()
+	mask.create_from_image_alpha(crop.get_image(),.16)
+	body.texture_click_mask=mask
+	body.self_modulate.a=0
+	body.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	body.focus_mode=Control.FOCUS_NONE
+	var scene_scale:=Vector2(1600,900)/PostOfficeInterior.DESIGN
+	UI.place(body,stage,Rect2(actor_position*scene_scale,crop.get_size()*actor_scale*scene_scale))
+	body.pressed.connect(_open_mossner_guide)
+	var held:=TextureButton.new()
+	held.name="MossnerHoldingLetter"
+	var paper:=AtlasTexture.new()
+	paper.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
+	paper.region=preload("res://scripts/campaign/first_letter_seal.gd").BODY
+	held.texture_normal=paper
+	held.ignore_texture_size=true
+	held.stretch_mode=TextureButton.STRETCH_SCALE
+	held.focus_mode=Control.FOCUS_NONE
+	held.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	held.rotation=-.13
+	var hand:=actor_position+Vector2(100,473)*actor_scale
+	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
+	held.pressed.connect(_open_mossner_guide)
+	body.visible=room.room_index==0
+	held.visible=body.visible
 	actor_layer.visible=room.room_index==0
 	bubble.visible=actor_layer.visible
 	room.room_changed.connect(func(index:int):
 		actor_layer.visible=index==0
-		bubble.visible=index==0 and campaign.journey.token()=="grandmother:0")
+		bubble.visible=index==0 and campaign.journey.token()=="grandmother:0"
+		body.visible=bubble.visible
+		held.visible=bubble.visible)
 
 func _open_mossner_guide()->void:
-	if busy or is_instance_valid(modal) or not campaign.active():return
-	sound.play("paper")
+	if busy or is_instance_valid(modal) or not campaign.active() or campaign.journey.token()!="grandmother:0" or post_office_room_index!=0:return
 	campaign.open_current(false,true)
 
 func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable)->void:
@@ -713,20 +751,24 @@ func _resume() -> void:
 
 const SHOP_ART := "res://assets/authoring/coastal_shop_interiors_20261206/"
 const COASTAL_SHOPS := ["record_store","tarot_shop"]
+const SHOP_INTERIORS := ["bookstore","record_store","tarot_shop"]
 const ShopHours := preload("res://scripts/campaign/shop_hours.gd")
 const Foreground := preload("res://scripts/rebuild/scene_foreground.gd")
+const TarotTable := preload("res://scripts/tarot/reading_table.gd")
+var _tarot_session:Dictionary={}
 const SHOP_DOOR_REACH := 235.0
 const OUTDOOR_MINUTES_PER_SECOND := .25
 const TRUCK_DOOR_X := 12475.0
 
 func _install_shop_doors(road: Control) -> void:
-	for place: String in COASTAL_SHOPS if road.family=="coastal" else ["food_truck"]:
+	var places:Array={"coastal":COASTAL_SHOPS,"community":["food_truck"],"postal":["bookstore"]}.get(road.family,[])
+	for place:String in places:
 		var arrival: float = campaign._anchor(place)
-		var x: float = {"food_truck": TRUCK_DOOR_X, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
+		var x: float = {"food_truck": TRUCK_DOOR_X, "bookstore":arrival, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
 		var door := Button.new()
 		door.name = "Enter_" + place
 		var title: String = campaign.NAMES[place] if preferences.values.language=="zh" else {
-			"record_store":"Record shop", "tarot_shop":"Tarot shop", "food_truck":"Food truck"}[place]
+			"bookstore":"Bookshop", "record_store":"Record shop", "tarot_shop":"Tarot shop", "food_truck":"Food truck"}[place]
 		door.accessibility_name = title
 		preload("res://scripts/campaign/daily_mail_desk.gd").bare(door)
 		door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -808,13 +850,19 @@ func _process(delta:float)->void:
 			_outdoor_minutes-=1.0
 			core.state.minute=int(core.state.minute)+1
 			if campaign.active():campaign.journey.state.minute=int(core.state.minute)
+			campaign.refresh_street_residents()
 			_street_road.set_time_of_day(float(core.state.minute))
 	_refresh_shop_fronts()
 
+func _shop_actor(place:String)->String:
+	var current:Dictionary=campaign.journey.current_step()
+	if place=="record_store" and current.get("place")==place and current.get("speaker")=="Theo":return "guitarist"
+	return {"bookstore":"bookseller","record_store":"record_clerk","tarot_shop":"TarotGuest"}[place]
+
 func _shop_room(place: String) -> void:
-	if place not in COASTAL_SHOPS:return
+	if place not in SHOP_INTERIORS:return
 	_new_stage(place)
-	core.state.location="tarot_shop"
+	core.state.location=campaign._district(place)
 	var wall:=ColorRect.new()
 	wall.color=Color("393442")
 	wall.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -827,19 +875,24 @@ func _shop_room(place: String) -> void:
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
-	var current: Dictionary = campaign.journey.current_step()
-	var actor := "record_clerk" if place == "record_store" else "TarotGuest"
-	if place == "record_store" and current.get("place") == place and current.get("speaker") == "Theo":
-		actor = "guitarist"
-	if campaign.shop_open(place):
+	var actor:=_shop_actor(place)
+	var whereabouts:String=campaign.keeper_location(place)
+	stage.set_meta("keeper_location",whereabouts)
+	stage.set_meta("shop_actor",actor)
+	if whereabouts=="inside":
 		_seat_shop_resident(place, actor, art)
 		var label: String = {
+			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
 			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
 			"TarotGuest": _tr("与夏透明交谈", "Talk to Xia Touming"),
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2(Vector2(1155,389) if place=="record_store" else Vector2(880,482),Vector2(104,69)))
+		var cue_position:Vector2={"record_store":Vector2(1155,389),"bookstore":Vector2(999,393),"tarot_shop":Vector2.ZERO}[place]
+		if place=="tarot_shop":
+			var keeper:=stage.get_node("ShopResident") as TextureRect
+			cue_position=keeper.position+keeper.size*Vector2(.85,.08)
+		UI.place(talk,stage,Rect2(cue_position,Vector2(104,69)))
 		talk.pressed.connect(func():
 			var task: Dictionary = campaign.journey.current_step()
 			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
@@ -847,11 +900,72 @@ func _shop_room(place: String) -> void:
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
+	elif whereabouts=="doorstep":
+		var notes:Dictionary={
+			"bookstore":[Vector2(16,611),"在门口晾书。","Airing books outside."],
+			"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
+			"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
+		}
+		var note:Array=notes[place]
+		var slip:=Control.new()
+		slip.name="KeeperDoorNote"
+		slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		UI.place(slip,stage,Rect2(note[0],Vector2(228,112)))
+		var stock:=BagMail.place(slip,BagMail.COMMON_SHEET,Rect2(0,0,228,288))
+		stock.scale.y=slip.size.y/288.0
+		var ink:=UI.label(slip,"",Rect2(13,6,202,96),19,Color("473d34"))
+		ink.name="HandwrittenNote"
+		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor]))
+		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
+	if place=="tarot_shop" and whereabouts=="inside":
+		_install_tarot_deck()
 	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
-	sound.set_location("tarot_shop",int(core.state.minute),true)
+	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
 	campaign.mount()
+
+func _install_tarot_deck()->void:
+	var deck:=preload("res://scripts/tarot/printed_card.gd").new()
+	deck.name="TarotDeck"
+	deck.stack=true
+	deck.accessibility_name=_tr("坐下抽牌","Sit down to draw cards")
+	deck.tooltip_text=deck.accessibility_name
+	UI.place(deck,stage,Rect2(750,660,80,75))
+	deck.rotation=-.09
+	deck.pressed.connect(_open_tarot_table)
+	stage.set_meta("tarot_invited",not _tarot_session.is_empty())
+	deck.disabled=not stage.get_meta("tarot_invited")
+	deck.interactive=not deck.disabled
+	deck.focus_mode=Control.FOCUS_NONE if deck.disabled else Control.FOCUS_ALL
+	deck.mouse_filter=Control.MOUSE_FILTER_IGNORE if deck.disabled else Control.MOUSE_FILTER_STOP
+
+func _leave_tarot_deck_ready()->bool:
+	_close()
+	var deck:=stage.get_node_or_null("TarotDeck") as Button
+	if deck==null:return true
+	stage.set_meta("tarot_invited",true)
+	deck.disabled=false
+	deck.set("interactive",true)
+	deck.focus_mode=Control.FOCUS_ALL
+	deck.mouse_filter=Control.MOUSE_FILTER_STOP
+	deck.grab_focus()
+	deck.queue_redraw()
+	return true
+
+func _open_tarot_table()->void:
+	if view!="tarot_shop" or busy or is_instance_valid(modal):return
+	var table:=TarotTable.new()
+	table.name="TarotTable"
+	table.locale=preferences.values.language
+	table.session=_tarot_session
+	table.cue.connect(sound.play)
+	get_node("ModalFocus").remember_opener(stage.get_node("TarotDeck"))
+	table.closed.connect(_close)
+	modal=table
+	UI.place(table,self,Rect2(0,0,1600,900))
+	sound.play("letter_lift")
 
 func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
@@ -859,15 +973,19 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> void
 	var painted_rect:=Rect2((art.size-painted_size)*.5,painted_size)
 	var record:=place=="record_store"
 	var portrait := AuthoredCast.scene_figure(actor)
-	var cover: PackedVector2Array
-	if record:
+	var cover:=PackedVector2Array()
+	if place=="bookstore":
+		UI.place(portrait,stage,Rect2(746,359,228,363))
+	elif record:
 		UI.place(portrait, stage, Rect2(1001, 385, 209, 302))
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	else:
-		UI.place(portrait, stage, Rect2(692, 440, 192, 334))
+		var extent:=portrait.texture.get_size()*590.0/portrait.texture.get_height()
+		UI.place(portrait,stage,Rect2(Vector2(794,828)-extent*Vector2(.5,1),extent))
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	portrait.name="ShopResident"
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
+	if cover.is_empty():return
 	var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
 	front.name="CounterForeground"
 
@@ -906,7 +1024,6 @@ func _world(arrival:String="") -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],["community","FoodTruckGuest",Vector2(11730,850),street_height],["coastal","TarotGuest",Vector2(1220,850),street_height],["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,210.0]]:
 		if road.family!=figure[0]:continue
-		if figure[1]=="TarotGuest" and campaign.shop_open("tarot_shop"):continue
 		var neighbour := AuthoredCast.scene_figure(figure[1])
 		neighbour.name=figure[1]
 		neighbour.set_meta("campaign_resident",figure[1])
@@ -930,6 +1047,7 @@ func _world(arrival:String="") -> void:
 				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
 	if road.family=="community":
+		campaign.mount_weekday_stall(road)
 		var beetman:=_add_supplied_world_chibi(road,"BEETMAN","BEETMAN",AuthoredCast.BEETMAN_WORLD_FOOT,street_height)
 		var talk:=Button.new()
 		talk.name="Talk_Supplied_BEETMAN"
@@ -944,12 +1062,11 @@ func _world(arrival:String="") -> void:
 				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():_supplied_conversation("BEETMAN")))
 		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	# The doorway stays reachable around residents; their visible speech bubbles take the click.
-	if road.family in ["coastal","community"]:_install_shop_doors(road)
+	_install_shop_doors(road)
 	var cast:Dictionary=AuthoredCast.RESIDENTS
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
 		if resident.family!=road.family:continue
-		if character_id=="record_clerk" and campaign.shop_open("record_store"):continue
 		var actor=preload("res://scripts/rebuild/food_truck_resident.gd").new()
 		actor.name="Resident_"+character_id
 		actor.set_meta("campaign_resident",character_id)
@@ -968,6 +1085,7 @@ func _world(arrival:String="") -> void:
 	if old_map!=null:old_map.hide()
 	_hud(str(core.state.location),false)
 	campaign.mount()
+	if not campaign.active():campaign.refresh_street_residents()
 	if road.family=="residential":
 		var telescope:=preload("res://scripts/observatory/telescope_hotspot.gd").new()
 		telescope.name="LookoutTelescope";telescope.road=road;telescope.locale=preferences.values.language
@@ -1060,7 +1178,7 @@ func _quickbar_action(action:String) -> void:
 		"settings":_settings_page(false)
 
 func _recorder()->void:
-	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return
+	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(postal_room) and postal_room.transitioning:return
 	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
@@ -1082,7 +1200,7 @@ func _recorder()->void:
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
 func _camera()->void:
-	if busy or is_instance_valid(modal) or view not in ["world","counter","post_office_room","tarot_shop","record_store"]:return
+	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(postal_room) and postal_room.transitioning:return
 	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
@@ -2241,7 +2359,7 @@ func _resolution(id:String) -> void:
 		_say("首封处理单已经归档。邮件箱里的另两封现在可以取走。" if id=="case01" else "判断和实物去向已分别保留在盖章处理单上。"))
 
 func _nearest_landmark()->String:
-	if view in COASTAL_SHOPS:return view
+	if view in SHOP_INTERIORS:return view
 	if not is_instance_valid(_street_road):return str(core.state.location)
 	var family:String=_street_road.family
 	var destinations:Array={"postal":["post_office","chess_stall","bookstore"],"coastal":["tarot_shop","record_store","statue"],"community":["community_center","grocery","market","food_truck"],"residential":["residential","lookout","bus_stop"]}.get(family,[])

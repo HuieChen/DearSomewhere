@@ -11,6 +11,9 @@ func _run()->void:
 	var sound:=Sound.new()
 	sound.settings_path="user://qa/audio-shutdown/"+str(Time.get_ticks_usec())+".cfg"
 	root.add_child(sound)
+	# The cover intentionally has surf only. Exercise the actual looping score
+	# after entering a room so this fixture still measures a live music voice.
+	sound.set_location("post_office",720,true)
 	await process_frame
 	_check(sound._beds.size()==4,"four actual ambient beds are mounted before shutdown")
 	_check(sound.music.stream is AudioStreamWAV and sound.music.playing,"actual looping WAV motif plays before shutdown")

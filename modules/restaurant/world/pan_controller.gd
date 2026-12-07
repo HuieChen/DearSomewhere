@@ -3,7 +3,7 @@ const Tuning=preload("res://modules/restaurant/domain/physical_tuning.gd")
 
 const SINK_X: = 211.0
 const HOME: = Vector2(-25, 110)
-const ART_SCALE: = Vector2(1.30, 1.20)
+const ART_SCALE := preload("res://modules/restaurant/world/pan_geometry.gd").ART_SCALE
 const PIVOT: = Vector2(809, 599)
 var world: Node2D
 var active: = false
@@ -174,14 +174,14 @@ func _input(event: InputEvent) -> void :
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and faucet_dragging:
+		_turn_faucet(event.position)
 		faucet_dragging = false
 		world.audio.play_effect("tap")
 		world.interaction.emit("notice", "水龙头已转开，把锅放在水流下接水。" if faucet_on else "水龙头已回转关闭。")
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion and faucet_dragging:
-		var faucet_pointer: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
-		faucet_amount = clampf(_faucet_drag_start_amount + (faucet_pointer.y - _faucet_drag_start_y) / 62.0, 0.0, 1.0)
+		_turn_faucet(event.position)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and active:
@@ -221,6 +221,10 @@ func _input(event: InputEvent) -> void :
 		elif event.physical_keycode in [KEY_A, KEY_D]:
 			set_angle(angle + deg_to_rad(15) * (1 if event.physical_keycode == KEY_D else -1))
 			get_viewport().set_input_as_handled()
+
+func _turn_faucet(viewport_point: Vector2) -> void:
+	var local: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * viewport_point
+	faucet_amount = clampf(_faucet_drag_start_amount + (local.y - _faucet_drag_start_y) / 62.0, 0.0, 1.0)
 
 func transform_pan() -> Transform2D:
 	var basis: = Transform2D(angle, ART_SCALE, 0, Vector2.ZERO)

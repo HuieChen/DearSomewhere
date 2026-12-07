@@ -7,8 +7,10 @@ var moved: = false
 var origin: = Vector2.ZERO
 var pointer_origin: = Vector2.ZERO
 var platform: StaticBody2D
+var plate_mask := BitMap.new()
 func _ready() -> void :
 	z_index = 4
+	plate_mask.create_from_image_alpha(preload("res://modules/restaurant/assets/sprite_library.gd").gear(1).get_image(), .1)
 	platform = StaticBody2D.new()
 	platform.position = center + Vector2(0, 31)
 	platform.collision_layer = 1
@@ -41,9 +43,10 @@ func _input(event: InputEvent) -> void :
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var pointer: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
 		if not event.pressed and active:
+			_drag_to(pointer)
 			finish()
 			get_viewport().set_input_as_handled()
-		elif event.pressed and world.controls_enabled and not world.pan.active and not world._knife_held and not world.has_active_utensil() and not is_instance_valid(world._held) and (hit_rect().has_point(pointer) or Rect2(1320,542,235,75).has_point(pointer)):
+		elif event.pressed and world.controls_enabled and not world.pan.active and not world._knife_held and not world.has_active_utensil() and not is_instance_valid(world._held) and hits(pointer):
 			active = true
 			moved = false
 			origin = center
@@ -51,9 +54,20 @@ func _input(event: InputEvent) -> void :
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and active:
 		var pointer: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
-		if pointer.distance_to(pointer_origin) > 7: moved = true
-		if moved: move_to(origin + pointer - pointer_origin)
+		_drag_to(pointer)
 		get_viewport().set_input_as_handled()
+func _drag_to(pointer: Vector2) -> void:
+	if pointer.distance_to(pointer_origin) > 7: moved = true
+	if moved: move_to(origin + pointer - pointer_origin)
+
+func hits(point: Vector2) -> bool:
+	if str(world.plate_presentation.get("vessel", "plate")) == "bowl":
+		return ((point - center) / Vector2(124, 44)).length_squared() <= 1.0
+	var rect := hit_rect()
+	if not rect.has_point(point): return false
+	var pixel := Vector2i((point - rect.position) / rect.size * Vector2(plate_mask.get_size()))
+	return plate_mask.get_bitv(pixel)
+
 func hit_rect() -> Rect2: return Rect2(center - Vector2(123, 39), Vector2(246, 86))
 func move_to(destination: Vector2) -> void :
 	var next: = destination.clamp(Vector2(130, 580), Vector2(1470, 738))
