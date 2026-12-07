@@ -466,17 +466,15 @@ func _cover_button(element:String,id:String,area:Rect2,label:String,action:Calla
 	var texture:=load("res://assets/authoring/opening_cover_20261204/elements/%s.png"%element) as Texture2D
 	button.configure(texture,Rect2(Vector2.ZERO,texture.get_size()),label)
 	button.paper_hovered.connect(func():sound.play("title_hover"))
-	button.pressed.connect(func():_activate_title_action(action))
+	button.pressed.connect(func():_activate_title_action(button,action))
 	return button
 
-func _activate_title_action(action:Callable)->void:
+func _activate_title_action(button:CoverPaperButton,action:Callable)->void:
 	if _title_action_pending or view!="title" or is_instance_valid(modal):return
 	_title_action_pending=true
-	# Let the release spring be visible and coalesce rapid clicks before a
-	# scene change. Existing action handlers provide the confirmation paper cue.
-	await get_tree().create_timer(.10).timeout
+	sound.play("letter_slide")
+	await button.confirm_pickup()
 	if view=="title" and not is_instance_valid(modal):
-		sound.play("flip")
 		action.call()
 	_title_action_pending=false
 

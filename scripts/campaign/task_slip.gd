@@ -30,18 +30,18 @@ static func mount(bar:Control,campaign:Node)->void:
     text.max_lines_visible=2
     text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
-    button.focus_entered.connect(button.queue_redraw)
-    button.focus_exited.connect(button.queue_redraw)
-    button.draw.connect(func():
-        if button.has_focus():button.draw_line(Vector2(16,62),Vector2(327,62),UI.INK,2,true))
+    var shade := func():
+        var active := button.has_focus() or button.is_hovered()
+        button.modulate = Color(.83,.79,.70) if button.button_pressed else (Color(1.08,1.06,1) if active else Color.WHITE)
+    for change: Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_down,button.button_up]:
+        change.connect(shade)
     bar._link_focus()
     refresh(button,campaign)
 
 static func refresh(button:TextureButton,campaign:Node)->void:
     var summary:String=campaign._task_summary()
     button.get_node("TaskCaption").text=summary
-    button.tooltip_text=campaign.host._tr("便条","Task slip")+" · T\n"+summary
-    button.accessibility_name=button.tooltip_text
+    button.accessibility_name=campaign.host._tr("便条","Task slip")+" · T\n"+summary
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host
