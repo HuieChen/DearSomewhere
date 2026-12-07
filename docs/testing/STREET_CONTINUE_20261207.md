@@ -42,4 +42,6 @@ Failures are retained: the old-position reproduction; an initial alternate-path 
 
 Native status: **pending**. The Windows helper selected the uniquely titled Resume acceptance window, but returned the blue Windows lock-screen clock. No operating-system mouse/keyboard actions were sent. The user was asked to unlock, and the owned test process was closed. A running process or an engine screenshot does not satisfy native acceptance.
 
+Later independent native receipt (2026-12-07): the unified release owner used the actual unmodified `664aa02` Windows EXE after the desktop unlocked. Counter pickup → map → community street → floor click left → save/title → Continue returned to x=2788.33325195313, facing -1 before and after; the bag contained one first envelope and one childhood photo. `QA/native-save-continue-01/verified.json` and its before/after screenshots in that candidate directory were read back. This completes native verification of the normal street-resume path, but does not validate the separately reproduced two-write pickup interruption. That defect and its fix are tracked in [MAIL_PICKUP_ATOMIC_20261207.md](MAIL_PICKUP_ATOMIC_20261207.md).
+
 Three shared Latest directories remain under the unified release owner's control. This report does not claim a newly exported or native-accepted release.
