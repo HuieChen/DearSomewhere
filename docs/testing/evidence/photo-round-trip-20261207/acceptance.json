@@ -1,0 +1,163 @@
+{
+  "source_commit": "b1809b451f7a7573e5da13aad979f6520e7ee23e",
+  "base_package": "D:/CodexDeliveries/DearSomewhere-Letters-and-Loupe-eb744ee/DearSomewhere.pck",
+  "method": "Development script/resource overlay on official eb744ee package; isolated userdata; GPU or headless as documented",
+  "baseline": {
+    "checks": 39,
+    "failures": 13,
+    "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\photo_round_trip_20261207-184409870"
+  },
+  "checks": [
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\photo_round_trip_20261207-184646790",
+      "result": {
+        "checks": 67,
+        "failures": [],
+        "method": "engine input/render, isolated userdata",
+        "size": [
+          1280,
+          720
+        ]
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\photo_round_trip_20261207-184745418",
+      "result": {
+        "checks": 67,
+        "failures": [],
+        "method": "engine input/render, isolated userdata",
+        "size": [
+          1920,
+          1080
+        ]
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\photo_round_trip_20261207-184809538",
+      "result": {
+        "checks": 67,
+        "failures": [],
+        "method": "engine input/render, isolated userdata",
+        "size": [
+          2560,
+          1440
+        ]
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\media_tool_handoff_20261206-184832893",
+      "result": {
+        "checks": 49,
+        "failures": []
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\camera_control_handoff_20261206-184844803",
+      "result": {
+        "checks": 4,
+        "failures": []
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\photo_capture_recovery-184856060",
+      "result": {
+        "checks": 42,
+        "failures_count": 0
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\exploration_navigation_20261110-184904419",
+      "result": {
+        "checks": 21,
+        "failures": []
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\five_day_playthrough-184954166",
+      "result": {
+        "checks": 1207,
+        "failures_count": 0
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\photo_round_trip_20261207-185254263",
+      "result": {
+        "checks": 67,
+        "failures": [],
+        "method": "engine input/render, isolated userdata",
+        "size": [
+          1280,
+          720
+        ]
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\five_day_playthrough-185624028",
+      "result": {
+        "checks": 1223,
+        "failures_count": 0,
+        "language": "en"
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\final\\qa\\photo_round_trip_20261207-185750891",
+      "result": {
+        "checks": 67,
+        "failures": [],
+        "method": "engine input/render, isolated userdata",
+        "size": [
+          1280,
+          720
+        ]
+      },
+      "script_error": false
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\final\\qa\\media_tool_handoff_20261206-185815797",
+      "result": {
+        "checks": 49,
+        "failures": []
+      },
+      "script_error": false
+    }
+  ],
+  "native": {
+    "method": "OS mouse and keyboard using computer-use, isolated script-overlay candidate",
+    "language": "en",
+    "observed": [
+      "real photo opened from bag",
+      "Back to bag returns to item grid",
+      "Enter reopens same focused print",
+      "Escape returns to item grid"
+    ],
+    "evidence": "D:\\Codex-build-cache\\Reference-flow-20261207\\qa\\native-retry",
+    "limits": [
+      "one stale screenshot ID rejected, reobserved before retry",
+      "first native fixture parse error retained",
+      "not final standalone package acceptance"
+    ]
+  },
+  "audio_listening": "NOT_ASSESSED",
+  "studio_gate": "BLOCKED: Upstream snapshot inventory changed",
+  "runtime_source_hashes": {
+    "scripts/rebuild/final_playable.gd": "18c7a972f567accaa20e2700583207c164d73116b2aa36612ab140010eee9a5c",
+    "scripts/ui/media_metadata.gd": "2db0973db0c7d6bdbd5ee7ad5b054ee08d356465fbd23e8d1643beee6044643b",
+    "tests/photo_round_trip_20261207.gd": "fc821bf6d5967e094467212d872da4c71da343d1d05909b6f728bfa49efc3650"
+  },
+  "verified_remote_main": "b1809b451f7a7573e5da13aad979f6520e7ee23e",
+  "source_note": "67 and 49 checks rerun on b1809b4; Chinese five-day on initial photo patch, English five-day on 84f3061. Final standalone acceptance remains owned by release coordinator.",
+  "excluded_repeat": {
+    "evidence": "D:/Codex-build-cache/Reference-flow-20261207/qa/five_day_playthrough-185311285",
+    "reason": "Incorrect language argument; repeat Chinese run 1207/0, not counted as English."
+  }
+}
