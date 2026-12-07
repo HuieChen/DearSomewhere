@@ -56,18 +56,9 @@ func _ready()->void:
  if minute>=1140 or minute<360:period="night"
  elif minute>=1020:period="sunset"
  elif minute>=660:period="noon"
- var filename:=("post_v2_" if postal else "clean_road_")+period+".png"
- source_path="res://assets/authoring/town_20261029/"+filename
- if district in ["community","residential"]:
-  var extension:=".jpg" if district=="residential" and period=="night" else ".png"
-  source_path="res://assets/authoring/streets_20261101/"+district+"_"+period+extension
  family=district if district in ["community","residential"] else ("postal" if postal else "coastal")
- var period_paths:Array[String]=[]
- for phase:String in Atmosphere.PERIODS:
-  var path:="res://assets/authoring/town_20261029/"+("post_v2_" if postal else "clean_road_")+phase+".png"
-  if district in ["community","residential"]:
-   path="res://assets/authoring/streets_20261101/"+district+"_"+phase+(".jpg" if district=="residential" and phase=="night" else ".png")
-  period_paths.append(path)
+ var period_paths:=TextureCache.paths_for(family)
+ source_path=period_paths[Atmosphere.PERIODS.find(period)]
  var selected_index:int=Atmosphere.PERIODS.find(period)
  period_textures=TextureCache.acquire(family,period_paths,selected_index)
  if period_textures.size()!=4:return

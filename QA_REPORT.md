@@ -1168,3 +1168,9 @@ The Windows build from cc7894f uses the existing surf, wind and birds. The produ
 The frozen executable and archive are in D:/CodexDeliveries/DearSomewhere-Cover-cc7894f. QA/cover-checks.json contains the Windows mixer results and input checks. The shared release from eb744ee failed 10 of the initial 19 checks. On cc7894f, Chinese and English passed 21 each using the WASAPI master and ambience buses at 1600×900 and 1280×720. Two process relaunches passed the saved ambience and master mute checks, three each. The bilingual cover/settings fixture passed 35 checks. The full film-to-mailbag route passed 49 per language. The photos of the pressed tag and task slip in QA were captured from the running EXE. Output was measured in the mixer. Speaker and headphone listening levels depend on the playback device.
 
 For the native regression, run the release in an isolated Windows profile with tests/cover_shore_input.gd mounted as an external QA autoload. Pass -- --cover-qa=<absolute output directory> --final-save=user://qa/cover.json and optional --english. Reuse only the test profile to run --check-muted-cover=ambience, then --check-muted-cover=master.
+## 2026-12-07　随身信件、问路与合图返回
+
+五日共 15 个寻人步骤使用玩家自己上次选择的地点圈记。居民完整说过的线索出现在当前信件手记最前面。点信看图、键盘 M 看图都可以回到邮袋原选件。第四天的拆阅许可和第五天的回邮局写信也有相应的路线文字。
+
+在 `504c49a` 成品上，问路中英 123/125、邮局到居民签收 112/122、完整五日 1213/1229 项均通过。首次中文全程中的系统内存错误保留在原日志，串行重跑两语言均无错误诊断。[验收范围及画面位置](docs/testing/LETTER_ROUTE_CONTINUITY_20261207.md)
+

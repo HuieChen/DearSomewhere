@@ -44,6 +44,9 @@ const LOFT_EXIT := 0.38
 
 var locale := "zh"
 var feedback: AudioFeedback
+const SCORE_GAIN := 0.5623413  # -5 dB, the established film mix.
+const SCORE_ATTACK := 0.50
+const SCORE_RELEASE := 1.40
 var _skip_requested := false
 var _revealed := false
 var _roll: TextureRect
@@ -85,11 +88,11 @@ func _ready() -> void:
 	_music.name = "OriginalOpeningMusic"
 	_music.stream = load("res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg") as AudioStream
 	_music.bus = "SolmereMusic"
-	_music.volume_db = -5.0
+	_music.volume_linear = 0.0
 	add_child(_music)
 	_loft_scene = TextureRect.new()
 	_loft_scene.name = "LoftMemoryScene"
-	_loft_scene.texture = load("res://assets/authoring/opening_cover_20261205/loft_bedroom.png") as Texture2D
+	_loft_scene.texture = preload("res://assets/authoring/opening_cover_20261205/loft_bedroom.png") as Texture2D
 	_loft_scene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_loft_scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_loft_scene.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -105,7 +108,7 @@ func _ready() -> void:
 	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
 	_roll = TextureRect.new()
 	_roll.name = "RestoredScroll"
-	_roll.texture = load("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
+	_roll.texture = preload("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
 	_roll.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_roll.stretch_mode = TextureRect.STRETCH_SCALE
 	_roll.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -203,6 +206,11 @@ func start_sequence(handoff_cover:Control=null) -> void:
 
 
 func _process(_delta: float) -> void:
+	# The film pauses in the loft, but the original recording has its own clock.
+	if is_instance_valid(_music) and _music.playing and not _revealed:
+		var beat := _music.get_playback_position() + AudioServer.get_time_since_last_mix()
+		var left := _music.stream.get_length() - beat
+		_music.volume_linear = SCORE_GAIN * smoothstep(0.0, SCORE_ATTACK, beat) * smoothstep(0.0, SCORE_RELEASE, left)
 	if not is_instance_valid(_video) or _closing_title:
 		return
 	var position_seconds := _video.stream_position
@@ -320,7 +328,7 @@ func _reveal_and_finish() -> void:
 	_revealed = true
 	_skip_button.hide()
 	if _music.playing:
-		create_tween().tween_property(_music, "volume_db", -50.0, .55).set_trans(Tween.TRANS_SINE)
+		create_tween().tween_property(_music, "volume_linear", 0.0, .55).set_trans(Tween.TRANS_SINE)
 	if is_instance_valid(_handoff_cover):
 		_handoff_cover.guard_input = true
 		_handoff_cover.show()

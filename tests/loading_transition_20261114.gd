@@ -118,6 +118,12 @@ func run() -> void:
     await overlay.uncover()
     check(overlay.coverage < 0.01 and overlay._caption.text=="Loading 100%", "uncover completes percentage and returns to gameplay")
     check(not overlay._caption.visible and not overlay._art.visible and not overlay._paper.visible, "all children disappear on the final fade frame")
+    var top_mark:=ColorRect.new()
+    top_mark.color=Color("eb9361")
+    top_mark.position=Vector2(180,80)
+    top_mark.size=Vector2(80,80)
+    background.add_child(top_mark)
+    await process_frame
     await overlay.cover(false)
     check(not overlay._art.visible and not overlay._caption.visible, "short transition skips loading composition")
     check(not overlay._paper.visible, "short transition never exposes loading cover")
@@ -128,10 +134,14 @@ func run() -> void:
     short_overlay.queue_free()
     if DisplayServer.get_name() != "headless":
         check(overlay._snapshot.texture != null, "short transition retains previous framebuffer")
+        top_mark.hide()
         background.color=Color("375b76")
         await process_frame
         RenderingServer.force_draw(false)
-        var retained := viewport.get_texture().get_image().get_pixel(100,100)
+        var frozen:=viewport.get_texture().get_image()
+        check(absf(frozen.get_pixel(200,110).r-top_mark.color.r)<0.02 and absf(frozen.get_pixel(200,790).r-background.color.r)>0.03,
+              "snapshot keeps the outgoing mark at the top of the image")
+        var retained := frozen.get_pixel(100,100)
         check(absf(retained.r-Color("26494f").r)<0.02, "previous scene retained over newly built scene")
     await overlay.uncover(false)
     check(overlay.coverage < 0.01 and not overlay._paper.visible, "short transition fully clears")
