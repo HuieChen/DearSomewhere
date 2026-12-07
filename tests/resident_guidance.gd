@@ -81,7 +81,7 @@ func run() -> void:
         host.core.state.location = "post_office"
         journey.path = "user://qa/guidance-" + lang + "/campaign.json"
         check(journey.new_journey(), "isolated progress " + lang)
-        var cues := ["放大镜","那格就空着","迎着光","亲手","原本想送给谁"] if lang == "zh" else ["magnifying glass","missing","towards the light","hand it to you","who they made it for"]
+        var cues := ["放大镜","那格就空着","迎着光","还想不想寄","这卡是送谁的"] if lang == "zh" else ["magnifying glass","missing","towards the light","still want to send it","who it was for"]
         for day in range(1,6):
             host._close()
             journey.state.day = day

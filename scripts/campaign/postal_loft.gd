@@ -140,7 +140,6 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> But
     var button := Button.new()
     button.name = id
     button.accessibility_name = title
-    button.tooltip_text = title
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     for state in ["normal", "pressed", "hover", "hover_pressed"]:
         button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -184,7 +183,6 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     var object := Button.new()
     object.name="SheetAction_0"
     object.accessibility_name=title+" · "+put_back
-    object.tooltip_text=put_back
     object.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(object)
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))

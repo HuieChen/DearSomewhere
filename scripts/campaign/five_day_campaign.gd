@@ -232,12 +232,12 @@ func _morning_handoff()->void:
             turns=[
                 {"speaker":"Mossner","zh":"你瞧这封退件，邮戳都快褪了。","en":"Look at the postmark on this old letter. It’s nearly faded away."},
                 {"speaker":"Anne","zh":"隔了这么久，写信的人还想寄吗？","en":"After all this time, do you think they still want it sent?"},
-                {"speaker":"Mossner","zh":"可以先搁柜台上，问问写信的人。要是有人托你寄新的，也等人家亲手递给你。","en":"Leave it here while you ask them. And if someone has a new letter for you, let them hand it to you when they’re ready."}]
+                {"speaker":"Mossner","zh":"先搁我这儿吧。等你见着写信的人，问问他还想不想寄。","en":"Leave it here with me. When you see the person who wrote it, ask if they still want to send it."}]
         5:
             turns=[
-                {"speaker":"Mossner","zh":"还记得那张一打开就唱歌的卡吗？还在待认领格里。","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
+                {"speaker":"Mossner","zh":"待认领格里那张卡，一打开就有音乐。你还记得那段调子吗？","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
                 {"speaker":"Anne","zh":"要是有人认得那首曲子呢？","en":"What if I meet someone who knows the tune?"},
-                {"speaker":"Mossner","zh":"先听人家哼一段，再回来对一对。要是遇上做卡的人，记得问一句：这张卡原本想送给谁？","en":"Let them hum a bit, then come back and listen to the card. If you find the person who made it, ask who they made it for."}]
+                {"speaker":"Mossner","zh":"让人家哼两句，你回来听听像不像。要真是做卡的人，再问问这卡是送谁的。","en":"Ask them to hum a bit. You can listen to the card again here. If they made it, find out who it was for."}]
         _:
             return
     if day==3:
@@ -547,16 +547,24 @@ func mount()->void:
     if place in host.SHOP_INTERIORS:return
     if host._street_road.family!=FAMILIES.get(place,""):return
     var label:String=_interaction_label(current)
-    target=UI.button(host._street_road.world,label,Rect2(_anchor(place)-60,670,140,55),func():
+    target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
         host.walker.walk_to(Vector2(_anchor(place),872),open_current))
     target.name="CampaignInteract";target.z_index=3
     DailyDesk.bare(target)
     target.accessibility_name=label
+    target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position
         target.size=supplied_actor.size
         target.text=""
+    else:
+        var icon:=TextureRect.new()
+        icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
+        icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.place(icon,target,Rect2(42,5,50,39))
 
 func _mount_maya_letter()->void:
     var old:=host.stage.get_node_or_null("DeskMayaLetter") as Button
@@ -610,7 +618,6 @@ func refresh_stage_language()->void:
         var title:String=host._tr("周三出摊","Wednesday stall")
         notice.get_node("Caption").text=title
         notice.accessibility_name=title
-        notice.tooltip_text=title
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     var board:Button=host.stage.find_child("ArthurChess",true,false) as Button
     if attic!=null:attic.text=host._tr("↑ 二楼","↑ Upstairs")
@@ -658,14 +665,13 @@ func _mount_supplied_actor()->void:
         var talk := DailyDesk.bare(Button.new())
         talk.name="XiaoliuAtWork"
         talk.accessibility_name=host._tr("周晓六","Xiaoliu")
-        talk.tooltip_text=talk.accessibility_name
         talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
         talk.pressed.connect(func():
             if host.busy or is_instance_valid(host.modal):return
             host.walker.walk_to(Vector2(_anchor("residential")-105,872),func():
                 _talk({"speaker":"周晓六","ambient":true,"turns":[
-                    {"speaker":"周晓六","zh":"借我挡一下风。刚把第一页放到最后，那张纸就想自己走了。","en":"Block the wind for me a second? I moved the first page to the back and now it’s trying to leave altogether."},
+                    {"speaker":"周晓六","zh":"帮我按一下这张，好吗？风一吹，刚排好的又乱了。","en":"Would you hold this one down? I just got them in order and the wind’s caught them again."},
                     {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]})))
 
 func interact_here()->bool:
@@ -1077,7 +1083,6 @@ func _mount_card_table_note()->void:
     note.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var title:String=host._tr("周三出摊","Wednesday stall")
     note.accessibility_name=title
-    note.tooltip_text=title
     UI.place(note,host.stage,Rect2(709,654,155,116))
     note.pivot_offset=note.size*.5
     note.rotation=-.06
