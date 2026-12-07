@@ -68,7 +68,7 @@ func run()->void:
         var early:Dictionary={"bookstore":720,"tarot_shop":690,"record_store":1050}
         var outside:Dictionary={"bookstore":738,"tarot_shop":668,"record_store":1075}
         var id:String={"bookstore":"bookseller","tarot_shop":"TarotGuest","record_store":"record_clerk"}[shop]
-        var outside_name:="TarotGuest" if id=="TarotGuest" else "Resident_"+id
+        var outside_name:="Resident_"+id
         j.state.day=2 if shop=="tarot_shop" else 1
         j.state.minute=early[shop]
         host.core.state.location=host.campaign._district(shop)

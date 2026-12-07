@@ -124,7 +124,7 @@ func run()->void:
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
 	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
-		host.campaign.journey.state.day = 1 if shop == "bookstore" else 2
+		host.campaign.journey.state.day = 2 if shop == "tarot_shop" else 1
 		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
 		await wait_s(.6)
@@ -136,8 +136,8 @@ func run()->void:
 		await key_enter_shop()
 		check(host.view == "world", "E cannot enter late " + shop)
 		await snap(shop + "-closed")
-		await place_at_door(shop, 780)
-		check(not road.get_node("EntryHint_" + shop).visible and not notice.visible, "business hours alone do not grant entry " + shop)
+		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
+		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "an open shop also admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)
