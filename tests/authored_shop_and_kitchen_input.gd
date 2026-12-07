@@ -65,7 +65,13 @@ func accept_invitation(shop: String) -> bool:
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
 	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
 	await place_at_door(shop, 780)
-	await click(keeper.get_node("ChefCatBubble"))
+	host.walker.foot.x = keeper.foot.x - 160.0
+	await get_tree().process_frame
+	var bubble: Control = keeper.get_node("ChefCatBubble")
+	check(bubble.is_visible_in_tree(), "the nearby keeper always offers a conversation before entry at " + shop)
+	await click(keeper.get_node("TalkToChef"))
+	check(not is_instance_valid(host.modal), "clicking the keeper leaves dialogue pending at " + shop)
+	await click(bubble)
 	if not check_room_dialogue(shop):
 		return false
 	if shop == "food_truck":
@@ -82,7 +88,8 @@ func accept_invitation(shop: String) -> bool:
 		check(false, "the conversation offers an invitation at " + shop)
 		return false
 	await click(choice)
-	await wait_s(1.22)
+	await wait_s(1.45)
+	await place_at_door(shop, 780)
 	check(host._shop_invited(shop) and not keeper.portrait.visible, "keeper goes through the door first " + shop)
 	check(front.hint.visible and not front.door.disabled, "only then does the entrance appear " + shop)
 	await snap(shop + "-invited")

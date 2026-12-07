@@ -93,6 +93,9 @@ func _fit() -> void:
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.
 	if not is_instance_valid(kitchen):return
+	if kitchen._modal_kind == "result" and not error_label.text.is_empty():
+		kitchen._request_exit()
+		return
 	if not kitchen.modal.visible and is_instance_valid(kitchen.truck_room) and kitchen.truck_room.visible and kitchen.truck_room.station!="room":
 		if not kitchen.truck_room.moving:kitchen.truck_room.zoom("room")
 		return
