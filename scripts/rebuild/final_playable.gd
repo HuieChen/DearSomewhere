@@ -867,6 +867,7 @@ func _shop_room(place: String) -> void:
 	UI.place(wall,stage,Rect2(0,0,1600,900))
 	var art:=TextureRect.new()
 	art.name="AuthoredShopInterior"
+	var whereabouts:String=campaign.keeper_location(place)
 	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+place+".webp",false)
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -874,7 +875,6 @@ func _shop_room(place: String) -> void:
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
 	var actor:=_shop_actor(place)
-	var whereabouts:String=campaign.keeper_location(place)
 	stage.set_meta("keeper_location",whereabouts)
 	stage.set_meta("shop_actor",actor)
 	if whereabouts=="inside":
@@ -894,9 +894,15 @@ func _shop_room(place: String) -> void:
 			else:
 				_supplied_conversation(actor, true))
 		talk.name="ShopConversation"
+		if place=="bookstore":
+			var face:=resident.get_rect()
+			var visible_body:=Rect2(face.position+face.size*Vector2(.27,.1),Vector2(face.size.x*.46,540-face.position.y-face.size.y*.1))
+			var person:=_surface_hotspot(stage,"TalkToMaya",label,visible_body,talk.pressed.emit)
+			person.accessibility_name=label
+			person.focus_mode=Control.FOCUS_NONE
 	elif whereabouts=="doorstep":
 		var notes:Dictionary={
-			"bookstore":[Vector2(16,611),"在门口晾书。","Airing books outside."],
+			"bookstore":[Vector2(431,538),"在门口晾书。","Airing books outside."],
 			"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
 			"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
 		}
@@ -928,7 +934,8 @@ func _install_tarot_deck()->void:
 	UI.place(deck,stage,Rect2(750,660,80,75))
 	deck.rotation=-.09
 	deck.pressed.connect(_open_tarot_table)
-	stage.set_meta("tarot_invited",not _tarot_session.is_empty())
+	var returned:bool=campaign.active() and campaign.journey.state.events.tarot_damage.done
+	stage.set_meta("tarot_invited",returned or not _tarot_session.is_empty())
 	deck.disabled=not stage.get_meta("tarot_invited")
 	deck.interactive=not deck.disabled
 	deck.focus_mode=Control.FOCUS_NONE if deck.disabled else Control.FOCUS_ALL
@@ -962,7 +969,7 @@ func _open_tarot_table()->void:
 
 func _hide_shop_speaker(has_portrait:=true)->void:
 	if view not in SHOP_INTERIORS:return
-	for id:String in ["ShopResident","ShopConversation"]:
+	for id:String in ["ShopResident","ShopConversation","TalkToMaya"]:
 		if id=="ShopResident" and not has_portrait:continue
 		var scenery:=stage.get_node_or_null(id) as Control
 		if scenery!=null and scenery.visible:
@@ -977,7 +984,7 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 	var portrait := AuthoredCast.scene_figure(actor)
 	var cover:=PackedVector2Array()
 	# Foot positions sit on the shop floor, behind the painted furniture.
-	var foot:Vector2={"record_store":Vector2(1104,806),"tarot_shop":Vector2(794,828),"bookstore":Vector2(862,764)}[place]
+	var foot:Vector2={"record_store":Vector2(1104,806),"tarot_shop":Vector2(794,828),"bookstore":Vector2(606,764)}[place]
 	var height:float={"record_store":570.0,"tarot_shop":590.0,"bookstore":527.0}[place]
 	var extent:=portrait.texture.get_size()*height/portrait.texture.get_height()
 	UI.place(portrait,stage,Rect2(foot-Vector2(extent.x*.5,extent.y),extent))
@@ -985,6 +992,8 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
 	elif place=="tarot_shop":
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
+	elif place=="bookstore":
+		cover = PackedVector2Array([Vector2(350,540),Vector2(743,540),Vector2(754,485),Vector2(755,446),Vector2(907,446),Vector2(930,485),Vector2(930,757),Vector2(350,757)])
 	portrait.name="ShopResident"
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
 	if not cover.is_empty():
