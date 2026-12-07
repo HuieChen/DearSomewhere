@@ -8,8 +8,6 @@ const KEY_CENTRES=[Vector2(379,339),Vector2(407,345),Vector2(444,350),Vector2(47
 	Vector2(357,353),Vector2(391,361),Vector2(425,367),Vector2(463,372),Vector2(497,379),Vector2(533,387),Vector2(573,393),
 	Vector2(372,375),Vector2(406,383),Vector2(443,391),Vector2(479,397),Vector2(513,403),Vector2(552,408),Vector2(586,416),
 	Vector2(358,392),Vector2(401,404),Vector2(432,410),Vector2(462,416),Vector2(492,422),Vector2(524,427),Vector2(566,436)]
-const PAPER=preload("res://modules/letter_office/loose_sheet.png")
-const UNDER=preload("res://modules/letter_office/paper_underlay.png")
 const KEYS="qwertyuiopasdfghjklzxc⇧vbnm↵"
 const FIT=1440.0/976.0
 const SLOT=Rect2(355,191,362,120)
@@ -43,13 +41,9 @@ func _ready()->void:
 	loaded=bool(draft.get("carriage_loaded",not letters.is_empty()))
 	pixel=bool(draft.get("pixel_mode",true))
 	feed=1.0 if loaded else 0.0
-	selector=office.button(self,"",Rect2(65,516,137,55),change_mode,true)
-	selector.add_theme_color_override("font_color",Color("555e50"))
-	selector.add_theme_color_override("font_hover_color",Color("794934"))
-	selector.add_theme_font_size_override("font_size",18)
-	selector.rotation=.032
+	selector=office.button(self,"",Rect2((Vector2(671,376)-Vector2(17,11))*FIT,Vector2(34,22)*FIT),change_mode,true)
 	selector.name="SelectRibbon"
-	status=office.label(self,"",Rect2(218,519,202,49),16,Color("4f4a43"))
+	status=office.label(self,"",Rect2(62,515,342,46),16,Color("4f4a43"))
 	status.rotation=.032
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -57,11 +51,13 @@ func _ready()->void:
 	grab_focus()
 
 func refresh()->void:
-	selector.text=office.t("字模 · 像素","Type · Pixel") if pixel else office.t("字模 · 常规","Type · Regular")
+	selector.tooltip_text=office.t("切换像素或常规字模  ·  F2","Switch pixel or regular type  ·  F2")
+	selector.accessibility_name=office.t("字模 · 像素","Type · Pixel") if pixel else office.t("字模 · 常规","Type · Regular")
 	if feeding:status.text=""
 	elif loaded:status.text=office.t("Enter 换行，向上抽纸","Enter for a new line. Pull up to take.")
 	elif held=="stock":status.text=office.t("把纸的下沿送进滚筒","Guide the lower edge into the roller")
-	else:status.text=office.t("将左下角的信纸送入滚筒","Slide the loose sheet into the roller.")
+	else:status.text=office.t("拿起左下角的信纸，送入滚筒","Take the loose sheet at lower left and feed it into the roller")
+	accessibility_description=status.text
 	queue_redraw()
 
 func change_mode()->void:
@@ -72,18 +68,16 @@ func change_mode()->void:
 	grab_focus()
 
 func _draw()->void:
-	Desk.draw(self,Desk.TYPE)
+	Desk.draw(self,Desk.TYPE,loaded or feeding or held=="stock")
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
-	if loaded or feeding or held=="stock":
-		draw_texture_rect(UNDER,Rect2(-8,350,268,332),false)
 	var slip:=PackedVector2Array([Vector2(45,344),Vector2(296,352),Vector2(279,393),Vector2(27,386)])
 	var shadow:=PackedVector2Array()
 	for pt in slip:shadow.append(pt+Vector2(2,3))
 	draw_colored_polygon(shadow,Color("55341f"))
 	draw_colored_polygon(slip,Color("e8d6ae"))
-	draw_line(Vector2(142,354),Vector2(128,382),Color("af9d7e"),1.2,true)
 	if held=="stock":
-		draw_texture_rect(PAPER,Rect2(Vector2(34,397)+pointer-grip_start,Vector2(169,195)),false)
+		var stock_at:=Vector2(18,400)+pointer-grip_start
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,Vector2(181,199)),false)
 	if loaded or feeding:
 		var rows:=Slugs.wrap_all(letters)
 		var strike_y:float=-37.0-(rows.size()-1)*PITCH.y
@@ -104,6 +98,9 @@ func _draw()->void:
 		draw_set_transform(p*FIT,.18,Vector2.ONE*FIT)
 		var ink=Color("783e2e") if press_key==c else Color("55453c")
 		draw_string(office.FONT,Vector2(-9,3),c.to_upper() if shift else c,HORIZONTAL_ALIGNMENT_CENTER,18,10,ink)
+	draw_set_transform(Vector2(671,376)*FIT,.18,Vector2.ONE*FIT)
+	draw_line(Vector2(-11,0),Vector2(11,0),Color("362f29"),5,true)
+	draw_circle(Vector2(-9 if pixel else 9,0),5,Color("c4b19b"),true,-1,true)
 	draw_set_transform(Vector2.ZERO)
 
 var grip_start:=Vector2.ZERO
@@ -201,7 +198,7 @@ func remember()->void:
 func take_page()->void:
 	if not loaded:return
 	var d:Dictionary=office.draft()
-	d.typed_body=letters;d.typed_styles=marks
+	d.typed_body=letters;d.typed_styles=marks;d.erase("folding")
 	office.composer.typed_body=letters;office.composer.typed_styles=marks
 	office.composer.queue_redraw()
 	loaded=false;letters="";marks="";feed=0.0

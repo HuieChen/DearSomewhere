@@ -3,7 +3,7 @@ extends Node2D
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Composer=preload("res://extensions/collage_letter/scripts/v3/composer.gd")
 const CutSheet=preload("res://extensions/collage_letter/scripts/v3/cut_sheet.gd")
-const Packing=preload("res://extensions/collage_letter/scripts/v3/packaging.gd")
+const Packing=preload("res://modules/letter_office/folding_table.gd")
 const Source=preload("res://extensions/collage_letter/scripts/v3/case_data.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
@@ -50,7 +50,7 @@ func load_page()->void:
 	composer.scale=Vector2(1,.48)
 	composer.rotation=-.055
 	composer.restore(draft().get("pieces",[]))
-	composer.changed.connect(defer_save)
+	composer.changed.connect(_edited_sheet)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
 	if is_instance_valid(tape_work):remove_child(tape_work);tape_work.queue_free()
 	tape_work=preload("res://modules/letter_office/tape_work.gd").new()
@@ -58,8 +58,13 @@ func load_page()->void:
 	surface_tools()
 
 func _draw()->void:
-	Desk.draw(self,Desk.TABLE)
-	if not is_instance_valid(packing):
+	if is_instance_valid(packing):
+		draw_texture_rect_region(Desk.Bitmap.texture(Desk.ART+"writing_table.webp"),Rect2(0,0,1440,810),Rect2(398,258,458,257.625))
+	else:
+		Desk.draw(self,Desk.TABLE)
+		var stack:=Rect2(185,500,141,87)
+		for offset in [Vector2(3,5),Vector2(1,2),Vector2.ZERO]:
+			draw_rect(Rect2(stack.position+offset,stack.size),Color("dfcfab") if offset!=Vector2.ZERO else Color("efe2c4"))
 		for id:String in Tools.AREAS:
 			if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
 			Tools.paint(self,id,Tools.AREAS[id])
@@ -88,14 +93,19 @@ func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
 	if packing!=null:return
+	var drawer=button(ui,"",Rect2(145,150,735,135),open_stock,true)
+	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("取一张可剪的素材纸","Take a sheet of printed scraps")
 	var machine=button(ui,"",Rect2(1240,210,186,242),open_typewriter,true)
-	machine.name="UseTypewriter";machine.tooltip_text=t("打字机","Typewriter");machine.accessibility_name=machine.tooltip_text
+	machine.name="UseTypewriter";machine.accessibility_name=t("打字机","Typewriter")
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit=button(ui,"",Tools.AREAS[tool[0]].grow(8),tool[3],true)
-		hit.name=tool[1];hit.tooltip_text=tool[2];hit.accessibility_name=tool[2]
-	var actions:=[ [t("换信纸","Change paper"),cycle_paper], [t("折信封缄","Fold and seal"),begin_packaging] ]
-	for i in actions.size():button(ui,actions[i][0],Rect2(462+i*280,712,237,48),actions[i][1])
-	status=label(ui,t("拖动纸片 · 滚轮旋转 · Delete 移走","Drag scraps · Scroll to turn · Delete to remove"),Rect2(70,765,1315,38),19,Color("ffefd5"))
+		hit.name=tool[1];hit.accessibility_name=tool[2]
+	var paper_corner:=button(ui,"",Rect2(185,500,141,87),cycle_paper,true)
+	paper_corner.name="PaperCorner";paper_corner.accessibility_name=t("换信纸","Change paper")
+	status=Label.new()
+	status.visible=false
+	ui.add_child(status)
+	ui.accessibility_description=t("在信纸上拼贴，或使用桌上的打字机。","Arrange the letter or use the typewriter on the desk.")
 
 func open_typewriter()->void:
 	if busy:return
@@ -116,14 +126,22 @@ func open_stock()->void:
 	sheet.sound.connect(func(event):audio.play(event))
 	sheet.cut.connect(func(region:Dictionary,index:int):take_cut(sheet,region,index))
 	modal.add_child(sheet)
-	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock())
-	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock())
-	button(modal,"×",Rect2(992,138,60,46),close_modal)
-	var cut:=button(modal,t("沿虚线剪下","Cut along seam"),Rect2(581,646,250,50),func():
-		for index in sheet.visible_indices():
-			if not sheet.removed.has(index):
-				sheet.removed.append(index);take_cut(sheet,sheet.data.cuts[index],index);break)
-	cut.tooltip_text=t("也可以用鼠标沿四个角剪开","Or trace the four corners with the mouse")
+	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
+	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
+	button(modal,"×",Rect2(992,138,60,46),close_modal,true)
+	sheet.focus_mode=Control.FOCUS_ALL
+	sheet.accessibility_name=t("沿素材纸上的切线取纸","Cut a piece from the printed sheet")
+	sheet.grab_focus()
+	sheet.gui_input.connect(func(event):
+		if not event is InputEventKey or not event.pressed or event.echo:return
+		if event.keycode in [KEY_ENTER,KEY_SPACE]:
+			for index in sheet.visible_indices():
+				if not sheet.removed.has(index):
+					sheet.removed.append(index);take_cut(sheet,sheet.data.cuts[index],index);break
+		elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			stock_index=posmod(stock_index+(-1 if event.keycode==KEY_LEFT else 1),stocks.size());open_stock()
+		else:return
+		get_viewport().set_input_as_handled())
 
 func take_cut(sheet,region:Dictionary,index:int)->void:
 	var id:String=sheet.data.id
@@ -139,9 +157,13 @@ func _unhandled_key_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and event.keycode==KEY_DELETE and not is_instance_valid(modal) and not is_instance_valid(packing):
 		composer.remove_selected();get_viewport().set_input_as_handled()
 
+func _edited_sheet()->void:
+	draft().erase("folding")
+	defer_save()
+
 func cycle_paper()->void:
 	composer.paper_style=(composer.paper_style+1)%4
-	composer.queue_redraw();audio.play("PAPER_SLIDE");defer_save()
+	composer.queue_redraw();audio.play("PAPER_SLIDE");_edited_sheet()
 
 func begin_packaging()->void:
 	if busy or packing!=null:return
@@ -164,14 +186,12 @@ func begin_packaging()->void:
 	preview=ImageTexture.create_from_image(pixels.get_region(Rect2i(Composer.PAGE)))
 	capture.queue_free();busy=false
 	composer.hide();tape_work.hide()
-	packing=Packing.new();packing.name="FoldAndSeal";packing.mode="SEND";packing.preview=preview
-	packing.sound.connect(func(event):audio.play(event))
+	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview
+
 	packing.finished.connect(on_sent)
 	surface_tools();add_child(packing);move_child(ui,-1)
-	status=label(ui,"",Rect2(91,42,1243,50),25,Color("fff6de"))
-	packing.hint.connect(func(value):status.text=Text.show(value))
-	status.text=t("拿住信纸下沿，轻轻向上折。","Lift the lower edge and fold the sheet up.")
-	button(ui,t("放回桌上","Return to desk"),Rect2(64,712,194,49),cancel_packaging)
+	packing.restore(draft().get("folding",{}))
+	packing.checkpoint.connect(func():draft().folding=packing.snapshot();defer_save())
 	queue_redraw()
 
 func cancel_packaging()->void:
@@ -181,6 +201,7 @@ func cancel_packaging()->void:
 
 func on_sent(mark:String)->void:
 	var completed:=draft().duplicate(true)
+	completed.erase("folding")
 	completed.stamp=mark
 	completed.wax_seal="sprig"
 	state.sent.append(completed)
@@ -207,7 +228,8 @@ func step_back()->bool:
 		if machine!=null:machine.cancel_sheet()
 		else:close_modal()
 		return true
-	if is_instance_valid(packing):cancel_packaging();return true
+	if is_instance_valid(packing):
+		draft().folding=packing.snapshot();defer_save();cancel_packaging();return true
 	return false
 
 func defer_save()->void:delay.start()

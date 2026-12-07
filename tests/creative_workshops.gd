@@ -61,6 +61,17 @@ func drag_path(points:Array)->void:
 			Input.parse_input_event(b);await process_frame
 	await wait_for(.2)
 
+func drag_hold(first:Vector2,last:Vector2,seconds:float)->void:
+	var down:=InputEventMouseButton.new()
+	down.position=root.get_final_transform()*first;down.global_position=down.position;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
+	Input.parse_input_event(down);await process_frame
+	var move:=InputEventMouseMotion.new()
+	move.position=root.get_final_transform()*last;move.global_position=move.position;move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move);await wait_for(seconds)
+	var up:=InputEventMouseButton.new()
+	up.position=move.position;up.global_position=up.position;up.button_index=MOUSE_BUTTON_LEFT
+	Input.parse_input_event(up);await process_frame
+
 func key(code:Key,unicode:int=0) -> void:
 	for pressed:bool in [true,false]:
 		var event:=InputEventKey.new()
@@ -161,24 +172,39 @@ func run() -> void:
 	check(is_instance_valid(desk.packing),"typed letter can be folded and put into its envelope")
 	await shot("03-fold")
 	var packing=desk.packing
-	for fold in 2:
-		var sheet:Rect2=packing.letter_rect()
-		var edge:=Vector2(sheet.get_center().x,sheet.end.y-10)
-		await drag_at(edge*fit,(edge-Vector2(0,89))*fit)
-		await wait_for(.68)
-		if not check(packing.stage==fold+1,"physical fold "+str(fold+1)):finish();return
-	await drag_at(packing.letter_rect().get_center()*fit,packing.envelope_rect().get_center()*fit)
-	await wait_for(1.05)
+	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
+	var edge:=Vector2(720,535)
+	await drag_at(edge*fit,(edge-Vector2(0,132))*fit)
+	await wait_for(.5)
+	if not check(packing.stage=="ENVELOPE" and packing.working.HALF_PAPER*2==Vector2(328,232),"one fold keeps the full width and fits the pocket"):finish();return
 	await click_at(packing.postage_rect(1).get_center()*fit)
-	if not check(packing.stage==4,"insert folded paper and choose the lighthouse postage"):finish();return
-	for wax_stage in 4:
-		var wax_area:Rect2=packing.Tools.AREAS[packing.active_tool()]
-		await drag_at(wax_area.get_center()*fit,packing.destination().get_center()*fit)
-		await wait_for(.95 if wax_stage==1 else .20)
-		if wax_stage<3 and not check(packing.wax==wax_stage+1,"physical sealing step "+str(wax_stage)):finish();return
-		if wax_stage==2:await shot("03-wax")
-	await wait_for(1.7)
-	if not check(desk.state.sent.size()==1,"one finished letter is filed after the imprint"):finish();return
+	var w=packing.working
+	# Approach from outside the pocket; sliding over the face from the side cannot insert a sheet.
+	await drag_path([w.letter_pos*fit,Vector2(470,340)*fit,Vector2(470,550)*fit,Vector2(720,550)*fit])
+	check(not w.inserted,"the face of the envelope cannot swallow the sheet")
+	await drag_path([w.letter_pos*fit,Vector2(720,300)*fit,Vector2(720,477)*fit,Vector2(720,548)*fit])
+	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
+	await shot("03-open-pocket")
+	await drag_at(Vector2(720,270)*fit,Vector2(720,525)*fit);await wait_for(.18)
+	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
+	await drag_path([w.match_pos*fit,Vector2(112,693)*fit,Vector2(226,694)*fit,w.WICK*fit])
+	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")
+	await drag_at(Vector2(310,600)*fit,w.spoon*fit)
+	check(w.pellets and w.heat==0,"the cold spoon holds solid wax")
+	await drag_at(w.spoon*fit,(w.WICK-Vector2(0,40))*fit);await wait_for(1.2)
+	check(w.heat>0 and w.heat<1,"heat builds only above the burning wick")
+	await shot("04-wax-in-spoon")
+	await wait_for(2.4)
+	if not check(w.phase=="POUR","wax is liquid before the pour"):finish();return
+	var pouring_position:Vector2=w.SEAM-Vector2(-32,2).rotated(-.46)-Vector2(0,55)
+	await drag_at(w.spoon*fit,pouring_position*fit);await wait_for(.28)
+	check(w.phase=="POURING" and w.pour_good,"wax falls from the lip onto the closed seam")
+	await shot("05-pouring")
+	await wait_for(1.1)
+	await drag_hold(w.stamp*fit,w.pool*fit,1.15)
+	await shot("06-impression")
+	await wait_for(2.1)
+	if not check(desk.state.sent.size()==1,"one cooled impression files exactly one letter"):finish();return
 	check(desk.state.sent[0].typed_body=="Dear Anne\nLove7." and desk.state.sent[0].wax_seal=="sprig" and desk.state.sent[0].stamp=="Lighthouse","filed letter retains its text, postage and wax")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	host.core.state.minute=13*60
