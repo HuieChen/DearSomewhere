@@ -8,25 +8,30 @@ const EN_LINES: Array = [
 	["In Solmere, every street ended at the sea and I knew most of the faces I passed.", "There was a bookstore on the corner that smelled of rain and old paper,\nand I read the first pages of books I never bought."],
 	["One by one, the lights went out until all I could hear was the sea.\nI walked home and that was the day done."],
 	["Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.", "I'd read a while, look at the water, read again, and the afternoon just went."],
-	["Up on the hill, we stood at the railing with the wind in our hair. Neither of us sat.\nShe pointed past the water and said she'd get there someday while the sun took forever going down."],
+	["Up on the hill, we stood at the railing with the wind in our hair. Neither of us sat.", "She pointed past the water and said she'd get there someday while the sun took forever going down."],
 	["When it got dark, we just stood there.\nNobody said go, so we listened to the sea."],
-	["I still see myself at that desk, pen scratching, envelopes pushed aside.\nI'd tuck in a flower if I had one or fold a corner if I didn't.\nI wrote to a lot of people without thinking much about it."],
+	["I still see myself at that desk, pen scratching, envelopes pushed aside.", "I'd tuck in a flower if I had one or fold a corner if I didn't.\nI wrote to a lot of people without thinking much about it."],
 	["Years later, with my hands on the wood of that post office desk, I almost remembered something.", "I tried the window, the counter, the chair by the door.\nI put the paper down and picked it up again, but nothing came.", "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."]
 ]
 const ZH_LINES: Array = [
 	["在索尔梅尔，每条街的尽头都是海，路上的人我大多叫得出名字。", "街角有间书店，有雨和旧纸的气味，\n我只读那些没买走的书的第一页。"],
 	["灯一盏一盏灭掉，最后只剩海的声音。\n我走回家，一天就这么过去了。"],
 	["有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。", "我读一会儿，看看海，再读一会儿，下午就这么过去了。"],
-	["山坡上，我和她站在栏杆边，风吹着头发，谁也没坐。\n她指着海那边，说总有一天要去，太阳迟迟不落。"],
+	["山坡上，我和她站在栏杆边，风吹着头发，谁也没坐。", "她指着海那边，说总有一天要去，太阳迟迟不落。"],
 	["天黑了，我们就那么站着，谁也没说走。\n海在响，我们听着。"],
-	["我还能看见自己坐在那张书桌前，信封推到一边，笔沙沙地写。\n手边有花就夹一朵，没有就折个纸角。\n我给很多人写过信，从没多想。"],
+	["我还能看见自己坐在那张书桌前，信封推到一边，笔沙沙地写。", "手边有花就夹一朵，没有就折个纸角。\n我给很多人写过信，从没多想。"],
 	["多年后，我站在那张邮局桌前，手搁在木头上，差点想起什么。", "窗边、柜台、门旁的椅子，我都试过了。\n信纸放下又拿起，还是想不起来。", "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"]
 ]
 # Seconds on the authored 30 fps film, excluding the inserted loft memory.
 # Hold the actual right-hand writing room just before the original wipe.
 const RIGHT_ROOM_HOLD := 13.74
 const COUNTER_REVEALED := 14.60
-const FILM_PAGE_ENDS := [[1.60, 3.72], [5.50], [], [7.92], [11.33], [RIGHT_ROOM_HOLD]]
+# Each pair marks a quiet frame for extra reading time, and the next original cut.
+const FILM_CUES := [
+	[Vector2(0.70, 1.60), Vector2(2.77, 3.72)], [Vector2(4.97, 5.50)], [],
+	[Vector2(6.67, 6.87), Vector2(7.48, 7.92)], [Vector2(10.57, 11.33)],
+	[Vector2(12.33, 12.54), Vector2(13.37, RIGHT_ROOM_HOLD)]
+]
 const LAST_SCENE := 6
 const DESK_HOLD_FROM := 17.0
 const DESK_FRAME := preload("res://assets/authoring/opening_20261204/desk_last_frame.webp")
@@ -46,6 +51,7 @@ const LOFT_ENTER := 0.32
 const LOFT_EXIT := 0.38
 
 var locale := "zh"
+var text_speed := "instant"
 var feedback: AudioFeedback
 const SCORE_GAIN := 0.5623413  # -5 dB, the established film mix.
 const SCORE_ATTACK := 0.50
@@ -197,9 +203,9 @@ func start_sequence(handoff_cover:Control=null) -> void:
 		for page: int in range(lines[scene].size()):
 			if _skip_requested:
 				break
-			_turn_page(scene, lines[scene][page], page == 0)
-			var until: float = FILM_PAGE_ENDS[scene][page]
-			while not _skip_requested and _video.is_playing() and _video.stream_position < until:
+			var cue: Vector2 = FILM_CUES[scene][page]
+			await _read_page(scene, lines[scene][page], page == 0, cue.x)
+			while not _skip_requested and _video.is_playing() and _video.stream_position < cue.y:
 				await get_tree().process_frame
 	if not _skip_requested:
 		await _read_at_desk(lines[LAST_SCENE])
@@ -238,24 +244,35 @@ func _process(_delta: float) -> void:
 
 func _show_loft_interlude(pages: Array) -> void:
 	_video.paused = true
-	_turn_page(LOFT_SCENE_INDEX, pages[0], true)
-	await _wait_or_skip(_loft_reading_seconds(pages[0]))
-	if _skip_requested:
-		return
-	_turn_page(LOFT_SCENE_INDEX, pages[1], false)
-	await _wait_or_skip(_loft_reading_seconds(pages[1]))
-	if _skip_requested:
-		return
+	for index in pages.size():
+		await _read_page(LOFT_SCENE_INDEX, pages[index], index == 0)
+		if _skip_requested:return
 	_video.paused = false
 
 
-func _reading_seconds(copy: String, rate_en := 3.4, rate_zh := 6.4) -> float:
+func _reading_seconds(copy: String) -> float:
+	# Instant controls how text appears. Like Normal, it gives a full reading interval.
+	var factor := 1.0
+	if text_speed == "slow": factor = 1.25
+	elif text_speed == "fast": factor = 0.90
 	var units := copy.replace("\n", " ").split(" ", false).size() if locale == "en" else copy.replace("\n", "").length()
-	return maxf(2.4, 0.55 + units / (rate_en if locale == "en" else rate_zh))
+	return maxf(2.1, factor * units / (3.0 if locale == "en" else 7.2))
 
 
-func _loft_reading_seconds(copy: String) -> float:
-	return _reading_seconds(copy, 4.4, 8.4)
+func _read_page(scene: int, copy: String, new_scene: bool, hold_at := -1.0) -> void:
+	_turn_page(scene, copy, new_scene)
+	var remaining := _reading_seconds(copy)
+	var was_readable := false
+	while remaining > 0.0 and not _skip_requested:
+		await get_tree().process_frame
+		if hold_at >= 0.0 and not _video.paused and _video.stream_position >= hold_at:
+			_video.paused = true
+		var readable := _copy.text == copy and _copy.modulate.a * _copy.self_modulate.a * modulate.a >= 0.95
+		if was_readable and readable:
+			remaining -= minf(get_process_delta_time(), 0.10)
+		was_readable = readable
+	if hold_at >= 0.0:
+		_video.paused = false
 
 
 func _update_paper_light(seconds: float) -> void:
@@ -291,8 +308,7 @@ func _read_at_desk(pages: Array) -> void:
 	_video.paused = true
 	var last_page := pages.size() - 1
 	for index in range(last_page):
-		_turn_page(LAST_SCENE, pages[index], index == 0)
-		await _wait_or_skip(_reading_seconds(pages[index]))
+		await _read_page(LAST_SCENE, pages[index], index == 0)
 		if _skip_requested:return
 	# Clear the earlier words on their own side of the post office. Run the
 	# supplied wipe once, then bring up the final words over the writing hand.
@@ -307,8 +323,7 @@ func _read_at_desk(pages: Array) -> void:
 	while _video.is_playing() and _video.stream_position<COUNTER_REVEALED and not _skip_requested:
 		await get_tree().process_frame
 	if _skip_requested:return
-	_turn_page(LAST_SCENE,pages[last_page],false)
-	await _wait_or_skip(_reading_seconds(pages[last_page]))
+	await _read_page(LAST_SCENE, pages[last_page], false)
 	if _skip_requested:return
 	_closing_title = true
 	# The last live desk is already covered by its exact held frame. Remove

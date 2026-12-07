@@ -125,8 +125,7 @@ func _ready()->void:
   fountain.material=water_material
   # Reuse the user's imported water frames. Community has the same statue,
   # registered against its fixed bird and basin landmarks in source pixels.
-  var fountain_rect:=Rect2((5390.0 if postal else 4104.0), (91.0 if postal else 93.0),337,430)
-  if district in ["community","residential"]:fountain_rect=Rect2(386.5,86.7,335.46,427.96)
+  var fountain_rect:=preload("res://scripts/rebuild/fountain_paint.gd").placement(family)
   # Every panorama, including postal, contains the old painted water.
   # Clear only that water behind the supplied animation to avoid doubled edges.
   fountain_background=preload("res://scripts/rebuild/fountain_background_patch.gd").new()
