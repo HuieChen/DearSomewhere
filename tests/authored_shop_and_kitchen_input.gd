@@ -119,10 +119,10 @@ func run()->void:
 		await snap(shop)
 		check(host.campaign.persist() and host.campaign.journey.state.location == shop, "saved shop identity")
 		await click(host.stage.get_node("LeaveShop"))
-		for attempt in 40:
-			if not host.busy: break
-			await wait_s(.1)
-		check(not host.busy and host.view == "world" and host.campaign.at(shop), "returns to correct shop street")
+		var deadline := Time.get_ticks_msec() + 12000
+		while host.busy and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		check(not host.busy and host.view == "world" and host.campaign.at(shop), "returns to %s street (view %s, transition %s)" % [shop, host.view, host.busy])
 	host.core.state.location = "food_truck"
 	host._world("food_truck")
 	await place_at_door("food_truck", 1260)
@@ -146,6 +146,7 @@ func run()->void:
 	check(is_instance_valid(b),"practice control")
 	if b:await click(b)
 	check(not game.modal.visible and room.visible and not game.world.controls_enabled,"kitchen opens on authored room")
+	check(not game.world.is_visible_in_tree(), "the covered worktop does not draw behind the storage room")
 	await wait_s(.3)
 	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps > 0, "first entry nudges both storage doors")
 	check(room.window_note.on_window and room.window_note.mood == null and not room.window_note.heading.text.is_empty(), "ink goes directly on the room painting")
@@ -164,6 +165,9 @@ func run()->void:
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
+		root.grab_focus()
+		await wait_s(.18)
+		check(root.has_focus() and rack.focused and not rack.muted, "the window has focus after the exhaustive stock route")
 	await snap("truck")
 	var ribbon: Control = room.buttons["confetti"]
 	var pick: Vector2 = exposed(ribbon, room)
@@ -179,12 +183,14 @@ func run()->void:
 			await click(game.hud.get_node("ReturnToTruck"))
 			await click(ribbon, pick)
 			check(not is_instance_valid(game.world._held) and game._stock.get("confetti", false), "the same ribbon can go back on the plate")
+	var last_shelf_open := int(rack._last_effect.get("shelf_open", -1))
 	await click(room.canvas.get_node("OpenShelf"),Vector2(.55,.24))
 	check(room.station=="shelf","cabinet zoom")
-	check(rack._last_effect.has("shelf_open"), "cabinet click plays its opening cue")
+	check(int(rack._last_effect.get("shelf_open", -1)) > last_shelf_open, "cabinet click plays its opening cue")
 	await snap("cupboard")
+	var last_shelf_close := int(rack._last_effect.get("shelf_close", -1))
 	await click(room.back)
-	check(rack._last_effect.has("shelf_close"), "leaving the cabinet plays its closing cue")
+	check(int(rack._last_effect.get("shelf_close", -1)) > last_shelf_close, "leaving the cabinet plays its closing cue")
 	var door: Polygon2D = room.fridge_entry.moving_art
 	var rest := door.position
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
@@ -197,10 +203,11 @@ func run()->void:
 	check(door.position == rest, "fridge settles in place with the mouse still above it")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station=="fridge" and room.fridge.visible,"fridge opens on original layers")
-	check(rack._last_effect.has("fridge_open") and rack.effects.fridge_open.stream != rack.effects.shelf_open.stream, "fridge click plays a different opening cue")
+	check(int(rack._last_effect.get("fridge_open", -1)) > last_fridge_open and rack.effects.fridge_open.stream != rack.effects.shelf_open.stream, "fridge click plays a different opening cue")
 	await snap("fridge")
 	await click(room.buttons["carrot"],Vector2(.62,.60))
 	check(not room.visible and is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","carrot becomes actual held food")
+	check(game.world.is_visible_in_tree(), "taking the vegetable reveals the prep bench")
 	if not is_instance_valid(game.world._held):
 		get_tree().quit(1);return
 	check(not game._stock.get("carrot",true),"one stock item")
@@ -220,12 +227,20 @@ func run()->void:
 	await get_tree().process_frame
 	await click(game.hud.get_node("ReturnToTruck"))
 	check(room.visible and is_instance_valid(game.world._held), "return control carries the carrot back to the room")
+	check(not game.world.is_visible_in_tree() and game.world._held_foreground.is_visible_in_tree(), "the foreground holds the carrot while the worktop stays out of the room")
+	var old_carry: Vector2 = game.world._held_proxy.position
+	await hover_at(room.canvas.get_node("OpenFridge"), Vector2(.72, .7))
+	await get_tree().process_frame
+	check(game.world._held_proxy.position.distance_to(old_carry) > 20.0, "the carried carrot follows the hand in the room")
+	await snap("carrot-carry-room")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station == "fridge" and room.fridge.visible, "the fridge can open with an ingredient in hand")
 	await click(room.buttons["carrot"],Vector2(.62,.60))
 	check(game._stock.get("carrot",false) and not is_instance_valid(game.world._held),"same uncut carrot returns to its slot")
+	check(not game.world.is_visible_in_tree(),"once the carrot is put away the worktop stops drawing behind the fridge")
+	var last_fridge_close := int(rack._last_effect.get("fridge_close", -1))
 	await click(room.back)
-	check(rack._last_effect.has("fridge_close") and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue")
+	check(int(rack._last_effect.get("fridge_close", -1)) > last_fridge_close and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue")
 	await click(room.canvas.get_node("UtensilCup"),Vector2(.48,.46))
 	var blade=game.world._spatula
 	var handle:Vector2=blade.art_rect().position+blade.art_rect().size*Vector2(.90,.50)

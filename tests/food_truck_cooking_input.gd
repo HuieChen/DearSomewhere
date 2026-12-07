@@ -111,7 +111,14 @@ func run():
 		view.storage_folder=blocked;game.context.letters_path=blocked+"/letters.json"
 		game._request_exit();await process_frame
 		check(is_instance_valid(host.modal) and not game._exit_emitted,"failed save keeps kitchen available for retry")
-		DirAccess.remove_absolute(blocked);game._request_exit();await create_timer(.25).timeout
+		check(game._modal_kind=="result" and game.modal.visible and not game.world.controls_enabled,"a closed shift keeps its tally and retry control after a save failure")
+		check(not view.error_label.text.is_empty(),"the tally explains how to retry")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"_ledger_retry.png"))
+		DirAccess.remove_absolute(blocked)
+		await click_exit(view)
+		await create_timer(.25).timeout
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")

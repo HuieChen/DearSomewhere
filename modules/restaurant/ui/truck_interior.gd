@@ -245,8 +245,14 @@ func reveal()->void:
 	modulate.a=1
 	kitchen.hud.hide()
 	kitchen.world.set_controls_enabled(false, not kitchen.modal.visible)
-	refresh()
+	# The ingredient in Anne's hand has its own canvas above the room.
+	kitchen.world.hide()
 	show()
+	refresh()
+
+func hide_room()->void:
+	kitchen.world.show()
+	hide()
 
 func zoom(next:String)->void:
 	if moving or next == station:return
@@ -307,6 +313,7 @@ func prep(which:String)->void:
 	elif which == "plate":
 		kitchen.world.audio.play_effect("serve", .38)
 	kitchen.hud.show()
+	kitchen.world.show()
 	if motion:motion.kill()
 	motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_property(self,"modulate:a",0.0,.23)

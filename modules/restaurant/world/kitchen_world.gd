@@ -1496,6 +1496,13 @@ func _sync_held_foreground() -> void :
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
+		if simulation_running and not controls_enabled and storage_pickup_view.is_empty():
+			# Returning to the shelves freezes the physics body. Move only the
+			# carrying view, leaving the pointer free to click the original slot.
+			var hand := get_canvas_transform() * hand_pointer()
+			var carry_pose := _held_proxy.transform
+			carry_pose.origin = (hand + Vector2(34,24)).clamp(Vector2(40,40),get_viewport_rect().size - Vector2(40,40))
+			_held_proxy.transform = carry_pose
 		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:
 			_held_proxy.storage_clip = Rect2(-10000, -10000, 20000, 20000)
@@ -1521,7 +1528,7 @@ func _sync_held_foreground() -> void :
 		for property_name in ["cut", "heat", "softness", "compression", "thermal", "coating", "crack_progress", "flex", "dangling", "motion_time"]:
 			if property_name in source:
 				_held_proxy.set(property_name, source.get(property_name))
-	_held_foreground.visible = controls_enabled and is_instance_valid(source)
+	_held_foreground.visible = simulation_running and is_instance_valid(source)
 	_held_foreground.queue_redraw()
 
 func _draw_dispensing_stream(target: Node2D, in_world := false) -> void :

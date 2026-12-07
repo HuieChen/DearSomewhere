@@ -118,12 +118,15 @@ func checkpoint_for_quit() -> bool:
 func _leave() -> void:
 	if submitting:return
 	submitting = true
+	error_label.text = ""
 	var error := _save_receipt()
 	if not error.is_empty():
 		submitting = false
 		kitchen._exit_emitted = false
-		error_label.text = host._tr("餐车记录未能保存。修复保存位置后，再点「收起围裙」重试。", "Kitchen notes could not be saved. Restore the save folder, then try leaving again.")
-		kitchen._show_pause()
+		# The shift has already ended. Leave the same tally and exit button
+		# available, without offering to resume a closed kitchen.
+		kitchen._settle()
+		error_label.text = host._tr("账还没记好。等能保存了，再点一次「收起围裙」。", "The ledger hasn't saved yet. When saving is available again, choose Return to the truck.")
 		return
 	# The signal may originate inside SubViewportContainer's GUI dispatch.
 	# Keep its viewport mounted until the release/unhandled-input pass ends.

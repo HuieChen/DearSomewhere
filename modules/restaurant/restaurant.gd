@@ -811,7 +811,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		success = world.spawn_ingredient(entry)
 	if success:
 		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.visible:
-			truck_room.hide()
+			truck_room.hide_room()
 			hud.show()
 			world.set_controls_enabled(true)
 		_stock[id] = false
