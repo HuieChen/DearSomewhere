@@ -44,7 +44,6 @@ var unfolding := false
 var moving_art: Control
 var fold_art: Control
 var fold_clip: Control
-var crease_ink: Line2D
 var motion: Tween
 var committing := false
 var packing_step := 0
@@ -125,22 +124,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece = _handle("SequenceAction", source_rect, caption)
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
-    else:
-        crease_ink = Line2D.new()
-        crease_ink.width = 1.35
-        crease_ink.antialiased = true
-        crease_ink.default_color = Color(0.36, 0.23, 0.16, 0.34)
-        var paper := fold_art.get_rect()
-        crease_ink.points = PackedVector2Array([
-            paper.position + Vector2(paper.size.x * .27,paper.size.y * .5),
-            paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
-        ])
-        add_child(crease_ink)
     if inserting:
         _mount_envelope_face(receiver)
     if crease:
-        _focus_art(from_piece,crease_ink)
-        _focus_art(to_piece,crease_ink)
+        _focus_art(from_piece,fold_art)
+        _focus_art(to_piece,fold_art)
     else:
         _focus_art(from_piece,moving_art)
         _focus_art(to_piece,receiver)
@@ -279,7 +267,6 @@ func _prepare_fold() -> void:
     UI.place(fold_clip,self,Rect2(original.position+Vector2(0,lift_y),Vector2(original.size.x,half)))
     fold_clip.pivot_offset = Vector2(original.size.x*.5,0 if unfolding else half)
     UI.place(lifted,fold_clip,Rect2(0,-lift_y,original.size.x,original.size.y))
-    crease_ink.move_to_front()
 
 func _pose_fold(amount: float) -> void:
     hinge_amount = amount

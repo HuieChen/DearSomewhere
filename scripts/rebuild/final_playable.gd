@@ -55,6 +55,8 @@ var _shop_fronts:Dictionary={}
 var clock: Label
 var carried := ""
 var view := "title"
+var _observation:Control
+var _observation_hidden:Array=[]
 var busy := false
 var plan: Dictionary = {}
 var actors: Control
@@ -159,6 +161,7 @@ func _apply_audio_preferences() -> void:
 	sound.set_volumes(preferences.values.music,preferences.values.sfx,preferences.values.get("ambience",preferences.values.sfx))
 func _apply_preference(key:String,_value:Variant) -> void:
 	if key=="language":
+		if is_instance_valid(_observation):_observation.refresh_language(str(_value))
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		if campaign!=null:campaign.refresh_stage_language()
 		_refresh_language_dialogue()
@@ -262,6 +265,7 @@ func _prepare_quit() -> bool:
 	if busy:
 		_show_save_problem(_tr("正在完成这次移动，请稍等一下再关闭。","Finishing this move. Please wait a moment before closing."))
 		return false
+	if is_instance_valid(_observation) and not _observation.checkpoint_for_quit():return false
 	if is_instance_valid(modal) and modal.has_method("checkpoint_for_quit"):
 		if not modal.checkpoint_for_quit():
 			_show_save_problem(_tr("物件的当前状态还没保存成功，窗口暂时保留。","This item's state has not been saved. The window will stay open."),core.last_save_error)
@@ -314,6 +318,10 @@ func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
+		if view=="observatory":return
+		var telescope:=stage.find_child("LookoutTelescope",true,false) if is_instance_valid(stage) else null
+		if is_instance_valid(telescope) and not busy and not is_instance_valid(modal) and telescope.near():
+			telescope.approach();get_viewport().set_input_as_handled();return
 		if _use_nearby_shop() or _use_chess_bubble() or (is_instance_valid(campaign) and campaign.interact_here()):
 			get_viewport().set_input_as_handled()
 
@@ -324,10 +332,12 @@ func _remember_tool_opener(action:String)->void:
 		focus.remember_opener(stage.find_child(names[action],true,false))
 
 func _tool_shortcut(code:Key)->bool:
-	if busy or _modal_dismissing_id!=0 or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","postal_loft"]:return false
+	if busy or _modal_dismissing_id!=0 or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","postal_loft","observatory"]:return false
 	if view=="postal_loft" and code not in [KEY_B,KEY_J,KEY_T]:return false
 	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_T:"tasks",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
+	if view=="observatory" and action=="tasks":return false
+	if is_instance_valid(_observation) and not _observation.persist():return true
 	if action=="tasks" and not campaign.active():return false
 	if action=="book" and campaign.active() and not campaign.journey.state.evidence.has("notebook"):return false
 	if is_instance_valid(modal):
@@ -374,12 +384,14 @@ func _unhandled_input(event:InputEvent) -> void:
 				elif modal.has_method("close_safely"): modal.close_safely()
 				elif not core.state.active_operation.is_empty(): return
 				else: _dismiss_modal(true)
+			elif view=="observatory":_observation.request_close()
 			elif view!="title": _pause()
 			else:_request_quit()
 			get_viewport().set_input_as_handled()
 		elif _tool_shortcut(event.keycode):get_viewport().set_input_as_handled()
 
 func _new_stage(next_view:String) -> void:
+	_observation=null;_observation_hidden.clear()
 	var notice:=get_node_or_null("SaveFailureNotice")
 	if is_instance_valid(notice):remove_child(notice);notice.queue_free()
 	_close()
@@ -1115,8 +1127,8 @@ func _world(arrival:String="") -> void:
 	var family:=_street_family(str(core.state.location))
 	road.postal=family=="postal"
 	road.district="coastal" if road.postal else family
-	road.can_walk=func():return not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
-	road.can_interact=func():return not busy and not is_instance_valid(modal)
+	road.can_walk=func():return view=="world" and not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
+	road.can_interact=func():return view=="world" and not busy and not is_instance_valid(modal)
 	UI.place(road,stage,Rect2(0,0,1600,900))
 	walker=road.courier
 	if not arrival.is_empty():preload("res://scripts/rebuild/street_arrival.gd").place(road,arrival)
@@ -1207,6 +1219,54 @@ func _world(arrival:String="") -> void:
 	_hud(str(core.state.location),false)
 	campaign.mount()
 	if not campaign.active():campaign.refresh_street_residents()
+	if road.family=="residential":
+		var telescope:=preload("res://scripts/observatory/telescope_hotspot.gd").new()
+		telescope.name="LookoutTelescope";telescope.road=road;telescope.locale=preferences.values.language
+		UI.place(telescope,road.world,Rect2(Vector2.ZERO,road.world.size))
+		telescope.requested.connect(_open_telescope)
+
+func _open_telescope()->void:
+	if busy or is_instance_valid(modal) or view!="world":return
+	if not is_instance_valid(_street_road) or _street_road.family!="residential":return
+	walker.cancel();walker.manual_enabled=false
+	var observation:=preload("res://scripts/observatory/telescope_view.gd").new()
+	observation.locale=preferences.values.language
+	var flags:Dictionary=campaign.journey.state.flags if campaign.active() else core.state.world_flags
+	var previous:Variant=flags.get("telescope",{})
+	observation.state=previous.duplicate(true) if previous is Dictionary else {}
+	observation.save_state=func(value:Dictionary)->bool:
+		var had:=flags.has("telescope");var old:Variant=flags.get("telescope")
+		flags["telescope"]=value
+		var saved:bool=campaign.journey.save() if campaign.active() else core.save_game()
+		if not saved:
+			if had:flags["telescope"]=old
+			else:flags.erase("telescope")
+		return saved
+	observation.available=func():return not busy and not is_instance_valid(modal)
+	_observation_hidden.clear()
+	for child in stage.get_children():
+		if child is CanvasItem and child.name!="AuthoredQuickbar" and child.visible:
+			_observation_hidden.append(weakref(child));child.hide()
+	var tasks:=stage.find_child("OpenTasks",true,false)
+	if is_instance_valid(tasks) and tasks.visible:_observation_hidden.append(weakref(tasks));tasks.hide()
+	_observation=observation;view="observatory";observation.z_index=2
+	observation.closed.connect(_leave_telescope)
+	UI.place(observation,stage,Rect2(0,0,1600,900))
+	PaperPresentation.fade_in(observation);sound.play("tool")
+
+func _leave_telescope()->void:
+	if not is_instance_valid(_observation) or is_instance_valid(modal):return
+	if not _observation.persist():return
+	stage.remove_child(_observation);_observation.queue_free();_observation=null
+	for ref in _observation_hidden:
+		var node=ref.get_ref()
+		if is_instance_valid(node):node.show()
+	_observation_hidden.clear();view="world"
+	walker.manual_enabled=true
+	var telescope:=stage.find_child("LookoutTelescope",true,false)
+	if is_instance_valid(telescope):
+		telescope.hint.show();telescope.hint.focus_mode=Control.FOCUS_ALL
+		telescope.hint.grab_focus.call_deferred()
 
 func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
 	var actor := AuthoredCast.scene_figure(speaker)
@@ -1254,6 +1314,8 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 
 func _quickbar_action(action:String) -> void:
 	if busy or is_instance_valid(modal):return
+	if view=="observatory" and action=="tasks":return
+	if is_instance_valid(_observation) and not _observation.persist():return
 	_remember_tool_opener(action)
 	match action:
 		"map":_map()
@@ -1265,7 +1327,7 @@ func _quickbar_action(action:String) -> void:
 		"settings":_settings_page(false)
 
 func _recorder()->void:
-	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room"]:return
+	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","observatory"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(postal_room) and postal_room.transitioning:return
 	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
@@ -1287,7 +1349,7 @@ func _recorder()->void:
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
 func _camera()->void:
-	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room"]:return
+	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","observatory"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(postal_room) and postal_room.transitioning:return
 	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
@@ -1302,14 +1364,19 @@ func _camera()->void:
 	# QA captures stay beside the explicitly isolated test save.
 	camera.save_directory=_photo_directory()
 	camera.capture_provider=_capture_camera_scene
-	var composition_target:Control=stage
-	if view=="world" and is_instance_valid(_street_road):
-		composition_target=_street_road.world
-		_street_road.photo_composition_active=true
-	_photo_composition=preload("res://scripts/ui/photo_composition.gd").new(composition_target)
-	camera.pan_provider=_photo_composition.pan
-	camera.zoom_provider=_photo_composition.magnify
-	camera.reset_provider=_photo_composition.reset
+	if view=="observatory" and is_instance_valid(_observation):
+		camera.capture_provider=_observation.capture_image
+		camera.capture_metadata_provider=_observation.photo_metadata
+		camera.pan_provider=_observation.pan;camera.zoom_provider=_observation.magnify;camera.reset_provider=_observation.reset_view
+	else:
+		var composition_target:Control=stage
+		if view=="world" and is_instance_valid(_street_road):
+			composition_target=_street_road.world
+			_street_road.photo_composition_active=true
+		_photo_composition=preload("res://scripts/ui/photo_composition.gd").new(composition_target)
+		camera.pan_provider=_photo_composition.pan
+		camera.zoom_provider=_photo_composition.magnify
+		camera.reset_provider=_photo_composition.reset
 	modal=camera
 	UI.place(camera,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(camera)
@@ -1320,7 +1387,7 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -2478,6 +2545,7 @@ func _resolution(id:String) -> void:
 		_say("首封处理单已经归档。邮件箱里的另两封现在可以取走。" if id=="case01" else "判断和实物去向已分别保留在盖章处理单上。"))
 
 func _nearest_landmark()->String:
+	if view=="observatory":return "lookout"
 	if view in SHOP_INTERIORS:return view
 	if not is_instance_valid(_street_road):return str(core.state.location)
 	var family:String=_street_road.family
