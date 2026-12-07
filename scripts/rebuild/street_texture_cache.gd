@@ -5,6 +5,25 @@ extends RefCounted
 const MAX_FAMILIES:=2
 static var _families:Dictionary={}
 static var _clock:=0
+const Paint=preload("res://scripts/rebuild/fountain_paint.gd")
+const Registration=preload("res://scripts/rebuild/postal_morning_registration.gd")
+
+class StreetPaint:
+ var morning:Image
+ var water:Array[Image]=[]
+
+ func build(family:String,decoded:Array[Image])->void:
+  var sources:Array[Image]=[]
+  for i in range(4):
+   if decoded[i]==null or decoded[i].is_empty():return
+   sources.append(decoded[i])
+  if family=="postal":
+   var patch:=Image.load_from_file("res://assets/authoring/street_registration_20261106/postal_morning_cluster_patch.png")
+   if patch==null or patch.get_size()!=Registration.PATCH_SIZE or sources[0].get_size()!=Registration.SOURCE_SIZE:return
+   morning=Registration.apply(sources[0],patch)
+   sources[0]=morning
+  water=Paint.new(Paint.placement(family)).build(sources)
+
 
 static func paths_for(family:String)->Array[String]:
  var paths:Array[String]=[]
@@ -27,7 +46,7 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
  if family in ["community","residential","postal"]:
   var prefix:="postal" if family=="postal" else "community"
   for suffix:String in ["alpha","backmap"]:assets.append(mask_root+prefix+"_foregrass_"+suffix+".png")
- for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png"]:
+ for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png","_foliage_clearance.png"]:
   var path:=mask_root+family+suffix
   if FileAccess.file_exists(path):assets.append(path)
  for index in 3:assets.append("res://assets/authoring/fountain_20261030/frame_%d.png"%index)
@@ -38,6 +57,13 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
  while not WorkerThreadPool.is_group_task_completed(task):
   await tree.process_frame
  WorkerThreadPool.wait_for_group_task_completion(task)
+ if _families.has(family):return
+ # Use the pixels already decoded for this street before uploading them.
+ # The fountain and registration no longer need to read the panoramas back from the GPU.
+ var paint:=StreetPaint.new()
+ var painting:=WorkerThreadPool.add_task(paint.build.bind(family,images))
+ while not WorkerThreadPool.is_task_completed(painting):await tree.process_frame
+ WorkerThreadPool.wait_for_task_completion(painting)
  if _families.has(family):return
  var textures:Array[Texture2D]=[]
  var auxiliary_art:Dictionary={}
@@ -50,8 +76,19 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
   else:auxiliary_art[assets[i]]=texture
   images[i]=null
   await tree.process_frame
+ var fountain_sources:Array[Texture2D]=textures.duplicate()
+ var registered:Array[Texture2D]=[]
+ if paint.morning!=null:
+  registered.append(ImageTexture.create_from_image(paint.morning))
+  fountain_sources[0]=registered[0]
+  paint.morning=null
+  await tree.process_frame
+ var water:Array[Texture2D]=[]
+ for image in paint.water:water.append(ImageTexture.create_from_image(image))
  _retain_family(family,paths,textures)
  _families[family].auxiliary=auxiliary_art
+ if not registered.is_empty():retain_derived(family,"postal_morning",[textures[0]],registered)
+ if water.size()==4:retain_derived(family,"fountain_background",fountain_sources,water,str(Paint.placement(family)))
 
 static func acquire(family:String,paths:Array[String],selected_index:int)->Array[Texture2D]:
  var empty:Array[Texture2D]=[]
