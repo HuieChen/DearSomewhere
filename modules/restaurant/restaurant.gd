@@ -51,6 +51,7 @@ var toast_time: float = 0.0
 var last_customer: String = ""
 var last_model_notice: String = ""
 var _result_emitted: bool = false
+var _settlement_save_problem := ""
 var _exit_emitted := false
 var _exit_error: Label
 var truck_room: Control
@@ -498,6 +499,7 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 	_modal_kind = kind
 	modal.visible = true
 	if is_instance_valid(_guide_bar): _guide_bar.visible = false
+	modal_panel.clip_contents = kind == "result"
 	modal_panel.position = Vector2((1600.0 - width) / 2.0, 80)
 	modal_panel.size = Vector2(width, 0)
 	world.set_controls_enabled(false, kind == "pantry" and is_instance_valid(truck_room))
@@ -796,7 +798,7 @@ func _change_heat(level: String) -> void :
 	elif session.set_heat_level(level):
 		session.set_heating(true, can_preheat)
 	world.set_cooking(session.heating)
-	
+
 	_notify(session.last_notice)
 	_update_hud()
 	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0
@@ -1597,6 +1599,12 @@ func _publish_poster(tags: Array) -> void :
 	_close_modal()
 	_notify("海报已贴出。有空、路过看见并感兴趣的客人才会来。")
 
+func _show_settlement_save_problem(message: String) -> void:
+	if _modal_kind == "result" and _settlement_save_problem == message:
+		return
+	_settlement_save_problem = message
+	_settle()
+
 func _settle(show_result: bool = true) -> void :
 	var result: Dictionary = session.end_shift().duplicate(true)
 	result["session_id"] = session_id
@@ -1615,6 +1623,9 @@ func _settle(show_result: bool = true) -> void :
 	var guests := _reading_section(modal_body, "今天的招待")
 	_reading_bullets(guests, ["成功招待 %d 位客人。" % result.get("served", 0), "离开 %d 位客人。" % result.get("missed", 0)])
 	_text("菜谱收好了，下次还能翻。", 18)
+	if not _settlement_save_problem.is_empty():
+		var notice := _text(_settlement_save_problem, 20, Color("82482f"))
+		notice.name = "SettlementSaveNotice"
 	var actions := _row(modal_body)
 	var leave := _paper_action(actions, "收起围裙", _request_exit, "arrow", 280)
 	leave.tooltip_text = "收好账目，离开厨房。"

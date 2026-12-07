@@ -13,7 +13,6 @@ var storage_folder := ""
 var previous_ticks := 60
 var previous_steps := 8
 var submitting := false
-var error_label: Label
 var _installed := false
 var _street_stage: Control
 var _street_visibility := true
@@ -72,9 +71,7 @@ func _ready() -> void:
 		else:kitchen._request_exit())
 	close.name = "CloseCooking"
 	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
-	error_label = UI.label(self,"",Rect2(250,810,1100,60),22,Color("fff2d7"))
-	error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	error_label.mouse_filter = MOUSE_FILTER_IGNORE
+
 	resized.connect(_fit)
 	_fit()
 
@@ -93,6 +90,9 @@ func _fit() -> void:
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.
 	if not is_instance_valid(kitchen):return
+	if kitchen._modal_kind == "result" and not kitchen._settlement_save_problem.is_empty():
+		kitchen._request_exit()
+		return
 	if not kitchen.modal.visible and is_instance_valid(kitchen.truck_room) and kitchen.truck_room.visible and kitchen.truck_room.station!="room":
 		if not kitchen.truck_room.moving:kitchen.truck_room.zoom("room")
 		return
@@ -119,8 +119,9 @@ func _leave() -> void:
 	if not error.is_empty():
 		submitting = false
 		kitchen._exit_emitted = false
-		error_label.text = host._tr("餐车记录未能保存。修复保存位置后，再点「收起围裙」重试。", "Kitchen notes could not be saved. Restore the save folder, then try leaving again.")
-		kitchen._show_pause()
+		# The shift has already ended. Leave the same tally and exit button
+		# available, without offering to resume a closed kitchen.
+		kitchen._show_settlement_save_problem(host._tr("账还没存上。再点一次「收起围裙」试试。", "The ledger hasn't saved yet. Try Return to the truck again."))
 		return
 	# The signal may originate inside SubViewportContainer's GUI dispatch.
 	# Keep its viewport mounted until the release/unhandled-input pass ends.
