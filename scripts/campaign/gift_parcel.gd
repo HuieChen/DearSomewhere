@@ -28,6 +28,27 @@ static func place(parent:Control,rect:Rect2,step:=3,only_lid:=false)->Control:
     carton.size = rect.size
     return carton
 
+# The loose tag, band and open tray use the same painted faces as the sealed box.
+static func painted_face(parent:Control,points:PackedVector2Array,pixels:PackedVector2Array)->void:
+    var face:=Polygon2D.new()
+    face.polygon=points
+    face.uv=pixels
+    face.texture=COUNTER
+    parent.add_child(face)
+
+static func swatch(parent:Control,rect:Rect2,pixels:PackedVector2Array)->void:
+    var at:=rect.position
+    painted_face(parent,[at,at+Vector2(rect.size.x,0),rect.end,at+Vector2(0,rect.size.y)],pixels)
+
+static func packing_tray(parent:Control)->void:
+    var w:=parent.size.x
+    var h:=parent.size.y
+    swatch(parent,Rect2(Vector2.ZERO,parent.size),TOP)
+    painted_face(parent,[Vector2.ZERO,Vector2(w,0),Vector2(w-7,8),Vector2(7,8)],FRONT)
+    painted_face(parent,[Vector2(w,0),Vector2(w,h),Vector2(w-7,h-7),Vector2(w-7,8)],SIDE)
+    painted_face(parent,[Vector2(0,h),Vector2(w,h),Vector2(w-7,h-7),Vector2(7,h-7)],FRONT)
+    painted_face(parent,[Vector2.ZERO,Vector2(7,8),Vector2(7,h-7),Vector2(0,h)],SIDE)
+
 func _face(points:PackedVector2Array,pixels:PackedVector2Array)->void:
     var uv := PackedVector2Array()
     for pixel in pixels:uv.append(pixel/COUNTER.get_size())

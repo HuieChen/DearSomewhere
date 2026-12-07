@@ -47,6 +47,23 @@ static func filter_paper(surface:CanvasItem)->void:
     surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
     surface.material=paper_material
 
+static func period_finish(period: int, envelope: bool = false) -> ShaderMaterial:
+    var age := clampi(period, 0, 2)
+    var finish := ShaderMaterial.new()
+    finish.shader = STATIONERY
+    var stock := [Color("c49e63"), Color("d8b394"), Color("ead6b2")]
+    var seal := [Color("6f2522"), Color("8d4b32"), Color("a45748")]
+    var dye: Color = stock[age]
+    dye.a = .64 if envelope else .30
+    finish.set_shader_parameter("paper_dye", dye)
+    finish.set_shader_parameter("paper_wear", [1.12,.62,.22][age])
+    finish.set_shader_parameter("wear_seed", float(age) * 23.0)
+    if envelope:
+        var wax: Color = seal[age]
+        wax.a = .7
+        finish.set_shader_parameter("wax_dye", wax)
+    return finish
+
 static func letter_tint(id:String, page:int=0)->Color:
     match id:
         "future_self":
@@ -86,6 +103,21 @@ static func music_card_box(space:Rect2, role:String)->Rect2:
 
 static func envelope_size(role: String) -> Vector2:
     return ENVELOPE_SIZES.get(role,Vector2(445,242))
+
+static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, period: int) -> Polygon2D:
+    var drawing := Polygon2D.new()
+    var entry: Dictionary = CATALOG.data.ordinary_closed
+    var crop: Array = entry.crop
+    var top_left := Vector2(crop[0],crop[1])
+    var bottom_right := top_left + Vector2(crop[2],crop[3])
+    drawing.texture = load(ROOT + str(entry.file)) as Texture2D
+    drawing.polygon = corners
+    drawing.uv = PackedVector2Array([top_left,Vector2(bottom_right.x,top_left.y),bottom_right,Vector2(top_left.x,bottom_right.y)])
+    drawing.antialiased = true
+    filter_paper(drawing)
+    drawing.material = period_finish(period,true)
+    parent.add_child(drawing)
+    return drawing
 
 static func place(parent: Control, role: String, box: Rect2) -> Control:
     if role=="jo_sheet":

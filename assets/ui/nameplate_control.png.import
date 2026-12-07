@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3vflfr0sr6xu"
-path="res://.godot/imported/bookstore_doorstep.webp-d435256531ece9402dd8e09825a1ffdb.ctex"
+uid="uid://cred4vilugn8d"
+path="res://.godot/imported/nameplate_control.png-49f8dbcca7832730170b81b184041587.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/authoring/coastal_shop_interiors_20261206/bookstore_doorstep.webp"
-dest_files=["res://.godot/imported/bookstore_doorstep.webp-d435256531ece9402dd8e09825a1ffdb.ctex"]
+source_file="res://assets/ui/nameplate_control.png"
+dest_files=["res://.godot/imported/nameplate_control.png-49f8dbcca7832730170b81b184041587.ctex"]
 
 [params]
 

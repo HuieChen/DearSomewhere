@@ -29,6 +29,8 @@ var pages:Array=[]
 func words(zh:String,en:String)->String:
 	return zh if locale=="zh" else en
 
+var initial_activity:=""
+
 func _ready()->void:
 	z_index=60
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -47,8 +49,12 @@ func _ready()->void:
 	var exit:=UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	exit.name="CloseTable"
 	exit.accessibility_name=words("离开牌桌","Leave the table")
-	if session.is_empty():_reset()
-	_render()
+	if initial_activity in ["reading","story"]:
+		_reset()
+		_choose(initial_activity)
+	else:
+		if session.is_empty():_reset()
+		_render()
 
 func request_close()->void:
 	if quitting:return
@@ -119,7 +125,18 @@ func _name_for(id:String)->String:
 	var row:Dictionary=cards_by_id[id]
 	return str(row.cn) if locale=="zh" else str(row.en).capitalize()
 
+func _speaker_portrait(anne:bool, rect:Rect2)->TextureRect:
+	var key := "courier_source.jpg" if anne else Art.TAROT_PORTRAIT
+	var portrait := Art.portrait(key)
+	portrait.material=null
+	if anne:Art.crop_to_hips(portrait,key)
+	portrait.name="TarotAnnePortrait" if anne else "TarotReaderPortrait"
+	portrait.set_meta("speaker","Anne" if anne else "Xia Touming")
+	UI.place(portrait,layer,rect)
+	return portrait
+
 func _welcome()->void:
+	_speaker_portrait(false,Rect2(1284,203,218,329))
 	_message(words("今天想抽哪一叠？","Which deck shall we use?"),Rect2(330,135,940,78),38)
 	var reading:=_card("",Rect2(485,282,204,318),_choose.bind("reading"),"ReadingDeck",words("塔罗 · 问一个问题","Ask the tarot a question"))
 	reading.stack=true
@@ -142,9 +159,10 @@ func _choose(mode:String)->void:
 		_render()
 
 func _question()->void:
+	_speaker_portrait(true,Rect2(108,269,230,344))
 	var note:=UI.stationery(layer,Rect2(356,225,888,440))
 	note.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	_message(words("想问夏透明什么？","What would you like to ask Xia Touming?"),Rect2(410,278,780,72),33,INK)
+	_message(words("我想问……","I’d like to ask…"),Rect2(410,278,780,72),33,INK)
 	draft=LineEdit.new()
 	draft.name="YourQuestion"
 	draft.max_length=160
@@ -206,6 +224,7 @@ func _slot(index:int,total:int)->Rect2:
 	return Rect2(800-(total-1)*step*.5-width*.5+index*step,216,width,234)
 
 func _draw_layout()->void:
+	_speaker_portrait(false,Rect2(1309,178,196,294))
 	prompt=_message("",Rect2(270,87,1060,96),32)
 	_draw_prompt()
 	for i in range(session.order.size()):
@@ -294,6 +313,7 @@ func _compose()->Array:
 func _result()->void:
 	if pages.is_empty():pages=_compose()
 	var page:int=clampi(session.page,0,pages.size()-1)
+	_speaker_portrait(false,Rect2(1320,154,220,330))
 	for i in range(session.order.size()):
 		var id:String=session.order[i]
 		var rect:=_slot(i,_count())
@@ -352,6 +372,7 @@ func _start_arrange()->void:
 	_render()
 
 func _arrange()->void:
+	_speaker_portrait(false,Rect2(1309,210,196,294))
 	_message(words("点选两张小景，交换它们的位置","Choose two scenes to swap their places"),Rect2(250,94,1100,100),31)
 	for i in range(4):
 		var id:String=session.order[i]

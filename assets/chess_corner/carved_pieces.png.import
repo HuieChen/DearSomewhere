@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bci3hih54yq28"
-path="res://.godot/imported/bookstore_inside.webp-43ed2dbd17140b4d581ef7030df898a7.ctex"
+uid="uid://cbxpnvuh7tia3"
+path="res://.godot/imported/carved_pieces.png-be316a160fe2d3c75051851834a264b6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/authoring/coastal_shop_interiors_20261206/bookstore_inside.webp"
-dest_files=["res://.godot/imported/bookstore_inside.webp-43ed2dbd17140b4d581ef7030df898a7.ctex"]
+source_file="res://assets/chess_corner/carved_pieces.png"
+dest_files=["res://.godot/imported/carved_pieces.png-be316a160fe2d3c75051851834a264b6.ctex"]
 
 [params]
 

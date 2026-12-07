@@ -1,5 +1,6 @@
 extends Node2D
 const MaterialResponse = preload("res://modules/restaurant/domain/material_response.gd")
+const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 
 
 signal interaction(action: String, payload: String)
@@ -93,28 +94,17 @@ var _held_proxy: Node2D
 var _held_proxy_source: Node2D
 var storage_pickup_view: Dictionary = {}
 var _storage_lift_time := 0.0
-var _slot_sprite: Sprite2D
-
 func start_storage_lift(view: Dictionary) -> void:
-	if is_instance_valid(_slot_sprite):
-		_slot_sprite.hide()
-		_slot_sprite.queue_free()
-		_slot_sprite = null
 	storage_pickup_view = view
-	if view.get("shelf_texture") is Texture2D:
+	if view.get("align_grip", false) and is_instance_valid(_held):
 		# A shelf in the room view and the workstation share viewport coordinates.
 		# Start the body and its visible lift at the same item, even after a return.
-		if is_instance_valid(_held):
-			var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
-			_held.global_position = _reachable_grip(slot_center)
-			_held.linear_velocity = Vector2.ZERO
-			_held.angular_velocity = 0.0
-			_held.reset_physics_interpolation()
-			held_grip.begin(_held, _held.global_position)
-		_slot_sprite = Sprite2D.new()
-		_slot_sprite.texture = view.shelf_texture
-		_slot_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_held_foreground.add_child(_slot_sprite)
+		var slot_center: Vector2 = get_canvas_transform().affine_inverse() * view.transform.origin
+		_held.global_position = _reachable_grip(slot_center)
+		_held.linear_velocity = Vector2.ZERO
+		_held.angular_velocity = 0.0
+		_held.reset_physics_interpolation()
+		held_grip.begin(_held, _held.global_position)
 	_storage_lift_time = 0.0
 	_sync_held_foreground()
 var _sound: AudioStreamPlayer
@@ -157,21 +147,11 @@ var _stations: = {
 var _titles: = {"pantry": "食材架", "chop": "料理台", "cook": "平底锅", "plate": "装盘台", "serve": "出餐窗口", "talk": "今日客人", "cookbook": "公共菜谱", "poster": "海报工作台", "trash": "回收桶"}
 var _hints: = {"pantry": "挑选食材", "chop": "按住刀柄顺箭头压切；拿刀后按 R 横切成块", "cook": "空手点击开火 / 离火；食材拖入锅中", "plate": "放大餐盘，自由摆放、淋酱与拍照", "serve": "给客人上菜", "talk": "聊聊口味与忌口", "cookbook": "命名 · 署名 · 分享", "poster": "涂鸦 · 拼贴 · 招呼街坊", "trash": "丢弃手中食材 / 清空料理"}
 
-var _pointer_accent := Node2D.new()
-var _pointer_strength := 0.0
-var _pointer_is_over := false
-var _pointer_probe := 0.0
-var _pointer_at := Vector2.ZERO
-
 func _ready() -> void :
-	_pointer_accent.name = "KitchenInteractionAccent"
-	_pointer_accent.z_index = 51
-	_pointer_accent.draw.connect(_draw_pointer_accent)
-	add_child(_pointer_accent)
 	_backdrop = backdrop_script.new() if backdrop_script != null else preload("res://modules/restaurant/world/kitchen_backdrop.gd").new()
 	if backdrop_script != null:
 		_stations.erase("pantry") # The truck uses its painted cupboards and inventory button.
-		_stations.talk = Rect2(1008, 147, 40, 52) # The service bell hangs from the window.
+		_stations.erase("talk") # In the truck, the guest's order is on the window note.
 		_backdrop.minute = int(backdrop_context.get("minute",540))
 		_backdrop.locale = str(backdrop_context.get("locale","zh"))
 	_backdrop.z_index = -5
@@ -216,6 +196,7 @@ func _ready() -> void :
 	material_play.world = self
 	add_child(material_play)
 	var surfaces: = preload("res://modules/restaurant/world/worktop_art.gd").new()
+	surfaces.world = self
 	surfaces.z_index = -1
 	add_child(surfaces)
 	cutting_board = preload("res://modules/restaurant/world/cutting_board.gd").new()
@@ -322,35 +303,6 @@ func _build_physics() -> void :
 func _draw() -> void :
 	pass
 
-func _draw_pointer_accent() -> void:
-	var ink := Color(1.0,.97,.87,_pointer_strength*.92)
-	var shadow := Color(.24,.17,.13,_pointer_strength*.46)
-	for tip: Vector2 in [Vector2(-12,-10),Vector2(12,10)]:
-		var a := tip + Vector2(-signf(tip.x)*7,0)
-		var b := tip + Vector2(0,-signf(tip.y)*7)
-		_pointer_accent.draw_polyline(PackedVector2Array([a+Vector2.DOWN,tip+Vector2.DOWN,b+Vector2.DOWN]),shadow,3.8,true)
-		_pointer_accent.draw_polyline(PackedVector2Array([a,tip,b]),ink,2.0,true)
-
-func _update_pointer_accent(point: Vector2,delta: float) -> void:
-	var free_hand:bool = controls_enabled and not _knife_held and not is_instance_valid(_held) and not has_active_utensil() and not pan.active and not lid.active and not plate.active
-	_pointer_probe += delta
-	if not free_hand:
-		_pointer_is_over = false
-	elif _pointer_at.distance_squared_to(point) > 9.0 or _pointer_probe > .075:
-		_pointer_probe = 0.0
-		_pointer_at = point
-		_pointer_is_over = _knife_visual.hits(_knife_visual.to_local(to_global(point))) or pan.faucet_art.hits_handle(point) or plate.hits(point) or _food_at(point)!=null
-		if not _pointer_is_over:
-			for utensil in utensils:
-				if utensil.can_pick(point):
-					_pointer_is_over = true
-					break
-		if not _pointer_is_over:_pointer_is_over = pan.can_grab(point)
-	_pointer_accent.position = point+Vector2(13,-13)
-	_pointer_strength = move_toward(_pointer_strength,1.0 if _pointer_is_over else 0.0,delta*9.0)
-	_pointer_accent.visible = _pointer_strength>.01
-	if _pointer_accent.visible:_pointer_accent.queue_redraw()
-
 func _update_held_motion(delta: float, mouse: Vector2) -> void:
 	if is_instance_valid(_held) and controls_enabled:
 		if _pending_drop: return # Release intent retains the last event target.
@@ -402,7 +354,6 @@ func _process(delta: float) -> void :
 	var mouse := hand_pointer()
 	_mouse_velocity = (mouse - _last_mouse) / maxf(delta, 0.001)
 	_last_mouse = mouse
-	_update_pointer_accent(to_local(mouse),delta)
 	if controls_enabled:
 		var next := _station_at(to_local(mouse))
 		if next != _focus:
@@ -711,7 +662,7 @@ func _make_food_visual(body: RigidBody2D, definition: Dictionary) -> void :
 		visual.name = "FoodArt"
 		visual.set_script(_food_art)
 		visual.set("definition", definition)
-		visual.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(definition.get("id", "")))
+		visual.scale = Vector2.ONE * Sprites.physical_art_scale(str(definition.get("id", "")))
 		body.add_child(visual)
 	else:
 		var sprite: = Polygon2D.new()
@@ -1449,10 +1400,6 @@ func get_held_operation_hint() -> String:
 func _sync_held_foreground() -> void :
 	if not is_instance_valid(_held_foreground):
 		return
-	if is_instance_valid(_slot_sprite) and (storage_pickup_view.is_empty() or not is_instance_valid(_held)):
-		_slot_sprite.hide()
-		_slot_sprite.queue_free()
-		_slot_sprite = null
 	var source: Node2D
 	if is_instance_valid(_held):
 		source = _held.get_node_or_null("FoodArt")
@@ -1496,21 +1443,19 @@ func _sync_held_foreground() -> void :
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
+		if source.name == "FoodArt" and not _held.get_meta("cut", false) and is_zero_approx(float(_held.get_meta("cooking_heat", 0.0))) and not _squeezing:
+			# Storage, worktop and hand share the calibrated whole-ingredient size.
+			var held_scale := Vector2.ONE * Sprites.physical_art_scale(str(_held.get_meta("id", "")))
+			_held_proxy.transform = Transform2D(_held_proxy.rotation, held_scale, 0.0, _held_proxy.position)
 		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:
 			_held_proxy.storage_clip = Rect2(-10000, -10000, 20000, 20000)
 			if not storage_pickup_view.is_empty():
 				var progress := smoothstep(0.0, 0.24, _storage_lift_time)
-				_held_proxy.transform = (storage_pickup_view.transform as Transform2D).interpolate_with(_held_proxy.transform, progress)
-				if is_instance_valid(_slot_sprite):
-					var handoff := smoothstep(0.0, 0.82, progress)
-					var start: Transform2D = storage_pickup_view.transform
-					var pixel_scale := 78.0 / maxf(_slot_sprite.texture.get_width(), _slot_sprite.texture.get_height())
-					start.origin = _held_proxy.transform.origin
-					_slot_sprite.transform = start.scaled_local(Vector2.ONE * pixel_scale)
-					_slot_sprite.modulate.a = 1.0 - handoff
-					_held_proxy.modulate.a = handoff
-					_held_proxy.rotation += float(storage_pickup_view.get("rest_angle", 0.0)) * (1.0-progress)
+				var start: Transform2D = storage_pickup_view.transform
+				var destination := _held_proxy.transform
+				var angle := lerp_angle(start.get_rotation(), destination.get_rotation(), progress)
+				_held_proxy.transform = Transform2D(angle, destination.get_scale(), 0.0, start.origin.lerp(destination.origin, progress))
 				if storage_pickup_view.has("opening"):
 					var aperture: Rect2 = storage_pickup_view.opening
 					# Width opens as the object is drawn toward the player, but the front

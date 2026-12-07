@@ -3,12 +3,13 @@ extends Control
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const Desk = preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const LetterPocket = preload("res://scripts/campaign/letter_pull.gd")
 const WORK := {
     "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
     "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
     "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
-    "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","war_closed"]],
+    "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","ordinary_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
@@ -16,9 +17,12 @@ const WORK := {
     "cover_letter":[["zhou_sheet","zhou_open"],["zhou_note","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "somewhere":[["personal_sheet","fold"],["folded","collage_empty"],["flap","collage_open"],["pencil","collage_closed"],["collage_closed","outbox"]]
 }
-const SOURCE := Rect2(96, 58, 312, 202)
-const DEST := Rect2(539, 58, 362, 202)
-const CENTRE := Rect2(288, 6, 414, 323)
+const SOURCE := Rect2(70, 72, 335, 260)
+const DEST := Rect2(454, 44, 520, 311)
+const CENTRE := Rect2(169, 0, 698, 400)
+const INSERT_SHEET := Rect2(36, 84, 414, 288)
+const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
+const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
@@ -47,6 +51,12 @@ var packing_step := 0
 var placement_cue := "letter_settle"
 var hinge_amount := 0.0
 var postage := false
+var inserting := false
+var envelope_mouth := Vector2.ZERO
+var envelope_face: Control
+var insert_cue: Control
+var reusable_envelope: LetterPocket
+var envelope_period := 1
 var contact_played := false
 
 func _ready() -> void:
@@ -57,6 +67,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     localized = tr_text
     host_sound = sound
     caption = words
+    if event_id == "future_self": envelope_period = 0
     # Use the paper the player just folded. The middle sheet of the three-age
     # letter becomes the outside layer when it wraps the younger one.
     paper_tint = Mail.letter_tint(event_id,1 if event_id=="future_self" and index==2 else 0)
@@ -73,13 +84,15 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     postage = source == "stamp"
     crease = destination in ["fold","unfold"] or source == "flap"
     unfolding = destination == "unfold"
-    var source_rect := SOURCE
-    var target_rect := DEST
-    var receiving_art:Control
+    inserting = (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
+        and destination in ["ordinary_closed","cat_closed","cici_open","thanks_open","zhou_open","collage_empty"])
+    var source_rect := INSERT_SHEET if inserting else SOURCE
+    var target_rect := INSERT_ENVELOPE if inserting else DEST
+    var receiver: Control
     if crease:
         var paper_rect := CENTRE
         if source in ["folded","flap"]:
-            paper_rect = Rect2(300,55,390,217)
+            paper_rect = Rect2(196,12,644,373)
         fold_art = _render(self, source if source != "flap" else destination, paper_rect)
         source_rect = Rect2(paper_rect.position, Vector2(paper_rect.size.x, paper_rect.size.y * .47))
         target_rect = Rect2(paper_rect.position + Vector2(0,paper_rect.size.y * .53), Vector2(paper_rect.size.x, paper_rect.size.y * .47))
@@ -88,19 +101,24 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             source_rect = target_rect
             target_rect = first_edge
     else:
-        var receiver:=_render(self, destination, target_rect)
-        receiving_art=receiver
+        var receiver_role := destination
+        if inserting and destination not in ["cici_open","collage_empty"]:
+            receiver_role = "standard_envelope"
+        receiver = _render(self, receiver_role, target_rect)
         if event_id=="future_self" and index==1:
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
-        elif event_id=="future_self" and index==2:
-            receiver.get_child(0).modulate=Color.WHITE
+        if inserting:
+            var outline := receiver.get_transform() * reusable_envelope.bounds if reusable_envelope else _mail_outline(receiver)
+            var lip := .20 if reusable_envelope else (.39 if destination == "collage_empty" else .41)
+            envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
+            target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
         if postage:
-            target_rect = Rect2(DEST.position+Vector2(229,28),Vector2(98,86))
+            target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
             if destination == "zhou_address":
                 # Reuse the paper immediately below the original stamp for
                 # the unstamped state. Put the original stamp back at its
                 # authored corner when the player applies it.
-                var postage_on_paper := Rect2(DEST.position+Vector2(27,4),Vector2(51,50))
+                var postage_on_paper := Rect2(DEST.position+DEST.size*Vector2(.075,.020),Vector2(73,72))
                 _postage_texture(self,postage_on_paper,Rect2(298,708,68,66))
                 target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
@@ -118,12 +136,14 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
         ])
         add_child(crease_ink)
+    if inserting:
+        _mount_envelope_face(receiver)
     if crease:
         _focus_art(from_piece,crease_ink)
         _focus_art(to_piece,crease_ink)
     else:
         _focus_art(from_piece,moving_art)
-        _focus_art(to_piece,receiving_art)
+        _focus_art(to_piece,receiver)
     base_position = from_piece.position
     from_piece.gui_input.connect(_press_source)
     from_piece.pressed.connect(func(): _pick())
@@ -145,6 +165,59 @@ func _focus_art(button:Button, art:CanvasItem)->void:
     button.focus_entered.connect(func():art.modulate=Color(1.12,1.09,1.03))
     button.focus_exited.connect(func():art.modulate=Color.WHITE)
 
+func _mail_outline(receiver: Control) -> Rect2:
+    var mail := receiver.get_child(0) as Control
+    var shape := mail.get_child(0) as Polygon2D
+    var bounds := Rect2(shape.polygon[0], Vector2.ZERO)
+    for point: Vector2 in shape.polygon:
+        bounds = bounds.expand(point)
+    return receiver.get_transform() * mail.get_transform() * bounds
+
+func _mount_envelope_face(receiver: Control) -> void:
+    if reusable_envelope:
+        reusable_envelope.front.reparent(self)
+        reusable_envelope.front.name = "EnvelopeFront"
+    else:
+        # Repeat just the front of the supplied open envelope over the moving paper.
+        envelope_face = Control.new()
+        envelope_face.name = "EnvelopeFront"
+        envelope_face.mouse_filter = MOUSE_FILTER_IGNORE
+        envelope_face.clip_contents = true
+        UI.place(envelope_face, self, Rect2(0, envelope_mouth.y, size.x, size.y - envelope_mouth.y))
+        var face := receiver.duplicate() as Control
+        envelope_face.add_child(face)
+        face.position = receiver.position - envelope_face.position
+    insert_cue = Control.new()
+    insert_cue.name = "EnvelopeMouthCue"
+    insert_cue.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(insert_cue, self, Rect2(Vector2.ZERO, size))
+    insert_cue.draw.connect(_draw_insert_cue)
+
+func _draw_insert_cue() -> void:
+    if committing: return
+    var ink := Color("eed8ae")
+    ink.a = .95 if held else .78
+    var start := Vector2(453, INSERT_SHEET.get_center().y + 4)
+    var end := start + Vector2(30, -13)
+    var shaft := Curve2D.new()
+    if held:
+        end = envelope_mouth - Vector2(0, 8)
+        start = end + Vector2(-40, -26)
+        shaft.add_point(start, Vector2.ZERO, Vector2(24, -5))
+        shaft.add_point(end, Vector2(-10, -13))
+    else:
+        shaft.add_point(start, Vector2.ZERO, Vector2(18, 2))
+        shaft.add_point(end, Vector2(-14, 5))
+    insert_cue.draw_polyline(shaft.tessellate(5, 2.0), ink, 2.6, true)
+    var direction := -shaft.get_point_in(1).normalized()
+    var across := Vector2(-direction.y, direction.x)
+    var wing := end - direction * 11.0
+    var head := Curve2D.new()
+    head.add_point(wing + across * 6.0, Vector2.ZERO, direction * 4.0)
+    head.add_point(end, across * 1.5, -across * 1.5)
+    head.add_point(wing - across * 6.0, direction * 4.0)
+    insert_cue.draw_polyline(head.tessellate(5, 2.0), ink, 2.6, true)
+
 func _handle(id: String, rect: Rect2, words: String) -> Button:
     var button := Button.new()
     button.name = id
@@ -152,6 +225,8 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     button.accessibility_name = words
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     Desk.bare(button)
+    if inserting:
+        button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
     UI.place(button, self, rect)
     return button
 
@@ -166,7 +241,10 @@ func _material_cue(source: String, destination: String) -> String:
 
 func _describe_handles() -> void:
     var instruction: String
-    if crease:
+    if inserting:
+        instruction = localized.call("把信纸滑进开口", "Slide the paper into the opening") if held else localized.call("拿起信纸", "Pick up the paper")
+        insert_cue.queue_redraw()
+    elif crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
@@ -215,6 +293,9 @@ func _pick() -> void:
     host_sound.play("letter_lift")
     held = true
     if crease: _prepare_fold()
+    if reusable_envelope:
+        motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,1.0,.18)
     if is_instance_valid(moving_art):
         moving_art.position = Vector2(0,-7)
         moving_art.rotation = -.028
@@ -234,6 +315,15 @@ func _place() -> void:
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if crease:
         motion.tween_method(_pose_fold,hinge_amount,1.0,.22)
+    elif inserting:
+        insert_cue.queue_redraw()
+        if reusable_envelope: reusable_envelope._pose(1.0)
+        var lip := envelope_mouth - Vector2(from_piece.size.x*.5, from_piece.size.y*.71)
+        motion.tween_property(from_piece,"position",lip,.09)
+        motion.tween_property(moving_art,"rotation",0.0,.09)
+        motion.tween_property(moving_art,"position",Vector2.ZERO,.09)
+        motion.chain().tween_callback(_contact)
+        motion.chain().tween_property(from_piece,"position",lip+Vector2(0,from_piece.size.y*.72),.13)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
@@ -245,7 +335,7 @@ func _place() -> void:
             motion.chain().tween_property(moving_art,"scale",Vector2.ONE,.10)
         else:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
-    if not postage: motion.chain().tween_callback(_contact)
+    if not postage and not inserting: motion.chain().tween_callback(_contact)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
         motion.chain().tween_interval(.12)
@@ -266,6 +356,8 @@ func _return_piece(play_feedback: bool = true) -> void:
     motion.tween_property(from_piece,"position",base_position,.14)
     if is_instance_valid(fold_clip):
         motion.tween_method(_pose_fold,hinge_amount,0.0,.14)
+    if reusable_envelope:
+        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,0.0,.14)
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
@@ -321,7 +413,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var mid := box.size*.5
     match role:
         "folded":
-            var visible_half := Vector2(box.size.x*.79,box.size.y*.63)
+            var visible_half := Vector2(box.size.x*.95,box.size.y*.74) if inserting else Vector2(box.size.x*.79,box.size.y*.63)
             var fold := Control.new()
             fold.mouse_filter = MOUSE_FILTER_IGNORE
             fold.clip_contents = true
@@ -329,7 +421,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             _render(fold,folded_stock,Rect2(0,-visible_half.y,visible_half.x,visible_half.y*2))
 
         "personal_sheet","private_verso":
-            UI.paper_leaf(art,box,Color("fff9ee"))
+            Mail.place(art,Mail.COMMON_SHEET,box).modulate=Color("fbf3e6")
             if role=="private_verso":
                 var outside:=UI.label(art,localized.call("收信人亲启","For the recipient only"),Rect2(box.size*Vector2(.10,.66),box.size*Vector2(.8,.26)),19,UI.INK)
                 outside.name="PrivateOutside"
@@ -345,7 +437,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
-            preload("res://scripts/campaign/gift_parcel.gd").place(art,box,packing_step,role=="lid")
+            GiftCarton.place(art,box,packing_step,role=="lid")
         "outbox":
             var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
@@ -362,12 +454,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var tag := role == "tag"
             var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))
             if tag:
-                _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
+                GiftCarton.swatch(art,rect,GiftCarton.LABEL)
                 _strip(art,rect.position+Vector2(14,26),Vector2(63,2),Color("78654f"))
                 _strip(art,rect.position+Vector2(14,39),Vector2(49,2),Color("78654f"))
             else:
                 _postage_texture(art,rect,APPLICATION_POSTAGE)
-        "band": _strip(art,mid-Vector2(108,10),Vector2(216,20),Color("ddc59b"))
+        "band": GiftCarton.swatch(art,Rect2(mid-Vector2(108,10),Vector2(216,20)),[GiftCarton.BAND[3],GiftCarton.BAND[0],GiftCarton.BAND[1],GiftCarton.BAND[2]])
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
             _strip(art,mid-Vector2(10,13),Vector2(20,17),Color("9d5448"))
@@ -378,6 +470,23 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             nib.polygon=PackedVector2Array([Vector2(-14,6),Vector2(0,0),Vector2(0,12)])
             nib.color=Color("554636")
             shaft.add_child(nib)
+        "ordinary_closed":
+            var envelope := Mail.place(art, role, box)
+            var material := ShaderMaterial.new()
+            material.shader = Mail.STATIONERY
+            material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
+            envelope.get_child(0).material = material
+        "standard_envelope":
+            reusable_envelope = LetterPocket.new()
+            UI.place(reusable_envelope,art,box)
+            reusable_envelope.configure("ordinary_closed","",false,false,Color.WHITE,box)
+            reusable_envelope.mouse_filter = MOUSE_FILTER_IGNORE
+            reusable_envelope.focus_mode = FOCUS_NONE
+            reusable_envelope.show_period(envelope_period)
+        "jo_sheet":
+            var stock := Mail.place(art,role,box)
+            stock.modulate = paper_tint
+            stock.get_child(0).material = Mail.period_finish(envelope_period)
         _: Mail.place(art,role,box).modulate=paper_tint
     return art
 
