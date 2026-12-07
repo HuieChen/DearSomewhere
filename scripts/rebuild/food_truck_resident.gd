@@ -12,6 +12,7 @@ var bubble:Control
 var greeting:Label
 var portrait:TextureRect
 var ready_to_talk:=false
+var conversation_kind:="news"
 var entering_shop := false
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -51,12 +52,19 @@ func _ready()->void:
 	greeting.clip_text=true
 	greeting.size=Vector2(80,42)
 	bubble.hide()
+func set_daily_stop(new_foot:Vector2,kind:String)->void:
+	var offset:=new_foot-foot
+	if offset!=Vector2.ZERO:
+		for child in get_children():
+			if child is Control:child.position+=offset
+	foot=new_foot
+	conversation_kind=kind
+	greeting.text="!" if kind=="delivery" else "…"
 func _process(_delta:float)->void:
 	if not is_instance_valid(courier):return
 	ready_to_talk=not entering_shop and is_visible_in_tree() and (not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
-	bubble.visible=ready_to_talk
+	bubble.visible=ready_to_talk and not conversation_kind.is_empty()
 	portrait.modulate=courier.modulate
-	greeting.text="..."
 func enter_door(door: Vector2, arrived: Callable) -> void:
 	entering_shop = true
 	ready_to_talk = false
@@ -74,7 +82,9 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 func _approach()->void:
 	if entering_shop:return
 	if allowed.is_valid() and not allowed.call():return
-	if not ready_to_talk:courier.walk_to(foot-Vector2(160,0))
+	if ready_to_talk:_talk()
+	elif conversation_kind.is_empty():courier.walk_to(foot-Vector2(160,0),_talk)
+	else:courier.walk_to(foot-Vector2(160,0))
 func _talk()->void:
 	if allowed.is_valid() and not allowed.call():return
 	if absf(courier.foot.x-foot.x)>300:return

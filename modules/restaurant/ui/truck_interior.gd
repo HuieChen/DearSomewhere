@@ -126,7 +126,12 @@ func _ready()->void:
 	canvas.clip_contents = true
 	canvas.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(canvas)
-	picture(canvas,Art.sky(int(kitchen.context.get("minute",540))),Rect2(310,104,995,557))
+	var minute:=int(kitchen.context.get("minute",540))
+	var sky:=Art.sky_layers(minute)
+	var view:=Rect2(310,104,995,557)
+	picture(canvas,sky[0],view)
+	var sky_overlay:=picture(canvas,sky[1],view)
+	sky_overlay.self_modulate.a=float(sky[2])
 	var painted_room := Rect2(Vector2.ZERO, DESIGN)
 	var room := Art.texture("room")
 	# The original window is transparent. The street figure is underneath the
@@ -138,15 +143,20 @@ func _ready()->void:
 	canvas.add_child(chef)
 	var window := picture(canvas, room, painted_room)
 	window.name = "TruckWindowPainting"
+	preload("res://scripts/rebuild/room_light.gd").attach(window,"food_truck",minute)
+	preload("res://scripts/rebuild/room_light.gd").attach(chef,"person",minute)
 	var cleared:=Polygon2D.new()
 	cleared.texture=room
 	cleared.polygon=PackedVector2Array([Vector2(589,787),Vector2(691,693),Vector2(716,696),Vector2(673,753),Vector2(612,803)])
 	var uv:=PackedVector2Array()
 	for point in cleared.polygon:uv.append((point+Vector2(368,0))*Vector2(room.get_size())/DESIGN)
 	cleared.uv=uv
+	cleared.material=window.material
 	canvas.add_child(cleared)
 	var cupboard_face := moving_face(room, painted_room, CUPBOARD_FACE)
 	var fridge_door := moving_face(room, painted_room, FRIDGE_DOOR)
+	cupboard_face.material=window.material
+	fridge_door.material=window.material
 	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 197, 159, 208), 5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
 	cupboard_entry.moving_art = cupboard_face

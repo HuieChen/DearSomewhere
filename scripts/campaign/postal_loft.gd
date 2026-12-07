@@ -36,6 +36,7 @@ func configure(value: Node) -> void:
     mouse_filter = MOUSE_FILTER_STOP
     var background := UI.texture(self, str(Art.get_binding("loft_background")), ROOM)
     background.name = "LoftArtwork"
+    preload("res://scripts/rebuild/room_light.gd").attach(background,"postal_loft",int(controller.host.core.state.minute))
     background.mouse_filter = MOUSE_FILTER_IGNORE
 
     var down := UI.paper_action(self, controller.host._tr("↓ 一楼", "↓ Downstairs"),
@@ -228,6 +229,7 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     root.name = "LoftObjectView"
     root.clip_contents = true
     var room := UI.texture(root,str(Art.get_binding("loft_background")),ROOM)
+    preload("res://scripts/rebuild/room_light.gd").attach(room,"postal_loft",int(controller.host.core.state.minute))
     room.mouse_filter = MOUSE_FILTER_IGNORE
     var zoom := 1.85
     var point := bounds.get_center()
