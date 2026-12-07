@@ -2,6 +2,8 @@ extends SceneTree
 ## Compare the window with its authored layers in the same render pipeline.
 const TruckBackdrop = preload("res://modules/restaurant/world/food_truck_backdrop.gd")
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
+const Atmosphere = preload("res://scripts/rebuild/street_atmosphere.gd")
+const Light = preload("res://scripts/rebuild/room_light.gd")
 const Note = preload("res://modules/restaurant/ui/customer_order_paper.gd")
 const WINDOW_REGION := Rect2i(993, 132, 72, 85)
 var out := ""
@@ -40,8 +42,14 @@ func run() -> void:
     expected.add_child(reference)
     reference.draw.connect(func():
         reference.draw_rect(Rect2(0, 0, 1600, 900), Color("514438"))
-        reference.draw_texture_rect(Art.sky(truck.minute), Rect2(0, 0, 1600, 520), false)
-        reference.draw_texture_rect(Art.texture("prep"), Rect2(0, -35, 1600, 690), false))
+        var blend := Atmosphere.time_pair(truck.minute)
+        var sky_rect := Rect2(0, 0, 1600, 520)
+        var first := Art.texture("window_" + Atmosphere.PERIODS[int(blend.x)])
+        var second := Art.texture("window_" + Atmosphere.PERIODS[int(blend.y)])
+        reference.draw_texture_rect(first, sky_rect, false)
+        reference.draw_texture_rect(second, sky_rect, false, Color(1, 1, 1, blend.z))
+        var tint := Light.color_at(truck.minute, Light.ROOM_COLORS)
+        reference.draw_texture_rect(Art.texture("prep"), Rect2(0, -35, 1600, 690), false, tint))
     for minute in [540, 780, 1080, 1200]:
         truck.minute = minute
         truck.queue_redraw()
