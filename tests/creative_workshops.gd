@@ -49,12 +49,13 @@ func drag_at(start:Vector2,end:Vector2)->void:
 			Input.parse_input_event(e)
 		await process_frame
 
-func drag_path(points:Array)->void:
+func drag_path(points:Array,frame:="",at_step:=-1)->void:
 	for i in points.size():
 		var point:Vector2=root.get_final_transform()*points[i]
 		var e:=InputEventMouseMotion.new()
 		e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
 		Input.parse_input_event(e);await process_frame
+		if i==at_step:await shot(frame)
 		if i==0 or i==points.size()-1:
 			var b:=InputEventMouseButton.new()
 			b.position=point;b.global_position=point;b.button_index=MOUSE_BUTTON_LEFT;b.pressed=i==0;b.button_mask=MOUSE_BUTTON_MASK_LEFT if b.pressed else 0
@@ -86,6 +87,9 @@ func shot(id:String) -> void:
 
 func finish() -> void:
 	print("WORKSHOP_RESULT ",JSON.stringify({"checks":checks,"errors":errors}))
+	if is_instance_valid(host):host.queue_free()
+	await process_frame
+	await process_frame
 	quit(0 if errors.is_empty() else 1)
 
 func run() -> void:
@@ -105,8 +109,17 @@ func run() -> void:
 	host.preferences.values.language="en" if english else "zh"
 	host._post_office_room(1)
 	await wait_for(.6)
+	await shot("00-right-room")
 	var target=host.stage.find_child("RightDeskTypewriter",true,false)
 	if not check(target!=null and target.is_visible_in_tree(),"right-hand typewriter is available"):finish();return
+	var sorting=host.stage.find_child("OpenPostalDesk",true,false)
+	var supplies=host.stage.find_child("WritingDeskSupplies",true,false)
+	if not check(sorting!=null and supplies!=null,"the sorting tray and sealing supplies both exist"):finish();return
+	var tray:Rect2=sorting.get_global_rect()
+	check(not tray.intersects(supplies.get_global_rect()) and not tray.intersects(target.get_global_rect()),"mail sorting has a separate physical target from the writing tools")
+	await click_at(supplies.get_global_rect().get_center())
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","the front paper pile still opens the stationery workshop"):finish();return
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	await click_at(target.get_global_rect().get_center())
 	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","clicking the painted machine opened its workshop"):finish();return
 	var desk=host.modal.desk
@@ -116,7 +129,7 @@ func run() -> void:
 	check(Slugs.append("","A9!你é\nB b")=="A\nB b","unsupported marks stay off the page")
 	check(Slugs.lines("a".repeat(25)).size()==2,"automatic line feed")
 	var fit:=1600.0/1440.0
-	var switch_at:Vector2=machine.selector.get_global_rect().get_center()
+	var switch_at:Vector2=machine.selector.get_global_rect().get_center()*fit
 	await click_at(switch_at)
 	check(not machine.pixel,"the mechanical selector switches to regular type")
 	await click_at(switch_at)
@@ -125,7 +138,7 @@ func run() -> void:
 	check(not machine.loaded and machine.letters.is_empty(),"empty platen cannot type")
 	var feed_start:Vector2=machine.STOCK.get_center()*machine.FIT*fit
 	var slot:Vector2=machine.SLOT.get_center()*machine.FIT*fit
-	await drag_at(feed_start,Vector2(900,760));await wait_for(.3)
+	await drag_path([feed_start,Vector2(900,760),Vector2(900,760)],"00-exposed-wood",1);await wait_for(.3)
 	check(not machine.loaded,"a sheet dropped away from the platen returns to the stack")
 	await drag_at(feed_start,slot);await wait_for(.35)
 	if not check(machine.loaded,"drag the actual desk paper into the painted roller"):finish();return
@@ -173,8 +186,9 @@ func run() -> void:
 	await key(KEY_ESCAPE)
 	await wait_for()
 	check(desk.modal==null and host.modal!=null,"Escape returns the player to their collage")
-	await desk.begin_packaging()
-	check(is_instance_valid(desk.packing),"typed letter can be folded and put into its envelope")
+	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
+	await wait_for(.65)
+	if not check(is_instance_valid(desk.packing),"the desk stamp opens folding and sealing"):finish();return
 	await shot("03-fold")
 	var packing=desk.packing
 	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
@@ -187,10 +201,11 @@ func run() -> void:
 	# Approach from outside the pocket; sliding over the face from the side cannot insert a sheet.
 	await drag_path([w.letter_pos*fit,Vector2(470,340)*fit,Vector2(470,550)*fit,Vector2(720,550)*fit])
 	check(not w.inserted,"the face of the envelope cannot swallow the sheet")
-	await drag_path([w.letter_pos*fit,Vector2(720,300)*fit,Vector2(720,477)*fit,Vector2(720,548)*fit])
+	check(w.letter_pos.y+w.HALF_PAPER.y<430,"retry leaves the bottom edge above the envelope mouth")
+	await drag_path([w.letter_pos*fit,Vector2(720,462)*fit,Vector2(720,548)*fit],"03-half-inserted",1)
 	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
 	await shot("03-open-pocket")
-	await drag_at(Vector2(720,270)*fit,Vector2(720,525)*fit);await wait_for(.18)
+	await drag_path([Vector2(720,270)*fit,Vector2(720,390)*fit,Vector2(720,525)*fit],"03-half-flap",1);await wait_for(.18)
 	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
 	await drag_path([w.match_pos*fit,Vector2(112,693)*fit,Vector2(226,694)*fit,w.WICK*fit])
 	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")

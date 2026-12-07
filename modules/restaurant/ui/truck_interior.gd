@@ -368,15 +368,37 @@ func _process(_delta:float)->void:
 		var flame:=canvas.get_node_or_null("GasFlame")
 		if flame:flame.queue_redraw()
 
-func _input(event:InputEvent)->void:
-	# The ribbon rests on top of the serving plate. Give its actual silhouette first pick.
-	if station!="room" or moving or not is_visible_in_tree() or kitchen.modal.visible:return
-	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:return
-	var held:RigidBody2D=kitchen.world._held
-	var id:String=str(held.get_meta("id","")) if is_instance_valid(held) else "confetti"
-	var slot:PartButton=buttons.get(id)
-	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent()!=canvas:return
-	var local:Vector2=slot.get_global_transform_with_canvas().affine_inverse()*event.position
-	if slot._has_point(local):
-		select(id, event.position)
+var pending_slot: PartButton
+var slot_press_position := Vector2.ZERO
+
+func _input(event: InputEvent) -> void:
+	if station != "room" or moving or not is_visible_in_tree() or kitchen.modal.visible:
+		pending_slot = null
+		return
+	if event is InputEventMouseMotion and is_instance_valid(pending_slot):
+		var id := str(pending_slot.name).trim_prefix("Pick_")
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			pending_slot = null
+		elif event.position.distance_to(slot_press_position) >= 6 and kitchen._stock.get(id, true):
+			pending_slot = null
+			select(id, slot_press_position)
+		return
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	# A click takes or returns the ribbon on its own paint. A drag starts at its press point.
+	if not event.pressed:
+		if not is_instance_valid(pending_slot): return
+		var slot := pending_slot
+		pending_slot = null
+		if slot.is_visible_in_tree() and slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position):
+			select(str(slot.name).trim_prefix("Pick_"))
+		get_viewport().set_input_as_handled()
+		return
+	var held: RigidBody2D = kitchen.world._held
+	var id := str(held.get_meta("id", "")) if is_instance_valid(held) else "confetti"
+	var slot: PartButton = buttons.get(id)
+	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent() != canvas: return
+	if slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position):
+		pending_slot = slot
+		slot_press_position = event.position
 		get_viewport().set_input_as_handled()

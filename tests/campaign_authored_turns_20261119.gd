@@ -18,7 +18,7 @@ func run():
     check(host.campaign.journey.new_journey(),"isolated journey created")
     host.core.state.location="post_office";host._post_office_room();await create_timer(.4).timeout
     var step:Dictionary=host.campaign.journey.current_step()
-    check(step.turns.size()>4 and step.turns[0].speaker=="Mossner" and str(step.turns.back().zh).contains("放大镜"),"opening keeps the source exchange and reaches Mossner’s instructions")
+    check(step.turns.size()>4 and step.turns[0].speaker=="Mossner" and step.turns.any(func(t): return t.speaker=="Mossner" and "放大镜" in t.zh) and "信封" in step.turns.back().zh,"opening keeps the source exchange and reaches Mossner’s instructions")
     for lang:String in ["zh","en"]:
         host.preferences.values.language=lang;host.campaign._talk(step);await create_timer(.5).timeout
         check(host.modal.name=="ResidentDialogueCue","resident offers the conversation")

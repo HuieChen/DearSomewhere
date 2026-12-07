@@ -58,15 +58,11 @@ static func mount(bar:Control,campaign:Node)->void:
         mask.create_from_image_alpha(art.get_image(),.45)
         button.texture_click_mask=mask
     UI.place(button,bar,Rect2(Vector2(36,124),REGIONS.clipped.size*HUD_SCALE))
-    for i in ROW_TOP.size():
-        var row:=Rect2((Vector2(786,ROW_TOP[i]+3)-REGIONS.clipped.position)*HUD_SCALE,Vector2(348,72)*HUD_SCALE)
-        var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
-        caption.name="TaskCaption" if i==0 else "TaskCaption"+str(i)
-        caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        caption.autowrap_mode=TextServer.AUTOWRAP_OFF
-        caption.clip_text=true
-        caption.add_theme_font_override("font",UI.ACTION_FONT)
-        caption.add_theme_constant_override("line_spacing",0)
+    var row:=Rect2((Vector2(786,ROW_TOP[0]+3)-REGIONS.clipped.position)*HUD_SCALE,Vector2(348,72)*HUD_SCALE)
+    var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
+    caption.name="TaskCaption"
+    caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    caption.add_theme_font_override("font",UI.ACTION_FONT)
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
         var active := button.has_focus() or button.is_hovered()
@@ -77,34 +73,9 @@ static func mount(bar:Control,campaign:Node)->void:
     refresh(button,campaign)
 
 static func refresh(button:TextureButton,campaign:Node)->void:
-    var summary:String=campaign._task_summary()
-    var hint:String=campaign.host._tr("任务单","Task slip")+" · T\n"+summary
-    if button.accessibility_name==hint:return
-    button.accessibility_name=hint
-    var lines:=_hud_lines(summary,348*HUD_SCALE)
-    for i in ROW_TOP.size():
-        var label:=button.get_node("TaskCaption" if i==0 else "TaskCaption"+str(i)) as Label
-        label.text=lines[i] if i<lines.size() else ""
-
-static func _hud_lines(summary:String,width:float)->PackedStringArray:
-    var lines:=PackedStringArray()
-    var rest:=summary.strip_edges()
-    while not rest.is_empty() and lines.size()<ROW_TOP.size():
-        var end:=1
-        while end<rest.length() and UI.ACTION_FONT.get_string_size(rest.left(end+1),HORIZONTAL_ALIGNMENT_LEFT,-1,HUD_INK).x<=width:
-            end+=1
-        var row:=rest.left(end)
-        if end<rest.length() and rest[end]!=" ":
-            var boundary:=row.rfind(" ")
-            if boundary>6:end=boundary
-        row=rest.left(end).strip_edges()
-        rest=rest.substr(end).strip_edges()
-        if lines.size()==ROW_TOP.size()-1 and not rest.is_empty():
-            while UI.ACTION_FONT.get_string_size(row+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,HUD_INK).x>width:
-                row=row.left(-1)
-            row+="…"
-        lines.append(row)
-    return lines
+    var title:String=campaign.host._tr("任务单","Task slip")
+    button.accessibility_name=title+" · T"
+    (button.get_node("TaskCaption") as Label).text=title
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host
