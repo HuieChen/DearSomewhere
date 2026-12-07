@@ -128,7 +128,11 @@ func start_storage_lift(view: Dictionary) -> void:
 		_held.linear_velocity = Vector2.ZERO
 		_held.angular_velocity = 0.0
 		_held.reset_physics_interpolation()
-		held_grip.begin(_held, _held.global_position)
+		var grip_point := _held.global_position
+		if _dragging:
+			var press: Vector2 = to_global(_food_drag_origin)
+			grip_point += press - slot_center
+		held_grip.begin(_held, grip_point)
 	_storage_lift_time = 0.0
 	_sync_held_foreground()
 var _sound: AudioStreamPlayer

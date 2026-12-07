@@ -273,7 +273,12 @@ func refresh()->void:
 		b.modulate.a=1.0 if stocked else .3
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		pending_slot = null
+
 func reveal()->void:
+	pending_slot = null
 	if motion:motion.kill()
 	station="room"
 	moving=false
@@ -290,6 +295,7 @@ func reveal()->void:
 
 func zoom(next:String)->void:
 	if moving or next == station:return
+	pending_slot = null
 	var opening := next != "room"
 	kitchen.set_truck_storage_view(true)
 	kitchen.world.set_controls_enabled(false,true)
@@ -377,7 +383,7 @@ var pending_slot: PartButton
 var slot_press_position := Vector2.ZERO
 
 func _input(event: InputEvent) -> void:
-	if station != "room" or moving or not is_visible_in_tree() or kitchen.modal.visible:
+	if moving or not is_visible_in_tree() or kitchen.modal.visible:
 		pending_slot = null
 		return
 	if event is InputEventMouseMotion and is_instance_valid(pending_slot):
@@ -390,7 +396,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
 		return
-	# A click takes or returns the ribbon on its own paint. A drag starts at its press point.
+	# A click carries the object. Moving a pressed object transfers the same grip to the counter.
 	if not event.pressed:
 		if not is_instance_valid(pending_slot): return
 		var slot := pending_slot
@@ -399,10 +405,14 @@ func _input(event: InputEvent) -> void:
 			select(str(slot.name).trim_prefix("Pick_"))
 		get_viewport().set_input_as_handled()
 		return
-	var held: RigidBody2D = kitchen.world._held
-	var id := str(held.get_meta("id", "")) if is_instance_valid(held) else "confetti"
-	var slot: PartButton = buttons.get(id)
-	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent() != canvas: return
+	var slot := get_viewport().gui_get_hovered_control() as PartButton
+	if station == "room" and not is_instance_valid(slot):
+		# The front rim overlaps the ribbon and the return outline on the counter.
+		var held: RigidBody2D = kitchen.world._held
+		var id := str(held.get_meta("id", "")) if is_instance_valid(held) else "confetti"
+		slot = buttons.get(id)
+	var open_storage := fridge if station == "fridge" else canvas
+	if not is_instance_valid(slot) or slot.get_parent() != open_storage or not slot.is_visible_in_tree() or slot.mouse_filter == Control.MOUSE_FILTER_IGNORE: return
 	if slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position):
 		pending_slot = slot
 		slot_press_position = event.position

@@ -920,12 +920,13 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		storage_display.reveal_ingredient(id)
 		storage_display.set_available(id, false)
 		_close_modal()
+		if not source_view.is_empty():
+			world.set_controls_enabled(true)
 		if press_position != Vector2.INF:
 			world.begin_food_drag(world.get_global_transform_with_canvas().affine_inverse() * press_position, true)
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			world.begin_food_drag(world.get_local_mouse_position(), true)
 		if not source_view.is_empty():
-			world.set_controls_enabled(true)
 			world.start_storage_lift(source_view)
 		elif press_position != Vector2.INF:
 			world.start_storage_lift(storage_display.pickup_view(id))
