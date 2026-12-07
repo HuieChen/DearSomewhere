@@ -80,28 +80,11 @@ func run()->void:
     await click("LoftDownstairs");await wait_ready()
     verify(host.view=="post_office_room" and host.post_office_room_index==1,"stairs return to postal right room")
     host.core.state.location="chess_stall";host._world("chess_stall");await settle()
-    await click("ArthurChess");await settle(1)
-    verify(node("Chess_4_4")==null, "the early stall offers its hours")
-    host.campaign.journey.state.minute=660
-    host.campaign.mount()
-    await click("ArthurChess");await settle(1)
-    if not verify(node("CampaignConversation")!=null,"Arthur explains his game before the first move"):
+    await click("ChessConversation");await settle(1)
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="ChessInvitation","the guest speaks before a game"):
         quit(1);return
-    for turn in 4:
-        if node("CampaignConversation")==null:break
-        await key(KEY_SPACE)
-    await settle(.35)
-    if not verify(is_instance_valid(node("Chess_4_4")), "Arthur opens the board during stall hours"):
-        quit(1);return
-    await click("Chess_4_4");await settle(.7)
-    verify(host.modal.moves.size()==2,"Arthur places a legal answering stone")
-    await shot("arthur_chess")
-    await key(KEY_ESCAPE);await click("ArthurChess");await settle(1)
-    verify(host.modal.moves.size()==2,"unfinished chess game survives close")
-    var board=host.modal
-    board.grid={Vector2i(0,0):1,Vector2i(1,0):1,Vector2i(2,0):1,Vector2i(3,0):1}
-    verify(board._score(Vector2i(4,0),1)==100000,"opponent detects immediate five-in-row threat")
-    await key(KEY_ESCAPE)
+    await key(KEY_ESCAPE);await settle(.4)
+    verify(not is_instance_valid(host.modal),"leave the invitation with the letter still in hand")
     seed_until("somewhere")
     host._post_office_room(1);host.campaign.open_current();await settle()
     await click("Cutout_star")

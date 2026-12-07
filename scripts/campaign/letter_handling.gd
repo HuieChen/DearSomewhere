@@ -19,12 +19,12 @@ const WORK := {
 const SOURCE := Rect2(96, 58, 312, 202)
 const DEST := Rect2(539, 58, 362, 202)
 const CENTRE := Rect2(288, 6, 414, 323)
+const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
 const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
 const APPLICATION_POSTAGE := Rect2(298,635,68,66)
 signal handled
 var from_piece: Button
 var to_piece: Button
-var hint: Label
 var base_position: Vector2
 var down_at: Vector2
 var tracking := false
@@ -43,7 +43,6 @@ var fold_art: Control
 var fold_clip: Control
 var crease_ink: Line2D
 var motion: Tween
-var over_target := false
 var committing := false
 var packing_step := 0
 var placement_cue := "letter_settle"
@@ -77,6 +76,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     unfolding = destination == "unfold"
     var source_rect := SOURCE
     var target_rect := DEST
+    var receiving_art:Control
     if crease:
         var paper_rect := CENTRE
         if source in ["folded","flap"]:
@@ -90,6 +90,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             target_rect = first_edge
     else:
         var receiver:=_render(self, destination, target_rect)
+        receiving_art=receiver
         if event_id=="future_self" and index==1:
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
         elif event_id=="future_self" and index==2:
@@ -118,25 +119,30 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
         ])
         add_child(crease_ink)
-    hint = UI.label(self, "", Rect2(120, 340, 758, 66), 25, Desk.INK)
-    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hint.mouse_filter = MOUSE_FILTER_IGNORE
-    hint.add_theme_color_override("font_outline_color", Color("4e3527"))
-    hint.add_theme_constant_override("outline_size", 4)
+    if crease:
+        _focus_art(from_piece,crease_ink)
+        _focus_art(to_piece,crease_ink)
+    else:
+        _focus_art(from_piece,moving_art)
+        _focus_art(to_piece,receiving_art)
     base_position = from_piece.position
     from_piece.gui_input.connect(_press_source)
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
-        if held: _place()
-        else: _hint(true))
-    _hint()
+        if held: _place())
+    _describe_handles()
+
+func _focus_art(button:Button, art:CanvasItem)->void:
+    button.set_meta("owns_interaction_feedback",true)
+    button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    button.focus_entered.connect(func():art.modulate=Color(1.12,1.09,1.03))
+    button.focus_exited.connect(func():art.modulate=Color.WHITE)
 
 func _handle(id: String, rect: Rect2, words: String) -> Button:
     var button := Button.new()
     button.name = id
     button.flat = true
     button.accessibility_name = words
-    button.tooltip_text = words
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     Desk.bare(button)
     UI.place(button, self, rect)
@@ -151,7 +157,7 @@ func _material_cue(source: String, destination: String) -> String:
     if destination == "parcel" or source == "loupe": return "letter_wood"
     return "letter_slide"
 
-func _hint(recover := false) -> void:
+func _describe_handles() -> void:
     var instruction: String
     if crease:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
@@ -162,7 +168,6 @@ func _hint(recover := false) -> void:
         instruction = caption
     else:
         instruction = localized.call("先拿起左边的物件", "Pick up the item on the left")
-    hint.text = instruction if recover or held else caption
     from_piece.accessibility_name = caption if instruction==caption else caption + " · " + instruction
     to_piece.accessibility_name = caption + " · " + str(localized.call("放在这里","Place here"))
 
@@ -206,7 +211,7 @@ func _pick() -> void:
     if is_instance_valid(moving_art):
         moving_art.position = Vector2(0,-7)
         moving_art.rotation = -.028
-    _hint()
+    _describe_handles()
     queue_redraw()
     if not moving: to_piece.grab_focus()
 
@@ -248,7 +253,6 @@ func _return_piece(play_feedback: bool = true) -> void:
     held = false
     tracking = false
     moving = false
-    over_target = false
     set_process_input(false)
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -259,7 +263,7 @@ func _return_piece(play_feedback: bool = true) -> void:
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
     if play_feedback: motion.chain().tween_callback(func():host_sound.play("letter_return"))
-    _hint(play_feedback)
+    _describe_handles()
     queue_redraw()
 
 func _press_source(event: InputEvent) -> void:
@@ -289,7 +293,6 @@ func _input(event: InputEvent) -> void:
                 _pose_fold(clampf(travel/165.0,0,1))
             else:
                 from_piece.position = base_position + point-down_at
-            over_target = to_piece.get_rect().has_point(point)
             queue_redraw()
             get_viewport().set_input_as_handled()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -301,19 +304,6 @@ func _input(event: InputEvent) -> void:
             _place()
         else:
             _return_piece()
-
-func _draw() -> void:
-    if not held or not is_instance_valid(to_piece): return
-    # Mark the contact edge only while an item is in hand.
-    var target := to_piece.get_rect()
-    if postage:
-        var stamp_zone := target.grow(-9.0)
-        draw_rect(stamp_zone,Color(1.0,.93,.75,.95 if over_target else .62),false,2.0,true)
-        return
-    var width := minf(target.size.x*.23,56.0)
-    var center := Vector2(target.get_center().x,target.end.y-9.0)
-    draw_line(center-Vector2(width,0),center+Vector2(width,0),
-            Color(1.0,.91,.68,.92 if over_target else .47),2.0,true)
 
 func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var art := Control.new()
@@ -348,7 +338,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
-            preload("res://scripts/campaign/gift_parcel.gd").place(art,box,packing_step,role=="lid")
+            GiftCarton.place(art,box,packing_step,role=="lid")
         "outbox":
             var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
@@ -365,12 +355,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var tag := role == "tag"
             var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))
             if tag:
-                _strip(art,rect.position-Vector2(3,3),rect.size+Vector2(6,6),Color("f4dec0"))
+                GiftCarton.swatch(art,rect,GiftCarton.LABEL)
                 _strip(art,rect.position+Vector2(14,26),Vector2(63,2),Color("78654f"))
                 _strip(art,rect.position+Vector2(14,39),Vector2(49,2),Color("78654f"))
             else:
                 _postage_texture(art,rect,APPLICATION_POSTAGE)
-        "band": _strip(art,mid-Vector2(108,10),Vector2(216,20),Color("ddc59b"))
+        "band": GiftCarton.swatch(art,Rect2(mid-Vector2(108,10),Vector2(216,20)),[GiftCarton.BAND[3],GiftCarton.BAND[0],GiftCarton.BAND[1],GiftCarton.BAND[2]])
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
             _strip(art,mid-Vector2(10,13),Vector2(20,17),Color("9d5448"))

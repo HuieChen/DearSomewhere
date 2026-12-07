@@ -35,9 +35,11 @@ func run():
 		host._chef_conversation(0);await process_frame
 		check(host.modal.name=="ResidentDialogueCue","the optional cooking conversation waits for the bubble")
 		await click_talk_prompt()
+		check(host.modal.name=="ResidentInvitation" and host.modal._choices.is_empty(),"the chef speaks before offering a shift")
+		for turn in 2:host.modal.advanced.emit()
 		check(host.modal._choices.size()==3,"cooking, original chat and leave choices")
 		for choice:Dictionary in host.modal._choices:check(not str(choice.get("text","")).is_empty(),"entry choice has readable text")
-		host.modal.chosen.emit("cook");await create_timer(.5).timeout
+		host.modal.chosen.emit("accept");await create_timer(.5).timeout
 		var view=host.modal
 		check(view.name=="FoodTruckKitchen",locale+" dialogue opens physical kitchen")
 		if view.name!="FoodTruckKitchen":break

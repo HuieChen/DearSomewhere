@@ -55,6 +55,9 @@ func run() -> void:
 	var dock: Control = game.hud.get_node("KitchenActionDock")
 	expect(not guide.get_rect().intersects(dock.get_rect()),"cooking guidance and navigation do not overlap")
 	expect(guide.feedback.has("temperature") and guide.size.y>=82,"thermometer has temperature, method and warning space")
+	game.queue_free()
+	await process_frame
+	await process_frame
 	for f in failures: push_error(f)
 	print("%s heat feedback: %d checks" % ["PASS" if failures.is_empty() else "FAIL",count])
 	quit(0 if failures.is_empty() else 1)
