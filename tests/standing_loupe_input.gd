@@ -47,6 +47,7 @@ func run()->void:
     verify(FileAccess.get_file_as_bytes(j.path)==original,"using the tool alone does not alter the campaign save")
     await click("ApproachSortingTable")
     verify(not node("InspectionLoupe").visible and node("LoupeDock").get_global_rect().is_equal_approx(rest),"approaching the wood leaves the glass at rest")
+    await check_parked_loupe(node("LoupeDock"))
     await click("DeskClose")
     await click("ToWorkroom");await settle(.4)
     verify(not node("CounterMagnifier").is_visible_in_tree(),"the sorting tool belongs to the counter")
@@ -77,10 +78,43 @@ func run()->void:
     await key(KEY_ENTER);await key(KEY_LEFT)
     verify(desk.lens.visible and desk.carrying,"the same tool can be lifted and moved with the keyboard")
     await key(KEY_ESCAPE)
-    await click("DeskLetter_grandmother");await settle(.65)
+    var personal:Control=host.modal.get_node("DeskLetter_grandmother")
+    await click_at(personal.get_global_transform()*Vector2(190,120))
+    await settle(.65)
     if verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"the sealed letter and glass share the counter"):
         verify(node("LoupeDock").get_global_rect().is_equal_approx(rest),"the tool stays put while moving the letter")
         if DisplayServer.get_name()!="headless":await shot("sealed-mail-and-glass")
     print("STANDING_LOUPE checks=%d failures=%d"%[checks,errors.size()])
     quit(1 if not errors.is_empty() else 0)
 
+
+func check_parked_loupe(place: Control) -> void:
+    var desk = place.get_parent()
+    var glass: Control = desk.lens
+    var rim_center: Vector2 = glass.size * glass.CENTER
+    var edge: Vector2 = Vector2(desk.inspect_rect.get_center().x, desk.inspect_rect.end.y - 28)
+    var to_scene: Transform2D = desk.get_global_transform()
+    await slide_on_desk(to_scene * (desk.tray_rect.position + rim_center), to_scene * edge)
+    verify(glass.visible and not desk.carrying, "glass rests at the lower edge of the inspection surface")
+    var blank := glass.position + glass.size * Vector2(.94,.10)
+    await click_at(to_scene * blank)
+    verify(not desk.carrying, "wood visible through a transparent corner does not lift the glass")
+    var handle := glass.position + glass.size * Vector2(.87,.87)
+    verify(not desk.inspect_rect.has_point(handle), "the handle extends over bare wood")
+    await click_at(to_scene * handle)
+    verify(glass.visible and desk.carrying, "the exposed handle lifts the parked magnifier")
+    var delta := Vector2(-57,-84)
+    var move := InputEventMouseMotion.new()
+    move.position = root.get_final_transform() * (to_scene * (handle + delta))
+    move.global_position = move.position
+    Input.parse_input_event(move)
+    await settle(.15)
+    verify((glass.position + rim_center).distance_to(edge + delta) < 2.0, "the same point on the handle stays under the pointer")
+    await click_at(to_scene * (handle + delta))
+    verify(glass.visible and not desk.carrying, "second click sets the glass down again")
+    var parked := glass.position
+    place.grab_focus()
+    await key(KEY_ENTER)
+    verify(desk.carrying and glass.position.distance_to(parked) < 2.0, "keyboard resumes at the mark under the parked glass")
+    await key(KEY_ESCAPE)
+    verify(not glass.visible and place.modulate.a == 1.0, "Escape returns the glass to its place on the desk")

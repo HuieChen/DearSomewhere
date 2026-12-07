@@ -33,7 +33,7 @@ var tray_rect:Rect2=TRAY
 var move_rect:=INSPECTION.merge(TRAY)
 var key_rect:Rect2=OBJECT
 var lens: Control
-var dock: TextureButton
+var dock: LoupeButton
 var transcription:RichTextLabel
 var note: Label
 var mark := Rect2()
@@ -428,7 +428,8 @@ func _dock_input(event: InputEvent) -> void:
         pointer_down = true
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
-        _carry(inspect_rect.get_center())
+        var center := lens.position + lens.size * Loupe.CENTER if lens.visible else inspect_rect.get_center()
+        _carry(center)
         dock.accept_event()
 
 func take_from_tray() -> void:
@@ -557,6 +558,14 @@ func _input(event: InputEvent) -> void:
             _return_lens()
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
+        elif event.pressed and not carrying and dock._has_point(point - lens.position):
+            # The handle can hang over the wood even while the glass rests on the paper.
+            var center := lens.position + lens.size * Loupe.CENTER
+            _carry(center)
+            grip_offset = center - point
+            press_point = point
+            regripped = true
+            pointer_down = true
         elif tray_rect.has_point(point):
             if event.pressed and not carrying:
                 # The existing dock shortcut remains available between findings.
@@ -572,16 +581,8 @@ func _input(event: InputEvent) -> void:
         elif regripped and not event.pressed:
             regripped=false
             pointer_down=false
-            grip_offset=Vector2.ZERO
         elif carrying and (event.pressed or pointer_down):
             _place_lens(optical_point)
-        elif event.pressed and lens.get_rect().has_point(point):
-            var centre:=lens.position+lens.size*Loupe.CENTER
-            _carry(centre)
-            grip_offset=centre-point
-            press_point=point
-            regripped=true
-            pointer_down = true
         else:
             return
         viewport.set_input_as_handled()
