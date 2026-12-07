@@ -221,6 +221,7 @@ func _ready() -> void :
 	add_child(material_play)
 	var surfaces: = preload("res://modules/restaurant/world/worktop_art.gd").new()
 	surfaces.world = self
+	surfaces.visible = not backdrop_context.get("food_truck",false)
 	surfaces.z_index = -1
 	add_child(surfaces)
 	cutting_board = preload("res://modules/restaurant/world/cutting_board.gd").new()
@@ -233,6 +234,9 @@ func _ready() -> void :
 	_knife_visual = preload("res://modules/restaurant/world/knife_tool.gd").new()
 	_knife_visual.name = "ChefKnife"
 	_knife_visual.z_index = 40
+	if backdrop_context.get("food_truck",false):
+		_knife_rest_position=Vector2(718,745)
+		_knife_last_valid_rest=_knife_rest_position
 	_knife_visual.position = _knife_rest_position
 	_knife_visual.visible = true
 	add_child(_knife_visual)
@@ -240,7 +244,7 @@ func _ready() -> void :
 	_spatula.name = "CookingSpatula"
 	_spatula.world = self
 	# The supplied long handle seats near the centre of the painted cat cup.
-	_spatula.home = Vector2(625, 447) if backdrop_script != null else Vector2(625, 505)
+	_spatula.home = Vector2(157, 515) if backdrop_script != null else Vector2(625, 505)
 	_spatula.home_angle = 1.77 if backdrop_script != null else 2.0
 	add_child(_spatula)
 	utensils.append(_spatula)
@@ -249,7 +253,7 @@ func _ready() -> void :
 		tool.world = self
 		tool.kind = variant[0]
 		tool.title = variant[1]
-		tool.home = variant[2]
+		tool.home = variant[2] + Vector2(-474,68) if backdrop_context.get("food_truck",false) else variant[2]
 		tool.home_angle = variant[3]
 		add_child(tool)
 		utensils.append(tool)
@@ -261,7 +265,7 @@ func _ready() -> void :
 	pan = preload("res://modules/restaurant/world/pan_controller.gd").new()
 	pan.world = self
 	add_child(pan)
-	pan.move_to(pan.HOME)
+	pan.move_to(pan.home_offset())
 	reactions = preload("res://modules/restaurant/world/cooking_reactions.gd").new()
 	reactions.world = self
 	reactions.z_index = 8
@@ -271,6 +275,7 @@ func _ready() -> void :
 	add_child(lid)
 	plate = preload("res://modules/restaurant/world/plate_controller.gd").new()
 	plate.world = self
+	if backdrop_context.get("food_truck",false):plate.center=Vector2(107,751)
 	add_child(plate)
 	sponge = preload("res://modules/restaurant/world/cleaning_sponge.gd").new()
 	sponge.world = self
@@ -1077,7 +1082,7 @@ func _crack_egg(point: Vector2) -> void:
 func chop_held() -> void :
 
 	if not is_instance_valid(_held): return
-	_held.position = Vector2(1210, 735)
+	_held.position = cutting_board.rect().get_center()
 	drop_held(false)
 	interaction.emit("notice", "食材已完整放在菜板上，请拿刀切开。")
 
@@ -1821,7 +1826,7 @@ func _rotate_knife_by(amount: float) -> void:
 	_knife_stroke_origin = _previous_blade_tip
 
 func put_knife_back() -> void :
-	_knife_last_valid_rest = KNIFE_HOME
+	_knife_last_valid_rest = Vector2(718,745) if backdrop_context.get("food_truck",false) else KNIFE_HOME
 	_release_knife()
 
 func _release_knife() -> void :
@@ -1853,6 +1858,9 @@ func _move_knife(pointer: Vector2) -> void :
 
 func _knife_rest_center_bounds() -> Rect2:
 	var board: Rect2 = cutting_board.rect()
+	if backdrop_context.get("food_truck",false):
+		# The blade rests on the shallow painted board. Its handle can overhang the edge.
+		return Rect2(board.position-KNIFE_BLADE_MID,board.size).grow(-4)
 	return Rect2(board.position - KNIFE_REST_ART_BOUNDS.position, board.size - KNIFE_REST_ART_BOUNDS.size)
 
 func _knife_handle_rect() -> Rect2:
