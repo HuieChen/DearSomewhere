@@ -22,6 +22,13 @@ var _base_art_scale := Vector2.ZERO
 var _flex = Spring.new(0.0, 0.0, 9.0, 0.72)
 var _response_elapsed := 0.0
 
+func set_pickup_scale(value: Vector2) -> void:
+	_base_art_scale = value
+	_compression.pos = 0.0
+	_compression.vel = 0.0
+	compression = 0.0
+	get_node("FoodArt").scale = value
+
 func _ready() -> void:
 	# Construction used auto-generated child names, while phase transitions
 	# looked for CollisionShape2D. Name the actual collider before any cooking.
@@ -59,7 +66,8 @@ func impact(speed: float) -> void:
 	if _impact_cooldown > 0.0 or speed < 18.0: return
 	_impact_cooldown = 0.12
 	impact_speed = speed
-	_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
+	if not get_meta("definition", {}).has("pickup_scale"):
+		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
 	var world = get_parent().get_parent() if get_parent() else null
 	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled:
 		world.audio.play_food_drop(self)

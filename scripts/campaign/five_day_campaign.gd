@@ -804,8 +804,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         if heard >= 0 and heard < memories.size():
             _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
-    if id=="TarotGuest" and host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck"):
-        Invitation.offer(host,"cards_return",_take_up_cards)
+    if id=="TarotGuest" and offer_tarot_return():
         return true
     if active():
         var turns := _resident_after_work(id)
@@ -1684,8 +1683,13 @@ func _sleep()->void:
         host._post_office_room(0)
         if persist():_morning_handoff(),true)
 
+func offer_tarot_return()->bool:
+    if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false
+    Invitation.offer(host,"cards_return",_take_up_cards)
+    return true
+
 func _take_up_cards()->void:
-    preload("res://scripts/chess_corner/visitor.gd").tarot_invite(host,true)
+    host._open_tarot_table()
 
 func open_chess()->void:
     if host.view!="world" or not is_instance_valid(host._street_road):return

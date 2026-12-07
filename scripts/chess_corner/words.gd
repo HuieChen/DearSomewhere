@@ -17,9 +17,10 @@ const LINES:={
 	"gomoku":["五子棋怎么样？","Fancy a game of gomoku?"],
 	"tarot":["你来得巧，我刚洗好牌。坐会儿？","Good timing. I just shuffled. Got a minute?"],
 	"tarot_yes":["好啊，给我留个位子。","Sure. Scoot over a little?"],
-	"tarot_choose":["心里有事想问，还是想听个故事？","Something on your mind, or are you in the mood for a story?"],
-	"tarot_reading":["有件事，我一直拿不定主意。","There’s something I can’t quite make up my mind about."],
-	"tarot_story":["今天想听你讲个故事。","I’d like to hear one of your stories."],
+
+
+
 	"tarot_later":["我先走啦。下回你给我留张牌。","I’d better go. Save me a card for next time."],
+	"tarot_return":["你的牌还在。接着看？","I kept your place. Shall we carry on?"],
 	"tarot_resume":["刚才那几张牌，还能接着看吗？","Could we pick up where we left off?"]
 }
