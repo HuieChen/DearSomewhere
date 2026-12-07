@@ -77,6 +77,7 @@ func run()->void:
 	host=get_tree().current_scene
 	await wait_s(.4)
 	root.mode=Window.MODE_WINDOWED
+	root.grab_focus()
 	var width := clampi(int(OS.get_environment("TRUCK_TEST_WIDTH")),800,2560) if OS.has_environment("TRUCK_TEST_WIDTH") else 1100
 	root.size=Vector2i(width,roundi(width*9.0/16.0))
 	host.allow_display_changes=false
@@ -153,6 +154,9 @@ func run()->void:
 	var pan: TextureRect = room.canvas.get_node("SkilletOnRange")
 	check(absf(pan.size.aspect() - pan.texture.get_size().aspect()) < .01 and pan.position.x > 1100 and pan.get_rect().end.y < 800, "skillet fits over the range at the original art aspect")
 	var rack = game.world.audio
+	root.grab_focus()
+	await wait_s(.18)
+	check(root.has_focus() and rack.focused and not rack.muted, "the native truck window is ready to play audio")
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
