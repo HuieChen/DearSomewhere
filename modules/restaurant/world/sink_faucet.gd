@@ -52,6 +52,12 @@ const TRUCK_OUTLET := Vector2(450,720)
 func outlet() -> Vector2:
 	return TRUCK_OUTLET if controller.world.backdrop_script != null else Vector2(200, 562)
 
+func can_rinse(center: Vector2, half_size: Vector2) -> bool:
+	if controller.world.backdrop_script == null:
+		return Rect2(100, 615, 245, 165).has_point(center)
+	var spout := outlet()
+	return absf(center.x - spout.x) <= half_size.x and center.y + half_size.y >= spout.y and center.y - half_size.y <= sink_surface_y()
+
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
 	return Rect2(407,718,23,27).has_point(p) or Rect2(445,718,23,27).has_point(p)
