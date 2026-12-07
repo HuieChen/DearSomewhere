@@ -138,7 +138,7 @@ func _draw() -> void:
     match kind:
         "civic":
             draw_arc(Vector2.ZERO,25,.3,5.8,38,Color(RED,.67),1.1,true)
-            draw_string(HAND,Vector2(-39,39),"CIVIC POST" if en else "社区值班",HORIZONTAL_ALIGNMENT_CENTER,78,13,ink)
+            draw_string(HAND,Vector2(-60,39),"COMMUNITY DUTY" if en else "社区值班",HORIZONTAL_ALIGNMENT_CENTER,120,13,ink)
         "fur":
             for strand in [[Vector2(10,2),Vector2(16,-1),Vector2(27,-2)],[Vector2(13,6),Vector2(23,4),Vector2(30,6)],[Vector2(9,-1),Vector2(17,-6),Vector2(28,-8)]]:
                 draw_polyline(PackedVector2Array(strand),Color("8d7563"),2.1,true)
