@@ -152,6 +152,7 @@ func capture_image()->Image:
 	return pixels
 func refresh_language(language:String)->void:
 	locale=language
+	_camera()
 	get_node("FindStarChart").text=t("寻找星图","Find a nebula")
 	if is_instance_valid(selector):_fold_selector()
 func photo_metadata()->Dictionary:
