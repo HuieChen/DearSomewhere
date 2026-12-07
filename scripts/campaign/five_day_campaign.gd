@@ -329,11 +329,12 @@ func setup(value:Control)->void:
 
 func active()->bool:return journey.active()
 
-func mailbag_note()->String:
+func current_hunch()->String:
     if not has_mail_to_present():return ""
-    var guess:String=journey.work(journey.current_id()).get("hypothesis","")
-    if guess.is_empty():return ""
-    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[])
+    return str(journey.work(journey.current_id()).get("hypothesis",""))
+
+func mailbag_note()->String:
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(current_hunch(),[])
     if names.is_empty():return ""
     return host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1])
 
@@ -895,8 +896,15 @@ func round_question()->String:
 
 func map_letter_note()->String:
     if has_mail_to_present():return round_question()
+    if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
+        return _task_summary()
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
+        "maya_truth:letter":
+            return host._tr("Maya 同意了。回邮局，到书桌边读 Jo 的信。","Maya said yes. I can read Jo’s letter at the writing desk in the post office.")
+        "somewhere:0":
+            if at("post_office"):return host._tr("坐下来，写一封自己的信。","Sit down and write a letter of my own.")
+            return host._tr("回邮局。我也想坐下来，给人写一封信。","Back to the post office. I’d like to sit down and write someone a letter.")
         "food_application:2":
             return host._tr("Siri 把菜单推到我手边，转身往树下棋摊跑了。","Siri pushed the menu towards me, then ran off towards the chess corner.")
         "food_application:3":
@@ -1336,28 +1344,36 @@ func show_mail_records()->void:
     if english:
         for item:Dictionary in journey.catalog.events:
             for step:Dictionary in item.steps:translated.merge(step.get("gives_en",{}),true)
-    if has_mail_to_present():
-        var guess:String=journey.work(journey.current_id()).get("hypothesis","")
-        if not guess.is_empty():
-            var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[guess,guess])
-            text+=host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(names[1 if english else 0])+"\n\n"
+    var selected:String=journey.current_id()
+    var current_notes:Array[String]=[]
+    var guess:=current_hunch()
+    var places:Dictionary=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES
+    if places.has(guess):
+        current_notes.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
     for token:String in ROUND_LEADS:
         var progress: Dictionary = journey.state.events[token.get_slice(":",0)]
         var saved: Dictionary = progress.work.get(token.get_slice(":",1),{})
+        var testimonies:Array[String]=[]
         if token=="anonymous:3" and saved.get("read_shop_note",false):
-            text+=host._tr("塔罗店桌上的便条","Note on the tarot shop table")+"\n"+WEDNESDAY_NOTICE[int(english)]+"\n\n"
+            testimonies.append(host._tr("塔罗店桌上的便条","Note on the tarot shop table")+"\n"+WEDNESDAY_NOTICE[int(english)])
         for person:String in saved.get("heard_referrals",[]):
             var words := _referral_words(token,person)
             var voice := _referral_voice(token,person)
-            text+="%s\n%s\n\n" %[EN_SPEAKERS.get(voice,voice) if english else voice,words[int(english)]]
-    var selected:String=journey.current_id()
+            testimonies.append("%s\n%s" %[EN_SPEAKERS.get(voice,voice) if english else voice,words[int(english)]])
+        if token==journey.token():
+            testimonies.reverse()
+            current_notes=testimonies + current_notes
+        elif not testimonies.is_empty():
+            text+="\n\n".join(testimonies)+"\n\n"
     for id:String in journey.state.events:
         var records := _observed_facts(id,english)
         if records.is_empty():continue
         if id==selected:
-            text=host._tr("手上这封信","The letter in hand")+"\n"+"\n".join(records)+"\n\n"+text
+            current_notes.append("\n".join(records))
         else:
             text=text.strip_edges()+"\n\n"+"\n".join(records)+"\n"
+    if not current_notes.is_empty():
+        text=host._tr("手上这封信","The letter in hand")+"\n"+"\n\n".join(current_notes)+"\n\n"+text
     for night in range(1,mini(4,int(journey.state.day))+1):
         var objects:Array=journey.catalog.nights[night-1].objects
         for index:int in journey.state.attic.get(str(night),[]):

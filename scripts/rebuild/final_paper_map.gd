@@ -54,6 +54,26 @@ static func hotspot_entries()->Array:
 	var entries:=SOURCE_HOTSPOTS.duplicate(true)
 	for entry in entries:entry[1].position-=SOURCE_REGION.position
 	return entries
+
+func mark_letter_destination(destination:String)->void:
+	if not DESTINATION_NAMES.has(destination):return
+	var building:=get_node("Map_"+destination) as Button
+	var mark:=Line2D.new()
+	mark.name="LetterPencilMark"
+	mark.width=3.2
+	mark.default_color=Color("793f35")
+	mark.antialiased=true
+	mark.begin_cap_mode=Line2D.LINE_CAP_ROUND
+	mark.end_cap_mode=Line2D.LINE_CAP_ROUND
+	var bounds:=building.get_rect().grow(3)
+	var radius:=bounds.size*.49
+	for i in 53:
+		var angle:=lerpf(-1.25,TAU-1.07,i/52.0)
+		var stroke:=Vector2(cos(angle)*radius.x,sin(angle)*radius.y)
+		stroke.y+=2.0*sin(3.0*angle)
+		mark.add_point(bounds.get_center()+stroke.rotated(-.055))
+	add_child(mark)
+	building.accessibility_description=_host()._tr("我为这封信圈的地方。","The place I circled for this letter.")
 var _focused_destination:Button
 var _hovered_destination:Button
 var _pressed_destination:Button
