@@ -41,7 +41,9 @@ func run() -> void:
     verify(hand.find_children("*","RichTextLabel",true,false).is_empty(),"Maya's private words stay inside")
     verify(hand.inserting and hand.get_node("EnvelopeFront").clip_contents and hand.hint.text.is_empty(),"the open envelope shows where the paper goes without a text-only action")
     var fold: Control = hand.moving_art.get_child(0)
-    verify(fold.size.x >= 390 and fold.size.x < hand.to_piece.size.x,"the folded paper nearly spans the envelope and fits inside")
+    var printed_paper: Rect2 = hand._mail_outline(fold.get_child(0))
+    var proportion: float = printed_paper.size.x / hand.to_piece.size.x
+    verify(proportion >= .80 and proportion <= .96,"the folded paper nearly spans the envelope and fits inside")
     await shot("maya_folded")
     node("SequenceAction").grab_focus()
     await key(KEY_ENTER)
