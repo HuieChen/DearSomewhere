@@ -31,6 +31,32 @@
       "sha256": "8ba0beccbc67b89270f3ded9115bc4b07e04b591a9a87ff9b26d2987139b81ec",
       "source_git_blob": "0464721f3b476aad203b712c978414757dcc341e",
       "bytes": 3815439
+    },
+    {
+      "file": "carina_4k.jpg",
+      "sha256": "0c36eb0d1d7ccb097652895e9597cc0678a35148ab494697a387f1a55889230f",
+      "url": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2205a.jpg",
+      "bytes": 2433041,
+      "credit": "NASA, ESA, CSA, and STScI"
+    },
+    {
+      "file": "veil_4k.jpg",
+      "sha256": "04693aed140418b83d70ef9710fc2797b1dc5dd7e9ac5c5f64ad35f863a09e41",
+      "url": "https://cdn.esahubble.org/archives/images/publicationjpg/potw2113a.jpg",
+      "bytes": 4119702,
+      "credit": "ESA/Hubble & NASA, Z. Levay"
+    },
+    {
+      "file": "starmap_8k.jpg",
+      "sha256": "ec28e645863d55d4c0513a07fc846eaf06fc4f4b2246e4a6b10535f990309360",
+      "url": "https://svs.gsfc.nasa.gov/vis/a000000/a003800/a003895/starmap_8k.jpg",
+      "bytes": 7200691,
+      "credit": "NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright"
     }
-  ]
+  ],
+  "runtime_replacements": {
+    "eta_carinae.jpg": "Carina Cosmic Cliffs 4000 x 2317 (different field; original preserved)",
+    "cygnus_loop.jpg": "Veil Nebula / Cygnus Loop 4000 x 2802"
+  },
+  "presentation": "Photograph-derived relief geometry, on a 360-degree 3D sky. Artistic depth, placement and enlarged apparent scale; not measured tomography or astronomical coordinates. Original source files unchanged."
 }

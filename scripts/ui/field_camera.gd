@@ -20,6 +20,7 @@ var album_directory:=""
 var gallery_only:=false
 var initial_photo_path:=""
 var capture_provider:Callable
+var capture_metadata_provider:Callable
 var pan_provider:Callable
 var zoom_provider:Callable
 var interaction_sensitivity:float=1.0
@@ -447,6 +448,7 @@ func take_photo()->void:
 	var original:Image=pixels.duplicate()
 	# Freeze the recipe beside the material snapshot, before its render yields.
 	var settings:Dictionary=lab.metadata().duplicate(true) if lab!=null else {}
+	var attribution:Dictionary=capture_metadata_provider.call() if capture_metadata_provider.is_valid() else {}
 	var captured_location:=location_caption
 	var captured_format:=instant_format
 	if lab!=null:pixels=await lab.render(pixels)
@@ -455,7 +457,7 @@ func take_photo()->void:
 		pixels=pixels.get_region(Rect2i((pixels.get_width()-side)/2,(pixels.get_height()-side)/2,side,side))
 	var stamp:=Time.get_datetime_string_from_system().replace(":","").replace("-","").replace("T","_")
 	var stem:="DearSomewhere_"+stamp+"_"+str(Time.get_ticks_msec())
-	_pending_capture={"pixels":pixels,"original":original,"camera":settings,"location":captured_location,"stem":stem}
+	_pending_capture={"pixels":pixels,"original":original,"camera":settings,"location":captured_location,"stem":stem,"attribution":attribution}
 	_save_pending_photo()
 
 func _save_pending_photo()->bool:
@@ -477,7 +479,9 @@ func _save_pending_photo()->bool:
 	var original_dir:=save_directory.path_join("originals")
 	var original_path:=original_dir.path_join(path.get_file())
 	var original_saved:bool=DirAccess.make_dir_recursive_absolute(original_dir)==OK and original.save_png(original_path)==OK
-	var metadata_saved:=Metadata.write(path+".json",{"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"location_id":Metadata.location_id(str(_pending_capture.location)),"original":original_path if original_saved else "","camera":_pending_capture.camera})
+	var metadata:Dictionary={"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"location_id":Metadata.location_id(str(_pending_capture.location)),"original":original_path if original_saved else "","camera":_pending_capture.camera}
+	metadata.merge(_pending_capture.get("attribution",{}),false)
+	var metadata_saved:=Metadata.write(path+".json",metadata)
 	_pending_capture.clear()
 	shutter.tooltip_text=_t("拍照 · C","Take photo · C")
 

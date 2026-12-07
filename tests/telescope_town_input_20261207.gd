@@ -1,0 +1,85 @@
+extends "res://tests/five_day_playthrough.gd"
+var english:=false
+func run()->void:
+    english="--english" in OS.get_cmdline_user_args()
+    root.title="Dear Somewhere telescope town QA"
+    root.unfocusable=not "--native" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720);root.position=Vector2i(-14000,-14000)
+    if not root.unfocusable:root.position=Vector2i(60,60)
+    root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
+    var prefix:="user://qa/telescope-town/%s/"%Time.get_ticks_usec()
+    host.core.save_path=prefix+"legacy.json";host.campaign.journey.path=prefix+"campaign.json";host.preferences.path=prefix+"prefs.json"
+    host.preferences.values.language="en" if english else "zh";host.preferences.values.text_speed="instant"
+    host.core.new_game();host.campaign.journey.new_journey()
+    var journey=host.campaign.journey
+    journey.state.intro_seen=true;journey.state.events.grandmother.collected=true;journey.state.events.grandmother.done=true;journey.state.events.grandmother.step=4
+    journey.state.location="lookout";journey.save();host.core.state.location="lookout"
+    host._world("lookout");await settle(.5)
+    verify(node("LookoutTelescope")!=null,"authored lookout has a telescope entry")
+    if "--native" in OS.get_cmdline_user_args():return
+    var before:Dictionary=journey.state.events.duplicate(true)
+    var day:int=journey.state.day
+    await shot("lookout-entry")
+    await click("TelescopeLens");await settle(4)
+    verify(node("TelescopeObservation")!=null,"click actual telescope walks over and opens view")
+    if node("TelescopeObservation")==null:finish();return
+    var here:Vector2=host.walker.foot
+    var facing:float=host.walker._facing
+    var object:Control=host._observation
+    verify(host.view=="observatory" and not is_instance_valid(host.modal),"full-screen scene leaves global tools usable")
+    verify(not node("OpenTasks").visible,"tasks absent from observation")
+    for id in ["OpenBag","OpenMap","OpenCamera","OpenRecorder","OpenSettings"]:
+        verify(node(id).is_visible_in_tree(),"global tool available "+id)
+    await drag_sky(Vector2(700,420),Vector2(1080,470))
+    var angle:float=object.yaw
+    verify(absf(angle)>.4,"real mouse drag rotates 3D view")
+    await key(KEY_T);verify(not is_instance_valid(host.modal),"task shortcut stays inactive")
+    await key(KEY_B);verify(is_instance_valid(host.modal),"B opens normal bag")
+    await key(KEY_ESCAPE);await settle(.4)
+    verify(host._observation==object and is_equal_approx(object.yaw,angle),"bag returns to exact orbit")
+    await key(KEY_M);verify(is_instance_valid(host.modal),"M opens normal map")
+    await key(KEY_ESCAPE);await settle(.4)
+    verify(host._observation==object and is_equal_approx(object.yaw,angle),"map cancellation keeps orbit")
+    await key(KEY_R);verify(node("FieldRecorder")!=null,"recorder uses existing global tool")
+    verify("观景台" in node("RecordingLocation").text or "Lookout" in node("RecordingLocation").text,"recording retains lookout location")
+    await key(KEY_ESCAPE);await settle(.4)
+    await key(KEY_C);await settle(.4)
+    verify(node("FieldCamera")!=null,"C opens normal camera over nebula")
+    await click("CameraShutter");await settle(1.5)
+    var paths:Array=preload("res://scripts/ui/field_camera.gd").photo_paths(host._photo_directory())
+    verify(paths.size()==1,"one shutter creates one real saved photo")
+    if not paths.is_empty():
+        var pixels:=Image.load_from_file(paths[0])
+        verify(pixels.get_size()==Vector2i(3840,2160),"saved landscape photograph is native 4K")
+        print("SAVED_PHOTO ",paths[0])
+    await key(KEY_ESCAPE);await settle(.5)
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE);await settle(.4)
+    verify(not is_instance_valid(host.modal) and host._observation==object,"camera closes to original telescope")
+    verify(not host.walker.manual_enabled,"courier stays still behind tools")
+    await click("FindStarChart");await click("ChooseNebula_casa");await settle(.4)
+    verify(object.selected==4,"find chart switches nebula")
+    await shot("full-screen-observation")
+    await key(KEY_ESCAPE);await settle(.4)
+    verify(host.view=="world" and not is_instance_valid(host._observation),"Esc restores original street")
+    verify(host.walker.foot.distance_to(here)<1 and host.walker._facing==facing,"street position and facing unchanged")
+    verify(journey.state.events==before and journey.state.day==day,"observation neither awards mail nor changes day")
+    verify(journey.load_journey(),"cold reload succeeds")
+    await key(KEY_E);await settle(.4)
+    verify(host._observation.selected==4,"selected nebula survives reload")
+    await key(KEY_ESCAPE);await settle(.4)
+    finish()
+func drag_sky(start:Vector2,end:Vector2)->void:
+    var previous:=root.get_final_transform()*start
+    var down:=InputEventMouseButton.new();down.position=previous;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
+    await process_frame
+    for i in range(1,13):
+        var point:Vector2=root.get_final_transform()*start.lerp(end,i/12.0)
+        var move:=InputEventMouseMotion.new();move.position=point;move.relative=point-previous;move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
+        previous=point;await process_frame
+    var up:=InputEventMouseButton.new();up.position=previous;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
+    await settle(.4)
+func finish()->void:
+    DirAccess.make_dir_recursive_absolute(evidence)
+    FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors},"\t"))
+    print("TELESCOPE_TOWN ",checks," ",JSON.stringify(errors));quit(0 if errors.is_empty() else 1)

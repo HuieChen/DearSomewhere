@@ -41,7 +41,6 @@ var unfolding := false
 var moving_art: Control
 var fold_art: Control
 var fold_clip: Control
-var crease_ink: Line2D
 var motion: Tween
 var over_target := false
 var committing := false
@@ -107,17 +106,6 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece = _handle("SequenceAction", source_rect, caption)
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
-    else:
-        crease_ink = Line2D.new()
-        crease_ink.width = 1.35
-        crease_ink.antialiased = true
-        crease_ink.default_color = Color(0.36, 0.23, 0.16, 0.34)
-        var paper := fold_art.get_rect()
-        crease_ink.points = PackedVector2Array([
-            paper.position + Vector2(paper.size.x * .27,paper.size.y * .5),
-            paper.position + Vector2(paper.size.x * .73,paper.size.y * .5)
-        ])
-        add_child(crease_ink)
     hint = UI.label(self, "", Rect2(120, 340, 758, 66), 25, Desk.INK)
     hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hint.mouse_filter = MOUSE_FILTER_IGNORE
@@ -139,8 +127,20 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     button.tooltip_text = words
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     Desk.bare(button)
+    # The hit regions are larger than the authored paper. A focus underline
+    # escaped both edges of the sheet and looked like an extra permanent rule.
+    button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    button.set_meta("owns_interaction_feedback",true)
+    button.focus_entered.connect(_paper_focus)
+    button.focus_exited.connect(_paper_focus)
     UI.place(button, self, rect)
     return button
+
+func _paper_focus() -> void:
+    if is_instance_valid(fold_art) and not held:
+        fold_art.modulate=Color("fff5df") if (is_instance_valid(from_piece) and from_piece.has_focus()) or (is_instance_valid(to_piece) and to_piece.has_focus()) else Color.WHITE
+    elif is_instance_valid(moving_art) and not held:
+        moving_art.position=Vector2(0,-3) if from_piece.has_focus() else Vector2.ZERO
 
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
@@ -189,7 +189,6 @@ func _prepare_fold() -> void:
     UI.place(fold_clip,self,Rect2(original.position+Vector2(0,lift_y),Vector2(original.size.x,half)))
     fold_clip.pivot_offset = Vector2(original.size.x*.5,0 if unfolding else half)
     UI.place(lifted,fold_clip,Rect2(0,-lift_y,original.size.x,original.size.y))
-    crease_ink.move_to_front()
 
 func _pose_fold(amount: float) -> void:
     hinge_amount = amount
@@ -304,6 +303,7 @@ func _input(event: InputEvent) -> void:
 
 func _draw() -> void:
     if not held or not is_instance_valid(to_piece): return
+    if crease: return
     # Mark the contact edge only while an item is in hand.
     var target := to_piece.get_rect()
     if postage:
