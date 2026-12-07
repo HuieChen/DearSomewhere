@@ -124,6 +124,8 @@ func _ready() -> void :
 	world.interaction.connect(_interact)
 	world.focus_changed.connect(_focus)
 	world.held_changed.connect( func(title: String):
+		if is_instance_valid(storage_display):
+			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
 		if not title.is_empty():
 			_notify("手中：" + title + "。松手或点击台面放下。")
 		elif is_instance_valid(toast_label) and (toast_label.text.begins_with("手中：") or toast_label.text.begins_with("Holding ")):

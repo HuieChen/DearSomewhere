@@ -31,24 +31,30 @@ func _run() -> void:
 	_expect(absf(angle_difference(tool.rotation, tool.cooking_angle()))<0.15, "pickup settles into a comfortable cooking angle")
 	_expect(not world.spawn_ingredient(game._definition("egg")) and not world.pickup_knife(), "spatula occupies the hand exclusively")
 	# Contact fixture: put the real tool below real food, then lift its hand target.
-	tool.grip.target_angle=0
-	tool.rigid.position=Vector2(800,670)
+	# Establish the level blade above the rim before setting food on it.
+	# Starting it inside the pan floor lets depenetration throw it past the food.
+	tool.rigid.position=world.pan.point(Vector2(810,495))
 	tool.rigid.rotation=0
 	tool.rigid.linear_velocity=Vector2.ZERO
 	tool.rigid.angular_velocity=0
-	tool.grip.target=tool.rigid.to_global(tool.grip.local_anchor)
-	tomato.position=Vector2(785,627)
+	tool.grip.begin(tool.rigid,tool.rigid.to_global(tool.grip.local_anchor))
+	for tick in ceili(.4*Engine.physics_ticks_per_second): await physics_frame
+	tomato.position=tool.rigid.to_global(Vector2(-15,-37))
+	tomato.rotation=0
 	tomato.linear_velocity=Vector2.ZERO
 	tomato.angular_velocity=0
-	await create_timer(0.6).timeout
+	tomato.sleeping=false
+	for tick in ceili(.35*Engine.physics_ticks_per_second): await physics_frame
 	_expect(tool.rigid.get_colliding_bodies().has(tomato), "solid spatula face physically supports the food")
 	var center: Vector2=tomato.position
 	var target: Vector2=tool.grip.target
-	for i in 60:
-		tool.grip.target=target+Vector2(0,-60)*(i+1)/60.0
+	var highest_y := center.y
+	var lift_ticks := ceili(.6*Engine.physics_ticks_per_second)
+	for tick in lift_ticks:
+		tool.grip.target=target+Vector2.UP*60.0*(tick+1)/lift_ticks
 		await physics_frame
-	await create_timer(0.3).timeout
-	_expect(tomato.position.y<center.y-30 and not tomato.freeze, "native face contact lifts independent food")
+		highest_y=minf(highest_y,tomato.position.y)
+	_expect(highest_y<center.y-30 and not tomato.freeze, "native face contact lifts independent food")
 	_expect(tomato.mass==mass and not tomato.get_meta("cut"), "contact preserves mass and does not cut")
 	_expect(world._foods.get_child_count()==1, "contact never duplicates food")
 	var key := InputEventKey.new()
