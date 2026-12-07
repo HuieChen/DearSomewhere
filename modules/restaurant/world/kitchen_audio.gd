@@ -41,12 +41,13 @@ func _ready() -> void:
 	banks = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/data/audio_bank.json"))
 	for variants in banks.values():
 		for path in variants: _samples[path] = load(path)
+	EFFECT_BANKS_RUNTIME.merge({"oil_contact": "oil_contact", "wet_drop": "stir_water"})
 	for id in LOOPS:
 		var player := AudioStreamPlayer.new()
 		player.volume_db = LOOPS[id]
 		add_child(player)
 		loops[id] = player
-	for id in EFFECT_BANKS:
+	for id in EFFECT_BANKS_RUNTIME:
 		var player := AudioStreamPlayer.new()
 		player.volume_db = -19.0 if id.begins_with("stir") or id.begins_with("drop") else -14.0
 		add_child(player)
@@ -83,6 +84,9 @@ func _stream(group: String, looping: bool = false) -> AudioStreamWAV:
 		var bytes_per_frame := (2 if sample.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if sample.stereo else 1)
 		sample.loop_end = sample.data.size() / bytes_per_frame
 	return sample
+
+var EFFECT_BANKS_RUNTIME: Dictionary = EFFECT_BANKS.duplicate()
+
 
 func _composition_amount(state: Dictionary, ids: Array) -> float:
 	var amount := 0.0
@@ -186,7 +190,7 @@ func active_loop_count() -> int:
 func play_effect(id: String, strength: float = 1.0) -> void:
 	if muted or not focused or not effects.has(id): return
 	var now := Time.get_ticks_msec()
-	var cooldown := 180 if id.begins_with("stir") else (160 if id.begins_with("drop") else 85)
+	var cooldown := 320 if id in ["oil_contact", "wet_drop"] else (180 if id.begins_with("stir") else (160 if id.begins_with("drop") else 85))
 	if now - int(_last_effect.get(id, -1000)) < cooldown: return
 	var player: AudioStreamPlayer = effects[id]
 	if id.begins_with("stir") and player.playing: return
@@ -198,10 +202,12 @@ func play_effect(id: String, strength: float = 1.0) -> void:
 		player.volume_db = float(TRUCK_FOLEY_LEVELS[id]) + linear_to_db(clampf(strength, .2, 1.0))
 		player.play(float(TRUCK_CUE_START.get(id, 0.0)))
 		return
-	var group: String = "lid_land" if id == "lid_rebound" else (id if LID_LEVELS.has(id) or id == "egg_crack" else EFFECT_BANKS[id])
+	var group: String = "lid_land" if id == "lid_rebound" else (id if LID_LEVELS.has(id) or id == "egg_crack" else EFFECT_BANKS_RUNTIME[id])
 	player.stream = _stream(group)
 	player.pitch_scale = _rng.randf_range(0.992, 1.008) if LID_LEVELS.has(id) else _rng.randf_range(0.985, 1.015)
 	var level: float = LID_LEVELS.get(id, -8.0)
+	if id == "oil_contact": level = -20.0
+	elif id == "wet_drop": level = -15.0
 	if truck_mix:
 		var material_trim := -3.0 if id.begins_with("drop") or id.begins_with("chop") else 0.0
 		level += float(TRUCK_EFFECT_TRIM.get(id, material_trim))
@@ -225,21 +231,34 @@ func play_food_stir(body: RigidBody2D, utensil_kind: String, travel: float = 20.
 	# One contact event for a whole sweep, not one restart per fragment.
 	if now - int(_last_effect.get("stir_contact", -1000)) < 180: return
 	_last_effect["stir_contact"] = now
-	var profile := "stir_" + stir_profile(body.get_meta("definition", {}))
-	if world.pan.water_ml >= 80.0: profile = "stir_water"
-	elif body.has_meta("liquid_state") or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 1.0: profile = "stir_sauce"
-	elif str(body.get_meta("id", "")) == "noodles" and float(body.get_meta("softness", 0.0)) > 0.25: profile = "stir_pasta"
+	var profile := food_stir_profile(body)
 	var strength := clampf(travel / 12.0, 0.55, 1.0)
 	play_effect(profile, strength)
 	play_effect("stir_metal" if utensil_kind == "black" else "stir_wood", strength * 0.65)
 
-func play_chop(definition: Dictionary, strength := 1.0) -> void:
+func food_stir_profile(body: RigidBody2D) -> String:
+	var definition: Dictionary = body.get_meta("definition", {})
+	var world = get_parent()
+	if world.pan.contains(body.position) and world.pan.water_ml >= 80.0: return "stir_water"
+	if body.has_meta("liquid_state") or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 1.0: return "stir_sauce"
+	var state: Dictionary = body.get_meta("thermal", {})
+	var soft := maxf(float(body.get_meta("softness", 0.0)), float(state.get("softness", 0.0)))
+	if str(body.get_meta("id", "")) == "noodles" and soft > 0.25: return "stir_pasta"
+	if not state.is_empty() and float(state.get("water_kg", 0.0)) < 0.0005 and float(state.get("cooked", 0.0)) > 0.7: return "stir_dry"
+	var material := preload("res://modules/restaurant/domain/material_response.gd").profile(definition)
+	if material.family == "hard_root": return "stir_wet" if soft > 0.45 else "stir_dry"
+	return "stir_" + stir_profile(definition)
+
+func chop_profile(definition: Dictionary, state: Dictionary = {}) -> String:
 	var id := str(definition.get("id", ""))
 	var material := preload("res://modules/restaurant/domain/material_response.gd").profile(definition)
-	var group := "chop"
-	if material.family == "hard_root" or id in ["pumpkin", "onion"]: group = "chop_hard"
-	elif material.family in ["leaf","protein","gel","fat"] or id in ["tomato","egg","mushroom"]: group = "chop_soft"
-	play_effect(group,strength)
+	if float(state.get("softness", 0.0)) > 0.5: return "chop_soft"
+	if material.family == "hard_root" or id in ["pumpkin", "onion"]: return "chop_hard"
+	if material.family in ["leaf","protein","gel","fat"] or id in ["tomato","egg","mushroom"]: return "chop_soft"
+	return "chop"
+
+func play_chop(definition: Dictionary, strength := 1.0, state: Dictionary = {}) -> void:
+	play_effect(chop_profile(definition, state), strength)
 
 func play_food_drop(body: RigidBody2D) -> void:
 	if not is_instance_valid(body): return
@@ -250,9 +269,15 @@ func play_food_drop(body: RigidBody2D) -> void:
 	var bank := str(p.impact_bank)
 	if body.get_meta("dispensed", false):
 		bank = "drop_dry" if body.get_meta("dispense_mode", "") == "powder" else "drop"
-	play_effect(bank, clampf(sqrt(energy) * 0.8, 0.45, 1.0))
 	var world = get_parent()
-	if world.pan.on_stove() and world.pan.contains(body.position) and world.reactions.pan_c >= 115.0 and world.pan.water_ml < 80.0 and not body.get_meta("is_container", false) and not body.has_meta("liquid_state"):
+	var in_pan: bool = world.pan.contains(body.position) and not body.get_meta("plated", false)
+	if in_pan and not body.get_meta("is_container", false):
+		if world.pan.water_ml >= 80.0: bank = "wet_drop"
+		elif body.has_meta("liquid_state") and _composition_amount(body.get_meta("liquid_state"), OILS) > 0.01: bank = "oil_contact"
+	play_effect(bank, clampf(sqrt(energy) * 0.8, 0.45, 1.0))
+	# Hot metal retains heat away from the burner. Moisture, not the switch,
+	# causes this entry sound; pure oil never invents a continuous frying hiss.
+	if in_pan and world.reactions.pan_c >= 115.0 and world.pan.water_ml < 80.0 and not body.get_meta("is_container", false) and not body.has_meta("liquid_state"):
 		var thermal: Dictionary = world.reactions.ensure_state(body)
 		if float(thermal.get("water_kg", 0.0)) > 0.0005:
 			play_effect("hot_drop", clampf(sqrt(energy), 0.35, 0.85))

@@ -1416,5 +1416,35 @@
       "peak": 0.63,
       "sha256": "63c2ef071b4a74844ffc8a41b9a2b8f30650a73faae6a2b48c050f8983a43046"
     }
+  ],
+  "contact_derivatives": [
+    {
+      "file": "res://modules/restaurant/assets/audio/recorded/oil_contact_01.tres",
+      "derived_from": "res://modules/restaurant/assets/audio/recorded/pour_oil_01.wav",
+      "derived_source_sha256": "8a7a83a4e1cbdc379bc2c829b43f8de6ae8c2932838bdce58753efd88bfda2fd",
+      "source_id": 636150,
+      "edit": "first 320ms of shipped excerpt; 6ms in / 35ms out linear fades",
+      "license": "CC0-1.0",
+      "frames": 15360,
+      "sample_rate": 48000,
+      "channels": 1,
+      "loop": false,
+      "pcm_sha256": "821d9e98f55c88f96285fd86a1eea83cb46901d49891c14d4cb8d4a09bcd0dcd",
+      "sha256": "47b8ee78783418ae854406e286c9500723e2fa63f5b7ac4cd8c56750f1723f00"
+    },
+    {
+      "file": "res://modules/restaurant/assets/audio/recorded/oil_contact_02.tres",
+      "derived_from": "res://modules/restaurant/assets/audio/recorded/pour_oil_02.wav",
+      "derived_source_sha256": "00f36956f973fa9f8652e1e66dd1826b0722c3d594ebc8a0e115e481f3fa9960",
+      "source_id": 699231,
+      "edit": "first 320ms of shipped excerpt; 6ms in / 35ms out linear fades",
+      "license": "CC0-1.0",
+      "frames": 15360,
+      "sample_rate": 48000,
+      "channels": 1,
+      "loop": false,
+      "pcm_sha256": "ea3b2dc6fdd713c0b41fbceb8b4e28d9988b21ebe77351626bde3382bba84114",
+      "sha256": "744d43f658809dcc682b4fc2d559e567fb9477300be0bbe42f256efb0af2e358"
+    }
   ]
 }

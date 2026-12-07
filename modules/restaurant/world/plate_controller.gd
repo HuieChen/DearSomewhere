@@ -29,7 +29,8 @@ func paint(target: Node2D) -> void:
 		_ellipse(target, center, Vector2(120, 40), Color("f6ead1"))
 		_ellipse(target, center, Vector2(99, 27), Color("bdad88"))
 		if float(world.plate_presentation.get("broth_ml", 0.0)) > 0.001:
-			_ellipse(target, center + Vector2(0, 2), Vector2(95, 25), Color("c6ab66", 0.72))
+			var broth := preload("res://modules/restaurant/domain/broth_appearance.gd").colour(world.plate_presentation.get("broth_appearance", {}), float(world.plate_presentation.broth_ml))
+			_ellipse(target, center + Vector2(0, 2), Vector2(95, 25), broth)
 		return
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear(1)
 	if tex: target.draw_texture_rect(tex, Rect2(center - Vector2(123, 39), Vector2(246, 86)), false)

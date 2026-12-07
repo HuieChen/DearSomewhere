@@ -229,7 +229,8 @@ func _draw() -> void :
 		var broth_ml := float(presentation.get("broth_ml", 0.0))
 		if broth_ml > 0.001:
 			var fill := clampf(broth_ml / 750.0, 0.0, 1.0)
-			_ellipse(center() + Vector2(0, 3), (radius() - Vector2(19, 15)) * lerpf(0.82, 0.99, fill), Color("c6ab66", 0.72))
+			var broth := preload("res://modules/restaurant/domain/broth_appearance.gd").colour(presentation.get("broth_appearance", {}), broth_ml)
+			_ellipse(center() + Vector2(0, 3), (radius() - Vector2(19, 15)) * lerpf(0.82, 0.99, fill), broth)
 		if not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
 			draw_arc(_visuals[selected.get_instance_id()].art.position, 62, 0, TAU, 48, Color("987642"), 2, true)
 		return

@@ -80,6 +80,15 @@ func _input(event: InputEvent) -> void:
 func _drag_to(point: Vector2) -> void:
 	var next := (point + grab_offset).clamp(Vector2(50,530),Vector2(1550,765))
 	wipe_segment(position, next)
+	# Countertop oil and sauce use the same finite cloth capacity as pan dirt.
+	var capacity := maxf(0.0, CAPACITY_KG - absorbed_kg)
+	var absorbed: Dictionary = world.absorb_spill_segment(position, next, capacity * 1000.0, 0.06, capacity)
+	absorbed_kg += float(absorbed.kg)
+	if float(absorbed.ml) > 0.001:
+		if world._time - _last_sound > 0.18:
+			world.audio.play_effect("wipe", 0.5)
+			_last_sound = world._time
+		queue_redraw()
 	position = next
 
 func release_tool(leave_on_counter := false) -> void:

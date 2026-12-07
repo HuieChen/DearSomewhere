@@ -200,6 +200,10 @@ func share_checks() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		png = Marshalls.raw_to_base64(game._recipe_stand.viewport.get_texture().get_image().save_png_to_buffer())
+		if not evidence.is_empty():
+			var paper_file := FileAccess.open(evidence+"-export-paper.png", FileAccess.WRITE)
+			paper_file.store_buffer(Marshalls.base64_to_raw(png))
+			paper_file.close()
 		expect(game.repository.export_reading_page("shared_page",html_path,png,game.session.ingredients)==OK,"actual DIY page exports after revision")
 	await capture("recipe")
 	if not evidence.is_empty():

@@ -10,15 +10,19 @@ func _draw() -> void :
 	if controller.residue.total_kg() > 0.000001:
 		var index := 0
 		for item in controller.residue.components.values():
-			var pigment := Color(str(item.color))
-			pigment.a = clampf(float(item.mass_kg) * 950.0, 0.05, 0.7)
-			_ellipse(Vector2(764 + (index % 4) * 29, 573 + (index / 4) * 6), Vector2(16, 5), pigment)
+			var pigment := Color(str(item.color)).lerp(Color("916d40"), 0.55)
+			pigment.a = clampf(float(item.mass_kg) * 850.0, 0.0, 0.62)
+			var coverage := clampf(sqrt(float(item.mass_kg) / 0.0006), 0.0, 1.4)
+			var at := Vector2(764 + (index % 4) * 29, 577 + (index / 4) * 6)
+			_ellipse(at, Vector2(21, 6) * coverage, pigment)
+			var smear := PackedVector2Array()
+			for i in 25:
+				var a := lerpf(PI * 1.05, PI * 1.85, i / 24.0)
+				smear.append(at + Vector2(cos(a) * 24, sin(a) * 7) * coverage)
+			draw_polyline(smear, Color("bf9558", pigment.a * 0.65), 1.0, true)
 			index += 1
-	var water: float = controller.water_ml
-	if water > 0:
-		var fill: float = controller.world.pan_fill_ratio()
-		var geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
-		_ellipse(geometry.water_center(fill), geometry.water_radius(fill), Color("a1b9ae", 0.18))
+	# The shared surface paints clear water and broth once, above immersed food.
+	# A second fixed green wash here used to muddy every recipe's colour.
 
 func _draw_burner_flame() -> void:
 	var strength: float = {"low": 0.55, "medium": 0.8, "high": 1.0}.get(str(controller.world.heat_level), 0.8)
@@ -38,5 +42,5 @@ func _poly(points: Array, color: Color) -> void :
 	draw_colored_polygon(PackedVector2Array(points), color)
 func _ellipse(center: Vector2, radius: Vector2, color: Color) -> void :
 	var points: = PackedVector2Array()
-	for i in range(24): points.append(center + Vector2.from_angle(i * TAU / 24.0) * radius)
+	for i in range(64): points.append(center + Vector2.from_angle(i * TAU / 64.0) * radius)
 	draw_colored_polygon(points, color)

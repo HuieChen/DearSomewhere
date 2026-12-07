@@ -1565,7 +1565,12 @@ func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	var previous_c := float(session.presentation.get("broth_c", 22.0))
 	session.presentation["broth_ml"] = previous + amount
 	session.presentation["broth_c"] = (previous * previous_c + amount * world.pan.water_heat) / (previous + amount)
+	var broth = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
+	broth.merge(session.presentation.get("broth_appearance", {}))
+	broth.merge(world.pan.medium.take_fraction(amount / world.pan.water_ml))
+	session.presentation["broth_appearance"] = {"pigments": broth.pigments.duplicate()}
 	world.pan.water_ml -= amount
+	world.audio.play_effect("pour", 0.6)
 	session.water_ml = world.pan.water_ml
 	world.plate.queue_redraw()
 	_plating_canvas.queue_redraw()
@@ -1580,9 +1585,12 @@ func _return_broth_to_pan() -> float:
 	var old_pan: float = world.pan.water_ml
 	world.pan.water_heat = (old_pan * world.pan.water_heat + amount * float(session.presentation.get("broth_c", 22.0))) / (old_pan + amount)
 	world.pan.water_ml += amount
+	world.pan.medium.merge(session.presentation.get("broth_appearance", {}))
+	world.audio.play_effect("pour", 0.6)
 	session.water_ml = world.pan.water_ml
 	session.presentation.erase("broth_ml")
 	session.presentation.erase("broth_c")
+	session.presentation.erase("broth_appearance")
 	world.plate.queue_redraw()
 	if is_instance_valid(_plating_canvas):
 		_plating_canvas.queue_redraw()

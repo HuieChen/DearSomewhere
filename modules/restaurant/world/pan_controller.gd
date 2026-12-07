@@ -47,6 +47,9 @@ var outflow_ml_s := 0.0
 var _paused_velocity := Vector2.ZERO
 var _paused_spin := 0.0
 var recovering := false
+var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
+var tap_aeration := 0.0
+var tap_surface_point := Vector2(810, 590)
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
@@ -351,18 +354,22 @@ func _physics_process(delta: float) -> void:
 
 func advance_water(dt: float) -> void:
 	outflow_ml_s = 0.0
+	tap_aeration *= exp(-dt * 2.4)
 	if faucet_on and under_tap():
 		if is_empty_for_cleaning(): residue.waste_kg += residue.wipe(dt * 0.00018 * faucet_amount)
 		var incoming := dt * Tuning.number("liquid","tap_ml_s") * faucet_amount
 		water_input_ml += incoming
 		water_heat = (water_heat * water_ml + 22.0 * incoming) / maxf(water_ml + incoming,0.000001)
 		water_ml += incoming
+		tap_surface_point = local_point(tap_impact())
+		tap_aeration = move_toward(tap_aeration, faucet_amount, dt * 5.0)
 	elif faucet_on:
 		var incoming := dt * Tuning.number("liquid","tap_ml_s") * faucet_amount
 		water_input_ml += incoming
 		runoff.emit_water(incoming, Vector2(200,700))
 	var over_capacity: float = maxf(0.0, world.pan_contents_ml() - world.PAN_CAPACITY_ML)
 	var displaced := minf(water_ml,over_capacity)
+	medium.take_fraction(displaced / maxf(water_ml, 0.000001))
 	water_ml -= displaced
 	rim_water_ml += displaced
 	# Tilt reduces the volume below the low rim continuously, not at one angle.
@@ -375,6 +382,7 @@ func advance_water(dt: float) -> void:
 	if draining:
 		if above_sink(): flow = minf(water_ml, flow + 280.0 * dt)
 		else: draining = false
+	medium.take_fraction(flow / maxf(water_ml, 0.000001))
 	water_ml -= flow
 	var rim_out := rim_water_ml * (1.0-exp(-dt*Tuning.number("liquid","rim_drain_rate")))
 	rim_water_ml -= rim_out

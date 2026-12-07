@@ -1315,6 +1315,8 @@ func set_customer(customer: Dictionary) -> void :
 
 func clear_food() -> void :
 	pan.water_ml = 0
+	pan.medium.clear()
+	pan.tap_aeration = 0.0
 	pan.water_heat = 0
 	pan.overflow_water_ml = 0
 	for body in _foods.get_children():
@@ -1330,12 +1332,18 @@ func clear_workspace() -> void:
 	_drag_group.clear()
 	if is_instance_valid(material_play): material_play.reset_effects()
 	pan.water_ml = 0
+	pan.medium.clear()
+	pan.tap_aeration = 0.0
 	pan.water_heat = 0
 	pan.overflow_water_ml = 0
 	pan._carried.clear()
 	pan.rim_water_ml = 0.0
 	pan.runoff.clear()
-	if is_instance_valid(sponge): sponge.absorbed_ml = 0.0
+	if is_instance_valid(sponge):
+		sponge.absorbed_ml = 0.0
+		pan.residue.waste_kg += sponge.absorbed_spill_kg
+		sponge.absorbed_spill_ml = 0.0
+		sponge.absorbed_spill_kg = 0.0
 	for body in _foods.get_children():
 		if body == _held:
 			_held = null
@@ -1797,8 +1805,44 @@ func _add_overflow(definition: Dictionary, incoming_state: Dictionary = {}, spil
 		spill.set_meta("volume_ml", float(spill_state.get("volume_ml", 0.0)))
 		spill.mass = maxf(0.000000000001, float(spill_state.get("volume_ml", 0.0)) * float(definition.get("density_g_ml", 1.03)) / 1000.0)
 		spill.get_node("SauceBlob").liquid_state = spill_state
-	spill.get_node("SauceBlob").scale = Vector2(minf(1.4 + sqrt(amount) * 0.55, 4.2), minf(0.65 + sqrt(amount) * 0.16, 1.5))
+	_refresh_spill_art(spill)
 	return spill
+
+func _refresh_spill_art(spill: RigidBody2D) -> void:
+	var ml := float(spill.get_meta("liquid_state", {}).get("volume_ml", 0.0))
+	var visual: Node2D = spill.get_node("SauceBlob")
+	visual.scale = Vector2(minf(1.2 + sqrt(ml) * 0.35, 4.2), minf(0.55 + sqrt(ml) * 0.10, 1.5))
+	visual.liquid_state = spill.get_meta("liquid_state")
+	visual.queue_redraw()
+
+func absorb_spill_segment(from: Vector2, to: Vector2, capacity_ml: float, ml_per_pixel := 0.28, capacity_kg := INF) -> Dictionary:
+	var result := {"ml": 0.0, "kg": 0.0}
+	var distance := from.distance_to(to)
+	if distance < 0.5 or capacity_ml <= 0.0: return result
+	var samples := maxi(1, ceili(distance / 5.0))
+	for body: RigidBody2D in _foods.get_children():
+		if body.is_queued_for_deletion() or not body.get_meta("overflow", false): continue
+		var visual: Node2D = body.get_node("SauceBlob")
+		var contact := 0.0
+		for i in samples:
+			var p := from.lerp(to, (i + 0.5) / samples)
+			if visual.to_local(to_global(p)).length() <= 18.0: contact += distance / samples
+		if contact <= 0.0: continue
+		var liquid: Dictionary = body.get_meta("liquid_state")
+		var volume := float(liquid.get("volume_ml", 0.0))
+		if volume <= 0.000001: continue
+		var taken := minf(volume, minf(maxf(0.0, capacity_ml - float(result.ml)), contact * ml_per_pixel))
+		taken = minf(taken, maxf(0.0, capacity_kg - float(result.kg)) * volume / maxf(body.mass, 0.000000001))
+		var kg := body.mass * taken / volume
+		var absorbed := {}
+		SauceState.transfer(liquid, absorbed, taken)
+		body.mass = maxf(0.000000000001, body.mass - kg)
+		body.set_meta("volume_ml", liquid.volume_ml)
+		result.ml += taken
+		result.kg += kg
+		if float(liquid.volume_ml) < 0.001: body.queue_free()
+		else: _refresh_spill_art(body)
+	return result
 
 func _wipe_spill_at(pointer: Vector2, using_sponge := false) -> bool:
 	if not using_sponge and (_knife_held or has_active_utensil()): return false
@@ -1808,6 +1852,7 @@ func _wipe_spill_at(pointer: Vector2, using_sponge := false) -> bool:
 		if visual.to_local(to_global(pointer)).length() <= 16:
 			if str(body.get_meta("id", "")) == "water":
 				pan.overflow_water_ml = maxf(0.0, pan.overflow_water_ml - float(body.get_meta("volume_ml", 0.0)))
+			pan.residue.waste_kg += body.mass
 			body.queue_free()
 			audio.play_effect("wipe")
 			interaction.emit("notice", "擦干净了。水渍和溢到台面的调料都不会计入料理。")
@@ -2067,7 +2112,7 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	body.queue_free()
 	_chop_flash = 0.2
 	if _knife_held: _knife_visual.cut_contact(blade_resistance)
-	audio.play_chop(definition,lerpf(.70,1.0,blade_resistance))
+	audio.play_chop(definition,lerpf(.70,1.0,blade_resistance), body.get_meta("thermal", {}))
 	interaction.emit("notice", ("切成小块了。" if cut_style == "dice" else "切好了。") + "拿起其中一片，就能把这一份一起下锅。")
 	return result
 

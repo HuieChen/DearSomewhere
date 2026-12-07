@@ -136,5 +136,9 @@
   ],
   "egg_crack": [
     "res://modules/restaurant/assets/audio/recorded/egg_crack_01.wav"
+  ],
+  "oil_contact": [
+    "res://modules/restaurant/assets/audio/recorded/oil_contact_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/oil_contact_02.tres"
   ]
 }

@@ -138,6 +138,7 @@ func _step(dt: float) -> void:
 		if float(state.liquid_kg)>0.00001:
 			for other in solids:
 				if other!=food and other.position.distance_to(food.position)<35.0: coat_phase(food,other,dt*0.8)
+	world.pan.medium.advance(world, solids, liquids, dt)
 
 func _exchange_food_heat(solids: Array, dt: float) -> void:
 	# Each real contact exchanges a finite amount once. A stacked ingredient
@@ -249,6 +250,7 @@ func coat_phase(source: RigidBody2D,food: RigidBody2D,requested: float) -> float
 	return moved*1000.0
 
 func stir(body: RigidBody2D, distance: float, lift: bool) -> void:
+	if world.pan.contains(body.position): world.pan.medium.stir(distance)
 	var state := ensure_state(body)
 	Thermal.stir(state,clampf(distance/160.0,0.05,0.7),lift)
 	var coating: Dictionary = body.get_meta("surface_sauce",{})
