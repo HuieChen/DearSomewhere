@@ -70,7 +70,8 @@ func _draw() -> void :
 		material = null
 		_fried_egg()
 		return
-	var painted: Texture2D = preload("res://modules/restaurant/assets/sprite_library.gd").food(id)
+	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
+	var painted: Texture2D = library.food(library.art_id(definition))
 	if cut:
 		var sliced := preload("res://modules/restaurant/assets/cut_state_library.gd").texture(id, "slice")
 		if sliced != null: painted = sliced

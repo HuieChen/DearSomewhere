@@ -290,10 +290,10 @@ func select(id:String)->void:
 	# The same sprite leaves the painted slot and becomes the physical ingredient.
 	var button: PartButton = buttons[id]
 	var from_slot := button.moving_art.get_global_transform_with_canvas()
-	var stock_rect := from_slot * Rect2(Vector2.ZERO, button.size)
-	var factor := maxf(stock_rect.size.x, stock_rect.size.y) / 78.0
-	var pose := Transform2D(0, Vector2.ONE * factor, 0, stock_rect.get_center())
-	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art, "rest_angle": deg_to_rad(float(Art.parts()[id].get("shelf_rotation_degrees", 0)))})
+	var art_size := preload("res://modules/restaurant/assets/sprite_library.gd").fit(button.art, Vector2.ZERO, Vector2(78, 78)).size
+	var pose := from_slot.scaled_local(button.moving_art.size / art_size)
+	pose.origin = from_slot * (button.moving_art.size * 0.5)
+	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
 		button.hide()

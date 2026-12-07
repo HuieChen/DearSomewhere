@@ -22,6 +22,10 @@ var _base_art_scale := Vector2.ZERO
 var _flex = Spring.new(0.0, 0.0, 9.0, 0.72)
 var _response_elapsed := 0.0
 
+func set_pickup_scale(value: Vector2) -> void:
+	_base_art_scale = value
+	get_node("FoodArt").scale = value
+
 func _ready() -> void:
 	# Construction used auto-generated child names, while phase transitions
 	# looked for CollisionShape2D. Name the actual collider before any cooking.
