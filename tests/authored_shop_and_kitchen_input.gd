@@ -261,6 +261,7 @@ func run()->void:
 	await click(room.canvas.get_node("PickPan"))
 	check(not room.visible and is_instance_valid(game.world.pan),"skillet opens working hob")
 	check(rack._last_effect.has("pan") and rack.effects.pan.stream.get_length() < .5, "picking the skillet plays one short metal cue")
+	check(game.hud.get_node("StoveHeatControls").position.y > 820.0, "heat buttons stay off the painted skillet")
 	check(not game.session.heating,"empty pan stays off")
 	game._take_ingredient(game._definition("potato"))
 	game.world.drop_into_pan()

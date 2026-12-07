@@ -485,7 +485,7 @@ func _input(event: InputEvent) -> void :
 		if _knife_held:
 			# Native rapid drags may coalesce the last motion. The release still
 			# carries the final blade position and must complete that same stroke.
-			_move_knife(get_global_transform_with_canvas().affine_inverse() * event.position)
+			_move_knife(_event_pointer)
 			_release_knife()
 			get_viewport().set_input_as_handled()
 			return
@@ -503,7 +503,7 @@ func _input(event: InputEvent) -> void :
 	if controls_enabled and _knife_held and event is InputEventMouseMotion:
 
 
-		_move_knife(get_global_transform_with_canvas().affine_inverse() * event.position)
+		_move_knife(_event_pointer)
 
 func _unhandled_input(event: InputEvent) -> void :
 	if not controls_enabled or pan.active or plate.active or lid.active:
@@ -1804,7 +1804,11 @@ func _rotate_knife() -> void:
 	_rotate_knife_by(-PI / 2.0)
 
 func _rotate_knife_by(amount: float) -> void:
+	var grip_point: Vector2 = -_knife_drag_offset.rotated(-_knife_visual.global_rotation)
+	var cursor_anchor: Vector2 = _knife_visual.to_global(grip_point)
 	_knife_visual.rotation = wrapf(_knife_visual.rotation + amount, -PI, PI)
+	_knife_visual.global_position += cursor_anchor - _knife_visual.to_global(grip_point)
+	_knife_drag_offset = _knife_visual.global_position - cursor_anchor
 	# Rotation alone never cuts. The next stroke starts at the new edge position.
 	_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 	_knife_stroke_origin = _previous_blade_tip
@@ -1832,9 +1836,9 @@ func _move_knife(pointer: Vector2) -> void :
 	if blade_tip.distance_to(_previous_blade_tip) > 2.0:
 		var forward := Vector2.DOWN.rotated(_knife_visual.rotation)
 		var motion := blade_tip - _previous_blade_tip
-		if motion.normalized().dot(forward) >= 0.7:
+		if motion.dot(forward) > 0 and (blade_tip - _knife_stroke_origin).normalized().dot(forward) >= 0.7:
 			_perform_knife_sweep(_knife_stroke_origin, blade_tip)
-		else:
+		elif motion.dot(forward) < -2.0 or absf(motion.cross(forward)) > 6.0:
 			_knife_stroke_origin = blade_tip
 	_previous_blade_tip = blade_tip
 	if _knife_rest_center_bounds().has_point(_knife_visual.global_position):
@@ -1881,17 +1885,21 @@ func _perform_knife_sweep(from: Vector2, to: Vector2) -> void :
 			continue
 		var local_from: Vector2 = body.to_local(from)
 		var local_to: Vector2 = body.to_local(to)
-		var local_direction := (local_to - local_from).normalized()
-		var path_length := local_from.distance_to(local_to)
-		var first_contact := INF
-		var last_contact := -INF
-		for vertex in polygon:
-			var along: float = (vertex - local_from).dot(local_direction)
-			first_contact = minf(first_contact, along)
-			last_contact = maxf(last_contact, along)
-		# A full edge-to-edge stroke is needed. split_food checks whether this
-		# exact line leaves two usable pieces, including narrow off-centre slices.
-		if first_contact >= -2.0 and last_contact <= path_length + 2.0:
+		var padding := (local_to - local_from).normalized() * 2.0
+		var first := Vector2.INF
+		var crossed := false
+		for i in polygon.size():
+			var intersection: Variant = Geometry2D.segment_intersects_segment(
+				local_from - padding, local_to + padding, polygon[i], polygon[(i + 1) % polygon.size()])
+			if intersection == null: continue
+			if not first.is_finite():
+				first = intersection
+			elif first.distance_squared_to(intersection) > 4.0:
+				crossed = true
+				break
+		# Use the actual entry and exit points on the piece, including strokes
+		# through the narrow end of a tapered ingredient.
+		if crossed:
 			split_food(body, normal, from, 6)
 
 func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2.INF, max_depth: = 2) -> Array[RigidBody2D]:
@@ -1927,6 +1935,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		body.set_meta("enrolled", false)
 	var definition: Dictionary = body.get_meta("definition", {})
 	var parent_area := _polygon_area(polygon)
+	var material := preload("res://modules/restaurant/domain/material_response.gd").effective(body)
+	var blade_resistance := 1.0 - clampf(float(material.compliance) / .12, 0.0, 1.0)
 	var root_area := float(body.get_meta("root_area", parent_area))
 	var cut_style := preload("res://modules/restaurant/assets/cut_state_library.gd").style_for(body.get_meta("cut_axis", Vector2.ZERO), local_normal, str(body.get_meta("cut_style", "slice")))
 	for index in range(2):
@@ -2008,7 +2018,7 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		if body.get_meta("on_board", false):
 			var side := 1.0 if index == 0 else -1.0
 			var cut_response := preload("res://modules/restaurant/domain/material_response.gd").effective(fragment)
-			var impulse := 0.85 * lerpf(0.7, 1.0, 1.0-float(cut_response.compliance))
+			var impulse := lerpf(.56, .85, blade_resistance) * (1.0 - float(cut_response.compliance))
 			var kick := minf(48.0, impulse / maxf(fragment.mass, 0.005))
 			var spin := side * (1.15 if cut_style == "slice" else 0.5) * clampf(1.0-ratio,0.15,0.85)
 			fragment.begin_board_settle(Rect2(_board_food_min(), _board_food_max() - _board_food_min()), normal.normalized() * side * kick, spin, lerpf(1.5,4.0,sqrt(ratio)))
@@ -2018,7 +2028,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	body.visible = false
 	body.queue_free()
 	_chop_flash = 0.2
-	audio.play_chop(definition)
+	if _knife_held: _knife_visual.cut_contact(blade_resistance)
+	audio.play_chop(definition,lerpf(.70,1.0,blade_resistance))
 	interaction.emit("notice", ("切成小块了。" if cut_style == "dice" else "切好了。") + "拿起其中一片，就能把这一份一起下锅。")
 	return result
 
