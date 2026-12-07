@@ -55,14 +55,11 @@ func _ready() -> void:
 	kitchen.shift_completed.connect(func(value: Dictionary):result = value.duplicate(true))
 	kitchen.exit_requested.connect(_leave)
 	viewport.add_child(kitchen)
-	var close := Button.new()
-	close.name = "CloseCooking"
-	close.text = "×"
-	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
-	UI.place(close,self,Rect2(1548,12,40,40))
-	close.pressed.connect(func():
+	var close := UI.paper_close(self, Rect2(1548,12,40,40), func():
 		if kitchen.session.phase == "service":kitchen._settle()
 		else:kitchen._request_exit())
+	close.name = "CloseCooking"
+	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
 	error_label = UI.label(self,"",Rect2(250,810,1100,60),22,Color("fff2d7"))
 	error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	error_label.mouse_filter = MOUSE_FILTER_IGNORE
