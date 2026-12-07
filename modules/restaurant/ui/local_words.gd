@@ -1,5 +1,8 @@
 extends RefCounted
 ## Local adapter only: do not change the host TranslationServer or authored food/recipe content.
+static var EXTRA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/data/kitchen_en.json"))
+static var _templates: Array = []
+static var _templates_ready := false
 const EN := {
 	"提锅、轻颠 · 右键慢慢倾倒 · R 扶正回灶": "Lift or toss · Hold right mouse to pour · R to return to the stove",
 	"扶正，放回灶上。": "Back on the stove.",
@@ -89,6 +92,7 @@ const COOKING := {
 	"里面还没熟":"Still uncooked inside", "熟了，先关火":"Ready; turn off the heat"
 }
 static func english(text:String)->String:
+	if EXTRA.has(text): return str(EXTRA[text])
 	if EN.has(text):return EN[text]
 	if COOKING.has(text):return COOKING[text]
 	if text.contains(" · "):
@@ -106,4 +110,44 @@ static func english(text:String)->String:
 		return text.replace("营业收入", "Revenue").replace("主厨收入", "Cook's share")
 	if text.begins_with("成功招待 "):return text.replace("成功招待 ","Served ").replace(" 位客人。"," guests.")
 	if text.begins_with("离开 "):return text.replace("离开 ","Left: ").replace(" 位客人。"," guests.")
+	return _formatted(text)
+
+static func _escape_literal(value: String) -> String:
+	var escaped := ""
+	for letter in value.replace("%%", "%"):
+		if letter in "\\.^$|?*+()[]{}": escaped += "\\"
+		escaped += letter
+	return escaped
+
+static func _formatted(text: String) -> String:
+	if not _templates_ready:
+		_templates_ready = true
+		var token := RegEx.new()
+		token.compile("%[-+0-9.]*[sdf]")
+		for source: String in EXTRA:
+			var found := token.search_all(source)
+			if found.is_empty(): continue
+			var expression := "^"
+			var types: Array[String] = []
+			var cursor := 0
+			for part: RegExMatch in found:
+				expression += _escape_literal(source.substr(cursor, part.get_start()-cursor))
+				var kind := part.get_string().right(1)
+				types.append(kind)
+				expression += "(.+?)" if kind == "s" else "([+-]?[0-9]+(?:\\.[0-9]+)?)"
+				cursor = part.get_end()
+			expression += _escape_literal(source.substr(cursor)) + "$"
+			var pattern := RegEx.new()
+			if pattern.compile(expression) == OK: _templates.append({"pattern":pattern,"types":types,"target":str(EXTRA[source])})
+	for item: Dictionary in _templates:
+		var matched: RegExMatch = item.pattern.search(text)
+		if matched == null: continue
+		var values: Array = []
+		for i in item.types.size():
+			var value := matched.get_string(i+1)
+			match item.types[i]:
+				"d": values.append(value.to_int())
+				"f": values.append(value.to_float())
+				_: values.append(english(value))
+		return str(item.target) % values
 	return text

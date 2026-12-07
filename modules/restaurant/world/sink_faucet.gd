@@ -58,13 +58,15 @@ func hits_handle(p: Vector2) -> bool:
 
 func _draw_truck_tap() -> void:
 	var tex := preload("res://modules/restaurant/assets/truck_art.gd").texture("tap")
+	const Contours = preload("res://modules/restaurant/assets/vector_tap.gd")
 	draw_set_transform(TRUCK_TAP.position, 0, TRUCK_TAP.size / tex.get_size())
-	draw_texture_rect_region(tex, Rect2(0, 0, 64, 50), Rect2(0, 0, 64, 50))
-	draw_texture_rect_region(tex, Rect2(15, 50, 35, 16), Rect2(15, 50, 35, 16))
+	Contours.paint(self, tex, Rect2i(0,0,64,50))
+	Contours.paint(self, tex, Rect2i(15,50,35,16))
 	for knob: Rect2 in [Rect2(0, 50, 15, 16), Rect2(50, 50, 14, 16)]:
 		var pivot := Vector2(knob.get_center().x, 63)
-		draw_set_transform(TRUCK_TAP.position + pivot * TRUCK_TAP.size / tex.get_size(), controller.faucet_amount * 0.44, TRUCK_TAP.size / tex.get_size())
-		draw_texture_rect_region(tex, Rect2(knob.position - pivot, knob.size), knob)
+		# Trace coordinates remain in the original image's space.
+		draw_set_transform_matrix(Transform2D(controller.faucet_amount * 0.44, TRUCK_TAP.size / tex.get_size(), 0.0, TRUCK_TAP.position + pivot * TRUCK_TAP.size / tex.get_size()) * Transform2D(0.0,-pivot))
+		Contours.paint(self, tex, Rect2i(knob))
 	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void :

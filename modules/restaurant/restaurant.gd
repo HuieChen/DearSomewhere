@@ -103,6 +103,9 @@ func _ready() -> void :
 	if str(context.get("locale","zh"))=="en":
 		for ingredient:Dictionary in session.ingredients:
 			ingredient.name=str(ingredient.id).replace("_"," ").capitalize()
+		for guest: Dictionary in session.customers:
+			for field: String in ["name","quote","today_story","past_story","habit","role","leave_quote","schedule"]:
+				if guest.has(field): guest[field] = _word(str(guest[field]))
 	session.duration = clampf(float(context.get("shift_seconds", 720.0)), 30.0, 3600.0)
 	if context.has("npc_profiles"):
 		session.set_customers(context["npc_profiles"])
@@ -478,7 +481,7 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.clip_text = true
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	heading.tooltip_text = title
+	heading.tooltip_text = _word(title)
 	heading.add_theme_font_size_override("font_size", 30)
 	heading.text = _word(title)
 	title_row.add_child(heading)
@@ -670,7 +673,7 @@ func _update_hud() -> void :
 		clock_label.text="Practice · no timer" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
 	money_label.text = "¥ %.2f" % session.revenue
 	var npc: Dictionary = session.current_customer
-	var preference := _preference_text(npc) + "\n" + str(npc.get("habit", ""))
+	var preference := _word(_preference_text(npc)) + "\n" + str(npc.get("habit", ""))
 	if is_instance_valid(truck_room):
 		_order_paper.update_window_note(npc, preference)
 		truck_room.window_note.update_window_note(npc, preference)
@@ -1665,7 +1668,7 @@ func _show_plating() -> void :
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.custom_minimum_size.x = 300
 	var status_label: = _label(modal_body, "照片只记录当前餐具中的实际食物和汤。选择交给客人，或带进 DIY 菜谱继续拼贴。", Vector2.ZERO, 17, MUTED)
-	_plating_canvas.status.connect( func(message: String): status_label.text = message)
+	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message))
 	var actions: = _row(modal_body)
 	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label), 280)
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
@@ -1681,7 +1684,7 @@ func _plate_bodies(bodies: Array) -> void:
 func _photograph_and_serve(status_label: Label) -> void:
 	await _photograph_plating()
 	if _photo.is_empty():
-		status_label.text = "照片没有生成，请再试一次。"
+		status_label.text = _word("照片没有生成，请再试一次。")
 		return
 	_close_modal()
 	_serve()
@@ -1689,7 +1692,7 @@ func _photograph_and_serve(status_label: Label) -> void:
 func _photograph_and_recipe(status_label: Label) -> void:
 	await _photograph_plating()
 	if _photo.is_empty():
-		status_label.text = "照片没有生成，请再试一次。"
+		status_label.text = _word("照片没有生成，请再试一次。")
 		return
 	_last_dish = session.plate()
 	_show_recipe_editor()
