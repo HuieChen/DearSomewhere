@@ -116,6 +116,11 @@ func run() -> void:
 	check(Slugs.append("","A9!你é\nB b")=="A\nB b","unsupported marks stay off the page")
 	check(Slugs.lines("a".repeat(25)).size()==2,"automatic line feed")
 	var fit:=1600.0/1440.0
+	var switch_at:Vector2=machine.selector.get_global_rect().get_center()
+	await click_at(switch_at)
+	check(not machine.pixel,"the mechanical selector switches to regular type")
+	await click_at(switch_at)
+	check(machine.pixel,"the same selector returns to the supplied pixel slugs")
 	await key(KEY_A,97)
 	check(not machine.loaded and machine.letters.is_empty(),"empty platen cannot type")
 	var feed_start:Vector2=machine.STOCK.get_center()*machine.FIT*fit

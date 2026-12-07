@@ -28,6 +28,7 @@ var feeding:=false
 var press_key:=""
 var press_time:=0.0
 var typing_navigation:=false
+var mode_ink:Label
 var status:Label
 var selector:Button
 
@@ -43,7 +44,9 @@ func _ready()->void:
 	feed=1.0 if loaded else 0.0
 	selector=office.button(self,"",Rect2((Vector2(671,376)-Vector2(17,11))*FIT,Vector2(34,22)*FIT),change_mode,true)
 	selector.name="SelectRibbon"
-	status=office.label(self,"",Rect2(62,515,342,46),16,Color("4f4a43"))
+	mode_ink=office.label(self,"",Rect2(66,522,119,37),16,Color("665442"))
+	mode_ink.rotation=.032
+	status=office.label(self,"",Rect2(197,516,213,50),15,Color("4f4a43"))
 	status.rotation=.032
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -53,6 +56,7 @@ func _ready()->void:
 func refresh()->void:
 	selector.tooltip_text=office.t("切换像素或常规字模  ·  F2","Switch pixel or regular type  ·  F2")
 	selector.accessibility_name=office.t("字模 · 像素","Type · Pixel") if pixel else office.t("字模 · 常规","Type · Regular")
+	mode_ink.text=(office.t("像素","Pixel") if pixel else office.t("常规","Regular"))+"  ·  F2"
 	if feeding:status.text=""
 	elif loaded:status.text=office.t("Enter 换行，向上抽纸","Enter for a new line. Pull up to take.")
 	elif held=="stock":status.text=office.t("把纸的下沿送进滚筒","Guide the lower edge into the roller")

@@ -18,9 +18,24 @@ const AREAS := {
 	"knife": Rect2(209,436,165,25)
 }
 
+# The source wick sits at (58, 68) in the 146 × 229 tarot-shop cutout.
+static func paint_candle(canvas:CanvasItem,rect:Rect2,lit:bool)->void:
+	var texture:Texture2D=ART.candle
+	if lit:
+		canvas.draw_texture_rect(texture,rect,false)
+		return
+	var size:=texture.get_size()
+	var fraction:=66.0/size.y
+	var against_wax:=Rect2(rect.position+Vector2(0,rect.size.y*fraction),rect.size*Vector2(1,1-fraction))
+	canvas.draw_texture_rect_region(texture,against_wax,Rect2(0,66,size.x,size.y-66))
+	var wick:=rect.position+rect.size*Vector2(58.0/size.x,70.0/size.y)
+	canvas.draw_line(wick,wick-Vector2(0,rect.size.y*.036),Color("614535"),maxf(1,rect.size.x*.022),true)
+
 static func paint(canvas:CanvasItem,id:String,rect:Rect2)->void:
 	canvas.draw_texture_rect(ART[id],rect,false)
 
 func _draw()->void:
-	for id:String in AREAS:paint(self,id,AREAS[id])
+	for id:String in AREAS:
+		if id=="candle":paint_candle(self,AREAS[id],false)
+		else:paint(self,id,AREAS[id])
 

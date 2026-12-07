@@ -2,6 +2,7 @@ extends RefCounted
 # One finishing controller owns hit tests, persistent physical state and draw order.
 # Port of Solmere's original September finishing controller. The workshop supplies
 # the paper preview, room, sound, and durable draft. Coordinates are in its 1440x810 space.
+const Tools=preload("res://modules/letter_office/desk_tools.gd")
 var g: Control
 var in_pocket:=false
 var grip:=Vector2.ZERO
@@ -168,43 +169,10 @@ func bead(at: Vector2, size: float = 1.0, seed_value: int = 0) -> void:
 	ellipse(at+Vector2(-1,-2)*size,Vector2(6,3)*size,Color("b6634a"))
 	g.draw_line(at+Vector2(-4,-3)*size,at+Vector2(1,-4)*size,Color("d18d6a"),1.2)
 func candle_art() -> void:
-	ellipse(Vector2(165,632),Vector2(57,14),Color(0.2,0.15,0.1,0.18))
-	ellipse(Vector2(160,625),Vector2(51,12),Color("495f55"))
-	ellipse(Vector2(160,610),Vector2(42,10),Color("b89b68"))
-	g.painted_polygon(soft_contour(PackedVector2Array([Vector2(130,481),Vector2(158,477),Vector2(191,482),Vector2(190,542),Vector2(188,601),Vector2(164,608),Vector2(133,603),Vector2(131,536)])),Color("ddc9a0"),0.24)
-	g.draw_rect(Rect2(136,482,12,122),Color("f4e3bf"))
-	g.draw_rect(Rect2(179,482,7,121),Color("bba47c"))
-	ellipse(Vector2(160,603),Vector2(27,7),Color("ddc9a0"))
-	ellipse(Vector2(160,480),Vector2(31,10),Color("f8e7c4"))
-	ellipse(Vector2(160,479),Vector2(16,5),Color("b4a081"))
-	for n in 3:
-		g.draw_line(Vector2(139+n*16,483),Vector2(139+n*16,501+n*9),Color("f4e3bf"),5,true)
-	g.draw_line(Vector2(160,480),WICK,Color("50453a"),3,true)
-	ellipse(Vector2(160,617),Vector2(50,10),Color("6d8070"))
-	ellipse(Vector2(160,612),Vector2(49,9),Color("afb69a"))
-	ellipse(Vector2(160,611),Vector2(39,6),Color("e0d1ad"))
-	ellipse(Vector2(160,606),Vector2(29,5),Color("ddc9a0"))
-	var rim:=PackedVector2Array()
-	for i in 25:rim.append(Vector2(160+cos(PI*i/24.0)*49,612+sin(PI*i/24.0)*9))
-	g.draw_polyline(rim,Color("84967e"),2.5,true)
-	if candle: flame(WICK)
+	var scale:=.94
+	Tools.paint_candle(g,Rect2(WICK-Vector2(58,66)*scale,Vector2(146,229)*scale),candle)
 func stamp_art(at: Vector2) -> void:
-	ellipse(at+Vector2(6,9),Vector2(41,12),Color(0.2,0.15,0.1,0.15))
-	g.draw_rect(Rect2(at-Vector2(33,8),Vector2(66,16)),Color("9f7a40"))
-	ellipse(at+Vector2(0,8),Vector2(33,10),Color("9e753c"))
-	ellipse(at-Vector2(0,8),Vector2(33,10),Color("d6b36e"))
-	var outline:=PackedVector2Array()
-	var levels: Array=[[-13,-14],[-10,-40],[-20,-58],[-24,-80],[-18,-99],[0,-106],[18,-99],[24,-80],[20,-58],[10,-40],[13,-14]]
-	for v in levels: outline.append(at+Vector2(v[0],v[1]))
-	outline=soft_contour(outline)
-	g.painted_polygon(outline,Color("825b43"),0.34)
-	g.draw_polyline(outline,Color("634531"),1.5,true)
-	for offset in [-6,1,7]:
-		var grain:=PackedVector2Array()
-		for y in range(-94,-22,4):grain.append(at+Vector2(offset+sin(y*0.06)*3,y))
-		g.draw_polyline(grain,Color(0.36,0.23,0.15,0.23),1.2,true)
-	g.draw_polyline(PackedVector2Array([at+Vector2(-11,-20),at+Vector2(-6,-43),at+Vector2(-15,-65),at+Vector2(-16,-85),at+Vector2(-9,-95)]),Color("a97850"),4,true)
-	ellipse(at-Vector2(0,15),Vector2(15,4),Color("b3935a"))
+	Tools.paint(g,"seal",Rect2(at-Vector2(33,106),Vector2(66,122)))
 func wax_art() -> void:
 	if not pour_committed: return
 	var amount:=maxf(0.06,pour)
@@ -268,10 +236,7 @@ func draw() -> void:
 		g.draw_line(mp+Vector2(51,20),mp,Color("b9a079"),5,true)
 		g.draw_circle(mp,5,Color("9c4b39"))
 		if match_lit: flame(mp,0.65)
-		# Wax pellets have bevelled, irregular silhouettes rather than placeholder dots.
-		g.paper(Rect2(268,568,89,66),Color("b9a383"))
-		for n in 9: bead(Vector2(282+n%3*26,582+n/3*16),0.9,n)
-		
+		Tools.paint(g,"beads",Rect2(274,557,132,56))
 		var tilt:=0.0
 		if phase=="POURING":tilt=sin(clampf(pour*4,0,1)*PI*.5)*-.46
 		var lip:=spoon+Vector2(-32,2).rotated(tilt)
@@ -279,31 +244,13 @@ func draw() -> void:
 			var flow:=sin(PI*pour)
 			if flow>.03:g.draw_line(lip,pool,Color("ad5442"),2.0+flow*4,true)
 		g.draw_set_transform(spoon,tilt,Vector2.ONE)
-		g.draw_line(Vector2(19,-3),Vector2(105,-38),Color("696763"),12,true)
-		g.draw_line(Vector2(22,-6),Vector2(104,-41),Color("c2b9a3"),3,true)
-		ellipse(Vector2(0,3),Vector2(40,24),Color("6b6861"))
-		ellipse(Vector2.ZERO,Vector2(39,22),Color("c1b9a7"))
-		ellipse(Vector2(0,-2),Vector2(31,16),Color("615d55"))
+		Tools.paint(g,"spoon",Rect2(-34,-32,164,50))
 		if pellets:
 			var liquid:=heat*(1.0-pour)
 			if liquid>.01:ellipse(Vector2(-5*pour,-1),Vector2(27,13)*sqrt(liquid),Color("a65343"))
 			if heat<.98:
 				for n in 6:bead(Vector2((n%3-1)*15,(n/3)*9-6),.8*(1-heat),n)
-		var rim:=PackedVector2Array()
-		for i in 25:rim.append(Vector2(cos(PI*i/24.0)*36,sin(PI*i/24.0)*19+2))
-		g.draw_polyline(rim,Color("b9ab8d"),3,true)
 		g.draw_set_transform(Vector2.ZERO)
 		if drag=="pellets":
 			for n in 5: bead(pointer+Vector2((n%3-1)*13,(n/3)*11),0.8,n)
 		stamp_art(stamp)
-		
-func soft_contour(points: PackedVector2Array) -> PackedVector2Array:
-	var result:=PackedVector2Array()
-	for i in points.size():
-		var a:=points[posmod(i-1,points.size())];var b:=points[i]
-		var c:=points[(i+1)%points.size()];var d:=points[(i+2)%points.size()]
-		for step in 6:
-			var t:=step/6.0
-			result.append(0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t))
-	result.append(result[0])
-	return result
