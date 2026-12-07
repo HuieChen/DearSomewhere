@@ -1,0 +1,73 @@
+extends SceneTree
+const Host=preload("res://scripts/rebuild/final_playable.gd")
+const Book=preload("res://scripts/campaign/grandma_notebook.gd")
+var flips:=0
+var errors:=0
+var out:=""
+func _initialize():
+    for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+    if out.is_empty() or not str(OS.get_cmdline_user_args()).contains("--final-save=user://qa/"):quit(2);return
+    run.call_deferred()
+func check(ok:bool,label:String):
+    print("CHECK ",ok," ",label)
+    if not ok:errors+=1
+func snap(label:String):
+    await RenderingServer.frame_post_draw
+    var im:=root.get_texture().get_image()
+    im.resize(800,450,Image.INTERPOLATE_LANCZOS)
+    im.save_jpg(out.path_join(label+".jpg"),.94)
+func run():
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    var h:=Host.new()
+    h.allow_display_changes=false
+    root.add_child(h)
+    h.core.new_game()
+    h.campaign.journey.new_journey()
+    h.campaign.journey.state.day=5
+    h.campaign.journey.state.evidence.notebook="notebook"
+    h.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    h._post_office_room(1)
+    Book.show_book(h)
+    var b=h.modal.get_node("GrandmaNotebookReader")
+    b._binding.hide()
+    b._finish_opening()
+    await create_timer(.4).timeout
+    h.sound.cue_played.connect(func(kind:String,_sample:String):
+        if kind=="flip":flips+=1)
+    await snap("01-open")
+    b._turn(-1)
+    check(flips==0 and b._page==0,"no flip or page change at the first leaf")
+    var echo:=InputEventKey.new()
+    echo.keycode=KEY_RIGHT
+    echo.pressed=true
+    echo.echo=true
+    root.push_input(echo,true)
+    check(b._page==0,"holding the key keeps the place")
+    b._open_page(1)
+    if b._turn_motion:
+        b._turn_motion.pause()
+        b._turn_motion.custom_step(.13)
+    await snap("02-turn")
+    b._turn(-1)
+    b._turn(1)
+    await create_timer(.45).timeout
+    await snap("03-rest")
+    check(b._page==1 and b._leaf.modulate.a==1.0,"rapid reversal settles on the requested page")
+    b._open_page(11)
+    await create_timer(.45).timeout
+    var before:=flips
+    b._turn(1)
+    check(flips==before and b._page==11,"no flip at the final leaf")
+    b._turn(-1)
+    h.preferences.set_value("language","zh" if h.preferences.values.language=="en" else "en")
+    check(b._page==10,"a language switch preserves the page")
+    h._dismiss_modal(true)
+    await create_timer(.45).timeout
+    check(not is_instance_valid(h.modal),"closing during a turn returns to the room")
+    h.sound.shutdown()
+    h.queue_free()
+    await process_frame
+    print("JOURNAL_TURN_ERRORS ",errors)
+    quit(int(errors!=0))
