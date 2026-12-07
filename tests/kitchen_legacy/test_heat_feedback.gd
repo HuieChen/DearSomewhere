@@ -12,6 +12,15 @@ func run() -> void:
 	var catalog: Array = [{"id":"cheese","name":"芝士","needs_cook":false},{"id":"chicken","name":"鸡肉","needs_cook":true},{"id":"tomato","name":"番茄","needs_cook":false},{"id":"noodles","name":"面条","needs_cook":true}]
 	var cheese := {"id":"cheese","heat":0.0,"thermal":Thermal.make_state(catalog[0],0.15)}
 	var vessel := {"pan_c":22.0,"water_ml":0.0,"heating":false,"covered":false,"lid_hot_seconds":0.0,"lid_pop_seconds":8.0,"oil_ml":0.0,"fire":0.0,"power_out":false}
+	var water_only := vessel.duplicate()
+	water_only.water_ml = 320.0
+	water_only.water_c = 22.0
+	expect(Feedback.evaluate([],catalog,water_only).title.contains("320"),"water-only pan reports its real volume instead of calling it empty")
+	water_only.water_c = 99.0
+	expect(Feedback.evaluate([],catalog,water_only).title.contains("沸腾"),"water status follows water temperature, not the hotter pan metal")
+	water_only.water_ml = 0.0
+	water_only.oil_ml = 12.0
+	expect(Feedback.evaluate([],catalog,water_only).title == "锅里有油","oil without solids is not described as an empty pan")
 	var before := cheese.duplicate(true)
 	var cold := Feedback.evaluate([cheese],catalog,vessel)
 	expect(not cold.ready and cold.title.contains("没化开"),"cold cheese is not falsely complete")

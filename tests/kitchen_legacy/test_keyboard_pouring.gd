@@ -3,10 +3,10 @@ var game
 var checks := 0
 var failures: Array[String] = []
 func _initialize() -> void: call_deferred("run")
-func key(code: Key, down := true, echo := false) -> void:
+func key(code: Key, down := true, echo := false, physical := true) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
-	event.physical_keycode = code
+	event.physical_keycode = code if physical else KEY_NONE
 	event.pressed = down
 	event.echo = echo
 	root.push_input(event)
@@ -31,8 +31,10 @@ func run() -> void:
 	root.push_input(move)
 	for i in 12: await physics_frame
 	var before := float(bottle.get_meta("remaining_ml"))
-	key(KEY_P)
+	# Accessibility/native key injection may supply a logical code only.
+	key(KEY_P,true,false,false)
 	check(world._squeezing,"P starts the actual continuous pouring mechanism")
+	check(not game.modal.visible,"pouring P never opens the unrelated poster editor")
 	key(KEY_P,false)
 	key(KEY_P,true,true)
 	check(world._squeezing,"key release and auto-repeat do not toggle the pour twice")

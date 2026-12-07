@@ -34,6 +34,15 @@ func run() -> void:
 	for i in 3*Engine.physics_ticks_per_second: await physics_frame
 	check(absf(pan.rigid.position.x-204.0)<22.0,"fast horizontal placement follows the released destination to the sink")
 	check(absf(pan.angle)<0.2,"released pan settles upright")
+	var recovery := InputEventKey.new()
+	recovery.keycode = KEY_R
+	recovery.pressed = true
+	root.push_input(recovery)
+	check(pan.recovering,"logical-only R starts the accessible return-to-stove action")
+	pan.suspend()
+	check(not pan.recovering or pan.grip.enabled,"focus suspension never strands a return action with a released grip")
+	for i in 4*Engine.physics_ticks_per_second: await physics_frame
+	check(pan.rigid.position.distance_to(pan.PIVOT+pan.HOME)<20.0,"return finishes after a focus interruption without teleporting")
 	game.queue_free()
 	await process_frame
 	await process_frame

@@ -25,7 +25,7 @@ func run() -> void:
 			if not guest.has(field): continue
 			if english: check(cjk.search(str(guest[field])) == null, "English guest %s / %s" % [guest.id,field])
 			else: check(guest[field] == originals[i][field], "Chinese guest %s / %s stays original" % [guest.id,field])
-	for method: String in ["_show_intro","_show_help","_show_plating","_show_pantry","_show_cookbook","_show_letters"]:
+	for method: String in ["_show_intro","_show_help","_show_plating","_show_pantry","_show_cookbook","_show_letters","_show_poster"]:
 		game.call(method)
 		await process_frame
 		if english: scan(game.modal,method)
@@ -37,6 +37,12 @@ func run() -> void:
 	if english:
 		scan(game.hud,"live HUD")
 		scan(game.truck_room,"truck and guest note")
+		for station: String in game.world._hints:
+			game._focus(str(game.world._titles.get(station,"")),game.world._hints[station])
+			check(cjk.search(game.hint_label.text)==null,"world hover hint: "+station+" / "+game.hint_label.text)
+		for definition in game.session.ingredients:
+			game._focus(str(definition.name),game.world.ingredient_operation_hint(definition))
+			check(cjk.search(game.hint_label.text)==null,"actual ingredient hint: "+str(definition.id))
 	game.queue_free()
 	await process_frame
 	await process_frame

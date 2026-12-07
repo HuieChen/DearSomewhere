@@ -31,7 +31,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	canvas.draw_paper = false
 	title_input = LineEdit.new()
 	title_input.name = "PaperTitle"
-	title_input.placeholder_text = "给这一页取个名字……" if is_recipe else "写下海报的题目……"
+	title_input.placeholder_text = _word("给这一页取个名字……" if is_recipe else "写下海报的题目……")
 	title_input.max_length = 60
 	title_input.text = str(record.get("title",""))
 	Ink.style(title_input,30)
@@ -39,7 +39,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	# Metadata is editable on the paper itself; it is no longer a detached form.
 	notes_input = TextEdit.new()
 	notes_input.name = "PaperNotes"
-	notes_input.placeholder_text = "做法、灵感，或留给下一位主厨的话……"
+	notes_input.placeholder_text = _word("做法、灵感，或留给下一位主厨的话……")
 	notes_input.text = str(record.get("notes",""))
 	Ink.style(notes_input,20)
 	notes_input.scroll_fit_content_height = false
@@ -47,8 +47,8 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	author_input = LineEdit.new()
 	author_input.name = "PaperSignature"
 	author_input.max_length = 40
-	author_input.text = str(record.get("author",game.context.get("display_name","主厨")))
-	author_input.placeholder_text = "在这里署名"
+	author_input.text = str(record.get("author",game.context.get("display_name",_word("主厨"))))
+	author_input.placeholder_text = _word("在这里署名")
 	Ink.style(author_input,23)
 	_place(author_input,Vector2(969,594),Vector2(310,38))
 	_label("把这一餐，留在纸上",Vector2(949,9),26)
@@ -56,7 +56,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	var modes := [["select","移动素材","hand"],["draw","画笔涂鸦","pencil"],["write","纸上写字","ink"],["cut","剪出形状","scissors"]]
 	for i in modes.size():
 		var tool := Tool.new()
-		tool.text = modes[i][1]
+		tool.text = _word(modes[i][1])
 		tool.symbol = modes[i][2]
 		tool.canvas = canvas
 		tool.mode = modes[i][0]
@@ -76,13 +76,14 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 		else: canvas.ink=color)
 	for i in 3:
 		var width_button := _ink_button(["细笔","铅笔","宽笔"][i],Vector2(1010+i*95,168),Vector2(87,29),func(): canvas.brush_width=[2.0,4.0,11.0][i]; canvas.brush_kind=["ink","pencil","marker"][i]; canvas.mode="draw"; canvas.changed.emit())
-		width_button.tooltip_text = "选择笔触粗细，在纸上按住拖动"
+		width_button.tooltip_text = _word("选择笔触粗细，在纸上按住拖动")
 	_label("小贴纸",Vector2(951,216),19)
 	var kinds := ["star","heart","leaf","flower","lemon","sun","polka","checker","wave","tape"]
 	var names := ["星星","爱心","叶子","小花","柠檬","太阳","波点","棋盘格","波浪","胶带"]
 	for i in kinds.size():
 		var token := Token.new()
-		token.text=names[i]
+		token.text=_word(names[i])
+		token.english = game.context.get("locale","zh") == "en"
 		token.payload={"type":"sticker","kind":kinds[i]}
 		token.canvas=canvas
 		_place(token,Vector2(950+(i%5)*72,248+int(i/5)*74),Vector2(68,69))
@@ -106,13 +107,14 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 		token.name="UsedIngredient_"+str(definition.id)
 		token.set_meta("ingredient_id",definition.id)
 		token.text=str(definition.name)
+		token.english = game.context.get("locale","zh") == "en"
 		token.payload={"type":"ingredient","definition":definition}
 		token.canvas=canvas
 		token.custom_minimum_size=Vector2(74,73)
 		row.add_child(token)
 	if seen.is_empty():
 		var empty := Label.new()
-		empty.text="尚未记录实际用料\n做过的菜，材料会留在这里。"
+		empty.text=_word("尚未记录实际用料\n做过的菜，材料会留在这里。")
 		empty.add_theme_font_override("font",Ink.font())
 		empty.add_theme_font_size_override("font_size",17)
 		row.add_child(empty)
@@ -122,7 +124,8 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 		if photo.load_png_from_buffer(Marshalls.base64_to_raw(recorded_photo))==OK:
 			var token:=Token.new()
 			token.name="RecordedDishPhoto"
-			token.text="料理照片"
+			token.text=_word("料理照片")
+			token.english = game.context.get("locale","zh") == "en"
 			token.payload={"type":"photo","texture":ImageTexture.create_from_image(photo)}
 			token.canvas=canvas
 			token.custom_minimum_size=Vector2(84,73)
@@ -144,7 +147,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	dims.name="TapeDimensions"
 	_place(dims,Vector2(950,511),Vector2(360,26))
 	for pair in [["TapeLength",0.5,6.0,"长"],["TapeWidth",0.4,3.0,"宽"]]:
-		var label := Label.new(); label.text=pair[3]; dims.add_child(label)
+		var label := Label.new(); label.text=_word(pair[3]); dims.add_child(label)
 		var slider := HSlider.new(); slider.name=pair[0]; slider.min_value=pair[1]; slider.max_value=pair[2]; slider.step=0.05; slider.custom_minimum_size=Vector2(130,24); dims.add_child(slider)
 		slider.drag_started.connect(canvas.begin_property_edit)
 		slider.drag_ended.connect(func(_changed): canvas.end_property_edit())
@@ -154,7 +157,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	var sync := func():
 		var settings: Dictionary=canvas.selected_decoration_settings() if canvas.mode=="select" else {}
 		dims.visible=not settings.is_empty()
-		picker.text="素材颜色" if dims.visible else "画笔颜色"
+		picker.text=_word("素材颜色" if dims.visible else "画笔颜色")
 		picker.color=Color(settings.get("color",canvas.ink.to_html()))
 		if dims.visible:
 			dims.get_node("TapeLength").set_value_no_signal(settings.length)
@@ -164,11 +167,14 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	if not is_recipe:
 		title_input.visible=false; notes_input.visible=false; author_input.visible=false
 
+func _word(value: String) -> String:
+	return game._word(value)
+
 func _place(node: Control, point: Vector2, box: Vector2) -> void:
 	add_child(node); node.position=point; node.size=box
 
 func _label(words: String, point: Vector2, font_size: int) -> Label:
-	var label := Label.new(); label.text=words
+	var label := Label.new(); label.text=_word(words)
 	label.add_theme_font_override("font",Ink.font()); label.add_theme_font_size_override("font_size",font_size)
 	label.add_theme_color_override("font_color",Color("554b3a"))
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -176,7 +182,7 @@ func _label(words: String, point: Vector2, font_size: int) -> Label:
 	return label
 
 func _ink_button(words: String, point: Vector2, box: Vector2, callback: Callable) -> Button:
-	var button := Button.new(); button.text=words
+	var button := Button.new(); button.text=_word(words)
 	for state in ["normal","hover","pressed","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	button.add_theme_font_override("font",Ink.font()); button.add_theme_font_size_override("font_size",18)
 	button.add_theme_color_override("font_color",Color("69583e"))

@@ -83,6 +83,13 @@ static func evaluate(items: Array, catalog: Array, vessel: Dictionary, recipe: D
 		result.ready = edible_count > 0 and ready_count == edible_count and not needs_heat and not burned
 		if result.ready and melting: result.advice = "已经化开，关火后装盘；再烧容易粘底。"
 		if egg_white >= 0 and not wet: result.advice = "中火煎，蛋白变白后减小火；留意边缘，别煎焦。"
+	elif float(vessel.get("water_ml",0)) > 0.5:
+		var water_c := float(vessel.get("water_c",result.temperature))
+		result.title = "水 %.0f ml · %s" % [float(vessel.water_ml), "正在沸腾" if water_c >= 98.0 else ("水正在变热" if water_c > 40.0 else "凉水")]
+		if not bool(vessel.get("heating",false)): result.advice = "开火加热，留意水面变化。"
+	elif float(vessel.get("oil_ml",0)) > 0.5:
+		result.title = "锅里有油"
+		result.advice = "小火热油，准备好食材再下锅。"
 	elif bool(vessel.get("heating",false)): result.title = "正在热锅"
 	if float(result.temperature) > float(result.high)+15 and bool(vessel.get("heating",false)):
 		result.risk = "锅太热了，减小火。" if wet else "锅太热了，继续烧容易焦。"

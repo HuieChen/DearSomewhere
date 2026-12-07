@@ -175,7 +175,9 @@ func _process(_delta: float) -> void:
 	faucet_art.queue_redraw()
 
 func _input(event: InputEvent) -> void :
-	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_R and world.controls_enabled and not world._knife_held and not is_instance_valid(world._held) and not world.has_active_utensil():
+	var key: Key = KEY_NONE
+	if event is InputEventKey: key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and key == KEY_R and world.controls_enabled and not world._knife_held and not is_instance_valid(world._held) and not world.has_active_utensil():
 		recover_to_stove()
 		get_viewport().set_input_as_handled()
 		return
@@ -223,9 +225,11 @@ func _input(event: InputEvent) -> void :
 		move_pointer(world.get_global_transform_with_canvas().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and active and event.pressed:
-		if event.physical_keycode in [KEY_Q, KEY_ESCAPE]: release_pan(false)
-		elif event.physical_keycode in [KEY_A, KEY_D]:
-			set_angle(angle + deg_to_rad(15) * (1 if event.physical_keycode == KEY_D else -1))
+		if key in [KEY_Q, KEY_ESCAPE]:
+			release_pan(false)
+			get_viewport().set_input_as_handled()
+		elif key in [KEY_A, KEY_D]:
+			set_angle(angle + deg_to_rad(15) * (1 if key == KEY_D else -1))
 			get_viewport().set_input_as_handled()
 
 func _turn_faucet(viewport_point: Vector2) -> void:
@@ -423,9 +427,12 @@ func transporting() -> bool:
 	return active or falling or placing
 
 func suspend() -> void:
+	var was_placing := placing
 	release_pan(false)
 	placing = false
-	grip.release()
+	# A return action has no live mouse grasp. Keep its bounded force controller;
+	# releasing it here leaves recovering=true with no force to finish the return.
+	if was_placing and not recovering: grip.release()
 	faucet_dragging = false
 	# Pause preserves water and velocities; no instantaneous landing/emptying.
 

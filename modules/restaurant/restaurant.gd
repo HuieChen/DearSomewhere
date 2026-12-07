@@ -682,7 +682,7 @@ func _update_hud() -> void :
 	for level in _fire_buttons:
 		_fire_buttons[level].set_pressed_no_signal(level == (session.heat_level if session.heating else "off"))
 		_fire_buttons[level].disabled = session.phase == "closed"
-	var vessel := {"pan_c":world.reactions.pan_c,"water_ml":world.pan.water_ml,
+	var vessel := {"pan_c":world.reactions.pan_c,"water_ml":world.pan.water_ml,"water_c":world.pan.water_heat,
 		"heating":world.cooking,"covered":world.lid.covered,"lid_hot_seconds":world.lid._hot_seconds,
 		"lid_pop_seconds":preload("res://modules/restaurant/domain/physical_tuning.gd").number("lid","pop_after_hot_seconds"),
 		"fire":world.material_play.fire,"oil_ml":world.material_play.hot_oil,"power_out":world.material_play.power_out}

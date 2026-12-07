@@ -4,6 +4,7 @@ var payload: Dictionary = {}
 var canvas
 var appearance: Node2D
 var active := false
+var english := false
 
 func _ready() -> void:
 	for state in ["normal","hover","pressed","focus","disabled"]: add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -11,7 +12,7 @@ func _ready() -> void:
 	add_theme_color_override("font_hover_color",Color.TRANSPARENT)
 	add_theme_color_override("font_pressed_color",Color.TRANSPARENT)
 	mouse_default_cursor_shape = Control.CURSOR_DRAG
-	tooltip_text = text + " · 拖到纸上"
+	tooltip_text = text + (" · Drag onto the paper" if english else " · 拖到纸上")
 	resized.connect(_layout)
 	mouse_entered.connect(queue_redraw)
 	mouse_exited.connect(queue_redraw)

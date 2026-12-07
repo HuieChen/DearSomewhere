@@ -463,7 +463,8 @@ func hand_pointer() -> Vector2:
 
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
-		if event.physical_keycode == KEY_P and _held_is_sauce_bottle():
+		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		if key == KEY_P and _held_is_sauce_bottle():
 			if _squeezing: _stop_squeezing()
 			elif lid.covered: interaction.emit("notice", "先揭开锅盖，再加入调味料。")
 			elif _squeeze_region().has_point(to_local(_nozzle_world_position())):
@@ -471,7 +472,7 @@ func _input(event: InputEvent) -> void :
 			else: interaction.emit("notice", "把瓶口移到锅上方，再按 P 出料。")
 			get_viewport().set_input_as_handled()
 			return
-		if event.physical_keycode == KEY_ESCAPE and _squeezing:
+		if key == KEY_ESCAPE and _squeezing:
 			_stop_squeezing()
 			get_viewport().set_input_as_handled()
 			return

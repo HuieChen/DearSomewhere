@@ -20,6 +20,9 @@ class Observer extends Node:
 		if event is InputEventMouseButton or event is InputEventKey:
 			var detail := {"kind":"input", "event":event.as_text(), "pressed":event.pressed}
 			if event is InputEventMouseButton: detail["position"] = [event.position.x,event.position.y]
+			if event is InputEventKey:
+				detail["logical"] = event.keycode
+				detail["physical"] = event.physical_keycode
 			station.log_event(detail)
 			if (event is InputEventMouseButton and not event.pressed) or (event is InputEventKey and event.pressed): station.capture_frame.call_deferred()
 func _initialize() -> void:
