@@ -257,6 +257,7 @@ func can_grab(p: Vector2) -> bool:
 	return rim.length() > 0.86 and rim.length() < 1.12 and world._food_at(p) == null
 
 func grab(p: Vector2) -> void:
+	if world.backdrop_context.get("food_truck",false):world.audio.play_effect("pan",.52)
 	recovering = false
 	active = true
 	falling = false

@@ -282,9 +282,7 @@ func run()->void:
 	await click(room.back)
 	check(rack._last_effect.has("fridge_close") and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue")
 	var blade=game.world._spatula
-	var head:Vector2=blade.to_global(Vector2(-18,0))
-	await world_button(head,true)
-	await world_button(head,false)
+	await click(room.canvas.get_node("UtensilCup"))
 	var handle:Vector2=blade.art_rect().position+blade.art_rect().size*Vector2(.90,.50)
 	check(blade.can_pick(game.world.to_local(blade.to_global(handle))),"extended grip accepts pointer")
 	check(game.world._spatula.active and room.visible,"authored spatula drives real grip")

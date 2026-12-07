@@ -197,6 +197,7 @@ func _ready() -> void :
 	add_child(material_play)
 	var surfaces: = preload("res://modules/restaurant/world/worktop_art.gd").new()
 	surfaces.world = self
+	surfaces.visible = not backdrop_context.get("food_truck",false)
 	surfaces.z_index = -1
 	add_child(surfaces)
 	cutting_board = preload("res://modules/restaurant/world/cutting_board.gd").new()

@@ -152,6 +152,7 @@ func _ready()->void:
 	cupboard_entry.moving_art = cupboard_face
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
 	fridge_entry.moving_art = fridge_door
+	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), Rect2(1017,681,354,142))
 	burner.name="GasRange"
 	var flame:=Node2D.new()
@@ -354,3 +355,15 @@ func _process(_delta:float)->void:
 	if is_instance_valid(canvas):
 		var flame:=canvas.get_node_or_null("GasFlame")
 		if flame:flame.queue_redraw()
+
+func _input(event:InputEvent)->void:
+	# A held stock item can be returned to its painted slot, even over the plate.
+	if station!="room" or moving or not is_visible_in_tree() or not is_instance_valid(kitchen.world._held):return
+	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:return
+	var id:String=kitchen.world._held.get_meta("id","")
+	var slot:PartButton=buttons.get(id)
+	if not is_instance_valid(slot) or not slot.is_visible_in_tree() or slot.get_parent()!=canvas:return
+	var local:Vector2=slot.get_global_transform_with_canvas().affine_inverse()*event.position
+	if slot._has_point(local):
+		select(id)
+		get_viewport().set_input_as_handled()
