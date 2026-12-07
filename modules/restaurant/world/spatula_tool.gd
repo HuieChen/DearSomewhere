@@ -173,9 +173,9 @@ func _input(event: InputEvent) -> void :
 			grip.target = world.to_global(point.clamp(Vector2(80,140),Vector2(1530,785)))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and active:
-		if event.pressed and event.physical_keycode in [KEY_Q, KEY_ESCAPE]: release_tool()
+		if event.pressed and (world.key_is(event,KEY_Q) or world.key_is(event,KEY_ESCAPE)): release_tool()
 
-		if event.physical_keycode in [KEY_Q, KEY_E, KEY_G]: get_viewport().set_input_as_handled()
+		if world.key_is(event,KEY_Q) or world.key_is(event,KEY_E) or world.key_is(event,KEY_G): get_viewport().set_input_as_handled()
 
 func take(point:Vector2, follow_pointer:bool=false) -> void:
 	click_carry=follow_pointer

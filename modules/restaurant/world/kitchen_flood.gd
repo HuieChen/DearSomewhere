@@ -26,5 +26,7 @@ func _draw() -> void:
 	var shape:=surface.duplicate()
 	shape.append(Vector2(1600,base))
 	shape.append(Vector2(0,base))
-	draw_colored_polygon(shape,Color(0.36,0.63,0.63,lerpf(0.18,0.49,ratio)))
+	var tint: Color = model.floor_colour()
+	tint.a = lerpf(0.18,0.49,ratio)
+	draw_colored_polygon(shape,tint)
 	draw_polyline(surface,Color(0.80,0.90,0.80,0.65),1.7,true)

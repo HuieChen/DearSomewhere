@@ -37,7 +37,9 @@ func _draw_basin() -> void:
 	var fill := clampf(controller.world.sink_water_ml / controller.world.SINK_HOLD_ML, 0, 1)
 	if fill < .0001: return
 	var shape := water_shape(fill)
-	basin.draw_colored_polygon(shape,Color(.45,.64,.66,minf(.55,fill*2)))
+	var tint: Color = controller.runoff.sink_colour()
+	tint.a = minf(.55,fill*2)
+	basin.draw_colored_polygon(shape,tint)
 	basin.draw_polyline(PackedVector2Array([shape[0],shape[1],shape[2]]),Color(.79,.9,.85,.4*fill),1.8,true)
 	for i in 3:
 		var depth := .26 + i*.23

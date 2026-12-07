@@ -18,6 +18,47 @@ var _overlay: Node2D
 var _fire_root: Node2D
 var _fire_sheet: ColorRect
 
+func food_contact(food: RigidBody2D) -> float:
+	# A few real droplets leave a hot oil pool when moist food lands. This is
+	# material transfer, not a stain generated on a timer or on every stir tick.
+	if food == world._held or food.get_meta("is_container",false) or food.has_meta("liquid_state") or food.get_meta("plated",false): return 0.0
+	if not world.pan.contains(food.position) or world.lid.covered or world.pan.water_ml >= 30.0 or world.reactions.pan_c < 145.0: return 0.0
+	if clock-float(food.get_meta("oil_contact_at",-10.0)) < 1.5: return 0.0
+	var thermal: Dictionary = world.reactions.ensure_state(food)
+	if float(thermal.get("water_kg",0.0)) <= 0.0005: return 0.0
+	for source: RigidBody2D in world._foods.get_children():
+		if source.is_queued_for_deletion() or source == world._held or source.get_meta("overflow",false) or not world.pan.contains(source.position): continue
+		if not source.has_meta("liquid_state"): continue
+		var liquid: Dictionary = source.get_meta("liquid_state")
+		var volume := float(liquid.get("volume_ml",0.0))
+		var fats := 0.0
+		for id: String in ["oil","olive_oil","sesame_oil"]: fats += float(liquid.get("composition_ml",{}).get(id,0.0))
+		if volume <= 0.00001 or fats < 0.95*volume: continue
+		var definition: Dictionary = source.get_meta("definition")
+		# Reserve a real counter body before taking anything from the pan.
+		var target: Vector2 = world.pan.point(Vector2(950,680))
+		target = Vector2(clampf(target.x,400.0,1550.0),750.0)
+		var spill: RigidBody2D = world._add_overflow(definition,{},target,false)
+		if not is_instance_valid(spill): return 0.0
+		var density := source.mass/volume
+		var pool: Dictionary = spill.get_meta("liquid_state")
+		var moved := preload("res://modules/restaurant/domain/sauce_state.gd").transfer(liquid,pool,minf(0.7,food.mass*2.0))
+		if moved <= 0.0: return 0.0
+		var kg := moved*density
+		source.mass = maxf(0.000000000001,source.mass-kg)
+		source.set_meta("volume_ml",liquid.volume_ml)
+		spill.mass += kg
+		spill.set_meta("volume_ml",pool.volume_ml)
+		world._refresh_spill_art(spill)
+		food.set_meta("oil_contact_at",clock)
+		splatter = maxf(splatter,0.8)
+		if float(liquid.volume_ml)<0.00001:
+			source.set_meta("enrolled",false)
+			world.food_removed_from_pan.emit(source)
+			source.queue_free()
+		return moved
+	return 0.0
+
 func reset_effects() -> void:
 	foam = 0.0
 	foam_linger = 0.0
@@ -25,6 +66,7 @@ func reset_effects() -> void:
 	sparks = 0.0
 	fire = 0.0
 	smoke = 0.0
+	hot_oil = 0.0
 	splatter = 0.0
 	_last_water = 0.0
 	_previous.clear()

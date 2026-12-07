@@ -36,9 +36,10 @@ func run() -> void:
 	check(absf(pan.angle)<0.2,"released pan settles upright")
 	var recovery := InputEventKey.new()
 	recovery.keycode = KEY_R
+	recovery.physical_keycode = KEY_PAUSE
 	recovery.pressed = true
 	root.push_input(recovery)
-	check(pan.recovering,"logical-only R starts the accessible return-to-stove action")
+	check(pan.recovering,"native logical R with a generic scan code starts return-to-stove")
 	pan.suspend()
 	check(not pan.recovering or pan.grip.enabled,"focus suspension never strands a return action with a released grip")
 	for i in 4*Engine.physics_ticks_per_second: await physics_frame

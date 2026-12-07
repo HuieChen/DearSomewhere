@@ -6,10 +6,15 @@ const COLS := 64
 const ROWS := 8
 const CELL := Vector2(25, 16)
 const ORIGIN := Vector2(0, 670)
+const CLEAR := Color("afc5bc",0.16)
 var world: Node2D
 var cells := PackedFloat64Array()
+var cell_paint := PackedColorArray()
 var flights: Array[Dictionary] = []
 var floor_cells := PackedFloat64Array()
+var floor_paint := PackedColorArray()
+var sink_paint := Color(0,0,0,0)
+var brim_paint := Color(0,0,0,0)
 var drained_ml := 0.0
 var floor_ml := 0.0
 var wiped_ml := 0.0
@@ -21,14 +26,18 @@ var sink_overflow_ml := 0.0
 func _init() -> void:
 	cells.resize(COLS * ROWS)
 	cells.fill(0.0)
+	cell_paint.resize(COLS*ROWS)
+	cell_paint.fill(Color(0,0,0,0))
 	floor_cells.resize(COLS)
 	floor_cells.fill(0.0)
+	floor_paint.resize(COLS)
+	floor_paint.fill(Color(0,0,0,0))
 
-func emit_water(amount: float, origin: Vector2, velocity := Vector2.ZERO) -> void:
+func emit_water(amount: float, origin: Vector2, velocity := Vector2.ZERO, tint := CLEAR) -> void:
 	if amount <= 0.0 or not is_finite(amount): return
 	received_ml += amount
 	# A parcel remembers its real origin even if the player moves the pan away.
-	flights.append({"ml": amount, "p": origin, "v": velocity.limit_length(350) + Vector2(0, 28), "trail": PackedVector2Array([origin]), "age": 0.0, "floor": false})
+	flights.append({"ml": amount, "p": origin, "v": velocity.limit_length(350) + Vector2(0, 28), "trail": PackedVector2Array([origin]), "age": 0.0, "floor": false,"tint":tint})
 
 func _physics_process(dt: float) -> void:
 	if world.simulation_running: advance(dt)
@@ -57,17 +66,23 @@ func _step(dt: float) -> void:
 		var sink: bool = parcel.p.x > 35 and parcel.p.x < 370
 		var surface: float = 900.0 if parcel.get("floor",false) else (world.pan.faucet_art.sink_surface_y() if sink else 736.0)
 		if parcel.p.y >= surface:
+			var tint: Color = parcel.get("tint",CLEAR)
 			if parcel.get("floor",false):
 				floor_ml += float(parcel.ml)
-				floor_cells[clampi(int(parcel.p.x / CELL.x),0,COLS-1)] += float(parcel.ml)
-			elif sink: _receive_sink(float(parcel.ml))
-			else: _deposit(parcel.p, float(parcel.ml))
+				var cell := clampi(int(parcel.p.x/CELL.x),0,COLS-1)
+				floor_cells[cell] += float(parcel.ml)
+				floor_paint[cell] += tint*float(parcel.ml)
+			elif sink: _receive_sink(float(parcel.ml),tint)
+			else: _deposit(parcel.p, float(parcel.ml),tint)
 			recent_rate += float(parcel.ml) * 5.0
 			flights.remove_at(i)
 	# Pairwise exchanges use the same source snapshot and a stable diffusion rate.
 	# This grows a connected footprint outward from the actual impact cell.
 	var change := PackedFloat64Array()
 	change.resize(cells.size())
+	var paint_change := PackedColorArray()
+	paint_change.resize(cells.size())
+	paint_change.fill(Color(0,0,0,0))
 	for y in ROWS:
 		for x in COLS:
 			var a := y * COLS + x
@@ -76,66 +91,105 @@ func _step(dt: float) -> void:
 				var flow := (cells[a] - cells[b]) * minf(dt * 4.0, 0.12)
 				change[a] -= flow
 				change[b] += flow
-	for i in cells.size(): cells[i] = maxf(0.0, cells[i] + change[i])
+				var tint: Color = cell_colour(a if flow>0.0 else b)
+				paint_change[a] -= tint*flow
+				paint_change[b] += tint*flow
+	for i in cells.size():
+		cells[i] = maxf(0.0, cells[i] + change[i])
+		cell_paint[i] += paint_change[i]
 	for y in ROWS:
 		for x in COLS:
 			var i := y * COLS + x
 			var p := ORIGIN + Vector2(x + 0.5, y + 0.5) * CELL
 			if p.x > 35 and p.x < 370:
+				var tint := cell_colour(i)
 				var drained := cells[i] * (1.0 - exp(-dt * 5.0))
+				cell_paint[i] *= 1.0-drained/maxf(cells[i],0.000001)
 				cells[i] -= drained
-				_receive_sink(drained)
+				_receive_sink(drained,tint)
 			elif y == ROWS - 1 and cells[i] > 8.0:
 				var falling := (cells[i] - 8.0) * (1.0 - exp(-dt * 1.8))
+				var tint := cell_colour(i)
 				cells[i] -= falling
 				if falling > 0.0001:
-					flights.append({"ml":falling,"p":Vector2(p.x,ORIGIN.y+ROWS*CELL.y),"v":Vector2(0,25),"age":0.0,"trail":PackedVector2Array([Vector2(p.x,ORIGIN.y+ROWS*CELL.y)]),"floor":true})
+					cell_paint[i] -= tint*falling
+					flights.append({"ml":falling,"p":Vector2(p.x,ORIGIN.y+ROWS*CELL.y),"v":Vector2(0,25),"age":0.0,"trail":PackedVector2Array([Vector2(p.x,ORIGIN.y+ROWS*CELL.y)]),"floor":true,"tint":tint})
 				else: cells[i] += falling
 	var floor_change := PackedFloat64Array()
 	floor_change.resize(COLS)
+	var floor_paint_change := PackedColorArray()
+	floor_paint_change.resize(COLS)
+	floor_paint_change.fill(Color(0,0,0,0))
 	for x in COLS-1:
 		var transfer := (floor_cells[x]-floor_cells[x+1])*minf(dt*12.0,0.12)
 		floor_change[x]-=transfer
 		floor_change[x+1]+=transfer
-	for x in COLS: floor_cells[x]+=floor_change[x]
+		var index := x if transfer>0.0 else x+1
+		var tint: Color = floor_paint[index]/floor_cells[index] if floor_cells[index]>0.000001 else CLEAR
+		floor_paint_change[x] -= tint*transfer
+		floor_paint_change[x+1] += tint*transfer
+	for x in COLS:
+		floor_cells[x]+=floor_change[x]
+		floor_paint[x]+=floor_paint_change[x]
 	# The sink brim feeds an actual downward parcel from its visible front edge.
 	var overflow:=sink_overflow_ml*(1.0-exp(-dt*10.0))
+	var brim_tint := brim_paint/sink_overflow_ml if sink_overflow_ml>0.000001 else CLEAR
 	sink_overflow_ml-=overflow
 	if overflow>0.000001:
 		var origin:=Vector2(343,744)
-		flights.append({"ml":overflow,"p":origin,"v":Vector2(15,25),"age":0.0,"trail":PackedVector2Array([origin]),"floor":true})
+		brim_paint -= brim_tint*overflow
+		flights.append({"ml":overflow,"p":origin,"v":Vector2(15,25),"age":0.0,"trail":PackedVector2Array([origin]),"floor":true,"tint":brim_tint})
 	else: sink_overflow_ml+=overflow
 	# Turning off the tap lets finite standing water drain; no visual reset.
 	if not world.pan.faucet_on:
 		var sink_drain:=minf(world.sink_water_ml,dt*Tuning.number("liquid","sink_drain_ml_s"))
+		sink_paint *= 1.0-sink_drain/maxf(world.sink_water_ml,0.000001)
 		world.sink_water_ml-=sink_drain
 		drained_ml+=sink_drain
 		var floor_drain:=minf(floor_ml,dt*Tuning.number("liquid","floor_drain_ml_s"))
 		if floor_ml>0:
 			var retained:=maxf(0.0,1.0-floor_drain/floor_ml)
-			for x in COLS: floor_cells[x]*=retained
+			for x in COLS:
+				floor_cells[x]*=retained
+				floor_paint[x]*=retained
 		floor_ml-=floor_drain
 		drained_ml+=floor_drain
 	var beyond:=maxf(0.0,floor_ml-world.KITCHEN_FLOOD_ML)
 	if beyond>0:
 		var retained: float=world.KITCHEN_FLOOD_ML/floor_ml
-		for x in COLS: floor_cells[x]*=retained
+		for x in COLS:
+			floor_cells[x]*=retained
+			floor_paint[x]*=retained
 		floor_ml-=beyond
 		drained_ml+=beyond
 	world.flood_water_ml=floor_ml
 	world.drained_flood_ml=drained_ml
 	if is_instance_valid(world.flood_art): world.flood_art.queue_redraw()
 
-func _receive_sink(amount: float) -> void:
+func _receive_sink(amount: float,tint := CLEAR) -> void:
 	var accepted:=minf(amount,maxf(0.0,world.SINK_HOLD_ML-world.sink_water_ml))
 	world.sink_water_ml+=accepted
+	sink_paint += tint*accepted
 	sink_overflow_ml+=amount-accepted
+	brim_paint += tint*(amount-accepted)
 
 
-func _deposit(p: Vector2, amount: float) -> void:
+func _deposit(p: Vector2, amount: float,tint := CLEAR) -> void:
 	var x := clampi(int((p.x - ORIGIN.x) / CELL.x), 0, COLS - 1)
 	var y := clampi(int((p.y - ORIGIN.y) / CELL.y), 0, ROWS - 1)
 	cells[y * COLS + x] += amount
+	cell_paint[y*COLS+x] += tint*amount
+
+func cell_colour(index: int) -> Color:
+	return cell_paint[index]/cells[index] if cells[index]>0.000001 else CLEAR
+
+func floor_colour() -> Color:
+	var paint := Color(0,0,0,0)
+	for value in floor_paint: paint += value
+	return paint/floor_ml if floor_ml>0.000001 else CLEAR
+
+func sink_colour() -> Color:
+	return sink_paint/world.sink_water_ml if world.sink_water_ml>0.000001 else CLEAR
 
 func inventory() -> Dictionary:
 	var surface := 0.0
@@ -150,6 +204,7 @@ func wipe(p: Vector2, capacity: float) -> float:
 		var center := ORIGIN + Vector2(i % COLS + 0.5, int(i / COLS) + 0.5) * CELL
 		if center.distance_to(p) > 48.0: continue
 		var take := minf(cells[i], maxf(0.0, capacity - removed))
+		cell_paint[i] *= 1.0-take/maxf(cells[i],0.000001)
 		cells[i] -= take
 		removed += take
 	wiped_ml += removed
@@ -164,12 +219,18 @@ func _draw() -> void:
 			if values.max() < 0.02: continue
 			var p := ORIGIN + Vector2(x + 0.5, y + 0.5) * CELL
 			var colors := PackedColorArray()
-			for v in values: colors.append(Color(0.68, 0.82, 0.78, minf(0.48, float(v) / 18.0)))
+			var indices := [i,i+1,i+COLS+1,i+COLS]
+			for n in 4:
+				var tint := cell_colour(indices[n])
+				tint.a = minf(0.5,float(values[n])/18.0)*clampf(tint.a*1.4,0.35,1.0)
+				colors.append(tint)
 			draw_polygon(PackedVector2Array([p, p+Vector2(CELL.x,0), p+CELL, p+Vector2(0,CELL.y)]), colors)
 	for parcel in flights:
 		var trail: PackedVector2Array = parcel.trail
 		if trail.size() > 1:
-			draw_polyline(trail, Color(0.64,0.83,0.80,0.22), clampf(sqrt(float(parcel.ml))*2.3,0.8,4.0), true)
+			var tint: Color = parcel.get("tint",CLEAR)
+			tint.a = clampf(tint.a*0.6,0.22,0.55)
+			draw_polyline(trail,tint, clampf(sqrt(float(parcel.ml))*2.3,0.8,4.0), true)
 
 func clear() -> void:
 	world.sink_water_ml=0.0
@@ -177,7 +238,11 @@ func clear() -> void:
 	world.drained_flood_ml=0.0
 	sink_overflow_ml=0.0
 	cells.fill(0.0)
+	cell_paint.fill(Color(0,0,0,0))
 	floor_cells.fill(0.0)
+	floor_paint.fill(Color(0,0,0,0))
+	sink_paint = Color(0,0,0,0)
+	brim_paint = Color(0,0,0,0)
 	flights.clear()
 	drained_ml=0.0
 	floor_ml=0.0

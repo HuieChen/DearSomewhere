@@ -42,6 +42,7 @@ var slosh_velocity := 0.0
 var _last_velocity := Vector2.ZERO
 var water_input_ml := 0.0
 var rim_water_ml := 0.0
+var rim_tint := Color("afc5bc",0.16)
 var draining := false
 var outflow_ml_s := 0.0
 var _paused_velocity := Vector2.ZERO
@@ -175,9 +176,7 @@ func _process(_delta: float) -> void:
 	faucet_art.queue_redraw()
 
 func _input(event: InputEvent) -> void :
-	var key: Key = KEY_NONE
-	if event is InputEventKey: key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and key == KEY_R and world.controls_enabled and not world._knife_held and not is_instance_valid(world._held) and not world.has_active_utensil():
+	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and world.key_is(event,KEY_R) and world.controls_enabled and not world._knife_held and not is_instance_valid(world._held) and not world.has_active_utensil():
 		recover_to_stove()
 		get_viewport().set_input_as_handled()
 		return
@@ -225,11 +224,11 @@ func _input(event: InputEvent) -> void :
 		move_pointer(world.get_global_transform_with_canvas().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and active and event.pressed:
-		if key in [KEY_Q, KEY_ESCAPE]:
+		if world.key_is(event,KEY_Q) or world.key_is(event,KEY_ESCAPE):
 			release_pan(false)
 			get_viewport().set_input_as_handled()
-		elif key in [KEY_A, KEY_D]:
-			set_angle(angle + deg_to_rad(15) * (1 if key == KEY_D else -1))
+		elif world.key_is(event,KEY_A) or world.key_is(event,KEY_D):
+			set_angle(angle + deg_to_rad(15) * (1 if world.key_is(event,KEY_D) else -1))
 			get_viewport().set_input_as_handled()
 
 func _turn_faucet(viewport_point: Vector2) -> void:
@@ -390,6 +389,8 @@ func advance_water(dt: float) -> void:
 		runoff.emit_water(incoming, Vector2(200,700))
 	var over_capacity: float = maxf(0.0, world.pan_contents_ml() - world.PAN_CAPACITY_ML)
 	var displaced := minf(water_ml,over_capacity)
+	var flow_tint: Color = medium.appearance(water_ml)
+	if displaced>0.0: rim_tint = (rim_tint*rim_water_ml+flow_tint*displaced)/(rim_water_ml+displaced)
 	medium.take_fraction(displaced / maxf(water_ml, 0.000001))
 	water_ml -= displaced
 	rim_water_ml += displaced
@@ -407,13 +408,14 @@ func advance_water(dt: float) -> void:
 	water_ml -= flow
 	var rim_out := rim_water_ml * (1.0-exp(-dt*Tuning.number("liquid","rim_drain_rate")))
 	rim_water_ml -= rim_out
+	if flow+rim_out>0.0: flow_tint = (flow_tint*flow+rim_tint*rim_out)/(flow+rim_out)
 	flow += rim_out
 	if flow > 0.0:
 		outflow_ml_s = flow / dt
 		overflow_water_ml += flow
 		var side := -1.0 if angle < -0.02 else 1.0
 		var rim: Vector2 = faucet_art.overflow_path(side)[1]
-		runoff.emit_water(flow, rim, rigid.linear_velocity * 0.35 + Vector2(side * 22, 0))
+		runoff.emit_water(flow, rim, rigid.linear_velocity * 0.35 + Vector2(side * 22, 0),flow_tint)
 	overflowing = outflow_ml_s > 0.01
 	if water_ml < 0.001: draining = false
 

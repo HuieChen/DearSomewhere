@@ -63,6 +63,7 @@ func impact(speed: float) -> void:
 	var world = get_parent().get_parent() if get_parent() else null
 	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled:
 		world.audio.play_food_drop(self)
+		world.material_play.food_contact(self)
 
 func begin_board_settle(bounds: Rect2, velocity: Vector2, spin: float, height := 5.0) -> void:
 	freeze = true

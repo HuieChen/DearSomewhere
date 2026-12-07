@@ -122,3 +122,39 @@ The wider vegetable and storage audit found the missing cucumber tint profile.
 After adding it, `test_pan_medium-223118350` passed 54/0, including all actual
 vegetable IDs and the full bounded palette through recipe import validation.
 Recipe colour data rejects negative/unknown pigments before rendering or saving.
+
+## Native input and material follow-up (23:00 local)
+
+The second English native run (`native-material-en-223333`) visibly completed
+fast stove-to-sink placement, tap opening/closing and return by dragging. Its log
+contains 831 ml retained cold water and entrained air during the actual fill.
+R and P were not accepted as passes: P opened the poster, and R did not return
+the pan. A logical-only regression reproduced both and first passed after a
+fallback fix; the next actual run still failed P. Its recorded event is logical
+P=80 with physical=4194313 (Pause), not zero. The controls now accept logical OR
+physical bindings, including knife, lid and utensil cancellation. This same
+observed pair passes the 12-check pouring and 8-check return fixtures. A fresh
+native rerun remains required; the earlier automated pass is not substituted.
+
+The return action also retained `recovering=true` after focus suspension had
+released its force controller. Suspension now preserves that autonomous,
+bounded-force return while cancelling live pointer gestures. Cold water volume
+and real water temperature now replace the false empty-pan title. The expanded
+English page/hover/ingredient-hint audit passes 464 checks; Chinese passes 107.
+It found and fixed actual poster workbench text and tool hints. An immediate
+headless exit can still report active WAV playback resources; verbose evidence
+identifies drop/hot_drop streams. That teardown issue is retained for follow-up.
+
+Moist food striking exposed hot oil now transfers at most 0.7 ml per contact
+into an actual counter pool. Cold oil, dry food, bulk water and repeated resting
+callbacks do not create stains. The same finite pool can be absorbed by the
+existing tools. `test_hot_oil_splatter-225736268`: 12/0, with the audio shutdown
+diagnostic above. Do not count this engine fixture as native input or hearing.
+
+Runoff now carries passive colour with the same volume parcels, pairwise film
+flow, sink, brim and floor transport. Counter wiping removes the corresponding
+colour; tap water dilutes it. The tilted pan samples its actual soup colour,
+including delayed rim outflow, rather than turning the spill turquoise.
+`test_coloured_runoff-230044966`: 64/0; the unchanged full liquid conservation
+fixture `test_kitchen_flood-225938351`: 18/0. Render and native verification of
+these latest effects remain pending.

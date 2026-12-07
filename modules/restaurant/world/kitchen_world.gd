@@ -461,10 +461,14 @@ func _station_at(point: Vector2) -> String:
 func hand_pointer() -> Vector2:
 	return _event_pointer if _event_pointer.is_finite() else get_global_mouse_position()
 
+static func key_is(event: InputEventKey, code: Key) -> bool:
+	# OS accessibility input can retain a generic scan code while supplying the
+	# correct logical key. Keep both labelled keys and physical bindings usable.
+	return event.keycode == code or event.physical_keycode == code
+
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
-		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-		if key == KEY_P and _held_is_sauce_bottle():
+		if key_is(event,KEY_P) and _held_is_sauce_bottle():
 			if _squeezing: _stop_squeezing()
 			elif lid.covered: interaction.emit("notice", "先揭开锅盖，再加入调味料。")
 			elif _squeeze_region().has_point(to_local(_nozzle_world_position())):
@@ -472,7 +476,7 @@ func _input(event: InputEvent) -> void :
 			else: interaction.emit("notice", "把瓶口移到锅上方，再按 P 出料。")
 			get_viewport().set_input_as_handled()
 			return
-		if key == KEY_ESCAPE and _squeezing:
+		if key_is(event,KEY_ESCAPE) and _squeezing:
 			_stop_squeezing()
 			get_viewport().set_input_as_handled()
 			return
@@ -577,17 +581,17 @@ func _unhandled_input(event: InputEvent) -> void :
 				else:
 					drop_held(false)
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_Q:
+		if key_is(event,KEY_Q):
 			if _knife_held or ( not is_instance_valid(_held) and not _knife_rest_position.is_equal_approx(KNIFE_HOME)):
 				put_knife_back()
 			else:
 				drop_held(false)
-		elif event.physical_keycode == KEY_R and _knife_held:
+		elif key_is(event,KEY_R) and _knife_held:
 			_rotate_knife()
 			get_viewport().set_input_as_handled()
-		elif event.physical_keycode == KEY_G:
+		elif key_is(event,KEY_G):
 			drop_held(true)
-		elif event.physical_keycode == KEY_E and not _focus.is_empty():
+		elif key_is(event,KEY_E) and not _focus.is_empty():
 			if _focus == "chop" and is_instance_valid(_held):
 				chop_held()
 			elif _focus == "cook" and is_instance_valid(_held):
@@ -1065,6 +1069,7 @@ func _crack_egg(point: Vector2) -> void:
 			body.z_index = 0
 			if pan.contains(body.position): _on_pan_entered(body)
 			audio.play_food_drop(body)
+			material_play.food_contact(body)
 	)
 	interaction.emit("notice", "蛋白还透明，开中火慢慢煎。")
 
@@ -1744,7 +1749,7 @@ func spill_pan_water(volume_ml: float, spill_position: Vector2) -> void:
 	if volume_ml <= 0.0: return
 	pan.runoff.emit_water(volume_ml, spill_position, pan.rigid.linear_velocity * 0.35)
 
-func _add_overflow(definition: Dictionary, incoming_state: Dictionary = {}, spill_position: Vector2 = Vector2.INF) -> RigidBody2D:
+func _add_overflow(definition: Dictionary, incoming_state: Dictionary = {}, spill_position: Vector2 = Vector2.INF, notify := true) -> RigidBody2D:
 	var id: = str(definition.get("id", "ketchup"))
 	var spill: RigidBody2D
 	for body in _foods.get_children():
@@ -1780,7 +1785,7 @@ func _add_overflow(definition: Dictionary, incoming_state: Dictionary = {}, spil
 		_foods.add_child(spill)
 		spill.position = spill_position if spill_position != Vector2.INF else Vector2(minf(951 + pan.offset.x + (_foods.get_child_count() % 3) * 8, 1550), 754)
 		spill.z_index = 6
-		interaction.emit("notice", "锅里的水洒到了台面，点击水渍可以擦掉。" if id == "water" else "锅满了，调料正在溢到台面！松手停止；放下容器后点击洒出的调料擦掉。")
+		if notify: interaction.emit("notice", "锅里的水洒到了台面，点击水渍可以擦掉。" if id == "water" else "锅满了，调料正在溢到台面！松手停止；放下容器后点击洒出的调料擦掉。")
 	var amount: = mini(int(spill.get_meta("spilled_portions", 0)) + 1, 10000)
 	spill.set_meta("spilled_portions", amount)
 	if not incoming_state.is_empty():

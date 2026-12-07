@@ -3,10 +3,10 @@ var game
 var checks := 0
 var failures: Array[String] = []
 func _initialize() -> void: call_deferred("run")
-func key(code: Key, down := true, echo := false, physical := true) -> void:
+func key(code: Key, down := true, echo := false, physical := true, scan_override: Key = KEY_NONE) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
-	event.physical_keycode = code if physical else KEY_NONE
+	event.physical_keycode = scan_override if scan_override != KEY_NONE else (code if physical else KEY_NONE)
 	event.pressed = down
 	event.echo = echo
 	root.push_input(event)
@@ -45,6 +45,11 @@ func run() -> void:
 	var after := float(bottle.get_meta("remaining_ml"))
 	await create_timer(0.4).timeout
 	check(is_equal_approx(after,float(bottle.get_meta("remaining_ml"))),"stopping leaves bottle quantity stable")
+	# This is the actual logical/scan-code pair observed in the native session.
+	key(KEY_P,true,false,true,KEY_PAUSE)
+	check(world._squeezing and not game.modal.visible,"native logical P with a generic scan code pours without opening a poster")
+	key(KEY_ESCAPE,true,false,true,KEY_PAUSE)
+	check(not world._squeezing and not game.modal.visible,"native logical Escape cancels the pour before a modal can open")
 	key(KEY_P)
 	key(KEY_ESCAPE)
 	check(not world._squeezing and not game.modal.visible,"Esc cancels pouring before opening a pause page")
