@@ -1979,7 +1979,7 @@
           "speaker": "Maya",
           "lines": [
             "昨天收得太急。那次访谈，我这里还留着两份。",
-            "还有这封，是 Jo 后来写给我的。你可以拆。带回阁楼慢慢看吧，回来我再把两份稿子摊给你。"
+            "Jo 后来给我写的那封信，在邮局的书桌上，挨着打字机。你可以拆。看完回来，我把两份稿子摊给你。"
           ],
           "turns": [
             {
@@ -1989,8 +1989,8 @@
             },
             {
               "speaker": "Maya",
-              "zh": "还有这封，是 Jo 后来写给我的。你可以拆。带回阁楼慢慢看吧，回来我再把两份稿子摊给你。",
-              "en": "And this is the letter Jo wrote me afterwards. You can open it. Take it up to the loft. When you come back, I’ll lay the two copies out for you."
+              "zh": "Jo 后来给我写的那封信，在邮局的书桌上，挨着打字机。你可以拆。看完回来，我把两份稿子摊给你。",
+              "en": "The letter Jo wrote me afterwards is on the writing desk at the post office, by the typewriter. You can open it. Come back when you’ve read it and I’ll show you both copies."
             }
           ],
           "title_en": "Maya",
@@ -2038,9 +2038,9 @@
       "minute": 540,
       "title_en": "What didn't make it into print",
       "memory_en": "Maya let me see the original interview. Before folding it up, she pressed the creased corner flat.",
-      "attic_reading": {
+      "desk_reading": {
         "kind": "manuscript",
-        "place": "postal_loft",
+        "place": "post_office",
         "title": "Jo 写给 Maya 的旧信",
         "title_en": "Jo’s letter to Maya",
         "manuscripts": [

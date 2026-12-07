@@ -82,7 +82,12 @@ func open_current()->bool:
     if not await travel(str(current.place)):return false
     if not is_instance_valid(host.modal):
         if host.view=="postal_loft":
-            if not await click("AtticSelfLetters" if host.campaign.journey.current_id()=="future_self" else "AtticMayaLetter"):return false
+            if not await click("AtticSelfLetters"):return false
+        elif host.view=="post_office_room" and host.campaign.journey.token()=="maya_truth:letter":
+            if host.post_office_room_index==0:
+                if not await click("ToWorkroom"):return false
+                await settle(.6)
+            if not await click("DeskMayaLetter"):return false
         elif host.view=="post_office_room" and host.preferences.values.language=="zh":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false

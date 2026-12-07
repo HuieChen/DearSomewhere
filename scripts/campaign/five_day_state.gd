@@ -70,7 +70,7 @@ func current_step(id:String="")->Dictionary:
     var current: Dictionary = item.steps[index].duplicate(true)
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
-        if not state.flags.get("maya_letter_read",false):return item.attic_reading.duplicate(true)
+        if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
     if id == "portfolio" and current.kind == "pack":

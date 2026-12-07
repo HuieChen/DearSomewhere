@@ -144,6 +144,11 @@ func open_desk()->void:
         else:_morning_handoff()
         return
     var current:Dictionary=journey.current_step()
+    if journey.token()=="maya_truth:letter":
+        var letter:=host.stage.get_node_or_null("DeskMayaLetter") as Button
+        if is_instance_valid(letter) and letter.is_visible_in_tree():letter.grab_focus()
+        else:_show_pile()
+        return
     if not current.is_empty() and current.place=="post_office" and not _awaiting_pickup():
         open_current()
         return
@@ -417,6 +422,7 @@ func mount()->void:
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
             interior.room_changed.connect(_show_room_objects)
+        _mount_maya_letter()
         _show_room_objects(host.post_office_room_index)
         return
     var current:Dictionary=journey.current_step()
@@ -449,11 +455,29 @@ func mount()->void:
         target.size=supplied_actor.size
         target.text=""
 
+func _mount_maya_letter()->void:
+    var old:=host.stage.get_node_or_null("DeskMayaLetter") as Button
+    if is_instance_valid(old):
+        host.stage.remove_child(old)
+        old.queue_free()
+    if not journey.state.flags.get("maya_letter_permission",false):return
+    var bounds:=Rect2(1074,754,130,57)
+    var envelope:=DailyDesk.bare(UI.button(host.stage,"",bounds,_show_manuscript.bind("maya_truth")))
+    envelope.name="DeskMayaLetter"
+    envelope.z_index=2
+    envelope.accessibility_name=host._tr("Jo 写给 Maya 的信","Jo’s letter to Maya")
+    AuthoredMail.place(envelope,"ordinary_closed",Rect2(Vector2.ZERO,bounds.size))
+    var address:=UI.label(envelope,"Maya",Rect2(47,29,62,22),17,Color("503b32"))
+    address.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
+
 func _show_room_objects(index:int)->void:
     var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
     var attic:=host.stage.get_node_or_null("AtticEntry") as Control
     if pile!=null:pile.visible=index==0
     if attic!=null:attic.visible=index==1
+    var letter:=host.stage.get_node_or_null("DeskMayaLetter") as Button
+    if letter!=null:letter.visible=index==1
 
 func _interaction_label(current:Dictionary)->String:
     match journey.token():
@@ -684,18 +708,22 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
         trade.configure(self,current.kind=="purchase")
         return
     if current.kind=="manuscript":
-        _show_attic_letter(journey.current_id())
+        _show_manuscript(journey.current_id())
         return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
 
-func _show_attic_letter(id:String)->void:
-    if host.view!="postal_loft" or not journey.state.evidence.has("attic_key"):return
-    var progress:Dictionary=journey.state.events[id]
+func _show_manuscript(id:String)->void:
     if id=="future_self":
-        if not journey.available(id):return
-    elif id!="maya_truth" or not journey.state.flags.get("maya_letter_permission",false):return
-    if not progress.done and (id=="future_self" or int(progress.step)==1):
+        if host.view!="postal_loft" or not journey.state.evidence.has("attic_key") or not journey.available(id):return
+    elif id=="maya_truth":
+        if host.view!="post_office_room" or not journey.state.flags.get("maya_letter_permission",false):return
+        var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
+        if room==null or room.transitioning or room.room_index!=1:return
+    else:return
+    var progress:Dictionary=journey.state.events[id]
+    var pending_maya_read:bool=id=="maya_truth" and int(progress.step)==1 and not journey.state.flags.get("maya_letter_read",false)
+    if not progress.done and (id=="future_self" or pending_maya_read):
         if not journey.select(id):
             host._show_save_problem(localized_error(journey.last_error))
             return
@@ -703,10 +731,10 @@ func _show_attic_letter(id:String)->void:
             open_current()
             return
     var expected:String=journey.token(id)
-    var step:Dictionary=journey.event(id).steps[0] if id=="future_self" else journey.event(id).attic_reading
+    var step:Dictionary=journey.event(id).steps[0] if id=="future_self" else journey.event(id).desk_reading
     var finish:=func(read_sheets:Array)->void:
         if not progress.done and expected in ["future_self:0","maya_truth:letter"]:
-            var error:=complete(expected,{"read_sheets":read_sheets},"postal_loft")
+            var error:=complete(expected,{"read_sheets":read_sheets},str(step.place))
             if not error.is_empty():host._show_save_problem(localized_error(error))
         else:
             if id=="future_self" and journey.attic_unlocked_day()>=3 and not journey.inspect_attic(0,3):
@@ -714,6 +742,11 @@ func _show_attic_letter(id:String)->void:
                 return
             host._close(true)
     preload("res://scripts/campaign/kept_letter_viewer.gd").show_manuscript(host,id,step.manuscripts,finish)
+    if id=="maya_truth" and is_instance_valid(host.modal):
+        var envelope:=host.stage.get_node_or_null("DeskMayaLetter") as Button
+        if is_instance_valid(envelope):
+            envelope.hide()
+            host.modal.tree_exited.connect(envelope.show,CONNECT_ONE_SHOT)
 
 func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue:=false)->void:
     var root:Control=host._overlay(false,0.19,true)
@@ -1242,6 +1275,8 @@ func _task_summary()->String:
         if host.view=="post_office_room":
             return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
+    if journey.token()=="maya_truth:letter":
+        return host._tr("去邮局书桌看 Jo 的信。","Read Jo’s letter on the post office writing desk.")
     if not _morning_seen():
         return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
     if _awaiting_pickup():
