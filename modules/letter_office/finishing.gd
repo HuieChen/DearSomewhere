@@ -56,10 +56,12 @@ func mouse_move(p: Vector2) -> void:
 	match drag:
 		"letter":
 			var following:Vector2=(p-grip).clamp(HALF_PAPER,Vector2(1440,810)-HALF_PAPER)
-			if absf(following.x-720)<52:
-				if not in_pocket and letter_pos.y+HALF_PAPER.y<=432 and following.y+HALF_PAPER.y>=430:in_pocket=true
-			else:in_pocket=false
-			if following.y+HALF_PAPER.y<428:in_pocket=false
+			var lip_y:=430.0-HALF_PAPER.y
+			if following.y<lip_y-2 or absf(following.x-720)>55:
+				in_pocket=false
+			elif not in_pocket and letter_pos.y<=lip_y+.5 and following.y>letter_pos.y and following.y>=lip_y:
+				var crossing:=clampf((lip_y-letter_pos.y)/(following.y-letter_pos.y),0.0,1.0)
+				in_pocket=absf(lerpf(letter_pos.x,following.x,crossing)-720)<=55
 			letter_pos=following
 			if in_pocket: letter_pos.x=lerpf(letter_pos.x,720,0.5)
 		"flap": flap=clampf((p.y-270)/255.0,0,1)
@@ -86,7 +88,7 @@ func input(p: Vector2, down: bool) -> void:
 			if drag=="letter":
 				inserted=in_pocket and letter_pos.y>=512
 				if inserted:g.envelope_inserted=true;g.audio.play("ENVELOPE_INSERT")
-				else:in_pocket=false;letter_pos=Vector2(720,320)
+				else:in_pocket=false;letter_pos=Vector2(720,290)
 			elif drag=="flap" and flap>=0.94:
 				flap=1;g.stage="WAX_SEAL";g.audio.play("ENVELOPE_CLOSE");g.build_ui()
 			drag="";say();g.changed()

@@ -849,6 +849,10 @@ func _use_chess_bubble()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(_street_road):return false
 	var visitor:Control=_street_road.world.get_node_or_null("ChessVisitor") as Control
 	if not is_instance_valid(visitor) or absf(walker.foot.x-ChessVisitor.FOOT.x)>245:return false
+	if campaign.active() and campaign.at("chess_stall") and get_viewport().gui_get_focus_owner()!=visitor.bubble:
+		var step:Dictionary=campaign.journey.current_step()
+		if step.get("place")=="chess_stall" and not visitor.appointment():
+			return false
 	visitor.bubble.pressed.emit()
 	return true
 
@@ -1467,9 +1471,11 @@ func _post_office_room(index:int=0) -> void:
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
-	var desk:=_surface_hotspot(stage,"OpenPostalDesk","",Rect2(Vector2(550,760)*source_scale,Vector2(1280,280)*source_scale),func():
+	# The sorting tray against the window is behind the writing supplies and the typewriter.
+	var desk:=_surface_hotspot(stage,"OpenPostalDesk","",Rect2(545,577,434,56),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
+	desk.accessibility_name=_tr("分信格","Mail sorting tray")
 	var tools := preload("res://modules/letter_office/desk_tools.gd").new()
 	tools.name="WritingDeskTools"
 	tools.position=Vector2(517.5,492.5)

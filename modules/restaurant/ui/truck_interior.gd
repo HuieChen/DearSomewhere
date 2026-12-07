@@ -343,8 +343,8 @@ func select(id:String)->void:
 	kitchen._take_ingredient(kitchen._definition(id), Vector2.INF, {"transform": pose, "shelf_texture": button.art, "align_grip": true})
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
-		button.hide()
 		prep("counter")
+		refresh()
 
 func prep(which:String)->void:
 	if station!="room":reveal()

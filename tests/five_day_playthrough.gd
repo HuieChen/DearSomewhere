@@ -118,6 +118,11 @@ func open_current()->bool:
         if not verify(letter!=null,"current letter on the counter"):return false
         await click_at(letter.get_global_transform()*Vector2(69,120))
         await settle(.4)
+    if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
+        for line in 5:
+            if node("Choice_mail")!=null:break
+            if not await click("AdvanceDialogue"):return false
+        if not await click("Choice_mail"):return false
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
         await click("OfferToResident")
