@@ -16,6 +16,11 @@ func run()->void:
 	host.preferences.set_value("language","en" if english else "zh")
 	await settle(.6)
 	if not await click("NewShift"):quit(1);return
+	# The cover tag finishes its pickup animation before the film is attached.
+	var start_deadline:=Time.get_ticks_msec()+10000
+	while not is_instance_valid(node("OpeningCinematic")) and Time.get_ticks_msec()<start_deadline:
+		await process_frame
+	if not verify(is_instance_valid(node("OpeningCinematic")),"Start reaches the film after the tag animation"):quit(1);return
 	var observed:Dictionary={}
 	var exposure:Dictionary={}
 	var previous_text:=""
