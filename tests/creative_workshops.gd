@@ -86,6 +86,9 @@ func shot(id:String) -> void:
 
 func finish() -> void:
 	print("WORKSHOP_RESULT ",JSON.stringify({"checks":checks,"errors":errors}))
+	if is_instance_valid(host):host.queue_free()
+	await process_frame
+	await process_frame
 	quit(0 if errors.is_empty() else 1)
 
 func run() -> void:
@@ -116,7 +119,7 @@ func run() -> void:
 	check(Slugs.append("","A9!你é\nB b")=="A\nB b","unsupported marks stay off the page")
 	check(Slugs.lines("a".repeat(25)).size()==2,"automatic line feed")
 	var fit:=1600.0/1440.0
-	var switch_at:Vector2=machine.selector.get_global_rect().get_center()
+	var switch_at:Vector2=machine.selector.get_global_rect().get_center()*fit
 	await click_at(switch_at)
 	check(not machine.pixel,"the mechanical selector switches to regular type")
 	await click_at(switch_at)

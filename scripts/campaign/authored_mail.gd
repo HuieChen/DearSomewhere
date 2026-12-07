@@ -69,6 +69,7 @@ static func letter_tint(id:String, page:int=0)->Color:
         "future_self":
             return [Color("dfc39c"),Color("f0dcc2"),Color("fff8ee")][clampi(page,0,2)]
         "maya_truth":return Color("f3e3ce")
+        "old_quarrel":return Color("eddab7")
         "visible":
             return Color("f8fbff")
         "food_application":

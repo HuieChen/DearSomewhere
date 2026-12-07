@@ -71,19 +71,16 @@ func key_enter_shop() -> void:
 func accept_invitation(shop: String) -> bool:
 	var front: Dictionary = host._shop_fronts[shop]
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
-	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
-	await place_at_door(shop, 780)
-	var target: Control = keeper.get_node("ChefCatBubble")
-	if not target.is_visible_in_tree():
-		target = keeper.get_node("TalkToChef")
-	await click(target)
+	if shop=="food_truck":check(not front.hint.visible and front.door.disabled, "the working kitchen awaits its invitation")
+	var cue:Control=keeper.get_node("ChefCatBubble")
+	await click(cue if cue.is_visible_in_tree() else keeper.get_node("TalkToChef"))
 	if not check_room_dialogue(shop):
 		return false
 	if shop == "food_truck":
 		var greeting: String = host.modal._authored_text
 		check(greeting.contains("Carrots are in the fridge" if lang == "en" else "胡萝卜在冰箱里"), "the storage tip is spoken by Xianyu")
 		await snap("xianyu-dialogue")
-	check(not front.hint.visible and not host._shop_invited(shop), "speaking alone does not open the door " + shop)
+	check(not host._shop_invited(shop), "speaking alone does not send the keeper inside " + shop)
 	await click(host.modal.get_node("AdvanceDialogue"))
 	var choice_name := "Choice_cook" if shop == "food_truck" else "Choice_enter_shop"
 	if not host.modal.has_node(choice_name):
@@ -135,20 +132,21 @@ func run()->void:
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
 	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
-		host.campaign.journey.state.day = 1 if shop == "bookstore" else 2
+		host.campaign.journey.state.day = 2 if shop == "tarot_shop" else 1
 		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
 		await wait_s(.6)
 		await place_at_door(shop, 1260)
 		var road = host._street_road.world
-		var notice := road.get_node("ClosedSign_" + shop) as Label
-		check(notice.visible and notice.text.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
+		var notice := road.get_node("ClosedSign_" + shop) as Button
+		check(notice.text.is_empty() and notice.visible and notice.accessibility_name.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
 		check(not road.get_node("EntryHint_" + shop).visible and road.get_node("Enter_" + shop).disabled, "late storefront hides E and locks the door " + shop)
 		await key_enter_shop()
-		check(host.view == "world", "E cannot enter late " + shop)
+		check(host.view == "world" and is_instance_valid(host.modal), "closed door opens posted hours on paper " + shop)
+		host._close()
 		await snap(shop + "-closed")
-		await place_at_door(shop, 780)
-		check(not road.get_node("EntryHint_" + shop).visible and not notice.visible, "business hours alone do not grant entry " + shop)
+		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
+		check(road.get_node("EntryHint_" + shop).visible and not notice.visible, "an open shop also admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)

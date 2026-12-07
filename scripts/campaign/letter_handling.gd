@@ -136,7 +136,15 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece.gui_input.connect(_press_source)
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
-        if held: _place())
+        if held: _place()
+        elif not committing:
+            from_piece.grab_focus()
+            if crease:
+                _prepare_fold()
+                _pose_fold(.14)
+            elif is_instance_valid(moving_art):
+                moving_art.position.y = -5
+            _return_piece(false))
     _describe_handles()
 
 func _focus_art(button:Button, art:CanvasItem)->void:

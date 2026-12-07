@@ -47,6 +47,8 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         words.add_theme_font_override("normal_font",Sheet.EN_HAND if english else Sheet.ZH_HAND)
         words.add_theme_color_override("default_color",Color("423a34"))
         words.add_theme_constant_override("line_separation",2)
+        if id=="last_letter":
+            preload("res://scripts/campaign/letter_ink.gd").apply(words,leaf,bounds,id,str(pages[i]),english,i)
         var mark:=Label.new()
         mark.name="PageNumber"
         mark.text="%d / %d"%[i+1,pages.size()]

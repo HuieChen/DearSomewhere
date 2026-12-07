@@ -219,24 +219,30 @@ func has_current_bag_item()->bool:
 
 func _morning_handoff()->void:
     var day:=int(journey.state.day)
-    var lines:Array=[
-        ["","","",""],
-        ["退件搁在最上头了。路上碰到压坏的包裹，陪收件人把东西摆开，一起点清楚。","I put the returned letter on top. If a parcel turns up crushed, lay everything out with the owner and count it together.","缺哪件，留个空位，照实记。你和人家都能指着那一格说清楚。","Leave a space for anything missing and mark it down. Then you both have the same record."],
-        ["有个退件要转寄。掀起旧签，底下那联的凭号，能在迁址簿里找到。","We have a letter to forward. Lift the old label. The number on the stub is the one to look up in the register.","同一个人可能搬过两回。你得看看重投那天，他已经住在哪儿了。河边和巷里各有一扇门。","Someone might have moved twice. See where they lived on the dispatch date. There’s one door on the river and another in the lane."],
-        ["今天有几封旧信。先问问当事人愿意怎么收、怎么寄。拿不定主意的，柜台给你留着位置。","There are a few old letters today. Ask the people they belong to what they want done. There’s room at the counter for anything that needs to wait.","外面碰到有人托你带信，就等他们亲手交给你。","If someone in town has mail for you, let them hand it over themselves."],
-        ["这是前几天留下的音乐贺卡。今天也许能替它找到主人。","Here’s that musical card we kept. Perhaps today you’ll find its owner.","认领的人来了，让人家说说贺卡的模样。你们说得上同一张，再交到她手里。","When someone asks about it, have them describe it. Once you know you’re talking about the same card, it’s theirs."]
-    ]
-    var row:Array=lines[day-1]
-    var turns:Array=[{"speaker":"Mossner","zh":row[0],"en":row[1]}]
-    var questions:Dictionary={
-        2:["要是少了东西呢？","What if something’s missing?"],
-        3:["同一个名字，簿子里有两行呢？","What if the same name comes up twice?"],
-        4:["镇上还有人要寄东西吗？","Is anyone in town sending something too?"],
-        5:["有人来认，我怎么知道是她的？","If someone comes for it, how will I know it’s theirs?"]
-    }
-    var question:Array=questions[day]
-    turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
-    turns.append({"speaker":"Mossner","zh":row[2],"en":row[3]})
+    var turns:Array
+    match day:
+        2:
+            turns=[
+                {"speaker":"Mossner","zh":"退回来的那封，跟昨天的回执对一对。还有，路上遇见压坏的包裹，别急着拆。","en":"Check the returned letter against yesterday’s receipt. One more thing. If a parcel turns up dented, hold off on opening it."},
+                {"speaker":"Anne","zh":"等收件人来了，一起看？","en":"Wait till the person it’s for can look with me?"},
+                {"speaker":"Mossner","zh":"对，先问人家一声。照清单一件件摆，缺哪件，那格就空着。","en":"Yes. Ask them first. Lay the pieces out against the list. If something’s missing, leave that space empty."}]
+        3:
+            turns=[
+                {"speaker":"Mossner","zh":"这封要转寄。旧签底下压着一张存根，拿上面的号去查迁址簿。","en":"This one needs forwarding. There’s a stub under the old label. Look up its number in the change-of-address book."},
+                {"speaker":"Anne","zh":"要是同一个人搬过两回呢？","en":"What if they moved twice?"},
+                {"speaker":"Mossner","zh":"看看重投是哪天。那天人住在哪儿，就往哪儿送。","en":"Check the date it went back out. You want the address they were living at that day."}]
+        4:
+            turns=[
+                {"speaker":"Mossner","zh":"你瞧这封退件，邮戳都快褪了。","en":"Look at the postmark on this old letter. It’s nearly faded away."},
+                {"speaker":"Anne","zh":"隔了这么久，写信的人还想寄吗？","en":"After all this time, do you think they still want it sent?"},
+                {"speaker":"Mossner","zh":"先搁我这儿吧。等你见着写信的人，问问他还想不想寄。","en":"Leave it here with me. When you see the person who wrote it, ask if they still want to send it."}]
+        5:
+            turns=[
+                {"speaker":"Mossner","zh":"待认领格里那张卡，一打开就有音乐。你还记得那段调子吗？","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
+                {"speaker":"Anne","zh":"要是有人认得那首曲子呢？","en":"What if I meet someone who knows the tune?"},
+                {"speaker":"Mossner","zh":"让人家哼两句，你回来听听像不像。要真是做卡的人，再问问这卡是送谁的。","en":"Ask them to hum a bit. You can listen to the card again here. If they made it, find out who it was for."}]
+        _:
+            return
     if day==3:
         turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
         turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
@@ -264,6 +270,7 @@ const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","recor
 func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
     if host._shop_invited(place):return "inside"
+    if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
@@ -329,12 +336,10 @@ func refresh_street_residents()->void:
     for child:Node in host._street_road.world.get_children():
         if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
         var id:=str(child.get_meta("campaign_resident"))
-        if child.has_method("set_daily_stop") and AuthoredCast.RESIDENTS.has(id):
-            child.set_daily_stop(resident_foot(id),resident_cue(id))
+        if child.has_method("set_daily_stop"):
+            child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id))
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
-        elif child.has_meta("shop_keeper"):
-            child.visible=can_enter_shop(str(child.get_meta("shop_keeper")))
         elif KEEPER_SHOPS.has(id):
             child.visible=keeper_location(KEEPER_SHOPS[id])=="doorstep"
         else:
@@ -611,16 +616,24 @@ func mount()->void:
     if place=="chess_stall" and current.get("speaker")=="Arthur":return
     if host._street_road.family!=FAMILIES.get(place,""):return
     var label:String=_interaction_label(current)
-    target=UI.button(host._street_road.world,label,Rect2(_anchor(place)-60,670,140,55),func():
+    target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
         host.walker.walk_to(Vector2(_anchor(place),872),open_current))
     target.name="CampaignInteract";target.z_index=3
     DailyDesk.bare(target)
     target.accessibility_name=label
+    target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position
         target.size=supplied_actor.size
         target.text=""
+    else:
+        var icon:=TextureRect.new()
+        icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
+        icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.place(icon,target,Rect2(42,5,50,39))
 
 func _mount_maya_letter()->void:
     var old:=host.stage.get_node_or_null("DeskMayaLetter") as Button
@@ -674,7 +687,6 @@ func refresh_stage_language()->void:
         var title:String=host._tr("周三出摊","Wednesday stall")
         notice.get_node("Caption").text=title
         notice.accessibility_name=title
-        notice.tooltip_text=title
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     if attic!=null:attic.text=host._tr("↑ 二楼","↑ Upstairs")
     if is_instance_valid(target) and active():
@@ -719,14 +731,13 @@ func _mount_supplied_actor()->void:
         var talk := DailyDesk.bare(Button.new())
         talk.name="XiaoliuAtWork"
         talk.accessibility_name=host._tr("周晓六","Xiaoliu")
-        talk.tooltip_text=talk.accessibility_name
         talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
         talk.pressed.connect(func():
             if host.busy or is_instance_valid(host.modal):return
             host.walker.walk_to(Vector2(_anchor("residential")-105,872),func():
                 _talk({"speaker":"周晓六","ambient":true,"turns":[
-                    {"speaker":"周晓六","zh":"借我挡一下风。刚把第一页放到最后，那张纸就想自己走了。","en":"Block the wind for me a second? I moved the first page to the back and now it’s trying to leave altogether."},
+                    {"speaker":"周晓六","zh":"帮我按一下这张，好吗？风一吹，刚排好的又乱了。","en":"Would you hold this one down? I just got them in order and the wind’s caught them again."},
                     {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]})))
 
 func interact_here()->bool:
@@ -886,8 +897,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
-        if not host._shop_invited(str(current.place)):
-            host._offer_shop_entry(str(current.place))
+        host._enter_shop(str(current.place))
         return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
@@ -1124,10 +1134,10 @@ func map_letter_note()->String:
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
         "maya_truth:letter":
-            return host._tr("Maya 同意了。回邮局，到书桌边读 Jo 的信。","Maya said yes. I can read Jo’s letter at the writing desk in the post office.")
+            return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")
         "somewhere:0":
             if at("post_office"):return host._tr("坐下来，写一封自己的信。","Sit down and write a letter of my own.")
-            return host._tr("回邮局。我也想坐下来，给人写一封信。","Back to the post office. I’d like to sit down and write someone a letter.")
+            return host._tr("我也想回邮局写封信。","I’d like to write a letter back at the post office.")
         "food_application:2":
             return host._tr("Siri 把菜单推到我手边，转身往树下棋摊跑了。","Siri pushed the menu towards me, then ran off towards the chess corner.")
         "food_application:3":
@@ -1143,7 +1153,6 @@ func _mount_card_table_note()->void:
     note.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var title:String=host._tr("周三出摊","Wednesday stall")
     note.accessibility_name=title
-    note.tooltip_text=title
     UI.place(note,host.stage,Rect2(709,654,155,116))
     note.pivot_offset=note.size*.5
     note.rotation=-.06
@@ -1548,7 +1557,7 @@ func _task_summary()->String:
     if has_mail_to_present():
         var heard:Array=journey.work(id).get("heard_referrals",[])
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
-            return host._tr("摊开地图，看看刚记下的线索。","Open the map to see the lead you just noted.")
+            return map_letter_note()
         return round_question()
     var lead:=map_letter_note()
     if not lead.is_empty():return lead

@@ -103,6 +103,8 @@ func run()->void:
         host.core.state.location="food_truck"
         host._world("food_truck")
         await settle(.3)
+        verify(is_equal_approx(float(host._street_road.atmosphere_material.get_shader_parameter("night_lights")),Light.lamp_level(minute)),"street and room lamps share the checkpoint")
+        if minute!=1080:await shot("street-%d"%minute)
         host._open_food_truck_kitchen(true)
         await settle(.4)
         var game=host.modal.kitchen
@@ -118,5 +120,16 @@ func run()->void:
         verify(sky[0]!=null and sky[1]!=null and is_equal_approx(float(sky[2]),blend.z),"window follows the street sky")
         if minute!=1080:await shot("truck-%d"%minute)
         host._close()
+    for place in ["tarot_shop","record_store","postal_loft"]:
+        j.state.minute=1200
+        host.campaign.sync_time()
+        if place=="postal_loft":host.campaign._build_loft()
+        else:host._shop_room(place)
+        await settle(.35)
+        var surfaces:=get_nodes_in_group("town_room_light").filter(func(n):return n.is_visible_in_tree() and host.stage.is_ancestor_of(n))
+        verify(not surfaces.is_empty(),place+" paints the nighttime interior")
+        for surface:CanvasItem in surfaces:
+            verify(is_equal_approx(float(surface.material.get_shader_parameter("lamps")),1.0),place+" keeps the lamps on")
+        await shot(place+"-night")
     print("STORY_LIGHT ",checks," checks / ",errors.size()," failures: ",errors)
     quit(1 if not errors.is_empty() else 0)

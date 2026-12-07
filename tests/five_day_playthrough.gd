@@ -76,23 +76,9 @@ func travel(place:String)->bool:
     if place=="post_office":await key(KEY_E);await wait_ready()
     return verify(host.campaign.at(place),"map arrives at "+place)
 func enter_story_shop(place: String) -> bool:
-    if not host._shop_invited(place):
-        await key(KEY_E)
-        if node("AdvanceDialogue") == null:
-            var keeper: Node = host._street_road.world.get_node_or_null("Resident_" + host.SHOP_KEEPERS[place])
-            if not verify(is_instance_valid(keeper), "keeper available for the story appointment " + place):return false
-            var cue := keeper.get_node("ChefCatBubble") as Control
-            if not verify(cue.is_visible_in_tree(), "visible shopkeeper cue " + place):return false
-            await click_at(cue.get_global_rect().get_center())
-        if not await click("AdvanceDialogue"):return false
-        if node("Choice_enter_shop") == null:
-            if not await click("AdvanceDialogue"):return false
-        if not await click("Choice_enter_shop"):return false
-        await settle(1.5)
-    if not verify(host._shop_invited(place), "shopkeeper arrives inside first " + place):return false
     await key(KEY_E)
     await wait_ready()
-    return verify(host.view == place, "entered the invited shop " + place)
+    return verify(host.view == place, "entered the open shop " + place)
 
 func open_current()->bool:
     if node("DeliveryContinue")!=null:
