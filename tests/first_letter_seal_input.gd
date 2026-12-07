@@ -54,6 +54,7 @@ func run()->void:
     verify(not seal.opening and journey.token()=="grandmother:2","a click cannot unwind the cord")
     var direction:="counterclockwise" if english else "逆时针"
     verify(direction in host.modal.notice.text,"a missed grip reveals the direction on the real envelope")
+    verify(seal.get_tooltip().is_empty(),"the direction stays beside the letter and the pointer leaves the cord visible")
     verify(("Left arrow" if english else "左方向键") in seal.accessibility_name,"keyboard hint names the control that actually unwinds the cord")
     await shot("cord-guidance")
     await gesture(fastener,true)
