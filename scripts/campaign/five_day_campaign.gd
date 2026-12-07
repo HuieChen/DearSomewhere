@@ -343,6 +343,10 @@ func persist()->bool:
     journey.state.room=host.post_office_room_index
     journey.state["view"]=host.view
     journey.state["exploration"]=host.core.state.duplicate(true)
+    if host.view=="world":
+        journey.state["street_checkpoint"]=preload("res://scripts/rebuild/street_arrival.gd").checkpoint(host._street_road)
+    else:
+        journey.state.erase("street_checkpoint")
     return journey.save()
 
 func resume()->bool:
@@ -358,6 +362,7 @@ func resume()->bool:
     elif journey.state.get("view","post_office_room")=="world":
         var destination:String=journey.state.location
         host.core.state.location=_district(destination);host._world(destination)
+        preload("res://scripts/rebuild/street_arrival.gd").restore(host._street_road,journey.state.get("street_checkpoint"))
     else:host._post_office_room(int(journey.state.room))
     return true
 

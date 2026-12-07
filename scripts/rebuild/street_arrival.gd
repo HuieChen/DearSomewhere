@@ -23,3 +23,29 @@ static func place(road:Control,destination:String)->void:
  road.courier.foot=Vector2(clampf(x,100.0,road.world.size.x-100.0),872.0)
  road.courier.target=road.courier.foot
  road._follow_courier(road.courier.foot)
+
+static func checkpoint(road:Control)->Dictionary:
+ if not is_instance_valid(road) or not is_instance_valid(road.courier):return {}
+ return {"family":road.family,"x":road.courier.foot.x,"facing":road.courier._facing}
+
+static func restore(road:Control,saved:Variant)->bool:
+ # Older saves deliberately retain their landmark arrival. Reject a stale or
+ # malformed checkpoint rather than moving Anne onto another street or off it.
+ if not is_instance_valid(road) or not is_instance_valid(road.courier):return false
+ if not saved is Dictionary or saved.get("family","")!=road.family:return false
+ var x:Variant=saved.get("x")
+ if not (x is float or x is int) or not is_finite(float(x)):return false
+ var bounds:Rect2=road.courier.walk_bounds
+ if float(x)<bounds.position.x or float(x)>bounds.end.x:return false
+ var courier=road.courier
+ courier.cancel()
+ courier.foot=Vector2(float(x),bounds.position.y)
+ courier.target=courier.foot
+ var facing:Variant=saved.get("facing",1.0)
+ if (facing is float or facing is int) and is_finite(float(facing)) and float(facing)!=0.0:
+  courier.face_towards(courier.foot+Vector2(signf(float(facing))*10.0,0))
+ # Finish framing while the transition still covers the scene; do not slide
+ # from the nearby landmark after Continue reveals the player.
+ road.camera_director.frame_foot(courier.foot.x,road.world.size.x,true)
+ road.world.position.x=-road.camera_director.scroll
+ return true

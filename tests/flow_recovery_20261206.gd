@@ -27,6 +27,9 @@ func run()->void:
     verify(node("OpeningToolGuide")==null,"actual handover is not interrupted by old practice pages")
     await key(KEY_ESCAPE)
     var handover:String=journey.token()
+    await save_and_continue()
+    verify(journey.token()==handover and not journey.state.events.grandmother.get("collected",false),"uncollected handover survives title and continue")
+    verify(node("DeskLetter_grandmother")!=null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"all three uncollected originals remain on the counter after continue")
     await key(KEY_B)
     var bag_slot:=""
     for button:BaseButton in host.modal.find_children("*","BaseButton",true,false):
@@ -47,6 +50,23 @@ func run()->void:
     await click("OpenSettings");await click("SettingsQuitGame");await key(KEY_ESCAPE);await click("CloseSettings");await settle(.5)
     verify(not is_instance_valid(host.modal) and host.view=="post_office_room","cancel quit then close settings keeps the same room")
     verify(journey.token()==handover,"cancelled quit does not advance campaign")
+    await key(KEY_E)
+    if verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","return to the actual waiting pile"):
+        var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
+        await click_at(letter.get_global_transform()*Vector2(69,120));await settle(.5)
+        verify(journey.state.events.grandmother.get("collected",false) and journey.token()=="grandmother:2","actual envelope pickup is committed before opening")
+        await key(KEY_ESCAPE)
+        var picked_events:Dictionary=journey.state.events.duplicate(true)
+        for round_trip in 2:
+            await save_and_continue()
+            verify(journey.state.events==picked_events,"repeated continue neither repeats pickup nor advances the unopened letter")
+            verify(node("DeskLetter_grandmother")==null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"collected letter stays off the counter while the other originals stay put")
+            await key(KEY_B)
+            var owned:int=0
+            for entry:Dictionary in host._bag_entries:
+                if entry.get("id","")=="grandmother":owned+=1
+            verify(owned==1,"the picked envelope appears exactly once in the bag")
+            await key(KEY_ESCAPE)
     await key(KEY_B);host._world("community_center");await settle(.6)
     verify(node("OpeningToolGuide")==null and host.view=="world","room departure never resurrects an obsolete guide")
     # A valid end-of-day fixture isolates attic input from delivery puzzle coverage.
@@ -93,3 +113,9 @@ func run()->void:
     FileAccess.open(evidence.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
     print("FLOW_RECOVERY ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown();host.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+
+func save_and_continue()->void:
+    await key(KEY_ESCAPE);await click("SheetAction_2");await wait_ready()
+    verify(host.view=="title","save and title succeeds")
+    await click("ContinueShift");await wait_ready()
+    verify(host.view=="post_office_room","continue returns to the post office")
