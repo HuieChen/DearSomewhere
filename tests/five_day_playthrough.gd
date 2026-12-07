@@ -93,10 +93,10 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
-        elif host.view not in host.COASTAL_SHOPS:
+        elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
     await wait_ready()
-    if not is_instance_valid(host.modal) and host.view in host.COASTAL_SHOPS:
+    if not is_instance_valid(host.modal) and host.view in host.SHOP_INTERIORS:
         if current.get("kind") == "talk":
             if not await click("ShopConversation"):return false
         elif not await click("CampaignInteract"):
