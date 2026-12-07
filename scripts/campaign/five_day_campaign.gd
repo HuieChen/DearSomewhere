@@ -315,14 +315,18 @@ func refresh_conversation_cues()->void:
     if host.view=="world":refresh_street_residents()
     elif host.view in host.SHOP_INTERIORS:
         var cue:=host.stage.get_node_or_null("ShopConversation") as BaseButton
-        if cue!=null:cue.visible=resident_cue(host._shop_actor(host.view))!=""
+        if cue!=null:
+            var kind:=resident_cue(host._shop_actor(host.view))
+            cue.visible=kind!=""
+            var mark:=cue.get_node_or_null("SpeechMark") as Label
+            if mark!=null:mark.text="!" if kind=="delivery" else "…"
 
 func refresh_street_residents()->void:
     if host.view!="world" or not is_instance_valid(host._street_road):return
     for child:Node in host._street_road.world.get_children():
         if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
         var id:=str(child.get_meta("campaign_resident"))
-        if child.has_method("set_daily_stop"):
+        if child.has_method("set_daily_stop") and AuthoredCast.RESIDENTS.has(id):
             child.set_daily_stop(resident_foot(id),resident_cue(id))
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"

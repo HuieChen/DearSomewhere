@@ -710,6 +710,7 @@ func _new_dialogue_bubble(label:String)->TextureButton:
 	bubble.focus_mode=Control.FOCUS_ALL
 	bubble.accessibility_name=label
 	var dots:=UI.label(bubble,"…",Rect2(12,5,80,44),32,Color("4a3a32"))
+	dots.name="SpeechMark"
 	dots.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	dots.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	return bubble
@@ -1563,6 +1564,7 @@ func _close(user_feedback:bool=false) -> void:
 		var resident=reference.get_ref()
 		if is_instance_valid(resident):resident.show()
 	_closeup_hidden_residents.clear()
+	if view in SHOP_INTERIORS and campaign.active() and is_instance_valid(stage):campaign.refresh_conversation_cues()
 	var carried_icon:=stage.find_child("CarriedLetter",true,false) if is_instance_valid(stage) else null
 	if is_instance_valid(carried_icon):
 		if carried_icon.has_method("configure") and not carried.is_empty():carried_icon.configure(core,carried)
