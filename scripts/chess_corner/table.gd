@@ -255,4 +255,4 @@ func _refresh() -> void:
 		if mode=="go" and model.side==1:_action(words("停一手","Pass"),_pass)
 
 func _score() -> String:
-	return words("黑 %g 点    白 %g 点","Black %g    White %g")%model.area
+	return words("黑 %d 点    白 %.1f 点","Black %d    White %.1f")%[int(model.area[0]),model.area[1]]

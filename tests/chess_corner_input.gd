@@ -88,6 +88,8 @@ func run()->void:
 			board.model.pass_turn()
 			board.get_parent()._refresh()
 			await check_score_paper("scoring")
+			var score:String=node("Score").text
+			check(score.contains(str(int(board.model.area[0]))) and score.contains(String.num(board.model.area[1],1)) and not score.contains("%"),"both area scores are printed")
 			await snap("scoring")
 		await click(node("LeaveTable"))
 		await create_timer(.45).timeout
