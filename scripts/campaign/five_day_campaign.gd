@@ -1130,7 +1130,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
-    if not portrait.is_empty():host._hide_shop_speaker()
+    host._hide_shop_speaker(not portrait.is_empty())
     if host.view=="world" and not portrait.is_empty():
         host._hide_courier_for_closeup()
         for figure:CanvasItem in host._street_road.ambient_figures:

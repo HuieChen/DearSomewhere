@@ -24,6 +24,7 @@ func run()->void:
     j.state.minute=780
     host.core.state.minute=780
     for shop:String in ["record_store","tarot_shop","bookstore"]:
+        j.state.day=1 if shop=="bookstore" else 2
         host._shop_room(shop)
         await settle(.4)
         var actor:=node("ShopResident")
@@ -35,7 +36,7 @@ func run()->void:
         await click("ShopConversation")
         if node("PresentEnvelope")!=null:await key(KEY_ESCAPE)
         if is_instance_valid(host.modal) and (node("ReadDialogue")!=null or node("ResidentInvitation")!=null):
-            verify(not actor.visible and not bubble.visible,"no second speaker behind the conversation")
+            verify(actor.visible==host.modal._right_art.is_empty() and not bubble.visible,"a single speaker remains in "+shop)
             await key(KEY_ESCAPE)
             verify(actor.visible and bubble.visible,"keeper and speech bubble return to the room")
         if is_instance_valid(host.modal):host._close()

@@ -915,9 +915,10 @@ func _shop_room(place: String) -> void:
 	_hud(place,false)
 	campaign.mount()
 
-func _hide_shop_speaker()->void:
+func _hide_shop_speaker(has_portrait:=true)->void:
 	if view not in SHOP_INTERIORS:return
 	for id:String in ["ShopResident","ShopConversation"]:
+		if id=="ShopResident" and not has_portrait:continue
 		var scenery:=stage.get_node_or_null(id) as Control
 		if scenery!=null and scenery.visible:
 			_closeup_hidden_residents.append(weakref(scenery))

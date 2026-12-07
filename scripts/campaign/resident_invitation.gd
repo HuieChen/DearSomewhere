@@ -29,7 +29,6 @@ const ACCEPT := {
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
     host._close()
-    host._hide_shop_speaker()
     var paper=new()
     paper.name="ResidentInvitation"
     paper.authored_text_enabled=true
@@ -40,6 +39,7 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
     var resident:String=turns.back()[0]
     var bindings:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
     var portrait:String=bindings.get(resident,SuppliedCast.portrait_key(resident))
+    host._hide_shop_speaker(not portrait.is_empty())
     host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900))
     paper.cue.connect(host.sound.play)
