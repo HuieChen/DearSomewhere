@@ -18,21 +18,40 @@ static func paths_for(family:String)->Array[String]:
 # During travel the previous scene stays live while the four original rasters
 # decode. Resource upload stays on the render thread and within the same LRU.
 static func prepare_arrival(tree:SceneTree,family:String)->void:
+ await preload("res://scripts/rebuild/final_walker.gd").prepare_street(tree)
  if _families.has(family):return
  var paths:=paths_for(family)
+ # Cold visits also need the painted foreground, cloud masks and three water frames.
+ var assets:=paths.duplicate()
+ var mask_root:="res://assets/authoring/street_motion_masks_20261103/"
+ if family in ["community","residential","postal"]:
+  var prefix:="postal" if family=="postal" else "community"
+  for suffix:String in ["alpha","backmap"]:assets.append(mask_root+prefix+"_foregrass_"+suffix+".png")
+ for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png"]:
+  var path:=mask_root+family+suffix
+  if FileAccess.file_exists(path):assets.append(path)
+ for index in 3:assets.append("res://assets/authoring/fountain_20261030/frame_%d.png"%index)
  var images:Array[Image]=[]
- images.resize(paths.size())
- var decode:=func(index:int):images[index]=Image.load_from_file(paths[index])
- var task:=WorkerThreadPool.add_group_task(decode,paths.size(),2)
+ images.resize(assets.size())
+ var decode:=func(index:int):images[index]=Image.load_from_file(assets[index])
+ var task:=WorkerThreadPool.add_group_task(decode,assets.size(),2)
  while not WorkerThreadPool.is_group_task_completed(task):
   await tree.process_frame
  WorkerThreadPool.wait_for_group_task_completion(task)
- if images.has(null) or _families.has(family):return
+ if _families.has(family):return
  var textures:Array[Texture2D]=[]
- for img:Image in images:
-  textures.append(ImageTexture.create_from_image(img))
+ var auxiliary_art:Dictionary={}
+ for i in assets.size():
+  if images[i]==null:
+   if i<paths.size():return
+   continue
+  var texture:=ImageTexture.create_from_image(images[i])
+  if i<paths.size():textures.append(texture)
+  else:auxiliary_art[assets[i]]=texture
+  images[i]=null
   await tree.process_frame
  _retain_family(family,paths,textures)
+ _families[family].auxiliary=auxiliary_art
 
 static func acquire(family:String,paths:Array[String],selected_index:int)->Array[Texture2D]:
  var empty:Array[Texture2D]=[]

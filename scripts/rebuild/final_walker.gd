@@ -26,14 +26,72 @@ static func _runtime_registration() -> Dictionary:
 			var data:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 			if data is Dictionary:_registration=data.get("frames",{})
 	return _registration
-static func _prepared_texture(path:String) -> Texture2D:
-	if _prepared_textures.has(path):return _prepared_textures[path]
+# CPU-only work for the supplied walk poses. At most two workers decode, with
+# one texture upload per frame on entry and the ordinary lazy path for old saves.
+class WalkPreparation:
+	var paths:Array[String]=[]
+	var registration:Dictionary
+	var images:Array[Image]=[]
+	var task: int
+	var uploading:=false
+
+static func _prepare_pose(index:int,job:WalkPreparation)->void:
+	var path:=job.paths[index]
+	job.images[index]=_read_pose(path,job.registration.get(path.get_file(),{}))
+
+static var _preparing:WalkPreparation
+static var _walk_ready:=false
+
+static func queue_walk()->void:
+	if _walk_ready or _preparing!=null:return
+	var job:=WalkPreparation.new()
+	job.registration=_runtime_registration()
+	for file:String in ["res://assets/authoring/courier_walk_20261110/walk.json","res://assets/authoring/courier_turn_20261031/turns.json"]:
+		if not FileAccess.file_exists(file):continue
+		var sheet:Variant=JSON.parse_string(FileAccess.get_file_as_string(file))
+		if not sheet is Dictionary:continue
+		for pose:Dictionary in sheet.get("frames",[]):
+			var path:=str(pose.path)
+			if not _prepared_textures.has(path):job.paths.append(path)
+	if job.paths.is_empty():return
+	job.images.resize(job.paths.size())
+	_preparing=job
+	job.task=WorkerThreadPool.add_group_task(_prepare_pose.bind(job),job.paths.size(),2)
+
+static func prepare_street(tree:SceneTree)->void:
+	queue_walk()
+	var job:=_preparing
+	if job==null:return
+	if job.uploading:
+		while _preparing==job:await tree.process_frame
+		return
+	job.uploading=true
+	while not WorkerThreadPool.is_group_task_completed(job.task):
+		await tree.process_frame
+		if _preparing!=job:return
+	WorkerThreadPool.wait_for_group_task_completion(job.task)
+	job.task=-1
+	for i in job.paths.size():
+		var path:=job.paths[i]
+		if job.images[i]!=null and not _prepared_textures.has(path):
+			_store_pose(path,job.images[i])
+		job.images[i]=null
+		await tree.process_frame
+		if _preparing!=job:return
+	_walk_ready=true
+	_preparing=null
+
+static func finish_preparation()->void:
+	if _preparing!=null and _preparing.task>=0:
+		WorkerThreadPool.wait_for_group_task_completion(_preparing.task)
+	_preparing=null
+
+static func _read_pose(path:String,cleanup:Dictionary)->Image:
 	var pixels:=Image.new()
 	if pixels.load(path)!=OK:return null
 	# Filter colour and coverage together: straight-alpha mipmaps pull the
 	# transparent black movie matte into the hair/skin outline.
 	if path.contains("/courier_walk_20261110/"):
-		var cleanup:Dictionary=_runtime_registration().get(path.get_file(),{})
 		var verified:bool=cleanup.get("source_sha256","")==FileAccess.get_sha256(path)
 		if verified:
 			for span:Array in cleanup.get("clear_spans",[]):
@@ -43,10 +101,17 @@ static func _prepared_texture(path:String) -> Texture2D:
 		if not (verified and cleanup.get("native_premultiplied_alpha",false)):
 			pixels.premultiply_alpha()
 	pixels.generate_mipmaps()
+	return pixels
+
+static func _store_pose(path:String,pixels:Image)->Texture2D:
 	var texture:=ImageTexture.create_from_image(pixels)
-	# A changed future manifest still renders normally beyond this fixed budget.
 	if _prepared_textures.size()<MAX_PREPARED_TEXTURES:_prepared_textures[path]=texture
 	return texture
+
+static func _prepared_texture(path:String)->Texture2D:
+	if _prepared_textures.has(path):return _prepared_textures[path]
+	var pixels:=_read_pose(path,_runtime_registration().get(path.get_file(),{}))
+	return _store_pose(path,pixels) if pixels!=null else null
 
 var _frame_geometry: Dictionary = {}
 var _poses: Dictionary = {}
