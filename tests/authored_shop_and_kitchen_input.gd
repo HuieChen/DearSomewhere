@@ -51,6 +51,10 @@ func click(button: Control, fraction := Vector2(.5, .5)) -> void:
 		await get_tree().process_frame
 	await wait_s(.46)
 
+func click_heat(knob: Control, stop: int) -> void:
+	var mark: Vector2 = knob.CENTER + Vector2.UP.rotated(knob.DETENTS[stop]) * 33
+	await click(knob, mark / knob.size)
+
 func world_button(point:Vector2,down:bool)->void:
 	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
 	var event:=InputEventMouseButton.new()
@@ -73,6 +77,8 @@ func accept_invitation(shop: String) -> bool:
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
 	check(not front.hint.visible and front.door.disabled, "no entry before speaking at " + shop)
 	await place_at_door(shop, 780)
+	# Let the walking camera settle before mapping the painted figure into window pixels.
+	await wait_s(.65)
 	var target: Control = keeper.get_node("ChefCatBubble")
 	if not target.is_visible_in_tree():
 		target = keeper.get_node("TalkToChef")
@@ -338,25 +344,25 @@ func run()->void:
 	await world_button(rim,false)
 	check(not game.session.heating,"empty pan starts with the stove off")
 	var preheat_knob: Control = game._stove_knob
-	await click(preheat_knob, Vector2(.36,.26))
+	await click_heat(preheat_knob, 1)
 	check(game.session.heating and game.session.heat_level == "low", "the physical burner can preheat the empty pan")
 	await snap("stove-low")
-	await click(preheat_knob, Vector2(.20,.42))
+	await click_heat(preheat_knob, 0)
 	check(not game.session.heating, "the first stop extinguishes the preheating flame")
 	game._take_ingredient(game._definition("potato"))
 	game.world.drop_into_pan()
 	await wait_s(.9)
 	var knob: Control = game._stove_knob
 	check(is_instance_valid(knob) and not game.hud.has_node("StoveHeatControls"), "the truck uses a physical stove knob")
-	await click(knob, Vector2(.65,.26))
+	await click_heat(knob, 2)
 	check(game.session.heating and game.session.heat_level == "medium", "turning the knob selects medium heat")
 	await snap("stove-medium")
-	await click(knob, Vector2(.82,.42))
+	await click_heat(knob, 3)
 	check(game.session.heating and game.session.heat_level == "high", "turning the knob farther selects high heat")
 	await snap("stove-high")
-	await click(knob, Vector2(.20,.42))
+	await click_heat(knob, 0)
 	check(not game.session.heating, "turning to the first stop shuts the burner off")
-	await click(knob, Vector2(.65,.26))
+	await click_heat(knob, 2)
 	check(game.session.heating,"live heat control")
 	var material=load("res://modules/restaurant/domain/material_response.gd")
 	var bank:Dictionary=load("res://modules/restaurant/assets/truck_art.gd").parts()

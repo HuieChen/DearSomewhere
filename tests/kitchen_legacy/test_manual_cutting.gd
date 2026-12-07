@@ -105,6 +105,8 @@ func _run() -> void:
 	world.audio.muted = true
 	world.queue_free()
 	await process_frame
+	await physics_frame
+	await process_frame
 	if failures.is_empty():
 		print("PASS: manual knife cutting, %d checks" % checks)
 		quit(0)

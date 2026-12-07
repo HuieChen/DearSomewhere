@@ -42,7 +42,7 @@ func verify_visits() -> void:
 	var successful_shifts := 0
 	var folder := ""
 	for visit in visits:
-		window._open_food_truck_kitchen()
+		window._open_food_truck_kitchen(true)
 		await process_frame
 		var adapter: Control = window.modal
 		check(is_instance_valid(adapter), "visit %d enters through the production host" % (visit + 1))
