@@ -110,6 +110,14 @@ func run() -> void:
 	await wait_for(.6)
 	var target=host.stage.find_child("RightDeskTypewriter",true,false)
 	if not check(target!=null and target.is_visible_in_tree(),"right-hand typewriter is available"):finish();return
+	var sorting=host.stage.find_child("OpenPostalDesk",true,false)
+	var supplies=host.stage.find_child("WritingDeskSupplies",true,false)
+	if not check(sorting!=null and supplies!=null,"the sorting tray and sealing supplies both exist"):finish();return
+	var tray:Rect2=sorting.get_global_rect()
+	check(not tray.intersects(supplies.get_global_rect()) and not tray.intersects(target.get_global_rect()),"mail sorting has a separate physical target from the writing tools")
+	await click_at(supplies.get_global_rect().get_center())
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","the front paper pile still opens the stationery workshop"):finish();return
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	await click_at(target.get_global_rect().get_center())
 	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","clicking the painted machine opened its workshop"):finish();return
 	var desk=host.modal.desk
