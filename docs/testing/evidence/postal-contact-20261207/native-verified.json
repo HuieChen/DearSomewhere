@@ -1,0 +1,50 @@
+{
+  "en": {
+    "actions": [
+      {
+        "kind": "letter_seal",
+        "events": 1,
+        "animation_at_sound": 1.0,
+        "sample": "paper_2.wav",
+        "matching_score": 0.387,
+        "second_score_outside_60ms": 0.127,
+        "audio_onset_minus_callback_seconds": -0.007
+      },
+      {
+        "kind": "letter_postage",
+        "events": 1,
+        "animation_at_sound": "(0.96, 0.92)",
+        "sample": "stamp_2.wav",
+        "matching_score": 0.896,
+        "second_score_outside_60ms": 0.219,
+        "audio_onset_minus_callback_seconds": 0.006
+      }
+    ],
+    "raw_wav_sha256": "d566a2cc4d3762ebc2d2082069ff8771ac500e19dbef4f343610b4be810dc56e",
+    "recording": "isolated SFX bus; real OS mouse on the production handling controls over the original desk"
+  },
+  "zh": {
+    "actions": [
+      {
+        "kind": "letter_seal",
+        "events": 1,
+        "animation_at_sound": 1.0,
+        "sample": "paper_2.wav",
+        "matching_score": 0.255,
+        "second_score_outside_60ms": 0.104,
+        "audio_onset_minus_callback_seconds": -0.021
+      },
+      {
+        "kind": "letter_postage",
+        "events": 1,
+        "animation_at_sound": "(0.96, 0.92)",
+        "sample": "stamp_2.wav",
+        "matching_score": 0.824,
+        "second_score_outside_60ms": 0.167,
+        "audio_onset_minus_callback_seconds": -0.022
+      }
+    ],
+    "raw_wav_sha256": "6ba09377d7a4a5efa23d0d562ece0c13d647899344bc3fe768e0a13ba4d5793d",
+    "recording": "isolated SFX bus; real OS mouse on the production handling controls over the original desk"
+  }
+}

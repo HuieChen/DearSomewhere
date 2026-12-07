@@ -78,6 +78,9 @@ var _streams: Dictionary = {}
 var _last_variant: Dictionary = {}
 var _last_played: Dictionary = {}
 var _shots: Array[AudioStreamPlayer] = []
+var _fading_shots: Array[AudioStreamPlayer] = []
+const MAX_ACTION_VOICES := 10
+const MAX_FADING_VOICES := 2
 var _elapsed: float = 0.0
 var _detail_after: float = 9.0
 var _music_gain: float = 0.0
@@ -360,10 +363,11 @@ func _stream(file: String) -> AudioStream:
 func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float = 1.0) -> void:
 	if _shutdown_complete:return
 	_clean_shots()
-	if _shots.size() >= 10: return
 	var resource: AudioStream = _stream(file)
 	if resource == null: return
+	if _shots.size() >= MAX_ACTION_VOICES and not _make_voice_room(_voice_priority(kind,bus)):return
 	var shot := AudioStreamPlayer.new()
+	shot.set_meta("contact_priority",_voice_priority(kind,bus))
 	shot.stream = resource
 	shot.bus = bus
 	shot.volume_db = gain
@@ -373,6 +377,35 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 	shot.finished.connect(shot.queue_free)
 	shot.play()
 	cue_played.emit(kind, file)
+
+func _voice_priority(kind: String, bus: String) -> int:
+	if bus==AMBIENT_BUS or kind in ["step","title_hover"]:return 0
+	if kind.begins_with("letter_") or kind in ["stamp","deliver","camera","recorder_start","recorder_stop","cord_release"]:return 2
+	return 1
+
+func _make_voice_room(incoming: int) -> bool:
+	var victim: AudioStreamPlayer
+	var lowest := incoming
+	# The oldest voice wins ties. Ordinary touches never cut another touch,
+	# while a new physical contact may replace the oldest contact's tail.
+	for shot: AudioStreamPlayer in _shots:
+		var priority := int(shot.get_meta("contact_priority",1))
+		if priority < lowest or (victim==null and incoming==2 and priority==incoming):
+			victim=shot;lowest=priority
+	if victim==null:return false
+	_shots.erase(victim)
+	var fading: Array[AudioStreamPlayer] = []
+	for shot: AudioStreamPlayer in _fading_shots:
+		if is_instance_valid(shot) and not shot.is_queued_for_deletion():fading.append(shot)
+	_fading_shots=fading
+	if _fading_shots.size()>=MAX_FADING_VOICES:
+		var oldest: AudioStreamPlayer = _fading_shots.pop_front()
+		oldest.stop();oldest.queue_free()
+	_fading_shots.append(victim)
+	var tail := victim.create_tween()
+	tail.tween_property(victim,"volume_db",-80.0,.025)
+	tail.tween_callback(func():victim.stop();victim.queue_free())
+	return true
 
 func play_water_touch(point:Vector2,strength:float=1.0,body_contact:bool=false)->void:
 	if muted or _sfx_volume<=0.0 or _shutdown_complete:return
@@ -555,6 +588,7 @@ func shutdown() -> void:
 			child.stop()
 			child.stream = null
 	_shots.clear()
+	_fading_shots.clear()
 	_beds.clear()
 	_streams.clear()
 	_bed_gains.clear()

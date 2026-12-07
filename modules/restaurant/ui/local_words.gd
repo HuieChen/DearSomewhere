@@ -1,6 +1,19 @@
 extends RefCounted
 ## Local adapter only: do not change the host TranslationServer or authored food/recipe content.
 const EN := {
+	"提锅、轻颠 · 右键慢慢倾倒 · R 扶正回灶": "Lift or toss · Hold right mouse to pour · R to return to the stove",
+	"扶正，放回灶上。": "Back on the stove.",
+	"提住盖钮，移到锅口轻放 · Q 收回架子": "Lift the knob and lower the lid onto the pan · Q to return it to the rack",
+	"轻移承托食物；滚轮倾勺。用完放回筒口。": "Slide under the food · Wheel to tip the spoon · Return it to the cup",
+	"拖动翻拌，松手放下。用完放回筒口。": "Drag to stir, release to set down, or return it to the cup.",
+	"慢慢放回筒里。": "Sliding back into the cup.",
+	"放在这里了。": "Set down.",
+	"放好了。": "Back in the cup.",
+	"按住把手向下转开，向上回转关闭。": "Hold a knob. Pull down to open the tap or up to close it.",
+	"水龙头已转开，把锅放在水流下接水。": "The tap is running. Move the pan under the stream.",
+	"水龙头已回转关闭。": "The tap is off.",
+	"放回原位":"Return to storage", "已加工":"Prepared", "先放下手中物品。":"Set down the item in your hand first.",
+	"质量 %.2f kg，摩擦 %.2f，弹性 %.2f\n怪异度 %d%%":"Mass %.2f kg, friction %.2f, bounce %.2f\nOddity %d%%",
 	"餐车的小纸条":"A note from the truck", "食材架":"Ingredient shelf",
 	"基础食材":"Ingredients", "调味料":"Seasoning", "甜品饮品":"Sweets & drinks", "怪异材料":"Curiosities",
 	"需做熟":"Cook first", "自由处理":"Use freely", "剩余 1 件":"1 available", "已取走":"On the counter",
@@ -38,7 +51,7 @@ const EN := {
 	"分成按营业收入的 30% 计算。":"The cook receives 30% of the shift's revenue.",
 	"菜谱收好了，下次还能翻。":"Saved recipes will be here next time.",
 	"翻开厨房手记":"Open the cookbook", "厨房手记":"Kitchen notebook",
-	"先试试手。准备好了，从右上角开始营业。":"Take your time. Open for guests from the pause menu when ready.",
+	"先试试手。准备好了，按 Esc 选「开始营业」。":"Take your time. Open for guests from the pause menu when ready.",
 	"客人来了。先看看右边的点菜单。":"A guest has arrived. Read the order on the right.",
 	"从锅里到盘中，每一块都是刚才做出来的。":"Each piece on the plate is the food you just cooked.",
 	"做好了，端上桌":"Ready to serve", "听听客人怎么说  →":"Hear what the guest thinks →",

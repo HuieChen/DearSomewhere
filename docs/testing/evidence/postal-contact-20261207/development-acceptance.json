@@ -1,0 +1,851 @@
+{
+  "runtime_candidate": "d6d414f55934de1fb69b51ca9f9ca85b32414959",
+  "base_package": "C:/Users/22416/Documents/Codex/Deliveries/DearSomewhere-Postal-Rooms-b54e7e9/DearSomewhere.pck",
+  "method": "Development overlay; isolated userdata. Full formal PCK and native validation remain separate.",
+  "results": [
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\audio_shutdown_input-193140311",
+      "receipt": null,
+      "summary": "AUDIO SHUTDOWN INPUT: 40 checks / 1 failures",
+      "script_errors": [],
+      "errors": [
+        "ERROR: actual looping WAV motif plays before shutdown"
+      ]
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\audio_shutdown_input-193335513",
+      "receipt": null,
+      "summary": "AUDIO SHUTDOWN INPUT: 40 checks / 0 failures",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\audio_smoke-193137884",
+      "receipt": null,
+      "summary": "AUDIO SMOKE: 79 checks, 0 failures",
+      "script_errors": [],
+      "errors": [
+        "ERROR: 7 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\delivery_receipt_input-193050045",
+      "receipt": {
+        "checks": 134,
+        "failures": []
+      },
+      "summary": "DELIVERY_RECEIPT_INPUT checks=134 failures=0",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-194458244",
+      "receipt": null,
+      "summary": "FIVE_DAY_INPUT checks=1211 failures=0",
+      "script_errors": [
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value."
+      ],
+      "errors": [
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp"
+      ]
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-194727365",
+      "receipt": null,
+      "summary": "ROUTE visible:1 sort community_center",
+      "script_errors": [
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value.",
+        "SCRIPT ERROR: Cannot call method 'get_width' on a null value."
+      ],
+      "errors": [
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+        "ERROR: Error opening file 'res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp'.",
+        "ERROR: Failed to load image. Error 7",
+        "ERROR: Could not open artwork: res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp"
+      ]
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\letter_handling_input-193038306",
+      "receipt": null,
+      "summary": "LETTER_HANDLING 24 checks / 0 failures",
+      "script_errors": [],
+      "errors": [
+        "ERROR: 4 resources still in use at exit (run with --verbose for details)."
+      ]
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\letter_handling_input-193350201",
+      "receipt": null,
+      "summary": "LETTER_HANDLING 24 checks / 0 failures",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_recovery_20261207-193026244",
+      "receipt": {
+        "checks": 24,
+        "failures": []
+      },
+      "summary": "POSTAL_CONTACT_RECOVERY {\"checks\":24,\"failures\":[]}",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_recovery_20261207-194417665",
+      "receipt": {
+        "checks": 24,
+        "failures": []
+      },
+      "summary": "POSTAL_CONTACT_RECOVERY {\"checks\":24,\"failures\":[]}",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_sound_20261207-192717523",
+      "receipt": null,
+      "summary": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org",
+      "script_errors": [
+        "SCRIPT ERROR: Cannot call method 'stop' on a previously freed instance."
+      ],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_sound_20261207-192802173",
+      "receipt": {
+        "checks": 24,
+        "failures": [
+          "one material sound owned by physical contact letter_fold",
+          "one material sound owned by physical contact letter_postage",
+          "one material sound owned by physical contact letter_slot",
+          "return sound waits for the paper to land",
+          "cancel sound matches the original position",
+          "regrabbing cancels the obsolete landing sound",
+          "signature stamp remains audible with ten occupied voices",
+          "a fresh material contact is not silently discarded"
+        ],
+        "method": "engine timing and source-budget test; not subjective listening",
+        "observations": [
+          {
+            "completion": {
+              "at": 6474392,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_lift",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 6471858
+              }
+            ],
+            "task": [
+              "portfolio",
+              0,
+              "letter_fold"
+            ]
+          },
+          {
+            "completion": {
+              "at": 7075893,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(435.5, -14.0)",
+                "time": 6770997
+              }
+            ],
+            "task": [
+              "portfolio",
+              3,
+              "letter_postage"
+            ]
+          },
+          {
+            "completion": {
+              "at": 7825656,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 7824013
+              }
+            ],
+            "task": [
+              "somewhere",
+              4,
+              "letter_slot"
+            ]
+          }
+        ]
+      },
+      "summary": "POSTAL_CONTACT {\"checks\":24,\"failures\":[\"one material sound owned by physical contact letter_fold\",\"one material sound owned by physical contact letter_postage\",\"one material sound owned by physical contact letter_slot\",\"return sound waits for the paper to land\",\"cancel sound matches the original position\",\"regrabbing cancels the obsolete landing sound\",\"signature stamp remains audible with ten occupied voices\",\"a fresh material contact is not silently discarded\"]}",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_sound_20261207-192903996",
+      "receipt": {
+        "checks": 32,
+        "failures": [],
+        "method": "engine timing and source-budget test; not subjective listening",
+        "observations": [
+          {
+            "completion": {
+              "at": 10836037,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_lift",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 10834619
+              },
+              {
+                "hinge": 1.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_fold",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 10836026
+              }
+            ],
+            "task": [
+              "portfolio",
+              0,
+              "letter_fold"
+            ]
+          },
+          {
+            "completion": {
+              "at": 11450144,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(435.5, -14.0)",
+                "time": 11143216
+              },
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_postage",
+                "position": "(435.5, -14.0)",
+                "scale": "(0.96, 0.92)",
+                "target": "(435.5001, -14.0)",
+                "time": 11346660
+              }
+            ],
+            "task": [
+              "portfolio",
+              3,
+              "letter_postage"
+            ]
+          },
+          {
+            "completion": {
+              "at": 11838195,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 11704941
+              },
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_slot",
+                "position": "(564.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 11838175
+              }
+            ],
+            "task": [
+              "somewhere",
+              4,
+              "letter_slot"
+            ]
+          }
+        ]
+      },
+      "summary": "POSTAL_CONTACT {\"checks\":32,\"failures\":[]}",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_sound_20261207-193338693",
+      "receipt": {
+        "checks": 32,
+        "failures": [],
+        "method": "engine timing and source-budget test; not subjective listening",
+        "observations": [
+          {
+            "completion": {
+              "at": 8057941,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_lift",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 8017200
+              },
+              {
+                "hinge": 1.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_fold",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 8057915
+              }
+            ],
+            "task": [
+              "portfolio",
+              0,
+              "letter_fold"
+            ]
+          },
+          {
+            "completion": {
+              "at": 8650841,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(435.5, -14.0)",
+                "time": 8350728
+              },
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_postage",
+                "position": "(435.5, -14.0)",
+                "scale": "(0.96, 0.92)",
+                "target": "(435.5001, -14.0)",
+                "time": 8554031
+              }
+            ],
+            "task": [
+              "portfolio",
+              3,
+              "letter_postage"
+            ]
+          },
+          {
+            "completion": {
+              "at": 9050939,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 8925869
+              },
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_slot",
+                "position": "(564.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 9050916
+              }
+            ],
+            "task": [
+              "somewhere",
+              4,
+              "letter_slot"
+            ]
+          }
+        ]
+      },
+      "summary": "POSTAL_CONTACT {\"checks\":32,\"failures\":[]}",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_sound_20261207-194404975",
+      "receipt": {
+        "checks": 32,
+        "failures": [],
+        "method": "engine timing and source-budget test; not subjective listening",
+        "observations": [
+          {
+            "completion": {
+              "at": 9064536,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_lift",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 9058111
+              },
+              {
+                "hinge": 1.0,
+                "home": "(288.0, 6.0)",
+                "kind": "letter_fold",
+                "position": "(288.0, 6.0)",
+                "target": "(288.0, 177.19)",
+                "time": 9064509
+              }
+            ],
+            "task": [
+              "portfolio",
+              0,
+              "letter_fold"
+            ]
+          },
+          {
+            "completion": {
+              "at": 9664271,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(435.5, -14.0)",
+                "time": 9359357
+              },
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_postage",
+                "position": "(435.5, -14.0)",
+                "scale": "(0.96, 0.92)",
+                "target": "(435.4999, -14.0)",
+                "time": 9560768
+              }
+            ],
+            "task": [
+              "portfolio",
+              3,
+              "letter_postage"
+            ]
+          },
+          {
+            "completion": {
+              "at": 10057037,
+              "count": 1
+            },
+            "events": [
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_lift",
+                "position": "(96.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 9936416
+              },
+              {
+                "hinge": 0.0,
+                "home": "(96.0, 58.0)",
+                "kind": "letter_slot",
+                "position": "(564.0, 58.0)",
+                "scale": "(1.0, 1.0)",
+                "target": "(564.0, 58.0)",
+                "time": 10057005
+              }
+            ],
+            "task": [
+              "somewhere",
+              4,
+              "letter_slot"
+            ]
+          }
+        ]
+      },
+      "summary": "POSTAL_CONTACT {\"checks\":32,\"failures\":[]}",
+      "script_errors": [],
+      "errors": []
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_mix_capture_20261207-193134095",
+      "receipt": {
+        "checks": 8,
+        "energy_ratio": 0.98405087055266,
+        "failures": [],
+        "method": "real AudioServer PCM capture; no subjective headphone claim",
+        "normal": {
+          "frames": 32768,
+          "peak": 0.0288963038474321,
+          "rms": 0.00276513463620363
+        },
+        "occupied": {
+          "frames": 33792,
+          "peak": 0.0290978085249662,
+          "rms": 0.00272103314595149
+        }
+      },
+      "summary": "POSTAL_MIX {\"checks\":8,\"energy_ratio\":0.98405087055266,\"failures\":[],\"method\":\"real AudioServer PCM capture; no subjective headphone claim\",\"normal\":{\"frames\":32768,\"peak\":0.0288963038474321,\"rms\":0.00276513463620363},\"occupied\":{\"frames\":33792,\"peak\":0.0290978085249662,\"rms\":0.00272103314595149}}",
+      "script_errors": [],
+      "errors": []
+    }
+  ],
+  "runtime_files": {
+    "scripts/campaign/letter_handling.gd": "aa02f806dad4860ddab38fce0bd8bb509683a6dd5a3a8f81aafb5727f21b7fb0",
+    "scripts/campaign/campaign_paper.gd": "ef785a6969e069b5d4a3b14e11d2419867bd7bf75d6addc20d331709ed1246d3",
+    "scripts/ui/audio_feedback.gd": "438c825d40925dcea950fbc74ed216f613dfdce612f74d0cbd287c225fd5c3f6"
+  },
+  "native_status": {
+    "status": "PASSED for stated OS-input scope by release coordinator",
+    "scope": "zh/en seal and postage; zh wrong placement on each; one contact per successful action",
+    "recording": "same-session SFX WAV and actual source matching; not subjective hearing",
+    "details": {
+      "en": {
+        "actions": [
+          {
+            "kind": "letter_seal",
+            "events": 1,
+            "animation_at_sound": 1.0,
+            "sample": "paper_2.wav",
+            "matching_score": 0.387,
+            "second_score_outside_60ms": 0.127,
+            "audio_onset_minus_callback_seconds": -0.007
+          },
+          {
+            "kind": "letter_postage",
+            "events": 1,
+            "animation_at_sound": "(0.96, 0.92)",
+            "sample": "stamp_2.wav",
+            "matching_score": 0.896,
+            "second_score_outside_60ms": 0.219,
+            "audio_onset_minus_callback_seconds": 0.006
+          }
+        ],
+        "raw_wav_sha256": "d566a2cc4d3762ebc2d2082069ff8771ac500e19dbef4f343610b4be810dc56e",
+        "recording": "isolated SFX bus; real OS mouse on the production handling controls over the original desk"
+      },
+      "zh": {
+        "actions": [
+          {
+            "kind": "letter_seal",
+            "events": 1,
+            "animation_at_sound": 1.0,
+            "sample": "paper_2.wav",
+            "matching_score": 0.255,
+            "second_score_outside_60ms": 0.104,
+            "audio_onset_minus_callback_seconds": -0.021
+          },
+          {
+            "kind": "letter_postage",
+            "events": 1,
+            "animation_at_sound": "(0.96, 0.92)",
+            "sample": "stamp_2.wav",
+            "matching_score": 0.824,
+            "second_score_outside_60ms": 0.167,
+            "audio_onset_minus_callback_seconds": -0.022
+          }
+        ],
+        "raw_wav_sha256": "6ba09377d7a4a5efa23d0d562ece0c13d647899344bc3fe768e0a13ba4d5793d",
+        "recording": "isolated SFX bus; real OS mouse on the production handling controls over the original desk"
+      }
+    },
+    "evidence": "C:\\Users\\22416\\Documents\\Codex\\Deliveries\\DearSomewhere-Postal-Sound-d6d414f\\QA\\mouse-sound"
+  },
+  "listening_status": "PCM verified; subjective headphone review is not claimed",
+  "migration": {
+    "previous_prefix": "C:/Users/22416/AppData/Local/Temp/dear-postal-sound-20261207",
+    "current_prefix": "D:\\Codex-build-cache\\Postal-sound-20261207",
+    "migrated_files": 105,
+    "byte_hashes_verified": true
+  },
+  "known_incomplete_runs": [
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-194458244",
+      "reason": "bookstore.webp absent from older base; 26 runtime errors despite zero route assertions; rejected as complete acceptance"
+    },
+    {
+      "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-194727365",
+      "reason": "bookstore.webp absent from older base; 26 runtime errors despite zero route assertions; rejected as complete acceptance"
+    }
+  ],
+  "asset_supplement": {
+    "path": "assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",
+    "git_blob": "1d54db7eda716409f8de84d5d0e83a17fd5280ca",
+    "sha256": "7ae9c4ac0bbbb5de5c8ac3ab1ef0982320309138d2d3476c54c886f7b356ebde",
+    "source": "unchanged original from tested d6d414f Git tree"
+  },
+  "complete_chinese": {
+    "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-195254821",
+    "checks": 1211,
+    "failures": 0,
+    "runtime_errors": 0,
+    "method": "b54 formal PCK + frozen runtime + exact original asset supplement; headless fixed-fps60"
+  },
+  "complete_zh": {
+    "checks": 1211,
+    "failures": 0,
+    "runtime_errors": 0,
+    "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-195254821",
+    "method": "b54 + frozen d6 runtime + original bookstore asset; isolated headless fixed60"
+  },
+  "complete_en": {
+    "checks": 1226,
+    "failures": 0,
+    "runtime_errors": 0,
+    "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\five_day_playthrough-195428304",
+    "method": "b54 + frozen d6 runtime + original bookstore asset; isolated headless fixed60"
+  },
+  "formal_readback": {
+    "runtime": "d6d414f55934de1fb69b51ca9f9ca85b32414959",
+    "package": "C:\\Users\\22416\\Documents\\Codex\\Deliveries\\DearSomewhere-Postal-Sound-d6d414f",
+    "pck_sha256": "7d3c86bc97986adb22abe270b0ebba777447ec4d475d5a10f821771613b2b59e",
+    "runtime_overlay": false,
+    "tests": [
+      {
+        "receipt": {
+          "checks": 32,
+          "failures": [],
+          "method": "engine timing and source-budget test; not subjective listening",
+          "observations": [
+            {
+              "completion": {
+                "at": 7436833,
+                "count": 1
+              },
+              "events": [
+                {
+                  "hinge": 0.0,
+                  "home": "(288.0, 6.0)",
+                  "kind": "letter_lift",
+                  "position": "(288.0, 6.0)",
+                  "target": "(288.0, 177.19)",
+                  "time": 7434240
+                },
+                {
+                  "hinge": 1.0,
+                  "home": "(288.0, 6.0)",
+                  "kind": "letter_fold",
+                  "position": "(288.0, 6.0)",
+                  "target": "(288.0, 177.19)",
+                  "time": 7436812
+                }
+              ],
+              "task": [
+                "portfolio",
+                0,
+                "letter_fold"
+              ]
+            },
+            {
+              "completion": {
+                "at": 8038964,
+                "count": 1
+              },
+              "events": [
+                {
+                  "hinge": 0.0,
+                  "home": "(96.0, 58.0)",
+                  "kind": "letter_lift",
+                  "position": "(96.0, 58.0)",
+                  "scale": "(1.0, 1.0)",
+                  "target": "(435.5, -14.0)",
+                  "time": 7734071
+                },
+                {
+                  "hinge": 0.0,
+                  "home": "(96.0, 58.0)",
+                  "kind": "letter_postage",
+                  "position": "(435.5, -14.0)",
+                  "scale": "(0.96, 0.92)",
+                  "target": "(435.5, -14.0)",
+                  "time": 7935483
+                }
+              ],
+              "task": [
+                "portfolio",
+                3,
+                "letter_postage"
+              ]
+            },
+            {
+              "completion": {
+                "at": 8432148,
+                "count": 1
+              },
+              "events": [
+                {
+                  "hinge": 0.0,
+                  "home": "(96.0, 58.0)",
+                  "kind": "letter_lift",
+                  "position": "(96.0, 58.0)",
+                  "scale": "(1.0, 1.0)",
+                  "target": "(564.0, 58.0)",
+                  "time": 8304563
+                },
+                {
+                  "hinge": 0.0,
+                  "home": "(96.0, 58.0)",
+                  "kind": "letter_slot",
+                  "position": "(564.0, 58.0)",
+                  "scale": "(1.0, 1.0)",
+                  "target": "(564.0, 58.0)",
+                  "time": 8432122
+                }
+              ],
+              "task": [
+                "somewhere",
+                4,
+                "letter_slot"
+              ]
+            }
+          ]
+        },
+        "identity": {
+          "bookstore_sha256": "7ae9c4ac0bbbb5de5c8ac3ab1ef0982320309138d2d3476c54c886f7b356ebde",
+          "matched": true,
+          "runtime_overlay": false,
+          "scripts": {
+            "scripts/campaign/campaign_paper.gd": {
+              "expected": "ef785a6969e069b5d4a3b14e11d2419867bd7bf75d6addc20d331709ed1246d3",
+              "match": true,
+              "sha256": "ef785a6969e069b5d4a3b14e11d2419867bd7bf75d6addc20d331709ed1246d3"
+            },
+            "scripts/campaign/letter_handling.gd": {
+              "expected": "aa02f806dad4860ddab38fce0bd8bb509683a6dd5a3a8f81aafb5727f21b7fb0",
+              "match": true,
+              "sha256": "aa02f806dad4860ddab38fce0bd8bb509683a6dd5a3a8f81aafb5727f21b7fb0"
+            },
+            "scripts/ui/audio_feedback.gd": {
+              "expected": "438c825d40925dcea950fbc74ed216f613dfdce612f74d0cbd287c225fd5c3f6",
+              "match": true,
+              "sha256": "438c825d40925dcea950fbc74ed216f613dfdce612f74d0cbd287c225fd5c3f6"
+            }
+          }
+        },
+        "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_contact_sound_20261207-195645295"
+      },
+      {
+        "receipt": {
+          "checks": 8,
+          "energy_ratio": 0.94215697887834,
+          "failures": [],
+          "method": "real AudioServer PCM capture; no subjective headphone claim",
+          "normal": {
+            "frames": 32768,
+            "peak": 0.0288963038474321,
+            "rms": 0.00276513463620363
+          },
+          "occupied": {
+            "frames": 36864,
+            "peak": 0.0290978085249662,
+            "rms": 0.00260519089503747
+          }
+        },
+        "identity": {
+          "bookstore_sha256": "7ae9c4ac0bbbb5de5c8ac3ab1ef0982320309138d2d3476c54c886f7b356ebde",
+          "matched": true,
+          "runtime_overlay": false,
+          "scripts": {
+            "scripts/campaign/campaign_paper.gd": {
+              "expected": "ef785a6969e069b5d4a3b14e11d2419867bd7bf75d6addc20d331709ed1246d3",
+              "match": true,
+              "sha256": "ef785a6969e069b5d4a3b14e11d2419867bd7bf75d6addc20d331709ed1246d3"
+            },
+            "scripts/campaign/letter_handling.gd": {
+              "expected": "aa02f806dad4860ddab38fce0bd8bb509683a6dd5a3a8f81aafb5727f21b7fb0",
+              "match": true,
+              "sha256": "aa02f806dad4860ddab38fce0bd8bb509683a6dd5a3a8f81aafb5727f21b7fb0"
+            },
+            "scripts/ui/audio_feedback.gd": {
+              "expected": "438c825d40925dcea950fbc74ed216f613dfdce612f74d0cbd287c225fd5c3f6",
+              "match": true,
+              "sha256": "438c825d40925dcea950fbc74ed216f613dfdce612f74d0cbd287c225fd5c3f6"
+            }
+          }
+        },
+        "evidence": "D:\\Codex-build-cache\\Postal-sound-20261207\\qa\\postal_mix_capture_20261207-195656078"
+      }
+    ]
+  }
+}

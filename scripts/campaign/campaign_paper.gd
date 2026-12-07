@@ -115,7 +115,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             worktop.region_rect = Rect2(820,1160,240,100)
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
             UI.place(worktop,self,Rect2(0,192,1600,708))
-        elif controller.host.view not in controller.host.COASTAL_SHOPS: MailDesk.counter(self)
+        elif controller.host.view not in controller.host.SHOP_INTERIORS: MailDesk.counter(self)
         surface=Control.new()
         UI.place(surface,self,bounds)
     else:
@@ -807,6 +807,7 @@ func _first_envelope()->void:
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
     seal.cue.connect(sound.play)
+    seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
     _letter_loupe(FirstSheet.ENVELOPE.grow(22))
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
@@ -882,8 +883,7 @@ func _sequence() -> void:
     hand.handled.connect(func():
         if count == total:
             _submit()
-            if locked: sound.play(hand.placement_cue)
-            else: _build()
+            if not locked: _build()
             return
         var updated := actions.duplicate()
         updated.append(step.actions[count])
@@ -893,7 +893,6 @@ func _sequence() -> void:
             _build()
             return
         var is_last := updated.size() == total
-        sound.play(hand.placement_cue)
         if is_last and not last_letter:
             _submit()
             if not locked:_build()

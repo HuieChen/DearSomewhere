@@ -1,0 +1,133 @@
+extends "res://tests/five_day_playthrough.gd"
+
+func run()->void:
+    var english:bool="--english" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    root.content_scale_size=Vector2i(1600,900)
+    root.unfocusable=true
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    var profile:="user://qa/first-round-%d/"%Time.get_ticks_usec()
+    var j=host.campaign.journey
+    host.core.save_path=profile+"world.json"
+    j.path=profile+"round.json"
+    host.preferences.path=profile+"prefs.json"
+    host.preferences.values.language="en" if english else "zh"
+    host.preferences.values.text_speed="instant"
+    await settle(.4)
+    await click("NewShift")
+    for i in 240:
+        if node("OpeningCinematic")!=null:break
+        await process_frame
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    if not verify(node("TalkToOpeningMossner")!=null and not is_instance_valid(host.modal),"fresh arrival waits for Anne to approach Mossner"):quit(1);return
+    await shot("arrival")
+    await click("CounterMagnifier")
+    verify(node("InspectionLoupe")!=null and j.token()=="grandmother:0","the glass can be explored before the conversation")
+    await click("DeskClose")
+    if english:await click("MossnerHoldingLetter")
+    else:await click("TalkToOpeningMossner")
+    if not verify(node("ReadDialogue")!=null,"clicking the actual person or the held letter starts the original conversation"):quit(1);return
+    await key(KEY_ESCAPE)
+    verify(j.token()=="grandmother:0" and not j.state.events.grandmother.get("collected",false),"interrupted speech leaves the handover available")
+    await key(KEY_E)
+    for page in 35:
+        if node("ReadDialogue")==null:break
+        await click(host.modal.advance_name)
+    await settle(.65)
+    if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
+    var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
+    verify(letter.has_node("LetterFace/HoldForCollection") and not node("MossnerHoldingLetter").visible,"the named envelope moves from hand to wood")
+    await shot("handover")
+    await click_at(letter.get_global_transform()*Vector2(62,120))
+    await settle(.7)
+    if not verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"taking Anne’s letter leaves the cord and the glass within reach"):quit(1);return
+    var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
+    verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
+    var dock:=node("LoupeDock")
+    dock.grab_focus()
+    await key(KEY_ENTER)
+    var lens:=node("InspectionLoupe")
+    var target:=fine.get_global_rect().get_center()
+    var movement:=InputEventMouseMotion.new()
+    movement.position=root.get_final_transform()*target
+    movement.global_position=movement.position
+    Input.parse_input_event(movement)
+    await settle(.4)
+    verify(lens.visible and (lens.get_global_transform()*(lens.size*lens.CENTER)).distance_to(target)<8,"the lens can read the ink without opening the seal")
+    verify(j.token()=="grandmother:2" and not j.state.events.mayor.get("collected",false) and not j.state.events.offer.get("collected",false),"looking preserves the seal and the two other letters")
+    await shot("lens-on-address")
+    await key(KEY_ESCAPE)
+    host._close()
+    for shop:String in ["bookstore","tarot_shop","record_store"]:
+        var early:Dictionary={"bookstore":720,"tarot_shop":690,"record_store":1050}
+        var outside:Dictionary={"bookstore":738,"tarot_shop":668,"record_store":1075}
+        var id:String={"bookstore":"bookseller","tarot_shop":"TarotGuest","record_store":"record_clerk"}[shop]
+        var outside_name:="TarotGuest" if id=="TarotGuest" else "Resident_"+id
+        j.state.day=2 if shop=="tarot_shop" else 1
+        j.state.minute=early[shop]
+        host.core.state.location=host.campaign._district(shop)
+        host._world(shop)
+        await settle(.4)
+        if not verify(node(outside_name)!=null and not node(outside_name).visible,"keeper works inside "+shop):quit(1);return
+        await key(KEY_E)
+        await wait_ready()
+        if not verify(host.view==shop and node("ShopConversation")!=null and node("ShopResident").get_meta("scene_cast_id")==id,"enter and meet the correct keeper in "+shop):quit(1);return
+        if shop=="bookstore":
+            var room_art:=node("AuthoredShopInterior") as TextureRect
+            verify(room_art.texture.get_size()==Vector2(2560,1440) and node("ShopResident") is Button,"the original 2560-pixel staffed painting has an active counter")
+            await shot("maya-inside")
+            await click("ShopResident")
+            verify(is_instance_valid(host.modal),"clicking Maya in the supplied drawing starts her conversation")
+            await key(KEY_ESCAPE)
+            verify(host.campaign.persist() and host.campaign.resume() and host.view==shop,"the bookshop restores as its own interior")
+            await settle(.3)
+        await click("LeaveShop")
+        await wait_ready()
+        j.state.minute=outside[shop]
+        host.core.state.minute=j.state.minute
+        host.campaign.refresh_street_residents()
+        verify(node(outside_name).visible,"the keeper steps out in their own time window "+shop)
+        verify(not host.campaign._habit_words(id).is_empty(),"the street conversation matches their activity "+shop)
+        await key(KEY_E)
+        await wait_ready()
+        verify(host.view==shop and node("ShopResident")==null and node("KeeperDoorNote")!=null,"the open room has a note and only one copy of its keeper "+shop)
+        var note:=node("KeeperDoorNote")
+        var ink:=node("HandwrittenNote")
+        verify(note!=null and ink!=null and note.get_global_rect().encloses(ink.get_global_rect()),"writing stays on the physical note "+shop)
+        if shop=="bookstore":await shot("maya-note")
+        await click("LeaveShop")
+        await wait_ready()
+        verify(host.core.state.location==host.campaign._district(shop),"leaving returns to the correct district "+shop)
+    j.state.day=3
+    j.state.minute=765
+    host.core.state.location="community_center"
+    host._world("community_center")
+    await settle(.35)
+    verify(node("WednesdayCardReader").visible and host.campaign.resident_present("TarotGuest"),"the Wednesday stall opens even without the anonymous letter")
+    host.core.state.location="tarot_shop"
+    host._world("tarot_shop")
+    await settle(.35)
+    await key(KEY_E)
+    await wait_ready()
+    verify(host.view=="tarot_shop" and node("ShopResident")==null and node("CardTableNote")!=null,"the Wednesday note explains where the card reader is")
+    await click("CardTableNote")
+    verify(is_instance_valid(host.modal) and not j.work("anonymous").get("read_shop_note",false),"reading on an ordinary visit does not solve a future delivery")
+    await key(KEY_ESCAPE)
+    # A written appointment overrides the ordinary front-step break.
+    j.state.day=4
+    j.state.minute=738
+    j.state.selected="maya_truth"
+    for dep in j.event("maya_truth").get("after",[]):j.state.events[dep].done=true
+    host.core.state.minute=738
+    verify(j.current_step().get("place")=="bookstore" and host.campaign.keeper_location("bookstore")=="inside","Maya keeps her appointment during the usual airing break")
+    print("OPENING_AND_ROUTINES ",checks," checks / ",errors.size()," failures")
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
