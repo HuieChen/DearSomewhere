@@ -268,6 +268,8 @@ func run()->void:
         rounds+=1
         var journey=host.campaign.journey
         if journey.day_complete():
+            if journey.current_id().is_empty():
+                verify(host.campaign.map_letter_note()==host.campaign._task_summary() and not host.campaign.map_letter_note().is_empty(),"the return route follows tonight’s actual room on day "+str(journey.state.day))
             if not await travel("post_office"):break
             # The second floor is reached through the postal interior's right room.
             if host.post_office_room_index==0:
@@ -292,6 +294,8 @@ func run()->void:
         var token:String=journey.token()
         var current:Dictionary=journey.current_step()
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
+        if token=="somewhere:0" or token=="maya_truth:letter":
+            verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
         if not await open_current():break
         if token=="offer:0":
             # Leave the paper after spotting the first mark, then use the same

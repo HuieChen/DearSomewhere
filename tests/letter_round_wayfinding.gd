@@ -33,6 +33,8 @@ func run()->void:
             routes.append(j.token())
             verify(host.campaign.ROUND_LEADS.has(j.token()),"authored lead for "+j.token())
             verify(not host.campaign.round_question().is_empty(),"readable before asking "+j.token())
+            verify(host.campaign.current_hunch().is_empty(),"a new inquiry starts with a clean map "+j.token())
+            verify(j.record_guess("bookstore") and host.campaign.current_hunch()=="bookstore","the mark belongs to this letter and step "+j.token())
             verify(not host.campaign._referral_words(j.token(),"Maya")[int(english)].is_empty(),"a wrong stop has a next move "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
     j.state=fresh
@@ -47,6 +49,7 @@ func run()->void:
     await settle(.5)
     await key(KEY_M)
     var clue:=node("MapLetterLead") as Label
+    verify(host.modal.find_child("LetterPencilMark",true,false)==null,"before Anne chooses, no building is circled")
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
     verify(not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
     if DisplayServer.get_name()!="headless":
@@ -102,6 +105,7 @@ func run()->void:
         if j.token()!="mayor:1":break
         await click(host.modal.advance_name)
     verify(j.token()=="mayor:2" and j.delivery_record("mayor:4").is_empty(),"hearing cici unlocks the duty desk, before signature")
+    verify(host.campaign.current_hunch().is_empty(),"the previous search ends when the duty desk is unlocked")
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()

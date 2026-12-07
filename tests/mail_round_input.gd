@@ -99,6 +99,14 @@ func run()->void:
     await key(KEY_M)
     var lead:=node("MapLetterLead") as Label
     verify(lead!=null and lead.text.contains("Sea Steps" if english else "海阶居民楼"),"the actual travel map recalls the heard lead")
+    var mark:=host.modal.find_child("LetterPencilMark",true,false) as Line2D
+    var truck:=node("Map_food_truck")
+    var flats:=node("Map_residential")
+    verify(mark!=null and truck.accessibility_description!="" and flats.accessibility_description=="","Anne circles her own stop, even when the witness names a different one")
+    if mark!=null:
+        var ink:=Rect2(mark.points[0],Vector2.ZERO)
+        for point:Vector2 in mark.points:ink=ink.expand(point)
+        verify(ink.has_point(truck.get_rect().get_center()) and not ink.has_point(flats.get_rect().get_center()),"the pencil stroke surrounds the chosen building on the supplied map")
     if not evidence.is_empty():await shot("map-after-asking")
     await key(KEY_ESCAPE)
     await key(KEY_T)
@@ -106,13 +114,25 @@ func run()->void:
     var notes := node("CampaignJournalText") as RichTextLabel
     var phrase := "She always heads back towards the Sea Steps flats." if english else "她吃完总往海阶居民楼那边走。"
     verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
+    var stamp_text:="On the map I marked" if english else "我在地图上圈了"
+    verify(notes.text.count(phrase)==1 and notes.text.find(phrase)<notes.text.find(stamp_text),"the current witness comes before the hunch and is written only once")
     var record_page:=node("DeliveryRecordsPaper")
     verify(record_page!=null and notes!=null and record_page.get_global_rect().encloses(notes.get_global_rect()) and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the map mark, reply and printed observation stay readable on the records page")
     verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
     if not evidence.is_empty():await shot("heard-referral")
     await click("BackToTasks");await click("TasksToBag")
     verify(host.modal.name=="CampaignSatchel" and j.token()=="offer:1","returning to the bag keeps the current letter")
+    var before_map:=FileAccess.get_file_as_bytes(j.path)
+    await click("BagLettersTab")
+    verify(node("MapInspection")!=null,"the held red flyer unfolds the map")
+    await click("ClosePaperMap")
+    verify(node("CampaignSatchel")!=null and node("BagLettersTab").has_focus(),"folding the map returns to the same physical envelope")
+    await key(KEY_M)
+    verify(node("MapInspection")!=null,"M unfolds the map from the campaign bag")
     await key(KEY_ESCAPE)
+    verify(node("BagLettersTab")!=null and node("BagLettersTab").has_focus() and FileAccess.get_file_as_bytes(j.path)==before_map,"Esc returns keyboard focus without changing the hunch or the save")
+    await key(KEY_B)
+    verify(not is_instance_valid(host.modal),"B closes the campaign bag back to the resident")
     await click_at(chef.get_global_rect().get_center())
     verify(chef_bubble.visible and node("ReadDialogue")==null,"returning to the chef also waits for the bubble")
     await click_at(chef_bubble.get_global_rect().get_center())
@@ -128,6 +148,9 @@ func run()->void:
     if not verify(not is_instance_valid(host.modal),"the chef's reply can be closed back to the street"):quit(1);return
     if not await travel("residential"):quit(1);return
     verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
+    await key(KEY_M)
+    verify(node("Map_residential").accessibility_description!="" and node("Map_food_truck").accessibility_description=="","revising the destination moves the single pencil mark")
+    await key(KEY_ESCAPE)
     await key(KEY_E);await settle()
     verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null,"approaching offers a physical handoff before story dialogue")
     var envelope_button:=node("PresentEnvelope")
