@@ -1073,6 +1073,7 @@ func _photo_directory()->String:
 	return core.save_path.get_base_dir()+"/photos" if core.save_path.contains("/qa/") else "user://photos"
 
 func _bag_photo_album(path:String)->void:
+	var return_to_gallery:=_bag_photos_visible
 	_close()
 	var album:=FieldCamera.new()
 	album.locale=preferences.values.language
@@ -1086,7 +1087,11 @@ func _bag_photo_album(path:String)->void:
 	album.closed.connect(func():
 		var return_path:=path
 		if not album.gallery_paths.is_empty() and album._review_index>=0:return_path=album.gallery_paths[album._review_index]
-		_close();_bag_photos_visible=true;_bag("",false)
+		_close();_bag_photos_visible=return_to_gallery
+		if not return_to_gallery:
+			_bag(return_path,false,campaign.active())
+			return
+		_bag("",false)
 		for item:Node in modal.find_children("BagPhoto_*","Button",true,false):
 			if item.get_meta("photo_path","")==return_path:
 				item.grab_focus.call_deferred()
@@ -1382,7 +1387,7 @@ func _close(user_feedback:bool=false) -> void:
 	if is_inside_tree(): get_viewport().set_input_as_handled()
 	if is_instance_valid(modal) and modal.get_script()==SettingsPage and is_instance_valid(sound):sound.settings_music(false)
 	if is_instance_valid(modal):
-		if modal.name=="MailBag":
+		if modal.name in ["MailBag","CampaignSatchel"]:
 			var pocket:=modal.find_child("PhotoPocket",true,false) as ScrollContainer
 			if pocket!=null:_bag_photo_scroll=pocket.scroll_vertical
 		remove_child(modal)
@@ -1472,25 +1477,31 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		UI.paper_action(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
 		UI.paper_close(paper,Rect2(paper_size.x-101,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
 		var places:Array[String]=[""]
+		var place_labels:Dictionary={}
 		for path:String in photos:
-			var place:String=FieldCamera.photo_metadata(path).get("location","")
-			if not place.is_empty() and place not in places:places.append(place)
+			var metadata:=FieldCamera.photo_metadata(path)
+			var place:String=FieldCamera.Metadata.location_key(metadata)
+			if not place.is_empty() and place not in places:
+				places.append(place)
+				place_labels[place]=FieldCamera.Metadata.location_label(metadata,preferences.values.language)
 		var place_picker:=OptionButton.new();place_picker.name="PhotoPlaceFilter";place_picker.add_theme_font_size_override("font_size",20)
 		UI.apply_button_style(place_picker)
 		UI.apply_stationery_action(place_picker,false)
 		place_picker.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		UI.place(place_picker,paper,Rect2(width-492,92,242,46));place_picker.add_item(_tr("全部地点","All places"))
-		for i in range(1,places.size()):place_picker.add_item(places[i])
+		for i in range(1,places.size()):place_picker.add_item(place_labels[places[i]])
+		if not _photo_place_filter.is_empty() and _photo_place_filter not in places:
+			_photo_place_filter=FieldCamera.Metadata.location_key({"location":_photo_place_filter})
 		if _photo_place_filter not in places:_photo_place_filter=""
 		place_picker.select(places.find(_photo_place_filter))
-		place_picker.item_selected.connect(func(index:int):_photo_place_filter=places[index];_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoPlaceFilter",true,false).grab_focus.call_deferred())
+		place_picker.item_selected.connect(func(index:int):_close();_photo_place_filter=places[index];_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoPlaceFilter",true,false).grab_focus.call_deferred())
 		var favorite_label:=("★  " if _photo_favorites_only else "")+_tr("仅收藏","Favorites")
-		var favorite_filter:=UI.paper_action(paper,favorite_label,Rect2(width-232,92,164,46),func():_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
+		var favorite_filter:=UI.paper_action(paper,favorite_label,Rect2(width-232,92,164,46),func():_close();_photo_favorites_only=not _photo_favorites_only;_bag_photo_scroll=0;_bag("",false);modal.find_child("PhotoFavoriteFilter",true,false).grab_focus.call_deferred())
 		favorite_filter.name="PhotoFavoriteFilter";favorite_filter.toggle_mode=true;favorite_filter.button_pressed=_photo_favorites_only
 		var filtered:Array[String]=[]
 		for path:String in photos:
 			var data:=FieldCamera.photo_metadata(path)
-			if (_photo_place_filter.is_empty() or data.get("location","")==_photo_place_filter) and (not _photo_favorites_only or data.get("favorite",false)):filtered.append(path)
+			if (_photo_place_filter.is_empty() or FieldCamera.Metadata.location_key(data)==_photo_place_filter) and (not _photo_favorites_only or data.get("favorite",false)):filtered.append(path)
 		_bag_photo_grid(paper,filtered)
 		if feedback:sound.play("paper")
 		return
@@ -1878,7 +1889,7 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	grid.caption_loader=func(path:String):
 		var data:=FieldCamera.photo_metadata(path)
 		var caption:=FieldCamera.caption_for(path)
-		return ("★ " if data.get("favorite",false) else "")+(caption if not caption.is_empty() else str(data.get("location","")))
+		return ("★ " if data.get("favorite",false) else "")+(caption if not caption.is_empty() else FieldCamera.Metadata.location_label(data,preferences.values.language))
 	grid.unavailable_text=_tr("照片无法打开","Photo unavailable")
 	grid.add_theme_constant_override("h_separation",20);grid.add_theme_constant_override("v_separation",18)
 	center.add_child(grid)
