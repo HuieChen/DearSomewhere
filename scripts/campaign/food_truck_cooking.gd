@@ -15,11 +15,22 @@ var previous_steps := 8
 var submitting := false
 var error_label: Label
 var _installed := false
+var _street_stage: Control
+var _street_visibility := true
+var _street_process_mode := Node.PROCESS_MODE_INHERIT
 
 func _ready() -> void:
 	name = "FoodTruckKitchen"
 	set_meta("owns_viewport_focus",true)
 	storage_folder = host.core.save_path.get_basename() + "_kitchen"
+	_street_stage = host.stage
+	if is_instance_valid(_street_stage):
+		_street_visibility = _street_stage.visible
+		_street_process_mode = _street_stage.process_mode
+		# An opaque kitchen covers the whole window. Keep the exact street
+		# state for the return trip without drawing or updating it underneath.
+		_street_stage.hide()
+		_street_stage.process_mode = Node.PROCESS_MODE_DISABLED
 	previous_ticks = Engine.physics_ticks_per_second
 	previous_steps = Engine.max_physics_steps_per_frame
 	Engine.physics_ticks_per_second = 120
@@ -140,3 +151,6 @@ func _exit_tree() -> void:
 	if _installed:
 		Engine.physics_ticks_per_second = previous_ticks
 		Engine.max_physics_steps_per_frame = previous_steps
+	if is_instance_valid(_street_stage) and _street_stage.is_inside_tree():
+		_street_stage.process_mode = _street_process_mode
+		_street_stage.visible = _street_visibility
