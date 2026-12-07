@@ -212,8 +212,11 @@ func run()->void:
 	note.update_window_note({}, "")
 	check(note.full_text == practice_text and note.body.lines_skipped == 0, "the next order starts at the top of the window note")
 	note.queue_free()
+	await get_tree().process_frame
 	await click(game.hud.get_node("ReturnToTruck"))
+	check(room.visible and is_instance_valid(game.world._held), "return control carries the carrot back to the room")
 	await click(room.canvas.get_node("OpenFridge"))
+	check(room.station == "fridge" and room.fridge.visible, "the fridge can open with an ingredient in hand")
 	await click(room.buttons["carrot"],Vector2(.62,.60))
 	check(game._stock.get("carrot",false) and not is_instance_valid(game.world._held),"same uncut carrot returns to its slot")
 	await click(room.back)
