@@ -1,3 +1,11 @@
+## 2026-12-07 · 邮递进度、居民气泡和镇上的灯
+
+Windows 可玩版对应源码 `9377fedd`。PCK SHA-256 为 `74efb3791e4e145fb1fc948410c15916e01b3e3f48cce183aba67a89e602977e`，2956 个文件逐项通过包内校验。书店运行图与作者《未命名作品 36.png》的 2560 × 1440 RGBA 像素完全一致。Maya 单独站在柜台后，晾书时柜台留便条。开放的商店可直接进入，门口遇见店主时仍可接受带路邀请。
+
+- 发布包中文版 163 项检查通过。覆盖五天时段单调前进、可选信件、先取后送、街上等待、读档、居民唯一位置及听完或中断消息后的气泡。书店、两间邮局、餐车、唱片店、塔罗店、阁楼及街道使用同一剧情时段。[日夜实机画面](docs/testing/town-light-and-windows-20261207.jpg)
+- 发布包英文版 60 项开场与店主作息检查通过，包括找 Mossner、拿信、放大镜、进店与回访。棋摊与塔罗邀请 16 项输入检查通过。独立启动 Windows EXE，实际点击 Maya 的身体进入对话，查看了窗口截图。上述引擎日志均无脚本或资源加载错误。
+- 剧情状态检查 3640 项通过。另在合入店主带路动作后以实际引擎输入检查营业、关店、邀请、进店和回到街上，50 项通过。未进行首次玩家招募观察，尚无证据量化首次领信的理解率。
+
 ## 2026-12-07 · Food truck pickup size
 
 Windows runtime `7add384ac8610b52dddc0c0ed01c153dc1f1f55d`, PCK SHA-256 `bf1d483dc3f005282aef079cdfc704354222a86be06c90f55b710fa72459aac6`. The focused OpenGL checks compared the source painting and both displayed dimensions at pickup, during the lift, in hand, on the board, and on pickup from the board. All 163 checks passed at both 1280×720 and 1024×768.
