@@ -91,9 +91,10 @@ func run()->void:
     await click("BoxRecord")
     verify(Words.read(j).disc,"lift and pack the record")
     await key(KEY_ESCAPE)
+    host.core.state.minute=1200
+    verify(host.campaign.can_enter_shop("record_store"),"Xanni opens for the inherited record after closing time")
     host._shop_room("record_store")
     await settle(.5)
-    if node("PlayKeepsakeRecord")==null:host._record_turntable()
     await click("PlayKeepsakeRecord")
     await click("PutRecordOnPlatter")
     await click("ListenToggle")
