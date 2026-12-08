@@ -13,6 +13,7 @@ var floor_cells := PackedFloat64Array()
 var drained_ml := 0.0
 var floor_ml := 0.0
 var wiped_ml := 0.0
+var ledger_epoch := 0
 var received_ml := 0.0
 var recent_rate := 0.0
 var clock := 0.0
@@ -172,6 +173,7 @@ func _draw() -> void:
 			draw_polyline(trail, Color(0.64,0.83,0.80,0.22), clampf(sqrt(float(parcel.ml))*2.3,0.8,4.0), true)
 
 func clear() -> void:
+	ledger_epoch += 1
 	world.sink_water_ml=0.0
 	world.flood_water_ml=0.0
 	world.drained_flood_ml=0.0

@@ -179,7 +179,8 @@ func run()->void:
 	host.campaign.journey.state.intro_seen=true
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
-	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
+	var shops: Array = [] if "--truck-interaction-only" in OS.get_cmdline_user_args() else ["bookstore", "record_store", "tarot_shop"]
+	for shop: String in shops:
 		host.campaign.journey.state.day = 2 if shop == "tarot_shop" else 1
 		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
@@ -577,6 +578,10 @@ func inspect_cleaning(game)->void:
 	var pan=world.pan
 	var home:Vector2=pad.position
 	var knob:=Vector2(416,732)
+	var bus:=AudioServer.get_bus_index("SolmereFoley")
+	var capture:=AudioEffectCapture.new()
+	capture.buffer_length=5.0
+	AudioServer.add_bus_effect(bus,capture)
 	await world_button(knob,true)
 	await drag_over(knob+Vector2(0,45))
 	await world_button(knob+Vector2(0,45),false)
@@ -603,6 +608,23 @@ func inspect_cleaning(game)->void:
 	await drag_over(knob-Vector2(0,62))
 	await world_button(knob-Vector2(0,62),false)
 	check(not pan.faucet_on,"the same handle closes the water")
+	var frames:=capture.get_buffer(capture.get_frames_available())
+	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	var samples:=PackedByteArray()
+	samples.resize(frames.size()*4)
+	var peak:=0.0
+	for i in frames.size():
+		var pair:=frames[i]
+		peak=maxf(peak,maxf(absf(pair.x),absf(pair.y)))
+		samples.encode_s16(i*4,clampi(roundi(pair.x*32767),-32768,32767))
+		samples.encode_s16(i*4+2,clampi(roundi(pair.y*32767),-32768,32767))
+	check(peak>.001,"wiping and running water reach the kitchen foley bus")
+	var wav:=AudioStreamWAV.new()
+	wav.format=AudioStreamWAV.FORMAT_16_BITS
+	wav.stereo=true
+	wav.mix_rate=roundi(AudioServer.get_mix_rate())
+	wav.data=samples
+	wav.save_to_wav(out+"sink-"+lang+".wav")
 
 	game._take_ingredient(game._definition("sponge"))
 	var carried:RigidBody2D=world._held

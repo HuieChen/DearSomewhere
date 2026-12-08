@@ -2062,6 +2062,7 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		fragment.set_meta("root_area", root_area)
 		if body.has_meta("sponge_water_ml"):
 			fragment.set_meta("sponge_water_ml", float(body.get_meta("sponge_water_ml")) * ratio)
+			fragment.set_meta("sponge_ledger_epoch", body.get_meta("sponge_ledger_epoch", -1))
 		fragment.set_meta("source_fraction", float(body.get_meta("source_fraction",1.0))*ratio)
 		fragment.set_meta("cut_axis", local_normal)
 		fragment.set_meta("cut_style", cut_style)

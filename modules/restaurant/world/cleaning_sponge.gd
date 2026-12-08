@@ -32,6 +32,12 @@ func _physics_process(dt: float) -> void:
 		stock_sponge=body
 		last_stock_point=body.position
 	var water:=float(body.get_meta("sponge_water_ml",0.0))
+	# A stored sponge can outlast a cleared worktop. Bring its water into the new ledger once.
+	var runoff = world.pan.runoff
+	if int(body.get_meta("sponge_ledger_epoch", -1)) != runoff.ledger_epoch:
+		runoff.received_ml += water
+		runoff.wiped_ml += water
+		body.set_meta("sponge_ledger_epoch", runoff.ledger_epoch)
 	var capacity := CAPACITY_ML * float(body.get_meta("source_fraction", 1.0))
 	var collected:=_wipe_water(last_stock_point,body.position,capacity-water)
 	_wipe_stains(last_stock_point,body.position)
