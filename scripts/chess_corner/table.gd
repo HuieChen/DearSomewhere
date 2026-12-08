@@ -8,9 +8,9 @@ const UI:=preload("res://scripts/ui/paper_ui.gd")
 const GAMES:=["chess","go","gomoku"]
 const NAMES:=[["国际象棋","Chess"],["围棋","Go"],["五子棋","Gomoku"]]
 const RULES:=[
-	["你执白。选一枚棋子，再选落点。","You play White. Pick a piece, then its square."],
+	["选一枚白棋，再选它的落点。","Pick a white piece, then its square."],
 	["你执黑。围住对方的棋子即可提子。双方停着后数子，白贴 6.5 点。","You play Black. Surround stones to capture. Two passes start area scoring. White gets 6.5 points."],
-	["你执黑。横、竖或斜向连成五子即胜。","You play Black. Make a line of five or more in any direction."]
+	["横、竖或斜向连成五子即胜。","Make a line of five or more in any direction."]
 ]
 var english:=false
 var opponent:String
@@ -24,7 +24,7 @@ var title:Label
 var status:Label
 var detail:Label
 var rule:Label
-var actions:HBoxContainer
+var actions:HFlowContainer
 var restart:Button
 var pending:=Vector2i(-1,-1)
 var restarting:=false
@@ -37,24 +37,34 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	var leaf:=UI.paper_leaf(self,Rect2(948,118,455,665))
 	leaf.name="ScorePaper"
-	var heading:=UI.label(leaf,words("树下棋摊","Chess corner"),Rect2(47,40,336,53),36,Color("#493e37"))
-	heading.autowrap_mode=TextServer.AUTOWRAP_OFF
-	heading.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	title=UI.label(leaf,"",Rect2(46,39,305,62),33,UI.INK)
+	title.name="GameTitle"
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var close:=UI.paper_close(leaf,Rect2(369,35,48,49),func():leave.emit())
 	close.name="LeaveTable"
 	close.accessibility_name=words("起身离桌","Leave the table")
-	var name_tag:=UI.label(leaf,words("对座  ·  ","Playing with  ·  ")+opponent,Rect2(47,119,363,60),28,Color("#6d5341"))
-	name_tag.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var name_tag:=UI.label(leaf,words("对座　","Playing with ")+opponent,Rect2(47,110,361,62),25,UI.INK)
 	name_tag.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	title=UI.label(leaf,"",Rect2(47,198,360,56),32,Color("#393f3a"))
-	status=UI.label(leaf,"",Rect2(47,266,363,88),27,Color("#735036"))
-	detail=UI.label(leaf,"",Rect2(47,355,362,65),20,Color("#5c564a"))
-	rule=UI.label(leaf,"",Rect2(47,423,361,109),21,Color("#554e42"))
+	var notes:=VBoxContainer.new()
+	notes.add_theme_constant_override("separation",16)
+	UI.place(notes,leaf,Rect2(47,204,361,0))
+	status=UI.label(notes,"",Rect2(),27,UI.ACTION_INK)
+	detail=UI.label(notes,"",Rect2(),21,UI.INK)
+	rule=UI.label(notes,"",Rect2(),21,UI.INK)
+	status.name="Turn"
+	detail.name="Score"
+	rule.name="Rules"
 	for label in [status,detail,rule]:
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	actions=HBoxContainer.new()
-	UI.place(actions,leaf,Rect2(40,533,373,48))
-	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(45,603,176,44),_restart_request)
+		label.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	actions=HFlowContainer.new()
+	actions.name="MoveActions"
+	actions.add_theme_constant_override("h_separation",8)
+	actions.add_theme_constant_override("v_separation",6)
+	notes.add_child(actions)
+	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(47,581,176,48),_restart_request)
+	restart.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	restart.name="NewGame"
 	select(mode,false)
 
@@ -201,8 +211,10 @@ func _commit() -> bool:
 
 func _action(label:String,action:Callable) -> void:
 	var b:=UI.paper_action(actions,label,Rect2(0,0,72,45),action)
-	b.custom_minimum_size=Vector2(66,45)
 	b.add_theme_font_size_override("font_size",20)
+	var text_width:=b.get_theme_font("font").get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	var padding:=b.get_theme_stylebox("normal").get_minimum_size().x
+	b.custom_minimum_size=Vector2(maxf(66,ceilf(text_width+padding)+4),45)
 
 func _refresh() -> void:
 	for b in actions.get_children():
@@ -214,6 +226,8 @@ func _refresh() -> void:
 	rule.text=words(RULES[index][0],RULES[index][1])
 	if mode=="go":detail.text=words("提子   黑 %d   白 %d","Captures   Black %d   White %d")%model.prisoners
 	restart.visible=not restarting and pending.x<0
+	rule.visible=restart.visible and model.result.is_empty()
+	detail.visible=rule.visible
 	if restarting:
 		status.text=words("收起这一局，重新摆棋？","Clear this game and start again?")
 		_action(words("重新摆棋","Start again"),_restart)
@@ -226,8 +240,12 @@ func _refresh() -> void:
 	elif model.result!="":
 		var outcomes:={"black":words("黑方胜","Black wins"),"white":words("白方胜","White wins"),"stalemate":words("无子可动，和棋","Stalemate"),"draw":words("和棋","Draw")}
 		status.text=outcomes[model.result]
-		if mode=="chess" and model.result in ["black","white"]:detail.text=words("将杀","Checkmate")
-		if mode=="go":detail.text=_score()
+		if mode=="chess" and model.result in ["black","white"]:
+			detail.show()
+			detail.text=words("将杀","Checkmate")
+		if mode=="go":
+			detail.show()
+			detail.text=_score()
 	elif mode=="go" and model.scoring:
 		status.text=words("双方停着 · 数子","Two passes · Score")
 		detail.text=_score()
@@ -246,4 +264,4 @@ func _refresh() -> void:
 		if mode=="go" and model.side==1:_action(words("停一手","Pass"),_pass)
 
 func _score() -> String:
-	return words("黑 %g 点    白 %g 点","Black %g    White %g")%model.area
+	return words("黑 %d 点    白 %.1f 点","Black %d    White %.1f")%[int(model.area[0]),model.area[1]]

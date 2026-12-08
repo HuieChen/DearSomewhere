@@ -9,6 +9,7 @@ signal details_requested
 
 const CANVAS := Vector2(1600, 900)
 const Courier = preload("res://scripts/ui/courier_actor.gd")
+const Paper = preload("res://scripts/ui/paper_ui.gd")
 const POST_OFFICE = preload("res://assets/display_user/post_office_exterior_USER_20261001_LOCKED.jpg.png")
 const INK := Color("#294f4e")
 const SOFT := Color("#718980")
@@ -112,11 +113,7 @@ func _text_button(value: String, rect: Rect2, callback: Callable, font_size: int
 	node.add_theme_color_override("font_disabled_color", FADED)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		node.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	var focus := StyleBoxFlat.new()
-	focus.bg_color = Color.TRANSPARENT
-	focus.border_color = CORAL
-	focus.border_width_bottom = 1
-	node.add_theme_stylebox_override("focus", focus)
+	node.add_theme_stylebox_override("focus", Paper.ink_focus(Color("fff0d72c")))
 	_content.add_child(node)
 	node.pressed.connect(callback)
 	return node

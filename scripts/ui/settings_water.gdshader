@@ -21,6 +21,12 @@ const vec2 WATER_LIGHT_AXIS = vec2(-0.44721360, -0.89442719);
 const float MAX_RGB_CHANGE = 0.055;
 const float MAX_PIGMENT_MIX = 0.32;
 
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment() {
     vec2 step_uv = 1.0 / field_size;
     float left = texture(height_field, clamp(UV - vec2(step_uv.x, 0), vec2(0), vec2(1))).r;
@@ -65,4 +71,5 @@ void fragment() {
             COLOR = vec4(mix(paint.rgb, pigment, amount), paint.a);
         }
     }
+    COLOR *= canvas_tint;
 }

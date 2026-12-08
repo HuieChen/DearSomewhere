@@ -10,7 +10,16 @@ const CUE_NAME := &"InteractionAccent"
 static func mark_light(button:BaseButton, anchor:Vector2, at_rest:bool, available:Callable=Callable(), partners:Array[BaseButton]=[])->void:
     button.set_meta("interaction_light",{"anchor":anchor,"at_rest":at_rest,"available":available,"partners":partners})
 
+# A material point on a moving piece of art, in that piece's local coordinates.
+static func mark_on_art(button:BaseButton, art:Control, point:Vector2, at_rest:bool, available:Callable=Callable())->void:
+    mark_light(button,Vector2.ZERO,at_rest,available)
+    var options:Dictionary=button.get_meta("interaction_light")
+    options.art=art
+    options.point=point
+
 class Light extends Control:
+    var artwork:Control
+    var artwork_point:=Vector2.ZERO
     var target:BaseButton
     var manager:Node
     var at_rest:bool
@@ -24,6 +33,8 @@ class Light extends Control:
     func bind(button:BaseButton, owner_node:Node, options:Dictionary)->void:
         name="InteractionLight"
         target=button
+        artwork=options.get("art") as Control
+        artwork_point=options.get("point",Vector2.ZERO)
         manager=owner_node
         at_rest=options.at_rest
         available=options.available
@@ -69,6 +80,8 @@ class Light extends Control:
             hide()
             strength=0.0
             return
+        if is_instance_valid(artwork):
+            position=target.get_global_transform().affine_inverse()*artwork.get_global_transform()*artwork_point
         show()
         phase=fmod(phase+delta*TAU/3.0,TAU)
         var aim:=1.0 if hovered or pressed else .57+.09*sin(phase)
@@ -166,18 +179,11 @@ class Accent extends Control:
         if not target.has_focus(true) or not controller.get("keyboard_navigation"):return
         var bounds := Rect2(Vector2.ZERO,target.size)
         if bounds.size.x<10 or bounds.size.y<8:return
-        var ink := Color("5e493b")
-        var paper := Color("faf0d5")
-        ink.a = amount*.9
-        paper.a = amount*.9
-        var width := minf(bounds.size.x*.6,46.0)
-        if target is Button and not target.text.is_empty():
-            var font := target.get_theme_font("font")
-            width = minf(bounds.size.x-8,font.get_string_size(target.text,HORIZONTAL_ALIGNMENT_LEFT,-1,target.get_theme_font_size("font_size")).x)
-        var middle := Vector2(bounds.get_center().x,bounds.end.y-4)
-        var half_line := Vector2(width*.5,0)
-        draw_line(middle-half_line+Vector2.DOWN,middle+half_line+Vector2.DOWN,paper,2.8,true)
-        draw_line(middle-half_line,middle+half_line,ink,1.7,true)
+        if target is Button and not target.get_theme_stylebox("focus") is StyleBoxEmpty:return
+        var wash:=StyleBoxFlat.new()
+        wash.bg_color=Color(1.0,.94,.80,amount*.18)
+        wash.set_corner_radius_all(8)
+        draw_style_box(wash,bounds.grow(-3.0))
 
 var keyboard_navigation := false
 

@@ -42,9 +42,23 @@ static func backing(color:Color)->StyleBoxFlat:
 	paper.bg_color=color
 	paper.border_color=Color("dbcfb7")
 	paper.set_border_width_all(1)
-	paper.border_width_bottom=2
 	paper.set_corner_radius_all(3)
 	paper.shadow_color=Color(.12,.16,.15,.22)
 	paper.shadow_size=18
 	paper.shadow_offset=Vector2(0,9)
 	return paper
+
+static var _surround: ShaderMaterial
+
+static func shade_material() -> ShaderMaterial:
+	if _surround == null:
+		_surround = ShaderMaterial.new()
+		_surround.shader = preload("res://scripts/ui/paper_surround.gdshader")
+	return _surround
+
+static func draw_map_sheet(canvas: CanvasItem, artwork: Texture2D, bounds: Rect2) -> void:
+	var scale_factor := bounds.size.y / 800.0
+	for distance: float in [6.0, 3.0, 1.0]:
+		var cast := Rect2(bounds.position + Vector2(0.5, 1.0) * distance * scale_factor, bounds.size)
+		canvas.draw_texture_rect(artwork, cast, false, Color(0.14, 0.11, 0.08, 0.075))
+	canvas.draw_texture_rect(artwork, bounds, false)

@@ -6,6 +6,7 @@ signal closed(draft: Dictionary)
 signal cue(name: String)
 
 const Art = preload("res://scripts/rebuild/physical_art.gd")
+const PaperUI = preload("res://scripts/ui/paper_ui.gd")
 const CANVAS := Vector2(1600, 900)
 const FONT = preload("res://assets/fonts/DearRounded.tres")
 const INK := Color("4f3847")
@@ -160,9 +161,9 @@ func _build() -> void:
 		input.add_theme_font_size_override("font_size", 21)
 		input.add_theme_color_override("font_color", INK)
 		input.add_theme_color_override("font_uneditable_color", INK)
-		input.add_theme_stylebox_override("normal", _line_style(Color("c2c8bd")))
-		input.add_theme_stylebox_override("read_only", _line_style(Color("c2c8bd")))
-		input.add_theme_stylebox_override("focus", _line_style(TEAL))
+		input.add_theme_stylebox_override("normal", _field_wash(Color("c2c8bd")))
+		input.add_theme_stylebox_override("read_only", _field_wash(Color("c2c8bd")))
+		input.add_theme_stylebox_override("focus", _field_wash(TEAL))
 		input.text_changed.connect(func(value: String): _draft.determination[id] = value)
 		field_stack.add_child(input)
 		_fields[id] = input
@@ -192,9 +193,9 @@ func _build() -> void:
 	_note.add_theme_font_size_override("font_size", 19)
 	_note.add_theme_color_override("font_color", INK)
 	_note.add_theme_color_override("font_readonly_color", INK)
-	_note.add_theme_stylebox_override("normal", _line_style(Color("c2c8bd")))
-	_note.add_theme_stylebox_override("read_only", _line_style(Color("c2c8bd")))
-	_note.add_theme_stylebox_override("focus", _line_style(TEAL))
+	_note.add_theme_stylebox_override("normal", _field_wash(Color("c2c8bd")))
+	_note.add_theme_stylebox_override("read_only", _field_wash(Color("c2c8bd")))
+	_note.add_theme_stylebox_override("focus", _field_wash(TEAL))
 	_place(_note, _canvas, Rect2(576,654,312,91))
 	_note.text_changed.connect(func(): _draft.note = _note.text)
 	_review_button = _button("ReviewSlip", _t("review"), REVIEW_AREA, _toggle_review, 20)
@@ -216,12 +217,6 @@ func _evidence_note(parent: Node, caption: String, text: String, source: String)
 	var paper := PanelContainer.new()
 	paper.custom_minimum_size.x = 340
 	paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("fff7e5")
-	style.border_color = Color("bec9b5")
-	style.border_width_bottom = 1
-	style.content_margin_left = 17; style.content_margin_right = 17
-	style.content_margin_top = 13; style.content_margin_bottom = 15
 	var material:=StyleBoxTexture.new();material.texture=Art.texture("letter_paper");material.content_margin_left=18;material.content_margin_right=18;material.content_margin_top=13;material.content_margin_bottom=15
 	paper.add_theme_stylebox_override("panel", material)
 	parent.add_child(paper)
@@ -268,21 +263,17 @@ func _button(id: String, text: String, rect: Rect2, action: Callable, points: in
 	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("hover", _line_style(TEAL))
-	button.add_theme_stylebox_override("focus", _line_style(TEAL))
-	button.add_theme_stylebox_override("pressed", _line_style(TEAL))
+	button.add_theme_stylebox_override("hover", _field_wash(TEAL))
+	button.add_theme_stylebox_override("focus", _field_wash(TEAL))
+	button.add_theme_stylebox_override("pressed", _field_wash(TEAL))
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.pressed.connect(action)
 	_place(button, _canvas, rect)
 	return button
 
 
-func _line_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color.TRANSPARENT
-	style.border_color = color
-	style.border_width_bottom = 1
-	return style
+func _field_wash(color: Color) -> StyleBoxFlat:
+	return PaperUI.ink_focus(Color(color,.14))
 
 
 func _action_exists(id: String) -> bool:

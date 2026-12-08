@@ -1978,10 +1978,7 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	button.add_theme_font_size_override("font_size", 18)
 	for state in ["normal", "hover", "pressed"]:
 		var box: = StyleBoxFlat.new()
-		box.bg_color = Color.TRANSPARENT if state == "normal" else Color("6a5440", 0.72)
-		box.border_color = Color("806b52")
-		box.set_border_width_all(0)
-		if state == "pressed": box.border_width_bottom = 2
+		box.bg_color = Color.TRANSPARENT if state=="normal" else Color("483828" if state=="pressed" else "6a5440",.72)
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
 	var on_painted_wood: bool = context.get("food_truck", false) and (parent == hud or hud.is_ancestor_of(parent))

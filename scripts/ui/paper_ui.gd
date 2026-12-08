@@ -139,14 +139,10 @@ static func ink_action(parent:Node,text:String,rect:Rect2,callback:Callable)->Bu
 	action.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	return action
 
-static func ink_focus()->StyleBoxFlat:
+static func ink_focus(fill:=Color("9470482e"))->StyleBoxFlat:
 	var focus:=StyleBoxFlat.new()
-	focus.bg_color=Color.TRANSPARENT
-	focus.border_color=Color("806646")
-	focus.border_width_bottom=2
-	focus.expand_margin_left=-12
-	focus.expand_margin_right=-12
-	focus.expand_margin_bottom=-4
+	focus.bg_color=fill
+	focus.set_corner_radius_all(8)
 	return focus
 
 static func label_stock(tint:Color,margins:Vector2)->StyleBoxTexture:
