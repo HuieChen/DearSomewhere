@@ -6,6 +6,12 @@ const MOUNT_ANGLE := -2.22346095
 const BLADE_MID := Vector2(-44.4418, -2.4454)
 const GRIP := Vector2(53.1984, 15.2427)
 var pixels: Image
+var show_food_guide := false
+var cut_marks := PackedVector2Array():
+	set(value):
+		if value != cut_marks:
+			cut_marks = value
+			queue_redraw()
 var contact_angle := 0.0:
 	set(value):
 		contact_angle = value
@@ -47,7 +53,15 @@ func paint(target: Node2D) -> void:
 		target.draw_set_transform(pivot, angle)
 		target.draw_texture_rect(tex, ART_RECT, false)
 		target.draw_set_transform(Vector2.ZERO)
-	if cutting_guide:
+	if cutting_guide and show_food_guide and cut_marks.size() == 2:
+		var entry := cut_marks[0]
+		var exit_point := cut_marks[1]
+		var ink := Color("76593ec7")
+		var chalk := Color("ffe7b7df")
+		target.draw_line(entry,exit_point,ink,3.0,true)
+		target.draw_dashed_line(entry,exit_point,chalk,1.6,4.0,true,true)
+		target.draw_polyline(PackedVector2Array([exit_point+Vector2(-3,-4),exit_point,exit_point+Vector2(3,-4)]),chalk,1.8,true)
+	elif cutting_guide and not show_food_guide:
 		var gold := Color(1.0, 0.84, 0.43, 0.55)
 		target.draw_circle(BLADE_MID, 3.0, gold)
 		target.draw_line(BLADE_MID + Vector2(0, 5), BLADE_MID + Vector2(0, 19), gold, 2.0, true)

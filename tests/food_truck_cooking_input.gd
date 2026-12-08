@@ -96,12 +96,35 @@ func run():
 		check(is_equal_approx(blade.rotation,deg_to_rad(34.0)) and blade.to_global(blade.GRIP).distance_to(grip)<2,"lifting turns the edge around the painted grip")
 		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
 		var stroke:=Vector2(0,77).rotated(blade.rotation)
+		var original_mass:=food.mass
 		await pointer(view,middle+edge_offset-stroke,"move")
+		await process_frame
+		check(blade.cut_marks.is_empty(),"bare board has no cutting mark")
+		var chord:PackedVector2Array=game.world._knife_chord(food,middle-stroke*3,middle+stroke*3)
+		check(chord.size()==2,"the knife path crosses both sides of this actual carrot")
+		if chord.size()==2:
+			await pointer(view,chord[0]+edge_offset-stroke.normalized()*9.0,"move")
+			await process_frame
+			check(blade.cut_marks.size()==2,"approaching the carrot reveals its entry and exit")
+			if blade.cut_marks.size()==2:
+				check(blade.to_global(blade.cut_marks[0]).distance_to(chord[0])<2 and blade.to_global(blade.cut_marks[1]).distance_to(chord[1])<2,"the displayed line ends on the same outline that will be cut")
+			if DisplayServer.get_name()!="headless":
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(out.path_join(locale+"-carrot-aim.png"))
+			await pointer(view,middle+edge_offset,"move")
+			check(game.world._foods.get_child_count()==initial_count,"pausing halfway leaves one piece")
 		await pointer(view,middle+edge_offset+stroke,"move")
 		await pointer(view,middle+edge_offset+stroke,"up")
 		check(is_zero_approx(blade.rotation),"knife returns to the original painted rest angle")
 		await create_timer(.25).timeout
 		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
+		var pieces_mass:=0.0
+		for piece:RigidBody2D in game.world._foods.get_children():
+			if piece.get_meta("id","")=="carrot": pieces_mass+=piece.mass
+		check(absf(pieces_mass-original_mass)<.0001 and blade.cut_marks.is_empty(),"the cut preserves mass and clears the guide")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"-carrot-cut.png"))
 		var dial:Control=game._stove_knob
 		var stove := game.truck_room.canvas.get_node("GasRange") as TextureRect
 		var painted_center := stove.position + stove.size * Vector2(367.5 / 470.0, 218.5 / 273.0)

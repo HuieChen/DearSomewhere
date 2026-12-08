@@ -550,6 +550,8 @@ func inspect_pantry_materials(game) -> void:
 			check(false,"stock can be selected " + id)
 			return
 		button.pressed.emit()
+		var lift: AudioStreamPlayer = world.audio.effects.stock_lift
+		check(lift.playing and lift.stream != null and lift.stream.get_length() > 0, "recorded pickup " + id)
 		await get_tree().physics_frame
 		var body: RigidBody2D = world._held
 		if not is_instance_valid(body) or str(body.get_meta("id")) != id:
@@ -559,8 +561,6 @@ func inspect_pantry_materials(game) -> void:
 		families[family] = true
 		var shape: CollisionShape2D = body.get_node("CollisionShape2D")
 		check(not family.is_empty() and body.mass > 0 and shape.shape != null and is_instance_valid(body.physics_material_override), "live material and collision " + id)
-		var lift: AudioStreamPlayer = world.audio.effects.stock_lift
-		check(lift.playing and lift.stream != null and lift.stream.get_length() > 0, "recorded pickup " + id)
 		check(game._return_to_storage(body,true) and game._stock_bodies.get(id)==body,"return the same pantry object " + id)
 		await get_tree().process_frame
 	game._pantry_search = ""

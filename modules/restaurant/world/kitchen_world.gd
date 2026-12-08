@@ -245,6 +245,7 @@ func _ready() -> void :
 	add_child(_sound)
 	_knife_visual = preload("res://modules/restaurant/world/knife_tool.gd").new()
 	_knife_visual.name = "ChefKnife"
+	_knife_visual.show_food_guide = bool(backdrop_context.get("food_truck", false))
 	_knife_visual.z_index = 40
 	if backdrop_context.get("food_truck",false):
 		_knife_rest_position=Vector2(718,745)
@@ -391,6 +392,8 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 
 func _process(delta: float) -> void :
 	_advance_knife_lift(delta)
+	if _knife_held and _knife_visual.show_food_guide:
+		_update_knife_guide()
 	_storage_lift_time += delta
 	if _storage_lift_time >= 0.24 and not storage_pickup_view.is_empty():
 		var origin: Vector2 = storage_pickup_view.transform.origin
@@ -1915,6 +1918,7 @@ func _release_knife() -> void :
 	_knife_lift_time = TRUCK_KNIFE_LIFT_SECONDS
 	_knife_cutting = false
 	_knife_visual.cutting_guide = false
+	_knife_visual.cut_marks = PackedVector2Array()
 	_knife_visual.rotation = 0.0
 	_knife_rest_position = _knife_last_valid_rest
 	_knife_visual.global_position = _knife_rest_position
@@ -1967,6 +1971,53 @@ func _exit_tree() -> void :
 		_sound.stop()
 		_sound.stream = null
 
+func _board_cut_candidate(body: RigidBody2D) -> bool:
+	return not body.is_queued_for_deletion() and body != _held and not body.get_meta("is_container", false) and not body.get_meta("dispensed", false) and _stations.chop.grow(8.0).has_point(body.global_position) and _time - float(body.get_meta("last_cut_time", -100.0)) >= .3
+
+# Entry and exit of the swept blade in traversal order. A stroke which only
+# enters the piece, grazes a vertex or passes through empty board has no chord.
+func _knife_chord(body: RigidBody2D, start: Vector2, end: Vector2) -> PackedVector2Array:
+	var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	var local_start := body.to_local(start)
+	var local_end := body.to_local(end)
+	var near := Vector2.INF
+	var far := Vector2.INF
+	var min_distance := INF
+	var max_distance := -1.0
+	for i in polygon.size():
+		var at: Variant = Geometry2D.segment_intersects_segment(local_start, local_end, polygon[i], polygon[(i+1) % polygon.size()])
+		if at == null: continue
+		var distance := local_start.distance_squared_to(at)
+		if distance < min_distance:
+			near = at
+			min_distance = distance
+		if distance > max_distance:
+			far = at
+			max_distance = distance
+	if not near.is_finite() or near.distance_squared_to(far) <= 4.0:
+		return PackedVector2Array()
+	return PackedVector2Array([body.to_global(near), body.to_global(far)])
+
+func _update_knife_guide() -> void:
+	var edge := _knife_visual.to_global(KNIFE_BLADE_MID)
+	var forward := Vector2.DOWN.rotated(_knife_visual.rotation)
+	var marks := PackedVector2Array()
+	var nearest := INF
+	if _stations.chop.grow(44.0).has_point(edge) and _foods.get_child_count() < 63:
+		for body in _foods.get_children():
+			if not _board_cut_candidate(body) or not body.get_meta("definition", {}).get("cuttable", true) or int(body.get_meta("cut_depth", 0)) >= 6: continue
+			var chord := _knife_chord(body, edge-forward*260.0, edge+forward*260.0)
+			if chord.is_empty(): continue
+			var approach := (chord[0]-edge).dot(forward)
+			if approach > 36.0 or (chord[1]-edge).dot(forward) < 0.0 or maxf(approach,0.0) >= nearest: continue
+			var polygon: PackedVector2Array = body.get_meta("fragment_polygon")
+			var normal := forward.orthogonal().rotated(-body.rotation)
+			var offset := body.to_local(edge).dot(normal)
+			if _polygon_area(_clip_half(polygon,normal,offset)) < 20 or _polygon_area(_clip_half(polygon,-normal,-offset)) < 20: continue
+			nearest = maxf(approach,0.0)
+			marks = PackedVector2Array([_knife_visual.to_local(chord[0]), _knife_visual.to_local(chord[1])])
+	_knife_visual.cut_marks = marks
+
 func _perform_knife_sweep(from: Vector2, to: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or from.distance_to(to) < 2.0:
 		return
@@ -1977,32 +2028,7 @@ func _perform_knife_sweep(from: Vector2, to: Vector2) -> void :
 	if direction.dot(Vector2.DOWN.rotated(_knife_visual.rotation)) < 0.7:
 		return
 	for body in _foods.get_children():
-		if body.is_queued_for_deletion() or body == _held or bool(body.get_meta("is_container", false)) or bool(body.get_meta("dispensed", false)):
-			continue
-		if not _stations.chop.grow(8.0).has_point(body.global_position):
-			continue
-		if _time - float(body.get_meta("last_cut_time", -100.0)) < 0.3:
-			continue
-		var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
-		if polygon.size() < 3:
-			continue
-		var local_from: Vector2 = body.to_local(from)
-		var local_to: Vector2 = body.to_local(to)
-		var padding := (local_to - local_from).normalized() * 2.0
-		var first := Vector2.INF
-		var crossed := false
-		for i in polygon.size():
-			var intersection: Variant = Geometry2D.segment_intersects_segment(
-				local_from - padding, local_to + padding, polygon[i], polygon[(i + 1) % polygon.size()])
-			if intersection == null: continue
-			if not first.is_finite():
-				first = intersection
-			elif first.distance_squared_to(intersection) > 4.0:
-				crossed = true
-				break
-		# Use the actual entry and exit points on the piece, including strokes
-		# through the narrow end of a tapered ingredient.
-		if crossed:
+		if _board_cut_candidate(body) and not _knife_chord(body,from-direction*2.0,to+direction*2.0).is_empty():
 			split_food(body, normal, from, 6)
 
 func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2.INF, max_depth: = 2) -> Array[RigidBody2D]:
