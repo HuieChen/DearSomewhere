@@ -32,6 +32,8 @@ func run()->void:
             paper.configure(c,event.steps[i])
             await settle(.45)
             for line:Button in paper.find_children("Sentence_*","Button",true,false):
+                var writer: String = "周晓六" if id=="cover_letter" else "闹闹"
+                verify(line.get_theme_font("font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"the amended sentence stays in its author’s hand")
                 var width:=line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
                 verify(width<=line.size.x,"the full sentence fits on the paper")
             var sentence:=node("Sentence_0")

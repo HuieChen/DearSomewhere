@@ -132,10 +132,10 @@ static func apply(body:RichTextLabel,name_label:Label,speaker:String,text:String
 	# otherwise restore an earlier .text value after incremental add_text calls.
 	# Escape every opening bracket so manuscript text cannot add BBCode tags.
 	body.text="[hand]"+text.replace("[","[lb]")+"[/hand]"
-	apply_name(name_label,speaker,english)
+	apply_name(name_label,speaker)
 
-static func apply_name(label:Label,speaker:String,english:=false)->void:
-	var font:=font_for(speaker,english)
+static func apply_name(label:Label,speaker:String)->void:
+	var font:=font_for(speaker,is_latin_line(speaker))
 	var points:=23
 	while points>14 and font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>label.size.x-4:
 		points-=1
