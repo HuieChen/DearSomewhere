@@ -60,7 +60,7 @@ func run() -> void:
     await settle(.55)
     verify(host.campaign.street_music_gain>far_gain*2.0,"the sound grows with proximity")
     verify(not host.campaign.interact_here(),"cannot pick up the card from out of reach")
-    host.walker.foot.x=anchor
+    host.walker.foot.x=anchor-62
     await settle(.35)
     verify(is_instance_valid(node("DroppedMusicCard")),"the supplied cover is on the pavement")
     await shot("ground-before-pickup")
@@ -145,6 +145,18 @@ func run() -> void:
     verify(journey.token()==current_token,"reopening the card from the bag does not advance the story")
     await key(KEY_ESCAPE)
     verify(host.modal.name=="CampaignSatchel","Esc restores the same mailbag")
+    for day in [2,3,4]:
+        journey.state.day=day
+        host._bag("campaign:music_card",false,true)
+        await settle()
+        var item:Button=host._bag_slots[host._bag_selected_index]
+        item.grab_focus()
+        await key(KEY_ENTER)
+        await click("KeptCardFold")
+        var bag_view:Control=host.modal
+        verify(is_instance_valid(bag_view) and bag_view._music.playing and bag_view._music.stream==host.campaign.MUSIC_CARD_TRACK,"same bag card on day %d"%day)
+        await key(KEY_ESCAPE)
+        verify(host.modal.name=="CampaignSatchel","day %d returns to the bag"%day)
     host._close()
     journey.state.day=5
     journey.state.events.dog_gift.done=true
@@ -178,6 +190,21 @@ func run() -> void:
     await settle(.3)
     verify(is_instance_valid(node("PresentEnvelope")) and host.modal.name=="ShowCarriedLetter","card is offered through the physical handoff")
     await shot("day-five-return")
+    await click("PresentEnvelope")
+    await click("OfferToResident")
+    await settle(.35)
+    await click("TalkPrompt")
+    verify(is_instance_valid(node("AdvanceDialogue")),"the recipient speaks only after the conversation cue")
+    for turn in 20:
+        if journey.token()!="music_home:2":break
+        await key(KEY_SPACE)
+        await settle(.15)
+    var delivery:Dictionary=journey.delivery_record("music_home:2")
+    verify(journey.state.events.music_home.done and delivery.get("recipient")=="小浣熊",
+        "the raccoon receives the card and the delivery is saved")
+    verify(host._collect_bag_entries().all(func(item:Dictionary):return item.id!="campaign:music_card"),
+        "a delivered card no longer remains in the bag")
+    await shot("day-five-receipt")
     host.sound.shutdown()
     host.queue_free()
     await process_frame
