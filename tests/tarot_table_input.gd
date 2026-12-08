@@ -366,10 +366,22 @@ func run()->void:
 	await create_timer(.5).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
+	var keeper=host._street_road.world.get_node("Resident_"+host.SHOP_KEEPERS.tarot_shop)
+	var feet:Vector2=keeper.foot
+	var stop:Vector2=keeper._daily_stop
+	keeper.hide()
+	keeper.set_daily_stop(feet+Vector2(210,0),keeper.conversation_kind)
+	check(keeper.foot==feet,"a routine update behind a close-up keeps the resident at the same spot")
+	keeper.show()
+	keeper._process(1.0/60.0)
+	check(keeper.foot.distance_to(feet)>0 and keeper.foot.distance_to(feet)<8,"the visible resident steps toward the new stop")
+	keeper.set_daily_stop(stop,keeper.conversation_kind)
+	var anne_at:Vector2=host.walker.foot
 	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
 	host._offer_shop_entry("tarot_shop")
 	await create_timer(.4).timeout
 	check_keeper_portrait("street invitation")
+	check(host.walker.foot==anne_at,"Anne stays put while the resident speaks")
 	await answer("enter_shop")
 	await create_timer(1.35).timeout
 	await key(KEY_E)

@@ -2369,8 +2369,10 @@ func _talk(id:String, via_cue:=false) -> void:
 
 func _dialogue(id:String, line:String) -> void:
 	_close()
-	if is_instance_valid(walker):walker.gesture("talk");walker.manual_enabled=false;walker.hide()
+	if is_instance_valid(walker):walker.gesture("talk")
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue,id)
 	dialogue.light_source=walker
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
@@ -2394,7 +2396,7 @@ func _dialogue(id:String, line:String) -> void:
 	dialogue.chosen.connect(func(choice:String):_choose_dialogue(id,choice))
 
 func _choose_dialogue(id:String, choice:String) -> void:
-	if choice=="leave":_close();return
+	if choice=="leave":modal.finish();return
 	if choice=="bag":_bag();return
 	if choice=="deliver":_deliver_to(id);return
 	if choice.begins_with("reading_"):
