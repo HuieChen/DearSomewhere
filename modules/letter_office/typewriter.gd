@@ -74,7 +74,7 @@ func _draw()->void:
 		var top:float=maxf(-196,strike_y-69)*feed
 		var pull:=clampf((grip_start.y-pointer.y),0,125) if held=="out" else 0.0
 		draw_set_transform(PAPER_EDGE*FIT+Vector2(0,-pull)*FIT,ANGLE,Vector2.ONE*FIT)
-		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"))
+		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"),true,-1,true)
 		if paper_face:
 			var exposed:=14.0-top
 			draw_texture_rect_region(paper_face,Rect2(0,top,237,exposed),Rect2(Vector2.ZERO,Vector2(414,exposed*414.0/237.0)))
