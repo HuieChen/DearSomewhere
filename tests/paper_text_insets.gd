@@ -30,6 +30,7 @@ func run()->void:
 	host.campaign.journey.new_journey()
 	host.campaign.journey.state.intro_seen=true
 	host._post_office_room(0)
+	await _navigation()
 	var fixture:=LongTask.new()
 	host.add_child(fixture)
 	fixture.host=host
@@ -47,6 +48,21 @@ func run()->void:
 	FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors},"  "))
 	host.sound.shutdown()
 	quit(0 if errors.is_empty() else 1)
+
+func _navigation()->void:
+	root.size=Vector2i(1280,720)
+	await settle(.35)
+	var arrow:=node("ToWorkroom") as Button
+	verify(arrow.is_visible_in_tree() and arrow.size.x>=70.0,"the counter has a full-size room-switch target")
+	await shot("counter-arrow")
+	await click("ToWorkroom")
+	await settle(.60)
+	arrow=node("ToCounter") as Button
+	verify(arrow.is_visible_in_tree() and not node("ToWorkroom").is_visible_in_tree(),"right arrow shows the workroom and its return arrow")
+	await shot("workroom-arrow")
+	await click("ToCounter")
+	await settle(.60)
+	verify(node("ToWorkroom").is_visible_in_tree() and not node("ToCounter").is_visible_in_tree(),"left arrow switches back to the counter")
 
 func _long_task(fixture:LongTask,tag:String)->void:
 	fixture.copy=host._tr(
