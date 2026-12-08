@@ -61,6 +61,7 @@ func run() -> void:
         var grip := piece.size*Vector2(.26,.38)
         var start := piece.get_global_transform_with_canvas()*grip
         var cell:Vector2 = paper.area.get_global_transform_with_canvas()*(paper.grid_origin+grip+Vector2(4,3))
+        if job=="dog_gift":await shot("dog_gift-before")
         await drag_object(start,cell)
         verify(paper.answer.positions.get(first.id)==[0,0,false],"mouse release fits the object in the box")
         await shot(job+"-fitted")
@@ -68,6 +69,7 @@ func run() -> void:
         var loose:Vector2 = paper.area.get_global_transform_with_canvas()*Vector2(118,180)
         await drag_object(piece.get_global_transform_with_canvas()*grip,loose)
         verify(paper.answer.positions.get(first.id)==[-1,-1,false],"lift the packed object back out by its artwork")
+        if job=="dog_gift":await shot("dog_gift-lifted")
         piece=node("Pack_"+str(first.id))
         piece.grab_focus()
         await key(KEY_ENTER)
