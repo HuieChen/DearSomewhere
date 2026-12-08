@@ -39,7 +39,10 @@ func _ready()->void:
 	hand.draw.connect(_paint_held)
 	var slide:=create_tween()
 	slide.tween_property(tray,"position:y",0.0,.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	slide.tween_callback(func():opening=false;tray.get_node("Supply_"+str(office.draft().get("envelope_stock","cream"))).grab_focus())
+	slide.tween_callback(func():
+		opening=false
+		var stocked:="Supply_kraft" if office.draft().get("envelope_stock")=="kraft" else "Supply_cream"
+		tray.get_node(stocked).grab_focus())
 
 func add_item(kind:String,bounds:Rect2,title:String)->void:
 	var item:Button=office.button(tray,"",bounds,func():

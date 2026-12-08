@@ -213,6 +213,8 @@ func take_supply(kind:String)->void:
 	draft().envelope_stock=kind
 	if not save_game():
 		draft().envelope_stock=previous
+		close_modal()
+		ui.get_node("StationeryDrawer").grab_focus()
 		return
 	audio.play("PAPER_PICK")
 	close_modal()
