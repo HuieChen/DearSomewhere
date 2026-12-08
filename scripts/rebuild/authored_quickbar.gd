@@ -10,6 +10,7 @@ const ART="res://assets/authoring/quickbar_20261106/"
 # These replacements already contain the user's authored white rim.
 const EXTRA_EDGE={"bag":0.0,"book":0.0,"map":0.0,"camera":0.0,"recorder":0.0,"settings":0.0}
 var buttons:Dictionary={}
+var keepsakes:Node
 var carries_notebook:Callable
 var _has_notebook:=false
 var available:Callable
@@ -92,7 +93,22 @@ func _ready()->void:
 		button.pressed.connect(func():_activate(id))
 	resized.connect(_layout)
 	_layout();_localize();_link_focus()
+func add_heirloom(controller:Node)->void:
+	keepsakes=controller
+	var button:=PaperButton.new()
+	button.name="OpenHeirloom"
+	button.texture_normal=preload("res://assets/authoring/heirloom/closed.png")
+	button.source_content_size=button.texture_normal.get_size()
+	button.nameplate_texture=nameplate_texture()
+	button.size=Vector2(80,108)
+	button.focus_mode=Control.FOCUS_ALL
+	add_child(button)
+	buttons.heirloom=button
+	button.pressed.connect(func():_activate("heirloom"))
+	_localize()
+
 func _layout()->void:
+	if buttons.has("heirloom"):buttons.heirloom.position=Vector2(size.x-200,24)
 	for i in range(IDS.size()):
 		if not buttons.has(IDS[i]):continue
 		var slot:=i-1 if i>1 and carries_notebook.is_valid() and not _has_notebook else i
@@ -100,7 +116,8 @@ func _layout()->void:
 func _localize()->void:
 	_last_locale=locale
 	for id:String in buttons:
-		buttons[id].caption=LABELS[id][1 if locale=="en" else 0]
+		buttons[id].caption=(["遗物盒","Keepsake"] if id=="heirloom" else LABELS[id])[1 if locale=="en" else 0]
+		buttons[id].accessibility_name=buttons[id].caption
 		buttons[id].caption_size=16 if locale=="en" else 21
 		buttons[id].queue_redraw()
 	var book=buttons.book
@@ -122,10 +139,35 @@ func _localize()->void:
 	_link_focus()
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
+	if visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
+		var word:String=keepsakes.get_meta("new_heirloom_word")
+		keepsakes.remove_meta("new_heirloom_word")
+		tuck_word(word)
 	var obtained:bool=carries_notebook.is_valid() and carries_notebook.call()
 	if obtained!=_has_notebook or locale!=_last_locale:
 		_has_notebook=obtained
 		_localize()
+func tuck_word(word:String)->void:
+	var box:Control=buttons.heirloom
+	var slip:=Label.new()
+	slip.text=word
+	slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	slip.add_theme_font_size_override("font_size",14)
+	slip.add_theme_color_override("font_color",Color("544439"))
+	var stock:=StyleBoxFlat.new()
+	stock.bg_color=Color("efe1b9")
+	slip.add_theme_stylebox_override("normal",stock)
+	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	slip.size=Vector2(70,22)
+	slip.position=Vector2(5,-8)
+	slip.rotation=-.08
+	box.add_child(slip)
+	box.move_child(slip,0)
+	var motion:=slip.create_tween()
+	motion.tween_interval(.7)
+	motion.tween_property(slip,"position:y",31.0,.38).set_trans(Tween.TRANS_SINE)
+	motion.tween_callback(slip.queue_free)
+
 func preference_changed(key:String,value:Variant)->void:
 	if key=="language":locale=str(value)
 func _activate(id:String)->void:
@@ -134,7 +176,7 @@ func _activate(id:String)->void:
 	if is_inside_tree() and visible and (not available.is_valid() or available.call()):action_requested.emit(id)
 func _link_focus()->void:
 	var active:Array=[]
-	for id:String in IDS:
+	for id:String in ["map","book","bag","camera","recorder","heirloom","settings"]:
 		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
 	var tasks:=get_node_or_null("OpenTasks")
 	if tasks!=null:active.append(tasks)

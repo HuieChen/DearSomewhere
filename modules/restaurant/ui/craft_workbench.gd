@@ -52,7 +52,6 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	Ink.style(author_input,23)
 	_place(author_input,Vector2(969,594),Vector2(310,38))
 	_label("把这一餐，留在纸上",Vector2(949,9),26)
-	_label("拿起一支笔，或拖一张小贴纸。",Vector2(949,47),17)
 	var modes := [["select","移动素材","hand"],["draw","画笔涂鸦","pencil"],["write","纸上写字","ink"],["cut","剪出形状","scissors"]]
 	for i in modes.size():
 		var tool := Tool.new()
@@ -76,7 +75,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 		else: canvas.ink=color)
 	for i in 3:
 		var width_button := _ink_button(["细笔","铅笔","宽笔"][i],Vector2(1010+i*95,168),Vector2(87,29),func(): canvas.brush_width=[2.0,4.0,11.0][i]; canvas.brush_kind=["ink","pencil","marker"][i]; canvas.mode="draw"; canvas.changed.emit())
-		width_button.tooltip_text = game._word("选择笔触粗细，在纸上按住拖动")
+		width_button.accessibility_description = game._word("选择笔触粗细，在纸上按住拖动")
 	_label("小贴纸",Vector2(951,216),19)
 	var kinds := ["star","heart","leaf","flower","lemon","sun","polka","checker","wave","tape"]
 	var names := ["星星","爱心","叶子","小花","柠檬","太阳","波点","棋盘格","波浪","胶带"]
@@ -86,7 +85,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 		token.payload={"type":"sticker","kind":kinds[i]}
 		token.canvas=canvas
 		_place(token,Vector2(950+(i%5)*72,248+int(i/5)*74),Vector2(68,69))
-	_label("这一餐的材料，拖到纸上",Vector2(951,401),18)
+	_label("食材",Vector2(951,401),18)
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	_place(scroll,Vector2(950,429),Vector2(360,82))
@@ -127,7 +126,6 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 			token.canvas=canvas
 			token.custom_minimum_size=Vector2(84,73)
 			row.add_child(token)
-	_label("这一页，由你写下",Vector2(968,556),18)
 	_ink_button("加入料理照片",Vector2(42,662),Vector2(170,29),func(): game._add_dish_photo(canvas))
 	_ink_button("导入照片",Vector2(222,662),Vector2(110,29),func(): game._import_collage_photo(canvas))
 	_ink_button("撤销",Vector2(346,662),Vector2(68,29),canvas.undo)
@@ -136,7 +134,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	_ink_button("移到底层",Vector2(583,662),Vector2(102,29),canvas.send_selected_back)
 	_ink_button("恢复原图",Vector2(694,662),Vector2(98,29),canvas.restore_selected_cut)
 	_ink_button("重做",Vector2(808,662),Vector2(68,29),canvas.redo)
-	status = _label("双击字迹可改写，拖动边角调整大小与方向",Vector2(945,665),14)
+	status = _label("",Vector2(945,665),14)
 	status.size=Vector2(365,34)
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	# Selecting a decoration exposes its two continuous dimensions, not a wall of transforms.

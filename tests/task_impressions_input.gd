@@ -54,14 +54,12 @@ func run() -> void:
     host.preferences.values.text_speed="instant"
     var campaign=host.campaign
     var journey=campaign.journey
-    var notes=campaign.impressions
     host.core.new_game()
     check(journey.new_journey(),"new journey")
     campaign.begin_arrival()
     await wait(.85)
-    check(notes.visible and notes.current.get("key","missing")=="","new task visible")
-    check(notes.subject.text.contains("Mossner"),"arrival names Mossner")
-    await shot("01-new-task")
+    check(host.find_child("TaskImpressions",true,false)==null,"arrival leaves the counter clear")
+    await shot("01-arrival")
     var speaker:=host.find_child("TalkToOpeningMossner",true,false) as Control
     check(is_instance_valid(speaker),"opening speaker on the post office counter")
     if speaker!=null:
@@ -73,20 +71,8 @@ func run() -> void:
             else:await key(KEY_SPACE)
             await wait(.18)
     check(journey.token()=="grandmother:1","input completes the conversation")
-    var deadline:=Time.get_ticks_msec()+7500
-    while notes.current.get("key","")!="step:grandmother:0" and Time.get_ticks_msec()<deadline:await process_frame
-    await wait(.55)
-    check(notes.visible and notes.sounded and notes.subject.text.contains("Mossner"),"stamp lands for a single conversation")
-    check(not notes.next_line.text.is_empty(),"the next errand is visible on the same paper")
-    await shot("02-first-impression")
-    if DisplayServer.get_name()!="headless":
-        var point:Vector2=root.get_final_transform()*(notes.position+Vector2(80,105))
-        var exposed:=root.get_texture().get_image().get_pixelv(Vector2i(point))
-        notes.paper.hide()
-        await RenderingServer.frame_post_draw
-        var underneath:=root.get_texture().get_image().get_pixelv(Vector2i(point))
-        notes.paper.show()
-        check(absf(exposed.r-underneath.r)+absf(exposed.g-underneath.g)+absf(exposed.b-underneath.b)>.35,"stamped paper is rendered in front of the mail pile")
+    check(host.find_child("TaskImpressionPaper",true,false)==null,"the handover leaves the envelopes visible")
+    await shot("02-handover")
     var marks:Array=journey.state.get("task_marks",{}).get("1",[])
     check(marks==["step:grandmother:0"],"one mark stored for one completed task")
     if marks.is_empty():quit(1);return
@@ -101,7 +87,7 @@ func run() -> void:
     check(journey.state.task_marks["1"].size()==2,"stale action earns no stamp")
     check(campaign.resume(),"resume the saved journey")
     await wait(.35)
-    check(not notes.visible and notes.pending.is_empty(),"resuming never replays old achievements")
+    check(host.find_child("TaskImpressions",true,false)==null,"resuming never replays old achievements")
     await key(KEY_T)
     await wait(.35)
     var tally:=host.find_child("DailyTaskMarks",true,false) as Label
@@ -111,16 +97,12 @@ func run() -> void:
     await shot("03-task-slip")
     await key(KEY_ESCAPE)
     check(journey.collect_mail("grandmother",["grandmother"]),"reopen held envelope")
-    check(journey.state.task_marks["1"].size()==2 and notes.pending.is_empty(),"reopening held mail earns nothing")
+    check(journey.state.task_marks["1"].size()==2,"reopening held mail earns nothing")
     var decision:Dictionary=journey.current_step()
     check(journey.submit(journey.token(),{"choice":decision.correct},"post_office").is_empty(),"correct recipient confirmed")
     var letter:Dictionary=journey.current_step()
     check(journey.submit(journey.token(),{"seen":range(letter.pages.size())},"post_office").is_empty(),"finish Grandma's complete letter")
-    deadline=Time.get_ticks_msec()+6500
-    while not notes.current.get("finished",false) and Time.get_ticks_msec()<deadline:await process_frame
-    await wait(.5)
-    check(notes.current.get("finished",false) and notes.heading.text==host._tr("委托办妥","Request complete"),"full request receives its final seal")
-    await shot("04-request-complete")
+    check(journey.state.task_marks["1"].has("step:grandmother:3") and host.find_child("TaskImpressions",true,false)==null,"the completed request is recorded without a pop-up")
     var file:=FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE)
     file.store_string(JSON.stringify({"checks":checks,"errors":errors,"viewport":[root.size.x,root.size.y]}, "  "))
     file.close()

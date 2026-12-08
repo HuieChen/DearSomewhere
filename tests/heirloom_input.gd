@@ -1,0 +1,123 @@
+extends "res://tests/five_day_playthrough.gd"
+const Words=preload("res://scripts/campaign/heirloom_words.gd")
+const Exterior=preload("res://scripts/campaign/sealed_address_work.gd")
+const Paper=preload("res://scripts/campaign/campaign_paper.gd")
+
+func run()->void:
+    var en:bool="--english" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720) if en else Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
+    root.unfocusable=true
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    var path:="user://qa/heirloom/"+str(Time.get_ticks_usec())+"/"
+    host.core.save_path=path+"legacy.json"
+    host.preferences.path=path+"prefs.json"
+    host.preferences.values.language="en" if en else "zh"
+    var j=host.campaign.journey
+    j.path=path+"journey.json"
+    j.new_journey()
+    host._post_office_room(1)
+    await settle(.5)
+    var entry:=node("OpenHeirloom")
+    verify(entry!=null and entry.position.x<node("OpenSettings").position.x,"keepsake sits left of settings")
+    await click("OpenHeirloom")
+    var box=host.modal.get_child(-1)
+    verify(box.page.find_children("LetterWheel*","Button",true,false).size()==9,"nine individual lock wheels")
+    verify(box.page.find_children("WordStrip*","Button",true,false).size()==9,"nine vertical word strips")
+    await click("KeepsakeLatch")
+    verify(not Words.read(j).open,"incomplete combination stays locked")
+    await key(KEY_ESCAPE)
+    verify(not Words.earn(host.campaign,"Exhale"),"coast cannot unlock on day one")
+    for i in Words.WORDS.size():
+        j.state.day=Words.DAYS[i]
+        if Words.WORDS[i]=="Observe":
+            await click("OpenHeirloom")
+            await click("InspectCaseMark")
+            var move:=InputEventMouseMotion.new()
+            move.position=root.get_final_transform()*Vector2(524,380)
+            move.global_position=move.position
+            Input.parse_input_event(move)
+            await settle(.8)
+            if not verify("Observe" in Words.read(j).words,"optical observation of the painted leaf"):
+                print("LENS ",host.modal.get_child(-1).lens.position," ",host.modal.get_child(-1).lens.size," ",host.modal.get_child(-1).look_time)
+                quit(1);return
+            await key(KEY_ESCAPE)
+        else:verify(Words.earn(host.campaign,Words.WORDS[i]),"saved "+str(Words.WORDS[i]))
+    host.campaign.remove_meta("new_heirloom_word")
+    await click("OpenHeirloom")
+    await shot("nine-before")
+    await click("KeepsakeLatch")
+    verify(not Words.read(j).open,"all words alone do not open the box")
+    var solution:=["Sit","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
+    for i in 9:
+        var source:int=Words.read(j).order.find(solution[i])
+        if source!=i:
+            await click("WordStrip"+str(source+1))
+            await click("WordStrip"+str(i+1))
+    if not verify(Words.initials(Words.read(j))=="SOMEWHERE","player arranged every initial"):quit(1);return
+    var restored=load("res://scripts/campaign/five_day_state.gd").new()
+    restored.path=j.path
+    verify(restored.load_journey() and Words.initials(Words.read(restored))=="SOMEWHERE","saved order survives reload")
+    await shot("nine-letter-lock")
+    await click("KeepsakeLatch")
+    verify(Words.read(j).open and node("BoxLetter4")!=null,"latch reveals four originals")
+    await shot("open-case")
+    for i in 4:
+        await click("BoxLetter"+str(i+1))
+        verify(host.modal.name=="BoxLetterReader","box letter enters physical reader "+str(i+1))
+        await extract_sheet()
+        if i<3:
+            var folded:=node("FirstLetterSheet")
+            if not verify(folded!=null,"original folded sheet "+str(i)):quit(1);return
+            await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+            await settle(.4)
+        if not verify(node("KeptLetterDocument")!=null,"original text on the physical sheet "+str(i)):quit(1);return
+        var reader=host.modal.get_child(-1)
+        var read_pages:=PackedStringArray()
+        for leaf in reader.pages.size():
+            var document:=node("KeptLetterDocument") as RichTextLabel
+            read_pages.append(document.text)
+            if leaf+1<reader.pages.size():
+                await click("KeptLetterNext")
+                await settle(.4)
+        if i<3:
+            verify(reader._period()==i and "\n\n".join(read_pages)=="\n\n".join(reader.MANUSCRIPTS.data[reader.manuscripts[0]].zh),"age and full original match "+str(i))
+        else:verify(read_pages.size()==reader.pages.size() and read_pages.size()>0,"Anne’s final letter read")
+        await click("KeptLetterClose")
+        await settle(.35)
+    await click("BoxRecord")
+    verify(Words.read(j).disc,"lift and pack the record")
+    await key(KEY_ESCAPE)
+    host._shop_room("record_store")
+    await settle(.5)
+    if node("PlayKeepsakeRecord")==null:host._record_turntable()
+    await click("PlayKeepsakeRecord")
+    await click("PutRecordOnPlatter")
+    await click("ListenToggle")
+    var audio=host.modal.get_child(-1).audio
+    verify(audio.player.playing and audio.player.stream.resource_path.ends_with("user_guitar_loop.wav"),"inherited record plays at record store")
+    await key(KEY_ESCAPE)
+    host._post_office_room(1)
+    for token:String in Exterior.KINDS:
+        host._close()
+        var id:=token.get_slice(":",0)
+        var story:Dictionary=j.event(id)
+        j.state.day=int(story.day)
+        for dep in story.get("after",[]):j.state.events[dep].done=true
+        j.state.events[id].step=0
+        j.state.selected=id
+        var paper:=Paper.new()
+        host.modal=paper
+        host.add_child(paper)
+        paper.size=Vector2(1600,900)
+        paper.configure(host.campaign,story.steps[0])
+        await settle(.4)
+        verify(node("SealedAddressWork")!=null and not node("CampaignFinish").visible,"sealed exterior "+token)
+        await shot("exterior-"+str(Exterior.KINDS[token]))
+        await solve_address()
+        verify(paper.answer.get("exterior_restored",false) and node("LoupeDock")!=null,"address saved, ordinary inspection accessible "+token)
+    print("HEIRLOOM checks=",checks," failures=",errors.size()," ",errors)
+    quit(1 if not errors.is_empty() else 0)
