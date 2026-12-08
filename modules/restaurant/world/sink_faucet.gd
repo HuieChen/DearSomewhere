@@ -33,6 +33,18 @@ func sink_surface_y() -> float:
 	var shape := water_shape(fill)
 	return (shape[0].y + shape[2].y) * .5
 
+func contains_sink_x(x: float) -> bool:
+	if controller.world.backdrop_script != null: return x>BASIN_RECT.position.x and x<BASIN_RECT.end.x
+	return x>35.0 and x<370.0
+
+func front_spill_origin() -> Vector2:
+	return basin_point(INTERIOR[2])+Vector2(2,3) if controller.world.backdrop_script != null else Vector2(343,744)
+
+func rinse_contact(p: Vector2) -> bool:
+	if controller.world.backdrop_script == null: return Rect2(100,615,245,165).has_point(p)
+	var spout := outlet()
+	return Rect2(spout-Vector2(35,6),Vector2(70,maxf(65.0,sink_surface_y()-spout.y+26.0))).has_point(p)
+
 func _draw_basin() -> void:
 	var fill := clampf(controller.world.sink_water_ml / controller.world.SINK_HOLD_ML, 0, 1)
 	if fill < .0001: return

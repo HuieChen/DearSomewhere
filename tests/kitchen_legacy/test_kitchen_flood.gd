@@ -17,7 +17,7 @@ func step(w,seconds: float,rate:=120) -> void:
 		w.pan.runoff.advance(1.0/rate)
 func run() -> void:
 	game=preload("res://modules/restaurant/restaurant.tscn").instantiate()
-	game.configure({"repository_path":"user://flood_%s/book.json"%Crypto.new().generate_random_bytes(16).hex_encode()})
+	game.configure({"food_truck":"--truck" in OS.get_cmdline_user_args(),"repository_path":"user://flood_%s/book.json"%Crypto.new().generate_random_bytes(16).hex_encode()})
 	root.add_child(game)
 	await process_frame
 	game._close_modal()
@@ -38,7 +38,12 @@ func run() -> void:
 	check(w.pan.runoff.inventory().flight_ml>0 and w.sink_water_ml==0,"tap enters as falling water, not a sink teleport")
 	step(w,6.0)
 	check(w.sink_water_ml>900 and w.sink_water_ml<1200 and w.flood_water_ml==0,"sink fills before any floor flooding")
-	step(w,1.0)
+	# Water now travels from the real spout, not a parcel spawned at the sink.
+	# Wait for the first physical overflow, with a bounded two-second margin.
+	var fill_wait := 0.0
+	while w.pan.runoff.sink_overflow_ml<=0.00001 and fill_wait<2.0:
+		step(w,0.05)
+		fill_wait+=0.05
 	check(w.sink_water_ml<=1200 and w.pan.runoff.sink_overflow_ml>0,"full sink develops a finite brim reservoir")
 	step(w,4.0)
 	check(w.flood_water_ml>300 and w.flood_water_ml<800,"sink water travels from its brim before reaching floor")
@@ -58,7 +63,7 @@ func run() -> void:
 	w.pan.runoff.clear()
 	w.pan.water_input_ml=0
 	w.pan.angle=0
-	w.pan.move_to(Vector2(w.pan.SINK_X-809,w.pan.HOME.y))
+	w.pan.move_to(w.pan.sink_offset())
 	w.pan.water_ml=1499
 	w.pan.faucet_on=true
 	step(w,1.0)

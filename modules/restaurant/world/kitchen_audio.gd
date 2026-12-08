@@ -81,8 +81,9 @@ func _stream(group: String, looping: bool = false) -> AudioStreamWAV:
 		sample = sample.duplicate() as AudioStreamWAV
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		sample.loop_begin = 0
-		var bytes_per_frame := (2 if sample.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if sample.stereo else 1)
-		sample.loop_end = sample.data.size() / bytes_per_frame
+		# Imported WAVs may be QOA/ADPCM. Their byte count is not a frame count;
+		# truncating to it bypassed the existing end-to-start recording crossfade.
+		sample.loop_end = roundi(sample.get_length()*sample.mix_rate)
 	return sample
 
 var EFFECT_BANKS_RUNTIME: Dictionary = EFFECT_BANKS.duplicate()
@@ -176,6 +177,7 @@ func update_kitchen(world: Node2D) -> void:
 						strength=maxf(strength,float(activity.sauce if id=="sauce" else activity.fry))
 				player.volume_db=LOOPS[id]+lerpf(-12.0,0.0,strength)
 		if truck_mix: player.volume_db += float(TRUCK_LOOP_TRIM.get(id, 0.0))
+		if world.lid.covered and id in ["sizzle","sauce","boil"]: player.volume_db -= 4.5
 		if not player.playing or loop_banks.get(id, "") != group:
 			player.stream = _stream(group, true)
 			loop_banks[id] = group

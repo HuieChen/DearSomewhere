@@ -9,8 +9,11 @@ var _last_sound := -10.0
 const HOME := Vector2(455, 742)
 const CAPACITY_KG := 0.01
 
+func home_position() -> Vector2:
+	return Vector2(655,760) if world.backdrop_context.get("food_truck",false) else HOME
+
 func _ready() -> void:
-	position = HOME
+	position = home_position()
 	z_index = 42
 
 func _draw() -> void:
@@ -27,7 +30,7 @@ func paint(target: Node2D) -> void:
 
 func _process(delta: float) -> void:
 	if not world.controls_enabled: return
-	if active and world.pan.faucet_on and Rect2(100, 615, 245, 165).has_point(position):
+	if world.pan.faucet_on and world.pan.faucet_art.rinse_contact(position):
 		wetness = minf(1.0, wetness + delta * 1.4)
 		var removed := minf(absorbed_kg, delta * 0.004)
 		absorbed_kg -= removed
@@ -94,7 +97,7 @@ func _drag_to(point: Vector2) -> void:
 func release_tool(leave_on_counter := false) -> void:
 	if not active: return
 	active = false
-	if not leave_on_counter: position = HOME
+	if not leave_on_counter: position = home_position()
 	world.held_changed.emit("")
 
 func _notification(what: int) -> void:

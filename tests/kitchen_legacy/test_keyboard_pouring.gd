@@ -19,7 +19,7 @@ func run() -> void:
 	game.truck_room.hide()
 	game.world.set_controls_enabled(true)
 	var world = game.world
-	world.pan.move_to(world.pan.HOME)
+	world.pan.move_to(world.pan.home_offset())
 	world.spawn_ingredient(game._definition("oil"))
 	var bottle: RigidBody2D = world._held
 	var aim: Vector2 = world.pan.point(Vector2(810,500))
@@ -31,6 +31,14 @@ func run() -> void:
 	root.push_input(move)
 	for i in 12: await physics_frame
 	var before := float(bottle.get_meta("remaining_ml"))
+	var modified := InputEventKey.new()
+	modified.keycode = KEY_P
+	modified.physical_keycode = KEY_PAUSE
+	modified.ctrl_pressed = true
+	modified.pressed = true
+	root.push_input(modified)
+	check(not world._squeezing and not game.modal.visible,"Ctrl+P neither pours nor activates the unrelated poster shortcut")
+	print("KEY_POUR_AIM ",JSON.stringify({"controls":world.controls_enabled,"held":world.get_held_name(),"nozzle":str(world._nozzle_world_position()),"region":str(world._squeeze_region()),"pointer":str(world.hand_pointer())}))
 	# Accessibility/native key injection may supply a logical code only.
 	key(KEY_P,true,false,false)
 	check(world._squeezing,"P starts the actual continuous pouring mechanism")

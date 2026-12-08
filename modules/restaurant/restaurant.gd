@@ -217,6 +217,7 @@ func _process(delta: float) -> void :
 
 func _unhandled_input(event: InputEvent) -> void :
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return
 		if modal.visible and _modal_kind == "recipe" and event.keycode in [KEY_LEFT, KEY_RIGHT]:
 			_turn_recipe(-1 if event.keycode == KEY_LEFT else 1)
 			get_viewport().set_input_as_handled()

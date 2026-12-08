@@ -63,7 +63,7 @@ func _step(dt: float) -> void:
 		trail.append(parcel.p)
 		if trail.size() > 24: trail.remove_at(0)
 		parcel.trail = trail
-		var sink: bool = parcel.p.x > 35 and parcel.p.x < 370
+		var sink: bool = world.pan.faucet_art.contains_sink_x(parcel.p.x)
 		var surface: float = 900.0 if parcel.get("floor",false) else (world.pan.faucet_art.sink_surface_y() if sink else 736.0)
 		if parcel.p.y >= surface:
 			var tint: Color = parcel.get("tint",CLEAR)
@@ -101,7 +101,7 @@ func _step(dt: float) -> void:
 		for x in COLS:
 			var i := y * COLS + x
 			var p := ORIGIN + Vector2(x + 0.5, y + 0.5) * CELL
-			if p.x > 35 and p.x < 370:
+			if world.pan.faucet_art.contains_sink_x(p.x):
 				var tint := cell_colour(i)
 				var drained := cells[i] * (1.0 - exp(-dt * 5.0))
 				cell_paint[i] *= 1.0-drained/maxf(cells[i],0.000001)
@@ -136,7 +136,7 @@ func _step(dt: float) -> void:
 	var brim_tint := brim_paint/sink_overflow_ml if sink_overflow_ml>0.000001 else CLEAR
 	sink_overflow_ml-=overflow
 	if overflow>0.000001:
-		var origin:=Vector2(343,744)
+		var origin: Vector2 = world.pan.faucet_art.front_spill_origin()
 		brim_paint -= brim_tint*overflow
 		flights.append({"ml":overflow,"p":origin,"v":Vector2(15,25),"age":0.0,"trail":PackedVector2Array([origin]),"floor":true,"tint":brim_tint})
 	else: sink_overflow_ml+=overflow

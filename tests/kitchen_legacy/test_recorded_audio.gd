@@ -64,6 +64,14 @@ func _run() -> void:
 	_expect(sound.cooking_profile(world) == "boil", "boiling water takes priority over sauce and frying")
 	sound.update_kitchen(world)
 	_expect(sound.loops.boil.playing and not sound.loops.sizzle.playing and not sound.loops.sauce.playing, "wet cooking uses one appropriate cooking bed")
+	var uncovered_db: float = sound.loops.boil.volume_db
+	var continuous: AudioStream = sound.loops.boil.stream
+	world.lid.covered = true
+	sound.update_kitchen(world)
+	_expect(is_equal_approx(sound.loops.boil.volume_db,uncovered_db-4.5),"a seated lid attenuates the same bubbling inside the pan")
+	world.lid.covered = false
+	sound.update_kitchen(world)
+	_expect(is_equal_approx(sound.loops.boil.volume_db,uncovered_db) and sound.loops.boil.stream==continuous,"lifting the lid restores the sound without restarting the recording")
 	world.set_controls_enabled(false)
 	sound.update_kitchen(world)
 	_expect(sound.active_loop_count() == 0, "modal immediately stops every kitchen bed")

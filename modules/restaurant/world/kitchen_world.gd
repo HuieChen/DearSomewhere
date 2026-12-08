@@ -484,7 +484,38 @@ func hand_pointer() -> Vector2:
 static func key_is(event: InputEventKey, code: Key) -> bool:
 	# OS accessibility input can retain a generic scan code while supplying the
 	# correct logical key. Keep both labelled keys and physical bindings usable.
-	return event.keycode == code or event.physical_keycode == code
+	return not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and (event.keycode == code or event.physical_keycode == code)
+
+func cancel_active_gesture() -> bool:
+	# Called by both the standalone kitchen and its campaign viewport. Escape
+	# first ends the object action, rather than opening a page over a live pour.
+	if not controls_enabled: return false
+	if _squeezing:
+		_stop_squeezing()
+		return true
+	if _knife_held:
+		_release_knife()
+		return true
+	if pan.active or pan.placing:
+		pan.suspend()
+		return true
+	if lid.active:
+		lid.suspend()
+		return true
+	for tool in utensils:
+		if tool.active:
+			tool.release_tool()
+			return true
+	if sponge.active:
+		sponge.release_tool()
+		return true
+	if cloth.active:
+		cloth.release_tool(backdrop_script!=null)
+		return true
+	if _dragging or _pending_drop:
+		_finish_food_drag(true)
+		return true
+	return false
 
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
@@ -496,8 +527,7 @@ func _input(event: InputEvent) -> void :
 			else: interaction.emit("notice", "把瓶口移到锅上方，再按 P 出料。")
 			get_viewport().set_input_as_handled()
 			return
-		if key_is(event,KEY_ESCAPE) and _squeezing:
-			_stop_squeezing()
+		if key_is(event,KEY_ESCAPE) and cancel_active_gesture():
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventMouse:

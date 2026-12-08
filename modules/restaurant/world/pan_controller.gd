@@ -48,6 +48,7 @@ var outflow_ml_s := 0.0
 var _paused_velocity := Vector2.ZERO
 var _paused_spin := 0.0
 var recovering := false
+var _return_lifted := false
 var placing := false
 var _placing_time := 0.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
@@ -57,11 +58,17 @@ var tap_surface_point := Vector2(810, 590)
 func home_offset() -> Vector2:
 	return Vector2(376,110) if world.backdrop_context.get("food_truck",false) else HOME
 
+func sink_offset() -> Vector2:
+	# The authored truck tap is lower than the old zoomed worktop. Let the pan
+	# sit inside its basin, below the spout, rather than on an invisible counter.
+	return Vector2(faucet_art.BASIN_RECT.get_center().x-PIVOT.x,150) if world.backdrop_context.get("food_truck",false) else Vector2(SINK_X-PIVOT.x,HOME.y)
+
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
 	placing = false
 	active = false
 	recovering = true
+	_return_lifted = false
 	_tipping = false
 	grip.begin(rigid, rigid.global_position)
 	grip.target_angle = 0.0
@@ -135,11 +142,17 @@ func _build_rigid_pan() -> void:
 	var support := StaticBody2D.new()
 	support.collision_layer = 128
 	support.collision_mask = 64 | 256
-	var surface := CollisionShape2D.new()
-	surface.shape = RectangleShape2D.new()
-	surface.shape.size = Vector2(1580, 14)
-	surface.position = Vector2(800, PIVOT.y + HOME.y + 10.5)
-	support.add_child(surface)
+	var counter_y := PIVOT.y+HOME.y+10.5
+	var planes := [Rect2(10,counter_y-7,1580,14)]
+	if world.backdrop_context.get("food_truck",false):
+		var basin: Rect2 = faucet_art.BASIN_RECT
+		planes = [Rect2(10,counter_y-7,basin.position.x-10,14),Rect2(basin.end.x,counter_y-7,1590-basin.end.x,14),Rect2(basin.position.x,PIVOT.y+sink_offset().y+3.5,basin.size.x,14)]
+	for plane: Rect2 in planes:
+		var surface := CollisionShape2D.new()
+		surface.shape = RectangleShape2D.new()
+		surface.shape.size = plane.size
+		surface.position = plane.get_center()
+		support.add_child(surface)
 	world.add_child(support)
 	for wall in world._pan_walls:
 		wall.collision_layer = 0
@@ -170,7 +183,8 @@ func under_tap() -> bool:
 	return (not is_instance_valid(lid) or not lid.covered) and tap_impact().is_finite()
 
 func above_sink() -> bool:
-	return absf(809 + offset.x - (433.0 if world.backdrop_context.get("food_truck",false) else SINK_X)) < 70 and absf(offset.y - HOME.y) < 30
+	var destination := sink_offset()
+	return absf(offset.x-destination.x)<70 and absf(offset.y-destination.y)<45
 
 func _process(_delta: float) -> void:
 	pan_back.queue_redraw()
@@ -284,6 +298,8 @@ func move_pointer(p: Vector2) -> void:
 	# Bound the vessel centre as well as the cursor, including handle grabs.
 	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
 	var center: Vector2 = (bounded - arm).clamp(Vector2(175,205), Vector2(1280,730))
+	if world.backdrop_context.get("food_truck",false) and absf(center.x-(PIVOT.x+sink_offset().x))<80:
+		center.y = clampf(bounded.y-arm.y,205,PIVOT.y+sink_offset().y)
 	grip.target = world.to_global(center + arm)
 
 func move_to(destination: Variant) -> void:
@@ -314,10 +330,12 @@ func release_pan(assist_placement := true) -> void:
 	active = false
 	_tipping = false
 	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
-	var intended: Vector2 = world.to_local(grip.target - arm)
+	var intended: Vector2 = world.to_local(grip.target) - arm
 	# Retain a fast horizontal placement that reached the counter before the
 	# heavy body did. A lifted/flicked/tilted release remains a free-body toss.
 	placing = assist_placement and absf(intended.y - (PIVOT.y+HOME.y)) < 45.0 and absf(grip.target_angle) < 0.20 and intended.distance_to(rigid.position) > 45.0
+	if placing and world.backdrop_context.get("food_truck",false) and absf(intended.x-(PIVOT.x+sink_offset().x))<70:
+		grip.target = world.to_global(PIVOT+sink_offset()+arm)
 	_placing_time = 0.0
 	if not placing: grip.release()
 	falling = rigid.linear_velocity.length() > 8 or offset.y < HOME.y - 8
@@ -341,7 +359,17 @@ func _physics_process(delta: float) -> void:
 	if not active and not recovering and (rigid.position.x < 100 or rigid.position.x > 1470 or rigid.position.y > 920 or rigid.position.y < 50): recover_to_stove()
 	if recovering:
 		var upright := absf(angle_difference(rigid.rotation, 0.0)) < 0.18
-		grip.target = world.to_global(PIVOT + home_offset() - Vector2(0, 0 if upright else 80))
+		var home := PIVOT+home_offset()
+		var clearance_y := home.y-80.0
+		var waypoint := home
+		if not _return_lifted:
+			# Lift vertically out of the authored basin before crossing its rim.
+			# A diagonal pull from a low sink drove the pan into the counter edge.
+			waypoint = Vector2(rigid.position.x,clearance_y)
+			if upright and rigid.position.y<clearance_y+8.0 and absf(rigid.linear_velocity.y)<35.0: _return_lifted = true
+		elif absf(rigid.position.x-home.x)>20.0:
+			waypoint.y = clearance_y
+		grip.target = world.to_global(waypoint)
 		grip.apply(rigid, delta)
 		if upright and rigid.position.distance_to(PIVOT + home_offset()) < 5 and rigid.linear_velocity.length() < 12:
 			recovering = false
@@ -390,7 +418,7 @@ func advance_water(dt: float) -> void:
 	elif faucet_on:
 		var incoming := dt * Tuning.number("liquid","tap_ml_s") * faucet_amount
 		water_input_ml += incoming
-		runoff.emit_water(incoming, Vector2(200,700))
+		runoff.emit_water(incoming, faucet_art.outlet())
 	var over_capacity: float = maxf(0.0, world.pan_contents_ml() - world.PAN_CAPACITY_ML)
 	var displaced := minf(water_ml,over_capacity)
 	var flow_tint: Color = medium.appearance(water_ml)

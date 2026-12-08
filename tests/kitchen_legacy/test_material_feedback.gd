@@ -29,7 +29,7 @@ func run() -> void:
 	expect(audio.food_stir_profile(food) == "stir_pasta", "hydrated noodles change to soft pasta contact")
 	world.pan.water_ml = 400.0
 	expect(audio.food_stir_profile(food) == "stir_water", "immersed stirring uses water contact")
-	food.position = Vector2(1100,680)
+	food.position = world.get_station_position("chop")
 	expect(audio.food_stir_profile(food) == "stir_pasta", "water elsewhere does not change board contact")
 	food.position = world.pan.point(Vector2(810,575))
 	audio.stop_all()
@@ -97,7 +97,7 @@ func run() -> void:
 	expect(is_equal_approx(left,float(spill.get_meta("volume_ml"))), "full sponge leaves remaining oil")
 	sponge.absorbed_ml = 0.0
 	sponge.active = true
-	sponge.position = Vector2(220,680)
+	sponge.position = world.pan.faucet_art.outlet()+Vector2(0,28)
 	world.pan.faucet_on = true
 	var total: float = sponge.absorbed_spill_kg+world.pan.residue.waste_kg
 	sponge._physics_process(0.2)
@@ -105,7 +105,7 @@ func run() -> void:
 	sponge.release_tool()
 	world.pan.faucet_on = false
 	world.set_controls_enabled(false)
-	world.pan.offset = Vector2(world.pan.SINK_X-world.pan.PIVOT.x, world.pan.HOME.y)
+	world.pan.move_to(world.pan.sink_offset())
 	world.pan.angle = 0.0
 	world.pan.water_ml = 500.0
 	world.pan.water_heat = 22.0
