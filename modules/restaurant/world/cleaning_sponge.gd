@@ -24,15 +24,15 @@ func _physics_process(dt: float) -> void:
 			absorbed_ml-=drained
 			rinse_phase=fmod(rinse_phase+dt*4.0,1.0)
 			queue_redraw()
-	var body:RigidBody2D=world._held
-	if not is_instance_valid(body) or body.get_meta("id","")!="sponge":
+	if not is_instance_valid(world._held) or world._held.get_meta("id","")!="sponge":
 		stock_sponge=null
 		return
-	if stock_sponge!=body:
+	var body: RigidBody2D = world._held
+	if not is_instance_valid(stock_sponge) or stock_sponge!=body:
 		stock_sponge=body
 		last_stock_point=body.position
 	var water:=float(body.get_meta("sponge_water_ml",0.0))
-	var capacity:=CAPACITY_ML*clampf(body.mass/.025,.01,1.0)
+	var capacity := CAPACITY_ML * float(body.get_meta("source_fraction", 1.0))
 	var collected:=_wipe_water(last_stock_point,body.position,capacity-water)
 	_wipe_stains(last_stock_point,body.position)
 	last_stock_point=body.position
@@ -41,6 +41,7 @@ func _physics_process(dt: float) -> void:
 	if collected>0 or drained>0:
 		water-=drained
 		body.set_meta("sponge_water_ml",water)
+		body.mass += (collected - drained) / 1000.0
 		body.get_node("FoodArt").self_modulate=Color.WHITE.lerp(Color("ab9586"),clampf(water/capacity,0,1))
 
 func _rinse(point:Vector2,water:float,dt:float)->float:

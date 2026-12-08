@@ -155,7 +155,12 @@ func place_at_door(shop: String, minute: int) -> void:
 
 func snap(which:String)->void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out+which+"-"+lang+".png")
+	var path:=out+which+"-"+lang+".png"
+	var frame:=get_viewport().get_texture().get_image()
+	if frame.save_png(path)!=OK:
+		await wait_s(.24)
+		await RenderingServer.frame_post_draw
+		check(get_viewport().get_texture().get_image().save_png(path)==OK,"save native frame "+which)
 
 func run()->void:
 	var root:=get_tree().root
@@ -408,6 +413,7 @@ func run()->void:
 	await snap("knife-rest")
 	await world_button(grip,true)
 	check(game.world._knife_held and room.visible,"board hands over actual knife")
+	await wait_s(.16)
 	check(is_equal_approx(knife.rotation,deg_to_rad(34.0)) and grip.distance_to(knife.to_global(knife.GRIP))<2,"the lift turns the blade while the painted handle stays in the hand")
 	check(rack._last_effect.has("knife_lift"),"lifting produces a steel contact")
 	await snap("knife-held")
@@ -609,6 +615,7 @@ func inspect_cleaning(game)->void:
 		await drag_over(puddle+Vector2((step-4)*12,0))
 		await wait_s(.07)
 	check(float(carried.get_meta("sponge_water_ml",0))>0 and carried.get_node("FoodArt").self_modulate!=Color.WHITE,"inventory sponge absorbs real water and darkens in the hand")
+	check(is_equal_approx(carried.mass,.025+float(carried.get_meta("sponge_water_ml",0))/1000.0),"absorbed water contributes its actual weight")
 	check(game._return_to_storage(carried,true),"the damp sponge can be stored with its absorbed water")
 
 func held_size(world: Node, id: String) -> Vector2:

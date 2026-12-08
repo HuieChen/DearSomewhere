@@ -161,6 +161,9 @@ const KNIFE_REST_ART_BOUNDS := Rect2(-98, -44, 196, 92)
 var _knife_rest_position: = KNIFE_HOME
 var _knife_last_valid_rest: = KNIFE_HOME
 var _knife_drag_offset: = Vector2.ZERO
+const TRUCK_KNIFE_LIFT_ANGLE := deg_to_rad(34.0)
+const TRUCK_KNIFE_LIFT_SECONDS := .13
+var _knife_lift_time := TRUCK_KNIFE_LIFT_SECONDS
 var _poster_canvas: Control
 var _stations: = {
 	"pantry": Rect2(40, 190, 300, 310),
@@ -382,6 +385,7 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 						_squeeze_dispensed = true
 
 func _process(delta: float) -> void :
+	_advance_knife_lift(delta)
 	_storage_lift_time += delta
 	if _storage_lift_time >= 0.24 and not storage_pickup_view.is_empty():
 		var origin: Vector2 = storage_pickup_view.transform.origin
@@ -527,6 +531,7 @@ func _unhandled_input(event: InputEvent) -> void :
 	if not controls_enabled or pan.active or plate.active or lid.active:
 		return
 	if event is InputEventMouseButton and event.pressed and _knife_held and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_advance_knife_lift(TRUCK_KNIFE_LIFT_SECONDS)
 		_rotate_knife_by(deg_to_rad(-15.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 15.0))
 		get_viewport().set_input_as_handled()
 		return
@@ -1866,7 +1871,7 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	_knife_drag_offset = _knife_visual.global_position - grab_point
 	_knife_last_valid_rest = _knife_rest_position
 	if backdrop_context.get("food_truck",false):
-		_rotate_knife_by(deg_to_rad(34.0))
+		_knife_lift_time = 0.0
 		audio.play_effect("knife_lift",.55)
 	_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 	_knife_stroke_origin = _previous_blade_tip
@@ -1875,7 +1880,14 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	return true
 
 func _rotate_knife() -> void:
+	_advance_knife_lift(TRUCK_KNIFE_LIFT_SECONDS)
 	_rotate_knife_by(-PI / 2.0)
+
+func _advance_knife_lift(delta: float) -> void:
+	if not _knife_held or _knife_lift_time >= TRUCK_KNIFE_LIFT_SECONDS: return
+	_knife_lift_time = minf(_knife_lift_time + delta, TRUCK_KNIFE_LIFT_SECONDS)
+	var angle := TRUCK_KNIFE_LIFT_ANGLE * smoothstep(0.0, TRUCK_KNIFE_LIFT_SECONDS, _knife_lift_time)
+	_rotate_knife_by(angle - _knife_visual.rotation)
 
 func _rotate_knife_by(amount: float) -> void:
 	var grip_point := _knife_visual.global_position - _knife_drag_offset
@@ -1895,6 +1907,7 @@ func _release_knife() -> void :
 	if _knife_held and backdrop_context.get("food_truck",false):
 		audio.play_effect("knife_rest",.60)
 	_knife_held = false
+	_knife_lift_time = TRUCK_KNIFE_LIFT_SECONDS
 	_knife_cutting = false
 	_knife_visual.cutting_guide = false
 	_knife_visual.rotation = 0.0
@@ -1907,6 +1920,8 @@ func _release_knife() -> void :
 func _move_knife(pointer: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or not controls_enabled:
 		return
+	if pointer.distance_to(_knife_visual.global_position - _knife_drag_offset) > 3.0:
+		_advance_knife_lift(TRUCK_KNIFE_LIFT_SECONDS)
 	_knife_visual.global_position = pointer + _knife_drag_offset
 	var blade_tip: = _knife_visual.to_global(KNIFE_BLADE_MID)
 	if blade_tip.distance_to(_previous_blade_tip) > 2.0:
@@ -2093,6 +2108,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		visual.cut_style = cut_style
 		visual.cut_variant = int(fragment.get_meta("cut_variant"))
 		visual.source_fraction = float(fragment.get_meta("source_fraction"))
+		if body.has_meta("sponge_water_ml"):
+			visual.self_modulate = body.get_node("FoodArt").self_modulate
 		visual.heat = float(body.get_meta("saved_heat", 0.0))
 		visual.thermal = fragment.get_meta("thermal",{}).duplicate(true)
 		visual.coating = coating.duplicate(true)

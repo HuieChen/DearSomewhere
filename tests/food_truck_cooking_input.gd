@@ -92,6 +92,7 @@ func run():
 		await pointer(view,grip,"move")
 		await pointer(view,grip,"down")
 		check(game.world._knife_held,"the painted knife handle grips the physics knife")
+		await create_timer(.16).timeout
 		check(is_equal_approx(blade.rotation,deg_to_rad(34.0)) and blade.to_global(blade.GRIP).distance_to(grip)<2,"lifting turns the edge around the painted grip")
 		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
 		var stroke:=Vector2(0,77).rotated(blade.rotation)
