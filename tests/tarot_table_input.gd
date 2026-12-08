@@ -101,8 +101,25 @@ func answer(id:String)->void:
 		await key(KEY_SPACE)
 	check(false,"missing dialogue choice "+id)
 
+func check_keeper_portrait(context:String)->void:
+	var portrait:TextureRect = host.modal._right_portrait
+	var source := "res://assets/authoring/cast_20261119/xia_touming_colored.png"
+	check(FileAccess.get_sha256(source)=="8bccc508efc87200297df433fdd7f73d8b540edc03aa4dc713767d51b2792ec5",context+": archived Xia original matches")
+	if not is_instance_valid(portrait) or not portrait.texture is AtlasTexture:
+		check(false,context+": the dialogue has the keeper portrait")
+		return
+	var drawn := portrait.texture.get_image()
+	var expected := Image.load_from_file(source).get_region(Rect2i(175,23,748,1627))
+	drawn.clear_mipmaps()
+	check(drawn.get_size()==expected.get_size() and drawn.get_data()==expected.get_data(),context+": visible portrait pixels come from the original")
+	check(portrait.is_visible_in_tree() and portrait.get_global_rect().intersects(host.get_global_rect()),context+": portrait is on screen")
+
 func show_table()->void:
 	await click(host.stage.get_node("ShopConversation"))
+	await create_timer(.36).timeout
+	check_keeper_portrait("shop invitation")
+	check(not host.stage.get_node("ShopResident").visible,"the seated figure yields during conversation")
+	await snap("keeper")
 	await answer("yes")
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","accepting the keeper's invitation opens the table")
 
@@ -138,13 +155,17 @@ func run()->void:
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
 	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
-	host._begin_shop_escort("tarot_shop")
+	host._offer_shop_entry("tarot_shop")
+	await create_timer(.4).timeout
+	check_keeper_portrait("street invitation")
+	await answer("enter_shop")
 	await create_timer(1.35).timeout
 	await key(KEY_E)
 	await create_timer(.9).timeout
 	check(host.view=="tarot_shop","coastal street E enters the authored shop")
 	if host.view!="tarot_shop":quit(4);return
 	check(host.stage.has_node("ShopConversation"),"resident conversation is still available")
+	check(host.stage.get_node("ShopResident").visible,"the seated figure is present between conversations")
 	await snap("shop")
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
 	await show_table()
@@ -244,6 +265,8 @@ func run()->void:
 	host.campaign.journey.state.events.tarot_damage.done=true
 	host.campaign.journey.state.events.music_home.done=false
 	await click(host.stage.get_node("ShopConversation"))
+	await create_timer(.4).timeout
+	check_keeper_portrait("return visit")
 	await answer("later")
 	check(not is_instance_valid(host.modal),"deferred return invitation leaves the player in the room")
 	await click(host.stage.get_node("ShopConversation"))
