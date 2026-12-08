@@ -2,6 +2,23 @@ extends "res://tests/five_day_playthrough.gd"
 
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
 
+func click_at(point:Vector2)->void:
+    var move:=InputEventMouseMotion.new()
+    move.position=point
+    move.global_position=point
+    root.push_input(move,true)
+    await process_frame
+    for pressed:bool in [true,false]:
+        var button:=InputEventMouseButton.new()
+        button.position=point
+        button.global_position=point
+        button.button_index=MOUSE_BUTTON_LEFT
+        button.button_mask=MOUSE_BUTTON_MASK_LEFT if pressed else 0
+        button.pressed=pressed
+        root.push_input(button,true)
+        await process_frame
+    await settle()
+
 func show_card(index:int) -> Control:
     var journey=host.campaign.journey
     journey.state.events.music_found.step=index
