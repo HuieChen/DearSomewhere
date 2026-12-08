@@ -127,7 +127,8 @@ func _build() -> void:
 	lemon_layer.name="FloatingLemons"
 	# Transparent SubViewport pixels already contain premultiplied alpha. Applying
 	# alpha twice darkens the antialiased rind into an unintended black outline.
-	var lemon_blend:=CanvasItemMaterial.new();lemon_blend.blend_mode=CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	var lemon_blend := ShaderMaterial.new()
+	lemon_blend.shader = preload("res://scripts/ui/loading_associated_alpha.gdshader")
 	lemon_layer.material=lemon_blend
 	_paper_masks.clear()
 	for key:String in ["settings_paper_shadow","settings_papers","settings_tape","settings_stationery","settings_postcards"]:
