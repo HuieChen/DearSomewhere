@@ -67,6 +67,9 @@ func reset() -> void:
     current.clear()
     hide()
 
+func word_found(word:String)->void:
+    pending.append({"key":"heirloom:"+word,"word":word,"finished":true,"next":"","cue":"stamp"})
+
 func arrival() -> void:
     pending.append({"key":"", "next":campaign._task_summary()})
 
@@ -125,7 +128,10 @@ func _prepare() -> void:
     var next := str(current.next)
     heading.text = host._tr("新任务", "New task") if key.is_empty() else (host._tr("委托办妥", "Request complete") if current.finished else host._tr("办好了一项", "One task done"))
     heading.add_theme_color_override("font_color", RED if current.get("finished",false) else GREEN)
-    subject.text = next if key.is_empty() else describe(key)
+    if current.has("word"):
+        heading.text=host._tr("收到了一个词","Word collected")
+        subject.text=str(current.word)
+    else:subject.text = next if key.is_empty() else describe(key)
     next_line.text = "" if key.is_empty() or next.is_empty() else host._tr("接下来 · ", "Next · ") + next
     if key.is_empty():
         paper.size.y = 179

@@ -92,7 +92,21 @@ func _ready()->void:
 		button.pressed.connect(func():_activate(id))
 	resized.connect(_layout)
 	_layout();_localize();_link_focus()
+func add_heirloom()->void:
+	var button:=PaperButton.new()
+	button.name="OpenHeirloom"
+	button.texture_normal=preload("res://assets/authoring/heirloom/closed.png")
+	button.source_content_size=button.texture_normal.get_size()
+	button.nameplate_texture=nameplate_texture()
+	button.size=Vector2(80,108)
+	button.focus_mode=Control.FOCUS_ALL
+	add_child(button)
+	buttons.heirloom=button
+	button.pressed.connect(func():_activate("heirloom"))
+	_localize()
+
 func _layout()->void:
+	if buttons.has("heirloom"):buttons.heirloom.position=Vector2(size.x-200,24)
 	for i in range(IDS.size()):
 		if not buttons.has(IDS[i]):continue
 		var slot:=i-1 if i>1 and carries_notebook.is_valid() and not _has_notebook else i
@@ -100,7 +114,8 @@ func _layout()->void:
 func _localize()->void:
 	_last_locale=locale
 	for id:String in buttons:
-		buttons[id].caption=LABELS[id][1 if locale=="en" else 0]
+		buttons[id].caption=(["遗物盒","Keepsake"] if id=="heirloom" else LABELS[id])[1 if locale=="en" else 0]
+		buttons[id].accessibility_name=buttons[id].caption
 		buttons[id].caption_size=16 if locale=="en" else 21
 		buttons[id].queue_redraw()
 	var book=buttons.book
@@ -134,7 +149,7 @@ func _activate(id:String)->void:
 	if is_inside_tree() and visible and (not available.is_valid() or available.call()):action_requested.emit(id)
 func _link_focus()->void:
 	var active:Array=[]
-	for id:String in IDS:
+	for id:String in ["map","book","bag","camera","recorder","heirloom","settings"]:
 		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
 	var tasks:=get_node_or_null("OpenTasks")
 	if tasks!=null:active.append(tasks)

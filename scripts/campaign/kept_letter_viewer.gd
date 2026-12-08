@@ -97,6 +97,11 @@ func _preference_changed(key:String, value:Variant)->void:
         object.accessibility_name=host._tr("抽出信纸","Draw out the letter") if phase==Phase.INSIDE else host._tr("展开信纸","Unfold the letter")
     else:object.set_language(english)
 
+func _period()->int:
+    if letter_id=="future_self" and not manuscripts.is_empty():
+        return maxi(0,["self_first","self_second","self_third"].find(manuscripts[sheet_index]))
+    return sheet_index
+
 func _build() -> void:
     for child in area.get_children():
         area.remove_child(child)
@@ -107,8 +112,8 @@ func _build() -> void:
     if phase == Phase.SEALED and not manuscripts.is_empty():
         var pocket:=preload("res://scripts/campaign/letter_pull.gd").new()
         UI.place(pocket,area,Rect2(78,0,860,520))
-        pocket.configure("ordinary_closed","jo_sheet",english,false,Mail.letter_tint(letter_id,sheet_index))
-        if letter_id=="future_self":pocket.show_period(sheet_index)
+        pocket.configure("ordinary_closed","jo_sheet",english,false,Mail.letter_tint(letter_id,_period()))
+        if letter_id=="future_self":pocket.show_period(_period())
         pocket.rustled.connect(host.sound.play.bind("paper"))
         pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
         pocket.extracted.connect(_advance.bind(Phase.FOLDED))
@@ -134,9 +139,9 @@ func _build() -> void:
         var sheet := Sheet.new()
         sheet.name = "FirstLetterSheet"
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
-        if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,sheet_index)
+        if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,_period())
         sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED,pages.size())
-        if letter_id=="future_self":sheet.material=Mail.period_finish(sheet_index)
+        if letter_id=="future_self":sheet.material=Mail.period_finish(_period())
         sheet.focus_mode = FOCUS_ALL
         sheet.accessibility_name = host._tr("抽出信纸", "Draw out the letter") if phase == Phase.INSIDE else host._tr("展开信纸", "Unfold the letter")
         sheet.cue.connect(host.sound.play)
@@ -161,8 +166,8 @@ func _build() -> void:
             var sheet := Sheet.new()
             UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
             sheet.configure(Sheet.Phase.READING)
-            if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,sheet_index)
-            if letter_id=="future_self":sheet.material=Mail.period_finish(sheet_index)
+            if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,_period())
+            if letter_id=="future_self":sheet.material=Mail.period_finish(_period())
             paper=Sheet.OPEN
         close_button.position=area.position+Vector2(paper.end.x+30,paper.position.y+12)
         var translated:=manuscripts.is_empty() and english
