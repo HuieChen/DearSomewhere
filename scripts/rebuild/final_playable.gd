@@ -150,6 +150,7 @@ func _warm_arrival_art()->void:
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
+	preload("res://scripts/ui/scene_passage.gd").finish_preparation()
 	Walker.finish_preparation()
 	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 

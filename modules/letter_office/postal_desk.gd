@@ -21,6 +21,9 @@ var status:Label
 var state:Dictionary={"draft":{},"sent":[]}
 var stocks:Array=[]
 var stock_index:=0
+var drawer_page := 0
+var drawer_target: Control
+var covered_stock: Array[CanvasItem] = []
 var busy:=false
 var delay:Timer
 var preview:Texture2D
@@ -71,6 +74,7 @@ func load_page()->void:
 		draft().seated_coordinates=true
 	composer.restore(draft().get("pieces",[]))
 	composer.changed.connect(_edited_sheet)
+	composer.fragment_released.connect(_drop_on_drawer)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
 	if is_instance_valid(tape_work):remove_child(tape_work);tape_work.queue_free()
 	tape_work=preload("res://modules/letter_office/tape_work.gd").new()
@@ -130,7 +134,8 @@ func surface_tools()->void:
 	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
 	if packing!=null:return
 	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
-	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("取一张可剪的素材纸","Take a sheet of printed scraps")
+	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("纸片抽屉","Paper drawer")
+	drawer.tooltip_text=t("打开抽屉 · 拖入纸片可收好","Open the drawer · Drop scraps here to keep them")
 	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
 	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
 	var machine=button(ui,"",Desk.MACHINE,open_typewriter,true)
@@ -157,6 +162,7 @@ func open_stock()->void:
 	close_modal()
 	ui.hide()
 	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
+	show_kept_scraps()
 	var sheet=CutSheet.new()
 	sheet.position=Vector2(430,132);sheet.size=Vector2(555,506)
 	sheet.data=stocks[stock_index];sheet.scissors=true
@@ -186,6 +192,116 @@ func open_stock()->void:
 		else:return
 		get_viewport().set_input_as_handled())
 
+func _drop_on_drawer(part: Control) -> void:
+	if is_instance_valid(modal) or is_instance_valid(packing): return
+	var middle := to_local(part.get_global_transform() * (part.size * .5))
+	if Desk.SCRAPS.grow(8).has_point(middle): store_scrap(part)
+
+func store_scrap(part: Control) -> void:
+	if not is_instance_valid(part) or not composer.fragments.has(part): return
+	var kept: Array = draft().get("scrap_drawer", [])
+	kept.append({"data":part.data.duplicate(true), "rotation":part.rotation, "scale":[part.scale.x,part.scale.y]})
+	draft().scrap_drawer = kept
+	composer.selected = part
+	composer.remove_selected()
+	drawer_page = floori(float(kept.size()-1)/4)
+	audio.play("PAPER_SLIDE")
+	save_game()
+
+func show_kept_scraps() -> void:
+	var kept: Array = draft().get("scrap_drawer",[])
+	drawer_page = clampi(drawer_page,0,maxi(0,ceili(float(kept.size())/4)-1))
+	var tray := Control.new()
+	tray.name = "ScrapCompartments"
+	tray.position = Vector2(1038,290)
+	tray.size = Vector2(362,192)
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(tray)
+	preload("res://scripts/campaign/gift_parcel.gd").packing_tray(tray)
+	var label := t("收好的纸片","Kept scraps")
+	var heading := Label.new()
+	heading.text = label
+	heading.add_theme_font_override("font",FONT)
+	heading.add_theme_font_size_override("font_size",22)
+	heading.add_theme_color_override("font_color",Color("594533"))
+	heading.position = tray.position - Vector2(0,36)
+	modal.add_child(heading)
+	for index in range(drawer_page*4,mini(kept.size(),drawer_page*4+4)):
+		var record: Dictionary = kept[index]
+		var pos := Vector2(18+(index%2)*171,16+int((index%4)/2)*86)
+		var pick := button(tray,"",Rect2(pos,Vector2(154,76)),retrieve_scrap.bind(index),true)
+		pick.name = "KeptScrap%d" % index
+		pick.accessibility_name = t("取回纸片","Take scrap") + " · " + Text.show(str(record.data.get("word","")))
+		var dims := Composer.fragment_dimensions(record.data)
+		var sample = Composer.Piece.new()
+		sample.setup(record.data,Vector2.ZERO,dims)
+		pick.set_drag_forwarding(_lift_kept_scrap.bind(index),Callable(),Callable())
+		sample.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		sample.movable=false
+		sample.scale=Vector2.ONE*minf(1.0,minf(145.0/dims.x,68.0/dims.y))
+		sample.position=(pick.size-dims)*.5
+		pick.add_child(sample)
+	if kept.size()>4:
+		for direction in [-1,1]:
+			var turn:=button(modal,"‹" if direction<0 else "›",Rect2(1112 if direction<0 else 1240,490,54,42),func():drawer_page+=direction;open_stock(),true)
+			turn.disabled=drawer_page+direction<0 or (drawer_page+direction)*4>=kept.size()
+			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
+
+func _lift_kept_scrap(_point: Vector2, index: int) -> Variant:
+	var kept: Array = draft().get("scrap_drawer",[])
+	if index < 0 or index >= kept.size(): return null
+	var record: Dictionary = kept[index]
+	var preview_root := Control.new()
+	var sample = Composer.Piece.new()
+	var dims := Composer.fragment_dimensions(record.data)
+	sample.setup(record.data,-dims*.5,dims)
+	sample.movable = false
+	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sample.rotation = record.rotation
+	sample.scale = Vector2(record.scale[0],record.scale[1])
+	preview_root.add_child(sample)
+	modal.set_drag_preview(preview_root)
+	for child in modal.get_children():
+		if child is CanvasItem and child.visible and child.name != "ScrapCompartments":
+			covered_stock.append(child)
+			child.hide()
+	drawer_target = Control.new()
+	drawer_target.size = modal.size
+	modal.add_child(drawer_target)
+	drawer_target.set_drag_forwarding(Callable(),_can_place_kept_scrap,_place_kept_scrap)
+	audio.play("PAPER_PICK")
+	return {"kept_scrap":index}
+
+func _can_place_kept_scrap(point: Vector2, payload: Variant) -> bool:
+	return payload is Dictionary and payload.has("kept_scrap") and Composer.PAGE.has_point(composer.transform.affine_inverse()*point)
+
+func _place_kept_scrap(point: Vector2, payload: Variant) -> void:
+	if _can_place_kept_scrap(point,payload):
+		retrieve_scrap(payload.kept_scrap,composer.transform.affine_inverse()*point)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END: _reset_drawer_drag()
+
+func _reset_drawer_drag() -> void:
+	for child in covered_stock:
+		if is_instance_valid(child): child.show()
+	covered_stock.clear()
+	if is_instance_valid(drawer_target):
+		drawer_target.queue_free()
+		drawer_target = null
+
+func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,140)) -> void:
+	var kept: Array = draft().get("scrap_drawer",[])
+	if index<0 or index>=kept.size(): return
+	var record: Dictionary = kept.pop_at(index)
+	var piece = composer.add_fragment(record.data,center-Composer.fragment_dimensions(record.data)*.5)
+	piece.rotation = record.rotation
+	piece.scale = Vector2(record.scale[0],record.scale[1])
+	composer.selected = piece
+	close_modal()
+	audio.play("PAPER_PICK")
+	save_game()
+
 func take_cut(sheet,region:Dictionary,index:int)->void:
 	var id:String=sheet.data.id
 	if not draft().has("cuts"):draft().cuts={}
@@ -205,6 +321,8 @@ func return_cut()->void:
 		# The first release stored the cut number only at the end of its ID.
 		var index:int=int(data.get("cut_index",str(data.id).get_slice("_",1).to_int()))
 		var last_piece:=true
+		for kept:Dictionary in draft().get("scrap_drawer",[]):
+			if kept.data.get("source","")==source and int(kept.data.get("cut_index",-1))==index:last_piece=false
 		for sibling in composer.fragments:
 			if sibling!=part and sibling.data.get("source","")==source and int(sibling.data.get("cut_index",-1))==index:
 				last_piece=false;break
@@ -216,6 +334,8 @@ func _unhandled_key_input(event:InputEvent)->void:
 	if not event is InputEventKey or not event.pressed or event.echo or is_instance_valid(modal) or is_instance_valid(packing):return
 	match event.keycode:
 		KEY_DELETE:return_cut()
+		KEY_D:
+			if is_instance_valid(composer.selected):store_scrap(composer.selected)
 		KEY_BRACKETLEFT:composer.lower_selected()
 		KEY_X:
 			if composer.split_selected():audio.play("PAPER_CUT")
@@ -296,6 +416,7 @@ func on_sent(mark:String)->void:
 	status.text=t("信封已经收好了。","Your sealed letter is filed.")
 
 func close_modal()->void:
+	_reset_drawer_drag()
 	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
 	modal=null
 	if is_instance_valid(ui):ui.show()

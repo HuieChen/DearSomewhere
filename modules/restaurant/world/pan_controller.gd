@@ -128,16 +128,27 @@ func _build_rigid_pan() -> void:
 	var support := StaticBody2D.new()
 	support.collision_layer = 128
 	support.collision_mask = 64 | 256
-	var surface := CollisionShape2D.new()
-	surface.shape = RectangleShape2D.new()
-	surface.shape.size = Vector2(1580, 14)
-	surface.position = Vector2(800, PIVOT.y + HOME.y + 10.5)
-	support.add_child(surface)
+	var top := PIVOT.y + HOME.y + 3.5
+	if world.backdrop_context.get("food_truck", false):
+		# Leave the painted basin open. The pan and lid can rest on its floor.
+		var basin: Rect2 = faucet_art.BASIN_RECT
+		_add_counter_surface(support, 10, basin.position.x, top)
+		_add_counter_surface(support, basin.position.x, basin.end.x, basin.end.y - 9)
+		_add_counter_surface(support, basin.end.x, 1590, top)
+	else:
+		_add_counter_surface(support, 10, 1590, top)
 	world.add_child(support)
 	for wall in world._pan_walls:
 		wall.collision_layer = 0
 		wall.collision_mask = 0
 	rigid.freeze = not world.controls_enabled
+
+func _add_counter_surface(support: StaticBody2D, left: float, right: float, top: float) -> void:
+	var surface := CollisionShape2D.new()
+	surface.shape = RectangleShape2D.new()
+	surface.shape.size = Vector2(right - left, 14)
+	surface.position = Vector2((left + right) * .5, top + 7)
+	support.add_child(surface)
 
 func on_stove() -> bool:
 	return absf(offset.x - home_offset().x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling
@@ -273,7 +284,13 @@ func move_pointer(p: Vector2) -> void:
 	var bounded := p.clamp(Vector2(80,180), Vector2(1480,755))
 	# Bound the vessel centre as well as the cursor, including handle grabs.
 	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
-	var center: Vector2 = (bounded - arm).clamp(Vector2(175,205), Vector2(1280,730))
+	var requested := bounded - arm
+	var bottom := 730.0
+	if world.backdrop_context.get("food_truck", false):
+		var basin: Rect2 = faucet_art.BASIN_RECT
+		if requested.x >= basin.position.x and requested.x <= basin.end.x:
+			bottom = basin.end.y
+	var center := requested.clamp(Vector2(175,205), Vector2(1280,bottom))
 	grip.target = world.to_global(center + arm)
 
 func move_to(destination: Variant) -> void:
