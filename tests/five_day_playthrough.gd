@@ -529,6 +529,13 @@ func run()->void:
                         await click_at(corner + Vector2.ONE*spacing*.5)
                         verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
                         continue
+                    if item.id == "frame":
+                        # The keepsake has its own tag shape. Pick it up at the centre and put it in the open cell.
+                        await click("Pack_frame")
+                        var free_cell:=node("PackingBox").global_position+Vector2(0.5,1.5)*spacing
+                        await click_at(free_cell)
+                        verify(host.modal.answer.positions.has("frame"), "the photo frame goes into the gift box")
+                        continue
                     # Select via press near the uncovered top edge, never through overlapping tray pieces.
                     var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))
                     var down:=InputEventMouseButton.new();down.position=start;down.global_position=start;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
