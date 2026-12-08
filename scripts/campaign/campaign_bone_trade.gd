@@ -109,7 +109,7 @@ func _handoff_controls()->void:
         bone_in_slot.mouse_filter = MOUSE_FILTER_STOP
         bone_in_slot.mouse_default_cursor_shape = CURSOR_DRAG
         bone_in_slot.gui_input.connect(_handle_bone)
-        bone_in_slot.tooltip_text = _tr("把骨头递给南星","Offer the bone to Nanxing")
+        bone_in_slot.accessibility_name = _tr("把骨头递给南星","Offer the bone to Nanxing")
     _dialogue(_tr("安妮","Anne"),_tr("南星，你闻见啦？来，给你。","You smelled it, didn’t you, Nanxing? Here you go."))
     var give := _paper_action(_tr("交给南星","Give to Nanxing"),_confirm)
     give.name = "GiveBone"

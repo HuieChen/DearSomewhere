@@ -60,7 +60,7 @@ func _ready() -> void:
 	kitchen.name = "RecoveredPhysicalKitchen"
 	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0,
 		"repository_path":storage_folder+"/cookbook.json", "letters_path":storage_folder+"/letters.json",
-		"food_truck":true, "locale":host.preferences.values.language,
+		"food_truck":true, "host_handles_escape":true, "locale":host.preferences.values.language,
 		"minute":int(host.core.state.minute), "audio_bus":"SolmereFoley"}
 	kitchen.configure(entry)
 	kitchen.shift_completed.connect(func(value: Dictionary):result = value.duplicate(true))
@@ -77,7 +77,7 @@ func _ready() -> void:
 
 func _input(event:InputEvent) -> void:
 	if not is_instance_valid(viewport) or not is_instance_valid(kitchen):return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE):
 		request_close()
 		get_viewport().set_input_as_handled()
 
@@ -90,6 +90,7 @@ func _fit() -> void:
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.
 	if not is_instance_valid(kitchen):return
+	if kitchen.release_pointer_gesture(): return
 	if kitchen._modal_kind == "result" and not kitchen._settlement_save_problem.is_empty():
 		kitchen._request_exit()
 		return
