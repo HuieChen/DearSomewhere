@@ -178,13 +178,19 @@ func run() -> void:
 	check(machine.pixel,"the same selector returns to the supplied pixel slugs")
 	await key(KEY_A,97)
 	check(not machine.loaded and machine.letters.is_empty(),"empty platen cannot type")
-	var feed_start:Vector2=machine.STOCK.get_center()*machine.FIT*fit
-	var slot:Vector2=machine.SLOT.get_center()*machine.FIT*fit
+	var usable_wood := Rect2(0,0,1440,670)
+	check(usable_wood.encloses(machine.ART_TO_DESK * machine.Desk.MACHINE_SOURCE),"whole machine rests above the front edge of the desk")
+	check(usable_wood.encloses(machine.ART_TO_DESK * machine.STOCK_ART),"all four corners of the loose paper are on the desk")
+	var feed_start:Vector2=(machine.ART_TO_DESK * machine.STOCK.get_center())*fit
+	var slot:Vector2=(machine.ART_TO_DESK * machine.SLOT.get_center())*fit
 	await drag_path([feed_start,Vector2(900,760),Vector2(900,760)],"00-exposed-wood",1);await wait_for(.3)
 	check(not machine.loaded,"a sheet dropped away from the platen returns to the stack")
 	await drag_at(feed_start,slot);await wait_for(.35)
 	if not check(machine.loaded,"drag the actual desk paper into the painted roller"):finish();return
 	# Type through the root window like the player; no direct call to strike.
+	await click_at((machine.ART_TO_DESK * machine.KEY_CENTRES[0])*fit)
+	check(machine.letters=="q","press the printed Q key at its new position")
+	await key(KEY_BACKSPACE)
 	for c in "Dear Anne":
 		await key(int(c.to_upper().unicode_at(0)) as Key,c.unicode_at(0))
 		if not check(is_instance_valid(machine),"machine remains at the roller after "+c):finish();return
@@ -195,7 +201,7 @@ func run() -> void:
 	await key(KEY_F2);await key(KEY_7,55);await key(KEY_PERIOD,46)
 	check(machine.letters.ends_with("7.") and machine.marks.ends_with("00"),"regular ribbon prints digits and punctuation")
 	await shot("01-typewriter")
-	var paper:Vector2=machine.sheet_area().get_center()*machine.FIT*fit
+	var paper:Vector2=(machine.ART_TO_DESK * machine.sheet_area().get_center())*fit
 	await drag_at(paper,paper-Vector2(0,115));await wait_for(.3)
 	if not check(desk.composer.typed_body=="Dear Anne\nLove7." and desk.composer.typed_styles.ends_with("00"),"the physical sheet carries both styles into the collage"):finish();return
 	var tape=desk.tape_work
