@@ -172,6 +172,11 @@ func answer_invitation(choice:String)->bool:
         await click("AdvanceDialogue")
     return verify(false,"the resident waits for Anne’s reply")
 
+func wait_for_sheet(stack:Control)->void:
+    if not is_instance_valid(stack):return
+    var turn:Tween=stack.get("turn_motion")
+    if turn and turn.is_running():await turn.finished
+
 func read_attic_sheets()->void:
     var reader=node("AtticLetterObject")
     if not verify(reader!=null,"manuscript is in the attic reader"):return
@@ -188,7 +193,10 @@ func read_attic_sheets()->void:
             joined.append(doc.text)
             if not verify(doc.get_content_height()<=doc.size.y,"ink inside "+id+" "+str(i)):return
             if i==0:await shot(id)
-            if i+1<total and not await click("KeptLetterNext"):return
+            if i+1<total:
+                if not await click("KeptLetterNext"):return
+                await wait_for_sheet(reader.stack)
+                if not verify(reader.page==i+1,"the next physical sheet lands before reading "+id):return
         if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id].zh),"complete original "+id):return
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
@@ -431,7 +439,9 @@ func run()->void:
                         await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
                 else:
                     for index in current.pages.size():
-                        if index > 0: await click("PageNext")
+                        if index > 0:
+                            await click("PageNext")
+                            if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
                         if kind == "inspect": await inspect_detail()
                         if token=="returned_mayor:0" and index==0:
                             var recorded:Array=host.modal.answer.get("seen",[]).duplicate()
