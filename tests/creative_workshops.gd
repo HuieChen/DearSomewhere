@@ -8,11 +8,13 @@ var out := ""
 var english := false
 var records_only := false
 var letters_only := false
+var workshop_day:=0
 var checks := 0
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+		if arg.begins_with("--workshop-day="):workshop_day=clampi(arg.trim_prefix("--workshop-day=").to_int(),1,5)
 		if arg=="--english":english=true
 		if arg=="--records-only":records_only=true
 		if arg=="--letters-only":letters_only=true
@@ -140,7 +142,7 @@ func run() -> void:
 	root.add_child(host)
 	var journey=host.campaign.journey
 	journey.new_journey()
-	journey.state.day=2
+	journey.state.day=workshop_day if workshop_day else 2
 	journey.state.intro_seen=true
 	host.preferences.values.language="en" if english else "zh"
 	if records_only:
@@ -165,8 +167,14 @@ func run() -> void:
 	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","the painted chair opens the same desk"):finish();return
 	var desk=host.modal.desk
 	await shot("00-seated")
-	if OS.get_environment("DEAR_FOLIO_ONLY")=="1":
+	if OS.get_environment("DEAR_FOLIO_ONLY")=="1" or workshop_day:
 		await exercise_folio(desk,fit)
+		if workshop_day and is_instance_valid(desk.packing):
+			check(desk.day==workshop_day,"the shared writing desk is mounted for day "+str(workshop_day))
+			var edge:=Vector2(660,533)*fit
+			await drag_path([edge,edge-Vector2(0,79)*fit,edge-Vector2(0,195)*fit],"05-fold-in-hand",2)
+			await wait_for(.4)
+			check(desk.packing.stage=="ENVELOPE","the collage folds into an insertable letter on day "+str(workshop_day))
 		finish()
 		return
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
