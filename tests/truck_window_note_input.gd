@@ -1,0 +1,102 @@
+extends "res://tests/food_truck_cooking_input.gd"
+
+func run() -> void:
+    var lang := "en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    root.size = Vector2i(1280, 720)
+    root.content_scale_size = Vector2i(1600, 900)
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    root.unfocusable = true
+    if current_scene == null:
+        change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+        await scene_changed
+    host = current_scene
+    host.allow_display_changes = false
+    host.size = Vector2(1600, 900)
+    host.core.new_game()
+    host.campaign.journey.new_journey()
+    host.campaign.journey.state.intro_seen = true
+    host.campaign.journey.state.minute = 780
+    host.core.state.minute = 780
+    host.preferences.values.language = lang
+    host.preferences.values.text_speed = "instant"
+    host.core.state.location = "food_truck"
+    host._world("food_truck")
+    await create_timer(.4).timeout
+    host._open_food_truck_kitchen(true)
+    await create_timer(.6).timeout
+    var view = host.modal
+    if not is_instance_valid(view) or not "kitchen" in view:
+        check(false, "the serving window is available")
+        quit(1)
+        return
+    var game = view.kitchen
+    var room = game.truck_room
+    await press_control(view, room.open_service)
+    var note: Control = room.window_note
+    var center: Vector2 = note.get_global_transform_with_canvas() * (note.size * .5)
+    var away: Vector2 = note.get_global_transform_with_canvas() * Vector2(-35, note.size.y * .5)
+    var guest: Dictionary = game.session.current_customer
+    var initial_pages := ceili(float(note.body.get_line_count()) / note.page_lines)
+    for page in range(1, initial_pages):
+        await press_control(view, note)
+    check(not guest.is_empty() and not guest.get("preferences_known", false), "service starts with a guest who has not been asked")
+    await pointer(view, center, "move")
+    await pointer(view, center, "down")
+    check(not game.modal.visible, "pressing the note waits for a committed click")
+    await pointer(view, away, "move")
+    await pointer(view, away, "up")
+    check(not game.modal.visible and not guest.get("preferences_known", false), "dragging off the paper cancels the question")
+    if game.modal.visible:
+        await send_key(KEY_ESCAPE)
+    await press_control(view, note)
+    check(game._modal_kind == "guest_talk" and guest.get("preferences_known", false), "asking on the actual note opens the guest's reply")
+    await send_key(KEY_ESCAPE)
+    check(not game.modal.visible and room.station == "room" and game.world.controls_enabled, "Escape returns to the same kitchen")
+    check(note.has_focus(), "keyboard focus returns to the order note")
+    check(note.body.get_line_count() > note.page_lines, "the guest's tastes fill multiple lines of the order")
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out.path_join("window-note.png"))
+    await press_control(view, note)
+    var second: int = note.body.lines_skipped
+    check(second > 0 and not game.modal.visible, "clicking the first page turns to the next lines")
+    await send_key(KEY_LEFT)
+    check(note.body.lines_skipped == 0 and not game.modal.visible, "go back to reread without asking the guest again")
+    await send_key(KEY_LEFT)
+    check(note.body.lines_skipped == 0 and not game.modal.visible, "turning back at the beginning stays on the first page")
+    await send_key(KEY_RIGHT)
+    check(note.body.lines_skipped == second and not game.modal.visible, "go forward with the keyboard")
+    var wheel := InputEventMouseButton.new()
+    wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+    wheel.pressed = true
+    wheel.position = root.get_final_transform() * view.container.get_global_transform_with_canvas() * center
+    wheel.global_position = wheel.position
+    Input.parse_input_event(wheel)
+    await process_frame
+    var wheel_up := wheel.duplicate() as InputEventMouseButton
+    wheel_up.pressed = false
+    Input.parse_input_event(wheel_up)
+    await process_frame
+    check(note.body.lines_skipped == 0 and not game.modal.visible, "scroll back over the paper without starting another reply")
+    var pages := ceili(float(note.body.get_line_count()) / note.page_lines)
+    for page in pages:
+        await send_key(KEY_RIGHT)
+    check(note.body.lines_skipped == (pages - 1) * note.page_lines and not game.modal.visible, "turning forward at the end keeps the last page open")
+    await press_control(view, game._stove_knob, Vector2(.36,.26))
+    check(game.session.heating and game.session.heat_level == "low", "the stove responds after reading")
+    await press_control(view, game._stove_knob, Vector2(.20,.42))
+    var receipt := {"checks":checks, "failures":failures}
+    FileAccess.open(out.path_join("note.json"), FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))
+    print("WINDOW_NOTE checks=%d failures=%d" % [checks,failures.size()])
+    if failures.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
+
+func send_key(code: Key) -> void:
+    for down: bool in [true, false]:
+        var event := InputEventKey.new()
+        event.keycode = code
+        event.physical_keycode = code
+        event.pressed = down
+        Input.parse_input_event(event)
+        await process_frame
+    await create_timer(.2).timeout
