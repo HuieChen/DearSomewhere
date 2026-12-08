@@ -121,6 +121,13 @@ func run()->void:
 	host.sound.cue_played.connect(func(kind,sample):cues.append([kind,sample]))
 	var visitor=host._street_road.world.get_node("ChessVisitor")
 	check(visitor.guest=="resident" and visitor.figure.texture!=null,"Arthur by the board")
+	check(not visitor.figure.z_as_relative and visitor.figure.z_index < host.walker.z_index and host.walker.z_index < visitor.z_index, "Anne walks in front of the uphill guest while the conversation bubble stays above both")
+	var arrival: Vector2 = host.walker.foot
+	host.walker.foot = Vector2(visitor.FOOT.x, arrival.y)
+	await process_frame
+	await snap("chess-street-overlap")
+	host.walker.foot = arrival
+	await process_frame
 	await snap("street")
 	for game in ["no","chess","go","gomoku","gomoku"]:
 		await click(visitor.bubble)
