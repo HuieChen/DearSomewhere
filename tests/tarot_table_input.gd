@@ -140,6 +140,14 @@ func show_table()->void:
 	await answer("yes")
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","accepting the keeper's invitation opens the table")
 
+func wait_for_leaf(book: Control) -> void:
+	# Deliver the queued input first. The settling tween finishes on an idle frame.
+	await process_frame
+	await process_frame
+	var deadline := Time.get_ticks_msec()+4000
+	while book.get("drag_side") != 0 and Time.get_ticks_msec()<deadline:
+		await process_frame
+
 func book_and_portrait() -> void:
 	var object := host.stage.get_node("ShopAnswerBook") as Button
 	check(object != null and not object.disabled,"the painted book on the stack can be opened")
@@ -182,12 +190,13 @@ func book_and_portrait() -> void:
 	release.global_position=to
 	release.button_index=MOUSE_BUTTON_LEFT
 	Input.parse_input_event(release)
-	await create_timer(.60).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==book.entries[chosen][1 if locale=="en" else 0],"release opens the printed answer at the selected depth")
 	await snap("book-open")
 	var same:String=book.answer.text
 	var fold_from:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1290,665)
-	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1080,644)
+	var held_at := Vector2(920,610)
+	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*held_at
 	down.position=fold_from
 	down.global_position=fold_from
 	Input.parse_input_event(down)
@@ -197,31 +206,75 @@ func book_and_portrait() -> void:
 	Input.parse_input_event(move)
 	await process_frame
 	check(book.drag_side==1 and book.turn>.25 and book.page==chosen,"a held page corner bends with the pointer")
+	check(book._sheet_point(book.grabbed_depth,book.grabbed_height).distance_to(held_at)<2,"the paper stays under the fingertip on both axes")
+	check(book.sheet_words.text==same and book.sheet_atlas.get_texture()!=null,"the moving paper carries the printed answer")
 	await snap("book-turn")
 	await key(KEY_ESCAPE)
 	release.position=fold_to
 	release.global_position=fold_to
 	Input.parse_input_event(release)
-	await create_timer(.42).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==same,"a cancelled turn settles back on its printed answer")
+	down.position=fold_from
+	down.global_position=fold_from
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	Input.parse_input_event(move)
+	await process_frame
+	move.position=fold_from
+	move.global_position=fold_from
+	Input.parse_input_event(move)
+	await process_frame
+	release.position=fold_from
+	release.global_position=fold_from
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen and book.drag_side==0,"drawing a lifted corner back and releasing leaves the page in place")
+	Input.parse_input_event(down)
+	await process_frame
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen+1,"tapping without a drag still turns a single page")
+	await key(KEY_LEFT)
+	await wait_for_leaf(book)
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	move.button_mask=0
+	Input.parse_input_event(move)
+	await process_frame
+	check(book.turn==0,"unpressed motion cannot pull the paper")
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move)
+	await process_frame
+	release.position=fold_to
+	release.global_position=fold_to
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen+1 and book.answer.text==book.entries[chosen+1][int(locale=="en")],"releasing a deliberate drag lands on the adjacent printed page")
+	await key(KEY_LEFT)
+	await wait_for_leaf(book)
 	await key(KEY_RIGHT)
-	await create_timer(.43).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen+1,"the adjacent leaf turns forward")
 	await key(KEY_LEFT)
-	await create_timer(.43).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==same,"turning back restores the printed words")
 	await click(node("CloseCover"))
 	book.grab_focus()
 	await key(KEY_END)
 	await key(KEY_ENTER)
-	await create_timer(.55).timeout
+	await wait_for_leaf(book)
 	await key(KEY_RIGHT)
 	check(book.page==399,"the last printed leaf is accessible and does not wrap")
 	await click(node("CloseCover"))
 	book.grab_focus()
 	await key(KEY_HOME)
 	await key(KEY_ENTER)
-	await create_timer(.55).timeout
+	await wait_for_leaf(book)
 	await key(KEY_LEFT)
 	check(book.page==0,"the first leaf is accessible and does not wrap")
 	await key(KEY_ESCAPE)
