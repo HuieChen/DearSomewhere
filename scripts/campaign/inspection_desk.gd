@@ -361,11 +361,6 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var lookup: bool = record.get("direct_lookup", false)
         if lookup:
             box = Rect2(298,106 + index * 65,409,55)
-            var rule := Line2D.new()
-            rule.points = PackedVector2Array([box.position + Vector2(0,45),box.position + Vector2(390,45)])
-            rule.width = 1.0
-            rule.default_color = Color("baaa91")
-            sheet.add_child(rule)
         var line := UI.label(sheet, row[1 if english else 0], box, 18 if lookup else 20, INK)
         if lookup:
             line.add_theme_font_override("font", Trace.HAND)

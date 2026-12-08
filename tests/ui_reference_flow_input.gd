@@ -78,14 +78,44 @@ func inspect_locale(locale:String)->void:
         verify(paper.get_global_rect().grow(-5.0).encloses(node(id).get_global_rect()),"task field fits its paper "+id)
     verify(node("TaskSlipHeading").get_global_rect().end.y<node("CurrentTask").get_global_rect().position.y,"heading stays above the first printed row")
     await shot("slip_"+locale)
-    await click("OpenMailRecords")
+    var notes:=node("OpenMailRecords") as Button
+    verify(not notes.get_rect().intersects(node("TasksToBag").get_rect()),"the notes and mailbag buttons have independent tap areas")
+    await press_footer_button(notes,"notes_"+locale)
     await settle(.35)
     paper=node("DeliveryRecordsPaper")
     if not verify(paper!=null and paper.get_global_rect().grow(-25.0).encloses(node("CampaignJournalText").get_global_rect()),"task flip reads field notes on unprinted stock"):return
     await shot("notes_"+locale)
-    await click("BackToTasks")
+    await press_footer_button(node("BackToTasks") as Button,"back_"+locale)
     await click("CloseTaskSlip")
     verify(not is_instance_valid(host.modal),"both sides of the task slip remain dismissible")
     host.sound.shutdown()
     host.queue_free()
+    await settle(.3)
+
+
+func press_footer_button(button:Button,evidence_name:String)->void:
+    if not verify(button!=null and not button.text.is_empty(),"both page controls expose a visible caption"):return
+    for state:String in ["normal","hover","pressed","hover_pressed"]:
+        verify(button.get_theme_stylebox(state) is StyleBoxTexture,"the "+state+" state has a full paper face")
+    var extent:=button.get_global_rect()
+    var point:=root.get_final_transform()*extent.get_center()
+    var hover:=InputEventMouseMotion.new()
+    hover.position=point
+    hover.global_position=point
+    Input.parse_input_event(hover)
+    await settle(.08)
+    var down:=InputEventMouseButton.new()
+    down.position=point
+    down.global_position=point
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.pressed=true
+    Input.parse_input_event(down)
+    await settle(.12)
+    var pressed:=button.get_global_rect().size
+    verify(button.button_pressed and pressed.x>=extent.size.x*.95 and pressed.y>=extent.size.y*.95,
+        "holding the mouse keeps a full button face")
+    await shot(evidence_name+"_held")
+    var up:=down.duplicate() as InputEventMouseButton
+    up.pressed=false
+    Input.parse_input_event(up)
     await settle(.3)

@@ -112,8 +112,6 @@ class PhotoPaper extends Control:
 			var fit:=minf(window.size.x/source.size.x,window.size.y/source.size.y)
 			var fitted:=Rect2(window.position+(window.size-source.size*fit)*.5,source.size*fit)
 			draw_texture_rect_region(image,fitted,source,Color(1,1,1,reveal))
-		var line_color:=Color(0.63,0.57,0.46,0.14)
-		draw_line(Vector2(size.x*.08,size.y-8),Vector2(size.x*.41,size.y-9),line_color,1.0,true)
 
 class PrintSlot extends Control:
 	func _draw()->void:

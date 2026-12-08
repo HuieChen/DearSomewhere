@@ -909,12 +909,6 @@ func _choices()->void:
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         button.name="Choice_"+str(option.id)
-        var baseline:=Line2D.new()
-        baseline.default_color=Color(.48,.36,.25,.26)
-        baseline.width=1.0
-        baseline.antialiased=true
-        baseline.points=PackedVector2Array([box.position+Vector2(0,62),box.position+Vector2(button_width-12,62)])
-        area.add_child(baseline)
 
 func _signature_choices()->void:
     title_label.text = _tr("投递回执","Delivery receipt")
@@ -928,10 +922,6 @@ func _signature_choices()->void:
         button.name = "Choice_"+str(option.id)
         button.accessibility_name = _localized(option,"label")
         button.pressed.connect(func():answer.choice=option.id;_submit())
-        var rule := ColorRect.new()
-        rule.color = Color("bca88b")
-        rule.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(rule,area,Rect2(280,76+68*i,360,1))
 
 func _parcel_shelf() -> void:
     title_label.hide()
