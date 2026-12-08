@@ -400,6 +400,24 @@ func run()->void:
                     for index in current.pages.size():
                         if index > 0: await click("PageNext")
                         if kind == "inspect": await inspect_detail()
+                        if token=="returned_mayor:0" and index==0:
+                            var recorded:Array=host.modal.answer.get("seen",[]).duplicate()
+                            var source_tab:=node("PageNext") as Button
+                            verify(source_tab!=null and source_tab.text.length()>1,"the edge of the first source names the facing document")
+                            await key(KEY_PAGEDOWN)
+                            verify(host.modal.page==1 and node("InspectionLoupe").visible,"turning the source leaves the magnifier over the paper")
+                            verify(host.modal.answer.get("seen",[])==recorded,"turning a sheet cannot record an unseen clue")
+                            await shot("return-mail-sources")
+                            var paper:=node("InspectMark")
+                            var point:Vector2=root.get_final_transform()*paper.get_global_rect().get_center()
+                            var wheel:=InputEventMouseButton.new()
+                            wheel.position=point
+                            wheel.global_position=point
+                            wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+                            wheel.pressed=true
+                            Input.parse_input_event(wheel)
+                            await settle(.45)
+                            verify(host.modal.page==0,"rolling the wheel over the paper goes back to the first source")
                 await click("CampaignFinish")
             "purchase":
                 await click("BoneIncrease")
