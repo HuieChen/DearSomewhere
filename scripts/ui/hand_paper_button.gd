@@ -9,6 +9,7 @@ var texture_normal:Texture2D:
 var nameplate_texture:Texture2D
 var source_content_size:=Vector2.ZERO
 var _icon:TextureRect
+var display_icon: Callable
 var caption:=""
 var caption_size:=20
 var visual_scale:=1.0:
@@ -18,6 +19,7 @@ var lift:=0.0:
 var _motion:Tween
 var _hover:=false
 func _ready()->void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	flat=true
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus","disabled"]:add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -57,8 +59,14 @@ func _draw()->void:
 		var content:=source_content_size if source_content_size!=Vector2.ZERO else texture_normal.get_size()
 		var ratio:=minf(60.0/content.x,60.0/content.y)
 		var icon_size:=texture_normal.get_size()*ratio
+		var art:=texture_normal
+		if display_icon.is_valid():
+			var to_pixels:=get_viewport().get_final_transform()*get_global_transform_with_canvas()
+			art=display_icon.call(60.0*to_pixels.get_scale().abs().x)
+		if is_instance_valid(_icon) and _icon.texture!=art:
+			_icon.texture=art
 		# A soft contact shadow anchors the original cutout above its paper label.
-		draw_texture_rect(texture_normal,Rect2(base+Vector2(size.x*.5,34)-icon_size*.5,icon_size),false,Color(.20,.24,.19,.13)*tint)
+		draw_texture_rect(art,Rect2(base+Vector2(size.x*.5,34)-icon_size*.5,icon_size),false,Color(.20,.24,.19,.13)*tint)
 		if is_instance_valid(_icon):
 			_icon.size=icon_size
 			_icon.scale=Vector2.ONE*visual_scale

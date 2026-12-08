@@ -42,8 +42,11 @@ static func from_image(image: Image, max_edge: int = 1024) -> Texture2D:
 		return null
 	if image.is_compressed() and image.decompress() != OK:
 		return null
+	if image.detect_alpha() != Image.ALPHA_NONE:
+		image.fix_alpha_edges()
 	var edge := maxi(image.get_width(), image.get_height())
 	if max_edge > 0 and edge > max_edge:
 		var ratio := float(max_edge) / edge
 		image.resize(maxi(1, roundi(image.get_width() * ratio)), maxi(1, roundi(image.get_height() * ratio)), Image.INTERPOLATE_LANCZOS)
+	if not image.has_mipmaps(): image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)

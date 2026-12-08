@@ -27,7 +27,7 @@ static func prepare_first_room(host:Node)->void:
 		if not is_instance_valid(host) or not host.is_inside_tree():return
 		if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):continue
 		var path:=ART+key+".png"
-		Bitmap.prepare_image(path,false)
+		Bitmap.prepare_image(path)
 		while not Bitmap.ready_to_upload(path):
 			if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):break
 			await tree.process_frame
@@ -41,11 +41,37 @@ static func _icon_texture(id:String)->Texture2D:
 	# crop, material, input state and animation. No arbitrary paths are retained.
 	if not id in IDS:return null
 	if _icon_textures.has(id):return _icon_textures[id]
-	var pixels:=Bitmap.take_image(ART+id+".png",false)
+	var pixels:=Bitmap.take_image(ART+id+".png")
 	if pixels==null:return null
 	var texture:=ImageTexture.create_from_image(pixels)
 	_icon_textures[id]=texture
 	return texture
+
+# Alpha-weighted reductions of the supplied art at the sizes the toolbar uses.
+# The bag and the tool guide continue to use the full-resolution texture.
+const DISPLAY_SIZES = [32,36,40,48,60,72,90,96,120,144,160]
+const DISPLAY_CELL = 166
+static var _display_sheet:Texture2D
+static var _display_regions:Dictionary={}
+
+static func small_art(pixels:float, column:int, content:Vector2, original:Texture2D)->Texture2D:
+	if pixels>DISPLAY_SIZES[-1]*1.25:return original
+	var row:=0
+	while row+1<DISPLAY_SIZES.size() and absf(pixels-DISPLAY_SIZES[row+1])<absf(pixels-DISPLAY_SIZES[row]):
+		row+=1
+	var key:=row*8+column
+	if not _display_regions.has(key):
+		if _display_sheet==null:
+			var image:=Bitmap.take_image(ART+"display_sizes.png",false)
+			if image==null:return original
+			_display_sheet=ImageTexture.create_from_image(image)
+		var cropped:=AtlasTexture.new()
+		cropped.atlas=_display_sheet
+		var zoom:float=float(DISPLAY_SIZES[row])/maxf(content.x,content.y)
+		cropped.region=Rect2(Vector2(column,row)*DISPLAY_CELL+Vector2(2,2),(original.get_size()*zoom).round())
+		cropped.filter_clip=true
+		_display_regions[key]=cropped
+	return _display_regions[key]
 
 static func artwork(id:String,padding:float=0.0)->Texture2D:
 	var source:=_icon_texture(id)
@@ -58,7 +84,7 @@ static func artwork(id:String,padding:float=0.0)->Texture2D:
 
 static func nameplate_texture()->Texture2D:
 	if _nameplate==null:
-		var pixels:=Bitmap.take_image(ART+"nameplate.png",false)
+		var pixels:=Bitmap.take_image(ART+"nameplate.png")
 		if pixels==null:return null
 		var atlas:=AtlasTexture.new()
 		atlas.atlas=ImageTexture.create_from_image(pixels)
@@ -70,6 +96,7 @@ static func entry_nameplate_texture()->Texture2D:
 	if _entry_nameplate==null:
 		var pixels:=Image.new()
 		if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/authoring/quickbar_20261105/nameplate.png"))!=OK:return null
+		Bitmap.prepare_mipmaps(pixels)
 		var atlas:=AtlasTexture.new();atlas.atlas=ImageTexture.create_from_image(pixels)
 		atlas.region=Rect2(548,344,824,393);atlas.filter_clip=true
 		_entry_nameplate=atlas
@@ -86,7 +113,8 @@ func _ready()->void:
 		button.name=NAMES[i];button.texture_normal=artwork(id,padding);button.size=Vector2(80,108)
 		button.nameplate_texture=nameplate_texture()
 		button.source_content_size=region.size
-		button.focus_mode=Control.FOCUS_ALL;button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+		button.display_icon=small_art.bind(i,region.size,button.texture_normal)
+		button.focus_mode=Control.FOCUS_ALL;button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(button);buttons[id]=button
 		button.pressed.connect(func():_activate(id))
 	resized.connect(_layout)
@@ -95,8 +123,10 @@ func add_heirloom(controller:Node)->void:
 	keepsakes=controller
 	var button:=PaperButton.new()
 	button.name="OpenHeirloom"
+	button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	button.texture_normal=preload("res://assets/authoring/heirloom/suitcase_icon.png")
 	button.source_content_size=button.texture_normal.get_size()
+	button.display_icon=small_art.bind(7,button.source_content_size,button.texture_normal)
 	button.nameplate_texture=nameplate_texture()
 	button.size=Vector2(80,108)
 	button.focus_mode=Control.FOCUS_ALL
@@ -125,12 +155,14 @@ func _localize()->void:
 	if _has_notebook:
 		book.texture_normal=preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
 		book.source_content_size=book.texture_normal.get_size()
+		book.display_icon=small_art.bind(6,book.source_content_size,book.texture_normal)
 		book.caption="Notebook" if locale=="en" else "外婆的本子"
 		book.caption_size=16
 		book.tooltip_text="Grandma’s notebook · J" if locale=="en" else "外婆的本子 · J"
 	else:
 		book.texture_normal=artwork("book",2)
 		book.source_content_size=REGIONS[1].size
+		book.display_icon=small_art.bind(1,book.source_content_size,book.texture_normal)
 		book.tooltip_text="Notebook · J" if locale=="en" else "本子 · J"
 	book.accessibility_name=book.tooltip_text
 	book.queue_redraw()
@@ -143,9 +175,10 @@ func _process(_delta:float)->void:
 		if buttons.heirloom.visible!=carried:
 			buttons.heirloom.visible=carried
 			_link_focus()
-	if visible and buttons.has("heirloom") and buttons.heirloom.visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
-		var word:String=keepsakes.get_meta("new_heirloom_word")
-		keepsakes.remove_meta("new_heirloom_word")
+	if visible and is_instance_valid(keepsakes) and buttons.has("heirloom") and buttons.heirloom.visible and keepsakes.has_meta("arriving_word_slips") and not buttons.heirloom.has_node("ArrivingSlip"):
+		var waiting:Array=keepsakes.get_meta("arriving_word_slips")
+		var word:String=waiting.pop_front()
+		if waiting.is_empty():keepsakes.remove_meta("arriving_word_slips")
 		tuck_word(word)
 	var obtained:bool=carries_notebook.is_valid() and carries_notebook.call()
 	if obtained!=_has_notebook or locale!=_last_locale:
@@ -158,9 +191,15 @@ func tuck_word(word:String)->void:
 	slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	slip.add_theme_font_size_override("font_size",14)
 	slip.add_theme_color_override("font_color",Color("544439"))
-	var stock:=StyleBoxFlat.new()
-	stock.bg_color=Color("efe1b9")
-	slip.add_theme_stylebox_override("normal",stock)
+	slip.name="ArrivingSlip"
+	var paper:=TextureRect.new()
+	paper.texture=preload("res://scripts/campaign/task_slip.gd").texture("rows")
+	paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	paper.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	paper.show_behind_parent=true
+	slip.add_child(paper)
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	slip.size=Vector2(70,22)
 	slip.position=Vector2(5,-8)

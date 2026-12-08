@@ -73,7 +73,7 @@ func run()->void:
                 quit(1);return
             await key(KEY_ESCAPE)
         else:verify(Words.earn(host.campaign,Words.WORDS[i]),"saved "+str(Words.WORDS[i]))
-    host.campaign.remove_meta("new_heirloom_word")
+    host.campaign.remove_meta("arriving_word_slips")
     await click("OpenHeirloom")
     await click("LookAtKeepsakeLock")
     await shot("nine-before")

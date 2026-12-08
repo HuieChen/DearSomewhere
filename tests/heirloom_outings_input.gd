@@ -53,6 +53,16 @@ func run()->void:
     verify("Eat" not in Words.read(j).words,"the strip waits on the ticket until picked up")
     await settle(.5)
     await shot("lunch-word")
+    await RenderingServer.frame_post_draw
+    var ticket:Control=node("TakeLunchWord")
+    var screen:=root.get_texture().get_image()
+    var transform:Transform2D=root.get_final_transform()*ticket.get_global_transform_with_canvas()
+    var ink_pixels:=0
+    for y in range(20,68,2):
+        for x in range(170,296,2):
+            var point:=Vector2i(transform*Vector2(x,y))
+            if Rect2i(Vector2i.ZERO,screen.get_size()).has_point(point) and screen.get_pixelv(point).v<.48:ink_pixels+=1
+    verify(ink_pixels>10,"the resident's handwriting lies on the ticket itself")
     await key(KEY_ESCAPE)
     await settle(.5)
     verify(j.load_journey() and Words.read(j).get("lunch_waiting",false),"leaving a paid ticket on the counter survives reloading")

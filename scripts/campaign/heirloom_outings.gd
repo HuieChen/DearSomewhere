@@ -18,6 +18,7 @@ var retry_listening:=false
 static func mount_street(game,road)->void:
     var node=load("res://scripts/campaign/heirloom_outings.gd").new()
     node.name="TownKeepsakeWalk"
+    node.set_process(false)
     node.host=game
     node.mouse_filter=MOUSE_FILTER_IGNORE
     game.stage.add_child(node)
@@ -76,19 +77,16 @@ func lunch_ticket(turned:bool)->void:
     UI.place(ticket,root,Rect2(566,570,466,90))
     ticket.pivot_offset=ticket.size*.5
     ticket.rotation=-.045 if turned else .025
-    var paper:=TextureRect.new()
-    paper.texture=preload("res://scripts/campaign/task_slip.gd").texture("rows")
-    paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    paper.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(paper,ticket,Rect2(Vector2.ZERO,ticket.size))
-    var ink:=UI.label(ticket,"Eat" if turned else host._tr("三明治 · 午餐券","Sandwich · Lunch ticket"),Rect2(20,8,415,53),32,Box.INK)
-    ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("咸鱼",turned or host.preferences.values.language=="en"))
-    ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    if turned:
-        ink.position.y=17
-        ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    else:
-        UI.label(ticket,action,Rect2(24,57,409,28),18,Box.INK)
+    var stock:=preload("res://scripts/campaign/task_slip.gd").texture("rows")
+    var handwriting:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("咸鱼",turned or host.preferences.values.language=="en")
+    var title:String="Eat" if turned else host._tr("三明治 · 午餐券","Sandwich · Lunch ticket")
+    ticket.draw.connect(func():
+        ticket.draw_texture_rect(stock,Rect2(Vector2.ZERO,ticket.size),false)
+        if turned:
+            ticket.draw_string(handwriting,Vector2(12,57),title,HORIZONTAL_ALIGNMENT_CENTER,ticket.size.x-24,32,Box.INK)
+        else:
+            ticket.draw_string(handwriting,Vector2(24,40),title,HORIZONTAL_ALIGNMENT_LEFT,ticket.size.x-66,30,Box.INK)
+            ticket.draw_string(UI.ACTION_FONT,Vector2(24,72),action,HORIZONTAL_ALIGNMENT_LEFT,ticket.size.x-66,18,Box.INK))
     UI.paper_close(root,Rect2(1050,554,48,48),host._dismiss_modal.bind(true))
     ticket.pressed.connect(take_lunch_word if turned else redeem_ticket)
     ticket.grab_focus()
@@ -121,8 +119,10 @@ func pause_at(kind:String)->void:
     if kind=="Sit" and is_instance_valid(host._street_road):
         var scenery:Control=host._street_road.world
         var start_y:=scenery.position.y
-        scenery.create_tween().set_trans(Tween.TRANS_SINE).tween_property(scenery,"position:y",start_y-24.0,.6)
+        var settle:=scenery.create_tween().set_trans(Tween.TRANS_SINE)
+        settle.tween_property(scenery,"position:y",start_y-24.0,.6)
         root.tree_exiting.connect(func():
+            settle.kill()
             if is_instance_valid(scenery) and scenery.is_inside_tree():
                 scenery.create_tween().set_trans(Tween.TRANS_SINE).tween_property(scenery,"position:y",start_y,.35))
     root.name="LookoutPause" if kind=="Sit" else "ShorePause"

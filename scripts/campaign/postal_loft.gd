@@ -132,17 +132,25 @@ func configure(value: Node) -> void:
                 letter.hide()
                 controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT),letter)
     var day: int = controller.journey.state.day
-    if day>=4 and "Rest" not in preload("res://scripts/campaign/heirloom_words.gd").read(controller.journey).words:
-        var corner:=UI.paper_action(self,controller.host._tr("枕下的纸角","Pillow slip"),Rect2(473,509,127,44),func():
-            if day>=5:
-                if preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Rest"):
-                    var slip:=get_node_or_null("PillowSlip")
-                    if slip:slip.queue_free()
-            else:_rest())
-        corner.name="PillowSlip"
-        corner.rotation=-.09
     if day < 5:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
+    if day>=4 and "Rest" not in KeepsakeWords.read(controller.journey).words:
+        # A corner of the real slip protrudes below the spotted pillow.
+        var corner:=TextureButton.new()
+        corner.name="PillowSlip"
+        corner.texture_normal=preload("res://scripts/campaign/task_slip.gd").texture("rows")
+        corner.ignore_texture_size=true
+        corner.stretch_mode=TextureButton.STRETCH_SCALE
+        corner.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+        corner.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        corner.accessibility_name=controller.host._tr("收起枕下的字条","Take the slip beneath the pillow")
+        corner.set_meta("owns_interaction_feedback",true)
+        UI.place(corner,self,Rect2(769,390,58,18))
+        corner.rotation=-.12
+        corner.pressed.connect(func():
+            if not corner.disabled and KeepsakeWords.earn(controller,"Rest"):
+                corner.disabled=true
+                corner.queue_free())
     # The childhood print travelled with Anne. It is already in the bag,
     # and has a permanent place in the room, independent of nightly gates.
     _photo_on_surface("AtticChildhoodPhoto",controller.host._tr("小时候的我们","When I was little"),"childhood_photo")

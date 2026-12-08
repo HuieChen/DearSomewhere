@@ -155,6 +155,8 @@
         2180
       ],
       "matte": "connected_white",
+      "display_path": "res://assets/authoring/cast_20261119/chenyuan_paper_cutout.png",
+      "display_sha256": "5887eb6aa6d1659d5bbb2d409baecf29bc06fd8700ba3e350f003eacb674ac22",
       "source_kind": "user_supplied_exact_jpeg_bytes",
       "sha256": "b7ced62b1783ea3ef7666b3c6fb235526a19d5d23996620161ef192c2bc35427"
     },

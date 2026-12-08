@@ -17,12 +17,23 @@ func open(kind: String, locale: String, day: int, round_complete := false) -> vo
 	add_child(surface)
 	room_view = SubViewport.new()
 	room_view.size = dimensions
+	room_view.size_2d_override = dimensions
+	room_view.size_2d_override_stretch = true
 	room_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if letters:
 		# The platen and the finished sheet are rotated inside this viewport.
 		room_view.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 		surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	surface.add_child(room_view)
+	var fit_surface := func():
+		var logical_size:=Vector2(1600,900)
+		var transform_to_screen:=get_viewport().get_final_transform()*get_global_transform_with_canvas()
+		var backing:=Vector2i((logical_size*transform_to_screen.get_scale().abs()).round()).max(Vector2i.ONE)
+		if room_view.size!=backing:room_view.size=backing
+		surface.size=Vector2(backing)
+		surface.scale=logical_size/Vector2(backing)
+	get_viewport().size_changed.connect(fit_surface)
+	fit_surface.call()
 	if letters:
 		desk = preload("res://modules/letter_office/postal_desk.gd").new()
 		desk.set_meta("workshop_locale",locale)

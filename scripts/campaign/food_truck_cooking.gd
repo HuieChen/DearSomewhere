@@ -50,6 +50,8 @@ func _ready() -> void:
 	viewport = SubViewport.new()
 	viewport.name = "CookingViewport"
 	viewport.size = DESIGN
+	viewport.size_2d_override = DESIGN
+	viewport.size_2d_override_stretch = true
 	viewport.world_2d = World2D.new()
 	PhysicsServer2D.space_set_param(viewport.world_2d.space,PhysicsServer2D.SPACE_PARAM_SOLVER_ITERATIONS,16)
 	viewport.handle_input_locally = true
@@ -72,6 +74,7 @@ func _ready() -> void:
 	close.name = "CloseCooking"
 	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
 
+	get_viewport().size_changed.connect(_fit)
 	resized.connect(_fit)
 	_fit()
 
@@ -82,10 +85,18 @@ func _input(event:InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _fit() -> void:
-	if not is_instance_valid(container):return
+	if not is_instance_valid(container) or not is_instance_valid(viewport) or size.x<=0 or size.y<=0:return
 	var fit_scale := minf(size.x/DESIGN.x,size.y/DESIGN.y)
-	container.scale = Vector2.ONE*fit_scale
-	container.position = (size-Vector2(DESIGN)*fit_scale)*.5
+	var logical_size := Vector2(DESIGN)*fit_scale
+	var to_pixels := get_viewport().get_final_transform()*get_global_transform_with_canvas()
+	var physical_size := logical_size*to_pixels.get_scale().abs()
+	var backing := Vector2i(maxi(1,ceili(physical_size.x)),maxi(1,ceili(physical_size.y)))
+	# Render text and contours at their displayed pixel size. The 1600x946
+	# authored coordinates remain unchanged inside the viewport.
+	if viewport.size!=backing: viewport.size=backing
+	container.size=Vector2(backing)
+	container.scale=logical_size/Vector2(backing)
+	container.position=(size-logical_size)*.5
 
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.

@@ -63,7 +63,9 @@ static func earn(controller, word:String) -> bool:
 
 static func arrived(controller,word:String)->void:
     controller.host.sound.play("paper",-5.0)
-    controller.set_meta("new_heirloom_word",word)
+    var waiting:Array=controller.get_meta("arriving_word_slips",[])
+    waiting.append(word)
+    controller.set_meta("arriving_word_slips",waiting)
 
 static func move(journey, source:int, target:int) -> bool:
     var data:=read(journey)
