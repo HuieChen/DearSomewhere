@@ -40,7 +40,8 @@ func _process(delta: float) -> void:
 func play(event: String, strength: float = 1.0) -> void:
 	if muted: return
 	var now := Time.get_ticks_msec()
-	if now-int(cooldown.get(event,-10000)) < (100 if event=="PENCIL_DRAW" else 75): return
+	var gap:int={"KNIFE_SLICE":145,"GLUE_BRUSH":150,"PENCIL_DRAW":100}.get(event,75)
+	if now-int(cooldown.get(event,-10000))<gap:return
 	cooldown[event]=now
 	var clip := "rustle"
 	var duration := 0.27
@@ -48,21 +49,24 @@ func play(event: String, strength: float = 1.0) -> void:
 	match event:
 		"SEA_WAVE":clip="ocean";duration=4.0
 		"PAGE_TURN": clip="paper";offset=0.36;duration=0.85
-		"GLUE_BRUSH":clip="strokes";offset=0.6;duration=0.25
+		"GLUE_BRUSH":clip="strokes";offset=rng.randf_range(.42,.69);duration=.16
 		"TOOL_PICK":clip="click2";duration=0.18
 		"TYPE_KEY": clip="typewriter"+str([2,4][rng.randi_range(0,1)]);duration=0.32;offset=0.025
 		"CORK_OPEN": clip="cork_pop";duration=0.60
 		"CORK_CLOSE": clip="cork_close";duration=0.49
 		"CORK_DROP": clip="cork_close";duration=0.22;offset=0.1
 		"KNIFE_SLICE":
-			clip="scissors";offset=0.12;duration=0.35
+			clip="scissors";offset=rng.randf_range(.09,.15);duration=.17
 		"PAPER_CUT": clip="tear";duration=0.21;offset=0.2
 		"TAPE_TEAR": clip="tape";offset=2.1;duration=0.65
 		"TAPE_PULL": clip="tape";offset=0.25;duration=0.8
 		"BRUSH_DRAW": clip="strokes";offset=rng.randf_range(0.1,0.5);duration=0.32
 		"PENCIL_DRAW": clip="pencil";offset=rng.randf_range(0.1,0.7);duration=0.3
 		"WRITE_INK": clip="pencil";offset=rng.randf_range(0.12,0.72);duration=0.24
-		"STAMP_PRESS", "STAMP_RELEASE", "PAPER_PRESS", "TAPE_STICK": clip="stamp";duration=0.22
+		"FOLD_LIFT":clip="paper";offset=.36;duration=.21
+		"PAPER_FOLD":clip="rustle";offset=.22;duration=.33
+		"PAPER_PRESS":clip="paper";offset=.51;duration=.18
+		"STAMP_PRESS", "STAMP_RELEASE", "TAPE_STICK": clip="stamp";duration=0.22
 		"MATCH_STRIKE": clip="match";duration=0.48
 		"FIRE_LOOP": return # This pack contains no candle loop recording.
 		"WAX_PELLETS", "DIALOGUE_ADVANCE", "MAIL_DROP": clip="click"+str(rng.randi_range(1,5));duration=0.3

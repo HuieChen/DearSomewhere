@@ -105,8 +105,9 @@ func load_page()->void:
 	surface_tools()
 
 func _draw()->void:
-	Desk.draw_surface(self,is_instance_valid(packing))
-	if not is_instance_valid(packing):
+	var cleared := is_instance_valid(packing) or (is_instance_valid(modal) and modal.name == "CuttingDesk")
+	Desk.draw_surface(self,cleared)
+	if not cleared:
 		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
 		var notes=Desk.LETTERS
 		Composer.Paper.paint(self,notes,0,true)
@@ -288,8 +289,12 @@ func open_stock()->void:
 	close_modal()
 	ui.hide()
 	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
+	modal.name="CuttingDesk"
+	composer.hide()
+	tape_work.hide()
+	queue_redraw()
 	var sheet=CutSheet.new()
-	sheet.position=Vector2(430,132);sheet.size=Vector2(555,506)
+	sheet.position=Vector2(234,132);sheet.size=Vector2(555,506)
 	sheet.data=stocks[stock_index];sheet.scissors=true
 	sheet.removed=draft().get("cuts",{}).get(sheet.data.id,[]).duplicate()
 	sheet.sound.connect(func(event):audio.play(event))
@@ -298,11 +303,11 @@ func open_stock()->void:
 	show_kept_scraps()
 	if sheet.data.cuts.size()>6:
 		for direction in [-1,1]:
-			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(733 if direction<0 else 941,595,35,36),sheet.turn_page.bind(direction),true)
+			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(537 if direction<0 else 745,595,35,36),sheet.turn_page.bind(direction),true)
 			flip.accessibility_name=t("翻素材页","Turn the printed page")
-	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
-	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
-	button(modal,"×",Rect2(992,138,60,46),close_modal,true)
+	button(modal,"‹",Rect2(235,648,60,46),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
+	button(modal,"›",Rect2(729,648,60,46),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
+	button(modal,"×",Rect2(796,138,60,46),close_modal,true)
 	sheet.focus_mode=Control.FOCUS_ALL
 	sheet.accessibility_name=t("沿素材纸上的切线取纸","Cut a piece from the printed sheet")
 	sheet.grab_focus()
@@ -323,7 +328,7 @@ func _drop_on_drawer(part: Control) -> void:
 	var middle := to_local(part.get_global_transform() * (part.size * .5))
 	if Desk.SCRAPS.grow(8).has_point(middle): store_scrap(part)
 
-const SCRAP_TRAY := Rect2(1038,290,362,192)
+const SCRAP_TRAY := Rect2(842,290,362,192)
 const POCKET_SIZE := Vector2(171,86)
 
 func _kept_scraps() -> Array:
@@ -409,7 +414,7 @@ func show_kept_scraps() -> void:
 		pick.add_child(sample)
 	if last_page>0:
 		for direction in [-1,1]:
-			var turn:=button(modal,"‹" if direction<0 else "›",Rect2(1112 if direction<0 else 1240,490,54,42),func():drawer_page+=direction;open_stock(),true)
+			var turn:=button(modal,"‹" if direction<0 else "›",Rect2(916 if direction<0 else 1044,490,54,42),func():drawer_page+=direction;open_stock(),true)
 			turn.disabled=drawer_page+direction<0 or drawer_page+direction>last_page
 			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
 
@@ -478,6 +483,7 @@ func _lift_kept_scrap(index: int) -> void:
 	piece.scale = Vector2(record.scale[0],record.scale[1])
 	modal.add_child(piece)
 	lifted_scrap = piece
+	composer.show()
 	audio.play("PAPER_PICK")
 
 func _reset_drawer_drag() -> void:
@@ -487,6 +493,7 @@ func _reset_drawer_drag() -> void:
 	covered_stock.clear()
 	if is_instance_valid(lifted_scrap):
 		lifted_scrap.queue_free()
+		if is_instance_valid(modal) and modal.name=="CuttingDesk":composer.hide()
 		lifted_scrap = null
 
 func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,140)) -> void:
@@ -625,6 +632,7 @@ func close_modal()->void:
 	_reset_drawer_drag()
 	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
 	modal=null
+	queue_redraw()
 	if is_instance_valid(ui):
 		ui.show()
 		var printed=ui.get_node_or_null("PrintedStock")
