@@ -141,7 +141,7 @@ func book_and_portrait() -> void:
 	for line in book.entries:printed[line[0]]=line[1]
 	check(printed.size()==400 and not printed.values().has(""),"all four hundred leaves have distinct Chinese answers and English text")
 	await snap("book-cover")
-	var edge:Vector2 = book.get_global_transform_with_canvas()*Vector2(913,690)
+	var edge:Vector2 = root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(913,690)
 	var down:=InputEventMouseButton.new()
 	down.position=edge
 	down.global_position=edge
@@ -149,7 +149,7 @@ func book_and_portrait() -> void:
 	down.pressed=true
 	Input.parse_input_event(down)
 	await process_frame
-	var to:Vector2=book.get_global_transform_with_canvas()*Vector2(970,690)
+	var to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(970,690)
 	var move:=InputEventMouseMotion.new()
 	move.position=to
 	move.global_position=to

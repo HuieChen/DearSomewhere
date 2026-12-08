@@ -101,7 +101,6 @@ func _input(event: InputEvent) -> void:
 					marked = clampi(marked + step, 0, entries.size()-1)
 					if event.keycode == KEY_HOME: marked = 0
 					if event.keycode == KEY_END: marked = entries.size()-1
-					thumbing = true
 					_rustle()
 					queue_redraw()
 				else: _turn_page(step)
