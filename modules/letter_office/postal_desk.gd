@@ -8,7 +8,10 @@ const Source=preload("res://extensions/collage_letter/scripts/v3/case_data.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
 const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
+const Letters=preload("res://modules/letter_office/desk_correspondence.gd")
 const SAVE:="user://postal_writing_desk.json"
+var request_index := 0
+var day := 1
 var audio
 var composer
 var modal:Control
@@ -31,8 +34,6 @@ func _ready()->void:
 	audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd").new()
 	add_child(audio)
 	delay=Timer.new();delay.one_shot=true;delay.wait_time=.35;add_child(delay);delay.timeout.connect(save_game)
-	for item:Dictionary in Source.objects():
-		if item.id in ["receipt","train","mic","record","literature"]:stocks.append(item)
 	load_page()
 
 func t(zh:String,en:String)->String:return en if Text.locale=="en" else zh
@@ -40,15 +41,34 @@ func t(zh:String,en:String)->String:return en if Text.locale=="en" else zh
 func draft()->Dictionary:return state.draft
 
 func load_page()->void:
+	stocks.clear()
+	var who:=active_letter()
+	var ids:Array=Source.CASES[who].ids if Source.CASES.has(who) else ["receipt","train","mic","record","literature"]
+	for item:Dictionary in Source.objects():
+		if item.id in ids:stocks.append(item)
+	stocks.append_array(Source.library())
+	for word in state.get("rewards",[]):
+		var saved_piece=Source.item("reply_"+str(word),t("回信里夹着的纸片","A scrap from a reply"),"","note")
+		saved_piece.cuts=[Source.region(word)]
+		stocks.append(saved_piece)
+	stock_index=0
 	composer=Composer.new()
-	composer.name="LetterOnRightDesk"
+	composer.name="LetterOnWindowDesk"
 	composer.typed_body=str(draft().get("typed_body",""))
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Vector2(-125,318)
-	composer.scale=Vector2(1,.48)
-	composer.rotation=-.055
+	composer.position=Vector2(-120,122)
+	composer.scale=Vector2(.97,.84)
+	composer.rotation=-.035
+	if not draft().get("seated_coordinates",false):
+		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
+		var converted:Array=[]
+		for xy:Array in draft().get("loose_tape",[]):
+			var pt:Vector2=composer.transform*(old.affine_inverse()*Vector2(xy[0],xy[1]))
+			converted.append([pt.x,pt.y])
+		draft().loose_tape=converted
+		draft().seated_coordinates=true
 	composer.restore(draft().get("pieces",[]))
 	composer.changed.connect(_edited_sheet)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
@@ -58,11 +78,22 @@ func load_page()->void:
 	surface_tools()
 
 func _draw()->void:
-	if is_instance_valid(packing):
-		draw_texture_rect_region(Desk.Bitmap.texture(Desk.ART+"writing_table.webp"),Rect2(0,0,1440,810),Rect2(398,258,458,257.625))
-	else:
-		Desk.draw(self,Desk.TABLE)
-		var stack:=Rect2(185,500,141,87)
+	Desk.draw_surface(self,is_instance_valid(packing))
+	if not is_instance_valid(packing):
+		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
+		var stock=Desk.SCRAPS
+		draw_rect(Rect2(stock.position-Vector2(8,6),stock.size),Color("b5c5bf"))
+		draw_rect(stock,Color("ede0c1"))
+		draw_rect(Rect2(stock.position+Vector2(16,18),Vector2(31,25)),Color("aa7058"))
+		for i in 3:
+			draw_line(stock.position+Vector2(58,18+i*9),stock.position+Vector2(128-i*12,18+i*9),Color("988770"),2,true)
+		draw_line(stock.position+Vector2(15,65),stock.position+Vector2(123,65),Color("b6a789"),2,true)
+		var notes=Desk.LETTERS
+		draw_rect(Rect2(notes.position+Vector2(3,5),notes.size),Color("926b46"))
+		draw_rect(notes,Color("e7d8b7"))
+		draw_polyline(PackedVector2Array([notes.position,notes.get_center()+Vector2(0,9),Vector2(notes.end.x,notes.position.y)]),Color("b8a68b"),2,true)
+		draw_string(FONT,notes.position+Vector2(18,92),t("代写来信","Letter Office") if active_letter()=="own" else Text.show(active_letter()) if Source.CASES.has(active_letter()) else t("海上回信","Sea letter"),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("5b4f42"))
+		var stack:=Rect2(193,502,102,123)
 		for offset in [Vector2(3,5),Vector2(1,2),Vector2.ZERO]:
 			draw_rect(Rect2(stack.position+offset,stack.size),Color("dfcfab") if offset!=Vector2.ZERO else Color("efe2c4"))
 		for id:String in Tools.AREAS:
@@ -82,6 +113,9 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 	var theme_rules=load("res://scripts/ui/paper_ui.gd")
 	if quiet:
 		for style:String in ["normal","hover","pressed","hover_pressed","disabled"]:b.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		b.add_theme_color_override("font_color",Color("594533"))
+		b.add_theme_color_override("font_hover_color",Color("88492f"))
+		b.add_theme_color_override("font_pressed_color",Color("402e23"))
 		b.add_theme_stylebox_override("focus",theme_rules.ink_focus())
 	else:
 		theme_rules.apply_button_style(b,false)
@@ -93,14 +127,16 @@ func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
 	if packing!=null:return
-	var drawer=button(ui,"",Rect2(145,150,735,135),open_stock,true)
+	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
 	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("取一张可剪的素材纸","Take a sheet of printed scraps")
-	var machine=button(ui,"",Rect2(1240,210,186,242),open_typewriter,true)
+	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
+	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
+	var machine=button(ui,"",Desk.MACHINE,open_typewriter,true)
 	machine.name="UseTypewriter";machine.accessibility_name=t("打字机","Typewriter")
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit=button(ui,"",Tools.AREAS[tool[0]].grow(8),tool[3],true)
 		hit.name=tool[1];hit.accessibility_name=tool[2]
-	var paper_corner:=button(ui,"",Rect2(185,500,141,87),cycle_paper,true)
+	var paper_corner:=button(ui,"",Rect2(193,502,102,123),cycle_paper,true)
 	paper_corner.name="PaperCorner";paper_corner.accessibility_name=t("换信纸","Change paper")
 	status=Label.new()
 	status.visible=false
@@ -126,6 +162,10 @@ func open_stock()->void:
 	sheet.sound.connect(func(event):audio.play(event))
 	sheet.cut.connect(func(region:Dictionary,index:int):take_cut(sheet,region,index))
 	modal.add_child(sheet)
+	if sheet.data.cuts.size()>6:
+		for direction in [-1,1]:
+			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(733 if direction<0 else 941,595,35,36),sheet.turn_page.bind(direction),true)
+			flip.accessibility_name=t("翻素材页","Turn the printed page")
 	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
 	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
 	button(modal,"×",Rect2(992,138,60,46),close_modal,true)
@@ -138,6 +178,7 @@ func open_stock()->void:
 			for index in sheet.visible_indices():
 				if not sheet.removed.has(index):
 					sheet.removed.append(index);take_cut(sheet,sheet.data.cuts[index],index);break
+		elif event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:sheet.turn_page(-1 if event.keycode==KEY_PAGEUP else 1)
 		elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
 			stock_index=posmod(stock_index+(-1 if event.keycode==KEY_LEFT else 1),stocks.size());open_stock()
 		else:return
@@ -148,14 +189,36 @@ func take_cut(sheet,region:Dictionary,index:int)->void:
 	if not draft().has("cuts"):draft().cuts={}
 	draft().cuts[id]=sheet.removed.duplicate()
 	var data:=region.duplicate(true)
-	data.merge({"id":id+"_"+str(index),"source":id,"fragment":true})
+	data.merge({"id":id+"_"+str(index),"source":id,"cut_index":index,"fragment":true})
 	var piece=composer.add_fragment(data,Composer.PAGE.position+Vector2(46,96+26*(composer.fragments.size()%10)))
 	composer.selected=piece
 	audio.play("PAPER_CUT");close_modal();save_game()
 
+func return_cut()->void:
+	var part=composer.selected
+	if not is_instance_valid(part):return
+	var data:Dictionary=part.data
+	var source:String=str(data.get("source",""))
+	if not source.is_empty():
+		# The first release stored the cut number only at the end of its ID.
+		var index:int=int(data.get("cut_index",str(data.id).get_slice("_",1).to_int()))
+		var last_piece:=true
+		for sibling in composer.fragments:
+			if sibling!=part and sibling.data.get("source","")==source and int(sibling.data.get("cut_index",-1))==index:
+				last_piece=false;break
+		if last_piece:draft().get("cuts",{}).get(source,[]).erase(index)
+	composer.remove_selected()
+	audio.play("PAPER_SLIDE")
+
 func _unhandled_key_input(event:InputEvent)->void:
-	if event is InputEventKey and event.pressed and event.keycode==KEY_DELETE and not is_instance_valid(modal) and not is_instance_valid(packing):
-		composer.remove_selected();get_viewport().set_input_as_handled()
+	if not event is InputEventKey or not event.pressed or event.echo or is_instance_valid(modal) or is_instance_valid(packing):return
+	match event.keycode:
+		KEY_DELETE:return_cut()
+		KEY_BRACKETLEFT:composer.lower_selected()
+		KEY_X:
+			if composer.split_selected():audio.play("PAPER_CUT")
+		_:return
+	get_viewport().set_input_as_handled()
 
 func _edited_sheet()->void:
 	draft().erase("folding")
@@ -169,8 +232,15 @@ func begin_packaging()->void:
 	if busy or packing!=null:return
 	if tape_work.anchored:
 		status.text=t("先用刻刀割断卷筒上的胶带。","Cut the tape free from the roll first.");return
-	if composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty():
+	if not Source.CASES.has(active_letter()) and composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty():
 		status.text=t("先在信纸上留一点字或纸片。","Type or place a scrap on the sheet first.");return
+	if Source.CASES.has(active_letter()):
+		var commission:Dictionary=Source.CASES[active_letter()]
+		var verdict:=Source.validate(composer.placed(),commission.required,commission.avoided)
+		if not verdict.passed:
+			request_index=Source.CASES.keys().find(active_letter())
+			open_requests(true,not verdict.violations.is_empty())
+			return
 	if not save_game():return
 	busy=true
 	var capture:=SubViewport.new()
@@ -202,18 +272,25 @@ func cancel_packaging()->void:
 func on_sent(mark:String)->void:
 	var completed:=draft().duplicate(true)
 	completed.erase("folding")
+	var key:=active_letter()
+	completed.correspondent=key
+	completed.day=day
 	completed.stamp=mark
 	completed.wax_seal="sprig" if packing.working.impression_good else "partial"
 	completed.wax_position=[packing.working.pool.x,packing.working.pool.y]
 	state.sent.append(completed)
 	var old_draft:=draft()
-	state.draft={}
+	state.active_letter="own"
+	state.draft=state.get("shelved",{}).get("own",{}) if key!="own" else {}
+	if key!="own":state.shelved.erase("own")
 	if not write_state():
-		state.sent.pop_back();state.draft=old_draft;cancel_packaging()
+		if key!="own":state.shelved["own"]=state.draft
+		state.sent.pop_back();state.active_letter=key;state.draft=old_draft;cancel_packaging()
 		status.text=t("封好的信仍在桌上，请再试一次。","Your letter is still on the desk. Please try again.");return
 	cancel_packaging()
 	remove_child(composer);composer.queue_free()
 	load_page()
+	queue_redraw()
 	status.text=t("信封已经收好了。","Your sealed letter is filed.")
 
 func close_modal()->void:
@@ -252,3 +329,120 @@ func write_state()->bool:
 func _exit_tree()->void:
 	if is_instance_valid(audio):audio.shutdown()
 
+
+func active_letter()->String:
+	return str(state.get("active_letter","own"))
+
+func switch_letter(key:String,shared:Dictionary={})->void:
+	if not save_game():return
+	close_modal()
+	if key!=active_letter():
+		if not state.has("shelved"):state.shelved={}
+		state.shelved[active_letter()]=draft()
+		state.draft=state.shelved.get(key,{})
+		state.shelved.erase(key)
+		state.active_letter=key
+		remove_child(composer);composer.queue_free()
+		load_page()
+	if not shared.is_empty() and not draft().has("shared_word"):
+		draft().shared_word=shared.word
+		composer.add_fragment(shared,Composer.PAGE.position+Vector2(42,85))
+	save_game()
+	queue_redraw()
+
+func filed(who:String)->Dictionary:
+	for envelope in state.sent:
+		if str(envelope.get("correspondent","own"))==who:return envelope
+	return {}
+
+func open_requests(review:=false,boundary:=false)->void:
+	close_modal()
+	ui.hide()
+	modal=Control.new()
+	modal.name="Correspondence"
+	modal.size=Vector2(1440,810)
+	add_child(modal)
+	var leaf:=Control.new()
+	leaf.position=Vector2(400,133);leaf.size=Vector2(640,545)
+	modal.add_child(leaf)
+	leaf.draw.connect(func():Composer.Paper.paint(leaf,Rect2(Vector2.ZERO,leaf.size),1))
+	var choices:=Source.CASES.keys()
+	choices.append("own")
+	choices.append("sea")
+	var who:String=choices[request_index]
+	var subject:String
+	var message:String
+	var caption:String
+	var action:Callable
+	var english:=int(Text.locale=="en")
+	if Source.CASES.has(who):
+		var commission:Dictionary=Source.CASES[who]
+		subject=Text.show(who)+"  →  "+Text.show(commission.recipient)
+		var sent:=filed(who)
+		if review:
+			message=(Letters.BOUNDARIES if boundary else Letters.MISSING)[who][english]
+			caption=t("再看看信纸","Return to the letter");action=close_modal
+		elif sent.is_empty():
+			message=Letters.STORIES[who][english]
+			caption=t("铺开这封信","Work on this letter");action=switch_letter.bind(who)
+		elif day>int(sent.day) or (day==5 and bool(get_meta("round_complete",false))):
+			message=Letters.REPLIES[who] if english else commission.reply
+			if str(commission.reward) not in state.get("rewards",[]):
+				caption=t("收下纸片","Keep the scrap")+" · "+Text.show(commission.reward)
+				action=keep_reward.bind(str(commission.reward))
+		else:message=t("寄出了。回信还没到。","Posted. The reply hasn't arrived yet.")
+	elif who=="own":
+		subject=t("自己的信","My letter")
+		caption=t("铺开信纸","Lay out the paper");action=switch_letter.bind("own")
+	else:
+		var entry:Dictionary=Letters.SEA[sea_index()]
+		subject=t("海上来信","A letter from the sea")
+		var words:=PackedStringArray()
+		for fragment in entry.fragment_list:words.append(Text.show(fragment.word))
+		message="  ".join(words)
+		if filed(str(entry.letter_id)).is_empty():
+			for i in entry.shareable_fragments.size():
+				var word:String=entry.shareable_fragments[i]
+				var pending:Dictionary=draft() if active_letter()==entry.letter_id else state.get("shelved",{}).get(entry.letter_id,{})
+				if word!=pending.get("shared_word",word):continue
+				var scrap={"id":"shared_"+str(entry.letter_id),"word":word,"fragment":true,"style":3,"tags":{}}
+				var pick:=button(leaf,word,Rect2(52+i*165,345,147,51),switch_letter.bind(str(entry.letter_id),scrap))
+				pick.name="SeaScrap"+str(i)
+				pick.accessibility_name=t("留下这片纸并回信","Keep this scrap and reply")+" · "+Text.show(word)
+			message+="\n\n"+t("留一片纸，写封回信。","Keep a scrap to write back.")
+		caption=t("另一封","Another letter");action=turn_sea
+	label(leaf,subject,Rect2(48,38,541,44),29)
+	var body:=label(leaf,"",Rect2(50,104,535,325),22)
+	body.name="LetterBody"
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.text=Text.show(message)
+	body.size=Vector2(535,325)
+	if action.is_valid():
+		var take:=button(leaf,caption,Rect2(210,448,355,54),action,true)
+		take.name="TakeLetter";take.grab_focus()
+	button(leaf,"‹",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
+	button(leaf,"›",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
+	audio.play("PAGE_TURN",.6)
+
+func keep_reward(word:String)->void:
+	if not state.has("rewards"):state.rewards=[]
+	if word in state.rewards:return
+	state.rewards.append(word)
+	if not write_state():
+		state.rewards.erase(word);return
+	var piece=Source.item("reply_"+word,t("回信里夹着的纸片","A scrap from a reply"),"","note")
+	piece.cuts=[Source.region(word)]
+	stocks.append(piece)
+	close_modal()
+
+func turn_request(delta:int)->void:
+	request_index=posmod(request_index+delta,Source.CASES.size()+2)
+	open_requests()
+
+func sea_index()->int:
+	return posmod(int(state.get("sea_index",0)),Letters.SEA.size())
+
+func turn_sea()->void:
+	state.sea_index=(sea_index()+1)%Letters.SEA.size()
+	defer_save()
+	open_requests()
