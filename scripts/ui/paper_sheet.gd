@@ -49,9 +49,7 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		_body.add_theme_font_override("normal_font",UI.ACTION_FONT if cover_style else Handwriting.font_for("Anne"))
 		_body.add_theme_color_override("default_color",ink)
 		_body.focus_mode=Control.FOCUS_ALL
-		var focus_line:=StyleBoxFlat.new();focus_line.bg_color=Color.TRANSPARENT
-		focus_line.border_color=UI.ACTION_INK;focus_line.border_width_bottom=2
-		_body.add_theme_stylebox_override("focus",focus_line)
+		_body.add_theme_stylebox_override("focus",UI.ink_focus(Color("94704817")))
 	for i:int in range(actions.size()):
 		var button:Button=CoverTag.new() if cover_style else PaperAction.new()
 		button.text=str(actions[i][0])
@@ -86,7 +84,6 @@ func _cover_paper()->void:
 	add_child(stock)
 	stock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var edge:=UI.style(Color("f6faf9"),Color("afcbd0"),11)
-	edge.border_width_bottom=4
 	edge.shadow_size=6
 	edge.shadow_offset=Vector2(1,4)
 	edge.shadow_color=Color(.12,.26,.31,.19)

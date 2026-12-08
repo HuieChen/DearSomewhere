@@ -11,7 +11,7 @@ const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
 const SPREAD_SIZE := 3
 const CREAM:=Color("#fff2d7")
-const INK:=Color("#453646")
+const INK:=UI.INK
 var locale := "zh"
 var session:Dictionary
 var reading_engine
@@ -196,9 +196,9 @@ func _question()->void:
 	portrait.name="TarotAnnePortrait"
 	portrait.set_meta("speaker","Anne")
 	UI.place(portrait,layer,Rect2(108,269,230,344))
-	var note:=UI.stationery(layer,Rect2(356,225,888,440))
-	note.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	_message(words("我想问……","I’d like to ask…"),Rect2(410,278,780,72),33,INK)
+	UI.paper_leaf(layer,Rect2(356,225,888,440)).name="QuestionPaper"
+	var heading:=_message(words("我想问……","I’d like to ask…"),Rect2(451,278,700,72),33,INK)
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	draft=LineEdit.new()
 	draft.name="YourQuestion"
 	draft.max_length=160
@@ -211,13 +211,13 @@ func _question()->void:
 	var reverse:=CheckBox.new()
 	reverse.name="Reversals"
 	reverse.text=words("加入逆位牌","Include reversed cards")
-	reverse.add_theme_font_override("font",UI.ACTION_FONT)
+	UI.apply_button_style(reverse,true)
 	reverse.add_theme_font_size_override("font_size",20)
-	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:reverse.add_theme_color_override(state,INK)
+	reverse.add_theme_constant_override("h_separation",12)
 	reverse.button_pressed=session.reversals
 	UI.place(reverse,layer,Rect2(451,500,299,60))
 	reverse.toggled.connect(func(on:bool):session.reversals=on)
-	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(891,502,255,62),_submit_question)
+	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(891,502,255,62),_submit_question,true)
 	deal.name="Shuffle"
 	deal.disabled=draft.text.strip_edges().is_empty()
 	draft.text_changed.connect(func(value:String):session.question=value;deal.disabled=value.strip_edges().is_empty())

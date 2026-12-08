@@ -11,6 +11,7 @@ func _ready()->void:
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 		add_theme_stylebox_override(state,empty)
 	mouse_exited.connect(set_raised.bind(false))
+	focus_entered.connect(set_raised.bind(true))
 	focus_exited.connect(func():
 		if not is_hovered():set_raised(false))
 
@@ -30,7 +31,3 @@ func set_raised(raised:bool)->void:
 	_motion.tween_property(artwork,"position",_rest+Vector2.UP*(8 if raised else 0),duration)
 	_motion.tween_property(artwork,"scale",Vector2.ONE*(1.065 if raised else 1.0),duration)
 
-func _draw()->void:
-	if has_focus() and not is_hovered():
-		var y:=size.y-3.0
-		draw_line(Vector2(size.x*.40,y),Vector2(size.x*.60,y),Color("426f68"),2.5,true)

@@ -76,11 +76,7 @@ static func bare(button:Button)->Button:
     button.add_theme_color_override("font_disabled_color",Color("ad917b"))
     button.add_theme_color_override("font_outline_color",Color("513425"))
     button.add_theme_constant_override("outline_size",3)
-    var focus:=StyleBoxFlat.new()
-    focus.bg_color=Color.TRANSPARENT
-    focus.border_color=INK
-    focus.border_width_bottom=2
-    button.add_theme_stylebox_override("focus",focus)
+    button.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
     return button
 
 func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail_delivered:bool=true)->void:
@@ -137,7 +133,6 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
         UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.DESK_SIZE))
         var centre:=Vector2(1126,708)
         CounterProjection.mount(tool,glass,centre,0.0)
-        preload("res://scripts/ui/interaction_feedback.gd").mark_light(tool,Vector2(.31,.27),false)
         var tool_face:=tool.get_node("LetterFace") as CanvasItem
         tool.focus_entered.connect(func():tool_face.modulate=Color(1.12,1.10,1.02))
         tool.focus_exited.connect(func():tool_face.modulate=Color.WHITE)
@@ -207,20 +202,16 @@ func _letter(id:String,index:int,total:int)->Button:
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
-    var uv:=Vector2(.50,.42) if id=="grandmother" else Vector2(.23,.31)
-    var light_point:=Vector2(w,h)*uv
     if small:
         btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw)
         face=btn.get_node("LetterFace")
         shadow=btn.get_node("ContactShadow")
-        light_point=CounterProjection.project((uv-Vector2(.5,.5))*Vector2(w,h),Vector2(x,y),yaw)-btn.position
     else:
         shadow.name="ContactShadow"
         btn.move_child(shadow,0)
         shadow.modulate=Color(.16,.09,.04,.31)
     # Keep focus on the paper itself in both pointer and keyboard navigation.
     btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    preload("res://scripts/ui/interaction_feedback.gd").mark_on_art(btn,face,light_point,id=="grandmother",func():return handoff_pending==0 and not lifting)
     btn.face=face
     btn.shadow=shadow
     btn.mouse_entered.connect(btn.rest_pose)

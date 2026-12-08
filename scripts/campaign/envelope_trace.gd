@@ -162,4 +162,7 @@ func _draw() -> void:
             draw_line(fold[0],fold[1],Color("927c65"),1.3,true)
     if is_instance_valid(handle) and handle.has_focus() and not dragging and not ready_to_read:
         draw_set_transform(Vector2.ZERO)
-        draw_line(handle.position+Vector2(9,handle.size.y-3),handle.position+handle.size-Vector2(9,3),Color(RED,.65),1.2,true)
+        var wash:=StyleBoxFlat.new()
+        wash.bg_color=Color(RED,.18)
+        wash.set_corner_radius_all(8)
+        draw_style_box(wash,handle.get_rect().grow(-4.0))

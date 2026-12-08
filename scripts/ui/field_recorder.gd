@@ -107,12 +107,11 @@ func _ready()->void:
 	library.add_theme_color_override("font_color",UI.ACTION_INK);library.add_theme_color_override("font_selected_color",UI.ACTION_INK)
 	var selected_style:=UI.style(Color("e9d6b5"),Color.TRANSPARENT,4)
 	library.add_theme_stylebox_override("selected",selected_style);library.add_theme_stylebox_override("selected_focus",selected_style)
-	var title_line:=UI.ink_focus()
-	title_line.border_color=Color("b49a70")
-	title_line.content_margin_left=8
-	title_line.content_margin_right=8
-	title_edit.add_theme_stylebox_override("normal",title_line)
-	title_edit.add_theme_stylebox_override("read_only",title_line)
+	var title_paper:=UI.ink_focus(Color("b49a7022"))
+	title_paper.content_margin_left=8
+	title_paper.content_margin_right=8
+	title_edit.add_theme_stylebox_override("normal",title_paper)
+	title_edit.add_theme_stylebox_override("read_only",title_paper)
 	title_edit.add_theme_stylebox_override("focus",UI.ink_focus())
 	title_edit.add_theme_color_override("font_color",UI.ACTION_INK);title_edit.add_theme_color_override("font_placeholder_color",Color("776f61"))
 	_ink=Control.new();UI.place(_ink,self,Rect2(0,0,1600,900));_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE;_ink.draw.connect(_draw_feedback)
