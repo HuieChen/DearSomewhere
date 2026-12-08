@@ -187,7 +187,7 @@ func run()->void:
 		host._close()
 		await snap(shop + "-closed")
 		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
-		check(road.get_node("EntryHint_" + shop).visible and road.get_node("EntryHint_" + shop + "/DoorCaption").text.begins_with("E ") and not notice.visible, "an open shop also admits a walk-in " + shop)
+		check(road.get_node("EntryHint_" + shop).visible and not road.get_node("EntryHint_" + shop).has_node("DoorCaption") and not notice.visible, "an open shop also admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)

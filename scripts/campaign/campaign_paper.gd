@@ -1283,7 +1283,6 @@ func _kitchen_tool(label_text: String, rect: Rect2, callback: Callable) -> Butto
     var tool := Button.new()
     MailDesk.bare(tool)
     tool.accessibility_name = label_text
-    tool.tooltip_text = label_text
     tool.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     UI.place(tool,area,rect)
     tool.pressed.connect(callback)
@@ -1494,7 +1493,7 @@ func _letter_cutouts(sidebar: Control, width: float) -> void:
                 sound.play("flip"),chosen == id)
         button.name = "Cutout_" + id
         button.accessibility_name = _tr(name_pair[1],name_pair[2])
-        button.tooltip_text = _tr("揭下","Lift off") if chosen == id else button.accessibility_name
+        button.accessibility_description = _tr("揭下","Lift off") if chosen == id else ""
         _draw_cutout(button,Rect2(8,4,66,58),id).name = "CutoutSample"
         x += 92
     _refresh_cutout(sidebar)
@@ -1508,7 +1507,7 @@ func _refresh_cutout(sidebar: Control) -> void:
     for id: String in LETTER_CUTOUTS:
         var control := sidebar.get_node("Cutout_" + id) as Button
         control.modulate = Color("ddd1ac") if id == chosen else Color.WHITE
-        control.tooltip_text = _tr("揭下","Lift off") if id == chosen else control.accessibility_name
+        control.accessibility_description = _tr("揭下","Lift off") if id == chosen else ""
     var attached := LETTER_CUTOUTS.has(chosen)
     var paper := editor.get_theme_stylebox("normal")
     paper.content_margin_bottom = 92 if attached else 24

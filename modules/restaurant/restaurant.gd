@@ -698,7 +698,8 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	return note
 
 func _focus(title: String, hint: String) -> void :
-	hint_label.text = (_word(title) + " · " + _word(hint)) if not title.is_empty() else _word("从冰箱拿食材，放到右边菜板上。")
+	hint_label.text = _word(title) if not title.is_empty() else ""
+	hint_label.accessibility_description = _word(hint) if not hint.is_empty() else ""
 
 func _notify(message: String) -> void :
 	if is_instance_valid(toast_label):
@@ -1850,9 +1851,7 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 95)
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
-	var description: = _label(tools, "拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。", Vector2.ZERO, 16, MUTED)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.custom_minimum_size.x = 430
+	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
 	var status_label := _label(modal_body, "", Vector2.ZERO, 19, MUTED)
 	status_label.custom_minimum_size.y = 32
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
