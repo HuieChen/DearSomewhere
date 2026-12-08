@@ -5,9 +5,28 @@ const PIVOT := Vector2(769,990)
 const ENTRY := -PI*.5+.61
 const EXIT := -PI*.5-.61+TAU
 const WOUND_ARC := EXIT - ENTRY
-const RADIUS := 63.0
+# The winding must be outside the paper cap, not hidden under its 66px face.
+const RADIUS := 79.0
 
-static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float,released_slack:float)->void:
+static func contact(unwound:float)->Vector2:
+    return PIVOT+Vector2.from_angle(maxf(ENTRY,EXIT-unwound))*RADIUS
+
+static func rest_tip(unwound:float)->Vector2:
+    var angle:=maxf(ENTRY,EXIT-unwound)
+    return contact(unwound)+Vector2.from_angle(angle+PI*.5)*175.0
+
+static func loose_path(tip:Vector2,unwound:float,slack:float=0.0,grip:Variant=null)->PackedVector2Array:
+    var start:=contact(unwound)
+    var held:Vector2=tip if grip==null else Vector2(grip)
+    var tangent:=Vector2.from_angle(maxf(ENTRY,EXIT-unwound)+PI*.5)
+    var control:=start+tangent*minf(130.0,start.distance_to(held)*.45)
+    control.y+=minf(25.0,start.distance_to(held)*.12)*slack
+    var points:=PackedVector2Array()
+    _curve(points,start,control,held,36)
+    if grip!=null:_curve(points,held,held.lerp(tip,.5),tip,12)
+    return points
+
+static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float,released_slack:float,grip:Variant=null)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
     # Restore narrow strips from the adjacent original paper, including the
@@ -21,12 +40,7 @@ static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,u
     var exit_angle:=maxf(ENTRY,EXIT-unwound)
     for i in range(1,49):
         path.append(PIVOT+Vector2.from_angle(lerpf(ENTRY,exit_angle,float(i)/48.0))*RADIUS)
-    var contact:Vector2=path[-1]
-    var tangent:=Vector2.from_angle(exit_angle+PI*.5)
-    var control:=contact+tangent*minf(130.0,contact.distance_to(tip)*.45)
-    control=Vector2(840,792).lerp(control,smoothstep(0.0,.65,unwound))
-    control.y+=minf(25.0,contact.distance_to(tip)*.12)*released_slack
-    _curve(path,contact,control,tip,36)
+    path.append_array(loose_path(tip,unwound,released_slack,grip))
     if slip>0:
         for i in path.size():path[i]+=Vector2(60,-100)*slip*float(i)/path.size()
         tint.a*=1.0-slip

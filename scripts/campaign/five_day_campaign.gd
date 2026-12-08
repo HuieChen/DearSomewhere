@@ -418,6 +418,9 @@ func _wednesday_stall()->bool:
 func shop_open(place: String) -> bool:
     var minute := int(host.core.state.minute)
     var day := int(journey.state.get("day",1))
+    if active() and place=="record_store" and day==5:
+        var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
+        if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
     if active() and journey.current_step().get("place")==place:
         # A visit written into the story is an appointment with that resident.
