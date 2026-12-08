@@ -7,6 +7,7 @@ const KitchenPiece = preload("res://scripts/campaign/kitchen_piece.gd")
 const BoneArt = preload("res://scripts/campaign/campaign_bone_trade.gd")
 const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd")
 const LetterHandling = preload("res://scripts/campaign/letter_handling.gd")
+const LetterInk=preload("res://scripts/campaign/letter_ink.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const PostcardRack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
 const LETTER_CUTOUTS := {
@@ -47,8 +48,30 @@ var keyboard_packing := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
 var pieces:Dictionary={}
+var packing_guide: PackingGuide
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
+
+class PackingGuide extends Control:
+    var blocked: Array[Rect2] = []
+
+    func _draw() -> void:
+        var ink := Color("5c493b")
+        var edge := Rect2(Vector2(2,2), size-Vector2(4,4))
+        draw_rect(edge, Color("fff5d2", .18))
+        for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+            var point: Vector2 = edge.position + edge.size * corner
+            var inward: Vector2 = Vector2.ONE - 2.0 * corner
+            var lines := PackedVector2Array([point + Vector2(13*inward.x,0), point, point + Vector2(0,13*inward.y)])
+            draw_polyline(lines, Color("fff3d7"), 4.0, true)
+            draw_polyline(lines, ink, 2.0, true)
+        for cell in blocked:
+            var center := cell.get_center()
+            var radius := Vector2(6,6)
+            for sign_x in [-1,1]:
+                var span := radius * Vector2(sign_x,1)
+                draw_line(center-span,center+span,Color("fff3d7"),4.0,true)
+                draw_line(center-span,center+span,Color("834536"),2.0,true)
 var recording:Control
 var draft_save:Timer
 var editor:TextEdit
@@ -312,6 +335,7 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+            pull.mark_sheet(event_id)
             if event_id=="war_letter":pull.mark_cover(["请开封核实转交身份","Please open to verify the recipient"])
             elif event_id=="visible":pull.mark_cover(["申请资料可供核实","Application enclosed for review"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
@@ -370,21 +394,52 @@ func _read_enclosure()->void:
     title_label.hide()
     var bounds:=_reading_page(step.pull_sheet,pages[manuscript_page],true)
     var at:=Vector2(bounds.get_center().x,bounds.end.y-53)
-    var previous:=_action(area,"‹",Rect2(at+Vector2(-97,0),Vector2(53,43)),_enclosure_page.bind(manuscript_page-1))
+    var previous:=_folio_arrow("‹",at+Vector2(-97,0),-1,_enclosure_page.bind(manuscript_page-1))
     previous.name="EnclosurePrevious"
     previous.disabled=manuscript_page==0
     previous.accessibility_name=_tr("上一页","Previous page")
-    var next:=_action(area,"›",Rect2(at+Vector2(44,0),Vector2(53,43)),_enclosure_page.bind(manuscript_page+1))
+    var next:=_folio_arrow("›",at+Vector2(44,0),1,_enclosure_page.bind(manuscript_page+1))
     next.name="EnclosureNext"
     next.disabled=manuscript_page==pages.size()-1
     next.accessibility_name=_tr("下一页","Next page")
-    _caption(area,"%d / %d"%[manuscript_page+1,pages.size()],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,MailDesk.INK,true)
+    _caption(area,"%d / %d"%[manuscript_page+1,pages.size()],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
     var back:=UI.paper_action(area,_tr("放回信纸","Put the pages back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
     back.name="EnclosureBack"
 
 
+func _restore_letter_layout(pages:Array)->void:
+    if not step.has("prior_page_paragraphs") or answer.get("stationery_layout",false):return
+    var language:String="en" if controller.host.preferences.values.language=="en" else "zh"
+    var previous:Array=step.prior_page_paragraphs[language]
+    var old_index:=clampi(int(answer.get("page",0)),0,previous.size()-1)
+    var old_seen:Array=answer.get("seen",[])
+    var covered:={}
+    var anchor:=0
+    var start:=0
+    for i in previous.size():
+        if i==old_index:anchor=start
+        var end:=start+int(previous[i])
+        if i in old_seen:
+            for paragraph in range(start,end):covered[paragraph]=true
+        start=end
+    var seen:=[]
+    start=0
+    for i in pages.size():
+        var end:=start+str(pages[i]).split("\n\n").size()
+        if anchor>=start and anchor<end:answer.page=i
+        var complete:=true
+        for paragraph in range(start,end):
+            if not covered.has(paragraph):
+                complete=false
+                break
+        if complete:seen.append(i)
+        start=end
+    answer.seen=seen
+    answer.stationery_layout=true
+
 func _pages()->void:
     var pages:Array=_labels("pages")
+    _restore_letter_layout(pages)
     if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
         # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
         var previous:Array=answer.get("seen",[])
@@ -419,14 +474,15 @@ func _pages()->void:
 
 func _reading_page(role:String,words:String,has_footer:bool)->Rect2:
     var leaf := _new_page_leaf()
-    var paper:=AuthoredMail.place_reading_sheet(leaf,role,READING_WELL,AuthoredMail.letter_tint(event_id,page))
+    var well:=Rect2(-8,-145,780,740) if event_id in LetterInk.WRITERS else READING_WELL
+    var paper:=AuthoredMail.place_reading_sheet(leaf,role,well,AuthoredMail.letter_tint(event_id,page))
     var document:=UI.body(leaf,words,paper.grow_individual(-39,-41,-39,-82 if has_footer else -40),27)
     document.name="CampaignDocument"
     document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
     document.add_theme_color_override("default_color",Color("423a34"))
     document.add_theme_constant_override("line_separation",5)
-    if event_id in ["cat_letter","food_application","old_quarrel","visible","solmere","last_letter"]:
-        preload("res://scripts/campaign/letter_ink.gd").apply(document,leaf,paper,event_id,words,controller.host.preferences.values.language=="en",manuscript_page if manuscript_page>=0 else page)
+    if event_id in LetterInk.WRITERS:
+        LetterInk.apply(document,leaf,paper,event_id,words,controller.host.preferences.values.language=="en",manuscript_page if manuscript_page>=0 else page)
     return paper
 
 func _reading_navigation(paper:Rect2,total:int)->void:
@@ -486,8 +542,9 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
-func _folio_arrow(glyph:String,at:Vector2,direction:int)->Button:
-    var arrow:=_action(area,glyph,Rect2(at,Vector2(53,40)),_page.bind(direction))
+func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Button:
+    var turn:=on_turn if on_turn.is_valid() else _page.bind(direction)
+    var arrow:=_action(area,glyph,Rect2(at,Vector2(53,40)),turn)
     arrow.accessibility_name=_tr("上一页","Previous page") if direction<0 else _tr("下一页","Next page")
     arrow.add_theme_font_override("font",FirstSheet.EN_HAND)
     arrow.add_theme_font_size_override("font_size",31)
@@ -657,6 +714,7 @@ func _inspection() -> void:
         desk.handling_sound.connect(sound.play)
         if step.has("pull_sheet"):
             record.inside_sheet = step.pull_sheet
+            record.inside_writer = event_id
             record.inside_tint = AuthoredMail.letter_tint(event_id,page)
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
@@ -972,6 +1030,9 @@ func _check_work() -> bool:
 
 func _packing()->void:
     pieces.clear()
+    title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+    title_label.size = Vector2(surface.size.x-170,54)
+    title_label.position = Vector2(49,27)
     if not answer.has("positions"):answer.positions={}
     if expected_token=="portfolio:1":
         answer.packing_columns=step.columns
@@ -985,28 +1046,32 @@ func _packing()->void:
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
     grid.accessibility_name=_tr("箱底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
-    var cursor := ReferenceRect.new()
-    cursor.border_color=Color("604632")
-    cursor.border_width=3
-    cursor.editor_only=false
-    cursor.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(cursor,grid,Rect2(Vector2(keyboard_cell)*cell_size,Vector2.ONE*cell_size))
-    cursor.hide()
-    grid.focus_entered.connect(func():cursor.show())
-    grid.focus_exited.connect(func():cursor.hide())
+    packing_guide = PackingGuide.new()
+    packing_guide.name = "PackingFootprint"
+    packing_guide.mouse_filter = MOUSE_FILTER_IGNORE
+    packing_guide.z_index = 5
+    grid.add_child(packing_guide)
+    packing_guide.hide()
+    grid.focus_entered.connect(func():_preview_placement(keyboard_cell))
+    grid.focus_exited.connect(packing_guide.hide)
+    grid.mouse_exited.connect(func():
+        if not keyboard_packing and not moving_piece:packing_guide.hide())
     if keyboard_packing:grid.grab_focus()
     grid.gui_input.connect(func(event: InputEvent):
         if event is InputEventKey and event.pressed and not selected_item.is_empty():
             var deltas := {KEY_LEFT:Vector2i.LEFT, KEY_RIGHT:Vector2i.RIGHT, KEY_UP:Vector2i.UP, KEY_DOWN:Vector2i.DOWN}
             if deltas.has(event.keycode):
                 keyboard_cell=(keyboard_cell+Vector2i(deltas[event.keycode])).clamp(Vector2i.ZERO,Vector2i(step.columns-1,step.rows-1))
-                cursor.position=Vector2(keyboard_cell)*cell_size
                 keyboard_packing=true
+                _preview_placement(keyboard_cell)
                 grid.accept_event()
             elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
                 grid.accept_event()
                 keyboard_packing=true
                 _place_piece(keyboard_cell)
+        elif event is InputEventMouseMotion and not selected_item.is_empty():
+            keyboard_packing=false
+            _preview_placement(Vector2i((event.position/cell_size).floor()))
         elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not selected_item.is_empty():
             keyboard_packing=false
             grid.accept_event()
@@ -1057,6 +1122,35 @@ func _packing()->void:
     reset.name="PackReset"
     finish_button.text=_tr("装好了","Done packing")
 
+func _preview_placement(cell: Vector2i) -> void:
+    if selected_item.is_empty():return
+    var board := Rect2i(0,0,step.columns,step.rows)
+    var selected:Dictionary = {}
+    var occupied:Array[Rect2i] = []
+    for item:Dictionary in step.items:
+        if item.id == selected_item:
+            selected = item
+        else:
+            var placed:Array = answer.positions.get(item.id,[])
+            if placed.size()==3 and int(placed[0])>=0:
+                occupied.append(State.packing_rect(item,placed))
+    if selected.is_empty():return
+    var previous:Array = answer.positions.get(selected_item,[-1,-1,false])
+    var attempt := [cell.x,cell.y,previous[2]]
+    var footprint := State.packing_rect(selected,attempt)
+    packing_guide.visible = board.intersects(footprint)
+    packing_guide.position = Vector2(cell)*cell_size
+    packing_guide.size = Vector2(footprint.size)*cell_size
+    packing_guide.blocked.clear()
+    for y in footprint.size.y:
+        for x in footprint.size.x:
+            var tile := cell + Vector2i(x,y)
+            if not board.has_point(tile) or occupied.any(func(rect:Rect2i):return rect.has_point(tile)):
+                packing_guide.blocked.append(Rect2(Vector2(x,y)*cell_size,Vector2.ONE*cell_size))
+    var error := State.packing_error(step,selected,attempt,answer.positions)
+    packing_guide.get_parent().accessibility_description = _localized(selected,"label") + " · " + (_tr("放得下","Fits here") if error.is_empty() else controller.localized_error(error))
+    packing_guide.queue_redraw()
+
 func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
     var art: Control
     var box := Rect2(Vector2.ZERO,dimensions)
@@ -1104,6 +1198,7 @@ func _piece_input(input: InputEvent, id: String) -> void:
         packing_drag_start = get_viewport().get_mouse_position()
         moving_piece = false
         pieces[id].z_index = 4
+        packing_guide.hide()
         pieces[id].accept_event()
 
 func _input(input: InputEvent) -> void:
@@ -1114,6 +1209,7 @@ func _input(input: InputEvent) -> void:
         if moving_piece:
             piece.size = piece.get_meta("footprint")
             piece.position = area.get_global_transform_with_canvas().affine_inverse() * input.position - drag_origin
+            _preview_placement(Vector2i(((piece.position-grid_origin)/cell_size).round()))
         get_viewport().set_input_as_handled()
     elif input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and not input.pressed:
         drag_item = ""
@@ -1142,7 +1238,10 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             var previous: Dictionary = answer.positions.duplicate(true)
             answer.positions[selected_item] = pos
             notice.text = ""
-            if _persist():sound.play("snap")
+            if _persist():
+                var old:Array = previous.get(selected_item,[-1,-1,false])
+                if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
+                    sound.play("letter_wood" if selected_item=="frame" else "snap")
             else:answer.positions = previous
         else:
             var piece:Control=pieces[selected_item]
@@ -1315,7 +1414,8 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     title_label.hide()
     var sentences:=_labels("sentences")
-    var font:=get_theme_font("font","Button")
+    LetterInk.margin_art(area,paper,event_id,0)
+    var font:Font=LetterInk.Hand.FINE
     var longest:=1.0
     for sentence:String in sentences:
         longest=maxf(longest,font.get_string_size(sentence,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
@@ -1435,12 +1535,17 @@ func _writing()->void:
     editor=TextEdit.new()
     editor.name="LetterText"
     editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-    editor.add_theme_font_override("font",UI.ACTION_FONT)
+    editor.add_theme_font_override("font",LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER)
     editor.add_theme_font_size_override("font_size",26)
     editor.add_theme_color_override("font_color",Color("534739"))
     editor.add_theme_color_override("font_placeholder_color",Color("887863"))
     var letter_bounds:=Rect2(0,4,main_width,area.size.y-8)
-    UI.paper_leaf(area,letter_bounds,Color("fff9ee")).name="DraftWritingPaper"
+    var stock:=Control.new()
+    stock.name="DraftWritingPaper"
+    stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(stock,area,letter_bounds)
+    letter_bounds=AuthoredMail.place_reading_sheet(stock,AuthoredMail.COMMON_SHEET,Rect2(Vector2.ZERO,letter_bounds.size),Color("fbf3e6"),true)
+    letter_bounds.position+=stock.position
     var stationery:=StyleBoxEmpty.new()
     stationery.content_margin_left=41
     stationery.content_margin_right=41

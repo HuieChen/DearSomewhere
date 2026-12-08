@@ -6,6 +6,12 @@ render_mode unshaded;
 // colour. Solve its white-matte coverage before blending, including filtered edges.
 uniform vec2 pigment_uv = vec2(0.8783854, 0.7615741);
 
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment() {
 	vec3 raw = texture(TEXTURE, UV).rgb;
 	vec3 pigment = texture(TEXTURE, pigment_uv).rgb;
@@ -16,4 +22,5 @@ void fragment() {
 	float alpha = coverage * smoothstep(0.012, 0.030, coverage);
 	vec3 original = clamp((raw - vec3(1.0 - coverage)) / max(coverage, 0.002), vec3(0.0), vec3(1.0));
 	COLOR = vec4(original, alpha);
+    COLOR *= canvas_tint;
 }

@@ -1,5 +1,14 @@
 extends "res://tests/five_day_playthrough.gd"
 
+const BagItem=preload("res://scripts/ui/bag_object_item.gd")
+
+func hover_on(control:Control)->void:
+    var movement:=InputEventMouseMotion.new()
+    movement.position=root.get_final_transform()*control.get_global_rect().get_center()
+    movement.global_position=movement.position
+    Input.parse_input_event(movement)
+    await settle(.22)
+
 func run()->void:
     var english:bool="--english" in OS.get_cmdline_user_args()
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
@@ -26,7 +35,11 @@ func run()->void:
     await key(KEY_ESCAPE)
     await wait_ready()
     if not verify(node("TalkToOpeningMossner")!=null and not is_instance_valid(host.modal),"fresh arrival waits for Anne to approach Mossner"):quit(1);return
+    var held:=node("MossnerHoldingLetter")
     await shot("arrival")
+    await hover_on(held)
+    verify(not held.has_node("InteractionLight"),"the held letter has no hover lamp")
+    await shot("arrival-hover")
     await click("CounterMagnifier")
     verify(node("InspectionLoupe")!=null and j.token()=="grandmother:0","the glass can be explored before the conversation")
     await click("DeskClose")
@@ -43,14 +56,33 @@ func run()->void:
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
     verify(letter.has_node("LetterFace/HoldForCollection") and not node("MossnerHoldingLetter").visible,"the named envelope moves from hand to wood")
+    verify(host.modal.find_child("InteractionLight",true,false)==null,"the mail on the counter has no lamps")
     await shot("handover")
-    await click_at(letter.get_global_transform()*Vector2(62,120))
+    await hover_on(letter)
+    await shot("handover-hover")
+    var paper_point:Vector2=root.get_final_transform()*letter.get_global_transform()*Vector2(62,120)
+    var touch:=InputEventMouseButton.new()
+    touch.position=paper_point
+    touch.global_position=paper_point
+    touch.button_index=MOUSE_BUTTON_LEFT
+    touch.pressed=true
+    Input.parse_input_event(touch)
+    await settle(.14)
+    verify(not letter.has_node("InteractionLight"),"pressing the paper adds no lamp")
+    await shot("handover-press")
+    var release:=touch.duplicate() as InputEventMouseButton
+    release.pressed=false
+    Input.parse_input_event(release)
     await settle(.7)
     if not verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"taking Anne’s letter leaves the cord and the glass within reach"):quit(1);return
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
     verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
     var dock:=node("LoupeDock")
+    await shot("loupe-rest")
     dock.grab_focus()
+    await key(KEY_SHIFT)
+    verify(dock.has_focus() and not dock.has_node("InteractionLight"),"the magnifier accepts keyboard focus without a lamp")
+    await shot("loupe-focus")
     await key(KEY_ENTER)
     var lens:=node("InspectionLoupe")
     var target:=fine.get_global_rect().get_center()
@@ -126,6 +158,21 @@ func run()->void:
     for dep in j.event("maya_truth").get("after",[]):j.state.events[dep].done=true
     host.core.state.minute=738
     verify(j.current_step().get("place")=="bookstore" and host.campaign.keeper_location("bookstore")=="inside","Maya keeps her appointment during the usual airing break")
+    host._close()
+    host._post_office_room(0)
+    await settle(.4)
+    await click("OpenBag")
+    await settle(.5)
+    var slots:Array=host.modal.find_children("*","Button",true,false) if is_instance_valid(host.modal) else []
+    var item:BagItem=null
+    for slot:Button in slots:
+        if slot is BagItem and not slot.disabled:
+            item=slot
+            break
+    if verify(item!=null,"a carried object remains available in the bag"):
+        await hover_on(item)
+        verify(item.artwork.scale.x>1.0 and not item.has_node("InteractionLight"),"hover lifts the bag object without a lamp")
+        await shot("bag-hover")
     print("OPENING_AND_ROUTINES ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()

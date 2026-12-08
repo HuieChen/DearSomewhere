@@ -15,7 +15,7 @@ const BASIN_RECT := Rect2(207,717,405,75)
 const INTERIOR := [Vector2(190, 14), Vector2(567, 16), Vector2(486, 92), Vector2(35, 87)]
 const FLOOR := [Vector2(213, 70), Vector2(405, 72), Vector2(392, 83), Vector2(192, 81)]
 
-func basin_point(pixel: Vector2) -> Vector2:
+static func basin_point(pixel: Vector2) -> Vector2:
 	return BASIN_RECT.position + pixel * (BASIN_RECT.size / Vector2(589,108))
 
 func water_shape(fill: float) -> PackedVector2Array:
@@ -65,6 +65,12 @@ const TRUCK_OUTLET := Vector2(450,720)
 
 func outlet() -> Vector2:
 	return TRUCK_OUTLET if controller.world.backdrop_script != null else Vector2(200, 562)
+
+func can_rinse(center: Vector2, half_size: Vector2) -> bool:
+	if controller.world.backdrop_script == null:
+		return Rect2(100, 615, 245, 165).has_point(center)
+	var spout := outlet()
+	return absf(center.x - spout.x) <= half_size.x and center.y + half_size.y >= spout.y and center.y - half_size.y <= sink_surface_y()
 
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)

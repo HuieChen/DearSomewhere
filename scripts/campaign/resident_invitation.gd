@@ -7,8 +7,8 @@ const TALKS := {
         ["咸鱼","来，你自己来。我在旁边看着，锅糊了算你的，锅没糊才是我的。","Go on, you cook. I’ll keep an eye on it. If it burns, it’s yours. If it doesn’t, it’s mine."]],
     "kitchen":[
         ["咸鱼","等一下，盘子边上还烫。你拿这块布垫着。","Mind the rim. It’s still hot. Here, take it with this cloth."],
-        ["Anne","你一边看火，还得腾出手来递盘子。","You’ve got one hand on the pan and the other handing out plates."],
-        ["咸鱼","可不是。腾得出手来吗？锅铲给你，我来端盘子。","That’s about right. Got a hand free? You take the spatula. I’ll take the plates."]],
+        ["Anne","盘子我帮你端？","Want me to take the plates?"],
+        ["咸鱼","盘子给我。你来试试这锅？","Here, I’ll take those. Want a turn at the stove?"]],
     "after_trial":[
         ["Anne","照片我收好了。剩下的菜，你也要做成刚才那样吗？","I’ve put the photo away. Are you cooking the rest the same way?"],
         ["咸鱼","你来定。锅还热着，想不想自己再炒一盘？","Your call. The pan’s still warm. Want to make another plate?"]],
@@ -18,12 +18,15 @@ const TALKS := {
     "cards_return":[
         ["Anne","上回你说可以挑一张。","You said I could pick a card."],
         ["夏透明","当然。来，你挑。","Of course. Go on."]],
+    "answer_book":[
+        ["Anne","这本书没有目录？","There’s no table of contents?"],
+        ["夏透明","嗯。心里放个问题，手沿着书口慢慢滑。想停就停，翻开读那一页。","No. Keep a question in mind and run your thumb along the edges. When you feel like stopping, open it there."]],
     "board":[
         ["Anne","没人陪你下的时候，两边都是你走？","When it’s just you, do you play both sides?"],
-        ["Arthur","嗯。你坐下来，我就能少管一边。来一盘？","I do. Sit down and that’s one side off my hands. Fancy a game?"]]
+        ["Arthur","嗯。看了这么久，要不要过来下一局？","I do. You’ve been watching a while. Want to play?"]]
 }
 const ACCEPT := {
-    "trial":["锅铲给我吧。","Pass me the spatula."],"kitchen":["我来掌勺。","I’ll take the pan."],
+    "answer_book":["让我翻翻。","Let me try."],"trial":["锅铲给我吧。","Pass me the spatula."],"kitchen":["我来掌勺。","I’ll take the pan."],
     "after_trial":["那我再炒一盘。","I’ll make another plate."],"cards":["那我挑一张。","I’ll pick one."],
     "cards_return":["那我挑一张。","I’ll pick one."],"board":["我陪你下一盘。","I’ll play."]}
 
@@ -52,11 +55,20 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
         var options:Array=[]
         if i==turns.size()-1:
             options.append({"id":"accept","text":ACCEPT[occasion][int(english)]})
+            if occasion in ["cards","cards_return"]:options.append({"id":"book","text":host._tr("我能翻翻旁边那本书吗？","May I look at the book beside you?")})
             if chat.is_valid():options.append({"id":"chat","text":host._tr("我想跟你聊一会儿。","I’d like to stay and talk.")})
             var errands:bool=host.campaign.active() and not host.campaign.journey.day_complete()
             options.append({"id":"later","text":host._tr("我先跑完这趟。","Let me finish my round.") if errands else host._tr("我待会儿来。","I’ll come back in a bit.")})
         var speaker:String=host.campaign.EN_SPEAKERS.get(row[0],row[0]) if english else row[0]
         paper.configure(speaker,row[2 if english else 1],options,"courier_source.jpg",portrait)
+        if occasion=="answer_book":
+            var book := preload("res://scripts/tarot/answer_book.gd").new()
+            book.name="OfferedAnswerBook"
+            book.cover_only=true
+            book.locale=paper.locale
+            UI.place(book,paper,Rect2(714,423,199,220))
+            book.rotation=-.07
+            paper.move_child(book,paper.get_node("DialogueLeaf").get_index())
         paper.set_text_rate(host.preferences.text_rate())
     paper.refresh_language=show_turn
     paper.advanced.connect(func():
@@ -66,5 +78,6 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
         if host.modal!=paper:return
         host._close()
         if id=="accept":accepted.call()
+        elif id=="book":host._ask_about_answer_book()
         elif id=="chat" and chat.is_valid():chat.call())
     show_turn.call()

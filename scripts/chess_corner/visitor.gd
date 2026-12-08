@@ -162,14 +162,17 @@ func _save_game(key:String,next:Dictionary) -> bool:
 
 static func tarot_invite(game) -> void:
 	var d:=new_dialogue(game,"TarotInvitation")
+	game._hide_shop_speaker()
 	var response:Array=[]
 	var continuing:bool=not game._tarot_session.is_empty()
 	for id:String in ["yes","later"]:
 		var pair:Array=Words.LINES.tarot_resume if id=="yes" and continuing else Words.LINES["tarot_"+id]
 		response.append({"id":id,"text":game._tr(pair[0],pair[1])})
+	response.insert(1,{"id":"book","text":game._tr("旁边那本书呢？","What about that book beside you?")})
 	var greeting:Array=Words.LINES.tarot_return if continuing else Words.LINES.tarot
-	d.configure(game._tr("夏透明","Xia Touming"),game._tr(greeting[0],greeting[1]),response,"courier_source.jpg","figure/TarotGuest")
+	d.configure(game._tr("夏透明","Xia Touming"),game._tr(greeting[0],greeting[1]),response,"courier_source.jpg")
 	d.chosen.connect(func(id:String):
+		if id=="book":game._ask_about_answer_book();return
 		if id=="later":d.finish();return
 		game._close()
 		game._open_tarot_table())

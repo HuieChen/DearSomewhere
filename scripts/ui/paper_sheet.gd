@@ -49,9 +49,7 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		_body.add_theme_font_override("normal_font",UI.ACTION_FONT if cover_style else Handwriting.font_for("Anne"))
 		_body.add_theme_color_override("default_color",ink)
 		_body.focus_mode=Control.FOCUS_ALL
-		var focus_line:=StyleBoxFlat.new();focus_line.bg_color=Color.TRANSPARENT
-		focus_line.border_color=UI.ACTION_INK;focus_line.border_width_bottom=2
-		_body.add_theme_stylebox_override("focus",focus_line)
+		_body.add_theme_stylebox_override("focus",UI.ink_focus(Color("94704817")))
 	for i:int in range(actions.size()):
 		var button:Button=CoverTag.new() if cover_style else PaperAction.new()
 		button.text=str(actions[i][0])
@@ -86,7 +84,6 @@ func _cover_paper()->void:
 	add_child(stock)
 	stock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var edge:=UI.style(Color("f6faf9"),Color("afcbd0"),11)
-	edge.border_width_bottom=4
 	edge.shadow_size=6
 	edge.shadow_offset=Vector2(1,4)
 	edge.shadow_color=Color(.12,.26,.31,.19)
@@ -94,9 +91,17 @@ func _cover_paper()->void:
 
 func _layout()->void:
 	if not is_inside_tree():return
-	var y:=maxf(92.0,35.0+_heading.get_minimum_size().y+24.0)
-	var spacing:=_action_size.y+12.0
-	var action_height:=float(_actions.size())*spacing
+	var heading_font:=_heading.get_theme_font("font")
+	var heading_height:=heading_font.get_multiline_string_size(_heading.text,HORIZONTAL_ALIGNMENT_LEFT,_heading.size.x,_heading.get_theme_font_size("font_size")).y
+	_heading.size.y=maxf(56.0,ceilf(heading_height)+4.0)
+	var y:=_heading.get_rect().end.y+20.0
+	var action_height:=0.0
+	for button:Button in _actions:
+		if not _cover_style:
+			var margins:=button.get_theme_stylebox("normal").get_minimum_size()
+			var lines:=button.get_theme_font("font").get_multiline_string_size(button.text,HORIZONTAL_ALIGNMENT_CENTER,button.size.x-margins.x-4.0,button.get_theme_font_size("font_size"))
+			button.size.y=maxf(_action_size.y,ceilf(lines.y+margins.y)+6.0)
+		action_height+=button.size.y+12.0
 	if _body!=null:
 		var body_height:=clampf(float(_body.get_content_height())+8.0,48.0,minf(360.0,740.0-y-action_height-60.0))
 		_body.position.y=y
@@ -105,8 +110,9 @@ func _layout()->void:
 		y+=body_height+24.0
 	for button:Button in _actions:
 		button.position.y=y
-		y+=spacing
-	if not _actions.is_empty():y-=spacing-_action_size.y
+		button.pivot_offset=button.size*.5
+		y+=button.size.y+12.0
+	if not _actions.is_empty():y-=12.0
 	var height:=y+39.0
 	size=Vector2(_width,height)
 	pivot_offset=size*.5

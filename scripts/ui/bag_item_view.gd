@@ -59,6 +59,7 @@ static func ingredient_note(parent:Control,bounds:Rect2,captions:Array=[])->Cont
 		if i<captions.size():
 			var caption:=UI.label(sheet,str(captions[i]),Rect2(42+i*88,157,98,35),17,Color("5d4631"))
 			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			UI.contain_caption(caption)
 			caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	return sheet
 
@@ -70,16 +71,22 @@ func configure(owner_node:Control,item:Dictionary):
 	name="BagItemInspection";set_meta("bag_entry_id",str(entry.id))
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var key:=str(entry.id).trim_prefix("campaign:")
-	if key not in ["bone","mayor_identity","receipt","attic_key","ingredients","music_card","performance","xanni_photo","theo_photo","rae_photo"]:
+	if entry.get("kind")=="campaign_letter":key="sealed_mail"
+	if key not in ["sealed_mail","bone","mayor_identity","receipt","attic_key","ingredients","music_card","performance","xanni_photo","theo_photo","rae_photo"]:
 		name="BagEvidenceDetail"
 		var sheet:=preload("res://scripts/ui/paper_sheet.gd").new();add_child(sheet)
 		sheet.configure(str(entry.label),str(entry.get("description","")),[],request_close)
 		return
 	var lining:=open_bag_surface(self)
-	UI.label(lining,str(entry.label),Rect2(409,340,500,43),26,UI.INK).name="InspectedItemTitle"
+	var title:=UI.label(lining,str(entry.label),Rect2(421,337,476,43),26,UI.INK)
+	title.name="InspectedItemTitle"
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	UI.contain_caption(title)
 	var close:=UI.paper_close(lining,Rect2(1019,128,58,58),request_close)
 	close.name="CloseBagItem";close.accessibility_name=host._tr("收回物件","Put the item away")
 	match key:
+		"sealed_mail":
+			host._bag_place_entry_art(lining,entry,Rect2(426,386,472,220),false).name="InspectedMailExterior"
 		"bone":
 			preload("res://scripts/campaign/campaign_bone_trade.gd")._bone(lining,Rect2(457,408,334,155)).name="InspectedBone"
 			UI.label(lining,"× %d"%host.campaign.journey.bone_count(),Rect2(811,465,88,48),25,UI.INK).name="BoneQuantity"

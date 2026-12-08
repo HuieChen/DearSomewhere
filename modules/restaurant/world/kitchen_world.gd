@@ -128,7 +128,11 @@ func start_storage_lift(view: Dictionary) -> void:
 		_held.linear_velocity = Vector2.ZERO
 		_held.angular_velocity = 0.0
 		_held.reset_physics_interpolation()
-		held_grip.begin(_held, _held.global_position)
+		var grip_point := _held.global_position
+		if _dragging:
+			var press: Vector2 = to_global(_food_drag_origin)
+			grip_point += press - slot_center
+		held_grip.begin(_held, grip_point)
 	_storage_lift_time = 0.0
 	_sync_held_foreground()
 var _sound: AudioStreamPlayer
@@ -304,12 +308,22 @@ func _build_physics() -> void :
 	_static_box(Vector2(1608, 450), Vector2(32, 900))
 	# The visible worktop is a real support surface.  Loose bottles and unused
 	# ingredients settle here instead of falling behind the lower UI.
-	_static_segment(Vector2(365, 718), Vector2(1590, 718), false)
-
-
-	_static_segment(Vector2(12, 657), Vector2(40, 744), false)
-	_static_segment(Vector2(40, 744), Vector2(342, 744), false)
-	_static_segment(Vector2(342, 744), Vector2(418, 657), false)
+	if backdrop_context.get("food_truck", false):
+		var sink := preload("res://modules/restaurant/world/sink_faucet.gd")
+		var left := sink.basin_point(sink.INTERIOR[3])
+		var right := sink.basin_point(sink.INTERIOR[1])
+		var floor_left := sink.basin_point(sink.FLOOR[3])
+		var floor_right := sink.basin_point(sink.FLOOR[2])
+		_static_segment(Vector2(0, left.y), left, false)
+		_static_segment(left, floor_left, false)
+		_static_segment(floor_left, floor_right, false)
+		_static_segment(floor_right, right, false)
+		_static_segment(right, Vector2(1590, right.y), false)
+	else:
+		_static_segment(Vector2(365, 718), Vector2(1590, 718), false)
+		_static_segment(Vector2(12, 657), Vector2(40, 744), false)
+		_static_segment(Vector2(40, 744), Vector2(342, 744), false)
+		_static_segment(Vector2(342, 744), Vector2(418, 657), false)
 
 
 	_static_segment(Vector2(695, 566), Vector2(732, 599))
@@ -856,7 +870,14 @@ func _finish_food_drag(force: = false) -> void :
 	_food_drag_from_storage = false
 	if not is_instance_valid(_held) or keep_carried: return
 	if force: _pending_drop = false
-	var hand_unsettled := _held.to_global(held_grip.local_anchor).distance_to(held_grip.target) > 35.0
+	var gap := _held.to_global(held_grip.local_anchor).distance_to(held_grip.target)
+	# Only an upward stroke in open air releases a lagging body early. A fast trip
+	# to a board, vessel or return slot still settles on the intended target.
+	var release_point := to_local(held_grip.target)
+	if not force and _food_drag_moved and _drag_group.is_empty() and gap < 110.0 and release_point.y < 470.0 and _held.linear_velocity.y < -190.0 and held_grip.moving_up():
+		drop_held(false, false)
+		return
+	var hand_unsettled := gap > 35.0
 	for member in _drag_group:
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.global_position.distance_to(member.grip.target) > 18.0 or part.linear_velocity.length() > 90.0):
@@ -1428,7 +1449,8 @@ func _static_box(pos: Vector2, dimensions: Vector2) -> void :
 
 func _static_segment(from: Vector2, to: Vector2, pan_wall: = true) -> void :
 	var body: = StaticBody2D.new()
-	if not pan_wall and is_equal_approx(from.y, 718.0) and is_equal_approx(to.y, 718.0): body.set_meta("counter_support", true)
+	if not pan_wall and (backdrop_context.get("food_truck", false) or (is_equal_approx(from.y, 718.0) and is_equal_approx(to.y, 718.0))):
+		body.set_meta("counter_support", true)
 	var collision: = CollisionShape2D.new()
 	var shape: = SegmentShape2D.new()
 	shape.a = from
@@ -1533,7 +1555,9 @@ func _sync_held_foreground() -> void :
 			# carrying view, leaving the pointer free to click the original slot.
 			var hand := get_canvas_transform() * hand_pointer()
 			var carry_pose := _held_proxy.transform
-			carry_pose.origin = (hand + Vector2(34,24)).clamp(Vector2(40,40),get_viewport_rect().size - Vector2(40,40))
+			# Keep the food above the bottom rail while the pointer clicks Back.
+			var carry_limit := get_viewport_rect().size - Vector2(40, 92)
+			carry_pose.origin = (hand + Vector2(34, 24)).clamp(Vector2(40, 40), carry_limit)
 			_held_proxy.transform = carry_pose
 		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:

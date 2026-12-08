@@ -2,6 +2,7 @@ extends SceneTree
 ## Re-enter actual streets; reuse must not change rendered art or keep families forever.
 const Road=preload("res://scripts/rebuild/coastal_road.gd")
 const Cache=preload("res://scripts/rebuild/street_texture_cache.gd")
+const Sea=preload("res://scripts/ui/street_sea_recording.gd")
 var out:=""
 var checks:=0
 var failures:Array[String]=[]
@@ -25,6 +26,10 @@ func make_road(family:String,view:SubViewport)->Control:
 func capture(view:SubViewport)->Image:
  await process_frame;await RenderingServer.frame_post_draw
  return view.get_texture().get_image()
+func sea_player(road:Control)->AudioStreamPlayer:
+ for source:Dictionary in road.field_sound.sources:
+  if source.id=="sea":return source.player
+ return null
 func run():
  if out.is_empty():quit(2);return
  DirAccess.make_dir_recursive_absolute(out)
@@ -32,6 +37,13 @@ func run():
  var observed:Dictionary={}
  var first_mask:WeakRef
  var first_patch:WeakRef
+ Sea.queue_load()
+ Sea.queue_load()
+ await Sea.wait_ready(self)
+ var recording:=Sea.recording()
+ check(recording!=null and recording.loop,"Original ocean is ready to loop")
+ if recording!=null:
+  check(recording.data==FileAccess.get_file_as_bytes(Sea.PATH),"Shared ocean retains the supplied MP3 data")
  for family:String in ["community","residential","postal","coastal"]:
   var a=make_road(family,view);await capture(view)
   var cache_texture:Texture2D=a.atmosphere_material.get_shader_parameter("foliage_clearance")
@@ -44,8 +56,13 @@ func run():
   var expected:Array[Image]=[]
   for s:Vector3 in samples:
    a.set_time_of_day(s.x);a.set_weather_time(s.y);a.set_fountain_time(s.z);expected.append(await capture(view))
+  var previous_sea:=sea_player(a)
+  check(is_instance_valid(previous_sea) and previous_sea.stream==recording,family+" plays the prepared recording")
   view.remove_child(a)
   var b=make_road(family,view)
+  var next_sea:=sea_player(b)
+  check(next_sea!=null and next_sea!=previous_sea and next_sea.stream==recording and next_sea.playing,family+" starts its own player on re-entry")
+  check(previous_sea!=null and not previous_sea.playing and previous_sea.stream==null,family+" closes the previous player")
   for parameter:String in ["foliage_clearance","foregrass_alpha","foregrass_backmap"]:
    var left=a.atmosphere_material.get_shader_parameter(parameter);var right=b.atmosphere_material.get_shader_parameter(parameter)
    if left!=null:check(left==right,family+" repeat entry shares "+parameter)

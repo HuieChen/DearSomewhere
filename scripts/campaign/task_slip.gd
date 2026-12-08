@@ -11,6 +11,9 @@ const TAIL_START := 563
 const SEAM_BLEND := 10
 const HUD_SCALE := .39
 const HUD_INK := 16
+const CHECKLIST_INK := 22
+const ROW_LABEL_WIDTH := 335.0
+const ROW_TEXT_HEIGHT := 58.0
 static var stock:Dictionary={}
 
 static func texture(kind:String)->Texture2D:
@@ -22,25 +25,37 @@ static func texture(kind:String)->Texture2D:
     stock[kind]=result
     return result
 
-static func checklist_texture(row_count: int) -> Texture2D:
-    if row_count >= ROW_TOP.size(): return texture("clipped")
-    var key := "clipped_%d" % row_count
+static func checklist_texture(row_count: int, extra: int = 0) -> Texture2D:
+    if row_count >= ROW_TOP.size() and extra==0: return texture("clipped")
+    var key := "clipped_%d_%d" % [row_count,extra]
     if stock.has(key): return stock[key]
     var original := texture("clipped").get_image()
     var width := original.get_width()
-    var seam := int(ROW_TOP[row_count-1] - REGIONS.clipped.position.y) + 98
-    var tail_height := original.get_height() - TAIL_START
+    var shortened:=row_count<ROW_TOP.size()
+    var seam := int(ROW_TOP[row_count-1] - REGIONS.clipped.position.y) + 98 if shortened else original.get_height()
+    var tail_height := original.get_height() - TAIL_START if shortened else 0
     var sheet := Image.create(width,seam+tail_height,false,original.get_format())
     sheet.blit_rect(original,Rect2i(0,0,width,seam),Vector2i.ZERO)
-    sheet.blit_rect(original,Rect2i(0,TAIL_START,width,tail_height),Vector2i(0,seam))
     # Crossfade only the plain paper between the rows so the back sheet's edge
     # does not jump where the unused rows were folded out of the layout.
-    for line: int in SEAM_BLEND:
-        var weight := smoothstep(0.0,1.0,float(line+1)/SEAM_BLEND)
-        for x: int in width:
-            var from_top := original.get_pixel(x,seam-SEAM_BLEND+line)
-            var from_tail := original.get_pixel(x,TAIL_START-SEAM_BLEND+line)
-            sheet.set_pixel(x,seam-SEAM_BLEND+line,from_top.lerp(from_tail,weight))
+    if shortened:
+        sheet.blit_rect(original,Rect2i(0,TAIL_START,width,tail_height),Vector2i(0,seam))
+        for line: int in SEAM_BLEND:
+            var weight := smoothstep(0.0,1.0,float(line+1)/SEAM_BLEND)
+            for x: int in width:
+                var from_top := original.get_pixel(x,seam-SEAM_BLEND+line)
+                var from_tail := original.get_pixel(x,TAIL_START-SEAM_BLEND+line)
+                sheet.set_pixel(x,seam-SEAM_BLEND+line,from_top.lerp(from_tail,weight))
+    if extra>0:
+        # Lengthen the uniform middle of the printed row. Keep the clip, edges and foot at the original scale.
+        var splice:=int(ROW_TOP[0]-REGIONS.clipped.position.y)+10
+        var enlarged:=Image.create(width,sheet.get_height()+extra,false,sheet.get_format())
+        enlarged.blit_rect(sheet,Rect2i(0,0,width,splice),Vector2i.ZERO)
+        var strip:=sheet.get_region(Rect2i(0,splice,width,1))
+        strip.resize(width,extra,Image.INTERPOLATE_NEAREST)
+        enlarged.blit_rect(strip,Rect2i(0,0,width,extra),Vector2i(0,splice))
+        enlarged.blit_rect(sheet,Rect2i(0,splice,width,sheet.get_height()-splice),Vector2i(0,splice+extra))
+        sheet=enlarged
     var result := ImageTexture.create_from_image(sheet)
     stock[key] = result
     return result
@@ -58,9 +73,11 @@ static func mount(bar:Control,campaign:Node)->void:
         mask.create_from_image_alpha(art.get_image(),.45)
         button.texture_click_mask=mask
     UI.place(button,bar,Rect2(Vector2(36,124),REGIONS.clipped.size*HUD_SCALE))
-    var row:=Rect2((Vector2(786,ROW_TOP[0]+3)-REGIONS.clipped.position)*HUD_SCALE,Vector2(348,72)*HUD_SCALE)
+    var row:=Rect2((Vector2(792,ROW_TOP[0]+9)-REGIONS.clipped.position)*HUD_SCALE,Vector2(334,58)*HUD_SCALE)
     var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
     caption.name="TaskCaption"
+    UI.contain_caption(caption)
+    caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
@@ -84,34 +101,82 @@ static func open(campaign:Node)->void:
     root.name="CampaignTasks"
     var region:Rect2=REGIONS.clipped
     var rows:Array[String]=[campaign._task_summary()]
+    var active_id:String = journey.current_id()
+    var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
         if rows.size()==ROW_TOP.size():break
+        if item.id in campaign.State.PERSONAL_LETTERS:continue
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
+            mail_ids.append(str(item.id))
+    var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
+    var last_mark_row := -1
+    if not marks.is_empty() and rows.size()<ROW_TOP.size():
+        last_mark_row=rows.size()
+        rows.append(campaign.impressions.describe(str(marks.back())))
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
-    paper.texture=checklist_texture(rows.size())
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var height_removed := region.size.y - paper.texture.get_height()
-    var offset := Vector2(800,456)-FRONT.get_center()+Vector2(0,height_removed*.5)
-    UI.place(paper,root,Rect2(region.position+offset,paper.texture.get_size()))
-    var title:=UI.label(paper,"",Rect2(Vector2(808,344)-region.position,Vector2(293,43)),28)
-    title.name="TaskSlipHeading"
-    title.autowrap_mode=TextServer.AUTOWRAP_OFF
-    title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
-    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    root.add_child(paper)
+    var extra:=0
     for i in rows.size():
-        var caption:=UI.label(paper,"",Rect2(Vector2(792,ROW_TOP[i]+5)-region.position,Vector2(339,64)),23)
+        var row_top:float=ROW_TOP[i]+8.0+(0 if i==0 else extra)
+        var caption:=UI.label(paper,"",Rect2(Vector2(794,row_top)-region.position,Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT)),CHECKLIST_INK)
         caption.name="CurrentTask" if i==0 else "PendingTask%d"%i
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        caption.max_lines_visible=2
-        caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-        caption.clip_text=true
+        caption.add_theme_font_override("font",UI.ACTION_FONT)
+        caption.add_theme_constant_override("line_spacing",3)
+        UI.contain_caption(caption,8 if i==0 else 2)
         caption.text=rows[i]
-        caption.tooltip_text=rows[i]
+        if i==last_mark_row:
+            caption.name="LastTaskMark"
+            caption.add_theme_color_override("font_color",Color("396557"))
+            caption.text=host._tr("办妥 · ", "Done · ")+caption.text
+            var tick:=Control.new()
+            UI.place(tick,paper,Rect2(Vector2(1131,ROW_TOP[i]+extra+25)-region.position,Vector2(27,25)))
+            tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(3,13),Vector2(10,19),Vector2(23,4)]),Color("396557"),3.0,true))
+        if i==0:
+            var lines:=mini(caption.get_line_count(),caption.max_lines_visible)
+            var required:=3*maxi(0,lines-1)+5
+            for line in lines:
+                required+=caption.get_line_height(line)
+            extra=maxi(0,ceili((required-ROW_TEXT_HEIGHT)/8.0)*8)
+            caption.size.y+=extra
+        if i<mail_ids.size() and not mail_ids[i].is_empty():
+            var label_text:String = host._bag_mail_label(mail_ids[i],journey.event(mail_ids[i]))
+            var pick := Button.new()
+            preload("res://scripts/campaign/daily_mail_desk.gd").bare(pick)
+            pick.name = "FindMail_" + mail_ids[i]
+            pick.accessibility_name = host._tr("在邮袋里看%s","Find %s in the mailbag") % label_text
+            pick.tooltip_text = rows[i] + "\n" + pick.accessibility_name
+            pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+            UI.place(pick,paper,caption.get_rect())
+            pick.focus_entered.connect(pick.queue_redraw)
+            pick.focus_exited.connect(pick.queue_redraw)
+            pick.mouse_entered.connect(pick.queue_redraw)
+            pick.mouse_exited.connect(pick.queue_redraw)
+            pick.draw.connect(func():
+                if pick.has_focus() or pick.is_hovered():
+                    pick.draw_line(Vector2(0,pick.size.y-3),pick.size-Vector2(5,3),Color("836951"),1.5,true))
+            pick.pressed.connect(host._bag.bind(mail_ids[i],true,true))
+    paper.texture=checklist_texture(rows.size(),extra)
+    var height_removed := region.size.y - paper.texture.get_height()
+    var offset := Vector2(800,456)-FRONT.get_center()+Vector2(0,height_removed*.5)
+    paper.position=region.position+offset
+    paper.size=paper.texture.get_size()
+    var title:=UI.label(paper,"",Rect2(Vector2(808,344)-region.position,Vector2(293,43)),28)
+    title.name="TaskSlipHeading"
+    UI.contain_caption(title)
+    title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
+    if not marks.is_empty():
+        var tally:=UI.label(paper,host._tr("今日办妥 %d 项","%d done today")%marks.size(),Rect2(Vector2(739,741-height_removed)-region.position,Vector2(143,34)),17,Color("396557"))
+        tally.name="DailyTaskMarks"
+        tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        UI.contain_caption(tally)
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")

@@ -8,7 +8,10 @@ const Source=preload("res://extensions/collage_letter/scripts/v3/case_data.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
 const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
+const Letters=preload("res://modules/letter_office/desk_correspondence.gd")
 const SAVE:="user://postal_writing_desk.json"
+var request_index := 0
+var day := 1
 var audio
 var composer
 var modal:Control
@@ -31,8 +34,6 @@ func _ready()->void:
 	audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd").new()
 	add_child(audio)
 	delay=Timer.new();delay.one_shot=true;delay.wait_time=.35;add_child(delay);delay.timeout.connect(save_game)
-	for item:Dictionary in Source.objects():
-		if item.id in ["receipt","train","mic","record","literature"]:stocks.append(item)
 	load_page()
 
 func t(zh:String,en:String)->String:return en if Text.locale=="en" else zh
@@ -40,15 +41,44 @@ func t(zh:String,en:String)->String:return en if Text.locale=="en" else zh
 func draft()->Dictionary:return state.draft
 
 func load_page()->void:
+	stocks.clear()
+	var who:=active_letter()
+	var ids:Array=Source.CASES[who].ids if Source.CASES.has(who) else ["receipt","train","mic","record","literature"]
+	for item:Dictionary in Source.objects():
+		if item.id in ids:stocks.append(item)
+	stocks.append_array(Source.library())
+	for word in state.get("rewards",[]):
+		var saved_piece=Source.item("reply_"+str(word),t("回信里夹着的纸片","A scrap from a reply"),"","note")
+		saved_piece.cuts=[Source.region(word)]
+		stocks.append(saved_piece)
+	stock_index=0
 	composer=Composer.new()
-	composer.name="LetterOnRightDesk"
+	composer.name="LetterOnWindowDesk"
 	composer.typed_body=str(draft().get("typed_body",""))
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Vector2(-125,318)
-	composer.scale=Vector2(1,.48)
-	composer.rotation=-.055
+	composer.position=Vector2(-93,192)
+	composer.scale=Vector2(.94,.74)
+	composer.rotation=-.035
+	if not draft().get("seated_coordinates",false):
+		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
+		var converted:Array=[]
+		for xy:Array in draft().get("loose_tape",[]):
+			var pt:Vector2=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))*(old.affine_inverse()*Vector2(xy[0],xy[1]))
+			converted.append([pt.x,pt.y])
+		draft().loose_tape=converted
+		draft().seated_coordinates=true
+	if not draft().get("window_table_v2",false) and not draft().get("loose_tape",[]).is_empty():
+		var previous:=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))
+		var moved:Array=[]
+		for xy:Array in draft().loose_tape:
+			var point:Vector2=composer.transform*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
+			moved.append([point.x,point.y])
+		draft().loose_tape=moved
+	draft().window_table_v2=true
+	composer.custom_stock=int(draft().get("custom_stock",-1))
+	composer.install_studio(str(draft().get("studio_png","")))
 	composer.restore(draft().get("pieces",[]))
 	composer.changed.connect(_edited_sheet)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
@@ -58,13 +88,16 @@ func load_page()->void:
 	surface_tools()
 
 func _draw()->void:
-	if is_instance_valid(packing):
-		draw_texture_rect_region(Desk.Bitmap.texture(Desk.ART+"writing_table.webp"),Rect2(0,0,1440,810),Rect2(398,258,458,257.625))
-	else:
-		Desk.draw(self,Desk.TABLE)
-		var stack:=Rect2(185,500,141,87)
+	Desk.draw_surface(self,is_instance_valid(packing))
+	if not is_instance_valid(packing):
+		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
+		var notes=Desk.LETTERS
+		Composer.Paper.paint(self,notes,0,true)
+		draw_polyline(PackedVector2Array([notes.position,notes.get_center()+Vector2(0,9),Vector2(notes.end.x,notes.position.y)]),Color("b8a68b"),2,true)
+		draw_string(FONT,notes.position+Vector2(17,78),t("代写来信","Letter Office") if active_letter()=="own" else Text.show(active_letter()) if Source.CASES.has(active_letter()) else t("海上回信","Sea letter"),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("5b4f42"))
+		var stack:=Rect2(155,525,90,108)
 		for offset in [Vector2(3,5),Vector2(1,2),Vector2.ZERO]:
-			draw_rect(Rect2(stack.position+offset,stack.size),Color("dfcfab") if offset!=Vector2.ZERO else Color("efe2c4"))
+			Composer.Paper.paint(self,Rect2(stack.position+offset,stack.size),1,true)
 		for id:String in Tools.AREAS:
 			if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
 			Tools.paint(self,id,Tools.AREAS[id])
@@ -82,6 +115,11 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 	var theme_rules=load("res://scripts/ui/paper_ui.gd")
 	if quiet:
 		for style:String in ["normal","hover","pressed","hover_pressed","disabled"]:b.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		b.add_theme_color_override("font_color",Color("594533"))
+		b.add_theme_color_override("font_hover_color",Color("88492f"))
+		b.add_theme_color_override("font_pressed_color",Color("402e23"))
+		b.add_theme_color_override("font_focus_color",Color("594533"))
+		b.add_theme_color_override("font_hover_pressed_color",Color("402e23"))
 		b.add_theme_stylebox_override("focus",theme_rules.ink_focus())
 	else:
 		theme_rules.apply_button_style(b,false)
@@ -93,19 +131,72 @@ func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
 	if packing!=null:return
-	var drawer=button(ui,"",Rect2(145,150,735,135),open_stock,true)
+	var printed:=CutSheet.new()
+	printed.name="PrintedStock"
+	printed.size=Vector2(555,506)
+	printed.position=Desk.SCRAPS.position
+	printed.scale=Desk.SCRAPS.size/printed.size
+	printed.rotation=-.024
+	printed.data=stocks[stock_index]
+	printed.removed=draft().get("cuts",{}).get(printed.data.id,[]).duplicate()
+	printed.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(printed)
+	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
 	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("取一张可剪的素材纸","Take a sheet of printed scraps")
-	var machine=button(ui,"",Rect2(1240,210,186,242),open_typewriter,true)
+	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
+	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
+	var machine=button(ui,"",Desk.MACHINE,open_typewriter,true)
 	machine.name="UseTypewriter";machine.accessibility_name=t("打字机","Typewriter")
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit=button(ui,"",Tools.AREAS[tool[0]].grow(8),tool[3],true)
 		hit.name=tool[1];hit.accessibility_name=tool[2]
-	var paper_corner:=button(ui,"",Rect2(185,500,141,87),cycle_paper,true)
+	var folio=preload("res://modules/letter_office/studio/desk_object.gd").new()
+	folio.kind="folio";folio.caption=t("纸片","Scraps");folio.font=FONT
+	folio.position=Desk.FOLIO.position;folio.size=Desk.FOLIO.size;folio.name="MaterialFolio"
+	folio.accessibility_name=t("翻开拼贴素材夹","Open the collage folio")
+	folio.pressed.connect(open_studio.bind(false));ui.add_child(folio)
+	var pull:=button(ui,"",Desk.DRAWER_PULL,open_studio.bind(true),true)
+	pull.name="StationeryDrawer";pull.accessibility_name=t("拉开文具抽屉","Pull open the stationery drawer")
+	var paper_corner:=button(ui,"",Rect2(155,525,90,108),cycle_paper,true)
 	paper_corner.name="PaperCorner";paper_corner.accessibility_name=t("换信纸","Change paper")
 	status=Label.new()
 	status.visible=false
 	ui.add_child(status)
 	ui.accessibility_description=t("在信纸上拼贴，或使用桌上的打字机。","Arrange the letter or use the typewriter on the desk.")
+
+func open_studio(with_tools:bool)->void:
+	if busy or is_instance_valid(modal):return
+	if not save_game():return
+	audio.play("PAPER_MOVE" if with_tools else "PAGE_TURN")
+	ui.hide()
+	composer.hide()
+	tape_work.hide()
+	modal=Control.new();modal.name="CollageSurface";modal.size=Desk.SURFACE.size
+	add_child(modal)
+	var surface:=SubViewportContainer.new()
+	surface.size=Vector2(1600,900)
+	surface.scale=Vector2(.9,.9)
+	modal.add_child(surface)
+	var view:=SubViewport.new()
+	view.disable_3d=true
+	view.size=Vector2i(1600,900)
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	surface.add_child(view)
+	var editor=preload("res://modules/letter_office/studio/editor.gd").new()
+	editor.name="MaterialWorkbench";editor.office=self
+	editor.shelf_open=not with_tools;editor.tools_open=with_tools
+	view.add_child(editor)
+
+func close_studio(editor)->void:
+	if busy:return
+	busy=true
+	if editor.paint.active:editor.paint.end()
+	editor.select(null)
+	editor.changed()
+	await editor.flush()
+	while editor.updating:await get_tree().process_frame
+	busy=false
+	if save_game():close_modal()
 
 func open_typewriter()->void:
 	if busy:return
@@ -114,6 +205,17 @@ func open_typewriter()->void:
 	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
 	var machine=preload("res://modules/letter_office/typewriter.gd").new()
 	machine.office=self;modal.add_child(machine);machine.page_taken.connect(close_modal)
+	if composer.studio_texture or not composer.fragments.is_empty() or composer.custom_stock>=0:
+		var proof:=SubViewport.new()
+		proof.disable_3d=true
+		proof.size=Vector2i(Composer.PAGE.size)
+		proof.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		machine.add_child(proof)
+		var copy=Composer.new();copy.position=-Composer.PAGE.position;copy.read_only=true
+		copy.custom_stock=composer.custom_stock;copy.paper_style=composer.paper_style
+		proof.add_child(copy);copy.restore(composer.serialize());copy.set_studio_texture(composer.studio_texture)
+		machine.paper_face=proof.get_texture()
+		machine.queue_redraw()
 
 func open_stock()->void:
 	close_modal()
@@ -126,6 +228,10 @@ func open_stock()->void:
 	sheet.sound.connect(func(event):audio.play(event))
 	sheet.cut.connect(func(region:Dictionary,index:int):take_cut(sheet,region,index))
 	modal.add_child(sheet)
+	if sheet.data.cuts.size()>6:
+		for direction in [-1,1]:
+			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(733 if direction<0 else 941,595,35,36),sheet.turn_page.bind(direction),true)
+			flip.accessibility_name=t("翻素材页","Turn the printed page")
 	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
 	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
 	button(modal,"×",Rect2(992,138,60,46),close_modal,true)
@@ -138,6 +244,7 @@ func open_stock()->void:
 			for index in sheet.visible_indices():
 				if not sheet.removed.has(index):
 					sheet.removed.append(index);take_cut(sheet,sheet.data.cuts[index],index);break
+		elif event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:sheet.turn_page(-1 if event.keycode==KEY_PAGEUP else 1)
 		elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
 			stock_index=posmod(stock_index+(-1 if event.keycode==KEY_LEFT else 1),stocks.size());open_stock()
 		else:return
@@ -148,20 +255,43 @@ func take_cut(sheet,region:Dictionary,index:int)->void:
 	if not draft().has("cuts"):draft().cuts={}
 	draft().cuts[id]=sheet.removed.duplicate()
 	var data:=region.duplicate(true)
-	data.merge({"id":id+"_"+str(index),"source":id,"fragment":true})
+	data.merge({"id":id+"_"+str(index),"source":id,"cut_index":index,"fragment":true})
 	var piece=composer.add_fragment(data,Composer.PAGE.position+Vector2(46,96+26*(composer.fragments.size()%10)))
 	composer.selected=piece
 	audio.play("PAPER_CUT");close_modal();save_game()
 
+func return_cut()->void:
+	var part=composer.selected
+	if not is_instance_valid(part):return
+	var data:Dictionary=part.data
+	var source:String=str(data.get("source",""))
+	if not source.is_empty():
+		# The first release stored the cut number only at the end of its ID.
+		var index:int=int(data.get("cut_index",str(data.id).get_slice("_",1).to_int()))
+		var last_piece:=true
+		for sibling in composer.fragments:
+			if sibling!=part and sibling.data.get("source","")==source and int(sibling.data.get("cut_index",-1))==index:
+				last_piece=false;break
+		if last_piece:draft().get("cuts",{}).get(source,[]).erase(index)
+	composer.remove_selected()
+	audio.play("PAPER_SLIDE")
+
 func _unhandled_key_input(event:InputEvent)->void:
-	if event is InputEventKey and event.pressed and event.keycode==KEY_DELETE and not is_instance_valid(modal) and not is_instance_valid(packing):
-		composer.remove_selected();get_viewport().set_input_as_handled()
+	if not event is InputEventKey or not event.pressed or event.echo or is_instance_valid(modal) or is_instance_valid(packing):return
+	match event.keycode:
+		KEY_DELETE:return_cut()
+		KEY_BRACKETLEFT:composer.lower_selected()
+		KEY_X:
+			if composer.split_selected():audio.play("PAPER_CUT")
+		_:return
+	get_viewport().set_input_as_handled()
 
 func _edited_sheet()->void:
 	draft().erase("folding")
 	defer_save()
 
 func cycle_paper()->void:
+	composer.custom_stock=-1
 	composer.paper_style=(composer.paper_style+1)%4
 	composer.queue_redraw();audio.play("PAPER_SLIDE");_edited_sheet()
 
@@ -169,8 +299,15 @@ func begin_packaging()->void:
 	if busy or packing!=null:return
 	if tape_work.anchored:
 		status.text=t("先用刻刀割断卷筒上的胶带。","Cut the tape free from the roll first.");return
-	if composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty():
+	if not Source.CASES.has(active_letter()) and composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty() and not composer.studio_texture:
 		status.text=t("先在信纸上留一点字或纸片。","Type or place a scrap on the sheet first.");return
+	if Source.CASES.has(active_letter()):
+		var commission:Dictionary=Source.CASES[active_letter()]
+		var verdict:=Source.validate(composer.placed(),commission.required,commission.avoided)
+		if not verdict.passed:
+			request_index=Source.CASES.keys().find(active_letter())
+			open_requests(true,not verdict.violations.is_empty())
+			return
 	if not save_game():return
 	busy=true
 	var capture:=SubViewport.new()
@@ -179,6 +316,7 @@ func begin_packaging()->void:
 	var copy=Composer.new()
 	copy.read_only=true;copy.paper_style=composer.paper_style;copy.typed_body=composer.typed_body
 	copy.typed_styles=composer.typed_styles
+	copy.custom_stock=composer.custom_stock;copy.set_studio_texture(composer.studio_texture)
 	capture.add_child(copy);copy.restore(composer.serialize())
 	await RenderingServer.frame_post_draw
 	if not is_instance_valid(capture):return
@@ -186,7 +324,7 @@ func begin_packaging()->void:
 	preview=ImageTexture.create_from_image(pixels.get_region(Rect2i(Composer.PAGE)))
 	capture.queue_free();busy=false
 	composer.hide();tape_work.hide()
-	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview
+	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview;packing.paper_style=composer.paper_style;packing.custom_stock=composer.custom_stock
 
 	packing.finished.connect(on_sent)
 	surface_tools();add_child(packing);move_child(ui,-1)
@@ -202,29 +340,48 @@ func cancel_packaging()->void:
 func on_sent(mark:String)->void:
 	var completed:=draft().duplicate(true)
 	completed.erase("folding")
+	var key:=active_letter()
+	completed.correspondent=key
+	completed.day=day
 	completed.stamp=mark
 	completed.wax_seal="sprig" if packing.working.impression_good else "partial"
 	completed.wax_position=[packing.working.pool.x,packing.working.pool.y]
 	state.sent.append(completed)
 	var old_draft:=draft()
-	state.draft={}
+	state.active_letter="own"
+	state.draft=state.get("shelved",{}).get("own",{}) if key!="own" else {}
+	if key!="own":state.shelved.erase("own")
 	if not write_state():
-		state.sent.pop_back();state.draft=old_draft;cancel_packaging()
+		if key!="own":state.shelved["own"]=state.draft
+		state.sent.pop_back();state.active_letter=key;state.draft=old_draft;cancel_packaging()
 		status.text=t("封好的信仍在桌上，请再试一次。","Your letter is still on the desk. Please try again.");return
 	cancel_packaging()
 	remove_child(composer);composer.queue_free()
 	load_page()
+	queue_redraw()
 	status.text=t("信封已经收好了。","Your sealed letter is filed.")
 
 func close_modal()->void:
 	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
 	modal=null
-	if is_instance_valid(ui):ui.show()
+	if is_instance_valid(ui):
+		ui.show()
+		var printed=ui.get_node_or_null("PrintedStock")
+		if printed and not stocks.is_empty():
+			printed.data=stocks[stock_index]
+			printed.removed=draft().get("cuts",{}).get(printed.data.id,[]).duplicate()
+			printed.queue_redraw()
+	if is_instance_valid(composer):composer.show()
+	if is_instance_valid(tape_work):tape_work.show()
 
 func step_back()->bool:
 	if busy:return true
 	if not is_instance_valid(modal) and not is_instance_valid(packing) and tape_work.cancel():return true
 	if is_instance_valid(modal):
+		var editor=modal.find_child("MaterialWorkbench",true,false)
+		if editor:
+			close_studio(editor)
+			return true
 		var machine=modal.get_node_or_null("OfficeTypewriter")
 		if machine!=null:machine.cancel_sheet()
 		else:close_modal()
@@ -237,7 +394,7 @@ func defer_save()->void:delay.start()
 
 func save_game()->bool:
 	if is_instance_valid(composer):
-		draft().pieces=composer.serialize();draft().paper_style=composer.paper_style
+		draft().pieces=composer.serialize();draft().paper_style=composer.paper_style;draft().custom_stock=composer.custom_stock
 	var ok:=write_state()
 	if not ok and is_instance_valid(status):status.text=t("纸张还没存好，请再试一次。","Could not save the page. Please try again.")
 	return ok
@@ -252,3 +409,133 @@ func write_state()->bool:
 func _exit_tree()->void:
 	if is_instance_valid(audio):audio.shutdown()
 
+
+func active_letter()->String:
+	return str(state.get("active_letter","own"))
+
+func switch_letter(key:String,shared:Dictionary={})->void:
+	if not save_game():return
+	close_modal()
+	if key!=active_letter():
+		if not state.has("shelved"):state.shelved={}
+		state.shelved[active_letter()]=draft()
+		state.draft=state.shelved.get(key,{})
+		state.shelved.erase(key)
+		state.active_letter=key
+		remove_child(composer);composer.queue_free()
+		load_page()
+	if not shared.is_empty() and not draft().has("shared_word"):
+		draft().shared_word=shared.word
+		composer.add_fragment(shared,Composer.PAGE.position+Vector2(42,85))
+	save_game()
+	queue_redraw()
+
+func filed(who:String)->Dictionary:
+	for envelope in state.sent:
+		if str(envelope.get("correspondent","own"))==who:return envelope
+	return {}
+
+func open_requests(review:=false,boundary:=false)->void:
+	close_modal()
+	ui.hide()
+	modal=Control.new()
+	modal.name="Correspondence"
+	modal.size=Vector2(1440,810)
+	add_child(modal)
+	var leaf:=Control.new()
+	leaf.position=Vector2(400,133);leaf.size=Vector2(640,545)
+	modal.add_child(leaf)
+	leaf.draw.connect(func():Composer.Paper.sheet(leaf,Rect2(Vector2.ZERO,leaf.size),1))
+	var choices:=Source.CASES.keys()
+	choices.append("own")
+	choices.append("sea")
+	var who:String=choices[request_index]
+	var subject:String
+	var message:String
+	var caption:String
+	var action:Callable
+	var english:=int(Text.locale=="en")
+	if Source.CASES.has(who):
+		var commission:Dictionary=Source.CASES[who]
+		subject=Text.show(who)+"  →  "+Text.show(commission.recipient)
+		var sent:=filed(who)
+		if review:
+			message=(Letters.BOUNDARIES if boundary else Letters.MISSING)[who][english]
+			caption=t("再看看信纸","Return to the letter");action=close_modal
+		elif sent.is_empty():
+			message=Letters.STORIES[who][english]
+			caption=t("铺开这封信","Work on this letter");action=switch_letter.bind(who)
+		elif day>int(sent.day) or (day==5 and bool(get_meta("round_complete",false))):
+			message=Letters.REPLIES[who] if english else commission.reply
+			if str(commission.reward) not in state.get("rewards",[]):
+				caption=t("收下纸片","Keep the scrap")+" · "+Text.show(commission.reward)
+				action=keep_reward.bind(str(commission.reward))
+		else:message=t("寄出了。回信还没到。","Posted. The reply hasn't arrived yet.")
+	elif who=="own":
+		subject=t("自己的信","My letter")
+		caption=t("铺开信纸","Lay out the paper");action=switch_letter.bind("own")
+	else:
+		var entry:Dictionary=Letters.sea_letters[sea_index()]
+		subject=t("海上来信","A letter from the sea")
+		lay_out_sea_letter(leaf,entry)
+		caption=t("另一封","Another letter");action=turn_sea
+	label(leaf,subject,Rect2(48,38,541,44),29)
+	var body:=label(leaf,"",Rect2(50,104,535,325),22)
+	body.name="LetterBody"
+	body.language=Text.locale
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if english else TextServer.AUTOWRAP_ARBITRARY
+	body.text=Text.show(message)
+	body.size=Vector2(535,325)
+	if action.is_valid():
+		var take:=button(leaf,caption,Rect2(210,448,355,54),action,true)
+		take.name="TakeLetter";take.grab_focus()
+	button(leaf,"‹",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
+	button(leaf,"›",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
+	audio.play("PAGE_TURN",.6)
+
+func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:
+	var key:=str(entry.letter_id)
+	var pending:Dictionary=draft() if active_letter()==key else state.get("shelved",{}).get(key,{})
+	for i in entry.fragment_list.size():
+		var source:Dictionary=entry.fragment_list[i]
+		var words:=str(source.word).split(" ")
+		var data:Dictionary=source.duplicate()
+		data.merge({"id":key+"_"+str(i),"fragment":true,"print_variant":int(source.style)%7})
+		var piece=Composer.Piece.new()
+		var pos:=Vector2(source.position[0],source.position[1])
+		piece.setup(data,Vector2(56,108)+pos*Vector2(1.36,1.06),Vector2(145,46))
+		piece.movable=false;piece.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		piece.rotation_degrees=float(source.rotation)
+		leaf.add_child(piece)
+		if not filed(key).is_empty():continue
+		for j in entry.shareable_fragments.size():
+			var word:String=entry.shareable_fragments[j]
+			if word!=pending.get("shared_word",word) or (word!=source.word and not words.has(word)):continue
+			var scrap={"id":"shared_"+key,"word":word,"fragment":true,"style":source.style,"tags":{}}
+			var pick:=button(piece,"",Rect2(Vector2.ZERO,piece.size),switch_letter.bind(key,scrap),true)
+			pick.name="SeaScrap"+str(j)
+			pick.accessibility_name=t("留下这片纸并回信","Keep this scrap and reply")+" · "+Text.show(word)
+			break
+
+func keep_reward(word:String)->void:
+	if not state.has("rewards"):state.rewards=[]
+	if word in state.rewards:return
+	state.rewards.append(word)
+	if not write_state():
+		state.rewards.erase(word);return
+	var piece=Source.item("reply_"+word,t("回信里夹着的纸片","A scrap from a reply"),"","note")
+	piece.cuts=[Source.region(word)]
+	stocks.append(piece)
+	close_modal()
+
+func turn_request(delta:int)->void:
+	request_index=posmod(request_index+delta,Source.CASES.size()+2)
+	open_requests()
+
+func sea_index()->int:
+	return posmod(int(state.get("sea_index",0)),Letters.sea_letters.size())
+
+func turn_sea()->void:
+	state.sea_index=(sea_index()+1)%Letters.sea_letters.size()
+	defer_save()
+	open_requests()

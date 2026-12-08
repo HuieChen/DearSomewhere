@@ -110,6 +110,7 @@ const AMBIENT={
     "BEETMAN":["别看那根萝卜，我还没想好拿它做什么呢。","Don't mind that radish. I haven't worked out what to do with it yet."],
     "guitarist":["有些曲子，我喜欢归喜欢。编曲有问题，我也照说。","I can like a song and still have a thing or two to say about the arrangement."],
 }
+var impressions := preload("res://scripts/campaign/task_impressions.gd").new()
 var host:Control
 var journey:RefCounted=State.new()
 var target:Button
@@ -255,7 +256,7 @@ func _finish_briefing()->bool:
     var marks:=previous.duplicate()
     marks[str(int(journey.state.day))]=true
     journey.state.briefings=marks
-    if not journey.save():
+    if not journey.save_with_mark("briefing"):
         if had_briefings:journey.state.briefings=previous
         else:journey.state.erase("briefings")
         return false
@@ -436,6 +437,7 @@ func sync_time()->void:
     host.core.state.minute=int(journey.state.get("minute",540))
 
 func begin_arrival()->void:
+    impressions.reset()
     if journey.state.get("intro_seen",false):
         host._post_office_room(int(journey.state.get("room",0)))
         return
@@ -450,9 +452,13 @@ func begin_arrival()->void:
         journey.state["intro_seen"]=false
         host._show_save_problem(localized_error(journey.last_error))
         return
+    impressions.arrival()
 
 func setup(value:Control)->void:
     host=value
+    host.add_child(impressions)
+    impressions.configure(self)
+    journey.task_marked.connect(impressions.credited)
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
@@ -522,6 +528,7 @@ func persist()->bool:
 
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
+    impressions.reset()
     host.core.new_game()
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
@@ -971,6 +978,9 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
     var recipient_anchor:=Vector2(797,235)
     var actor:Control = supplied_actor if other_person.is_empty() else null
+    var shopkeeper:=host.stage.get_node_or_null("ShopResident") as Control
+    if is_instance_valid(shopkeeper) and shopkeeper.is_visible_in_tree() and shopkeeper.get_meta("speaker","")==person:
+        actor=shopkeeper
     if not is_instance_valid(actor) and host.view=="world":
         for c:Control in host.stage.find_children("*","Control",true,false):
             if c.is_visible_in_tree() and ACTORS.get(c.get_meta("campaign_resident",""),"")==person:
@@ -1020,6 +1030,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     recipient.accessibility_name=host._tr("递给%s","Offer to %s")%addressee
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(recipient,root,receive_at)
+    recipient.enable_receiving_mark()
     recipient.hide()
     var lift:=func():
         if recipient.visible:return
@@ -1211,13 +1222,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
-    host._hide_shop_speaker(not portrait.is_empty())
-    if host.view=="world" and not portrait.is_empty():
-        host._hide_courier_for_closeup()
-        for figure:CanvasItem in host._street_road.ambient_figures:
-            if is_instance_valid(figure) and figure.visible:
-                host._closeup_hidden_residents.append(weakref(figure))
-                figure.hide()
+    if host.view == "world":
+        host._hide_courier_for_closeup(true)
+    host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
     # The approved room painting and the conversational cast are separate layers.
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
@@ -1584,6 +1591,7 @@ func show_mail_records()->void:
             text+=host._tr("投递回执 · %s\n%s\n\n","Delivered · %s\n%s\n\n")%[receipt.recipient_en if host.preferences.values.language=="en" else receipt.recipient,receipt.proof_en if host.preferences.values.language=="en" else receipt.proof]
     var english:bool=host.preferences.values.language=="en"
     for entry:Dictionary in journey.state.journal:
+        if entry.get("id","") in State.PERSONAL_LETTERS:continue
         var item:Dictionary=journey.event(str(entry.get("id","")))
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
         var note:String=str(item.get("memory_en","")) if english else str(entry.text)
@@ -1614,6 +1622,7 @@ func show_mail_records()->void:
         elif not testimonies.is_empty():
             text+="\n\n".join(testimonies)+"\n\n"
     for id:String in journey.state.events:
+        if id in State.PERSONAL_LETTERS:continue
         var records := _observed_facts(id,english)
         if records.is_empty():continue
         if id==selected:
@@ -1692,7 +1701,9 @@ func _sleep()->void:
         host.core.state.minute=540
         host.core.state.location="post_office"
         host._post_office_room(0)
-        if persist():_morning_handoff(),true)
+        if persist():
+            impressions.arrival()
+            _morning_handoff(),true)
 
 func offer_tarot_return()->bool:
     if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false

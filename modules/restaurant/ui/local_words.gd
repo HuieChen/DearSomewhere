@@ -66,6 +66,202 @@ const EN := {
 	"返回":"Back", "继续做菜":"Keep cooking", "拍照":"Photograph", "装盘":"Plate",
 	"取消":"Cancel", "全部":"All", "搜索食材":"Find an ingredient"
 }
+const SERVING := {
+	"目前还没有反馈。完成一份料理并交给顾客后，这里会收到第一张纸。": "Serve a guest to receive your first note.",
+	"客人的反馈纸会留在这里。写下回复并保存，下次仍能继续查看。": "Keep your guests’ notes and replies here.",
+	"写回复……": "Write a reply…",
+	"我的回信": "My reply",
+	"客人的话": "The guest's note",
+	"调料": "seasoning",
+	"这道菜": "the dish",
+	"这道菜，做好了": "Ready to serve",
+	"看看客人的反馈  →": "Hear from the guest →",
+	"这一口，客人怎么说": "At the guest's table",
+	"%s的评价：%d 分": "%s’s rating · %d/100",
+	"这一餐的感受": "Tasting notes",
+	"餐前与餐后": "Before and after",
+	"餐前 %d": "Before %d",
+	"餐后 %d，变化 %+d": "After %d (%+d)",
+	"本单账目": "Bill",
+	"餐费 ¥%.2f，小费 ¥%.2f，赔偿 ¥%.2f。": "Meal ¥%.2f · Tip ¥%.2f · Compensation ¥%.2f",
+	"本单净收入 ¥%.2f；本班合计 ¥%.2f。": "Earned ¥%.2f · Shift total ¥%.2f",
+	"点单：《%s》，与菜谱实材匹配 %d%%。": "Ordered %s · Ingredient match %d%%",
+	"给客人回一句": "Leave a reply",
+	"写给这位客人的回复……": "Write a note to your guest…",
+	"保存回复": "Save reply",
+	"继续招待下一位": "Next guest",
+	"把这道菜写入菜谱": "Write down this recipe",
+	"厨房手作：留住这一餐": "A page for your cookbook",
+	"收进我的菜谱": "Save to my cookbook",
+	"保存修改": "Save changes",
+	"另存为新菜谱": "Save as a new recipe",
+	"先收起纸页": "Put the page away",
+	"食客": "Guest",
+	"谢谢招待。": "Thank you for the meal.",
+	"满意地点点头": "Nods, pleased.",
+	"放慢了筷子": "Slows down for a moment.",
+	"把筷子轻轻放下": "Sets the chopsticks down.",
+	"眼睛一下亮了": "Their eyes light up.",
+	"歪着头又尝了一口": "Tilts their head and takes another bite.",
+	"笑容停了一拍": "Their smile falters.",
+	"细细咀嚼，点了点头": "Chews slowly, then nods.",
+	"皱眉回味了一下": "Pauses to taste it again.",
+	"夹起一口，又放回盘里": "Picks up a piece, then puts it back.",
+	"饭店老板": "Restaurant owner",
+	"卖菜兼罐头摊摊主": "Vegetable and preserves seller",
+	"邮局 / 书信事务所老板": "Postmaster",
+	"唱片店店主": "Record shop owner",
+	"夜间常遇的居民": "A familiar face after dark",
+	"书店老板": "Bookseller",
+	"社区中心常客": "Community centre regular",
+	"社区居民": "Neighbour",
+	"塔罗店店主": "Tarot shop owner",
+	"观景台常客": "Lookout regular",
+	"下棋摊常客": "Chess stall regular",
+	"带狗散步的邻居": "Neighbour out walking the dog",
+	"给这一页取个名字……": "Name this recipe…",
+	"写下海报的题目……": "Give your poster a title…",
+	"做法、灵感，或留给下一位主厨的话……": "Write your method or a note for the next cook…",
+	"在这里署名": "Sign here",
+	"把这一餐，留在纸上": "Make a recipe page",
+	"拿起一支笔，或拖一张小贴纸。": "Pick a pen or drag a sticker.",
+	"移动素材": "Move",
+	"画笔涂鸦": "Draw",
+	"纸上写字": "Write",
+	"剪出形状": "Cut",
+	"细笔": "Fine",
+	"铅笔": "Pencil",
+	"宽笔": "Broad",
+	"选择笔触粗细，在纸上按住拖动": "Choose a pen, then draw on the page",
+	"小贴纸": "Stickers",
+	"星星": "Star",
+	"爱心": "Heart",
+	"叶子": "Leaf",
+	"小花": "Flower",
+	"柠檬": "Lemon",
+	"太阳": "Sun",
+	"波点": "Dots",
+	"棋盘格": "Checks",
+	"波浪": "Waves",
+	"胶带": "Tape",
+	"这一餐的材料，拖到纸上": "Drag an ingredient onto the page",
+	"料理照片": "Dish photo",
+	"这一页，由你写下": "Signed by",
+	"加入料理照片": "Add dish photo",
+	"导入照片": "Import photo",
+	"撤销": "Undo",
+	"复制": "Copy",
+	"删除": "Delete",
+	"移到底层": "To back",
+	"恢复原图": "Restore",
+	"重做": "Redo",
+	"双击字迹可改写，拖动边角调整大小与方向": "Double-click to edit. Drag a corner to resize or turn.",
+	"素材颜色": "Colour",
+	"画笔颜色": "Ink",
+	"长": "Length",
+	"宽": "Width",
+	"主厨": "Chef",
+	"用完关火。": "Turn off the heat.",
+	"我更喜欢切成小块，这份还得自己动刀。": "I'd cut this a little smaller next time.",
+	"接着写刚才那一页。收进菜谱后会永久保存。": "Your draft is here. Save it to keep it in your cookbook.",
+	"还有食物没装盘。点击餐具，把本单料理装好后再出餐。": "There's food in the pan. Put it on the plate before serving.",
+	"这圈焦边好！就是这口脆香，我专门为它来的。": "That's the crunch I came for.",
+	"外面焦了，里面也得熟。我爱锅巴，可不爱夹生。": "I like a crisp crust, but it still needs to cook inside.",
+	"焦边对了，这个甜味可不对我的路数。": "The edges are right. The sweetness isn't for me.",
+	"别把焦边泡软了，我就是来吃它的。": "Go easy on the sauce. I came for those crisp edges.",
+	"材料挑得合意，下回再给它一点焦边。": "Good choice of ingredients. I'd give them a little more time to crisp up.",
+	"这顿够香！来，把锅底的也留给我。": "That smells wonderful. Save me the bits from the bottom!",
+	"做得太温柔了！我那口焦香还没出来呢。": "A bit gentle for me. Where's that toasted edge?",
+	"这个搭配有点远，我还是惦记锅巴。": "That's quite a pairing. I'll have the crust next time.",
+	"今天加班已经够火大了，这口也焦了。": "I've had a long shift. I think this has had one too.",
+	"我能等，真的。再给它一点在锅里的时间吧。": "I can wait. Give it a little longer in the pan.",
+	"我只是想安安稳稳吃顿饭，这口有点为难我。": "I just wanted something easy to eat after work.",
+	"主厨，今天是酱料替食材上班吗？": "Chef, is the sauce doing the whole shift today?",
+	"这份创意，我下班后的脑袋暂时接不住。": "I'll need a fresh head for that combination.",
+	"嗯，就是这个味道。今天总算有件顺心的事。": "That's just what I wanted. One thing went right today.",
+	"吃完有力气回家了。谢谢，主厨。": "That'll get me home. Thanks, chef.",
+	"能填饱肚子。要是再合口一点，今天就圆满了。": "It fills the gap. I could have done with a little more flavour.",
+	"焦香和焦苦，只差你晚关火的那一会儿。": "A moment less on the heat and that bitterness would have been a lovely toastiness.",
+	"别急着端出来。筷子能夹起，不等于火候到了。": "Give it time. I can pick it up, but the centre's still raw.",
+	"我这张嘴有些固执，这个味道实在不对路。": "My tastes are rather set. This one isn't for me.",
+	"调味是托住食材，怎么反倒把主角压下去了？": "The seasoning should bring out the ingredients. Where have they gone?",
+	"心思是新的，味道还得再琢磨。": "An interesting idea. The flavours still need some work.",
+	"嗯，这一口鲜味抓住了。坐下来，咱们可以聊聊这道菜。": "There's that savoury note. Sit down and tell me how you did it.",
+	"火候和搭配都有分寸，这顿饭值得慢慢吃。": "You've cooked it with care. This deserves to be eaten slowly.",
+	"有想法，但离让人放下筷子还惦记着，差一点。": "I like the idea. I wonder if I'll remember it tomorrow.",
+	"哇，这次直接探索到了焦炭星球！下次换个目的地？": "Well, we've landed on planet charcoal! Somewhere else next time?",
+	"我想冒险，但不是和没熟的食材比胆量呀！": "I like an adventure, but raw food is pushing it!",
+	"这个组合我也有点招架不住，今天算你赢。": "Even I can't handle that combination. You win.",
+	"等等，这是酱料浴池？食材快出来打个招呼！": "Is that a sauce bath? I can hardly find the food!",
+	"居然能这样搭！先别告诉我配方，让我再猜一口！": "Don't tell me what's in it yet. Let me guess again!",
+	"对对对，就是这种没见过的主意！给这道菜起个响亮的名字吧！": "Now that's an idea! What are you calling it?",
+	"好吃是好吃，可我带来的好奇心还没吃饱！": "It's good! Have you got something even stranger?",
+	"这也太守规矩了吧！下次让我见识你的脑洞。": "Playing it safe today? Surprise me next time!",
+	"本来想吃得轻快一点，这股焦味有点重。": "I was hoping for something lighter. The burnt taste is a bit much.",
+	"这口还没准备好出锅吧？我可以再等一会儿。": "It needs a little longer. I'm happy to wait.",
+	"嗯……这个味道我不太行，我还是喜欢清爽一点的。": "That's a bit strong for me. I like things fresh.",
+	"酱有点厚，把食材本来的味道都盖住啦。": "The sauce is covering up the ingredients.",
+	"这口转弯太突然，我还是想走清爽那条路。": "That was quite a turn. I'd rather keep it simple.",
+	"这一口清清爽爽的，像散步时刚好吹来一阵风。": "That's as fresh as a breeze on my walk.",
+	"不费劲就能吃完的一餐，挺舒服的。": "I could eat the whole plate quite happily.",
+	"还可以，不过离我想吃的那口清爽差了一点。": "It's fine. I was hoping for something a little fresher.",
+	"锅热，手就得跟上。这个焦边已经收不回来了。": "The pan was hot. You needed to catch it before those edges burned.",
+	"这份火候还欠着，出锅早了。": "This came off the heat a little early.",
+	"这味道把我想吃的鲜味带跑了。": "Something's drowning out the savoury flavour I wanted.",
+	"下调料的时候手收一点，别让酱抢了整口锅。": "A lighter hand with the sauce next time.",
+	"搭配够大胆，得再想想怎么让味道接得上。": "Bold pairing. Now find a way to bring those flavours together.",
+	"鲜味出来了。看得出这锅你有照顾到。": "There's the flavour. You kept a good eye on the pan.",
+	"这口可以。做饭的人知道，稳稳做好也不容易。": "Nicely cooked. I know what it takes to get it like that.",
+	"流程走完了，味道还没到位。再试一锅。": "The steps are there. Have another go at the flavour.",
+	"呜，这口的焦味把期待里的甜都挤走了。": "All I can taste is the burnt bit. I was looking forward to something sweet.",
+	"好吃的东西值得等，要不再煮一会儿？": "Good things are worth waiting for. A little longer?",
+	"这个味道有点凶，我想要的明明是软乎乎的那种。": "It's a bit fierce. I wanted something soft.",
+	"这么多酱呀，食材都快藏起来了。": "That's a lot of sauce. The food's hiding in there.",
+	"这份惊喜有点太大啦，我先缓一缓。": "That's quite a surprise. Give me a minute.",
+	"是我盼着的那一口！今天的小奖励就是它了。": "Just the bite I wanted. My little treat for today.",
+	"吃到最后一口还挺舍不得，下次还来。": "I'm sorry that's the last bite. I'll come back.",
+	"还差一点让我眼睛亮起来的味道。": "It's missing that little something I was hoping for.",
+	"烧焦。不是我说的那种黑暗料理。": "Burnt. Not what I meant by a dark dish.",
+	"没熟。怪，和省略步骤，是两回事。": "Raw. Strange cooking still needs cooking.",
+	"这口不在我的探索范围内。": "Outside my field of inquiry.",
+	"酱很多。悬念很少。": "Plenty of sauce. Little mystery.",
+	"有意思。配方留着。下次我还点。": "Interesting. Keep the recipe. I'll order it again.",
+	"这口值得我摘下墨镜。": "Worth taking my sunglasses off for.",
+	"正常。过于正常。": "Normal. Very normal.",
+	"我绕了半座城，不是为了吃熟悉的东西。": "I didn't walk across town for something familiar.",
+	"像拍照曝光过头了，焦边把原来的颜色都盖住了。": "Like an overexposed photograph. The burnt edges hide all the colour.",
+	"这口还早了些，火候再等一会儿。": "A little soon. Let it cook a while.",
+	"这个味道太冲，安静的部分都找不到了。": "The strong flavour drowns out the quieter ones.",
+	"酱太密，食材的层次看不清。": "The sauce is so thick I can't taste the layers.",
+	"清楚又轻快，像今晚抬头看见的那片天空。": "Clear and light, like the sky tonight.",
+	"这份刚刚好，我想慢慢吃完。": "Just right. I'll take my time with this.",
+	"能吃，不过还少一点让我记住的细节。": "It's fine, but there's nothing to take home with me.",
+	"这个组合像陌生的星图，我再尝一口。": "An unfamiliar constellation. I'll have another bite.",
+	"这步火下重啦，棋还能悔，锅里的焦味可退不回去。": "A heavy move with the heat. You can't take that one back.",
+	"别急着落子，里面还没熟呢。": "Don't play your move yet. The centre's still raw.",
+	"这个味道把好棋走歪了。": "That flavour took the game in the wrong direction.",
+	"调料一下得太满，主角没地方走啦。": "You've filled the board with sauce. No room for the main ingredient!",
+	"这一步有想法，我还想再试一口！": "Clever move! Let me try that again.",
+	"有趣又好吃，这局算我输了。": "Good fun and good food. You win this one.",
+	"开局稳稳的，下一步再大胆点？": "A safe opening. Try a bolder move next time?",
+	"没想到能这么搭，这像一步妙手。": "I didn't see that pairing coming. Nicely played.",
+	"遛完狗闻着香进来，结果焦味比饭香先到了。": "I followed my nose in after our walk. The first thing I smell is burning.",
+	"这份还没熟，先让它在锅里多待一会儿。": "It still needs time in the pan.",
+	"有点太刺激，我还是想吃清爽些的。": "A little strong for me. I'd like something fresh.",
+	"酱盖住了食材，我都快分不清它们了。": "There's so much sauce I can hardly tell the ingredients apart.",
+	"散步回来吃这口，舒服。": "Just the thing after a walk.",
+	"吃好了，等会儿还能再陪狗走一段。": "That hit the spot. I've got another walk in me now.",
+	"能填饱肚子，下次试点更鲜明的味道。": "I'm full. A little more flavour next time?",
+	"这比我上回游戏里见的组合还意外。": "That's more unexpected than the combinations in my game!",
+	"这口有些焦苦，下次早一点关火就好了。": "A little bitter. Take it off the heat sooner next time.",
+	"我不着急，再做熟一点吧。": "I'm in no hurry. Let it cook through.",
+	"这里面有我不爱吃的味道。": "There's a flavour in here I don't really like.",
+	"调料多了些，我还是想吃到食材自己的味道。": "A little less seasoning would let me taste the food.",
+	"这搭配有点超出我的接受范围。": "That's an unusual combination. It's not really for me.",
+	"刚好有我喜欢的味道，这一餐吃得舒心。": "There's a flavour I love. That was a lovely meal.",
+	"吃得挺满足，谢谢招待。": "I'm full and happy. Thank you.",
+	"今天这份没有特别合我口味，下次再试试吧。": "It wasn't quite my thing today. I'll try again next time.",
+}
 const COOKING := {
 	"石泳琪":"Xianyu",
 	"后厨刚收拾好，想看看厨房的新食材能做出什么。":"I've tidied up the kitchen. Let's see what the new ingredients can do.",
@@ -205,6 +401,9 @@ const COOKING := {
 }
 static func english(text:String)->String:
 	if EXTRA.has(text): return str(EXTRA[text])
+	const ARRIVAL_SUFFIX := " 来了，聊聊再决定今晚的主厨推荐。"
+	if text.ends_with(ARRIVAL_SUFFIX):
+		return "%s is here. Ask what they'd like before choosing tonight's special." % english(text.trim_suffix(ARRIVAL_SUFFIX))
 	if text.begins_with("我吃饭有个习惯："):
 		return english(text.trim_prefix("我吃饭有个习惯：").trim_suffix("。"))
 	if text.begins_with("我今天想点你菜谱里的《"):
@@ -217,9 +416,12 @@ static func english(text:String)->String:
 		return "I tend to like %s. A little less of these would suit me: %s." % [", ".join(likes), ", ".join(dislikes)]
 	if EN.has(text):return EN[text]
 	if COOKING.has(text):return COOKING[text]
+	if SERVING.has(text): return SERVING[text]
 	if text.contains(" · "):
 		var parts=text.split(" · ",true,1)
 		if COOKING.has(parts[1]):return parts[0]+" · "+COOKING[parts[1]]
+	if text.begins_with("全部装盘（") and text.ends_with(" 块）"):
+		return "Plate all (%s pieces)" % text.trim_prefix("全部装盘（").trim_suffix(" 块）")
 	if text.begins_with("手中：") and text.ends_with("。松手或点击台面放下。"):
 		var held := text.trim_prefix("手中：").trim_suffix("。松手或点击台面放下。")
 		return "Holding " + english(held) + ". Release or click the counter to set it down."
@@ -273,3 +475,36 @@ static func _formatted(text: String) -> String:
 				_: values.append(english(value))
 		return str(item.target) % values
 	return text
+
+# Only the ingredient names and measurements vary in these archived tasting notes.
+const REVIEW_LINES := {
+	"^还有上一锅留下的(.+)味；两道菜之间把空锅擦洗一下会更清爽。$": "I can taste {0} from the last dish. Wash the empty pan between meals.",
+	"^(.+)已经焦了，苦味很明显。$": "The {0} tastes burnt and bitter.",
+	"^(.+)还没熟透，再给一点火候会更好。$": "The {0} needs a little longer in the pan.",
+	"^(.+)碰到了我的忌口，这口没法喜欢。$": "I usually avoid {0}.",
+	"^(.+)的焦边正合我的偏好。$": "I like those crisp edges on the {0}.",
+	"^(.+)大约加了([0-9]+)毫升，盖过了食材本身。$": "About {1} ml of {0} was more than this dish needed.",
+	"^(.+)加了不少，整份里用了([0-9]+)份调料。$": "I can taste the {0}. The dish has {1} portions of seasoning.",
+	"^(.+)这个组合够出乎意料，我喜欢。$": "I never expected {0} together. I like it.",
+	"^(.+)这个组合对我来说太奇怪了。$": "The combination of {0} is a little strange for me.",
+	"^(.+)有我喜欢的味道。$": "I like the flavour of the {0}.",
+	"^另外，(.+)也不是我喜欢的口味。$": "I'm not especially fond of {0}, either.",
+	"^不过选了(.+)，口味方向是对的。$": "I do like your choice of {0}, though.",
+}
+static var review_patterns: Array[RegEx] = []
+
+static func english_review(line: String, ingredient_names: Dictionary) -> String:
+	if review_patterns.is_empty():
+		for pattern: String in REVIEW_LINES:
+			review_patterns.append(RegEx.create_from_string(pattern))
+	for pattern in review_patterns:
+		var matched := pattern.search(line)
+		if not matched: continue
+		var values: Array[String] = []
+		for i in range(1, matched.get_group_count() + 1):
+			var names := matched.get_string(i).split("、")
+			for j in names.size():
+				names[j] = str(ingredient_names.get(names[j], english(names[j]))).to_lower()
+			values.append(" and ".join(names))
+		return str(REVIEW_LINES[pattern.get_pattern()]).format(values)
+	return english(line)

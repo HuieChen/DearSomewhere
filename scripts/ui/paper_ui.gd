@@ -17,6 +17,7 @@ const CONTROL_PAPER := preload("res://assets/ui/nameplate_control.png")
 const LABEL_REGION := Rect2(550,387,820,306)
 const NOTEBOOK_PAPER := preload("res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png")
 const NOTEBOOK_GRAIN := Rect2(456,410,1970,364)
+const ACTION_INSET := Vector2(14,6)
 
 static func place(node: Control, parent: Node, rect: Rect2) -> Control:
 	parent.add_child(node)
@@ -125,6 +126,8 @@ static func ink_action(parent:Node,text:String,rect:Rect2,callback:Callable)->Bu
 	var action:=button(parent,text,rect,callback)
 	action.set_meta("owns_interaction_feedback",true)
 	var blank:=StyleBoxEmpty.new()
+	blank.content_margin_left=10.0
+	blank.content_margin_right=10.0
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
 		action.add_theme_stylebox_override(state,blank)
 	action.add_theme_stylebox_override("focus",ink_focus())
@@ -136,14 +139,10 @@ static func ink_action(parent:Node,text:String,rect:Rect2,callback:Callable)->Bu
 	action.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	return action
 
-static func ink_focus()->StyleBoxFlat:
+static func ink_focus(fill:=Color("9470482e"))->StyleBoxFlat:
 	var focus:=StyleBoxFlat.new()
-	focus.bg_color=Color.TRANSPARENT
-	focus.border_color=Color("806646")
-	focus.border_width_bottom=2
-	focus.expand_margin_left=-12
-	focus.expand_margin_right=-12
-	focus.expand_margin_bottom=-4
+	focus.bg_color=fill
+	focus.set_corner_radius_all(8)
 	return focus
 
 static func label_stock(tint:Color,margins:Vector2)->StyleBoxTexture:
@@ -167,7 +166,7 @@ static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 			tint = Color("c4d7c6")
 		elif state == "disabled":
 			tint = Color(0.90,0.87,0.80,0.55)
-		action.add_theme_stylebox_override(state,label_stock(tint,Vector2(8,0)))
+		action.add_theme_stylebox_override(state,label_stock(tint,ACTION_INSET))
 	action.add_theme_stylebox_override("focus",ink_focus())
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
@@ -180,6 +179,12 @@ static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, 
 	place(l, parent, rect)
 	return l
 
+static func contain_caption(caption:Label, lines:int=1)->void:
+	caption.clip_text=true
+	caption.max_lines_visible=lines
+	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if lines>1 else TextServer.AUTOWRAP_OFF
+
 static func body(parent: Node, text: String, rect: Rect2, font_size: int = 23) -> RichTextLabel:
 	var l = RichTextLabel.new()
 	l.text = text
@@ -188,6 +193,7 @@ static func body(parent: Node, text: String, rect: Rect2, font_size: int = 23) -
 	l.add_theme_constant_override("line_separation", 9)
 	l.selection_enabled = true
 	l.scroll_active = true
+	l.clip_contents = true
 	place(l, parent, rect)
 	return l
 
@@ -228,6 +234,9 @@ static func theme_writing_controls(book:Theme)->void:
 			book.set_stylebox(state,bar,thumb)
 
 static func apply_button_style(button:BaseButton, embedded:bool=false, primary:bool=false)->void:
+	if button is Button:
+		button.clip_text=true
+		button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.add_theme_font_override("font",ACTION_FONT)
 	button.add_theme_constant_override("outline_size",0)
 	button.add_theme_color_override("font_color",ACTION_INK)
@@ -241,7 +250,7 @@ static func apply_button_style(button:BaseButton, embedded:bool=false, primary:b
 			button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		for state:String in ["hover","pressed","hover_pressed"]:
 			var tint:=ACTION_HOVER if state=="hover" else ACTION_PRESSED
-			button.add_theme_stylebox_override(state,label_stock(tint,Vector2(8,0)))
+			button.add_theme_stylebox_override(state,label_stock(tint,Vector2(9,4)))
 		button.add_theme_stylebox_override("focus",ink_focus())
 	else:
 		apply_stationery_action(button,primary)

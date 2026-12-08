@@ -54,6 +54,7 @@ var _tabs: Array[Button] = []
 var _page := 0
 var _count := 0
 var _turn_motion: Tween
+var _turn_layer: Control
 
 static func show_book(host: Control) -> void:
 	var journey = host.campaign.journey
@@ -179,7 +180,10 @@ func _finish_opening() -> void:
 	_window.show()
 	_close_button.position = Vector2(1333, 77)
 	_set_navigation_visible(true)
-	_close_button.grab_focus()
+	if not _next.disabled:
+		_next.grab_focus()
+	else:
+		_close_button.grab_focus()
 
 func _unlocked_count() -> int:
 	return COUNTS[clampi(int(_host.campaign.journey.state.get("day", 1)), 1, COUNTS.size()) - 1]
@@ -208,38 +212,70 @@ func _jump_day(index: int) -> void:
 	_open_page(first)
 
 func _turn(delta: int) -> void:
-	if not _reading: return
-	if _open_page(_page + delta): return
-	if is_instance_valid(_turn_motion) and _turn_motion.is_running(): return
-	_leaf.position.x = 0
-	_turn_motion = create_tween()
-	_turn_motion.tween_property(_leaf, "position:x", -3.5 * delta, .08)
-	_turn_motion.tween_property(_leaf, "position:x", 0.0, .16)
-	_host.sound.play("flip")
+	_open_page(_page + delta)
+
+func _clear_turn() -> void:
+	if is_instance_valid(_turn_motion):
+		_turn_motion.kill()
+		_turn_motion = null
+	if is_instance_valid(_turn_layer):
+		remove_child(_turn_layer)
+		_turn_layer.queue_free()
+		_turn_layer = null
+
+# Clip only the paper and its pasted contents. The covers, tabs and book
+# shadow stay on the table while the two faces rotate about the same spine.
+func _turn_face(spread: Control, right: bool) -> Control:
+	var half := PAPER_AREA.size * Vector2(.5, 1)
+	var origin := PAPER_AREA.position + (Vector2(half.x, 0) if right else Vector2.ZERO)
+	var face := Control.new()
+	face.mouse_filter = MOUSE_FILTER_IGNORE
+	face.clip_contents = true
+	UI.place(face, _turn_layer, Rect2(origin, half))
+	face.pivot_offset.x = 0.0 if right else half.x
+	face.add_child(spread)
+	spread.position = -origin
+	return face
 
 func _open_page(index: int) -> bool:
 	if not _reading or not _valid_page(index): return false
 	if index == _page: return true
-	var direction := signi(index - _page)
+	var forward := index > _page
+	var old_spread := _inside.duplicate(0) as Control
 	_page = index
 	_render_page()
 	_refresh_navigation(_unlocked_count())
-	_leaf.position.x = 7.0 * direction
-	_leaf.modulate.a = .72
-	_turn_motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
-	_turn_motion.tween_property(_leaf, "position:x", 0.0, .22)
-	_turn_motion.tween_property(_leaf, "modulate:a", 1.0, .22)
-	_host.sound.play("flip")
+	_turn_layer = Control.new()
+	_turn_layer.name = "JournalTurningPaper"
+	_turn_layer.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_turn_layer)
+	move_child(_turn_layer, _window.get_index() + 1)
+	_turn_face(old_spread.duplicate(0) as Control, not forward)
+	var front := _turn_face(old_spread, forward)
+	var back := _turn_face(_inside.duplicate(0) as Control, not forward)
+	var fold := func(progress: float):
+		var width := cos(PI * progress)
+		var moving: Control = front if width > 0 else back
+		front.visible = width > 0
+		back.visible = width <= 0
+		moving.scale.x = maxf(.001, absf(width))
+		var light := 1.0 - .17 * sin(PI * progress)
+		moving.modulate = Color(light, light, light)
+	fold.call(0.0)
+	_turn_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_turn_motion.tween_method(fold, 0.0, 1.0, .32)
+	_turn_motion.finished.connect(_clear_turn)
+	_host.sound.play("journal_turn")
 	return true
 
 func _input(event: InputEvent) -> void:
 	if not _reading or not is_instance_valid(_host) or _host.modal != get_parent() or _host._modal_dismissing_id != 0: return
 	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_LEFT:
-			_turn(-1)
+		if event.keycode in [KEY_LEFT, KEY_PAGEUP]:
+			if not event.echo: _turn(-1)
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_RIGHT:
-			_turn(1)
+		elif event.keycode in [KEY_RIGHT, KEY_PAGEDOWN]:
+			if not event.echo: _turn(1)
 			get_viewport().set_input_as_handled()
 
 func _button(id: String, caption: String, bounds: Rect2, action: Callable) -> Button:
@@ -263,8 +299,10 @@ func _refresh_navigation(before: int) -> void:
 	_close_button.accessibility_name = _host._tr("合上外婆的本子", "Close Grandma’s notebook")
 	_previous.accessibility_name = _host._tr("上一页", "Previous page")
 	_next.accessibility_name = _host._tr("下一页", "Next page")
-	_previous.modulate.a = 1.0 if _page > 0 else .38
-	_next.modulate.a = 1.0 if _valid_page(_page + 1) else .38
+	_previous.disabled = not _valid_page(_page - 1)
+	_next.disabled = not _valid_page(_page + 1)
+	_previous.modulate.a = .38 if _previous.disabled else 1.0
+	_next.modulate.a = .38 if _next.disabled else 1.0
 	for index in _tabs.size():
 		var tab := _tabs[index]
 		var first: int = 0 if index == 0 else COUNTS[index - 1]
@@ -292,7 +330,7 @@ func _refresh_navigation(before: int) -> void:
 
 func _render_page() -> void:
 	if not _valid_page(_page): return
-	if is_instance_valid(_turn_motion): _turn_motion.kill()
+	_clear_turn()
 	_leaf.position = Vector2.ZERO
 	_leaf.modulate.a = 1
 	for child in _leaf.get_children():

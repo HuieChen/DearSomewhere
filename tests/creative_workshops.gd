@@ -6,12 +6,16 @@ var host
 var errors: Array[String] = []
 var out := ""
 var english := false
+var records_only := false
+var letters_only := false
 var checks := 0
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
 		if arg=="--english":english=true
+		if arg=="--records-only":records_only=true
+		if arg=="--letters-only":letters_only=true
 	run.call_deferred()
 
 func check(ok:bool,what:String) -> bool:
@@ -107,28 +111,66 @@ func run() -> void:
 	journey.state.day=2
 	journey.state.intro_seen=true
 	host.preferences.values.language="en" if english else "zh"
+	if records_only:
+		await _exercise_records(journey)
+		return
 	host._post_office_room(1)
 	await wait_for(.6)
 	await shot("00-right-room")
-	var target=host.stage.find_child("RightDeskTypewriter",true,false)
-	if not check(target!=null and target.is_visible_in_tree(),"right-hand typewriter is available"):finish();return
+	var target=host.stage.find_child("WindowWritingChair",true,false)
+	var ledge=host.stage.find_child("WindowWritingDesk",true,false)
 	var sorting=host.stage.find_child("OpenPostalDesk",true,false)
-	var supplies=host.stage.find_child("WritingDeskSupplies",true,false)
-	if not check(sorting!=null and supplies!=null,"the sorting tray and sealing supplies both exist"):finish();return
-	var tray:Rect2=sorting.get_global_rect()
-	check(not tray.intersects(supplies.get_global_rect()) and not tray.intersects(target.get_global_rect()),"mail sorting has a separate physical target from the writing tools")
-	await click_at(supplies.get_global_rect().get_center())
-	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","the front paper pile still opens the stationery workshop"):finish();return
+	var fit:=1600.0/1440.0
+	if not check(target!=null and ledge!=null and sorting!=null,"chair, window ledge and mail tray exist"):finish();return
+	check(not sorting.get_global_rect().intersects(ledge.get_global_rect()),"mail slots and writing ledge remain separate")
+	for retired in [Vector2(1090,721),Vector2(1275,689)]:
+		await click_at(retired)
+		if not check(not is_instance_valid(host.modal),"the foreground writing tools are retired"):finish();return
+	await click_at(ledge.get_global_rect().get_center())
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","touch the window ledge to sit down"):finish();return
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
-	await click_at(target.get_global_rect().get_center())
-	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","clicking the painted machine opened its workshop"):finish();return
+	await click_at(Vector2(426,635))
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","the painted chair opens the same desk"):finish();return
 	var desk=host.modal.desk
+	await shot("00-seated")
+	if OS.get_environment("DEAR_FOLIO_ONLY")=="1":
+		await exercise_folio(desk,fit)
+		finish()
+		return
+	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	if not check(desk.modal!=null and desk.modal.name=="Correspondence","resident commissions opened on the desk"):finish();return
+	var body=desk.modal.find_child("LetterBody",true,false)
+	check(body.size.x<=536 and body.position.y+body.get_line_count()*body.get_line_height()<440,"commission text fits the printed note")
+	await shot("00-commission")
+	await click_at(desk.modal.find_child("TakeLetter",true,false).get_global_rect().get_center()*fit)
+	check(desk.active_letter()=="Mara","pick up Mara’s commission")
+	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
+	if not check(desk.modal!=null and desk.packing==null,"the resident asks for the memory before sealing"):finish();return
+	await key(KEY_ESCAPE);await wait_for()
+	await click_at(desk.ui.get_node("PaperStockDrawer").get_global_rect().get_center()*fit)
+	var sheet=desk.modal.get_child(0)
+	for stock in desk.stocks.size():
+		if sheet.data.id=="receipt":break
+		var arrows=desk.modal.get_children().filter(func(x):return x is Button and x.text=="›")
+		await click_at(arrows[-1].get_global_rect().get_center()*fit)
+		await wait_for()
+		sheet=desk.modal.get_child(0)
+	if not check(sheet.data.id=="receipt","select the June 17 cafe receipt"):finish();return
+	var cut_rect:Rect2=sheet.region_rect(0)
+	await click_at((sheet.global_position+cut_rect.get_center())*fit)
+	await wait_for()
+	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
+	# Walk back to the personal sheet; both unfinished letters survive switching.
+	desk.request_index=3
+	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	await click_at(desk.modal.find_child("TakeLetter",true,false).get_global_rect().get_center()*fit)
+	if not check(desk.active_letter()=="own" and desk.composer.fragments.is_empty(),"personal and commissioned sheets stay separate"):finish();return
+	await click_at(desk.ui.get_node("UseTypewriter").get_global_rect().get_center()*fit)
 	var machine=desk.find_child("OfficeTypewriter",true,false)
 	if not check(machine!=null,"a sheet is in the carriage"):finish();return
 	check(Slugs.append("",Slugs.ALPHABET)==Slugs.ALPHABET,"all 52 supplied slugs including both cases")
 	check(Slugs.append("","A9!你é\nB b")=="A\nB b","unsupported marks stay off the page")
 	check(Slugs.lines("a".repeat(25)).size()==2,"automatic line feed")
-	var fit:=1600.0/1440.0
 	var switch_at:Vector2=machine.selector.get_global_rect().get_center()*fit
 	await click_at(switch_at)
 	check(not machine.pixel,"the mechanical selector switches to regular type")
@@ -136,13 +178,19 @@ func run() -> void:
 	check(machine.pixel,"the same selector returns to the supplied pixel slugs")
 	await key(KEY_A,97)
 	check(not machine.loaded and machine.letters.is_empty(),"empty platen cannot type")
-	var feed_start:Vector2=machine.STOCK.get_center()*machine.FIT*fit
-	var slot:Vector2=machine.SLOT.get_center()*machine.FIT*fit
+	var usable_wood := Rect2(0,0,1440,670)
+	check(usable_wood.encloses(machine.ART_TO_DESK * machine.Desk.MACHINE_SOURCE),"whole machine rests above the front edge of the desk")
+	check(usable_wood.encloses(machine.ART_TO_DESK * machine.STOCK_ART),"all four corners of the loose paper are on the desk")
+	var feed_start:Vector2=(machine.ART_TO_DESK * machine.STOCK.get_center())*fit
+	var slot:Vector2=(machine.ART_TO_DESK * machine.SLOT.get_center())*fit
 	await drag_path([feed_start,Vector2(900,760),Vector2(900,760)],"00-exposed-wood",1);await wait_for(.3)
 	check(not machine.loaded,"a sheet dropped away from the platen returns to the stack")
 	await drag_at(feed_start,slot);await wait_for(.35)
 	if not check(machine.loaded,"drag the actual desk paper into the painted roller"):finish();return
 	# Type through the root window like the player; no direct call to strike.
+	await click_at((machine.ART_TO_DESK * machine.KEY_CENTRES[0])*fit)
+	check(machine.letters=="q","press the printed Q key at its new position")
+	await key(KEY_BACKSPACE)
 	for c in "Dear Anne":
 		await key(int(c.to_upper().unicode_at(0)) as Key,c.unicode_at(0))
 		if not check(is_instance_valid(machine),"machine remains at the roller after "+c):finish();return
@@ -153,7 +201,7 @@ func run() -> void:
 	await key(KEY_F2);await key(KEY_7,55);await key(KEY_PERIOD,46)
 	check(machine.letters.ends_with("7.") and machine.marks.ends_with("00"),"regular ribbon prints digits and punctuation")
 	await shot("01-typewriter")
-	var paper:Vector2=machine.sheet_area().get_center()*machine.FIT*fit
+	var paper:Vector2=(machine.ART_TO_DESK * machine.sheet_area().get_center())*fit
 	await drag_at(paper,paper-Vector2(0,115));await wait_for(.3)
 	if not check(desk.composer.typed_body=="Dear Anne\nLove7." and desk.composer.typed_styles.ends_with("00"),"the physical sheet carries both styles into the collage"):finish();return
 	var tape=desk.tape_work
@@ -179,8 +227,9 @@ func run() -> void:
 	if not check(desk.composer.fragments.size()==3,"slicing an attached strip leaves two independently movable pieces"):finish();return
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(not is_instance_valid(host.modal) and host.post_office_room_index==1,"close returns to the painted desk")
-	await click_at(target.get_global_rect().get_center())
+	await click_at(Vector2(426,635))
 	desk=host.modal.desk
+	await click_at(desk.ui.get_node("UseTypewriter").get_global_rect().get_center()*fit)
 	machine=desk.find_child("OfficeTypewriter",true,false)
 	check(not machine.loaded and desk.composer.typed_body.ends_with("Love7."),"the ejected letter stays on the desk after reopening")
 	await key(KEY_ESCAPE)
@@ -191,6 +240,7 @@ func run() -> void:
 	if not check(is_instance_valid(desk.packing),"the desk stamp opens folding and sealing"):finish();return
 	await shot("03-fold")
 	var packing=desk.packing
+	check(packing.paper_style==desk.composer.paper_style,"selected stock carries through folding")
 	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
 	var edge:=Vector2(720,535)
 	await drag_at(edge*fit,(edge-Vector2(0,132))*fit)
@@ -226,7 +276,54 @@ func run() -> void:
 	await wait_for(2.1)
 	if not check(desk.state.sent.size()==1,"one cooled impression files exactly one letter"):finish();return
 	check(desk.state.sent[0].typed_body=="Dear Anne\nLove7." and desk.state.sent[0].wax_seal=="sprig" and desk.state.sent[0].stamp=="Lighthouse","filed letter retains its text, postage and wax")
+	# Reopen the commissioned draft after filing the personal sheet.
+	desk.request_index=0
+	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	await click_at(desk.modal.find_child("TakeLetter",true,false).get_global_rect().get_center()*fit)
+	check(desk.active_letter()=="Mara" and desk.composer.fragments.size()==1,"Mara’s unfinished letter survives another mailing and a return visit")
+	for who in desk.Source.CASES:
+		var c:Dictionary=desk.Source.CASES[who]
+		var tag:String=c.required.keys()[0]
+		var good:Dictionary={tag:3}
+		var bad:Dictionary=good.duplicate()
+		bad[c.avoided.keys()[0]]=4
+		check(desk.Source.validate([{"id":"one","tags":good}],c.required,c.avoided).passed and not desk.Source.validate([{"id":"one","tags":bad}],c.required,c.avoided).passed,"the original request and boundary for "+str(who))
+	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
+	await wait_for(.55)
+	if not check(is_instance_valid(desk.packing),"Mara approves the June 17 clipping and her sheet can be folded"):finish();return
+	await key(KEY_ENTER);await wait_for(.45)
+	await key(KEY_ENTER);await key(KEY_ENTER);await wait_for(.32)
+	await key(KEY_ENTER);await key(KEY_ENTER);await key(KEY_ENTER);await wait_for(3.6)
+	await key(KEY_ENTER);await wait_for(1.5)
+	if not check(is_instance_valid(desk.packing) and desk.packing.working.phase=="STAMP","keyboard feeds, closes, melts and pours on the commissioned envelope"):finish();return
+	var wax=desk.packing.working
+	await drag_hold(wax.stamp*fit,wax.pool*fit,1.15)
+	await wait_for(2.1)
+	if not check(desk.state.sent.size()==2 and desk.filed("Mara").day==2,"the accepted commission is filed once with its posting day"):finish();return
+	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	check(desk.modal.find_child("TakeLetter",true,false)==null,"a reply is not available before the next round")
+	await key(KEY_ESCAPE);await wait_for()
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	journey.state.day=3
+	await click_at(Vector2(426,635))
+	desk=host.modal.desk
+	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	var reply=desk.modal.find_child("TakeLetter",true,false)
+	if not check(is_instance_valid(reply),"the resident’s reply has arrived on day three"):finish();return
+	await click_at(reply.get_global_rect().get_center()*fit)
+	check("STILL" in desk.state.rewards and desk.stocks[-1].cuts[0].word=="STILL","the enclosed word can be cut into a future letter")
+	desk.request_index=4
+	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	await shot("07-sea-letter")
+	var shared_button=desk.modal.find_child("SeaScrap0",true,false)
+	if not check(is_instance_valid(shared_button),"the sea letter offers a real clipping"):finish();return
+	await click_at(shared_button.get_global_rect().get_center()*fit)
+	check(desk.active_letter()==str(desk.Letters.sea_letters[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	if letters_only:finish();return
+	await _exercise_records(journey)
+
+func _exercise_records(journey:RefCounted)->void:
 	host.core.state.minute=13*60
 	journey.state.minute=13*60
 	host._shop_room("record_store")
@@ -238,6 +335,7 @@ func run() -> void:
 	var studio=host.modal.desk
 	studio.add_sample()
 	studio.track.select(1);studio.samples.select(1);studio.add_sample()
+	await shot("record-sound-desk")
 	var wav=studio.model.mix()
 	if not check(wav!=null and wav.get_length()>0 and studio.model.clips.size()==2,"two recorded sounds mix across two tracks"):finish();return
 	await studio.begin_press()
@@ -249,7 +347,16 @@ func run() -> void:
 	await press.advance()
 	if not check(press.step==2 and press.cover!=null,"cover frozen and printed with the player's title"):finish();return
 	await shot("04-record-press")
-	for stage in range(2,11):
+	await click_at(press.PRINT_BUTTON.get_center())
+	await wait_for(2.4)
+	if not check(press.step==3,"press the actual printer button"):finish();return
+	await drag_at(press.source_rect().get_center(),press.target_rect().get_center())
+	await wait_for(1.45)
+	if not check(press.step==4,"move the label to its outlined centre"):finish();return
+	await drag_hold(Vector2(813,513),Vector2(813,660),.8)
+	await wait_for(4.8)
+	if not check(press.step==5,"the press responds to the red handle"):finish();return
+	for stage in range(5,11):
 		await press.complete_action()
 		check(press.step==stage+1,"press or sleeve step "+str(stage))
 	var records=studio.library.list_records()
@@ -257,7 +364,108 @@ func run() -> void:
 		check(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved master and sleeve can be replayed")
 	await shot("05-record-shelf")
 	await press.advance()
+	studio.open_shelf()
+	var sleeve:Button
+	for control in studio.drawer.find_children("*","Button",true,false):
+		if str(control.tooltip_text).begins_with("Harbour"):
+			sleeve=control
+			break
+	if check(sleeve!=null and sleeve.get_node("RecordCover").texture!=null and not studio.mixer.visible,"the record shelf shows the real cover in the room without the mixing sheet"):
+		await shot("record-sleeve-library")
+		await click_at(sleeve.get_global_rect().get_center())
+		check(studio.player.stream!=null and studio.player.playing,"clicking the saved cover starts playback")
+		await click_at(sleeve.get_global_rect().get_center())
+		check(not studio.player.playing,"click the same sleeve to stop playback")
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	check(not is_instance_valid(studio.drawer) and studio.mixer.visible and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(host.view=="record_store" and not is_instance_valid(host.modal),"returns to the record shop")
 	finish()
 
+
+func exercise_folio(desk,fit:float)->void:
+	await click_at(desk.ui.get_node("MaterialFolio").get_global_rect().get_center()*fit)
+	var studio=desk.find_child("MaterialWorkbench",true,false)
+	if not check(studio!=null and studio.ready_done,"the cloth folio opens from the chair"):return
+	check(studio.materials.size()==678,"all authored material records are available")
+	if OS.get_environment("DEAR_FOLIO_CATALOG")=="1":
+		var missing:Array[int]=[]
+		for start in range(0,studio.materials.size(),12):
+			var textures:Array[Texture2D]=[]
+			for id in range(start,mini(start+12,studio.materials.size())):textures.append(studio.get_material_texture(id))
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			for i in textures.size():
+				var im:=textures[i].get_image()
+				if im==null or not im.get_used_rect().has_area():missing.append(start+i)
+		check(missing.is_empty(),"render each of the 678 source materials — missing "+str(missing))
+
+	var groups:Dictionary={}
+	for material:Dictionary in studio.materials:
+		groups[material.kind]=int(groups.get(material.kind,0))+1
+	check(groups.size()==9 and groups.get("letter")==52,"all nine categories and the alphabet are present")
+	await shot("01-open-folio")
+	await click_at(studio.desk.shelf.get_node("BookNext").get_global_rect().get_center())
+	await wait_for(.8)
+	check(studio.drawer_page==1,"turning the real leaf exposes the next materials")
+	var cards=studio.desk.shelf.find_children("Material_*","Button",true,false)
+	if not check(cards.size()==2,"the next two original tickets lie in the folio"):return
+	var selected_id:int=cards[0].material_id
+	await drag_at(cards[0].get_global_rect().get_center(),studio.LETTER.get_center())
+	await wait_for(.35)
+	if not check(studio.pieces_root.get_child_count()==1,"drag a paper letter from the book to the actual draft"):return
+	check(studio.pieces_root.get_child(0).source_id==selected_id,"the placed piece keeps its catalog identity")
+	await click_at(studio.desk.get_node("Object_tools").get_global_rect().get_center())
+	await wait_for(.35)
+	check(studio.tools_open,"open the wooden tool case beside the paper")
+	var brush
+	for item in studio.desk.kit.get_children():
+		if item is Button and item.tool_id=="brush":brush=item
+	if not check(brush!=null,"brush is present in the original tool case"):return
+	await click_at(brush.get_global_rect().get_center())
+	var swatches:Array=[]
+	for item in studio.desk.kit.get_children():
+		if item is Button and item.show_pigment:swatches.append(item)
+	if not check(swatches.size()==8,"all original eight pigment wells are reachable"):return
+	await click_at(swatches[2].get_global_rect().get_center())
+	await drag_at(Vector2(620,425),Vector2(715,473))
+	await wait_for(.4)
+	check(studio.paint.load_amount<1 and studio.paint.load_amount>0,"brush uses pigment on contact")
+	if not check(studio.pieces_root.get_child_count()==2,"the brush leaves a separate editable paint layer"):return
+	await shot("02-pigment")
+	# The scissors and glue must operate on the same paper that survived the drag.
+	var first=studio.desk.shelf.find_children("Material_*","Button",true,false)[0]
+	await click_at(first.get_global_rect().get_center());await wait_for(.8)
+	if not check(studio.source_preview_id>=0,"clicking a ticket opens its real printed face"):return
+	var cutter
+	for item in studio.desk.kit.get_children():
+		if item is Button and item.tool_id=="free":cutter=item
+	await click_at(cutter.get_global_rect().get_center())
+	var crop:Rect2=studio.sources[studio.source_preview_id]
+	var center:=crop.get_center()
+	await drag_path([center+Vector2(-35,-24),center+Vector2(-8,-34),center+Vector2(26,-27),center+Vector2(38,7),center+Vector2(5,30),center+Vector2(-30,20),center+Vector2(-36,-17)])
+	if not check(studio.pieces_root.get_child_count()==3,"the knife cuts the drawn contour out of the ticket"):return
+	var cut=studio.pieces_root.get_child(2)
+	check(cut.polygon.size()>4 and cut.source_id==selected_id,"the cut keeps its source and hand-drawn outline")
+	var glue
+	for item in studio.desk.kit.get_children():
+		if item is Button and item.tool_id=="glue":glue=item
+	await click_at(glue.get_global_rect().get_center())
+	var mark:Vector2=cut.position
+	await drag_path([mark,mark+Vector2(3,2),mark+Vector2(-2,3),mark+Vector2(2,-3),mark])
+	check(cut.glue_marks.size()>0,"glue contacts the actual cutout")
+	await shot("02-cut-paper")
+	await key(KEY_ESCAPE);await wait_for(.6)
+	if not check(not is_instance_valid(desk.modal) and desk.composer.studio_texture!=null,"return with the edited letter on the same desk"):return
+	var saved:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(desk.SAVE))
+	check(saved.draft.studio.pieces.size()==3 and not str(saved.draft.studio_png).is_empty(),"save keeps editable pieces and the visible sheet")
+	await shot("03-on-letter")
+	await click_at(desk.ui.get_node("StationeryDrawer").get_global_rect().get_center()*fit)
+	studio=desk.find_child("MaterialWorkbench",true,false)
+	if not check(studio!=null and studio.tools_open and studio.pieces_root.get_child_count()==3,"the drawer reopens the same editable pieces"):return
+	check(studio.pieces_root.get_child(0).source_id==selected_id,"material identity survives reopening")
+	await key(KEY_ESCAPE);await wait_for(.5)
+	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
+	await wait_for(.5)
+	if not check(desk.packing!=null and desk.preview!=null,"a collage with no typed words can be folded and sealed"):return
+	await shot("04-folding-the-collage")

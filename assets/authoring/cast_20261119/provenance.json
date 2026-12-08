@@ -79,7 +79,12 @@
       "character": "BEETMAN",
       "source_filename": "罐头姐(1).png",
       "path": "res://assets/authoring/cast_20261119/beetman_chibi.png",
-      "region": [3405, 1061, 1807, 3591],
+      "region": [
+        3405,
+        1061,
+        1807,
+        3591
+      ],
       "usage": "non_dialogue_world_actor",
       "sha256": "257a2de9f37fa1882500c53e2d01983ce5399f46ad3cf155e13d3e167476abe1"
     },
@@ -152,6 +157,19 @@
       "matte": "connected_white",
       "source_kind": "user_supplied_exact_jpeg_bytes",
       "sha256": "b7ced62b1783ea3ef7666b3c6fb235526a19d5d23996620161ef192c2bc35427"
+    },
+    "xia_portrait": {
+      "character": "夏透明",
+      "source_filename": "5c696234c5aab69c9347193459956a2f.jpg",
+      "source_sha256": "6186a34426897854cd055fa33c0032e3d2b2d61e17166cc24b93668f1551e559",
+      "path": "res://assets/authoring/cast_20261105/tarot_touming.png",
+      "region": [
+        0,
+        0,
+        410,
+        1138
+      ],
+      "sha256": "f3a7c6c0d4553485f92ecea84befb3f1b3acfc69e605ef6a5f56e6165cc1fcae"
     }
   }
 }

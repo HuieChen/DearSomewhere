@@ -106,7 +106,7 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 		var token := Token.new()
 		token.name="UsedIngredient_"+str(definition.id)
 		token.set_meta("ingredient_id",definition.id)
-		token.text=str(definition.name)
+		token.text=game.ingredient_label(str(definition.id))
 		token.english = game.context.get("locale","zh") == "en"
 		token.payload={"type":"ingredient","definition":definition}
 		token.canvas=canvas

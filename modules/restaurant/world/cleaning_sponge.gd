@@ -10,7 +10,7 @@ const CAPACITY_ML := 150.0
 
 func _physics_process(dt: float) -> void:
 	if not world.controls_enabled: return
-	if world.pan.faucet_on and world.pan.faucet_art.rinse_contact(position):
+	if world.pan.faucet_on and world.pan.faucet_art.can_rinse(position, Vector2(28, 16)):
 		var drained := minf(absorbed_ml,dt*80.0)
 		absorbed_ml -= drained
 		world.pan.runoff.wiped_ml -= drained

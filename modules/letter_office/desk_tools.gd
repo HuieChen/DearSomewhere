@@ -8,12 +8,12 @@ const ART := {
 	"tape": preload("res://modules/letter_office/desk_tape.png"),
 	"knife": preload("res://modules/letter_office/craft_knife.png")
 }
-# All positions share the writing-table crop and the near edge of its painted wood.
+# Objects use the seated work surface coordinates.
 const AREAS := {
-	"beads": Rect2(960,358,126,53),
-	"spoon": Rect2(978,423,177,54),
-	"candle": Rect2(1101,277,83,130),
-	"seal": Rect2(915,312,43,79),
+	"beads": Rect2(962,470,114,48),
+	"spoon": Rect2(1002,529,177,54),
+	"candle": Rect2(1218,460,70,110),
+	"seal": Rect2(913,467,43,79),
 	"tape": Rect2(196,384,88,47),
 	"knife": Rect2(209,436,165,25)
 }

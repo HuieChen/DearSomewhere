@@ -6,9 +6,9 @@ var room_view: SubViewport
 var exit_button: Button
 
 
-func open(kind: String, locale: String, day: int) -> void:
+func open(kind: String, locale: String, day: int, round_complete := false) -> void:
 	set_meta("owns_viewport_focus",true)
-	var letters := kind in ["letters","collage"]
+	var letters := kind=="seated"
 	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
 	var surface := SubViewportContainer.new()
 	surface.name = "WorkshopSurface"
@@ -18,16 +18,24 @@ func open(kind: String, locale: String, day: int) -> void:
 	room_view = SubViewport.new()
 	room_view.size = dimensions
 	room_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if letters:
+		# The platen and the finished sheet are rotated inside this viewport.
+		room_view.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+		surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	surface.add_child(room_view)
 	if letters:
 		desk = preload("res://modules/letter_office/postal_desk.gd").new()
 		desk.set_meta("workshop_locale",locale)
+		desk.day = day
+		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
-		if kind=="letters":desk.open_typewriter()
+		surface.modulate.a=0.0
+		create_tween().tween_property(surface,"modulate:a",1.0,.16)
 	else:
 		desk = preload("res://scripts/town_sound/record_shop/postal_studio.gd").new()
 		desk.locale = locale
 		desk.day = day
+		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
 	exit_button = Button.new()
 	exit_button.name = "LeaveWorkshop"

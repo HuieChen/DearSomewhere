@@ -18,6 +18,30 @@ const DELIVERY_MILESTONES := {
     "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
     "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card","proof":"夏透明接过贺卡，打开来听。","proof_en":"Xia Touming opened the card to listen."}
 }
+const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
+
+signal task_marked(key: String)
+
+# Impressions live in the transaction that earned them. Reopening an object,
+# resuming a save, or retrying a failed write never earns a second mark.
+func save_with_mark(key: String) -> bool:
+    var day := str(int(state.day))
+    var marks: Dictionary = state.get("task_marks", {})
+    var today: Array = marks.get(day, [])
+    if key in today:return save()
+    var had_marks := state.has("task_marks")
+    var previous := marks.duplicate()
+    marks = marks.duplicate()
+    marks[day] = today.duplicate()
+    marks[day].append(key)
+    state.task_marks = marks
+    if save():
+        task_marked.emit(key)
+        return true
+    if had_marks:state.task_marks = previous
+    else:state.erase("task_marks")
+    return false
+
 var catalog:Dictionary = {}
 var state:Dictionary = {}
 var path := "user://final_v2/five_days.json"
@@ -149,7 +173,7 @@ func collect_mail(id:String,batch:Array)->bool:
         if submit("grandmother:1",{"addressed_pickup":true},"post_office").is_empty():return true
         state=before
         return false
-    if save():return true
+    if (save() if before.events[id].get("collected",false) else save_with_mark("pickup:"+id)):return true
     state=before
     return false
 
@@ -178,7 +202,7 @@ func finish_rae_memory(index: int) -> bool:
         return false
     var previous: Dictionary = state.flags.duplicate(true)
     state.flags.rae_memories_heard = heard + 1
-    if save():
+    if save_with_mark("memory:"+str(index)):
         return true
     state.flags = previous
     return false
@@ -217,7 +241,7 @@ func give_bone(expected_token:String,place:String)->bool:
         return false
     var before:Dictionary = state.flags.duplicate(true)
     state.flags["mayor_bone_given"] = true
-    if save():
+    if save_with_mark("bone"):
         return true
     state.flags = before
     return false
@@ -238,7 +262,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if expected_token in ["maya_truth:letter","maya_truth:permission"]:
         var flag:="maya_letter_read" if expected_token=="maya_truth:letter" else "maya_letter_permission"
         state.flags[flag]=true
-        if save():return ""
+        if save_with_mark("step:"+expected_token):return ""
         state=before
         return last_error
     var progress:Dictionary=state.events[id]
@@ -260,7 +284,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         state.selected=""
         if id=="somewhere":state.finished=true
     state.minute=progress_minute()
-    if save():return ""
+    if save_with_mark("step:"+expected_token):return ""
     state=before
     return last_error
 
@@ -353,10 +377,11 @@ func inspect_attic(index:int,night:int=0)->bool:
     if night<1 or night>attic_unlocked_day() or index<0 or index>=catalog.nights[night-1].objects.size():return false
     var before:=state.duplicate(true);var day_key:=str(night)
     if not state.attic.has(day_key):state.attic[day_key]=[]
-    if index not in state.attic[day_key]:state.attic[day_key].append(index)
+    var first_look:bool=index not in state.attic[day_key]
+    if first_look:state.attic[day_key].append(index)
     var photo_id:String=catalog.nights[night-1].objects[index].get("photo","")
     if Photos.has(photo_id):state.evidence[photo_id]=Photos.info(photo_id).note
-    if save():return true
+    if (save_with_mark("attic:%d:%d"%[night,index]) if first_look else save()):return true
     state=before;return false
 
 func allow_archived_maya_letter()->bool:

@@ -14,10 +14,13 @@ const POOLS := {
 	"tarot_slide": ["tarot/slide-tight-1.wav", "tarot/slide-tight-2.wav"],
 	"tarot_place": ["tarot/place-tight-1.wav", "tarot/place-tight-2.wav"],
 	"chess_wood":["wood_piece.wav"],
+	"chess_lift":["wood_piece.wav"],
+	"chess_wood_take":["wood_piece.wav"],
 	"chess_stone":["chess_stone.wav"],
 	"chess_capture":["chess_gather.wav"],
 	"journal_clasp": ["tool_metal.wav"],
 	"journal_cover": ["paper_1.wav"],
+	"journal_turn": ["paper_1.wav", "paper_2.wav"],
 	"cord_friction": ["cord_friction.wav"],
 	"cord_release": ["cord_release.wav"],
 	"title_hover": ["paper_1.wav", "paper_2.wav"],
@@ -270,7 +273,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		for index: int in range(1, 4):
 			variants.append(("step_grass_%d.wav" % index) if surface == "grass" else ("soft_step_%s_%d.wav" % [surface, index]))
 	else:
-		variants = POOLS.get(kind, POOLS.paper)
+		variants = POOLS.tarot_place if kind=="tarot_settle" else POOLS.get(kind, POOLS.paper)
 	if settings_cue and kind=="paper":variants=["paper_1.wav","paper_2.wav"]
 	var index: int = _rng.randi_range(0, variants.size() - 1)
 	if variants.size() > 1 and index == int(_last_variant.get(feedback_key, -1)):
@@ -282,6 +285,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind in ["snap", "tool", "repair"]: gain = -18.0
 	elif kind == "journal_clasp": gain = -19.0
 	elif kind == "journal_cover": gain = -16.5
+	elif kind == "journal_turn": gain = -16.0
 	elif kind == "cord_friction": gain = -15.0
 	elif kind == "cord_release": gain = -16.0
 	elif kind == "stamp": gain = -14.0
@@ -303,8 +307,13 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	# Match the denser recording to the other paper variants; retain the source.
 	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
 	gain+=gain_offset_db
-	if kind.begins_with("tarot_"):
-		_spawn(kind, str(variants[index]), -5.0 + gain_offset_db, SFX_BUS, 1.0)
+	if kind=="chess_lift":
+		_spawn(kind,str(variants[index]),-23.0+gain_offset_db,SFX_BUS,1.22)
+	elif kind=="chess_wood_take":
+		_spawn(kind,str(variants[index]),-15.0+gain_offset_db,SFX_BUS,.77)
+	elif kind.begins_with("tarot_"):
+		var contact_gain := -14.0 if kind=="tarot_settle" else -5.0
+		_spawn(kind, str(variants[index]), contact_gain + gain_offset_db, SFX_BUS, 1.0)
 	else:
 		_spawn(kind, str(variants[index]), gain, SFX_BUS, _rng.randf_range(0.98, 1.02) if kind=="step" else _rng.randf_range(0.97, 1.03))
 

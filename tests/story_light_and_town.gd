@@ -61,6 +61,7 @@ func run()->void:
     host._shop_room("bookstore")
     await settle()
     verify(host.campaign.resident_cue("bookseller")=="news" and node("ShopConversation").visible,"unheard bookshop observation has a bubble")
+    verify(not node("ShopConversation").has_node("InteractionLight"),"the news bubble appears without a lamp")
     await click("TalkToMaya")
     verify(node("ReadDialogue")!=null,"a direct click starts her conversation")
     await key(KEY_ESCAPE)
