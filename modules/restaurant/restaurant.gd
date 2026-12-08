@@ -1556,10 +1556,9 @@ func _turn_recipe(direction: int) -> void:
 	_recipe_turning = true
 	var page := modal_body.find_child("SharedRecipePage", true, false) as TextureRect
 	if is_instance_valid(page):
-		page.pivot_offset = page.size * 0.5
-		var fold := create_tween()
-		fold.tween_property(page, "scale:x", 0.05, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		await fold.finished
+		var fade := create_tween()
+		fade.tween_property(page,"modulate:a",0.0,.13)
+		await fade.finished
 		if _modal_kind != "recipe":
 			_recipe_turning = false
 			return
@@ -1567,11 +1566,10 @@ func _turn_recipe(direction: int) -> void:
 	await get_tree().process_frame
 	page = modal_body.find_child("SharedRecipePage", true, false) as TextureRect
 	if is_instance_valid(page):
-		page.pivot_offset = page.size * 0.5
-		page.scale.x = 0.05
-		var unfold := create_tween()
-		unfold.tween_property(page, "scale:x", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		await unfold.finished
+		page.modulate.a=0.0
+		var fade := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		fade.tween_property(page,"modulate:a",1.0,.18)
+		await fade.finished
 	_recipe_turning = false
 func _share_recipe_page(record: Dictionary) -> void:
 	var dialog := FileDialog.new()

@@ -1685,7 +1685,8 @@ func show_mail_records()->void:
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
-    preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(488,552,86,57),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"
+    var tasks:=UI.paper_action(paper,host._tr("回到任务单","Back to tasks"),Rect2(390,550,165,46),show_tasks)
+    tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 func localized_error(message:String)->String:

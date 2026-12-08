@@ -1626,3 +1626,15 @@ Unified release 84216f3 includes the rebuilt grip. Independently read all three 
 玩家把章底压在蜡上，蜡沿随按压略微鼓起。实机截图中，靠近中央停留一秒能看见完整的枝叶，短暂擦过右缘只在接触的蜡上留下浅印。落在空纸上可以重新拿章。寄件保存落点和深浅，旧存档中的封蜡能恢复。参考 [Forgery Craft 官方展示](https://store.steampowered.com/app/1540720/Forgery_Craft/) 中工具改变材料外观的原则。
 
 Windows 运行包 de7603b0，PCK SHA-256 `fdabecfeac4a9ea4ea6dc15de31f32692da7aa9a9eeef54562f3f7193e8f7e0b`。中文 1280×720、英文 960×540 各 100 项检查通过。两次都从邮局右侧的窗边写字桌坐下，完成拼贴、打字、折信、封缄、寄出及次日取回信。初次使用导出模板的脚本参数未启动自动输入，改用隔离的验收窗口。修正检查脚本的重名局部变量后，从头跑通两种语言。结果图、原始截图与日志保存在成品的 QA 目录。
+
+## 2026-12-08 — Task buttons stay full-sized and UI underlines are removed
+
+- Both sides of the original task slip use regular paper buttons. Mouse holds and releases were verified in Chinese and English, including full pressed artwork, switching between tasks and notes, and closing. The 92-check cover/notes suite passed, as did the 40-check pagination suite in each language.
+- Interaction rules were removed from generated paper choices, signer and register entries, receipt separators, and the truck tool and guest-note cues. Selected states use a fill or text tint. Settings keeps the full arrow when opening and closing. Recipe page transitions fade at full width. Receipt 134, settings 108, kitchen note 22 per language, focused forwarding 19 per language and recipe turnover 21 checks passed. The preexisting combined postal/tarot fixture cannot reach the tarot inventory on the current baseline without the current story setup. Its output is kept separately from the focused forwarding check.
+- The exact Windows PCK contains 3585 verified entries, passed the repository pack/resource/walking checks, and booted with the official executable in a fresh local test profile. Source f41ee12b1f49bfce664e92ea5f93c4540a821291, PCK SHA-256 10c7a65a236a6d8f5c8f791c8ada0092a003fbc2e1072a3a70fb4c16847e99ae. Playable preview and evidence: D:/Codex-Deliveries/DearSomewhere-UI-f41ee12b. Full campaign was outside this test pass.
+
+## 2026-12-08 · 原画音乐贺卡立体折页
+
+用《未命名作品 38》作封面，用《未命名作品 37》切出地球、两位角色、三朵云和两组音符。原文件的尺寸和 SHA-256 见素材出处记录。左右纸页围绕合页翻转，内侧纸片随开合收展。路边拾取、邮局放大镜检查和邮袋重看共用这套贺卡。保留原授权爵士录音与播放设置。
+
+Windows 运行时 14227509dec936bc42dca079425aad426573fc2a。PCK SHA-256 为 ad6947b309f10e07ce925376fc50a2cec82d43b2cd4e29fc6abdb14e59f8ef33，核对 3660 项内容。中文 1280×720、英文 1920×1080 共 64 项 OpenGL 窗口检查通过。核对封面、半开和撑起的纸片，音乐开停、邮局存档失败重试、邮袋返回，以及成品 EXE 启动。初包移除旧绘制后留下失效的常量引用，已移除另一处旧图逻辑。复验中英文有一轮击中邮袋贺卡失败，改用逐帧的窗口输入重新验证，同一成品通过。爵士已验证实际播放时间，真人听感尚未验收。日志和实机画面在 DearSomewhere-MusicCard-14227509 的 QA/zh-window、QA/en-window。

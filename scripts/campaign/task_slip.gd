@@ -212,7 +212,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var footer:=Vector2(0,height_removed)
     var bag:=UI.paper_action(paper,host._tr("邮袋","Mailbag"),Rect2(Vector2(884,735)-region.position-footer,Vector2(152,42)),campaign.satchel)
     bag.name="TasksToBag"
-    corner(paper,Rect2(Vector2(1130,732)-region.position-footer,Vector2(73,54)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
+    var notes:=UI.paper_action(paper,host._tr("手记","Field notes"),Rect2(Vector2(1055,735)-region.position-footer,Vector2(145,42)),campaign.show_mail_records)
+    notes.name="OpenMailRecords"
     if page_count>1:
         var nav:=Vector2(997,344)-region.position
         var prev:=UI.ink_action(paper,"‹",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
@@ -241,23 +242,3 @@ static func _page_shortcut(button:Button,key:Key)->void:
     press.keycode=key
     button.shortcut=Shortcut.new()
     button.shortcut.events=[press]
-
-static func corner(parent:Control,bounds:Rect2,description:String,action:Callable)->Button:
-    var edge:=Button.new()
-    preload("res://scripts/campaign/daily_mail_desk.gd").bare(edge)
-    edge.set_meta("owns_interaction_feedback",true)
-    edge.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    edge.accessibility_name=description
-    edge.tooltip_text=description
-    edge.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    UI.place(edge,parent,bounds)
-    edge.mouse_entered.connect(edge.queue_redraw)
-    edge.mouse_exited.connect(edge.queue_redraw)
-    edge.focus_entered.connect(edge.queue_redraw)
-    edge.focus_exited.connect(edge.queue_redraw)
-    edge.draw.connect(func():
-        var fold:=PackedVector2Array([Vector2(bounds.size.x-42,bounds.size.y-7),bounds.size-Vector2(6,7),bounds.size-Vector2(6,40)])
-        edge.draw_colored_polygon(fold,Color("fff5dc") if edge.is_hovered() or edge.has_focus() else Color("e4d2aa"))
-        edge.draw_line(fold[0],fold[2],Color("9d8462"),1.5,true))
-    edge.pressed.connect(action)
-    return edge

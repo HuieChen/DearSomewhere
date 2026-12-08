@@ -28,12 +28,10 @@ func bind_button(button:Button,arrow:Label=null)->void:
 	var base_color:=button.get_theme_color("font_color")
 	var data:Dictionary={"control":weakref(button),"arrow":weakref(arrow) if arrow!=null else null,
 		"style":style,"hover":false,"focus":button.has_focus(),"down":false,"expanded":false,
-		"active":0.0,"press":0.0,"turn":0.0,"base_color":base_color,"last_color":Color(-1,-1,-1,-1),
+		"active":0.0,"press":0.0,"base_color":base_color,"last_color":Color(-1,-1,-1,-1),
 		"base_fill":style.bg_color if style!=null else INK}
 	_buttons[id]=data
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	if arrow!=null:
-		arrow.pivot_offset=arrow.size*0.5
 	_hook(button.mouse_entered,func():data.hover=true)
 	_hook(button.mouse_exited,func():data.hover=false)
 	_hook(button.focus_entered,func():data.focus=true)
@@ -100,8 +98,7 @@ func _process(delta:float)->void:
 		if data.arrow!=null:
 			var arrow:=data.arrow.get_ref() as Label
 			if is_instance_valid(arrow):
-				data.turn=lerpf(data.turn,PI if data.expanded else 0.0,blend)
-				arrow.rotation=data.turn
+				arrow.text="▲" if data.expanded else "▼"
 	for id:int in _sliders.keys():
 		var data:Dictionary=_sliders[id]
 		var slider:=data.control.get_ref() as HSlider

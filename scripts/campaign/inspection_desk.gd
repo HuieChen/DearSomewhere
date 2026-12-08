@@ -290,10 +290,19 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var kind: String = record.get("trace","")
     var ink:String=record.ink[1 if english else 0]
-    var with_transcription:=kind.is_empty() and not ink.is_empty() and role not in ["music_open","music_folded"]
-    var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
     if role in ["music_open","music_folded"]:
-        art_box=AuthoredMail.music_card_box(art_box,role)
+        var opened := role=="music_open"
+        var card := AuthoredMail.place_music_card(sheet,opened,Rect2(26,1,651,365))
+        card.accessibility_description=record.header[int(english)]+" "+ink
+        card.set_meta("observed_surface",true)
+        if record.get("animate_hinge",false):
+            card.opening=0.0 if opened else 1.0
+            card.set_open(opened,true)
+        # Examine the lifted figures or the painted cover with the same loupe.
+        mark=Rect2(OBJECT.position+Vector2(311,120),Vector2(125,105))
+        return
+    var with_transcription:=kind.is_empty() and not ink.is_empty()
+    var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
     var art:=AuthoredMail.place(sheet,role,art_box)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)
@@ -311,9 +320,6 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         "food_closed":clue=Rect2(.73,.79,.24,.19)
         "cloth_closed":clue=Rect2(.04,.52,.32,.42)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
-        "music_open":
-            clue=Rect2(.08,.30,.84,.11) if record.get("hinge",false) else Rect2(.18,.12,.64,.45)
-        "music_folded":clue=Rect2(.08,.58,.84,.22)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
     if not kind.is_empty():
         trace = Trace.new()
@@ -355,11 +361,6 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var lookup: bool = record.get("direct_lookup", false)
         if lookup:
             box = Rect2(298,106 + index * 65,409,55)
-            var rule := Line2D.new()
-            rule.points = PackedVector2Array([box.position + Vector2(0,45),box.position + Vector2(390,45)])
-            rule.width = 1.0
-            rule.default_color = Color("baaa91")
-            sheet.add_child(rule)
         var line := UI.label(sheet, row[1 if english else 0], box, 18 if lookup else 20, INK)
         if lookup:
             line.add_theme_font_override("font", Trace.HAND)
