@@ -12,7 +12,6 @@ const LOCK_REGION:=Rect2(375,814,3089,531)
 const LOCK_LEFT:=Vector2(17,295)
 const LOCK_SCALE:=0.245
 const WHEEL_LEFT:=[725,998,1273,1546,1819,2092,2367,2640,2914]
-const OPEN=preload("res://assets/authoring/heirloom/open.png")
 const INK=Color("493c32")
 const AGES=["self_first","self_second","self_third","last_letter"]
 var host
@@ -267,27 +266,30 @@ func _process(dt:float)->void:
 
 func contents(desk:Control)->void:
     var art:=TextureRect.new()
-    art.texture=OPEN
+    art.texture=CLOSED
     art.name="OpenCase"
     art.mouse_filter=MOUSE_FILTER_IGNORE
     art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    UI.place(art,desk,Rect2(158,105,1028,622))
+    art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    UI.place(art,desk,Rect2(64,173,450,448))
     for i in 4:
         var card:=Button.new()
         card.flat=true
         card.name="BoxLetter"+str(i+1)
         var caption:String=[tr2("青年","Youth"),tr2("中年","Middle age"),tr2("老年","Later years"),tr2("给 Anne","For Anne")][i]
         card.accessibility_name=caption
-        UI.place(card,desk,Rect2(239+i*148,397+(i%2)*19,145,99))
-        var face:=Mail.place(card,"ordinary_closed",Rect2(0,0,145,99))
+        UI.place(card,desk,Rect2(544+(i%2)*236,217+floori(i/2.0)*189,218,140))
+        var face:=Mail.place(card,"ordinary_closed",Rect2(Vector2.ZERO,card.size))
         face.modulate=[Color("fff0ca"),Color("d6dfc8"),Color("e3c5b9"),Color.WHITE][i]
-        UI.label(card,caption,Rect2(9,31,131,39),20,INK).mouse_filter=MOUSE_FILTER_IGNORE
+        var label:=UI.label(card,caption,Rect2(14,80,190,39),22,INK)
+        label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        label.mouse_filter=MOUSE_FILTER_IGNORE
         card.pressed.connect(read_letter.bind(i))
     var disc:=Disc.new()
     disc.name="BoxRecord"
     disc.flat=true
     disc.accessibility_name=tr2("取出唱片","Lift the record")
-    UI.place(disc,desk,Rect2(870,360,203,194))
+    UI.place(disc,desk,Rect2(1034,277,222,222))
     disc.visible=not state.disc
     disc.pressed.connect(func():
         var updated:=Words.read(host.campaign.journey)
