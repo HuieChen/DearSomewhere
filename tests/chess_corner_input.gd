@@ -17,12 +17,91 @@ func choose(id:String)->bool:
 	return false
 
 func square(board:Control,i:int)->void:
-	var hit:=Control.new()
-	hit.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	board.add_child(hit)
-	hit.position=board.center(i)
-	await click(hit)
-	hit.queue_free()
+	for phase in ["hover","down","up"]:
+		await board_pointer(board,board.center(i),phase)
+
+func board_pointer(board:Control,point:Vector2,phase:String)->void:
+	var pos:=root.get_final_transform()*(board.get_global_transform_with_canvas()*point)
+	var event:InputEventMouse
+	if phase in ["move","hover"]:
+		event=InputEventMouseMotion.new()
+		event.button_mask=MOUSE_BUTTON_MASK_LEFT if phase=="move" else 0
+	else:
+		var button:=InputEventMouseButton.new()
+		button.button_index=MOUSE_BUTTON_LEFT
+		button.pressed=phase=="down"
+		event=button
+	event.position=pos
+	event.global_position=pos
+	Input.parse_input_event(event)
+	await process_frame
+
+func move_pawn(board:Control)->void:
+	board.grab_focus()
+	board.cursor=52
+	await key(KEY_ENTER)
+	check(board.selection==52 and 36 in board.allowed,"keyboard selects the pawn and shows legal squares")
+	await key(KEY_UP)
+	check(board.cursor==44,"keyboard cursor advances one square")
+	await board_pointer(board,board.center(52),"down")
+	await board_pointer(board,board.center(28),"move")
+	check(board.dragging and board.model.moves.is_empty(),"held pawn leaves the start without recording a move")
+	var grip:Vector2=board.held_position
+	await board_pointer(board,board.center(0),"hover")
+	check(board.held_position.is_equal_approx(grip),"a hover without the held button cannot carry the pawn")
+	await key(KEY_ESCAPE)
+	await board_pointer(board,board.center(28),"up")
+	check(is_instance_valid(node("PlayingBoard")) and not board.dragging and board.model.moves.is_empty(),"Escape puts the held piece back and keeps the board open")
+	for dest:Vector2 in [board.center(28),Vector2(-10,130)]:
+		await board_pointer(board,board.center(52),"down")
+		await board_pointer(board,dest,"move")
+		await board_pointer(board,dest,"up")
+		check(board.model.moves.is_empty() and board.model.cells[52]==1,"illegal and off-board drops keep the pawn")
+	await board_pointer(board,board.center(52),"down")
+	await board_pointer(board,board.center(36),"move")
+	await board_pointer(board,board.center(36),"up")
+	check(board.model.cells[36]==1 and board.travel_start.distance_to(board.center(36))<16,"the move settles from the hand")
+
+func capture_foley(table:Control)->void:
+	table.saved={"moves":[[52,36,5],[11,27,5]]}
+	table.select("chess",false)
+	var board:Control=table.board
+	var bus:=AudioServer.get_bus_index("SolmereFoley")
+	var meter:=AudioEffectCapture.new()
+	meter.buffer_length=2.5
+	AudioServer.add_bus_effect(bus,meter)
+	var events:Array=[]
+	var record:=func(kind:String,sample:String):
+		if kind.begins_with("chess_"): events.append([kind,sample,board.t])
+	host.sound.cue_played.connect(record)
+	await board_pointer(board,board.center(36),"down")
+	await board_pointer(board,board.center(36)+Vector2(12,-8),"move")
+	check(board.dragging and 27 in board.allowed and board.model.cells[27]<0,"capture is marked around the occupied target")
+	await snap("capture-target")
+	await board_pointer(board,board.center(27),"move")
+	await board_pointer(board,board.center(27),"up")
+	await create_timer(.24).timeout
+	host.sound.cue_played.disconnect(record)
+	check(events.map(func(e):return e[0])==["chess_lift","chess_wood_take","chess_wood"],"pickup, removal and landing sound once in order")
+	if events.size()==3:check(events[1][2]>=.45 and events[2][2]>=1.0,"wood contacts follow their animation frame")
+	var samples:=meter.get_buffer(meter.get_frames_available())
+	var bytes:=PackedByteArray()
+	bytes.resize(samples.size()*4)
+	var peak:=0.0
+	for i in samples.size():
+		var frame:=samples[i]
+		peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
+		bytes.encode_s16(i*4,clampi(roundi(frame.x*32767),-32768,32767))
+		bytes.encode_s16(i*4+2,clampi(roundi(frame.y*32767),-32768,32767))
+	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	check(peak>.001,"the wood capture produces a measurable foley signal")
+	if render and not samples.is_empty():
+		var wav:=AudioStreamWAV.new()
+		wav.format=AudioStreamWAV.FORMAT_16_BITS
+		wav.stereo=true
+		wav.mix_rate=roundi(AudioServer.get_mix_rate())
+		wav.data=bytes
+		wav.save_to_wav(out+"/wood-capture-"+locale+".wav")
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
@@ -68,8 +147,7 @@ func run()->void:
 			check(false,"board opens")
 			break
 		if game=="chess":
-			await square(board,52)
-			await square(board,36)
+			await move_pawn(board)
 		elif board.model.moves.is_empty():await square(board,40 if game=="go" else 112)
 		else:check(board.model.n==15 and board.model.moves.size()==2,"saved game resumes")
 		await create_timer(1.1).timeout
@@ -88,6 +166,7 @@ func run()->void:
 			await check_score_paper("promotion")
 			check(node("MoveActions").get_child_count()==4,"all four promotions visible")
 			await snap("promotion")
+			await capture_foley(table)
 		elif game=="go":
 			board.model.pass_turn()
 			board.model.pass_turn()
