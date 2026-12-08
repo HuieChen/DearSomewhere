@@ -114,7 +114,7 @@ static func open(campaign:Node)->void:
     var last_mark_row := -1
     if not marks.is_empty() and rows.size()<ROW_TOP.size():
         last_mark_row=rows.size()
-        rows.append(campaign.impressions.describe(str(marks.back())))
+        rows.append(preload("res://scripts/campaign/task_impressions.gd").describe(campaign,str(marks.back())))
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -153,13 +153,8 @@ static func open(campaign:Node)->void:
             pick.tooltip_text = rows[i] + "\n" + pick.accessibility_name
             pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
             UI.place(pick,paper,caption.get_rect())
-            pick.focus_entered.connect(pick.queue_redraw)
-            pick.focus_exited.connect(pick.queue_redraw)
-            pick.mouse_entered.connect(pick.queue_redraw)
-            pick.mouse_exited.connect(pick.queue_redraw)
-            pick.draw.connect(func():
-                if pick.has_focus() or pick.is_hovered():
-                    pick.draw_line(Vector2(0,pick.size.y-3),pick.size-Vector2(5,3),Color("836951"),1.5,true))
+            pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
+            pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
             pick.pressed.connect(host._bag.bind(mail_ids[i],true,true))
     paper.texture=checklist_texture(rows.size(),extra)
     var height_removed := region.size.y - paper.texture.get_height()

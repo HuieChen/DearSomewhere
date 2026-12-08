@@ -7,8 +7,6 @@ const NAMES=["OpenMap","OpenBook","OpenBag","OpenCamera","OpenRecorder","OpenSet
 const REGIONS=[Rect2(530,141,843,786),Rect2(576,100,767,870),Rect2(625,96,678,883),Rect2(461,88,1027,840),Rect2(486,148,957,847),Rect2(643,221,634,638)]
 const LABELS={"bag":["背包","Bag"],"book":["本子","Journal"],"map":["地图","Map"],"camera":["相机","Camera"],"recorder":["录音机","Recorder"],"settings":["设置","Settings"]}
 const ART="res://assets/authoring/quickbar_20261106/"
-# These replacements already contain the user's authored white rim.
-const EXTRA_EDGE={"bag":0.0,"book":0.0,"map":0.0,"camera":0.0,"recorder":0.0,"settings":0.0}
 var buttons:Dictionary={}
 var carries_notebook:Callable
 var _has_notebook:=false
@@ -82,11 +80,11 @@ func _ready()->void:
 	for i in range(IDS.size()):
 		var id:String=IDS[i]
 		var region:Rect2=REGIONS[i]
-		var padding:=ceilf(EXTRA_EDGE[id]*maxf(region.size.x,region.size.y)/60.0)+2
+		var padding:=2
 		var button:=PaperButton.new()
 		button.name=NAMES[i];button.texture_normal=artwork(id,padding);button.size=Vector2(80,108)
 		button.nameplate_texture=nameplate_texture()
-		button.source_content_size=region.size;button.outline_extra=EXTRA_EDGE[id]
+		button.source_content_size=region.size
 		button.focus_mode=Control.FOCUS_ALL;button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		add_child(button);buttons[id]=button
 		button.pressed.connect(func():_activate(id))

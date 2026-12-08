@@ -77,7 +77,10 @@ func _ready()->void:
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
 		var circle:=StyleBoxFlat.new();circle.bg_color=Color("b86050") if state=="normal" else (Color("a34c40") if state in ["pressed","hover_pressed"] else Color("c77260"));circle.set_corner_radius_all(44)
 		record_button.add_theme_stylebox_override(state,circle)
-	var record_focus:=StyleBoxFlat.new();record_focus.bg_color=Color.TRANSPARENT;record_focus.set_corner_radius_all(46);record_focus.set_border_width_all(2);record_focus.border_color=UI.ACTION_INK;record_focus.expand_margin_left=4;record_focus.expand_margin_top=4;record_focus.expand_margin_right=4;record_focus.expand_margin_bottom=4;record_button.add_theme_stylebox_override("focus",record_focus)
+	var record_focus:=StyleBoxFlat.new()
+	record_focus.bg_color=Color("8e453a")
+	record_focus.set_corner_radius_all(44)
+	record_button.add_theme_stylebox_override("focus",record_focus)
 	record_button.draw.connect(func():
 		if recording:
 			var stop:=StyleBoxFlat.new();stop.bg_color=UI.ACTION_PAPER;stop.set_corner_radius_all(4);record_button.draw_style_box(stop,Rect2(31,31,26,26))

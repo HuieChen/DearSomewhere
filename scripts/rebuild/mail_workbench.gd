@@ -602,7 +602,7 @@ func _draw() -> void:
 	if _rejection>0.0:
 		var item:=model.object_rect("envelope")
 		var at:=to_canvas(item.position)/_fit
-		draw_rect(Rect2(at,item.size*float(_snapshot.zoom)).grow(3),Color(0.74,0.33,0.23,_rejection*0.55),false,2)
+		preload("res://scripts/ui/interaction_feedback.gd").draw_local_light(self,Rect2(at,item.size*float(_snapshot.zoom)),minf(1.0,_rejection*5.0),true)
 	draw_set_transform(Vector2.ZERO)
 
 func _tool_is_enabled(id: String) -> bool:
