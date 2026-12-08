@@ -1449,3 +1449,7 @@ Windows 成品源码为 736163752a3078d7991c655cc4650ac19be3d913，PCK 的 SHA-2
 最终验证的游戏源码为 `50a18a4c`。合入主线角色更新后，夏透明仍在店内对话，抽牌、翻牌和解读时保留牌桌右侧的空布面。
 
 [实机画面对照](docs/testing/chess-corner-20261207/table-ui-review.jpg) · [窗口、检查数与包校验值](docs/testing/chess-corner-20261207/table-ui-review.json)
+
+## 2026-12-08 · 餐车取放、食材轮廓与实际出餐
+
+Windows 运行时 `533f28c`。用鼠标从原画冰箱取出胡萝卜，经砧板再拖入锅中。双语取放、火力、成品反馈与菜谱回读，以及 60/120 Hz 各 50 套物理回归合计 9,101 项通过。标题与餐后退出均有六个 RefCounted 警告，八次离开餐车的孤立节点均为零。[成品、实机截图与检查明细](docs/testing/TRUCK_LITTLE_CHEF_20261208.md)
