@@ -220,7 +220,7 @@ func _input(event: InputEvent) -> void :
 		move_pointer(world.get_global_transform_with_canvas().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and active and event.pressed:
-		if event.physical_keycode in [KEY_Q, KEY_ESCAPE]: release_pan()
+		if event.physical_keycode == KEY_Q: release_pan()
 		elif event.physical_keycode in [KEY_A, KEY_D]:
 			set_angle(angle + deg_to_rad(15) * (1 if event.physical_keycode == KEY_D else -1))
 			get_viewport().set_input_as_handled()

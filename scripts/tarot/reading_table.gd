@@ -325,7 +325,8 @@ func _draw_prompt()->void:
 	var instruction:=words("点一张牌，或把它向上抽出","Choose a card, or pull one upward")
 	if sliding:
 		instruction=words("松手放下这张牌","Release to place the card") if ready_to_place else words("再往上抽一点","Pull a little farther up")
-	prompt.text=instruction+"   %d / %d"%[session.order.size(),SPREAD_SIZE]
+	prompt.accessibility_description=instruction
+	prompt.text="%d / %d"%[session.order.size(),SPREAD_SIZE]
 
 func _focus_available()->void:
 	if busy:return
@@ -371,7 +372,7 @@ func _pick(index:int,already_sliding:=false)->void:
 	_render()
 
 func _turn_layout()->void:
-	_message(words("挑一张翻开","Choose a card to turn over")+"   %d / %d"%[session.revealed.size(),SPREAD_SIZE],Rect2(270,87,1060,96),32)
+	_message("%d / %d"%[session.revealed.size(),SPREAD_SIZE],Rect2(270,87,1060,96),32)
 	var next_card:Button
 	for i in session.order.size():
 		var shown:bool=session.revealed.has(i)

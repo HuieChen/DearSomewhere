@@ -197,7 +197,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             close.position.y=finish_button.position.y
         if at_letter_desk:
             title_label.position=Vector2(307,10)
-            title_label.visible=expected_token!="grandmother:3"
+            title_label.visible=expected_token=="grandmother:1"
     if step.has("desk_work") or str(step.kind) in ["cook","write","order","pack","strike"]:
         close.position=Vector2(bounds.size.x-74,24)
         notice.position=Vector2(35,bounds.size.y-90)
@@ -303,17 +303,23 @@ func _localized(data:Dictionary,key:String,fallback:String="")->String:
         return str(data.get(key+"_en",data.get(key,fallback)))
     return str(data.get(key,fallback))
 
+const LooseSheets=preload("res://scripts/campaign/loose_letter_pages.gd")
+var turn_scan:Callable
+var reading_stack:LooseSheets
 var page_leaf: Control
 var turning_page := false
 
 func _clear_area()->void:
     turning_page = false
+    turn_scan=Callable()
+    reading_stack = null
     page_leaf = null
     for child in area.get_children():area.remove_child(child);child.queue_free()
 
 func _build()->void:
     _clear_area()
     _build_contents()
+    if area.has_node("SealedAddressWork"):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
     # Keep the same tool beside the mail while opening, reading or filing it.
     # The shelf, street and residents' own tables have their own furnishings.
@@ -392,17 +398,7 @@ func _read_enclosure()->void:
     manuscript_page=clampi(manuscript_page,0,pages.size()-1)
     finish_button.hide()
     title_label.hide()
-    var bounds:=_reading_page(step.pull_sheet,pages[manuscript_page],true)
-    var at:=Vector2(bounds.get_center().x,bounds.end.y-53)
-    var previous:=_folio_arrow("‹",at+Vector2(-97,0),-1,_enclosure_page.bind(manuscript_page-1))
-    previous.name="EnclosurePrevious"
-    previous.disabled=manuscript_page==0
-    previous.accessibility_name=_tr("上一页","Previous page")
-    var next:=_folio_arrow("›",at+Vector2(44,0),1,_enclosure_page.bind(manuscript_page+1))
-    next.name="EnclosureNext"
-    next.disabled=manuscript_page==pages.size()-1
-    next.accessibility_name=_tr("下一页","Next page")
-    _caption(area,"%d / %d"%[manuscript_page+1,pages.size()],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
+    _mount_pages(pages,step.pull_sheet,manuscript_page,Rect2(-8,-145,780,740),true)
     var back:=UI.paper_action(area,_tr("放回信纸","Put the pages back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
     back.name="EnclosureBack"
 
@@ -464,44 +460,60 @@ func _pages()->void:
         _war_reader(pages,seen)
         return
     var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
-    var paper:=_reading_page(role,str(pages[page]),pages.size()>1)
+    var well:=Rect2(-8,-145,780,740) if event_id in LetterInk.WRITERS else READING_WELL
+    var paper:=_mount_pages(pages,role,page,well)
     var lens := Desk.new()
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
     lens.configure_reader(controller.host.preferences.values.language == "en",paper)
     lens.tool_lifted.connect(func():sound.play("tool"))
-    _reading_navigation(paper,pages.size())
     finish_button.disabled=seen.size()<pages.size()
 
-func _reading_page(role:String,words:String,has_footer:bool)->Rect2:
-    var leaf := _new_page_leaf()
-    var well:=Rect2(-8,-145,780,740) if event_id in LetterInk.WRITERS else READING_WELL
-    var paper:=AuthoredMail.place_reading_sheet(leaf,role,well,AuthoredMail.letter_tint(event_id,page))
-    var document:=UI.body(leaf,words,paper.grow_individual(-39,-41,-39,-82 if has_footer else -40),27)
-    document.name="CampaignDocument"
-    document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
-    document.add_theme_color_override("default_color",Color("423a34"))
-    document.add_theme_constant_override("line_separation",5)
-    if event_id in LetterInk.WRITERS:
-        LetterInk.apply(document,leaf,paper,event_id,words,controller.host.preferences.values.language=="en",manuscript_page if manuscript_page>=0 else page)
+func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false)->Rect2:
+    var pile:=LooseSheets.new()
+    reading_stack=pile
+    pile.name="LetterSheetStack"
+    pile.active_folio=&"LetterFolioCount"
+    UI.place(pile,_new_page_leaf(),Rect2(Vector2.ZERO,area.size))
+    pile.configure(pages,event_id,role,controller.host.preferences.values.language=="en",index,&"CampaignDocument",well)
+    var paper:=pile.resting
+    var footer:=Vector2(paper.get_center().x,paper.end.y-53)
+    var prev:=_folio_arrow("‹",footer+Vector2(-94,0),-1,pile.turn.bind(-1))
+    var next:=_folio_arrow("›",footer+Vector2(41,0),1,pile.turn.bind(1))
+    prev.name="EnclosurePrevious" if enclosure else "PagePrevious"
+    next.name="EnclosureNext" if enclosure else "PageNext"
+    prev.visible=pages.size()>1
+    next.visible=pages.size()>1
+    var corner:=MailDesk.bare(Button.new())
+    corner.name="LetterCorner"
+    corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    UI.place(corner,area,Rect2(paper.end-Vector2(65,65),Vector2(65,65)))
+    var first_letter:=expected_token=="grandmother:3"
+    var sync:=func(i:int):
+        prev.disabled=i==0
+        next.disabled=i==pages.size()-1
+        corner.visible=not enclosure and (i<pages.size()-1 or first_letter)
+        corner.accessibility_name=_tr("把信收好","Put the letter away") if next.disabled else _tr("翻到下一页","Turn to the next page")
+    sync.call(index)
+    corner.pressed.connect(func():
+        if first_letter and next.disabled:_submit()
+        else:pile.turn(1))
+    pile.changed.connect(func(i:int):
+        if enclosure:manuscript_page=i
+        else:
+            var prior:=answer.duplicate(true)
+            var seen:Array=answer.get("seen",[]).duplicate()
+            if i not in seen:seen.append(i)
+            answer.seen=seen
+            answer.page=i
+            if not kept_letter and not _persist():
+                answer=prior
+                _build()
+                return
+            page=i
+            finish_button.disabled=seen.size()<pages.size()
+        sync.call(i)
+        sound.play("sheet_turn",-3.0))
     return paper
-
-func _reading_navigation(paper:Rect2,total:int)->void:
-    if total<=1:return
-    var at:=Vector2(paper.get_center().x,paper.end.y-53)
-    var prev:=_folio_arrow("‹",at+Vector2(-94,0),-1)
-    prev.name="PagePrevious"
-    prev.disabled=page==0
-    var next:=_folio_arrow("›",at+Vector2(41,0),1)
-    next.name="PageNext"
-    next.disabled=page==total-1
-    if page < total-1:
-        var corner := MailDesk.bare(Button.new())
-        corner.name = "LetterCorner"
-        corner.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-        corner.accessibility_name = _tr("翻到下一页","Turn to the next page")
-        UI.place(corner,area,Rect2(paper.end-Vector2(58,74),Vector2(58,74)))
-        corner.pressed.connect(_page.bind(1))
-    _caption(area,"%d / %d"%[page+1,total],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
 
 func pick_up_loupe()->void:
     for object:Node in area.get_children():
@@ -517,29 +529,8 @@ func _letter_loupe(object_bounds:Rect2)->Desk:
     return lens
 
 func _read_first_letter(pages:Array,seen:Array)->void:
-    var english:bool=controller.host.preferences.values.language=="en"
-    var pile:=preload("res://scripts/campaign/loose_letter_pages.gd").new()
-    UI.place(pile,_new_page_leaf(),Rect2(FirstSheet.OPEN.position-pile.REST,area.size))
-    pile.configure(pages,"grandmother","",english,page,&"CampaignDocument")
-    pile.leaves[page].get_node("PageNumber").name="LetterFolioCount"
-    pile.changed.connect(func(index:int):
-        if turning_page:
-            _build()
-        else:
-            _page(index-page,false))
+    _mount_pages(pages,"jo_sheet",page,FirstSheet.OPEN)
     _letter_loupe(FirstSheet.OPEN)
-    if page==pages.size()-1:
-        var corner:=MailDesk.bare(Button.new())
-        corner.name="LetterCorner"
-        corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-        corner.accessibility_name=_tr("把信收好","Put the letter away")
-        UI.place(corner,area,Rect2(FirstSheet.OPEN.end-Vector2(80,80),Vector2(80,80)))
-        corner.pressed.connect(_submit)
-    var footer:=Vector2(FirstSheet.OPEN.get_center().x,FirstSheet.OPEN.end.y-49)
-    var prev:=_folio_arrow("‹",footer+Vector2(-92,0),-1)
-    prev.name="PagePrevious";prev.disabled=page==0
-    var next:=_folio_arrow("›",footer+Vector2(39,0),1)
-    next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
 func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Button:
@@ -558,34 +549,55 @@ func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
     if facsimile_page >= 0:
-        var scroll := ScrollContainer.new()
-        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        scroll.name = "WarFacsimileScroll"
-        UI.place(scroll,_new_page_leaf(),READING_WELL.grow_individual(0,0,0,-54))
-        var page_art := TextureRect.new()
-        page_art.name = "WarFacsimile"
-        var scan := AtlasTexture.new()
-        scan.atlas = load(AuthoredMail.ROOT + ("war_facsimile_%d.png" % (facsimile_page + 1)))
-        scan.region = Rect2(31, 14, 831, 1235)
-        scan.filter_clip = true
-        page_art.texture = scan
-        AuthoredMail.filter_paper(page_art)
-        page_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        page_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        page_art.custom_minimum_size = Vector2(698,1037)
-        page_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        scroll.add_child(page_art)
+        var tray:=_new_page_leaf()
+        var box:=READING_WELL.grow_individual(0,0,0,-54)
+        var scans:Array[ScrollContainer]=[]
+        for i in 7:
+            var scroll:=ScrollContainer.new()
+            scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+            UI.place(scroll,tray,box)
+            var page_art:=TextureRect.new()
+            var scan:=AtlasTexture.new()
+            scan.atlas=load(AuthoredMail.ROOT+("war_facsimile_%d.png"%(i+1)))
+            scan.region=Rect2(31,14,831,1235)
+            scan.filter_clip=true
+            page_art.texture=scan
+            AuthoredMail.filter_paper(page_art)
+            page_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+            page_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            page_art.custom_minimum_size=Vector2(698,1037)
+            page_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            scroll.add_child(page_art)
+            scans.append(scroll)
         var nav_y:=READING_WELL.end.y-52.0
-        var back := _action(area,"←",Rect2(248,nav_y,100,50),_show_facsimile.bind(facsimile_page-1))
-        back.name = "FacsimilePrevious"
-        back.disabled = facsimile_page == 0
-        var next := _action(area,"→",Rect2(411,nav_y,100,50),_show_facsimile.bind(facsimile_page+1))
-        next.name = "FacsimileNext"
-        next.disabled = facsimile_page == 6
-        _caption(area,"%d / 7" % (facsimile_page+1),Rect2(347,nav_y,64,50),21,MailDesk.INK,true)
+        var previous:=_action(area,"←",Rect2(248,nav_y,100,50),func():turn_scan.call(-1))
+        previous.name="FacsimilePrevious"
+        var next:=_action(area,"→",Rect2(411,nav_y,100,50),func():turn_scan.call(1))
+        next.name="FacsimileNext"
+        var count:=_caption(area,"",Rect2(347,nav_y,64,50),21,MailDesk.INK,true)
+        var arrange:=func(index:int):
+            for i in 7:
+                var sheet:=scans[i]
+                var depth:=i-index
+                sheet.position=box.position+(Vector2(depth*9,depth*4) if depth>=0 else Vector2(-95+depth*6,4))
+                sheet.name="WarFacsimileScroll" if depth==0 else "StoredScroll"+str(i)
+                sheet.get_child(0).name="WarFacsimile" if depth==0 else "StoredScan"+str(i)
+                sheet.modulate=Color.WHITE.darkened(minf(.14,absf(depth)*.035))
+                sheet.mouse_filter=MOUSE_FILTER_STOP if depth==0 else MOUSE_FILTER_IGNORE
+            for i in index:tray.move_child(scans[i],-1)
+            for i in range(6,index-1,-1):tray.move_child(scans[i],-1)
+            previous.disabled=index==0
+            next.disabled=index==6
+            count.text="%d / 7"%(index+1)
+        turn_scan=func(direction:int):
+            var next_index:=clampi(facsimile_page+direction,0,6)
+            if next_index==facsimile_page:return
+            facsimile_page=next_index
+            arrange.call(next_index)
+            sound.play("sheet_turn",-3.0)
+        arrange.call(facsimile_page)
     else:
-        object=_reading_page("war_sheet",str(pages[page]),pages.size()>1)
-        _reading_navigation(object,pages.size())
+        object=_mount_pages(pages,"war_sheet",page,READING_WELL)
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
@@ -685,6 +697,22 @@ func _inspection() -> void:
     answer.seen = seen
     accessibility_name = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
     title_label.hide()
+    var exterior=preload("res://scripts/campaign/sealed_address_work.gd")
+    if expected_token in exterior.KINDS and seen.is_empty() and not answer.get("exterior_restored",false):
+        finish_button.hide()
+        var work=exterior.new()
+        UI.place(work,area,Rect2(Vector2.ZERO,area.size))
+        work.configure(expected_token,answer.get("exterior",{}),english)
+        work.checkpoint.connect(func(saved:Dictionary):
+            answer.exterior=saved
+            _persist())
+        work.restored.connect(func():
+            answer.exterior_restored=true
+            if not _persist():answer.erase("exterior_restored")
+            else:sound.play("paper")
+            _build.call_deferred())
+        return
+    finish_button.show()
     var desk := Desk.new()
     UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
     var folio: String = step.get("folio","")
@@ -759,6 +787,8 @@ func _inspection() -> void:
             _build()
             return
         sound.play("paper")
+        if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
+            preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe")
         if expected_token == "music_home:1" and card_player == null:
             _update_card_tune()
         finish_button.disabled = seen.size() < pages.size())
@@ -815,6 +845,9 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.chain().tween_callback(func():turning_page=false)
 
 func _page(direction:int,animate:=true)->void:
+    if reading_stack:
+        reading_stack.turn(direction)
+        return
     if turning_page:return
     var count := _labels("pages").size()
     var next := clampi(page+direction,0,maxi(0,count-1)) if count>0 else page+direction
@@ -901,8 +934,19 @@ func _first_envelope()->void:
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
     seal.cue.connect(sound.play)
-    seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
-    _letter_loupe(FirstSheet.ENVELOPE.grow(22))
+    var fine_print:Label=seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
+    var loupe:=_letter_loupe(FirstSheet.ENVELOPE.grow(22))
+    var read_ink:=Button.new()
+    read_ink.name="ReadEnvelopeAddress"
+    read_ink.accessibility_name=_tr("细看信封上的字","Look closer at the address")
+    read_ink.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    MailDesk.bare(read_ink)
+    var ink_bounds:Rect2=seal.get_node("OutsideAddress").get_global_rect().merge(fine_print.get_global_rect())
+    UI.place(read_ink,area,area.get_global_transform().affine_inverse()*ink_bounds.grow(5))
+    read_ink.pressed.connect(func():
+        var point:=fine_print.get_global_rect().get_center()
+        loupe.read_print_at(loupe.get_global_transform().affine_inverse()*point))
+    area.move_child(read_ink,loupe.get_index())
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
     seal.grab_focus()
@@ -1203,6 +1247,14 @@ func _piece_input(input: InputEvent, id: String) -> void:
         pieces[id].accept_event()
 
 func _input(input: InputEvent) -> void:
+    if turn_scan.is_valid() and (input.is_action_pressed("ui_left") or input.is_action_pressed("ui_right")):
+        turn_scan.call(-1 if input.is_action_pressed("ui_left") else 1)
+        get_viewport().set_input_as_handled()
+        return
+    if is_instance_valid(reading_stack) and (input.is_action_pressed("ui_left") or input.is_action_pressed("ui_right")):
+        reading_stack.turn(-1 if input.is_action_pressed("ui_left") else 1)
+        get_viewport().set_input_as_handled()
+        return
     if drag_item.is_empty():return
     var piece: Control = pieces[drag_item]
     if input is InputEventMouseMotion:
@@ -1273,7 +1325,6 @@ func _kitchen_tool(label_text: String, rect: Rect2, callback: Callable) -> Butto
     var tool := Button.new()
     MailDesk.bare(tool)
     tool.accessibility_name = label_text
-    tool.tooltip_text = label_text
     tool.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     UI.place(tool,area,rect)
     tool.pressed.connect(callback)
@@ -1484,7 +1535,7 @@ func _letter_cutouts(sidebar: Control, width: float) -> void:
                 sound.play("flip"),chosen == id)
         button.name = "Cutout_" + id
         button.accessibility_name = _tr(name_pair[1],name_pair[2])
-        button.tooltip_text = _tr("揭下","Lift off") if chosen == id else button.accessibility_name
+        button.accessibility_description = _tr("揭下","Lift off") if chosen == id else ""
         _draw_cutout(button,Rect2(8,4,66,58),id).name = "CutoutSample"
         x += 92
     _refresh_cutout(sidebar)
@@ -1498,7 +1549,7 @@ func _refresh_cutout(sidebar: Control) -> void:
     for id: String in LETTER_CUTOUTS:
         var control := sidebar.get_node("Cutout_" + id) as Button
         control.modulate = Color("ddd1ac") if id == chosen else Color.WHITE
-        control.tooltip_text = _tr("揭下","Lift off") if id == chosen else control.accessibility_name
+        control.accessibility_description = _tr("揭下","Lift off") if id == chosen else ""
     var attached := LETTER_CUTOUTS.has(chosen)
     var paper := editor.get_theme_stylebox("normal")
     paper.content_margin_bottom = 92 if attached else 24

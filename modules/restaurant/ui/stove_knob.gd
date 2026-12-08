@@ -25,6 +25,7 @@ func sync_heat(level: String, temperature: float, available: bool) -> void:
 	if next != level_index or available != enabled:
 		level_index = next
 		enabled = available
+		if not enabled: finish_turn()
 		queue_redraw()
 	var setting: String = (["Off", "Low", "Medium", "High"] if english else ["关火", "小火", "中火", "大火"])[level_index]
 	accessibility_name = ("%s, pan %d°" if english else "%s，锅温 %d°") % [setting, roundi(temperature)]
@@ -40,8 +41,11 @@ func _gui_input(event: InputEvent) -> void:
 			_turn_to(event.position)
 		accept_event()
 	elif event is InputEventMouseMotion and turning:
-		_turn_to(event.position)
-		accept_event()
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_turn_to(event.position)
+			accept_event()
+		else:
+			finish_turn()
 	elif event is InputEventKey and event.pressed:
 		match event.keycode:
 			KEY_UP, KEY_RIGHT: _select(level_index + 1)
@@ -50,6 +54,14 @@ func _gui_input(event: InputEvent) -> void:
 			KEY_END: _select(3)
 			_: return
 		accept_event()
+
+func finish_turn() -> bool:
+	var was_turning := turning
+	turning = false
+	return was_turning
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: finish_turn()
 
 func _turn_to(point: Vector2) -> void:
 	var offset := point - CENTER
