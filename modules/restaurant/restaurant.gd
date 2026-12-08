@@ -43,6 +43,7 @@ var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
 var _order_paper: Control
+var _guest_note: Control
 var customer_label: Label
 var customer_mood_icon: Control
 var heat_guide: Control
@@ -523,6 +524,8 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 		else: _button(title_row, "关闭  ×", _close_modal)
 
 func _close_modal() -> void :
+	var return_to_note := _guest_note if _modal_kind == "guest_talk" else null
+	_guest_note = null
 	_clear_guest_conversation()
 	if _modal_kind == "recipe": _recipe_turning = false
 	if _modal_kind == "dish_showcase":
@@ -541,6 +544,8 @@ func _close_modal() -> void :
 	if in_truck_room:
 		truck_room.introduce_storage()
 	_update_recipe_guide()
+	if is_instance_valid(return_to_note) and return_to_note.is_visible_in_tree() and return_to_note.focus_mode != Control.FOCUS_NONE:
+		return_to_note.grab_focus()
 
 # Use the registered speaker and ink locations on the actual conversation leaf.
 func _spoken_leaf(parent: Control, speaker: String, line: String, width: float) -> Control:
@@ -686,7 +691,10 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.position = bounds.position
 	note.size = bounds.size
 	parent.add_child(note)
-	note.ask_guest.connect(_interact.bind("talk"))
+	note.ask_guest.connect(func():
+		_interact("talk")
+		if _modal_kind == "guest_talk":
+			_guest_note = note)
 	return note
 
 func _focus(title: String, hint: String) -> void :

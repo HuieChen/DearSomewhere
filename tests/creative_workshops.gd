@@ -6,12 +6,14 @@ var host
 var errors: Array[String] = []
 var out := ""
 var english := false
+var records_only := false
 var checks := 0
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
 		if arg=="--english":english=true
+		if arg=="--records-only":records_only=true
 	run.call_deferred()
 
 func check(ok:bool,what:String) -> bool:
@@ -107,6 +109,9 @@ func run() -> void:
 	journey.state.day=2
 	journey.state.intro_seen=true
 	host.preferences.values.language="en" if english else "zh"
+	if records_only:
+		await _exercise_records(journey)
+		return
 	host._post_office_room(1)
 	await wait_for(.6)
 	await shot("00-right-room")
@@ -292,6 +297,9 @@ func run() -> void:
 	await click_at(shared_button.get_global_rect().get_center()*fit)
 	check(desk.active_letter()==str(desk.Letters.sea_letters[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	await _exercise_records(journey)
+
+func _exercise_records(journey:RefCounted)->void:
 	host.core.state.minute=13*60
 	journey.state.minute=13*60
 	host._shop_room("record_store")
@@ -332,6 +340,18 @@ func run() -> void:
 		check(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved master and sleeve can be replayed")
 	await shot("05-record-shelf")
 	await press.advance()
+	studio.open_shelf()
+	var sleeve:Button
+	for control in studio.drawer.find_children("*","Button",true,false):
+		if str(control.text).begins_with("Harbour"):
+			sleeve=control
+			break
+	if check(sleeve!=null and sleeve.icon!=null and not sleeve.tooltip_text.is_empty(),"the record shelf uses the saved cover and keeps its full title"):
+		await shot("record-sleeve-library")
+		await click_at(sleeve.get_global_rect().get_center())
+		check(studio.player.stream!=null and studio.player.playing,"clicking the saved cover starts playback")
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	check(not is_instance_valid(studio.drawer) and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(host.view=="record_store" and not is_instance_valid(host.modal),"returns to the record shop")
 	finish()
