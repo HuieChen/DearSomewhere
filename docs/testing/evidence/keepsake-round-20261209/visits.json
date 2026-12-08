@@ -1,0 +1,242 @@
+{
+  "runtime": "c83798f71d943a0551c08dcd77714075aad41263",
+  "pck_sha256": "460b740fff41603b85de784d92a3df71716530399adec42f344522e6274dda36",
+  "map_locations": 13,
+  "physical_mouse_days": [
+    1,
+    2
+  ],
+  "manually_driven_rendered_viewport_days": [
+    3,
+    4,
+    5
+  ],
+  "complete_window_input_routes": {
+    "zh": 1354,
+    "en": 1377
+  },
+  "records": [
+    {
+      "day": 1,
+      "place": "postal-counter",
+      "input": "Windows mouse",
+      "capture": "system-play/cord/03-envelope-open.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "b332a048542b1f28487fde34dcc39dcc34a7cf1ffa0d23479a6de4394ac5ed73"
+    },
+    {
+      "day": 1,
+      "place": "chess_stall",
+      "input": "Windows mouse",
+      "capture": "system-play/cord/07-day1-chess.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "d3c8cd33e8074852a0eb4d4d87536c0224e94d5f7e8724ddb46d8c5667245b2a"
+    },
+    {
+      "day": 1,
+      "place": "bookstore",
+      "input": "Windows mouse",
+      "capture": "system-play/cord/06-day1-bookshop-interior.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "d3c8cd33e8074852a0eb4d4d87536c0224e94d5f7e8724ddb46d8c5667245b2a"
+    },
+    {
+      "day": 1,
+      "place": "residential",
+      "input": "Windows mouse",
+      "capture": "system-play/cord/08-day1-residential.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "d3c8cd33e8074852a0eb4d4d87536c0224e94d5f7e8724ddb46d8c5667245b2a"
+    },
+    {
+      "day": 2,
+      "place": "market",
+      "input": "Windows mouse",
+      "capture": "system-play/day2/01-market.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "171ada90f91152a23922483666234125ffe07b481cf0862f34aff2862f40603a"
+    },
+    {
+      "day": 2,
+      "place": "grocery",
+      "input": "Windows mouse",
+      "capture": "system-play/day2/02-grocery.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "bb518df238b335289736ba7e93963de6d2a813e25d0d637b0890d149b1b9297f"
+    },
+    {
+      "day": 2,
+      "place": "food_truck",
+      "input": "Windows mouse",
+      "capture": "system-play/day2/03-truck.jpg",
+      "dimensions": [
+        536,
+        331
+      ],
+      "sha256": "fc05cad186182a24423eb46a924a11e04e343bf2bd067b5b04631aa9fea68395"
+    },
+    {
+      "day": 3,
+      "place": "record_store",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-3/003-record-street.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "f2d4c859de014398af33f7cd0ed82f93fc9774f92e35504ab8a26093fd5645c4"
+    },
+    {
+      "day": 3,
+      "place": "tarot_shop",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-3/007-tarot.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "89e287d74b8138876c5e624b6505f33edcec1408821e12e205e0d5545d40f12c"
+    },
+    {
+      "day": 3,
+      "place": "statue",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-3/012-fountain.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "0b1ac3ce4d09720ccccb1bd3f3888eb5e717fa1fd29301d66eab690c9162d930"
+    },
+    {
+      "day": 4,
+      "place": "community_center",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-4/004-walk-on-community-road.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "3c8fe9b22b157d6d046c333757a73243f73bd6a269645a9a95d6501f84d4aa0f"
+    },
+    {
+      "day": 4,
+      "place": "lookout",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-4/007-lookout-settled.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "b798edc9ff60262a81e87cb6b116aa5f5805193da0c6c5fa0a25e81226d6f36d"
+    },
+    {
+      "day": 4,
+      "place": "bus_stop",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-4/009-tram-stop.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "015d703ad2a62eac305cd06729ac56fa79684ee98c4f29dd9f51570b1388fc14"
+    },
+    {
+      "day": 4,
+      "place": "record_store interior",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-4-open/005-record-interior.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "a31739d39c16408a9f5e2f4568a53c79899e0d76bbb8478d12b06175a3da530f"
+    },
+    {
+      "day": 4,
+      "place": "tarot_shop interior",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-4-open/009-enter-tarot.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "c98dae095bc3065da805865a8655eedb35b63e09213b8d6ded02c22f544dbb73"
+    },
+    {
+      "day": 4,
+      "place": "food_truck interior",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-4-open/017-inside-food-truck.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "d5dec459e05cb0047015f423612aa1e03fa6ff454cd774be0801cf5daa082b5a"
+    },
+    {
+      "day": 5,
+      "place": "post_office",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-5/002-post-office.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "a2c335addafd478df8f5ba8f46604cd2f0c968be995a316f6d281d0cd9884084"
+    },
+    {
+      "day": 5,
+      "place": "right desk",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-5/003-right-room.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "348c6f2a3250a35d24e8a16bb66b97ddda2f8fff985940cda8bed63965fdef4c"
+    },
+    {
+      "day": 5,
+      "place": "loft",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-5/004-loft.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "77cb2603c13ee3dfe15e7726ea0f815966054216e4e0f0fdefab7751efbc9c5a"
+    }
+  ],
+  "hours_checkpoint": {
+    "source": "unmodified fourth-day save from the production five-day route",
+    "minute": 738,
+    "shops_visited": [
+      "record_store",
+      "tarot_shop",
+      "food_truck"
+    ]
+  },
+  "diagnostics": {
+    "normal_boot_quit": "clean at exit 0",
+    "five_day_verbose": "six zero-reference RefCounted instances at process exit; earlier run reported seven. No script or engine error."
+  }
+}

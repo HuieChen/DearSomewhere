@@ -9,6 +9,8 @@ Windows 成品 `c83798f7`。从第一天进邮局到第五天结尾，中文 135
 
 成品资源 3741 项。完整 PCK SHA-256 为 `460b740fff41603b85de784d92a3df71716530399adec42f344522e6274dda36`。[分项计数与回执索引](docs/testing/evidence/keepsake-round-20261209/release-checks.json)
 
+第四、五天另用真实通关存档逐站复查。系统鼠标走了第一、二天，第三至五天从对应 Latest 的 PCK 启动独立渲染窗口，看着画面逐次选择目的地与店门。第三天早上见到唱片店尚未开门、塔罗店休息；第四天 12:18 回访，实际进入唱片店、塔罗店和餐车，收起围裙后回到同一辆车外。第五天从外街进柜台，穿过右桌上阁楼。镜子上方的星形吊饰有吊线，和阁楼原画一致。三个公共入口均已打开，Windows OpenGL 启动退出码均为 0；重新读取的六个文件哈希与冻结包一致。[五日沿途实机图](docs/testing/evidence/keepsake-round-20261209/five-day-scenes.jpg) · [手动走查记录](docs/testing/evidence/keepsake-round-20261209/visits.json)
+
 ## 2026-12-09 · 餐车炉火、锅盖架与场景遮挡
 
 逐日从咸鱼的邀请进入餐车，复验炉火、锅盖、刀具和食材。另查了街景、棋摊人物和室内前景。可复现的遮挡问题、逐日记录和包校验见[餐车与全场景遮挡复验](docs/testing/TRUCK_DEPTH_AND_BURNER_20261209.md)。
