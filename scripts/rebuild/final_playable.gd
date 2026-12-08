@@ -1048,16 +1048,32 @@ func _shop_room(place: String) -> void:
 		ink.name="HandwrittenNote"
 		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor]))
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		UI.contain_caption(ink,3)
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
 	if place=="tarot_shop" and whereabouts=="inside":
 		_install_tarot_deck()
 	if place=="record_store" and campaign.shop_open(place):
-		_workshop_target("RecordWorktable", _tr("唱片制作台","Record-making table"),Rect2(12,748,465,67),"records")
-	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
+		_record_turntable()
+	var exit_x:=1350 if place=="record_store" else 42
+	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
 	campaign.mount()
+
+func _record_turntable()->void:
+	var turntable:=_workshop_target("RecordWorktable",_tr("唱片制作台","Record-making table"),Rect2(78,750,228,98),"records")
+	turntable.set_meta("owns_interaction_feedback",true)
+	turntable.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	turntable.draw.connect(func():
+		if not (turntable.is_hovered() or turntable.has_focus()):return
+		var rim:=PackedVector2Array()
+		for i in 65:
+			var angle:=TAU*float(i)/64.0
+			rim.append(Vector2(113,52)+Vector2(105*cos(angle),34*sin(angle)).rotated(-.18))
+		turntable.draw_polyline(rim,Color("fff5df"),3.0,true))
+	for signal_:Signal in [turntable.mouse_entered,turntable.mouse_exited,turntable.focus_entered,turntable.focus_exited]:
+		signal_.connect(turntable.queue_redraw)
 
 func _install_tarot_deck()->void:
 	var deck:=preload("res://scripts/tarot/printed_card.gd").new()
