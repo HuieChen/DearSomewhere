@@ -107,7 +107,7 @@ func render(focus_index:=-1)->void:
         row.name="WordStrip"+str(i+1)
         row.box=self
         row.index=i
-        var have:=i<state.order.size()
+        var have:bool=i<state.order.size()
         row.text=state.order[i] if have else "·   ·   ·"
         row.disabled=not have
         UI.apply_button_style(row,true)
