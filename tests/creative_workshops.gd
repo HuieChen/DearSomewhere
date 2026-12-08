@@ -8,6 +8,7 @@ var out := ""
 var english := false
 var records_only := false
 var letters_only := false
+var stationery_days := false
 var checks := 0
 
 func _initialize() -> void:
@@ -16,6 +17,7 @@ func _initialize() -> void:
 		if arg=="--english":english=true
 		if arg=="--records-only":records_only=true
 		if arg=="--letters-only":letters_only=true
+		if arg=="--stationery-days":stationery_days=true
 	run.call_deferred()
 
 func check(ok:bool,what:String) -> bool:
@@ -118,6 +120,10 @@ func run() -> void:
 	journey.state.day=2
 	journey.state.intro_seen=true
 	host.preferences.values.language="en" if english else "zh"
+	if stationery_days:
+		await exercise_stationery_days(journey)
+		finish()
+		return
 	if records_only:
 		await _exercise_records(journey)
 		return
@@ -257,7 +263,11 @@ func run() -> void:
 	check(machine.letters.ends_with("7.") and machine.marks.ends_with("00"),"regular ribbon prints digits and punctuation")
 	await shot("01-typewriter")
 	var paper:Vector2=(machine.ART_TO_DESK * machine.sheet_area().get_center())*fit
-	await drag_at(paper,paper-Vector2(0,115));await wait_for(.3)
+	var along:Vector2=Vector2.RIGHT.rotated(machine.ANGLE)*155
+	await drag_at(paper,paper+along)
+	check(is_instance_valid(machine) and machine.loaded and machine.sheet_pull<1,"a sideways pull along the roller cannot eject the sheet")
+	await drag_path([paper,paper-Vector2(0,48),paper-Vector2(0,111)],"01-pulling-sheet",1)
+	await wait_for(.3)
 	if not check(desk.composer.typed_body=="Dear Anne\nLove7." and desk.composer.typed_styles.ends_with("00"),"the physical sheet carries both styles into the collage"):finish();return
 	var tape=desk.tape_work
 	var area:Rect2=tape.Tools.AREAS.tape
@@ -290,11 +300,27 @@ func run() -> void:
 	await key(KEY_ESCAPE)
 	await wait_for()
 	check(desk.modal==null and host.modal!=null,"Escape returns the player to their collage")
+	await click_at(desk.ui.get_node("StationeryDrawer").get_global_rect().get_center()*fit)
+	await wait_for(.35)
+	if not check(desk.modal!=null and desk.modal.name=="EnvelopeDrawer","pull the front drawer to reach the envelope stocks"):finish();return
+	await shot("02-envelope-drawer")
+	var kraft=desk.modal.find_child("Supply_kraft",true,false)
+	var stock_at:Vector2=kraft.get_global_rect().get_center()*fit
+	await drag_path([stock_at,stock_at+Vector2(0,-60),stock_at+Vector2(0,-160)],"02-take-envelope",1)
+	check(desk.modal==null and desk.draft().get("envelope_stock")=="kraft","lift a kraft envelope from its compartment for the current letter")
+	await click_at(desk.ui.get_node("EnvelopeSlot").get_global_rect().get_center()*fit)
+	await wait_for(.33)
+	check(is_instance_valid(desk.modal) and desk.modal.name=="EnvelopeDrawer","the exposed envelope in the rear pigeonhole leads to the same stocks")
+	await key(KEY_ESCAPE)
+	await wait_for(.15)
+	check(desk.modal==null and desk.draft().get("envelope_stock")=="kraft","putting the drawer away keeps the selected stock")
+	await shot("02-outgoing-kraft")
 	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
 	await wait_for(.65)
 	if not check(is_instance_valid(desk.packing),"the desk stamp opens folding and sealing"):finish();return
 	await shot("03-fold")
 	var packing=desk.packing
+	check(packing.envelope_stock=="kraft","the same envelope reaches the folding and sealing desk")
 	check(packing.paper_style==desk.composer.paper_style,"selected stock carries through folding")
 	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
 	var edge:=Vector2(720,535)
@@ -329,7 +355,9 @@ func run() -> void:
 	await shot("04-flame-b")
 	if first_fire:
 		var second_fire:=root.get_texture().get_image()
-		var display_scale:=root.get_final_transform()*Transform2D(0,Vector2.ONE*fit,0,Vector2.ZERO)
+		# The rendered texture excludes the window's letterbox bars.
+		var pixels_per_unit:=Vector2(first_fire.get_size())/Vector2(host.modal.room_view.size)
+		var display_scale:=Transform2D(0,pixels_per_unit,0,Vector2.ZERO)
 		var fire:=Rect2i(display_scale*Rect2(w.WICK-Vector2(33,73),Vector2(66,70)))
 		var holder:=Rect2i(display_scale*Rect2(w.WICK+Vector2(-35,14),Vector2(95,108)))
 		check(first_fire.get_region(fire).get_data()!=second_fire.get_region(fire).get_data(),"the painted flame changes between rendered frames")
@@ -369,6 +397,7 @@ func run() -> void:
 	await shot("06-cooled-seal")
 	await wait_for(2.1)
 	if not check(desk.state.sent.size()==1,"one cooled impression files exactly one letter"):finish();return
+	check(desk.state.sent[0].envelope_stock=="kraft","filing keeps the selected envelope with the finished letter")
 	check(desk.state.sent[0].typed_body=="Dear Anne\nLove7." and desk.state.sent[0].wax_seal=="sprig" and desk.state.sent[0].stamp=="Lighthouse","filed letter retains its text, postage and wax")
 	check(Vector2(desk.state.sent[0].wax_contact[0],desk.state.sent[0].wax_contact[1]).distance_to(contact)<2 and desk.state.sent[0].wax_depth==1,"filing preserves the actual die placement and depth")
 	# Reopen the commissioned draft after filing the personal sheet.
@@ -422,6 +451,31 @@ func run() -> void:
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	if letters_only:finish();return
 	await _exercise_records(journey)
+
+func exercise_stationery_days(journey:RefCounted) -> void:
+	var fit:=1600.0/1440.0
+	for day in range(1,6):
+		journey.state.day=day
+		host._post_office_room(1)
+		await wait_for(.6)
+		await click_at(Vector2(426,635))
+		if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","chair opens on day %d"%day):return
+		var desk=host.modal.desk
+		check(desk.day==day,"desk follows the actual round on day %d"%day)
+		await click_at(desk.ui.get_node("StationeryDrawer").get_global_rect().get_center()*fit)
+		await wait_for(.35)
+		if not check(is_instance_valid(desk.modal) and desk.modal.name=="EnvelopeDrawer","front drawer opens on day %d"%day):return
+		var kind:="kraft" if day%2==1 else "cream"
+		var supply=desk.modal.find_child("Supply_"+kind,true,false)
+		if not check(is_instance_valid(supply),"drawer contains selected stock on day %d"%day):return
+		await click_at(supply.get_global_rect().get_center()*fit)
+		check(desk.modal==null and desk.draft().get("envelope_stock")==kind,"selected envelope reaches the draft on day %d"%day)
+		await click_at(desk.ui.get_node("UseTypewriter").get_global_rect().get_center()*fit)
+		check(is_instance_valid(desk.find_child("OfficeTypewriter",true,false)),"typewriter opens on day %d"%day)
+		await key(KEY_ESCAPE)
+		await wait_for()
+		await click_at(host.modal.exit_button.get_global_rect().get_center())
+		check(not is_instance_valid(host.modal),"stand up in the post office on day %d"%day)
 
 func _exercise_records(journey:RefCounted)->void:
 	host.core.state.minute=13*60
@@ -562,6 +616,10 @@ func exercise_folio(desk,fit:float)->void:
 	check(saved.draft.studio.pieces.size()==3 and not str(saved.draft.studio_png).is_empty(),"save keeps editable pieces and the visible sheet")
 	await shot("03-on-letter")
 	await click_at(desk.ui.get_node("StationeryDrawer").get_global_rect().get_center()*fit)
+	await wait_for(.35)
+	var tool_slot=desk.modal.find_child("Supply_tools",true,false)
+	if not check(tool_slot!=null,"the tool compartment is reachable beside the two envelopes"):return
+	await click_at(tool_slot.get_global_rect().get_center()*fit)
 	studio=desk.find_child("MaterialWorkbench",true,false)
 	if not check(studio!=null and studio.tools_open and studio.pieces_root.get_child_count()==3,"the drawer reopens the same editable pieces"):return
 	check(studio.pieces_root.get_child(0).source_id==selected_id,"material identity survives reopening")
