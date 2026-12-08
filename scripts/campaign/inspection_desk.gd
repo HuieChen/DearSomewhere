@@ -182,18 +182,8 @@ func _paper(record: Dictionary) -> void:
     elif kind == "kraft":
         _image(sheet, Art.texture("grandmother_opened"), Rect2(65,0,594,362), Rect2(235,320,1030,595))
     elif kind == "envelope":
-        var stock := ColorRect.new()
-        stock.color = Color("faecd2")
-        stock.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(stock, sheet, Rect2(4,4,722,357))
-        var edge := NinePatchRect.new()
-        edge.texture = ENVELOPE
-        edge.region_rect = Rect2(19,56,1621,841)
-        edge.draw_center = false
-        for axis in [SIDE_TOP,SIDE_BOTTOM,SIDE_LEFT,SIDE_RIGHT]:
-            edge.set_patch_margin(axis, 14)
-        edge.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(edge, sheet, Rect2(0,0,730,365))
+        # Use the same painted stock as the other town letters.
+        UI.paper_leaf(sheet, Rect2(0,0,730,365), Color("f5e9d5"))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
     elif record.get("direct_lookup", false):
         var envelope := AuthoredMail.place(sheet, "cici_closed", Rect2(0,75,280,200))
@@ -292,14 +282,14 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var ink:String=record.ink[1 if english else 0]
     if role in ["music_open","music_folded"]:
         var opened := role=="music_open"
-        var card := AuthoredMail.place_music_card(sheet,opened,Rect2(26,1,651,365))
+        var card := AuthoredMail.place_music_card(sheet,opened,Rect2(-13,-58,741,451))
         card.accessibility_description=record.header[int(english)]+" "+ink
         card.set_meta("observed_surface",true)
         if record.get("animate_hinge",false):
             card.opening=0.0 if opened else 1.0
             card.set_open(opened,true)
         # Examine the lifted figures or the painted cover with the same loupe.
-        mark=Rect2(OBJECT.position+Vector2(311,120),Vector2(125,105))
+        mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
         return
     var with_transcription:=kind.is_empty() and not ink.is_empty()
     var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)

@@ -6,14 +6,10 @@ const Tasks = preload("res://scripts/campaign/task_slip.gd")
 const Receipt = preload("res://scripts/campaign/delivery_receipt.gd")
 const State = preload("res://scripts/campaign/five_day_state.gd")
 
-class LongTask extends Node:
-	var host: Control
-	var journey
+class LongTask extends "res://scripts/campaign/five_day_campaign.gd":
 	var copy: String
 
 	func _task_summary()->String: return copy
-	func satchel()->void: pass
-	func show_mail_records()->void: pass
 
 func run()->void:
 	if not str(OS.get_cmdline_user_args()).contains("--final-save=user://qa/"):
@@ -72,11 +68,19 @@ func _long_task(fixture:LongTask,tag:String)->void:
 	await settle(.3)
 	var paper:=node("TaskSlip") as TextureRect
 	var label:=node("CurrentTask") as Label
-	verify(paper.texture.get_height()>Tasks.checklist_texture(1).get_height(),tag+" growing a long printed row preserves the paper edges")
-	verify(label.get_line_count()>=3 and label.get_visible_line_count()==label.get_line_count(),tag+" the entire task remains visible")
-	verify(label.get_rect().end.y+18.0<node("TasksToBag").get_rect().position.y,tag+" the end of the task leaves space above the bag action")
+	verify(paper.texture==Tasks.texture("clipped") and paper.size==Tasks.REGIONS.clipped.size,tag+" the printed sheet keeps its original size")
+	verify(label.get_rect().end.y+18.0<node("TasksToBag").get_rect().position.y,tag+" the task leaves space above the bag action")
 	_verify_action(node("TasksToBag") as Button,tag+" task")
 	if tag.ends_with("1280"):await shot("task-"+tag)
+	var ink:=label.text
+	while true:
+		for line in node("TaskSlip").find_children("TaskContinuation*","Label",false,false):
+			ink+=line.text
+			verify(line.size.y<=72 and line.get_line_count()==line.get_visible_line_count(),tag+" continuation ink remains legible")
+		var next:=node("NextTaskPage")
+		if next==null or next.disabled:break
+		await key(KEY_PAGEDOWN)
+	verify(ink.replace(" ","")==fixture.copy.replace(" ",""),tag+" the entire assignment remains readable")
 	host._close()
 
 func _choice_pages(tag:String)->void:
@@ -99,7 +103,7 @@ func _choice_pages(tag:String)->void:
 	await process_frame
 	_verify_choice_ink(modal,tag)
 	var next:=modal.get_node("ChoicePageNext") as Button
-	verify(next.get_rect().position.y>=Dialogue.CHOICE_AREA.end.y+4.0,tag+" navigation avoids the last line")
+	verify(next.get_rect().position.y>=_choice_area(modal).end.y+4.0,tag+" navigation avoids the last line")
 	if tag.ends_with("1280"):await shot("choices-"+tag)
 	next.pressed.emit()
 	await process_frame
@@ -109,11 +113,16 @@ func _choice_pages(tag:String)->void:
 	verify(picked==[keyboard_id],tag+" numbered input uses the displayed page")
 	host._close()
 
+func _choice_area(modal:Control)->Rect2:
+	var corner:Vector2=modal._paper_point(Vector2(317,220))
+	return Rect2(corner,modal._paper_point(Vector2(2307,600))-corner)
+
 func _verify_choice_ink(modal:Control,tag:String)->void:
-	var previous_end:float=Dialogue.CHOICE_AREA.position.y
+	var area:=_choice_area(modal)
+	var previous_end:float=area.position.y
 	var rows:=0
 	for button:Node in modal.find_children("Choice_*","Button",false,false):
-		verify(Dialogue.CHOICE_AREA.encloses(button.get_rect()),tag+" option stays inside the choice area")
+		verify(area.encloses(button.get_rect()),tag+" option stays inside the choice area")
 		verify(button.position.y>=previous_end,tag+" wrapped options cannot collide")
 		_verify_action(button,tag+" dialogue")
 		previous_end=button.get_rect().end.y+Dialogue.CHOICE_GAP

@@ -471,8 +471,18 @@ func run()->void:
 	check(node("TarotReaderPortrait")==null,"the turning spread keeps the right side clear")
 	await snap("turning")
 	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()
-	await click(node("Laid2"))
-	while host.modal.busy:await process_frame
+	var turning_card := node("Laid2") as Control
+	var rest_size := turning_card.size
+	var rest_scale := turning_card.scale
+	var rest_corners := Rect2(Vector2.ZERO, rest_size)
+	await click(turning_card)
+	var rigid := true
+	while host.modal.busy:
+		rigid = rigid and turning_card.size == rest_size and turning_card.scale == rest_scale
+		rigid = rigid and turning_card.call("_has_point",rest_corners.get_center())
+		rigid = rigid and not turning_card.call("_has_point",Vector2(-1,rest_size.y*.5))
+		await process_frame
+	check(rigid,"turning and lifting preserve the card outline and hit area")
 	check(host.modal.session.revealed==[2] and node("Laid2").face_index>=0,"the player turns the right card first")
 	check(heard.filter(func(c):return c[0]=="tarot_settle").size()==settled_before+1,"the turned card sounds once when it settles onto the cloth")
 	await key(KEY_ESCAPE)

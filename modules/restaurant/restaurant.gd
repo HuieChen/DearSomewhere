@@ -1037,6 +1037,8 @@ func _dispense_plating_sauce(id: String, requested_ml: float) -> float:
 	if accepted <= 0.0: return 0.0
 	bottle.set_meta("remaining_ml", remaining - accepted)
 	bottle.refresh_response() # Packaging mass plus the actual remaining sauce.
+	if is_instance_valid(_plating_canvas):
+		_plating_canvas.bottle_used.emit(id, remaining - accepted)
 	return accepted
 
 func _serve(status: Label = null) -> void:
@@ -1791,7 +1793,7 @@ func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	world.plate.queue_redraw()
 	_plating_canvas.queue_redraw()
 	_plating_canvas.changed.emit()
-	_plating_canvas.status.emit("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。" % [amount, previous + amount])
+	_plating_canvas.status.emit(_word("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。") % [amount, previous + amount])
 	return amount
 
 func _return_broth_to_pan() -> float:
@@ -1889,6 +1891,19 @@ func _show_plating() -> void :
 		sauces.set_item_metadata(sauces.item_count - 1, id)
 		sauces.set_item_disabled(sauces.item_count - 1, remaining <= 0.001)
 		if first_available_sauce < 0 and remaining > 0.001: first_available_sauce = sauces.item_count - 1
+	_plating_canvas.bottle_used.connect(func(id: String, remaining: float):
+		var index := sauces.selected
+		if index < 0 or sauces.get_item_metadata(index) != id: return
+		var label := "%s  %.0f ml" % [_word(str(_definition(id).get("name", id))), remaining]
+		if sauces.get_item_text(index) != label: sauces.set_item_text(index, label)
+		if remaining <= 0.001:
+			sauces.set_item_disabled(index, true)
+			var available := false
+			for i in sauces.item_count:
+				if not sauces.is_item_disabled(i): available = true
+			sauce_action.disabled = not available
+			sauces.disabled = not available
+	)
 	if first_available_sauce >= 0:
 		sauces.select(first_available_sauce)
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(first_available_sauce))

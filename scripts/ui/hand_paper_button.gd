@@ -12,8 +12,8 @@ var _icon:TextureRect
 var display_icon: Callable
 var caption:=""
 var caption_size:=20
-var visual_scale:=1.0:
-	set(value):visual_scale=value;queue_redraw()
+var shade:=1.0:
+	set(value):shade=value;queue_redraw()
 var lift:=0.0:
 	set(value):lift=value;queue_redraw()
 var _motion:Tween
@@ -40,21 +40,21 @@ func _animate(amount:float,y:float,duration:float=0.14)->void:
 	if disabled:return
 	if _motion and _motion.is_valid():_motion.kill()
 	_motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_motion.tween_property(self,"visual_scale",amount,duration)
+	_motion.tween_property(self,"shade",amount,duration)
 	_motion.tween_property(self,"lift",y,duration)
 func _settle()->void:
 	if button_pressed:
 		_animate(.91,2.0,.07)
 		return
 	var active:=_hover or has_focus()
-	_animate(1.035 if active else 1.0,-2.0 if active else 0.0,.17)
+	_animate(1.04 if active else 1.0,-2.0 if active else 0.0,.17)
 func keyboard_press()->void:_animate(0.91,2.0,0.07)
 func _draw()->void:
-	draw_set_transform(size*.5+Vector2(0,lift),0.0,Vector2.ONE*visual_scale)
+	draw_set_transform(size*.5+Vector2(0,lift))
 	var base:=-size*.5
 	var paper:=Rect2(base+Vector2(2,66),Vector2(size.x-4,28)) if texture_normal else Rect2(base+Vector2(3,3),size-Vector2(6,6))
 	if nameplate_texture:paper.size.y=paper.size.x*nameplate_texture.get_height()/nameplate_texture.get_width()
-	var tint:=Color(1,1,1,0.48) if disabled else Color.WHITE
+	var tint:=Color(1,1,1,0.48) if disabled else Color(shade,shade,shade)
 	if texture_normal:
 		var content:=source_content_size if source_content_size!=Vector2.ZERO else texture_normal.get_size()
 		var ratio:=minf(60.0/content.x,60.0/content.y)
@@ -69,8 +69,7 @@ func _draw()->void:
 		draw_texture_rect(art,Rect2(base+Vector2(size.x*.5,34)-icon_size*.5,icon_size),false,Color(.20,.24,.19,.13)*tint)
 		if is_instance_valid(_icon):
 			_icon.size=icon_size
-			_icon.scale=Vector2.ONE*visual_scale
-			_icon.position=size*.5+(Vector2(size.x*.5,31)-icon_size*.5-size*.5)*visual_scale+Vector2(0,lift)
+			_icon.position=Vector2(size.x*.5,31+lift)-icon_size*.5
 			_icon.modulate=tint
 	var p:=paper.position
 	var w:=paper.size.x

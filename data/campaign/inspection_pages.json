@@ -166,12 +166,12 @@
           "Music card · Hinge"
         ],
         "ink": [
-          "发声片　／　合上即停",
-          "Sound strip · Stops when closed"
+          "发声片　／　怪兽吼，合上就停",
+          "Sound chip · Monster roar · Stops when shut"
         ],
         "note": [
-          "声音是从合页里传出来的。",
-          "The music comes from inside the fold."
+          "怪兽吼和撞击声是从合页里传出来的。",
+          "The roar and crashes come from inside the fold."
         ]
       },
       {
@@ -181,12 +181,12 @@
           "Card · Outside"
         ],
         "ink": [
-          "收件人　________",
-          "For __________"
+          "封面没有收件人的名字",
+          "No name on the cover"
         ],
         "note": [
-          "收件人那一行是空的。",
-          "The name line is blank."
+          "封面只有图，没写收件人。",
+          "There's a picture on the cover but no name."
         ]
       }
     ]
@@ -735,8 +735,8 @@
   },
   "music_home:1": {
     "title": [
-      "贺卡的折角",
-      "The folded corner"
+      "贺卡的声音",
+      "The card's sound"
     ],
     "pages": [
       {
@@ -746,12 +746,12 @@
           "Unclaimed card · Making notes"
         ],
         "ink": [
-          "合页内的发声片\n向里折起的一角",
-          "Sound strip inside the hinge\nOne corner folded inward"
+          "三声过后，怪兽吼了一声。",
+          "Three notes, then a monster roars."
         ],
         "note": [
-          "宇星晴哼得出那段旋律，也认得折角的做法。",
-          "Yuxingqing knows the tune and recognises how the corner was folded."
+          "和宇星晴说的一样。把贺卡送到棋摊，交给小浣熊。",
+          "It matches Yu Xingqing's description. Take it to Raccoon at the chess corner."
         ]
       }
     ]

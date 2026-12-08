@@ -29,8 +29,8 @@ func check_depth()->void:
 	var initial:Image=view.render.get_texture().get_image()
 	initial.resize(768,432,Image.INTERPOLATE_BILINEAR)
 	initial.save_jpg(out.path_join("approach-0.jpg"),.9)
-	view.refresh_language("en");verify("W forward" in view.travel_hint.text,"English travel keys are visible")
-	view.refresh_language("zh");verify("前进" in view.travel_hint.text,"Chinese travel keys are visible")
+	view.refresh_language("en");verify("W / S" in view.travel_hint.text,"English travel keys are visible")
+	view.refresh_language("zh");verify("长按前行" in view.travel_hint.text,"Chinese travel keys are visible")
 	await settle();root.get_texture().get_image().save_jpg(out.path_join("controls-zh.jpg"),.9)
 	travel_key(KEY_W,true)
 	for i in range(1,9):
@@ -42,12 +42,12 @@ func check_depth()->void:
 	travel_key(KEY_W,false)
 	var near_position:Vector3=view.space.camera.position
 	var displacement:=near_position-home
-	verify(displacement.dot(direction)>15.0 and displacement.normalized().dot(direction)>.999,"W moves the camera along the sightline")
+	verify(displacement.dot(direction)>15.0 and displacement.normalized().dot(direction)>.94 and absf(displacement.x)>1.0,"W progresses around the first bend")
 	verify(is_equal_approx(view.space.camera.fov,fov),"depth travel retains lens field of view")
 	await create_timer(.10).timeout
 	var coast:float=view.space.camera.position.distance_to(near_position)
 	verify(coast>0 and coast<3.2,"release glides a short distance")
-	await create_timer(.65).timeout
+	await create_timer(1.1).timeout
 	near_position=view.space.camera.position
 	await create_timer(.16).timeout
 	verify(view.space.camera.position.is_equal_approx(near_position) and not view.gliding,"released lens settles and stays still")
@@ -57,9 +57,9 @@ func check_depth()->void:
 	view.select_target(1);verify(view.travel==Vector3.ZERO,"unvisited target starts at its original station")
 	view.select_target(0);verify(view.travel.is_equal_approx(offset),"return restores this nebula's position")
 	view.pan(Vector2(-420,90))
-	var turning:Vector3=-view.space.camera.basis.z
+	var waypoint:float=view.station
 	travel_key(KEY_S,true);await create_timer(.45).timeout;travel_key(KEY_S,false)
-	verify((view.travel-offset).normalized().dot(-turning)>.999,"S backs along the newly aimed sightline")
+	verify(view.station<waypoint and view.travel.is_equal_approx(view.space.route_position(view.station)),"looking sideways still reverses along the same route")
 	travel_key(KEY_W,true);view.toggle_explanation()
 	offset=view.travel;await create_timer(.22).timeout;travel_key(KEY_W,true);travel_key(KEY_W,false)
 	verify(view.travel==offset and not view.forward_held,"reading stops travel and ignores held keys")
@@ -77,9 +77,9 @@ func check_depth()->void:
 	view.set_process(false)
 	travel_key(KEY_W,true)
 	for i in 120:view._glide(1.0/60)
-	var cruising:float=view.travel_velocity.length()
-	for i in 240:view._glide(1.0/60)
-	verify(cruising>20 and view.travel_velocity.length()<cruising*.12 and view.travel.length()<=view.TRAVEL_RADIUS,"slows before reaching the boundary")
+	var cruising:float=absf(view.station_velocity)
+	for i in 430:view._glide(1.0/60)
+	verify(cruising>14 and absf(view.station_velocity)<cruising*.12 and view.station<=view.space.PASS_LENGTH,"slows before reaching the boundary")
 	travel_key(KEY_W,false)
 	for i in 60:view._glide(1.0/60)
 	var edge:float=view.travel.length()
@@ -91,9 +91,9 @@ func check_depth()->void:
 	for i in 45:view._glide(1.0/60)
 	travel_key(KEY_W,false);travel_key(KEY_S,true)
 	view._glide(1.0/60)
-	verify(view.travel_velocity.dot(direction)>0,"changing direction first sheds forward speed")
+	verify(view.station_velocity>0,"changing direction first sheds forward speed")
 	for i in 12:view._glide(1.0/60)
-	verify(view.travel_velocity.dot(direction)<0,"reversal then builds backward speed")
+	verify(view.station_velocity<0,"reversal then builds backward speed")
 	view.reset_view();verify(view.travel==Vector3.ZERO,"reset returns to original station")
 	var samples:Array[Vector3]=[]
 	for fps in [30,60,120]:
@@ -114,25 +114,33 @@ func run()->void:
 	view=Viewer.new();view.save_state=func(_d:Dictionary):return true
 	root.add_child(view);view.size=Vector2(1600,900);await settle()
 	await check_depth()
-	for _i in 25:wheel(false)
-	await settle()
-	var wide:float=view.space.camera.fov
-	verify(is_equal_approx(wide,85),"wheel reaches wide optical limit")
-	wheel(true);await settle()
-	verify(view.space.camera.fov<wide,"first inward wheel immediately changes view after wide limit")
-	for _i in 25:wheel(true)
-	await settle()
-	var tight:float=view.space.camera.fov
-	verify(is_equal_approx(tight,26),"wheel reaches close optical limit")
-	wheel(false);await settle()
-	verify(view.space.camera.fov>tight,"first outward wheel immediately changes view after close limit")
+	view.set_process(false)
+	var lens:float=view.distance
+	wheel(true)
+	verify(view.station==0 and view.station_goal>0,"wheel retargets without an immediate jump")
+	for i in 90:view._glide(1.0/60)
+	var first_station:float=view.station
+	wheel(false)
+	for i in 90:view._glide(1.0/60)
+	verify(first_station>1 and view.station<first_station-1 and view.distance==lens,"wheel travels both ways at a fixed lens")
 	for old_zoom in [24.0,100.0]:
-		view.state.orbits[view.entries[view.selected].id]={"distance":old_zoom}
+		view.state.orbits[view.entries[view.selected].id]={"distance":old_zoom,"travel":[4.0,2.0,-28.0]}
 		view._load_target();await settle()
-		verify(is_equal_approx(view.distance,view.space.camera.fov),"old saved zoom matches optical range "+str(old_zoom))
-		var old_fov:float=view.space.camera.fov
-		wheel(old_zoom>85);await settle()
-		verify(not is_equal_approx(view.space.camera.fov,old_fov),"first wheel after old-save restore responds "+str(old_zoom))
+		verify(view.travel.is_equal_approx(Vector3(4,2,-28)),"legacy off-route station preserved exactly")
+		verify(is_equal_approx(view.distance,view.space.camera.fov),"old saved optical range preserved")
+		wheel(true)
+		for i in 90:view._glide(1.0/60)
+		verify(view.travel.distance_to(Vector3(4,2,-28))>2.0,"old view can enter the passage")
+	view.reset_view()
+	var press:=InputEventMouseButton.new()
+	press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true
+	view._sky_input(press)
+	for i in 15:view._glide(1.0/60)
+	verify(view.station==0,"short click leaves the view still")
+	for i in 40:view._glide(1.0/60)
+	verify(view.station>1,"holding the sky starts a smooth advance")
+	press.pressed=false;view._sky_input(press)
+	view.set_process(true)
 	view.reset_view();await settle()
 	var before:Image=await view.capture_image();await settle()
 	verify(before.get_size()==Vector2i(3840,2160),"initial native 4K capture")
@@ -165,7 +173,7 @@ func run()->void:
 	verify(view.travel.distance_to(starting_position)>.1,"logical W moves despite mismatched physical code")
 	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"forward travel redraws retained sky without shutter")
 	verify(is_equal_approx(view.space.camera.fov,starting_fov),"forward travel preserves optical zoom")
-	await create_timer(.7).timeout
+	await create_timer(1.1).timeout
 	var released_position:Vector3=view.travel;await create_timer(.2).timeout
 	verify(view.travel.is_equal_approx(released_position),"logical key release settles at rest")
 	var backward:=InputEventKey.new();backward.keycode=KEY_S;backward.physical_keycode=KEY_PAUSE;backward.pressed=true

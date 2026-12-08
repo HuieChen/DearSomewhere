@@ -1,0 +1,9 @@
+Kaiju Card
+Original eight-second sound composition for Dear Somewhere. The horns, growls
+and beam sweeps were synthesized for the game. The three impact layers are
+adapted from Kenney, Impact Sounds 1.0, Creative Commons CC0 1.0.
+https://kenney.nl/assets/impact-sounds
+https://creativecommons.org/publicdomain/zero/1.0/
+Sources used: impactWood_medium_000.ogg, impactWood_medium_001.ogg,
+and impactMetal_light_003.ogg. Their existing in-game WAV transfers are
+recorded in assets/audio/foley/sample_manifest.json.

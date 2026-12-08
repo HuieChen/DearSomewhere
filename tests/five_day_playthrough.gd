@@ -264,6 +264,9 @@ func inspect_detail() -> void:
     await click_at(node("InspectMark").get_global_rect().get_center())
 
 func finish_unsigned_round() -> void:
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    if not await click("ContinueShift"):return
     var journey=host.campaign.journey
     await wait_ready()
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
@@ -424,6 +427,7 @@ func run()->void:
                     await settle(.3)
             "manuscript":await read_attic_sheets()
             "read","inspect":
+                if token=="music_home:1":await click("DayFiveMusicCardFold")
                 if current.get("folio","") == "comparison":
                     for index in 2:
                         await click("LoupeDock")
@@ -556,7 +560,9 @@ func run()->void:
                 sentence.grab_focus();await key(KEY_ENTER)
                 verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
                 await click("CampaignFinish")
-            "sound":await click("CampaignFinish")
+            "sound":
+                await click("MusicCardFold")
+                await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
                 await click("Cutout_leaf")
@@ -583,6 +589,8 @@ func run()->void:
         var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
         verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
+    await wait_ready()
+    verify(host.view=="ending_still" and host.stage.get_child_count()==1 and host.stage.has_node("UserCoverArt"),"ending holds only the authored cover")
     await shot("ending")
     if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
     verify(not FileAccess.file_exists(host.core.save_path),"campaign did not overwrite legacy exploration save")

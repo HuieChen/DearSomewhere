@@ -13,6 +13,8 @@ func run()->void:
     host.preferences.values.language="en" if english else "zh";host.preferences.values.text_speed="instant"
     host.core.new_game();host.campaign.journey.new_journey()
     var journey=host.campaign.journey
+    for argument in OS.get_cmdline_user_args():
+        if argument.begins_with("--day="):journey.state.day=clampi(int(argument.trim_prefix("--day=")),1,5)
     journey.state.intro_seen=true;journey.state.events.grandmother.collected=true;journey.state.events.grandmother.done=true;journey.state.events.grandmother.step=4
     journey.state.location="lookout";journey.save();host.core.state.location="lookout"
     host._world("lookout");await settle(.5)
@@ -31,6 +33,19 @@ func run()->void:
     verify(not node("OpenTasks").visible,"tasks absent from observation")
     for id in ["OpenBag","OpenMap","OpenCamera","OpenRecorder","OpenSettings"]:
         verify(node(id).is_visible_in_tree(),"global tool available "+id)
+    var lens:float=object.distance
+    var travel_event:=InputEventKey.new()
+    travel_event.keycode=KEY_W;travel_event.pressed=true
+    root.push_input(travel_event);await settle(.5)
+    travel_event=travel_event.duplicate();travel_event.pressed=false;root.push_input(travel_event);await settle(1.0)
+    verify(object.station>1.0 and object.distance==lens,"day %d uses the physical route from the actual lookout"%day)
+    if day>1:
+        var station:float=object.station
+        await key(KEY_ESCAPE);await settle(.4)
+        verify(host.view=="world" and journey.state.day==day,"day %d returns to the lookout"%day)
+        await key(KEY_E);await settle(.6)
+        verify(host._observation!=null and is_equal_approx(host._observation.station,station),"day %d restores the same station"%day)
+        await key(KEY_ESCAPE);await settle(.5);finish();return
     await click("HideObservationUI");await settle(4)
     verify(object.ui_hidden and not object.restore_hint.visible,"hint fades to unobstructed sky")
     verify(not node("AuthoredQuickbar").visible and not object.chrome.visible,"all global and local UI hidden")
@@ -68,6 +83,7 @@ func run()->void:
     verify(not is_instance_valid(host.modal) and host._observation==object,"native logical Escape closes recorder despite mismatched physical key")
     await key(KEY_C);await settle(.4)
     verify(node("FieldCamera")!=null,"C opens normal camera over nebula")
+    verify(node("ZoomIn")==null and node("ZoomOut")==null,"observatory camera has no zoom steppers")
     await click("CameraShutter");await settle(1.5)
     var paths:Array=preload("res://scripts/ui/field_camera.gd").photo_paths(host._photo_directory())
     verify(paths.size()==1,"one shutter creates one real saved photo")
