@@ -212,19 +212,35 @@ func _build() -> void:
 # Measure on the very same RichTextLabel that draws the ink. Paragraphs are
 # indivisible here; even the longest supplied paragraph fits on a fresh leaf.
 func _paginate(document:RichTextLabel,paragraphs:Array)->Array:
+    var groups:Array[String]=[]
+    for item:String in paragraphs:
+        if item=="Jo" and not groups.is_empty():groups[-1]+="\n\n"+item
+        else:groups.append(item)
+    # Select complete paragraphs using this manuscript's actual font and paper.
+    var count:=groups.size()
+    var costs:=PackedFloat64Array()
+    costs.resize(count+1)
+    costs.fill(INF)
+    costs[count]=0
+    var ends:=PackedInt32Array()
+    ends.resize(count)
+    for start in range(count-1,-1,-1):
+        var words:=""
+        for end in range(start+1,count+1):
+            words+=("" if end==start+1 else "\n\n")+groups[end-1]
+            document.text=words
+            var height:=document.get_content_height()
+            if height>document.size.y-5 and end>start+1:break
+            var cost:=pow(height/document.size.y-.84,2)+costs[end]
+            if cost<costs[start]:
+                costs[start]=cost
+                ends[start]=end
     var result:Array=[]
-    var pending:=""
-    for i in paragraphs.size():
-        var paragraph:String=paragraphs[i]
-        if paragraph=="Jo":continue
-        if i+1<paragraphs.size() and paragraphs[i+1]=="Jo":paragraph+="\n\nJo"
-        var candidate:=paragraph if pending.is_empty() else pending+"\n\n"+paragraph
-        document.text=candidate
-        if not pending.is_empty() and document.get_content_height()>document.size.y-5:
-            result.append(pending)
-            pending=paragraph
-        else:pending=candidate
-    if not pending.is_empty():result.append(pending)
+    var start:=0
+    while start<count:
+        var end:=ends[start]
+        result.append("\n\n".join(groups.slice(start,end)))
+        start=end
     return result
 
 func _finish_sheet()->void:

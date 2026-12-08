@@ -77,7 +77,20 @@ func pull(card:Control,offset:Vector2,cancel:=false,skip_motion:=false)->void:
 		await process_frame
 		if step==2:
 			check(host.modal.sliding and host.modal.held>=0 and host.modal.fan[host.modal.held].position.distance_to(host.modal.origin)>20,"the held card follows the pointer")
+			if host.modal.held>=0:
+				var held_card:Control=host.modal.fan[host.modal.held]
+				var held_point:Vector2=held_card.get_global_transform_with_canvas()*host.modal.grip_local
+				check(held_point.distance_to(start+offset)<2.0,"the touched corner stays under the pointer as the card straightens")
 			check(host.modal.drop_mark.visible and host.modal.ready_to_place==(offset.y<=-card.size.y*.45),"the drop mark follows the same threshold as release")
+			if host.modal.held>=0:
+				var card_in_hand:Control=host.modal.fan[host.modal.held]
+				var before:=card_in_hand.position
+				var hover:=InputEventMouseMotion.new()
+				hover.position=p+Vector2(16,-90)
+				hover.global_position=hover.position
+				Input.parse_input_event(hover)
+				await process_frame
+				check(card_in_hand.position.is_equal_approx(before),"unpressed pointer motion leaves the held card in place")
 			if offset.y < -100 and not cancel:await snap("pull")
 			if cancel:await key(KEY_ESCAPE)
 
@@ -273,8 +286,19 @@ func run()->void:
 	await snap("reading")
 	check(node("TarotReaderPortrait")==null and node("ReadingText")!=null,"the reading appears on the paper with the cloth visible at the right")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
+	var gather_cues:Array=[]
+	host.modal.cue.connect(func(kind):gather_cues.append(kind))
+	var first:Control=node("Face0")
+	var last:Control=node("Face2")
+	var spread_width:=first.position.distance_to(last.position)
 	await click(node("Gather"))
 	check(host.modal.session.phase=="question" and host.modal.session.question.is_empty() and host.modal.session.order.is_empty(),"gathering starts a clean reading")
+	await create_timer(.15).timeout
+	if is_instance_valid(first) and is_instance_valid(last):
+		check(first.position.distance_to(last.position)<spread_width,"printed cards slide into one stack")
+		await snap("gather")
+	while host.modal.busy:await process_frame
+	check(node("YourQuestion")!=null and gather_cues==["tarot_slide","tarot_settle"],"the pack settles once before the next question")
 	await click(node("CloseTable"))
 	check(not is_instance_valid(host.modal),"visible close returns to the room")
 	host.campaign.journey.state.events.tarot_damage.done=true

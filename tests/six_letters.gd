@@ -47,6 +47,16 @@ func run()->void:
                     host._close()
                     continue
                 await click("ReadEnclosedLetter")
+            if key_name=="pages":
+                var reading:Dictionary=paper.answer.duplicate(true)
+                var prior:Array=step.prior_page_paragraphs[lang]
+                paper.answer={"page":prior.size()-1,"seen":range(prior.size())}
+                paper._restore_letter_layout(pages)
+                verify(paper.answer.seen==range(pages.size()) and paper.answer.page==pages.size()-1,"completed older manuscript "+lang+id)
+                paper.answer={"page":0,"seen":[0]}
+                paper._restore_letter_layout(pages)
+                verify(paper.answer.seen.is_empty() and paper.answer.page==0,"partial older manuscript "+lang+id)
+                paper.answer=reading
             for index in pages.size():
                 for frame in 90:
                     if not paper.turning_page:break
@@ -56,7 +66,11 @@ func run()->void:
                 if not verify(is_instance_valid(doc),"page present "+tag):break
                 verify(doc.get_parsed_text()==pages[index],"all words on page "+tag)
                 verify(doc.get_content_height()<=doc.size.y+1,"ink fits page "+tag+" "+str(doc.get_content_height())+"/"+str(doc.size.y))
-                if index==0:await shot(tag)
+                var stock:=doc.get_parent().get_node("Authored_"+str(step.pull_sheet)) as Control
+                var sheet_height:=Paper.AuthoredMail.stock_bounds(stock).size.y
+                var fill:=doc.get_content_height()/sheet_height
+                verify(fill>=.55 and fill<=.865,"page density "+tag+" "+str(fill))
+                if index==0 or (id=="food_application" and index==pages.size()-1):await shot(tag)
                 if index+1<pages.size():await click("PageNext" if key_name=="pages" else "EnclosureNext")
             if key_name=="letter_pages":
                 await click("EnclosureBack")

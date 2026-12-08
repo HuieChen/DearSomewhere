@@ -40,7 +40,7 @@ func _ready()->void:
 	selected=clampi(int(state.get("selected",0)),0,entries.size()-1)
 	render=SubViewport.new();render.name="Nebula4K";render.size=Vector2i(3840,2160)
 	render.own_world_3d=true;render.msaa_3d=Viewport.MSAA_DISABLED
-	render.render_target_update_mode=SubViewport.UPDATE_ALWAYS;add_child(render)
+	render.render_target_update_mode=SubViewport.UPDATE_ONCE;add_child(render)
 	space=Space.new();render.add_child(space)
 	plane=TextureRect.new();plane.name="PanoramicSky";plane.texture=render.get_texture()
 	plane.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;plane.texture_filter=TEXTURE_FILTER_LINEAR
@@ -74,11 +74,17 @@ func _load_target()->void:
 	if not orbit is Dictionary:orbit={}
 	var aim:Vector2=space.heading(selected)
 	yaw=float(orbit.get("yaw",aim.x));pitch=clampf(float(orbit.get("pitch",aim.y)),-1.48,1.48)
-	distance=clampf(float(orbit.get("distance",49.0)),24,100)
-	space.build(entries[selected]);_camera()
+	distance=clampf(float(orbit.get("distance",49.0)),Space.MIN_FOV,Space.MAX_FOV)
+	space.build(entries[selected]);_camera();_update_credit()
 
 func _camera()->void:
 	space.pose(yaw,pitch,distance)
+	_request_render()
+func _request_render()->void:
+	# A still sky has no time-driven materials. Retain its full-resolution frame
+	# until the camera, target or capture changes, instead of redrawing it forever.
+	render.render_target_update_mode=SubViewport.UPDATE_ONCE
+func _update_credit()->void:
 	if is_instance_valid(credit):
 		var e:Dictionary=entries[selected]
 		credit.text=t("图源：","Image: ")+str(e["en" if locale=="en" else "zh"])+" · "+str(e.credit)+" · "+str(e.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright；云气与纵深为艺术重建","Sky: NASA/GSFC/SVS · Ernie Wright; cloud surround and depth reconstructed")
@@ -87,7 +93,7 @@ func pan(delta:Vector2)->void:
 	yaw=wrapf(yaw-delta.x*.003,-PI,PI);pitch=clampf(pitch+delta.y*.003,-1.48,1.48)
 	dirty=true;view_changed_at=Time.get_ticks_msec();_camera()
 func magnify(amount:float)->void:
-	distance=clampf(distance*exp(-amount*.9),24,100);dirty=true;_camera()
+	distance=clampf(distance*exp(-amount*.9),Space.MIN_FOV,Space.MAX_FOV);dirty=true;_camera()
 func reset_view()->void:
 	var aim:Vector2=space.heading(selected)
 	yaw=aim.x;pitch=aim.y;distance=49;dirty=true;_camera()
@@ -114,7 +120,8 @@ func _process(_delta:float)->void:
 		if is_instance_valid(selector):_fold_selector()
 		if is_instance_valid(explanation):_fold_explanation()
 	# Keep the simple 3D scene at native 4K during dragging as well as still capture.
-	if render.size!=Vector2i(3840,2160):render.size=Vector2i(3840,2160)
+	if render.size!=Vector2i(3840,2160):
+		render.size=Vector2i(3840,2160);_request_render()
 func persist()->bool:
 	if not dirty:return true
 	state.selected=selected
@@ -201,13 +208,14 @@ func capture_image()->Image:
 	snapshot_busy=true;dragging=false
 	render.size=Vector2i(3840,2160)
 	await get_tree().process_frame
+	_request_render()
 	await RenderingServer.frame_post_draw
 	var pixels:Image=render.get_texture().get_image()
 	snapshot_busy=false
 	return pixels
 func refresh_language(language:String)->void:
 	locale=language
-	_camera()
+	_update_credit()
 	chrome.get_node("FindStarChart").text=t("寻找星图","Find a nebula")
 	chrome.get_node("HideObservationUI").text=t("隐藏界面","Hide interface")
 	chrome.get_node("ExplainNebula").text=t("查看讲解","Read about this sky")

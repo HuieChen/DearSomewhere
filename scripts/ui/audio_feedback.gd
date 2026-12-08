@@ -14,6 +14,8 @@ const POOLS := {
 	"tarot_slide": ["tarot/slide-tight-1.wav", "tarot/slide-tight-2.wav"],
 	"tarot_place": ["tarot/place-tight-1.wav", "tarot/place-tight-2.wav"],
 	"chess_wood":["wood_piece.wav"],
+	"chess_lift":["wood_piece.wav"],
+	"chess_wood_take":["wood_piece.wav"],
 	"chess_stone":["chess_stone.wav"],
 	"chess_capture":["chess_gather.wav"],
 	"journal_clasp": ["tool_metal.wav"],
@@ -305,7 +307,11 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	# Match the denser recording to the other paper variants; retain the source.
 	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
 	gain+=gain_offset_db
-	if kind.begins_with("tarot_"):
+	if kind=="chess_lift":
+		_spawn(kind,str(variants[index]),-23.0+gain_offset_db,SFX_BUS,1.22)
+	elif kind=="chess_wood_take":
+		_spawn(kind,str(variants[index]),-15.0+gain_offset_db,SFX_BUS,.77)
+	elif kind.begins_with("tarot_"):
 		var contact_gain := -14.0 if kind=="tarot_settle" else -5.0
 		_spawn(kind, str(variants[index]), contact_gain + gain_offset_db, SFX_BUS, 1.0)
 	else:

@@ -62,7 +62,7 @@
     },
     "bell_pepper_brown": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_brown.png",
-      "sha256": "35ca487f020b7396a075298d7642757839a3d8af1813fc8ea748e4d1595067ef",
+      "sha256": "aa6953fd368cac990997391081bc8734583e2a2942d7b526f47521547a55219c",
       "support": [
         -28.8888893127441,
         -36.1111106872559,
@@ -72,7 +72,7 @@
     },
     "bell_pepper_gold": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_gold.png",
-      "sha256": "ddafd0962f17d9750f27a8fba2f9f82971d8b3e2557925cef28f355a245d1d50",
+      "sha256": "cb01d8906679968458aad632ea9f2c63ba2913edad402fa6c5d0fc208171cb5c",
       "support": [
         -29.5,
         -35.0,
@@ -82,7 +82,7 @@
     },
     "bell_pepper_green": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_green.png",
-      "sha256": "b79819213eb72949a1b64a5baccba0857d346e6634419dd19e9d197c3d55845c",
+      "sha256": "0bfb134d93bcc72e86f385b73123b5e7f7563facca53ce7f9e2c3c8e24ebbac2",
       "support": [
         -24.2666664123535,
         -39.0,
@@ -92,7 +92,7 @@
     },
     "bell_pepper_lavender": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_lavender.png",
-      "sha256": "74a32d455ff4814b7a72f3dfd6418f4ae7a460fab52a955e4bc33c1ba37fb84b",
+      "sha256": "88977a80ba752ee21c5ea9e57bb16bff4a08cd1761552a324b8ccf95fd465621",
       "support": [
         -18.0252094268799,
         -37.6890754699707,
@@ -112,7 +112,7 @@
     },
     "bell_pepper_purple": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_purple.png",
-      "sha256": "879e6802264b41ce303f8dbb381ab599d4f1cce70a48dc258a515162feff555f",
+      "sha256": "861f32416d42e4eb9fcd408d918f3870f144fc1a94e175ba55544dee00f786e1",
       "support": [
         -25.7234039306641,
         -36.5106391906738,
@@ -122,7 +122,7 @@
     },
     "bell_pepper_white": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_white.png",
-      "sha256": "6ada1b9a6a4e4e0dcef0fed8ae851846f5e91196eb8a1838609f7c5b976592dc",
+      "sha256": "130538edddddf0134372ab0e618be2da614662deb2c3550d7c445cb0b61c5525",
       "support": [
         -25.5666656494141,
         -35.533332824707,
@@ -132,7 +132,7 @@
     },
     "bell_pepper_yellow": {
       "path": "res://modules/restaurant/assets/prepared_food/bell_pepper_yellow.png",
-      "sha256": "7b2200214f7549d975e8bb42562b18a14e63acaeea27733e09d50c4ee3a1afd1",
+      "sha256": "5aeec70532afcbba2cf2e77be6e36889f74ab0a3c02504d0d26253c4c2dccdd0",
       "support": [
         -29.5,
         -35.0,
@@ -222,7 +222,7 @@
     },
     "carrot": {
       "path": "res://modules/restaurant/assets/prepared_food/carrot.png",
-      "sha256": "b85b2669fb8e121d28f2110352bf6362af14cb51a401ef4144fe8c3454847b91",
+      "sha256": "77b3e7e24e5c52fef06eada7d0a2a2aba54c7d8f12ac186b92d7d9ec0a85b833",
       "support": [
         -36.607364654541,
         -38.0429458618164,
@@ -392,7 +392,7 @@
     },
     "eggplant": {
       "path": "res://modules/restaurant/assets/prepared_food/eggplant.png",
-      "sha256": "28cfec93d070c09eea6651e6c69f4cf1229eab9ed8ca29d9c952544bf49237d3",
+      "sha256": "7cbbf2311ec58f27640841eabc7d3e30a3559aca2a884a5028a1b43610aa1c8c",
       "support": [
         -16.3428573608398,
         -39.0,
@@ -622,7 +622,7 @@
     },
     "onion": {
       "path": "res://modules/restaurant/assets/prepared_food/onion.png",
-      "sha256": "4f83597b09651f4a6ef27bd8e08fbc6a19bdcbbe19873aee8413653763d51eb4",
+      "sha256": "f4883588776df704f9fa6e6d9b3880f74357a072f667b2572ac48ca147cde49b",
       "support": [
         -19.9148941040039,
         -34.8510627746582,
@@ -682,7 +682,7 @@
     },
     "potato": {
       "path": "res://modules/restaurant/assets/prepared_food/potato.png",
-      "sha256": "5712c973d0d3b266b174deedd0bc72b240eb1c81919ac97398050e63d5740b43",
+      "sha256": "b64a8bb3ab4cf5fb997cf882cecd9d0e6a669d904edf8f07d065ae53426746f2",
       "support": [
         -33.0759468078613,
         -35.0506324768066,
@@ -1022,7 +1022,7 @@
     },
     "zucchini": {
       "path": "res://modules/restaurant/assets/prepared_food/zucchini.png",
-      "sha256": "2d2f37ac308f3e81ae69f1b1c48f0987cc39dbe4a8baa995303d1319430052a9",
+      "sha256": "a456ee12f23435c5e9be0ab41b27c002d454395357ec7cfdd3fac74a161e586e",
       "support": [
         -29.1126766204834,
         -35.7042236328125,
