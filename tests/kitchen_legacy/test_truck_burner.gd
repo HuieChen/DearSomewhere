@@ -142,7 +142,10 @@ func run():
 	check(failed.unlock_charred_truck()==1 and not failed.pending,"the same pending achievement saves on retry")
 	reopened=null
 	failed=null
-	world.audio.stop_all();game.queue_free();await process_frame;await process_frame
+	world.audio.shutdown()
+	var retirement_deadline:=Time.get_ticks_msec()+1000
+	while world.audio.has_pending_playbacks() and Time.get_ticks_msec()<retirement_deadline:await process_frame
+	game.queue_free();await process_frame;await process_frame
 	for failure in failures:push_error(failure)
 	print("%s: authored burner, water, oil, achievement, %d checks / %d failures"%["PASS" if failures.is_empty() else "FAIL",checks,failures.size()])
 	quit(0 if failures.is_empty() else 1)

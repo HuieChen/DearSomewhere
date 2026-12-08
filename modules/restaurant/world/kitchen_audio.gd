@@ -35,6 +35,7 @@ var loop_banks: Dictionary = {}
 var _last_effect: Dictionary = {}
 var _last_variant: Dictionary = {}
 var _samples: Dictionary = {}
+var _retiring_playbacks: Array[WeakRef] = []
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -321,9 +322,24 @@ func play_food_drop(body: RigidBody2D) -> void:
 func stop_all() -> void:
 	for player in loops.values() + effects.values(): player.stop()
 
+func shutdown() -> void:
+	# Native voices retire on the audio thread after stop(). Observe only this
+	# kitchen's playbacks, without retaining them or touching shared buses.
+	for player: AudioStreamPlayer in loops.values() + effects.values():
+		if player.has_stream_playback():
+			_retiring_playbacks.append(weakref(player.get_stream_playback()))
+		player.stop()
+		player.stream = null
+
+func has_pending_playbacks() -> bool:
+	var pending: Array[WeakRef] = []
+	for reference: WeakRef in _retiring_playbacks:
+		if reference.get_ref() != null: pending.append(reference)
+	_retiring_playbacks = pending
+	return not pending.is_empty()
+
 func _exit_tree() -> void:
-	stop_all()
-	for player in loops.values() + effects.values(): player.stream = null
+	shutdown()
 	loops.clear()
 	effects.clear()
 	_samples.clear()

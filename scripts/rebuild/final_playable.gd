@@ -249,6 +249,8 @@ func _close_window_after_save()->void:
 	# click cannot mutate the already checkpointed paper/progress during exit.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.field_sound):_street_road.field_sound.shutdown()
 	process_mode=Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(modal) and modal.has_method("shutdown_audio_for_quit"):
+		await modal.shutdown_audio_for_quit()
 	if is_instance_valid(sound):
 		sound.shutdown()
 		var deadline:=Time.get_ticks_msec()+1000

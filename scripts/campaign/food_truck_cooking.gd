@@ -76,7 +76,6 @@ func _ready() -> void:
 
 	get_viewport().size_changed.connect(_fit)
 	resized.connect(_fit)
-	get_viewport().size_changed.connect(_fit)
 	_fit()
 
 func _input(event:InputEvent) -> void:
@@ -116,6 +115,15 @@ func request_close() -> void:
 
 func close_safely() -> void:
 	request_close()
+
+func shutdown_audio_for_quit() -> void:
+	if not is_instance_valid(kitchen) or not is_instance_valid(kitchen.world.audio):return
+	var audio = kitchen.world.audio
+	audio.shutdown()
+	var deadline := Time.get_ticks_msec() + 1000
+	while audio.has_pending_playbacks() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	if audio.has_pending_playbacks():push_warning("Kitchen audio retirement reached the bounded quit deadline.")
 
 func checkpoint_for_quit() -> bool:
 	if not kitchen._result_emitted:kitchen._settle(false)

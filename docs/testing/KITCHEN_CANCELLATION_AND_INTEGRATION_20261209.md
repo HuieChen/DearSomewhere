@@ -141,3 +141,33 @@ only after checking their saved hashes and the complete 4c686c53 replacement.
 Their source, inventories, logs, EXEs and native recordings remain, with exact
 `REPLACED.json` records. No user originals, public Latest files or Git objects
 were removed. Final exact-package checks and normal publication remain pending.
+
+## Exact-package exit findings and fix
+
+Unreleased `773089d7` PCK `8aecfb59f60a317e337f9ea6bd153fa4edb58d1822b27509a0eeea5435fcd624`
+passed the 230 source identities, 681 recipe-layout checks, 396 two-language
+kitchen inputs, each of five days (91), the 44-check actual cut/water/heat/stir/
+bowl/photo/resident replay and material/render/audio regressions. Its build
+verified all 3,509 entries. However, stderr showed two real integration issues;
+those functional passes were not treated as a clean release gate.
+
+First, both sides of an automatic merge had registered the same viewport
+size_changed callback. The redundant registration is removed; one viewport and
+one container-resized handler remain. Second, quitting just after a metal pot
+contact let AudioStreamPlaybackWAV outlive engine shutdown. Verbose diagnostics
+identified tool_metal.wav, rather than an assumed missing asset.
+
+The production host now calls an optional modal audio shutdown hook only after
+all normal checkpoint guards succeed and input is disabled. The kitchen stops
+only its own voices and uses weak references to observe audio-thread retirement,
+with a one-second bound. Shared buses/preferences and other owners are untouched.
+A failed save retains the same kitchen and its reusable streams. The adapter
+then continues the existing global-audio drain and ordinary quit.
+
+`test_kitchen_close_audio-044522571` passes 62 source-overlay checks: actual pan
+playback, real blocked atomic ledger, refused close, same-page retry, playback
+retirement and unchanged served count. `close_day1-044534452` retains all 91
+checks and normal production-host shutdown. Neither run reports SCRIPT ERROR,
+ERROR, resource-in-use or leaked-instance diagnostics. The standalone burner
+fixture also retires its controlled voices before quitting; it still retains
+all original input/render/save assertions. Final matching-package checks follow.
