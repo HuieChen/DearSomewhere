@@ -84,7 +84,9 @@ func run()->void:
         var progress:float=seal.unwound
         var end:Vector2=seal.end_point
         await mouse(end,false)
-        check(is_equal_approx(progress,seal.unwound) and seal.end_point==end,"release retains the loose end and winding "+str(factor))
+        await create_timer(.45).timeout
+        check(is_equal_approx(progress,seal.unwound) and Seal.BODY.has_point(seal.end_point),"release lays down the loose end without changing winding "+str(factor))
+        end=seal.end_point
         await mouse(end,true);await arc(-.6,6)
         check(absf(seal.unwound-(progress-.6))<.01,"reverse visibly rewinds "+str(factor))
         if factor==1.0:await shot("partial-winding")
@@ -167,6 +169,7 @@ func run()->void:
         await move(high_tip)
         var paid_before_release:float=seal.unwound
         await mouse(high_tip,false)
+        await create_timer(.45).timeout
         var grip:Vector2=seal.end_point
         check(Seal.BODY.grow(-16.0).has_point(grip),"released tip rests on the envelope "+str(factor))
         check(grip.distance_to(pivot)<=Seal.STRING_END.distance_to(pivot)+.1,"released cord has a reachable turning radius "+str(factor))

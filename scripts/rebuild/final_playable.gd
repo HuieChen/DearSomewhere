@@ -337,7 +337,7 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
-	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","settings":"OpenSettings"}
+	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","heirloom":"OpenHeirloom","settings":"OpenSettings"}
 	var focus:=get_node_or_null("ModalFocus")
 	if focus!=null and is_instance_valid(stage) and names.has(action):
 		focus.remember_opener(stage.find_child(names[action],true,false))
@@ -1057,6 +1057,7 @@ func _shop_room(place: String) -> void:
 	campaign.mount()
 
 func _record_turntable()->void:
+	preload("res://scripts/campaign/heirloom_outings.gd").record_sleeves(self)
 	var turntable:=_workshop_target("RecordWorktable",_tr("唱片制作台","Record-making table"),Rect2(78,750,228,98),"records")
 	turntable.set_meta("feedback_light",Rect2(8,18,210,68))
 
@@ -1111,10 +1112,10 @@ func _open_tarot_table()->void:
 	modal=table
 	UI.place(table,self,Rect2(0,0,1600,900))
 
-func _hide_shop_speaker(has_portrait:=true)->void:
+func _hide_shop_speaker(dialogue:SceneDialogue)->void:
 	if view not in SHOP_INTERIORS:return
-	for id:String in ["ShopResident","ShopConversation","TalkToMaya","TalkToShopKeeper"]:
-		if id=="ShopResident" and not has_portrait:continue
+	_track_conversation_actors(dialogue, "")
+	for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
 		var scenery:=stage.get_node_or_null(id) as Control
 		if scenery!=null and scenery.visible:
 			_closeup_hidden_residents.append(weakref(scenery))
@@ -1255,6 +1256,7 @@ func _world(arrival:String="") -> void:
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
 	if old_map!=null:old_map.hide()
 	_hud(str(core.state.location),false)
+	if campaign.active():preload("res://scripts/campaign/heirloom_outings.gd").mount_street(self,road)
 	campaign.mount()
 	if not campaign.active():campaign.refresh_street_residents()
 	if road.family=="residential":
@@ -1351,6 +1353,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
 	if campaign.active():
+		bar.add_heirloom(campaign)
 		preload("res://scripts/campaign/task_slip.gd").mount(bar,campaign)
 	if show_carried:_refresh_selected_letter()
 
@@ -1360,6 +1363,7 @@ func _quickbar_action(action:String) -> void:
 	if is_instance_valid(_observation) and not _observation.persist():return
 	_remember_tool_opener(action)
 	match action:
+		"heirloom":preload("res://scripts/campaign/heirloom_box.gd").show_box(self)
 		"map":_map()
 		"book":_book()
 		"tasks":campaign.show_tasks()
@@ -1636,6 +1640,7 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 		overlay.closed.connect(_close.bind(true))
 		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
+		overlay.desk.keepsake_action.connect(func(word:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption
 	hit.set_meta("feedback_light",Rect2(bounds.size*.08,bounds.size*.84))
@@ -1772,7 +1777,12 @@ func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 	# actor layer. Keep their feet and shadows behind the full document too.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.world):
 		for child:Node in _street_road.world.get_children():
-			var scene_cue:=child.name in [&"ChessVisitor",&"CampaignInteract"]
+			if keep_people and child.name == &"ChessVisitor":
+				var bubble := child.get_node_or_null("ChessConversation") as Control
+				if is_instance_valid(bubble) and bubble.visible:
+					_closeup_hidden_residents.append(weakref(bubble))
+					bubble.hide()
+			var scene_cue:=child.name == &"CampaignInteract" or (child.name == &"ChessVisitor" and not keep_people)
 			if child is CanvasItem and child.visible and (scene_cue or (not keep_people and str(child.name).begins_with("Resident_"))):
 				_closeup_hidden_residents.append(weakref(child))
 				child.hide()
@@ -2350,8 +2360,10 @@ func _talk(id:String, via_cue:=false) -> void:
 
 func _dialogue(id:String, line:String) -> void:
 	_close()
-	if is_instance_valid(walker):walker.gesture("talk");walker.manual_enabled=false;walker.hide()
+	if is_instance_valid(walker):walker.gesture("talk")
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue,id)
 	dialogue.light_source=walker
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
@@ -2375,7 +2387,7 @@ func _dialogue(id:String, line:String) -> void:
 	dialogue.chosen.connect(func(choice:String):_choose_dialogue(id,choice))
 
 func _choose_dialogue(id:String, choice:String) -> void:
-	if choice=="leave":_close();return
+	if choice=="leave":modal.finish();return
 	if choice=="bag":_bag();return
 	if choice=="deliver":_deliver_to(id);return
 	if choice.begins_with("reading_"):

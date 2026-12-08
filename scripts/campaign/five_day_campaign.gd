@@ -418,6 +418,9 @@ func _wednesday_stall()->bool:
 func shop_open(place: String) -> bool:
     var minute := int(host.core.state.minute)
     var day := int(journey.state.get("day",1))
+    if active() and place=="record_store" and day==5:
+        var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
+        if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
     if active() and journey.current_step().get("place")==place:
         # A visit written into the story is an appointment with that resident.
@@ -1250,23 +1253,23 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 error=journey.last_error
             elif current.has("revisit"):
                 if journey.finish_rae_memory(int(current.revisit)):
-                    host._close(true)
+                    dialogue.finish()
                     return
                 error=journey.last_error
             elif current.has("referral_token"):
                 if journey.token() != current.referral_token:
-                    host._close(true)
+                    dialogue.finish()
                     return
                 var id: String = journey.current_id()
                 var heard: Array = journey.work(id).get("heard_referrals",[])
                 if current.speaker in heard:
-                    host._close(true)
+                    dialogue.finish()
                     return
                 heard.append(current.speaker)
                 if journey.remember(id,"heard_referrals",heard):
                     _refresh_task_caption()
                     refresh_conversation_cues()
-                    host._close(true)
+                    dialogue.finish()
                     return
                 error=journey.last_error
             elif current.has("news_key") and not journey.state.get("heard_town_news",{}).has(current.news_key):
@@ -1277,14 +1280,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 if journey.save():
                     refresh_conversation_cues()
                     if after_conversation.is_valid():after_conversation.call()
-                    else:host._close(true)
+                    else:dialogue.finish()
                     return
                 journey.state.heard_town_news=previous
                 error=journey.last_error
             elif after_conversation.is_valid():
                 if after_conversation.call():return
                 error=journey.last_error
-            elif current.get("ambient",false):host._close(true);return
+            elif current.get("ambient",false):dialogue.finish();return
             else:
                 error=complete(expected,{"heard":true},str(current.place))
                 if error.is_empty():return
@@ -1687,6 +1690,7 @@ func _build_loft()->void:
 
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
+    var pillow:bool=int(journey.state.day)==4 and "Rest" not in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words
     host._change_scene(func():
         if not journey.sleep():
             host._show_save_problem(localized_error(journey.last_error))
@@ -1695,6 +1699,7 @@ func _sleep()->void:
         host.core.state.location="post_office"
         host._post_office_room(0)
         if persist():
+            if pillow:preload("res://scripts/campaign/heirloom_words.gd").arrived(self,"Rest")
             _morning_handoff(),true)
 
 func offer_tarot_return()->bool:

@@ -1,3 +1,21 @@
+## 2026-12-08 · 居民在原处收话，摊开的答案之书可以选页
+
+中文 1280×720、英文 1600×900 的 Windows 图形窗口各通过 126 项检查。街上被近景遮住的居民更换日程目标时保留脚下位置，重新出现的第一步小于 8 个场景单位。店内 Q 版人物和正常比例立绘交替淡入淡出，返回同一把椅子。从摊开的书口横滑一次跨越上百页，松手后中英文答案与选中页匹配；保留逐页、取消及书首书末检查。独立包来源 03848614，PCK SHA-256 为 49cd0194afdda46b63532559efc9febdc292c1d79289a09e95845316e8b8c665。退出时引擎仍提示 6 个 ObjectDB 实例。
+
+## 2026-12-08 · 外婆的九位遗物盒与五封密封邮件
+
+Windows 构建 `666f93f3` 的中英文窗口均逐一操作九个字位、九张词条、错误排列、保存重载、锁扣与四封原信。测试从盒里抽出每张原稿，展开并翻至末页，随后在第五天 20:00 将遗物唱片带进唱片店试听。五个外封机关均用指针操作，并能回到原信的查验流程。中文版 1600×900，英文版 1280×720，各 99 项通过。五日路线中文 1270 项、英文 1292 项通过。步行、用餐、听唱片、停坐和海边呼吸专项 16 项通过。右桌纸片交换及唱片制作回归结果见同包 QA/workshop-zh/receipt.json。
+
+首次无界面启动遇到整机内存不足。另一次使用虚拟渲染器时出现纹理分配诊断，两次回执保存在包内 QA 目录。最终验证串行运行，单独启动并关闭原生 EXE。部分测试退出时 Godot 仍报告资源或对象未释放。PCK SHA-256 为 `6e259452f4ea8d8fd7f412f7ae2887d2966848f38b48647947859a794277e18d`。[操作与参考](design/ux/KEEPSAKE_AND_SEALED_MAIL.md)
+
+## 2026-12-08 · 柜台交信与按需查看的任务单
+
+交信前由 Mossner 提起细字和放大镜。信封上的名字可以直接用鼠标或键盘查看，绳结仍由 Anne 解开。当天办妥的事记在任务单上，取信、完成任务和读档均不再弹出进度卡。
+
+- Windows 独立版运行提交 `7d1bf7a5`，同目录的 `QA/verification.json` 记录各项运行版本。正式 EXE 从封面进入，走到 Mossner 面前交谈，拿起柜台信封，点击小字并用 Esc 放回放大镜。原生截图保存在 `QA/counter-and-letter.jpg`。包内 3321 项校验通过，PCK SHA-256 为 `b29a851a9d7dea4b5dd4cd15e7a1e5f76167350b8b698ba724908d6b6ef4cbe2`。
+- 同一开场与任务代码在 `ffcf4660` 的中文 1600×900、英文 1280×720 各通过 44、53 项查验。中文 1280×720、英文 960×540 的手动任务单各通过 21 项，包含还原存档、模拟保存失败及重试。另通过邮件抽取与装袋 37 项、棋桌 46 项、唱片操作帮助双语切换 10 项。两包逐项对照，仅餐车的七份脚本有差异。
+- 最终包复验了三个店面与餐车 206 项、塔罗 109 项、中文签收 68 项、英文签收 66 项。签收测试分别使用隔离档。连跑时曾出现系统提交内存不足，拆分复跑后通过。塔罗离店测试现在等待实际场景切换完成。首次玩家能否独立发现小字仍待真人试玩。
+
 ## 2026-12-08 · 打字机本体的毛边
 
 桌面和打字近景共用同一张机身纹理。沿原画剪影收掉滚筒、旋钮和外壳周围的灰边，装纸时滚筒与信纸只合成一次。以 c59d831b 的 Windows 包与 b21ae4c8 同机位截图对比，近景键区中央 211×60 像素完全一致。中文 1280×720 与英文 960×540 各通过 35 项输入、摆放和抽纸检查；原生 EXE 启动至封面后正常退出。PCK SHA-256 为 33611ac2961ba9e18317d70cde88055e3b3ed1d02e3a4f56f4955e7981b5d91e。退出仍报告 6 个 ObjectDB 实例。
@@ -1532,3 +1550,26 @@ Windows 运行时 `533f28c`。用鼠标从原画冰箱取出胡萝卜，经砧�
 
 试玩包运行时 350693a60829defee4689527608ca5b59b1f0edd。PCK SHA-256 为 941763885a4b68907d4fc0d18a2ea29a6c6c7e18e70a470c45a9d9c549b309a1，逐项核对 3158 项。运行记录在发行目录 QA/native-recheck、QA/standalone 及 QA/wrapper。检查由引擎在实际窗口接收鼠标和键盘输入。
 
+
+## 2026-12-08 · 窗边工作台的信封口和火漆
+
+实机从邮局右室的椅子进入。对折的纸从上沿进入后，横拖会碰到两侧的纸边；偏放和中途松手可以重新拿起。封盖随手经过折痕，先在信背后，再遮住袋口。蜡流从倾下的勺沿到达封口后才开始积蜡，邮票处于工具下方。关闭未改动的素材夹保留已有的折信进度。
+
+Windows 专项成品运行时为 `e74b91c70eb49a3ce9f160ad4bf9505d2dad58a8`。中文 1280×720、英文 960×540 各通过 97 项工作间和 28 项素材夹检查。一次英文回放出现输入合并，改为逐动作派发后复验。另在独立 Windows 桌面以鼠标消息完成开夹、贴票、关闭、从抽屉再开、关闭、进纸、按 Q、抽回、离座，隔离存档保留了票和字。图形回归结束时仍有已知的 ObjectDB 退出警告。成品目录 DearSomewhere-PaperFold-e74b91c7 中的 QA/workbench.json、日志和四帧画面可复核。
+
+## 2026-12-08 · 塔罗店的海湾书封与跟手翻页
+
+塔罗店实机包 49a98047，中文版与英文版各通过 115 项检查，并从第二日试玩入口确认夏透明在店。书封使用原画里的海湾，翻动的纸在同一张曲面上承载字、页码和纸纹。英文首次回访退出检查单项未通过，同包复验通过。[画面、输入与音效验收](docs/testing/TAROT_ANSWER_BOOK_20261208.md)
+
+
+## 2026-12-08 · 外婆信解绳、五日街区和餐车取放
+
+运行时 `84216f3` 已从三个 Latest 分别启动并回读。中文五日 1301 项、英文 1323 项，对照了 13 处原画；松绳可重新捏住，四处店门悬空标记与餐车货架重影已移除。[输入、原画及发行验收](docs/testing/TOWN_WALK_AND_LETTER_CORD_20261208.md)
+
+## 2026-12-08 — Interaction cues, task slip, record press and kitchen blade
+
+- The same cover ink is used for the Chinese Start lettering and the restart tag's background. The button caption retains white lettering. The dual-room postal artwork stays authoritative. Fixed surfaces show a local change in light, movable objects use their own motion, and the shop press no longer draws hover outlines.
+- Mossner's handover writes to the authored task slip only. Each tick uses the measured centre of the printed circle. The task suite passed 25 checks in each language, including real handover input, reopening after save, rejected writes and mark alignment. The bilingual cover and door suite passed 70 checks over three resolutions.
+- The record's jacket physically slides onto the shelf. The shelf face reports payment and balance. The record workshop passed 21 checks per language on the corrected visual layout, including audio/cover persistence and shelf playback. Other generated paper surfaces use the original cut-corner stock. Authored ordinary dialogue retains its original stock.
+- The original kitchen knife layer is reflected in its board-mounted coordinates. The clickable grip, visual blade point and cut sweep match the new pose. The normal bilingual kitchen entry, handle pickup, carrot separation and return flow passed 290 input checks.
+- Windows preview runtime source: `43101893807890a73eb0c54c23bd7a19822a1d1c`. Package: `D:/Codex-Deliveries/DearSomewhere-UI-43101893`. PCK SHA-256: `aedede47ba7d84f6356cca0d69d78941fcb1ca78336b7e596295b7e73dc61379`. The exact PCK passed 498 content checks and 26 render checks, and the official Windows executable completed an OpenGL startup smoke test. Package verification does not imply a complete five-day playthrough of this preview.

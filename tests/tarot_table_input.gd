@@ -135,16 +135,29 @@ func show_table()->void:
 	await click(host.stage.get_node("ShopConversation"))
 	await create_timer(.36).timeout
 	check_keeper_portrait("shop invitation")
-	check(not host.stage.get_node("ShopResident").visible,"the seated figure yields during conversation")
+	check(host.stage.get_node("ShopResident").self_modulate.a < .02,"the seated figure yields during conversation")
 	await snap("keeper")
 	await answer("yes")
+	await create_timer(.32).timeout
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","accepting the keeper's invitation opens the table")
 
+func wait_for_leaf(book: Control) -> void:
+	# Deliver the queued input first. The settling tween finishes on an idle frame.
+	await process_frame
+	await process_frame
+	var deadline := Time.get_ticks_msec()+4000
+	while book.get("drag_side") != 0 and Time.get_ticks_msec()<deadline:
+		await process_frame
+
 func book_and_portrait() -> void:
+	var seated := host.stage.get_node("ShopResident") as Control
+	var chair_at := seated.global_position
 	var object := host.stage.get_node("ShopAnswerBook") as Button
 	check(object != null and not object.disabled,"the painted book on the stack can be opened")
 	await click(host.stage.get_node("ShopConversation"))
+	check(seated.visible and seated.self_modulate.a > .05,"the seated resident remains in place as the portrait enters")
 	await create_timer(.35).timeout
+	check(seated.global_position == chair_at and seated.self_modulate.a < .02,"the seated figure yields by opacity at its original spot")
 	check(host.modal._right_portrait != null and host.modal._right_portrait.texture != null and host.modal._right_art in ["cast/tarot_touming.png","supplied/xia_portrait"],"the reader uses the full-proportion conversation portrait")
 	await snap("keeper")
 	await answer("book")
@@ -182,12 +195,13 @@ func book_and_portrait() -> void:
 	release.global_position=to
 	release.button_index=MOUSE_BUTTON_LEFT
 	Input.parse_input_event(release)
-	await create_timer(.60).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==book.entries[chosen][1 if locale=="en" else 0],"release opens the printed answer at the selected depth")
 	await snap("book-open")
 	var same:String=book.answer.text
 	var fold_from:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1290,665)
-	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1080,644)
+	var held_at := Vector2(920,610)
+	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*held_at
 	down.position=fold_from
 	down.global_position=fold_from
 	Input.parse_input_event(down)
@@ -197,35 +211,101 @@ func book_and_portrait() -> void:
 	Input.parse_input_event(move)
 	await process_frame
 	check(book.drag_side==1 and book.turn>.25 and book.page==chosen,"a held page corner bends with the pointer")
+	check(book._sheet_point(book.grabbed_depth,book.grabbed_height).distance_to(held_at)<2,"the paper stays under the fingertip on both axes")
+	check(book.sheet_words.text==same and book.sheet_atlas.get_texture()!=null,"the moving paper carries the printed answer")
 	await snap("book-turn")
 	await key(KEY_ESCAPE)
 	release.position=fold_to
 	release.global_position=fold_to
 	Input.parse_input_event(release)
-	await create_timer(.42).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==same,"a cancelled turn settles back on its printed answer")
+	down.position=fold_from
+	down.global_position=fold_from
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	Input.parse_input_event(move)
+	await process_frame
+	move.position=fold_from
+	move.global_position=fold_from
+	Input.parse_input_event(move)
+	await process_frame
+	release.position=fold_from
+	release.global_position=fold_from
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen and book.drag_side==0,"drawing a lifted corner back and releasing leaves the page in place")
+	Input.parse_input_event(down)
+	await process_frame
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen+1,"tapping without a drag still turns a single page")
+	await key(KEY_LEFT)
+	await wait_for_leaf(book)
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	move.button_mask=0
+	Input.parse_input_event(move)
+	await process_frame
+	check(book.turn==0,"unpressed motion cannot pull the paper")
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move)
+	await process_frame
+	release.position=fold_to
+	release.global_position=fold_to
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen+1 and book.answer.text==book.entries[chosen+1][int(locale=="en")],"releasing a deliberate drag lands on the adjacent printed page")
+	await key(KEY_LEFT)
+	await wait_for_leaf(book)
 	await key(KEY_RIGHT)
-	await create_timer(.43).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen+1,"the adjacent leaf turns forward")
 	await key(KEY_LEFT)
-	await create_timer(.43).timeout
+	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==same,"turning back restores the printed words")
+	var start_edge:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1200,703)
+	var end_edge:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(410,703)
+	down.position=start_edge
+	down.global_position=start_edge
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=end_edge
+	move.global_position=end_edge
+	Input.parse_input_event(move)
+	await process_frame
+	var new_mark:int=book.marked
+	check(book.thumbing and book.page==chosen and chosen-new_mark>100,"thumb across a stack without revealing the answer")
+	await snap("book-riffle")
+	release.position=end_edge
+	release.global_position=end_edge
+	Input.parse_input_event(release)
+	await create_timer(.64).timeout
+	check(book.page==new_mark and book.answer.text==book.entries[new_mark][1 if locale=="en" else 0],"release lands on the selected distant answer")
+	await key(KEY_PAGEDOWN)
+	await create_timer(.52).timeout
+	check(book.page==new_mark+20,"keyboard can move through a bundle of leaves")
 	await click(node("CloseCover"))
 	book.grab_focus()
 	await key(KEY_END)
 	await key(KEY_ENTER)
-	await create_timer(.55).timeout
+	await wait_for_leaf(book)
 	await key(KEY_RIGHT)
 	check(book.page==399,"the last printed leaf is accessible and does not wrap")
 	await click(node("CloseCover"))
 	book.grab_focus()
 	await key(KEY_HOME)
 	await key(KEY_ENTER)
-	await create_timer(.55).timeout
+	await wait_for_leaf(book)
 	await key(KEY_LEFT)
 	check(book.page==0,"the first leaf is accessible and does not wrap")
 	await key(KEY_ESCAPE)
 	await create_timer(.22).timeout
+	check(seated.visible and seated.self_modulate.a>.99 and seated.global_position==chair_at,"the keeper returns to the same chair")
 	await click(object)
 	check(is_instance_valid(host.modal) and host.modal.name=="AnswerBook","the scene book also works without an invitation")
 	await click(node("PutBookDown"))
@@ -286,10 +366,22 @@ func run()->void:
 	await create_timer(.5).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts.tarot_shop.x),872)
 	host._refresh_shop_fronts()
+	var keeper=host._street_road.world.get_node("Resident_"+host.SHOP_KEEPERS.tarot_shop)
+	var feet:Vector2=keeper.foot
+	var stop:Vector2=keeper._daily_stop
+	keeper.hide()
+	keeper.set_daily_stop(feet+Vector2(210,0),keeper.conversation_kind)
+	check(keeper.foot==feet,"a routine update behind a close-up keeps the resident at the same spot")
+	keeper.show()
+	keeper._process(1.0/60.0)
+	check(keeper.foot.distance_to(feet)>0 and keeper.foot.distance_to(feet)<8,"the visible resident steps toward the new stop")
+	keeper.set_daily_stop(stop,keeper.conversation_kind)
+	var anne_at:Vector2=host.walker.foot
 	check(not host._shop_invited("tarot_shop"),"the shop starts without permission")
 	host._offer_shop_entry("tarot_shop")
 	await create_timer(.4).timeout
 	check_keeper_portrait("street invitation")
+	check(host.walker.foot==anne_at,"Anne stays put while the resident speaks")
 	await answer("enter_shop")
 	await create_timer(1.35).timeout
 	await key(KEY_E)
@@ -420,10 +512,16 @@ func run()->void:
 	await click(host.stage.get_node("ShopConversation"))
 	await create_timer(.4).timeout
 	check_keeper_portrait("return visit")
+	var standing:Control=host.stage.get_node("ShopResident")
+	var at:Vector2=standing.global_position
 	await answer("later")
+	check(standing.visible and standing.global_position==at,"resident stays at the chair during dismissal")
+	await create_timer(.33).timeout
+	check(standing.self_modulate.a>.99 and standing.global_position==at,"dismissal returns the same resident at the same spot")
 	check(not is_instance_valid(host.modal),"deferred return invitation leaves the player in the room")
 	await click(host.stage.get_node("ShopConversation"))
 	await answer("accept")
+	await create_timer(.32).timeout
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the saved return invitation opens the same reading")
 	await key(KEY_ESCAPE)
 	# Resume the authored damaged-parcel conversation in an isolated day-two save.
@@ -441,7 +539,9 @@ func run()->void:
 	await create_timer(.3).timeout
 	check(host.stage.get_node("ShopResident").visible,"closing the story restores the seated figure")
 	await click(host.stage.get_node("LeaveShop"))
-	await create_timer(.9).timeout
+	var deadline:=Time.get_ticks_msec()+15000
+	while host.view!="world" and host.busy and Time.get_ticks_msec()<deadline:
+		await process_frame
 	check(host.view=="world","door returns to the coastal street")
 	print("TAROT_RESULT ",locale," checks=",checks," failures=",failures)
 	finished=true
