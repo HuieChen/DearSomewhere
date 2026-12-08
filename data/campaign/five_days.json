@@ -1072,6 +1072,11 @@
               "speaker": "Siri",
               "zh": "Siri 把菜单碎片推过来，转身跑向树下棋摊。",
               "en": "Siri nudges the menu scrap towards you, then trots off to the chess stall."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "海鸥刚把空薯条盒叼走，小浣熊就拖着面包袋跟上去了。Siri，等等我！",
+              "en": "The gull took off with an empty fry carton, and there went the raccoon with the bread bag. Siri, wait for me!"
             }
           ],
           "title_en": "Siri"
@@ -1089,6 +1094,11 @@
             "arthur_thursday": "Arthur 周四在棋摊；本子里没写约见者的名字。"
           },
           "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "找到了！一整袋面包边。它还在袋子上系了个结。",
+              "en": "Found it! A whole bag of crusts. It even tied a bow."
+            },
             {
               "speaker": "Anne",
               "zh": "你认识它？",
