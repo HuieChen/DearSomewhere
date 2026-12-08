@@ -932,6 +932,8 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
 func _open_paper(current:Dictionary)->void:
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
+    if journey.token() in ["grandmother:3","war_letter:1","last_letter:1","somewhere:0","somewhere:1"]:
+        host.sound.play_emotional(paper)
 
 func _show_manuscript(id:String)->void:
     if id=="future_self":
@@ -1246,6 +1248,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.light_source=host.walker
     host.modal=dialogue
     UI.place(dialogue,host,Rect2(0,0,1600,900))
+    if current.has("revisit") or (not current.get("ambient",false) and journey.token() in ["maya_fracture:1","maya_private:0","rae:2","last_letter:0","somewhere:2"]):
+        host.sound.play_emotional(dialogue)
     var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
     dialogue.speaker_portraits=portraits.duplicate()
     for speaker:String in portraits:
@@ -1392,7 +1396,7 @@ func _after_committed_step(expected:String)->void:
         mount()
         _show_pile()
     elif expected=="somewhere:2":
-        host._change_scene(func():_show_next_step(next,true))
+        host._change_scene(host._ending_still)
     else:
         _after_step_photo(expected,next)
 

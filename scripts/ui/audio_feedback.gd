@@ -66,6 +66,11 @@ var _weather_swell:=.5
 var _weather_foliage:=.2
 var leaf_player:AudioStreamPlayer
 
+const EMOTIONAL_TRACK := "res://assets/audio/emotional_build_loop.wav"
+var emotional_music: AudioStreamPlayer
+var _emotional_owner: WeakRef
+var _emotional_mix := 0.0
+var _emotional_duck := 1.0
 var music: AudioStreamPlayer
 var ambience: AudioStreamPlayer
 var muted: bool = false
@@ -119,6 +124,11 @@ func _ready() -> void:
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	_add_sfx_comfort_compressor()
+	emotional_music = AudioStreamPlayer.new()
+	emotional_music.name = "EmotionalScore"
+	emotional_music.bus = MUSIC_BUS
+	emotional_music.volume_db = -80
+	add_child(emotional_music)
 	music = AudioStreamPlayer.new()
 	music.bus = MUSIC_BUS
 	music.pitch_scale = TOWN_SCORE_RATE
@@ -180,6 +190,31 @@ func set_opening_active(enabled: bool) -> void:
 	if is_instance_valid(leaf_player):
 		leaf_player.stream_paused = enabled
 
+func play_emotional(owner: Node) -> void:
+	if _shutdown_complete or _opening_active or not is_instance_valid(owner):return
+	if _emotional_owner and _emotional_owner.get_ref() == owner:return
+	if emotional_music.stream == null:
+		emotional_music.stream = AudioStreamWAV.load_from_file(EMOTIONAL_TRACK)
+		if emotional_music.stream == null:return
+	_emotional_owner = weakref(owner)
+	if not emotional_music.playing:
+		_emotional_mix = 0.0
+		emotional_music.volume_db = -80
+		emotional_music.play()
+
+func _mix_emotional(delta: float, listening: bool) -> float:
+	if not emotional_music.playing:return 0.0
+	var owner := _emotional_owner.get_ref() as Node if _emotional_owner else null
+	var active := is_instance_valid(owner) and owner.is_inside_tree() and not owner.is_queued_for_deletion() and not _opening_active
+	_emotional_mix = move_toward(_emotional_mix, 1.0 if active else 0.0, delta / (1.8 if active else 2.4))
+	var remaining := emotional_music.stream.get_length() - emotional_music.get_playback_position()
+	var weight := smoothstep(0.0, 1.0, _emotional_mix) * smoothstep(0.0, 3.0, remaining)
+	var duck := 0.0 if recorder_focus or recorder_playback else (0.06 if listening else 1.0)
+	_emotional_duck = lerpf(_emotional_duck, duck, 1.0 - exp(-delta * 7.0))
+	emotional_music.volume_db = linear_to_db(maxf(0.0001, db_to_linear(-13.0) * weight * _emotional_duck))
+	if not active and is_zero_approx(_emotional_mix):emotional_music.stop()
+	return weight
+
 func _sync_score() -> void:
 	if not is_instance_valid(music) or music.stream == null:
 		return
@@ -203,6 +238,8 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 		levels = {"sea_bed.ogg": -2.0, "wind_bed.ogg": -20.0}
 		if entering_cover and ambience.stream:
 			ambience.play(minf(COVER_SURF_START, ambience.stream.get_length() * .9))
+	elif id == "ending_still":
+		levels = {}
 	elif inside:
 		levels = {"room_bed.ogg": -20.0, "sea_bed.ogg": -40.0}
 	else:
@@ -554,7 +591,8 @@ func _process(delta: float) -> void:
 		var now:=db_to_linear(leaf_player.volume_db)
 		leaf_player.volume_db=linear_to_db(maxf(.0001,lerpf(now,leaf_gain,1.0-exp(-delta*4.0))))
 	var target_music: float = db_to_linear(-18.0 if _quiet else -12.0)
-	if _opening_active or location_id == "title":target_music=0.0
+	target_music *= 1.0 - _mix_emotional(delta, story_listening)
+	if _opening_active or location_id in ["title", "ending_still"]:target_music=0.0
 	if story_listening:target_music*=0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)

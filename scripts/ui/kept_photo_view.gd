@@ -55,6 +55,8 @@ static func show_photo(game: Control, id: String, done: Callable = Callable(), c
     var root: Control = game._overlay(true,.54,true)
     root.set_script(load("res://scripts/ui/kept_photo_view.gd"))
     root.configure(game,id,done,commit)
+    if id in ["departure_photo","last_photo"]:
+        game.sound.play_emotional(root)
     return root
 
 func configure(game: Control, id: String, done: Callable, commit: Callable = Callable()) -> void:
