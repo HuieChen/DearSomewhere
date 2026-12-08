@@ -58,14 +58,23 @@ func run()->void:
     verify(pile.get_node("DeskLetter_mayor").find_child("Authored_cici_closed",true,false)!=null,"Nanxing’s pink envelope is on the first morning counter")
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)
-    if not verify(j.token()=="offer:0" and j.state.events.offer.collected,"Anne can pick a different letter first"):quit(1);return
+    if not verify(j.state.events.offer.collected and j.token()=="grandmother:1","picking a later envelope puts it in the bag without skipping the current delivery"):quit(1);return
+    verify(j.load_journey() and j.state.events.offer.collected,"early pickup survives reload")
+    # Resume the second part at the point where the carried letter becomes actionable.
+    for id:String in ["grandmother","mayor"]:
+        j.state.events[id].done=true
+        j.state.events[id].step=j.event(id).steps.size()
+    host._close()
+    if not verify(j.select("offer") and j.token()=="offer:0","the carried letter becomes available in story order"):quit(1);return
+    host.campaign.open_desk()
+    await settle()
     verify(host.stage.get_node("CounterMailPile/DeskLetter_mayor").position==mayor_slot,"taking one envelope leaves its neighbour in place")
     verify(node("FirstLetterSeal")==null and node("CampaignDocument")==null,"private letter has no opening or manuscript")
     if not evidence.is_empty():await shot("outside")
     await inspect_detail()
     verify(host.modal.answer.seen==[0],"magnifying the outside records its lettering")
     await click("CampaignFinish")
-    verify(j.token()=="offer:1" and j.state.events.grandmother.step==1,"only the letter Anne handled advances")
+    verify(j.token()=="offer:1" and j.state.events.grandmother.done,"only the letter Anne handled advances")
     if not await travel("food_truck"):quit(1);return
     verify(host.modal==null and j.work("offer").get("hypothesis","")=="food_truck","travel records a hunch without starting speech")
     var chef := node("Resident_chef").get_node("TalkToChef") as Button
