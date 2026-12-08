@@ -77,8 +77,8 @@ func run():
     h._dismiss_modal(true)
     await create_timer(.45).timeout
     check(not is_instance_valid(h.modal),"closing during a turn returns to the room")
-    h.sound.shutdown()
-    h.queue_free()
-    await process_frame
     print("JOURNAL_TURN_ERRORS ",errors)
-    quit(int(errors!=0))
+    if errors:
+        quit(1)
+    else:
+        h._close_window_after_save()
