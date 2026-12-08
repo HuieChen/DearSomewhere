@@ -203,7 +203,7 @@ func restore(data:Dictionary)->void:
 		piece.font=font
 		piece.material_revision=int(record.get("material_revision",1))
 		if piece.source_id>=0 and piece.source_id<textures.size():
-			piece.source_language=str(record.get("source_language","en"))
+			piece.source_language=L.language if str(record.get("painted_png","")).is_empty() else str(record.get("source_language",L.language))
 			piece.texture=get_material_texture(piece.source_id,piece.source_language,piece.material_revision)
 		for p in record.get("polygon",[]):
 			piece.polygon.append(Vector2(p[0],p[1]))

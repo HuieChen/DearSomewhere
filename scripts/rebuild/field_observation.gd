@@ -6,6 +6,7 @@ signal closed
 signal cue(name:String)
 
 const Art = preload("res://scripts/rebuild/physical_art.gd")
+const Stationery = preload("res://scripts/campaign/task_slip.gd")
 const DESIGN := Vector2(1600, 900)
 const PAPER := Rect2(315, 164, 970, 568)
 const PHOTO := Rect2(390,175,820,560)
@@ -82,7 +83,7 @@ func configure(core: Node, requested_clue: String, locale: String = "zh", sensit
 	_spec = _make_spec(effective_clue_id)
 	if is_node_ready(): _build_notice()
 	_recorded = bool(_core.call("has_evidence", effective_clue_id))
-	if _recorded: _status = "这处记录已经在册中，可以再看。"
+	if _recorded: _status = _t("这处记录已经在册中，可以再看。", "This entry is already in your book.")
 	queue_redraw()
 	return ""
 
@@ -110,22 +111,39 @@ func _layout() -> void:
 	queue_redraw()
 
 
+func _t(zh: String, en: String) -> String:
+	return en if _locale == "en" else zh
+
+
+func preference_changed(key: String, value: Variant) -> void:
+	if key != "language" or _locale == str(value) or _leaving: return
+	_locale = str(value)
+	if _spec.is_empty(): return
+	_spec = _make_spec(effective_clue_id)
+	if is_instance_valid(_notice):
+		remove_child(_notice)
+		_notice.queue_free()
+		_notice = null
+	_build_notice()
+	queue_redraw()
+
+
 func _source_error(id: String) -> String:
-	if not is_instance_valid(_core) or not _core.has_method("observe"): return "资料尚未准备好。"
-	if id not in PUBLIC_IDS: return "这项资料需要在对应人物或实物处查看。"
+	if not is_instance_valid(_core) or not _core.has_method("observe"): return _t("资料尚未准备好。", "The records aren't ready yet.")
+	if id not in PUBLIC_IDS: return _t("这项资料需要在对应人物或实物处查看。", "Look for the person or object that holds this record.")
 	var data: Dictionary = _core.call("clue_data", id)
 	var state: Dictionary = _core.get("state")
-	if data.is_empty() or state.is_empty(): return "没有找到这份公开资料。"
-	if not state.get("failure", {}).is_empty() or not state.get("ending", {}).is_empty(): return "当前不能继续观察。"
-	if not state.get("active_operation", {}).is_empty(): return "先放下正在使用的工具。"
-	if data.get("location", "") != state.get("location", ""): return "需走到资料所在地点。"
-	if _minute() < int(data.get("validity_time", {}).get("available_after_minute", 0)): return "这份记录还没有填写。"
+	if data.is_empty() or state.is_empty(): return _t("没有找到这份公开资料。", "The public record is missing.")
+	if not state.get("failure", {}).is_empty() or not state.get("ending", {}).is_empty(): return _t("当前不能继续观察。", "You can't examine this now.")
+	if not state.get("active_operation", {}).is_empty(): return _t("先放下正在使用的工具。", "Put the tool down first.")
+	if data.get("location", "") != state.get("location", ""): return _t("需走到资料所在地点。", "Go to the place where this record is kept.")
+	if _minute() < int(data.get("validity_time", {}).get("available_after_minute", 0)): return _t("这份记录还没有填写。", "The entry hasn't been filled in yet.")
 	if id in ["case04_manual_hold", "helena_rota", "procedure_codes", "ledger_returns"]:
-		if not bool(state.cases.case04.available): return "旧账簿还没有进入这次工作。"
+		if not bool(state.cases.case04.available): return _t("旧账簿还没有进入这次工作。", "The old ledger isn't on the desk yet.")
 	if id == "ledger_hv_repeat":
-		if str(state.cases.case04.disposition).is_empty(): return "先处理手中的旧档邮件。"
+		if str(state.cases.case04.disposition).is_empty(): return _t("先处理手中的旧档邮件。", "Finish with the archived letter first.")
 		if not bool(_core.call("has_evidence", "case04_archive_mark")) and not bool(_core.call("has_evidence", "case04_manual_hold")):
-			return "先查看与这封旧件相关的标记。"
+			return _t("先查看与这封旧件相关的标记。", "Check the mark on the archived letter first.")
 	return ""
 
 
@@ -137,33 +155,33 @@ func _minute() -> int:
 func _make_spec(id: String) -> Dictionary:
 	# The visible content is the source itself, never clue_data.text/supports.
 	match id:
-		"ceramic_17": return {"kind": "plate", "title": "墙上的两层门牌", "subtitle": "住宅入口"}
-		"mira_absent": return {"kind": "door", "title": "门边的名牌", "subtitle": "住宅入口"}
-		"street_renaming": return {"kind":"notice", "subtitle":"Solmere · 地址登记" if _locale != "en" else "Solmere · Address register", "title":"街名更动公告" if _locale != "en" else "Street renaming notice", "heading":"海堤重建后的地址登记" if _locale != "en" else "Address register following the seawall works", "columns":["原街名\nOld Quay Lane", "现街名\nBay Steps"] if _locale != "en" else ["Former street\nOld Quay Lane", "Current street\nBay Steps"], "body":"沿海堤一带原登记为 Old Quay Lane 的住址，现使用街名 Bay Steps。\n\n旧门牌与现行门牌并不一一对应。\n投递请以现行门牌及住户登记为准。", "body_en":"Addresses along the seawall formerly registered as Old Quay Lane now use the street name Bay Steps.\n\nOld and current house numbers do not correspond. For post and correspondence, use the current door plate and resident register.", "footer":"Solmere · 社区登记处" if _locale != "en" else "Solmere · Community register"}
-		"moran_entry": return {"kind":"notice", "subtitle":"Bay Steps · 入口公示" if _locale != "en" else "Bay Steps · Entrance register", "title":"住户通信登记" if _locale != "en" else "Resident correspondence register", "heading":"Bay Steps", "columns":["登记姓名\nE. Moran", "通信地址\n9 Bay Steps"] if _locale != "en" else ["Registered name\nE. Moran", "Postal address\n9 Bay Steps"], "body":"通信请写明收件人姓名及现行门牌。\n\n住户如需更正通信地址，请将更改交至社区登记处。", "body_en":"Please include the recipient's name and current house number on correspondence.\n\nResidents wishing to correct their postal address may leave an amendment at the community register.", "footer":"Bay Steps · 住户通信页" if _locale != "en" else "Bay Steps · Resident correspondence"}
+		"ceramic_17": return {"kind": "plate", "title": _t("墙上的两层门牌", "Two house numbers"), "subtitle": _t("住宅入口", "Front entrance")}
+		"mira_absent": return {"kind": "door", "title": _t("门边的名牌", "Nameplate by the door"), "subtitle": _t("住宅入口", "Front entrance")}
+		"street_renaming": return {"kind":"notice", "subtitle":"Solmere · 地址登记" if _locale != "en" else "Solmere · Address register", "title":"街名更动公告" if _locale != "en" else "Street renaming notice", "heading":"海堤重建后的地址登记" if _locale != "en" else "Address register following the seawall works", "columns":["原街名\nOld Quay Lane", "现街名\nBay Steps"] if _locale != "en" else ["Former street\nOld Quay Lane", "Current street\nBay Steps"], "body":_t("沿海堤一带原登记为 Old Quay Lane 的住址，现使用街名 Bay Steps。\n\n旧门牌与现行门牌并不一一对应。\n投递请以现行门牌及住户登记为准。", "Addresses along the seawall formerly registered as Old Quay Lane now use the street name Bay Steps.\n\nOld and current house numbers do not correspond. For post and correspondence, use the current door plate and resident register."), "footer":"Solmere · 社区登记处" if _locale != "en" else "Solmere · Community register"}
+		"moran_entry": return {"kind":"notice", "subtitle":"Bay Steps · 入口公示" if _locale != "en" else "Bay Steps · Entrance register", "title":"住户通信登记" if _locale != "en" else "Resident correspondence register", "heading":"Bay Steps", "columns":["登记姓名\nE. Moran", "通信地址\n9 Bay Steps"] if _locale != "en" else ["Registered name\nE. Moran", "Postal address\n9 Bay Steps"], "body":_t("通信请写明收件人姓名及现行门牌。\n\n住户如需更正通信地址，请将更改交至社区登记处。", "Please include the recipient's name and current house number on correspondence.\n\nResidents wishing to correct their postal address may leave an amendment at the community register."), "footer":"Bay Steps · 住户通信页" if _locale != "en" else "Bay Steps · Resident correspondence"}
 		"telescope_checkout", "telescope_returned":
 			var returned := id == "telescope_returned"
-			return _paper("设备借还单", "社区中心 · 折叠望远镜", "借用人 / 用途地点 / 归还登记", ["Mira Vale  ·  folding telescope", "活动地点：Lookout", "归还：15:05" if returned else "归还：________"], [0, 1, 2])
+			return _paper(_t("设备借还单", "Equipment loan slip"), _t("社区中心 · 折叠望远镜", "Community centre · folding telescope"), _t("借用人 / 用途地点 / 归还登记", "Borrower / place of use / return"), [_t("Mira Vale · 折叠望远镜", "Mira Vale  ·  folding telescope"), _t("活动地点：观景台", "Place of use: Lookout"), _t("归还：15:05", "Returned: 15:05") if returned else _t("归还：________", "Returned: ________")], [0, 1, 2])
 		"shuttle_timetable":
 			# Explicit supplemental design approved for this slice, not an old route.
-			return _paper("上山电车时刻表", "本站 → 观景台  /  仅上行", "每日发车时间", ["09:00—17:00  每半小时一班", "整点、半点发车  ·  单程 15 分钟", "末班 17:00 发车 / 17:15 抵达"], [0, 1, 2])
-		"trusted_handoff_rule": return _paper("本地递送业务手册", "受托转交条款", "适用条件", ["可交由可信的本地转交人携带。", "须确认对方路线适合此次递送。", "收件服务不得要求收件人本人签名。"], [0, 1, 2])
-		"current_3c_resident": return _paper("现行住户页", "Rose Court", "房号                            当前登记", ["3C                          新住户已登记"], [0])
-		"june_current_mailpoint": return _paper("志愿者通信登记", "社区中心 · 现行登记", "姓名 / 值勤 / 批准收信地点", ["June Arlen  ·  Observatory volunteer", "批准收信格：Community Center"], [0, 1])
-		"old_music_photo": return {"kind":"photo","title":"夏日音乐夜的合影","subtitle":"社区公告窗 · 留存照片","rows":["Summer music night","Mira Vale  /  June Arlen","另有其他活动参与者"],"required":[0,1]}
-		"sea_watch_roster": return _paper("Sea Watch Weekend", "本期志愿者名册", "参与者", ["Mira Vale", "June Arlen"], [0, 1])
-		"case04_manual_hold": return _paper("未结件旧账簿", "Desk B · 原始栏位", "收件人 / 原地址 / 处置记号", ["June Arlen  ·  Rose Court 3C", "20 JUL 2020                 HOLD — HV"], [0, 1])
-		"ledger_hv_repeat": return _paper("未结件旧账簿", "Desk B · 相邻登记页", "登记条目                         手写记号", ["June Arlen / Rose Court 3C     HV / HOLD", "另一未结条目                    HV / HOLD", "后续未结条目                    HV / HOLD"], [0, 1])
-		"helena_rota": return _paper("旧值勤分配表", "职员登记", "姓名                            工位", ["Helena Voss                   Desk B"])
-		"procedure_codes": return _paper("正式处置分类", "邮务业务手册", "记录类别", ["RETURN  ·  退回", "UNKNOWN  ·  收件信息待核", "DAMAGED  ·  邮件受损"], [0, 1, 2])
-		"ledger_returns": return _paper("退回工位登记页", "旧账簿 · 去向栏", "旧件条目                         去向 / 原因", ["June Arlen / Rose Court 3C    Desk B / review", "另一未结条目                   Desk B / review"], [0, 1])
+			return _paper(_t("上山电车时刻表", "Uphill tram timetable"), _t("本站 → 观景台  /  仅上行", "This stop → Lookout · uphill only"), _t("每日发车时间", "Daily departures"), [_t("09:00—17:00  每半小时一班", "09:00–17:00, every half hour"), _t("整点、半点发车  ·  单程 15 分钟", "On the hour and half hour · 15 minutes one way"), _t("末班 17:00 发车 / 17:15 抵达", "Last tram leaves at 17:00 and arrives at 17:15")], [0, 1, 2])
+		"trusted_handoff_rule": return _paper(_t("本地递送业务手册", "Local delivery handbook"), _t("受托转交条款", "Entrusted deliveries"), _t("适用条件", "When someone else may take a letter"), [_t("可交由可信的本地转交人携带。", "A trusted local resident may carry the letter."), _t("须确认对方路线适合此次递送。", "Check that the stop is on their route."), _t("收件服务不得要求收件人本人签名。", "This is only allowed when the recipient's own signature is optional.")], [0, 1, 2])
+		"current_3c_resident": return _paper(_t("现行住户页", "Current resident register"), "Rose Court", _t("房号                            当前登记", "Flat                 Current registration"), [_t("3C                          新住户已登记", "3C                 New resident registered")], [0])
+		"june_current_mailpoint": return _paper(_t("志愿者通信登记", "Volunteer mail register"), _t("社区中心 · 现行登记", "Community centre · current register"), _t("姓名 / 值勤 / 批准收信地点", "Name / duties / authorised mail point"), [_t("June Arlen · 天文台志愿者", "June Arlen · Observatory volunteer"), _t("指定收信格：社区中心", "Approved mailbox: Community Center")], [0, 1])
+		"old_music_photo": return {"kind":"photo","title":_t("夏日音乐夜的合影", "Summer music night"),"subtitle":_t("社区公告窗 · 留存照片", "Community noticeboard · photograph"),"rows":[_t("夏日音乐夜", "Summer music night"),"Mira Vale  /  June Arlen",_t("另有其他活动参与者", "Other guests are pictured too")],"required":[0,1]}
+		"sea_watch_roster": return _paper(_t("周末观海活动", "Sea Watch Weekend"), _t("本期志愿者名册", "Volunteer roster"), _t("参与者", "Participants"), ["Mira Vale", "June Arlen"], [0, 1])
+		"case04_manual_hold": return _paper(_t("未结件旧账簿", "Outstanding mail ledger"), _t("乙号工位 · 原始记录", "Desk B · original entry"), _t("收件人 / 原地址 / 处置记号", "Recipient / former address / notation"), ["June Arlen  ·  Rose Court 3C", _t("2020年7月20日 · 暂存 — HV", "20 July 2020 · Hold — HV")], [0, 1])
+		"ledger_hv_repeat": return _paper(_t("未结件旧账簿", "Outstanding mail ledger"), _t("乙号工位 · 相邻登记页", "Desk B · adjoining page"), _t("登记条目                         手写记号", "Entry                              Handwritten mark"), [_t("June Arlen / Rose Court 3C · HV / 暂存", "June Arlen / Rose Court 3C · HV / Hold"), _t("另一未结条目 · HV / 暂存", "Another open entry · HV / Hold"), _t("后续未结条目 · HV / 暂存", "Later open entry · HV / Hold")], [0, 1])
+		"helena_rota": return _paper(_t("旧值勤分配表", "Old duty roster"), _t("职员登记", "Staff register"), _t("姓名                            工位", "Name                        Workstation"), [_t("Helena Voss · 乙号工位", "Helena Voss · Desk B")])
+		"procedure_codes": return _paper(_t("正式处置分类", "Official mail codes"), _t("邮务业务手册", "Postal handbook"), _t("记录类别", "Categories"), [_t("退回", "Return"), _t("收件信息待核", "Recipient unconfirmed"), _t("邮件受损", "Damaged")], [0, 1, 2])
+		"ledger_returns": return _paper(_t("退回工位登记页", "Returns desk register"), _t("旧账簿 · 去向栏", "Old ledger · forwarding column"), _t("旧件条目                         去向 / 原因", "Archived item                     Destination / reason"), [_t("June Arlen / Rose Court 3C · 乙号工位复核", "June Arlen / Rose Court 3C · Desk B / review"), _t("另一未结条目 · 乙号工位复核", "Another open entry · Desk B / review")], [0, 1])
 	return {}
 
 
 func _paper(title: String, subtitle: String, heading: String, rows: Array, required: Array = [0]) -> Dictionary:
 	# A complete source stays one sheet. Reading already visible writing must
 	# not be a concealed sequence of row-button presses.
-	return {"kind":"notice", "title":title, "subtitle":subtitle, "heading":subtitle, "columns":[], "rows":rows, "required":required, "body":heading+"\n\n"+"\n\n".join(rows), "body_en":heading+"\n\n"+"\n\n".join(rows), "footer":"1"}
+	return {"kind":"notice", "title":title, "subtitle":subtitle, "heading":subtitle, "columns":[], "rows":rows, "required":required, "body":heading+"\n\n"+"\n\n".join(rows), "footer":"1"}
 
 
 func _build_notice() -> void:
@@ -183,7 +201,7 @@ func _build_notice() -> void:
 	for text: String in _spec.columns:
 		var label := _notice_label(text, 26, INK, columns)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_notice_label(str(_spec.body_en if _locale == "en" else _spec.body), 23, INK, _notice)
+	_notice_label(str(_spec.body), 23, INK, _notice)
 	var footer := _notice_label(str(_spec.footer), 19, SOFT, _notice)
 	footer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	footer.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -313,23 +331,23 @@ func _activate(id: String) -> void:
 		_presentation += 1
 		_notice_queued = false
 		_page=1-_page;_photo_zoom=1.0;_focus_index=1;cue.emit("paper")
-		_status="照片背面的题注可以逐行核对。" if _page==1 else "滚轮拿近看；右键或 F 翻看照片背面。"
+		_status=_t("照片背面的题注可以逐行核对。", "The caption is on the back.") if _page==1 else _t("滚轮拿近看；右键或 F 翻看照片背面。", "Scroll to look closer. Right-click or press F to turn the photo over.")
 	elif id=="photo":
 		_photo_zoom=1.25 if is_equal_approx(_photo_zoom,1.0) else 1.0
 	elif id == "open":
 		_page = 1;cue.emit("paper")
 		_focus_index = 1
-		_status = "点读纸上的条目；Tab 切换，Enter 阅读。"
+		_status = _t("点读纸上的条目；Tab 切换，Enter 阅读。", "Select an entry, or use Tab and Enter to read.")
 	elif id == "knock" and _knock_wait <= 0 and not _recorded:
 		_knock_wait = 0.45
-		_status = "叩了叩门。"
+		_status = _t("叩了叩门。", "You knock on the door.")
 	elif id.begins_with("row_"):
 		var index := int(id.trim_prefix("row_"))
 		if index not in _read_rows: _read_rows.append(index)
 		var all_read := true
 		for required: int in _spec.get("required", []):
 			if required not in _read_rows: all_read = false
-		_status = "已看过这一栏。"
+		_status = _t("已看过这一栏。", "You've read this entry.")
 		if all_read: _record()
 	queue_redraw()
 
@@ -339,21 +357,21 @@ func _process(delta: float) -> void:
 		_knock_wait -= delta
 		if _knock_wait <= 0:
 			_record()
-			if _recorded: _status = "等了一会儿，没有人应门。"
+			if _recorded: _status = _t("等了一会儿，没有人应门。", "You wait a moment. No answer.")
 			queue_redraw()
 
 
 func _record() -> void:
 	if _recorded or _leaving or _spec.is_empty(): return
 	if _spec.get("kind","")=="photo" and Art.texture("old_music_photo")==null:
-		_status="照片图像尚未装入，暂时不能核对参与者。";return
+		_status=_t("照片图像尚未装入，暂时不能核对参与者。", "The photo is still loading.");return
 	var error := _source_error(effective_clue_id)
 	if error.is_empty(): error = str(_core.call("observe", effective_clue_id))
 	if not error.is_empty():
 		_status = error
 		return
 	_recorded = true
-	_status = "已将这处原始记录记入册中。"
+	_status = _t("已将这处原始记录记入册中。", "You note the entry in your book.")
 	queue_redraw()
 
 
@@ -370,7 +388,7 @@ func _draw() -> void:
 	if not _font: return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.14, 0.15, 0.72))
 	draw_set_transform(_origin, 0, Vector2.ONE * _factor)
-	_text(str(_spec.get("subtitle", "现场资料")), Vector2(318, 130), 22, Color("e9e4d6"))
+	_text(str(_spec.get("subtitle", _t("现场资料", "Local records"))), Vector2(318, 130), 22, Color("e9e4d6"))
 	_text("×", CLOSE.position + Vector2(38, 39), 36, Color("e9e4d6"))
 	if not _spec.is_empty():
 		match str(_spec.kind):
@@ -379,7 +397,7 @@ func _draw() -> void:
 			"paper": _draw_paper()
 			"photo": _draw_photo()
 			"notice":
-				Art.paint(self, "service_paper", PAPER)
+				_draw_stationery(PAPER)
 				if not _notice_queued:
 					_notice_queued = true
 					_record_presented_notice.call_deferred(_presentation)
@@ -391,15 +409,21 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+func _draw_stationery(rect: Rect2) -> void:
+	var paper := Art.texture("service_paper")
+	if paper == null: paper = Stationery.texture("plain")
+	if paper != null: draw_texture_rect(paper, rect, false)
+
+
 func _draw_paper() -> void:
 	
-	Art.paint(self,"service_paper",PAPER)
+	_draw_stationery(PAPER)
 	
 	_text(str(_spec.title), Vector2(388, 242), 35, INK)
 	if _page == 0:
 		_text(str(_spec.subtitle), Vector2(389, 287), 24, SOFT)
 		draw_line(Vector2(391, 323), Vector2(1124, 323), Color("c9baa4"), 1)
-		_text("现场留存", Vector2(391, 374), 24, SOFT)
+		_text(_t("现场留存", "File copy"), Vector2(391, 374), 24, SOFT)
 		
 		Art.paint(self,"paper_corner",Rect2(1236,683,49,49))
 	else:
@@ -412,7 +436,7 @@ func _draw_paper() -> void:
 				draw_line(rect.position + Vector2(-17, 33), rect.position + Vector2(-11, 39), SOFT, 1.5)
 				draw_line(rect.position + Vector2(-11, 39), rect.position + Vector2(-2, 23), SOFT, 1.5)
 		if effective_clue_id == "shuttle_timetable":
-			_text("站钟  " + str(_core.call("time_text")), Vector2(958, 689), 23, SOFT)
+			_text(_t("站钟  ", "Station clock  ") + str(_core.call("time_text")), Vector2(958, 689), 23, SOFT)
 		else:
 			_text("1", Vector2(1205, 696), 21, SOFT)
 
@@ -421,8 +445,8 @@ func _draw_photo() -> void:
 	if _page==0:
 		Art.paint(self,"old_music_photo",_photo_rect(),Color.WHITE,true)
 	else:
-		Art.paint(self,"service_paper",PHOTO)
-		_text("照片背面的题注",Vector2(454,245),27,SOFT)
+		_draw_stationery(PHOTO)
+		_text(_t("照片背面的题注", "On the back of the photograph"),Vector2(454,245),27,SOFT)
 		for index:int in range(_spec.rows.size()):
 			var rect:=_photo_row_rect(index)
 			_text(str(_spec.rows[index]),rect.position+Vector2(8,51),28,INK,670)
@@ -430,17 +454,17 @@ func _draw_photo() -> void:
 		if not _notice_queued:
 			_notice_queued = true
 			_record_presented_notice.call_deferred(_presentation)
-	_text("翻到正面 ↶" if _page==1 else "翻看背面 ↷",Vector2(1034,700),21,INK if _page==1 else Color("f7efdb"))
+	_text(_t("翻到正面 ↶", "Front ↶") if _page==1 else _t("翻看背面 ↷", "Back ↷"),Vector2(1034,700),21,INK if _page==1 else Color("f7efdb"))
 func _draw_plate() -> void:
 	Art.paint(self,"wall_closeup",PAPER)
-	_text("门牌固定在同一处墙面",Vector2(381,236),29,INK)
+	_text(_t("门牌固定在同一处墙面", "Both plates are fixed to the same wall"),Vector2(381,236),29,INK)
 	Art.paint(self,"wall_plate_old",OLD_PLATE)
 	_text("17",OLD_PLATE.position+Vector2(61,108),75,TEAL)
 	var plate:=_shift(NEW_PLATE,Vector2(_plate_offset,0))
 	Art.paint(self,"wall_plate_new",plate)
 	_text("9",plate.position+Vector2(144,105),66,INK)
 	_text("BAY STEPS",plate.position+Vector2(63,161),28,INK)
-	_text("现牌边缘可移动",Vector2(478,566),22,SOFT)
+	_text(_t("现牌边缘可移动", "The new plate has a loose edge"),Vector2(478,566),22,SOFT)
 
 func _draw_door() -> void:
 	# The same generated left door, magnified without repainting its architecture.

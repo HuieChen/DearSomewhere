@@ -360,14 +360,14 @@
     {
       "id": "offer",
       "day": 1,
-      "title": "Congratulations",
+      "title": "恭喜你",
       "steps": [
         {
           "kind": "inspect",
           "place": "post_office",
-          "title": "一封 Offer",
+          "title": "一封喜讯",
           "pages": [
-            "收件人：周晓六。地址：海阶居民楼。\n外封印着 Congratulations / Exclusive Offer。"
+            "收件人：周晓六。地址：海阶居民楼。\n外封印着“恭喜你”和“专属优惠”。"
           ],
           "title_en": "A job offer",
           "pages_en": [
@@ -386,7 +386,7 @@
           "turns": [
             {
               "speaker": "周晓六",
-              "zh": "哇 ——！这个标题……Congratulations！不会是我投的那家回复了吧！",
+              "zh": "哇，这标题……“恭喜你”！不会是我投的那家回信了吧？",
               "en": "Whoa—that subject line... Congratulations! Could it be the studio I applied to?",
               "speaker_en": "Xiaoliu"
             },
@@ -398,13 +398,13 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "……\nExclusive Offer？哦，Exclusive…… 专属折扣？",
+              "zh": "……\n“专属优惠”？哦……原来是折扣啊。",
               "en": "...Exclusive Offer? Oh. Exclusive... discount?",
               "speaker_en": "Xiaoliu"
             },
             {
               "speaker": "周晓六",
-              "zh": "不是入职 Offer，是软件订阅打折啊我的天。",
+              "zh": "我的天，等了这么久，等来一张软件订阅优惠券。",
               "en": "It's not a job offer. It's a discount on a software subscription. Oh my god.",
               "speaker_en": "Xiaoliu"
             },
@@ -422,7 +422,7 @@
             },
             {
               "speaker": "Anne",
-              "zh": "慢慢投，总会有真的 Offer 砸过来的！",
+              "zh": "慢慢投，总会等到录用通知的！",
               "en": "Keep at it. A real offer's bound to land sooner or later!"
             },
             {
@@ -444,7 +444,7 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等着 Offer 的美术狗下手。",
+              "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等录用通知的美术狗下手。",
               "en": "And it's a software ad. They know exactly how to get us art students waiting for an offer.",
               "speaker_en": "Xiaoliu"
             },
@@ -456,7 +456,7 @@
             },
             {
               "speaker": "Anne",
-              "zh": "就当提前预热一下，真 Offer 不远了。",
+              "zh": "就当提前练习拆信啦，下回说不定就是真的。",
               "en": "Call it a dress rehearsal. The real offer can't be far behind."
             },
             {
@@ -2491,7 +2491,7 @@
           "place": "post_office",
           "title": "注明可核实内容的申请",
           "pages": [
-            "Solmere音乐交流活动的工作人员：\n\n你们好！\n\n我叫金帅，英文名字叫 Visible。我住在很远的山里。\n\n我听说你们那里要举办音乐交流活动，我特别想参加！\n\n我最喜欢Rap了。我平时经常听歌，有时候还会跟着音乐自己编词。虽然我写得还没有特别好，但是我觉得以后我一定可以成为一个很厉害的Rapper。\n\n我们这里没有很多人喜欢这种音乐，所以我经常只能自己听。我一直很好奇，其他地方的人是不是也会喜欢和我一样的歌。",
+            "Solmere音乐交流活动的工作人员：\n\n你们好！\n\n我叫金帅，英文名字叫 Visible。我住在很远的山里。\n\n我听说你们那里要举办音乐交流活动，我特别想参加！\n\n我最喜欢说唱了。我平时经常听歌，有时候还会跟着音乐自己编词。虽然我写得还没有特别好，但是我觉得以后我一定可以成为一个很厉害的说唱歌手。\n\n我们这里没有很多人喜欢这种音乐，所以我经常只能自己听。我一直很好奇，其他地方的人是不是也会喜欢和我一样的歌。",
             "如果去了你们那里，我可以认识很多喜欢音乐的朋友吗？我们能不能一起写歌？我还想知道别人都是怎么录歌的，是不是需要很大的录音室？\n\n对了，我还想问一下，Xanni会来吗？\n\n我听说她很厉害！如果能见到她就太好了。我有好多问题想问她，不知道她愿不愿意听我写的歌词。\n\n因为我住得很远，所以需要提前准备路费和行李。如果可以参加的话，请一定告诉我！\n\n希望你们能选上我！\n\n金帅（Visible）"
           ],
           "title_en": "A request with forwarding instructions",
@@ -2568,7 +2568,7 @@
     {
       "id": "solmere",
       "day": 4,
-      "title": "To Solmere",
+      "title": "致 Solmere",
       "steps": [
         {
           "kind": "inspect",
@@ -2718,7 +2718,7 @@
           ]
         }
       ],
-      "memory": "To Solmere 在镇上传阅，最后留在邮局的公开栏。",
+      "memory": "《致 Solmere》在镇上传阅，最后留在邮局的公开栏。",
       "after": [
         "visible"
       ],
