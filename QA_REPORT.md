@@ -1,3 +1,7 @@
+## 2026-12-09 · Anne's closing photograph
+
+Windows package 6053be92, SHA-256 b266f53da7a81979849c3d2ffce136facc2c03191724586a32fa465a5a9f0fb9. The final line dissolves into the upstairs wall photograph before the full-bleed cover. The view uses the existing room, picture positions and the player's earned prints. No page-turn cue or duplicated filing snap. Verified the PCK in isolated Chinese and English profiles at 1280×720 and 960×540, 19 checks each, including held inputs, exact cover pixels, score continuity, tail fade, and resuming the finished save. The Windows executable opened and closed normally. A seven-second native clip records the transition and master audio bus. These tests entered the five days at individual checkpoints.
+
 ## 2026-12-09 · 餐车与原画合版
 
 Windows 成品 `7c42d12f`，PCK 的 SHA-256 为 `be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3`。保留上轮纹理和原画，接入餐车物件、居民点单、双语菜谱与关窗音频修正。八张外婆照片的原始 PNG 和游戏实际使用的导入纹理均在包内。
