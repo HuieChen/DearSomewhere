@@ -188,10 +188,11 @@ func _draw() -> void:
 			_draw_loose_strap(origin, 1.0)
 	if _focus_ink and ((_clasp and _clasp.has_focus()) or (_cover and _cover.has_focus())):
 		if state == State.FASTENED:
-			draw_arc(origin + STUD * SHELL_SCALE, 46, 0, TAU, 60, Color("fff2de"), 2.0, true)
+			var clasp_at := origin + STUD * SHELL_SCALE
+			preload("res://scripts/ui/interaction_feedback.gd").draw_local_light(self,Rect2(clasp_at-Vector2(64,55),Vector2(128,110)),1.0)
 		elif state == State.LOOSE and lift == 0:
-			var edge := origin + Vector2(966, 480) * SHELL_SCALE
-			draw_line(edge, edge + Vector2(0, 125), Color("fff2de"), 3, true)
+			var corner := origin + Vector2(880, 480) * SHELL_SCALE
+			preload("res://scripts/ui/interaction_feedback.gd").draw_local_light(self,Rect2(corner,Vector2(110,145)),1.0)
 
 func _draw_loose_strap(origin: Vector2, visibility_ratio: float) -> void:
 	var projection := cos(PI * release_amount)

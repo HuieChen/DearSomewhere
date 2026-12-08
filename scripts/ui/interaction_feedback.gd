@@ -1,7 +1,6 @@
 extends Node
 ## Gives scene hotspots and paper controls the same hover, focus and press accents.
 const HandPaperButton := preload("res://scripts/ui/hand_paper_button.gd")
-const WholeDoor := preload("res://scripts/ui/post_office_door.gd")
 const BagObjectButton := preload("res://scripts/ui/bag_object_item.gd")
 const CUE_NAME := &"InteractionAccent"
 
@@ -14,10 +13,12 @@ class Accent extends Control:
     var motion: Tween
     var moving_art: Control
     var art_home := Vector2.ZERO
+    var surface_light := Rect2()
 
     func bind(control: Control, manager: Node) -> void:
         controller = manager
         target = control
+        surface_light = control.get_meta("feedback_light", Rect2())
         name = CUE_NAME
         if control.has_meta("feedback_art"):moving_art = control.get_meta("feedback_art") as Control
         if moving_art != null:art_home = moving_art.position
@@ -82,6 +83,9 @@ class Accent extends Control:
 
     func _draw() -> void:
         if amount < .01 or is_instance_valid(moving_art) or not is_instance_valid(target) or not _enabled():return
+        if surface_light.has_area():
+            controller.draw_local_light(self,surface_light,amount*(.85 if held else 1.0),held)
+            return
         # Keep keyboard-only hotspots visible when navigating without a pointer.
         if not target.has_focus(true) or not controller.get("keyboard_navigation"):return
         var bounds := Rect2(Vector2.ZERO,target.size)
@@ -93,6 +97,20 @@ class Accent extends Control:
         draw_style_box(wash,bounds.grow(-3.0))
 
 var keyboard_navigation := false
+static var _light: GradientTexture2D
+
+static func draw_local_light(canvas:CanvasItem,bounds:Rect2,strength:float,pressed:bool=false)->void:
+    if _light == null:
+        var gradient := Gradient.new()
+        gradient.offsets = PackedFloat32Array([0.0,.42,.76,1.0])
+        gradient.colors = PackedColorArray([Color.WHITE, Color(1,1,1,.65), Color(1,1,1,.16), Color(1,1,1,0)])
+        _light = GradientTexture2D.new()
+        _light.gradient = gradient
+        _light.fill = GradientTexture2D.FILL_RADIAL
+        _light.fill_from = Vector2(.5,.5)
+        _light.fill_to = Vector2(1.0,.5)
+    var tint := Color(.35,.23,.16,.37*strength) if pressed else Color(1.0,.86,.58,.38*strength)
+    canvas.draw_texture_rect(_light,bounds,false,tint)
 
 func _input(event: InputEvent) -> void:
     var active := keyboard_navigation
@@ -129,7 +147,7 @@ func _consider(node: Node) -> void:
     if not is_instance_valid(node) or not get_parent().is_ancestor_of(node):return
     var control := node as Control
     if control == null or control is HandPaperButton or control is BagObjectButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
-    if control is WholeDoor or control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return
+    if control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return
     var surface:Node=control.get_parent()
     while surface!=null and surface!=get_parent():
         if surface.get_meta("owns_interaction_feedback",false):return

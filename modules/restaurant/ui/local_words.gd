@@ -54,6 +54,7 @@ const EN := {
 	"关闭  ×":"Close ×", "合上手记":"Close book", "收班了":"Shift finished",
 	"今日账目":"Kitchen ledger", "今天的招待":"Today's guests",
 	"分成按营业收入的 30% 计算。":"The cook receives 30% of the shift's revenue.",
+	"营业收入":"Revenue", "主厨分成（30%）":"Cook's share (30%)",
 	"菜谱收好了，下次还能翻。":"Saved recipes will be here next time.",
 	"翻开厨房手记":"Open the cookbook", "厨房手记":"Kitchen notebook",
 	"先试试手。准备好了，按 Esc 选「开始营业」。":"Take your time. Open for guests from the pause menu when ready.",

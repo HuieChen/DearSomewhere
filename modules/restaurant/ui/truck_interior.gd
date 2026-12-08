@@ -7,6 +7,10 @@ const Cast = preload("res://scripts/rebuild/authored_cast.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const FRIDGE_DOOR := [Vector2(1427,380),Vector2(1470,343),Vector2(1597,310),Vector2(1597,826),Vector2(1470,817),Vector2(1427,758)]
 const CUPBOARD_FACE := [Vector2(3,8),Vector2(165,8),Vector2(165,471),Vector2(3,471)]
+const BURNER_RECT := Rect2(1017, 681, 354, 142)
+# Center and radii of the terracotta dial on the supplied 470 × 273 stove layer.
+const BURNER_DIAL_UV := Vector2(367.5 / 470.0, 218.5 / 273.0)
+const BURNER_DIAL_RADII_UV := Vector2(36.0 / 470.0, 37.0 / 273.0)
 const PAN_BOWL_X := 1223.0
 const PAN_WIDTH := 248.0
 const OPEN_FRIDGE_X := 575.0
@@ -171,7 +175,7 @@ func _ready()->void:
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
 	fridge_entry.moving_art = fridge_door
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
-	var burner := picture(canvas, Art.texture("burner"), Rect2(1017,681,354,142))
+	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
 	burner.name="GasRange"
 	var flame:=Node2D.new()
 	flame.name="GasFlame"
@@ -231,12 +235,12 @@ func _ready()->void:
 		(fridge if inside else canvas).add_child(b)
 		buttons[id]=b
 	fridge.hide()
-	back=kitchen._dock_button(self,words("回到餐车","Back to the truck"),func():zoom("room"),142)
-	back.position=Vector2(710,905)
+	back=kitchen._dock_button(self,words("回到餐车","Back to truck"),func():zoom("room"),158)
+	back.position=Vector2(1396,905)
 	back.hide()
-	open_service = kitchen._dock_button(kitchen.hud.get_node("KitchenActionDock"), words("开门营业", "Open for orders"), kitchen._start_shift, 150)
+	open_service = kitchen._dock_button(kitchen.hud.get_node("KitchenActionDock"), words("开门营业", "Open for orders"), kitchen._start_shift, 194)
 	open_service.name = "TruckOpenService"
-	var supplies:Button=kitchen._dock_button(self,words("其余库存","Other supplies"),other_stock,138)
+	var supplies:Button=kitchen._dock_button(self,words("其余库存","More stock"),other_stock,138)
 	supplies.position=Vector2(39,905)
 	refresh()
 

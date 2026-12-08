@@ -146,19 +146,19 @@ func _lid_rect() -> Rect2:
 	var edge:=lerpf(627,289,lid_open)
 	return Rect2(501,minf(edge,LID_HINGE_Y),620,maxf(6,absf(edge-LID_HINGE_Y)))
 
-func _paint_lid() -> void:
+func _paint_lid(tint:Color) -> void:
 	var rect:=_lid_rect()
 	# The replacement panel's hinges are painted on its upper edge. Closed,
 	# they meet the back rim; raised, that edge must remain on the same hinge.
 	if lid_open>LID_FLAT_FRACTION:
 		draw_set_transform(Vector2(0,rect.position.y+rect.end.y)*_fit,0,Vector2(_fit,-_fit))
-	Art.paint(self,"mail_box_lid",rect)
+	Art.paint(self,"mail_box_lid",rect,tint)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_fit)
 
-func _paint_latch() -> void:
+func _paint_latch(tint:Color) -> void:
 	# The upper cylinder is the hinge; a single generated hasp rotates clear of its receiver.
 	draw_set_transform(Vector2(810,637)*_fit,lerpf(0.0,-1.72,_latch_pose)+sin(_rejection*65.0)*_rejection,Vector2.ONE*_fit)
-	Art.paint(self,"mail_box_latch",Rect2(-10,-4,20,58),Color.WHITE,true)
+	Art.paint(self,"mail_box_latch",Rect2(-10,-4,20,58),tint,true)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_fit)
 
 func _paint_mail(id:String,rect:Rect2) -> void:
@@ -188,8 +188,9 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_fit)
 	Art.paint(self,"BG_workroom",CAMERA)
 	# Lid is a separate asset whose lower edge is the hinge. All motion is input-driven.
-	if lid_open>LID_FLAT_FRACTION:_paint_lid()
-	Art.paint(self,"mail_box_base",BOX_BASE)
+	var tint:=Color(1.14,1.10,1.04) if _box_hovered and not _pending and held.is_empty() else Color.WHITE
+	if lid_open>LID_FLAT_FRACTION:_paint_lid(tint)
+	Art.paint(self,"mail_box_base",BOX_BASE,tint)
 	if lid_open>0.82:
 		for index:int in range(waiting.size()-1,-1,-1):
 			if index==0 and (held=="letter" or _returning_letter):continue
@@ -197,17 +198,9 @@ func _draw() -> void:
 		var base:Texture2D=Art.texture("mail_box_base")
 		if base!=null:
 			var fraction:=0.525
-			draw_texture_rect_region(base,Rect2(BOX_BASE.position+Vector2(0,BOX_BASE.size.y*fraction),Vector2(BOX_BASE.size.x,BOX_BASE.size.y*(1-fraction))),Rect2(0,base.get_height()*fraction,base.get_width(),base.get_height()*(1-fraction)))
-	if lid_open<=LID_FLAT_FRACTION:_paint_lid()
-	_paint_latch()
-	if _box_hovered and not _pending and held.is_empty():
-		var rim:=BOX_BASE.grow(3)
-		var upper:=minf(rim.position.y,_lid_rect().position.y)
-		var edge:=PackedVector2Array([Vector2(rim.position.x+12,upper),Vector2(rim.end.x-9,upper+2),
-			Vector2(rim.end.x,rim.end.y-12),rim.end-Vector2(12,0),
-			Vector2(rim.position.x+14,rim.end.y-1),Vector2(rim.position.x,rim.end.y-15),Vector2(rim.position.x+12,upper)])
-		draw_polyline(edge,Color(.24,.18,.14,.60),6.0,true)
-		draw_polyline(edge,Color(.99,.96,.88,.96),3.4,true)
+			draw_texture_rect_region(base,Rect2(BOX_BASE.position+Vector2(0,BOX_BASE.size.y*fraction),Vector2(BOX_BASE.size.x,BOX_BASE.size.y*(1-fraction))),Rect2(0,base.get_height()*fraction,base.get_width(),base.get_height()*(1-fraction)),tint)
+	if lid_open<=LID_FLAT_FRACTION:_paint_lid(tint)
+	_paint_latch(tint)
 	Art.paint(self,"handbook_closed",BOOK)
 	Art.paint(self,"resolution_slip",SLIP)
 	if held=="letter" or _returning_letter:

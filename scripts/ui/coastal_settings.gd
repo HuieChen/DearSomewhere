@@ -235,7 +235,7 @@ func _option(key:String,label:String,label_rect:Rect2,rect:Rect2,values:Array,te
 		if state!="normal":state_style.bg_color=Color("0874c2")
 		choice.add_theme_stylebox_override(state,state_style)
 	var focus_style:=style.duplicate() as StyleBoxFlat
-	focus_style.bg_color=Color.TRANSPARENT;focus_style.border_color=Color("fff4ba")
+	focus_style.bg_color=Color("0874c2");focus_style.set_border_width_all(0)
 	choice.add_theme_stylebox_override("focus",focus_style)
 	UI.place(choice,self,rect);controls[key]=choice
 	var arrow:=Label.new();arrow.text="▼";arrow.mouse_filter=Control.MOUSE_FILTER_IGNORE

@@ -155,8 +155,7 @@ var _previous_blade_tip: = Vector2.ZERO
 const KNIFE_BLADE_MID := preload("res://modules/restaurant/world/knife_tool.gd").BLADE_MID
 var _knife_stroke_origin := Vector2.ZERO
 const KNIFE_HOME := Vector2(1252, 731)
-# The art itself is rotated 0.22 radians inside knife_tool.gd. Rest positions
-# must contain that painted outline, not just the knife node's origin.
+# Bound the resting knife by its painted silhouette, including the angled handle.
 const KNIFE_REST_ART_BOUNDS := Rect2(-98, -44, 196, 92)
 var _knife_rest_position: = KNIFE_HOME
 var _knife_last_valid_rest: = KNIFE_HOME

@@ -18,7 +18,7 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 const MIN_GRIP_RADIUS := 52.0
 const KEY_TURN := PI / 12.0
 static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
-    var font:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆")
+    var writing=preload("res://scripts/rebuild/character_handwriting.gd")
     var origin:=bounds.position+bounds.size*Vector2(.085,.62)
     var scale_factor:=bounds.size.x/628.0
     for row in [["Anne",33,0],["Hold for collection" if english else "邮局留交",17,36]]:
@@ -26,7 +26,7 @@ static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
         label.name="OutsideAddress" if row[2]==0 else "HoldForCollection"
         label.text=row[0]
         label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        label.add_theme_font_override("font",font)
+        label.add_theme_font_override("font",writing.font_for("外婆",english or row[2]==0))
         label.add_theme_font_size_override("font_size",row[1])
         label.add_theme_color_override("font_color",Color("554236"))
         face.add_child(label)
