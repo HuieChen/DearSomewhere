@@ -110,6 +110,7 @@ const AMBIENT={
     "BEETMAN":["别看那根萝卜，我还没想好拿它做什么呢。","Don't mind that radish. I haven't worked out what to do with it yet."],
     "guitarist":["有些曲子，我喜欢归喜欢。编曲有问题，我也照说。","I can like a song and still have a thing or two to say about the arrangement."],
 }
+var impressions := preload("res://scripts/campaign/task_impressions.gd").new()
 var host:Control
 var journey:RefCounted=State.new()
 var target:Button
@@ -255,7 +256,7 @@ func _finish_briefing()->bool:
     var marks:=previous.duplicate()
     marks[str(int(journey.state.day))]=true
     journey.state.briefings=marks
-    if not journey.save():
+    if not journey.save_with_mark("briefing"):
         if had_briefings:journey.state.briefings=previous
         else:journey.state.erase("briefings")
         return false
@@ -436,6 +437,7 @@ func sync_time()->void:
     host.core.state.minute=int(journey.state.get("minute",540))
 
 func begin_arrival()->void:
+    impressions.reset()
     if journey.state.get("intro_seen",false):
         host._post_office_room(int(journey.state.get("room",0)))
         return
@@ -450,9 +452,13 @@ func begin_arrival()->void:
         journey.state["intro_seen"]=false
         host._show_save_problem(localized_error(journey.last_error))
         return
+    impressions.arrival()
 
 func setup(value:Control)->void:
     host=value
+    host.add_child(impressions)
+    impressions.configure(self)
+    journey.task_marked.connect(impressions.credited)
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
@@ -522,6 +528,7 @@ func persist()->bool:
 
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
+    impressions.reset()
     host.core.new_game()
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
@@ -1688,7 +1695,9 @@ func _sleep()->void:
         host.core.state.minute=540
         host.core.state.location="post_office"
         host._post_office_room(0)
-        if persist():_morning_handoff(),true)
+        if persist():
+            impressions.arrival()
+            _morning_handoff(),true)
 
 func offer_tarot_return()->bool:
     if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false

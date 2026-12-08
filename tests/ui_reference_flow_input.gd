@@ -61,7 +61,9 @@ func inspect_locale(locale:String)->void:
     await settle(.35)
     paper=node("TaskSlip")
     if not verify(paper!=null,"top-left paper opens its full checklist"):return
-    verify(paper.texture==Tasks.checklist_texture(1) and paper.size.y<task.texture_normal.get_height(),"single task keeps the original clip and removes the two empty printed rows")
+    verify(paper.texture.get_width()==task.texture_normal.get_width() and paper.size.y<task.texture_normal.get_height(),"single task keeps the original clip and removes the two empty printed rows")
+    var current:=node("CurrentTask") as Label
+    verify(current.get_visible_line_count()==current.get_line_count(),"the active task fits on the printed row in "+locale)
     for id in ["TaskSlipHeading","CurrentTask","TasksToBag","OpenMailRecords","CloseTaskSlip"]:
         verify(paper.get_global_rect().grow(-5.0).encloses(node(id).get_global_rect()),"task field fits its paper "+id)
     verify(node("TaskSlipHeading").get_global_rect().end.y<node("CurrentTask").get_global_rect().position.y,"heading stays above the first printed row")

@@ -56,9 +56,10 @@ func click(button:Control)->void:
 		Input.parse_input_event(e)
 		await process_frame
 
-func pull(card:Control,offset:Vector2,cancel:=false)->void:
+func pull(card:Control,offset:Vector2,cancel:=false,skip_motion:=false)->void:
 	var start:Vector2=card.get_global_transform_with_canvas()*(card.size*Vector2(.06,.5))
 	for step in 4:
+		if step==2 and skip_motion:continue
 		var p:=root.get_final_transform()*(start if step<2 else start+offset)
 		var event:InputEventMouse
 		if step==0 or step==2:
@@ -76,6 +77,8 @@ func pull(card:Control,offset:Vector2,cancel:=false)->void:
 		await process_frame
 		if step==2:
 			check(host.modal.sliding and host.modal.held>=0 and host.modal.fan[host.modal.held].position.distance_to(host.modal.origin)>20,"the held card follows the pointer")
+			check(host.modal.drop_mark.visible and host.modal.ready_to_place==(offset.y<=-card.size.y*.45),"the drop mark follows the same threshold as release")
+			if offset.y < -100 and not cancel:await snap("pull")
 			if cancel:await key(KEY_ESCAPE)
 
 func snap(label:String)->void:
@@ -179,14 +182,14 @@ func run()->void:
 	for id in host.modal.session.deck:unique_fan[id]=true
 	check(unique_fan.size()==78,"each offered card is distinct")
 	await snap("fan")
-	var keeper:=node("TarotReaderPortrait") as TextureRect
-	var free_cards := is_instance_valid(keeper) and keeper.texture != null
-	for card: Button in host.modal.fan:
-		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
-	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
+	check(node("TarotReaderPortrait")==null,"the draw shows the cloth beside the fan")
 	await pull(node("Fan77"),Vector2(36,8))
 	await create_timer(.24).timeout
 	check(host.modal.held==-1 and host.modal.session.order.is_empty(),"a sideways slip returns the card")
+	check(not host.modal.drop_mark.visible and heard.any(func(c):return c[0]=="tarot_settle" and str(c[1]).begins_with("tarot/place-tight-")),"return to the deck ends with a soft recorded contact")
+	await pull(node("Fan77"),Vector2(80,2),false,true)
+	await create_timer(.24).timeout
+	check(host.modal.session.order.is_empty(),"a fast sideways release cannot become a click-to-draw")
 	await pull(node("Fan77"),Vector2(-55,-135),true)
 	await create_timer(.24).timeout
 	check(is_instance_valid(host.modal) and host.modal.session.order.is_empty(),"Escape returns the held card without leaving")
@@ -207,9 +210,13 @@ func run()->void:
 	await click(node("Fan14"))
 	await create_timer(.48).timeout
 	check(host.modal.session.phase=="turning" and host.modal.session.revealed.is_empty(),"three cards wait face down for the player")
+	check(node("TarotReaderPortrait")==null,"the turning spread keeps the right side clear")
+	await snap("turning")
+	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()
 	await click(node("Laid2"))
 	await create_timer(.36).timeout
 	check(host.modal.session.revealed==[2] and node("Laid2").face_index>=0,"the player turns the right card first")
+	check(heard.filter(func(c):return c[0]=="tarot_settle").size()==settled_before+1,"the turned card sounds once when it settles onto the cloth")
 	await key(KEY_ESCAPE)
 	await create_timer(.2).timeout
 	await show_table()
@@ -228,7 +235,7 @@ func run()->void:
 	await click(node("Face2"))
 	check(host.modal.session.page==4,"selecting the last print opens its interpretation")
 	await snap("reading")
-	check(node("TarotReaderPortrait")!=null and node("TarotReaderPortrait").texture!=null,"the reader delivers the spoken reading")
+	check(node("TarotReaderPortrait")==null and node("ReadingText")!=null,"the reading appears on the paper with the cloth visible at the right")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
 	await click(node("Gather"))
 	check(host.modal.session.phase=="question" and host.modal.session.question.is_empty() and host.modal.session.order.is_empty(),"gathering starts a clean reading")

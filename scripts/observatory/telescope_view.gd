@@ -1,6 +1,7 @@
 extends Control
 ## Full canvas observation, independent from the game's 1600px UI canvas.
 signal closed
+signal interface_visibility_changed(hidden:bool)
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Catalog=preload("res://scripts/observatory/telescope_catalog.gd")
 const Space=preload("res://scripts/observatory/nebula_space.gd")
@@ -16,6 +17,12 @@ var plane:TextureRect
 var selector:Control
 var status:Label
 var credit:Label
+var chrome:Control
+var restore_hint:Label
+var hint_tween:Tween
+var ui_hidden:=false
+var explanation:Control
+var catalog_page:=0
 var dragging:=false
 var yaw:=0.0
 var pitch:=.12
@@ -40,15 +47,25 @@ func _ready()->void:
 	plane.mouse_default_cursor_shape=CURSOR_DRAG;plane.focus_mode=FOCUS_ALL
 	UI.place(plane,self,Rect2(0,0,1600,900));plane.gui_input.connect(_sky_input)
 	plane.set_meta("owns_interaction_feedback",true)
-	var find:=UI.paper_action(self,t("寻找星图","Find a nebula"),Rect2(1250,795,280,58),toggle_selector)
+	chrome=Control.new();chrome.name="ObservationInterface";chrome.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(chrome,self,Rect2(0,0,1600,900))
+	var hide_ui:=UI.paper_action(chrome,t("隐藏界面","Hide interface"),Rect2(1250,665,280,52),hide_interface)
+	hide_ui.name="HideObservationUI"
+	var explain:=UI.paper_action(chrome,t("查看讲解","Read about this sky"),Rect2(1250,730,280,52),toggle_explanation)
+	explain.name="ExplainNebula"
+	var find:=UI.paper_action(chrome,t("寻找星图","Find a nebula"),Rect2(1250,795,280,58),toggle_selector)
 	find.name="FindStarChart"
-	var back:=UI.ink_action(self,"×",Rect2(1536,150,48,48),request_close);back.name="LeaveTelescope"
+	var back:=UI.ink_action(chrome,"×",Rect2(1536,150,48,48),request_close);back.name="LeaveTelescope"
 	back.add_theme_color_override("font_color",Color("ede5ce"))
-	status=UI.label(self,"",Rect2(350,803,850,48),22,Color("ece7d9"))
+	status=UI.label(chrome,"",Rect2(350,803,850,48),22,Color("ece7d9"))
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	credit=UI.label(self,"",Rect2(54,827,1120,69),16,Color("d5d9dc"))
+	credit=UI.label(chrome,"",Rect2(54,808,1130,88),14,Color("d5d9dc"))
 	credit.name="ObservationCredit";credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	credit.add_theme_color_override("font_shadow_color",Color.BLACK);credit.add_theme_constant_override("shadow_offset_x",1);credit.add_theme_constant_override("shadow_offset_y",1)
+	restore_hint=UI.label(self,t("按 E 恢复界面","Press E to restore the interface"),Rect2(400,818,800,48),24,Color("eee6d6"))
+	restore_hint.name="RestoreObservationHint";restore_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	restore_hint.add_theme_color_override("font_shadow_color",Color.BLACK);restore_hint.add_theme_constant_override("shadow_offset_y",2)
+	restore_hint.hide()
 	_load_target();plane.grab_focus()
 
 func _load_target()->void:
@@ -63,15 +80,8 @@ func _load_target()->void:
 func _camera()->void:
 	space.pose(yaw,pitch,distance)
 	if is_instance_valid(credit):
-		var e:Dictionary=entries[_closest_target()]
-		credit.text=str(e.credit)+" · "+str(e.license)+"\nNASA/GSFC/SVS · Ernie Wright · "+t("星空与纵深为艺术重建","Artistic sky and depth reconstruction")
-func _closest_target()->int:
-	var best:=0;var score:=INF
-	for i in entries.size():
-		var a:Vector2=space.heading(i)
-		var value:=absf(angle_difference(yaw,a.x))+absf(pitch-a.y)*.5
-		if value<score:score=value;best=i
-	return best
+		var e:Dictionary=entries[selected]
+		credit.text=t("图源：","Image: ")+str(e["en" if locale=="en" else "zh"])+" · "+str(e.credit)+" · "+str(e.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright；云气与纵深为艺术重建","Sky: NASA/GSFC/SVS · Ernie Wright; cloud surround and depth reconstructed")
 func _enabled()->bool:return not snapshot_busy and (not available.is_valid() or available.call())
 func pan(delta:Vector2)->void:
 	yaw=wrapf(yaw-delta.x*.003,-PI,PI);pitch=clampf(pitch+delta.y*.003,-1.48,1.48)
@@ -82,7 +92,7 @@ func reset_view()->void:
 	var aim:Vector2=space.heading(selected)
 	yaw=aim.x;pitch=aim.y;distance=49;dirty=true;_camera()
 func _sky_input(event:InputEvent)->void:
-	if not _enabled() or is_instance_valid(selector):dragging=false;return
+	if not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):dragging=false;return
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			dragging=event.pressed
@@ -102,6 +112,7 @@ func _process(_delta:float)->void:
 	if not _enabled():
 		dragging=false
 		if is_instance_valid(selector):_fold_selector()
+		if is_instance_valid(explanation):_fold_explanation()
 	# Keep the simple 3D scene at native 4K during dragging as well as still capture.
 	if render.size!=Vector2i(3840,2160):render.size=Vector2i(3840,2160)
 func persist()->bool:
@@ -111,32 +122,76 @@ func persist()->bool:
 	if save_state.is_valid() and not save_state.call(state.duplicate(true)):
 		status.text=t("观测还没存好，请再试一次。","Could not save this view. Please try again.");return false
 	dirty=false;status.text="";return true
-func toggle_selector()->void:
+func hide_interface()->void:
 	if not _enabled():return
+	_fold_selector();_fold_explanation();dragging=false
+	ui_hidden=true;chrome.hide();interface_visibility_changed.emit(true)
+	if is_instance_valid(hint_tween):hint_tween.kill()
+	restore_hint.modulate.a=1;restore_hint.show()
+	hint_tween=create_tween();hint_tween.tween_interval(3.0)
+	hint_tween.tween_property(restore_hint,"modulate:a",0.0,.6)
+	hint_tween.tween_callback(restore_hint.hide)
+	plane.grab_focus()
+func restore_interface()->void:
+	if not ui_hidden:return
+	if is_instance_valid(hint_tween):hint_tween.kill()
+	restore_hint.hide();ui_hidden=false;chrome.show();interface_visibility_changed.emit(false)
+	plane.grab_focus()
+func toggle_selector()->void:
+	if not _enabled() or ui_hidden:return
 	if is_instance_valid(selector):_fold_selector();return
-	dragging=false
-	selector=Control.new();selector.name="StarChartSelection";UI.place(selector,self,Rect2(900,186,624,580))
+	_fold_explanation();catalog_page=selected/5;_show_catalog_page()
+func _show_catalog_page()->void:
+	_fold_selector();dragging=false
+	selector=Control.new();selector.name="StarChartSelection";UI.place(selector,chrome,Rect2(900,186,624,580))
 	UI.paper_leaf(selector,Rect2(0,0,624,580))
-	for i in entries.size():
+	var caption:=UI.label(selector,t("星空收藏","Sky collection"),Rect2(34,22,500,40),28)
+	caption.name="StarChartTitle"
+	for i in range(catalog_page*5,mini(catalog_page*5+5,entries.size())):
 		var row:Dictionary=entries[i]
-		var b:=UI.ink_action(selector,str(row["en" if locale=="en" else "zh"]),Rect2(34,30+i*56,556,48),select_target.bind(i))
+		var b:=UI.ink_action(selector,str(row["en" if locale=="en" else "zh"]),Rect2(34,80+(i%5)*76,556,60),select_target.bind(i))
 		b.name="ChooseNebula_"+str(row.id)
 		if i==selected:b.grab_focus()
+	var count:int=ceili(entries.size()/5.0)
+	var page:=UI.label(selector,"%d / %d"%[catalog_page+1,count],Rect2(248,502,125,42),24)
+	page.name="StarChartPage";page.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var prev:=UI.ink_action(selector,"‹",Rect2(34,502,80,48),_catalog_turn.bind(-1));prev.name="PreviousStarChart";prev.disabled=catalog_page==0
+	var next:=UI.ink_action(selector,"›",Rect2(420,502,80,48),_catalog_turn.bind(1));next.name="NextStarChart";next.disabled=catalog_page==count-1
+	UI.ink_action(selector,"×",Rect2(544,502,44,48),_fold_selector)
+func _catalog_turn(step:int)->void:
+	catalog_page=clampi(catalog_page+step,0,ceili(entries.size()/5.0)-1);_show_catalog_page()
+func toggle_explanation()->void:
+	if not _enabled() or ui_hidden:return
+	if is_instance_valid(explanation):_fold_explanation();return
+	_fold_selector();dragging=false
 	var entry:Dictionary=entries[selected]
-	var info:=UI.body(selector,str(entry.credit)+" · "+str(entry.license)+"\n\nNASA/GSFC/SVS · Ernie Wright\n"+t("星云纵深为游戏空间重建。","Nebula depth is an artistic reconstruction."),Rect2(34,314,556,200),18)
-	info.name="ModelSourceCredit"
-	var link:=LinkButton.new();link.text=t("原始资料 ↗","Original data ↗");link.uri=str(entry.source)
-	link.add_theme_font_override("font",UI.ACTION_FONT);link.add_theme_font_size_override("font_size",21)
-	UI.place(link,selector,Rect2(34,509,320,40))
-	UI.ink_action(selector,"×",Rect2(544,509,44,40),_fold_selector)
+	explanation=Control.new();explanation.name="NebulaExplanation";UI.place(explanation,chrome,Rect2(720,140,820,650))
+	UI.paper_leaf(explanation,Rect2(0,0,820,650))
+	UI.label(explanation,str(entry["en" if locale=="en" else "zh"]),Rect2(36,26,690,54),28)
+	var content:=UI.body(explanation,t("观测笔记\n","Observation\n")+str(entry.get("fact_en" if locale=="en" else "fact_zh",""))+"\n\n"+t("仰望片刻\n","A moment under the sky\n")+str(entry.get("poem_en" if locale=="en" else "poem_zh","")),Rect2(36,92,748,338),23)
+	content.name="NebulaStory";content.add_theme_font_override("normal_font",UI.ACTION_FONT);content.add_theme_constant_override("line_separation",5)
+	var provenance:=UI.body(explanation,t("影像来源：","Image credit: ")+str(entry.credit)+"\n"+str(entry.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright。外围云气与纵深为艺术重建。","Sky: NASA/GSFC/SVS · Ernie Wright. Surrounding clouds and depth are artistic reconstructions."),Rect2(36,444,748,130),16)
+	provenance.name="NebulaProvenance";provenance.add_theme_constant_override("line_separation",2)
+	provenance.add_theme_font_override("normal_font",UI.ACTION_FONT)
+	var link:=LinkButton.new();link.name="NebulaSourceLink";link.text=t("查看原始图源 ↗","Open original image ↗");link.uri=str(entry.source)
+	link.add_theme_font_override("font",UI.ACTION_FONT);link.add_theme_font_size_override("font_size",22)
+	link.add_theme_color_override("font_color",Color("3e5f5a"));link.add_theme_color_override("font_hover_color",Color("557e75"));link.add_theme_color_override("font_pressed_color",Color("283c39"))
+	UI.place(link,explanation,Rect2(36,584,650,44))
+	var close:=UI.ink_action(explanation,"×",Rect2(740,26,44,44),_fold_explanation);close.name="CloseNebulaExplanation";close.grab_focus()
+func _fold_explanation()->void:
+	if is_instance_valid(explanation):explanation.get_parent().remove_child(explanation);explanation.queue_free()
+	explanation=null
+	if is_instance_valid(plane) and plane.is_visible_in_tree():plane.grab_focus()
 func select_target(index:int)->void:
 	if not _enabled() or not persist():return
 	selected=clampi(index,0,entries.size()-1);_load_target();dirty=true;persist();_fold_selector()
 func _fold_selector()->void:
-	if is_instance_valid(selector):remove_child(selector);selector.queue_free()
+	if is_instance_valid(selector):selector.get_parent().remove_child(selector);selector.queue_free()
 	selector=null
 	if plane.focus_mode!=FOCUS_NONE and plane.is_visible_in_tree():plane.grab_focus()
 func request_close()->void:
+	if ui_hidden:restore_interface();return
+	if is_instance_valid(explanation):_fold_explanation();return
 	if is_instance_valid(selector):_fold_selector();return
 	if snapshot_busy or not persist():return
 	dragging=false;closed.emit.call_deferred()
@@ -153,11 +208,15 @@ func capture_image()->Image:
 func refresh_language(language:String)->void:
 	locale=language
 	_camera()
-	get_node("FindStarChart").text=t("寻找星图","Find a nebula")
+	chrome.get_node("FindStarChart").text=t("寻找星图","Find a nebula")
+	chrome.get_node("HideObservationUI").text=t("隐藏界面","Hide interface")
+	chrome.get_node("ExplainNebula").text=t("查看讲解","Read about this sky")
+	restore_hint.text=t("按 E 恢复界面","Press E to restore the interface")
 	if is_instance_valid(selector):_fold_selector()
+	if is_instance_valid(explanation):_fold_explanation()
 func photo_metadata()->Dictionary:
-	var e:Dictionary=entries[_closest_target()]
-	return {"sources":entries.duplicate(true),"source":e.source,"credit":e.credit,"license":e.license,"background_source":"https://svs.gsfc.nasa.gov/3895/","background_credit":"NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright","treatment":"Photo-derived three-dimensional cloud surfaces in a 360-degree sky. Reconstructed depth and enlarged apparent size are artistic, not measured tomography or true astronomical coordinates. Source photographs are unchanged.","telescope":true,"object":e.id,"yaw":yaw,"pitch":pitch,"distance":distance,"render_size":[render.size.x,render.size.y]}
+	var e:Dictionary=entries[selected]
+	return {"sources":entries.duplicate(true),"source":e.source,"credit":e.credit,"license":e.license,"background_source":"https://svs.gsfc.nasa.gov/3895/","background_credit":"NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright","treatment":"Photo-derived three-dimensional cloud surfaces in a continuous 360-degree sky. Surrounding clouds, reconstructed depth and enlarged apparent size are artistic, not measured tomography or true astronomical coordinates. Source photographs are unchanged.","telescope":true,"object":e.id,"yaw":yaw,"pitch":pitch,"distance":distance,"render_size":[render.size.x,render.size.y]}
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:dragging=false

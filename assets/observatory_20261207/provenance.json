@@ -67,6 +67,216 @@
       "url": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2326a.jpg",
       "credit": "NASA, ESA, CSA, STScI, T. Temim (Princeton University)",
       "license": "CC BY 4.0"
+    },
+    {
+      "id": "ring",
+      "file": "ring_4k.jpg",
+      "source": "https://esawebb.org/images/weic2320b/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2320b.jpg",
+      "size": [
+        3943,
+        4000
+      ],
+      "sha256": "4663f8a571a96197f0bfec00ea01aec14bcca980c8594de14e14af9b80b3202e",
+      "bytes": 3662189,
+      "license": "CC BY 4.0",
+      "credit": "ESA/Webb, NASA, CSA, M. Barlow, N. Cox, R. Wesson"
+    },
+    {
+      "id": "southern_ring",
+      "file": "southern_ring_4k.jpg",
+      "source": "https://esawebb.org/images/weic2207b/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2207b.jpg",
+      "size": [
+        4000,
+        3725
+      ],
+      "sha256": "568ff9f513bf20f4640bd5f7b1c23d19543cf5f319fc2964e1c5d135842ae267",
+      "bytes": 2253092,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, CSA, STScI, and the Webb ERO Production Team"
+    },
+    {
+      "id": "tarantula",
+      "file": "tarantula_4k.jpg",
+      "source": "https://esawebb.org/images/weic2212a/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2212a.jpg",
+      "size": [
+        4000,
+        2313
+      ],
+      "sha256": "b22cfa21de6fb27e52b503429f344e8f3c18995c4d5b7d571d06702faf376a57",
+      "bytes": 2840100,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, CSA, and STScI"
+    },
+    {
+      "id": "rho",
+      "file": "rho_4k.jpg",
+      "source": "https://esawebb.org/images/weic2316a/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2316a.jpg",
+      "size": [
+        4000,
+        3746
+      ],
+      "sha256": "ec5077f5e8cd17823d0519f96398be85fba50555920db0a818f7498b0b7bd27f",
+      "bytes": 2092108,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI)"
+    },
+    {
+      "id": "ngc604",
+      "file": "ngc604_4k.jpg",
+      "source": "https://esawebb.org/images/weic2407a/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2407a.jpg",
+      "size": [
+        4000,
+        3245
+      ],
+      "sha256": "0d3d3bc83b54fb6011971b95c1741a1978cfe161426803712915de9d91d900a7",
+      "bytes": 4232364,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, CSA, STScI"
+    },
+    {
+      "id": "horsehead",
+      "file": "horsehead_4k.jpg",
+      "source": "https://esawebb.org/images/weic2411a/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2411a.jpg",
+      "size": [
+        3973,
+        4000
+      ],
+      "sha256": "17376af80234557dfd554213e0f69f14da4e66e20845c7f4e0930180e26cbcc6",
+      "bytes": 2948185,
+      "license": "CC BY 4.0",
+      "credit": "ESA/Webb, NASA, CSA, K. Misselt (University of Arizona) and A. Abergel (IAS/University Paris-Saclay, CNRS)"
+    },
+    {
+      "id": "ngc346",
+      "file": "ngc346_4k.jpg",
+      "source": "https://esawebb.org/images/weic2301a/",
+      "download": "https://cdn.esawebb.org/archives/images/publicationjpg/weic2301a.jpg",
+      "size": [
+        2754,
+        4000
+      ],
+      "sha256": "739a54e842419293d8403f9440ec3f08970d929d5ae9baa3cc910c78140838c4",
+      "bytes": 3131299,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, CSA, STScI, A. Pagan (STScI)"
+    },
+    {
+      "id": "lagoon",
+      "file": "lagoon_4k.jpg",
+      "source": "https://esahubble.org/images/heic1808a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic1808a.jpg",
+      "size": [
+        3173,
+        4000
+      ],
+      "sha256": "dd8fc5cbaafe1c90dc632d08cbd3545cce5a95058554126358e41565ef908774",
+      "bytes": 2267846,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, STScI"
+    },
+    {
+      "id": "bubble",
+      "file": "bubble_4k.jpg",
+      "source": "https://esahubble.org/images/heic1608a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic1608a.jpg",
+      "size": [
+        4000,
+        3799
+      ],
+      "sha256": "4d88a4ddee9e5578ee4a4540bbb6ba1422d3c5227bc79aab720885ac81a1cfc1",
+      "bytes": 3353909,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, Hubble Heritage Team"
+    },
+    {
+      "id": "butterfly",
+      "file": "butterfly_4k.jpg",
+      "source": "https://esahubble.org/images/heic0910h/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic0910h.jpg",
+      "size": [
+        3432,
+        4000
+      ],
+      "sha256": "c7d37233601b1e0bedd9649fca0342c50e17603fbad43db48a7648a9fef90486",
+      "bytes": 3636543,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA and the Hubble SM4 ERO Team"
+    },
+    {
+      "id": "carina_wide",
+      "file": "carina_wide_4k.jpg",
+      "source": "https://esahubble.org/images/heic0707a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic0707a.jpg",
+      "size": [
+        4000,
+        1937
+      ],
+      "sha256": "193924c8a7b1dfae5d5adf2ade1740fd01082cde94e4487e8b93c998ce927d20",
+      "bytes": 1531513,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, N. Smith (University of California, Berkeley), and The Hubble Heritage Team (STScI/AURA)"
+    },
+    {
+      "id": "orion",
+      "file": "orion_4k.jpg",
+      "source": "https://esahubble.org/images/heic0601a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic0601a.jpg",
+      "size": [
+        4000,
+        4000
+      ],
+      "sha256": "db35758ed21509a16974d0ad36383ee0dd515c88c806f83fd1a4ad5ad5ae1477",
+      "bytes": 2110438,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team"
+    },
+    {
+      "id": "reef",
+      "file": "reef_4k.jpg",
+      "source": "https://esahubble.org/images/heic2007a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic2007a.jpg",
+      "size": [
+        4000,
+        2748
+      ],
+      "sha256": "e5ff93e503f12c1157fc5511f1ad725c03ef364185f36ef9db8af16671559276",
+      "bytes": 3625941,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, and STScI"
+    },
+    {
+      "id": "westerlund",
+      "file": "westerlund_4k.jpg",
+      "source": "https://esahubble.org/images/heic1509a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic1509a.jpg",
+      "size": [
+        4000,
+        2997
+      ],
+      "sha256": "9b6cde91089c07e9a9f0b3dc7e5a574baaf47a85cda00d01d6dd1ac90e17caf8",
+      "bytes": 3361193,
+      "license": "CC BY 4.0",
+      "credit": "NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), and the Westerlund 2 Science Team"
+    },
+    {
+      "id": "s106",
+      "file": "s106_4k.jpg",
+      "source": "https://esahubble.org/images/heic1118a/",
+      "download": "https://cdn.esahubble.org/archives/images/publicationjpg/heic1118a.jpg",
+      "size": [
+        4000,
+        2940
+      ],
+      "sha256": "e5f82605c6dabd02fc2d31611810ee3b3225a5342c00b0d123a0bf18999f4397",
+      "bytes": 3146931,
+      "license": "CC BY 4.0",
+      "credit": "NASA & ESA"
     }
   ],
   "runtime_replacements": {

@@ -75,6 +75,19 @@ func key_enter_shop() -> void:
 func accept_invitation(shop: String) -> bool:
 	var front: Dictionary = host._shop_fronts[shop]
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
+	if shop == "food_truck":
+		var original: Vector2 = keeper.foot
+		var gesture: Control = keeper.get_node("TalkToChef")
+		var initial_hit := gesture.position
+		var intended := original + Vector2(170, 0)
+		keeper.set_daily_stop(intended, keeper.conversation_kind)
+		check(keeper.foot == original, "a visible resident does not jump to a new prospect")
+		await wait_s(.13)
+		check(keeper.foot.x > original.x and keeper.foot.x < intended.x, "the resident moves through intermediate positions")
+		check(gesture.position.is_equal_approx(initial_hit + keeper.foot - original), "the speech hit target travels with the resident")
+		keeper.set_daily_stop(original, keeper.conversation_kind)
+		await wait_s(.6)
+		check(keeper.foot == original and gesture.position.is_equal_approx(initial_hit), "a changed stop returns the resident and cue together")
 	if shop=="food_truck":check(not front.hint.visible and front.door.disabled, "the working kitchen awaits its invitation")
 	host.walker.foot.x = keeper.foot.x - 160.0
 	await get_tree().process_frame
