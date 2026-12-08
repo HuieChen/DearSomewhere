@@ -18,6 +18,8 @@ const DELIVERY_MILESTONES := {
     "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
     "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card","proof":"夏透明接过贺卡，打开来听。","proof_en":"Xia Touming opened the card to listen."}
 }
+const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
+
 signal task_marked(key: String)
 
 # Impressions live in the transaction that earned them. Reopening an object,

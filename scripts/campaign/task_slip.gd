@@ -102,12 +102,11 @@ static func open(campaign:Node)->void:
     var region:Rect2=REGIONS.clipped
     var rows:Array[String]=[campaign._task_summary()]
     var active_id:String = journey.current_id()
-    var personal := ["grandmother","last_letter","somewhere"]
-    var mail_ids:Array[String]=[active_id if active_id not in personal and campaign.has_current_bag_item() else ""]
+    var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
         if rows.size()==ROW_TOP.size():break
-        if item.id in personal:continue
+        if item.id in campaign.State.PERSONAL_LETTERS:continue
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
             mail_ids.append(str(item.id))

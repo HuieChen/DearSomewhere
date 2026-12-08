@@ -22,6 +22,15 @@ func run() -> void:
     journey.state.events.offer.collected = true
     host._post_office_room(1)
     await wait_ready()
+    # A pre-existing diary may contain Anne's private letters. The postal register
+    # filters those entries at display time, preserving the original journey.
+    for id:String in host.campaign.State.PERSONAL_LETTERS:
+        journey.state.journal.append({"id":id,"day":1,"title":"private-envelope","text":"private-page"})
+    host.campaign.show_mail_records()
+    var ledger:String=node("CampaignJournalText").text
+    verify(not ledger.contains("private-") and not ledger.contains(journey.event("grandmother").title_en),"private letters stay out of delivery records")
+    verify(journey.state.journal.size()==host.campaign.State.PERSONAL_LETTERS.size(),"reading the register preserves the saved diary")
+    await key(KEY_ESCAPE)
     await key(KEY_T)
     if await click("FindMail_offer"):
         verify(host._bag_entries[host._bag_selected_index].id=="offer","task slip highlights the named envelope")
