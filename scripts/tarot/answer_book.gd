@@ -25,6 +25,7 @@ var target := -1
 var motion: Tween
 var opening := false
 var answer: Label
+var turning_leaf: Control
 var guide: Label
 var close_cover: Button
 var table: Texture2D
@@ -51,6 +52,10 @@ func _ready() -> void:
 	answer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	answer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	answer.name = "PrintedAnswer"
+	turning_leaf = Control.new()
+	turning_leaf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(turning_leaf,self,Rect2(0,0,1600,900))
+	turning_leaf.draw.connect(_leaf_art)
 	guide = UI.label(self,"",Rect2(200,750,1200,60),23,Color("#f4dfb9"))
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,6 +77,7 @@ func _refresh() -> void:
 	accessibility_name = words("答案之书","Book of Answers")
 	accessibility_description = answer.text if page >= 0 else guide.text
 	queue_redraw()
+	turning_leaf.queue_redraw()
 
 func request_close() -> void:
 	cue.emit("paper")
@@ -201,9 +207,9 @@ func _paint_turn(value: float) -> void:
 	turn = value
 	if target >= 0 and (opening or page >= 0):
 		answer.visible = true
-		answer.text = str(entries[target if value >= .5 or opening else page][1 if locale == "en" else 0])
-		answer.modulate.a = clampf((value-.50)*2.0,0,1) if opening else clampf(absf(value-.5)*2.5,0,1)
+		answer.text = str(entries[target if drag_side > 0 else page][1 if locale == "en" else 0])
 	queue_redraw()
+	turning_leaf.queue_redraw()
 
 func _settle(commit: bool) -> void:
 	if commit and not opening: cue.emit("flip")
@@ -263,7 +269,6 @@ func _draw() -> void:
 		_closed_art()
 	else:
 		_open_art()
-		if drag_side != 0: _leaf_art()
 
 func _closed_art() -> void:
 	var rect := BOARD
@@ -312,6 +317,7 @@ func _open_art() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(793,692),Vector2(810,692),Vector2(808,737),Vector2(799,730),Vector2(791,737)]),Color("#9a5561"))
 
 func _leaf_art() -> void:
+	if drag_side == 0: return
 	var bend := sin(turn*PI)
 	var angle := turn*PI
 	var side := float(drag_side)
@@ -324,4 +330,15 @@ func _leaf_art() -> void:
 		var ya := -bend*56*pow(a,.8)
 		var yb := -bend*56*pow(b,.8)
 		var tone := (LINEN if opening and turn<.50 else PAPER).darkened(bend*(.06+.16*(1.0-a)))
-		draw_colored_polygon(PackedVector2Array([Vector2(xa,135+ya),Vector2(xb,135+yb),Vector2(xb,696+yb*.55),Vector2(xa,696+ya*.55)]),tone)
+		turning_leaf.draw_colored_polygon(PackedVector2Array([Vector2(xa,135+ya),Vector2(xb,135+yb),Vector2(xb,696+yb*.55),Vector2(xa,696+ya*.55)]),tone)
+	var width_scale := side*cos(angle)
+	if not opening and width_scale > .08:
+		var ink_page := page if drag_side > 0 else target
+		var phrase := str(entries[ink_page][1 if locale == "en" else 0])
+		var font := answer.get_theme_font("font")
+		var px := answer.get_theme_font_size("font_size")
+		var ink_size := font.get_multiline_string_size(phrase,HORIZONTAL_ALIGNMENT_CENTER,386,px)
+		var anchor := Vector2(SPINE + side*bend*75, -bend*25)
+		turning_leaf.draw_set_transform(anchor,0,Vector2(width_scale,1))
+		turning_leaf.draw_multiline_string(font,Vector2(64,399-ink_size.y*.5+font.get_ascent(px)),phrase,HORIZONTAL_ALIGNMENT_CENTER,386,px,-1,INK)
+		turning_leaf.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
