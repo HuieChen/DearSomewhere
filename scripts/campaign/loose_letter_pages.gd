@@ -110,12 +110,10 @@ func _finish_return()->void:
         returning=null
 
 func turn(step:int)->void:
+    if turn_motion and turn_motion.is_running():return
     var next:=clampi(current+step,0,leaves.size()-1)
     if next==current:return
     _finish_return()
-    if turn_motion and turn_motion.is_valid():
-        turn_motion.kill()
-        _arrange()
     held=null
     var moving:=leaves[current if step>0 else next]
     var from:=moving.position
@@ -139,10 +137,10 @@ func turn(step:int)->void:
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed:
+            if turn_motion and turn_motion.is_running():
+                accept_event()
+                return
             _finish_return()
-            if turn_motion and turn_motion.is_valid():
-                turn_motion.kill()
-                _arrange()
             held=leaves[index]
             move_child(held,-1)
             direction=1 if index==current else -1
