@@ -364,7 +364,7 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
-		var fold_map:=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.has_meta("on_dismiss")))
+		var fold_map:bool=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.get_meta("returns_to_bag",false)))
 		if fold_map or (in_bag and action=="bag") or (modal.name=="CampaignTasks" and action=="tasks"):
 			_dismiss_modal(true)
 			return true
@@ -2640,12 +2640,13 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
-func _map(return_to_bag:Callable=Callable()) -> void:
+func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	if busy:return
 	var root:=_overlay()
 	root.name="MapInspection"
-	if return_to_bag.is_valid():
-		root.set_meta("on_dismiss",return_to_bag)
+	if return_to_paper.is_valid():
+		root.set_meta("on_dismiss",return_to_paper)
+		root.set_meta("returns_to_bag",from_bag)
 	var map:=PaperMap.new()
 	map.current_destination=_nearest_landmark()
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
@@ -2674,9 +2675,12 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
-	var field_note:String=campaign.map_letter_note() if campaign.active() else ""
-	if not field_note.is_empty():
-		var thought:=UI.label(root,"",Rect2(185,817,1230,76),24,Color("fff2d8"))
+	var field_notes:Array[String]=[]
+	if campaign.active():field_notes=campaign.map_letter_notes()
+	if not field_notes.is_empty():
+		var note_bounds:=Rect2(185,817,1230,76)
+		if field_notes.size()>1:note_bounds=Rect2(100,810,1145,82)
+		var thought:=UI.label(root,"",note_bounds,24,Color("fff2d8"))
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2684,7 +2688,12 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		thought.add_theme_color_override("font_outline_color",Color("483729"))
 		thought.add_theme_constant_override("outline_size",6)
-		thought.text=field_note
+		thought.text=field_notes[0]
+		if field_notes.size()>1:
+			var turn:=UI.paper_action(root,"",Rect2(1260,827,225,54),map.turn_source.bind(1))
+			turn.name="TurnMapTestimony"
+			turn.tooltip_text=_tr("翻看听过的口信（Page Up / Page Down）","Browse the accounts you heard (Page Up / Page Down)")
+			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 

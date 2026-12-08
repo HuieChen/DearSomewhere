@@ -853,7 +853,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             return true
         var has_local_reply:bool=LETTER_REFERRALS.get(journey.token(),{}).has(person) or (journey.token()=="blank:1" and id=="chef")
         if person != str(current.get("speaker","")) and person not in heard and (heard.is_empty() or has_local_reply) and not (id=="lookout" and journey.token()=="rae:1"):
-            _present_letter(current,person,from_dialogue_cue)
+            _present_letter(current,person)
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"turns":[
@@ -998,7 +998,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
         board.configure(self)
         return
     if (current.kind=="talk" or journey.token()=="blank:1") and has_mail_to_present():
-        _present_letter(current,"",from_dialogue_cue)
+        _present_letter(current)
         return
     if current.kind=="talk":
         if from_dialogue_cue: _start_conversation(current)
@@ -1060,7 +1060,7 @@ func _show_manuscript(id:String)->void:
             envelope.hide()
             host.modal.tree_exited.connect(envelope.show,CONNECT_ONE_SHOT)
 
-func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue:=false)->void:
+func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
@@ -1170,7 +1170,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
             var voice := _referral_voice(presented_token,person)
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
                 "turns":[{"speaker":voice,"zh":words[0],"en":words[1]}]}
-            _talk(reply,Callable(),from_dialogue_cue)
+            _start_conversation(reply)
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"food_truck")
             if not error.is_empty():
@@ -1180,8 +1180,8 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
                 face.rotation=0.0
                 host._show_save_problem(localized_error(error))
             else:
-                _talk(journey.current_step())
-        elif at(str(current.place)):_talk(current,Callable(),from_dialogue_cue)
+                _start_conversation(journey.current_step())
+        elif at(str(current.place)):_start_conversation(current)
     recipient.pressed.connect(offer)
     recipient.received.connect(func(_source):offer.call_deferred())
     var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+12,item_rect.position.y-8,52,52),host._dismiss_modal.bind(true)))
@@ -1216,6 +1216,31 @@ func round_question()->String:
             return host._tr("周三的终点站，谁常在那里下车？","Who gets off at the last stop on Wednesdays?")
     return ROUND_LEADS.get(token,["翻看随信笔记，再找人认认信封。","Check the field notes and show someone the envelope."])[en]
 
+func _map_quote(speaker:String,words:String)->String:
+    if speaker.is_empty() or speaker=="Anne":return words
+    return host._tr("%s：「%s」","%s: “%s”") % [host._tr(speaker,EN_SPEAKERS.get(speaker,speaker)),words]
+
+func map_letter_notes()->Array[String]:
+    var notes:Array[String]=[]
+    var token:String=journey.token()
+    var index:int=int(journey.state.events.solmere.step)
+    if journey.current_id()=="solmere" and index>=2 and index<=6:
+        var steps:Array=journey.event("solmere").steps
+        for i in range(index-1,0,-1):
+            var turn:Dictionary=steps[i].turns.back()
+            notes.append(_map_quote(str(turn.speaker),host._tr(turn.zh,turn.en)))
+        return notes
+    var current:=map_letter_note()
+    if not current.is_empty():notes.append(current)
+    if has_mail_to_present():
+        var heard:Array=journey.work(journey.current_id()).get("heard_referrals",[])
+        for i in range(heard.size()-1,-1,-1):
+            var person:String=heard[i]
+            var words:Array=_referral_words(token,person)
+            var line:=_map_quote(_referral_voice(token,person),host._tr(words[0],words[1]))
+            if line not in notes:notes.append(line)
+    return notes
+
 func map_letter_note()->String:
     if has_mail_to_present():
         var words:=round_question()
@@ -1224,9 +1249,7 @@ func map_letter_note()->String:
             return host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % words
         var heard:Array=work.get("heard_referrals",[])
         if not heard.is_empty():
-            var speaker:=_referral_voice(journey.token(),heard.back())
-            if speaker!="Anne":
-                return host._tr("%s：「%s」","%s: “%s”") % [host._tr(speaker,EN_SPEAKERS.get(speaker,speaker)),words]
+            return _map_quote(_referral_voice(journey.token(),heard.back()),words)
         return words
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
@@ -1719,7 +1742,7 @@ func _task_summary()->String:
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
-func show_mail_records()->void:
+func show_mail_records(scroll_position:=0.0)->void:
     var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
@@ -1789,6 +1812,16 @@ func show_mail_records()->void:
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
+    if scroll_position>0:
+        body.get_v_scroll_bar().set_deferred("value",scroll_position)
+    if host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]:
+        var open_map:=UI.paper_action(paper,host._tr("摊开地图","Open map"),Rect2(65,550,165,46),func():
+            host._map(show_mail_records.bind(body.get_v_scroll_bar().value),false))
+        open_map.name="MapFromMailRecords"
+        var map_key:=InputEventKey.new()
+        map_key.keycode=KEY_M
+        open_map.shortcut=Shortcut.new()
+        open_map.shortcut.events=[map_key]
     var tasks:=UI.paper_action(paper,host._tr("回到任务单","Back to tasks"),Rect2(390,550,165,46),show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
