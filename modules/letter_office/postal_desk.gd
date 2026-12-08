@@ -89,7 +89,7 @@ func load_page()->void:
 		var old_table:=Transform2D(-.035,Vector2(.94,.74),0,Vector2(-93,192))
 		var remapped:Array=[]
 		for coord in draft().get("loose_tape",[]):
-			var desk_point:=composer.get_transform()*(old_table.affine_inverse()*Vector2(coord[0],coord[1]))
+			var desk_point:Vector2=composer.get_transform()*(old_table.affine_inverse()*Vector2(coord[0],coord[1]))
 			remapped.append([desk_point.x,desk_point.y])
 		draft().loose_tape=remapped
 		draft().larger_window_page=true
