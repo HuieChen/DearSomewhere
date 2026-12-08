@@ -489,12 +489,18 @@ func inspect_stock(game,room)->void:
 	var bank:Dictionary=preload("res://modules/restaurant/assets/truck_art.gd").parts()
 	var sprites=preload("res://modules/restaurant/assets/sprite_library.gd")
 	for id: String in bank:
+		if not get_tree().root.has_focus():
+			get_tree().root.grab_focus()
+			await wait_s(.18)
 		var bslot:Control=room.buttons[id]
 		var need := "fridge" if bank[id].group=="fridge" else ("shelf" if bslot.position.y<495 else "room")
 		if room.station!=need:
 			if room.station!="room":await click(room.back)
 			if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
 			elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
+		if not await stock_view_ready(room,need):
+			check(false,"storage door fully open for "+id)
+			return
 		if id=="sock":await snap("sock-on-shelf")
 		var uv:=exposed(bslot,room)
 		check(uv!=Vector2.INF,"unobstructed paint in slot "+id)
@@ -530,10 +536,20 @@ func inspect_stock(game,room)->void:
 		check(room.visible and room.station=="room","work stays on the same truck counter")
 		if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
 		elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
+		if not await stock_view_ready(room,need):
+			check(false,"storage door fully open before returning "+id)
+			return
 		await click(room.buttons[id],uv)
-		check(not is_instance_valid(w._held) and game._stock.get(id,false) and game._stock_bodies[id].get_meta("instance_uid")==uid,"return exactly one original "+id)
+		var returned:bool=not is_instance_valid(w._held) and game._stock.get(id,false) and game._stock_bodies[id].get_meta("instance_uid")==uid
+		if not returned:print("RETURN ",id," view=",room.station," moving=",room.moving," held=",w._held," stocked=",game._stock.get(id)," focus=",get_tree().root.has_focus())
+		check(returned,"return exactly one original "+id)
 		if is_instance_valid(w._held):break
 	if room.station!="room":await click(room.back)
+
+func stock_view_ready(room,need:String)->bool:
+	var deadline:=Time.get_ticks_msec()+1400
+	while room.moving and Time.get_ticks_msec()<deadline: await get_tree().process_frame
+	return not room.moving and room.station==need
 
 func inspect_pantry_materials(game) -> void:
 	var world = game.world

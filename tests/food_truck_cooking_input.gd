@@ -116,9 +116,11 @@ func run():
 		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
 		var stroke:=Vector2(0,77).rotated(blade.rotation)
 		var original_mass:=food.mass
-		await pointer(view,middle+edge_offset-stroke,"move")
+		var bare_corner:Vector2=game.world.cutting_board.rect().position+Vector2(10,12)
+		await pointer(view,bare_corner+edge_offset,"move")
 		await process_frame
 		check(blade.cut_marks.is_empty(),"bare board has no cutting mark")
+		await pointer(view,middle+edge_offset-stroke,"move")
 		var chord:PackedVector2Array=game.world._knife_chord(food,middle-stroke*3,middle+stroke*3)
 		check(chord.size()==2,"the knife path crosses both sides of this actual carrot")
 		if chord.size()==2:
