@@ -59,6 +59,7 @@ static func ingredient_note(parent:Control,bounds:Rect2,captions:Array=[])->Cont
 		if i<captions.size():
 			var caption:=UI.label(sheet,str(captions[i]),Rect2(42+i*88,157,98,35),17,Color("5d4631"))
 			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			UI.contain_caption(caption)
 			caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	return sheet
 
@@ -76,7 +77,10 @@ func configure(owner_node:Control,item:Dictionary):
 		sheet.configure(str(entry.label),str(entry.get("description","")),[],request_close)
 		return
 	var lining:=open_bag_surface(self)
-	UI.label(lining,str(entry.label),Rect2(409,340,500,43),26,UI.INK).name="InspectedItemTitle"
+	var title:=UI.label(lining,str(entry.label),Rect2(421,337,476,43),26,UI.INK)
+	title.name="InspectedItemTitle"
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	UI.contain_caption(title)
 	var close:=UI.paper_close(lining,Rect2(1019,128,58,58),request_close)
 	close.name="CloseBagItem";close.accessibility_name=host._tr("收回物件","Put the item away")
 	match key:
