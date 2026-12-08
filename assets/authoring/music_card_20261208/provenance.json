@@ -1,0 +1,27 @@
+{
+  "method": "Source silhouette masks with matte removed and smoothed paper cut edges. The raccoon world figure is extracted from the supplied inside art.",
+  "source_sha256": {
+    "cover": "5e2c5989d9928af284e174cede94b3406e6a1b96edf03512773286359a6f3a97",
+    "inside": "b646b84f09d3076694f3c8f8aa25d9beda47266400f30e3efb2f8d6bce70684f"
+  },
+  "source_dimensions": [
+    2480,
+    3508
+  ],
+  "source_names": {
+    "cover": "未命名作品 38.png",
+    "inside": "未命名作品 37.png"
+  },
+  "parts": [
+    "cloud_left.webp",
+    "cloud_right.webp",
+    "cloud_small.webp",
+    "cover.webp",
+    "earth.webp",
+    "notes_high.webp",
+    "notes_side.webp",
+    "performers.webp",
+    "raccoon.webp",
+    "sky.webp"
+  ]
+}

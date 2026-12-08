@@ -50,6 +50,7 @@ func run() -> void:
         journey.state.day = event.day
         journey.state.selected = event_id
         journey.state.events[event_id] = {"step":step_index, "done":false, "work":{}, "choices":{}}
+        if event_id=="food_application":journey.state.events[event_id].work["2"]={"stash_recovered":true}
         var step: Dictionary = journey.current_step()
         host.core.state.location = "chess_stall"
         host._world("chess_stall")

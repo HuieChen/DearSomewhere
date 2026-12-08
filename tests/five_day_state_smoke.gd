@@ -96,6 +96,9 @@ func run()->void:
                 check(not resumed.give_bone(expected,"food_truck"),"handoff rejects wrong location")
                 check(resumed.give_bone(expected,current.place),"give one bone")
                 check(not resumed.give_bone(expected,current.place) and resumed.bone_count()==1,"double handoff does not consume a second bone")
+            if expected=="food_application:2":
+                check(not resumed.submit(expected,answer,current.place).is_empty(),"the bag must be found before speaking with Arthur")
+                check(resumed.remember("food_application","stash_recovered",true),"remember the recovered bag")
             if expected in State.DELIVERY_MILESTONES:
                 check(resumed.delivery_record(expected).is_empty(),"no delivery before recipient acknowledgement "+expected)
             var result:String=resumed.submit(expected,answer,current.place)

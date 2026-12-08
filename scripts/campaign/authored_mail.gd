@@ -8,11 +8,11 @@ static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const JO_PAPER_REGION := Rect2(317,93,880,1138)
 const COMMON_SHEET := "thanks_sheet"
-const MUSIC_LEAF_BOTTOM := {"music_open": 1038.0, "music_folded": 650.0}
+const MusicPopUp = preload("res://scripts/campaign/music_pop_up.gd")
 const ENVELOPE_SIZES := {
     "zhou_ad": Vector2(356,224), "cloth_closed": Vector2(368,224),
     "cat_closed": Vector2(400,240), "cici_closed": Vector2(424,242),
-    "ordinary_closed": Vector2(416,237), "music_folded": Vector2(324,196),
+    "ordinary_closed": Vector2(416,237), "music_folded": Vector2(262,254),
     "collage_closed": Vector2(405,218)
 }
 const ENVELOPES = {
@@ -109,14 +109,13 @@ static func stock_bounds(frame:Control)->Rect2:
         bounds=bounds.expand(point)
     return bounds
 
-# Both scans depict the same sheet. Keep its foot and physical width when the hinge folds.
-static func music_card_box(space:Rect2, role:String)->Rect2:
-    var open:Array=CATALOG.data.music_open.cutout_bounds
-    var side:Array=CATALOG.data[role].cutout_bounds
-    var open_height:=float(MUSIC_LEAF_BOTTOM.music_open)-float(open[1])
-    var width:=minf(space.size.x,space.size.y*float(open[2]-open[0])/open_height)
-    var height:=width*(float(MUSIC_LEAF_BOTTOM[role])-float(side[1]))/float(side[2]-side[0])
-    return Rect2(space.get_center().x-width*.5,space.end.y-height,width,height)
+static func place_music_card(parent: Control, opened: bool, box: Rect2) -> Control:
+    var card := MusicPopUp.new()
+    card.name = "Authored_music_open" if opened else "Authored_music_folded"
+    card.set_meta("authored_role","music_open" if opened else "music_folded")
+    UI.place(card,parent,box)
+    card.set_open(opened)
+    return card
 
 static func envelope_size(role: String) -> Vector2:
     return ENVELOPE_SIZES.get(role,Vector2(445,242))
@@ -137,6 +136,8 @@ static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, pe
     return drawing
 
 static func place(parent: Control, role: String, box: Rect2) -> Control:
+    if role in ["music_open","music_folded"]:
+        return place_music_card(parent,role=="music_open",box)
     if role=="jo_sheet":
         var sheet:=Control.new()
         sheet.name="Authored_jo_sheet"
@@ -179,13 +180,7 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         return frame
 
     var pixels := PackedVector2Array()
-    if MUSIC_LEAF_BOTTOM.has(role):
-        # The music illustration is printed on the paper. The mock transport
-        # controls at the foot of the authoring scan belong to the draft.
-        var b:Array=entry.cutout_bounds
-        var bottom:float=MUSIC_LEAF_BOTTOM[role]
-        pixels=PackedVector2Array([Vector2(b[0],b[1]),Vector2(b[2],b[1]),Vector2(b[2],bottom),Vector2(b[0],bottom)])
-    elif entry.has("cutout_bounds") and not entry.get("straighten",false):
+    if entry.has("cutout_bounds") and not entry.get("straighten",false):
         # The alpha silhouette includes the origami tips, cord and spaces
         # between decorations. Its bounding quad only positions the original.
         var b:Array=entry.cutout_bounds
@@ -197,13 +192,13 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
     for point in pixels:
         source_area = source_area.expand(point)
     var dimensions := source_area.size
-    if entry.get("straighten", false) and not MUSIC_LEAF_BOTTOM.has(role):
+    if entry.get("straighten", false):
         dimensions = Vector2((pixels[0].distance_to(pixels[1]) + pixels[3].distance_to(pixels[2])) * 0.5,
                 (pixels[0].distance_to(pixels[3]) + pixels[1].distance_to(pixels[2])) * 0.5)
     var ratio := minf(box.size.x / dimensions.x, box.size.y / dimensions.y)
     var padding := (box.size - dimensions * ratio) * 0.5
     var vertices := PackedVector2Array()
-    if entry.get("straighten", false) and not MUSIC_LEAF_BOTTOM.has(role):
+    if entry.get("straighten", false):
         var end := padding + dimensions * ratio
         vertices = PackedVector2Array([padding, Vector2(end.x, padding.y), end, Vector2(padding.x, end.y)])
     else:
@@ -226,24 +221,4 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         UI.place(ticket,frame,Rect2(padding+fitted*Vector2(.10,.22),Vector2(126,50)))
         ticket.scale=Vector2.ONE*fitted.x/520.0
         ticket.rotation=-.06
-    if role == "music_open":
-        var crease_start := padding + (Vector2(114, 589) - source_area.position) * ratio
-        var crease_end := padding + (Vector2(956, 543) - source_area.position) * ratio
-        _crease(frame, crease_start, crease_end)
     return frame
-
-static func _crease(parent: Control, start: Vector2, end: Vector2) -> void:
-    # The original folded cover runs across the disc at this angle.
-    var ridge := Line2D.new()
-    ridge.name = "PaperFold"
-    ridge.width = 2.6
-    ridge.antialiased = true
-    ridge.default_color = Color(0.28, 0.23, 0.19, 0.21)
-    ridge.points = PackedVector2Array([start, end])
-    parent.add_child(ridge)
-    var edge := Line2D.new()
-    edge.width = 1.3
-    edge.antialiased = true
-    edge.default_color = Color(1.0, 0.98, 0.92, 0.31)
-    edge.points = PackedVector2Array([start + Vector2(0, 1.5), end + Vector2(0, 1.5)])
-    parent.add_child(edge)
