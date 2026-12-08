@@ -90,27 +90,41 @@ func check_town_dialogue(catalog: Dictionary) -> void:
 		for step: Dictionary in event.steps:
 			if step.kind != "talk":continue
 			host.preferences.set_value("language","zh")
+			await process_frame
+			await process_frame
 			host.campaign._talk(step)
+			await process_frame
+			await process_frame
 			var prompt=host.modal.get_node_or_null("TalkPrompt")
 			expect(is_instance_valid(prompt),event.id+" has a clickable conversation")
 			if not is_instance_valid(prompt):host._close();continue
 			var zh_label:String=prompt.accessibility_name
 			host.preferences.set_value("language","en")
+			await process_frame
+			await process_frame
 			inspect_text(prompt.accessibility_name,"en",event.id+" English prompt")
 			expect(prompt.accessibility_name.begins_with("Talk to "),"localized prompt")
 			host.preferences.set_value("language","zh")
+			await process_frame
+			await process_frame
 			expect(prompt.accessibility_name==zh_label,"same prompt after switching back")
 			prompt.pressed.emit()
+			await process_frame
+			await process_frame
 			var panel=host.modal
 			var spoken=panel.get_node_or_null("SpokenLine")
 			expect(is_instance_valid(spoken),event.id+" bubble opens dialogue")
 			if not is_instance_valid(spoken):host._close();continue
 			var chinese:String=spoken.get_parsed_text()
 			host.preferences.set_value("language","en")
+			await process_frame
+			await process_frame
 			var english:String=spoken.get_parsed_text()
 			expect(not english.is_empty() and english!=chinese,event.id+" translated on open page")
 			inspect_text(english,"en",event.id+" line")
 			host.preferences.set_value("language","zh")
+			await process_frame
+			await process_frame
 			expect(spoken.get_parsed_text()==chinese,event.id+" same Chinese dialogue restored")
 			host._close()
 			await process_frame
