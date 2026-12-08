@@ -194,6 +194,9 @@ func book_and_portrait() -> void:
 	check(book.page==chosen and book.answer.text==book.entries[chosen][1 if locale=="en" else 0],"release opens the printed answer at the selected depth")
 	await snap("book-open")
 	var same:String=book.answer.text
+	await click(book.answer)
+	await create_timer(.50).timeout
+	check(book.page==chosen and book.answer.text==same, "a tap on the printed answer keeps the same page open for reading")
 	var fold_from:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1290,665)
 	var held_at := Vector2(920,610)
 	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*held_at

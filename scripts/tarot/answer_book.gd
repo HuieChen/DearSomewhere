@@ -97,7 +97,7 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		answer.text = str(entries[page][1 if locale == "en" else 0])
-	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("拖动页角或用方向键翻页。","Drag a page corner or use the arrow keys to turn.")
+	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("轻点或拖动页角翻页，也可以按左右方向键。","Tap or drag a corner to turn the page, or use the left and right arrows.")
 	accessibility_name = words("答案之书","Book of Answers")
 	accessibility_description = answer.text if page >= 0 else guide.text
 	queue_redraw()
@@ -200,10 +200,16 @@ func _gui_input(event: InputEvent) -> void:
 			_thumb(event.position)
 			queue_redraw()
 			accept_event()
-		elif page >= 0 and OPEN.has_point(event.position):
+		elif page >= 0 and _at_page_corner(event.position):
 			var side := 1 if event.position.x > SPINE else -1
 			if _start_turn(side,event.position):
 				accept_event()
+
+func _at_page_corner(at: Vector2) -> bool:
+	if not OPEN.has_point(at): return false
+	var corner := Vector2(OPEN.position.x if at.x < SPINE else OPEN.end.x,
+			OPEN.position.y if at.y < OPEN.get_center().y else OPEN.end.y)
+	return at.distance_to(corner) <= 85.0
 
 func _thumb(at: Vector2) -> void:
 	var next := roundi(clampf((at.x - BOARD.position.x) / BOARD.size.x,0,1) * (entries.size()-1))
