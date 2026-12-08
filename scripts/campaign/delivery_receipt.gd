@@ -58,7 +58,7 @@ func configure(value: Control, record: Dictionary) -> void:
     var recipient := _ink(_local(record, "recipient"), Rect2(311, 141, 277 if event=="mayor" else 362, 47), 34, INK)
     recipient.name = "DeliveryRecipient"
     var writing=preload("res://scripts/rebuild/character_handwriting.gd")
-    var signer:String=writing.identity(_local(record,"recipient"))
+    var signer:String=writing.identity(str(record.get("signer",record.recipient)))
     if signer in writing.PROFILES:
         var pen:Font=writing.font_for(signer,host.preferences.values.language=="en")
         recipient.add_theme_font_override("font",pen)

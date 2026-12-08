@@ -1565,6 +1565,11 @@ Windows 专项成品运行时为 `e74b91c70eb49a3ce9f160ad4bf9505d2dad58a8`。�
 
 塔罗店实机包 49a98047，中文版与英文版各通过 115 项检查，并从第二日试玩入口确认夏透明在店。书封使用原画里的海湾，翻动的纸在同一张曲面上承载字、页码和纸纹。英文首次回访退出检查单项未通过，同包复验通过。[画面、输入与音效验收](docs/testing/TAROT_ANSWER_BOOK_20261208.md)
 
+
+## 2026-12-08 — Envelope cord grip rebuilt
+
+Free-strand grip, held input beyond paper bounds, visible remaining winding and physical settling now share geometry. Complete source candidate 6d97e3ee passed 314 checks on its standalone PCK; previous grip implementation failed 20/48 adversarial checks. Original art is retained. Native mouse acceptance remains pending after a helper crash and wrong-window captures; no native pass or shared Latest update is claimed. See [cord report](docs/testing/CORD_GRIP_REBUILD_20261208.md).
+
 ## 2026-12-08 · 餐车出餐、炉火与锅内声音
 
 旧包复现两处出餐中断问题。服务窗前没有客人时，出餐会丢掉摆盘界面。刚拍照就离开摆盘时，后台会继续出餐。新版只接受仍在使用的同一盘菜的照片。没有客人时可继续摆盘，重复按下快门只执行一次。客人接到菜时就记录来信，打开评价只负责展示。沿用餐车炉身原画，火力旋钮与原来的位置对齐，点击四角的空白不会转动。开合锅盖时同一段烹饪声渐变，盖上低 7 dB。食材过水面已有落水声时，同一动作不会紧接着播一次干撞声。
@@ -1581,6 +1586,11 @@ Windows 运行时 b548a30e971739a0eb66b1a71faafefc80dc07e8，PCK SHA-256 为 6ce
 
 Windows 成品运行时 `329513e88eb59a84bb1479947ac272b684114be6`。中文 1280×720 和英文 960×540 各通过工作间 104 项、素材夹 28 项，覆盖点火、熔蜡、倾倒、抬章、归档与再进场。间隔约 0.31 秒的实机画面中，两种尺寸的火苗区域分别有 339 和 184 个像素的通道差超过 6；烛身与烛台取样区像素相同。Windows 隔离桌面鼠标输入完成入座、取票、关闭重开、进纸、敲键、抽纸和离座。图形夹具退出时仍有原有的 6 个 ObjectDB 实例警告。成品目录 DearSomewhere-Wick-329513e8 的 QA/workbench.json、两语日志和帧图可复核，PCK SHA-256 为 `bbe0f75ad2c41b7113a1ff119f3dd47ef567b20d9ec380d27ef5731418e87db1`。
 
+
+### Cord rebuild shared-entry readback
+
+Unified release 84216f3 includes the rebuilt grip. Independently read all three actual Latest EXE/PCK pairs, both cord scripts and their runtime remaps; PCK c2ea4a6b2bf7785745164ddb0a5e29192a82744d149365e248b6bcb8e1dee1a9 matches in all three. The twenty observatory entries remain present. This closes package synchronization, not the pending new OS-mouse feel check. See docs/testing/CORD_GRIP_REBUILD_20261208.md.
+
 ## 2026-12-08 — Interaction cues, task slip, record press and kitchen blade
 
 - The same cover ink is used for the Chinese Start lettering and the restart tag's background. The button caption retains white lettering. The dual-room postal artwork stays authoritative. Fixed surfaces show a local change in light, movable objects use their own motion, and the shop press no longer draws hover outlines.
@@ -1588,3 +1598,5 @@ Windows 成品运行时 `329513e88eb59a84bb1479947ac272b684114be6`。中文 1280
 - The record's jacket physically slides onto the shelf. The shelf face reports payment and balance. The record workshop passed 21 checks per language on the corrected visual layout, including audio/cover persistence and shelf playback. Other generated paper surfaces use the original cut-corner stock. Authored ordinary dialogue retains its original stock.
 - The original kitchen knife layer is reflected in its board-mounted coordinates. The clickable grip, visual blade point and cut sweep match the new pose. The normal bilingual kitchen entry, handle pickup, carrot separation and return flow passed 290 input checks.
 - Windows preview runtime source: `43101893807890a73eb0c54c23bd7a19822a1d1c`. Package: `D:/Codex-Deliveries/DearSomewhere-UI-43101893`. PCK SHA-256: `aedede47ba7d84f6356cca0d69d78941fcb1ca78336b7e596295b7e73dc61379`. The exact PCK passed 498 content checks and 26 render checks, and the official Windows executable completed an OpenGL startup smoke test. Package verification does not imply a complete five-day playthrough of this preview.
+
+- 2026-12-08 · [答案之书和任务便条](docs/testing/BOOK_AND_TASK_SLIP_20261208.md)。Windows 成品 91c63a8，任务分页中英文各 40，任务与手记 66，书店中英文各 127。
