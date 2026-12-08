@@ -93,8 +93,6 @@ class SceneArrow extends Button:
 			_stroke(PackedVector2Array([Vector2(9,-9),Vector2(-9,9)]),ink,4.4)
 		else:
 			_painted_triangle(ink)
-		if is_close and has_focus() and not disabled:
-			_stroke(PackedVector2Array([Vector2(-4,25),Vector2(4,25)]),ink,2.0)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -64,10 +64,7 @@ func hit(parent: Control, id: String, label: String, box: Rect2, action: Callabl
     b.flat = true
     b.accessibility_name = label
     b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    var hover := StyleBoxFlat.new()
-    hover.bg_color = Color("96724418")
-    hover.border_color = PENCIL
-    hover.border_width_bottom = 2
+    var hover := UI.ink_focus()
     for state in ["normal","pressed"]:b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
     for state in ["focus","hover"]:b.add_theme_stylebox_override(state,hover)
     UI.place(b,parent,box)

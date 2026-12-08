@@ -76,11 +76,7 @@ static func bare(button:Button)->Button:
     button.add_theme_color_override("font_disabled_color",Color("ad917b"))
     button.add_theme_color_override("font_outline_color",Color("513425"))
     button.add_theme_constant_override("outline_size",3)
-    var focus:=StyleBoxFlat.new()
-    focus.bg_color=Color.TRANSPARENT
-    focus.border_color=INK
-    focus.border_width_bottom=2
-    button.add_theme_stylebox_override("focus",focus)
+    button.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
     return button
 
 func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail_delivered:bool=true)->void:

@@ -150,6 +150,9 @@ func _receipt(tag:String)->void:
 
 func _verify_action(button:Button,tag:String)->void:
 	var margins:=button.get_theme_stylebox("normal").get_minimum_size()
+	for state:String in ["hover","focus","pressed","hover_pressed"]:
+		var feedback:=button.get_theme_stylebox(state) as StyleBoxFlat
+		verify(feedback==null or feedback.get_border_width(SIDE_BOTTOM)==0,tag+" "+state+" presents no underline")
 	var available:=button.size-margins
 	var font:=button.get_theme_font("font")
 	var font_size:=button.get_theme_font_size("font_size")
