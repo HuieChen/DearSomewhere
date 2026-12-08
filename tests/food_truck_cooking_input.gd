@@ -72,6 +72,7 @@ func run():
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
 		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
 		check(game.truck_room.open_service.visible,"orders can start from the truck bottom rail")
+		await verify_cancel_gestures(view)
 		await pick_painted_ingredient(view,"carrot",Vector2(.62,.60))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","taking the painted carrot produces that food body")
 		var board_point:Vector2=game.world.cutting_board.rect().get_center()
@@ -116,7 +117,10 @@ func run():
 		await create_timer(.2).timeout
 		check(not game.world._dragging,"release over host close button cannot leave a stuck drag")
 		check(is_instance_valid(host.modal) and host.modal==view,"a cooking drag cannot accidentally activate close")
-		view.request_close();await process_frame
+		var drop_deadline := Time.get_ticks_msec() + 2600
+		while game.world._pending_drop and Time.get_ticks_msec() < drop_deadline:
+			await process_frame
+		await send_escape()
 		check(game.modal.visible and game._modal_kind=="pause","Escape opens pause rather than losing cooking")
 		view.request_close();await process_frame
 		check(not game.modal.visible,"pause returns to existing ingredients")
@@ -258,3 +262,92 @@ func pick_painted_ingredient(view:Control,id:String,fraction:Vector2):
 	await press_control(view,room.canvas.get_node("OpenFridge"))
 	check(room.station=="fridge" and room.fridge.is_visible_in_tree(),"open the painted fridge before taking food")
 	await press_control(view,room.buttons[id],fraction)
+
+
+func send_escape() -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_ESCAPE
+		event.physical_keycode = KEY_ESCAPE
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
+
+func verify_cancel_gestures(view: Control) -> void:
+	var game = view.kitchen
+	var world = game.world
+	var plate_center: Vector2 = world.plate.center
+	await pointer(view, plate_center, "move")
+	await pointer(view, plate_center, "down")
+	check(world.plate.active, "the painted plate captures the mouse")
+	await send_escape()
+	check(not world.plate.active and not game.modal.visible and world.controls_enabled, "Escape releases the plate without opening a modal")
+	await pointer(view, plate_center, "up")
+	check(not game.modal.visible, "releasing a cancelled plate cannot open plating or pause")
+	if game.modal.visible: await send_escape()
+
+	var dial: Control = game._stove_knob
+	var off: Vector2 = dial.CENTER + Vector2.UP.rotated(dial.DETENTS[0]) * 35.0
+	var high: Vector2 = dial.CENTER + Vector2.UP.rotated(dial.DETENTS[3]) * 35.0
+	var to_view := dial.get_global_transform_with_canvas()
+	await pointer(view, to_view * off, "move")
+	await pointer(view, to_view * off, "down")
+	check(dial.turning, "the painted heat dial captures the mouse")
+	await send_escape()
+	check(not dial.turning and not game.modal.visible, "Escape ends the dial gesture at the current setting")
+	await pointer(view, to_view * high, "move")
+	await pointer(view, to_view * high, "up")
+	check(not game.session.heating and dial.level_index == 0, "moving or releasing a cancelled dial cannot light the burner")
+	if game.modal.visible: await send_escape()
+
+	var room: Control = game.truck_room
+	await press_control(view, room.canvas.get_node("OpenFridge"))
+	var carrot: Control = room.buttons["carrot"]
+	var slot := carrot.get_global_transform_with_canvas() * (carrot.size * Vector2(.62, .60))
+	await pointer(view, slot, "move")
+	await pointer(view, slot, "down")
+	check(is_instance_valid(room.pending_slot), "pressing the carrot paints a pending pickup")
+	await send_escape()
+	check(not is_instance_valid(room.pending_slot) and room.station == "fridge", "Escape cancels the pending pickup without closing the fridge")
+	await pointer(view, slot, "up")
+	check(not is_instance_valid(world._held) and game._stock.get("carrot", true), "releasing a cancelled pickup leaves the carrot in storage")
+	if room.station != "room": await send_escape()
+	await create_timer(.5).timeout
+	check(room.station == "room" and world.controls_enabled, "another Escape returns from the fridge to the counter")
+
+	game._take_ingredient(game._definition("egg"))
+	var egg: RigidBody2D = world._held
+	check(is_instance_valid(egg), "an egg is available for the interruption check")
+	if is_instance_valid(egg):
+		var rim: Vector2 = world.pan.point(Vector2(809, 546))
+		check(world._egg_tap_target(rim), "the interruption aims at a valid egg strike location")
+		world.begin_food_drag(Vector2(810, 415))
+		world._move_dragged_food(rim)
+		var prior_egg_actions: int = world._egg_actions.get_child_count()
+		game._show_pause()
+		check(not egg.get_meta("egg_opening", false) and world._egg_actions.get_child_count() == prior_egg_actions, "interrupting the drag with Pause does not crack an egg")
+		world.clear_workspace()
+		game._close_modal()
+		await process_frame
+
+	game._take_ingredient(game._definition("mustard"))
+	var bottle: RigidBody2D = world._held
+	check(is_instance_valid(bottle), "mustard is available for the squeeze interruption")
+	if is_instance_valid(bottle):
+		var press: Vector2 = world._squeeze_region().get_center()
+		await pointer(view, press, "move")
+		await pointer(view, press, "down")
+		check(world._squeezing, "a pressed mustard tube begins squeezing")
+		await send_escape()
+		check(not world._squeezing and world._held == bottle and not game.modal.visible, "Escape stops dispensing but keeps the same bottle in hand")
+		var left: float = bottle.get_meta("remaining_ml")
+		await pointer(view, press + Vector2(12, 12), "move")
+		await pointer(view, press + Vector2(12, 12), "up")
+		check(is_equal_approx(float(bottle.get_meta("remaining_ml")), left), "a cancelled squeeze cannot dispense on the old release")
+		world.clear_workspace()
+		await process_frame
+
+	await send_escape()
+	check(game.modal.visible and game._modal_kind == "pause", "Escape with no active hand gesture opens pause")
+	await send_escape()
+	check(not game.modal.visible and world.controls_enabled, "Escape resumes the same counter")
