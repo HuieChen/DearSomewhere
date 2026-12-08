@@ -100,6 +100,10 @@ func run():
 		check(game.world._foods.get_child_count()>0,"real ingredient body added")
 		check(game.truck_room.visible and game.world.controls_enabled and game.truck_room.station=="room","the painted truck remains the working kitchen")
 		var blade:Node2D=game.world._knife_visual
+		check(blade.GRIP.x>0 and blade.BLADE_MID.y>0 and blade.hits(blade.GRIP,true),"the right-hand grip is clickable with the painted bevel facing the board")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"-knife-ready.png"))
 		var grip:Vector2=blade.to_global(blade.GRIP)
 		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
 		var food:RigidBody2D=game.world._foods.get_child(0)

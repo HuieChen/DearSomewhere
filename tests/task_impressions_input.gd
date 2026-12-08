@@ -102,7 +102,8 @@ func run() -> void:
     check(is_instance_valid(last) and last.text.contains("Anne"),"last completed object remains on paper")
     var slip:=host.find_child("TaskSlip",true,false) as Control
     var tick:=host.find_child("TaskCompletionTick",true,false) as Control
-    if check(slip!=null and tick!=null,"the saved task has a tick on the original paper"):
+    check(slip!=null and tick!=null,"the saved task has a tick on the original paper")
+    if tick!=null:
         var circle:=Vector2(1153.5,559)-Vector2(688,181)
         check(tick.get_rect().get_center().distance_to(circle)<.6,"the check tick is centred in the second printed circle")
     await shot("03-task-slip")

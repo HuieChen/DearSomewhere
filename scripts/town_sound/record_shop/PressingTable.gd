@@ -260,6 +260,8 @@ func complete_action() -> void:
 	var buttons := {3: "辅助操作：对齐标签", 4: "辅助操作：压下把手", 5: "辅助操作：滑入内袋", 6: "辅助操作：装进外套", 7: "辅助操作：装入透明外袋", 8: "辅助操作：折合翻盖", 9: "辅助操作：贴上编号", 10: "辅助操作：交给老板", 11: "回到声音手作桌"}
 	next_button.text = room.studio.word(buttons.get(step, "继续"))
 	if step == 11:
+		next_button.text = room.studio.t("回声音桌","Back to the sound desk")
+		next_button.position = Vector2(163,804)
 		next_button.show(); helper.hide()
 		instructions.text = ""
 	else:
