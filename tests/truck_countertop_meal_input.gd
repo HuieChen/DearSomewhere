@@ -228,6 +228,11 @@ func run() -> void:
 	if not verify(kitchen._modal_kind=="plating","painted dish opens plating"):return
 	for caption in ["汤碗","从锅盛汤（100 ml）","全部装盘（%d 块）" % parts.size(),"拍照并交给顾客"]:
 		if not await action(caption):finish();return
+		if caption == "从锅盛汤（100 ml）" and lang == "en":
+			var broth_label: Label = null
+			for label: Label in kitchen.modal_body.find_children("*","Label",true,false):
+				if label.is_visible_in_tree() and label.text == "Added 100 ml of broth. The bowl holds 100 ml.": broth_label = label
+			if not verify(broth_label != null, "the ladle receipt shows the poured and bowl quantities in English"): return
 		if caption.begins_with("全部装盘"):
 			if not verify(parts.all(func(p):return p.get_meta("plated",false)),"all original pieces are in the serving bowl"):return
 			if not sauce_id.is_empty():

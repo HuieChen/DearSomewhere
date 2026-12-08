@@ -1793,7 +1793,7 @@ func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	world.plate.queue_redraw()
 	_plating_canvas.queue_redraw()
 	_plating_canvas.changed.emit()
-	_plating_canvas.status.emit("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。" % [amount, previous + amount])
+	_plating_canvas.status.emit(_word("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。") % [amount, previous + amount])
 	return amount
 
 func _return_broth_to_pan() -> float:

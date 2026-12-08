@@ -365,6 +365,7 @@ const COOKING := {
 	"照片没有生成，请再试一次。":"The photo did not develop. Try again.",
 	"已换成平盘。":"Plate ready.",
 	"已换成汤碗，可以盛汤。":"Bowl ready for broth.",
+	"从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。":"Added %.0f ml of broth. The bowl holds %.0f ml.",
 	"碗里还有汤；请先倒回锅，再换平盘。":"Pour the broth back before switching plates.",
 	"汤碗里还没有汤。":"The bowl is empty.",
 	"锅里空间不够，先倒出一些汤。":"Make room in the pan before pouring.",
