@@ -71,6 +71,15 @@ func run() -> void:
 		var frame := await screenshot()
 		check(ink(frame.get_pixel(182, 90)) > 0.3, "magnifies stripe at angle " + str(angle))
 		check(ink(frame.get_pixel(171, 90)) < 0.0, "no duplicate original stripe at " + str(angle))
+		if angle == 0.0:
+			# The desk is solid gold here; inside the lens the same area is blue.
+			var mixed := 0
+			for y in range(34, 41):
+				for x in range(169, 175):
+					var red := frame.get_pixel(x, y).r
+					if red > 0.21 and red < 0.89:
+						mixed += 1
+			check(mixed > 0, "aperture blends across its one-pixel rim")
 	lens.modulate.a = 0.0
 	var hidden := await screenshot()
 	check(ink(hidden.get_pixel(171, 90)) > 0.3 and ink(hidden.get_pixel(182, 90)) < 0.0, "hidden lens restores the real desk")
