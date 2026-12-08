@@ -7,6 +7,7 @@ const Press = preload("res://scripts/town_sound/record_shop/PressingTable.gd")
 const Visual = preload("res://scripts/town_sound/visual/VisualCanvas.gd")
 const Words = preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Paper = preload("res://scripts/ui/paper_ui.gd")
+const LiftedObject = preload("res://scripts/ui/bag_object_item.gd")
 const SAVED := "user://postal_record_studio"
 var locale := "zh"
 var day := 1
@@ -23,6 +24,8 @@ var samples := OptionButton.new()
 var sample_items: Array[Dictionary] = []
 var track := OptionButton.new()
 var mixing := false
+var shelf_status:Label
+var shelf_track:=""
 
 func _ready() -> void:
 	name = "PostalRecordStudio"
@@ -32,6 +35,9 @@ func _ready() -> void:
 	library.root_path=SAVED+"/records"
 	model.load_project()
 	add_child(player)
+	player.finished.connect(func():
+		shelf_track=""
+		if is_instance_valid(shelf_status):shelf_status.text="")
 	var room_art:=TextureRect.new()
 	room_art.texture=load("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp")
 	room_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -209,40 +215,101 @@ func choose_photo(callback:Callable) -> void:
 		column.add_child(label(t("用相机拍下的照片会放在这里。","Photos taken with your camera appear here.")))
 
 func open_shelf() -> void:
+	close_drawer()
+	mixer.hide()
+	drawer=Control.new()
+	drawer.name="RecordShelf"
+	drawer.size=size
+	drawer.mouse_filter=Control.MOUSE_FILTER_STOP
+	add_child(drawer)
+	var shade:=ColorRect.new()
+	shade.color=Color(.18,.12,.17,.20)
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	Paper.place(shade,drawer,Rect2(Vector2.ZERO,size))
+	var title:=label(t("我的唱片","My records"),34)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color",Color("fff6df"))
+	title.add_theme_color_override("font_outline_color",Color("544254"))
+	title.add_theme_constant_override("outline_size",4)
+	Paper.place(title,drawer,Rect2(565,113,470,64))
+	var back:=Paper.paper_action(drawer,t("放回","Put back"),Rect2(686,792,228,52),close_drawer)
+	back.grab_focus()
+	shelf_status=label("",21)
+	shelf_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	shelf_status.add_theme_color_override("font_color",Color("fff6df"))
+	shelf_status.add_theme_color_override("font_outline_color",Color("544254"))
+	shelf_status.add_theme_constant_override("outline_size",3)
+	Paper.place(shelf_status,drawer,Rect2(480,724,640,44))
 	var records:Array=library.list_records()
-	var paper_height:=clampf(180.0+153.0*maxi(records.size(),1),333.0,645.0)
-	var column:=panel(t("我的唱片架","My record shelf"),Vector2(650,paper_height))
+	if records.is_empty():
+		shelf_status.text=t("唱片压好之后就会放到这里。","Your pressed records will go here.")
+		return
+	var columns:=mini(3,records.size())
+	var side:=332.0 if columns==1 else 274.0
+	var pitch:=side+35.0
+	var width:=pitch*columns+22.0
+	var browsable:=ScrollContainer.new()
+	browsable.name="BrowseSleeves"
+	browsable.follow_focus=true
+	browsable.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	Paper.place(browsable,drawer,Rect2((size.x-width)*.5,210,width,495))
+	var grid:=GridContainer.new()
+	grid.columns=columns
+	grid.add_theme_constant_override("h_separation",21)
+	grid.add_theme_constant_override("v_separation",22)
+	browsable.add_child(grid)
 	for record in records:
-		var sleeve:=button(str(record.title)+"   /   "+str(record.artist),func():
-			player.stream=AudioStreamWAV.load_from_file(record.final_audio_path)
-			if player.stream:player.play())
+		var sleeve:=LiftedObject.new()
+		sleeve.name="RecordSleeve"
+		sleeve.custom_minimum_size=Vector2(side+14,side+67)
+		sleeve.accessibility_name=t("试听 ","Listen to ")+str(record.title)
 		sleeve.tooltip_text=str(record.title)+" · "+str(record.artist)
-		sleeve.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		sleeve.custom_minimum_size.y=136
-		sleeve.expand_icon=true
-		sleeve.add_theme_constant_override("icon_max_width",123)
-		sleeve.add_theme_constant_override("h_separation",20)
-		var blank:=StyleBoxEmpty.new()
-		blank.content_margin_left=14
-		blank.content_margin_right=16
-		blank.content_margin_top=8
-		blank.content_margin_bottom=8
-		sleeve.add_theme_stylebox_override("normal",blank)
-		for state:String in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color","icon_hover_pressed_color"]:
-			sleeve.add_theme_color_override(state,Color.WHITE)
+		sleeve.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		grid.add_child(sleeve,true)
+		var cover_box:=Rect2(12,16,side-10,side-10)
+		var shadow:=ColorRect.new()
+		shadow.color=Color(.20,.12,.16,.35)
+		shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		Paper.place(shadow,sleeve,Rect2(cover_box.position+Vector2(5,7),cover_box.size))
+		var cover_art:=Paper.texture(sleeve,"",cover_box)
+		cover_art.name="RecordCover"
 		var cover:=Image.load_from_file(record.cover_path)
-		if cover!=null:
-			cover.resize(142,142,Image.INTERPOLATE_LANCZOS)
-			sleeve.icon=ImageTexture.create_from_image(cover)
-		column.add_child(sleeve)
-	if column.get_child_count()==0:
-		column.add_child(label(t("压好的唱片会放在这里。","Your pressed records go here.")))
+		if cover!=null:cover_art.texture=ImageTexture.create_from_image(cover)
+		sleeve.attach_art(cover_art)
+		var tag:=label(str(record.title),21)
+		tag.name="SleeveTitle"
+		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_color_override("font_color",Color("fff6df"))
+		tag.add_theme_color_override("font_outline_color",Color("544254"))
+		tag.add_theme_constant_override("outline_size",4)
+		Paper.place(tag,sleeve,Rect2(9,side+20,side-4,38))
+		sleeve.mouse_entered.connect(sleeve.set_raised.bind(true))
+		sleeve.pressed.connect(_listen_to_record.bind(record))
+
+func _listen_to_record(record:Dictionary)->void:
+	var path:=str(record.final_audio_path)
+	if player.playing and shelf_track==path:
+		player.stop()
+		shelf_track=""
+		shelf_status.text=""
+		return
+	var audio:=AudioStreamWAV.load_from_file(path)
+	if audio==null:
+		shelf_status.text=t("这张唱片暂时读不到。","This record is unavailable.")
+		return
+	shelf_track=path
+	player.stream=audio
+	player.play()
+	shelf_status.text=t("正在试听 · ","Playing · ")+str(record.title)
 
 func close_drawer() -> void:
 	if is_instance_valid(drawer):
+		if drawer.name=="RecordShelf":mixer.show()
 		remove_child(drawer)
 		drawer.queue_free()
 	drawer=null
+	shelf_status=null
+	shelf_track=""
 	player.stop()
 
 func step_back() -> bool:

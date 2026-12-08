@@ -48,8 +48,30 @@ var keyboard_packing := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
 var pieces:Dictionary={}
+var packing_guide: PackingGuide
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
+
+class PackingGuide extends Control:
+    var blocked: Array[Rect2] = []
+
+    func _draw() -> void:
+        var ink := Color("5c493b")
+        var edge := Rect2(Vector2(2,2), size-Vector2(4,4))
+        draw_rect(edge, Color("fff5d2", .18))
+        for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+            var point: Vector2 = edge.position + edge.size * corner
+            var inward: Vector2 = Vector2.ONE - 2.0 * corner
+            var lines := PackedVector2Array([point + Vector2(13*inward.x,0), point, point + Vector2(0,13*inward.y)])
+            draw_polyline(lines, Color("fff3d7"), 4.0, true)
+            draw_polyline(lines, ink, 2.0, true)
+        for cell in blocked:
+            var center := cell.get_center()
+            var radius := Vector2(6,6)
+            for sign_x in [-1,1]:
+                var span := radius * Vector2(sign_x,1)
+                draw_line(center-span,center+span,Color("fff3d7"),4.0,true)
+                draw_line(center-span,center+span,Color("834536"),2.0,true)
 var recording:Control
 var draft_save:Timer
 var editor:TextEdit
@@ -1008,6 +1030,9 @@ func _check_work() -> bool:
 
 func _packing()->void:
     pieces.clear()
+    title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+    title_label.size = Vector2(surface.size.x-170,54)
+    title_label.position = Vector2(49,27)
     if not answer.has("positions"):answer.positions={}
     if expected_token=="portfolio:1":
         answer.packing_columns=step.columns
@@ -1021,28 +1046,32 @@ func _packing()->void:
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
     grid.accessibility_name=_tr("箱底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
-    var cursor := ReferenceRect.new()
-    cursor.border_color=Color("604632")
-    cursor.border_width=3
-    cursor.editor_only=false
-    cursor.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(cursor,grid,Rect2(Vector2(keyboard_cell)*cell_size,Vector2.ONE*cell_size))
-    cursor.hide()
-    grid.focus_entered.connect(func():cursor.show())
-    grid.focus_exited.connect(func():cursor.hide())
+    packing_guide = PackingGuide.new()
+    packing_guide.name = "PackingFootprint"
+    packing_guide.mouse_filter = MOUSE_FILTER_IGNORE
+    packing_guide.z_index = 5
+    grid.add_child(packing_guide)
+    packing_guide.hide()
+    grid.focus_entered.connect(func():_preview_placement(keyboard_cell))
+    grid.focus_exited.connect(packing_guide.hide)
+    grid.mouse_exited.connect(func():
+        if not keyboard_packing and not moving_piece:packing_guide.hide())
     if keyboard_packing:grid.grab_focus()
     grid.gui_input.connect(func(event: InputEvent):
         if event is InputEventKey and event.pressed and not selected_item.is_empty():
             var deltas := {KEY_LEFT:Vector2i.LEFT, KEY_RIGHT:Vector2i.RIGHT, KEY_UP:Vector2i.UP, KEY_DOWN:Vector2i.DOWN}
             if deltas.has(event.keycode):
                 keyboard_cell=(keyboard_cell+Vector2i(deltas[event.keycode])).clamp(Vector2i.ZERO,Vector2i(step.columns-1,step.rows-1))
-                cursor.position=Vector2(keyboard_cell)*cell_size
                 keyboard_packing=true
+                _preview_placement(keyboard_cell)
                 grid.accept_event()
             elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
                 grid.accept_event()
                 keyboard_packing=true
                 _place_piece(keyboard_cell)
+        elif event is InputEventMouseMotion and not selected_item.is_empty():
+            keyboard_packing=false
+            _preview_placement(Vector2i((event.position/cell_size).floor()))
         elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not selected_item.is_empty():
             keyboard_packing=false
             grid.accept_event()
@@ -1093,6 +1122,35 @@ func _packing()->void:
     reset.name="PackReset"
     finish_button.text=_tr("装好了","Done packing")
 
+func _preview_placement(cell: Vector2i) -> void:
+    if selected_item.is_empty():return
+    var board := Rect2i(0,0,step.columns,step.rows)
+    var selected:Dictionary = {}
+    var occupied:Array[Rect2i] = []
+    for item:Dictionary in step.items:
+        if item.id == selected_item:
+            selected = item
+        else:
+            var placed:Array = answer.positions.get(item.id,[])
+            if placed.size()==3 and int(placed[0])>=0:
+                occupied.append(State.packing_rect(item,placed))
+    if selected.is_empty():return
+    var previous:Array = answer.positions.get(selected_item,[-1,-1,false])
+    var attempt := [cell.x,cell.y,previous[2]]
+    var footprint := State.packing_rect(selected,attempt)
+    packing_guide.visible = board.intersects(footprint)
+    packing_guide.position = Vector2(cell)*cell_size
+    packing_guide.size = Vector2(footprint.size)*cell_size
+    packing_guide.blocked.clear()
+    for y in footprint.size.y:
+        for x in footprint.size.x:
+            var tile := cell + Vector2i(x,y)
+            if not board.has_point(tile) or occupied.any(func(rect:Rect2i):return rect.has_point(tile)):
+                packing_guide.blocked.append(Rect2(Vector2(x,y)*cell_size,Vector2.ONE*cell_size))
+    var error := State.packing_error(step,selected,attempt,answer.positions)
+    packing_guide.get_parent().accessibility_description = _localized(selected,"label") + " · " + (_tr("放得下","Fits here") if error.is_empty() else controller.localized_error(error))
+    packing_guide.queue_redraw()
+
 func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
     var art: Control
     var box := Rect2(Vector2.ZERO,dimensions)
@@ -1140,6 +1198,7 @@ func _piece_input(input: InputEvent, id: String) -> void:
         packing_drag_start = get_viewport().get_mouse_position()
         moving_piece = false
         pieces[id].z_index = 4
+        packing_guide.hide()
         pieces[id].accept_event()
 
 func _input(input: InputEvent) -> void:
@@ -1150,6 +1209,7 @@ func _input(input: InputEvent) -> void:
         if moving_piece:
             piece.size = piece.get_meta("footprint")
             piece.position = area.get_global_transform_with_canvas().affine_inverse() * input.position - drag_origin
+            _preview_placement(Vector2i(((piece.position-grid_origin)/cell_size).round()))
         get_viewport().set_input_as_handled()
     elif input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and not input.pressed:
         drag_item = ""
@@ -1178,7 +1238,10 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             var previous: Dictionary = answer.positions.duplicate(true)
             answer.positions[selected_item] = pos
             notice.text = ""
-            if _persist():sound.play("snap")
+            if _persist():
+                var old:Array = previous.get(selected_item,[-1,-1,false])
+                if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
+                    sound.play("letter_wood" if selected_item=="frame" else "snap")
             else:answer.positions = previous
         else:
             var piece:Control=pieces[selected_item]
