@@ -1349,3 +1349,8 @@ Windows 运行时为 `2ed7c39db1957ad4306122c6749b7cdc3bc9823f`，PCK SHA-256 �
 修订了新增的晨间、阁楼和收信对白，在棋摊保留了玩家指定的邀约和骨头笑话。六封英文信与 [Word 稿的双语文本](docs/narrative/SIX_LETTERS_ZH_EN_20261207.md) 逐段一致，同批作者提供的六封中文原信已逐字复核。
 
 Windows 成品源码为 736163752a3078d7991c655cc4650ac19be3d913，PCK 的 SHA-256 为 49dbf84daa0451d4457e3cadbfeddea547843d3043644047dc6c361ccd2e20e0。初次干净导出缺少望远镜、纸上字迹和塔罗发牌的运行脚本，已补进导出筛选。最终包核对了 3015 个资源条目。使用隔离存档，中英六封原信逐页核对 260 项，开场及已有角色对白 239 项，棋摊五位角色和餐车邀约 50 项，三组均无失败。Word 稿经桌面 Word 排版输出共 12 页，中文、英文各占一页。
+
+
+## 2026-12-08 — Twenty telescope panoramas
+
+20 official source images; optional bilingual notes, full credits and hide-all/E restore. Frozen de66e18f PCK passed 339 observation and 52/52 town-input checks, all zero failures. Native desktop input remains pending after window-tool recovery timeouts; no native pass claimed. See [scoped report](docs/testing/TELESCOPE_TWENTY_PANORAMAS_20261208.md). Three Latest are untouched by this chat.
