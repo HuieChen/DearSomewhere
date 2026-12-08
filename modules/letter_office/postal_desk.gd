@@ -76,7 +76,7 @@ func load_page()->void:
 		var previous:=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))
 		var moved:Array=[]
 		for xy:Array in draft().loose_tape:
-			var point:Vector2=composer.transform*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
+			var point:Vector2=composer.get_transform()*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
 			moved.append([point.x,point.y])
 		draft().loose_tape=moved
 	draft().window_table_v2=true
@@ -337,11 +337,11 @@ func _lift_kept_scrap(_point: Vector2, index: int) -> Variant:
 	return {"kept_scrap":index}
 
 func _can_place_kept_scrap(point: Vector2, payload: Variant) -> bool:
-	return payload is Dictionary and payload.has("kept_scrap") and Composer.PAGE.has_point(composer.transform.affine_inverse()*point)
+	return payload is Dictionary and payload.has("kept_scrap") and Composer.PAGE.has_point(composer.get_transform().affine_inverse()*point)
 
 func _place_kept_scrap(point: Vector2, payload: Variant) -> void:
 	if _can_place_kept_scrap(point,payload):
-		retrieve_scrap(payload.kept_scrap,composer.transform.affine_inverse()*point)
+		retrieve_scrap(payload.kept_scrap,composer.get_transform().affine_inverse()*point)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END: _reset_drawer_drag()
