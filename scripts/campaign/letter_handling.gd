@@ -319,10 +319,10 @@ func _place() -> void:
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
         if postage:
-            moving_art.pivot_offset = moving_art.size*.5
-            motion.chain().tween_property(moving_art,"scale",Vector2(.96,.92),.06)
+            var tint:=moving_art.self_modulate
             motion.chain().tween_callback(_contact)
-            motion.chain().tween_property(moving_art,"scale",Vector2.ONE,.10)
+            motion.chain().tween_property(moving_art,"self_modulate",tint*Color(.90,.85,.75),.055)
+            motion.chain().tween_property(moving_art,"self_modulate",tint,.10)
         else:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if not postage and not inserting: motion.chain().tween_callback(_contact)

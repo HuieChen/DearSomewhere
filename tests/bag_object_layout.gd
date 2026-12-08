@@ -84,7 +84,7 @@ func run():
 	move.position=root.get_final_transform()*first.get_global_rect().get_center()
 	move.global_position=move.position
 	Input.parse_input_event(move);await create_timer(.34).timeout
-	check(art.position.y<rest.y and art.scale.x>1.0 and hitbox.is_equal_approx(first.get_global_rect()),"hover lifts only the illustration")
+	check(art.position.y<rest.y and art.scale.is_equal_approx(Vector2.ONE) and hitbox.is_equal_approx(first.get_global_rect()),"hover lifts only the illustration")
 	move=InputEventMouseMotion.new();move.position=Vector2(5,5);move.global_position=move.position
 	Input.parse_input_event(move);await create_timer(.30).timeout
 	check(art.position.is_equal_approx(rest) and art.scale.is_equal_approx(Vector2.ONE),"the illustration settles when the pointer leaves")

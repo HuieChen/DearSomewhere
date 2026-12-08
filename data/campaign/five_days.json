@@ -16,7 +16,7 @@
           "lines": [
             "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
             "看起来尘封已久啊，外婆只给我写了这一封信么？",
-            "时候未到。先拆开面前的这一封吧。",
+            "还有些事以后再说。我把你的信搁柜台上了，先拿写着 Anne 的那封。",
             "是她的字。外婆去世以后，我一直想来收拾她的东西。真到了这儿，又不知道先碰哪样。",
             "那就先坐会儿。东西都在楼上，钥匙在我这儿。",
             "嗯，我今年休学，有的是时间。她以前天天给人送信，我也想走一趟，看看她一天都去哪儿。",
@@ -30,7 +30,7 @@
             "那我带上这两封，照着信封去问问。",
             "行。要是想让你拆开看，寄信的人会在信封上留话。你外婆这封，先拆了吧。",
             "收件人是我没错，让我看看……",
-            "名字底下还有一行小字。看不清的话，放大镜就在你手边。"
+            "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。"
           ],
           "turns": [
             {
@@ -45,8 +45,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "时候未到。先拆开面前的这一封吧。",
-              "en": "The time hasn't come yet. For now, why don't you open this one?"
+              "zh": "还有些事以后再说。我把你的信搁柜台上了，先拿写着 Anne 的那封。",
+              "en": "The rest can wait. I’ve put your letter on the counter. Take the one marked Anne."
             },
             {
               "speaker": "Anne",
@@ -115,8 +115,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "名字底下还有一行小字。看不清的话，放大镜就在你手边。",
-              "en": "There’s a little line under your name. Here’s the magnifying glass if you need it."
+              "zh": "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。",
+              "en": "There’s a little line under your name. The magnifier is on the right if you need it."
             }
           ],
           "title_en": "Mossner"

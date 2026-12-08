@@ -20,7 +20,6 @@ const AuthoredCast = preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
-const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
 const BagMail = preload("res://scripts/campaign/authored_mail.gd")
 const BagCampaignArt = preload("res://scripts/campaign/campaign_art.gd")
 const BagFirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
@@ -263,7 +262,7 @@ func _prepare_quit() -> bool:
 		# physical-paper guards below still protect actual play progress.
 		push_warning(_tr("设置未保存","Settings not saved"))
 		_update_preference_save_notice()
-	if not is_instance_valid(core) or view=="title":return true
+	if not is_instance_valid(core) or view in ["title","ending_still"]:return true
 	if busy:
 		_show_save_problem(_tr("正在完成这次移动，请稍等一下再关闭。","Finishing this move. Please wait a moment before closing."))
 		return false
@@ -302,6 +301,7 @@ func _show_save_problem(message:String,diagnostic:String="") -> void:
 func _update_preference_save_notice()->void:
 	var previous:=get_node_or_null("PreferencesSaveNotice")
 	if is_instance_valid(previous):remove_child(previous);previous.queue_free()
+	if view=="ending_still":return
 	if not is_instance_valid(preferences) or not preferences.dirty or preferences.last_error.is_empty():return
 	# The settings paper owns its own localized status; show one short system
 	# notice after returning, without exposing a path or technical error code.
@@ -312,6 +312,11 @@ func _update_preference_save_notice()->void:
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func _input(event:InputEvent)->void:
+	if view=="ending_still":
+		if not busy and event.is_action_pressed("ui_cancel"):
+			_change_scene(_title)
+		get_viewport().set_input_as_handled()
+		return
 	# Keep the outgoing paper in charge until the last fade frame. Repeated
 	# Escape/Enter/clicks must not activate a newly exposed world control.
 	if _modal_dismissing_id!=0:
@@ -464,11 +469,7 @@ func _sprite(parent:Node, key:String, rect:Rect2, preserve_aspect:bool=false) ->
 	UI.place(art,parent,rect)
 	return art
 
-func _title() -> void:
-	_tarot_session.clear()
-	_new_stage("title")
-	sound.set_location("title",540,false)
-	PhysicalArt.reload_manifest()
+func _place_cover_art() -> void:
 	var cover:=TextureRect.new()
 	cover.name="UserCoverArt"
 	cover.texture=load("res://assets/authoring/opening_cover_20261204/cover_background_2x.png") as Texture2D
@@ -476,6 +477,20 @@ func _title() -> void:
 	cover.stretch_mode=TextureRect.STRETCH_SCALE
 	cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(cover,stage,Rect2(0,0,1600,900))
+
+func _ending_still() -> void:
+	_new_stage("ending_still")
+	_update_preference_save_notice()
+	_place_cover_art()
+	sound.set_location("ending_still", 1080, true)
+	sound.play_emotional(stage)
+
+func _title() -> void:
+	_tarot_session.clear()
+	_new_stage("title")
+	sound.set_location("title",540,false)
+	PhysicalArt.reload_manifest()
+	_place_cover_art()
 	# The supplied transparent lettering is cropped into separate, full-resolution
 	# layers so the painted background stays still while each paper tag can respond.
 	var logo:=TextureRect.new();logo.name="AuthoredTitle"
@@ -1498,9 +1513,11 @@ func _icon(parent:Node, kind:String, caption:String, rect:Rect2, callback:Callab
 	icon.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	UI.place(icon,parent,rect)
-	icon.pivot_offset=rect.size*0.5
-	icon.mouse_entered.connect(func():icon.scale=Vector2(1.015,1.015))
-	icon.mouse_exited.connect(func():icon.scale=Vector2.ONE)
+	var shade:=func():
+		var active:=icon.has_focus() or icon.is_hovered()
+		icon.self_modulate=Color("e5d7c1") if icon.button_pressed else (Color(1.08,1.06,1) if active else Color.WHITE)
+	for change:Signal in [icon.mouse_entered,icon.mouse_exited,icon.focus_entered,icon.focus_exited,icon.button_down,icon.button_up]:
+		change.connect(shade)
 	icon.pressed.connect(callback)
 	return icon
 
@@ -2203,10 +2220,10 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		var print_art:=FieldCamera.PhotoPaper.new();print_art.image=texture;print_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		return UI.place(print_art,parent,Rect2(bounds.get_center()-print_size*.5,print_size))
 	if texture==null:
-		var icon:=BagItemIcon.new()
-		icon.kind=kind
-		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		return UI.place(icon,parent,bounds)
+		var missing := UI.label(parent,_tr("找不到原件","Original missing"),bounds,18,Color("775a43"))
+		missing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		missing.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		return missing
 	var art:=TextureRect.new()
 	art.texture=texture
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

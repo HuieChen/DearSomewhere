@@ -67,8 +67,8 @@ func _settle()->void:
 	queue_redraw()
 
 func _has_point(point:Vector2)->bool:
-	# Include the lifted paper and its resting footprint so the edge stays under the pointer.
-	return Rect2(Vector2(0,-lift),Vector2(size.x,size.y+lift)).has_point(point)
+	# The resting footprint is the input region for the entire lift.
+	return Rect2(Vector2.ZERO,size).has_point(point)
 
 func _draw()->void:
 	var page:=Rect2(Vector2(0,-lift),size)
