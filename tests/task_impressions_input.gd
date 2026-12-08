@@ -105,6 +105,10 @@ func run() -> void:
     check(slip!=null and tick!=null,"the saved task has a tick on the original paper")
     if tick!=null:
         var circle:=Vector2(1153.5,559)-Vector2(688,181)
+        # The task slip lengthens its printed rows when the current instruction wraps.
+        # On this two-row slip both extensions precede the second printed circle.
+        var original:Texture2D=preload("res://scripts/campaign/task_slip.gd").checklist_texture(2)
+        circle.y+=(slip as TextureRect).texture.get_height()-original.get_height()
         check(tick.get_rect().get_center().distance_to(circle)<.6,"the check tick is centred in the second printed circle")
     await shot("03-task-slip")
     await key(KEY_ESCAPE)
