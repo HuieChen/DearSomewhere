@@ -71,6 +71,18 @@ func run():
 		check(players.size()>20,"recorded material audio retained")
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
 		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
+		game._show_pantry()
+		await create_timer(.25).timeout
+		var pantry_slot:=game._pantry_grid.get_node_or_null("Pantry_carrot") as Button
+		check(pantry_slot!=null and pantry_slot.has_node("FoodArt"),"stock uses a real ingredient illustration")
+		if pantry_slot!=null:
+			check(pantry_slot.get_theme_stylebox("normal") is StyleBoxEmpty,"unselected ingredients do not have individual backing cards")
+			check(game.modal_panel.get_global_rect().encloses(pantry_slot.get_global_rect()),"ingredient art and label stay within the sheet")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"_truck_pantry.png"))
+		game._close_modal()
+		await process_frame
 		check(game.truck_room.open_service.visible,"orders can start from the truck bottom rail")
 		await pick_painted_ingredient(view,"carrot",Vector2(.62,.60))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","taking the painted carrot produces that food body")
