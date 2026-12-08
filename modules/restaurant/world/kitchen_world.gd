@@ -817,7 +817,14 @@ func _finish_food_drag(force: = false) -> void :
 	_food_drag_from_storage = false
 	if not is_instance_valid(_held) or keep_carried: return
 	if force: _pending_drop = false
-	var hand_unsettled := _held.to_global(held_grip.local_anchor).distance_to(held_grip.target) > 35.0
+	var gap := _held.to_global(held_grip.local_anchor).distance_to(held_grip.target)
+	# Only an upward stroke in open air releases a lagging body early. A fast trip
+	# to a board, vessel or return slot still settles on the intended target.
+	var release_point := to_local(held_grip.target)
+	if not force and _food_drag_moved and _drag_group.is_empty() and gap < 110.0 and release_point.y < 470.0 and _held.linear_velocity.y < -190.0 and held_grip.moving_up():
+		drop_held(false, false)
+		return
+	var hand_unsettled := gap > 35.0
 	for member in _drag_group:
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.global_position.distance_to(member.grip.target) > 18.0 or part.linear_velocity.length() > 90.0):

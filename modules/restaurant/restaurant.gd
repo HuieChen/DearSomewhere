@@ -1015,7 +1015,8 @@ func _serve() -> void :
 	showcase.render_only = true
 	showcase.custom_minimum_size = Vector2(920, 475)
 	modal_body.add_child(showcase)
-	_label(modal_body, _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
+	var name_on_plate := _prepared_name(snapshot)
+	_label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
 	var actions := _row(modal_body)
 	_button(actions, "看看客人的反馈  →", _show_serve_feedback, 310)
 
@@ -1089,6 +1090,8 @@ func _show_recipe_editor(record: Dictionary = {}, illustrated: bool = false) -> 
 	if _recipe_drafts.has(_active_recipe_draft_key):
 		_recipe_dish = paper_record.dish.duplicate(true)
 		_recipe_photo = str(paper_record.get("thumbnail",""))
+	if not paper_record.has("title") and not illustrated:
+		paper_record.title = _prepared_name(_recipe_dish)
 	_recipe_canvas = PosterCanvas.new()
 	modal_body.add_child(_recipe_canvas)
 	if paper_record.has("poster"): _recipe_canvas.import_data(paper_record.poster)
@@ -1252,13 +1255,42 @@ func _save_recipe(as_copy: bool = false) -> void :
 	else:
 		_editor_status.text = "保存失败：" + repository.get_last_error()
 
+# A name belongs to the food on the plate. Recipe titles written by the player
+# remain editable and the pan's remaining water never counts as served soup.
+func _prepared_name(data: Dictionary) -> String:
+	if data.get("burnt", false) or int(data.get("raw_count", 0)) > 0: return ""
+	var mains: Array[String] = []
+	for item in data.get("ingredients", []):
+		if not item is Dictionary: return ""
+		var id := str(item.get("id", ""))
+		if id in ["salt", "pepper", "oil", "sesame_oil", "soy_sauce", "garlic", "ginger"]: continue
+		var thermal: Dictionary = item.get("thermal", {})
+		if id == "egg" and not thermal.get("egg_opened", false): return ""
+		var cooked := float(thermal.get("cooked", 0.0)) >= 0.99 if not thermal.is_empty() else float(item.get("heat", 0.0)) >= Session.COOKED_AT
+		if not cooked: return ""
+		if not mains.has(id): mains.append(id)
+	if mains.size() != 2: return ""
+	mains.sort()
+	var serving: Dictionary = data.get("presentation", {})
+	var soup := serving.get("vessel", "plate") == "bowl" and float(serving.get("broth_ml",0.0)) >= 50.0
+	var english := str(context.get("locale","zh")) == "en"
+	match "+".join(mains):
+		"egg+tomato":
+			if soup: return "Tomato and egg soup" if english else "番茄鸡蛋汤"
+			return "Tomato and eggs" if english else "番茄炒蛋"
+		"carrot+potato":
+			if soup: return "Carrot and potato soup" if english else "胡萝卜土豆汤"
+		"mushroom+tofu":
+			if soup: return "Mushroom and tofu soup" if english else "鲜菇豆腐汤"
+	return ""
+
 func _dish_names(data: Dictionary) -> String:
 	var names: PackedStringArray = []
 	for entry in data.get("ingredients", []):
 		var id: String = str(entry) if entry is String else str(entry.get("id", entry.get("ingredient_id", "")))
-		var title := str(_definition(id).get("name", id))
+		var title := id.replace("_", " ").capitalize() if str(context.get("locale","zh")) == "en" else str(_definition(id).get("name", id))
 		if not title in names: names.append(title)
-	return " + ".join(names) if not names.is_empty() else "尚未记录实际用料"
+	return " + ".join(names) if not names.is_empty() else ("No ingredients recorded yet" if str(context.get("locale","zh")) == "en" else "尚未记录实际用料")
 
 func _refresh_recipe_stand() -> void:
 	var records: Array = repository.load_recipes()

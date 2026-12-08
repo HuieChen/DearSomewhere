@@ -40,14 +40,17 @@ func run() -> void:
 	var world = game.world
 	var room = game.truck_room
 	check(world.controls_enabled and not game.modal.visible, "counter is ready before service")
-	for id: String in ["carrot", "sock", "mustard"]:
+	for id: String in room.buttons:
 		var slot: Control = room.buttons[id]
 		var opened_fridge: bool = room.fridge.is_ancestor_of(slot)
 		var door: Control = room.fridge_entry if opened_fridge else room.cupboard_entry
-		await click(door, Vector2(.53,.49) if opened_fridge else Vector2(.55,.24))
+		if opened_fridge or slot.position.y < 495:
+			await click(door, Vector2(.53,.49) if opened_fridge else Vector2(.55,.24))
 		var uv := exposed(slot,room)
 		check(uv.is_finite(),"paint is reachable "+id)
-		if not uv.is_finite(): break
+		if not uv.is_finite():
+			if room.station != "room": await click(room.back)
+			continue
 		if id=="carrot": await snap("carrot-in-fridge")
 		var start: Vector2 = slot.get_global_transform_with_canvas() * (slot.size * uv)
 		var board: Vector2 = world._stations.chop.get_center()
@@ -56,7 +59,7 @@ func run() -> void:
 		await move_hand(start, start.lerp(board,.22),.24)
 		var body: RigidBody2D = world._held
 		check(is_instance_valid(body) and body.get_meta("id","") == id and room.station == "room" and world._dragging,"one held gesture leaves storage with "+id)
-		if not is_instance_valid(body):
+		if not is_instance_valid(body) or body.get_meta("id","") != id:
 			await world_button(board,false)
 			if room.station != "room": await click(room.back)
 			continue
@@ -66,10 +69,62 @@ func run() -> void:
 		await wait_s(.35)
 		await world_button(board,false)
 		await wait_s(.55)
-		check(is_instance_valid(body) and world._held == null and world._foods.is_ancestor_of(body), "same object stays on the counter "+id)
+		if id == "confetti":
+			check(world._held == null and world._foods.get_children().any(func(part): return part.get_meta("id","") == "confetti"), "released ribbon can separate into pieces")
+		else:
+			check(is_instance_valid(body) and world._held == null and world._foods.is_ancestor_of(body), "same object stays on the counter "+id)
 		if id=="carrot": await snap("carrot-on-board")
 		if is_instance_valid(body): game._return_to_storage(body,true)
+	check_recipes(game)
+	await check_water(game)
 	finish()
+
+func check_recipes(game) -> void:
+	var ingredients := [{"id":"egg","thermal":{"cooked":1.0,"egg_opened":true}},{"id":"tomato","heat":8.0},{"id":"salt"}]
+	var dish := {"ingredients":ingredients,"presentation":{"vessel":"plate"}, "water_ml":450}
+	check(game._prepared_name(dish) == ("Tomato and eggs" if lang == "en" else "番茄炒蛋"),"seasoned egg cooked on the plate")
+	dish.presentation = {"vessel":"bowl","broth_ml":100}
+	check(game._prepared_name(dish) == ("Tomato and egg soup" if lang == "en" else "番茄鸡蛋汤"),"only served broth changes the recipe")
+	ingredients[0].thermal.egg_opened = false
+	check(game._prepared_name(dish).is_empty(),"a closed shell does not count as a cooked egg")
+	ingredients[0].thermal.egg_opened = true
+	ingredients[0].thermal.cooked = 0.2
+	check(game._prepared_name(dish).is_empty(),"a raw egg cannot complete the dish")
+	dish.ingredients = [{"id":"tofu","heat":8},{"id":"mushroom","heat":8}]
+	check(game._prepared_name(dish) == ("Mushroom and tofu soup" if lang == "en" else "鲜菇豆腐汤"),"tofu and mushrooms in broth")
+	dish.ingredients = [{"id":"carrot","heat":8},{"id":"potato","heat":8}]
+	check(game._prepared_name(dish) == ("Carrot and potato soup" if lang == "en" else "胡萝卜土豆汤"),"potato and carrot in broth")
+	dish.burnt = true
+	check(game._prepared_name(dish).is_empty(),"scorched food retains its factual description")
+	dish.burnt = false
+	dish.ingredients.append({"id":"sock","heat":8})
+	check(game._prepared_name(dish).is_empty(),"an extra object cannot complete the recipe")
+
+func check_water(game) -> void:
+	var world = game.world
+	var surface = world.pan.pan_surface
+	var source: Control = game.truck_room.buttons["carrot"]
+	await click(game.truck_room.fridge_entry,Vector2(.53,.49))
+	await click(source,exposed(source,game.truck_room))
+	var body: RigidBody2D = world._held
+	check(is_instance_valid(body) and body.get_meta("id","") == "carrot","take carrot to the wet pan")
+	if not is_instance_valid(body): return
+	world.pan.water_ml = 420.0
+	var amount: float = world.pan.water_ml
+	check(surface.rings.is_empty(),"holding food outside the pan leaves the water still")
+	var point: Vector2 = world.pan.point(Vector2(806,493))
+	await world_button(point,true)
+	await world_button(point,false)
+	var until := Time.get_ticks_msec()+4600
+	while surface.rings.is_empty() and Time.get_ticks_msec()<until:
+		await get_tree().physics_frame
+	check(not surface.rings.is_empty(),"falling ingredient visibly displaces the water")
+	if not surface.rings.is_empty():
+		await wait_s(.08)
+		await snap("carrot-meets-water")
+	check(absf(world.pan.water_ml-amount)<1,"surface response conserves the water in the pan")
+	await wait_s(.7)
+	check(surface.rings.is_empty(),"water settles after contact")
 
 func finish() -> void:
 	print("COUNTER GESTURES ", checks, " ", fails)
