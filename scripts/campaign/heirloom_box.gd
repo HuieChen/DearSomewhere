@@ -18,7 +18,6 @@ const AGES=["self_first","self_second","self_third","last_letter"]
 var host
 var state:Dictionary
 var page:Control
-var selected:=-1
 var message:Label
 var lens:Control
 var look_time:=0.0
@@ -27,13 +26,25 @@ var at_lock:=false
 class Strip extends Button:
     var box
     var index:int
-    func _get_drag_data(_p:Vector2)->Variant:
+    func _get_drag_data(grip:Vector2)->Variant:
         if disabled:return null
+        var ghost:=Control.new()
         var preview:=Label.new()
         preview.text=text
-        preview.add_theme_font_size_override("font_size",30)
-        set_drag_preview(preview)
+        preview.size=size
+        preview.position=-grip
+        preview.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        preview.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        preview.add_theme_font_override("font",get_theme_font("font"))
+        preview.add_theme_font_size_override("font_size",get_theme_font_size("font_size"))
+        preview.add_theme_color_override("font_color",get_theme_color("font_color"))
+        preview.add_theme_stylebox_override("normal",get_theme_stylebox("normal"))
+        ghost.add_child(preview)
+        set_drag_preview(ghost)
+        self_modulate.a=.4
         return {"heirloom_strip":index,"box_id":box.get_instance_id()}
+    func _notification(what:int)->void:
+        if what==NOTIFICATION_DRAG_END:self_modulate.a=1.0
     func _can_drop_data(_p:Vector2,data:Variant)->bool:
         return not disabled and data is Dictionary and data.get("box_id")==box.get_instance_id()
     func _drop_data(_p:Vector2,data:Variant)->void:
@@ -108,28 +119,20 @@ func render(focus_index:=-1)->void:
     art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     UI.place(art,desk,Rect2(LOCK_LEFT,LOCK_REGION.size*LOCK_SCALE))
     for i in 9:
-        var wheel:=Button.new()
-        wheel.flat=true
-        for style in ["normal","hover","pressed","disabled","hover_pressed"]:
-            wheel.add_theme_stylebox_override(style,StyleBoxEmpty.new())
-        wheel.text=state.order[i].left(1) if i<state.order.size() else "·"
-        wheel.add_theme_font_override("font",preload("res://assets/fonts/DearRounded.tres"))
         var slot:=Rect2(WHEEL_LEFT[i],892,200,376)
-        UI.place(wheel,desk,Rect2(LOCK_LEFT+(slot.position-LOCK_REGION.position)*LOCK_SCALE,slot.size*LOCK_SCALE))
-        wheel.pressed.connect(select_strip.bind(i))
-        wheel.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-        wheel.add_theme_color_override("font_color",Color("fff0c8"))
-        wheel.add_theme_color_override("font_disabled_color",Color("c2af91"))
+        var wheel:=UI.label(desk,state.order[i].left(1) if i<state.order.size() else "",
+                Rect2(LOCK_LEFT+(slot.position-LOCK_REGION.position)*LOCK_SCALE,slot.size*LOCK_SCALE),31,Color("fff0c8"))
         wheel.name="LetterWheel"+str(i+1)
-        wheel.disabled=i>=state.order.size()
-        wheel.add_theme_font_size_override("font_size",31)
-        wheel.accessibility_name=tr2("字轮 ","Letter wheel ")+str(i+1)+" "+wheel.text
+        wheel.mouse_filter=MOUSE_FILTER_IGNORE
+        wheel.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        wheel.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        wheel.accessibility_name=tr2("第 %d 个首字母","Initial %d")%(i+1)+" "+wheel.text
     var latch:=UI.paper_action(desk,tr2("拨开锁扣","Slide the latch"),Rect2(237,548,316,53),try_latch)
     latch.name="KeepsakeLatch"
-    message=UI.label(desk,tr2("把词条的首字母连起来。外婆说，她要寄往「某处」。","Read the initials together. Grandma addressed it to “somewhere.”"),Rect2(68,630,633,84),22,INK)
+    message=UI.label(desk,tr2("锁上依次排着磁条的首字母。外婆说，她要寄往「某处」。","The lock shows the strips’ initials. Grandma addressed it to “somewhere.”"),Rect2(68,630,633,84),22,INK)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(message)
-    var heading:=UI.label(desk,tr2("收集的词条","Collected words")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
+    var heading:=UI.label(desk,tr2("收集的磁条","Magnetic strips")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
     scene_text(heading)
     for i in 9:
         var row:=Strip.new()
@@ -138,6 +141,8 @@ func render(focus_index:=-1)->void:
         row.index=i
         var have:bool=i<state.order.size()
         row.text=state.order[i] if have else "·   ·   ·"
+        row.visible=have
+        row.mouse_default_cursor_shape=CURSOR_DRAG
         row.disabled=not have
         UI.apply_button_style(row,true)
         UI.apply_stationery_action(row,false)
@@ -145,8 +150,6 @@ func render(focus_index:=-1)->void:
             row.add_theme_stylebox_override(look,UI.label_stock(Color("fff4dc") if look=="hover" else Color("efe0c4"),Vector2(10,2)))
         row.add_theme_font_size_override("font_size",26)
         UI.place(row,desk,Rect2(789,108+i*60,424,49))
-        if have:row.pressed.connect(select_strip.bind(i))
-        if i==selected:row.modulate=Color("d9b97a")
         if i==focus_index:row.grab_focus()
     var next:=""
     for word:String in Words.WORDS:
@@ -154,7 +157,7 @@ func render(focus_index:=-1)->void:
             var index:=Words.WORDS.find(word)
             next=tr2("第%d天 · ","Day %d · ")%Words.DAYS[index]+Words.HINTS[index][int(host.preferences.values.language=="en")]
             break
-    var guide:=UI.label(desk,next if not next.is_empty() else tr2("拖动词条换位，或依次点两行。","Drag a slip, or select two rows to reorder."),Rect2(780,658,476,83),21,INK)
+    var guide:=UI.label(desk,next if not next.is_empty() else tr2("拖动磁条换序。","Drag the strips into order."),Rect2(780,113+state.order.size()*60,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(guide)
     if focus_index<0:latch.grab_focus()
@@ -200,34 +203,22 @@ func scene_text(label:Label)->void:
 func close_view()->void:
     if at_lock and not state.open:
         at_lock=false
-        selected=-1
         render()
         page.find_child("LookAtKeepsakeLock",true,false).grab_focus()
     else:
         host._dismiss_modal(true)
 
-func select_strip(i:int)->void:
-    if i>=state.order.size():return
-    if selected<0:
-        selected=i
-        render(i)
-        message.text=tr2("把这张放在哪一行？","Where should this slip go?")
-    elif selected==i:
-        selected=-1
-        render(i)
-    else:move_strip(selected,i)
-
 func move_strip(a:int,b:int)->void:
+    if a==b:return
     if not Words.move(host.campaign.journey,a,b):
         message.text=tr2("词条未能收好，请再试一次。","Couldn’t save the slips. Try again.")
         return
-    selected=-1
     host.sound.play("paper")
     render(b)
 
 func try_latch()->void:
     if state.words.size()!=9 or Words.initials(state)!=Words.PASSWORD:
-        message.text=tr2("还有词条散落在镇上。","There are still word slips out in town.") if state.words.size()<9 else tr2("锁舌顶住了。再读一遍这九个首字母。","The latch catches. Read the nine initials again.")
+        message.text=tr2("还有磁条散落在镇上。","There are still magnetic strips out in town.") if state.words.size()<9 else tr2("锁舌顶住了。再读一遍这九个首字母。","The latch catches. Read the nine initials again.")
         var latch:Control=page.find_child("KeepsakeLatch",true,false)
         var x:=latch.position.x
         var tween:=latch.create_tween()

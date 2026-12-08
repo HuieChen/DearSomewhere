@@ -49,7 +49,8 @@ func run()->void:
     verify(node("KeepsakeCase")!=null and node("LetterWheel1")==null,"full suitcase first")
     await shot("keepsake-exterior")
     await click("LookAtKeepsakeLock")
-    verify(box.page.find_children("LetterWheel*","Button",true,false).size()==9,"nine individual lock wheels")
+    verify(box.page.find_children("LetterWheel*","Label",true,false).size()==9,"nine passive windows display the initials")
+    verify(box.page.find_children("LetterWheel*","Button",true,false).is_empty(),"the lock has no adjustable wheel controls")
     verify(box.page.find_children("WordStrip*","Button",true,false).size()==9,"nine vertical word strips")
     await click("KeepsakeLatch")
     verify(not Words.read(j).open,"incomplete combination stays locked")
@@ -78,12 +79,29 @@ func run()->void:
     await shot("nine-before")
     await click("KeepsakeLatch")
     verify(not Words.read(j).open,"all words alone do not open the box")
+    var original_order:Array=Words.read(j).order.duplicate()
+    var left:Control=node("LetterWheel1")
+    var right:Control=node("WordStrip2")
+    var first:Control=node("WordStrip1")
+    verify(left.mouse_filter==Control.MOUSE_FILTER_IGNORE and left.focus_mode==Control.FOCUS_NONE,"the letters cannot capture the pointer or keyboard")
+    await click_at(left.get_global_rect().get_center())
+    await slide_on_desk(left.get_global_rect().get_center(),node("LetterWheel2").get_global_rect().get_center())
+    await slide_on_desk(first.get_global_rect().get_center(),left.get_global_rect().get_center())
+    await click_at(first.get_global_rect().get_center())
+    await click_at(right.get_global_rect().get_center())
+    verify(Words.read(j).order==original_order,"clicks, dragging a letter and dropping outside the strips leave the combination unchanged")
     var solution:=["Sit","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
     for i in 9:
         var source:int=Words.read(j).order.find(solution[i])
         if source!=i:
-            await click("WordStrip"+str(source+1))
-            await click("WordStrip"+str(i+1))
+            var start:Vector2=node("WordStrip"+str(source+1)).get_global_rect().get_center()
+            var end:Vector2=node("WordStrip"+str(i+1)).get_global_rect().get_center()
+            await slide_on_desk(start,end)
+            var order:Array=Words.read(j).order
+            var shown:=""
+            for k in 9:shown+=node("LetterWheel"+str(k+1)).text
+            if not verify(order[i]==solution[i] and shown==Words.initials(Words.read(j)),"moving a magnetic strip changes the corresponding initials"):quit(1);return
+            if i==0:await shot("first-strip-moved")
     if not verify(Words.initials(Words.read(j))=="SOMEWHERE","player arranged every initial"):quit(1);return
     var restored=load("res://scripts/campaign/five_day_state.gd").new()
     restored.path=j.path
