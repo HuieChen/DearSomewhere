@@ -1,5 +1,10 @@
 extends "res://tests/five_day_playthrough.gd"
 
+class LongAssignment extends "res://scripts/campaign/five_day_campaign.gd":
+    func _task_summary()->String:
+        return host._tr("等南星在社区中心签收后，再把有爪印的回执带回邮局。把回执留在书桌边，顺便看看外婆留在阁楼里的信。",
+            "Wait for Nanxing at the community centre, then carry his paw-signed receipt back to the post office. Leave it by the writing desk, then look for Grandma’s letter upstairs.")
+
 func run()->void:
     var locale:="en" if OS.get_cmdline_user_args().has("--english") else "zh"
     root.content_scale_size=Vector2i(1600,900)
@@ -58,5 +63,15 @@ func run()->void:
     verify(node("TaskPageNumber").text=="2 / 3","keyboard goes back one page")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(host.modal) and JSON.stringify(journey.state)==snapshot,"closing restores room with all progress intact")
+    var long_task:=LongAssignment.new()
+    long_task.host=host
+    long_task.journey=journey
+    preload("res://scripts/campaign/task_slip.gd").open(long_task)
+    await settle(.32)
+    var line:=node("CurrentTask") as Label
+    verify(line.get_line_count()>=3 and line.get_line_count()==line.get_visible_line_count(),"long assignment is visible in full")
+    verify(line.get_rect().end.y<node("PendingTask1").get_rect().position.y,"extra ink stays above the next assignment")
+    await key(KEY_ESCAPE)
+    long_task.free()
     print("TASK_PAGES ",locale," checks=",checks," failures=",errors)
     quit(0 if errors.is_empty() else 1)

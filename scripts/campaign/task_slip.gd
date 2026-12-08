@@ -7,6 +7,9 @@ const REGIONS = {
     "clipped": Rect2(688,181,558,636), "rows": Rect2(769,394,405,78)
 }
 const FRONT := Rect2(705,284,510,511)
+# Circle centres measured on the supplied clipped task sheet.
+const ROW_CHECK_Y := [431.0,559.0,685.0]
+const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
 const TAIL_START := 563
 const SEAM_BLEND := 10
@@ -162,9 +165,17 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.size.y=ROW_TEXT_HEIGHT+growth
         if entry==last_mark_row:
             var tick:=Control.new()
-            UI.place(tick,paper,Rect2(Vector2(1141,ROW_TOP[i]+extra+25)-region.position,Vector2(27,25)))
+            tick.name="TaskCompletionTick"
+            var tick_size:=Vector2(26,26)
+            var center:=Vector2(ROW_CHECK_X,ROW_CHECK_Y[i]+extra)-region.position
+            UI.place(tick,paper,Rect2(center-tick_size*.5,tick_size))
             tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
-            tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(3,13),Vector2(10,19),Vector2(23,4)]),Color("396557"),3.0,true))
+            tick.draw.connect(func():
+                var ink:=Color("396557")
+                var stroke:=PackedVector2Array([Vector2(6.5,13),Vector2(11,17.5),Vector2(19.5,8.5)])
+                tick.draw_polyline(stroke,ink,2.7,true)
+                for point:Vector2 in stroke:
+                    tick.draw_circle(point,1.35,ink,true,-1,true))
         if entry<mail_ids.size() and not mail_ids[entry].is_empty():
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick := Button.new()
@@ -174,13 +185,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             pick.tooltip_text = rows[entry] + "\n" + pick.accessibility_name
             pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
             UI.place(pick,paper,caption.get_rect())
-            pick.focus_entered.connect(pick.queue_redraw)
-            pick.focus_exited.connect(pick.queue_redraw)
-            pick.mouse_entered.connect(pick.queue_redraw)
-            pick.mouse_exited.connect(pick.queue_redraw)
-            pick.draw.connect(func():
-                if pick.has_focus() or pick.is_hovered():
-                    pick.draw_line(Vector2(0,pick.size.y-3),pick.size-Vector2(5,3),Color("836951"),1.5,true))
+            pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
+            pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
             pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
     paper.texture=checklist_texture(page_size if page_count>1 else visible_rows,padding if extra else PackedInt32Array())
     var height_removed := region.size.y - paper.texture.get_height()
