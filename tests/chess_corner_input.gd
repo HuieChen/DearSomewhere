@@ -134,3 +134,5 @@ func check_score_paper(state:String)->void:
 		for child in control.get_children():
 			if child is Button:separated=separated and sheet.encloses(child.get_global_rect())
 	check(separated,"score paper fits text and actions in "+state)
+	if state in ["restart","promotion"]:
+		check(not node("Rules").visible and not node("Score").visible,"only the current decision is shown for "+state)

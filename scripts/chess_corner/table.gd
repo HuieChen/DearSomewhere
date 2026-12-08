@@ -223,6 +223,8 @@ func _refresh() -> void:
 	rule.text=words(RULES[index][0],RULES[index][1])
 	if mode=="go":detail.text=words("提子   黑 %d   白 %d","Captures   Black %d   White %d")%model.prisoners
 	restart.visible=not restarting and pending.x<0
+	rule.visible=restart.visible and model.result.is_empty()
+	detail.visible=rule.visible
 	if restarting:
 		status.text=words("收起这一局，重新摆棋？","Clear this game and start again?")
 		_action(words("重新摆棋","Start again"),_restart)
@@ -235,8 +237,12 @@ func _refresh() -> void:
 	elif model.result!="":
 		var outcomes:={"black":words("黑方胜","Black wins"),"white":words("白方胜","White wins"),"stalemate":words("无子可动，和棋","Stalemate"),"draw":words("和棋","Draw")}
 		status.text=outcomes[model.result]
-		if mode=="chess" and model.result in ["black","white"]:detail.text=words("将杀","Checkmate")
-		if mode=="go":detail.text=_score()
+		if mode=="chess" and model.result in ["black","white"]:
+			detail.show()
+			detail.text=words("将杀","Checkmate")
+		if mode=="go":
+			detail.show()
+			detail.text=_score()
 	elif mode=="go" and model.scoring:
 		status.text=words("双方停着 · 数子","Two passes · Score")
 		detail.text=_score()
