@@ -435,7 +435,7 @@ func run()->void:
                 if token=="cat_letter:2":chosen="outside" if "--qa-keep-sealed" in OS.get_cmdline_user_args() else "open"
                 if token=="old_quarrel:2":chosen=quarrel_choice
                 if token=="grandmother:2":
-                    verify(host.modal.title_label.text==host.campaign._task_summary() and ("cord" if language=="en" else "绳") in host.modal.title_label.text,"the first clue names the envelope cord")
+                    verify(host.modal.title_label.is_visible_in_tree() and host.modal.title_label.text==host.campaign._task_summary() and ("cord" if language=="en" else "绳") in host.modal.title_label.text,"the first clue names the envelope cord")
                     await shot("grandma-cord")
                     var seal:=node("FirstLetterSeal")
                     await unwind_cord(seal)
@@ -467,6 +467,9 @@ func run()->void:
                     if token=="solmere:6" and index==0:
                         var signoff:=node("PublicLetterSignoff") as Label
                         verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")
+                        if signoff!=null:
+                            var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
+                            verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
                         await shot("town-letter")
                     if token=="somewhere:1" and index==3:
                         # Wait for the address to finish appearing, then pick up the addressed envelope.

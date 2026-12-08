@@ -482,12 +482,16 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             stock.modulate=paper_tint
             if role=="thanks_sheet" and not public_signoff.is_empty():
                 var page := Mail.stock_bounds(stock)
-                var ink := UI.label(stock,public_signoff,Rect2(page.position+page.size*Vector2(.12,.14),page.size*Vector2(.76,.69)),19,Color("4e433a"))
+                var ink:=Label.new()
                 ink.name="PublicLetterSignoff"
                 ink.mouse_filter=MOUSE_FILTER_IGNORE
                 ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-                ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
                 ink.clip_text=true
+                ink.add_theme_color_override("font_color",Color("4e433a"))
+                ink.add_theme_font_size_override("font_size",16)
+                # Give the empty label its real width before measuring the handwriting.
+                UI.place(ink,stock,Rect2(page.position+page.size*Vector2(.12,.18),page.size*Vector2(.76,.67)))
+                ink.text=public_signoff
             if role in ["cici_sheet","thanks_sheet"]:
                 var edges:=Mail.stock_bounds(stock)
                 if writer=="returned_mayor" and role=="cici_sheet":

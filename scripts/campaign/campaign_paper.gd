@@ -944,7 +944,13 @@ func _parcel_shelf() -> void:
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
 
 func _first_envelope()->void:
-    title_label.text = controller._task_summary()
+    title_label.position=Vector2(152,688)
+    title_label.size=Vector2(940,64)
+    title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title_label.add_theme_font_size_override("font_size",25)
+    title_label.add_theme_color_override("font_color",Color("fff1cf"))
+    title_label.text=controller._task_summary()
+    title_label.show()
     var handling:String=answer.get("handling","sealed")
     if handling in ["inside","folded"]:
         _handle_first_sheet(handling)
@@ -1022,7 +1028,7 @@ func _sequence() -> void:
         var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
         # The closing and signature identify the same public letter on the unfolded sheet.
         var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
-        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-3)))
+        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
     hand.configure(event_id,count,caption,_tr,sound)
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
