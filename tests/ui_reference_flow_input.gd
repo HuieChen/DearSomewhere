@@ -112,7 +112,7 @@ func press_footer_button(button:Button,evidence_name:String)->void:
     Input.parse_input_event(down)
     await settle(.12)
     var pressed:=button.get_global_rect().size
-    verify(button.button_pressed and pressed.x>=extent.size.x*.95 and pressed.y>=extent.size.y*.95,
+    verify(button.button_pressed and pressed.is_equal_approx(extent.size),
         "holding the mouse keeps a full button face")
     await shot(evidence_name+"_held")
     var up:=down.duplicate() as InputEventMouseButton

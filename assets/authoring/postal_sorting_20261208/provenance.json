@@ -1,0 +1,8 @@
+{
+  "sorting_counter_closeup.png": {
+    "source": "OpenAI ImageGen",
+    "source_reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png",
+    "scope": "Close sorting counter only. The original panorama, counter layer and stationery remain in their original roles.",
+    "sha256": "b66f41f55d0404bcc53ddd7a1df82edf5e545dc2efd053a3dfcdebcaa3e25dff"
+  }
+}

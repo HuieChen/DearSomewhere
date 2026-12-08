@@ -39,7 +39,7 @@ func run() -> void:
     verify(is_instance_valid(host.modal) and host.modal.name=="CampaignTasks","keyboard can activate the focused task slip")
     await key(KEY_ESCAPE)
     await click("TalkToOpeningMossner")
-    for i in 12:
+    for i in 30:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
     if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk" and journey.token()=="grandmother:1","the conversation places real uncollected mail within reach"):quit(1);return
@@ -66,12 +66,15 @@ func run() -> void:
     var reader := host.modal as Paper
     if not verify(reader!=null and node("CampaignDocument")!=null,"the first handwritten letter opens in its ordinary reader"):quit(1);return
     var turn := node("PageNext") as Button
+    var first_leaf := reader.reading_stack.leaves[0]
+    var rest := first_leaf.position
     turn.pressed.emit()
-    verify(reader.page==1 and reader.turning_page and node("ReadingLeaf").scale.x<1.0,"turn shows the sheet moving before settling")
+    await settle(.07)
+    verify(reader.page==1 and first_leaf.position!=rest and first_leaf.scale==Vector2.ONE,"turn moves the physical sheet without changing its proportions")
     reader._page(-1)
     verify(reader.page==1,"fast reverse does not interrupt the moving sheet")
-    await settle(.32)
-    verify(node("ReadingLeaf").scale.is_equal_approx(Vector2.ONE) and not reader.turning_page,"turn settles in reading position")
+    await settle(.34)
+    verify(first_leaf.scale==Vector2.ONE and not reader.reading_stack.turn_motion.is_running(),"turn settles with both sheets at their original size")
     await click("PagePrevious")
     verify(reader.page==0,"both page directions remain usable")
     await shot("letter-after-turn")

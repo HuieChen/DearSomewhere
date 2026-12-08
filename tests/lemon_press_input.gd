@@ -37,7 +37,7 @@ func _run()->void:
 	var collision:CollisionShape2D=body.get_child(0)
 	_check(collision.shape.radius==body.radius and collision.scale==Vector2.ONE,"native collision size stays unchanged")
 	_check(plates[0].position.y>2.0,"source artwork actually moves into the water")
-	_check(plates[0].scale.x/source_scale.x>=0.96 and plates[0].scale.x/source_scale.x<1.0,"apparent press scale is bounded below four percent")
+	_check(plates[0].scale==source_scale,"immersion keeps the painted fruit at its original size")
 	_check(plates[0].material==source_material,"clean matte material remains intact while pressing")
 	_check(plates[0].texture==source_texture,"unchanged original source texture remains selected")
 	_check(world.release_lemon(1),"mouse up releases the held fruit")
@@ -79,7 +79,7 @@ func _run()->void:
 	for _i:int in 100:world.tap_lemon(1,body.position+Vector2(body.radius*0.8,0))
 	var burst:Dictionary=await _step(18);var press:Dictionary=world.snapshot().bodies[1].press
 	_check(burst.max_depth<=6.0 and burst.min_depth>= -0.8,"rapid taps preserve bounded submergence and rebound")
-	_check(press.scale_factor>=0.96 and press.scale_factor<=1.0,"rapid taps cannot distort the painted fruit")
+	_check(press.scale_factor==1.0,"rapid taps cannot distort the painted fruit")
 	_check(body.linear_velocity.length()<=55.01,"rapid pressure cannot launch fruit across the UI")
 	_check(absf(body.angular_velocity)<=0.1301,"rapid edge presses retain native angular safety bound")
 	world.queue_free();await process_frame;await process_frame

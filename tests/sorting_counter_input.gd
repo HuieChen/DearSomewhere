@@ -1,0 +1,98 @@
+
+extends "res://tests/five_day_playthrough.gd"
+## Exercise the actual installed table and its controls in both languages for all five mail batches.
+const Counter := preload("res://scripts/campaign/daily_mail_desk.gd")
+
+func run() -> void:
+    DirAccess.make_dir_recursive_absolute(evidence)
+    root.unfocusable = true
+    root.content_scale_size = Vector2i(1600,900)
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    for language: String in ["zh","en"]:
+        root.size = Vector2i(1280,720) if language == "zh" else Vector2i(1920,1080)
+        host = Host.new()
+        host.allow_display_changes = false
+        root.add_child(host)
+        host.size = Vector2(1600,900)
+        var journey = host.campaign.journey
+        var save_root := "user://qa/sorting-counter/"+language+"/"
+        host.core.save_path = save_root+"legacy.json"
+        journey.path = save_root+"story.json"
+        host.preferences.path = save_root+"prefs.json"
+        host.preferences.values.language = language
+        host.preferences.values.text_speed = "instant"
+        host.core.new_game()
+        verify(journey.new_journey(), "create an isolated journey")
+        journey.state.intro_seen = true
+        host._post_office_room(0)
+        await settle(.35)
+        verify(node("DailyMailDesk") == null and node("DeskLetter_grandmother") == null, "arriving does not claim mail or open the desk")
+        await click("TalkToOpeningMossner")
+        for line in 30:
+            if node("ReadDialogue") == null:
+                break
+            await click(host.modal.advance_name)
+        await settle(.90)
+        if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","Mossner sets the first batch on the sorting counter"):
+            quit(1)
+            return
+        await key(KEY_ESCAPE)
+        for day in range(1,6):
+            journey.state.day = day
+            journey.state.briefings = {str(day):true}
+            host.campaign.mount()
+            await settle(.15)
+            var id: String = Counter.BATCHES[day-1][0]
+            var fixture := language+"-day-"+str(day)
+            var unopened := node("DeskLetter_"+id)
+            if not verify(is_instance_valid(unopened), fixture+" today's first envelope appears in the room"):
+                quit(1)
+                return
+            var save_before := FileAccess.get_file_as_bytes(journey.path)
+            await click_at(unopened.get_global_transform()*(unopened.size*.5))
+            await settle(.45)
+            if not verify(is_instance_valid(host.modal) and host.modal.name == "DailyMailDesk",fixture+" clicking actual mail approaches the workbench"):
+                quit(1)
+                return
+            verify(not journey.state.events[id].get("collected",false),fixture+" approaching never collects or advances mail")
+            var background := node("PostalCounter") as TextureRect
+            verify(background != null and background.texture == Counter.COUNTER and background.scale==Vector2.ONE,fixture+" close artwork uses its full frame without stretch")
+            var dock := node("LoupeDock")
+            var rectangles: Array[Rect2] = []
+            for mail_id: String in Counter.BATCHES[day-1]:
+                var letter := host.modal.get_node("DeskLetter_"+mail_id) as Button
+                var bounds := transformed_bounds(letter)
+                verify(Counter.MAIL_SURFACE.grow(10).encloses(bounds),fixture+" "+mail_id+" rests within the usable wood")
+                verify(not bounds.intersects(dock.get_global_rect()),fixture+" "+mail_id+" stays clear of the loupe")
+                for prior in rectangles:
+                    verify(not prior.intersects(bounds),fixture+" all letters remain separately reachable")
+                rectangles.append(bounds)
+            var first := host.modal.get_node("DeskLetter_"+id) as Button
+            var rest := first.get_global_transform()
+            var motion := InputEventMouseMotion.new()
+            motion.position = root.get_final_transform() * Vector2(800,230)
+            motion.global_position = motion.position
+            Input.parse_input_event(motion)
+            await settle(.25)
+            motion = InputEventMouseMotion.new()
+            motion.position = root.get_final_transform() * (rest * (first.size*.5))
+            motion.global_position = motion.position
+            Input.parse_input_event(motion)
+            await settle(.24)
+            verify(first.get_global_transform()==rest and first.get_node("LetterFace").position.y<0.0,fixture+" hover lifts the artwork while the hit area stays fixed")
+            await shot(fixture)
+            await key(KEY_ESCAPE)
+            verify(not is_instance_valid(host.modal) and save_before==FileAccess.get_file_as_bytes(journey.path), fixture+" leaving restores the room and leaves mail untouched")
+        host.queue_free()
+        await process_frame
+    print("SORTING_COUNTER checks=%d failures=%d"%[checks,errors.size()])
+    FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors}))
+    quit(0 if errors.is_empty() else 1)
+
+func transformed_bounds(node: Control) -> Rect2:
+    var pose := node.get_global_transform()
+    var bounds := Rect2(pose * Vector2.ZERO,Vector2.ZERO)
+    for corner: Vector2 in [Vector2(node.size.x,0),node.size,Vector2(0,node.size.y)]:
+        bounds = bounds.expand(pose * corner)
+    return bounds
+

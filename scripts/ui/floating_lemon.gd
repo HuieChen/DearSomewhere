@@ -12,7 +12,7 @@ var press_count:=0
 var release_count:=0
 var _visuals:Array[Dictionary]=[]
 func register_visual(sprite:Sprite2D)->void:
-	_visuals.append({"sprite":sprite,"position":sprite.position,"scale":sprite.scale})
+	_visuals.append({"sprite":sprite,"position":sprite.position})
 func begin_press(point:Vector2)->bool:
 	if press_held:return false
 	press_held=true;press_seconds=0.0;press_count+=1
@@ -37,7 +37,7 @@ func end_press()->bool:
 func press_snapshot()->Dictionary:
 	return {"pressed":press_held,"depth":press_depth,"velocity":press_velocity,"target":press_target,
 		"edge_ratio":press_edge,"held_seconds":press_seconds,"arm":press_arm,"point":position+press_arm.rotated(rotation),
-		"scale_factor":1.0-clampf(press_depth,0.0,6.0)*0.006,"press_count":press_count,"release_count":release_count}
+		"scale_factor":1.0,"press_count":press_count,"release_count":release_count}
 func restore_press_state(saved:Dictionary)->void:
 	# A rebuilt UI cannot retain the old widget's pointer capture. Preserve the
 	# physical displacement and spring velocity, then release safely without
@@ -63,11 +63,9 @@ func _physics_process(delta:float)->void:
 	_apply_visual_depth()
 func _apply_visual_depth()->void:
 	var sink:=Vector2(0.0,press_depth).rotated(-rotation)
-	var factor:=1.0-clampf(press_depth,0.0,6.0)*0.006
 	for plate:Dictionary in _visuals:
 		var sprite:Sprite2D=plate.sprite
 		sprite.position=plate.position+sink
-		sprite.scale=plate.scale*factor
 func _integrate_forces(state:PhysicsDirectBodyState2D)->void:
 	# Prevent accumulated rapid taps from making a floating slice fly across the UI.
 	state.linear_velocity=state.linear_velocity.limit_length(55.0)

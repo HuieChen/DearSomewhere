@@ -19,7 +19,6 @@ var _previous_position := Vector2.ZERO
 var _sampled := false
 var _impact_cooldown := 0.0
 var _base_art_scale := Vector2.ZERO
-var _flex = Spring.new(0.0, 0.0, 9.0, 0.72)
 var _response_elapsed := 0.0
 
 func set_pickup_scale(value: Vector2) -> void:
@@ -66,7 +65,7 @@ func impact(speed: float) -> void:
 	if _impact_cooldown > 0.0 or speed < 18.0: return
 	_impact_cooldown = 0.12
 	impact_speed = speed
-	# Preserve the registered resting size; only a real impact briefly deforms the art.
+	# Contact response changes the pigment, while the drawn shape stays registered.
 	var world = get_parent().get_parent() if get_parent() else null
 	if not is_instance_valid(world) or world.get("_held") != self:
 		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
@@ -117,8 +116,7 @@ func advance_feedback(dt: float, velocity: Vector2, pressure: float) -> void:
 	_previous_velocity = velocity
 	var art := get_node_or_null("FoodArt") as Node2D
 	if art:
-		if "flex" in art and str(definition.get("id", "")) in ["noodles", "sock"]:
-			art.flex = float(_flex.update_spring_damper(clampf(-velocity.x / 200.0, -1.0, 1.0), dt))
+		if "dangling" in art and definition.get("id", "") == "noodles":
 			var world = get_parent().get_parent()
 			var held: bool = is_instance_valid(world) and (world.get("_held") == self or (world.has_method("utensil_holds") and world.utensil_holds(self)))
 			art.dangling = move_toward(art.dangling, 1.0 if held else 0.0, dt * 4.5)
@@ -126,11 +124,12 @@ func advance_feedback(dt: float, velocity: Vector2, pressure: float) -> void:
 			art.queue_redraw()
 		if _base_art_scale == Vector2.ZERO: _base_art_scale = art.scale
 		if is_bottle:
-			art.set("compression", compression)
+			if not is_equal_approx(float(art.get("compression")), compression):
+				art.set("compression", compression)
 		else:
 			var deform := Vector2.ONE
 			if has_meta("thermal"): deform = preload("res://modules/restaurant/domain/food_thermal.gd").shape(get_meta("thermal"),definition)
-			art.scale = _base_art_scale * deform * Vector2(1.0 + compression * 0.45, 1.0 - compression)
+			art.scale = _base_art_scale * deform
 
 func _physics_process(delta: float) -> void:
 	var world = get_parent().get_parent() if get_parent() else null

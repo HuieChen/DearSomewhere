@@ -9,7 +9,6 @@ static func move_packet(owner: Node, packet: Control, destination: Vector2, dura
 	tween.tween_method(func(t: float):
 		packet.position = origin.lerp(destination, t) + Vector2(0, -sin(t * PI) * 18.0)
 		packet.rotation = lerpf(original_rotation, tilt, t) + sin(t * PI) * 0.025
-		packet.scale = Vector2.ONE * (1.0 + sin(t * PI) * 0.025)
 	, 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func(): play.call("tarot_place"))
 	await tween.finished
@@ -30,13 +29,13 @@ static func shuffle(owner: Node, piles: Array, origin: Vector2, play: Callable) 
 static func flip(owner: Node, card: Control, show_face: Callable, play: Callable) -> void:
 	var table_y := card.position.y
 	var tween := owner.create_tween().set_parallel(true)
-	tween.tween_property(card, "scale:x", 0.02, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.tween_property(card, "modulate:a", 0.0, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tween.tween_property(card, "position:y", table_y-8.0, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tween.finished
 	play.call("tarot_slide")
 	show_face.call()
 	tween = owner.create_tween().set_parallel(true)
-	tween.tween_property(card, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(card, "position:y", table_y, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tween.finished
 	play.call("tarot_settle")
