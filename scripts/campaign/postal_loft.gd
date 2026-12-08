@@ -13,7 +13,7 @@ const OBJECTS := [
     [Rect2(1132, 322, 100, 67), Rect2(1341, 147, 41, 62)],
     [NOTEBOOK, Rect2(1355, 244, 46, 61)],
     [Rect2(1113, 355, 39, 35), Rect2(1410, 167, 56, 104)],
-    [Rect2(1165, 377, 102, 68), Rect2(1157, 285, 42, 47)],
+    [Rect2(1165, 377, 102, 68), Rect2(1168, 418, 79, 38)],
     []
 ]
 const PHOTO_PLANES := {
@@ -29,6 +29,26 @@ var evening_items: Dictionary[int, Button] = {}
 const SELF_LETTERS := [Vector2(1224,348),Vector2(1285,345),Vector2(1290,366),Vector2(1232,372)]
 const UNSIGNED_LETTERS := [Vector2(985,394),Vector2(1061,389),Vector2(1068,411),Vector2(991,416)]
 const LAST_LETTER := [Vector2(958,357),Vector2(1011,353),Vector2(1018,376),Vector2(968,382)]
+
+# Photographs and loose letters supply their own drawn vertices. Baked props
+# have no separate silhouette, so their target is a small glint on the painting.
+class RoomTarget extends Button:
+    var cue: CanvasItem
+    var hint := 0.0:
+        set(value):
+            hint=value
+            refresh_cue()
+
+    func refresh_cue() -> void:
+        if is_instance_valid(cue):
+            cue.modulate.a = 1.0 if is_hovered() or has_focus() else hint
+
+class Glint extends Node2D:
+    func _draw() -> void:
+        var star := PackedVector2Array([Vector2(0,-8),Vector2(2,-2),Vector2(8,0),Vector2(2,2),Vector2(0,8),Vector2(-2,2),Vector2(-8,0),Vector2(-2,-2)])
+        draw_colored_polygon(star,Color("fff0cf"))
+        star.append(star[0])
+        draw_polyline(star,Color("815838"),1.6,true)
 
 func configure(value: Node) -> void:
     controller = value
@@ -82,7 +102,7 @@ func configure(value: Node) -> void:
     if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
         var corners := PackedVector2Array(SELF_LETTERS)
         var letters := _letter("AtticSelfLetters","future_self",corners,controller.host._tr("给将来的我","For my future self"))
-        if day==3: _guide_item(letters,0,corners)
+        if day==3: evening_items[0]=letters
     var unlocked:int=controller.journey.attic_unlocked_day()
     for night in range(1,mini(4,unlocked)+1):
         var objects:Array=controller.journey.catalog.nights[night-1].objects
@@ -98,7 +118,7 @@ func configure(value: Node) -> void:
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 var item := _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
-                if night==day: _guide_item(item,i,_object_outline(night,bounds))
+                if night==day: evening_items[i]=item
     _hint_unread.call_deferred()
 
 func _stack_on_surface(corners: PackedVector2Array) -> Array[Polygon2D]:
@@ -121,7 +141,7 @@ func _letter(id:String,event_id:String,corners:PackedVector2Array,title:String)-
         if is_instance_valid(controller.host.modal):
             for art: Polygon2D in stack:
                 art.hide()
-                controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT))
+                controller.host.modal.tree_exited.connect(art.show,CONNECT_ONE_SHOT),stack.back())
 
 func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -1, night := -1) -> void:
     var corners := PackedVector2Array(PHOTO_PLANES[id])
@@ -151,43 +171,17 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
             photo.hide()
             viewer.tree_exited.connect(func():
                 if not is_instance_valid(photo):return
-                photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0;photo.show(),CONNECT_ONE_SHOT)))
+                photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0;photo.show(),CONNECT_ONE_SHOT)),photo)
     button.set_meta("owns_interaction_feedback",true)
     button.tooltip_text = ""
     button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    button.focus_entered.connect(func():
-        if not button.is_hovered() and not lifting_photo:photo.position = rest-Vector2(0,5))
-    button.focus_exited.connect(func():
-        if not lifting_photo:photo.position = rest)
+    var settle_photo := func():
+        if not lifting_photo:
+            photo.position = rest-Vector2(0,5) if button.has_focus() or button.is_hovered() else rest
+    for event: Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited]:
+        event.connect(settle_photo)
     if index >= 0 and night == int(controller.journey.state.day):
-        _guide_item(button,index,corners)
-
-func _object_outline(night: int, rect: Rect2) -> PackedVector2Array:
-    var offsets := [Vector2(5,2),Vector2(-3,5),Vector2(-8,-2),Vector2(2,-4)]
-    if night==4: offsets=[Vector2(4,14),Vector2(-14,0),Vector2(-6,-8),Vector2(8,-6)]
-    var corners := PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])
-    for i: int in corners.size(): corners[i] += offsets[i]
-    return corners
-
-func _guide_item(item: Button,index: int,outline: PackedVector2Array) -> void:
-    evening_items[index] = item
-    item.set_meta("owns_interaction_feedback",true)
-    item.tooltip_text = ""
-    item.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    var edge := Line2D.new()
-    edge.name = "ObjectEdge"
-    edge.closed = true
-    edge.antialiased = true
-    edge.joint_mode = Line2D.LINE_JOINT_ROUND
-    edge.width = 2.0
-    edge.default_color = Color("fff0d5")
-    edge.modulate.a = 0.0
-    for point: Vector2 in outline: edge.add_point(point-item.position)
-    item.add_child(edge)
-    var react := func():
-        edge.modulate.a = .9 if item.is_hovered() or item.has_focus() else 0.0
-    for event: Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
-        event.connect(react)
+        evening_items[index]=button
 
 func _hint_unread() -> void:
     await get_tree().create_timer(.65).timeout
@@ -196,26 +190,43 @@ func _hint_unread() -> void:
     var read: Array = controller.journey.state.attic.get(str(day),[])
     for index: int in evening_items:
         if index in read or not controller.journey.day_complete() or is_instance_valid(controller.host.modal):continue
-        var item: Button = evening_items[index]
-        var edge := item.get_node("ObjectEdge") as Line2D
+        var item: RoomTarget = evening_items[index]
         if item.has_focus() or item.is_hovered():continue
         var pulse := create_tween().set_trans(Tween.TRANS_SINE)
-        pulse.tween_property(edge,"modulate:a",.57,.34)
-        pulse.tween_method(func(value:float):
-            edge.modulate.a = .9 if item.has_focus() or item.is_hovered() else value,.57,0.0,.54)
+        pulse.tween_property(item,"hint",.82,.34)
+        pulse.tween_property(item,"hint",0.0,.54)
         await pulse.finished
         if not is_inside_tree():return
 
-func _hotspot(id: String, title: String, bounds: Rect2, action: Callable) -> Button:
-    var button := Button.new()
+func _hotspot(id: String, title: String, bounds: Rect2, action: Callable, art: Polygon2D=null) -> RoomTarget:
+    var button := RoomTarget.new()
     button.name = id
     button.accessibility_name = title
     button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     for state in ["normal", "pressed", "hover", "hover_pressed"]:
         button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-    var focus := UI.style(Color.TRANSPARENT, Color(1.0, 0.93, 0.78, 0.95), 8)
-    button.add_theme_stylebox_override("focus", focus)
+    button.set_meta("owns_interaction_feedback",true)
+    button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     UI.place(button, self, bounds)
+    if art != null:
+        var edge := Line2D.new()
+        edge.name = "ObjectEdge"
+        edge.points = art.polygon
+        edge.closed = true
+        edge.antialiased = true
+        edge.width = 2
+        edge.default_color = Color("ffefd1")
+        art.add_child(edge)
+        button.cue = edge
+    else:
+        var glint := Glint.new()
+        glint.name = "ObjectGlint"
+        glint.position = bounds.size * .5
+        button.add_child(glint)
+        button.cue = glint
+    button.refresh_cue()
+    for event: Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited]:
+        event.connect(button.refresh_cue)
     button.pressed.connect(action)
     return button
 

@@ -978,6 +978,9 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
     var recipient_anchor:=Vector2(797,235)
     var actor:Control = supplied_actor if other_person.is_empty() else null
+    var shopkeeper:=host.stage.get_node_or_null("ShopResident") as Control
+    if is_instance_valid(shopkeeper) and shopkeeper.is_visible_in_tree() and shopkeeper.get_meta("speaker","")==person:
+        actor=shopkeeper
     if not is_instance_valid(actor) and host.view=="world":
         for c:Control in host.stage.find_children("*","Control",true,false):
             if c.is_visible_in_tree() and ACTORS.get(c.get_meta("campaign_resident",""),"")==person:
@@ -1027,6 +1030,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     recipient.accessibility_name=host._tr("递给%s","Offer to %s")%addressee
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(recipient,root,receive_at)
+    recipient.enable_receiving_mark()
     recipient.hide()
     var lift:=func():
         if recipient.visible:return
