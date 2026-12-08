@@ -317,6 +317,9 @@ func _input(event:InputEvent)->void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+		if view=="observatory" and is_instance_valid(_observation) and _observation.ui_hidden:
+			if event.keycode in [KEY_E,KEY_ESCAPE] or event.physical_keycode in [KEY_E,KEY_ESCAPE]:
+				_observation.restore_interface();get_viewport().set_input_as_handled();return
 		# Telescope tools keep their own save/review close rules, before a focused
 		# shutter or paper control can consume the cancel key in GUI dispatch.
 		if view=="observatory" and not busy and (event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE):
@@ -343,7 +346,7 @@ func _tool_shortcut(code:Key)->bool:
 	if view=="postal_loft" and code not in [KEY_B,KEY_J,KEY_T]:return false
 	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_T:"tasks",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
-	if view=="observatory" and action=="tasks":return false
+	if view=="observatory" and (action=="tasks" or _observation.ui_hidden):return false
 	if is_instance_valid(_observation) and not _observation.persist():return true
 	if action=="tasks" and not campaign.active():return false
 	if action=="book" and campaign.active() and not campaign.journey.state.evidence.has("notebook"):return false
@@ -1258,12 +1261,16 @@ func _open_telescope()->void:
 	if is_instance_valid(tasks) and tasks.visible:_observation_hidden.append(weakref(tasks));tasks.hide()
 	_observation=observation;view="observatory";observation.z_index=2
 	observation.closed.connect(_leave_telescope)
+	observation.interface_visibility_changed.connect(func(hidden:bool):
+		var bar:=stage.get_node_or_null("AuthoredQuickbar")
+		if is_instance_valid(bar):bar.visible=not hidden)
 	UI.place(observation,stage,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(observation);sound.play("tool")
 
 func _leave_telescope()->void:
 	if not is_instance_valid(_observation) or is_instance_valid(modal):return
 	if not _observation.persist():return
+	_observation.restore_interface()
 	stage.remove_child(_observation);_observation.queue_free();_observation=null
 	for ref in _observation_hidden:
 		var node=ref.get_ref()
@@ -1303,7 +1310,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
 	bar.locale=preferences.values.language
 	if campaign.active():bar.carries_notebook=func():return campaign.journey.state.evidence.has("notebook")
-	bar.available=func():return not busy and not is_instance_valid(modal)
+	bar.available=func():return not busy and not is_instance_valid(modal) and (not is_instance_valid(_observation) or not _observation.ui_hidden)
 	stage.add_child(bar)
 	bar.cue.connect(sound.play)
 	preferences.changed.connect(bar.preference_changed)
@@ -1321,7 +1328,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 
 func _quickbar_action(action:String) -> void:
 	if busy or is_instance_valid(modal):return
-	if view=="observatory" and action=="tasks":return
+	if view=="observatory" and (action=="tasks" or _observation.ui_hidden):return
 	if is_instance_valid(_observation) and not _observation.persist():return
 	_remember_tool_opener(action)
 	match action:
@@ -1394,7 +1401,7 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
