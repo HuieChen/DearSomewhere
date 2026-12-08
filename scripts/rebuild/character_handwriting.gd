@@ -30,7 +30,7 @@ const ALIASES={
 	"黄毛乐队男":"guitarist","吉他手":"guitarist","nanxing":"南星","mayor nanxing":"南星","南星镇长":"南星",
 	"raccoon":"小浣熊","gull":"海鸥","seagull":"海鸥","eileen":"艾琳","金帅":"Visible","child":"小孩","neighbor":"邻居","niangao":"年糕",
 	"ruth_moran":"Ruth Moran","helena_voss":"Helena Voss","next_local_exceptions_clerk":"Community Clerk",
-	"elsie_moran":"Elsie Moran","mira_vale":"Mira Vale","june_arlen":"June Arlen","community_clerk":"Community Clerk"
+	"elsie_moran":"Elsie Moran","mira_vale":"Mira Vale","june_arlen":"June Arlen","community_clerk":"Community Clerk","community center clerk":"Community Clerk","社区登记员":"Community Clerk","主管":"Supervisor"
 }
 # Chinese face, dialogue size, ink, width, slant, tracking, baseline, pressure,
 # emboldening, dialogue leading, English face. Paper stock controls the point size on letters.
@@ -69,6 +69,7 @@ const PROFILES={
 	"Elsie Moran":[PEN,28,"64574a",1.035,.03,1,.04,.006,0,9,KALAM],
 	"Mira Vale":[FINE,28,"484a53",.96,.052,1,.04,.006,0,9,SCRIPT],
 	"June Arlen":[SOFT,28,"4e5551",1.06,.03,0,.05,.006,0,9,HANDLEE],
+	"Supervisor":[PEN,28,"454a43",1.01,-.021,1,.018,.003,.03,9,PATRICK],
 	"Community Clerk":[MARKER,28,"514c48",.955,0,1,.025,.002,0,9,PATRICK]
 }
 static var _fonts:Dictionary={}
