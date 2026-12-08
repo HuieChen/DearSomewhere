@@ -3,7 +3,7 @@ const Tuning=preload("res://modules/restaurant/domain/physical_tuning.gd")
 ## A loose lid, not a sealed pressure vessel. Effective pressure/area are tuned
 ## 2D proxies; motion, contacts, angular inertia and gravity use native bodies.
 const Geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
-const HOME := Vector2(1216,554)
+var HOME := Vector2(1216,554)
 const REST_ANGLE := -1.12
 const REST_SCALE := Vector2(0.74,0.9)
 const RIM := Geometry.PROJECTED_RADIUS
@@ -38,6 +38,7 @@ var _paused := false
 var _paused_spin := 0.0
 var _vapor_rate := 0.0
 var _stand: Node2D
+var _stand_lip: Node2D
 var _atmosphere: Node2D
 var _shadow: Node2D
 var _paint_target: Node2D
@@ -67,12 +68,19 @@ func release_near_pan(pointer: Vector2) -> void:
 		grip.target_angle = world.pan.angle
 
 func _ready() -> void:
-	z_index = 34
+	if world.backdrop_context.get("food_truck", false):
+		HOME = Vector2(1430,628)
 	_stand = Node2D.new()
 	_stand.position = HOME + Vector2(0,115)
-	_stand.z_index = 33
+	# The base, parked lid and near prongs all sit behind the skillet.
+	_stand.z_index = 0
 	world.add_child(_stand)
 	_stand.draw.connect(_draw_stand)
+	_stand_lip = Node2D.new()
+	_stand_lip.position = _stand.position
+	_stand_lip.z_index = 2
+	world.add_child(_stand_lip)
+	_stand_lip.draw.connect(_draw_stand_lip)
 	_atmosphere = Node2D.new()
 	_atmosphere.z_index = 32
 	world.add_child(_atmosphere)
@@ -103,6 +111,8 @@ func _ready() -> void:
 	rest_lid()
 
 func hit(point: Vector2) -> bool:
+	if z_index < world.pan.pan_back.z_index and Geometry.painted_at(world.pan.local_point(point)):
+		return false
 	return ((to_local(world.to_global(point))-Vector2(0,-8))/(RIM + Vector2(3,11))).length()<=1.0
 
 func blocks(point: Vector2) -> bool:
@@ -157,6 +167,8 @@ func _sync_pose() -> void:
 	scale=REST_SCALE if parked else Vector2.ONE
 	if returning:
 		scale=Vector2.ONE.lerp(REST_SCALE,1.0-smoothstep(0.0,70.0,rigid.position.distance_to(HOME)))
+	var in_slot := parked or (returning and rigid.position.distance_to(HOME) < 38 and absf(angle_difference(rotation, REST_ANGLE)) < .23)
+	z_index = 1 if in_slot else 34
 	queue_redraw()
 
 func _set_collision() -> void:
@@ -365,13 +377,17 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and active: suspend()
 
 func _exit_tree() -> void:
-	for node in [rigid,_stand,_atmosphere,_shadow]:
+	for node in [rigid,_stand,_stand_lip,_atmosphere,_shadow]:
 		if is_instance_valid(node): node.queue_free()
 
 func _draw_stand() -> void:
 	_stand.draw_style_box(_stand_style(), Rect2(-59, -8, 118, 15))
-	_stand.draw_line(Vector2(-36, -3), Vector2(-18, -25), Color("66615b"), 5.0, true)
-	_stand.draw_line(Vector2(34, -3), Vector2(22, -25), Color("66615b"), 5.0, true)
+	_stand.draw_polyline(PackedVector2Array([Vector2(36,-4), Vector2(22,-31), Vector2(12,-35)]), Color("5f5b55"), 5.0, true)
+
+func _draw_stand_lip() -> void:
+	var lip := PackedVector2Array([Vector2(-51,-20),Vector2(-48,-8),Vector2(-41,-3),Vector2(-16,-3),Vector2(-10,-7),Vector2(-8,-15)])
+	_stand_lip.draw_polyline(lip, Color("57524d"), 5.0, true)
+	_stand_lip.draw_polyline(lip, Color("a09a8d"), 2.0, true)
 
 func _stand_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

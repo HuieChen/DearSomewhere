@@ -56,6 +56,9 @@ func _ready() -> void:
 		var lift_player := AudioStreamPlayer.new()
 		add_child(lift_player)
 		effects["stock_lift"] = lift_player
+		var knob := AudioStreamPlayer.new()
+		add_child(knob)
+		effects["stove_detent"] = knob
 		for id: String in TRUCK_FOLEY:
 			if not effects.has(id):
 				var player := AudioStreamPlayer.new()
@@ -210,6 +213,14 @@ func play_effect(id: String, strength: float = 1.0) -> void:
 		level += float(TRUCK_EFFECT_TRIM.get(id, material_trim))
 	player.volume_db = level + linear_to_db(clampf(strength, 0.05 if LID_LEVELS.has(id) else 0.2, 1.0))
 	player.play(float(TRUCK_CUE_START.get(id, 0.0)) if truck_mix else 0.0)
+
+func play_stove_detent(level: String) -> void:
+	if not truck_mix or muted or not focused: return
+	var player: AudioStreamPlayer = effects.stove_detent
+	player.stream = _stream("lid_tick")
+	player.pitch_scale = {"off": .85, "low": .96, "medium": 1.04, "high": 1.13}[level]
+	player.volume_db = -12.0 if level == "off" else -14.0
+	player.play()
 
 func play_stock_lift(body: RigidBody2D) -> void:
 	if not truck_mix or muted or not focused: return

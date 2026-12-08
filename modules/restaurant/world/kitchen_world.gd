@@ -1355,8 +1355,14 @@ func _update_plated_flag() -> void :
 
 func set_cooking(value: bool) -> void :
 	if value and is_instance_valid(material_play) and material_play.power_out: value = false
-	if cooking != value and is_instance_valid(audio) and controls_enabled: audio.play_effect("ignite" if value else "tap")
+	if cooking != value and is_instance_valid(audio) and controls_enabled:
+		if value: audio.play_effect("ignite")
+		elif not audio.truck_mix: audio.play_effect("tap")
 	cooking = value
+
+func burner_watts() -> float:
+	if not cooking: return 0.0
+	return {"low":1100.0, "medium":1800.0, "high":2600.0}.get(heat_level, 1800.0)
 
 func set_heat_level(value: String) -> void :
 	if value in ["low", "medium", "high"]:
