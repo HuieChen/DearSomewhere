@@ -1,6 +1,9 @@
 extends Control
 signal changed
 signal status(message: String)
+signal bottle_used(id: String, remaining_ml: float)
+const MAX_STROKES := 24
+const POINTS_PER_STROKE := 24
 var game: Node
 var render_only: = false
 var mode: = "move"
@@ -13,8 +16,7 @@ var _grab_offset: = Vector2.ZERO
 var _visuals: Dictionary = {}
 var _stroke: Dictionary = {}
 var squeeze_pressure: = 0.0
-var _travel: = 0.0
-var _last_pointer: = Vector2.ZERO
+var _bottle_preview: Sprite2D
 
 func _ready() -> void :
 	custom_minimum_size = Vector2(680, 360)
@@ -105,13 +107,12 @@ func _gui_input(event: InputEvent) -> void :
 			if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= 0.001:
 				status.emit("先从调料架取出有余量的酱瓶，再给成品淋酱。")
 				return
-			if game.session.presentation.get("strokes", []).size() >= 24:
+			if game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
 				status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
 				return
 			drawing = true
 			_stroke = {}
-			_travel = 0.0
-			_last_pointer = _pointer
+			_show_bottle()
 		else:
 			selected = null
 			var ordered := _visuals.values()
@@ -128,6 +129,7 @@ func _gui_input(event: InputEvent) -> void :
 			if is_instance_valid(selected):
 				dragging = true
 				_grab_offset = _visuals[selected.get_instance_id()].art.position - event.position
+			queue_redraw()
 		accept_event()
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		rotate_selected(0.15 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -0.15)
@@ -137,6 +139,11 @@ func _input(event: InputEvent) -> void :
 	if render_only or not is_visible_in_tree(): return
 	if event is InputEventMouseMotion and (dragging or drawing):
 		_pointer = get_global_transform_with_canvas().affine_inverse() * event.position
+		if drawing:
+			if is_instance_valid(_bottle_preview): _bottle_preview.position = _pointer
+			if not _over_dish():
+				_stroke = {}
+				game.world.audio.ui_dispense_mode = ""
 		if dragging and is_instance_valid(selected):
 			var p: = normalized(_pointer + _grab_offset)
 			selected.position = game.world.plate.center + p * Vector2(100, 20)
@@ -148,42 +155,67 @@ func _input(event: InputEvent) -> void :
 		stop_gesture()
 		get_viewport().set_input_as_handled()
 
+func _over_dish() -> bool:
+	# Keep the whole drop inside the rim, without moving it away from the nozzle.
+	return ((_pointer - center()) / (radius() - Vector2(24, 20))).length_squared() <= 1.0
+
+func _show_bottle() -> void:
+	if not game.context.get("food_truck", false) or sauce_id not in ["ketchup", "mustard"]: return
+	if not is_instance_valid(_bottle_preview):
+		_bottle_preview = Sprite2D.new()
+		_bottle_preview.name = "PouringBottle"
+		_bottle_preview.centered = false
+		_bottle_preview.z_index = 3
+		add_child(_bottle_preview)
+	_bottle_preview.texture = preload("res://modules/restaurant/assets/truck_art.gd").texture(sauce_id)
+	var tex_size := _bottle_preview.texture.get_size()
+	# The ketchup nozzle points up on the supplied drawing, the mustard cap down.
+	var nozzle := Vector2(.405, .012) if sauce_id == "ketchup" else Vector2(.59, .988)
+	_bottle_preview.offset = -nozzle * tex_size
+	_bottle_preview.scale = Vector2.ONE * (108.0 / tex_size.y)
+	_bottle_preview.rotation = .45 - PI if sauce_id == "ketchup" else .45
+	_bottle_preview.position = _pointer
+	_bottle_preview.show()
+
 func _process(delta: float) -> void :
 	if render_only: return
-	squeeze_pressure = move_toward(squeeze_pressure, 1.0 if drawing else 0.0, delta * (3.2 if drawing else 5.0))
 	if not is_visible_in_tree():
 		stop_gesture()
 		return
-	if drawing and ((_pointer - center()) / radius()).length() <= 1:
-		_travel += _pointer.distance_to(_last_pointer)
-		_last_pointer = _pointer
+	var flowing := drawing and _over_dish()
+	squeeze_pressure = move_toward(squeeze_pressure, 1.0 if flowing else 0.0, delta * (3.2 if flowing else 5.0))
+	if flowing:
+		var p := (_pointer - center()) / radius()
+		var xy := [snappedf(p.x, 0.001), snappedf(p.y, 0.001)]
+		var points: Array = _stroke.get("points", [])
+		var extend_line := points.is_empty() or Vector2(points[-1][0], points[-1][1]).distance_to(p) > 0.025
+		if extend_line and points.size() >= POINTS_PER_STROKE:
+			# Keep the last point when a continuous squeeze needs another segment.
+			points = [points[-1]]
+			_stroke = {}
+		if _stroke.is_empty() and game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
+			stop_gesture()
+			status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
+			return
 		var amount: float = game._dispense_plating_sauce(sauce_id, delta * lerpf(2.0, 18.0, squeeze_pressure))
 		if amount <= 0:
 			stop_gesture()
 			status.emit("瓶中酱料已用完，或本盘达到 120 ml 上限。")
 			return
 		if _stroke.is_empty():
-			_stroke = {"id": sauce_id, "color": game._definition(sauce_id).get("color", "d96143"), "width": 4.0, "points": [], "amount_ml": 0.0, "pressure_samples": [], "colour_model": "weighted_srgb_visual_approximation"}
+			_stroke = {"id": sauce_id, "color": game._definition(sauce_id).get("color", "d96143"), "width": 4.0, "points": points, "amount_ml": 0.0, "pressure_samples": [], "colour_model": "weighted_srgb_visual_approximation"}
 			if not game.session.presentation.has("strokes"): game.session.presentation["strokes"] = []
 			game.session.presentation.strokes.append(_stroke)
 		_stroke.amount_ml = float(_stroke.amount_ml) + amount
 		_stroke.pressure_samples.append(snappedf(squeeze_pressure, 0.01))
 		if _stroke.pressure_samples.size() > 48: _stroke.pressure_samples.pop_front()
-		var p: = normalized(_pointer)
-		var xy: = [snappedf(p.x, 0.001), snappedf(p.y, 0.001)]
-		var points: Array = _stroke.points
-		if points.is_empty() or Vector2(points[-1][0], points[-1][1]).distance_to(p) > 0.025:
-			if points.size() < 24: points.append(xy)
-			else: stop_gesture()
+		if extend_line: points.append(xy)
 		_stroke.width = clampf(3.0 + squeeze_pressure * 13.0 + sqrt(float(_stroke.amount_ml)) * 0.8, 3.0, 24.0)
-		game.world.audio.ui_dispense_mode = game.world.get_dispense_mode(game._definition(sauce_id)) if drawing else ""
+		game.world.audio.ui_dispense_mode = game.world.get_dispense_mode(game._definition(sauce_id))
 		game.world.audio.ui_dispense_id = sauce_id
 		game.world.audio.ui_pressure = squeeze_pressure
 		changed.emit()
 	elif drawing: game.world.audio.ui_dispense_mode = ""
-	for child in get_children():
-		if child is Node2D: child.queue_redraw()
-	queue_redraw()
 
 func rotate_selected(by: float) -> void :
 	if is_instance_valid(selected):
@@ -212,7 +244,8 @@ func clear_sauce() -> void :
 func stop_gesture() -> void :
 	drawing = false
 	dragging = false
-	_travel = 0.0
+	_stroke = {}
+	if is_instance_valid(_bottle_preview): _bottle_preview.hide()
 	if is_instance_valid(game): game.world.audio.ui_dispense_mode = ""
 
 func _notification(what: int) -> void :
