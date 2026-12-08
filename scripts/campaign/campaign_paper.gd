@@ -197,7 +197,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             close.position.y=finish_button.position.y
         if at_letter_desk:
             title_label.position=Vector2(307,10)
-            title_label.visible=expected_token!="grandmother:3"
+            title_label.visible=expected_token=="grandmother:1"
     if step.has("desk_work") or str(step.kind) in ["cook","write","order","pack","strike"]:
         close.position=Vector2(bounds.size.x-74,24)
         notice.position=Vector2(35,bounds.size.y-90)
