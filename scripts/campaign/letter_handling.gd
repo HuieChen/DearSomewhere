@@ -36,6 +36,7 @@ var held := false
 var caption: String
 var localized: Callable
 var folded_stock: String
+var public_signoff := ""
 var writer:String
 var paper_tint := Color.WHITE
 var writing_contact: Label
@@ -479,6 +480,14 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         _:
             var stock:=Mail.place(art,role,box)
             stock.modulate=paper_tint
+            if role=="thanks_sheet" and not public_signoff.is_empty():
+                var page := Mail.stock_bounds(stock)
+                var ink := UI.label(stock,public_signoff,Rect2(page.position+page.size*Vector2(.12,.14),page.size*Vector2(.76,.69)),19,Color("4e433a"))
+                ink.name="PublicLetterSignoff"
+                ink.mouse_filter=MOUSE_FILTER_IGNORE
+                ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+                ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+                ink.clip_text=true
             if role in ["cici_sheet","thanks_sheet"]:
                 preload("res://scripts/campaign/letter_ink.gd").margin_art(stock,Mail.stock_bounds(stock),writer,0)
     return art

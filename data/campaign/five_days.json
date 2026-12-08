@@ -139,8 +139,8 @@
         {
           "kind": "sort",
           "place": "post_office",
-          "title": "这封信交给谁？",
-          "title_en": "Who is this letter for?",
+          "title": "解开外婆信封的绳扣。",
+          "title_en": "Unwind the cord on Grandma’s envelope.",
           "retry": "收件人不符",
           "retry_en": "Addressee mismatch",
           "options": [

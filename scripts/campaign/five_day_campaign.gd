@@ -1142,6 +1142,13 @@ func map_letter_note()->String:
         return words
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
+    # This letter is passed on by word of mouth. Recall the line Anne actually heard.
+    if journey.current_id()=="solmere":
+        var index := int(journey.state.events.solmere.step)
+        if index>=2 and index<=6:
+            var turns:Array = journey.event("solmere").steps[index-1].turns
+            var last:Dictionary = turns.back()
+            return host._tr(str(last.zh),str(last.en))
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
         "maya_truth:letter":
@@ -1149,12 +1156,39 @@ func map_letter_note()->String:
         "somewhere:0":
             if at("post_office"):return host._tr("坐下来，写一封自己的信。","Sit down and write a letter of my own.")
             return host._tr("我也想回邮局写封信。","I’d like to write a letter back at the post office.")
+        "music_home:0":
+            return host._tr("沿海边的小路去观景台。","Follow the seaside path to the lookout.")
+        "music_home:1":
+            return host._tr("到邮局书桌，取出暂存的音乐贺卡。","Take the unclaimed musical card out at the post office desk.")
+        "last_letter:0":
+            return host._tr("回邮局柜台找 Mossner。","Catch up with Mossner at the post office counter.")
         "food_application:2":
             return host._tr("Siri 把菜单推到我手边，转身往树下棋摊跑了。","Siri pushed the menu towards me, then ran off towards the chess corner.")
         "food_application:3":
             return host._tr("Arthur 让我把清单交给咸鱼。回餐车去。","Arthur asked me to take the list to Xianyu at the food truck.")
         "cat_letter:5":
             return host._tr("孩子说是寄给隔壁豆包家的。去海阶居民楼敲隔壁的门。","The child said it was for Doubao’s family next door. Try their door at the seaside residences.")
+    # Unclaimed rounds can name a public stop without identifying the owner of a mystery letter.
+    if not _morning_seen():return ""
+    var current:Dictionary = journey.current_step()
+    if current.is_empty():return ""
+    if _awaiting_pickup():
+        if not at("post_office"):return host._tr("回邮局柜台，取今天余下的邮件。","Pick up the remaining mail at the post office counter.")
+        return ""
+    if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
+        return host._tr("带回邮局书桌 · %s","Back to the post office desk · %s") % host._tr(str(current.title),str(current.title_en))
+    match journey.token():
+        "portfolio:0":return host._tr("周晓六还在整理作品集，问问他要寄什么。","Xiaoliu is still sorting his portfolio. Ask what he wants to send.")
+        "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
+        "music_found:0":return host._tr("回邮局前，沿树下棋摊那条街走走。","Take the street past the chess corner on the way back.")
+        "theo:0":return host._tr("去唱片店看看今天有没有寄件。","Stop at the record shop for today’s outgoing mail.")
+        "recipe:0":return host._tr("去餐车问问咸鱼。","Catch up with Xianyu at the food truck.")
+        "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
+        "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
+        "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
+        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Start the round by checking on Nanxing at the community centre.")
+        "performance:0":return host._tr("走一趟海边的观景台。","Take the path to the seaside lookout.")
+        "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Xiaoliu’s application at the residences.")
     return ""
 
 func _mount_card_table_note()->void:
@@ -1549,10 +1583,17 @@ func _task_summary()->String:
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
     if journey.token()=="maya_truth:letter":
         return host._tr("去邮局书桌看 Jo 的信。","Read Jo’s letter on the post office writing desk.")
+    if journey.token()=="grandmother:2":
+        match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
+            "inside":return host._tr("捏住露出的纸边，抽出外婆的信。","Take the edge of the paper and draw out Grandma’s letter.")
+            "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
+        return host._tr("从下面的扣子上解开绳头。","Unwind the loose cord from the lower button.")
     if not _morning_seen():
         return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
+    if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
         if journey.token()=="grandmother:1":return host._tr("柜台上有封信写着 Anne。","There’s a letter marked Anne on the counter.")
+        if not at("post_office"):return map_letter_note()
         return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
     var id:String=journey.current_id()
     if id.is_empty():

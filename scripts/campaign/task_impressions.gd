@@ -68,7 +68,8 @@ func reset() -> void:
     hide()
 
 func arrival() -> void:
-    pending.append({"key":"", "next":campaign._task_summary()})
+    reset()
+    pending.append({"key":"", "token":campaign.journey.token()})
 
 func credited(key: String) -> void:
     # Nanxing taking the bone is the feedback. Keep the postal stamp for the letter.
@@ -80,9 +81,10 @@ func credited(key: String) -> void:
         # The dedicated receipt already shows and sounds the saved delivery.
         if not campaign.journey.delivery_record(key.trim_prefix("step:")).is_empty():return
         finished = campaign.journey.state.events[bits[1]].done
-    var next := "" if campaign.journey.state.get("finished",false) else str(campaign._task_summary())
+    # Each earned mark stays on the task slip. Only the most recent one needs a popup.
+    reset()
     var cue := "paper" if key=="step:mayor:5" else "stamp"
-    pending.append({"key":key, "finished":finished, "next":next, "cue":cue})
+    pending.append({"key":key, "finished":finished, "token":campaign.journey.token(), "cue":cue})
 
 func _process(delta: float) -> void:
     if current.is_empty() and pending.is_empty():return
@@ -90,8 +92,15 @@ func _process(delta: float) -> void:
     if host.view in ["title", "failure"]:
         reset()
         return
-    # Keep authored transitions, opening footage and the resident's receipt in front.
-    if host.busy or (is_instance_valid(host.modal) and host.modal.name == &"DeliveryAcknowledgement"):
+    # Once an object, a conversation or a map is open, let it own the view.
+    if is_instance_valid(host.modal) and host.modal.name != &"DailyMailDesk":
+        reset()
+        return
+    var latest: Dictionary = pending.back() if current.is_empty() else current
+    if latest.token != campaign.journey.token():
+        reset()
+        return
+    if host.busy:
         hide()
         return
     if current.is_empty():
@@ -122,7 +131,8 @@ func _prepare() -> void:
     sounded = false
     var host: Control = campaign.host
     var key := str(current.key)
-    var next := str(current.next)
+    var next := "" if campaign.journey.state.get("finished",false) else str(campaign._task_summary())
+    current.next = next
     heading.text = host._tr("新任务", "New task") if key.is_empty() else (host._tr("委托办妥", "Request complete") if current.finished else host._tr("办好了一项", "One task done"))
     heading.add_theme_color_override("font_color", RED if current.get("finished",false) else GREEN)
     subject.text = next if key.is_empty() else describe(key)
