@@ -553,6 +553,8 @@ func on_sent(mark:String)->void:
 	completed.stamp=mark
 	completed.wax_seal="sprig" if packing.working.impression_good else "partial"
 	completed.wax_position=[packing.working.pool.x,packing.working.pool.y]
+	completed.wax_contact=[packing.working.stamp_contact.x,packing.working.stamp_contact.y]
+	completed.wax_depth=packing.working.impression_depth
 	state.sent.append(completed)
 	var old_draft:=draft()
 	state.active_letter="own"

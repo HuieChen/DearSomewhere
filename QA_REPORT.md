@@ -1621,6 +1621,12 @@ Unified release 84216f3 includes the rebuilt grip. Independently read all three 
 
 - 2026-12-08 · [答案之书和任务便条](docs/testing/BOOK_AND_TASK_SLIP_20261208.md)。Windows 成品 91c63a8，任务分页中英文各 40，任务与手记 66，书店中英文各 127。
 
+## 2026-12-08 · 书信事务所的火漆印痕
+
+玩家把章底压在蜡上，蜡沿随按压略微鼓起。实机截图中，靠近中央停留一秒能看见完整的枝叶，短暂擦过右缘只在接触的蜡上留下浅印。落在空纸上可以重新拿章。寄件保存落点和深浅，旧存档中的封蜡能恢复。参考 [Forgery Craft 官方展示](https://store.steampowered.com/app/1540720/Forgery_Craft/) 中工具改变材料外观的原则。
+
+Windows 运行包 de7603b0，PCK SHA-256 `fdabecfeac4a9ea4ea6dc15de31f32692da7aa9a9eeef54562f3f7193e8f7e0b`。中文 1280×720、英文 960×540 各 100 项检查通过。两次都从邮局右侧的窗边写字桌坐下，完成拼贴、打字、折信、封缄、寄出及次日取回信。初次使用导出模板的脚本参数未启动自动输入，改用隔离的验收窗口。修正检查脚本的重名局部变量后，从头跑通两种语言。结果图、原始截图与日志保存在成品的 QA 目录。
+
 ## 2026-12-08 — Task buttons stay full-sized and UI underlines are removed
 
 - Both sides of the original task slip use regular paper buttons. Mouse holds and releases were verified in Chinese and English, including full pressed artwork, switching between tasks and notes, and closing. The 92-check cover/notes suite passed, as did the 40-check pagination suite in each language.

@@ -24,6 +24,7 @@ const SPOON_BOWL:=Vector2(.205,.64)
 const SPOON_LIP:=Vector2(-.192,.039)*SPOON_SIZE
 const BEAD_PILE:=Vector2(310,566)
 const STAMP_REST:=Vector2(1160,490)
+const DIE_HALF:=Vector2(31,24)
 const MATCH_REST:=Vector2(425,640)
 const DROP_HEIGHT:=55.0
 var letter_pos:=REST
@@ -54,6 +55,11 @@ var pour_committed:=false
 var stamp:=STAMP_REST
 var stamp_contact:=Vector2(720,525)
 var press_time:=0.0
+var press_anchor:=Vector2.ZERO
+var coverage:=0.0
+var impression_depth:=0.0
+var contact_heard:=false
+var returning_stamp:=false
 var impressed:=false
 var impression_good:=false
 var cool:=0.0
@@ -105,7 +111,7 @@ func mouse_move(p: Vector2) -> void:
 			if match_lit and p.distance_to(WICK)<34:
 				candle=true;phase="PELLETS";g.audio.play("FIRE_LOOP");say()
 		"spoon": spoon=(p-spoon_grip).clamp(Vector2(75,210),Vector2(1250,750))
-		"stamp": stamp=(p-stamp_grip).clamp(Vector2(400,270),Vector2(1240,730))
+		"stamp": move_stamp((p-stamp_grip).clamp(Vector2(400,270),Vector2(1240,730)))
 	g.queue_redraw()
 func input(p: Vector2, down: bool) -> void:
 	pointer=p;previous=p
@@ -139,7 +145,11 @@ func wax_input(p: Vector2, down: bool) -> void:
 			drag="match";match_pos=p;strike=0
 		elif phase=="PELLETS" and p.distance_to(BEAD_PILE)<32: drag="pellets"
 		elif phase in ["MELT","POUR"] and tool_hit("spoon",p,spoon-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE): drag="spoon";spoon_grip=p-spoon
-		elif phase=="STAMP" and tool_hit("seal",p,stamp-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE): drag="stamp";stamp_grip=p-stamp;press_time=0
+		elif phase=="STAMP" and tool_hit("seal",p,stamp-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE):
+			drag="stamp";stamp_grip=p-stamp;press_time=0
+			contact_heard=false;returning_stamp=false
+			press_anchor=stamp
+			coverage=contact_fraction(stamp)
 	else:
 		if drag=="match":
 			match_pos=MATCH_REST
@@ -151,10 +161,14 @@ func wax_input(p: Vector2, down: bool) -> void:
 			pour_good=pool.distance_to(SEAM)<=25 and heat>=0.95
 			phase="POURING";g.audio.play("WAX_POUR")
 		elif drag=="stamp":
-			if stamp.distance_to(pool)<52:
-				impressed=true;impression_good=pour_good and press_time>=1.0 and stamp.distance_to(pool)<=23
-				stamp_contact=stamp;phase="COOL";cool=0;g.audio.play("STAMP_RELEASE")
-			if phase!="COOL":stamp=STAMP_REST
+			if coverage>.005:
+				impressed=true
+				impression_depth=clampf(press_time,0,1)
+				impression_good=pour_good and impression_depth>=1.0 and coverage>=.80
+				stamp_contact=stamp;phase="COOL";cool=0
+				g.audio.play("STAMP_RELEASE",.42 if contact_heard else .65)
+			else:
+				returning_stamp=true
 		drag="";say();g.changed()
 func tick(delta: float) -> void:
 	time+=delta
@@ -179,16 +193,23 @@ func tick(delta: float) -> void:
 	if phase=="POURING":
 		pour=minf(1,pour+delta/1.15)
 		if pour>=1: phase="STAMP";pellets=false;say();g.changed()
-	if phase=="STAMP" and drag=="stamp":
-		if stamp.distance_to(pool)<23: press_time+=delta
-		else: press_time=0
+	if phase=="STAMP":
+		if returning_stamp:
+			stamp=stamp.lerp(STAMP_REST,1.0-exp(-delta*18))
+			if stamp.distance_to(STAMP_REST)<.5:
+				stamp=STAMP_REST;returning_stamp=false
+		elif drag=="stamp" and coverage>.005:
+			press_time=minf(1.0,press_time+delta)
+			if press_time>=.12 and not contact_heard:
+				g.audio.play("STAMP_PRESS",lerpf(.35,.76,coverage))
+				contact_heard=true
 	if phase=="COOL":
 		cool+=delta
 		stamp=cooling_stamp_position()
 		if cool>=1.8 and g.stage=="WAX_SEAL": g.stage="SEND";g.build_ui();say();g.changed()
 func serialize() -> Dictionary:
 	var state: Dictionary={}
-	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","cool","letter_pos","spoon","in_pocket","stamp_contact"]:
+	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","impression_depth","cool","letter_pos","spoon","in_pocket","stamp_contact"]:
 		var value=get(key)
 		state[key]=[value.x,value.y] if value is Vector2 else value
 	if returning_sheet:
@@ -201,6 +222,8 @@ func restore(state: Dictionary) -> void:
 		if key not in serialize(): continue
 		var value=state[key]
 		set(key,Vector2(value[0],value[1]) if value is Array else value)
+	if impressed and not state.has("impression_depth"):
+		impression_depth=1.0 if impression_good else .28
 	if candle:burn_age=1.0
 	if phase=="COOL":
 		if not state.has("stamp_contact"):stamp_contact=pool
@@ -244,32 +267,57 @@ func candle_art() -> void:
 	var cover:=1.0-smoothstep(0,48,spoon.distance_to(WICK-Vector2(0,37)))
 	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
 func stamp_art(at: Vector2) -> void:
-	Tools.paint(g,"seal",Rect2(at-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE))
+	var compression:=press_time if drag=="stamp" and coverage>0 else 0.0
+	if phase=="COOL":compression=impression_depth*(1-smoothstep(0,.18,cool))
+	var extent:=SEAL_SIZE*Vector2(1,1.0-.055*compression)
+	Tools.paint(g,"seal",Rect2(at-Vector2(.45,.88)*extent,extent))
+
+func move_stamp(at:Vector2)->void:
+	if stamp.is_equal_approx(at):return
+	stamp=at
+	var previous_contact:=coverage
+	coverage=contact_fraction(stamp)
+	if previous_contact<=.005 or coverage<=.005 or stamp.distance_to(press_anchor)>6:
+		press_time=0
+		press_anchor=stamp
+	if coverage<=.005:contact_heard=false
+
+func wax_outline(amount:float,depth:=0.0,contact:=Vector2.ZERO)->PackedVector2Array:
+	var points:=PackedVector2Array()
+	var radius:=33.0*sqrt(amount)
+	for i in 48:
+		var a:=TAU*i/48
+		var axis:=Vector2(cos(a),sin(a)*.8)
+		var r:=radius*(1+.08*sin(a*5)+.05*sin(a*9+pool.x))
+		var rim:=pool+axis*r
+		# Wax rises around the rim nearest the pressed die.
+		rim+=axis*depth*5.0*(1.0-smoothstep(16,66,rim.distance_to(contact)))
+		points.append(rim)
+	return points
+
+func contact_fraction(at:Vector2)->float:
+	if absf(at.x-pool.x)>70 or absf(at.y-pool.y)>56:return 0
+	var die:=PackedVector2Array()
+	for i in 32:die.append(at+Vector2.from_angle(i*TAU/32)*DIE_HALF)
+	var area:=0.0
+	for part:PackedVector2Array in Geometry2D.intersect_polygons(wax_outline(1),die):
+		for i in part.size():
+			area+=(part[i]-at).cross(part[(i+1)%part.size()]-at)*.5
+	return clampf(absf(area)/(PI*DIE_HALF.x*DIE_HALF.y),0,1)
 func wax_art() -> void:
 	if not pour_committed: return
 	var amount:=wax_in_pool()
 	if amount<=0.001:return
 	var radius:=33*sqrt(amount)
-	var points:=PackedVector2Array()
-	for i in 49:
-		var a:=TAU*i/48
-		var r:=radius*(1+0.08*sin(a*5)+0.05*sin(a*9+pool.x))
-		points.append(pool+Vector2(cos(a)*r,sin(a)*r*0.8))
+	var depth:=impression_depth if impressed else (press_time if drag=="stamp" and coverage>0 else 0.0)
+	var points:=wax_outline(amount,depth,stamp_contact if impressed else stamp)
 	var shadow:=PackedVector2Array()
 	for point in points: shadow.append(point+Vector2(1,3))
 	g.draw_colored_polygon(shadow,Color("6f352e"))
 	g.draw_colored_polygon(points,Color("a55140").lerp(Color("914335"),smoothstep(.15,1.6,cool)))
 	g.draw_arc(pool,radius*0.78,3.5,5.5,24,Color("d5906a"),2,true)
-	if impressed and impression_good:
-		g.imprint_at(pool)
-		return
 	if impressed:
-		if impression_good:
-			g.draw_arc(pool,23,0,TAU,48,Color("d49975"),1.5,true)
-			for n in 3: g.draw_arc(pool+Vector2((n-1)*10,0),6,PI,TAU,15,Color("dfaa81"),2,true)
-		else:
-			g.draw_arc(pool+Vector2(10,4),23,0.4,4.0,28,Color("c48260"),2,true)
-			g.draw_line(pool-Vector2(18,9),pool+Vector2(14,15),Color("6b342a"),2)
+		g.imprint_at(stamp_contact,points,impression_depth)
 func flap_tip()->Vector2:
 	var projection:=cos(PI*flap)
 	return Vector2(720,MOUTH_Y-projection*(160 if projection>=0 else 95))
