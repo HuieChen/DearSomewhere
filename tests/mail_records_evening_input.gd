@@ -29,6 +29,9 @@ func run()->void:
     var photo_edge := node("AtticObject_0").cue as Line2D
     verify(photo_edge.modulate.a>.20 and photo_edge.points.size()==4,"the unread print briefly shows its own angled edge on entry")
     verify(node("AtticPast_1_1").hint==0 and node("AtticObject_1").cue.name=="ObjectGlint","past objects stay quiet and the painted dates use a glint")
+    var photo:=photo_edge.get_parent() as Polygon2D
+    verify(photo!=null and photo_edge.points==photo.polygon and photo_edge.transform==Transform2D.IDENTITY,"the four edge vertices follow the actual raised photo")
+    verify(node("AtticObject_1").hint==0.0,"one unread keepsake is suggested at a time")
     await shot("loft-entry-cue")
     var night:Dictionary=j.catalog.nights[1].objects[1]
     var wording:String=night.text_en if english else night.text
@@ -54,6 +57,9 @@ func run()->void:
     verify(node("AtticReflection")!=null and node("AtticReflection").get_parsed_text()==wording,"read the original reflection in the room")
     await click("SheetAction_0")
     verify(campaign._task_summary()==("Turn in for the night." if english else "去床边休息。"),"putting both objects back changes the evening direction")
+    await settle(1.0)
+    verify(node("CampaignSleep").hint>.2 and node("AtticObject_0").hint==0 and node("AtticObject_1").hint==0,"putting both keepsakes back moves the room cue to the bed")
+    await shot("ready-to-rest")
     j.state.evidence.performance="演出录音"
     for item:Dictionary in j.catalog.events:
         if int(item.day)<=2:

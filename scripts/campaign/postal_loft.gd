@@ -13,7 +13,7 @@ const OBJECTS := [
     [Rect2(1132, 322, 100, 67), Rect2(1341, 147, 41, 62)],
     [NOTEBOOK, Rect2(1355, 244, 46, 61)],
     [Rect2(1113, 355, 39, 35), Rect2(1410, 167, 56, 104)],
-    [Rect2(1165, 377, 102, 68), Rect2(1168, 418, 79, 38)],
+    [Rect2(1165, 377, 102, 68), Rect2(1191, 389, 36, 22)],
     []
 ]
 const PHOTO_PLANES := {
@@ -25,6 +25,9 @@ const PHOTO_PLANES := {
 
 var controller: Node
 var lifting_photo := false
+var hinted_target: RoomTarget
+var hint_time := 0.0
+var evening_complete := false
 var evening_items: Dictionary[int, Button] = {}
 const SELF_LETTERS := [Vector2(1224,348),Vector2(1285,345),Vector2(1290,366),Vector2(1232,372)]
 const UNSIGNED_LETTERS := [Vector2(985,394),Vector2(1061,389),Vector2(1068,411),Vector2(991,416)]
@@ -45,10 +48,11 @@ class RoomTarget extends Button:
 
 class Glint extends Node2D:
     func _draw() -> void:
-        var star := PackedVector2Array([Vector2(0,-8),Vector2(2,-2),Vector2(8,0),Vector2(2,2),Vector2(0,8),Vector2(-2,2),Vector2(-8,0),Vector2(-2,-2)])
+        var star := PackedVector2Array([Vector2(0,-10),Vector2(3,-3),Vector2(10,0),Vector2(3,3),Vector2(0,10),Vector2(-3,3),Vector2(-10,0),Vector2(-3,-3)])
         draw_colored_polygon(star,Color("fff0cf"))
         star.append(star[0])
-        draw_polyline(star,Color("815838"),1.6,true)
+        draw_polyline(star,Color("744b31"),2.8,true)
+        draw_circle(Vector2.ZERO,2.2,Color("d5994d"),true,-1,true)
 
 func configure(value: Node) -> void:
     controller = value
@@ -119,7 +123,8 @@ func configure(value: Node) -> void:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 var item := _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
                 if night==day: evening_items[i]=item
-    _hint_unread.call_deferred()
+    evening_complete = controller.journey.day_complete()
+    set_process(evening_complete and day < 5)
 
 func _stack_on_surface(corners: PackedVector2Array) -> Array[Polygon2D]:
     var stack: Array[Polygon2D] = []
@@ -183,20 +188,28 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
     if index >= 0 and night == int(controller.journey.state.day):
         evening_items[index]=button
 
-func _hint_unread() -> void:
-    await get_tree().create_timer(.65).timeout
-    if not is_inside_tree():return
-    var day := int(controller.journey.state.day)
-    var read: Array = controller.journey.state.attic.get(str(day),[])
-    for index: int in evening_items:
-        if index in read or not controller.journey.day_complete() or is_instance_valid(controller.host.modal):continue
-        var item: RoomTarget = evening_items[index]
-        if item.has_focus() or item.is_hovered():continue
-        var pulse := create_tween().set_trans(Tween.TRANS_SINE)
-        pulse.tween_property(item,"hint",.82,.34)
-        pulse.tween_property(item,"hint",0.0,.54)
-        await pulse.finished
-        if not is_inside_tree():return
+func _process(delta: float) -> void:
+    if controller==null or not evening_complete:return
+    var candidate: RoomTarget
+    if not is_instance_valid(controller.host.modal) and not lifting_photo and not controller.host.busy:
+        var day:=str(int(controller.journey.state.day))
+        var read:Array=controller.journey.state.attic.get(day,[])
+        for index:int in evening_items:
+            if index not in read:
+                candidate=evening_items[index]
+                break
+        if candidate==null and controller.journey.can_sleep():
+            candidate=get_node_or_null("CampaignSleep") as RoomTarget
+    if candidate!=hinted_target:
+        if is_instance_valid(hinted_target):hinted_target.hint=0.0
+        hinted_target=candidate
+        hint_time=0.0
+    if not is_instance_valid(hinted_target):return
+    hint_time+=delta
+    # One quiet return point on the next keepsake, then on the bed. Leave a
+    # moment to see the room before the mark comes up.
+    var fade:=clampf((hint_time-.55)/.35,0.0,1.0)
+    hinted_target.hint=fade*(.59+.16*sin(hint_time*TAU/3.0))
 
 func _hotspot(id: String, title: String, bounds: Rect2, action: Callable, art: Polygon2D=null) -> RoomTarget:
     var button := RoomTarget.new()
