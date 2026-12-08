@@ -58,17 +58,27 @@ func load_page()->void:
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Vector2(-120,122)
-	composer.scale=Vector2(.97,.84)
+	composer.position=Vector2(-93,192)
+	composer.scale=Vector2(.94,.74)
 	composer.rotation=-.035
 	if not draft().get("seated_coordinates",false):
 		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
 		var converted:Array=[]
 		for xy:Array in draft().get("loose_tape",[]):
-			var pt:Vector2=composer.transform*(old.affine_inverse()*Vector2(xy[0],xy[1]))
+			var pt:Vector2=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))*(old.affine_inverse()*Vector2(xy[0],xy[1]))
 			converted.append([pt.x,pt.y])
 		draft().loose_tape=converted
 		draft().seated_coordinates=true
+	if not draft().get("window_table_v2",false) and not draft().get("loose_tape",[]).is_empty():
+		var previous:=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))
+		var moved:Array=[]
+		for xy:Array in draft().loose_tape:
+			var point:Vector2=composer.transform*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
+			moved.append([point.x,point.y])
+		draft().loose_tape=moved
+	draft().window_table_v2=true
+	composer.custom_stock=int(draft().get("custom_stock",-1))
+	composer.install_studio(str(draft().get("studio_png","")))
 	composer.restore(draft().get("pieces",[]))
 	composer.changed.connect(_edited_sheet)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
@@ -81,21 +91,13 @@ func _draw()->void:
 	Desk.draw_surface(self,is_instance_valid(packing))
 	if not is_instance_valid(packing):
 		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
-		var stock=Desk.SCRAPS
-		draw_rect(Rect2(stock.position-Vector2(8,6),stock.size),Color("b5c5bf"))
-		draw_rect(stock,Color("ede0c1"))
-		draw_rect(Rect2(stock.position+Vector2(16,18),Vector2(31,25)),Color("aa7058"))
-		for i in 3:
-			draw_line(stock.position+Vector2(58,18+i*9),stock.position+Vector2(128-i*12,18+i*9),Color("988770"),2,true)
-		draw_line(stock.position+Vector2(15,65),stock.position+Vector2(123,65),Color("b6a789"),2,true)
 		var notes=Desk.LETTERS
-		draw_rect(Rect2(notes.position+Vector2(3,5),notes.size),Color("926b46"))
-		draw_rect(notes,Color("e7d8b7"))
+		Composer.Paper.paint(self,notes,0,true)
 		draw_polyline(PackedVector2Array([notes.position,notes.get_center()+Vector2(0,9),Vector2(notes.end.x,notes.position.y)]),Color("b8a68b"),2,true)
-		draw_string(FONT,notes.position+Vector2(18,92),t("代写来信","Letter Office") if active_letter()=="own" else Text.show(active_letter()) if Source.CASES.has(active_letter()) else t("海上回信","Sea letter"),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("5b4f42"))
-		var stack:=Rect2(193,502,102,123)
+		draw_string(FONT,notes.position+Vector2(17,78),t("代写来信","Letter Office") if active_letter()=="own" else Text.show(active_letter()) if Source.CASES.has(active_letter()) else t("海上回信","Sea letter"),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("5b4f42"))
+		var stack:=Rect2(155,525,90,108)
 		for offset in [Vector2(3,5),Vector2(1,2),Vector2.ZERO]:
-			draw_rect(Rect2(stack.position+offset,stack.size),Color("dfcfab") if offset!=Vector2.ZERO else Color("efe2c4"))
+			Composer.Paper.paint(self,Rect2(stack.position+offset,stack.size),1,true)
 		for id:String in Tools.AREAS:
 			if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
 			Tools.paint(self,id,Tools.AREAS[id])
@@ -129,6 +131,16 @@ func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
 	if packing!=null:return
+	var printed:=CutSheet.new()
+	printed.name="PrintedStock"
+	printed.size=Vector2(555,506)
+	printed.position=Desk.SCRAPS.position
+	printed.scale=Desk.SCRAPS.size/printed.size
+	printed.rotation=-.024
+	printed.data=stocks[stock_index]
+	printed.removed=draft().get("cuts",{}).get(printed.data.id,[]).duplicate()
+	printed.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(printed)
 	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
 	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("取一张可剪的素材纸","Take a sheet of printed scraps")
 	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
@@ -138,12 +150,53 @@ func surface_tools()->void:
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit=button(ui,"",Tools.AREAS[tool[0]].grow(8),tool[3],true)
 		hit.name=tool[1];hit.accessibility_name=tool[2]
-	var paper_corner:=button(ui,"",Rect2(193,502,102,123),cycle_paper,true)
+	var folio=preload("res://modules/letter_office/studio/desk_object.gd").new()
+	folio.kind="folio";folio.caption=t("纸片","Scraps");folio.font=FONT
+	folio.position=Desk.FOLIO.position;folio.size=Desk.FOLIO.size;folio.name="MaterialFolio"
+	folio.accessibility_name=t("翻开拼贴素材夹","Open the collage folio")
+	folio.pressed.connect(open_studio.bind(false));ui.add_child(folio)
+	var pull:=button(ui,"",Desk.DRAWER_PULL,open_studio.bind(true),true)
+	pull.name="StationeryDrawer";pull.accessibility_name=t("拉开文具抽屉","Pull open the stationery drawer")
+	var paper_corner:=button(ui,"",Rect2(155,525,90,108),cycle_paper,true)
 	paper_corner.name="PaperCorner";paper_corner.accessibility_name=t("换信纸","Change paper")
 	status=Label.new()
 	status.visible=false
 	ui.add_child(status)
 	ui.accessibility_description=t("在信纸上拼贴，或使用桌上的打字机。","Arrange the letter or use the typewriter on the desk.")
+
+func open_studio(with_tools:bool)->void:
+	if busy or is_instance_valid(modal):return
+	if not save_game():return
+	audio.play("PAPER_MOVE" if with_tools else "PAGE_TURN")
+	ui.hide()
+	composer.hide()
+	tape_work.hide()
+	modal=Control.new();modal.name="CollageSurface";modal.size=Desk.SURFACE.size
+	add_child(modal)
+	var surface:=SubViewportContainer.new()
+	surface.size=Vector2(1600,900)
+	surface.scale=Vector2(.9,.9)
+	modal.add_child(surface)
+	var view:=SubViewport.new()
+	view.disable_3d=true
+	view.size=Vector2i(1600,900)
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	surface.add_child(view)
+	var editor=preload("res://modules/letter_office/studio/editor.gd").new()
+	editor.name="MaterialWorkbench";editor.office=self
+	editor.shelf_open=not with_tools;editor.tools_open=with_tools
+	view.add_child(editor)
+
+func close_studio(editor)->void:
+	if busy:return
+	busy=true
+	if editor.paint.active:editor.paint.end()
+	editor.select(null)
+	editor.changed()
+	await editor.flush()
+	while editor.updating:await get_tree().process_frame
+	busy=false
+	if save_game():close_modal()
 
 func open_typewriter()->void:
 	if busy:return
@@ -152,6 +205,17 @@ func open_typewriter()->void:
 	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
 	var machine=preload("res://modules/letter_office/typewriter.gd").new()
 	machine.office=self;modal.add_child(machine);machine.page_taken.connect(close_modal)
+	if composer.studio_texture or not composer.fragments.is_empty() or composer.custom_stock>=0:
+		var proof:=SubViewport.new()
+		proof.disable_3d=true
+		proof.size=Vector2i(Composer.PAGE.size)
+		proof.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		machine.add_child(proof)
+		var copy=Composer.new();copy.position=-Composer.PAGE.position;copy.read_only=true
+		copy.custom_stock=composer.custom_stock;copy.paper_style=composer.paper_style
+		proof.add_child(copy);copy.restore(composer.serialize());copy.set_studio_texture(composer.studio_texture)
+		machine.paper_face=proof.get_texture()
+		machine.queue_redraw()
 
 func open_stock()->void:
 	close_modal()
@@ -227,6 +291,7 @@ func _edited_sheet()->void:
 	defer_save()
 
 func cycle_paper()->void:
+	composer.custom_stock=-1
 	composer.paper_style=(composer.paper_style+1)%4
 	composer.queue_redraw();audio.play("PAPER_SLIDE");_edited_sheet()
 
@@ -234,7 +299,7 @@ func begin_packaging()->void:
 	if busy or packing!=null:return
 	if tape_work.anchored:
 		status.text=t("先用刻刀割断卷筒上的胶带。","Cut the tape free from the roll first.");return
-	if not Source.CASES.has(active_letter()) and composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty():
+	if not Source.CASES.has(active_letter()) and composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty() and not composer.studio_texture:
 		status.text=t("先在信纸上留一点字或纸片。","Type or place a scrap on the sheet first.");return
 	if Source.CASES.has(active_letter()):
 		var commission:Dictionary=Source.CASES[active_letter()]
@@ -251,6 +316,7 @@ func begin_packaging()->void:
 	var copy=Composer.new()
 	copy.read_only=true;copy.paper_style=composer.paper_style;copy.typed_body=composer.typed_body
 	copy.typed_styles=composer.typed_styles
+	copy.custom_stock=composer.custom_stock;copy.set_studio_texture(composer.studio_texture)
 	capture.add_child(copy);copy.restore(composer.serialize())
 	await RenderingServer.frame_post_draw
 	if not is_instance_valid(capture):return
@@ -258,7 +324,7 @@ func begin_packaging()->void:
 	preview=ImageTexture.create_from_image(pixels.get_region(Rect2i(Composer.PAGE)))
 	capture.queue_free();busy=false
 	composer.hide();tape_work.hide()
-	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview;packing.paper_style=composer.paper_style
+	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview;packing.paper_style=composer.paper_style;packing.custom_stock=composer.custom_stock
 
 	packing.finished.connect(on_sent)
 	surface_tools();add_child(packing);move_child(ui,-1)
@@ -298,12 +364,24 @@ func on_sent(mark:String)->void:
 func close_modal()->void:
 	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
 	modal=null
-	if is_instance_valid(ui):ui.show()
+	if is_instance_valid(ui):
+		ui.show()
+		var printed=ui.get_node_or_null("PrintedStock")
+		if printed and not stocks.is_empty():
+			printed.data=stocks[stock_index]
+			printed.removed=draft().get("cuts",{}).get(printed.data.id,[]).duplicate()
+			printed.queue_redraw()
+	if is_instance_valid(composer):composer.show()
+	if is_instance_valid(tape_work):tape_work.show()
 
 func step_back()->bool:
 	if busy:return true
 	if not is_instance_valid(modal) and not is_instance_valid(packing) and tape_work.cancel():return true
 	if is_instance_valid(modal):
+		var editor=modal.find_child("MaterialWorkbench",true,false)
+		if editor:
+			close_studio(editor)
+			return true
 		var machine=modal.get_node_or_null("OfficeTypewriter")
 		if machine!=null:machine.cancel_sheet()
 		else:close_modal()
@@ -316,7 +394,7 @@ func defer_save()->void:delay.start()
 
 func save_game()->bool:
 	if is_instance_valid(composer):
-		draft().pieces=composer.serialize();draft().paper_style=composer.paper_style
+		draft().pieces=composer.serialize();draft().paper_style=composer.paper_style;draft().custom_stock=composer.custom_stock
 	var ok:=write_state()
 	if not ok and is_instance_valid(status):status.text=t("纸张还没存好，请再试一次。","Could not save the page. Please try again.")
 	return ok

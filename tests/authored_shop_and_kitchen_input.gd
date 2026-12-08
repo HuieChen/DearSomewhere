@@ -75,7 +75,20 @@ func key_enter_shop() -> void:
 func accept_invitation(shop: String) -> bool:
 	var front: Dictionary = host._shop_fronts[shop]
 	var keeper: Control = host._street_road.world.get_node("Resident_" + host.SHOP_KEEPERS[shop])
-	if shop=="food_truck":check(not front.hint.visible and front.door.disabled, "the working kitchen awaits its invitation")
+	if shop == "food_truck":
+		var original: Vector2 = keeper.foot
+		var gesture: Control = keeper.get_node("TalkToChef")
+		var initial_hit := gesture.position
+		var intended := original + Vector2(170, 0)
+		keeper.set_daily_stop(intended, keeper.conversation_kind)
+		check(keeper.foot == original, "a visible resident does not jump to a new prospect")
+		await wait_s(.13)
+		check(keeper.foot.x > original.x and keeper.foot.x < intended.x, "the resident moves through intermediate positions")
+		check(gesture.position.is_equal_approx(initial_hit + keeper.foot - original), "the speech hit target travels with the resident")
+		keeper.set_daily_stop(original, keeper.conversation_kind)
+		await wait_s(.6)
+		check(keeper.foot == original and gesture.position.is_equal_approx(initial_hit), "a changed stop returns the resident and cue together")
+		check(front.door.disabled, "the working kitchen awaits its invitation")
 	host.walker.foot.x = keeper.foot.x - 160.0
 	await get_tree().process_frame
 	var bubble: Control = keeper.get_node("ChefCatBubble")
@@ -90,6 +103,9 @@ func accept_invitation(shop: String) -> bool:
 		check(greeting.contains("Carrots are in the fridge" if lang == "en" else "胡萝卜在冰箱里"), "the storage tip is spoken by Xianyu")
 		await snap("xianyu-dialogue")
 	check(not host._shop_invited(shop), "speaking alone does not send the keeper inside " + shop)
+	var same_paper: TextureRect = host.modal.get_node("DialogueLeaf")
+	var same_portrait: TextureRect = host.modal._right_portrait
+	check(keeper.portrait.is_visible_in_tree(), "the street keeper stays in place during the talk")
 	await click(host.modal.get_node("AdvanceDialogue"))
 	var choice_name := "Choice_cook" if shop == "food_truck" else "Choice_enter_shop"
 	if not host.modal.has_node(choice_name):
@@ -98,11 +114,26 @@ func accept_invitation(shop: String) -> bool:
 	if not is_instance_valid(choice):
 		check(false, "the conversation offers an invitation at " + shop)
 		return false
+	var paper_bounds := same_paper.get_global_rect()
+	check(host.modal.get_node("DialogueLeaf") == same_paper and host.modal._right_portrait == same_portrait, "choices keep the same paper and portrait")
+	check(host.walker.self_modulate.a < .03, "Anne appears once when the closeup settles")
+	if is_instance_valid(same_portrait) and same_portrait.texture != null:
+		check(keeper.portrait.self_modulate.a < .03, "the keeper appears once when the closeup settles")
+	for answer: Button in host.modal.find_children("Choice_*", "Button", false, false):
+		var bounds := answer.get_global_rect()
+		check(paper_bounds.encloses(bounds) and is_equal_approx(paper_bounds.get_center().x, bounds.get_center().x), "each reply is centred inside the dialogue paper")
+	await snap(shop + "-choices")
+	var start: Vector2 = keeper.portrait.position
 	await click(choice)
-	await wait_s(1.45)
+	var destination := Vector2(front.x, 848) - Vector2(keeper.portrait.size.x * .5, keeper.portrait.size.y)
+	if start.distance_to(destination) > 48.0:
+		check(keeper.portrait.visible and keeper.portrait.position.distance_to(start) > .5 and keeper.portrait.position.distance_to(destination) > .5, "the visible keeper walks through an intermediate position")
+	var door_deadline := Time.get_ticks_msec() + 4000
+	while not host._shop_invited(shop) and Time.get_ticks_msec() < door_deadline:
+		await get_tree().process_frame
 	await place_at_door(shop, int(host.core.state.minute))
 	check(host._shop_invited(shop) and not keeper.portrait.visible, "keeper goes through the door first " + shop)
-	check(front.hint.visible and not front.door.disabled, "only then does the entrance appear " + shop)
+	check(not front.door.disabled, "only then does the entrance appear " + shop)
 	await snap(shop + "-invited")
 	return host._shop_invited(shop)
 
@@ -116,6 +147,8 @@ func place_at_door(shop: String, minute: int) -> void:
 	host.core.state.minute = minute
 	host._street_road.set_time_of_day(float(minute))
 	host.walker.foot = Vector2(float(host._shop_fronts[shop].x), 872)
+	host._street_road.camera_director.frame_foot(host.walker.foot.x, host._street_road.world.size.x, true)
+	host._street_road.world.position.x = -host._street_road.camera_director.scroll
 	host.campaign.refresh_street_residents()
 	host._refresh_shop_fronts()
 	await get_tree().process_frame
@@ -148,15 +181,15 @@ func run()->void:
 		await wait_s(.6)
 		await place_at_door(shop, 1260)
 		var road = host._street_road.world
-		var notice := road.get_node("ClosedSign_" + shop) as Button
-		check(notice.visible and notice.get_node("DoorCaption").text.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
-		check(not road.get_node("EntryHint_" + shop).visible and road.get_node("Enter_" + shop).disabled, "late storefront hides E and locks the door " + shop)
-		await key_enter_shop()
+		var door := road.get_node("Enter_" + shop) as Button
+		check(not road.has_node("ClosedSign_" + shop) and not road.has_node("EntryHint_" + shop), "only the painted entrance receives input " + shop)
+		check(not door.disabled and door.accessibility_description.contains("Closed" if lang == "en" else "已关门"), "closed door offers its posted hours " + shop)
+		await click(door)
 		check(host.view == "world" and is_instance_valid(host.modal), "closed door opens posted hours on paper " + shop)
 		host._close()
 		await snap(shop + "-closed")
 		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
-		check(road.get_node("EntryHint_" + shop).visible and road.get_node("EntryHint_" + shop + "/DoorCaption").text.begins_with("E ") and not notice.visible, "an open shop also admits a walk-in " + shop)
+		check(not door.disabled and door.accessibility_description.contains("E"), "an open painted door admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)
@@ -188,14 +221,14 @@ func run()->void:
 	host.core.state.location = "food_truck"
 	host._world("food_truck")
 	await place_at_door("food_truck", 1260)
-	check(host._shop_fronts.food_truck.closed.visible and not host._shop_fronts.food_truck.hint.visible, "late truck is closed")
-	check(host._shop_fronts.food_truck.closed.get_node("DoorCaption").text == ("已关门" if lang == "zh" else "Closed"), "the truck posts a visible closed sign")
+	check(not host._shop_fronts.food_truck.door.disabled, "the closed truck door can be inspected")
+	check(host._shop_fronts.food_truck.door.accessibility_description.contains("已关门" if lang == "zh" else "Closed"), "the truck reports that it is closed")
 	await snap("truck-closed")
 	await key_enter_shop()
 	check(host.view == "world" and is_instance_valid(host.modal) and host.modal.name != "FoodTruckKitchen", "late E reads the hours without opening the truck")
 	host._close()
 	await place_at_door("food_truck", 780)
-	check(not host._shop_fronts.food_truck.hint.visible, "the truck has no entry affordance before the invitation")
+	check(host._shop_fronts.food_truck.door.disabled, "the truck has no entry affordance before the invitation")
 	await snap("truck-entrance")
 	if not await accept_invitation("food_truck"):
 		get_tree().quit(1)
@@ -322,6 +355,10 @@ func run()->void:
 	await hover_at(room.back, Vector2(.35,.5))
 	await get_tree().process_frame
 	check(game.world._held_proxy.position.distance_to(old_carry) > 20.0, "the held carrot follows the hand in storage")
+	var carrot_fit := Sprites.fit(Sprites.food("carrot"), Vector2.ZERO, Vector2(78, 78))
+	var carried_box: Rect2 = game.world._held_proxy.transform * carrot_fit
+	var rail_top: float = room.back.get_global_transform_with_canvas().origin.y
+	check(carried_box.end.y < rail_top, "the held carrot clears the return control (%s below %s)" % [carried_box.end.y, rail_top])
 	await snap("carrot-carry-fridge")
 	await click(room.buttons["carrot"],exposed(room.buttons["carrot"],room))
 	check(game._stock.get("carrot",false) and not is_instance_valid(game.world._held),"same uncut carrot returns to its slot")
@@ -425,6 +462,10 @@ func run()->void:
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))
 	f.close()
+	host._close()
+	host.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 

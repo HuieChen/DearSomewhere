@@ -15,6 +15,10 @@ var ready_to_talk:=false
 var conversation_requested := false
 var conversation_kind:="news"
 var entering_shop := false
+var _has_daily_stop := false
+var _daily_stop := Vector2.ZERO
+var _walk_distance := 0.0
+var _foot_lift := 0.0
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	portrait=preload("res://scripts/rebuild/authored_cast.gd").scene_figure(character_id)
@@ -54,16 +58,52 @@ func _ready()->void:
 	greeting.size=Vector2(80,42)
 	bubble.hide()
 func set_daily_stop(new_foot:Vector2,kind:String)->void:
-	var offset:=new_foot-foot
-	if offset!=Vector2.ZERO:
-		for child in get_children():
-			if child is Control:child.position+=offset
-	foot=new_foot
-	conversation_kind=kind
-	greeting.text="!" if kind=="delivery" else "…"
-func _process(_delta:float)->void:
+	if entering_shop: return
+	_daily_stop = new_foot
+	conversation_kind = kind
+	greeting.text = "!" if kind == "delivery" else "…"
+	if not _has_daily_stop or not is_visible_in_tree():
+		_place_feet(_daily_stop, 0.0)
+		_has_daily_stop = true
+
+func _place_feet(at: Vector2, lift: float) -> void:
+	var offset := at - foot
+	for child in get_children():
+		if child is Control:
+			child.position += offset
+	portrait.position.y += _foot_lift - lift
+	foot = at
+	_foot_lift = lift
+
+func _walk_to_daily_stop(delta: float) -> void:
+	var screen := get_viewport_rect()
+	var inverse := get_global_transform_with_canvas().affine_inverse()
+	var margin := portrait.size.x * .5 + 80.0
+	var left := (inverse * screen.position).x - margin
+	var right := (inverse * screen.end).x + margin
+	# Only skip street that cannot be seen. Crossing the camera always takes steps.
+	if maxf(foot.x, _daily_stop.x) < left or minf(foot.x, _daily_stop.x) > right:
+		_place_feet(_daily_stop, 0.0)
+		_walk_distance = 0.0
+		return
+	var start := foot
+	if foot.x < left or foot.x > right:
+		var edge := clampf(foot.x, left, right)
+		start = foot.lerp(_daily_stop, (edge - foot.x) / (_daily_stop.x - foot.x))
+	var next := start.move_toward(_daily_stop, 390.0 * delta)
+	_walk_distance += start.distance_to(next)
+	var stride := absf(sin(_walk_distance * PI / 48.0))
+	var lift := 3.0 * stride * minf(1.0, next.distance_to(_daily_stop) / 24.0)
+	_place_feet(next, lift)
+	if next == _daily_stop: _walk_distance = 0.0
+
+func _process(delta:float)->void:
 	if not is_instance_valid(courier):return
-	ready_to_talk=not entering_shop and is_visible_in_tree() and (not allowed.is_valid() or allowed.call()) and absf(courier.foot.x-foot.x)<290.0
+	var can_interact: bool = not allowed.is_valid() or allowed.call()
+	var present := is_visible_in_tree() and not entering_shop
+	if present and can_interact and _has_daily_stop and foot != _daily_stop:
+		_walk_to_daily_stop(delta)
+	ready_to_talk=present and can_interact and absf(courier.foot.x-foot.x)<290.0
 	# An open shop still needs its invitation after the resident's news is read.
 	bubble.visible = ready_to_talk and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
 	portrait.modulate=courier.modulate
@@ -74,9 +114,15 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 	get_node("TalkToChef").hide()
 	var origin := portrait.position
 	var destination := door - Vector2(portrait.size.x * .5, portrait.size.y)
-	var walk := create_tween().set_trans(Tween.TRANS_SINE)
-	walk.tween_property(portrait, "position", destination, clampf(origin.distance_to(destination) / 360.0, .44, 1.15))
-	walk.tween_property(portrait, "self_modulate:a", 0.0, .20)
+	var distance := origin.distance_to(destination)
+	var steps := maxf(1.0, distance / 45.0)
+	var move := func(progress: float):
+		var lift := absf(sin(progress * steps * TAU)) * sin(progress * PI) * 3.0
+		portrait.position = origin.lerp(destination, progress) - Vector2(0, lift)
+	var walk := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	walk.tween_method(move, 0.0, 1.0, clampf(distance / 340.0, .46, 1.15))
+	walk.tween_property(portrait, "position", destination + Vector2(0, -6), .22)
+	walk.parallel().tween_property(portrait, "self_modulate:a", 0.0, .22)
 	walk.tween_callback(func():
 		portrait.hide()
 		arrived.call())

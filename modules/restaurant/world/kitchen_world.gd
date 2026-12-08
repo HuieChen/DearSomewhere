@@ -1503,7 +1503,9 @@ func _sync_held_foreground() -> void :
 			# carrying view, leaving the pointer free to click the original slot.
 			var hand := get_canvas_transform() * hand_pointer()
 			var carry_pose := _held_proxy.transform
-			carry_pose.origin = (hand + Vector2(34,24)).clamp(Vector2(40,40),get_viewport_rect().size - Vector2(40,40))
+			# Keep the food above the bottom rail while the pointer clicks Back.
+			var carry_limit := get_viewport_rect().size - Vector2(40, 92)
+			carry_pose.origin = (hand + Vector2(34, 24)).clamp(Vector2(40, 40), carry_limit)
 			_held_proxy.transform = carry_pose
 		_held_proxy.modulate.a = 1.0
 		if "storage_clip" in _held_proxy:
