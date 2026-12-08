@@ -2,6 +2,12 @@ shader_type canvas_item;
 // The supplied night window was painted over the foreground roof. Recover
 // its authored silhouette from the unlit day variant, without repainting art.
 uniform sampler2D day_geometry : filter_linear, repeat_disable;
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment() {
  vec4 original = texture(TEXTURE, UV);
  vec2 p = UV / TEXTURE_PIXEL_SIZE;
@@ -13,4 +19,5 @@ void fragment() {
   original.rgb = mix(original.rgb, pigment, roof*painted_window);
  }
  COLOR = original;
+    COLOR *= canvas_tint;
 }

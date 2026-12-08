@@ -978,6 +978,9 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
     var recipient_anchor:=Vector2(797,235)
     var actor:Control = supplied_actor if other_person.is_empty() else null
+    var shopkeeper:=host.stage.get_node_or_null("ShopResident") as Control
+    if is_instance_valid(shopkeeper) and shopkeeper.is_visible_in_tree() and shopkeeper.get_meta("speaker","")==person:
+        actor=shopkeeper
     if not is_instance_valid(actor) and host.view=="world":
         for c:Control in host.stage.find_children("*","Control",true,false):
             if c.is_visible_in_tree() and ACTORS.get(c.get_meta("campaign_resident",""),"")==person:
@@ -1027,6 +1030,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
     recipient.accessibility_name=host._tr("递给%s","Offer to %s")%addressee
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(recipient,root,receive_at)
+    recipient.enable_receiving_mark()
     recipient.hide()
     var lift:=func():
         if recipient.visible:return
@@ -1587,6 +1591,7 @@ func show_mail_records()->void:
             text+=host._tr("投递回执 · %s\n%s\n\n","Delivered · %s\n%s\n\n")%[receipt.recipient_en if host.preferences.values.language=="en" else receipt.recipient,receipt.proof_en if host.preferences.values.language=="en" else receipt.proof]
     var english:bool=host.preferences.values.language=="en"
     for entry:Dictionary in journey.state.journal:
+        if entry.get("id","") in State.PERSONAL_LETTERS:continue
         var item:Dictionary=journey.event(str(entry.get("id","")))
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
         var note:String=str(item.get("memory_en","")) if english else str(entry.text)
@@ -1617,6 +1622,7 @@ func show_mail_records()->void:
         elif not testimonies.is_empty():
             text+="\n\n".join(testimonies)+"\n\n"
     for id:String in journey.state.events:
+        if id in State.PERSONAL_LETTERS:continue
         var records := _observed_facts(id,english)
         if records.is_empty():continue
         if id==selected:

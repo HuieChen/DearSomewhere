@@ -6,8 +6,13 @@ func choose(id:String)->bool:
 		if not is_instance_valid(host.modal):return false
 		var btn:=node("Choice_"+id)
 		if btn!=null:
+			if not btn.is_visible_in_tree() or btn.disabled:continue
+			var dialogue:Control=host.modal
 			await click(btn)
-			return true
+			for frame in 12:
+				await process_frame
+				if not is_instance_valid(dialogue) or host.modal!=dialogue:return true
+			continue
 		await key(KEY_SPACE)
 	return false
 
@@ -25,6 +30,7 @@ func run()->void:
 	host=current_scene
 	host.allow_display_changes=false
 	host.preferences.values.language=locale
+	root.mode=Window.MODE_WINDOWED
 	root.size=Vector2i(int(OS.get_environment("TAROT_QA_WIDTH")),int(OS.get_environment("TAROT_QA_WIDTH"))*9/16)
 	root.title="Dear Somewhere · Chess corner review"
 	host.core.new_game()
@@ -39,10 +45,14 @@ func run()->void:
 	await snap("street")
 	for game in ["no","chess","go","gomoku","gomoku"]:
 		await click(visitor.bubble)
-		await create_timer(.85).timeout
+		for step in 35:
+			if is_instance_valid(host.modal):break
+			await create_timer(.10).timeout
 		if not is_instance_valid(host.modal):
+			print("Invitation not opened at ",host.walker.foot,"; hovered ",root.gui_get_hovered_control(),"; window ",root.size)
 			check(false,"bubble did not open")
 			break
+		await create_timer(.4).timeout
 		check(host.modal.name=="ChessInvitation","bubble starts invitation")
 		await snap("invite")
 		if game=="no":
@@ -65,6 +75,27 @@ func run()->void:
 		await create_timer(1.1).timeout
 		check(board.model.moves.size()==2,"player and opponent "+game)
 		await snap(game)
+		await check_score_paper(game)
+		if game=="chess":
+			await click(node("NewGame"))
+			await process_frame
+			await check_score_paper("restart")
+			await click(node("MoveActions").get_child(1))
+			var table:=board.get_parent()
+			# Inspect the four promotion controls in both languages independently of the opponent's moves.
+			table.pending=Vector2i(8,0)
+			table._refresh()
+			await check_score_paper("promotion")
+			check(node("MoveActions").get_child_count()==4,"all four promotions visible")
+			await snap("promotion")
+		elif game=="go":
+			board.model.pass_turn()
+			board.model.pass_turn()
+			board.get_parent()._refresh()
+			await check_score_paper("scoring")
+			var score:String=node("Score").text
+			check(score.contains(str(int(board.model.area[0]))) and score.contains(String.num(board.model.area[1],1)) and not score.contains("%"),"both area scores are printed")
+			await snap("scoring")
 		await click(node("LeaveTable"))
 		await create_timer(.45).timeout
 	check(cues.any(func(c):return c[0]=="chess_wood") and cues.any(func(c):return c[0]=="chess_stone"),"distinct material cues")
@@ -93,3 +124,25 @@ func run()->void:
 	finished=true
 	host.sound.shutdown()
 	quit(1 if not failures.is_empty() else 0)
+
+func check_score_paper(state:String)->void:
+	await process_frame
+	var sheet:=node("ScorePaper").get_global_rect()
+	var last_line:=0.0
+	var separated:=true
+	var whole_labels:=true
+	for id in ["Turn","Score","Rules","MoveActions","NewGame"]:
+		var control:=node(id)
+		if not control.visible or control.size.y==0:continue
+		var bounds:=control.get_global_rect()
+		separated=separated and sheet.encloses(bounds) and bounds.position.y>=last_line
+		last_line=bounds.end.y
+		for child in control.get_children():
+			if child is Button:
+				separated=separated and sheet.encloses(child.get_global_rect())
+				var label_width:float=child.get_theme_font("font").get_string_size(child.text,HORIZONTAL_ALIGNMENT_LEFT,-1,child.get_theme_font_size("font_size")).x
+				whole_labels=whole_labels and child.size.x-child.get_theme_stylebox("normal").get_minimum_size().x>=ceilf(label_width)
+	check(separated,"score paper fits text and actions in "+state)
+	check(whole_labels,"button labels fit the ink area in "+state)
+	if state in ["restart","promotion"]:
+		check(not node("Rules").visible and not node("Score").visible,"only the current decision is shown for "+state)

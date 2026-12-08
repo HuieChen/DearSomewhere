@@ -1868,6 +1868,7 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	root.set_meta("paper_overlay",true)
 	var shade:=ColorRect.new()
 	shade.color=Color(0.10,0.16,0.17,shade_alpha)
+	shade.material=preload("res://scripts/ui/paper_presentation.gd").shade_material()
 	UI.place(shade,root,Rect2(0,0,1600,900))
 	return root
 
@@ -2259,6 +2260,9 @@ func _bag_open_selected()->void:
 			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
 			else:_map(_bag.bind(str(entry.id),false,true))
 		"campaign_letter":
+			if not campaign.journey.available(str(entry.id)):
+				_bag_inspect_item(entry)
+				return
 			if not campaign.journey.select(str(entry.id)):
 				_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 			campaign.mount()

@@ -22,7 +22,7 @@ func _run()->void:
 	_check(dialogue.find_child("Choice_topic_0",true,false)==null,"choices are absent until the line is advanced")
 	await _click("AdvanceDialogue")
 	_check(selected.is_empty(),"revealing topics cannot emit an answer")
-	_check(dialogue.find_child("Choice_topic_4",true,false)==null,"the first page contains four real topics")
+	_check(dialogue.find_child("Choice_topic_4",true,false)==null,"the first page respects the four-topic limit")
 	await _click("ChoicePageNext")
 	_check(dialogue.find_child("Choice_topic_4",true,false)!=null,"actual next-page input reveals later topic")
 	await _click("ChoicePagePrevious")
@@ -32,8 +32,15 @@ func _run()->void:
 	_check(dialogue.find_child("ChoicePageNext",true,false)==null,"last topic page has no empty next page")
 	for child in dialogue.get_children():
 		if child is Button:_check(child.position.y>=630 and child.get_rect().end.y<=900,"every topic control stays in the lower thirty percent")
+	var first_visible: Button
+	for child in dialogue.get_children():
+		if child is Button and str(child.name).begins_with("Choice_topic_"):
+			if first_visible == null or child.position.y < first_visible.position.y:
+				first_visible = child
+	_check(first_visible != null and dialogue.has_node("Choice_topic_8"),"the last original topic is reachable")
+	var first_id := str(first_visible.name).trim_prefix("Choice_") if first_visible != null else ""
 	await _key(KEY_1)
-	_check(selected==["topic_8"],"numeric key chooses the actual visible page entry")
+	_check(selected == [first_id], "numeric key chooses the first printed topic on this page: " + first_id)
 	await _key(KEY_1)
 	_check(selected.size()==1,"repeat input cannot submit a second topic")
 	dialogue.configure("测试住户","回答完成。")

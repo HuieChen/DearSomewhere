@@ -7,6 +7,12 @@ render_mode unshaded;
 uniform vec2 pigment_uv = vec2(0.469010417, 0.556018519);
 uniform float opacity = 1.0;
 
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment() {
 	vec3 raw = texture(TEXTURE, UV).rgb;
 	vec3 pigment = texture(TEXTURE, pigment_uv).rgb;
@@ -17,4 +23,5 @@ void fragment() {
 	float alpha = coverage * smoothstep(0.012, 0.030, coverage);
 	vec3 original = clamp((raw - vec3(1.0 - coverage)) / max(coverage, 0.002), vec3(0.0), vec3(1.0));
 	COLOR = vec4(original, alpha * opacity);
+    COLOR *= canvas_tint;
 }

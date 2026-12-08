@@ -34,6 +34,12 @@ vec3 companion_mapping(vec2 point, vec2 home, vec4 pose, vec2 radii) {
     return vec3(home + original_offset - point, weight);
 }
 
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment() {
     vec2 point = UV * world_size;
     vec3 large = companion_mapping(point, home_large, pose_large, radii_large);
@@ -55,4 +61,5 @@ void fragment() {
     float alpha = 1.0 - smoothstep(0.975, 0.998, min(raw.r, min(raw.g, raw.b)));
     vec3 color = clamp((raw.rgb - vec3(1.0 - alpha)) / max(alpha, 0.002), vec3(0.0), vec3(1.0));
     COLOR = vec4(color, alpha * opacity);
+    COLOR *= canvas_tint;
 }
