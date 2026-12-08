@@ -1040,7 +1040,7 @@ func _shop_room(place: String) -> void:
 		stock.scale.y=slip.size.y/288.0
 		var ink:=UI.label(slip,"",Rect2(13,6,202,96),19,Color("473d34"))
 		ink.name="HandwrittenNote"
-		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor]))
+		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor],preferences.values.language=="en"))
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(ink,3)
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
@@ -2670,7 +2670,7 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 
 func _place_map_letter(root:Control,id:String,facts:Array)->void:
-	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne")
+	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
 	var slip:=Control.new()
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(slip,root,Rect2(45,428,388,160))

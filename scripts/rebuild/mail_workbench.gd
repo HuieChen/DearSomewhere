@@ -510,6 +510,14 @@ func _on_completed(mode: String, snapshot: Dictionary) -> void:
 func _open_reading() -> void:
 	var text: String=core.body_text(case_id)
 	if text.is_empty() or not model.body_is_currently_visible(): return
+	var writing=preload("res://scripts/rebuild/character_handwriting.gd")
+	var signer:String=core.case_data(case_id).get("sender_id","")
+	if not signer.is_empty():
+		body_reader.add_theme_font_override("normal_font",writing.font_for(signer,writing.is_latin_line(text)))
+		body_reader.add_theme_color_override("default_color",Color(str(writing.profile(signer)[2])))
+	else:
+		body_reader.add_theme_font_override("normal_font",preload("res://assets/fonts/DearRounded.tres"))
+		body_reader.add_theme_color_override("default_color",INK)
 	_reading=true;body_reader.text=text;body_reader.visible=true;queue_redraw()
 	_reading_original=false
 

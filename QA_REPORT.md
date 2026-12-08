@@ -1,5 +1,9 @@
 ## 2026-12-08 · 居民在原处收话，摊开的答案之书可以选页
 
+## 2026-12-08 · Resident handwriting
+
+The first native bilingual letter pass caught two crowded English leaves and one sparse one. Retuning the manuscript sizes passed all 338 sheet, author, navigation and sound assertions. The native character pass checked 335 speaker styles, aliases, language changes and dialogue bounds. Granny’s first letter, reread and loft input passed 72, 32 and 211 checks respectively. Original scanned ink remains in the seven English war-letter sheets.
+
 中文 1280×720、英文 1600×900 的 Windows 图形窗口各通过 126 项检查。街上被近景遮住的居民更换日程目标时保留脚下位置，重新出现的第一步小于 8 个场景单位。店内 Q 版人物和正常比例立绘交替淡入淡出，返回同一把椅子。从摊开的书口横滑一次跨越上百页，松手后中英文答案与选中页匹配；保留逐页、取消及书首书末检查。独立包来源 03848614，PCK SHA-256 为 49cd0194afdda46b63532559efc9febdc292c1d79289a09e95845316e8b8c665。退出时引擎仍提示 6 个 ObjectDB 实例。
 
 ## 2026-12-08 · 外婆的九位遗物盒与五封密封邮件

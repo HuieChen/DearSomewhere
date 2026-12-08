@@ -154,7 +154,7 @@ func _build() -> void:
         var role:String=original.get("pull_sheet","jo_sheet")
         if not manuscripts.is_empty() and pages.is_empty():
             var measure:=UI.body(area,"",well.grow_individual(-36,-40,-36,-83),26)
-            measure.add_theme_font_override("normal_font",Sheet.ZH_HAND)
+            preload("res://scripts/campaign/letter_ink.gd").set_writer(measure,letter_id,false)
             measure.add_theme_constant_override("line_separation",2)
             pages=_paginate(measure,MANUSCRIPTS.data[manuscripts[sheet_index]].zh)
             area.remove_child(measure)
