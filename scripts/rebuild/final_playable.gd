@@ -152,6 +152,7 @@ func _warm_arrival_art()->void:
 func _exit_tree()->void:
 	preload("res://scripts/ui/scene_passage.gd").finish_preparation()
 	Walker.finish_preparation()
+	preload("res://scripts/ui/street_sea_recording.gd").finish()
 	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 
 func _tr(zh:String,en:String) -> String:
@@ -807,41 +808,13 @@ func _install_shop_doors(road: Control) -> void:
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call() and _shop_door_ready(place) and campaign.can_enter_shop(place):
+			if not road.can_walk.call():return
+			if not campaign.can_enter_shop(place):
+				_show_closed_hours(place)
+			elif _shop_door_ready(place):
 				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
-		var hint:=_door_mark(road.world,Vector2(x+8,door_y-16),true)
-		hint.name="EntryHint_"+place
-		hint.pressed.connect(_enter_shop.bind(place))
-		var shut:=_door_mark(road.world,Vector2(x+8,door_y-16),false)
-		shut.name="ClosedSign_"+place
-		shut.pressed.connect(_show_closed_hours.bind(place))
-		_shop_fronts[place]={"door":door,"hint":hint,"closed":shut,"x":x, "arrival":arrival, "admission":"waiting"}
+		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
 	_refresh_shop_fronts()
-
-func _door_mark(world:Control,at:Vector2,is_open:bool)->Button:
-	var mark:=Button.new()
-	preload("res://scripts/campaign/daily_mail_desk.gd").bare(mark)
-	mark.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	mark.z_index=4
-	mark.hide()
-	UI.place(mark,world,Rect2(at,Vector2(52,52)))
-	var caption := UI.label(mark, "", Rect2(-42,46,136,28), 20, Color("fff6dc"))
-	caption.name = "DoorCaption"
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption.add_theme_color_override("font_outline_color", Color("3c312b"))
-	caption.add_theme_constant_override("outline_size", 5)
-	mark.draw.connect(func():
-		var ink:=Color("594d47")
-		mark.draw_circle(Vector2(26,26),19,Color("f3e9cd"),true,-1,true)
-		if is_open:
-			mark.draw_polyline(PackedVector2Array([Vector2(25,14),Vector2(34,14),Vector2(34,38),Vector2(25,38)]),ink,2.4,true)
-			mark.draw_line(Vector2(13,26),Vector2(28,26),ink,2.4,true)
-			mark.draw_polyline(PackedVector2Array([Vector2(23,21),Vector2(28,26),Vector2(23,31)]),ink,2.4,true)
-		else:
-			mark.draw_arc(Vector2(26,24),6,PI,TAU,16,ink,2.5,true)
-			mark.draw_rect(Rect2(17,24,18,13),ink,false,2.5,true))
-	return mark
 
 func _show_closed_hours(place:String)->void:
 	if busy or is_instance_valid(modal) or campaign.can_enter_shop(place):return
@@ -853,18 +826,15 @@ func _refresh_shop_fronts()->void:
 	for place: String in _shop_fronts:
 		var front:Dictionary=_shop_fronts[place]
 		var open:bool=campaign.can_enter_shop(place)
-		var nearby := _near_shop_front(place)
-		var available:bool=not busy and not is_instance_valid(modal)
-		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
-		var closed_title:=_tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
-		var invited:=open and _shop_door_ready(place)
-		front.door.disabled=not invited
-		front.hint.get_node("DoorCaption").text = _tr("E 进店", "E Enter")
-		front.closed.get_node("DoorCaption").text = closed_title
-		front.hint.accessibility_name = _tr("进店", "Enter shop") + " · E"
-		front.closed.accessibility_name=closed_title+" · "+ShopHours.posted_hours(place)
-		front.hint.visible=available and nearby and invited
-		front.closed.visible=available and nearby and not open
+		var door: Button = front.door
+		var available := not busy and not is_instance_valid(modal)
+		door.disabled = not available or (open and not _shop_door_ready(place))
+		if open:
+			door.accessibility_description = _tr("E 进店", "E Enter")
+		else:
+			var rest := not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
+			var closed := _tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
+			door.accessibility_description = closed + " · " + ShopHours.posted_hours(place)
 
 func _near_shop_front(place: String) -> bool:
 	var front: Dictionary = _shop_fronts[place]
