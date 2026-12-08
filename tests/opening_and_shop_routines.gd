@@ -1,5 +1,7 @@
 extends "res://tests/five_day_playthrough.gd"
 
+const BagItem=preload("res://scripts/ui/bag_object_item.gd")
+
 func hover_on(control:Control)->void:
     var movement:=InputEventMouseMotion.new()
     movement.position=root.get_final_transform()*control.get_global_rect().get_center()
@@ -65,7 +67,19 @@ func run()->void:
     await hover_on(letter)
     verify(letter_light.get("strength")>.9,"the envelope light answers the pointer")
     await shot("handover-hover")
-    await click_at(letter.get_global_transform()*Vector2(62,120))
+    var paper_point:Vector2=root.get_final_transform()*letter.get_global_transform()*Vector2(62,120)
+    var touch:=InputEventMouseButton.new()
+    touch.position=paper_point
+    touch.global_position=paper_point
+    touch.button_index=MOUSE_BUTTON_LEFT
+    touch.pressed=true
+    Input.parse_input_event(touch)
+    await settle(.14)
+    verify(letter_light.get("pressed") and letter_light.is_visible_in_tree(),"pressing the real paper contracts the light")
+    await shot("handover-press")
+    var release:=touch.duplicate() as InputEventMouseButton
+    release.pressed=false
+    Input.parse_input_event(release)
     await settle(.7)
     if not verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"taking Anne’s letter leaves the cord and the glass within reach"):quit(1);return
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
@@ -154,6 +168,22 @@ func run()->void:
     for dep in j.event("maya_truth").get("after",[]):j.state.events[dep].done=true
     host.core.state.minute=738
     verify(j.current_step().get("place")=="bookstore" and host.campaign.keeper_location("bookstore")=="inside","Maya keeps her appointment during the usual airing break")
+    host._close()
+    host._post_office_room(0)
+    await settle(.4)
+    await click("OpenBag")
+    await settle(.5)
+    var slots:Array=host.modal.find_children("*","Button",true,false) if is_instance_valid(host.modal) else []
+    var item:Button=null
+    for slot:Button in slots:
+        if slot is BagItem and not slot.disabled:
+            item=slot
+            break
+    if verify(item!=null,"a carried object remains available in the bag"):
+        await hover_on(item)
+        var item_light:=item.get_node_or_null("InteractionLight") as Control
+        verify(item_light!=null and item_light.is_visible_in_tree() and item_light.get("strength")>.9,"hover lights the actual bag item")
+        await shot("bag-highlight")
     print("OPENING_AND_ROUTINES ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()
