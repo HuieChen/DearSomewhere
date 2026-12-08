@@ -68,6 +68,24 @@ func run()->void:
     for i in 4:
         await click("BoxLetter"+str(i+1))
         verify(host.modal.name=="BoxLetterReader","box letter enters physical reader "+str(i+1))
+        await extract_sheet()
+        if i<3:
+            var folded:=node("FirstLetterSheet")
+            if not verify(folded!=null,"original folded sheet "+str(i)):quit(1);return
+            await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+            await settle(.4)
+        if not verify(node("KeptLetterDocument")!=null,"original text on the physical sheet "+str(i)):quit(1);return
+        var reader=host.modal.get_child(-1)
+        var read_pages:=PackedStringArray()
+        for leaf in reader.pages.size():
+            var document:=node("KeptLetterDocument") as RichTextLabel
+            read_pages.append(document.text)
+            if leaf+1<reader.pages.size():
+                await click("KeptLetterNext")
+                await settle(.4)
+        if i<3:
+            verify(reader._period()==i and "\n\n".join(read_pages)=="\n\n".join(reader.MANUSCRIPTS.data[reader.manuscripts[0]].zh),"age and full original match "+str(i))
+        else:verify(read_pages.size()==reader.pages.size() and read_pages.size()>0,"Anne’s final letter read")
         await click("KeptLetterClose")
         await settle(.35)
     await click("BoxRecord")
