@@ -71,6 +71,7 @@ func run():
 		check(players.size()>20,"recorded material audio retained")
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
 		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
+		await verify_rack_and_hob(view,locale)
 		for action:Button in game.hud.get_node("KitchenActionDock").get_children():
 			var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
 			check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"the truck dock displays the full action text")
@@ -404,6 +405,90 @@ func capture_pan(filename: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out.path_join(filename + ".png"))
+
+func verify_rack_and_hob(view: Control, locale: String) -> void:
+	var game = view.kitchen
+	var w = game.world
+	var lid = w.lid
+	var pan = w.pan
+	var knob: Control = game._stove_knob
+	check(lid.parked and lid._stand.z_index < lid.z_index and lid.z_index < lid._stand_lip.z_index and lid._stand_lip.z_index < pan.pan_back.z_index, "lid sits between the two sides of the rack, behind the skillet")
+	var range_rect: Rect2 = game.truck_room.canvas.get_node("GasRange").get_rect()
+	check(lid._stand.position.x - 59 >= range_rect.end.x, "the whole rack base rests beside the burner")
+	await capture_pan(locale + "-rack")
+	var knob_on_lid: Vector2 = lid.to_global(Vector2(0,-32))
+	await pointer(view,knob_on_lid,"down")
+	check(lid.active, "the exposed lid knob accepts the press")
+	var seat: Vector2 = pan.point(Vector2(810,582))-Vector2(0,8)
+	await pointer(view,seat-Vector2(0,150),"move")
+	await create_timer(.4).timeout
+	await pointer(view,seat,"move")
+	await pointer(view,seat,"up")
+	var until := Time.get_ticks_msec()+4800
+	while not lid.covered and Time.get_ticks_msec()<until: await physics_frame
+	check(lid.covered and lid.z_index > pan.pan_front.z_index, "the lid settles over the pan while the empty rack stays behind")
+	await capture_pan(locale + "-covered")
+	await pointer(view,lid.to_global(Vector2(0,-32)),"down")
+	await pointer(view,lid.HOME-Vector2(0,115),"move")
+	await create_timer(.3).timeout
+	await pointer(view,lid.HOME,"move")
+	await pointer(view,lid.HOME,"up")
+	until=Time.get_ticks_msec()+5000
+	while not lid.parked and Time.get_ticks_msec()<until: await physics_frame
+	check(lid.parked and lid.z_index<lid._stand_lip.z_index,"the lid slides back into the same rack")
+	var overlap := Vector2.INF
+	for x in range(933,1080,3):
+		for y in range(568,594,3):
+			var at: Vector2 = pan.point(Vector2(x,y))
+			if ((lid.to_local(at)-Vector2(0,-8))/lid.RIM).length() < .94 and lid.Geometry.painted_at(pan.local_point(at)) and pan.can_grab(at):
+				overlap=at
+				break
+		if overlap.is_finite(): break
+	check(overlap.is_finite() and not lid.hit(overlap), "the visible skillet handle owns the overlap with the racked lid")
+	var recorder := AudioEffectRecord.new()
+	var bus := AudioServer.get_bus_index("SolmereFoley")
+	AudioServer.add_bus_effect(bus,recorder)
+	recorder.set_recording_active(true)
+	var temperature: float = w.reactions.pan_c
+	for level in ["low","medium","high","off"]:
+		var idx: int = knob.LEVELS.find(level)
+		var point: Vector2 = knob.get_global_transform_with_canvas() * (knob.CENTER + Vector2.UP.rotated(knob.DETENTS[idx])*32)
+		await pointer(view,point,"down")
+		await process_frame
+		var click: AudioStreamPlayer = w.audio.effects.stove_detent
+		check(click.stream != null and is_equal_approx(click.pitch_scale,[.85,.96,1.04,1.13][idx]),"the detent has its own foley at "+level)
+		await pointer(view,point,"up")
+		await create_timer(.26).timeout
+		check(w.burner_watts() == [0,1100,1800,2600][idx] and game.truck_room.flame.visible==(idx>0),"the knob, flame and burner power agree at "+level)
+		await capture_pan(locale+"-fire-"+level)
+	check(w.reactions.pan_c>temperature+1 and pan.on_stove(),"the pan heats while physically resting on the raised grate")
+	recorder.set_recording_active(false)
+	var clip := recorder.get_recording()
+	if clip: clip.save_to_wav(out.path_join(locale+"-stove.wav"))
+	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	var handle: Vector2 = overlap if overlap.is_finite() else pan.point(Vector2(1000,581))
+	await pointer(view,handle,"down")
+	check(pan.active and not lid.active,"press through the overlap picks up the front pan handle")
+	await pointer(view,handle+Vector2(-285,-175),"move")
+	await create_timer(.85).timeout
+	await pointer(view,handle+Vector2(-285,-175),"up")
+	await create_timer(.55).timeout
+	for level in ["low","medium","high","off"]:
+		var idx: int = knob.LEVELS.find(level)
+		await press_control(view,knob,(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[idx])*32)/knob.size)
+		check(not pan.on_stove(),"moving the pan clears the burner at "+level)
+		await capture_pan(locale+"-bare-"+level)
+	await pointer(view,Vector2(896,330),"move")
+	for down in [true,false]:
+		var e:=InputEventKey.new()
+		e.keycode=KEY_R
+		e.physical_keycode=KEY_R
+		e.pressed=down
+		Input.parse_input_event(e)
+		await process_frame
+	until=Time.get_ticks_msec()+4000
+	while not pan.on_stove() and Time.get_ticks_msec()<until: await physics_frame
+	check(pan.on_stove(),"the pan returns to the same working burner")
 
 func pick_painted_ingredient(view:Control,id:String,fraction:Vector2):
 	var room=view.kitchen.truck_room

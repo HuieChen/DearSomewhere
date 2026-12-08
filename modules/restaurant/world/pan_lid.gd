@@ -69,7 +69,7 @@ func release_near_pan(pointer: Vector2) -> void:
 
 func _ready() -> void:
 	if world.backdrop_context.get("food_truck", false):
-		HOME = Vector2(1430,628)
+		HOME = Vector2(1430,677)
 	_stand = Node2D.new()
 	_stand.position = HOME + Vector2(0,115)
 	# The base, parked lid and near prongs all sit behind the skillet.
@@ -172,6 +172,15 @@ func _sync_pose() -> void:
 	queue_redraw()
 
 func _set_collision() -> void:
+	# The rack is on the rear plane. Its projected lid overlaps the skillet
+	# handle, but lifting it out of that slot must not launch the skillet.
+	if world.backdrop_context.get("food_truck", false) and (active or returning or seating):
+		var seat: Vector2 = world.pan.point(Geometry.CENTER) - Vector2(0, 8)
+		var over_seat := seating and absf(rigid.position.x-seat.x)<24 and absf(angle_difference(rigid.rotation,world.pan.angle))<.14 and rigid.position.y>=seat.y-38
+		if not over_seat:
+			rigid.collision_layer = 0
+			rigid.collision_mask = 0
+			return
 	rigid.collision_layer=0 if parked else 256
 	rigid.collision_mask=0 if parked else 64|128|16|512
 
@@ -360,6 +369,7 @@ func _input(event: InputEvent) -> void:
 			parked=false
 			active=true
 			rigid.freeze=false
+			_set_collision()
 			grip.begin(rigid,world.to_global(pointer))
 			grip.target_angle=0.0
 			world.held_changed.emit("锅盖")
