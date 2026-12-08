@@ -84,7 +84,7 @@ func run() -> void:
     paper.request_close()
     await settle()
     var current_token:String=journey.token()
-    journey.state.evidence.music_card="A card found by the road."
+    journey.state.evidence.music_card=host._tr("路边捡到一张会响的贺卡，未写收件人。","A musical card found by the road, with no one named on it.")
     host._bag("campaign:music_card",false,true)
     await settle()
     var slot:Button=host._bag_slots[host._bag_selected_index]
