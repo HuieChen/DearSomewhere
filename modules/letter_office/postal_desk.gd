@@ -22,7 +22,9 @@ var state:Dictionary={"draft":{},"sent":[]}
 var stocks:Array=[]
 var stock_index:=0
 var drawer_page := 0
-var drawer_target: Control
+var lifted_scrap: Control
+var pressed_scrap := -1
+var scrap_press := Vector2.ZERO
 var covered_stock: Array[CanvasItem] = []
 var busy:=false
 var delay:Timer
@@ -299,7 +301,7 @@ func show_kept_scraps() -> void:
 		var dims := Composer.fragment_dimensions(record.data)
 		var sample = Composer.Piece.new()
 		sample.setup(record.data,Vector2.ZERO,dims)
-		pick.set_drag_forwarding(_lift_kept_scrap.bind(index),Callable(),Callable())
+		pick.gui_input.connect(_scrap_press_input.bind(index,pick))
 		sample.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		sample.movable=false
 		sample.scale=Vector2.ONE*minf(1.0,minf(145.0/dims.x,68.0/dims.y))
@@ -311,48 +313,60 @@ func show_kept_scraps() -> void:
 			turn.disabled=drawer_page+direction<0 or (drawer_page+direction)*4>=kept.size()
 			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
 
-func _lift_kept_scrap(_point: Vector2, index: int) -> Variant:
+func _scrap_press_input(event: InputEvent, index: int, pick: Control) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		pressed_scrap = index
+		scrap_press = modal.get_global_transform().affine_inverse() * pick.get_global_transform() * event.position
+
+func _input(event: InputEvent) -> void:
+	if pressed_scrap<0 or not is_instance_valid(modal): return
+	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and is_instance_valid(lifted_scrap):
+		_reset_drawer_drag()
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventMouse: return
+	var point: Vector2 = modal.get_global_transform_with_canvas().affine_inverse()*event.position
+	if event is InputEventMouseMotion:
+		if not is_instance_valid(lifted_scrap) and point.distance_to(scrap_press)>7:
+			_lift_kept_scrap(pressed_scrap)
+		if is_instance_valid(lifted_scrap):
+			lifted_scrap.position = point-lifted_scrap.size*.5
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		var index := pressed_scrap
+		var dragging := is_instance_valid(lifted_scrap)
+		_reset_drawer_drag()
+		if dragging:
+			var page_at: Vector2 = composer.get_transform().affine_inverse()*point
+			if Composer.PAGE.has_point(page_at): retrieve_scrap(index,page_at)
+			get_viewport().set_input_as_handled()
+
+func _lift_kept_scrap(index: int) -> void:
 	var kept: Array = draft().get("scrap_drawer",[])
-	if index < 0 or index >= kept.size(): return null
+	if index < 0 or index >= kept.size(): return
 	var record: Dictionary = kept[index]
-	var preview_root := Control.new()
-	var sample = Composer.Piece.new()
-	var dims := Composer.fragment_dimensions(record.data)
-	sample.setup(record.data,-dims*.5,dims)
-	sample.movable = false
-	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sample.rotation = record.rotation
-	sample.scale = Vector2(record.scale[0],record.scale[1])
-	preview_root.add_child(sample)
-	modal.set_drag_preview(preview_root)
 	for child in modal.get_children():
-		if child is CanvasItem and child.visible and child.name != "ScrapCompartments":
+		if child is CanvasItem and child.visible:
 			covered_stock.append(child)
 			child.hide()
-	drawer_target = Control.new()
-	drawer_target.size = modal.size
-	modal.add_child(drawer_target)
-	drawer_target.set_drag_forwarding(Callable(),_can_place_kept_scrap,_place_kept_scrap)
+	var piece = Composer.Piece.new()
+	piece.setup(record.data,Vector2.ZERO,Composer.fragment_dimensions(record.data))
+	piece.movable = false
+	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piece.rotation = record.rotation
+	piece.scale = Vector2(record.scale[0],record.scale[1])
+	modal.add_child(piece)
+	lifted_scrap = piece
 	audio.play("PAPER_PICK")
-	return {"kept_scrap":index}
-
-func _can_place_kept_scrap(point: Vector2, payload: Variant) -> bool:
-	return payload is Dictionary and payload.has("kept_scrap") and Composer.PAGE.has_point(composer.get_transform().affine_inverse()*point)
-
-func _place_kept_scrap(point: Vector2, payload: Variant) -> void:
-	if _can_place_kept_scrap(point,payload):
-		retrieve_scrap(payload.kept_scrap,composer.get_transform().affine_inverse()*point)
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_END: _reset_drawer_drag()
 
 func _reset_drawer_drag() -> void:
+	pressed_scrap = -1
 	for child in covered_stock:
 		if is_instance_valid(child): child.show()
 	covered_stock.clear()
-	if is_instance_valid(drawer_target):
-		drawer_target.queue_free()
-		drawer_target = null
+	if is_instance_valid(lifted_scrap):
+		lifted_scrap.queue_free()
+		lifted_scrap = null
 
 func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,140)) -> void:
 	var kept: Array = draft().get("scrap_drawer",[])
