@@ -505,14 +505,14 @@ func _close_last_shift() -> void:
 	var frame := Rect2(PackedVector2Array(loft.PHOTO_PLANES.childhood_photo)[0], Vector2.ZERO)
 	for point: Vector2 in loft.PHOTO_PLANES.childhood_photo:frame = frame.expand(point)
 	room.pivot_offset = frame.get_center()
-	room.scale = Vector2.ONE * 2.3
-	room.position = Vector2(850, 354) - room.pivot_offset
+	room.scale = Vector2.ONE * 2.9
+	room.position = Vector2(1006, 337) - room.pivot_offset
 	cover.move_to_front()
 	cover.modulate.a = 0.0
 	outgoing.move_to_front()
 	var approach := room.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	approach.tween_property(room, "scale", Vector2.ONE * 2.85, 3.6)
-	approach.tween_property(room, "position", Vector2(954, 335) - room.pivot_offset, 3.6)
+	approach.tween_property(room, "scale", Vector2.ONE * 3.55, 3.6)
+	approach.tween_property(room, "position", Vector2(1100, 300) - room.pivot_offset, 3.6)
 	await outgoing.uncover(false, 0.0, 0.72)
 	outgoing.queue_free()
 	var shore := cover.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
