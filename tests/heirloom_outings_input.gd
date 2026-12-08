@@ -127,4 +127,7 @@ func run()->void:
         Input.parse_input_event(up)
         await wait_for_word("Exhale",1)
     print("OUTINGS checks=",checks," failures=",errors.size()," ",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
