@@ -123,6 +123,8 @@ func open_current()->bool:
             if node("Choice_mail")!=null:break
             if not await click("AdvanceDialogue"):return false
         if not await click("Choice_mail"):return false
+    if node("StashBoard")!=null:
+        if not await solve_food_stash():return false
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
         await click("OfferToResident")
@@ -138,6 +140,29 @@ func open_current()->bool:
             if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
         else:await extract_sheet()
     return true
+
+# A legal route from the supplied opening. Send real key events to focused pieces.
+func solve_food_stash(drag_all:=false)->bool:
+    var route := ["6L","6U","7LL","0D","2D","2R","1R","6UU","7UU","0L","2DD","3DD",
+        "4L","5UU","2R","2U","10U","9RR","8RR","0D","3LL","2LL","10U","8U","8R","0R","0D"]
+    var directions := {"L":KEY_LEFT,"R":KEY_RIGHT,"U":KEY_UP,"D":KEY_DOWN}
+    for action:String in route:
+        var id := int(action)
+        var piece:=node("StashPiece%d"%id)
+        if not verify(is_instance_valid(piece),"food stash piece %d"%id):return false
+        var steps:=action.trim_prefix(str(id))
+        if drag_all:
+            var board=node("StashBoard")
+            var axes:={"L":Vector2.LEFT,"R":Vector2.RIGHT,"U":Vector2.UP,"D":Vector2.DOWN}
+            var from:=piece.get_global_rect().get_center()
+            var before:=int(board.positions[id])
+            await slide_on_desk(from,from+Vector2(axes[steps[0]])*steps.length()*float(board.CELL))
+            if not verify(board.finished or int(board.positions[id])!=before,"drag moved piece "+action):return false
+        else:
+            piece.grab_focus()
+            for letter in steps:await key(directions[letter])
+    await settle(.65)
+    return verify(host.campaign.journey.work("food_application").get("stash_recovered",false),"bread bag slid out of the central gap")
 
 func answer_invitation(choice:String)->bool:
     var dialog:=node("ResidentInvitation")
