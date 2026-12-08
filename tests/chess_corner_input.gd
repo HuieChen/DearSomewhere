@@ -130,6 +130,7 @@ func check_score_paper(state:String)->void:
 	var sheet:=node("ScorePaper").get_global_rect()
 	var last_line:=0.0
 	var separated:=true
+	var whole_labels:=true
 	for id in ["Turn","Score","Rules","MoveActions","NewGame"]:
 		var control:=node(id)
 		if not control.visible or control.size.y==0:continue
@@ -137,7 +138,11 @@ func check_score_paper(state:String)->void:
 		separated=separated and sheet.encloses(bounds) and bounds.position.y>=last_line
 		last_line=bounds.end.y
 		for child in control.get_children():
-			if child is Button:separated=separated and sheet.encloses(child.get_global_rect())
+			if child is Button:
+				separated=separated and sheet.encloses(child.get_global_rect())
+				var label_width:float=child.get_theme_font("font").get_string_size(child.text,HORIZONTAL_ALIGNMENT_LEFT,-1,child.get_theme_font_size("font_size")).x
+				whole_labels=whole_labels and child.size.x-child.get_theme_stylebox("normal").get_minimum_size().x>=ceilf(label_width)
 	check(separated,"score paper fits text and actions in "+state)
+	check(whole_labels,"button labels fit the ink area in "+state)
 	if state in ["restart","promotion"]:
 		check(not node("Rules").visible and not node("Score").visible,"only the current decision is shown for "+state)

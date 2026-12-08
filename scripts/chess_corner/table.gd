@@ -211,9 +211,10 @@ func _commit() -> bool:
 
 func _action(label:String,action:Callable) -> void:
 	var b:=UI.paper_action(actions,label,Rect2(0,0,72,45),action)
-	b.clip_text=false
-	b.custom_minimum_size=Vector2(66,45)
 	b.add_theme_font_size_override("font_size",20)
+	var text_width:=b.get_theme_font("font").get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	var padding:=b.get_theme_stylebox("normal").get_minimum_size().x
+	b.custom_minimum_size=Vector2(maxf(66,ceilf(text_width+padding)+4),45)
 
 func _refresh() -> void:
 	for b in actions.get_children():
