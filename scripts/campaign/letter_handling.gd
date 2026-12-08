@@ -112,10 +112,6 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         if inserting:
             var outline := receiver.get_transform() * reusable_envelope.bounds if reusable_envelope else _mail_outline(receiver)
             envelope_bounds = outline
-            # A folded sheet fits between the sealed side seams. Preserve its
-            # proportions instead of pushing an oversized paper through the sides.
-            var paper_fit := minf(1.0,outline.size.x*.96/source_rect.size.x)
-            source_rect.size *= paper_fit
             var lip := .20 if reusable_envelope else (.39 if destination == "collage_empty" else .41)
             envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
             target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
@@ -134,6 +130,10 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
     if inserting:
+        # Fit the visible paper, not its much wider invisible handhold.
+        var paper := _insert_paper_bounds()
+        var paper_fit := minf(1.0,envelope_bounds.size.x*.94/paper.size.x)
+        moving_art.scale *= paper_fit
         _mount_envelope_face(receiver)
     if crease:
         _focus_art(from_piece,fold_art)
@@ -189,6 +189,26 @@ func _mount_envelope_face(receiver: Control) -> void:
     insert_cue.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(insert_cue, self, Rect2(Vector2.ZERO, size))
     insert_cue.draw.connect(_draw_insert_cue)
+
+func _insert_paper_bounds(settled := false) -> Rect2:
+    var pickup_position := moving_art.position
+    var pickup_rotation := moving_art.rotation
+    if settled:
+        moving_art.position=Vector2.ZERO
+        moving_art.rotation=0.0
+    var stock := moving_art.get_child(0) as Control
+    var result: Rect2
+    if stock.clip_contents:
+        # The folded sheet is the portion of the source stock inside this clip.
+        var fold_art := stock.get_child(0) as Control
+        var leaf := fold_art.get_child(0) as Control
+        var paper := (fold_art.get_transform()*leaf.get_transform()*Mail.stock_bounds(leaf)).intersection(Rect2(Vector2.ZERO,stock.size))
+        result = moving_art.get_transform() * stock.get_transform() * paper
+    else:result = moving_art.get_transform()*stock.get_transform()*Mail.stock_bounds(stock)
+    if settled:
+        moving_art.position=pickup_position
+        moving_art.rotation=pickup_rotation
+    return result
 
 func _draw_insert_cue() -> void:
     if committing: return
@@ -317,18 +337,20 @@ func _place() -> void:
         # Clear the closed side first, then move above the top mouth. Only the
         # vertical leg is occluded by the front. A diagonal tween used to make
         # the sheet appear to pass straight through the left glued seam.
-        var clear_y := minf(from_piece.position.y,envelope_mouth.y-from_piece.size.y-12.0)
+        # Settled paper bounds exclude the seven-pixel pickup lift and rotation.
+        var paper := _insert_paper_bounds(true)
+        var clear_y := minf(from_piece.position.y,envelope_mouth.y-paper.end.y-12.0)
         var clear := Vector2(from_piece.position.x,clear_y)
-        var above := Vector2(envelope_mouth.x-from_piece.size.x*.5,clear_y)
+        var above := Vector2(envelope_mouth.x-paper.get_center().x,clear_y)
         motion.tween_property(from_piece,"position",clear,.12)
         motion.tween_property(moving_art,"rotation",0.0,.09)
         motion.tween_property(moving_art,"position",Vector2.ZERO,.09)
         motion.chain().tween_property(from_piece,"position",above,.14)
         motion.chain().tween_callback(func():from_piece.z_index=0)
-        var lip := Vector2(above.x,envelope_mouth.y-from_piece.size.y*.71)
+        var lip := Vector2(above.x,envelope_mouth.y-paper.end.y)
         motion.chain().tween_property(from_piece,"position",lip,.10)
         motion.chain().tween_callback(_contact)
-        motion.chain().tween_property(from_piece,"position",lip+Vector2(0,from_piece.size.y*.72),.13)
+        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+6.0),.13)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)

@@ -24,7 +24,7 @@ func run():
 			if not handling.inserting:handling.queue_free();await process_frame;continue
 			var completed:=[0]
 			handling.handled.connect(func():completed[0]+=1)
-			check(handling.from_piece.size.x<=handling.envelope_bounds.size.x,"paper fits between sealed seams: "+event_id+str(index))
+			check(handling._insert_paper_bounds().size.x<=handling.envelope_bounds.size.x,"visible paper fits between sealed seams: "+event_id+str(index))
 			handling._pick()
 			await create_timer(.22).timeout
 			# Reproduce the supplied screenshot: paper over the left side, midway down.
@@ -42,11 +42,11 @@ func run():
 			while completed[0]==0:
 				await process_frame
 				if handling.from_piece.z_index>0:
-					if handling.from_piece.position.y+handling.from_piece.size.y<handling.envelope_mouth.y:was_above=true
+					if handling.from_piece.position.y+handling._insert_paper_bounds().end.y<handling.envelope_mouth.y:was_above=true
 				else:
 					if not saw_mask:cleared_before_mask=was_above
 					saw_mask=true
-					aligned=aligned and absf(handling.from_piece.get_rect().get_center().x-handling.envelope_mouth.x)<.1
+					aligned=aligned and absf(handling.from_piece.position.x+handling._insert_paper_bounds().get_center().x-handling.envelope_mouth.x)<.1
 			check(cleared_before_mask and saw_mask,"sheet clears the top before any front occlusion")
 			check(aligned,"only a vertical centred entry passes behind the front")
 			check(completed[0]==1 and sounds.sounds.count("letter_slide")==before+1,"one actual insertion contact and one completed action")

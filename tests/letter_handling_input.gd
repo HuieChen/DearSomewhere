@@ -50,7 +50,9 @@ func run() -> void:
     await key(KEY_ENTER)
     verify(root.gui_get_focus_owner()==node("SequenceTarget"),"keyboard pickup brings the second handhold into focus")
     await key(KEY_ENTER)
-    await settle(.2)
+    var insert_deadline:=Time.get_ticks_msec()+1200
+    while paper.answer.get("actions",[]).size()<2 and Time.get_ticks_msec()<insert_deadline:
+        await process_frame
     verify(paper.answer.get("actions",[]).size()==2,"keyboard inserts the folded sheet")
     await click("SequenceAction")
     await click("SequenceTarget")
