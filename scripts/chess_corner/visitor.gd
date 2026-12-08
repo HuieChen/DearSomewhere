@@ -47,6 +47,10 @@ func refresh() -> void:
 	if is_instance_valid(figure):remove_child(figure);figure.queue_free()
 	figure=Cast.scene_figure(guest)
 	figure.name="ChessResident"
+	# The guest stands uphill of Anne's walking line. Only the bubble is a
+	# foreground control when the two silhouettes overlap.
+	figure.z_as_relative=false
+	figure.z_index=1
 	var height:float=200.0 if guest=="南星" else (Cast.CICI_WORLD_HEIGHT if guest=="community" else Cast.NEIGHBOUR_WORLD_HEIGHT)
 	var dims:=figure.texture.get_size()*height/figure.texture.get_height()
 	UI.place(figure,self,Rect2(FOOT-Vector2(dims.x*.5,height),dims))

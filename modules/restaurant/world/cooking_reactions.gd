@@ -48,7 +48,7 @@ func _step(dt: float) -> void:
 	var vapor_ml := 0.0
 	var moist_food := false
 	var covered: bool = is_instance_valid(world.lid) and world.lid.covered
-	var burner: float = {"low":1100.0,"medium":1800.0,"high":2600.0}.get(world.heat_level,1800.0) if world.cooking and world.pan.on_stove() else 0.0
+	var burner: float = world.burner_watts() if world.pan.on_stove() else 0.0
 	pan_c=clampf(pan_c+(burner-(7.0 if covered else 10.0)*(pan_c-22.0))*dt*4.0/450.0,22.0,300.0)
 	if world.pan.water_ml>0.0:
 		var capacity: float = maxf(1.0,world.pan.water_ml*4.18)

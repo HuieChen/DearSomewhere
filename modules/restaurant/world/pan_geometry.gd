@@ -11,6 +11,16 @@ const PROJECTED_RADIUS := RADIUS * ART_SCALE
 const ART_RECT := Rect2(655.18, 483.71, 423.85, 228.23)
 static func texture() -> Texture2D:
 	return preload("res://modules/restaurant/assets/truck_art.gd").texture("skillet")
+
+static var painted_mask: BitMap
+
+static func painted_at(point: Vector2) -> bool:
+	if not ART_RECT.has_point(point): return false
+	if painted_mask == null:
+		painted_mask = BitMap.new()
+		painted_mask.create_from_image_alpha(texture().get_image(), .18)
+	var uv := (point - ART_RECT.position) / ART_RECT.size
+	return painted_mask.get_bitv(Vector2i(uv * Vector2(painted_mask.get_size())))
 const FRONT_BOTTOM_CENTER_Y := 595.0
 const FRONT_BOTTOM_RADIUS_Y := 74.0
 

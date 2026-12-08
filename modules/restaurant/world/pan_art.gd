@@ -50,7 +50,9 @@ func _draw_food_shadow(food: RigidBody2D) -> void:
 		local[i].y = floor_y + (local[i].y - bottom) * .19
 	var clipped := Geometry2D.intersect_polygons(local, bowl_clip)
 	for outline in clipped:
-		if outline.size() >= 3: draw_colored_polygon(outline, Color("201b19", .46 * opacity))
+		# A slice just touching the rim can clip down to collinear points.
+		if outline.size() >= 3 and not Geometry2D.triangulate_polygon(outline).is_empty():
+			draw_colored_polygon(outline, Color("201b19", .46 * opacity))
 
 func _draw_burner_flame() -> void:
 	var strength: float = {"low": 0.55, "medium": 0.8, "high": 1.0}.get(str(controller.world.heat_level), 0.8)

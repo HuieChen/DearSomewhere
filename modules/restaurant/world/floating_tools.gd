@@ -57,7 +57,9 @@ func _process(_delta: float) -> void :
 						var art: Node2D = body.get_node_or_null("FoodArt")
 						if art: wanted.append(art)
 					if is_instance_valid(tool._rim_visual): wanted.append(tool._rim_visual)
-		if world.lid.active or world.lid.returning or world.lid.seating or world.lid._flight or world.lid._settling > 0.0 or (world.lid.covered and (world.pan.active or world.pan.falling)):
+		var lid_in_front: bool = world.lid.z_index > world.pan.pan_back.z_index
+		var lid_moving: bool = world.lid.active or world.lid.returning or world.lid.seating or world.lid._flight or world.lid._settling > 0.0
+		if lid_in_front and (lid_moving or (world.lid.covered and (world.pan.active or world.pan.falling))):
 			wanted.append(world.lid)
 		if world._knife_held: wanted.append(world._knife_visual)
 		if world.sponge.active: wanted.append(world.sponge)
