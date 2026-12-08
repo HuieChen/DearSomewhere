@@ -427,6 +427,10 @@ func run()->void:
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))
 	f.close()
+	host._close()
+	host.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 
