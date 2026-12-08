@@ -86,16 +86,19 @@ func run():
 		check(game.truck_room.visible and game.world.controls_enabled and game.truck_room.station=="room","the painted truck remains the working kitchen")
 		var blade:Node2D=game.world._knife_visual
 		var grip:Vector2=blade.to_global(blade.GRIP)
-		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
 		var food:RigidBody2D=game.world._foods.get_child(0)
 		var middle:Vector2=food.global_position
 		var initial_count:int=game.world._foods.get_child_count()
 		await pointer(view,grip,"move")
 		await pointer(view,grip,"down")
 		check(game.world._knife_held,"the painted knife handle grips the physics knife")
-		await pointer(view,middle+edge_offset-Vector2(0,77),"move")
-		await pointer(view,middle+edge_offset+Vector2(0,77),"move")
-		await pointer(view,middle+edge_offset+Vector2(0,77),"up")
+		check(is_equal_approx(blade.rotation,deg_to_rad(34.0)) and blade.to_global(blade.GRIP).distance_to(grip)<2,"lifting turns the edge around the painted grip")
+		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
+		var stroke:=Vector2(0,77).rotated(blade.rotation)
+		await pointer(view,middle+edge_offset-stroke,"move")
+		await pointer(view,middle+edge_offset+stroke,"move")
+		await pointer(view,middle+edge_offset+stroke,"up")
+		check(is_zero_approx(blade.rotation),"knife returns to the original painted rest angle")
 		await create_timer(.25).timeout
 		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
 		var dial:Control=game._stove_knob

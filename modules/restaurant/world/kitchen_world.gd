@@ -935,6 +935,7 @@ func _pickup(body: RigidBody2D) -> void :
 	body.collision_mask = 1 if bool(body.get_meta("dispensed", false)) else 17
 	body.z_index = 20
 	_held = body
+	audio.play_stock_lift(body)
 	held_grip.begin(body, body.global_position)
 	var sauce = body.get_node_or_null("SauceBlob")
 	if is_instance_valid(sauce):
@@ -1520,6 +1521,7 @@ func _sync_held_foreground() -> void :
 			_held_foreground.add_child(_held_proxy)
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
+		_held_proxy.self_modulate = source.self_modulate
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
 		if source.name == "FoodArt" and not _held.get_meta("definition", {}).has("pickup_scale") and not _held.get_meta("cut", false) and is_zero_approx(float(_held.get_meta("cooking_heat", 0.0))) and not _squeezing:
 			# Storage, worktop and hand share the calibrated whole-ingredient size.
@@ -1848,8 +1850,7 @@ func _wipe_spill_at(pointer: Vector2, using_sponge := false) -> bool:
 
 func pickup_knife_at_cursor() -> void:
 	var cursor := hand_pointer()
-	if pickup_knife(cursor):
-		_knife_drag_offset = -_knife_visual.GRIP
+	if pickup_knife(_knife_visual.to_global(_knife_visual.GRIP)):
 		_knife_visual.global_position = cursor + _knife_drag_offset
 		_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 		_knife_stroke_origin = _previous_blade_tip
@@ -1864,6 +1865,9 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	var grab_point: = hand_pointer() if pointer == Vector2.INF else pointer
 	_knife_drag_offset = _knife_visual.global_position - grab_point
 	_knife_last_valid_rest = _knife_rest_position
+	if backdrop_context.get("food_truck",false):
+		_rotate_knife_by(deg_to_rad(34.0))
+		audio.play_effect("knife_lift",.55)
 	_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 	_knife_stroke_origin = _previous_blade_tip
 	held_changed.emit("主厨刀")
@@ -1888,6 +1892,8 @@ func put_knife_back() -> void :
 	_release_knife()
 
 func _release_knife() -> void :
+	if _knife_held and backdrop_context.get("food_truck",false):
+		audio.play_effect("knife_rest",.60)
 	_knife_held = false
 	_knife_cutting = false
 	_knife_visual.cutting_guide = false
@@ -1911,8 +1917,12 @@ func _move_knife(pointer: Vector2) -> void :
 		elif motion.dot(forward) < -2.0 or absf(motion.cross(forward)) > 6.0:
 			_knife_stroke_origin = blade_tip
 	_previous_blade_tip = blade_tip
-	if _knife_rest_center_bounds().has_point(_knife_visual.global_position):
-		_knife_last_valid_rest = _knife_visual.global_position
+	var rest_center:=_knife_visual.global_position
+	if backdrop_context.get("food_truck",false):
+		# Lay the original painting back under the same grip after turning the wrist.
+		rest_center=_knife_visual.to_global(_knife_visual.GRIP)-_knife_visual.GRIP
+	if _knife_rest_center_bounds().has_point(rest_center):
+		_knife_last_valid_rest = rest_center
 
 func _knife_rest_center_bounds() -> Rect2:
 	var board: Rect2 = cutting_board.rect()
@@ -2035,6 +2045,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 				fragment.set_meta(key, body.get_meta(key))
 		fragment.set_meta("title", str(definition.get("name", "食材")) + (" · 小块" if cut_style == "dice" else " · 切片"))
 		fragment.set_meta("root_area", root_area)
+		if body.has_meta("sponge_water_ml"):
+			fragment.set_meta("sponge_water_ml", float(body.get_meta("sponge_water_ml")) * ratio)
 		fragment.set_meta("source_fraction", float(body.get_meta("source_fraction",1.0))*ratio)
 		fragment.set_meta("cut_axis", local_normal)
 		fragment.set_meta("cut_style", cut_style)

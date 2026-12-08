@@ -5,15 +5,50 @@ var active := false
 var grab_offset := Vector2.ZERO
 var absorbed_ml := 0.0
 const CAPACITY_ML := 150.0
+var compression:=0.0
+var rinse_phase:=0.0
+var stock_sponge:RigidBody2D
+var last_stock_point:=Vector2.ZERO
 
 func _physics_process(dt: float) -> void:
-	if not active or not world.controls_enabled: return
-	if world.pan.faucet_on and world.pan.faucet_art.can_rinse(position, Vector2(28, 16)):
-		var drained := minf(absorbed_ml,dt*80.0)
-		absorbed_ml -= drained
-		world.pan.runoff.wiped_ml -= drained
-		world.pan.runoff.drained_ml += drained
-	queue_redraw()
+	var squeeze:=move_toward(compression,1.0 if active else 0.0,dt*10.0)
+	if squeeze!=compression:
+		compression=squeeze
+		queue_redraw()
+	if not world.controls_enabled:
+		stock_sponge=null
+		return
+	if active:
+		var drained:=_rinse(position,absorbed_ml,dt)
+		if drained>0:
+			absorbed_ml-=drained
+			rinse_phase=fmod(rinse_phase+dt*4.0,1.0)
+			queue_redraw()
+	var body:RigidBody2D=world._held
+	if not is_instance_valid(body) or body.get_meta("id","")!="sponge":
+		stock_sponge=null
+		return
+	if stock_sponge!=body:
+		stock_sponge=body
+		last_stock_point=body.position
+	var water:=float(body.get_meta("sponge_water_ml",0.0))
+	var capacity:=CAPACITY_ML*clampf(body.mass/.025,.01,1.0)
+	var collected:=_wipe_water(last_stock_point,body.position,capacity-water)
+	_wipe_stains(last_stock_point,body.position)
+	last_stock_point=body.position
+	water+=collected
+	var drained:=_rinse(body.position,water,dt)
+	if collected>0 or drained>0:
+		water-=drained
+		body.set_meta("sponge_water_ml",water)
+		body.get_node("FoodArt").self_modulate=Color.WHITE.lerp(Color("ab9586"),clampf(water/capacity,0,1))
+
+func _rinse(point:Vector2,water:float,dt:float)->float:
+	if water<=0 or not world.pan.faucet_on or not world.pan.faucet_art.can_rinse(point,Vector2(28,16)):return 0.0
+	var drained:=minf(water,dt*80.0*world.pan.faucet_amount)
+	world.pan.runoff.wiped_ml-=drained
+	world.pan.runoff.drained_ml+=drained
+	return drained
 
 func _ready() -> void:
 	position = Vector2(372, 750)
@@ -23,9 +58,15 @@ func _draw() -> void:
 	paint(self)
 
 func paint(target: Node2D) -> void:
+	target.draw_set_transform(Vector2(0,2.5*compression),0,Vector2(1+.07*compression,1-.19*compression))
 	target.draw_rect(Rect2(-28,-9,56,23), Color("e1b454").darkened(absorbed_ml/CAPACITY_ML*0.25))
 	target.draw_rect(Rect2(-28,-16,56,7), Color("486f61"))
 	for i in range(7): target.draw_circle(Vector2(-21+i*6, 2+(i%2)*5), 1.1, Color("c49542"))
+	target.draw_set_transform(Vector2.ZERO)
+	if active and absorbed_ml>1.0:
+		for i in 3:
+			var phase:=fmod(rinse_phase+i*.37,1.0)
+			target.draw_circle(Vector2(-16+i*15,12+phase*4),1.0+minf(absorbed_ml/50.0,1.4),Color("91bdc9"))
 
 func _input(event: InputEvent) -> void:
 	if not world.controls_enabled: return
@@ -38,6 +79,7 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed and Rect2(position-Vector2(30,18),Vector2(60,36)).has_point(point) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
 			active = true
 			grab_offset = position-point
+			world.audio.play_effect("wipe",.24)
 			world.held_changed.emit("清洁海绵")
 			world.focus_changed.emit("清洁海绵", "按住拖过台面的水渍或调料，松手放下")
 			get_viewport().set_input_as_handled()
@@ -52,16 +94,27 @@ func _input(event: InputEvent) -> void:
 func _move_over_surface(point: Vector2) -> void:
 	var before := position
 	position = (point+grab_offset).clamp(Vector2(32,550),Vector2(1560,766))
-	var steps := maxi(1,ceili(position.distance_to(before)/12.0))
-	for step in steps:
-		var contact := before.lerp(position,(step+0.5)/steps)
-		var taken: float = world.pan.runoff.wipe(contact,minf(12.0,maxf(0.0,CAPACITY_ML-absorbed_ml)))
-		absorbed_ml += taken
-		if taken>0.01: world.audio.play_effect("wipe",0.45)
+	absorbed_ml+=_wipe_water(before,position,CAPACITY_ML-absorbed_ml)
+	_wipe_stains(before,position)
+	queue_redraw()
+
+func _wipe_stains(before:Vector2,after:Vector2)->void:
+	if before.is_equal_approx(after):return
 	for body in world._foods.get_children():
 		if body.is_queued_for_deletion() or not body.get_meta("overflow", false): continue
-		var nearest := Geometry2D.get_closest_point_to_segment(body.position, before, position)
+		var nearest := Geometry2D.get_closest_point_to_segment(body.position, before, after)
 		if nearest.distance_to(body.position) < 35: world._wipe_spill_at(body.position, true)
+
+func _wipe_water(before:Vector2,after:Vector2,capacity:float)->float:
+	if capacity<=0 or before.is_equal_approx(after):return 0.0
+	var steps := maxi(1,ceili(after.distance_to(before)/12.0))
+	var collected:=0.0
+	for step in steps:
+		var contact := before.lerp(after,(step+0.5)/steps)
+		collected+=world.pan.runoff.wipe(contact,minf(12.0,capacity-collected))
+		if collected>=capacity:break
+	if collected>.01: world.audio.play_effect("wipe",clampf(collected/16,.28,.72))
+	return collected
 
 func release_tool() -> void:
 	if not active: return
