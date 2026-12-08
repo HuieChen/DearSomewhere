@@ -260,8 +260,6 @@ func _draw() -> void:
 		var card_height: float=180.0 if _expanded else 137.0
 		draw_rect(Rect2(43,122,540,card_height),Color(0.978,0.958,0.887,0.91))
 		draw_line(Vector2(43,122),Vector2(43,122+card_height),ACCENT,3,true)
-	else:
-		draw_line(objective_rect.position+Vector2(0,32),objective_rect.position+Vector2(minf(360,objective_rect.size.x),32),Color(0.38,0.49,0.40,0.38),1,true)
 	var target_point: Variant=_target_point()
 	if marker_enabled and target_point is Vector2:
 		var point: Vector2=target_point
