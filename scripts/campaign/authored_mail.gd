@@ -86,11 +86,20 @@ static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color
         frame.rotation=-PI/2
         frame.position+=Vector2(0,box.size.y)
     frame.modulate=tint
-    var shape:=frame.get_child(0) as Polygon2D
+    return frame.get_transform()*stock_bounds(frame)
+
+static func stock_bounds(frame:Control)->Rect2:
+    var size_to_fit:=frame.size
+    var art:=frame.get_child(0)
+    if art is TextureRect:
+        var source_size:Vector2=art.texture.get_size()
+        var fitted:=source_size*minf(size_to_fit.x/source_size.x,size_to_fit.y/source_size.y)
+        return Rect2((size_to_fit-fitted)*.5,fitted)
+    var shape:=art as Polygon2D
     var bounds:=Rect2(shape.polygon[0],Vector2.ZERO)
     for point:Vector2 in shape.polygon:
         bounds=bounds.expand(point)
-    return frame.get_transform()*bounds
+    return bounds
 
 # Both scans depict the same sheet. Keep its foot and physical width when the hinge folds.
 static func music_card_box(space:Rect2, role:String)->Rect2:
@@ -122,6 +131,8 @@ static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, pe
 static func place(parent: Control, role: String, box: Rect2) -> Control:
     if role=="jo_sheet":
         var sheet:=Control.new()
+        sheet.name="Authored_jo_sheet"
+        sheet.set_meta("authored_role",role)
         sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
         UI.place(sheet,parent,box)
         var crop:=AtlasTexture.new()

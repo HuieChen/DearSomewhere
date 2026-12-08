@@ -2,6 +2,16 @@
 
 像素字模的印迹放大 12%，常规字模在滚筒上从 10 调到 11，抽出信纸后从 15 调到 17。每张纸仍有 24 列、14 行。以 Windows 包 `1e8ea978` 从邮局右侧入座，喂纸、敲字、切换字模、换行和抽纸。在中文 1280×720、英文 960×540 的独立存档各完成 32 项专项检查。画面核对了“春天的邮局”、英文大小写、第 24 列的“春”和第 14 行。PCK SHA-256 为 `646e85c2189ecf82bd1c676190876724f5151fbf95a9e050058894e6ad834524`。先前含剪贴操作的测试在旧包和本包都报告 Mara 碎片检查失败，打字机专项由个人信纸直接进入。
 
+## 2026-12-08 · 撤回柜台、邮袋和居民气泡的交互反馈灯
+
+Mossner 手里的信、柜台信封、放大镜、邮袋物件和居民气泡已移除绘制光点与光晕的控件。指向柜台信封或邮袋物件仍能看到物件本身抬起；按键可拿信、拿起放大镜并查看封面。Maya 的新消息仍可中断、重听，读完后气泡收起，她仍可交谈。
+
+Windows 可玩包来自 `c2542c5a8394c33f0965c86e6d86a8c6b093b73d`，资源包 3095 项校验通过，PCK SHA-256 为 `00666e3bed390feda01d5657b320d1fb3e858ed19b87942f2489492f76702e84`。中文 1600×900 与英文 1280×720 的开场和店主检查分别通过 75 项和 84 项。另有 18 项实物交互、164 项五天进度及室内外光照检查通过。以上均使用成品资源包的有窗口渲染。独立启动 EXE 后，用窗口输入从封面走到 Mossner 对话、取信与镜片对准邮戳，实际窗口截图和各项结果在可玩包的 QA 目录。最终日志中没有引擎或脚本错误。
+
+### 正式复验 · 姓名纸签
+
+英文窗口的纸签曾把夏透明显示为“Xia Toumi…”。现按角色笔迹实际字宽排版。以源码 `57c8dee0580fd2f365b50f487737a7544c09c3f4` 打包，PCK SHA-256 为 `1e391268070c318f02e9a77ddf07e8c758588637f4a0b5892dd33d47cf9f0089`。中文 78 项、英文 78 项塔罗检查全部通过。两个语言的店外、店内和缺件包裹对话逐像素核对原稿，截图可读到全名。这个包复跑了 1835 项本子检查与双语翻页音效专项，均零失败。正式 EXE 以独立存档冷启动并从实际窗口核对封面，正常退出时仍报告六个 ObjectDB 实例。英文初次回桌检查超时，另一次在翻牌落桌前提前采样。保留初检记录，翻牌检查改为等待动作完成，再核对落桌声音次数。截图、原生日志、音效采样位于独立包的 QA 目录。[英文纸签](docs/testing/xia-touming-name-20261208.jpg)
+
 ## 2026-12-08 · 从走到门口到读完一页
 
 旧包复现了按住方向键会覆盖刚点的目的地、进场时空格第一次无效、长对白未读到底就跳句。现在点门后原来的方向键可以继续按住，途中另按一个方向仍可改道。对话展开时可提前显示当句；纸上文字超过一屏时，继续键先向下读，保留约一行上下文，到底后再推进剧情并响一次翻页声。外婆的本子打开后可直接用键盘翻下一页，支持 Page Up 和 Page Down，首页和末页相应的箭头禁用。
@@ -9,6 +19,13 @@
 Windows 独立包对应 `448ae843bfcf82967bda4514c6214d8737ea89c0`，PCK SHA-256 为 `04a84433080cdbb67ad72279a399d3ba9e02cb2f2d95daa6dce437b503c1fa67`。以隔离存档在 Godot 4.7.2 的图形窗口加载该 PCK。中文 1280×720、英文 1920×1080 各通过操作交接 7 项、本子 11 项、完整塔罗交谈和进出店 81 项，另有原生窗口焦点 15 项通过。混合输入重现用受控的按键保持状态及经窗口分派的鼠标事件。两语录下了翻页声，保留首尾页静音和快速反向翻页检查。正式 EXE 冷启动核对了实际窗口的封面并正常退出；退出时仍报告六个 ObjectDB 实例。独立包 QA 目录内可回看翻页中间帧、双语对话和原始测试日志。
 
 ### 正式复验 · 姓名纸签
+
+## 2026-12-08 — Writer-specific stationery and bilingual folios
+
+Windows Godot 4.7.2, isolated saves. On the focused package from `90aae333`, all 26 Chinese and English pages retained exactly the same original text when concatenated. Five manuscripts now take two sheets and Jo’s last letter takes three. The Chinese original reference fills 64–71% of sheet height and the English original fills 75–84%. The six repaginated manuscripts span approximately 59–82% across both languages. English and Chinese are measured with their own actual fonts.
+
+Native checks passed for six manuscripts (154), the original first letter at 1280/1920/2560 widths in both languages (72), kept mail (32), the three loft manuscripts and Maya’s post-office desk letter (211), and writing, selecting stock, cutting and folding in the letter workshop (70). The older loft test stopped outside the bookstore and the older workshop test selected the wrong clipping. Replayed using the shop conversation entry and the dated café receipt. The separate record studio is outside this stationery check. Source images were reused from the supplied stationery. Evidence and comparison images are in `D:/Solmere-Deliveries/DearSomewhere-Stationery-1208/`.
+
 
 英文窗口的纸签曾把夏透明显示为“Xia Toumi…”。现按角色笔迹实际字宽排版。以源码 `57c8dee0580fd2f365b50f487737a7544c09c3f4` 打包，PCK SHA-256 为 `1e391268070c318f02e9a77ddf07e8c758588637f4a0b5892dd33d47cf9f0089`。中文 78 项、英文 78 项塔罗检查全部通过。两个语言的店外、店内和缺件包裹对话逐像素核对原稿，截图可读到全名。这个包复跑了 1835 项本子检查与双语翻页音效专项，均零失败。正式 EXE 以独立存档冷启动并从实际窗口核对封面，正常退出时仍报告六个 ObjectDB 实例。英文初次回桌检查超时，另一次在翻牌落桌前提前采样。保留初检记录，翻牌检查改为等待动作完成，再核对落桌声音次数。截图、原生日志、音效采样位于独立包的 QA 目录。[英文纸签](docs/testing/xia-touming-name-20261208.jpg)
 
