@@ -33,8 +33,28 @@ static func sheet(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 	var sample:=Rect2(float(b[0]),float(b[1]),float(b[2]-b[0]),float(b[3]-b[1]))
 	sample=sample.grow(-minf(sample.size.x,sample.size.y)*.075)
 	if shadow:
-		node.draw_rect(Rect2(rect.position+Vector2(2,4),rect.size),Color("3c291a42"))
-	node.draw_texture_rect_region(scan,rect,sample)
+		node.draw_rect(Rect2(rect.position+Vector2(2,4),rect.size),Color("3c291a42"),true,-1,true)
+	# A narrow coverage ramp follows the cut edge, including when the page is tilted.
+	var half_edge := minf(0.8, minf(rect.size.x, rect.size.y) * 0.25)
+	var inner := rect.grow(-half_edge)
+	var outer := rect.grow(half_edge)
+	var inset := (inner.position - rect.position) / rect.size * sample.size
+	node.draw_texture_rect_region(scan, inner, Rect2(sample.position + inset, sample.size - 2.0 * inset))
+	var inside := _corners(inner)
+	var outside := _corners(outer)
+	var colors := PackedColorArray([Color.WHITE, Color.WHITE, Color(1,1,1,0), Color(1,1,1,0)])
+	for side in 4:
+		var next := (side + 1) % 4
+		var edge := PackedVector2Array([inside[side], inside[next], outside[next], outside[side]])
+		var uvs := PackedVector2Array()
+		for point in edge:
+			uvs.append((sample.position + (point - rect.position) / rect.size * sample.size) / scan.get_size())
+		node.draw_polygon(edge, colors, uvs, scan)
+
+
+static func _corners(rect:Rect2)->PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x,rect.position.y),
+		rect.end, Vector2(rect.position.x,rect.end.y)])
 
 
 static func paint(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
