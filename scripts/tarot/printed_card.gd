@@ -11,6 +11,7 @@ var stack := false
 var lift := 0.0:
 	set(value):
 		lift=value
+		if stock:stock.shadow_offset=Vector2(1+lift*.15,3+lift*.5)
 		queue_redraw()
 var motion:Tween
 var back:Texture2D
@@ -64,6 +65,10 @@ func _settle()->void:
 		target=3.0 if button_pressed else 10.0
 	motion.tween_property(self,"lift",target,.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	queue_redraw()
+
+func _has_point(point:Vector2)->bool:
+	# Include the lifted paper and its resting footprint so the edge stays under the pointer.
+	return Rect2(Vector2(0,-lift),Vector2(size.x,size.y+lift)).has_point(point)
 
 func _draw()->void:
 	var page:=Rect2(Vector2(0,-lift),size)
