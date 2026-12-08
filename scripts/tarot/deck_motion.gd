@@ -28,14 +28,18 @@ static func shuffle(owner: Node, piles: Array, origin: Vector2, play: Callable) 
 	await move_packet(owner, piles[2], origin + Vector2(3, 0), 0.39, 0.0, play)
 
 static func flip(owner: Node, card: Control, show_face: Callable, play: Callable) -> void:
-	var tween := owner.create_tween()
-	tween.tween_property(card, "scale:x", 0.02, 0.13)
+	var table_y := card.position.y
+	var tween := owner.create_tween().set_parallel(true)
+	tween.tween_property(card, "scale:x", 0.02, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.tween_property(card, "position:y", table_y-8.0, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tween.finished
 	play.call("tarot_slide")
 	show_face.call()
-	tween = owner.create_tween()
-	tween.tween_property(card, "scale:x", 1.0, 0.16)
+	tween = owner.create_tween().set_parallel(true)
+	tween.tween_property(card, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position:y", table_y, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tween.finished
+	play.call("tarot_settle")
 
 static func fan_pose(index: int, count: int, dimensions: Vector2) -> Dictionary:
 	var theta := lerpf(-0.22, 0.22, float(index) / float(maxi(1, count - 1)))

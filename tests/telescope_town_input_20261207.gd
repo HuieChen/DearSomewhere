@@ -98,4 +98,8 @@ func drag_sky(start:Vector2,end:Vector2)->void:
 func finish()->void:
     DirAccess.make_dir_recursive_absolute(evidence)
     FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors},"\t"))
-    print("TELESCOPE_TOWN ",checks," ",JSON.stringify(errors));quit(0 if errors.is_empty() else 1)
+    print("TELESCOPE_TOWN ",checks," ",JSON.stringify(errors))
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
