@@ -304,7 +304,11 @@ func run()->void:
         await click("SkipOpening")
     var dialogue_deadline:=Time.get_ticks_msec()+(240000 if watch_opening else 12000)
     while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
-    if watch_opening:verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
+    if watch_opening:
+        # Mossner is mounted under the opaque transition before the film releases input.
+        while node("OpeningCinematic")!=null and Time.get_ticks_msec()<dialogue_deadline:
+            await process_frame
+        verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
     if node("TalkToOpeningMossner")!=null:
         await click("TalkToOpeningMossner")
     await wait_ready()
