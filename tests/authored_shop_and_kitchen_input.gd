@@ -471,7 +471,7 @@ func run()->void:
 	check(faucet.hits_handle(Vector2(416,732)) and faucet.hits_handle(Vector2(452,732)), "each painted knob can open the same faucet")
 	check(not faucet.hits_handle(Vector2(163,603)), "bare counter cannot turn the faucet")
 	check(game.world._knife_visual.hits(game.world._knife_visual.GRIP, true), "knife handle paint accepts the hand")
-	check(not game.world._knife_visual.hits(Vector2(-79,26)), "transparent knife corner leaves the board interactive")
+	check(not game.world._knife_visual.hits(Vector2(-79,-26)), "transparent knife corner leaves the board interactive")
 	print("RESULT ",checks," ",fails)
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))

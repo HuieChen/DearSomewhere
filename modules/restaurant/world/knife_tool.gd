@@ -8,6 +8,7 @@ const MOUNT := Transform2D(0.0, Vector2(1.0,-1.0), 0.0, Vector2.ZERO) * Transfor
 const BLADE_MID := Vector2(-44.4418,24.7)
 const GRIP := Vector2(53.1984,-15.2427)
 var pixels: Image
+var _rest_outline := PackedVector2Array()
 var show_food_guide := false
 var cut_marks := PackedVector2Array():
 	set(value):
@@ -26,9 +27,25 @@ func cut_contact(resistance: float) -> void:
 	contact_motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	contact_motion.tween_property(self,"contact_angle",0.0,lerpf(.08,.14,resistance))
 
-func hits(local_point: Vector2, handle_only: bool = false) -> bool:
+func _load_pixels() -> void:
 	if pixels == null:
 		pixels = preload("res://modules/restaurant/assets/sprite_library.gd").gear(6).get_image()
+
+func rest_outline() -> PackedVector2Array:
+	if _rest_outline.is_empty():
+		_load_pixels()
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(pixels,.15)
+		var painted := PackedVector2Array()
+		for contour in mask.opaque_to_polygons(Rect2i(Vector2i.ZERO,pixels.get_size()),2.0):
+			for point: Vector2 in contour:
+				painted.append(MOUNT * (ART_RECT.position + point / Vector2(pixels.get_size()) * ART_RECT.size))
+		_rest_outline = Geometry2D.convex_hull(painted)
+		if _rest_outline.size()>1: _rest_outline.remove_at(_rest_outline.size()-1)
+	return _rest_outline
+
+func hits(local_point: Vector2, handle_only: bool = false) -> bool:
+	_load_pixels()
 	var point := MOUNT.affine_inverse() * local_point
 	if handle_only and local_point.x < 23: return false
 	for delta: Vector2 in [Vector2.ZERO, Vector2(0, -8), Vector2(0, 8), Vector2(-8, 0), Vector2(8, 0)]:

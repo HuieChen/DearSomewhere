@@ -168,6 +168,7 @@ var _knife_drag_offset: = Vector2.ZERO
 const TRUCK_KNIFE_LIFT_ANGLE := deg_to_rad(34.0)
 const TRUCK_KNIFE_LIFT_SECONDS := .13
 var _knife_lift_time := TRUCK_KNIFE_LIFT_SECONDS
+var _knife_settle: Tween
 var _poster_canvas: Control
 var _stations: = {
 	"pantry": Rect2(40, 190, 300, 310),
@@ -1871,6 +1872,7 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active:
 		return false
 	_knife_held = true
+	if _knife_settle: _knife_settle.kill()
 	_knife_cutting = true
 	_knife_visual.visible = true
 	_knife_visual.cutting_guide = true
@@ -1911,8 +1913,10 @@ func put_knife_back() -> void :
 	_release_knife()
 
 func _release_knife() -> void :
-	if _knife_held and backdrop_context.get("food_truck",false):
+	var setting_down: bool = _knife_held and backdrop_context.get("food_truck",false)
+	if setting_down:
 		audio.play_effect("knife_rest",.60)
+	if _knife_settle: _knife_settle.kill()
 	_knife_held = false
 	_knife_lift_time = TRUCK_KNIFE_LIFT_SECONDS
 	_knife_cutting = false
@@ -1921,9 +1925,40 @@ func _release_knife() -> void :
 	_knife_visual.rotation = 0.0
 	_knife_rest_position = _knife_last_valid_rest
 	_knife_visual.global_position = _knife_rest_position
+	if setting_down:
+		_knife_rest_position = _nearest_clear_knife_rest(_knife_rest_position)
+		if not _knife_rest_position.is_equal_approx(_knife_last_valid_rest):
+			_knife_settle = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			_knife_settle.tween_property(_knife_visual,"global_position",_knife_rest_position,.14)
+			_knife_last_valid_rest = _knife_rest_position
 	_knife_visual.visible = true
 	held_changed.emit("")
 	focus_changed.emit("料理台", "食材先放在砧板；按住刀柄拖动切开，松手放下")
+
+func _nearest_clear_knife_rest(preferred: Vector2) -> Vector2:
+	var food_shapes: Array[PackedVector2Array] = []
+	for body: RigidBody2D in _foods.get_children():
+		if body.is_queued_for_deletion() or not body.get_meta("on_board",false): continue
+		var shape: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+		if shape.size() >= 3: food_shapes.append(body.global_transform * shape)
+	if food_shapes.is_empty(): return preferred
+	var outline: PackedVector2Array = _knife_visual.rest_outline()
+	var clearance := Geometry2D.offset_polygon(outline,5.0)
+	if not clearance.is_empty(): outline = clearance[0]
+	var bounds := _knife_rest_center_bounds()
+	# Try the requested spot first, then adjacent positions on the same strip of wood.
+	for step in range(ceili(bounds.size.x/18.0)+1):
+		for side in ([-1,1] if step>0 else [0]):
+			var place := preferred + Vector2(step*int(side)*18,0)
+			if not bounds.has_point(place): continue
+			var footprint := Transform2D(0.0,place) * outline
+			var clear := true
+			for shape in food_shapes:
+				if not Geometry2D.intersect_polygons(footprint,shape).is_empty():
+					clear = false
+					break
+			if clear: return place
+	return preferred
 
 func _move_knife(pointer: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or not controls_enabled:

@@ -138,8 +138,12 @@ func run():
 		await create_timer(.25).timeout
 		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
 		var pieces_mass:=0.0
+		var resting_shape:PackedVector2Array=blade.global_transform*blade.rest_outline()
 		for piece:RigidBody2D in game.world._foods.get_children():
-			if piece.get_meta("id","")=="carrot": pieces_mass+=piece.mass
+			if piece.get_meta("id","")=="carrot":
+				pieces_mass+=piece.mass
+				var outline:PackedVector2Array=piece.get_meta("fragment_polygon")
+				check(Geometry2D.intersect_polygons(resting_shape,piece.global_transform*outline).is_empty(),"the resting knife leaves the cut piece visible")
 		check(absf(pieces_mass-original_mass)<.0001 and blade.cut_marks.is_empty(),"the cut preserves mass and clears the guide")
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
