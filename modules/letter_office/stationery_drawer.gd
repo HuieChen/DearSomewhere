@@ -2,11 +2,11 @@ extends Control
 
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
-const APERTURE:=Rect2(174,214,1092,419)
+const APERTURE:=Rect2(174,350,1092,419)
 const CREAM:=Rect2(59,76,282,157)
 const KRAFT:=Rect2(402,76,282,157)
 const KIT:=Rect2(756,58,286,202)
-const TRAVEL:=286.0
+const TRAVEL:=316.0
 var office
 var tray:Control
 var hand:Control
@@ -15,6 +15,7 @@ var pickup:=Vector2.ZERO
 var offset:=Vector2.ZERO
 var moving:=false
 var opening:=true
+var leaving:=false
 
 func _ready()->void:
 	size=Desk.SURFACE.size
@@ -42,21 +43,21 @@ func _ready()->void:
 
 func add_item(kind:String,bounds:Rect2,title:String)->void:
 	var item:Button=office.button(tray,"",bounds,func():
-		if not opening and not moving:office.take_supply.call_deferred(kind),true)
+		if not opening and not moving:take(kind),true)
 	item.name="Supply_"+kind
 	item.accessibility_name=title
 	if kind!="tools":
 		item.gui_input.connect(_on_item.bind(kind,item))
 
 func _on_item(event:InputEvent,kind:String,item:Button)->void:
-	if opening or not event is InputEventMouse:return
+	if opening or leaving or not event is InputEventMouse:return
 	var point:Vector2=item.get_global_transform()*event.position
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			held=kind;pickup=point;offset=event.position
 		elif held==kind:
 			if moving:
-				if point.distance_to(pickup)>20:office.take_supply.call_deferred(kind)
+				if point.distance_to(pickup)>20:take(kind)
 				item.accept_event()
 			clear_hand.call_deferred()
 	elif event is InputEventMouseMotion and held==kind and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
@@ -65,6 +66,13 @@ func _on_item(event:InputEvent,kind:String,item:Button)->void:
 			hand.position=point-offset
 			hand.queue_redraw()
 			tray.queue_redraw()
+
+func take(kind:String)->void:
+	if leaving:return
+	leaving=true
+	var shut:=create_tween()
+	shut.tween_property(tray,"position:y",-TRAVEL,.16).set_trans(Tween.TRANS_SINE)
+	shut.tween_callback(func():office.take_supply.call_deferred(kind))
 
 func clear_hand()->void:
 	held="";moving=false
@@ -86,7 +94,15 @@ static func paint_envelope(canvas:CanvasItem,r:Rect2,kind:String)->void:
 	canvas.draw_polyline(PackedVector2Array([left,tip,right]),Color("a7784d") if kraft else Color("bdac90"),maxf(1,r.size.x*.005),true)
 
 func _draw()->void:
-	Desk.draw_surface(self,true)
+	# Look at the actual front of the desk once its brass pull is opened.
+	var wood:=Desk.Bitmap.texture(Desk.ART+"seated_window.webp")
+	var pixels:=wood.get_size()/Desk.SURFACE.size
+	var zoom:=APERTURE.size.x/297.0
+	var origin:=Vector2(96,718)-APERTURE.position/zoom
+	var extent:=Vector2(1440/zoom,810-origin.y)
+	draw_rect(Desk.SURFACE,Color("835737"))
+	draw_texture_rect_region(wood,Rect2(Vector2.ZERO,extent*zoom),Rect2(origin*pixels,extent*pixels))
+	draw_rect(Rect2(APERTURE.position,Vector2(APERTURE.size.x,282)),Color("5d402f"))
 	draw_rect(Rect2(APERTURE.position-Vector2(5,4),Vector2(APERTURE.size.x+10,15)),Color("765037"))
 	draw_rect(Rect2(APERTURE.position,Vector2(APERTURE.size.x,12)),Color("493423"))
 
