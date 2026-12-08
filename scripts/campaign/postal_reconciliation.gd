@@ -93,7 +93,6 @@ func _forward() -> void:
         var row: Array = Rules.REGISTER[i]
         var note := tr2("临河门","riverside") if row[3] == "river" else tr2("临巷门","lane side")
         var y := 91 + 52*i
-        rule(book,[Vector2(23,y-5),Vector2(467,y-5)])
         var words := "%02d         %02d          %d  ·  %s" % [row[0],row[1],row[2],note]
         ink(book,words,Rect2(36,y,417,39),21)
         if i == entry:rule(book,[Vector2(29,y+22),Vector2(23,y+27),Vector2(17,y+19)],PENCIL,2.7)
