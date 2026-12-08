@@ -11,6 +11,12 @@ uniform float light_mix = 0.0;
 uniform float weather_time = 0.0;
 uniform float motion_strength = 1.0;
 uniform bool community_sky = true;
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment(){
  vec2 texel=1.0/vec2(textureSize(TEXTURE,0));
  vec2 p=UV/texel;
@@ -62,4 +68,5 @@ void fragment(){
  // Do not put an overlay on foreground pixels: the flowing vegetation and
  // original fountain remain independent layers with their own silhouettes.
  COLOR=vec4(sky.rgb,step(.001,amount));
+    COLOR *= canvas_tint;
 }

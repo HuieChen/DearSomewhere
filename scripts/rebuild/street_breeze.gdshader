@@ -7,6 +7,12 @@ float region(vec2 p, vec4 r) {
  vec2 b=1.0-smoothstep(r.zw-vec2(0.004,0.02),r.zw,p);
  return a.x*a.y*b.x*b.y;
 }
+varying vec4 canvas_tint;
+
+void vertex() {
+    canvas_tint = COLOR;
+}
+
 void fragment(){
  vec2 uv=UV;
  float gust=sin(TIME*0.65)+0.28*sin(TIME*1.31+0.8);
@@ -37,4 +43,5 @@ void fragment(){
  float boat=postal?0.0:region(UV,vec4(0.262,0.60,0.281,0.79));
  uv.y+=boat*sin(TIME*0.8+8.9)*0.0020;
  COLOR=texture(TEXTURE,uv);
+    COLOR *= canvas_tint;
 }

@@ -10,7 +10,16 @@ const CUE_NAME := &"InteractionAccent"
 static func mark_light(button:BaseButton, anchor:Vector2, at_rest:bool, available:Callable=Callable(), partners:Array[BaseButton]=[])->void:
     button.set_meta("interaction_light",{"anchor":anchor,"at_rest":at_rest,"available":available,"partners":partners})
 
+# A material point on a moving piece of art, in that piece's local coordinates.
+static func mark_on_art(button:BaseButton, art:Control, point:Vector2, at_rest:bool, available:Callable=Callable())->void:
+    mark_light(button,Vector2.ZERO,at_rest,available)
+    var options:Dictionary=button.get_meta("interaction_light")
+    options.art=art
+    options.point=point
+
 class Light extends Control:
+    var artwork:Control
+    var artwork_point:=Vector2.ZERO
     var target:BaseButton
     var manager:Node
     var at_rest:bool
@@ -24,6 +33,8 @@ class Light extends Control:
     func bind(button:BaseButton, owner_node:Node, options:Dictionary)->void:
         name="InteractionLight"
         target=button
+        artwork=options.get("art") as Control
+        artwork_point=options.get("point",Vector2.ZERO)
         manager=owner_node
         at_rest=options.at_rest
         available=options.available
@@ -69,6 +80,8 @@ class Light extends Control:
             hide()
             strength=0.0
             return
+        if is_instance_valid(artwork):
+            position=target.get_global_transform().affine_inverse()*artwork.get_global_transform()*artwork_point
         show()
         phase=fmod(phase+delta*TAU/3.0,TAU)
         var aim:=1.0 if hovered or pressed else .57+.09*sin(phase)

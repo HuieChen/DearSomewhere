@@ -1,0 +1,74 @@
+{
+  "chess-en-960": {
+    "checks": 34,
+    "windows": [
+      [
+        "Dear Somewhere",
+        1280,
+        720
+      ],
+      [
+        "Dear Somewhere · Chess corner review",
+        960,
+        540
+      ]
+    ]
+  },
+  "chess-zh-1280": {
+    "checks": 34,
+    "windows": [
+      [
+        "Dear Somewhere",
+        1280,
+        720
+      ],
+      [
+        "Dear Somewhere · Chess corner review",
+        1280,
+        720
+      ]
+    ]
+  },
+  "chess-en-1920": {
+    "checks": 34,
+    "windows": [
+      [
+        "Dear Somewhere",
+        1280,
+        720
+      ],
+      [
+        "Dear Somewhere · Chess corner review",
+        1920,
+        1080
+      ]
+    ]
+  },
+  "tarot-zh-1280": {
+    "checks": 51,
+    "windows": [
+      [
+        "Dear Somewhere",
+        1280,
+        720
+      ]
+    ]
+  },
+  "tarot-en-1920": {
+    "checks": 51,
+    "windows": [
+      [
+        "Dear Somewhere",
+        1280,
+        720
+      ],
+      [
+        "Dear Somewhere",
+        1920,
+        1080
+      ]
+    ]
+  },
+  "source": "50a18a4cce42075a892ed036a1c1386f9a169d26",
+  "sha256": "d1ec135cfe25156bc4ae407ad389854cfb2b945224946a2e6f8513bd832e288c"
+}
