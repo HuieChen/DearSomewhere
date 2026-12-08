@@ -8,6 +8,8 @@ var vertices:=0
 var bounds:=AABB()
 var panorama:ShaderMaterial
 var loaded_id:=""
+const MIN_FOV:=26.0
+const MAX_FOV:=85.0
 func _ready()->void:
 	camera=Camera3D.new();camera.near=.1;camera.far=1500;camera.fov=50;add_child(camera)
 	var environment:=WorldEnvironment.new();var env:=Environment.new()
@@ -65,5 +67,5 @@ func heading(index:int)->Vector2:return HEADINGS[index]
 func pose(yaw:float,pitch:float,zoom:float)->void:
 	# Small optical head movement reveals depth without orbiting through photo edges.
 	camera.position=Vector3(sin(yaw)*3,sin(pitch)*2,cos(yaw)*3-3)
-	camera.fov=clampf(zoom,26,85)
+	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
 	camera.look_at(camera.position+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)),Vector3.UP)

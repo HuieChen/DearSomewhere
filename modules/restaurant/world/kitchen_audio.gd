@@ -2,7 +2,7 @@ extends Node
 ## CC0 field recordings only. Material routing is a documented acoustic approximation.
 
 const LOOPS := {"runoff": -17.0, "flame": -23.0, "sizzle": -7.0, "sauce": -7.0, "boil": -7.0, "water": -9.0, "squeeze": -6.0, "pour": -7.0, "powder": -6.0}
-const EFFECT_BANKS := {"ignite": "ignite", "tap": "tap", "bell": "bell", "pan": "pan", "chop": "chop", "chop_soft": "chop_soft", "chop_hard": "chop_hard", "stir": "stir_wood", "stir_wet": "stir_wet", "stir_meat": "stir_wet", "stir_dry": "stir_dry", "stir_hard": "pan", "stir_water": "stir_water", "stir_sauce": "stir_sauce", "stir_pasta": "stir_pasta", "stir_wood": "stir_wood", "stir_metal": "stir_metal", "drop": "drop", "drop_dry": "drop_dry", "drain": "drain", "pour": "drain", "wipe": "wipe", "paper": "paper", "serve": "serve", "toss": "toss", "hot_drop": "hot_drop"}
+const EFFECT_BANKS := {"ignite": "ignite", "tap": "tap", "bell": "bell", "pan": "pan", "chop": "chop", "chop_soft": "chop_soft", "chop_hard": "chop_hard", "stir": "stir_wood", "stir_wet": "stir_wet", "stir_meat": "stir_wet", "stir_dry": "stir_dry", "stir_hard": "pan", "stir_water": "stir_water", "stir_sauce": "stir_sauce", "stir_pasta": "stir_pasta", "stir_wood": "stir_wood", "stir_metal": "stir_metal", "drop": "drop", "drop_dry": "drop_dry", "drop_water": "stir_water", "drain": "drain", "pour": "drain", "wipe": "wipe", "paper": "paper", "serve": "serve", "toss": "toss", "hot_drop": "hot_drop"}
 const TRUCK_FOLEY := {
 	"shelf_open": preload("res://assets/audio/foley/door_open_soft.wav"),
 	"shelf_close": preload("res://assets/audio/foley/wood_piece.wav"),
@@ -11,7 +11,7 @@ const TRUCK_FOLEY := {
 	"pan": preload("res://assets/audio/foley/tool_metal.wav"),
 }
 const TRUCK_FOLEY_LEVELS := {"shelf_open": -17.0, "shelf_close": -11.0, "fridge_open": -17.0, "fridge_close": -21.0, "pan": -10.0}
-const TRUCK_EFFECT_TRIM := {"serve": -7.0, "bell": -3.0, "ignite": -3.0, "tap": -3.0}
+const TRUCK_EFFECT_TRIM := {"drop_water": -8.0, "serve": -7.0, "bell": -3.0, "ignite": -3.0, "tap": -3.0}
 # Skip the quiet lead-in so contact sounds coincide with the hands-on action.
 const TRUCK_CUE_START := {"shelf_open": .075, "serve": .065}
 const TRUCK_LOOP_TRIM := {"flame":-5.0, "water":-4.0, "sizzle":-5.0, "boil":-3.0, "runoff":-4.0, "sauce":-3.0}
