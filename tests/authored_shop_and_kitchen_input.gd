@@ -590,8 +590,10 @@ func inspect_cleaning(game)->void:
 	await world_button(knob,true)
 	await drag_over(knob+Vector2(0,45))
 	await world_button(knob+Vector2(0,45),false)
-	await wait_s(.18)
+	await wait_s(.48)
 	check(pan.faucet_on and pan.faucet_amount>.45 and world.audio.loops.water.playing,"turning the tap controls the visible and audible stream")
+	var spout:Vector2=pan.faucet_art.outlet()
+	check(pan.runoff.flights.any(func(parcel):return absf(parcel.p.x-spout.x)<1) and world.sink_water_ml>0,"water falls from the painted spout into the painted basin")
 	var puddle:=Vector2(720,735)
 	pan.runoff._deposit(puddle,32)
 	pan.runoff.received_ml+=32

@@ -81,7 +81,12 @@ func flood_ratio() -> float:
 
 func receive_faucet_runoff(amount_ml: float) -> void:
 	# External callers add water at the sink mouth, preserving flight time.
-	if amount_ml > 0.0: pan.runoff.emit_water(amount_ml, Vector2(200, 700))
+	if amount_ml <= 0.0: return
+	var origin := Vector2(200, 700)
+	if backdrop_context.get("food_truck", false):
+		var contact: Vector2 = pan.tap_impact()
+		origin = contact if contact.is_finite() else pan.faucet_art.outlet()
+	pan.runoff.emit_water(amount_ml, origin)
 
 var _food_drag_offset: = Vector2.ZERO
 var _food_drag_origin: = Vector2.ZERO
