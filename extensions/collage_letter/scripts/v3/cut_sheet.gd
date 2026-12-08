@@ -7,6 +7,21 @@ const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
 const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
 var data:Dictionary={}
 var removed:Array=[]
+var paper_face:SubViewport
+func _ready()->void:
+ paper_face=SubViewport.new()
+ paper_face.size=Vector2i(size)
+ paper_face.disable_3d=true
+ paper_face.transparent_bg=true
+ paper_face.render_target_update_mode=SubViewport.UPDATE_ONCE
+ add_child(paper_face)
+ var face:=Node2D.new()
+ paper_face.add_child(face)
+ face.draw.connect(func():Paper.sheet(face,Rect2(Vector2.ZERO,size),int(data.get("style",1)),false))
+
+func remaining_paper(rect:Rect2)->void:
+ draw_texture_rect_region(paper_face.get_texture(),rect,rect)
+
 var scissors=false
 var active=-1
 var node_index=0
@@ -29,18 +44,18 @@ func path(index:int) -> Array:
 func _draw() -> void:
  # Paint only the remaining strips: cut-outs really reveal the desk below.
  # Draw a perforated sheet as strips around each cut, leaving genuine holes.
- var stock=int(data.get("style",1))
- Paper.paint(self,Rect2(0,0,size.x,198),stock,false)
+ if not paper_face:return
+ remaining_paper(Rect2(0,0,size.x,198))
  for row in 3:
   var top=198+row*86
-  Paper.paint(self,Rect2(0,top,30,62),stock,false)
-  Paper.paint(self,Rect2(271,top,13,62),stock,false)
-  Paper.paint(self,Rect2(525,top,30,62),stock,false)
+  remaining_paper(Rect2(0,top,30,62))
+  remaining_paper(Rect2(271,top,13,62))
+  remaining_paper(Rect2(525,top,30,62))
   for col in 2:
    var idx=page*6+row*2+col
-   if not removed.has(idx):Paper.paint(self,region_rect(idx),stock,false)
-  Paper.paint(self,Rect2(0,top+62,size.x,24),stock,false)
- Paper.paint(self,Rect2(0,456,size.x,size.y-456),stock,false)
+   if not removed.has(idx):remaining_paper(region_rect(idx))
+  remaining_paper(Rect2(0,top+62,size.x,24))
+ remaining_paper(Rect2(0,456,size.x,size.y-456))
  draw_string(FONT,Vector2(36,40),Text.show(str(data.title)),HORIZONTAL_ALIGNMENT_LEFT,size.x-72,24,Color("455c56"))
  draw_multiline_string(FONT,Vector2(36,77),Text.show(str(data.body)),HORIZONTAL_ALIGNMENT_LEFT,size.x-72,18,4,Color("6a6657"))
  draw_string(FONT,Vector2(442,483),str(page+1)+" / "+str(maxi(1,ceili(data.get("cuts",[]).size()/6.0))),HORIZONTAL_ALIGNMENT_RIGHT,80,16,Color("6a6657"))

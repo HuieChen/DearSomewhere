@@ -257,8 +257,8 @@ func open_stock()->void:
 		for direction in [-1,1]:
 			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(733 if direction<0 else 941,595,35,36),sheet.turn_page.bind(direction),true)
 			flip.accessibility_name=t("翻素材页","Turn the printed page")
-	button(modal,"‹",Rect2(357,358,60,54),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
-	button(modal,"›",Rect2(1001,358,60,54),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
+	button(modal,"‹",Rect2(431,648,60,46),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
+	button(modal,"›",Rect2(925,648,60,46),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
 	button(modal,"×",Rect2(992,138,60,46),close_modal,true)
 	sheet.focus_mode=Control.FOCUS_ALL
 	sheet.accessibility_name=t("沿素材纸上的切线取纸","Cut a piece from the printed sheet")

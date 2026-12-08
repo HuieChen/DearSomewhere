@@ -125,13 +125,15 @@ func change_book_group(group: String) -> void:
 	g.drawer_group=group;g.drawer_page=0;g.source_preview_id=-1
 	finish_book_turn(old_leaf,1)
 func build_kit() -> void:
-	label("文具盒",Rect2(25,20,250,33),22,kit)
-	button("›",Rect2(303,19,37,34),func():toggle("tools"),false,kit)
+	var title:=label("文具盒",Rect2(25,13,250,33),22,kit)
+	title.add_theme_color_override("font_color",Color("f4e6c9"))
+	var close:=button("›",Rect2(303,12,37,34),func():toggle("tools"),false,kit)
+	close.add_theme_color_override("font_color",Color("f4e6c9"))
 	var ids: Array=["move","rect","free","tape","pen","brush","glue","stock"]
 	var names: Array=["移动","方框裁剪","自由裁剪","胶带","涂鸦笔","水粉笔","胶棒","信纸"]
 	for i in ids.size():
 		var id: String=ids[i]
-		var b:=button(names[i],Rect2(23+i%4*81,64+i/4*70,74,63),func():g.audio.play("TOOL_PICK",0.55);g.set_tool(id),g.tool==id,kit);b.tool_id=id;b.add_theme_font_size_override("font_size",11)
+		var b:=button(names[i],Rect2(23+i%4*81,64+i/4*70,74,63),func():g.audio.play("TOOL_PICK",0.55);g.set_tool(id),g.tool==id,kit);b.tool_id=id;b.add_theme_font_size_override("font_size",12);b.add_theme_color_override("font_color",Color("463f34"))
 		for state in ["normal","hover","pressed","focus"]:
 			var skin=b.get_theme_stylebox(state);skin.content_margin_top=34;skin.bg_color=Color("d8c5a0") if g.tool==id else Color(0,0,0,0);skin.set_border_width_all(0)
 		b.size=Vector2(74,63)

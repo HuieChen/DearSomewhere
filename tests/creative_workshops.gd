@@ -91,6 +91,32 @@ func key(code:Key,unicode:int=0) -> void:
 		send_input(event)
 		await process_frame
 
+var recorder:AudioEffectRecord
+var record_bus:=-1
+
+func listen_to_paper()->void:
+	if out.is_empty():return
+	record_bus=AudioServer.get_bus_index("TownWorldSoundEffects")
+	if record_bus<0:record_bus=AudioServer.get_bus_index("SoundEffects")
+	if record_bus<0:return
+	recorder=AudioEffectRecord.new()
+	AudioServer.add_bus_effect(record_bus,recorder)
+	recorder.set_recording_active(true)
+
+func keep_sound(id:String)->void:
+	if not recorder:return
+	recorder.set_recording_active(false)
+	var sample:=recorder.get_recording()
+	AudioServer.remove_bus_effect(record_bus,AudioServer.get_bus_effect_count(record_bus)-1)
+	recorder=null
+	var audible:=false
+	if sample:
+		var pcm:=sample.data
+		for i in range(0,pcm.size()-1,8):
+			if absi(pcm.decode_s16(i))>128:audible=true;break
+		sample.save_to_wav(out.path_join(id+".wav"))
+	check(audible,id+" reaches the mixed sound-effects bus")
+
 func shot(id:String) -> void:
 	if out.is_empty() or DisplayServer.get_name()=="headless":return
 	await RenderingServer.frame_post_draw
@@ -171,7 +197,9 @@ func run() -> void:
 		traced.append((sheet.global_position+outline[i].lerp(outline[i+1],.6))*fit)
 	traced.append((sheet.global_position+outline[4])*fit)
 	check(not desk.composer.visible and not desk.tape_work.visible,"only the source stock and scrap tray occupy the cutting surface")
+	listen_to_paper()
 	await drag_path(traced,"01-stock-incision",3)
+	keep_sound("01-cut")
 	check(desk.audio.cooldown.has("KNIFE_SLICE"),"the cutting edge sounds while crossing paper")
 	await wait_for()
 	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
@@ -310,9 +338,11 @@ func run() -> void:
 	await drag_path([near_left*fit,(near_left-Vector2(0,31))*fit])
 	await wait_for(.35)
 	check(packing.stage=="FOLDING" and is_zero_approx(packing.fold_visual),"releasing a short lift lays the same sheet flat")
+	listen_to_paper()
 	await drag_path([near_left*fit,(near_left-Vector2(0,83))*fit,(near_left-Vector2(0,175))*fit,(near_left-Vector2(0,275))*fit],"03-finger-fold",3)
 	await wait_for(.5)
 	if not check(packing.stage=="ENVELOPE" and packing.working.HALF_PAPER*2==Vector2(328,232),"one fold keeps the full width and fits the pocket"):finish();return
+	keep_sound("03-fold")
 	check(desk.audio.cooldown.has("FOLD_LIFT") and desk.audio.cooldown.has("PAPER_FOLD"),"lifting and landing trigger their own paper sounds")
 	await click_at(packing.postage_rect(1).get_center()*fit)
 	var w=packing.working
@@ -567,7 +597,9 @@ func exercise_folio(desk,fit:float)->void:
 		if item is Button and item.tool_id=="glue":glue=item
 	await click_at(glue.get_global_rect().get_center())
 	var mark:Vector2=cut.position
+	listen_to_paper()
 	await drag_path([mark-Vector2(15,0),mark,mark+Vector2(17,3),mark+Vector2(7,11)],"02-glue-contact",2)
+	keep_sound("02-paste")
 	check(desk.audio.cooldown.has("GLUE_BRUSH") and cut.is_glued,"brushing the clipping and pressing it flat produce physical feedback")
 	check(cut.glue_marks.size()>0,"glue contacts the actual cutout")
 	await shot("02-cut-paper")

@@ -226,7 +226,10 @@ func draw_turning_page()->void:
 	var shade:=sin(PI*fold_visual)
 	var tip_a:=leaf_edge(0)
 	var tip_b:=leaf_edge(1)
-	draw_colored_polygon(PackedVector2Array([Vector2(top.position.x,hinge),Vector2(top.end.x,hinge),tip_b+Vector2(5,13)*shade,tip_a+Vector2(5,13)*shade]),Color(.27,.21,.16,.13*shade))
+	tip_a.y=maxf(tip_a.y,hinge)
+	tip_b.y=maxf(tip_b.y,hinge)
+	if shade>.002:
+		draw_colored_polygon(PackedVector2Array([Vector2(top.position.x,hinge),Vector2(top.end.x,hinge),tip_b+Vector2(5,13)*shade,tip_a+Vector2(5,13)*shade]),Color(.27,.21,.16,.13*shade))
 	# A small lag across the sheet lets its free corner trail the finger.
 	for i in 22:
 		var a:=float(i)/22.0
