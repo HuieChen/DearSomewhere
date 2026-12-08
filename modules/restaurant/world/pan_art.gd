@@ -1,5 +1,12 @@
 extends Node2D
 var controller: Node2D
+const Geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
+var bowl_clip := PackedVector2Array()
+
+func _ready() -> void:
+	for i in 48:
+		bowl_clip.append(Geometry.CENTER + Vector2.from_angle(i * TAU / 48.0) * (Geometry.RADIUS - Vector2(4, 3)))
+
 func _draw() -> void :
 	if controller.world.backdrop_script == null and controller.world.cooking and controller.on_stove():
 		_draw_burner_flame()
@@ -19,6 +26,31 @@ func _draw() -> void :
 		var fill: float = controller.world.pan_fill_ratio()
 		var geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
 		_ellipse(geometry.water_center(fill), geometry.water_radius(fill), Color("a1b9ae", 0.18))
+	if controller.world.backdrop_context.get("food_truck", false) and not controller.world.lid.covered and absf(controller.angle) < .35:
+		for food: RigidBody2D in controller.world._foods.get_children():
+			_draw_food_shadow(food)
+
+func _draw_food_shadow(food: RigidBody2D) -> void:
+	if food.is_queued_for_deletion() or food.get_meta("plated", false) or food.get_meta("is_container", false) or food.get_meta("dispensed", false): return
+	var pose := global_transform.affine_inverse() * food.global_transform
+	if not Rect2(665, 396, 290, 219).has_point(pose.origin): return
+	var hull: PackedVector2Array = food.get_meta("fragment_polygon", PackedVector2Array())
+	if hull.size() < 3: return
+	var local := pose * hull
+	var bottom := local[0].y
+	for point in local: bottom = maxf(bottom, point.y)
+	var side := smoothstep(77.0, 119.0, absf(pose.origin.x - Geometry.CENTER.x))
+	var floor_y := lerpf(599.0, 566.0, side)
+	var gap := maxf(0.0, floor_y - bottom)
+	var opacity := 1.0 - smoothstep(5.0, 158.0, gap)
+	if opacity <= 0.01: return
+	# Flatten this piece's rotated silhouette onto the curved bottom of the pan.
+	# Its footing stays under the actual food even when the hand is moving faster.
+	for i in local.size():
+		local[i].y = floor_y + (local[i].y - bottom) * .19
+	var clipped := Geometry2D.intersect_polygons(local, bowl_clip)
+	for outline in clipped:
+		if outline.size() >= 3: draw_colored_polygon(outline, Color("201b19", .46 * opacity))
 
 func _draw_burner_flame() -> void:
 	var strength: float = {"low": 0.55, "medium": 0.8, "high": 1.0}.get(str(controller.world.heat_level), 0.8)
