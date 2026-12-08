@@ -4,6 +4,7 @@ var journey
 var english:=false
 
 func run()->void:
+    root.unfocusable=true
     english="--english" in OS.get_cmdline_user_args()
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
     root.content_scale_size=Vector2i(1600,900)
@@ -140,9 +141,6 @@ func card_route()->void:
     if not await show_carried_letter() or not await finish_speech():return
     await map_says("观景台","lookout")
     if not await travel("lookout") or not await speak_here("anonymous:1"):return
-    if not await travel("grocery") or not await approach("grocer"):return
-    if not await show_carried_letter() or not await finish_speech():return
-    await map_says("餐车","food truck")
     if not await travel("food_truck") or not await speak_here("anonymous:2"):return
     if not await travel("tarot_shop") or not await enter_front("tarot_shop"):return
     await wait_ready()
@@ -169,6 +167,11 @@ func card_route()->void:
     if not await travel("tarot_shop") or not await enter_front("tarot_shop"):return
     await wait_ready()
     verify(node("CardTableNote")==null and node("ShopConversation")!=null,"on another day the card reader herself is in the shop")
+    # This optional referral is available when the grocer is actually at work.
+    await start_route("anonymous",2,4)
+    if not await travel("grocery") or not await approach("grocer"):return
+    if not await show_carried_letter() or not await finish_speech():return
+    await map_says("餐车","food truck")
 
 
 func remaining_rounds()->void:

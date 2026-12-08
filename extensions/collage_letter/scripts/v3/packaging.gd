@@ -132,7 +132,7 @@ func postmark() -> void:
 func _draw() -> void:
  var paper=letter_rect();paper.size.y*=1.0-progress*0.5 if stage<2 else 1.0
  if stage<3:
-  Paper.paint(self,paper,1,true)
+  Paper.sheet(self,paper,1)
   if preview and stage==0:draw_texture_rect(preview,paper.grow(-5),false)
   if stage<2:
    draw_line(paper.position+Vector2(0,paper.size.y/2),paper.position+Vector2(paper.size.x,paper.size.y/2),Color(0.50,0.44,0.30,0.20),1)

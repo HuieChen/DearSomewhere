@@ -258,7 +258,7 @@ func begin_packaging()->void:
 	preview=ImageTexture.create_from_image(pixels.get_region(Rect2i(Composer.PAGE)))
 	capture.queue_free();busy=false
 	composer.hide();tape_work.hide()
-	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview
+	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview;packing.paper_style=composer.paper_style
 
 	packing.finished.connect(on_sent)
 	surface_tools();add_child(packing);move_child(ui,-1)
@@ -367,7 +367,7 @@ func open_requests(review:=false,boundary:=false)->void:
 	var leaf:=Control.new()
 	leaf.position=Vector2(400,133);leaf.size=Vector2(640,545)
 	modal.add_child(leaf)
-	leaf.draw.connect(func():Composer.Paper.paint(leaf,Rect2(Vector2.ZERO,leaf.size),1))
+	leaf.draw.connect(func():Composer.Paper.sheet(leaf,Rect2(Vector2.ZERO,leaf.size),1))
 	var choices:=Source.CASES.keys()
 	choices.append("own")
 	choices.append("sea")

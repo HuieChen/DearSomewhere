@@ -352,6 +352,11 @@ func _build_ui() -> void :
 	toast_label.size = Vector2(1520, 28)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.clip_text = true
+	if context.get("food_truck",false):
+		for message: Label in [hint_label,toast_label]:
+			message.position.x = 240
+			message.size.x = 1110
+			message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_recipe_guide()
 	# Flood water crosses the whole screen, including shelves and HUD. Modals
 	# added afterwards remain legible above it, and input still reaches controls.
@@ -510,7 +515,7 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.clip_text = true
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	heading.tooltip_text = title
+	heading.tooltip_text = _word(title)
 	heading.add_theme_font_size_override("font_size", 30)
 	heading.text = _word(title)
 	title_row.add_child(heading)
@@ -928,12 +933,13 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		storage_display.reveal_ingredient(id)
 		storage_display.set_available(id, false)
 		_close_modal()
+		if not source_view.is_empty():
+			world.set_controls_enabled(true)
 		if press_position != Vector2.INF:
 			world.begin_food_drag(world.get_global_transform_with_canvas().affine_inverse() * press_position, true)
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			world.begin_food_drag(world.get_local_mouse_position(), true)
 		if not source_view.is_empty():
-			world.set_controls_enabled(true)
 			world.start_storage_lift(source_view)
 		elif press_position != Vector2.INF:
 			world.start_storage_lift(storage_display.pickup_view(id))
@@ -962,7 +968,12 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 		return false
 	var seating_view: Transform2D = body.get_node("FoodArt").get_global_transform_with_canvas()
 	if is_instance_valid(world._held_proxy): seating_view = world._held_proxy.transform
-	world._held = null
+	if world._held == body:
+		world._dragging = false
+		world._pending_drop = false
+		world._stop_squeezing()
+		world.held_grip.release()
+		world._held = null
 	world._sync_held_foreground()
 	body.freeze = true
 	body.collision_layer = 0
@@ -1012,6 +1023,9 @@ func _serve() -> void :
 	_last_dish = snapshot
 	if not (_photo_is_plating and _plating_photo_revision == _plating_revision): _photo = ""
 	_pending_serve_result = result.duplicate(true)
+	last_model_notice = session.last_notice
+	toast_time = 0.0
+	toast_label.hide()
 	_open_modal("dish_showcase", "这道菜，做好了", 1030)
 	_paper_modal()
 	modal_panel.position.y = 24
@@ -1022,9 +1036,20 @@ func _serve() -> void :
 	showcase.render_only = true
 	showcase.custom_minimum_size = Vector2(920, 475)
 	modal_body.add_child(showcase)
-	_label(modal_body, _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
+	var name_on_plate := _prepared_name(snapshot)
+	_label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
 	var actions := _row(modal_body)
 	_button(actions, "看看客人的反馈  →", _show_serve_feedback, 310)
+
+func _review_bullets(parent: Node, detail: String) -> void:
+	var lines := detail.split("\n", false)
+	if context.get("locale", "zh") == "en":
+		var names := {}
+		for item in session.ingredients:
+			names[item.name] = ingredient_label(str(item.id))
+		for i in lines.size():
+			lines[i] = preload("res://modules/restaurant/ui/local_words.gd").english_review(lines[i], names)
+	_reading_bullets(parent, Array(lines))
 
 func _show_serve_feedback() -> void:
 	if _pending_serve_result.is_empty(): return
@@ -1043,32 +1068,32 @@ func _show_serve_feedback() -> void:
 	feedback_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	feedback_title.add_theme_constant_override("separation", 8)
 	feedback_head.add_child(feedback_title)
-	_reading_line(feedback_title, "%s的评价：%d 分" % [result.get("customer", "客人"), result.get("score", 0)], 25, ACCENT)
+	_reading_line(feedback_title, _word("%s的评价：%d 分") % [_word(str(result.get("customer", "客人"))), result.get("score", 0)], 25, ACCENT)
 	_reading_line(feedback_title, str(result.get("role", "食客")), 17)
 	_reading_line(feedback_title, str(result.get("reaction", "")), 18)
 	var taste := _reading_section(content, "这一餐的感受")
-	_spoken_leaf(taste, str(result.get("customer", _word("客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
-	_reading_bullets(taste, Array(str(result.get("detail", "")).split("\n")))
+	_spoken_leaf(taste, _word(str(result.get("customer", "客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
+	_review_bullets(taste, str(result.get("detail", "")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
-		_reading_bullets(taste, ["点单：《%s》，与菜谱实材匹配 %d%%。" % [result.ordered_recipe_title, roundi(maxf(0.0, float(result.get("recipe_match", 0.0))) * 100.0)]])
+		_reading_bullets(taste, [_word("点单：《%s》，与菜谱实材匹配 %d%%。") % [result.ordered_recipe_title, roundi(maxf(0.0, float(result.get("recipe_match", 0.0))) * 100.0)]])
 	var mood := _reading_section(content, "餐前与餐后")
 	var mood_row := _row(mood)
 	var before_icon := MoodIcon.new()
 	before_icon.mood = float(result.get("mood_before", 50))
 	mood_row.add_child(before_icon)
-	_label(mood_row, "餐前 %d" % result.get("mood_before", 50), Vector2.ZERO, 18)
+	_label(mood_row, _word("餐前 %d") % result.get("mood_before", 50), Vector2.ZERO, 18)
 	var after_icon := MoodIcon.new()
 	after_icon.mood = float(result.get("mood_after", 50))
 	mood_row.add_child(after_icon)
-	_label(mood_row, "餐后 %d，变化 %+d" % [result.get("mood_after", 50), result.get("mood_delta", 0)], Vector2.ZERO, 18, ACCENT)
+	_label(mood_row, _word("餐后 %d，变化 %+d") % [result.get("mood_after", 50), result.get("mood_delta", 0)], Vector2.ZERO, 18, ACCENT)
 	var bill := _reading_section(content, "本单账目")
 	_reading_bullets(bill, [
-		"餐费 ¥%.2f，小费 ¥%.2f，赔偿 ¥%.2f。" % [result.get("meal_fee", 0), result.get("tip", 0), result.get("compensation", 0)],
-		"本单净收入 ¥%.2f；本班合计 ¥%.2f。" % [result.get("payment", 0), session.revenue]])
+		_word("餐费 ¥%.2f，小费 ¥%.2f，赔偿 ¥%.2f。") % [result.get("meal_fee", 0), result.get("tip", 0), result.get("compensation", 0)],
+		_word("本单净收入 ¥%.2f；本班合计 ¥%.2f。") % [result.get("payment", 0), session.revenue]])
 	var letter_index := _record_feedback(result)
 	var reply_section := _reading_section(content, "给客人回一句")
 	var reply := TextEdit.new()
-	reply.placeholder_text = "写给这位客人的回复……"
+	reply.placeholder_text = _word("写给这位客人的回复……")
 	reply.custom_minimum_size.y = 80
 	reply_section.add_child(reply)
 	_button(reply_section, "保存回复", func(): _save_reply(letter_index, reply.text), 160)
@@ -1096,6 +1121,8 @@ func _show_recipe_editor(record: Dictionary = {}, illustrated: bool = false) -> 
 	if _recipe_drafts.has(_active_recipe_draft_key):
 		_recipe_dish = paper_record.dish.duplicate(true)
 		_recipe_photo = str(paper_record.get("thumbnail",""))
+	if not paper_record.has("title") and not illustrated:
+		paper_record.title = _prepared_name(_recipe_dish)
 	_recipe_canvas = PosterCanvas.new()
 	modal_body.add_child(_recipe_canvas)
 	if paper_record.has("poster"): _recipe_canvas.import_data(paper_record.poster)
@@ -1115,7 +1142,7 @@ func _show_recipe_editor(record: Dictionary = {}, illustrated: bool = false) -> 
 	_author_input=desk.author_input
 	_notes_input=desk.notes_input
 	_editor_status=desk.status
-	if _recipe_drafts.has(_active_recipe_draft_key): _editor_status.text="接着写刚才那一页。收进菜谱后会永久保存。"
+	if _recipe_drafts.has(_active_recipe_draft_key): _editor_status.text=_word("接着写刚才那一页。收进菜谱后会永久保存。")
 	var actions := _row(modal_body)
 	_paper_action(actions,"保存修改" if not _editing_recipe_id.is_empty() else "收进我的菜谱",_save_recipe,"book",220)
 	if not _editing_recipe_id.is_empty(): _paper_action(actions,"另存为新菜谱",func(): _save_recipe(true),"book",220)
@@ -1259,13 +1286,48 @@ func _save_recipe(as_copy: bool = false) -> void :
 	else:
 		_editor_status.text = "保存失败：" + repository.get_last_error()
 
+# A name belongs to the food on the plate. Recipe titles written by the player
+# remain editable and the pan's remaining water never counts as served soup.
+func _prepared_name(data: Dictionary) -> String:
+	if data.get("burnt", false) or int(data.get("raw_count", 0)) > 0: return ""
+	var mains: Array[String] = []
+	for item in data.get("ingredients", []):
+		if not item is Dictionary: return ""
+		var id := str(item.get("id", ""))
+		if id in ["salt", "pepper", "oil", "sesame_oil", "soy_sauce", "garlic", "ginger"]: continue
+		var thermal: Dictionary = item.get("thermal", {})
+		if id == "egg" and not thermal.get("egg_opened", false): return ""
+		var cooked := float(thermal.get("cooked", 0.0)) >= 0.99 if not thermal.is_empty() else float(item.get("heat", 0.0)) >= Session.COOKED_AT
+		if not cooked: return ""
+		if not mains.has(id): mains.append(id)
+	if mains.size() != 2: return ""
+	mains.sort()
+	var serving: Dictionary = data.get("presentation", {})
+	var soup: bool = serving.get("vessel", "plate") == "bowl" and float(serving.get("broth_ml",0.0)) >= 50.0
+	var english := str(context.get("locale","zh")) == "en"
+	match "+".join(mains):
+		"egg+tomato":
+			if soup: return "Tomato and egg soup" if english else "番茄鸡蛋汤"
+			return "Tomato and eggs" if english else "番茄炒蛋"
+		"carrot+potato":
+			if soup: return "Carrot and potato soup" if english else "胡萝卜土豆汤"
+		"mushroom+tofu":
+			if soup: return "Mushroom and tofu soup" if english else "鲜菇豆腐汤"
+	return ""
+
+func ingredient_label(id: String) -> String:
+	if str(context.get("locale","zh")) != "en": return str(_definition(id).get("name", id))
+	if id.begins_with("bell_pepper_"): return id.trim_prefix("bell_pepper_").capitalize() + " bell pepper"
+	if id == "soap_smooth": return "Bar soap"
+	return id.replace("_"," ").capitalize()
+
 func _dish_names(data: Dictionary) -> String:
 	var names: PackedStringArray = []
 	for entry in data.get("ingredients", []):
 		var id: String = str(entry) if entry is String else str(entry.get("id", entry.get("ingredient_id", "")))
-		var title := str(_definition(id).get("name", id))
+		var title := ingredient_label(id)
 		if not title in names: names.append(title)
-	return " + ".join(names) if not names.is_empty() else "尚未记录实际用料"
+	return " + ".join(names) if not names.is_empty() else ("No ingredients recorded yet" if str(context.get("locale","zh")) == "en" else "尚未记录实际用料")
 
 func _refresh_recipe_stand() -> void:
 	var records: Array = repository.load_recipes()
@@ -1757,7 +1819,7 @@ func _show_plating() -> void :
 		_tool_button(tools, "全部装盘（%d 块）" % all_food.size(), func(): _plate_bodies(all_food), 280)
 	for batch_uid in batches:
 		var batch_bodies: Array = batches[batch_uid]
-		var title := str(batch_bodies[0].get_meta("title", "食物"))
+		var title := ingredient_label(str(batch_bodies[0].get_meta("id", "food")))
 		_tool_button(tools, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 280)
 	var modes: = _row(tools)
 	_tool_button(modes, "移动食物", func(): _plating_canvas.mode = "move", 144)
@@ -1876,15 +1938,15 @@ func _show_letters() -> void:
 		var body := VBoxContainer.new()
 		paper.add_child(body)
 		body.add_theme_constant_override("separation", 16)
-		_reading_line(body, "%s的评价：%d 分" % [entry.customer, entry.score], 21, ACCENT)
+		_reading_line(body, _word("%s的评价：%d 分") % [_word(str(entry.customer)), entry.score], 21, ACCENT)
 		_reading_line(body, str(entry.get("time", "")), 16)
 		var review := _reading_section(body, "客人的话")
-		_reading_line(review, "“%s”" % entry.feedback, 21, CREAM)
-		_reading_bullets(review, Array(str(entry.detail).split("\n")))
+		_reading_line(review, "“%s”" % _word(str(entry.feedback)), 21, CREAM)
+		_review_bullets(review, str(entry.detail))
 		_label(body, "我的回信", Vector2.ZERO, 21, ACCENT)
 		var edit := TextEdit.new()
 		edit.text = str(entry.get("reply", ""))
-		edit.placeholder_text = "写回复……"
+		edit.placeholder_text = _word("写回复……")
 		edit.custom_minimum_size = Vector2(820, 55)
 		body.add_child(edit)
 		_button(body, "保存这封回复", func(): _save_reply(index, edit.text), 180)
@@ -1929,14 +1991,13 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	button.add_theme_font_size_override("font_size", 18)
 	for state in ["normal", "hover", "pressed"]:
 		var box: = StyleBoxFlat.new()
-		box.bg_color = Color.TRANSPARENT if state == "normal" else Color("6a5440", 0.72)
-		box.border_color = Color("806b52")
-		box.set_border_width_all(0)
-		if state == "pressed": box.border_width_bottom = 2
+		box.bg_color = Color.TRANSPARENT if state=="normal" else Color("483828" if state=="pressed" else "6a5440",.72)
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
-	button.add_theme_color_override("font_focus_color", Color("fff0ce"))
-	button.add_theme_color_override("font_color", Color("ecd6b6"))
+	var on_painted_wood: bool = context.get("food_truck", false) and (parent == hud or hud.is_ancestor_of(parent))
+	var normal_ink := DARK if on_painted_wood else Color("ecd6b6")
+	button.add_theme_color_override("font_focus_color", normal_ink)
+	button.add_theme_color_override("font_color", normal_ink)
 	button.add_theme_color_override("font_hover_color", Color("fff0ce"))
 	button.add_theme_color_override("font_pressed_color", Color("fff0ce"))
 	return button

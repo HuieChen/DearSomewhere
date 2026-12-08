@@ -42,7 +42,6 @@ static func backing(color:Color)->StyleBoxFlat:
 	paper.bg_color=color
 	paper.border_color=Color("dbcfb7")
 	paper.set_border_width_all(1)
-	paper.border_width_bottom=2
 	paper.set_corner_radius_all(3)
 	paper.shadow_color=Color(.12,.16,.15,.22)
 	paper.shadow_size=18

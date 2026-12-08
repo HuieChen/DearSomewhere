@@ -77,7 +77,20 @@ func pull(card:Control,offset:Vector2,cancel:=false,skip_motion:=false)->void:
 		await process_frame
 		if step==2:
 			check(host.modal.sliding and host.modal.held>=0 and host.modal.fan[host.modal.held].position.distance_to(host.modal.origin)>20,"the held card follows the pointer")
+			if host.modal.held>=0:
+				var held_card:Control=host.modal.fan[host.modal.held]
+				var held_point:Vector2=held_card.get_global_transform_with_canvas()*host.modal.grip_local
+				check(held_point.distance_to(start+offset)<2.0,"the touched corner stays under the pointer as the card straightens")
 			check(host.modal.drop_mark.visible and host.modal.ready_to_place==(offset.y<=-card.size.y*.45),"the drop mark follows the same threshold as release")
+			if host.modal.held>=0:
+				var card_in_hand:Control=host.modal.fan[host.modal.held]
+				var before:=card_in_hand.position
+				var hover:=InputEventMouseMotion.new()
+				hover.position=p+Vector2(16,-90)
+				hover.global_position=hover.position
+				Input.parse_input_event(hover)
+				await process_frame
+				check(card_in_hand.position.is_equal_approx(before),"unpressed pointer motion leaves the held card in place")
 			if offset.y < -100 and not cancel:await snap("pull")
 			if cancel:await key(KEY_ESCAPE)
 
@@ -102,6 +115,10 @@ func answer(id:String)->void:
 	check(false,"missing dialogue choice "+id)
 
 func check_keeper_portrait(context:String)->void:
+	var caption:Label = host.modal._speaker_label
+	var font:=caption.get_theme_font("font")
+	var points:=caption.get_theme_font_size("font_size")
+	check(font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x<=caption.size.x-4,context+": the full speaker name fits the paper tag")
 	var portrait:TextureRect = host.modal._right_portrait
 	var source := "res://assets/authoring/cast_20261105/tarot_touming.png"
 	check(FileAccess.get_sha256(source)=="f3a7c6c0d4553485f92ecea84befb3f1b3acfc69e605ef6a5f56e6165cc1fcae",context+": supplied dialogue cutout matches")
@@ -360,7 +377,7 @@ func run()->void:
 	await snap("turning")
 	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()
 	await click(node("Laid2"))
-	await create_timer(.36).timeout
+	while host.modal.busy:await process_frame
 	check(host.modal.session.revealed==[2] and node("Laid2").face_index>=0,"the player turns the right card first")
 	check(heard.filter(func(c):return c[0]=="tarot_settle").size()==settled_before+1,"the turned card sounds once when it settles onto the cloth")
 	await key(KEY_ESCAPE)
@@ -368,10 +385,10 @@ func run()->void:
 	await show_table()
 	check(host.modal.session.revealed==[2],"returning preserves the turned print")
 	await click(node("Laid0"))
-	await create_timer(.36).timeout
+	while host.modal.busy:await process_frame
 	node("Laid1").grab_focus()
 	await key(KEY_ENTER)
-	await create_timer(.38).timeout
+	while host.modal.busy:await process_frame
 	check(heard.any(func(c):return c[0]=="tarot_slide" and str(c[1]).begins_with("tarot/slide-tight-")) and heard.any(func(c):return c[0]=="tarot_place" and str(c[1]).begins_with("tarot/place-tight-")),"contact and turnover use the original recordings")
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	var order:Array=host.modal.session.order
@@ -383,8 +400,19 @@ func run()->void:
 	await snap("reading")
 	check(node("TarotReaderPortrait")==null and node("ReadingText")!=null,"the reading appears on the paper with the cloth visible at the right")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
+	var gather_cues:Array=[]
+	host.modal.cue.connect(func(kind):gather_cues.append(kind))
+	var first:Control=node("Face0")
+	var last:Control=node("Face2")
+	var spread_width:=first.position.distance_to(last.position)
 	await click(node("Gather"))
 	check(host.modal.session.phase=="question" and host.modal.session.question.is_empty() and host.modal.session.order.is_empty(),"gathering starts a clean reading")
+	await create_timer(.15).timeout
+	if is_instance_valid(first) and is_instance_valid(last):
+		check(first.position.distance_to(last.position)<spread_width,"printed cards slide into one stack")
+		await snap("gather")
+	while host.modal.busy:await process_frame
+	check(node("YourQuestion")!=null and gather_cues==["tarot_slide","tarot_settle"],"the pack settles once before the next question")
 	await click(node("CloseTable"))
 	check(not is_instance_valid(host.modal),"visible close returns to the room")
 	host.campaign.journey.state.events.tarot_damage.done=true
