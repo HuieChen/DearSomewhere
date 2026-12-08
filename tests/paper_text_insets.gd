@@ -73,14 +73,18 @@ func _long_task(fixture:LongTask,tag:String)->void:
 	var paper:=node("TaskSlip") as TextureRect
 	var label:=node("CurrentTask") as Label
 	verify(paper.texture==Tasks.texture("clipped") and paper.size==Tasks.REGIONS.clipped.size,tag+" the printed sheet keeps its original size")
-	var ink:=label.text
-	for line in paper.find_children("TaskContinuation*","Label",false,false):
-		ink+=line.text
-		verify(line.get_line_count()==line.get_visible_line_count(),tag+" continuation ink remains legible")
-	verify(ink.replace(" ","")==fixture.copy.replace(" ",""),tag+" the entire task remains visible")
 	verify(label.get_rect().end.y+18.0<node("TasksToBag").get_rect().position.y,tag+" the task leaves space above the bag action")
 	_verify_action(node("TasksToBag") as Button,tag+" task")
 	if tag.ends_with("1280"):await shot("task-"+tag)
+	var ink:=label.text
+	while true:
+		for line in node("TaskSlip").find_children("TaskContinuation*","Label",false,false):
+			ink+=line.text
+			verify(line.size.y<=72 and line.get_line_count()==line.get_visible_line_count(),tag+" continuation ink remains legible")
+		var next:=node("NextTaskPage")
+		if next==null or next.disabled:break
+		await key(KEY_PAGEDOWN)
+	verify(ink.replace(" ","")==fixture.copy.replace(" ",""),tag+" the entire assignment remains readable")
 	host._close()
 
 func _choice_pages(tag:String)->void:

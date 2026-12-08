@@ -75,13 +75,31 @@ func run()->void:
     await settle(.32)
     var line:=node("CurrentTask") as Label
     var pieces:PackedStringArray=[line.text]
-    for continuation in node("TaskSlip").find_children("TaskContinuation*","Label",false,false):
-        pieces.append(continuation.text)
-        verify(continuation.get_line_count()==continuation.get_visible_line_count(),"continued ink remains visible")
-    verify(pieces.size()>1 and "".join(pieces).replace(" ","")==long_task._task_summary().replace(" ",""),"every word of the long task appears on the paper")
-    verify(node("TaskSlip").texture==artwork and node("TaskSlip").get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"long copy preserves the paper, clip, and footer position")
     await shot("long-"+locale)
+    while true:
+        for continuation in node("TaskSlip").find_children("TaskContinuation*","Label",false,false):
+            pieces.append(continuation.text)
+            verify(continuation.size.y<=72 and continuation.get_line_count()==continuation.get_visible_line_count(),"continued ink fits its printed row")
+        verify(node("TaskSlip").texture==artwork and node("TaskSlip").get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"long copy preserves the paper, clip, and footer position")
+        var next:=node("NextTaskPage")
+        if next==null or next.disabled:break
+        await key(KEY_PAGEDOWN)
+    verify(pieces.size()>1 and "".join(pieces).replace(" ","")==long_task._task_summary().replace(" ",""),"every word of the long task remains readable")
     await key(KEY_ESCAPE)
     long_task.free()
+    for day in range(1,6):
+        journey.state.day=day
+        journey.state.selected=""
+        for event:Dictionary in journey.catalog.events:
+            journey.state.events[event.id].done=int(event.day)<day
+            journey.state.events[event.id].collected=false
+        var id:String=journey.current_id()
+        verify(not id.is_empty() and int(journey.event(id).day)==day,"exercise an authored task from day %d"%day)
+        await key(KEY_T)
+        var sheet:=node("TaskSlip")
+        if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
+        verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"day %d keeps the original geometry"%day)
+        verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
+        await key(KEY_ESCAPE)
     print("TASK_PAGES ",locale," checks=",checks," failures=",errors)
     quit(0 if errors.is_empty() else 1)

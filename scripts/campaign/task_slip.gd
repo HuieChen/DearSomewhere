@@ -82,6 +82,7 @@ static func open(campaign:Node)->void:
     var host:Control=campaign.host
     var root:Control=host._overlay(false,.20,true)
     root.name="CampaignTasks"
+    root.set_meta("paper_overlay",false) # Close the flat sheet in place.
     _show_page(campaign,root,0)
 
 static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=true)->void:
@@ -131,13 +132,14 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var slot:=slots[first+i]
         var entry:int=slot.entry
         var center_y:float=ROW_CHECK_Y[i]-region.position.y
-        var caption:=UI.label(paper,slot.text,Rect2(794-region.position.x,center_y-ROW_TEXT_HEIGHT*.5,ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT),CHECKLIST_INK)
+        var caption:=UI.label(paper,"",Rect2(794-region.position.x,center_y-ROW_TEXT_HEIGHT*.5,ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT),CHECKLIST_INK)
         caption.name="CurrentTask" if entry==0 else "PendingTask%d"%entry
-        if not slot.first:caption.name="TaskContinuation%d"%slot
+        if not slot.first:caption.name="TaskContinuation%d"%(first+i)
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         caption.add_theme_font_override("font",UI.ACTION_FONT)
         caption.add_theme_constant_override("line_spacing",3)
         caption.clip_text=true
+        caption.text=slot.text
         if entry==last_mark_row:
             caption.add_theme_color_override("font_color",Color("396557"))
         if entry==last_mark_row and slot.first:
@@ -172,10 +174,11 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     if not marks.is_empty():
         var tally_pos:=Vector2(739,741)
-        var tally:=UI.label(paper,host._tr("今日办妥 %d 项","%d done today")%marks.size(),Rect2(tally_pos-region.position,Vector2(143,34)),17,Color("396557"))
+        var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(143,34)),17,Color("396557"))
         tally.name="DailyTaskMarks"
         tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         UI.contain_caption(tally)
+        tally.text=host._tr("今日办妥 %d 项","%d done today")%marks.size()
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
@@ -186,6 +189,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     bag.name="TasksToBag"
     var notes:=UI.paper_action(paper,host._tr("手记","Field notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
+    notes.add_theme_font_size_override("font_size",20)
     if page_count>1:
         var nav:=Vector2(997,344)-region.position
         var prev:=UI.ink_action(paper,"‹",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
