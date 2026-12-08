@@ -32,6 +32,10 @@ func _draw() -> void:
 			draw_style_box(load("res://modules/letter_office/studio/journal_style.gd").rounded(Color("94af86"),5),Rect2(-9,-8,18,27))
 			draw_style_box(load("res://modules/letter_office/studio/journal_style.gd").rounded(Color("fff3d8"),4),Rect2(-8,-17,16,13))
 			draw_line(Vector2(-7,10),Vector2(7,10),Color("f3e4be"),4,true)
+		"stock":
+			draw_rect(Rect2(-13,-12,23,30),Color("b99c77"))
+			draw_rect(Rect2(-10,-15,23,30),Color("efe3c9"))
+			for y in [-6,0,6]:draw_line(Vector2(-5,y),Vector2(8,y),Color("ada18d"),1.5)
 		"move":
 			draw_colored_polygon(PackedVector2Array([Vector2(-12,-13),Vector2(-9,14),Vector2(-2,6),Vector2(5,16),Vector2(11,12),Vector2(4,3),Vector2(15,0)]),Color("fff6de"))
 			draw_polyline(PackedVector2Array([Vector2(-12,-13),Vector2(-9,14),Vector2(-2,6),Vector2(5,16),Vector2(11,12),Vector2(4,3),Vector2(15,0),Vector2(-12,-13)]),ink,1.7,true)

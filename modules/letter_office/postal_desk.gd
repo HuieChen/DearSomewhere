@@ -95,8 +95,9 @@ func load_page()->void:
 	surface_tools()
 
 func _draw()->void:
-	Desk.draw_surface(self,is_instance_valid(packing))
-	if not is_instance_valid(packing):
+	var cleared := is_instance_valid(packing) or (is_instance_valid(modal) and modal.name == "CuttingDesk")
+	Desk.draw_surface(self,cleared)
+	if not cleared:
 		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
 		var notes=Desk.LETTERS
 		Composer.Paper.paint(self,notes,0,true)
@@ -240,6 +241,10 @@ func open_stock()->void:
 	close_modal()
 	ui.hide()
 	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
+	modal.name="CuttingDesk"
+	composer.hide()
+	tape_work.hide()
+	queue_redraw()
 	var sheet=CutSheet.new()
 	sheet.position=Vector2(430,132);sheet.size=Vector2(555,506)
 	sheet.data=stocks[stock_index];sheet.scissors=true
@@ -575,6 +580,7 @@ func close_modal()->void:
 	_reset_drawer_drag()
 	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
 	modal=null
+	queue_redraw()
 	if is_instance_valid(ui):
 		ui.show()
 		var printed=ui.get_node_or_null("PrintedStock")

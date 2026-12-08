@@ -164,7 +164,15 @@ func run() -> void:
 		sheet=desk.modal.get_child(0)
 	if not check(sheet.data.id=="receipt","select the June 17 cafe receipt"):finish();return
 	var cut_rect:Rect2=sheet.region_rect(0)
-	await click_at((sheet.global_position+cut_rect.get_center())*fit)
+	var outline:Array=sheet.path(0)
+	var traced:Array=[]
+	for i in 4:
+		traced.append((sheet.global_position+outline[i])*fit)
+		traced.append((sheet.global_position+outline[i].lerp(outline[i+1],.6))*fit)
+	traced.append((sheet.global_position+outline[4])*fit)
+	check(not desk.composer.visible and not desk.tape_work.visible,"only the source stock and scrap tray occupy the cutting surface")
+	await drag_path(traced,"01-stock-incision",3)
+	check(desk.audio.cooldown.has("KNIFE_SLICE"),"the cutting edge sounds while crossing paper")
 	await wait_for()
 	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
 	var clip = desk.composer.fragments[0]
@@ -298,9 +306,14 @@ func run() -> void:
 	check(packing.paper_style==desk.composer.paper_style,"selected stock carries through folding")
 	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
 	var edge:=Vector2(720,535)
-	await drag_at(edge*fit,(edge-Vector2(0,132))*fit)
+	var near_left:=edge-Vector2(95,0)
+	await drag_path([near_left*fit,(near_left-Vector2(0,31))*fit])
+	await wait_for(.35)
+	check(packing.stage=="FOLDING" and is_zero_approx(packing.fold_visual),"releasing a short lift lays the same sheet flat")
+	await drag_path([near_left*fit,(near_left-Vector2(0,83))*fit,(near_left-Vector2(0,175))*fit,(near_left-Vector2(0,275))*fit],"03-finger-fold",3)
 	await wait_for(.5)
 	if not check(packing.stage=="ENVELOPE" and packing.working.HALF_PAPER*2==Vector2(328,232),"one fold keeps the full width and fits the pocket"):finish();return
+	check(desk.audio.cooldown.has("FOLD_LIFT") and desk.audio.cooldown.has("PAPER_FOLD"),"lifting and landing trigger their own paper sounds")
 	await click_at(packing.postage_rect(1).get_center()*fit)
 	var w=packing.working
 	# Approach from outside the pocket; sliding over the face from the side cannot insert a sheet.
@@ -544,16 +557,18 @@ func exercise_folio(desk,fit:float)->void:
 	await click_at(cutter.get_global_rect().get_center())
 	var crop:Rect2=studio.sources[studio.source_preview_id]
 	var center:=crop.get_center()
-	await drag_path([center+Vector2(-35,-24),center+Vector2(-8,-34),center+Vector2(26,-27),center+Vector2(38,7),center+Vector2(5,30),center+Vector2(-30,20),center+Vector2(-36,-17)])
+	await drag_path([center+Vector2(-35,-24),center+Vector2(-8,-34),center+Vector2(26,-27),center+Vector2(38,7),center+Vector2(5,30),center+Vector2(-30,20),center+Vector2(-36,-17)],"02-knife-contact",4)
 	if not check(studio.pieces_root.get_child_count()==3,"the knife cuts the drawn contour out of the ticket"):return
 	var cut=studio.pieces_root.get_child(2)
 	check(cut.polygon.size()>4 and cut.source_id==selected_id,"the cut keeps its source and hand-drawn outline")
+	check(not studio.has_leaf_at(selected_id,Vector2(.5,.5)) and studio.leaf_texture(selected_id).get_image().get_pixel(150,120).a<.1,"the cut leaves a matching hole in the source")
 	var glue
 	for item in studio.desk.kit.get_children():
 		if item is Button and item.tool_id=="glue":glue=item
 	await click_at(glue.get_global_rect().get_center())
 	var mark:Vector2=cut.position
-	await drag_path([mark,mark+Vector2(3,2),mark+Vector2(-2,3),mark+Vector2(2,-3),mark])
+	await drag_path([mark-Vector2(15,0),mark,mark+Vector2(17,3),mark+Vector2(7,11)],"02-glue-contact",2)
+	check(desk.audio.cooldown.has("GLUE_BRUSH") and cut.is_glued,"brushing the clipping and pressing it flat produce physical feedback")
 	check(cut.glue_marks.size()>0,"glue contacts the actual cutout")
 	await shot("02-cut-paper")
 	await key(KEY_ESCAPE);await wait_for(.6)
@@ -565,6 +580,7 @@ func exercise_folio(desk,fit:float)->void:
 	studio=desk.find_child("MaterialWorkbench",true,false)
 	if not check(studio!=null and studio.tools_open and studio.pieces_root.get_child_count()==3,"the drawer reopens the same editable pieces"):return
 	check(studio.pieces_root.get_child(0).source_id==selected_id,"material identity survives reopening")
+	check(not studio.has_leaf_at(selected_id,Vector2(.5,.5)),"the source keeps its cut after returning to the desk")
 	var saved_fold={"stage":"FOLDING","fold":0.35}
 	desk.draft().folding=saved_fold.duplicate()
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
