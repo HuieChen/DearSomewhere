@@ -1253,23 +1253,23 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 error=journey.last_error
             elif current.has("revisit"):
                 if journey.finish_rae_memory(int(current.revisit)):
-                    host._close(true)
+                    dialogue.finish()
                     return
                 error=journey.last_error
             elif current.has("referral_token"):
                 if journey.token() != current.referral_token:
-                    host._close(true)
+                    dialogue.finish()
                     return
                 var id: String = journey.current_id()
                 var heard: Array = journey.work(id).get("heard_referrals",[])
                 if current.speaker in heard:
-                    host._close(true)
+                    dialogue.finish()
                     return
                 heard.append(current.speaker)
                 if journey.remember(id,"heard_referrals",heard):
                     _refresh_task_caption()
                     refresh_conversation_cues()
-                    host._close(true)
+                    dialogue.finish()
                     return
                 error=journey.last_error
             elif current.has("news_key") and not journey.state.get("heard_town_news",{}).has(current.news_key):
@@ -1280,14 +1280,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 if journey.save():
                     refresh_conversation_cues()
                     if after_conversation.is_valid():after_conversation.call()
-                    else:host._close(true)
+                    else:dialogue.finish()
                     return
                 journey.state.heard_town_news=previous
                 error=journey.last_error
             elif after_conversation.is_valid():
                 if after_conversation.call():return
                 error=journey.last_error
-            elif current.get("ambient",false):host._close(true);return
+            elif current.get("ambient",false):dialogue.finish();return
             else:
                 error=complete(expected,{"heard":true},str(current.place))
                 if error.is_empty():return
