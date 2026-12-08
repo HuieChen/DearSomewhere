@@ -37,6 +37,7 @@ const LAST_LETTER := [Vector2(958,357),Vector2(1011,353),Vector2(1018,376),Vecto
 # have no separate silhouette, so their target is a small glint on the painting.
 class RoomTarget extends Button:
     var cue: CanvasItem
+    var sheet: Polygon2D
     var hint := 0.0:
         set(value):
             hint=value
@@ -45,6 +46,16 @@ class RoomTarget extends Button:
     func refresh_cue() -> void:
         if is_instance_valid(cue):
             cue.modulate.a = 1.0 if is_hovered() or has_focus() else hint
+
+    func _has_point(point: Vector2) -> bool:
+        if not is_instance_valid(sheet):return Rect2(Vector2.ZERO,size).has_point(point)
+        var local:=sheet.to_local(get_global_transform()*point)
+        if Geometry2D.is_point_in_polygon(local,sheet.polygon):return true
+        # Keep a narrow margin for thin paper, not the empty corners of its box.
+        for i in sheet.polygon.size():
+            var nearest:=Geometry2D.get_closest_point_to_segment(local,sheet.polygon[i-1],sheet.polygon[i])
+            if local.distance_squared_to(nearest)<=16.0:return true
+        return false
 
 class Glint extends Node2D:
     func _draw() -> void:
@@ -82,7 +93,7 @@ func configure(value: Node) -> void:
             preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(controller.host,"last_letter")
             if is_instance_valid(controller.host.modal):
                 letter.hide()
-                controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT))
+                controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT),letter)
     var day: int = controller.journey.state.day
     if day < 5:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
@@ -222,6 +233,7 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable, art: P
     button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     UI.place(button, self, bounds)
     if art != null:
+        button.sheet=art
         var edge := Line2D.new()
         edge.name = "ObjectEdge"
         edge.points = art.polygon

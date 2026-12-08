@@ -31,6 +31,8 @@ func run()->void:
     verify(node("AtticPast_1_1").hint==0 and node("AtticObject_1").cue.name=="ObjectGlint","past objects stay quiet and the painted dates use a glint")
     var photo:=photo_edge.get_parent() as Polygon2D
     verify(photo!=null and photo_edge.points==photo.polygon and photo_edge.transform==Transform2D.IDENTITY,"the four edge vertices follow the actual raised photo")
+    var pickup=node("AtticObject_0")
+    verify(pickup._has_point(pickup.size*.5) and not pickup._has_point(Vector2(1,1)),"photo and its angled picking area agree; the wood at the corner stays clear")
     verify(node("AtticObject_1").hint==0.0,"one unread keepsake is suggested at a time")
     await shot("loft-entry-cue")
     var night:Dictionary=j.catalog.nights[1].objects[1]
