@@ -51,8 +51,12 @@ var reference: Array = []
 var showing_reference := false
 var reference_paper: Control
 var steady_origin := Vector2.ZERO
+const STEADY_TIME := .42
+var steady_target := -1
+var steady_reported := false
 var steady_seconds := 0.0
 var last_comparison := ""
+var ledger_margin: Label
 
 func configure(record: Dictionary, observed: bool, en: bool) -> void:
     english = en
@@ -339,6 +343,12 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     transcription.visible=found
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
+    # Keep the player's reading beside the register, below the last printed row.
+    var inset := 298 if record.get("direct_lookup", false) else 55
+    ledger_margin = UI.label(sheet, "", Rect2(inset, 294, 713-inset, 65), 19, INK)
+    ledger_margin.name = "LedgerMargin"
+    ledger_margin.add_theme_font_override("font", Trace.HAND)
+    ledger_margin.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     for index in record.rows.size():
         var row: Array = record.rows[index]
         var box := Rect2(55, 113 + index * 64, 620, 54)
@@ -397,6 +407,8 @@ func _refresh_note() -> void:
     if is_instance_valid(transcription):transcription.visible=found
     var observed:=last_comparison if not last_comparison.is_empty() else (finding if found else "")
     dock.accessibility_description=tool_directions if observed.is_empty() else tool_directions+" "+observed
+    if is_instance_valid(ledger_margin):
+        ledger_margin.text = observed
 
 func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
@@ -426,6 +438,9 @@ func _carry(point: Vector2) -> void:
     regripped=false
     steady_origin = point
     steady_seconds = 0.0
+    steady_target = -1
+    steady_reported = false
+    lens.set_reading_progress(-1.0)
     lens.show()
     dock.modulate.a = 0.0
     queue_redraw()
@@ -440,32 +455,44 @@ func _move_lens(point: Vector2) -> void:
     if carrying and inspecting_evidence and steady_origin.distance_to(point)>7.0:
         steady_origin = point
         steady_seconds = 0.0
-        set_process(true)
+        steady_reported = false
+        lens.set_reading_progress(-1.0)
+
+func _readable_detail(point: Vector2) -> int:
+    for i in spread.size():
+        if spread[i].rect.has_point(point):
+            return i if not spread[i].get("raking",false) or trace.ready_to_read else -1
+    for i in other_rows.size():
+        if other_rows[i].rect.has_point(point):return spread.size()+i
+    if mark.has_point(point) and (trace==null or trace.ready_to_read):
+        return spread.size()+other_rows.size()
+    return -1
 
 func _process(delta:float)->void:
     if not carrying or not inspecting_evidence:
         set_process(false)
         return
-    steady_seconds += delta
-    if steady_seconds < .42:return
-    set_process(false)
     var point := lens.position + lens.size * Loupe.CENTER
-    # A passing sweep or an unprepared surface does not enter the journal.
-    for detail:Dictionary in spread:
-        if detail.rect.has_point(point):
-            if not detail.get("raking",false) or trace.ready_to_read:_observe_at(point)
-            return
-    if mark.has_point(point) and (trace==null or trace.ready_to_read):
-        _observe_at(point)
-    else:
-        for row:Dictionary in other_rows:
-            if row.rect.has_point(point):
-                _observe_at(point)
-                return
+    var detail := _readable_detail(point)
+    if detail!=steady_target:
+        steady_target=detail
+        steady_origin=point
+        steady_seconds=0.0
+        steady_reported=false
+        lens.set_reading_progress(-1.0)
+    if detail<0 or steady_reported:return
+    steady_seconds += delta
+    if steady_seconds < STEADY_TIME:
+        if steady_seconds>.06:lens.set_reading_progress(steady_seconds/STEADY_TIME)
+        return
+    steady_reported=true
+    lens.set_reading_progress(-1.0)
+    _observe_at(point)
 
 func _place_lens(point: Vector2) -> void:
     grip_offset=Vector2.ZERO
     _move_lens(point)
+    lens.set_reading_progress(-1.0)
     carrying = false
     pointer_down = false
     _observe_at(point)
@@ -507,6 +534,7 @@ func _return_lens() -> void:
     grip_offset=Vector2.ZERO
     carrying = false
     pointer_down = false
+    lens.set_reading_progress(-1.0)
     lens.hide()
     if trace != null: trace.sight(false)
     dock.modulate.a = 1
