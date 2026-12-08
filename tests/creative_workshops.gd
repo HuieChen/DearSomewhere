@@ -302,6 +302,12 @@ func run() -> void:
 	var stock_at:Vector2=kraft.get_global_rect().get_center()*fit
 	await drag_path([stock_at,stock_at+Vector2(0,-60),stock_at+Vector2(0,-160)],"02-take-envelope",1)
 	check(desk.modal==null and desk.draft().get("envelope_stock")=="kraft","lift a kraft envelope from its compartment for the current letter")
+	await click_at(desk.ui.get_node("EnvelopeSlot").get_global_rect().get_center()*fit)
+	await wait_for(.33)
+	check(is_instance_valid(desk.modal) and desk.modal.name=="EnvelopeDrawer","the exposed envelope in the rear pigeonhole leads to the same stocks")
+	await key(KEY_ESCAPE)
+	await wait_for(.15)
+	check(desk.modal==null and desk.draft().get("envelope_stock")=="kraft","putting the drawer away keeps the selected stock")
 	await shot("02-outgoing-kraft")
 	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
 	await wait_for(.65)

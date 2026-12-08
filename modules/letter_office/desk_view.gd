@@ -8,7 +8,7 @@ const SEATED_CROP:=Rect2(96,108,1248,702)
 const MACHINE_SOURCE := Rect2(275, 212, 455, 352)
 const MACHINE := Rect2(907, 208, 386, 298.62)
 const SCRAPS := Rect2(165, 294, 187, 101)
-const LETTERS := Rect2(937, 594, 253, 117)
+const LETTERS := Rect2(936, 575, 253, 117)
 
 static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
 	var wood := Bitmap.texture(ART + "seated_window.webp")
@@ -61,5 +61,5 @@ static func machine_art() -> Texture2D:
 const FOLIO := Rect2(274,471,143,207)
 const DRAWER_PULL := Rect2((Vector2(143,727)-SEATED_CROP.position)*SURFACE.size/SEATED_CROP.size,Vector2(218,62)*SURFACE.size/SEATED_CROP.size)
 
-const PAPER_STACK := Rect2(126,469,112,133)
-const OUTGOING := Rect2(86,604,173,96.33)
+const PAPER_STACK := Rect2(126,455,112,133)
+const OUTGOING := Rect2(86,590,173,96.33)

@@ -65,8 +65,8 @@ func load_page()->void:
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Vector2(-144,130)
-	composer.scale=Vector2(1.049,.826)
+	composer.position=Vector2(-109,123)
+	composer.scale=Vector2(1.0,.789)
 	composer.rotation=-.035
 	if not draft().get("seated_coordinates",false):
 		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
@@ -162,6 +162,13 @@ func surface_tools()->void:
 	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
 	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("纸片抽屉","Paper drawer")
 	drawer.tooltip_text=t("打开抽屉 · 拖入纸片可收好","Open the drawer · Drop scraps here to keep them")
+	# The three exposed paper edges in the original pigeonholes are reachable too.
+	var printed_edge:=button(ui,"",Rect2(326,171,177,21),open_stock,true)
+	printed_edge.name="ScrapSlot";printed_edge.accessibility_name=drawer.accessibility_name
+	var supply_edge:=button(ui,"",Rect2(646,172,152,21),open_stationery,true)
+	supply_edge.name="EnvelopeSlot";supply_edge.accessibility_name=t("取备用信封","Take a spare envelope")
+	var incoming_edge:=button(ui,"",Rect2(936,172,164,21),open_requests,true)
+	incoming_edge.name="IncomingSlot";incoming_edge.accessibility_name=t("取代写来信","Take an incoming request")
 	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
 	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
 	var machine=button(ui,"",Desk.MACHINE,open_typewriter,true)
