@@ -52,7 +52,7 @@ func _cancel_press() -> void:
 	press_on_note = false
 
 func update_window_note(npc: Dictionary, preference: String) -> void:
-	var title := "Kitchen notes" if english else "厨房须知"
+	var title := "Kitchen" if english else "厨房须知"
 	var words := "Turn off the heat.\nPut tools away." if english else "用完关火。\n刀具放回原处。"
 	if npc.has("ordered_recipe"):
 		var dish := str(npc.ordered_recipe.get("title", ""))

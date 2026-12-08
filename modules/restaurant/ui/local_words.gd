@@ -201,6 +201,9 @@ const COOKING := {
 	"里面还没熟":"Still uncooked inside", "熟了，先关火":"Ready; turn off the heat"
 }
 static func english(text:String)->String:
+	const ARRIVAL_SUFFIX := " 来了，聊聊再决定今晚的主厨推荐。"
+	if text.ends_with(ARRIVAL_SUFFIX):
+		return "%s is here. Ask what they'd like before choosing tonight's special." % english(text.trim_suffix(ARRIVAL_SUFFIX))
 	if text.begins_with("我吃饭有个习惯："):
 		return english(text.trim_prefix("我吃饭有个习惯：").trim_suffix("。"))
 	if text.begins_with("我今天想点你菜谱里的《"):

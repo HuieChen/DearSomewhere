@@ -36,6 +36,11 @@ func run() -> void:
     var center: Vector2 = note.get_global_transform_with_canvas() * (note.size * .5)
     var away: Vector2 = note.get_global_transform_with_canvas() * Vector2(-35, note.size.y * .5)
     var guest: Dictionary = game.session.current_customer
+    var arrived := str(game.toast_label.text)
+    check(arrived.contains("is here.") if lang == "en" else arrived.contains("来了"), "the arrival notice uses the current language")
+    var font: Font = note.heading.get_theme_font("font")
+    var width := font.get_string_size(note.heading.text, HORIZONTAL_ALIGNMENT_LEFT, -1, note.heading.get_theme_font_size("font_size")).x
+    check(width <= note.size.x, "the complete heading fits on the painted paper")
     var initial_pages := ceili(float(note.body.get_line_count()) / note.page_lines)
     for page in range(1, initial_pages):
         await press_control(view, note)
