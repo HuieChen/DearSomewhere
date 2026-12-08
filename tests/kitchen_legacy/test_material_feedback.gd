@@ -118,9 +118,7 @@ func run() -> void:
 	var air: float = world.pan.tap_aeration
 	world.pan.advance_water(0.5)
 	expect(world.pan.tap_aeration<air, "entrained air subsides after tap stops")
-	game.queue_free()
-	await process_frame
-	await process_frame
+	await preload("res://tests/kitchen_legacy/kitchen_test_teardown.gd").close(game,self)
 	for failure in failures: push_error(failure)
 	print("%s: material feedback, %d checks" % ["PASS" if failures.is_empty() else "FAIL", checks])
 	quit(0 if failures.is_empty() else 1)

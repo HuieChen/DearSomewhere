@@ -137,8 +137,7 @@ func run() -> void:
 	var cut = preload("res://modules/restaurant/assets/cut_state_library.gd")
 	for id in ["cheese","bread","tofu","sausage","cabbage","corn"]:
 		check(cut.interior_texture(id)!=null,"cut interior exists for "+id)
-	game.queue_free()
-	await process_frame
+	await preload("res://tests/kitchen_legacy/kitchen_test_teardown.gd").close(game,self)
 	for failure in failures: push_error(failure)
 	print("%s: playability and material response, %d checks" % ["PASS" if failures.is_empty() else "FAIL", checks])
 	quit(0 if failures.is_empty() else 1)

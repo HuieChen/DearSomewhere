@@ -94,6 +94,12 @@ func run():
 	for label in game.modal.find_children("*","Label",true,false):
 		if label.text=="厨房手记":kept_notes=true
 	check(kept_notes,"the open-page reading column preserves the player's own notes")
+	# This fixture owns a standalone kitchen rather than the campaign adapter.
+	# Retire its final paper voice through the same API before immediate quit.
+	game.process_mode=Node.PROCESS_MODE_DISABLED
+	game.world.audio.shutdown()
+	var retirement_deadline:=Time.get_ticks_msec()+1000
+	while game.world.audio.has_pending_playbacks() and Time.get_ticks_msec()<retirement_deadline:await process_frame
 	page.queue_free();game.queue_free();await process_frame;await process_frame
 	for message in failures:printerr(message)
 	print("RECIPE_LOCALE_LAYOUT ",checks," ",failures)

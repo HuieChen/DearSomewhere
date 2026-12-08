@@ -1753,3 +1753,8 @@ Windows 验证包 `DearSomewhere-PostalRound-9c50542d`，PCK SHA-256 `a81d262ab8
 ## 2026-12-09 · 全五日语言切换、纸品与居民对白
 
 正式包双语专项 10,006 项通过，五日全程中文 1,310 项、英文 1,334 项通过。在独立 Windows 成品里用鼠标从中文切到英文，返回后封面菜单和保存的语言均为英文。[成品、实机路径和检查范围](docs/testing/LANGUAGE_CONSISTENCY_20261209.md)
+
+
+## Kitchen material and interaction release — 2026-12-09
+
+Runtime `7c42d12f`, standalone PCK `77a23e12e6f132becf2df8bc692572113062613c3feaf8150d17544d391c870a`: all 34 exact-package gates pass (2,997 assertions including source identity/explicit verbose repeats), no SCRIPT ERROR or ERROR in final gate logs. Five campaign days each pass 91, two-language kitchen replay 396, recipe language/layout 681, actual ingredient-to-resident engine meal 44 and failed-save/audio retirement 62. Actual native full meal remains precisely scoped to 4c686c53; final-source native UI and official EXE language/continuation/exit are separate verified results. Subjective headphone listening, novice comfort and successful OS corner-handle dragging remain unverified; native wheel scaling/Undo and exact engine handle input passed. Full evidence, limitations and supplied-art provenance: [KITCHEN_RELEASE_20261209.md](docs/testing/KITCHEN_RELEASE_20261209.md). Latest remains with the unified release owner.
