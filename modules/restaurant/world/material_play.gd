@@ -84,7 +84,10 @@ func _physics_process(dt: float) -> void:
 				_foam_sound = 0.5
 		if id == "confetti" and body != world._held and not body.has_meta("confetti_piece") and not body.freeze:
 			_scatter(body)
-		if body != world._held and not body.get_meta("plated", false): _buoyancy(body)
+		if body != world._held and not body.get_meta("plated", false):
+			_buoyancy(body)
+			if world.pan.water_ml > 25.0 and not world.lid.covered and not body.get_meta("is_container", false) and not body.get_meta("dispensed", false):
+				_water_contact(body, previous, dt)
 	var covered: bool = world.lid.covered
 	var dangerous: bool = world.reactions.pan_c > 245.0 and (oil > 8.0 or fuel > 0.005) and not covered and world.pan.water_ml < 30.0
 	fire = clampf(fire + dt * (0.12 if dangerous else (-0.9 if covered else -0.22)), 0.0, 1.0)
@@ -132,6 +135,24 @@ func _physics_process(dt: float) -> void:
 			tool.rigid.apply_central_force(Vector2(0,-tool.rigid.mass*980*depth*(1.7 if tool.kind != "black" else 0.8))-tool.rigid.linear_velocity*tool.rigid.mass*depth*3)
 	_overlay.transform = world.get_global_transform_with_canvas()
 	_overlay.queue_redraw()
+
+func _water_contact(body: RigidBody2D, previous: Vector2, dt: float) -> void:
+	var local: Vector2 = world.pan.local_point(body.position)
+	var before: Vector2 = world.pan.local_point(previous)
+	if local.y <= before.y or not world.pan.contains(body.position): return
+	var geometry := preload("res://modules/restaurant/world/pan_geometry.gd")
+	var fill: float = world.pan_fill_ratio()
+	var center := geometry.water_center(fill)
+	var radius := geometry.water_radius(fill)
+	var dx := (local.x-center.x) / radius.x
+	if absf(dx) >= 1.0: return
+	# The lower edge of the ingredient meets the visible back half of the water.
+	var collider := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if not collider or not collider.shape: return
+	var foot := collider.shape.get_rect().size.y * 0.5 / geometry.ART_SCALE.y
+	var line := center.y - radius.y * sqrt(1.0 - dx*dx) * 0.6 + dx * clampf(world.pan.slosh*8.0,-5.0,5.0)
+	if before.y + foot >= line or local.y + foot < line: return
+	world.pan.pan_surface.touch(Vector2(local.x,line), body.mass, (local.y-before.y)/dt)
 
 func _buoyancy(body: RigidBody2D) -> void:
 	var surface: float = world.flood_art.surface_y(body.position.x)
