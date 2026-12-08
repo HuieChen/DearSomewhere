@@ -273,6 +273,20 @@ func run()->void:
 	await answer("accept")
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the saved return invitation opens the same reading")
 	await key(KEY_ESCAPE)
+	# Resume the authored damaged-parcel conversation in an isolated day-two save.
+	var state:Dictionary=host.campaign.journey.state
+	state.events.recipe.done=true
+	state.events.tarot_damage.done=false
+	state.events.tarot_damage.step=2
+	state.selected="tarot_damage"
+	await click(host.stage.get_node("ShopConversation"))
+	await create_timer(.45).timeout
+	check(host.modal.name=="CampaignConversation","the resident bubble opened the selected story")
+	check_keeper_portrait("damaged parcel")
+	await snap("parcel-conversation")
+	await key(KEY_ESCAPE)
+	await create_timer(.3).timeout
+	check(host.stage.get_node("ShopResident").visible,"closing the story restores the seated figure")
 	await click(host.stage.get_node("LeaveShop"))
 	await create_timer(.9).timeout
 	check(host.view=="world","door returns to the coastal street")
