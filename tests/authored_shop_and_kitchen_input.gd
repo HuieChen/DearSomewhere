@@ -539,6 +539,9 @@ func inspect_pantry_materials(game) -> void:
 	var world = game.world
 	var families := {}
 	for entry: Dictionary in game.session.active_ingredients():
+		if not get_tree().root.has_focus() or not world.audio.focused:
+			get_tree().root.grab_focus()
+			await wait_s(.15)
 		var id := str(entry.id)
 		game._pantry_search = id
 		game._show_pantry()
@@ -574,6 +577,8 @@ func drag_over(point:Vector2)->void:
 
 func inspect_cleaning(game)->void:
 	var world=game.world
+	get_tree().root.grab_focus()
+	await wait_s(.12)
 	var pad=world.sponge
 	var pan=world.pan
 	var home:Vector2=pad.position
