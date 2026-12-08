@@ -229,6 +229,7 @@ func _render() -> void:
 	_speaker_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_speaker_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if _showing_choices:
+		Handwriting.apply_name(_speaker_label,_speaker)
 		_render_choices()
 	else:
 		var reading_area:=_text_button("",Rect2())
@@ -401,10 +402,22 @@ static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	UI.place(button,parent,rect)
 	return button
 func _advance() -> void:
-	if _locked or _entering or _closing or _showing_choices:return
+	if _closing or _showing_choices:return
+	get_viewport().set_input_as_handled()
+	if _locked:return
 	if is_instance_valid(_spoken) and _spoken.visible_characters>=0:
-		_spoken.visible_characters=-1;get_viewport().set_input_as_handled();return
-	get_viewport().set_input_as_handled();cue.emit("flip")
+		_spoken.visible_characters=-1
+		return
+	if _entering:return
+	if is_instance_valid(_spoken) and _spoken.scroll_active:
+		var scroll:=_spoken.get_v_scroll_bar()
+		var bottom:=scroll.max_value-scroll.page
+		if scroll.value<bottom-1:
+			# Leave the previous line in view so the reader can keep their place.
+			var overlap:=_spoken.get_theme_font_size("normal_font_size")+_spoken.get_theme_constant("line_separation")
+			scroll.value=minf(bottom,scroll.value+maxf(scroll.page-overlap,scroll.page*.5))
+			return
+	cue.emit("flip")
 	if _managed_session!=null:_advance_managed()
 	elif _choices.is_empty():_locked=true;advanced.emit()
 	else:_showing_choices=true;_render()

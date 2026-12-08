@@ -8,6 +8,7 @@ const CANVAS := Vector2(1600, 900)
 const FONT = preload("res://assets/fonts/DearRounded.tres")
 const HAND = preload("res://assets/fonts/DearRounded.tres")
 const Art = preload("res://scripts/rebuild/physical_art.gd")
+const Paper = preload("res://scripts/ui/paper_ui.gd")
 const WRITING_PAPER = preload("res://assets/authoring/campaign_mail_20261204/cici_sheet.jpg")
 const PAPER_REGION := Rect2(282,42,518,794)
 const BOOK_RECT := Rect2(30,52,1540,798)
@@ -192,10 +193,8 @@ func _rebuild() -> void:
 		tab.add_theme_color_override("font_color", TEAL if index == section else INK)
 		for state: String in ["normal","hover","pressed","focus"]:
 			tab.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		var focus_line := _line_style(TEAL)
-		focus_line.border_width_bottom = 2
-		tab.add_theme_stylebox_override("focus", focus_line)
-		tab.add_theme_stylebox_override("hover", _line_style(Color("#C8CAB5")))
+		tab.add_theme_stylebox_override("focus", Paper.ink_focus(Color(TEAL,.19)))
+		tab.add_theme_stylebox_override("hover", Paper.ink_focus(Color(TEAL,.10)))
 		tab.add_theme_color_override("font_hover_color", TEAL)
 		
 		tab.mouse_entered.connect(tab.queue_redraw)
@@ -642,10 +641,10 @@ func _style_input(control: Control) -> void:
 	control.add_theme_font_size_override("font_size", 23)
 	control.add_theme_color_override("font_color", INK)
 	control.add_theme_color_override("font_placeholder_color", MUTED)
-	control.add_theme_stylebox_override("normal", _line_style(Color("#B5AB94")))
-	control.add_theme_stylebox_override("focus", _line_style(TEAL))
-	control.add_theme_stylebox_override("hover", _line_style(TEAL))
-	control.add_theme_stylebox_override("pressed", _line_style(TEAL))
+	control.add_theme_stylebox_override("normal", _field_wash(Color("#B5AB94")))
+	control.add_theme_stylebox_override("focus", _field_wash(TEAL))
+	control.add_theme_stylebox_override("hover", _field_wash(TEAL))
+	control.add_theme_stylebox_override("pressed", _field_wash(TEAL))
 	if control is OptionButton:
 		var popup: PopupMenu = control.get_popup()
 		popup.add_theme_font_override("font", _reading_font())
@@ -654,12 +653,10 @@ func _style_input(control: Control) -> void:
 		popup.add_theme_stylebox_override("panel", _tab_style(false))
 
 
-static func _line_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color.TRANSPARENT
-	style.border_width_bottom = 1
-	style.border_color = color
+static func _field_wash(color: Color) -> StyleBoxFlat:
+	var style := Paper.ink_focus(Color(color,.16))
 	style.content_margin_left = 6
+	style.content_margin_right = 6
 	return style
 
 
@@ -668,7 +665,6 @@ static func _tab_style(active: bool) -> StyleBoxFlat:
 	style.bg_color = Color("#D5DDD0") if active else SHADE
 	style.border_width_right = 1
 	style.border_width_top = 1
-	style.border_width_bottom = 1
 	style.border_color = Color("#877E70")
 	style.content_margin_left = 11
 	style.corner_radius_top_right = 5
