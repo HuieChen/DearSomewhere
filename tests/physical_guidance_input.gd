@@ -32,13 +32,12 @@ func run() -> void:
     host._post_office_room(0)
     await settle(.5)
     var letter:=node("DeskLetter_grandmother")
-    var lamp:=letter.get_node("InteractionLight") as Control
     var face:=letter.get_node("LetterFace") as Control
-    var before:=lamp.global_position
+    var before:=face.global_position
     await point_at(letter,letter.size*Vector2(.5,.44))
     await settle(.3)
-    verify(face.position.y<0 and lamp.global_position.distance_to(before) >=3,"counter light follows the raised projected face")
-    verify((face.get_global_transform()*lamp.artwork_point).distance_to(lamp.global_position)<1,"projected light is on its material point")
+    verify(face.position.y<0 and face.global_position.distance_to(before)>=3,"the projected paper rises under the pointer")
+    verify(not letter.has_node("InteractionLight"),"the paper moves without an overlaid light")
     await shot("01-projected-paper")
     await key(KEY_M)
     var building:=node("Map_bookstore")
