@@ -38,4 +38,10 @@ Native Windows mouse acceptance is **pending**, not passed. The independent real
 
 The unified release chat alone updates the three Latest entries. Existing telescope updates and collaborator main history are preserved. Candidate validation does not claim that those shared entries have already changed.
 
+## Unified release readback
+
+The release owner incorporated the two interaction scripts as public commit `84216f3ba6f117c55bca243bc314244765b1cf28`. An independent readback of all three actual Latest EXE/PCK pairs confirms PCK SHA-256 `c2ea4a6b2bf7785745164ddb0a5e29192a82744d149365e248b6bcb8e1dee1a9`, the official EXE hash, byte-identical cord scripts to the tested implementation commit `1ab981e0`, and raw-script runtime remaps. Evidence: `D:/CodexDeliveries/DearSomewhere-Cord-Rebuilt-6d97e3ee/QA/independent-latest-84216f3.json`.
+
+Later public main adds an address-label return value to `add_address`; this is separate from the unchanged cord interaction. The release owner's exact-package suites include the new 51 grip checks, 76 winding checks in each language, 53 continuous-pointer checks, and both complete first-letter routes. Its native record explicitly refers to the preceding `ab79a54` interaction, so it does not close the new free-strand OS-mouse acceptance item. Twenty observation entries, their source data and the published telescope scripts are also present in the shared package.
+
 The sparse checkout's studio dispatch remains blocked by its missing legacy `assets/faefever_v2/manifest.json`; it is not recorded as a successful studio gate.

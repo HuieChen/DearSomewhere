@@ -1581,3 +1581,8 @@ Windows 运行时 b548a30e971739a0eb66b1a71faafefc80dc07e8，PCK SHA-256 为 6ce
 以桌上的信封为全景与封蜡近景的共同尺寸参照，放大打字机，重新安排火柴盒、蜡勺、蜡粒、印章和烛台。火柴与烛芯使用原画中的火苗，火尖随时间摇动，靠近勺底时收短。印章先往上提，露出蜡印后再归位。
 
 Windows 成品运行时 `329513e88eb59a84bb1479947ac272b684114be6`。中文 1280×720 和英文 960×540 各通过工作间 104 项、素材夹 28 项，覆盖点火、熔蜡、倾倒、抬章、归档与再进场。间隔约 0.31 秒的实机画面中，两种尺寸的火苗区域分别有 339 和 184 个像素的通道差超过 6；烛身与烛台取样区像素相同。Windows 隔离桌面鼠标输入完成入座、取票、关闭重开、进纸、敲键、抽纸和离座。图形夹具退出时仍有原有的 6 个 ObjectDB 实例警告。成品目录 DearSomewhere-Wick-329513e8 的 QA/workbench.json、两语日志和帧图可复核，PCK SHA-256 为 `bbe0f75ad2c41b7113a1ff119f3dd47ef567b20d9ec380d27ef5731418e87db1`。
+
+
+### Cord rebuild shared-entry readback
+
+Unified release 84216f3 includes the rebuilt grip. Independently read all three actual Latest EXE/PCK pairs, both cord scripts and their runtime remaps; PCK c2ea4a6b2bf7785745164ddb0a5e29192a82744d149365e248b6bcb8e1dee1a9 matches in all three. The twenty observatory entries remain present. This closes package synchronization, not the pending new OS-mouse feel check. See docs/testing/CORD_GRIP_REBUILD_20261208.md.
