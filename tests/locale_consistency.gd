@@ -4,6 +4,10 @@ const Host = preload("res://scripts/rebuild/final_playable.gd")
 const Observation = preload("res://scripts/rebuild/field_observation.gd")
 const Stationery = preload("res://modules/letter_office/studio/localization.gd")
 const NAMES := ["Solmere","Maya","cici","Arthur","Anne","Rae","Xanni","Theo","Visible","Mossner","Dear","Somewhere","Siri","Th","BEETMAN","Jo","Mira","Vale","June","Arlen","Old","Quay","Lane","Bay","Steps","Moran","Rose","Court","Helena","Voss","HV"]
+class DraftWorkbench extends "res://modules/letter_office/studio/editor.gd":
+	func _ready() -> void: pass
+	func _process(_delta: float) -> void: pass
+
 var han := RegEx.new()
 var latin := RegEx.new()
 var checks := 0
@@ -49,10 +53,70 @@ func check_pairs(value: Variant, path: String) -> void:
 				if value.has(chinese): inspect_text(value[chinese], "zh", path + "/" + chinese)
 			if value[key] is Dictionary or value[key] is Array: check_pairs(value[key], path + "/" + key)
 
+func check_draft(supplies: Array, locale: String) -> void:
+	var editor := DraftWorkbench.new()
+	root.add_child(editor)
+	editor.font=load("res://assets/fonts/DearRounded.tres")
+	editor.source_materials=supplies
+	editor.textures.resize(supplies.size())
+	editor.pieces_root=Node2D.new()
+	editor.add_child(editor.pieces_root)
+	var advert_id:=0
+	while supplies[advert_id].kind!="advert":advert_id+=1
+	var other:="en" if locale=="zh" else "zh"
+	Stationery.language=locale
+	var record:={"source":advert_id,"source_language":other,"position":[0,0],"rotation":0,"scale":[1,1],"polygon":[[0,0],[180,0],[0,100]],"uv":[[0,0],[180,0],[0,100]],"text":"My note · 我的字"}
+	var paint:=Image.create_empty(2,2,false,Image.FORMAT_RGBA8)
+	paint.fill(Color.CORAL)
+	var marked:=record.duplicate(true)
+	marked.painted_png=Marshalls.raw_to_base64(paint.save_png_to_buffer())
+	editor.restore({"pieces":[record,marked]})
+	var plain=editor.pieces_root.get_child(0)
+	var drawn=editor.pieces_root.get_child(1)
+	expect(plain.source_language==locale and editor.texture_cache.has(locale+":"+str(advert_id)+":legacy"),"old printing reads in "+locale)
+	expect(plain.handwriting==record.text and drawn.handwriting==record.text,"personal writing survives switch")
+	expect(drawn.painted_png==marked.painted_png and drawn.texture.get_width()==2,"painted pixels survive switch")
+	editor.queue_free()
+	await process_frame
+
 func frame(name_: String) -> void:
 	if out_dir.is_empty() or DisplayServer.get_name()=="headless":return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out_dir.path_join(name_+".png"))
+
+func check_town_dialogue(catalog: Dictionary) -> void:
+	var visited := {}
+	for event: Dictionary in catalog.events:
+		for step: Dictionary in event.steps:
+			if step.kind != "talk":continue
+			host.preferences.set_value("language","zh")
+			host.campaign._talk(step)
+			var prompt=host.modal.get_node_or_null("TalkPrompt")
+			expect(is_instance_valid(prompt),event.id+" has a clickable conversation")
+			if not is_instance_valid(prompt):host._close();continue
+			var zh_label:String=prompt.accessibility_name
+			host.preferences.set_value("language","en")
+			inspect_text(prompt.accessibility_name,"en",event.id+" English prompt")
+			expect(prompt.accessibility_name.begins_with("Talk to "),"localized prompt")
+			host.preferences.set_value("language","zh")
+			expect(prompt.accessibility_name==zh_label,"same prompt after switching back")
+			prompt.pressed.emit()
+			var panel=host.modal
+			var spoken=panel.get_node_or_null("SpokenLine")
+			expect(is_instance_valid(spoken),event.id+" bubble opens dialogue")
+			if not is_instance_valid(spoken):host._close();continue
+			var chinese:String=spoken.get_parsed_text()
+			host.preferences.set_value("language","en")
+			var english:String=spoken.get_parsed_text()
+			expect(not english.is_empty() and english!=chinese,event.id+" translated on open page")
+			inspect_text(english,"en",event.id+" line")
+			host.preferences.set_value("language","zh")
+			expect(spoken.get_parsed_text()==chinese,event.id+" same Chinese dialogue restored")
+			host._close()
+			await process_frame
+			visited[event.day]=true
+	expect(visited.size()==5,"real conversations checked on five days")
+
 
 func run() -> void:
 	root.content_scale_size=Vector2i(1600,900)
@@ -70,6 +134,7 @@ func run() -> void:
 	expect(supplies.size()>=678,"complete studio catalogue")
 	var paper=Observation.new()
 	for language: String in ["zh","en"]:
+		await check_draft(supplies,language)
 		paper._locale=language
 		for row: Dictionary in supplies:
 			var item:=Stationery.material(row,language)
@@ -118,6 +183,9 @@ func run() -> void:
 		for label in notice.find_children("*","Label",true,false):inspect_text(label.text,language,"visible notice")
 		await frame("notice-"+language)
 	notice.queue_free()
+	host.campaign.journey.path="user://qa/language-round.json"
+	host.campaign.journey.new_journey()
+	await check_town_dialogue(catalog)
 	host.sound.shutdown()
 	host.queue_free()
 	await process_frame

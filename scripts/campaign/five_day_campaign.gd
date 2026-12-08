@@ -1225,11 +1225,12 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dial
         var person := target.get_global_rect()
         if person.get_center().x > 80 and person.get_center().x < 1520:
             where = Vector2(clampf(person.end.x+8,150,1430),clampf(person.position.y-55,130,540))
-    host.offer_dialogue_cue(str(current.speaker),where,func():
+    var begin := func():
         if host.stage==scene and journey.token()==expected:
             _start_conversation(current,after_conversation)
         else:
-            host._close(true))
+            host._close(true)
+    host.offer_dialogue_cue(str(current.speaker),where,begin,str(EN_SPEAKERS.get(current.speaker,current.speaker)))
 
 func _start_conversation(current:Dictionary, after_conversation:Callable=Callable())->void:
     host._close()
