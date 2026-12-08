@@ -1127,10 +1127,10 @@ func _open_tarot_table()->void:
 	modal=table
 	UI.place(table,self,Rect2(0,0,1600,900))
 
-func _hide_shop_speaker(has_portrait:=true)->void:
+func _hide_shop_speaker(dialogue:SceneDialogue)->void:
 	if view not in SHOP_INTERIORS:return
-	for id:String in ["ShopResident","ShopConversation","TalkToMaya","TalkToShopKeeper"]:
-		if id=="ShopResident" and not has_portrait:continue
+	_track_conversation_actors(dialogue, "")
+	for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
 		var scenery:=stage.get_node_or_null(id) as Control
 		if scenery!=null and scenery.visible:
 			_closeup_hidden_residents.append(weakref(scenery))
@@ -1792,7 +1792,12 @@ func _hide_courier_for_closeup(keep_people:bool=false) -> void:
 	# actor layer. Keep their feet and shadows behind the full document too.
 	if is_instance_valid(_street_road) and is_instance_valid(_street_road.world):
 		for child:Node in _street_road.world.get_children():
-			var scene_cue:=child.name in [&"ChessVisitor",&"CampaignInteract"]
+			if keep_people and child.name == &"ChessVisitor":
+				var bubble := child.get_node_or_null("ChessConversation") as Control
+				if is_instance_valid(bubble) and bubble.visible:
+					_closeup_hidden_residents.append(weakref(bubble))
+					bubble.hide()
+			var scene_cue:=child.name == &"CampaignInteract" or (child.name == &"ChessVisitor" and not keep_people)
 			if child is CanvasItem and child.visible and (scene_cue or (not keep_people and str(child.name).begins_with("Resident_"))):
 				_closeup_hidden_residents.append(weakref(child))
 				child.hide()
@@ -2370,8 +2375,10 @@ func _talk(id:String, via_cue:=false) -> void:
 
 func _dialogue(id:String, line:String) -> void:
 	_close()
-	if is_instance_valid(walker):walker.gesture("talk");walker.manual_enabled=false;walker.hide()
+	if is_instance_valid(walker):walker.gesture("talk")
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue,id)
 	dialogue.light_source=walker
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
@@ -2395,7 +2402,7 @@ func _dialogue(id:String, line:String) -> void:
 	dialogue.chosen.connect(func(choice:String):_choose_dialogue(id,choice))
 
 func _choose_dialogue(id:String, choice:String) -> void:
-	if choice=="leave":_close();return
+	if choice=="leave":modal.finish();return
 	if choice=="bag":_bag();return
 	if choice=="deliver":_deliver_to(id);return
 	if choice.begins_with("reading_"):

@@ -29,9 +29,9 @@ func run()->void:
     if is_instance_valid(film):film._request_skip()
     await wait_ready()
     await click("TalkToOpeningMossner")
-    for turn in range(12):
+    for turn in range(50):
         if journey.token()!="grandmother:0":break
-        if not await click("ReadDialogue"):break
+        if not await click(host.modal.advance_name):break
     if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
         quit(1);return
     verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")

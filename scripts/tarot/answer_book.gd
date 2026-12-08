@@ -7,6 +7,7 @@ const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const WORDS = "res://data/tarot_table/answer_book.json"
 const BOARD := Rect2(540,134,520,560)
 const OPEN := Rect2(268,134,1064,568)
+const PAGE_EDGES := Rect2(268,684,1064,38)
 const INK := Color("#513d46")
 const GOLD := Color("#e5be80")
 const PAPER := Color("#f4e4c7")
@@ -97,7 +98,7 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		answer.text = str(entries[page][1 if locale == "en" else 0])
-	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("拖动页角或用方向键翻页。","Drag a page corner or use the arrow keys to turn.")
+	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("沿下方书口滑动选页，松手翻开。页角可单翻。","Slide along the lower page edges and release to open there. Drag a corner for one page.")
 	accessibility_name = words("答案之书","Book of Answers")
 	accessibility_description = answer.text if page >= 0 else guide.text
 	queue_redraw()
@@ -131,6 +132,8 @@ func _cancel_gesture() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree(): return
 	if event is InputEventKey and event.pressed:
+		if event.keycode != KEY_ESCAPE and thumbing:
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				get_viewport().set_input_as_handled()
@@ -146,7 +149,13 @@ func _input(event: InputEvent) -> void:
 					if event.keycode == KEY_END: marked = entries.size()-1
 					_rustle()
 					queue_redraw()
-				else: _turn_page(step)
+				else:
+					var chosen := page + step
+					match event.keycode:
+						KEY_HOME: chosen = 0
+						KEY_END: chosen = entries.size()-1
+						KEY_PAGEUP, KEY_PAGEDOWN: chosen = page + step*20
+					_turn_to(chosen)
 			KEY_ENTER, KEY_SPACE:
 				if page >= 0 or (get_viewport().gui_get_focus_owner() != self): return
 				if not event.echo: _open_at(marked)
@@ -165,7 +174,11 @@ func _input(event: InputEvent) -> void:
 		var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if thumbing:
 			_thumb(at)
-			_open_at(marked)
+			if page < 0: _open_at(marked)
+			else:
+				thumbing = false
+				_turn_to(marked)
+				queue_redraw()
 		else:
 			_move_corner(at)
 			var flick := inward_speed > 780.0 and turn > .07 and Time.get_ticks_msec() - last_sample_ms < 90
@@ -195,7 +208,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
-		if page < 0 and BOARD.grow(22).has_point(event.position):
+		if (page < 0 and BOARD.grow(22).has_point(event.position)) or (page >= 0 and PAGE_EDGES.has_point(event.position)):
 			thumbing = true
 			_thumb(event.position)
 			queue_redraw()
@@ -206,7 +219,8 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 
 func _thumb(at: Vector2) -> void:
-	var next := roundi(clampf((at.x - BOARD.position.x) / BOARD.size.x,0,1) * (entries.size()-1))
+	var edge := BOARD if page < 0 else PAGE_EDGES
+	var next := roundi(clampf((at.x - edge.position.x) / edge.size.x,0,1) * (entries.size()-1))
 	if next != marked:
 		marked = next
 		_rustle()
@@ -232,8 +246,8 @@ func _open_at(index: int) -> void:
 	cue.emit("paper")
 	_settle(true)
 
-func _start_turn(side: int, at := Vector2.ZERO) -> bool:
-	var next := page + side
+func _start_turn(side: int, at := Vector2.ZERO, destination := -1) -> bool:
+	var next := page + side if destination < 0 else destination
 	if drag_side != 0 or next < 0 or next >= entries.size(): return false
 	target = next
 	drag_side = side
@@ -249,6 +263,11 @@ func _start_turn(side: int, at := Vector2.ZERO) -> bool:
 	furthest_pull = 0
 	_prepare_sheet(page if side > 0 else target)
 	return true
+
+func _turn_to(index: int) -> void:
+	index = clampi(index,0,entries.size()-1)
+	if index != page and _start_turn(signi(index-page),Vector2.ZERO,index):
+		_settle(true)
 
 func _turn_page(side: int) -> void:
 	if _start_turn(side): _settle(true)
@@ -420,6 +439,12 @@ func _open_art() -> void:
 		var dx := signf(SPINE-hover_corner.x)*23.0
 		var dy := 19.0 if hover_corner.y < 416 else -19.0
 		draw_colored_polygon(PackedVector2Array([hover_corner+Vector2(dx,0),hover_corner+Vector2(0,dy),hover_corner+Vector2(dx*.65,dy*.66)]),Color("#dbc6a8"))
+
+	if thumbing:
+		var x := PAGE_EDGES.position.x + PAGE_EDGES.size.x * marked / float(maxi(1,entries.size()-1))
+		for i in 7:
+			var lift := Vector2(x, 707 - i*1.8)
+			draw_polyline(PackedVector2Array([lift+Vector2(-26,1), lift, lift+Vector2(24,-6-i)]),PAPER,1.5,true)
 
 func _build_sheet() -> void:
 	vertices.resize(FACE_POINTS*2)
