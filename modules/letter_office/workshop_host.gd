@@ -18,6 +18,11 @@ func open(kind: String, locale: String, day: int, round_complete := false) -> vo
 	room_view = SubViewport.new()
 	room_view.size = dimensions
 	room_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if letters:
+		# The platen and the finished sheet are rotated inside this viewport.
+		room_view.msaa_2d=Viewport.MSAA_4X
+		room_view.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+		surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	surface.add_child(room_view)
 	if letters:
 		desk = preload("res://modules/letter_office/postal_desk.gd").new()

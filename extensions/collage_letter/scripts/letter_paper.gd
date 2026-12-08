@@ -32,14 +32,10 @@ static func sheet(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 	var b:Array=entry.cutout_bounds
 	var sample:=Rect2(float(b[0]),float(b[1]),float(b[2]-b[0]),float(b[3]-b[1]))
 	sample=sample.grow(-minf(sample.size.x,sample.size.y)*.075)
-	var poly:=outline(rect,style)
 	if shadow:
-		var shade:=PackedVector2Array()
-		for pt in poly:shade.append(pt+Vector2(2,4))
-		node.draw_colored_polygon(shade,Color("3c291a42"))
-	var uv:=PackedVector2Array()
-	for pt in poly:uv.append((sample.position+(pt-rect.position)/rect.size*sample.size)/scan.get_size())
-	node.draw_colored_polygon(poly,Color.WHITE,uv,scan)
+		node.draw_rect(Rect2(rect.position+Vector2(2,4),rect.size),Color("3c291a42"))
+	node.draw_texture_rect_region(scan,rect,sample)
+
 
 static func paint(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 	var poly:=outline(rect,style)
