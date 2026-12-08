@@ -318,9 +318,25 @@ func run() -> void:
 	check(w.flap==0 and packing.stage=="ENVELOPE","release above the crease settles open for a retry")
 	await drag_path([Vector2(720,270)*fit,Vector2(720,390)*fit,Vector2(720,525)*fit],"03-half-flap",1);await wait_for(.18)
 	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
-	await drag_path([w.match_pos*fit,Vector2(112,693)*fit,Vector2(226,694)*fit,w.WICK*fit])
+	await drag_path([w.match_pos*fit,(w.BOX.position+Vector2(3,6))*fit,(w.BOX.end-Vector2(3,10))*fit,w.WICK*fit])
 	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")
-	await drag_at(Vector2(310,600)*fit,w.spoon*fit)
+	var first_fire:Image
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		first_fire=root.get_texture().get_image()
+	await shot("04-flame-a")
+	await wait_for(.31)
+	await shot("04-flame-b")
+	if first_fire:
+		var second_fire:=root.get_texture().get_image()
+		var display_scale:=root.get_final_transform()*Transform2D(0,Vector2.ONE*fit,0,Vector2.ZERO)
+		var fire:=Rect2i(display_scale*Rect2(w.WICK-Vector2(33,73),Vector2(66,70)))
+		var holder:=Rect2i(display_scale*Rect2(w.WICK+Vector2(-35,14),Vector2(95,108)))
+		check(first_fire.get_region(fire).get_data()!=second_fire.get_region(fire).get_data(),"the painted flame changes between rendered frames")
+		check(first_fire.get_region(holder).get_data()==second_fire.get_region(holder).get_data(),"the candle and brass holder stay planted while the flame moves")
+	check(w.BOX.end.y<672,"the striking strip stays on the wooden top")
+	check(w.SPOON_SIZE.is_equal_approx(w.Tools.AREAS.spoon.size*w.KIT_ZOOM) and w.SEAL_SIZE.is_equal_approx(w.Tools.AREAS.seal.size*w.KIT_ZOOM),"spoon and stamp take the same close-up scale as the envelope")
+	await drag_at(w.BEAD_PILE*fit,w.spoon*fit)
 	check(w.pellets and w.heat==0,"the cold spoon holds solid wax")
 	await drag_at(w.spoon*fit,(w.WICK-Vector2(0,40))*fit);await wait_for(1.2)
 	check(w.heat>0 and w.heat<1,"heat builds only above the burning wick")
@@ -333,7 +349,11 @@ func run() -> void:
 	await shot("05-pouring")
 	await wait_for(1.1)
 	await drag_hold(w.stamp*fit,w.pool*fit,1.15)
+	await wait_for(.10)
+	check(w.phase=="COOL" and absf(w.stamp.x-w.stamp_contact.x)<1 and w.stamp.y<w.stamp_contact.y,"the stamp lifts clear before it travels sideways")
 	await shot("06-impression")
+	await wait_for(.85)
+	await shot("06-cooled-seal")
 	await wait_for(2.1)
 	if not check(desk.state.sent.size()==1,"one cooled impression files exactly one letter"):finish();return
 	check(desk.state.sent[0].typed_body=="Dear Anne\nLove7." and desk.state.sent[0].wax_seal=="sprig" and desk.state.sent[0].stamp=="Lighthouse","filed letter retains its text, postage and wax")
@@ -414,7 +434,7 @@ func _exercise_records(journey:RefCounted)->void:
 	if not check(press.step==3,"press the actual printer button"):finish();return
 	await drag_at(press.source_rect().get_center(),press.target_rect().get_center())
 	await wait_for(1.45)
-	if not check(press.step==4,"move the label to its outlined centre"):finish();return
+	if not check(press.step==4,"move the label to the centre"):finish();return
 	await drag_hold(Vector2(813,513),Vector2(813,660),.8)
 	await wait_for(4.8)
 	if not check(press.step==5,"the press responds to the red handle"):finish();return

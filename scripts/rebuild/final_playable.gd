@@ -1041,7 +1041,7 @@ func _shop_room(place: String) -> void:
 		stock.scale.y=slip.size.y/288.0
 		var ink:=UI.label(slip,"",Rect2(13,6,202,96),19,Color("473d34"))
 		ink.name="HandwrittenNote"
-		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor]))
+		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor],preferences.values.language=="en"))
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(ink,3)
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
@@ -1060,17 +1060,7 @@ func _shop_room(place: String) -> void:
 func _record_turntable()->void:
 	preload("res://scripts/campaign/heirloom_outings.gd").record_sleeves(self)
 	var turntable:=_workshop_target("RecordWorktable",_tr("唱片制作台","Record-making table"),Rect2(78,750,228,98),"records")
-	turntable.set_meta("owns_interaction_feedback",true)
-	turntable.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-	turntable.draw.connect(func():
-		if not (turntable.is_hovered() or turntable.has_focus()):return
-		var rim:=PackedVector2Array()
-		for i in 65:
-			var angle:=TAU*float(i)/64.0
-			rim.append(Vector2(113,52)+Vector2(105*cos(angle),34*sin(angle)).rotated(-.18))
-		turntable.draw_polyline(rim,Color("fff5df"),3.0,true))
-	for signal_:Signal in [turntable.mouse_entered,turntable.mouse_exited,turntable.focus_entered,turntable.focus_exited]:
-		signal_.connect(turntable.queue_redraw)
+	turntable.set_meta("feedback_light",Rect2(8,18,210,68))
 
 func _install_answer_book() -> void:
 	# The plum hardback is already painted on the pile beside the candle.
@@ -1083,11 +1073,7 @@ func _install_answer_book() -> void:
 	foil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	foil.rotation = .12
 	foil.scale.y = .75
-	hit.draw.connect(func():
-		if hit.is_hovered() or hit.has_focus():
-			hit.draw_polyline(PackedVector2Array([Vector2(12,24),Vector2(74,0),Vector2(202,33),Vector2(132,61),Vector2(12,24)]),Color("#eacb90"),2,true))
-	for changed:Signal in [hit.focus_entered,hit.focus_exited,hit.mouse_entered,hit.mouse_exited]:
-		changed.connect(hit.queue_redraw)
+	hit.set_meta("feedback_light",Rect2(17,8,174,65))
 
 func _ask_about_answer_book() -> void:
 	preload("res://scripts/campaign/resident_invitation.gd").offer(self,"answer_book",_open_answer_book)
@@ -1596,9 +1582,11 @@ func _post_office_room(index:int=0) -> void:
 	var source_scale:=Vector2(1600,900)/Vector2(1920,1080)
 	var exit:=preload("res://scripts/ui/post_office_door.gd").new()
 	exit.name="PostOfficeExit"
-	# The full painted doorway is clickable; no overlay or handle animation.
+	# Illumination is centered inside the doorway; the full door remains the target.
 	exit.interaction_allowed=func():return not busy and not is_instance_valid(modal) and not room.transitioning
 	var door_rect:Rect2=PostOfficeInterior.DOOR_RECT
+	var door_size:=door_rect.size*source_scale
+	exit.set_meta("feedback_light",Rect2(door_size*Vector2(.10,.18),door_size*Vector2(.80,.66)))
 	UI.place(exit,stage,Rect2(door_rect.position*source_scale,door_rect.size*source_scale))
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
@@ -1656,9 +1644,7 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.desk.keepsake_action.connect(func(word:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption
-	var focus:=StyleBoxFlat.new()
-	focus.bg_color=Color.TRANSPARENT;focus.set_border_width_all(2);focus.border_color=Color("f6deb6")
-	hit.add_theme_stylebox_override("focus",focus)
+	hit.set_meta("feedback_light",Rect2(bounds.size*.08,bounds.size*.84))
 	return hit
 
 func _inspect_postcard(card:Dictionary,origin:Rect2,room:Control)->void:
@@ -1884,12 +1870,12 @@ func _mount_paper_overlay(shade_alpha:float=0.22)->Control:
 	UI.place(shade,root,Rect2(0,0,1600,900))
 	return root
 
-func _sheet(title:String, copy:String, actions:Array, blue_primary:bool=false) -> Control:
+func _sheet(title:String, copy:String, actions:Array, tinted_primary:bool=false) -> Control:
 	var from_cover:=view=="title"
 	var root:=_overlay(true,.14 if from_cover else .22)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
 	root.add_child(paper)
-	paper.configure(title,copy,actions,_dismiss_modal.bind(true),true,from_cover,blue_primary)
+	paper.configure(title,copy,actions,_dismiss_modal.bind(true),true,from_cover,tinted_primary)
 	if from_cover:_wire_cover_paper(paper)
 	return paper
 
@@ -2685,7 +2671,7 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 
 func _place_map_letter(root:Control,id:String,facts:Array)->void:
-	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne")
+	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
 	var slip:=Control.new()
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(slip,root,Rect2(45,428,388,160))

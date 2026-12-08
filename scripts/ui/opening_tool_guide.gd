@@ -85,7 +85,7 @@ func _show_lesson() -> void:
         var pic := UI.texture(swatch,"",Rect2(50,12,342,288))
         pic.texture = preload("res://assets/authoring/grandma_notebook_20261205/closed.png") if id=="book" else Bar.artwork(id,2.0)
     swatch.pressed.connect(_try_tool.bind(id) if practice else _next,CONNECT_DEFERRED)
-    var note := UI.painted_paper(page,Rect2(724,254,601,318))
+    var note := UI.paper_leaf(page,Rect2(724,254,601,318))
     note.name = "MossnerGuideNote"
     var name_tag := UI.label(page,"Mossner",Rect2(770,281,420,28),19,Color("755245"))
     name_tag.mouse_filter = MOUSE_FILTER_IGNORE

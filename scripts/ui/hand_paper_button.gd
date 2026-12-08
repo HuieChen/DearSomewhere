@@ -8,7 +8,6 @@ var texture_normal:Texture2D:
 		queue_redraw()
 var nameplate_texture:Texture2D
 var source_content_size:=Vector2.ZERO
-var outline_extra:=0.0
 var _icon:TextureRect
 var caption:=""
 var caption_size:=20
@@ -34,10 +33,6 @@ func _ready()->void:
 		_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		_icon.texture=texture_normal
 		_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		var outline:=ShaderMaterial.new()
-		outline.shader=preload("res://scripts/ui/icon_white_edge.gdshader")
-		outline.set_shader_parameter("radius_source_pixels",outline_extra*maxf(source_content_size.x,source_content_size.y)/60.0)
-		_icon.material=outline
 		add_child(_icon)
 func _animate(amount:float,y:float,duration:float=0.14)->void:
 	if disabled:return

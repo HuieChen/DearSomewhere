@@ -25,16 +25,14 @@ func remove_point() -> Vector2:
 func _draw() -> void:
 	if not available():return
 	if not game.dragging and active.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):return
-	var p:=points();var outline:=PackedVector2Array([p[0],p[2],p[4],p[6],p[0]])
+	var p:=points()
 	var hover:=get_global_mouse_position().distance_to(rotate_point())<12 or not active.is_empty()
 	var ink:=Color(0.36,0.43,0.38,0.68 if hover else 0.38)
-	draw_polyline(outline,Color(ink,0.28),0.75,true)
 	draw_line(p[1],rotate_point(),Color(ink,0.28),0.75,true)
 	for point in p:
 		var near:=get_global_mouse_position().distance_to(point)<11
 		var radius:=2.8 if near else 2.0
-		draw_circle(point,radius,Color(0.99,0.96,0.87,0.75 if near else 0.5))
-		draw_arc(point,radius,0,TAU,12,Color(ink,0.7 if near else 0.4),0.75,true)
+		draw_circle(point,radius,Color(0.99,0.96,0.87,0.90) if near else Color(ink,0.65),true,-1,true)
 	var turn:=rotate_point()
 	draw_arc(turn,4,-2.2,1.5,16,ink,0.85,true)
 	draw_line(turn+Vector2(0.2,4),turn+Vector2(3.3,3.0),ink,0.85,true)

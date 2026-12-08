@@ -98,7 +98,7 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		answer.text = str(entries[page][1 if locale == "en" else 0])
-	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("沿下方书口滑动选页，松手翻开。页角可单翻。","Slide along the lower page edges and release to open there. Drag a corner for one page.")
+	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("沿下方书口滑动选页，轻点或拖动页角翻一页。","Slide along the bottom edge to pick a page. Tap or drag a corner to turn one leaf.")
 	accessibility_name = words("答案之书","Book of Answers")
 	accessibility_description = answer.text if page >= 0 else guide.text
 	queue_redraw()
@@ -189,9 +189,9 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and page >= 0 and drag_side == 0:
 		var p: Vector2 = event.position
 		var side := signf(p.x-SPINE)
-		var corner := Vector2(SPINE+side*532,134 if p.y < 416 else 698)
+		var corner := _page_corner_at(p)
 		var available := page + int(side) >= 0 and page + int(side) < entries.size()
-		var hovered := corner if available and OPEN.has_point(p) and p.distance_to(corner)<85 else Vector2.ZERO
+		var hovered := corner if available else Vector2.ZERO
 		if hover_corner != hovered:
 			hover_corner = hovered
 			queue_redraw()
@@ -208,15 +208,20 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
-		if (page < 0 and BOARD.grow(22).has_point(event.position)) or (page >= 0 and PAGE_EDGES.has_point(event.position)):
+		if page >= 0 and _page_corner_at(event.position) != Vector2.ZERO:
+			var side := 1 if event.position.x > SPINE else -1
+			if _start_turn(side,event.position): accept_event()
+		elif (page < 0 and BOARD.grow(22).has_point(event.position)) or (page >= 0 and PAGE_EDGES.has_point(event.position)):
 			thumbing = true
 			_thumb(event.position)
 			queue_redraw()
 			accept_event()
-		elif page >= 0 and OPEN.has_point(event.position):
-			var side := 1 if event.position.x > SPINE else -1
-			if _start_turn(side,event.position):
-				accept_event()
+
+func _page_corner_at(at: Vector2) -> Vector2:
+	if not OPEN.has_point(at): return Vector2.ZERO
+	var corner := Vector2(OPEN.position.x if at.x < SPINE else OPEN.end.x,
+			OPEN.position.y if at.y < OPEN.get_center().y else OPEN.end.y)
+	return corner if at.distance_to(corner) <= 85 else Vector2.ZERO
 
 func _thumb(at: Vector2) -> void:
 	var edge := BOARD if page < 0 else PAGE_EDGES

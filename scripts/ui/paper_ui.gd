@@ -9,8 +9,6 @@ const PAPER = Color("fff1df")
 const TEAL = Color("5f847b")
 const MUTED = Color("7e877d")
 const CORAL = Color("b86f5e")
-const PAINTED_PAPER = preload("res://assets/ui/confirmation_20261109/rounded_paper.png")
-const PAINTED_PAPER_REGION := Rect2(32,130,2108,464)
 const LABEL_PAPER := preload("res://assets/authoring/quickbar_20261106/nameplate.png")
 # Reduced from LABEL_REGION at 1:5 so the nine-patch preserves each painted corner at UI scale.
 const CONTROL_PAPER := preload("res://assets/ui/nameplate_control.png")
@@ -49,18 +47,6 @@ static func panel(parent: Node, rect: Rect2, color: Color = PAPER) -> Panel:
 	place(p, parent, rect)
 	return p
 
-static func painted_paper(parent:Node,rect:Rect2)->TextureRect:
-	var paper := TextureRect.new()
-	var art := AtlasTexture.new()
-	art.atlas = PAINTED_PAPER
-	art.region = PAINTED_PAPER_REGION
-	art.filter_clip = true
-	paper.texture = art
-	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	place(paper,parent,rect)
-	return paper
-
 static func paper_leaf(parent:Node,rect:Rect2,tint:Color=Color.WHITE)->Control:
 	var leaf:=Control.new()
 	leaf.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -72,15 +58,15 @@ static func paper_leaf(parent:Node,rect:Rect2,tint:Color=Color.WHITE)->Control:
 static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatchRect:
 	var stock:=NinePatchRect.new()
 	stock.name="PaintedStock"
-	stock.texture=PAINTED_PAPER
-	stock.region_rect=PAINTED_PAPER_REGION
+	stock.texture=LABEL_PAPER
+	stock.region_rect=LABEL_REGION
 	for side:Side in [SIDE_TOP,SIDE_LEFT,SIDE_BOTTOM,SIDE_RIGHT]:
-		stock.set_patch_margin(side,118)
+		stock.set_patch_margin(side,46)
 	stock.position=offset
 	stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(stock)
 	var fit:=func():
-		var edge_scale:=minf(0.38,maxf(1.0,minf(parent.size.x,parent.size.y))/237.0)
+		var edge_scale:=minf(0.38,maxf(1.0,minf(parent.size.x,parent.size.y))/96.0)
 		stock.scale=Vector2.ONE*edge_scale
 		stock.size=parent.size/edge_scale
 	fit.call()

@@ -56,6 +56,7 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         words.add_theme_color_override("default_color",Color("423a34"))
         words.add_theme_constant_override("line_separation",2)
         if id in Ink.WRITERS:Ink.apply(words,leaf,bounds,id,str(pages[i]),english,i)
+        else:Ink.set_writer(words,id,english)
         var mark:=Label.new()
         mark.text="%d / %d"%[i+1,pages.size()]
         mark.add_theme_font_override("font",Sheet.EN_HAND)

@@ -57,6 +57,13 @@ func configure(value: Control, record: Dictionary) -> void:
     _ink(_tr("签收人", "Received by"), Rect2(311, 108, 250, 31), 23, PENCIL)
     var recipient := _ink(_local(record, "recipient"), Rect2(311, 141, 277 if event=="mayor" else 362, 47), 34, INK)
     recipient.name = "DeliveryRecipient"
+    var writing=preload("res://scripts/rebuild/character_handwriting.gd")
+    var signer:String=writing.identity(str(record.get("signer",record.recipient)))
+    if signer in writing.PROFILES:
+        var pen:Font=writing.font_for(signer,host.preferences.values.language=="en")
+        recipient.add_theme_font_override("font",pen)
+        recipient.add_theme_color_override("font_color",Color(str(writing.profile(signer)[2])))
+        UI.contain_caption(recipient)
     var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 198, 348, 76), 22)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false

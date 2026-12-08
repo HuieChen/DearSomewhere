@@ -20,7 +20,7 @@ static func ambient_lines(actor: String, locale:String="zh") -> Array:
 			row.text=row.text_en
 			if row.has("speaker_en"):row.speaker=row.speaker_en
 	for index:int in rows.size():rows[index].source_turn=index
-	return paginate(rows)
+	return paginate(rows,locale)
 
 static func chapter_records(actor: String, chapter: int) -> Array:
 	# Staging API for future chapter event handlers, never the default NPC greeting.
@@ -36,13 +36,13 @@ static func playable_scenes(actor: String) -> Array:
 		if actor in scene.get("actors", []): result.append(scene.duplicate(true))
 	return result
 
-static func _page_limit(text: String, speaker: String) -> int:
+static func _page_limit(text: String, speaker: String, english: bool) -> int:
 	var limit := mini(text.length(), MAX_PAGE_CHARACTERS)
 	# Leave a line of headroom for paragraph breaks and font fallback on the paper.
 	var paragraph := TextParagraph.new()
 	paragraph.width = 790
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-	paragraph.add_string(text.left(limit), Ink.font_for(speaker), int(Ink.profile(speaker)[1]))
+	paragraph.add_string(text.left(limit), Ink.font_for(speaker,english), int(Ink.profile(speaker)[1]))
 	return paragraph.get_line_range(1).y if paragraph.get_line_count() > 2 else limit
 
 static func _page_break(text: String, limit: int) -> int:
@@ -57,13 +57,14 @@ static func _page_break(text: String, limit: int) -> int:
 			return end
 	return limit
 
-static func paginate(lines: Array) -> Array:
+static func paginate(lines: Array, locale: String = "") -> Array:
 	var result: Array = []
 	for line: Dictionary in lines:
 		var remaining := str(line.text)
 		# Keep a complete thought on the page whenever punctuation allows it.
+		var english := locale == "en" if not locale.is_empty() else Ink.is_latin_line(remaining)
 		while not remaining.is_empty():
-			var limit := _page_limit(remaining, str(line.get("speaker","")))
+			var limit := _page_limit(remaining, str(line.get("speaker","")), english)
 			var cut := _page_break(remaining, limit) if limit < remaining.length() else limit
 			var page := line.duplicate(true)
 			page.text = remaining.left(cut)
