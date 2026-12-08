@@ -118,6 +118,9 @@ func run():
 		await create_timer(.25).timeout
 		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
 		var dial:Control=game._stove_knob
+		var stove := game.truck_room.canvas.get_node("GasRange") as TextureRect
+		var painted_center := stove.position + stove.size * Vector2(367.5 / 470.0, 218.5 / 273.0)
+		check((dial.get_global_transform_with_canvas() * dial.CENTER).distance_to(painted_center) < 1.0, "the interactive knob shares the authored stove dial center")
 		await press_control(view,dial,Vector2(.36,.26))
 		check(game.session.heating and game.session.heat_level=="low","gas dial ignites the empty burner")
 		if DisplayServer.get_name()!="headless":

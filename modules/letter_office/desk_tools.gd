@@ -10,26 +10,36 @@ const ART := {
 }
 # Objects use the seated work surface coordinates.
 const AREAS := {
-	"beads": Rect2(962,470,114,48),
-	"spoon": Rect2(1002,529,177,54),
-	"candle": Rect2(1218,460,70,110),
-	"seal": Rect2(913,467,43,79),
-	"tape": Rect2(196,384,88,47),
-	"knife": Rect2(209,436,165,25)
+	"beads": Rect2(982,514,70,29.53),
+	"spoon": Rect2(1052,552,110,33.34),
+	"candle": Rect2(1205,478,55,86.27),
+	"seal": Rect2(930,515,30,55.26),
+	"tape": Rect2(196,384,68,36.13),
+	"knife": Rect2(209,436,142,21.3)
 }
+const WICK_SOURCE:=Vector2(58,66)
+const CANDLE_BODY:=Rect2(0,66,146,163)
 
-# The source wick sits at (58, 68) in the 146 × 229 tarot-shop cutout.
-static func paint_candle(canvas:CanvasItem,rect:Rect2,lit:bool)->void:
+# Deform the upper part of the painted flame. Its lower edge stays on the wick.
+static func paint_flame(canvas:CanvasItem,wick:Vector2,scale:float,clock:float,cover:=0.0,ignition:=1.0)->void:
+	var tex:Texture2D=ART.candle
+	var lean:=(5.7*sin(clock*4.3)+2.6*sin(clock*7.7+.5)+3.0*cover)*scale
+	var height:=66.0*scale*(.72+.07*sin(clock*5.0)+.035*sin(clock*8.7))*(1.0-.27*cover)*ignition
+	var left:=wick.x-WICK_SOURCE.x*scale
+	var right:=left+tex.get_width()*scale
+	var bottom:=wick.y
+	var strip:=PackedVector2Array([Vector2(left+lean,bottom-height),Vector2(right+lean,bottom-height),Vector2(right,bottom),Vector2(left,bottom)])
+	var uv_bottom:=WICK_SOURCE.y/tex.get_height()
+	canvas.draw_polygon(strip,PackedColorArray([Color.WHITE]),PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2(1,uv_bottom),Vector2(0,uv_bottom)]),tex)
+
+static func paint_candle(canvas:CanvasItem,rect:Rect2,lit:bool,clock:=0.0,cover:=0.0,ignition:=1.0)->void:
 	var texture:Texture2D=ART.candle
-	if lit:
-		canvas.draw_texture_rect(texture,rect,false)
-		return
-	var size:=texture.get_size()
-	var fraction:=66.0/size.y
-	var against_wax:=Rect2(rect.position+Vector2(0,rect.size.y*fraction),rect.size*Vector2(1,1-fraction))
-	canvas.draw_texture_rect_region(texture,against_wax,Rect2(0,66,size.x,size.y-66))
-	var wick:=rect.position+rect.size*Vector2(58.0/size.x,70.0/size.y)
-	canvas.draw_line(wick,wick-Vector2(0,rect.size.y*.036),Color("614535"),maxf(1,rect.size.x*.022),true)
+	var scale:=rect.size.x/texture.get_width()
+	var body:=Rect2(rect.position+CANDLE_BODY.position*scale,CANDLE_BODY.size*scale)
+	canvas.draw_texture_rect_region(texture,body,CANDLE_BODY)
+	var wick:=rect.position+WICK_SOURCE*scale
+	if lit:paint_flame(canvas,wick,scale,clock,cover,ignition)
+	else:canvas.draw_line(wick+Vector2.DOWN*4*scale,wick-Vector2.DOWN*3*scale,Color("614535"),maxf(1,2.5*scale),true)
 
 static func paint(canvas:CanvasItem,id:String,rect:Rect2)->void:
 	if id=="candle":paint_candle(canvas,rect,false)

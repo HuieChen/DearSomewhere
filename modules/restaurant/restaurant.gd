@@ -64,6 +64,7 @@ var _pantry_search: String = ""
 var _pantry_grid: GridContainer
 var _last_dish: Dictionary = {}
 var _pending_serve_result: Dictionary = {}
+var _pending_serve_letter := -1
 var _recipe_pages: Array[Dictionary] = []
 var _recipe_page_index := 0
 var _recipe_turning := false
@@ -75,6 +76,7 @@ var _recipe_dish: Dictionary = {}
 var _plating_canvas: Control
 var _plating_revision: = 0
 var _plating_photo_revision: = -1
+var _plating_photo_pending := false
 var _photo_is_plating: = false
 var _recipe_photo: String = ""
 var _editing_recipe_id: String = ""
@@ -325,8 +327,10 @@ func _build_ui() -> void :
 	customer_mood_icon = _order_paper.mood
 	if context.get("food_truck", false):
 		_stove_knob = preload("res://modules/restaurant/ui/stove_knob.gd").new()
-		_stove_knob.position = Vector2(1257, 766)
-		_stove_knob.scale = Vector2(.72,.72)
+		var painting = preload("res://modules/restaurant/ui/truck_interior.gd")
+		var dial_center: Vector2 = painting.BURNER_RECT.position + painting.BURNER_RECT.size * painting.BURNER_DIAL_UV
+		_stove_knob.scale = painting.BURNER_RECT.size * painting.BURNER_DIAL_RADII_UV / _stove_knob.FACE_RADIUS
+		_stove_knob.position = dial_center - _stove_knob.CENTER * _stove_knob.scale
 		_stove_knob.size = Vector2(114, 92)
 		_stove_knob.english = context.get("locale", "zh") == "en"
 		_stove_knob.heat_selected.connect(_change_heat)
@@ -1035,18 +1039,18 @@ func _dispense_plating_sauce(id: String, requested_ml: float) -> float:
 	bottle.refresh_response() # Packaging mass plus the actual remaining sauce.
 	return accepted
 
-func _serve() -> void :
+func _serve(status: Label = null) -> void:
 	if not world.plated:
-		_notify("请先把实际做好的食物装进餐具，再交给客人。")
+		_show_serve_problem("请先把实际做好的食物装进餐具，再交给客人。", status)
 		return
 	for body in world._foods.get_children():
 		if body.get_meta("enrolled", false) and not body.get_meta("plated", false) and not body.is_queued_for_deletion():
-			_notify("还有食物没装盘。点击餐具，把本单料理装好后再出餐。")
+			_show_serve_problem("还有食物没装盘。点击餐具，把本单料理装好后再出餐。", status)
 			return
 	var snapshot: Dictionary = session.plate()
 	var result: Dictionary = session.serve()
 	if result.is_empty():
-		_notify(session.last_notice)
+		_show_serve_problem(session.last_notice, status)
 		return
 	recipe_guide.active = false
 	_update_recipe_guide()
@@ -1054,6 +1058,7 @@ func _serve() -> void :
 	_last_dish = snapshot
 	if not (_photo_is_plating and _plating_photo_revision == _plating_revision): _photo = ""
 	_pending_serve_result = result.duplicate(true)
+	_pending_serve_letter = _record_feedback(result)
 	last_model_notice = session.last_notice
 	toast_time = 0.0
 	toast_label.hide()
@@ -1071,6 +1076,13 @@ func _serve() -> void :
 	_label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
 	var actions := _row(modal_body)
 	_button(actions, "看看客人的反馈  →", _show_serve_feedback, 310)
+
+func _show_serve_problem(message: String, status: Label) -> void:
+	if is_instance_valid(status):
+		status.text = _word(message)
+		status.show()
+	else:
+		_notify(message)
 
 func _review_bullets(parent: Node, detail: String) -> void:
 	var lines := detail.split("\n", false)
@@ -1121,7 +1133,8 @@ func _show_serve_feedback() -> void:
 	_reading_bullets(bill, [
 		_word("餐费 ¥%.2f，小费 ¥%.2f，赔偿 ¥%.2f。") % [result.get("meal_fee", 0), result.get("tip", 0), result.get("compensation", 0)],
 		_word("本单净收入 ¥%.2f；本班合计 ¥%.2f。") % [result.get("payment", 0), session.revenue]])
-	var letter_index := _record_feedback(result)
+	var letter_index := _pending_serve_letter
+	_pending_serve_letter = -1
 	var reply_section := _reading_section(content, "给客人回一句")
 	var reply := TextEdit.new()
 	reply.placeholder_text = _word("写给这位客人的回复……")
@@ -1910,25 +1923,27 @@ func _plate_bodies(bodies: Array) -> void:
 			_plating_canvas.add_to_plate(body)
 
 func _photograph_and_serve(status_label: Label) -> void:
-	await _photograph_plating()
-	if _photo.is_empty():
-		status_label.show()
-		status_label.text = _word("照片没有生成，请再试一次。")
-		return
-	_close_modal()
-	_serve()
+	if not await _photograph_current_plating(status_label): return
+	_serve(status_label)
 
 func _photograph_and_recipe(status_label: Label) -> void:
-	await _photograph_plating()
-	if _photo.is_empty():
-		status_label.show()
-		status_label.text = _word("照片没有生成，请再试一次。")
-		return
+	if not await _photograph_current_plating(status_label): return
 	_last_dish = session.plate()
 	_show_recipe_editor()
+	var canvas: Control = _recipe_canvas
 	await get_tree().process_frame
-	if is_instance_valid(_recipe_canvas):
-		await _add_dish_photo(_recipe_canvas)
+	if is_instance_valid(canvas) and canvas == _recipe_canvas and _modal_kind == "recipe_editor":
+		_add_dish_photo(canvas)
+
+func _photograph_current_plating(status_label: Label) -> bool:
+	if _plating_photo_pending or _modal_kind != "plating": return false
+	var captured := await _photograph_plating()
+	if not is_instance_valid(status_label) or not status_label.is_inside_tree() or _modal_kind != "plating":
+		return false
+	if not captured:
+		status_label.show()
+		status_label.text = _word("照片没有生成，请再试一次。")
+	return captured
 
 func _letters_path() -> String:
 	return str(context.get("letters_path", LETTER_PATH))
@@ -1992,13 +2007,16 @@ func _show_letters() -> void:
 		body.add_child(edit)
 		_button(body, "保存这封回复", func(): _save_reply(index, edit.text), 180)
 
-func _photograph_plating() -> void :
-	if not is_instance_valid(_plating_canvas): return
-	_plating_canvas.stop_gesture()
-	if DisplayServer.get_name() == "headless": return
-	var viewport: = SubViewport.new()
+func _photograph_plating() -> bool:
+	if _plating_photo_pending or not is_instance_valid(_plating_canvas) or DisplayServer.get_name() == "headless":
+		return false
+	var canvas: Control = _plating_canvas
+	canvas.stop_gesture()
+	var revision := _plating_revision
+	_plating_photo_pending = true
+	var viewport := SubViewport.new()
 	viewport.size = Vector2i(860, 480)
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var photo = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	photo.game = self
 	photo.render_only = true
@@ -2007,13 +2025,19 @@ func _photograph_plating() -> void :
 	add_child(viewport)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	var picture: = viewport.get_texture().get_image()
+	var picture := viewport.get_texture().get_image()
+	viewport.queue_free()
+	_plating_photo_pending = false
+	# A shutter release belongs to the page and arrangement the player clicked.
+	if not is_instance_valid(canvas) or not canvas.is_inside_tree() or canvas != _plating_canvas or _modal_kind != "plating" or revision != _plating_revision:
+		return false
+	if picture == null or picture.is_empty(): return false
 	picture.resize(640, 357, Image.INTERPOLATE_LANCZOS)
 	_photo = Marshalls.raw_to_base64(picture.save_png_to_buffer())
-	_photo_is_plating = true
-	_plating_photo_revision = _plating_revision
-	viewport.queue_free()
-	world.audio.play_effect("tap")
+	_photo_is_plating = not _photo.is_empty()
+	_plating_photo_revision = revision
+	if _photo_is_plating: world.audio.play_effect("tap")
+	return _photo_is_plating
 
 func _hotspot(node_name: String, rect: Rect2, tip: String, callback: Callable) -> void :
 	var button: = Button.new()

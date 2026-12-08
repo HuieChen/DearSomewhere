@@ -168,6 +168,6 @@ func _draw()->void:
 		draw_polyline(coords,Color("eeddb5"),9,true)
 	if holding=="knife":
 		draw_set_transform(at,knife_angle)
-		var rect:=Rect2(Vector2(-2,-6),Vector2(164,25))
+		var rect:=Rect2(Vector2(-2,-6),Tools.AREAS.knife.size)
 		draw_texture_rect(BLADE,rect,false)
 
