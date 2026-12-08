@@ -1498,9 +1498,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
 func _after_committed_step(expected:String)->void:
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS
-    if expected=="somewhere:1":
-        host.sound.play("snap")
-    elif not quiet_story and expected!="grandmother:2":
+    if not quiet_story and expected!="grandmother:2":
         host.sound.play("paper")
     if expected=="grandmother:0":hand_over_batch=true
     sync_time()
@@ -1520,7 +1518,7 @@ func _after_committed_step(expected:String)->void:
         mount()
         _show_pile()
     elif expected=="somewhere:2":
-        host._change_scene(host._ending_still)
+        host._close_last_shift()
     else:
         _after_step_photo(expected,next)
 

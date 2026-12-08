@@ -482,6 +482,48 @@ func _place_cover_art() -> void:
 	cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(cover,stage,Rect2(0,0,1600,900))
 
+func _close_last_shift() -> void:
+	if busy:return
+	busy = true
+	var outgoing := _make_scene_passage(false)
+	outgoing.sound = null
+	await outgoing.cover(false)
+	_ending_still()
+	var cover := stage.get_node("UserCoverArt") as TextureRect
+	var room := Control.new()
+	room.name = "ClosingLoft"
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(room, stage, Rect2(0, 0, 1600, 900))
+	var loft := preload("res://scripts/campaign/postal_loft.gd")
+	var background := UI.texture(room, str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background")), loft.ROOM)
+	RoomLight.attach(background, "postal_loft", int(core.state.minute))
+	var prints := preload("res://scripts/ui/kept_photo_view.gd")
+	for photo_id: String in loft.PHOTO_PLANES:
+		if campaign.journey.state.evidence.has(photo_id):
+			prints.place_on_surface(room, photo_id, PackedVector2Array(loft.PHOTO_PLANES[photo_id]))
+	# Both compositions lead the eye to Anne and Grandma on the right.
+	var frame := Rect2(PackedVector2Array(loft.PHOTO_PLANES.childhood_photo)[0], Vector2.ZERO)
+	for point: Vector2 in loft.PHOTO_PLANES.childhood_photo:frame = frame.expand(point)
+	room.pivot_offset = frame.get_center()
+	room.scale = Vector2.ONE * 2.3
+	room.position = Vector2(850, 354) - room.pivot_offset
+	cover.move_to_front()
+	cover.modulate.a = 0.0
+	outgoing.move_to_front()
+	var approach := room.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	approach.tween_property(room, "scale", Vector2.ONE * 2.85, 3.6)
+	approach.tween_property(room, "position", Vector2(954, 335) - room.pivot_offset, 3.6)
+	await outgoing.uncover(false, 0.0, 0.72)
+	outgoing.queue_free()
+	var shore := cover.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shore.tween_interval(1.55)
+	shore.tween_property(cover, "modulate:a", 1.0, 1.45)
+	await shore.finished
+	stage.remove_child(room)
+	room.queue_free()
+	busy = false
+	if _window_close_deferred:_close_window_after_save.call_deferred()
+
 func _ending_still() -> void:
 	_new_stage("ending_still")
 	_update_preference_save_notice()
