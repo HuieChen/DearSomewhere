@@ -1571,28 +1571,24 @@ func _post_office_room(index:int=0) -> void:
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
-	# The sorting tray against the window is behind the writing supplies and the typewriter.
+	# The painted compartments below the window still open the sorting tray.
 	var desk:=_surface_hotspot(stage,"OpenPostalDesk","",Rect2(545,577,434,56),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
-	var tools := preload("res://modules/letter_office/desk_tools.gd").new()
-	tools.name="WritingDeskTools"
-	tools.position=Vector2(517.5,492.5)
-	tools.scale=Vector2(.5,.5)
-	stage.add_child(tools)
-	tools.visible=post_office_room_index==1
-	var craft := _workshop_target("WritingDeskSupplies",_tr("信纸和封缄工具","Stationery and sealing tools"),Rect2(684,668,426,147),"collage")
-	craft.visible=tools.visible
-	var machine := _workshop_target("RightDeskTypewriter",_tr("打字机 · 书信事务所","Typewriter · Letter Office"),Rect2(1120,570,279,210),"letters")
-	machine.visible=post_office_room_index==1
+	# The chair and the window-side writing ledge share one seated view.
+	# The recessed pigeonholes have their own sorting action.
+	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
+	chair.set_script(WindowChairTarget)
+	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(533,550,483,27),"seated")
+	chair.visible=post_office_room_index==1
+	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
 	reference.visible=campaign.active() and post_office_room_index==0
 	desk.visible=campaign.active() and post_office_room_index==1
 	room.room_changed.connect(func(next_index:int):
-		machine.visible=next_index==1
-		tools.visible=machine.visible
-		craft.visible=machine.visible
+		chair.visible=next_index==1
+		ledge.visible=chair.visible
 		post_office_room_index=next_index
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0
@@ -1602,6 +1598,16 @@ func _post_office_room(index:int=0) -> void:
 	campaign.mount()
 	_mount_opening_mossner()
 
+class WindowChairTarget extends Button:
+	# Outline of the chair back, seat and legs in the right-room panorama.
+	func _has_point(point:Vector2)->bool:
+		return Geometry2D.is_point_in_polygon(point,PackedVector2Array([
+			Vector2(0,138),Vector2(20,123),Vector2(114,114),Vector2(120,62),
+			Vector2(143,18),Vector2(164,0),Vector2(183,17),Vector2(179,95),
+			Vector2(170,180),Vector2(148,201),Vector2(148,260),Vector2(127,260),
+			Vector2(126,210),Vector2(47,212),Vector2(44,260),Vector2(23,260),
+			Vector2(22,204),Vector2(0,179)]))
+
 func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Button:
 	var action:=func():
 		var interior:=stage.get_node_or_null("PostOfficeInterior")
@@ -1610,9 +1616,9 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.name="CreativeWorkshop"
 		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day))
+		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
-	hit.tooltip_text=caption
+	if kind!="seated":hit.tooltip_text=caption
 	hit.accessibility_name=caption
 	var focus:=StyleBoxFlat.new()
 	focus.bg_color=Color.TRANSPARENT;focus.set_border_width_all(2);focus.border_color=Color("f6deb6")

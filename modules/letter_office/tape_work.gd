@@ -84,6 +84,21 @@ func cross_tape(a:Vector2,b:Vector2)->bool:
 			mounted();return true
 	return false
 
+func cut_print(a:Vector2,b:Vector2)->bool:
+	for i in range(office.composer.fragments.size()-1,-1,-1):
+		var piece=office.composer.fragments[i]
+		if piece.data.get("kind","")=="tape" or not piece.is_visible_in_tree():continue
+		var inverse:Transform2D=piece.get_global_transform().affine_inverse()
+		var start:Vector2=inverse*a
+		var end:Vector2=inverse*b
+		var middle:float=piece.size.y*.5
+		if Geometry2D.segment_intersects_segment(start,end,Vector2(1,middle),Vector2(piece.size.x-1,middle))==null:continue
+		office.composer.selected=piece
+		if office.composer.split_selected():
+			office.audio.play("PAPER_CUT")
+			return true
+	return false
+
 func cancel()->bool:
 	if holding.is_empty():return false
 	if holding=="tape":rest_strip()
@@ -113,6 +128,7 @@ func _input(event:InputEvent)->void:
 			if drawing and not sliced:
 				sliced=cross_tape(tip,p)
 				if not sliced:sliced=office.composer.slice_tape_at(office.composer.get_global_transform().affine_inverse()*(tip),office.composer.get_global_transform().affine_inverse()*(p))
+			if drawing and not sliced:sliced=cut_print(tip,p)
 			if p.distance_to(tip)>2:knife_angle=clampf(-.5+(p.y-tip.y)*.010,-.92,-.18)
 			tip=p;at=p;queue_redraw()
 		else:return
