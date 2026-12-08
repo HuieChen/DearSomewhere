@@ -31,6 +31,23 @@ func run()->void:
     verify(not node("OpenTasks").visible,"tasks absent from observation")
     for id in ["OpenBag","OpenMap","OpenCamera","OpenRecorder","OpenSettings"]:
         verify(node(id).is_visible_in_tree(),"global tool available "+id)
+    await click("HideObservationUI");await settle(4)
+    verify(object.ui_hidden and not object.restore_hint.visible,"hint fades to unobstructed sky")
+    verify(not node("AuthoredQuickbar").visible and not object.chrome.visible,"all global and local UI hidden")
+    for forbidden in [KEY_C,KEY_R,KEY_B,KEY_M,KEY_T]:
+        await key(forbidden)
+        verify(not is_instance_valid(host.modal),"hidden tool shortcut cannot expose UI "+str(forbidden))
+    var hidden_angle:float=object.yaw
+    await drag_sky(Vector2(700,420),Vector2(900,470))
+    verify(absf(angle_difference(hidden_angle,object.yaw))>.2,"hidden view still follows mouse")
+    var restore:=InputEventKey.new();restore.keycode=KEY_E;restore.physical_keycode=KEY_PAUSE;restore.pressed=true
+    Input.parse_input_event(restore);await settle(.3)
+    restore=InputEventKey.new();restore.keycode=KEY_E;restore.physical_keycode=KEY_PAUSE;restore.pressed=false;Input.parse_input_event(restore)
+    verify(not object.ui_hidden and node("AuthoredQuickbar").visible and object.chrome.visible,"native E restores all tools")
+    verify(not node("OpenTasks").visible,"restore keeps task UI absent")
+    await click("ExplainNebula");await settle(.2)
+    verify(is_instance_valid(object.explanation),"optional note opens only on request")
+    await native_escape();verify(not is_instance_valid(object.explanation) and host._observation==object,"Escape dismisses only note")
     await drag_sky(Vector2(700,420),Vector2(1080,470))
     var angle:float=object.yaw
     verify(absf(angle)>.4,"real mouse drag rotates 3D view")
@@ -59,7 +76,7 @@ func run()->void:
         verify(pixels.get_size()==Vector2i(3840,2160),"saved landscape photograph is native 4K")
         print("SAVED_PHOTO ",paths[0])
         var meta:Dictionary=preload("res://scripts/ui/field_camera.gd").photo_metadata(paths[0])
-        verify(meta.get("telescope",false) and meta.get("sources",[]).size()==5 and not str(meta.get("credit","")).is_empty(),"saved photo retains sources and reconstruction attribution")
+        verify(meta.get("telescope",false) and meta.get("sources",[]).size()==20 and not str(meta.get("credit","")).is_empty(),"saved photo retains sources and reconstruction attribution")
     await native_escape()
     if is_instance_valid(host.modal):await native_escape()
     verify(not is_instance_valid(host.modal) and host._observation==object,"camera closes to original telescope")
