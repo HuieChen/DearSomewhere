@@ -41,7 +41,9 @@ func run()->void:
             move.global_position=move.position
             Input.parse_input_event(move)
             await settle(.8)
-            verify("Observe" in Words.read(j).words,"optical observation of the painted leaf")
+            if not verify("Observe" in Words.read(j).words,"optical observation of the painted leaf"):
+                print("LENS ",host.modal.get_child(-1).lens.position," ",host.modal.get_child(-1).lens.size," ",host.modal.get_child(-1).look_time)
+                quit(1);return
             await key(KEY_ESCAPE)
         else:verify(Words.earn(host.campaign,Words.WORDS[i]),"saved "+str(Words.WORDS[i]))
     host.campaign.impressions.reset()
@@ -55,7 +57,7 @@ func run()->void:
         if source!=i:
             await click("WordStrip"+str(source+1))
             await click("WordStrip"+str(i+1))
-    verify(Words.initials(Words.read(j))=="SOMEWHERE","player arranged every initial")
+    if not verify(Words.initials(Words.read(j))=="SOMEWHERE","player arranged every initial"):quit(1);return
     var restored=load("res://scripts/campaign/five_day_state.gd").new()
     restored.path=j.path
     verify(restored.load_journey() and Words.initials(Words.read(restored))=="SOMEWHERE","saved order survives reload")

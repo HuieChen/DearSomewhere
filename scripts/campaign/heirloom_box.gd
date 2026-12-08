@@ -175,7 +175,7 @@ func inspect_case()->void:
 func _input(e:InputEvent)->void:
     if not is_instance_valid(lens):return
     if e is InputEventMouseMotion:
-        lens.position=page.get_local_mouse_position()-lens.size*Glass.CENTER
+        lens.position=page.get_global_transform_with_canvas().affine_inverse()*e.position-lens.size*Glass.CENTER
     elif e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
         var dir:Vector2={KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}[e.keycode]
         lens.position+=dir*12

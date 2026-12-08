@@ -62,7 +62,14 @@ func order_sandwich()->void:
     buy.grab_focus()
 
 func pause_at(kind:String)->void:
-    var root:Control=host._overlay(false,.04,true)
+    var root:Control=host._overlay(false,.04,kind!="Sit")
+    if kind=="Sit" and is_instance_valid(host._street_road):
+        var scenery:Control=host._street_road.world
+        var start_y:=scenery.position.y
+        scenery.create_tween().set_trans(Tween.TRANS_SINE).tween_property(scenery,"position:y",start_y-24.0,.6)
+        root.tree_exiting.connect(func():
+            if is_instance_valid(scenery) and scenery.is_inside_tree():
+                scenery.create_tween().set_trans(Tween.TRANS_SINE).tween_property(scenery,"position:y",start_y,.35))
     root.name="LookoutPause" if kind=="Sit" else "ShorePause"
     var view=load("res://scripts/campaign/heirloom_outings.gd").new()
     view.host=host
@@ -151,7 +158,8 @@ static func play_record(game,personal:bool)->void:
 func _process(delta:float)->void:
     if activity in ["Hear","PersonalRecord"]:
         disc.spinning=audio.wants_playback
-        if activity=="Hear" and (audio.at_end or audio.wants_playback and audio.progress.value>=2.0):
+        if audio.wants_playback and audio.player.playing:elapsed+=delta
+        if activity=="Hear" and (audio.at_end or elapsed>=2.0):
             if Words.earn(host.campaign,"Hear"):activity="PersonalRecord"
     elif activity=="Sit" or activity=="Exhale":
         if activity=="Sit" or holding:elapsed+=delta

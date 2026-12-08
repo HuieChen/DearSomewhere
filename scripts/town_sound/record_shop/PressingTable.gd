@@ -250,6 +250,7 @@ func complete_action() -> void:
 			locked = false
 			next_button.disabled = false
 			return
+		if room.studio.has_signal("keepsake_action"):room.studio.emit_signal("keepsake_action","Make")
 		instructions.text = room.studio.t("老板把唱片放上架。","The shopkeeper puts your record on the shelf.")
 		var tween := create_tween()
 		tween.tween_property(self, "progress", 1.0, 3.5).set_trans(Tween.TRANS_CUBIC)

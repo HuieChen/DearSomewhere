@@ -335,6 +335,7 @@ func run()->void:
             var day:int=journey.state.day
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
+            if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
             if node("TalkPrompt")!=null:await click("TalkPrompt")
             for speech in 24:
                 if node("CampaignConversation")==null:break

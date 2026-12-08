@@ -29,6 +29,7 @@ var selected:=0
 var brush:=BRUSH_HOME
 var mask_at:=MASK_HOME
 var fold:=0.0
+var folded_ink:Control
 var pieces:Array[Vector2]=[Vector2(647,54),Vector2(640,173),Vector2(656,289)]
 var offset:=Vector2.ZERO
 var mask_image:ImageTexture
@@ -62,9 +63,10 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     cue.add_theme_color_override("font_outline_color",INK)
     cue.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="letters":
-        var flip:=UI.paper_action(self,("Turn ticket over" if en else "翻看车票背面"),Rect2(549,285,200,50),turn)
+        var flip:=UI.paper_action(self,("Turn ticket" if en else "翻车票"),Rect2(549,285,200,50),turn)
         flip.name="TurnAddressTicket"
     if mode=="mask":make_mask()
+    if mode=="flap":make_fold_ink()
     pointer=home()
     accessibility_name=cue.text
     grab_focus()
@@ -90,6 +92,20 @@ func make_mask()->void:
         raster.fill_rect(Rect2i(p-Vector2i(17,19),Vector2i(34,40)),Color.TRANSPARENT)
     mask_image=ImageTexture.create_from_image(raster)
 
+func make_fold_ink()->void:
+    for half in 2:
+        var clip:=Control.new()
+        clip.clip_contents=true
+        clip.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(clip,self,Rect2(FOLD+Vector2(-110,-24+24*half),Vector2(220,24)))
+        var line:=UI.label(clip,"DUTY DESK",Rect2(0,-24*half,220,48),32,INK)
+        line.mouse_filter=MOUSE_FILTER_IGNORE
+        line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        if half==1:
+            folded_ink=clip
+            folded_ink.scale.y=fold*2.0-1.0
+
 func ink(value:String,point:Vector2,height:int,color:=INK)->void:
     stamp.draw_string(get_theme_default_font(),point,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
 func marks(pos:Vector2,color:Color)->void:
@@ -103,9 +119,13 @@ func paint()->void:
             ink("N A N X I N G",Vector2(168,190),35)
             for i in 7:
                 if i in progress.done:continue
-                for k in 8:
-                    var v:=Vector2(cos(k*2.4),sin(k*2.4))*(k%4)*4.0
-                    stamp.draw_circle(dust_at(i)+v,14+(k%3)*2,Color("b49671") if k%3 else Color("ae906c"),true,-1,true)
+                for k in 13:
+                    var angle:=k*2.4+i*.69
+                    var v:=Vector2(cos(angle)*1.4,sin(angle))*(k%5)*4.3
+                    var grain:=Color("b39976") if k%3 else Color("a98b68")
+                    var radius:=float(10+((k+i)%4)*2) if k<9 else 2.2
+                    if k>=9:v*=1.35
+                    stamp.draw_circle(dust_at(i)+v,radius,grain,true,-1,true)
             var end:=brush+Vector2(43,-43)
             stamp.draw_line(brush,end,Color("795444"),13,true)
             stamp.draw_line(brush-Vector2(12,-13),brush+Vector2(3,-3),Color("ccaa70"),21,true)
@@ -133,12 +153,10 @@ func paint()->void:
             var d:float=lerpf(-89,89,fold)
             var shape:=PackedVector2Array([FOLD+Vector2(-136,0),FOLD+Vector2(136,0),FOLD+Vector2(0,d)])
             stamp.draw_rect(Rect2(FOLD-Vector2(143,53),Vector2(287,54)),PAPER)
-            ink("DUTY",FOLD+Vector2(-109,-9),30)
+            if is_instance_valid(folded_ink):folded_ink.scale.y=d/89.0
             if absf(d)>1:stamp.draw_colored_polygon(shape,Color("e4cda4"))
             stamp.draw_dashed_line(FOLD+Vector2(-136,0),FOLD+Vector2(136,0),Color("956f58"),2,8,true)
-            stamp.draw_set_transform(FOLD,0,Vector2(1,d/89))
-            ink("DESK",Vector2(-36,31),29)
-            stamp.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+            # Both halves share the same baseline when the outer corner lies flat.
         "pieces":
             stamp.draw_rect(Rect2(piece_target(0),Vector2(282,66)),Color("bfaa8c"))
             for i in 3:

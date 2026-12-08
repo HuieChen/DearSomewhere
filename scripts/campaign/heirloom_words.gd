@@ -8,7 +8,7 @@ const HINTS := [
     ["去餐车，买一份三明治。","Buy a sandwich from the cook at the food truck."],
     ["去唱片店，听一听旧录音。","Listen to the old recording at the record shop."],
     ["用放大镜看看外婆盒盖上的印记。","Look closely at the mark on Grandma’s box with the lens."],
-    ["在邮局靠窗的桌子上做完一封信。","Finish a letter at the post office window desk."],
+    ["封好亲手做的信，或把自己的唱片压好上架。","Seal a letter you made, or press and shelve your own record."],
     ["在邮局取出回信或漂流信夹着的纸片。","Keep an enclosure from a reply or a sea letter at the post office."],
     ["在观景台坐一会儿。","Take a seat at the lookout."],
     ["第四晚回到床边，摸摸枕头下面。","Turn in on the fourth night. Feel beneath the pillow."],
