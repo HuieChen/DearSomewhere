@@ -140,12 +140,12 @@ func _draw_flame() -> void:
 	var flare := charred and smoke_age<1.1
 	if flare:height=46.0*sin(clampf(smoke_age/1.1,0,1)*PI)
 	if height<=0.0: return
-	var power := world.burner_watts()/2600.0
+	var power: float = world.burner_watts()/2600.0
 	for i in 28:
 		var direction := Vector2.from_angle(TAU*float(i)/28.0)
 		var base := CENTER+direction*Vector2(43,8)
 		var wave := sin(world._time*8.0+i*2.3)
-		var tip := base+direction*Vector2(18,14)*power+Vector2(wave*1.7,-height*(.92+.08*wave))
+		var tip: Vector2 = base+direction*Vector2(18,14)*power+Vector2(wave*1.7,-height*(.92+.08*wave))
 		var width := Vector2(2.4+2.8*power,0)
 		var shoulder := base.lerp(tip,.42)
 		flame.draw_colored_polygon(PackedVector2Array([base-width,shoulder-width*.76,tip,shoulder+width*.76,base+width]),Color("d89342") if flare else Color("508bca"))
