@@ -71,6 +71,9 @@ func arrival() -> void:
     pending.append({"key":"", "next":campaign._task_summary()})
 
 func credited(key: String) -> void:
+    # Nanxing taking the bone is the feedback. Keep the postal stamp for the letter.
+    if key == "bone":
+        return
     var finished := false
     var bits := key.split(":")
     if key.begins_with("step:"):
