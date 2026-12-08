@@ -33,6 +33,7 @@ const POOLS := {
 	"recorder_stop": ["wood_piece.wav"],
 	"story_tape_play": ["wood_piece.wav"],
 	"story_tape_pause": ["paper_1.wav"],
+	"sheet_turn": ["paper_2.wav", "paper_1.wav", "paper_3.wav"],
 	"letter_lift": ["paper_1.wav", "paper_2.wav"],
 	"letter_fold": ["paper_unfold.wav"],
 	"letter_slide": ["paper_slide.wav"],
@@ -305,7 +306,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		if kind in ["letter_return","letter_address"]: gain = -25.0
 		if kind in ["letter_fold","letter_postage"]: gain = -18.0
 	# Match the denser recording to the other paper variants; retain the source.
-	if kind=="paper" and str(variants[index])=="paper_3.wav":gain-=9.0
+	if kind in ["paper","sheet_turn"] and str(variants[index])=="paper_3.wav":gain-=9.0
 	gain+=gain_offset_db
 	if kind=="chess_lift":
 		_spawn(kind,str(variants[index]),-23.0+gain_offset_db,SFX_BUS,1.22)

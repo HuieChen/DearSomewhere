@@ -86,7 +86,15 @@ static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color
         frame.rotation=-PI/2
         frame.position+=Vector2(0,box.size.y)
     frame.modulate=tint
-    return frame.get_transform()*stock_bounds(frame)
+    var bounds:=stock_bounds(frame)
+    soften_sheet(frame,bounds)
+    return frame.get_transform()*bounds
+
+static func soften_sheet(frame:Control,bounds:Rect2)->void:
+    var finish:=ShaderMaterial.new()
+    finish.shader=preload("res://scripts/campaign/paper_surface.gdshader")
+    finish.set_shader_parameter("sheet_bounds",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
+    frame.get_child(0).material=finish
 
 static func stock_bounds(frame:Control)->Rect2:
     var size_to_fit:=frame.size
