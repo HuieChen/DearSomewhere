@@ -31,7 +31,7 @@ func _draw() -> void :
 			_draw_food_shadow(food)
 
 func _draw_food_shadow(food: RigidBody2D) -> void:
-	if food.is_queued_for_deletion() or food.get_meta("plated", false) or food.get_meta("is_container", false) or food.get_meta("dispensed", false): return
+	if food.is_queued_for_deletion() or food.get_meta("on_board", false) or food.get_meta("plated", false) or food.get_meta("is_container", false) or food.get_meta("dispensed", false): return
 	var pose := global_transform.affine_inverse() * food.global_transform
 	if not Rect2(665, 396, 290, 219).has_point(pose.origin): return
 	var hull: PackedVector2Array = food.get_meta("fragment_polygon", PackedVector2Array())

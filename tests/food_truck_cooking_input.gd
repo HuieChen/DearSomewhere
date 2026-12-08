@@ -362,11 +362,18 @@ func verify_pan_transfer(view: Control, locale: String) -> void:
 		if not pan.pan_surface.rings.is_empty() and not submerged:
 			submerged = true
 			check(pieces.has(world._held), "the water responds while the carrot is still in the hand")
+			await create_timer(.15).timeout
 			await capture_pan(locale + "-touch-water")
 	check(submerged and world.audio._last_effect.has("drop_water"), "touching water triggers both the actual ripple and the water recording")
 	var last_splash: int = world.audio._last_effect.get("drop_water", -1)
 	await create_timer(.6).timeout
 	check(world.audio._last_effect.get("drop_water", -1) == last_splash, "holding a submerged batch still does not repeat the splash")
+	await pointer(view, raised, "move")
+	await create_timer(.65).timeout
+	check(world.audio._last_effect.get("drop_water", -1) == last_splash, "lifting clear of the water adds no entry sound")
+	await pointer(view, target, "move")
+	await create_timer(.4).timeout
+	check(world.audio._last_effect.get("drop_water", -1) > last_splash, "lowering the held pieces back into water produces a fresh splash")
 	await pointer(view, target, "up")
 	var deadline := Time.get_ticks_msec() + 3500
 	while Time.get_ticks_msec() < deadline and (not pieces[0].get_meta("enrolled", false) or not pieces[1].get_meta("enrolled", false)):

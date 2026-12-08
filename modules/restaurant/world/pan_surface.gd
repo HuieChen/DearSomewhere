@@ -20,23 +20,30 @@ func _draw_rings(center: Vector2, radius: Vector2, slope: float) -> void:
 	var now: float = controller.world._time
 	for i in range(rings.size()-1, -1, -1):
 		var ring := rings[i]
-		var t := (now - float(ring.time)) / 0.46
+		var t := (now - float(ring.time)) / .56
 		if t >= 1.0:
 			rings.remove_at(i)
 			continue
-		var extent := lerpf(3.5, 15.0 + float(ring.strength) * 22.0, 1.0 - (1.0-t)*(1.0-t))
-		var ink := Color("f0e7cd", (1.0 - t) * (0.42 + float(ring.strength)*0.26))
-		var strip := PackedVector2Array()
-		for j in 33:
-			var point: Vector2 = ring.point + Vector2.from_angle(j * TAU / 32.0) * Vector2(extent, extent * 0.34)
-			var uv := (point-center)/radius
-			uv.y -= uv.x * slope / radius.y
-			if uv.length_squared() <= 1.0:
-				strip.append(point)
-			else:
-				if strip.size() > 1: draw_polyline(strip, ink, 1.3, true)
-				strip.clear()
-		if strip.size() > 1: draw_polyline(strip, ink, 1.3, true)
+		var strength := float(ring.strength)
+		var extent := lerpf(3.5, 23.0 + strength * 25.0, 1.0 - (1.0-t)*(1.0-t))
+		var fade := (1.0 - t * t) * (.50 + strength * .25)
+		_draw_water_arc(ring.point, extent, 0, TAU, center, radius, slope, Color("ede7cd", fade))
+		# A stronger entry leaves a second, shorter crest on the near side.
+		if strength > .4 and t > .19:
+			_draw_water_arc(ring.point, extent * .64, .14 * PI, .89 * PI, center, radius, slope, Color("dedfc3", fade * smoothstep(.19, .34, t) * .65))
+
+func _draw_water_arc(origin: Vector2, extent: float, start: float, end: float, center: Vector2, radius: Vector2, slope: float, ink: Color) -> void:
+	var strip := PackedVector2Array()
+	for j in 33:
+		var point := origin + Vector2.from_angle(lerpf(start, end, j / 32.0)) * Vector2(extent, extent * .34)
+		var uv := (point - center) / radius
+		uv.y -= uv.x * slope / radius.y
+		if uv.length_squared() <= 1.0:
+			strip.append(point)
+		else:
+			if strip.size() > 1: draw_polyline(strip, ink, 1.45, true)
+			strip.clear()
+	if strip.size() > 1: draw_polyline(strip, ink, 1.45, true)
 
 func _draw() -> void:
 	if controller.water_ml <= 0.0:

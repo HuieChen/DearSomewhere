@@ -159,16 +159,20 @@ func _water_contact(body: RigidBody2D, dt: float) -> void:
 	var hull: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 	var depth := -INF
 	var contact := Vector2.ZERO
-	for i in hull.size():
+	if hull.is_empty(): return
+	var previous_corner := pose * hull[-1]
+	for corner in hull:
+		var current := pose * corner
 		# A long straight cut may meet the middle of the curved surface first.
-		for probe: Vector2 in [hull[i], hull[i].lerp(hull[(i+1) % hull.size()], .5)]:
-			var point := pose * probe
+		for sample in 2:
+			var point := current if sample == 0 else current.lerp(previous_corner, .5)
 			var dx := (point.x - center.x) / radius.x
 			if absf(dx) >= 1.0: continue
 			var line := center.y - radius.y * sqrt(1.0 - dx*dx) * .6 + dx * slope
 			if point.y - line > depth:
 				depth = point.y - line
 				contact = Vector2(point.x, line)
+		previous_corner = current
 	if not is_finite(depth):
 		_water_depths.erase(key)
 		return
