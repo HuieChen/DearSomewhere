@@ -1595,6 +1595,7 @@ func show_mail_records()->void:
             text+=host._tr("投递回执 · %s\n%s\n\n","Delivered · %s\n%s\n\n")%[receipt.recipient_en if host.preferences.values.language=="en" else receipt.recipient,receipt.proof_en if host.preferences.values.language=="en" else receipt.proof]
     var english:bool=host.preferences.values.language=="en"
     for entry:Dictionary in journey.state.journal:
+        if entry.get("id","") in State.PERSONAL_LETTERS:continue
         var item:Dictionary=journey.event(str(entry.get("id","")))
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
         var note:String=str(item.get("memory_en","")) if english else str(entry.text)
@@ -1625,6 +1626,7 @@ func show_mail_records()->void:
         elif not testimonies.is_empty():
             text+="\n\n".join(testimonies)+"\n\n"
     for id:String in journey.state.events:
+        if id in State.PERSONAL_LETTERS:continue
         var records := _observed_facts(id,english)
         if records.is_empty():continue
         if id==selected:

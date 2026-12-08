@@ -56,6 +56,7 @@ var steady_target := -1
 var steady_reported := false
 var steady_seconds := 0.0
 var last_comparison := ""
+var ledger_margin: Label
 
 func configure(record: Dictionary, observed: bool, en: bool) -> void:
     english = en
@@ -342,6 +343,12 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     transcription.visible=found
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
+    # Keep the player's reading beside the register, below the last printed row.
+    var inset := 298 if record.get("direct_lookup", false) else 55
+    ledger_margin = UI.label(sheet, "", Rect2(inset, 294, 713-inset, 65), 19, INK)
+    ledger_margin.name = "LedgerMargin"
+    ledger_margin.add_theme_font_override("font", Trace.HAND)
+    ledger_margin.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     for index in record.rows.size():
         var row: Array = record.rows[index]
         var box := Rect2(55, 113 + index * 64, 620, 54)
@@ -400,6 +407,8 @@ func _refresh_note() -> void:
     if is_instance_valid(transcription):transcription.visible=found
     var observed:=last_comparison if not last_comparison.is_empty() else (finding if found else "")
     dock.accessibility_description=tool_directions if observed.is_empty() else tool_directions+" "+observed
+    if is_instance_valid(ledger_margin):
+        ledger_margin.text = observed
 
 func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return

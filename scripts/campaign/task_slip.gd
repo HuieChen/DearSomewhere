@@ -101,11 +101,15 @@ static func open(campaign:Node)->void:
     root.name="CampaignTasks"
     var region:Rect2=REGIONS.clipped
     var rows:Array[String]=[campaign._task_summary()]
+    var active_id:String = journey.current_id()
+    var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
         if rows.size()==ROW_TOP.size():break
+        if item.id in campaign.State.PERSONAL_LETTERS:continue
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
+            mail_ids.append(str(item.id))
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     var last_mark_row := -1
     if not marks.is_empty() and rows.size()<ROW_TOP.size():
@@ -140,6 +144,23 @@ static func open(campaign:Node)->void:
                 required+=caption.get_line_height(line)
             extra=maxi(0,ceili((required-ROW_TEXT_HEIGHT)/8.0)*8)
             caption.size.y+=extra
+        if i<mail_ids.size() and not mail_ids[i].is_empty():
+            var label_text:String = host._bag_mail_label(mail_ids[i],journey.event(mail_ids[i]))
+            var pick := Button.new()
+            preload("res://scripts/campaign/daily_mail_desk.gd").bare(pick)
+            pick.name = "FindMail_" + mail_ids[i]
+            pick.accessibility_name = host._tr("在邮袋里看%s","Find %s in the mailbag") % label_text
+            pick.tooltip_text = rows[i] + "\n" + pick.accessibility_name
+            pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+            UI.place(pick,paper,caption.get_rect())
+            pick.focus_entered.connect(pick.queue_redraw)
+            pick.focus_exited.connect(pick.queue_redraw)
+            pick.mouse_entered.connect(pick.queue_redraw)
+            pick.mouse_exited.connect(pick.queue_redraw)
+            pick.draw.connect(func():
+                if pick.has_focus() or pick.is_hovered():
+                    pick.draw_line(Vector2(0,pick.size.y-3),pick.size-Vector2(5,3),Color("836951"),1.5,true))
+            pick.pressed.connect(host._bag.bind(mail_ids[i],true,true))
     paper.texture=checklist_texture(rows.size(),extra)
     var height_removed := region.size.y - paper.texture.get_height()
     var offset := Vector2(800,456)-FRONT.get_center()+Vector2(0,height_removed*.5)

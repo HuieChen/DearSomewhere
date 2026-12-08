@@ -48,6 +48,7 @@ var _spoken: RichTextLabel
 var _close_button: Button
 var _text_rate:=0.0
 var _reveal:=0.0
+var _reveal_at := PackedFloat32Array()
 var _transition:Tween
 var _line_transition:Tween
 var _entering:=false
@@ -71,8 +72,7 @@ func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_authored_text=line
 	_sync_supplied_portrait()
 	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT)
-	_reveal=0.0
-	_spoken.visible_characters=-1 if instant or _text_rate<=0.0 else 0
+	_begin_reveal(instant)
 	_sync_spoken_input.call_deferred(_spoken)
 	_speaker_emphasis()
 
@@ -205,6 +205,7 @@ func _render() -> void:
 	for child in get_children():remove_child(child);child.queue_free()
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	var shade:=ColorRect.new();shade.name="ConversationShade";shade.color=Color(0.12,0.17,0.19,0.18)
+	shade.material=preload("res://scripts/ui/paper_presentation.gd").shade_material()
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(shade,self,Rect2(0,0,1600,900))
 	_left_portrait=null
@@ -247,8 +248,7 @@ func _render() -> void:
 		var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
 		next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
 		_sync_spoken_input.call_deferred(_spoken)
-		_reveal=0.0
-		_spoken.visible_characters=0 if _text_rate>0.0 else -1
+		_begin_reveal(false)
 	_align_paper_controls()
 	_focus_paper()
 
@@ -287,9 +287,9 @@ func _render_choices()->void:
 		button.pressed.connect(func():_choose(str(choice.get("id",index))))
 		y+=heights[index]+CHOICE_GAP
 	if _choice_page>0:
-		_choice_nav(-1,"ChoicePagePrevious","‹ 上一页" if choice_navigation_words else "‹",392)
+		_choice_nav(-1,"ChoicePagePrevious",("‹ Previous" if locale == "en" else "‹ 上一页") if choice_navigation_words else "‹",392)
 	if _choice_page+1<pages.size():
-		_choice_nav(1,"ChoicePageNext","下一页 ›" if choice_navigation_words else "›",1084)
+		_choice_nav(1,"ChoicePageNext",("Next ›" if locale == "en" else "下一页 ›") if choice_navigation_words else "›",1084)
 
 func _choice_nav(direction:int,node_name:String,label:String,x:float)->void:
 	var button:=_text_button(label,Rect2(x,848,136,34))
@@ -328,15 +328,45 @@ func _focus_paper() -> void:
 	elif has_node(advance_name):get_node(advance_name).grab_focus()
 
 func set_text_rate(rate:float) -> void:
-	_text_rate=maxf(rate,0.0);_reveal=0.0
-	if is_instance_valid(_spoken):_spoken.visible_characters=0 if _text_rate>0.0 else -1
+	_text_rate = maxf(rate, 0.0)
+	if is_instance_valid(_spoken):
+		_begin_reveal(false)
+
+func _begin_reveal(instant: bool) -> void:
+	_reveal = 0.0
+	_reveal_at.clear()
+	if instant or _text_rate <= 0.0:
+		_spoken.visible_characters = -1
+		return
+	var text := _spoken.get_parsed_text()
+	var elapsed := 0.0
+	for i in text.length():
+		var glyph := text[i]
+		var weight := 1.0
+		if glyph == " ":
+			weight = 0.45
+		elif text.unicode_at(i) >= 0x3400 and text.unicode_at(i) <= 0x9fff:
+			weight = 1.5
+		elapsed += weight
+		_reveal_at.append(elapsed)
+		# Put the pause after the mark is visible. Periods inside words stay together.
+		if glyph in ["。", "！", "？", "!", "?", "…", "."]:
+			var following := text.substr(i + 1, 1)
+			if glyph != "." or following in [" ", "\n", "”", "’"]:
+				if following != glyph:
+					elapsed += 3.5
+		elif glyph in ["，", ",", "；", ";", "：", ":"]:
+			elapsed += 1.8
+	_spoken.visible_characters = 0
 
 func _process(delta:float) -> void:
 	_sync_scene_light()
 	if _entering or _showing_choices or _locked or not is_instance_valid(_spoken) or _spoken.visible_characters<0:return
 	_reveal+=delta*_text_rate
-	_spoken.visible_characters=mini(int(_reveal),_spoken.get_total_character_count())
-	if _spoken.visible_characters>=_spoken.get_total_character_count():_spoken.visible_characters=-1
+	var visible_count := _spoken.visible_characters
+	while visible_count < _reveal_at.size() and _reveal_at[visible_count] <= _reveal:
+		visible_count += 1
+	_spoken.visible_characters = -1 if visible_count == _reveal_at.size() else visible_count
 func _sync_spoken_input(spoken:RichTextLabel) -> void:
 	if not is_inside_tree():return
 	var tree:=get_tree()

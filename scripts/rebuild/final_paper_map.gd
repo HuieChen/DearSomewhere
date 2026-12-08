@@ -248,7 +248,7 @@ func _draw()->void:
 	var art:=map_texture()
 	if art!=null:
 		var ratio:=minf(size.x/art.get_width(),size.y/art.get_height())
-		draw_texture_rect(art,Rect2((size-art.get_size()*ratio)*0.5,art.get_size()*ratio),false)
+		preload("res://scripts/ui/paper_presentation.gd").draw_map_sheet(self, art, Rect2((size-art.get_size()*ratio)*0.5,art.get_size()*ratio))
 	_draw_post_office_hub_marker()
 	var here:=get_node_or_null("Map_"+current_destination) as Control
 	if here!=null:
