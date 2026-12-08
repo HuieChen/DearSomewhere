@@ -79,6 +79,7 @@ void fragment() {
 		translated_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		translated_ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		translated_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		PaperUI.contain_caption(translated_ink)
 		translated_ink.add_theme_color_override("font_color",Color("5c9fae"))
 		translated_ink.add_theme_font_size_override("font_size",31 if is_exit else 44)
 		art.add_child(translated_ink)

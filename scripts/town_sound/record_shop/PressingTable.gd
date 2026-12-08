@@ -2,6 +2,7 @@ extends Control
 const Arrangement = preload("res://scripts/town_sound/studio/Arrangement.gd")
 const LocalRecordLibrary = preload("res://scripts/town_sound/network/LocalRecordLibrary.gd")
 const VisualCanvas = preload("res://scripts/town_sound/visual/VisualCanvas.gd")
+const Paper = preload("res://scripts/ui/paper_ui.gd")
 var room
 var model: Arrangement
 var audio: AudioStreamWAV
@@ -47,26 +48,33 @@ var photo_preview: TextureRect
 var cover_source := "visual"
 var source_photo_id := ""
 var inspecting_record := false
+var pointer_over := false
+var guided_step := -1
+var guide_age := 0.0
+const PRINT_BUTTON := Rect2(550,515,52,52)
+const LEVER := Rect2(765,480,95,240)
+const COVER_VIEW := Rect2(50,350,480,270)
 const Artwork=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
-const STEPS := ["01 / 签下唱片信息", "02 / 留下封面画面", "03 / 印刷纸板封套", "04 / 装载中心标签", "05 / 压制、冷却与修边", "06 / 唱片装入纸内袋", "07 / 内袋装入纸板封套", "08 / 封套装入透明保护袋", "09 / 合上外袋翻盖", "10 / 贴上作品编号", "11 / 交给唱片店老板", "LOCAL RECORDINGS"]
-const HINTS := ["给作品写下标题、作者和一句话。", "拖动滑条取景，点画面定格封面；也能选自己拍的照片。", "点打印机绿色按钮，印好的封面按出纸进度露出。", "拿起 A 面纸标签，对齐左侧 PVC 料饼的中心；B 面标签已在下方。", "抓住右侧红把手向下拉，再保持半秒。标签与 PVC 一起压制，冷却后修边。", "握住左侧唱片边缘，移到右侧纸袋的上方开口，松手后垂直滑入。", "拿起右侧装好的纸内袋，对准左侧封套的右边开口，水平滑入。", "拿起左侧纸板封套，对准右侧透明保护袋上方开口，向下装入。", "从右侧袋口拿起透明翻盖，向下折合；胶条只贴保护袋，不贴封面。", "将左侧编号标签贴到透明袋右下角。编号不覆盖封面主体。", "把包装好的唱片递到左侧柜台托盘，等待老板收录。", "这段声音已经在店里有了一个位置。"]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	theme=Theme.new()
+	Paper.theme_writing_controls(theme)
+	mouse_entered.connect(func():pointer_over=true;queue_redraw())
+	mouse_exited.connect(func():pointer_over=false;queue_redraw())
 	custom_minimum_size = Vector2(1000, 720)
 	library.root_path = room.studio.library.root_path
 	serial = library.list_records().size() + 1
-	var guide_paper=preload("res://scripts/town_sound/PaperNote.gd").new()
-	guide_paper.position=Vector2(24,18); guide_paper.size=Vector2(1058,215); add_child(guide_paper)
+	Paper.paper_leaf(self,Rect2(50,35,766,168))
 	var column := VBoxContainer.new()
-	column.position = Vector2(36, 28)
-	column.size.x = 990
-	column.add_theme_constant_override("separation", 8)
+	column.position = Vector2(84, 51)
+	column.size.x = 698
+	column.add_theme_constant_override("separation", 4)
 	add_child(column)
-	column.add_child(room.studio.label("SOLMERE / LOCAL PRESSING", 28))
-	instructions = room.studio.label("01 / 给唱片写张小卡\n老板：先起个名字，再给它挑一张封面。", 18)
-	instructions.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	instructions.custom_minimum_size.x=990
+	column.add_child(room.studio.label(room.studio.t("唱片压制台","Record press"), 28))
+	instructions = room.studio.label(room.studio.t("给这张唱片起个名字。","Give the record a name."), 20)
+	Paper.contain_caption(instructions,2)
+	instructions.custom_minimum_size=Vector2(698,56)
 	column.add_child(instructions)
 	title_input = LineEdit.new()
 	title_input.placeholder_text = room.studio.word("TITLE / 唱片标题")
@@ -84,7 +92,7 @@ func _ready() -> void:
 	column.add_child(summary_label)
 	summary_label.hide()
 	cover_sources = HBoxContainer.new()
-	column.add_child(cover_sources)
+	Paper.place(cover_sources,self,Rect2(50,695,700,52))
 	cover_sources.add_child(room.studio.button("选择程序画面", func() -> void:
 		pending_photo = null
 		cover_source = "visual"
@@ -97,7 +105,11 @@ func _ready() -> void:
 	next_button = room.studio.button("写好了，挑封面 →", advance)
 	next_button.position=Vector2(170,676); next_button.size=Vector2(350,46); add_child(next_button)
 	helper=room.studio.button("需要操作帮助？",func():
-		assisted=not assisted; next_button.visible=assisted; helper.text="收起辅助操作" if assisted else "需要操作帮助？")
+		assisted=not assisted
+		next_button.visible=assisted
+		helper.text=room.studio.t("收起操作帮助","Hide controls") if assisted else room.studio.t("操作帮助","Controls")
+		queue_redraw())
+	helper.text=room.studio.t("操作帮助","Controls")
 	helper.position=Vector2(1170,235); helper.size=Vector2(310,46); helper.hide(); add_child(helper)
 	cover_container = SubViewportContainer.new()
 	cover_container.position = Vector2(50, 350)
@@ -194,8 +206,7 @@ func advance() -> void:
 		await complete_action()
 	elif step == 11:
 		room.studio.return_to_mixer()
-	if step < 11:
-		instructions.text = room.studio.word(STEPS[step]) + "\n" + room.studio.word(HINTS[step])
+	if step < 11: instructions.text = step_hint()
 	queue_redraw()
 
 func complete_action() -> void:
@@ -203,7 +214,7 @@ func complete_action() -> void:
 	locked = true
 	action_origin=drag_position if dropped else source_rect().get_center()
 	dropped=false
-	instructions.text=STEPS[step]+"\n"+HINTS[step]
+	instructions.text=step_hint()
 	progress = 0.0
 	play_feedback()
 	next_button.disabled = true
@@ -239,7 +250,7 @@ func complete_action() -> void:
 			locked = false
 			next_button.disabled = false
 			return
-		instructions.text = room.studio.word("老板：我晚点再听一遍。\n正在把你的唱片放上 LOCAL RECORDINGS……")
+		instructions.text = room.studio.t("老板把唱片放上架。","The shopkeeper puts your record on the shelf.")
 		var tween := create_tween()
 		tween.tween_property(self, "progress", 1.0, 3.5).set_trans(Tween.TRANS_CUBIC)
 		await tween.finished
@@ -253,9 +264,9 @@ func complete_action() -> void:
 	if step == 11:
 		next_button.show(); helper.hide()
 		var balance := library.money()
-		instructions.text = room.studio.word("「%s」已上架 · 唱片店支付了 %d\n已保存在本地唱片库 · 余额 %d · 点米白色书脊，可以拿近看看封面。" % [saved_record.title, saved_record.payment, balance])
+		instructions.text = room.studio.t("唱片已上架 · 收到 %d · 余额 %d","Record shelved · Earned %d · Balance %d") % [saved_record.payment,balance]+"\n"+step_hint()
 	else:
-		instructions.text = room.studio.word(STEPS[step]) + "\n" + room.studio.word(HINTS[step])
+		instructions.text = step_hint()
 	queue_redraw()
 
 func select_photo_cover() -> void:
@@ -271,9 +282,16 @@ func use_photo_cover(image: Image, metadata: Dictionary) -> void:
 	cover_container.hide()
 	photo_preview.show()
 	next_button.text = room.studio.word("使用这张照片的当前取景")
-	instructions.text = room.studio.word("从本地照片制作封面 · 拖动下方滑条调整裁切。")
+	instructions.text = room.studio.t("拖动滑条裁取封面。","Drag the slider to frame the cover.")
 
 func _process(delta: float) -> void:
+	if guided_step!=step:
+		guided_step=step
+		guide_age=0.0
+		queue_redraw()
+	if guide_age<1.7:
+		guide_age+=delta
+		queue_redraw()
 	if holding and step == 4 and not locked:
 		if lever_pull>=100: hold_seconds += delta
 		queue_redraw()
@@ -285,6 +303,58 @@ func _process(delta: float) -> void:
 		preview.time = cover_time
 		preview.queue_redraw()
 	if locked: queue_redraw()
+
+func step_hint()->String:
+	const ZH:=["给这张唱片起个名字。","选好取景，再点画面。","按下打印机的绿键。","把纸标签放到圆心。","往下拉红把手，按住片刻。","拿住唱片边缘，滑进纸袋。","把纸内袋滑进封套右侧。","从上方把封套放进保护袋。","把透明翻盖向下折。","把编号贴在右下角。","把唱片放到柜台托盘。","点唱片脊背，拿近看看。"]
+	const EN:=["Give the record a name.","Frame the cover, then click the image.","Press the green printer button.","Set the paper label over the centre.","Pull the red lever down and hold briefly.","Hold the rim and slide the record into the sleeve.","Slide the inner sleeve in from the right.","Slip the jacket into the clear sleeve from above.","Fold the clear flap down.","Put the number on the lower-right corner.","Set the record on the counter tray.","Click the spine to look at your record."]
+	return room.studio.t(ZH[step],EN[step])
+
+func _grab_area()->Rect2:
+	match step:
+		0:return Rect2()
+		1:return COVER_VIEW
+		2:return PRINT_BUTTON
+		4:return LEVER
+		11:return Artwork.shelf_hit_rect()
+	return source_rect()
+
+func _can_grab(at:Vector2)->bool:
+	if locked or not _grab_area().has_point(at):return false
+	if step!=5:return true
+	var radius:=at.distance_to(source_rect().get_center())
+	return radius<=37.0 or (radius>=94.0 and radius<=113.0)
+
+func _draw_guidance()->void:
+	if locked or step==0:return
+	var cream:=Color("fff6de")
+	if dragging:
+		var opening:=target_rect()
+		var aligned:=opening.has_point(drag_position)
+		cream.a=1.0 if aligned else .64
+		if step==3:
+			draw_arc(opening.get_center(),23.0,0,TAU,64,cream,3.0,true)
+		elif step==6:
+			draw_line(Vector2(opening.position.x+32,opening.position.y+1),Vector2(opening.position.x+32,opening.end.y-1),cream,3.5,true)
+		else:
+			var lip:=opening.get_center()
+			draw_line(lip-Vector2(opening.size.x*.42,0),lip+Vector2(opening.size.x*.42,0),cream,3.5,true)
+		return
+	var hover:=pointer_over and _can_grab(get_local_mouse_position())
+	cream.a=1.0 if hover or holding else .74*(1.0-smoothstep(.42,1.65,guide_age))
+	if cream.a<.01:return
+	var box:=_grab_area()
+	match step:
+		2,3,4,5:
+			var center:=Vector2(813,513+lever_pull) if step==4 else box.get_center()
+			var radius:float={2:25.0,3:38.0,4:24.0,5:115.0}[step]
+			draw_arc(center,radius,0,TAU,96,cream,3.0,true)
+		_:
+			var edge:=StyleBoxFlat.new()
+			edge.bg_color=Color.TRANSPARENT
+			edge.set_corner_radius_all(7)
+			edge.set_border_width_all(3)
+			edge.border_color=cream
+			draw_style_box(edge,box)
 
 func play_feedback() -> void:
 	if step in [2,3,5,6,7,8,9]:
@@ -343,24 +413,26 @@ func _target_rect() -> Rect2:
 	return Rect2(620,365,285,275)
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		mouse_default_cursor_shape=CURSOR_POINTING_HAND if _can_grab(event.position) else CURSOR_ARROW
+		queue_redraw()
 	if step==11 and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and Artwork.shelf_hit_rect().has_point(event.position):
 		inspecting_record=not inspecting_record; queue_redraw(); accept_event(); return
-	if step==1 and not locked and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and Rect2(50,350,480,270).has_point(event.position):
+	if step==1 and not locked and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and COVER_VIEW.has_point(event.position):
 		advance(); accept_event(); return
 	if locked or step<2 or step>10: return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if step==2 and event.pressed and Rect2(550,515,52,52).has_point(event.position):
+		if step==2 and event.pressed and PRINT_BUTTON.has_point(event.position):
 			complete_action(); accept_event(); return
 		if step==4:
-			holding=event.pressed and Rect2(765,480,95,240).has_point(event.position)
+			holding=event.pressed and LEVER.has_point(event.position)
 			lever_start=event.position; lever_pull=0; hold_seconds=0
 			queue_redraw(); accept_event(); return
 		if event.pressed and source_rect().has_point(event.position):
 			# Keep the exact grab offset; grabbing the rim never snaps the disc center to the cursor.
-			if step==5:
-				var radius: float=event.position.distance_to(source_rect().get_center())
-				if radius>113 or (radius>37 and radius<94):
-					instructions.text="请握住唱片最外缘或中心标签，避免碰到音槽。"; return
+			if not _can_grab(event.position):
+				instructions.text=room.studio.t("可以拿唱片的边缘或中心。","Hold the edge or the centre.")
+				return
 			dragging=true; drag_offset=event.position-source_rect().get_center()
 			drag_position=source_rect().get_center(); accept_event()
 		elif not event.pressed and dragging:
@@ -368,7 +440,7 @@ func _gui_input(event: InputEvent) -> void:
 			dragging=false
 			if target_rect().has_point(drag_position):
 				dropped=true; complete_action()
-			else: instructions.text="还没有对齐开口，物件已放回原处。\n"+HINTS[step]
+			else: instructions.text=step_hint()
 			queue_redraw(); accept_event()
 	elif event is InputEventMouseMotion and holding and step==4:
 		lever_pull=clampf(event.position.y-lever_start.y,0,150)
@@ -378,4 +450,5 @@ func _gui_input(event: InputEvent) -> void:
 		drag_position=(event.position-drag_offset).clamp(Vector2(28,324)+source_rect().size/2,Vector2(1063,850)-source_rect().size/2); queue_redraw(); accept_event()
 
 func _draw() -> void:
-	preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd").paint(self)
+	Artwork.paint(self)
+	_draw_guidance()
