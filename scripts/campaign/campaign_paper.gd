@@ -994,6 +994,9 @@ func _check_work() -> bool:
 
 func _packing()->void:
     pieces.clear()
+    title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+    title_label.size = Vector2(surface.size.x-170,54)
+    title_label.position = Vector2(49,27)
     if not answer.has("positions"):answer.positions={}
     if expected_token=="portfolio:1":
         answer.packing_columns=step.columns
@@ -1199,14 +1202,16 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             var previous: Dictionary = answer.positions.duplicate(true)
             answer.positions[selected_item] = pos
             notice.text = ""
-            if _persist():sound.play("snap")
+            if _persist():
+                var old:Array = previous.get(selected_item,[-1,-1,false])
+                if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
+                    sound.play("letter_wood" if selected_item=="frame" else "snap")
             else:answer.positions = previous
         else:
             var piece:Control=pieces[selected_item]
             var attempted:Vector2=piece.position if not piece.position.is_equal_approx(piece.get_meta("resting_position")) else grid_origin+Vector2(pos[0],pos[1])*cell_size
             # A sheet that catches the lip settles back at its last valid place.
             _build()
-            notice.text = controller.localized_error(error)
             var returned:Control=pieces[selected_item]
             var rest:=returned.position
             returned.position=rest+rest.direction_to(attempted)*minf(24.0,rest.distance_to(attempted))

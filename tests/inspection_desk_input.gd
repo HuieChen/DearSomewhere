@@ -90,6 +90,9 @@ func run() -> void:
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * desk.other_rows[0].rect.get_center())
                     verify(not desk.found and desk.reference_paper.visible and desk.dock.accessibility_description.ends_with(desk.other_rows[0].note), "a nonmatching row and the original slip remain readable together")
+                    verify(desk.ledger_margin.is_visible_in_tree() and desk.ledger_margin.text==desk.other_rows[0].note,"the handwritten comparison is visible on the ledger")
+                    verify(not desk.ledger_margin.get_global_rect().intersects(node("InspectMark").get_global_rect()),"the margin leaves the original entry readable")
+                    if not evidence.is_empty():await shot(str(story.id)+"-wrong-row")
                     var cancel := InputEventMouseButton.new()
                     cancel.button_index = MOUSE_BUTTON_RIGHT
                     cancel.pressed = true

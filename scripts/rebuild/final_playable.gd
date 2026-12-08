@@ -2237,6 +2237,9 @@ func _bag_open_selected()->void:
 			if not step.is_empty() and campaign.at(str(step.get("place",""))):campaign.open_current()
 			else:_map(_bag.bind(str(entry.id),false,true))
 		"campaign_letter":
+			if not campaign.journey.available(str(entry.id)):
+				_bag_inspect_item(entry)
+				return
 			if not campaign.journey.select(str(entry.id)):
 				_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 			campaign.mount()
