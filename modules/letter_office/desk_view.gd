@@ -5,9 +5,9 @@ const ART := "res://modules/letter_office/"
 const SURFACE := Rect2(0, 0, 1440, 810)
 # The machine art retains the PSD coordinates used by its keys and roller.
 const MACHINE_SOURCE := Rect2(275, 212, 455, 352)
-const MACHINE := Rect2(902, 233, 352, 272.32)
-const SCRAPS := Rect2(155, 300, 132, 77)
-const LETTERS := Rect2(946, 603, 196, 94)
+const MACHINE := Rect2(879, 199, 386, 298.62)
+const SCRAPS := Rect2(128, 276, 187, 101)
+const LETTERS := Rect2(937, 594, 253, 117)
 
 static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
 	var wood := Bitmap.texture(ART + "seated_window.webp")
@@ -56,5 +56,8 @@ static func machine_art() -> Texture2D:
 	_machine = ImageTexture.create_from_image(image)
 	return _machine
 
-const FOLIO := Rect2(289,490,123,174)
+const FOLIO := Rect2(274,471,143,207)
 const DRAWER_PULL := Rect2(143,727,218,62)
+
+const PAPER_STACK := Rect2(126,469,112,133)
+const OUTGOING := Rect2(86,604,173,96.33)

@@ -7,6 +7,7 @@ const CutSheet=preload("res://extensions/collage_letter/scripts/v3/cut_sheet.gd"
 const Packing=preload("res://modules/letter_office/folding_table.gd")
 const Source=preload("res://extensions/collage_letter/scripts/v3/case_data.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
+const Supplies=preload("res://modules/letter_office/stationery_drawer.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
 const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
 const Letters=preload("res://modules/letter_office/desk_correspondence.gd")
@@ -64,8 +65,8 @@ func load_page()->void:
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Vector2(-93,192)
-	composer.scale=Vector2(.94,.74)
+	composer.position=Vector2(-144,130)
+	composer.scale=Vector2(1.049,.826)
 	composer.rotation=-.035
 	if not draft().get("seated_coordinates",false):
 		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
@@ -79,10 +80,19 @@ func load_page()->void:
 		var previous:=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))
 		var moved:Array=[]
 		for xy:Array in draft().loose_tape:
-			var point:Vector2=composer.get_transform()*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
+			var old_table:=Transform2D(-.035,Vector2(.94,.74),0,Vector2(-93,192))
+			var point:Vector2=old_table*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
 			moved.append([point.x,point.y])
 		draft().loose_tape=moved
 	draft().window_table_v2=true
+	if not draft().get("larger_window_page",false):
+		var old_table:=Transform2D(-.035,Vector2(.94,.74),0,Vector2(-93,192))
+		var remapped:Array=[]
+		for coord in draft().get("loose_tape",[]):
+			var desk_point:=composer.get_transform()*(old_table.affine_inverse()*Vector2(coord[0],coord[1]))
+			remapped.append([desk_point.x,desk_point.y])
+		draft().loose_tape=remapped
+		draft().larger_window_page=true
 	composer.custom_stock=int(draft().get("custom_stock",-1))
 	composer.install_studio(str(draft().get("studio_png","")))
 	composer.restore(draft().get("pieces",[]))
@@ -102,7 +112,8 @@ func _draw()->void:
 		Composer.Paper.paint(self,notes,0,true)
 		draw_polyline(PackedVector2Array([notes.position,notes.get_center()+Vector2(0,9),Vector2(notes.end.x,notes.position.y)]),Color("b8a68b"),2,true)
 		draw_string(FONT,notes.position+Vector2(17,78),t("代写来信","Letter Office") if active_letter()=="own" else Text.show(active_letter()) if Source.CASES.has(active_letter()) else t("海上回信","Sea letter"),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("5b4f42"))
-		var stack:=Rect2(155,525,90,108)
+		Supplies.paint_envelope(self,Desk.OUTGOING,str(draft().get("envelope_stock","cream")))
+		var stack:=Desk.PAPER_STACK
 		for offset in [Vector2(3,5),Vector2(1,2),Vector2.ZERO]:
 			Composer.Paper.paint(self,Rect2(stack.position+offset,stack.size),1,true)
 		for id:String in Tools.AREAS:
@@ -163,14 +174,42 @@ func surface_tools()->void:
 	folio.position=Desk.FOLIO.position;folio.size=Desk.FOLIO.size;folio.name="MaterialFolio"
 	folio.accessibility_name=t("翻开拼贴素材夹","Open the collage folio")
 	folio.pressed.connect(open_studio.bind(false));ui.add_child(folio)
-	var pull:=button(ui,"",Desk.DRAWER_PULL,open_studio.bind(true),true)
+	var envelope:=button(ui,"",Desk.OUTGOING,open_stationery,true)
+	envelope.name="OutgoingEnvelope";envelope.accessibility_name=t("选择寄出的信封","Choose an outgoing envelope")
+	var pull:=button(ui,"",Desk.DRAWER_PULL,open_stationery,true)
 	pull.name="StationeryDrawer";pull.accessibility_name=t("拉开文具抽屉","Pull open the stationery drawer")
-	var paper_corner:=button(ui,"",Rect2(155,525,90,108),cycle_paper,true)
+	var paper_corner:=button(ui,"",Desk.PAPER_STACK,cycle_paper,true)
 	paper_corner.name="PaperCorner";paper_corner.accessibility_name=t("换信纸","Change paper")
 	status=Label.new()
 	status.visible=false
 	ui.add_child(status)
 	ui.accessibility_description=t("在信纸上拼贴，或使用桌上的打字机。","Arrange the letter or use the typewriter on the desk.")
+
+func open_stationery()->void:
+	if busy or is_instance_valid(modal):return
+	ui.hide();composer.hide();tape_work.hide()
+	var drawer:=Supplies.new()
+	drawer.name="EnvelopeDrawer"
+	drawer.office=self
+	modal=drawer
+	add_child(drawer)
+	audio.play("PAPER_SLIDE")
+
+func take_supply(kind:String)->void:
+	if not is_instance_valid(modal) or not modal is Supplies:return
+	if kind=="tools":
+		close_modal()
+		open_studio(true)
+		return
+	if kind not in ["cream","kraft"]:return
+	var previous:String=draft().get("envelope_stock","cream")
+	draft().envelope_stock=kind
+	if not save_game():
+		draft().envelope_stock=previous
+		return
+	audio.play("PAPER_PICK")
+	close_modal()
+	queue_redraw()
 
 func open_studio(with_tools:bool)->void:
 	if busy or is_instance_valid(modal):return
@@ -533,6 +572,7 @@ func begin_packaging()->void:
 	composer.hide();tape_work.hide()
 	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview;packing.paper_style=composer.paper_style;packing.custom_stock=composer.custom_stock
 
+	packing.envelope_stock=str(draft().get("envelope_stock","cream"))
 	packing.finished.connect(on_sent)
 	surface_tools();add_child(packing);move_child(ui,-1)
 	packing.restore(draft().get("folding",{}))
@@ -551,6 +591,7 @@ func on_sent(mark:String)->void:
 	completed.correspondent=key
 	completed.day=day
 	completed.stamp=mark
+	completed.envelope_stock=packing.envelope_stock
 	completed.wax_seal="sprig" if packing.working.impression_good else "partial"
 	completed.wax_position=[packing.working.pool.x,packing.working.pool.y]
 	completed.wax_contact=[packing.working.stamp_contact.x,packing.working.stamp_contact.y]
