@@ -116,6 +116,8 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 		b.add_theme_color_override("font_color",Color("594533"))
 		b.add_theme_color_override("font_hover_color",Color("88492f"))
 		b.add_theme_color_override("font_pressed_color",Color("402e23"))
+		b.add_theme_color_override("font_focus_color",Color("594533"))
+		b.add_theme_color_override("font_hover_pressed_color",Color("402e23"))
 		b.add_theme_stylebox_override("focus",theme_rules.ink_focus())
 	else:
 		theme_rules.apply_button_style(b,false)
@@ -402,7 +404,8 @@ func open_requests(review:=false,boundary:=false)->void:
 	label(leaf,subject,Rect2(48,38,541,44),29)
 	var body:=label(leaf,"",Rect2(50,104,535,325),22)
 	body.name="LetterBody"
-	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.language=Text.locale
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if english else TextServer.AUTOWRAP_ARBITRARY
 	body.text=Text.show(message)
 	body.size=Vector2(535,325)
 	if action.is_valid():
@@ -422,7 +425,7 @@ func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:
 		data.merge({"id":key+"_"+str(i),"fragment":true,"print_variant":int(source.style)%7})
 		var piece=Composer.Piece.new()
 		var pos:=Vector2(source.position[0],source.position[1])
-		piece.setup(data,Vector2(56,120)+pos*1.36,Vector2(145,46))
+		piece.setup(data,Vector2(56,108)+pos*Vector2(1.36,1.06),Vector2(145,46))
 		piece.movable=false;piece.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		piece.rotation_degrees=float(source.rotation)
 		leaf.add_child(piece)
