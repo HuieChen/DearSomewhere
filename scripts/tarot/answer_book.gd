@@ -246,8 +246,8 @@ func _open_at(index: int) -> void:
 	cue.emit("paper")
 	_settle(true)
 
-func _start_turn(side: int, at := Vector2.ZERO) -> bool:
-	var next := page + side
+func _start_turn(side: int, at := Vector2.ZERO, destination := -1) -> bool:
+	var next := page + side if destination < 0 else destination
 	if drag_side != 0 or next < 0 or next >= entries.size(): return false
 	target = next
 	drag_side = side
@@ -266,8 +266,7 @@ func _start_turn(side: int, at := Vector2.ZERO) -> bool:
 
 func _turn_to(index: int) -> void:
 	index = clampi(index,0,entries.size()-1)
-	if index != page and _start_turn(signi(index-page)):
-		target = index
+	if index != page and _start_turn(signi(index-page),Vector2.ZERO,index):
 		_settle(true)
 
 func _turn_page(side: int) -> void:
@@ -441,6 +440,12 @@ func _open_art() -> void:
 		var dy := 19.0 if hover_corner.y < 416 else -19.0
 		draw_colored_polygon(PackedVector2Array([hover_corner+Vector2(dx,0),hover_corner+Vector2(0,dy),hover_corner+Vector2(dx*.65,dy*.66)]),Color("#dbc6a8"))
 
+	if thumbing:
+		var x := PAGE_EDGES.position.x + PAGE_EDGES.size.x * marked / float(maxi(1,entries.size()-1))
+		for i in 7:
+			var lift := Vector2(x, 707 - i*1.8)
+			draw_polyline(PackedVector2Array([lift+Vector2(-26,1), lift, lift+Vector2(24,-6-i)]),PAPER,1.5,true)
+
 func _build_sheet() -> void:
 	vertices.resize(FACE_POINTS*2)
 	texcoords.resize(FACE_POINTS*2)
@@ -498,12 +503,6 @@ func _sheet_point(depth: float, height: float) -> Vector2:
 	var follow := minf(depth/grabbed_depth,1.0)*(1.0-distance_from_finger)
 	var hinge := SPINE - (260.0*(1.0-turn) if opening else 0.0)
 	return Vector2(hinge+drag_side*offset_x,134+564*height + lift_y*follow - 35*bend*sin(PI*depth)*distance_from_finger)
-
-	if thumbing:
-		var x := PAGE_EDGES.position.x + PAGE_EDGES.size.x * marked / float(maxi(1,entries.size()-1))
-		for i in 7:
-			var lift := Vector2(x, 707 - i*1.8)
-			draw_polyline(PackedVector2Array([lift+Vector2(-26,1), lift, lift+Vector2(24,-6-i)]),PAPER,1.5,true)
 
 func _leaf_art() -> void:
 	if drag_side == 0: return
