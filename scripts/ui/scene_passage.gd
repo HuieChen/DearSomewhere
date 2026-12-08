@@ -18,20 +18,25 @@ const Paper := preload("res://scripts/ui/paper_ui.gd")
 const LOADING_LATIN := preload("res://assets/fonts/Caveat.ttf")
 const LOADING_CHINESE := preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
 static var frame_cache:Array[Texture2D] = []
-static var _frames_requested := false
+static var _pending_frames: Array[String] = []
 
 static func prepare_frames() -> void:
-    if _frames_requested:return
+    if not frame_cache.is_empty() or not _pending_frames.is_empty(): return
     for path: String in FRAME_PATHS:
-        ResourceLoader.load_threaded_request(path, "Texture2D")
-    _frames_requested = true
+        if ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+            _pending_frames.append(path)
+
+static func finish_preparation() -> void:
+    # Every accepted request needs one get, even when the player quits before
+    # the first transition. Keeping order also preserves the animation timing.
+    for path in _pending_frames:
+        var frame := ResourceLoader.load_threaded_get(path) as Texture2D
+        if frame != null: frame_cache.append(frame)
+    _pending_frames.clear()
 
 static func warm_cache() -> void:
-    if not frame_cache.is_empty():return
     prepare_frames()
-    for path: String in FRAME_PATHS:
-        var frame := ResourceLoader.load_threaded_get(path) as Texture2D
-        if frame != null:frame_cache.append(frame)
+    finish_preparation()
 
 var locale := "en":
     set(value):

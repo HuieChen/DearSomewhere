@@ -93,7 +93,6 @@ func _forward() -> void:
         var row: Array = Rules.REGISTER[i]
         var note := tr2("临河门","riverside") if row[3] == "river" else tr2("临巷门","lane side")
         var y := 91 + 52*i
-        rule(book,[Vector2(23,y-5),Vector2(467,y-5)])
         var words := "%02d         %02d          %d  ·  %s" % [row[0],row[1],row[2],note]
         ink(book,words,Rect2(36,y,417,39),21)
         if i == entry:rule(book,[Vector2(29,y+22),Vector2(23,y+27),Vector2(17,y+19)],PENCIL,2.7)
@@ -108,8 +107,12 @@ func _forward() -> void:
         var x := 95 + 155*i
         rule(slip,[Vector2(x,104),Vector2(x,51),Vector2(x+111,51),Vector2(x+111,104)],INK,2)
         var words := tr2("%d 单元","Unit %d") % unit
+        if unit == door:
+            var selected:=Panel.new()
+            selected.mouse_filter=MOUSE_FILTER_IGNORE
+            selected.add_theme_stylebox_override("panel",UI.ink_focus(Color("ad835033")))
+            UI.place(selected,slip,Rect2(x+2,52,108,48))
         ink(slip,words,Rect2(x+18,58,98,42),20)
-        if unit == door:rule(slip,[Vector2(x+10,103),Vector2(x+99,102)],PENCIL,4)
         var id := "Door_"+str(unit)
         hit(slip,id,words,Rect2(x-4,42,124,72),func():revised.emit({"door":unit},"paper",id))
     ink(self,tr2("揭签查凭号，在簿上勾一行，再点投递口。","Lift the label. Mark an entry,\nthen choose an entrance."),Rect2(0,380,516,84),21,Desk.INK)

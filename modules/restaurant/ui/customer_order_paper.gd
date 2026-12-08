@@ -2,6 +2,7 @@ extends Control
 signal opened
 signal ask_guest
 const Ink = preload("res://modules/restaurant/ui/paper_ink.gd")
+const UI = preload("res://scripts/ui/paper_ui.gd")
 var heading: Label
 var body: Label
 var footer: Label
@@ -49,8 +50,8 @@ func _setup_window_ink() -> void:
 		line.add_theme_color_override("font_color", Color("4a3326"))
 	accessibility_name = "Note by the window" if english else "窗边的纸条"
 	accessibility_description = oil_warning.text
-	focus_entered.connect(queue_redraw)
-	focus_exited.connect(queue_redraw)
+	for change:Signal in [mouse_entered,mouse_exited,focus_entered,focus_exited]:
+		change.connect(queue_redraw)
 	focus_exited.connect(_cancel_press)
 	visibility_changed.connect(_cancel_press)
 	get_window().focus_exited.connect(_cancel_press)
@@ -162,11 +163,10 @@ func update_order(npc: Dictionary, wait: float, preference: String) -> void:
 
 func _draw() -> void:
 	if on_window:
-		if has_focus():
-			draw_line(Vector2(0, 31), Vector2(minf(heading.get_minimum_size().x, size.x), 31), Color("5b4935"), 1.2, true)
+		if focus_mode!=Control.FOCUS_NONE and (has_focus() or Rect2(Vector2.ZERO,size).has_point(get_local_mouse_position())):
+			var tint:=Color("91744b25")
+			draw_style_box(UI.ink_focus(tint),Rect2(0,0,size.x,33))
 		return
-	# A short pencilled rule and an off-centre translucent tape tab.
-	draw_polyline(PackedVector2Array([Vector2(18,68),Vector2(size.x*.48,69),Vector2(size.x-22,67)]),Color("b59570",0.5),1.2,true)
 	# The original room has an empty clipped sheet. This replacement sheet covers
 	# its top edge; two visible clips now connect the note to that board.
 	for x in [22.0, size.x - 22.0]:

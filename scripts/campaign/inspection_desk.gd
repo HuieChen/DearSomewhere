@@ -355,11 +355,6 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var lookup: bool = record.get("direct_lookup", false)
         if lookup:
             box = Rect2(298,106 + index * 65,409,55)
-            var rule := Line2D.new()
-            rule.points = PackedVector2Array([box.position + Vector2(0,45),box.position + Vector2(390,45)])
-            rule.width = 1.0
-            rule.default_color = Color("baaa91")
-            sheet.add_child(rule)
         var line := UI.label(sheet, row[1 if english else 0], box, 18 if lookup else 20, INK)
         if lookup:
             line.add_theme_font_override("font", Trace.HAND)
@@ -452,6 +447,14 @@ func _carry(point: Vector2) -> void:
     set_process_input(true)
     set_process(inspecting_evidence)
     tool_lifted.emit()
+
+# The sheet can move under the glass without recording a finding on the new sheet.
+func rest_loupe(point:Vector2)->void:
+    lens.show()
+    dock.modulate.a=0.0
+    _move_lens(point.clamp(move_rect.position,move_rect.end))
+    set_process_input(true)
+    queue_redraw()
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER

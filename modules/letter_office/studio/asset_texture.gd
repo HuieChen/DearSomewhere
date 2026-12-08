@@ -13,20 +13,21 @@ static func get_texture(path: String, max_edge: int = 1024) -> Texture2D:
 	# Do not put the full scan into ResourceLoader's shared cache. Other callers
 	# may hold an original for another purpose; this display copy never alters it.
 	var image:=Image.new()
-	var packed_path:=path.get_basename()+".webp"
-	if path.ends_with(".svg"):
-		if image.load_svg_from_string(FileAccess.get_file_as_string(path))!=OK:return null
-	elif image.load_webp_from_buffer(FileAccess.get_file_as_bytes(packed_path))!=OK:
-		return null
-	var original:=ImageTexture.create_from_image(image)
-	var texture: Texture2D
-	if max_edge > 0 and maxi(original.get_width(), original.get_height()) > max_edge:
-		var scaled_image := original.get_image()
-		original = null
-		texture = from_image(scaled_image, max_edge)
+	var packed_path := path if path.ends_with(".svg") else path.get_basename()+".webp"
+	if FileAccess.file_exists(packed_path):
+		var bytes := FileAccess.get_file_as_bytes(packed_path)
+		if bytes.is_empty():return null
+		var error := image.load_svg_from_string(bytes.get_string_from_utf8()) if packed_path.ends_with(".svg") else image.load_webp_from_buffer(bytes)
+		if error != OK:return null
+	elif ResourceLoader.exists(packed_path, "Texture2D"):
+		# Stock exports can keep just the imported texture. Decode a private
+		# copy, like the raw path, so the scan can be resized for this drawer.
+		var imported := ResourceLoader.load(packed_path, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+		if imported == null:return null
+		image = imported.get_image()
 	else:
-		# Pixel letters pass max_edge=0, preserving their exact alpha and pixels.
-		texture = original
+		return null
+	var texture := from_image(image, max_edge)
 	if texture == null:
 		return null
 	textures[key] = texture

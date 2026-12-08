@@ -105,18 +105,52 @@ func run():
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join(locale+"-knife-ready.png"))
 		var grip:Vector2=blade.to_global(blade.GRIP)
-		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
 		var food:RigidBody2D=game.world._foods.get_child(0)
 		var middle:Vector2=food.global_position
 		var initial_count:int=game.world._foods.get_child_count()
 		await pointer(view,grip,"move")
 		await pointer(view,grip,"down")
 		check(game.world._knife_held,"the painted knife handle grips the physics knife")
-		await pointer(view,middle+edge_offset-Vector2(0,77),"move")
-		await pointer(view,middle+edge_offset+Vector2(0,77),"move")
-		await pointer(view,middle+edge_offset+Vector2(0,77),"up")
+		await create_timer(.16).timeout
+		check(is_equal_approx(blade.rotation,deg_to_rad(34.0)) and blade.to_global(blade.GRIP).distance_to(grip)<2,"lifting turns the edge around the painted grip")
+		var edge_offset:Vector2=grip-blade.to_global(blade.BLADE_MID)
+		var stroke:=Vector2(0,77).rotated(blade.rotation)
+		var original_mass:=food.mass
+		var bare_corner:Vector2=game.world.cutting_board.rect().position+Vector2(10,12)
+		await pointer(view,bare_corner+edge_offset,"move")
+		await process_frame
+		check(blade.cut_marks.is_empty(),"bare board has no cutting mark")
+		await pointer(view,middle+edge_offset-stroke,"move")
+		var chord:PackedVector2Array=game.world._knife_chord(food,middle-stroke*3,middle+stroke*3)
+		check(chord.size()==2,"the knife path crosses both sides of this actual carrot")
+		if chord.size()==2:
+			await pointer(view,chord[0]+edge_offset-stroke.normalized()*9.0,"move")
+			await process_frame
+			check(blade.cut_marks.size()==2,"approaching the carrot reveals its entry and exit")
+			if blade.cut_marks.size()==2:
+				check(blade.to_global(blade.cut_marks[0]).distance_to(chord[0])<2 and blade.to_global(blade.cut_marks[1]).distance_to(chord[1])<2,"the displayed line ends on the same outline that will be cut")
+			if DisplayServer.get_name()!="headless":
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(out.path_join(locale+"-carrot-aim.png"))
+			await pointer(view,middle+edge_offset,"move")
+			check(game.world._foods.get_child_count()==initial_count,"pausing halfway leaves one piece")
+		await pointer(view,middle+edge_offset+stroke,"move")
+		await pointer(view,middle+edge_offset+stroke,"up")
+		check(is_zero_approx(blade.rotation),"knife returns to the original painted rest angle")
 		await create_timer(.25).timeout
 		check(game.world._foods.get_child_count()>initial_count and game.truck_room.visible,"one stroke separates the carrot on the original visible board")
+		var pieces_mass:=0.0
+		var resting_shape:PackedVector2Array=blade.global_transform*blade.rest_outline()
+		for piece:RigidBody2D in game.world._foods.get_children():
+			if piece.get_meta("id","")=="carrot":
+				pieces_mass+=piece.mass
+				var outline:PackedVector2Array=piece.get_meta("fragment_polygon")
+				check(Geometry2D.intersect_polygons(resting_shape,piece.global_transform*outline).is_empty(),"the resting knife leaves the cut piece visible")
+		check(absf(pieces_mass-original_mass)<.0001 and blade.cut_marks.is_empty(),"the cut preserves mass and clears the guide")
+		if DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join(locale+"-carrot-cut.png"))
+		await verify_pan_transfer(view, locale)
 		var dial:Control=game._stove_knob
 		var stove := game.truck_room.canvas.get_node("GasRange") as TextureRect
 		var painted_center := stove.position + stove.size * Vector2(367.5 / 470.0, 218.5 / 273.0)
@@ -281,6 +315,95 @@ func press_control(view:Control,control:Control,fraction:=Vector2(.5,.5)):
 	await pointer(view,point,"down")
 	await pointer(view,point,"up")
 	await create_timer(.50).timeout
+
+func verify_pan_transfer(view: Control, locale: String) -> void:
+	var world = view.kitchen.world
+	var pieces: Array[RigidBody2D] = []
+	var kg := 0.0
+	var grip := Vector2.INF
+	for food: RigidBody2D in world._foods.get_children():
+		if food.is_queued_for_deletion() or not food.get_meta("cut", false): continue
+		pieces.append(food)
+		kg += food.mass
+		if grip.is_finite(): continue
+		for dy in range(-18, 19, 3):
+			for dx in range(-24, 25, 3):
+				var p := food.position + Vector2(dx, dy)
+				if world.food_hit(food, p) and world._food_at(p) == food and world._food_at(p + Vector2(0, 2)) == food:
+					grip = p
+					break
+			if grip.is_finite(): break
+	check(pieces.size() == 2 and grip.is_finite(), "the cut portion can be picked up by its visible pixels")
+	if pieces.size() != 2 or not grip.is_finite(): return
+	var found_edge := false
+	for piece in pieces:
+		var outline: PackedVector2Array = piece.get_meta("fragment_polygon")
+		for vertex in outline:
+			var point := piece.position
+			var outward := vertex.rotated(piece.rotation).normalized()
+			for distance in range(ceili(vertex.length()) + 5):
+				point = piece.position + outward * distance
+				if not world.food_hit(pieces[0], point) and not world.food_hit(pieces[1], point) and world._food_at(point) == piece:
+					found_edge = true
+					break
+			if found_edge: break
+		if found_edge: break
+	check(found_edge, "a press just outside a cut edge can still catch the slice")
+	await pointer(view, grip, "move")
+	await pointer(view, grip, "down")
+	check(pieces.has(world._held) and world._drag_group.size() == 1, "a real board pickup carries both cut pieces")
+	if not pieces.has(world._held): return
+	var pan = world.pan
+	var raised: Vector2 = pan.point(Vector2(810, 498))
+	await pointer(view, grip - Vector2(0, 160), "move")
+	await create_timer(.4).timeout
+	await pointer(view, raised, "move")
+	await create_timer(.75).timeout
+	check(not world.audio._last_effect.has("drop_water"), "moving above the dry pan is silent on the water channel")
+	await capture_pan(locale + "-over-pan")
+	# A measured fill isolates the same dipping motion in both locales.
+	pan.water_ml = 460.0
+	var bus := AudioServer.get_bus_index("SolmereFoley")
+	var recorder := AudioEffectRecord.new()
+	AudioServer.add_bus_effect(bus, recorder)
+	recorder.set_recording_active(true)
+	var submerged := false
+	var target: Vector2
+	for i in range(1, 22):
+		target = raised.lerp(pan.point(Vector2(810, 597)), i / 21.0)
+		await pointer(view, target, "move")
+		await create_timer(.07).timeout
+		if not pan.pan_surface.rings.is_empty() and not submerged:
+			submerged = true
+			check(pieces.has(world._held), "the water responds while the carrot is still in the hand")
+			await create_timer(.15).timeout
+			await capture_pan(locale + "-touch-water")
+	check(submerged and world.audio._last_effect.has("drop_water"), "touching water triggers both the actual ripple and the water recording")
+	var last_splash: int = world.audio._last_effect.get("drop_water", -1)
+	await create_timer(.6).timeout
+	check(world.audio._last_effect.get("drop_water", -1) == last_splash, "holding a submerged batch still does not repeat the splash")
+	await pointer(view, raised, "move")
+	await create_timer(.65).timeout
+	check(world.audio._last_effect.get("drop_water", -1) == last_splash, "lifting clear of the water adds no entry sound")
+	await pointer(view, target, "move")
+	await create_timer(.4).timeout
+	check(world.audio._last_effect.get("drop_water", -1) > last_splash, "lowering the held pieces back into water produces a fresh splash")
+	await pointer(view, target, "up")
+	var deadline := Time.get_ticks_msec() + 3500
+	while Time.get_ticks_msec() < deadline and (not pieces[0].get_meta("enrolled", false) or not pieces[1].get_meta("enrolled", false)):
+		await physics_frame
+	check(not is_instance_valid(world._held) and pieces[0].get_meta("enrolled", false) and pieces[1].get_meta("enrolled", false), "releasing the handful transfers both original pieces into the dish")
+	check(is_equal_approx(kg, pieces[0].mass + pieces[1].mass), "the transfer preserves the original portion mass")
+	await capture_pan(locale + "-in-pan")
+	recorder.set_recording_active(false)
+	var clip := recorder.get_recording()
+	if clip: clip.save_to_wav(out.path_join(locale + "-pan-entry.wav"))
+	AudioServer.remove_bus_effect(bus, AudioServer.get_bus_effect_count(bus)-1)
+
+func capture_pan(filename: String) -> void:
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out.path_join(filename + ".png"))
 
 func pick_painted_ingredient(view:Control,id:String,fraction:Vector2):
 	var room=view.kitchen.truck_room
