@@ -1,15 +1,7 @@
 extends Node
 
 const ROOT := "res://extensions/collage_letter/assets/open_pack/audio/"
-const GAME_FOLEY := "SolmereFoley"
 var muted := false
-
-func effect_bus(physical:bool=true)->StringName:
-	if physical and AudioServer.get_bus_index("TownWorldSoundEffects")>=0:return &"TownWorldSoundEffects"
-	if AudioServer.get_bus_index(GAME_FOLEY)>=0:return GAME_FOLEY
-	if AudioServer.get_bus_index("SoundEffects")>=0:return &"SoundEffects"
-	return &"Master"
-
 var bank: Dictionary = {}
 var pool: Array[AudioStreamPlayer] = []
 var cooldown: Dictionary = {}
@@ -23,7 +15,7 @@ func _ready() -> void:
 	rng.randomize()
 	for i in 10:
 		var voice := AudioStreamPlayer.new()
-		voice.bus=effect_bus()
+		voice.bus=_effects_bus()
 		add_child(voice);pool.append(voice)
 	for name in ["paper","strokes","rustle","scissors","stamp","tear","match"]:
 		bank[name]=load(ROOT+name+".mp3")
@@ -84,11 +76,13 @@ func play(event: String, strength: float = 1.0) -> void:
 	cursor=(cursor+1)%pool.size()
 	voice.stop();voice.stream=bank[clip]
 	var physical:=event!="DIALOGUE_ADVANCE"
-	voice.bus=effect_bus(physical)
+	voice.bus=_effects_bus(physical)
 	if physical and has_node("/root/WorldSound"): get_node("/root/WorldSound").note_sound("fire" if event=="MATCH_STRIKE" else "paper")
 	voice.pitch_scale=rng.randf_range(0.96,1.04)
 	last_clip=clip
-	voice.volume_db=-5+linear_to_db(clampf(strength,0.1,1.4))
+	# The hosted desk shares the game's effects slider and transient compressor.
+	# Its close recordings used to bypass both at -5 dB, far above desk foley.
+	voice.volume_db=(-11.0 if voice.bus=="SolmereFoley" else -5.0)+linear_to_db(clampf(strength,0.1,1.4))
 	voice.set_meta("gain_db",voice.volume_db)
 	ages[voice]=0.0;durations[voice]=duration
 	var length: float = voice.stream.get_length()
@@ -114,6 +108,12 @@ func play_pen(kind: String, volume: float) -> void:
 	elif kind=="paper_move":clip="rustle"
 	elif kind=="pen_tap":clip="click2"
 	var voice:=pool[cursor];cursor=(cursor+1)%pool.size();voice.stop();voice.stream=bank[clip]
-	voice.bus=effect_bus()
+	voice.bus=_effects_bus()
 	voice.pitch_scale=rng.randf_range(0.94,1.06);voice.volume_db=linear_to_db(volume)+rng.randf_range(-3,0)
+	if voice.bus=="SolmereFoley":voice.volume_db-=6.0
 	voice.set_meta("gain_db",voice.volume_db);ages[voice]=0.0;durations[voice]=0.14 if kind!="paper_move" else 0.20;last_clip=clip;voice.play()
+
+func _effects_bus(physical := true) -> String:
+	if AudioServer.get_bus_index("SolmereFoley")>=0:return "SolmereFoley"
+	if physical and AudioServer.get_bus_index("TownWorldSoundEffects")>=0:return "TownWorldSoundEffects"
+	return "SoundEffects" if AudioServer.get_bus_index("SoundEffects")>=0 else "Master"

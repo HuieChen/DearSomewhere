@@ -98,7 +98,7 @@ var record_bus:=-1
 
 func listen_to_paper(mixer)->void:
 	if out.is_empty():return
-	record_bus=AudioServer.get_bus_index(mixer.effect_bus())
+	record_bus=AudioServer.get_bus_index(mixer._effects_bus())
 	if not check(record_bus>=0,"the writing desk has a working effects bus"):return
 	recorder=AudioEffectRecord.new()
 	AudioServer.add_bus_effect(record_bus,recorder)
