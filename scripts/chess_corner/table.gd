@@ -24,7 +24,7 @@ var title:Label
 var status:Label
 var detail:Label
 var rule:Label
-var actions:HBoxContainer
+var actions:HFlowContainer
 var restart:Button
 var pending:=Vector2i(-1,-1)
 var restarting:=false
@@ -58,9 +58,10 @@ func _ready() -> void:
 	for label in [status,detail,rule]:
 		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		label.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-	actions=HBoxContainer.new()
+	actions=HFlowContainer.new()
 	actions.name="MoveActions"
-	actions.add_theme_constant_override("separation",8)
+	actions.add_theme_constant_override("h_separation",8)
+	actions.add_theme_constant_override("v_separation",6)
 	notes.add_child(actions)
 	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(47,581,176,48),_restart_request)
 	restart.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -210,6 +211,7 @@ func _commit() -> bool:
 
 func _action(label:String,action:Callable) -> void:
 	var b:=UI.paper_action(actions,label,Rect2(0,0,72,45),action)
+	b.clip_text=false
 	b.custom_minimum_size=Vector2(66,45)
 	b.add_theme_font_size_override("font_size",20)
 

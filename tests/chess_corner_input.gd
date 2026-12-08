@@ -6,8 +6,13 @@ func choose(id:String)->bool:
 		if not is_instance_valid(host.modal):return false
 		var btn:=node("Choice_"+id)
 		if btn!=null:
+			if not btn.is_visible_in_tree() or btn.disabled:continue
+			var dialogue:Control=host.modal
 			await click(btn)
-			return true
+			for frame in 12:
+				await process_frame
+				if not is_instance_valid(dialogue) or host.modal!=dialogue:return true
+			continue
 		await key(KEY_SPACE)
 	return false
 
