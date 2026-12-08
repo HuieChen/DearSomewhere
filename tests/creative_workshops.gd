@@ -252,9 +252,15 @@ func run() -> void:
 	await drag_path([w.letter_pos*fit,Vector2(470,340)*fit,Vector2(470,550)*fit,Vector2(720,550)*fit])
 	check(not w.inserted,"the face of the envelope cannot swallow the sheet")
 	check(w.letter_pos.y+w.HALF_PAPER.y<430,"retry leaves the bottom edge above the envelope mouth")
-	await drag_path([w.letter_pos*fit,Vector2(720,462)*fit,Vector2(720,548)*fit],"03-half-inserted",1)
+	await drag_path([w.letter_pos*fit,Vector2(720,410)*fit,Vector2(965,462)*fit,Vector2(965,548)*fit],"03-half-inserted",2)
+	check(w.in_pocket and w.letter_pos.x+w.HALF_PAPER.x<=w.POCKET_RIGHT,"pushing sideways inside the mouth meets the paper sidewall")
 	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
 	await shot("03-open-pocket")
+	await drag_path([Vector2(640,284)*fit,Vector2(720,535)*fit])
+	check(packing.stage=="ENVELOPE" and w.flap==0,"bare wood beside the triangle cannot close the flap")
+	await drag_path([Vector2(720,300)*fit,Vector2(720,410)*fit])
+	await wait_for(.24)
+	check(w.flap==0 and packing.stage=="ENVELOPE","release above the crease settles open for a retry")
 	await drag_path([Vector2(720,270)*fit,Vector2(720,390)*fit,Vector2(720,525)*fit],"03-half-flap",1);await wait_for(.18)
 	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
 	await drag_path([w.match_pos*fit,Vector2(112,693)*fit,Vector2(226,694)*fit,w.WICK*fit])
@@ -266,7 +272,7 @@ func run() -> void:
 	await shot("04-wax-in-spoon")
 	await wait_for(2.4)
 	if not check(w.phase=="POUR","wax is liquid before the pour"):finish();return
-	var pouring_position:Vector2=w.SEAM-Vector2(-32,2).rotated(-.46)-Vector2(0,55)
+	var pouring_position:Vector2=w.SEAM-w.pour_offset()
 	await drag_at(w.spoon*fit,pouring_position*fit);await wait_for(.28)
 	check(w.phase=="POURING" and w.pour_good,"wax falls from the lip onto the closed seam")
 	await shot("05-pouring")
@@ -464,7 +470,10 @@ func exercise_folio(desk,fit:float)->void:
 	studio=desk.find_child("MaterialWorkbench",true,false)
 	if not check(studio!=null and studio.tools_open and studio.pieces_root.get_child_count()==3,"the drawer reopens the same editable pieces"):return
 	check(studio.pieces_root.get_child(0).source_id==selected_id,"material identity survives reopening")
-	await key(KEY_ESCAPE);await wait_for(.5)
+	var saved_fold={"stage":"FOLDING","fold":0.35}
+	desk.draft().folding=saved_fold.duplicate()
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	check(not is_instance_valid(desk.modal) and desk.draft().get("folding")==saved_fold,"one close click on an unchanged drawer preserves the unfinished fold")
 	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
 	await wait_for(.5)
 	if not check(desk.packing!=null and desk.preview!=null,"a collage with no typed words can be folded and sealed"):return
