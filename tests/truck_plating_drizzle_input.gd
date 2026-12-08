@@ -7,6 +7,22 @@ func run() -> void:
 	while get_tree().current_scene == null: await get_tree().process_frame
 	host = get_tree().current_scene
 	get_window().size = Vector2i(1120, 630) if lang == "zh" else Vector2i(1280, 720)
+	if host.has_method("_world"):
+		var day := OS.get_environment("TRUCK_DAY").to_int()
+		assert(day >= 1 and day <= 5)
+		host.allow_display_changes = false
+		host.preferences.values.language = lang
+		host.core.new_game()
+		host.campaign.journey.new_journey()
+		host.campaign.journey.state.day = day
+		host.campaign.journey.state.intro_seen = true
+		host.core.state.location = "food_truck"
+		host._world("food_truck")
+		await wait_s(.6)
+		await place_at_door("food_truck", 780)
+		check(host.campaign.journey.state.day == day, "visit the truck on campaign day %d" % day)
+		if not await accept_invitation("food_truck"): finish(); return
+		await key_enter_shop()
 	await wait_s(.6)
 	kitchen = host.modal.kitchen
 	await click(kitchen.truck_room.open_service)
@@ -68,7 +84,29 @@ func run() -> void:
 	kitchen._show_plating()
 	await wait_s(.2)
 	check(kitchen.session.presentation.strokes == saved, "reopening the plate keeps the arrangement")
+	canvas = kitchen._plating_canvas
+	canvas.mode = "sauce"
+	var nearly_full := 120.0 - float(kitchen.session.garnishes[0].amount_ml) - .1
+	kitchen.session.add_garnish(id, nearly_full)
+	var before_limit := float(bottle.get_meta("remaining_ml"))
+	await pointer(Vector2.ZERO, "down")
+	await wait_s(.3)
+	await pointer(Vector2.ZERO, "up")
+	check(absf(before_limit - float(bottle.get_meta("remaining_ml")) - .1) < .01, "the dish limit charges only what lands on the plate")
+	check(visible_label(kitchen._word("盘里的酱已经有 120 ml 了。")), "the dish limit has its own localized feedback")
+	canvas.clear_sauce()
+	bottle.set_meta("remaining_ml", .12)
+	await pointer(Vector2.ZERO, "down")
+	await wait_s(.3)
+	await pointer(Vector2.ZERO, "up")
+	check(is_zero_approx(float(bottle.get_meta("remaining_ml"))) and not canvas.drawing and kitchen.world.audio.ui_dispense_mode == "", "the last drop stops both the bottle and its sound")
+	check(visible_label(kitchen._word("这瓶酱已经挤完了。")), "the empty bottle has its own localized feedback")
 	finish()
+
+func visible_label(value: String) -> bool:
+	for label: Label in kitchen.modal_body.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and label.text == value: return true
+	return false
 
 func pointer(uv: Vector2, action: String) -> void:
 	var at: Vector2 = point_at(canvas, (canvas.center() + uv * canvas.radius()) / canvas.size)

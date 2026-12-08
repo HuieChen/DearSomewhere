@@ -200,7 +200,11 @@ func _process(delta: float) -> void :
 		var amount: float = game._dispense_plating_sauce(sauce_id, delta * lerpf(2.0, 18.0, squeeze_pressure))
 		if amount <= 0:
 			stop_gesture()
-			status.emit("瓶中酱料已用完，或本盘达到 120 ml 上限。")
+			var bottle: RigidBody2D = game._plating_bottle(sauce_id)
+			if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= .001:
+				status.emit("这瓶酱已经挤完了。")
+			else:
+				status.emit("盘里的酱已经有 120 ml 了。")
 			return
 		if _stroke.is_empty():
 			_stroke = {"id": sauce_id, "color": game._definition(sauce_id).get("color", "d96143"), "width": 4.0, "points": points, "amount_ml": 0.0, "pressure_samples": [], "colour_model": "weighted_srgb_visual_approximation"}
