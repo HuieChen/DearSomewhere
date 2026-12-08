@@ -16,6 +16,10 @@ const HINTS := [
 ]
 const PASSWORD := "SOMEWHERE"
 
+static func collected(journey) -> bool:
+    var saved:Dictionary = journey.state.get("heirloom",{})
+    return saved.get("collected",false) or saved.get("open",false) or saved.get("disc",false)
+
 static func read(journey) -> Dictionary:
     var raw:Variant=journey.state.get("heirloom",{})
     var data:Dictionary=raw.duplicate(true) if raw is Dictionary else {}

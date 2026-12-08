@@ -1726,6 +1726,7 @@ func _build_loft()->void:
     host._new_stage("postal_loft")
     var loft:=preload("res://scripts/campaign/postal_loft.gd").new()
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
+    host._hud("postal_loft",false)
     host.sound.set_location("post_office",int(host.core.state.minute),true)
     persist()
 

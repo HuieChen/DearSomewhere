@@ -95,11 +95,12 @@ func add_heirloom(controller:Node)->void:
 	keepsakes=controller
 	var button:=PaperButton.new()
 	button.name="OpenHeirloom"
-	button.texture_normal=preload("res://assets/authoring/heirloom/closed.png")
+	button.texture_normal=preload("res://assets/authoring/heirloom/suitcase_icon.png")
 	button.source_content_size=button.texture_normal.get_size()
 	button.nameplate_texture=nameplate_texture()
 	button.size=Vector2(80,108)
 	button.focus_mode=Control.FOCUS_ALL
+	button.visible=preload("res://scripts/campaign/heirloom_words.gd").collected(keepsakes.journey)
 	add_child(button)
 	buttons.heirloom=button
 	button.pressed.connect(func():_activate("heirloom"))
@@ -137,7 +138,12 @@ func _localize()->void:
 	_link_focus()
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
-	if visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
+	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
+		var carried:bool=preload("res://scripts/campaign/heirloom_words.gd").collected(keepsakes.journey)
+		if buttons.heirloom.visible!=carried:
+			buttons.heirloom.visible=carried
+			_link_focus()
+	if visible and buttons.has("heirloom") and buttons.heirloom.visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
 		var word:String=keepsakes.get_meta("new_heirloom_word")
 		keepsakes.remove_meta("new_heirloom_word")
 		tuck_word(word)

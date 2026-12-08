@@ -5,7 +5,13 @@ const Words=preload("res://scripts/campaign/heirloom_words.gd")
 const Reader=preload("res://scripts/campaign/kept_letter_viewer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const Glass=preload("res://scripts/ui/inspection_loupe.gd")
-const CLOSED=preload("res://assets/authoring/heirloom/closed.png")
+const CLOSED=preload("res://assets/authoring/heirloom/suitcase.png")
+const LOCK=preload("res://assets/authoring/heirloom/lock_top.png")
+const CASE_RECT:=Rect2(540,145,520,517)
+const LOCK_REGION:=Rect2(375,814,3089,531)
+const LOCK_LEFT:=Vector2(17,295)
+const LOCK_SCALE:=0.245
+const WHEEL_LEFT:=[725,998,1273,1546,1819,2092,2367,2640,2914]
 const OPEN=preload("res://assets/authoring/heirloom/open.png")
 const INK=Color("493c32")
 const AGES=["self_first","self_second","self_third","last_letter"]
@@ -16,6 +22,7 @@ var selected:=-1
 var message:Label
 var lens:Control
 var look_time:=0.0
+var at_lock:=false
 
 class Strip extends Button:
     var box
@@ -54,7 +61,7 @@ class Disc extends Button:
         if has_focus() or is_hovered():draw_arc(Vector2.ZERO,r+3,0,TAU,70,Color("fae3b7"),2,true)
 
 static func show_box(game)->void:
-    if not game.campaign.active():return
+    if not game.campaign.active() or not Words.collected(game.campaign.journey):return
     var root:Control=game._overlay(true,.52)
     root.name="HeirloomBox"
     var view=load("res://scripts/campaign/heirloom_box.gd").new()
@@ -73,23 +80,42 @@ func render(focus_index:=-1)->void:
     page=Control.new()
     UI.place(page,self,Rect2(0,0,1600,900))
     state=Words.read(host.campaign.journey)
+    if not state.open and not at_lock:
+        exterior()
+        return
     var desk:=UI.paper_leaf(page,Rect2(128,70,1344,760))
     var title:=UI.label(desk,tr2("外婆的遗物盒","Grandma’s keepsake box"),Rect2(68,41,790,64),43,INK)
     title.mouse_filter=MOUSE_FILTER_IGNORE
-    var close:=UI.paper_close(desk,Rect2(1246,33,52,52),host._dismiss_modal.bind(true))
+    var close:=UI.paper_close(desk,Rect2(1246,33,52,52),close_view)
     close.name="CloseHeirloom"
     if state.open:
         contents(desk)
         close.grab_focus()
         return
     var art:=TextureRect.new()
-    art.name="KeepsakeCase"
-    art.texture=CLOSED
+    art.name="KeepsakeLockFace"
+    var crop:=AtlasTexture.new()
+    crop.atlas=LOCK
+    crop.region=LOCK_REGION
+    crop.filter_clip=true
+    art.texture=crop
+    art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter=MOUSE_FILTER_IGNORE
     art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    UI.place(art,desk,Rect2(64,254,665,269))
+    UI.place(art,desk,Rect2(LOCK_LEFT,LOCK_REGION.size*LOCK_SCALE))
     for i in 9:
-        var wheel:=UI.paper_action(desk,state.order[i].left(1) if i<state.order.size() else "·",Rect2(111+i*63,430,55,62),select_strip.bind(i))
+        var wheel:=Button.new()
+        wheel.flat=true
+        for style in ["normal","hover","pressed","disabled","hover_pressed"]:
+            wheel.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+        wheel.text=state.order[i].left(1) if i<state.order.size() else "·"
+        wheel.add_theme_font_override("font",preload("res://assets/fonts/DearRounded.tres"))
+        var slot:=Rect2(WHEEL_LEFT[i],892,200,376)
+        UI.place(wheel,desk,Rect2(LOCK_LEFT+(slot.position-LOCK_REGION.position)*LOCK_SCALE,slot.size*LOCK_SCALE))
+        wheel.pressed.connect(select_strip.bind(i))
+        wheel.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        wheel.add_theme_color_override("font_color",Color("fff0c8"))
+        wheel.add_theme_color_override("font_disabled_color",Color("c2af91"))
         wheel.name="LetterWheel"+str(i+1)
         wheel.disabled=i>=state.order.size()
         wheel.add_theme_font_size_override("font_size",31)
@@ -98,9 +124,6 @@ func render(focus_index:=-1)->void:
     latch.name="KeepsakeLatch"
     message=UI.label(desk,tr2("把词条的首字母连起来。外婆说，她要寄往「某处」。","Read the initials together. Grandma addressed it to “somewhere.”"),Rect2(68,630,633,84),22,INK)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    if int(host.campaign.journey.state.day)>=2 and "Observe" not in state.words:
-        var inspect:=UI.paper_action(desk,tr2("拿起放大镜","Pick up the lens"),Rect2(82,154,260,49),inspect_case)
-        inspect.name="InspectCaseMark"
     UI.label(desk,tr2("收集的词条","Collected words")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
     for i in 9:
         var row:=Strip.new()
@@ -126,6 +149,45 @@ func render(focus_index:=-1)->void:
     var guide:=UI.label(desk,next if not next.is_empty() else tr2("拖动词条换位，或依次点两行。","Drag a slip, or select two rows to reorder."),Rect2(780,658,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     if focus_index<0:latch.grab_focus()
+
+func exterior()->void:
+    var art:=TextureRect.new()
+    art.name="KeepsakeCase"
+    art.texture=CLOSED
+    art.mouse_filter=MOUSE_FILTER_IGNORE
+    art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    UI.place(art,page,CASE_RECT)
+    var lock:=Button.new()
+    lock.name="LookAtKeepsakeLock"
+    lock.flat=true
+    lock.tooltip_text=tr2("查看箱顶的密码锁","Examine the combination lock")
+    lock.accessibility_name=lock.tooltip_text
+    lock.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    for style in ["normal","hover","pressed","hover_pressed"]:
+        lock.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+    UI.place(lock,art,Rect2(Vector2(116,48)*CASE_RECT.size/CLOSED.get_size(),Vector2(132,50)*CASE_RECT.size/CLOSED.get_size()))
+    lock.pressed.connect(func():
+        at_lock=true
+        host.sound.play("paper",-7.0)
+        render())
+    var close:=UI.paper_close(page,Rect2(1415,80,52,52),close_view)
+    close.name="CloseHeirloom"
+    message=UI.label(page,tr2("查看箱顶的密码锁","Examine the lock on top"),Rect2(420,699,760,63),27,Color("fff2d6"))
+    message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    if int(host.campaign.journey.state.day)>=2 and "Observe" not in state.words:
+        var inspect:=UI.paper_action(page,tr2("拿起放大镜","Pick up the lens"),Rect2(1100,482,240,50),inspect_case)
+        inspect.name="InspectCaseMark"
+    lock.grab_focus()
+
+func close_view()->void:
+    if at_lock and not state.open:
+        at_lock=false
+        selected=-1
+        render()
+    else:
+        host._dismiss_modal(true)
 
 func select_strip(i:int)->void:
     if i>=state.order.size():return
@@ -169,10 +231,14 @@ func inspect_case()->void:
     lens=Glass.new()
     UI.place(lens,page,Rect2(570,250,190,190))
     lens.mouse_filter=MOUSE_FILTER_IGNORE
-    message.text=tr2("沿着盒盖找那片叶子的叶脉。方向键也可以移动镜片。","Find the veins on the lid’s leaf. Arrow keys also move the lens.")
+    message.text=tr2("用镜片看看箱子左下的柠檬切片。","Look closely at the lemon slice near the bottom left.")
     set_process(true)
 
 func _input(e:InputEvent)->void:
+    if at_lock and not state.open and e.is_action_pressed("ui_cancel"):
+        get_viewport().set_input_as_handled()
+        close_view()
+        return
     if not is_instance_valid(lens):return
     if e is InputEventMouseMotion:
         lens.position=page.get_global_transform_with_canvas().affine_inverse()*e.position-lens.size*Glass.CENTER
@@ -184,8 +250,7 @@ func _input(e:InputEvent)->void:
 func _process(dt:float)->void:
     if not is_instance_valid(lens):return
     var center:=lens.position+lens.size*Glass.CENTER
-    # Coordinates of the leaf on the generated lid in the desk's local frame.
-    var target:=Vector2(128+64+665*.5,70+254+269*.21)
+    var target:=CASE_RECT.position+Vector2(111,318)*CASE_RECT.size/CLOSED.get_size()
     look_time=look_time+dt if center.distance_to(target)<37 else 0.0
     lens.set_reading_progress(look_time/.52 if look_time>0 else -1.0)
     if look_time>=.52:

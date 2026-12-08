@@ -97,7 +97,7 @@ def selection(retained_paths=()):
         'res://assets/authoring/nanxing_bone_20261204/' + filename
         for filename in ('bone.jpg', 'quantity.png', 'handoff.png', 'submitted.png', 'complete.png')
     })
-    paths.update({'res://assets/authoring/heirloom/closed.png', 'res://assets/authoring/heirloom/open.png'})
+    paths.update({'res://assets/authoring/heirloom/closed.png', 'res://assets/authoring/heirloom/open.png', 'res://assets/authoring/heirloom/suitcase.png', 'res://assets/authoring/heirloom/lock_top.png', 'res://assets/authoring/heirloom/suitcase_icon.png'})
     photos = json.loads((ROOT / 'data/campaign/grandma_photos.json').read_text(encoding='utf-8'))
     paths.update(photo['path'] for photo in photos.values())
     binding = ROOT / 'assets/authoring/grandma_notebook_20261205'
