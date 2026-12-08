@@ -18,11 +18,12 @@ var range_end := -1.0
 var range_track := 0
 var pixels_per_second := 30.0
 var view_seconds := 60.0
-const COLORS := [Color("b6cfcb"), Color("b4cedd"), Color("eed577"), Color("d0d8c2")]
+var hovered_clip := -1
+const COLORS := [Color("b9cec1"), Color("bdccd3"), Color("e9cf97"), Color("dbb6a9")]
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(1170, 290)
-	mouse_default_cursor_shape = Control.CURSOR_CROSS
+	mouse_exited.connect(_clear_hover)
 
 func clip_rect(clip: Dictionary) -> Rect2:
 	return Rect2(float(clip.start) / view_seconds * size.x, 36 + int(clip.track) * 66, maxf(6, float(clip.length) / view_seconds * size.x), 54)
@@ -33,7 +34,7 @@ func _draw() -> void:
 	for second in range(0, int(view_seconds)+1, 2 if view_seconds<=24 else 5):
 		var x := float(second) / view_seconds * size.x
 		draw_line(Vector2(x, 24), Vector2(x, 302), Color("d5d2c5"))
-		draw_string(ThemeDB.fallback_font, Vector2(x + 2, 17), str(second), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5b665d"))
+		draw_string(get_theme_default_font(), Vector2(minf(x+2,size.x-27), 17), str(second), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5b665d"))
 	for track in 4:
 		draw_rect(Rect2(0, 32 + track * 66, size.x, 62), Color(0.6, 0.6, 0.5, 0.06))
 	for i in arrangement.clips.size():
@@ -43,9 +44,11 @@ func _draw() -> void:
 		if arrangement.muted[int(clip.track)]:
 			color.a = 0.3
 		var paper:=StyleBoxFlat.new(); paper.bg_color=color; paper.set_corner_radius_all(5)
+		if i==hovered_clip or i==selected:
+			paper.set_border_width_all(2)
+			paper.border_color=Color("fff8e3") if i==hovered_clip else Color("526d61")
 		draw_style_box(paper,rect)
 		if i == selected:
-			draw_rect(rect, Color("526d61"), false, 2)
 			draw_rect(Rect2(rect.position, Vector2(minf(12, rect.size.x / 3), rect.size.y)), Color("526d61"))
 			draw_rect(Rect2(rect.end.x - minf(12, rect.size.x / 3), rect.position.y, minf(12, rect.size.x / 3), rect.size.y), Color("526d61"))
 		var source := arrangement.load_pcm(clip.sample_id)
@@ -73,7 +76,8 @@ func _draw() -> void:
 				var height := float(peak_cache[key][clampi(int(source_time / duration * 300), 0, 299)]) / display_peak * 17
 				var center := rect.position + Vector2(pixel, 35)
 				draw_line(center - Vector2(0, maxf(1, height)), center + Vector2(0, maxf(1, height)), Color("506052"), 1)
-		draw_string(get_theme_default_font(), rect.position + Vector2(5, 17), preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(str(clip.name)), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10, 16, Color("273d31"))
+		if rect.size.x>=42.0:
+			draw_string(get_theme_default_font(), rect.position + Vector2(5, 17), preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(str(clip.name)), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10, 16, Color("273d31"))
 	if range_begin >= 0 and range_end >= 0:
 		var begin := minf(range_begin, range_end)
 		var end := maxf(range_begin, range_end)
@@ -96,6 +100,7 @@ func _drop_data(at: Vector2, data: Variant) -> void:
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
+	if arrangement==null:return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
 			if drag_mode == "range":
@@ -141,6 +146,24 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventMouseMotion and not drag_mode.is_empty() and selected >= 0:
 		_apply_drag(event.position)
+	elif event is InputEventMouseMotion:
+		_clear_hover()
+		for index in range(arrangement.clips.size()-1,-1,-1):
+			var rect:=clip_rect(arrangement.clips[index])
+			if not rect.has_point(event.position):continue
+			hovered_clip=index
+			tooltip_text=str(arrangement.clips[index].name)
+			var handle:=minf(12,rect.size.x/3)
+			var edge:=minf(event.position.x-rect.position.x,rect.end.x-event.position.x)
+			mouse_default_cursor_shape=Control.CURSOR_HSIZE if edge<handle else Control.CURSOR_POINTING_HAND
+			break
+		queue_redraw()
+
+func _clear_hover()->void:
+	hovered_clip=-1
+	tooltip_text=""
+	mouse_default_cursor_shape=Control.CURSOR_ARROW
+	queue_redraw()
 
 func _apply_drag(at:Vector2) -> void:
 	var clip := arrangement.clips[selected]
