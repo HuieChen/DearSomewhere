@@ -1,3 +1,7 @@
+## 2026-12-08 · 解锁后的遗物箱原画
+
+成品 `3c2d284b` 使用供稿《手提箱-密码锁(2)》和《密码锁-俯视》。已逐字节比对两份原图、源码和 PCK，并检查导入纹理。拨开锁扣后，原比例箱身旁摆着四封信与唱片；各件可单独拾取。中英文遗物箱专项各 124 项通过，包含解锁、逐封抽纸、回到箱旁和唱片店播放。五日路线中文 1282 项、英文 1303 项通过。Windows 独立窗口启动并正常退出。实机图及双语记录在成品目录的 QA 文件夹。
+
 ## 2026-12-08 · 阁楼遗物箱与磁条密码锁
 
 中英文各通过 109 项输入检查。两个 Windows 图形窗口均验证了点击左侧字窗和拖动左侧字母仍保留原序，松开右侧磁条后才更新首字母。[拾取、工具栏与锁面实机记录](docs/testing/HEIRLOOM_SUITCASE_20261208.md)
@@ -1632,3 +1636,53 @@ Windows 运行包 de7603b0，PCK SHA-256 `fdabecfeac4a9ea4ea6dc15de31f32692da7aa
 - Both sides of the original task slip use regular paper buttons. Mouse holds and releases were verified in Chinese and English, including full pressed artwork, switching between tasks and notes, and closing. The 92-check cover/notes suite passed, as did the 40-check pagination suite in each language.
 - Interaction rules were removed from generated paper choices, signer and register entries, receipt separators, and the truck tool and guest-note cues. Selected states use a fill or text tint. Settings keeps the full arrow when opening and closing. Recipe page transitions fade at full width. Receipt 134, settings 108, kitchen note 22 per language, focused forwarding 19 per language and recipe turnover 21 checks passed. The preexisting combined postal/tarot fixture cannot reach the tarot inventory on the current baseline without the current story setup. Its output is kept separately from the focused forwarding check.
 - The exact Windows PCK contains 3585 verified entries, passed the repository pack/resource/walking checks, and booted with the official executable in a fresh local test profile. Source f41ee12b1f49bfce664e92ea5f93c4540a821291, PCK SHA-256 10c7a65a236a6d8f5c8f791c8ada0092a003fbc2e1072a3a70fb4c16847e99ae. Playable preview and evidence: D:/Codex-Deliveries/DearSomewhere-UI-f41ee12b. Full campaign was outside this test pass.
+
+## 2026-12-08 · 原画音乐贺卡立体折页
+
+用《未命名作品 38》作封面，用《未命名作品 37》切出地球、两位角色、三朵云和两组音符。原文件的尺寸和 SHA-256 见素材出处记录。左右纸页围绕合页翻转，内侧纸片随开合收展。路边拾取、邮局放大镜检查和邮袋重看共用这套贺卡。保留原授权爵士录音与播放设置。
+
+Windows 运行时 14227509dec936bc42dca079425aad426573fc2a。PCK SHA-256 为 ad6947b309f10e07ce925376fc50a2cec82d43b2cd4e29fc6abdb14e59f8ef33，核对 3660 项内容。中文 1280×720、英文 1920×1080 共 64 项 OpenGL 窗口检查通过。核对封面、半开和撑起的纸片，音乐开停、邮局存档失败重试、邮袋返回，以及成品 EXE 启动。初包移除旧绘制后留下失效的常量引用，已移除另一处旧图逻辑。复验中英文有一轮击中邮袋贺卡失败，改用逐帧的窗口输入重新验证，同一成品通过。爵士已验证实际播放时间，真人听感尚未验收。日志和实机画面在 DearSomewhere-MusicCard-14227509 的 QA/zh-window、QA/en-window。
+
+## 2026-12-08 global audio audit
+
+Workbench/record preview/pressing effects-zero bypass and random delivery take imbalance reproduced (26 checks / 4 failures), then repaired. 161 original audio files fully decoded unchanged; 141 mixer excerpts / 489 checks, bilingual five-day counter/routes 86 each, settings 27, continuity 22, shutdown 40, recorder 14 and smoke 95 passed. Headless/Dummy lifecycle checks are separate from WASAPI PCM. Subjective listening remains NOT_ASSESSED because the tool cannot supply audio input; no native mouse or complete new five-day journey claimed. First sweep fixture failure retained, corrected sweep accepted. See [full evidence and limits](docs/testing/AUDIO_GLOBAL_AUDIT_20261208.md). Three Latest entries remain with the unified release owner.
+
+## 2026-12-08 · Window writing desk, stationery and seal
+
+The physical drawer holds warm-white envelopes, kraft envelopes and a working collage kit. The chosen envelope accompanies the same letter through folding, tucking, closing, sealing and filing. The typewriter ejects along the roller axis. In two 1280×720 captures the wooden stamp handle measured 52×87 and 51×87 pixels at rest and rising. The wax retains the contact point and impression depth.
+
+Runtime `1687a22d9ee96afde3152ccd913b4db709fe3cd4`, PCK `0290e883f22d286b2ae5d3d9e142f2a8bdeedcebaac4eff41a5120d0466ff623`. On the Windows package, Chinese 1280×720 and English 960×540 each passed 129 workshop checks and 29 collage checks. Separate Win32 input confirmed that a clipping and typed text survived closing the game. Both languages passed 35 daily checks each across days 1–5 for sitting down, reaching the drawer, selecting stock, typing access and leaving. The full commission and its next-day reply were exercised on days 2–3.
+
+The additional 1024×768 letterbox run initially sampled the black-bar offset when comparing flame screenshots. Sampling the actual viewport texture fixed the assertion. All 107 letter-workshop checks then passed, including the moving flame and stationary holder. After an exploratory run logged a JSON parse error in the adjoining record-shop fixture, both suites were also repeated together in a fresh 4:3 profile. All 129 checks passed without an engine error. Package screenshots, the physical input trace and individual logs are in `QA/workbench.json` and its directory.
+
+## 2026-12-09 · 顺着怪兽声找贺卡并归还小浣熊
+
+地上的矩形贺卡是第一晚唯一声源。越靠近棋摊旁的贺卡，怪兽声越响。在可触及的位置拾起来，再翻开卡片才可收进邮袋。宇星晴在第五天说明这是寄给小浣熊的生日贺卡，海鸥送信途中没叼稳。安妮在邮局对过声音后，把卡带回棋摊交给小浣熊。送达后邮袋只留记录，小浣熊在回执出现时留在原地。
+
+桌面贺卡放大，合上是四边齐整的矩形。清理地球、人物和云层切边残留的底色，纸撑随开合升降。原曲已换成约八秒的怪兽短段，号角、怪兽声与光束声原创，撞击采样来自 Kenney Impact Sounds（CC0 1.0）。可查 Licenses/KAIJU_CARD_CREDITS.txt。引擎确认实际开停与播放进度，未安排真人听感评审。
+
+Windows 成品运行时 d6039b725b23adfcda1927b874fc03105d78d9f6，PCK SHA-256 为 239b2cb2a14ab8c693cb7d7272a273d19f4858cf75fea1c75907a76d15e0b289，核对 3674 项内容，EXE 正常加载封面。中文 1280×720 和英文 1920×1080 的实机窗口各通过 68 项专项检查，覆盖第一天接近、拾取与双面检查，第 2 至第 4 天邮袋重开，第五天再次比对、递交、对话及保存回执。完整五日主线未纳入本轮专项。截图和日志在 DearSomewhere-MusicCard-d6039b72 的 QA/zh-final 与 QA/en-final。
+
+## 2026-12-08 · 浣熊与海鸥的藏食处
+
+第 2 天跟随 Siri 到树下棋摊，点掉在地上的薯条盒。4×5 开局和中央两格出口对应参考视频。Anne 从缺口拖出面包袋后接回 Arthur 的原稿，再把清单交给咸鱼。保留既有剧情步骤编号，移动和找回标记写入本步存档。
+
+六件透明道具取自按局内树下棋摊和餐车道具绘制的 ImageGen 图集。检查了深浅底合成、中文 1600×900 和英文 1280×720 的实际画面。首轮拖放测试发现释放坐标错误，已修正；去掉鼠标选中底色，缩短英文标题，避免压住关闭键。
+
+独立 Windows 包来自 6fd377b2。PCK SHA-256 为 6e8c1eb6d4d388931644886cdc04bdc3ce03c684fc09a8ea0570bbcce8bb4638。引擎在该包上运行 resident_detours.gd 的 --food-stash 路线，中文 61 项、英文 65 项全部通过，覆盖街景入口、拖动碰撞、退出重进、重置、键盘解题和餐车交接。正式 EXE 使用隔离用户目录启动，退出码为 0。测试使用 Dummy 音频驱动，素材调用沿用已有纸张和木件声音。
+
+
+## 2026-12-09 · 树下藏食华容道实机复验
+
+纸盒、石头、木头和面包袋采用更少的色块。保留参考图的 4×5 开局和底边中间的出口。Windows 包 fbdcedf6 的 3667 项文件已校验，PCK SHA-256 为 56b847ae6ab276dadf387b6434f7b2a68af494fafceb0fd72f308a01cab82b71。中文 1600×900 使用鼠标从头拖完 27 步，102 项检查通过。英文 1280×720 使用键盘解题，79 项检查通过。两条路线都完成了集市对话、地图移动、从棋摊地上的薯条盒进入、碰撞、续玩、重摆、取袋和餐车交接。独立 EXE 启动成功。食物申请是第 2 天独有的委托。
+
+
+合并棋摊藏粮任务后的成品运行时 04a97720330ea754734af3f61b9e1174c26b9950，PCK SHA-256 为 0d9fe01c6365832a3f1dc5792d709ad632e576800057f3943109bd85e7039ef3，核对 3680 项。中文 68 项通过。英文首轮在打开测试前遇到引擎内存分配失败，同一成品使用隔离存档复验 68 项通过。日志在 DearSomewhere-MusicCard-04a97720 的 QA/zh-verified、QA/en-verified 与 QA/en-recheck。
+
+## 2026-12-08 · 窗边书桌的裁纸、拼贴和折信
+
+裁纸台使用邮局信纸原画和原有刻刀，原稿与纸片格并排。拼贴桌按素材夹、信纸、文具盒排布，选纸时展开纸样。刀尖沿材料留缝，自由裁切保存原页缺口；胶棒只在纸片上留痕，够量后松手贴牢。提起信纸时，抓住的一侧先弯，松开浅折会回落。声音跟随刀刃行进、胶棒移动、提纸和折页落下，接入游戏的音效音量控制。手工参考为 [Forgery Craft 官方展示](https://store.steampowered.com/app/1540720/Forgery_Craft/)。
+
+Windows 成品运行源码 `7140e83b77e8c7bd5f27caaccd72c296c2d57110`，PCK SHA-256 `ac465c217e2cdd6ef6ad7acf887949a16d19acea3b03f045410a7b3823fd944c`。中文 1280×720、英文 960×540 各通过 108 项书桌操作和 33 项素材夹检查。另用各天独立存档环境进入第 1–5 天的邮局右侧窗边，两种语言每一天各通过 35 项操作检查，涵盖拿取素材、裁切、刷胶、存取缺口和折好入封。次日回信另由主流程验证。三种操作的音效从游戏输出总线录制为 WAV，核对非静音信号；主观试听未验收。中途遇到系统内存紧张、磁盘空间不足和临时图形缓存读错，改用独立存档、可用盘和干净缓存复测。各阶段截图、原始录音与日志随版本保存在 QA 目录。
+
+12 月 9 日接入统一的 SolmereFoley 音量和其他窗口更新的信封抽屉。原生复验覆盖从新抽屉取出文具、再次打开同一封拼贴信、合上信纸，逐步的截图和音频随各次运行包保存。

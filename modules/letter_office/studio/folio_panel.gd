@@ -16,26 +16,34 @@ func _draw() -> void:
 	if is_instance_valid(cover):
 		cover.visible=open_amount<0.99;cover.scale.x=maxf(0.015,cos(open_amount*PI*0.5))
 	if preview_id>=0 and g:
-		draw_texture_rect(g.get_material_texture(preview_id),Rect2(27,176,312,250),false)
-		if g.cutting_source==preview_id and g.path.size()>1:
-			var cut:=PackedVector2Array()
-			for point in g.path:cut.append(point-global_position)
-			if g.tool=="rect":draw_rect(Rect2(g.start-global_position,g.get_global_mouse_position()-g.start).abs(),Color("fff1d0"),false,1)
-			else:draw_polyline(cut,Color("fff1d0"),1.5,true)
+		var window:=Rect2(27,176,312,250)
+		draw_rect(window,Color("c5b59b"))
+		draw_texture_rect(g.leaf_texture(preview_id),window,false)
+		if g.cutting_source==preview_id and g.path.size()>0:
+			var trail:=PackedVector2Array()
+			var tip:Vector2=g.path[-1]-global_position
+			if g.tool=="rect":
+				var first:Vector2=g.start-global_position
+				trail=PackedVector2Array([first,Vector2(tip.x,first.y),tip,Vector2(first.x,tip.y),first])
+			else:
+				for point in g.path:trail.append(point-global_position)
+			if trail.size()>1:
+				draw_set_transform(Vector2(0,1.5))
+				draw_polyline(trail,Color("f8ebce"),2,true)
+				draw_set_transform(Vector2.ZERO)
+				draw_polyline(trail,Color("665443"),1.6,true)
+			draw_set_transform(tip,-0.48)
+			draw_texture_rect(preload("res://modules/letter_office/gripped_knife.png"),Rect2(-1,-4,94,15),false)
+			draw_set_transform(Vector2.ZERO)
+
 func draw_fallback() -> void:
-	# A bound material book: cloth cover, stacked leaves and a shaded stitched gutter.
-	var paper=preload("res://modules/letter_office/studio/letter_paper.gd")
-	var cover:=StyleBoxFlat.new();cover.bg_color=Color("53676a");cover.set_corner_radius_all(8);cover.shadow_color=Color(0.23,0.18,0.12,0.18);cover.shadow_size=5;cover.shadow_offset=Vector2(4,6)
-	draw_style_box(cover,Rect2(Vector2.ZERO,size))
-	draw_rect(Rect2(8,12,22,size.y-21),Color("a66f50"))
-	for tab in [["bd886e",139],["73939c",288],["cfb47e",438]]:
-		draw_rect(Rect2(size.x-5,tab[1],12,27),Color(tab[0]))
-	for i in range(5,0,-1):
-		paper.paint(self,Rect2(17+i,10+i*1.5,size.x-29-i,size.y-27),1,false)
-		var edge:=PackedVector2Array([Vector2(25,size.y-21+i*1.3),Vector2(size.x*0.6,size.y-19+i),Vector2(size.x-14+i,size.y-22+i)])
-		draw_polyline(edge,Color("c5b69a"),0.7,true)
-	paper.paint(self,Rect2(17,10,size.x-30,size.y-29),1,false)
-	for i in 12:draw_line(Vector2(13+i,17),Vector2(13+i,size.y-24),Color(0.29,0.24,0.17,0.08*(1.0-i/12.0)),1.0)
-	for y in [108,282,459]:
-		draw_arc(Vector2(14,y),8,0.0,PI,16,Color("e7d6ad"),2,true)
-		draw_circle(Vector2(6,y),1.5,Color("6e6858"));draw_circle(Vector2(22,y),1.5,Color("8d8267"))
+	var board:=Rect2(Vector2.ZERO,size)
+	draw_rect(Rect2(Vector2(4,6),size),Color("503b303e"))
+	draw_rect(board,Color("697873"))
+	draw_rect(Rect2(9,8,size.x-17,size.y-14),Color("ac987a"))
+	draw_rect(Rect2(12,6,size.x-21,size.y-16),Color("d9c6a4"))
+	draw_rect(Rect2(14,4,size.x-25,size.y-18),Color("f0e4ca"))
+	draw_rect(Rect2(8,4,8,size.y-18),Color("b6a386"))
+	for y in [108,396]:
+		draw_line(Vector2(7,y),Vector2(18,y+2),Color("746c58"),3,true)
+		draw_line(Vector2(7,y-1),Vector2(18,y+1),Color("ddcfaa"),1.5,true)
