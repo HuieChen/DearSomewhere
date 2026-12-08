@@ -267,10 +267,8 @@ func candle_art() -> void:
 	var cover:=1.0-smoothstep(0,48,spoon.distance_to(WICK-Vector2(0,37)))
 	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
 func stamp_art(at: Vector2) -> void:
-	var compression:=press_time if drag=="stamp" and coverage>0 else 0.0
-	if phase=="COOL":compression=impression_depth*(1-smoothstep(0,.18,cool))
-	var extent:=SEAL_SIZE*Vector2(1,1.0-.055*compression)
-	Tools.paint(g,"seal",Rect2(at-Vector2(.45,.88)*extent,extent))
+	# The wood and brass travel as a single rigid body. The wax carries the pressure.
+	Tools.paint(g,"seal",Rect2(at-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE))
 
 func move_stamp(at:Vector2)->void:
 	if stamp.is_equal_approx(at):return
@@ -327,18 +325,21 @@ func touches_flap(p:Vector2)->bool:
 	var triangle:=PackedVector2Array([Vector2(POCKET_LEFT,MOUTH_Y),Vector2(POCKET_RIGHT,MOUTH_Y),tip])
 	return p.distance_to(tip)<=7 or Geometry2D.is_point_in_polygon(p,triangle)
 
+func paper_ink(cream:String,kraft:String)->Color:
+	return Color(kraft if g.envelope_stock=="kraft" else cream)
+
 func draw_flap(tip:Vector2,front:bool)->void:
 	var left:=Vector2(POCKET_LEFT,MOUTH_Y)
 	var right:=Vector2(POCKET_RIGHT,MOUTH_Y)
 	if absf(tip.y-MOUTH_Y)<.5:
-		g.draw_line(left,right,Color("bba886"),1.5,true)
+		g.draw_line(left,right,paper_ink("bba886","aa8057"),1.5,true)
 		return
 	if front:
 		var lift:=maxf(0.0,sin(flap*PI))
 		var shadow_tip:=tip+Vector2(2,6)*lift
 		g.draw_colored_polygon(PackedVector2Array([left,right,shadow_tip]),Color(.27,.21,.13,.18))
-	envelope_paper([left,right,tip],"e8e5d8" if front else "e6e3d6")
-	g.draw_polyline(PackedVector2Array([left,tip,right]),Color("bdac90"),1.4,true)
+	envelope_paper([left,right,tip],paper_ink("e8e5d8","d9b586") if front else paper_ink("e6e3d6","e4c799"))
+	g.draw_polyline(PackedVector2Array([left,tip,right]),paper_ink("bdac90","a7784d"),1.4,true)
 
 static func pour_offset()->Vector2:
 	return SPOON_LIP.rotated(POUR_ANGLE)+Vector2.DOWN*DROP_HEIGHT
@@ -348,24 +349,24 @@ func wax_in_pool()->float:
 
 func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: bool = false) -> void:
 	g.draw_set_transform(at-Vector2(720,545)*scale,0,Vector2.ONE*scale)
-	g.paper(Rect2(500,430,440,245),Color("cbc5b6"))
+	g.paper(Rect2(500,430,440,245),paper_ink("cbc5b6","b2916b"))
 	var tip:=flap_tip()
 	if tip.y<=MOUTH_Y:draw_flap(tip,false)
-	g.draw_rect(Rect2(510,431,420,213),Color("e3cfa8") if flap>=0.95 else Color("ae9879"))
+	g.draw_rect(Rect2(510,431,420,213),paper_ink("e3cfa8","d3ad79") if flap>=0.95 else paper_ink("ae9879","90724f"))
 	if show_letter and (in_pocket or inserted):g.folded_sheet(letter_pos, HALF_PAPER,true)
 	# Front pocket occludes the letter continuously as it crosses the opening.
-	envelope_paper([Vector2(500,430),Vector2(748,525),Vector2(500,675)],"dedbcf")
-	envelope_paper([Vector2(940,430),Vector2(692,525),Vector2(940,675)],"dedbcf")
-	envelope_paper([Vector2(500,675),Vector2(720,500),Vector2(940,675)],"edeadd")
-	g.draw_line(Vector2(503,672),Vector2(720,501),Color("c3ac86"),1.4)
-	g.draw_line(Vector2(937,672),Vector2(720,501),Color("c3ac86"),1.4)
+	envelope_paper([Vector2(500,430),Vector2(748,525),Vector2(500,675)],paper_ink("dedbcf","c7a278"))
+	envelope_paper([Vector2(940,430),Vector2(692,525),Vector2(940,675)],paper_ink("dedbcf","c7a278"))
+	envelope_paper([Vector2(500,675),Vector2(720,500),Vector2(940,675)],paper_ink("edeadd","e1c298"))
+	g.draw_line(Vector2(503,672),Vector2(720,501),paper_ink("c3ac86","ab835c"),1.4)
+	g.draw_line(Vector2(937,672),Vector2(720,501),paper_ink("c3ac86","ab835c"),1.4)
 	if tip.y>MOUTH_Y:draw_flap(tip,true)
 	if show_letter and not in_pocket and not inserted:g.folded_sheet(letter_pos,HALF_PAPER)
 	if g.stage=="WAX_SEAL":g.draw_stamp(Vector2(892,466),g.NAMES.find(g.stamp),.72)
 	if Rect2(500,430,440,245).has_point(pool): wax_art()
 	g.draw_set_transform(Vector2.ZERO)
-func envelope_paper(vertices: Array, color: String) -> void:
-	g.draw_colored_polygon(PackedVector2Array(vertices),Color(color))
+func envelope_paper(vertices: Array, color: Color) -> void:
+	g.draw_colored_polygon(PackedVector2Array(vertices),color)
 func draw() -> void:
 	if g.stage=="ENVELOPE": envelope(Vector2(720,545),1,true)
 	elif g.stage=="WAX_SEAL":
