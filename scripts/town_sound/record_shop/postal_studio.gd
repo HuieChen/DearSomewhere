@@ -35,6 +35,9 @@ func _ready() -> void:
 	model.project_path=SAVED+"/arrangement.json"
 	library.root_path=SAVED+"/records"
 	model.load_project()
+	# Player-made recordings obey the same effects control as the field recorder.
+	player.bus="SolmereFoley" if AudioServer.get_bus_index("SolmereFoley")>=0 else "Master"
+	player.volume_db=-12.0
 	add_child(player)
 	player.finished.connect(func():
 		shelf_track=""
