@@ -385,7 +385,7 @@ func _exercise_records(journey:RefCounted)->void:
 	if not check(press.step==3,"press the actual printer button"):finish();return
 	await drag_at(press.source_rect().get_center(),press.target_rect().get_center())
 	await wait_for(1.45)
-	if not check(press.step==4,"move the label to its outlined centre"):finish();return
+	if not check(press.step==4,"move the label to the centre"):finish();return
 	await drag_hold(Vector2(813,513),Vector2(813,660),.8)
 	await wait_for(4.8)
 	if not check(press.step==5,"the press responds to the red handle"):finish();return

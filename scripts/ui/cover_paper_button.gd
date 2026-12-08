@@ -2,6 +2,7 @@ extends Button
 ## The supplied lettering is an atlas, not redrawn text. Animate only this
 ## visual so the hit rectangle stays still during hover, focus and press.
 signal paper_hovered
+const START_INK := Color("5c9fae")
 var art:TextureRect
 var translated_ink:Label
 var blank_ink:ShaderMaterial
@@ -46,8 +47,8 @@ func localize(locale:String, label:String, is_exit:bool=false, custom_ink:bool=f
 shader_type canvas_item;
 uniform vec4 lettering_bounds;
 uniform bool slanted_tag = false;
-uniform bool sky_blue = false;
-uniform vec4 sky_stock : source_color = vec4(0.22, 0.47, 0.65, 1.0);
+uniform bool colored_stock = false;
+uniform vec4 stock_ink : source_color;
 varying vec4 paper_tint;
 void vertex() {
     paper_tint = COLOR;
@@ -63,8 +64,8 @@ void fragment() {
             texel.rgb = vec3(0.994);
         }
     }
-    if (sky_blue) {
-        texel.rgb = sky_stock.rgb * mix(0.71, 1.0, smoothstep(0.31, 0.96, texel.g));
+    if (colored_stock) {
+        texel.rgb = stock_ink.rgb * mix(0.71, 1.0, smoothstep(0.31, 0.96, texel.g));
     }
     COLOR = texel * paper_tint;
 }
@@ -80,7 +81,7 @@ void fragment() {
 		translated_ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		translated_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		PaperUI.contain_caption(translated_ink)
-		translated_ink.add_theme_color_override("font_color",Color("5c9fae"))
+		translated_ink.add_theme_color_override("font_color",START_INK)
 		translated_ink.add_theme_font_size_override("font_size",31 if is_exit else 44)
 		art.add_child(translated_ink)
 		translated_ink.size=Vector2(art.size.x*.72,art.size.y*.68)
@@ -99,9 +100,9 @@ void fragment() {
 		translated_ink.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	translated_ink.show()
 
-func use_sky_stock() -> void:
-	blank_ink.set_shader_parameter("sky_blue",true)
-	blank_ink.set_shader_parameter("sky_stock",Color("387ba8"))
+func use_start_ink_stock() -> void:
+	blank_ink.set_shader_parameter("colored_stock",true)
+	blank_ink.set_shader_parameter("stock_ink",START_INK)
 	translated_ink.add_theme_color_override("font_color",Color.WHITE)
 
 func _pointer_entered()->void:

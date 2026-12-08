@@ -58,7 +58,8 @@ func run() -> void:
     check(journey.new_journey(),"new journey")
     campaign.begin_arrival()
     await wait(.85)
-    check(host.find_child("TaskImpressions",true,false)==null,"arrival leaves the counter clear")
+    check(host.find_child("TaskImpressions",true,false)==null,"arrival does not add a second task card")
+    check(is_instance_valid(host.find_child("OpenTasks",true,false)),"the authored task slip stays available")
     await shot("01-arrival")
     var speaker:=host.find_child("TalkToOpeningMossner",true,false) as Control
     check(is_instance_valid(speaker),"opening speaker on the post office counter")
@@ -71,8 +72,13 @@ func run() -> void:
             else:await key(KEY_SPACE)
             await wait(.18)
     check(journey.token()=="grandmother:1","input completes the conversation")
-    check(host.find_child("TaskImpressionPaper",true,false)==null,"the handover leaves the envelopes visible")
-    await shot("02-handover")
+    check(host.find_child("TaskImpressionPaper",true,false)==null,"Mossner's completed handoff does not add a paper overlay")
+    await shot("02-after-handoff")
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE)
+    await key(KEY_T)
+    var first_mark:=host.find_child("LastTaskMark",true,false) as Label
+    check(is_instance_valid(first_mark) and first_mark.text.contains("Mossner"),"Mossner's handoff appears on the original checklist")
+    await key(KEY_ESCAPE)
     var marks:Array=journey.state.get("task_marks",{}).get("1",[])
     check(marks==["step:grandmother:0"],"one mark stored for one completed task")
     if marks.is_empty():quit(1);return
@@ -94,6 +100,12 @@ func run() -> void:
     var last:=host.find_child("LastTaskMark",true,false) as Label
     check(is_instance_valid(tally) and tally.text.contains("2"),"T shows today's two marks")
     check(is_instance_valid(last) and last.text.contains("Anne"),"last completed object remains on paper")
+    var slip:=host.find_child("TaskSlip",true,false) as Control
+    var tick:=host.find_child("TaskCompletionTick",true,false) as Control
+    check(slip!=null and tick!=null,"the saved task has a tick on the original paper")
+    if tick!=null:
+        var circle:=Vector2(1153.5,559)-Vector2(688,181)
+        check(tick.get_rect().get_center().distance_to(circle)<.6,"the check tick is centred in the second printed circle")
     await shot("03-task-slip")
     await key(KEY_ESCAPE)
     check(journey.collect_mail("grandmother",["grandmother"]),"reopen held envelope")

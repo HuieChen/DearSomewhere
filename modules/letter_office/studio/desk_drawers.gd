@@ -37,7 +37,7 @@ func t(text: String) -> String:return g.L.t(text)
 func style(b: Button, active: bool=false) -> void:
 	b.add_theme_font_override("font",g.font);b.add_theme_font_size_override("font_size",14);b.add_theme_color_override("font_color",Color("46685d"));b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus"]:
-		var skin:=StyleBoxFlat.new();skin.bg_color=Color("b8a384",.48) if active or state in ["hover","pressed"] else Color.TRANSPARENT;skin.border_color=Color("917853");skin.set_border_width_all(1 if state=="focus" else 0);skin.set_corner_radius_all(4);skin.set_content_margin_all(5);b.add_theme_stylebox_override(state,skin)
+		var skin:=StyleBoxFlat.new();skin.bg_color=Color("b8a384",.48) if active or state in ["hover","pressed","focus"] else Color.TRANSPARENT;skin.set_corner_radius_all(4);skin.set_content_margin_all(5);b.add_theme_stylebox_override(state,skin)
 func button(text: String, rect: Rect2, action: Callable, active: bool=false, parent: Control=self) -> Button:
 	var b:=Tool.new();b.text=t(text);b.position=rect.position;b.size=rect.size;style(b,active);b.clip_text=true;b.pressed.connect(action);parent.add_child(b);b.size=rect.size;return b
 func label(text: String, rect: Rect2, font_size: int=16, parent: Control=self) -> Label:
