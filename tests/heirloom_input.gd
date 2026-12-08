@@ -28,11 +28,19 @@ func run()->void:
     await settle(1)
     if not verify(node("LoftKeepsakeCase")!=null,"the actual suitcase waits in the loft"):quit(1);return
     await shot("loft-before-pickup")
+    var saved_path:String=j.path
+    j.path=saved_path.path_join("blocked.json")
+    await click("LoftKeepsakeCase")
+    verify(not Words.collected(j) and node("LoftKeepsakeCase").visible and not node("OpenHeirloom").visible,"failed pickup save leaves the painted case in reach")
+    j.path=saved_path
     await click("LoftKeepsakeCase")
     await settle(.5)
     entry=node("OpenHeirloom")
     verify(Words.collected(j) and entry.is_visible_in_tree() and node("LoftKeepsakeCase")==null,"taking the case leaves one toolbar entry")
     verify(entry.position.x<node("OpenSettings").position.x and entry.size==node("OpenCamera").size,"the outlined suitcase shares the tool row")
+    var resumed=preload("res://scripts/campaign/five_day_state.gd").new()
+    resumed.path=j.path
+    verify(resumed.load_journey() and Words.collected(resumed),"the acquired suitcase survives a reload")
     await shot("loft-keepsake-toolbar")
     host._post_office_room(1)
     await settle(.5)

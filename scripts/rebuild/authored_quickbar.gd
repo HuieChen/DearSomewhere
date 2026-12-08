@@ -115,7 +115,7 @@ func _layout()->void:
 func _localize()->void:
 	_last_locale=locale
 	for id:String in buttons:
-		buttons[id].caption=(["遗物盒","Keepsake"] if id=="heirloom" else LABELS[id])[1 if locale=="en" else 0]
+		buttons[id].caption=(["遗物箱","Keepsake"] if id=="heirloom" else LABELS[id])[1 if locale=="en" else 0]
 		buttons[id].accessibility_name=buttons[id].caption
 		buttons[id].caption_size=16 if locale=="en" else 21
 		buttons[id].queue_redraw()

@@ -83,11 +83,15 @@ func render(focus_index:=-1)->void:
     if not state.open and not at_lock:
         exterior()
         return
-    var desk:=UI.paper_leaf(page,Rect2(128,70,1344,760))
-    var title:=UI.label(desk,tr2("外婆的遗物盒","Grandma’s keepsake box"),Rect2(68,41,790,64),43,INK)
+    var desk:=Control.new()
+    UI.place(desk,page,Rect2(128,70,1344,760))
+    if state.open:UI.painted_stock(desk)
+    var title:=UI.label(desk,tr2("外婆的遗物箱","Grandma’s keepsake box"),Rect2(68,41,790,64),43,INK)
+    if not state.open:scene_text(title)
     title.mouse_filter=MOUSE_FILTER_IGNORE
     var close:=UI.paper_close(desk,Rect2(1246,33,52,52),close_view)
     close.name="CloseHeirloom"
+    if not state.open:close.add_theme_color_override("font_color",Color("fff2d6"))
     if state.open:
         contents(desk)
         close.grab_focus()
@@ -124,7 +128,9 @@ func render(focus_index:=-1)->void:
     latch.name="KeepsakeLatch"
     message=UI.label(desk,tr2("把词条的首字母连起来。外婆说，她要寄往「某处」。","Read the initials together. Grandma addressed it to “somewhere.”"),Rect2(68,630,633,84),22,INK)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    UI.label(desk,tr2("收集的词条","Collected words")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
+    scene_text(message)
+    var heading:=UI.label(desk,tr2("收集的词条","Collected words")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
+    scene_text(heading)
     for i in 9:
         var row:=Strip.new()
         row.name="WordStrip"+str(i+1)
@@ -134,7 +140,9 @@ func render(focus_index:=-1)->void:
         row.text=state.order[i] if have else "·   ·   ·"
         row.disabled=not have
         UI.apply_button_style(row,true)
-        UI.apply_stationery_action(row,true)
+        UI.apply_stationery_action(row,false)
+        for look in ["normal","hover","pressed","hover_pressed","disabled"]:
+            row.add_theme_stylebox_override(look,UI.label_stock(Color("fff4dc") if look=="hover" else Color("efe0c4"),Vector2(10,2)))
         row.add_theme_font_size_override("font_size",26)
         UI.place(row,desk,Rect2(789,108+i*60,424,49))
         if have:row.pressed.connect(select_strip.bind(i))
@@ -148,6 +156,7 @@ func render(focus_index:=-1)->void:
             break
     var guide:=UI.label(desk,next if not next.is_empty() else tr2("拖动词条换位，或依次点两行。","Drag a slip, or select two rows to reorder."),Rect2(780,658,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    scene_text(guide)
     if focus_index<0:latch.grab_focus()
 
 func exterior()->void:
@@ -173,19 +182,27 @@ func exterior()->void:
         render())
     var close:=UI.paper_close(page,Rect2(1415,80,52,52),close_view)
     close.name="CloseHeirloom"
+    close.add_theme_color_override("font_color",Color("fff2d6"))
     message=UI.label(page,tr2("查看箱顶的密码锁","Examine the lock on top"),Rect2(420,699,760,63),27,Color("fff2d6"))
     message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    scene_text(message)
     if int(host.campaign.journey.state.day)>=2 and "Observe" not in state.words:
         var inspect:=UI.paper_action(page,tr2("拿起放大镜","Pick up the lens"),Rect2(1100,482,240,50),inspect_case)
         inspect.name="InspectCaseMark"
-    lock.grab_focus()
+
+func scene_text(label:Label)->void:
+    label.add_theme_color_override("font_color",Color("fff2d6"))
+    label.add_theme_color_override("font_shadow_color",Color("30281fe0"))
+    label.add_theme_constant_override("shadow_offset_y",2)
+    label.add_theme_constant_override("shadow_outline_size",3)
 
 func close_view()->void:
     if at_lock and not state.open:
         at_lock=false
         selected=-1
         render()
+        page.find_child("LookAtKeepsakeLock",true,false).grab_focus()
     else:
         host._dismiss_modal(true)
 
