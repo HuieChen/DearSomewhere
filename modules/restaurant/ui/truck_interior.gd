@@ -233,7 +233,7 @@ func _ready()->void:
 	back.hide()
 	open_service = kitchen._dock_button(self, words("开门营业", "Open for orders"), kitchen._start_shift, 150)
 	open_service.name = "TruckOpenService"
-	open_service.position = Vector2(714, 905)
+	open_service.position = Vector2(1374, 905)
 	var supplies:Button=kitchen._dock_button(self,words("其余库存","Other supplies"),other_stock,138)
 	supplies.position=Vector2(39,905)
 	refresh()
@@ -401,11 +401,26 @@ func _input(event: InputEvent) -> void:
 		if not is_instance_valid(pending_slot): return
 		var slot := pending_slot
 		pending_slot = null
+		var id := str(slot.name).trim_prefix("Pick_")
 		if slot.is_visible_in_tree() and slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position):
-			select(str(slot.name).trim_prefix("Pick_"))
+			select(id)
+		elif slot_press_position.distance_to(event.position) >= 6 and kitchen._stock.get(id, true):
+			# Some devices deliver only press and release for a very quick drag.
+			select(id, slot_press_position)
+			var world = kitchen.world
+			if world._dragging and is_instance_valid(world._held) and world._held.get_meta("id", "") == id:
+				world._move_dragged_food(world.get_global_transform_with_canvas().affine_inverse() * event.position)
+				world._finish_food_drag()
 		get_viewport().set_input_as_handled()
 		return
 	var slot := get_viewport().gui_get_hovered_control() as PartButton
+	if station != "room" and (not is_instance_valid(slot) or not slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position)):
+		var storage := fridge if station == "fridge" else canvas
+		for index in range(storage.get_child_count()-1, -1, -1):
+			var painted := storage.get_child(index) as PartButton
+			if is_instance_valid(painted) and painted.visible and painted.mouse_filter != Control.MOUSE_FILTER_IGNORE and painted._has_point(painted.get_global_transform_with_canvas().affine_inverse() * event.position):
+				slot = painted
+				break
 	if station == "room" and not is_instance_valid(slot):
 		# The front rim overlaps the ribbon and the return outline on the counter.
 		var held: RigidBody2D = kitchen.world._held

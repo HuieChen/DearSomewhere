@@ -351,6 +351,11 @@ func _build_ui() -> void :
 	toast_label.size = Vector2(1520, 28)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.clip_text = true
+	if context.get("food_truck",false):
+		for message: Label in [hint_label,toast_label]:
+			message.position.x = 240
+			message.size.x = 1110
+			message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_recipe_guide()
 	# Flood water crosses the whole screen, including shelves and HUD. Modals
 	# added afterwards remain legible above it, and input still reaches controls.
@@ -955,7 +960,12 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 		return false
 	var seating_view: Transform2D = body.get_node("FoodArt").get_global_transform_with_canvas()
 	if is_instance_valid(world._held_proxy): seating_view = world._held_proxy.transform
-	world._held = null
+	if world._held == body:
+		world._dragging = false
+		world._pending_drop = false
+		world._stop_squeezing()
+		world.held_grip.release()
+		world._held = null
 	world._sync_held_foreground()
 	body.freeze = true
 	body.collision_layer = 0
@@ -1966,8 +1976,10 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 		if state == "pressed": box.border_width_bottom = 2
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
-	button.add_theme_color_override("font_focus_color", Color("fff0ce"))
-	button.add_theme_color_override("font_color", Color("ecd6b6"))
+	var on_painted_wood: bool = context.get("food_truck", false) and (parent == hud or hud.is_ancestor_of(parent))
+	var normal_ink := DARK if on_painted_wood else Color("ecd6b6")
+	button.add_theme_color_override("font_focus_color", normal_ink)
+	button.add_theme_color_override("font_color", normal_ink)
 	button.add_theme_color_override("font_hover_color", Color("fff0ce"))
 	button.add_theme_color_override("font_pressed_color", Color("fff0ce"))
 	return button
