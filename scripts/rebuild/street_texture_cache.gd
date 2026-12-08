@@ -38,7 +38,10 @@ static func paths_for(family:String)->Array[String]:
 # During travel the previous scene stays live while the four original rasters
 # decode. Resource upload stays on the render thread and within the same LRU.
 static func prepare_arrival(tree:SceneTree,family:String)->void:
+ const Sea = preload("res://scripts/ui/street_sea_recording.gd")
+ Sea.queue_load()
  await preload("res://scripts/rebuild/final_walker.gd").prepare_street(tree)
+ await Sea.wait_ready(tree)
  while _preparing and not _families.has(family):
   await tree.process_frame
  if _families.has(family):return

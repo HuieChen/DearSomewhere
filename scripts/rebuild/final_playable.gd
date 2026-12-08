@@ -151,6 +151,7 @@ func _warm_arrival_art()->void:
 
 func _exit_tree()->void:
 	Walker.finish_preparation()
+	preload("res://scripts/ui/street_sea_recording.gd").finish()
 	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 
 func _tr(zh:String,en:String) -> String:
@@ -1073,8 +1074,9 @@ func _shop_room(place: String) -> void:
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(ink,3)
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
-	if place=="tarot_shop" and whereabouts=="inside":
-		_install_tarot_deck()
+	if place=="tarot_shop":
+		_install_answer_book()
+		if whereabouts=="inside":_install_tarot_deck()
 	if place=="record_store" and campaign.shop_open(place):
 		_record_turntable()
 	var exit_x:=1350 if place=="record_store" else 42
@@ -1097,6 +1099,38 @@ func _record_turntable()->void:
 		turntable.draw_polyline(rim,Color("fff5df"),3.0,true))
 	for signal_:Signal in [turntable.mouse_entered,turntable.mouse_exited,turntable.focus_entered,turntable.focus_exited]:
 		signal_.connect(turntable.queue_redraw)
+
+func _install_answer_book() -> void:
+	# The plum hardback is already painted on the pile beside the candle.
+	var title := _tr("答案之书","Book of Answers")
+	var hit := _surface_hotspot(stage,"ShopAnswerBook",title,Rect2(1068,538,208,84),_open_answer_book)
+	hit.accessibility_name = title
+	hit.tooltip_text = title
+	var foil := UI.label(hit,title,Rect2(19,13,165,32),19,Color("#f1cd91"))
+	foil.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foil.rotation = .12
+	foil.scale.y = .75
+	hit.draw.connect(func():
+		if hit.is_hovered() or hit.has_focus():
+			hit.draw_polyline(PackedVector2Array([Vector2(12,24),Vector2(74,0),Vector2(202,33),Vector2(132,61),Vector2(12,24)]),Color("#eacb90"),2,true))
+	for changed:Signal in [hit.focus_entered,hit.focus_exited,hit.mouse_entered,hit.mouse_exited]:
+		changed.connect(hit.queue_redraw)
+
+func _ask_about_answer_book() -> void:
+	preload("res://scripts/campaign/resident_invitation.gd").offer(self,"answer_book",_open_answer_book)
+
+func _open_answer_book() -> void:
+	if view!="tarot_shop" or busy or is_instance_valid(modal):return
+	var book := preload("res://scripts/tarot/answer_book.gd").new()
+	book.name = "AnswerBook"
+	book.locale = preferences.values.language
+	book.cue.connect(sound.play)
+	book.closed.connect(_close)
+	get_node("ModalFocus").remember_opener(stage.get_node("ShopAnswerBook"))
+	modal = book
+	UI.place(book,self,Rect2(0,0,1600,900))
+	sound.play("journal_cover")
 
 func _install_tarot_deck()->void:
 	var deck:=preload("res://scripts/tarot/printed_card.gd").new()

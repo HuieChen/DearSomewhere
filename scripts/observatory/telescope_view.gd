@@ -28,11 +28,15 @@ var yaw:=0.0
 var pitch:=.12
 var distance:=49.0
 const TRAVEL_RADIUS:=72.0
-const TRAVEL_SPEED:=28.0
+const TRAVEL_SPEED:=24.0
+const EDGE_BRAKING_DISTANCE:=18.0
+const TRAVEL_RESPONSE:=19.0
 var travel:=Vector3.ZERO
 var forward_held:=false
 var back_held:=false
-var travel_speed:=0.0
+var travel_goal:=Vector3.ZERO
+var travel_velocity:=Vector3.ZERO
+var gliding:=false
 var travel_hint:Label
 var dirty:=false
 var snapshot_busy:=false
@@ -90,6 +94,9 @@ func _load_target()->void:
 	var saved:Variant=orbit.get("travel",[])
 	if saved is Array and saved.size()==3 and saved.all(func(v):return (v is float or v is int) and is_finite(float(v))):
 		travel=Vector3(saved[0],saved[1],saved[2]).limit_length(TRAVEL_RADIUS)
+	travel_goal=travel
+	travel_velocity=Vector3.ZERO
+	gliding=false
 	space.build(entries[selected]);_camera();_update_credit()
 
 func _camera()->void:
@@ -112,11 +119,13 @@ func magnify(amount:float)->void:
 func reset_view()->void:
 	var aim:Vector2=space.heading(selected)
 	_stop_travel()
-	yaw=aim.x;pitch=aim.y;distance=49;travel=Vector3.ZERO;dirty=true;_camera()
+	yaw=aim.x;pitch=aim.y;distance=49;travel=Vector3.ZERO;travel_goal=travel;dirty=true;_camera()
 
 func _input(event:InputEvent)->void:
 	if not event is InputEventKey or not is_node_ready():return
-	var code:Key=event.physical_keycode if event.physical_keycode!=KEY_NONE else event.keycode
+	# Accept logical W/S even when the desktop supplies an unrelated scan code;
+	# retain physical-key access for players using a different keyboard layout.
+	var code:Key=event.keycode if event.keycode in [KEY_W,KEY_S] else event.physical_keycode
 	if code not in [KEY_W,KEY_S]:return
 	if not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):return
 	if event.pressed and (event.alt_pressed or event.ctrl_pressed or event.meta_pressed):return
@@ -125,26 +134,53 @@ func _input(event:InputEvent)->void:
 	var was_moving:=forward_held or back_held
 	if code==KEY_W:forward_held=event.pressed
 	else:back_held=event.pressed
-	if forward_held==back_held:
-		travel_speed=0.0
-		if was_moving and not forward_held:persist()
-	elif event.pressed and not was_moving:
-		# A short tap works even when press and release share a rendered frame.
-		_move_depth(.55 if forward_held else -.55)
+	if event.pressed and not was_moving:
+		# Even a tap between frames gets a small destination. The lens eases into it.
+		_advance_goal(.42 if forward_held else -.42)
 
-func _move_depth(step:float)->void:
-	var next:Vector3=(travel-space.camera.basis.z*step).limit_length(TRAVEL_RADIUS)
-	if next.is_equal_approx(travel):return
-	travel=next
-	dirty=true
-	_camera()
+func _advance_goal(step:float)->void:
+	var heading:Vector3=-space.camera.basis.z*signf(step)
+	var along:=travel_goal.dot(heading)
+	var remaining:=sqrt(maxf(0.0,along*along+TRAVEL_RADIUS*TRAVEL_RADIUS-travel_goal.length_squared()))-along
+	if remaining<=.015:return
+	var stride:=absf(step)*minf(1.0,remaining/EDGE_BRAKING_DISTANCE)
+	travel_goal=(travel_goal+heading*minf(stride,remaining)).limit_length(TRAVEL_RADIUS)
+	gliding=true
 
-func _stop_travel()->void:
-	if not forward_held and not back_held:return
+func _glide(delta:float)->void:
+	var axis:=int(forward_held)-int(back_held)
+	if axis==0 and not gliding:return
+	var elapsed:=minf(delta,.12)
+	var steps:=maxi(1,ceili(elapsed*90.0))
+	var dt:=elapsed/steps
+	var decay:=exp(-TRAVEL_RESPONSE*dt)
+	var before:=travel
+	for i in steps:
+		if axis!=0:_advance_goal(TRAVEL_SPEED*axis*dt)
+		# Critically damped tracking keeps velocity continuous even when the sightline reverses.
+		var offset:=travel-travel_goal
+		var slope:=travel_velocity+TRAVEL_RESPONSE*offset
+		travel=travel_goal+(offset+slope*dt)*decay
+		travel_velocity=(travel_velocity-TRAVEL_RESPONSE*slope*dt)*decay
+	var settled:=travel.distance_squared_to(travel_goal)<.000025 and travel_velocity.length_squared()<.0064
+	if settled:
+		travel=travel_goal
+		travel_velocity=Vector3.ZERO
+	if travel!=before:
+		dirty=true
+		_camera()
+	if settled and axis==0 and gliding:
+		gliding=false
+		persist()
+
+func _stop_travel()->bool:
+	if not forward_held and not back_held and not gliding:return true
 	forward_held=false
 	back_held=false
-	travel_speed=0.0
-	persist()
+	travel_goal=travel
+	travel_velocity=Vector3.ZERO
+	gliding=false
+	return persist()
 func _sky_input(event:InputEvent)->void:
 	if not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):dragging=false;return
 	if event is InputEventMouseButton:
@@ -168,10 +204,7 @@ func _process(delta:float)->void:
 		dragging=false
 		if is_instance_valid(selector):_fold_selector()
 		if is_instance_valid(explanation):_fold_explanation()
-	elif forward_held!=back_held:
-		var elapsed:=minf(delta,.1)
-		travel_speed=move_toward(travel_speed,TRAVEL_SPEED,elapsed*140.0)
-		_move_depth(travel_speed*elapsed*(1.0 if forward_held else -1.0))
+	else:_glide(delta)
 	# Keep the simple 3D scene at native 4K during dragging as well as still capture.
 	if render.size!=Vector2i(3840,2160):
 		render.size=Vector2i(3840,2160);_request_render()
@@ -257,7 +290,7 @@ func request_close()->void:
 	if ui_hidden:restore_interface();return
 	if is_instance_valid(explanation):_fold_explanation();return
 	if is_instance_valid(selector):_fold_selector();return
-	if snapshot_busy or not persist():return
+	if snapshot_busy or not _stop_travel() or not persist():return
 	dragging=false;closed.emit.call_deferred()
 func checkpoint_for_quit()->bool:return not snapshot_busy and persist()
 func capture_image()->Image:
