@@ -20,6 +20,7 @@ func run() -> void:
 	recording.format = AudioStreamWAV.FORMAT_16_BITS
 	started_ms = Time.get_ticks_msec()
 	recording.set_recording_active(true)
+	capture_started_ms = Time.get_ticks_msec()
 	var scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
 	host = scene.instantiate()
 	host.allow_display_changes = false
@@ -64,9 +65,5 @@ func sample_state() -> void:
 func save_capture() -> void:
 	if closing: return
 	closing = true
-	recording.set_recording_active(false)
-	var wav := recording.get_recording()
-	if wav != null:
-		var error := wav.save_to_wav(folder.path_join("native-kitchen-mix.wav"))
-		log_event({"kind":"audio_saved","error":error,"length":wav.get_length(),"format":wav.format,"rate":wav.mix_rate,"stereo":wav.stereo})
+	save_capture_segment(true)
 	print("NATIVE_CAMPAIGN_KITCHEN_FINISHED ",folder)

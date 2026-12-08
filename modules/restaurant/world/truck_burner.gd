@@ -35,7 +35,9 @@ func _ready() -> void:
 	z_index = 2
 	# Finish the scene composite first, then sample that exact rendered frame.
 	var layer := CanvasLayer.new()
-	layer.layer = 2
+	# Above held objects (layer 2) and material effects (layer 3), so the
+	# same truck treatment also covers a bottle still in Anne's hand.
+	layer.layer = 4
 	add_child(layer)
 	_snapshot = BackBufferCopy.new()
 	_snapshot.copy_mode=BackBufferCopy.COPY_MODE_DISABLED

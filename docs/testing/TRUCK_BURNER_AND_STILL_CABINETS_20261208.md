@@ -112,3 +112,49 @@ downward native stroke, no teleport, real sink water and interrupted R return.
 Native retesting of that correction is still required. The live tooltip was
 also found stale after changing heat with a key; it now contains static controls,
 while the current setting stays on the dial, notice and accessibility name.
+
+## Second native pass, 2026-12-09
+
+The next exact standalone package is runtime `76110a7537eed501ee4b76f251548709173e9130`,
+PCK SHA-256 `0ef8d6c49e091ce381a5ed5f4366ce5a52df40930f3e4ddc3a75004dd880bbd6`.
+It retains 3,432 entries; the independent source/remap probe passed 148 checks.
+The production-host fixture used this PCK with **no runtime overlay**. This is an
+editor-engine native fixture, not a claim that the official export template ran
+with a script override.
+
+Evidence: `D:/Codex-build-cache/Kitchen-materials-20261207/qa/native-material-zh-002949`.
+CUA actually showed the pan moving from its original handle to the lower sink,
+water entering the physical pot, a prolonged open tap causing an overflow/power
+trip, and recovery. A real oil pour onto the exposed lit ring produced smoke and
+the monochrome truck. After switching the heat off, cleanup restored colour;
+the notebook displayed the earned achievement. The isolated `achievements.json`
+was read back as `charred_truck: true`.
+
+The same session actually placed a carrot on the board, moved it into the pan,
+heated it, opened resident orders, entered the physical plate and plated the
+carrot. Knife pickup/rest occurred, but **no successful native cut** was observed.
+No photograph, recipe save or successful service was completed in this session.
+The close was normal; the process and its window are gone. Later desktop
+observations showed another chat's game in front, so no scene input was sent to
+that mismatched screenshot.
+
+The same-session Master WAV saved successfully: 6,546.048 seconds, 48 kHz,
+16-bit stereo. A streaming PCM audit found peak -10.955 dBFS, RMS .021402, and
+zero full-scale samples. `pcm-audit.json` and eight short event-adjacent WAVs are
+beside it. These establish captured output and timing, **not subjective audition
+or isolated-source identification**. The long record is retained; future native
+QA records bounded 120-second pieces and logs each stop/save/restart gap instead
+of holding hours of PCM in memory.
+
+The native pass found a coloured held oil bottle above the monochrome effect.
+The composite now sits above both held objects and material effects. The new
+regression samples the actual held oil proxy as well as original room pixels.
+English GPU `test_truck_burner-022749571` passes 35 checks with this correction.
+This corrected source still needs its final matching package and native follow-up.
+
+Scope remains incomplete: full native cutting/seasoning/lid/stirring/photo/service,
+failure recovery, the final integrated Chinese/English package, and consistency
+of reused kitchen behaviour on days 2–5 are pending. Neither this candidate nor
+the prior native pass is a final publication. The 54/12/65/11 engine results above
+were first run on the rejected first `40b6889` container; their kitchen bytes
+match r2, but they do not by themselves validate the replacement container.

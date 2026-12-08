@@ -8,6 +8,9 @@ var closing := false
 var capturing := false
 var capture_index := 0
 var observer: Node
+var capture_segment := 0
+var capture_started_ms := 0
+const CAPTURE_SEGMENT_MS := 120000
 class Observer extends Node:
 	var station
 	var elapsed := 0.0
@@ -16,6 +19,7 @@ class Observer extends Node:
 		if elapsed >= 0.25:
 			elapsed = 0.0
 			station.sample_state()
+			station.rotate_capture_if_needed()
 	func _input(event: InputEvent) -> void:
 		if event is InputEventMouseButton or event is InputEventKey:
 			var detail := {"kind":"input", "event":event.as_text(), "pressed":event.pressed}
@@ -43,6 +47,7 @@ func run() -> void:
 	AudioServer.add_bus_effect(bus,recording)
 	started_ms = Time.get_ticks_msec()
 	recording.set_recording_active(true)
+	capture_started_ms = Time.get_ticks_msec()
 	game = preload("res://modules/restaurant/restaurant.tscn").instantiate()
 	game.configure({"food_truck":true,"locale":"en" if "--english" in OS.get_cmdline_user_args() else "zh", "audio_bus":"Kitchen material check","repository_path":"user://native_kitchen/book.json","letters_path":"user://native_kitchen/letters.json","shift_seconds":3600.0})
 	root.add_child(game)
@@ -81,15 +86,30 @@ func capture_frame() -> void:
 func finish() -> void:
 	if closing: return
 	closing = true
-	recording.set_recording_active(false)
-	await create_timer(0.15).timeout
-	var wav := recording.get_recording()
-	if wav != null:
-		wav.save_to_wav(folder.path_join("native-kitchen-mix.wav"))
-		log_event({"kind":"audio_saved","length":wav.get_length(),"format":wav.format,"rate":wav.mix_rate,"stereo":wav.stereo})
+	save_capture_segment(true)
 	if is_instance_valid(game): game.queue_free()
 	if is_instance_valid(observer): observer.queue_free()
 	await process_frame
 	await process_frame
 	print("NATIVE_KITCHEN_FINISHED ",folder)
 	quit()
+
+func rotate_capture_if_needed() -> void:
+	if not closing and Time.get_ticks_msec()-capture_started_ms >= CAPTURE_SEGMENT_MS:
+		save_capture_segment(false)
+
+func save_capture_segment(final: bool) -> void:
+	# QA only: retain actual bus PCM in bounded pieces instead of holding hours
+	# in RAM. Segment timestamps disclose the stop/save/restart gap explicitly.
+	var ended := Time.get_ticks_msec()
+	recording.set_recording_active(false)
+	var wav := recording.get_recording()
+	if wav != null:
+		capture_segment += 1
+		var filename := "native-kitchen-mix.wav" if final else "native-kitchen-mix-%03d.wav" % capture_segment
+		var error := wav.save_to_wav(folder.path_join(filename))
+		log_event({"kind":"audio_saved","file":filename,"segment":capture_segment,"start_ms":capture_started_ms-started_ms,"end_ms":ended-started_ms,"error":error,"length":wav.get_length(),"format":wav.format,"rate":wav.mix_rate,"stereo":wav.stereo,"final":final,"continuous_across_segments":false})
+	if not final:
+		recording.set_recording_active(true)
+		capture_started_ms = Time.get_ticks_msec()
+		log_event({"kind":"audio_segment_started","segment":capture_segment+1,"gap_ms":capture_started_ms-ended})

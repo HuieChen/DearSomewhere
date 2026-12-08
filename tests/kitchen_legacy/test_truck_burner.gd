@@ -98,6 +98,12 @@ func run():
 	var reopened=preload("res://modules/restaurant/storage/kitchen_achievements.gd").new(game.achievements.path)
 	check(reopened.has_charred_truck(),"achievement survives a fresh store instance")
 	if DisplayServer.get_name()!="headless":
+		game._take_ingredient(game._definition("oil"))
+		var held:RigidBody2D=world._held
+		held.position=Vector2(850,430)
+		held.rotation=0.0
+		world._sync_held_foreground()
+		world.process_mode=Node.PROCESS_MODE_DISABLED
 		var monochrome:=await snap("charcoal-grilled-truck")
 		var chroma:=0.0
 		# Sample coloured original areas on both sides of the smoke, excluding UI.
@@ -105,6 +111,15 @@ func run():
 			var c:=monochrome.get_pixelv(Vector2i(uv*Vector2(monochrome.get_size())))
 			chroma=maxf(chroma,maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b)))
 		check(chroma<.016,"the actual charred truck frame is black and white, chroma="+str(chroma))
+		var hand_chroma:=0.0
+		var scale:=Vector2(monochrome.get_size())/Vector2(1600,946)
+		for y in range(int(360*scale.y),int(500*scale.y),2):
+			for x in range(int(780*scale.x),int(920*scale.x),2):
+				var c:=monochrome.get_pixel(x,y)
+				hand_chroma=maxf(hand_chroma,maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b)))
+		check(world._held_foreground.visible and hand_chroma<.016,"the actual held oil proxy follows the same black-and-white treatment, chroma="+str(hand_chroma))
+		world.process_mode=Node.PROCESS_MODE_INHERIT
+		game._return_to_storage(held,true)
 	game._interact("trash")
 	check(burner.charred,"cleanup cannot silently clear an enabled gas knob")
 	game._change_heat("off")
