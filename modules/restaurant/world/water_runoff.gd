@@ -67,8 +67,11 @@ func _step(dt: float) -> void:
 		parcel.trail = trail
 		var sink: bool = world.pan.faucet_art.contains_sink_x(parcel.p.x)
 		var surface: float = 900.0 if parcel.get("floor",false) else (world.pan.faucet_art.sink_surface_y() if sink else 736.0)
+		var burner_impact: bool = not parcel.get("floor",false) and is_instance_valid(world.truck_burner) and parcel.p.x>=world.truck_burner.CONTACT.position.x and parcel.p.x<=world.truck_burner.CONTACT.end.x
+		if burner_impact: surface=world.truck_burner.surface_y()
 		if parcel.p.y >= surface:
 			var tint: Color = parcel.get("tint",CLEAR)
+			if burner_impact: world.truck_burner.water_landed(float(parcel.ml),parcel.p.x)
 			if parcel.get("floor",false):
 				floor_ml += float(parcel.ml)
 				var cell := clampi(int(parcel.p.x/CELL.x),0,COLS-1)

@@ -269,7 +269,7 @@ func run()->void:
 	await wait_s(.3)
 	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps == 0, "first entry indicates one door without moving both")
 	var notice_heading := "Kitchen" if lang == "en" else "厨房须知"
-	var notice_body := "Turn off the heat.\nPut tools away." if lang == "en" else "用完关火。\n刀具放回原处。"
+	var notice_body := "Heat off.\nTools away." if lang == "en" else "用完关火。\n刀具放回原处。"
 	check(room.window_note.on_window and room.window_note.mood == null and room.window_note.heading.text == notice_heading and room.window_note.body.text.begins_with(notice_body), "the window carries kitchen notices")
 	check(not room.window_note.full_text.contains("Xianyu") and not room.window_note.full_text.contains("咸鱼") and not room.window_note.full_text.contains("Anne"), "the window notice has no spoken greeting or signature")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")
@@ -314,27 +314,26 @@ func run()->void:
 	var last_shelf_close := int(rack._last_effect.get("shelf_close", -1))
 	await click(room.back)
 	check(int(rack._last_effect.get("shelf_close", -1)) > last_shelf_close, "leaving the cabinet plays its closing cue")
-	var door: Polygon2D = room.fridge_entry.moving_art
-	# Arm the mouse-enter edge after returning from the cupboard. A single
-	# timed snapshot can land after the short door animation on a busy frame.
+	var door: Button = room.fridge_entry
+	# The original door stays still; only its painted handle gets a light cue.
 	await hover_at(room.cupboard_entry, Vector2(.55, .24))
 	await wait_s(.32)
 	if room.fridge_entry.cue and room.fridge_entry.cue.is_running():await room.fridge_entry.cue.finished
-	var rest := door.position
+	var rest := door.get_global_transform()
 	var last_fridge_open := int(rack._last_effect.get("fridge_open", -1))
 	await hover_at(room.fridge_entry, Vector2(.53, .5))
 	var deadline := Time.get_ticks_msec() + 400
 	var nudged := false
 	while not nudged and Time.get_ticks_msec() < deadline:
-		nudged = room.fridge_entry.is_hovered() and door.position.distance_to(rest) > .05
+		nudged = room.fridge_entry.is_hovered() and room.fridge_entry.handle_hint.modulate.a > .05
 		await get_tree().process_frame
-	check(nudged, "hover nudges the painted fridge door")
+	check(nudged and door.get_global_transform().is_equal_approx(rest), "hover indicates the handle without moving the painted fridge")
 	check(int(rack._last_effect.get("fridge_open", -1)) == last_fridge_open, "hovering the fridge stays silent")
 	await snap("truck-fridge-hover")
 	deadline = Time.get_ticks_msec() + 700
-	while not door.position.is_equal_approx(rest) and Time.get_ticks_msec() < deadline:
+	while room.fridge_entry.cue and room.fridge_entry.cue.is_running() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	check(door.position.is_equal_approx(rest), "fridge settles in place with the mouse still above it")
+	check(door.get_global_transform().is_equal_approx(rest), "the fridge stays in place throughout the hint")
 	root.grab_focus()
 	await wait_s(.12)
 	focus_check(root.has_focus() and rack.focused, "the truck window has focus before the fridge foley")

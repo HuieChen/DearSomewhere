@@ -144,6 +144,7 @@ func _finish_leave() -> void:
 	if host.modal==self:host._close(true)
 
 func _save_receipt() -> String:
+	if not kitchen._persist_achievements():return "achievements"
 	if not kitchen._persist_letters():return "guest_notes"
 	if result.is_empty():return "missing_result"
 	var id := str(result.get("session_id",""))

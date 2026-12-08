@@ -52,6 +52,7 @@ var flood_water_ml := 0.0
 var drained_flood_ml := 0.0
 var flood_art: Node2D
 var material_play: Node2D
+var truck_burner: Node2D
 var _overflow_until := 0.0
 var _overflow_color := Color("c68b57")
 
@@ -354,17 +355,20 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 			held_grip.target = to_global(_held.get_meta("egg_tap_point", _held.position))
 		elif not _dragging:
 			held_grip.target = _reachable_grip(mouse)
-			if _squeezing or (_held_is_sauce_bottle() and _squeeze_region().has_point(to_local(mouse))):
+			if _squeezing or (_held_is_sauce_bottle() and _can_dispense_at(to_local(mouse))):
 				# Approach from above before pressing. The bottle should not lever
 				# the pan off the burner while the player is aiming its nozzle.
-				var aim: Vector2 = pan.local_point(to_local(mouse))
-				held_grip.target = to_global(pan.point(Vector2(clampf(aim.x,727,895),minf(aim.y,470))))
+				if _aim_at_burner(to_local(mouse)):
+					held_grip.target = to_global(Vector2(to_local(mouse).x,minf(to_local(mouse).y,640.0)))
+				else:
+					var aim: Vector2 = pan.local_point(to_local(mouse))
+					held_grip.target = to_global(pan.point(Vector2(clampf(aim.x,727,895),minf(aim.y,470))))
 		if _squeezing:
 			var mode: = get_dispense_mode(_held.get_meta("definition", {}))
 			# The art adapter owns mouth orientation; rotating here as well
 			# previously turned top-opening authored bottles upright again.
 			held_grip.target_angle = sin(_time * 25.0) * 0.1 if mode == "powder" else 0.0
-			if not _squeeze_region().has_point(mouse):
+			if not _can_dispense_at(mouse):
 				_stop_squeezing()
 			else:
 				_squeeze_elapsed += delta
@@ -509,7 +513,7 @@ func _input(event: InputEvent) -> void :
 		if key_is(event,KEY_P) and _held_is_sauce_bottle():
 			if _squeezing: _stop_squeezing()
 			elif lid.covered: interaction.emit("notice", "先揭开锅盖，再加入调味料。")
-			elif _squeeze_region().has_point(to_local(_nozzle_world_position())):
+			elif _can_dispense_at(to_local(_nozzle_world_position())):
 				_begin_squeezing()
 			else: interaction.emit("notice", "把瓶口移到锅上方，再按 P 出料。")
 			get_viewport().set_input_as_handled()
@@ -576,7 +580,7 @@ func _unhandled_input(event: InputEvent) -> void :
 					_tap_egg(held_pointer)
 					get_viewport().set_input_as_handled()
 					return
-				if _held_is_sauce_bottle() and _squeeze_region().has_point(held_pointer):
+				if _held_is_sauce_bottle() and _can_dispense_at(held_pointer):
 					_begin_squeezing()
 					get_viewport().set_input_as_handled()
 					return
@@ -896,7 +900,7 @@ func _finish_food_drag(force: = false) -> void :
 	if lid.covered and (pan.contains(point) or lid.blocks(point)):
 		interaction.emit("notice", "先揭开锅盖，再放入食材或调味。")
 		return
-	if not force and _held_is_sauce_bottle() and _squeeze_region().has_point(point):
+	if not force and _held_is_sauce_bottle() and _can_dispense_at(point):
 		interaction.emit("notice", "调料已拿到锅边。" + get_held_operation_hint())
 		return
 	if not force and _is_whole_egg(_held) and _egg_tap_target(release_point) and _food_drag_moved:
@@ -1591,6 +1595,7 @@ func _draw_dispensing_stream(target: Node2D, in_world := false) -> void :
 	var canvas_transform: = Transform2D.IDENTITY if in_world else get_global_transform_with_canvas()
 	var nozzle: = canvas_transform * to_local(nozzle_world)
 	var surface: Vector2 = pan.point(Vector2(810, lerpf(597, 574, pan_fill_ratio())))
+	if _aim_at_burner(to_local(nozzle_world)): surface.y=truck_burner.surface_y()
 	var endpoint := Vector2(to_local(nozzle_world).x, surface.y)
 	var start := to_local(nozzle_world)
 	# Terminate the visible stream at the first solid surface, not through it.
@@ -1621,7 +1626,14 @@ func _draw_dispensing_stream(target: Node2D, in_world := false) -> void :
 			target.draw_colored_polygon(PackedVector2Array([point + Vector2(0, -5) * drawing_scale, point + Vector2(width, 2) * drawing_scale, point + Vector2(0, 5) * drawing_scale, point + Vector2( - width, 2) * drawing_scale]), color.lightened(0.12))
 
 func _squeeze_region() -> Rect2:
-	return pan.transform_pan() * Rect2(692, 420, 238, 215)
+	var opening: Rect2 = pan.transform_pan() * Rect2(692, 420, 238, 215)
+	return opening
+
+func _can_dispense_at(point: Vector2) -> bool:
+	return _squeeze_region().has_point(point) or _aim_at_burner(point)
+
+func _aim_at_burner(point: Vector2) -> bool:
+	return is_instance_valid(truck_burner) and truck_burner.can_aim(point)
 
 func _nozzle_world_position() -> Vector2:
 	if not is_instance_valid(_held): return Vector2.ZERO
@@ -1723,7 +1735,8 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	_held.refresh_response()
 	var source_uid: = str(_held.get_meta("instance_uid", id + "_container"))
 	var liquid_state: = SauceState.make_batch(definition, volume_ml, source_uid, squeeze_pressure)
-	var excess := maxf(0.0, volume_ml - pan_free_ml())
+	var burner_pour := _aim_at_burner(to_local(_nozzle_world_position()))
+	var excess := maxf(0.0, volume_ml - pan_free_ml()) if not burner_pour else 0.0
 	var spill: RigidBody2D
 	if excess > 0.001:
 		var overflow_state := SauceState.make_batch(definition, 0.0, source_uid, squeeze_pressure)
@@ -1735,7 +1748,7 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	if volume_ml <= 0.001: return spill
 	var matching: Array = []
 	for existing in _foods.get_children():
-		if not existing.is_queued_for_deletion() and existing.get_meta("dispensed", false) and not existing.get_meta("overflow", false) and not existing.get_meta("rejected", false) and not existing.get_meta("plated", false) and existing.get_meta("id", "") == id and (existing.get_meta("enrolled", false) or existing.get_meta("container_location", "") == "air"): matching.append(existing)
+		if not burner_pour and not existing.get_meta("burner_pour",false) and not existing.is_queued_for_deletion() and existing.get_meta("dispensed", false) and not existing.get_meta("overflow", false) and not existing.get_meta("rejected", false) and not existing.get_meta("plated", false) and existing.get_meta("id", "") == id and (existing.get_meta("enrolled", false) or existing.get_meta("container_location", "") == "air"): matching.append(existing)
 	if matching.size() >= 6:
 		matching.sort_custom(func(a, b): return absf(a.position.x - _nozzle_world_position().x) < absf(b.position.x - _nozzle_world_position().x))
 		var target: RigidBody2D = matching[0]
@@ -1773,6 +1786,8 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	body.set_meta("plated", false)
 	body.set_meta("is_container", false)
 	body.set_meta("dispensed", true)
+	body.set_meta("burner_pour",burner_pour)
+	if burner_pour: body.collision_mask=0 # The burner owns this falling portion's first contact.
 	body.set_meta("dispense_mode", mode)
 	body.set_meta("surface_slot", _pan_capacity_used())
 	body.set_meta("instance_uid", "liquid_%s_%s" % [Time.get_ticks_usec(), _foods.get_child_count()])
@@ -1792,7 +1807,7 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	sauce.liquid_state = liquid_state
 	body.add_child(sauce)
 	_foods.add_child(body)
-	body.global_position = Vector2(clampf(_nozzle_world_position().x, 735 + pan.offset.x, 886 + pan.offset.x), minf(_nozzle_world_position().y, 554 + pan.offset.y))
+	body.global_position = _nozzle_world_position() if burner_pour else Vector2(clampf(_nozzle_world_position().x, 735 + pan.offset.x, 886 + pan.offset.x), minf(_nozzle_world_position().y, 554 + pan.offset.y))
 	body.linear_velocity = Vector2(0, 100)
 	focus_changed.emit(str(definition.get("name", "调料")), "剩余 %.0f ml · P 开始/停止出料" % maxf(0.0, remaining_ml-volume_ml))
 	return body

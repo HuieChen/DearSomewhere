@@ -2,7 +2,6 @@ extends Control
 ## A station is a view into the running kitchen. Stock, temperatures and rigid bodies belong to that kitchen.
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const DESIGN := Vector2(1600,900)
-const Foreground = preload("res://scripts/rebuild/scene_foreground.gd")
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const FRIDGE_DOOR := [Vector2(1427,380),Vector2(1470,343),Vector2(1597,310),Vector2(1597,826),Vector2(1470,817),Vector2(1427,758)]
@@ -32,37 +31,51 @@ var buttons := {}
 var captions := {}
 
 class ObjectButton extends Button:
-	var moving_art: CanvasItem
+	var hit_polygon := PackedVector2Array()
+	var handle_hint: TextureRect
 	var cue: Tween
 	var taps := 0
-	var rest_pose := Vector2.ZERO
-	var paint_mask: BitMap
 	func _ready() -> void:
 		mouse_entered.connect(nudge)
 		focus_entered.connect(nudge)
+		mouse_exited.connect(clear_hint)
+		focus_exited.connect(clear_hint)
+		visibility_changed.connect(func():
+			if not is_visible_in_tree(): clear_hint(true))
 	func _has_point(point: Vector2) -> bool:
 		if not Rect2(Vector2.ZERO, size).has_point(point): return false
-		if moving_art is Polygon2D:
-			var local: Vector2 = moving_art.to_local(get_global_transform() * point)
-			if Geometry2D.is_point_in_polygon(local, moving_art.polygon): return true
-			# The lifted edge should not leave and re-enter a stationary cursor.
-			var offset: Vector2 = moving_art.position - rest_pose
-			return cue != null and cue.is_running() and Geometry2D.is_point_in_polygon(local + offset, moving_art.polygon)
-		if moving_art is TextureRect and paint_mask != null:
-			var uv: Vector2 = moving_art.get_global_transform().affine_inverse() * (get_global_transform() * point) / moving_art.size
-			if not Rect2(0,0,1,1).has_point(uv): return false
-			return paint_mask.get_bitv(Vector2i(uv * Vector2(paint_mask.get_size())))
-		return true
+		return hit_polygon.is_empty() or Geometry2D.is_point_in_polygon(point + position, hit_polygon)
 	func owns_interaction_feedback() -> bool:
 		return true
+	func set_hint(room: Texture2D, outline: Array, bounds: Rect2) -> void:
+		hit_polygon = PackedVector2Array(outline)
+		# Sample only the painted handle (or the open shelf's wooden edge).
+		# Never duplicate, translate, rotate or scale a cabinet door for feedback.
+		var crop := AtlasTexture.new()
+		crop.atlas = room
+		crop.region = Rect2(bounds.position * room.get_size() / DESIGN, bounds.size * room.get_size() / DESIGN)
+		handle_hint = TextureRect.new()
+		handle_hint.name = "PaintedHandleHint"
+		handle_hint.texture = crop
+		handle_hint.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		handle_hint.position = bounds.position - position
+		handle_hint.size = bounds.size
+		handle_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		handle_hint.self_modulate = Color(1.18,1.14,1.08)
+		handle_hint.modulate.a = 0.0
+		add_child(handle_hint)
 	func nudge() -> void:
-		if not is_instance_valid(moving_art) or not is_visible_in_tree() or (cue and cue.is_running()):
+		if not is_instance_valid(handle_hint) or not is_visible_in_tree():
 			return
+		if cue: cue.kill()
 		taps += 1
-		rest_pose = moving_art.position
 		cue = create_tween().set_trans(Tween.TRANS_SINE)
-		cue.tween_property(moving_art, "position", rest_pose + Vector2(2, -4), .10)
-		cue.tween_property(moving_art, "position", rest_pose, .20)
+		cue.tween_property(handle_hint, "modulate:a", .72, .12)
+		cue.tween_property(handle_hint, "modulate:a", .34 if is_hovered() or has_focus() else 0.0, .24)
+	func clear_hint(force := false) -> void:
+		if not is_instance_valid(handle_hint) or (not force and (is_hovered() or has_focus())): return
+		if cue: cue.kill()
+		handle_hint.modulate.a = 0.0
 
 class PartButton extends TextureButton:
 	var mask: BitMap
@@ -165,30 +178,18 @@ func _ready()->void:
 	cleared.uv=uv
 	cleared.material=window.material
 	canvas.add_child(cleared)
-	var cupboard_face := moving_face(room, painted_room, CUPBOARD_FACE)
-	var fridge_door := moving_face(room, painted_room, FRIDGE_DOOR)
-	cupboard_face.material=window.material
-	fridge_door.material=window.material
 	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 197, 159, 208), 5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
-	cupboard_entry.moving_art = cupboard_face
+	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
-	fridge_entry.moving_art = fridge_door
+	fridge_entry.set_hint(room, FRIDGE_DOOR, Rect2(1564,419,12,120))
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
 	burner.name="GasRange"
-	var flame:=Node2D.new()
-	flame.name="GasFlame"
-	flame.position=Vector2(1186,737)
-	canvas.add_child(flame)
-	flame.draw.connect(func():
-		if not kitchen.session.heating:return
-		var height:float={"low":8.0,"medium":14.0,"high":20.0}.get(kitchen.session.heat_level,8.0)
-		for i in 27:
-			var angle:=TAU*float(i)/27
-			var at:=Vector2(cos(angle)*78,sin(angle)*18)
-			var tip:=Vector2(2.4*sin(kitchen.world._time*5+i),-height*(.9+.1*sin(kitchen.world._time*7-i)))
-			flame.draw_colored_polygon(PackedVector2Array([at-Vector2(4,0),at+tip,at+Vector2(4,0)]),Color("78bfc7")))
+	var flame := preload("res://modules/restaurant/world/truck_burner.gd").new()
+	flame.world = kitchen.world
+	kitchen.world.truck_burner = flame
+	kitchen.world.add_child(flame)
 	fridge=Control.new()
 	fridge.name="OpenRefrigerator"
 	fridge.size=DESIGN
@@ -243,11 +244,6 @@ func _ready()->void:
 	var supplies:Button=kitchen._dock_button(self,words("其余库存","More stock"),other_stock,138)
 	supplies.position=Vector2(39,905)
 	refresh()
-
-func moving_face(room: Texture2D, painted_room: Rect2, points: Array) -> Polygon2D:
-	var face := Foreground.foreground(canvas, room, painted_room, PackedVector2Array(points))
-	face.antialiased = false
-	return face
 
 func introduce_storage() -> void:
 	if greeted or not visible or station != "room":
@@ -321,6 +317,8 @@ func reveal()->void:
 
 func zoom(next:String)->void:
 	if moving or next == station:return
+	cupboard_entry.clear_hint(true)
+	fridge_entry.clear_hint(true)
 	pending_slot = null
 	var opening := next != "room"
 	kitchen.set_truck_storage_view(true)
@@ -399,11 +397,6 @@ func activate(which:String)->void:
 
 
 
-
-func _process(_delta:float)->void:
-	if is_instance_valid(canvas):
-		var flame:=canvas.get_node_or_null("GasFlame")
-		if flame:flame.queue_redraw()
 
 var pending_slot: PartButton
 var slot_press_position := Vector2.ZERO

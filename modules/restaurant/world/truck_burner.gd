@@ -1,0 +1,155 @@
+extends Node2D
+## Fixed to the painted stove, never to the movable pan. Two flat colours,
+## bounded flicker, and actual liquid contacts drive this small gas ring.
+const CENTER := Vector2(1186,739)
+const CONTACT := Rect2(1068,709,236,52)
+const AIM := Rect2(1055,490,263,320)
+var world: Node2D
+var wet_seconds := 0.0
+var charred := false
+var smoke := 0.0
+var smoke_age := 0.0
+var water_contact_ml := 0.0
+var fuel_pool: Dictionary = {}
+var fuel_mass_kg := 0.0
+var extinguish_puff := 0.0
+var _previous: Dictionary = {}
+var _screen: ColorRect
+var _smoke_ink: Node2D
+var _snapshot: BackBufferCopy
+
+func lit() -> bool:
+	return world.cooking and wet_seconds <= 0.0 and not charred
+
+func flame_height() -> float:
+	return {"low":10.0,"medium":18.0,"high":27.0}.get(world.heat_level,18.0) if lit() else 0.0
+
+func can_aim(point: Vector2) -> bool:
+	return AIM.has_point(point) and not world.pan.on_stove()
+
+func surface_y() -> float:
+	return CENTER.y + 10.0
+
+func _ready() -> void:
+	name = "TruckGasBurner"
+	z_index = 2
+	# Finish the scene composite first, then sample that exact rendered frame.
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	_snapshot = BackBufferCopy.new()
+	_snapshot.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
+	layer.add_child(_snapshot)
+	_screen = ColorRect.new()
+	_screen.size = Vector2(1600,946)
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://modules/restaurant/assets/charred_truck.gdshader")
+	_screen.material = ink
+	layer.add_child(_screen)
+	_smoke_ink = Node2D.new()
+	layer.add_child(_smoke_ink)
+	_smoke_ink.draw.connect(_draw_smoke)
+	_screen.hide()
+
+func _process(_dt: float) -> void:
+	queue_redraw()
+	_screen.visible = charred
+	_snapshot.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT if charred else BackBufferCopy.COPY_MODE_DISABLED
+	_screen.material.set_shader_parameter("amount", minf(1.0,smoke_age*5.0) if charred else 0.0)
+	_smoke_ink.queue_redraw()
+
+func _physics_process(dt: float) -> void:
+	if not world.simulation_running: return
+	wet_seconds = maxf(0.0,wet_seconds-dt)
+	extinguish_puff = maxf(0.0,extinguish_puff-dt*1.8)
+	if charred:
+		smoke_age += dt
+		smoke = move_toward(smoke,1.0 if smoke_age<4.5 else .35,dt*.8)
+	for body: Node in world._foods.get_children():
+		if not body is RigidBody2D or body.is_queued_for_deletion() or body==world._held or body.get_meta("is_container",false) or body.get_meta("plated",false): continue
+		var id := body.get_instance_id()
+		var before: Vector2 = _previous.get(id,body.position)
+		_previous[id] = body.position
+		if not body.get_meta("burner_pour",false) or not body.has_meta("liquid_state"): continue
+		if body.get_meta("enrolled",false) or world.pan.on_stove():
+			# The moving pan can intercept a portion which was already in flight.
+			body.set_meta("burner_pour",false)
+			body.collision_mask=1
+			continue
+		var on_ring: bool = body.position.x>=CONTACT.position.x and body.position.x<=CONTACT.end.x
+		var landing_y: float = surface_y() if on_ring else 736.0
+		if before.y>landing_y or body.position.y<landing_y-2.0: continue
+		var liquid: Dictionary = body.get_meta("liquid_state")
+		var volume := float(liquid.get("volume_ml",0.0))
+		if volume<=.00001: continue
+		var fats := 0.0
+		for oil in ["oil","olive_oil","sesame_oil","butter"]: fats+=float(liquid.get("composition_ml",{}).get(oil,0.0))
+		# Land first; a pouring gesture itself never grants the achievement.
+		body.freeze=true
+		body.position.y=landing_y
+		body.set_meta("burner_pour",false)
+		body.set_meta("overflow",true)
+		body.set_meta("container_location","worktop")
+		world._refresh_spill_art(body)
+		if on_ring and fats>=.5 and lit():
+			fuel_mass_kg += body.mass
+			preload("res://modules/restaurant/domain/sauce_state.gd").merge_into(fuel_pool,liquid,0.0)
+			body.queue_free()
+			charred=true
+			smoke_age=0.0
+			world.audio.play_effect("hot_drop",.7)
+			world.interaction.emit("truck_charred", "")
+	for id in _previous.keys():
+		if not is_instance_id_valid(id): _previous.erase(id)
+
+func water_landed(amount: float, x: float) -> void:
+	if not is_finite(amount) or amount<=0.0 or x<CONTACT.position.x or x>CONTACT.end.x: return
+	# Called only on impact by the existing finite-volume runoff transport.
+	water_contact_ml+=amount
+	if not lit(): return
+	wet_seconds=2.5
+	extinguish_puff=1.0
+	world.set_cooking(false)
+	world.audio.play_effect("wet_drop",.7)
+	world.interaction.emit("burner_extinguished", "")
+
+func clear_charcoal() -> void:
+	charred=false
+	smoke=0.0
+	smoke_age=0.0
+	# Fuel remains accounted for as cleaning waste, never turned back into oil.
+	world.pan.residue.waste_kg+=fuel_mass_kg
+	fuel_mass_kg=0.0
+	fuel_pool.clear()
+	_previous.clear()
+	_screen.hide()
+	_snapshot.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
+
+func _draw() -> void:
+	var height := flame_height()
+	var flare := charred and smoke_age<1.1
+	if flare:height=46.0*sin(clampf(smoke_age/1.1,0,1)*PI)
+	if height<=0.0: return
+	for i in 18:
+		var angle := TAU*float(i)/18.0
+		var base := CENTER+Vector2(cos(angle)*104,sin(angle)*10)
+		var h := height*(.93+.07*sin(world._time*6.0+i*2.1))
+		var lean := sin(world._time*4.5+i)*1.7
+		draw_colored_polygon(PackedVector2Array([base+Vector2(-5,0),base+Vector2(-4,-h*.4),base+Vector2(lean,-h),base+Vector2(5,-h*.3),base+Vector2(5,1)]),Color("d89342") if flare else Color("539cac"))
+		draw_colored_polygon(PackedVector2Array([base+Vector2(-2,0),base+Vector2(lean*.5,-h*.55),base+Vector2(2,0)]),Color("f2d497") if flare else Color("c3e2d9"))
+
+func _draw_smoke() -> void:
+	# Broad two-tone puffs, no noisy particles, scene shake or cabinet distortion.
+	if smoke>.005:
+		for i in 17:
+			var rise := fmod(smoke_age*.15+float(i)/17.0,1.0)
+			var at := CENTER+Vector2(sin(i*2.7+rise*3)*rise*240,-rise*790)
+			var radius := 18.0+rise*85.0
+			var alpha := smoke*smoothstep(0.0,.10,rise)*(1.0-smoothstep(.76,1.0,rise))*.95
+			_smoke_ink.draw_circle(at,radius,Color("45433f",alpha),true,-1.0,true)
+			_smoke_ink.draw_circle(at+Vector2(-radius*.22,-radius*.22),radius*.74,Color("66645e",alpha*.65),true,-1.0,true)
+	if extinguish_puff>.005:
+		for i in 5:
+			var age := 1.0-extinguish_puff
+			_smoke_ink.draw_circle(CENTER+Vector2((i-2)*14, -age*70),5+age*13,Color("d4ded5",extinguish_puff*.65),true,-1.0,true)

@@ -14,6 +14,7 @@ var page_lines := 6
 var can_ask_guest := false
 var press_on_note := false
 var window_page_limit := 0
+var oil_warning: Label
 
 func _ready() -> void:
 	if on_window:
@@ -30,7 +31,12 @@ func _setup_window_ink() -> void:
 	heading = _label(Vector2.ZERO, Vector2(size.x, 30), 23)
 	heading.clip_text = true
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	body = _label(Vector2(0, 40), Vector2(size.x, size.y - 68), 19)
+	oil_warning = _label(Vector2(0,32),Vector2(size.x,50),18)
+	oil_warning.name = "OilFireWarning"
+	oil_warning.text = "Keep oil off\nthe flame." if english else "不要往火上浇油。"
+	oil_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	oil_warning.add_theme_color_override("font_color",Color("81452f"))
+	body = _label(Vector2(0, 85), Vector2(size.x, size.y - 113), 19)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	body.add_theme_constant_override("line_spacing", 4)
@@ -42,6 +48,7 @@ func _setup_window_ink() -> void:
 	for line: Label in [heading, body, footer]:
 		line.add_theme_color_override("font_color", Color("4a3326"))
 	accessibility_name = "Note by the window" if english else "窗边的纸条"
+	accessibility_description = oil_warning.text
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
 	focus_exited.connect(_cancel_press)
@@ -53,7 +60,7 @@ func _cancel_press() -> void:
 
 func update_window_note(npc: Dictionary, preference: String) -> void:
 	var title := "Kitchen" if english else "厨房须知"
-	var words := "Turn off the heat.\nPut tools away." if english else "用完关火。\n刀具放回原处。"
+	var words := "Heat off.\nTools away." if english else "用完关火。\n刀具放回原处。"
 	if npc.has("ordered_recipe"):
 		var dish := str(npc.ordered_recipe.get("title", ""))
 		words += ("\n\nOrder: %s" if english else "\n\n本单：《%s》") % dish

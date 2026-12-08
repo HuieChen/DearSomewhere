@@ -1,0 +1,127 @@
+extends SceneTree
+var game
+var checks:=0
+var failures:Array[String]=[]
+var folder:=""
+func _initialize():call_deferred("run")
+func check(ok:bool,description:String):
+	checks+=1
+	if not ok:failures.append(description)
+func wait_s(seconds:float):await create_timer(seconds).timeout
+func snap(name:String)->Image:
+	await process_frame;await process_frame
+	await RenderingServer.frame_post_draw
+	var image:=root.get_texture().get_image()
+	image.save_png(folder+"/"+name+".png")
+	return image
+func blue_difference(before:Image,after:Image,rect:Rect2)->int:
+	var pixel_scale:=Vector2(after.get_size())/Vector2(1600,946)
+	var bounds:=Rect2i(rect.position*pixel_scale,rect.size*pixel_scale)
+	var count:=0
+	for y in range(bounds.position.y,bounds.end.y):
+		for x in range(bounds.position.x,bounds.end.x):
+			var c:=after.get_pixel(x,y)
+			if c.b>c.r*1.15 and c.g>c.r*1.15 and c!=before.get_pixel(x,y):count+=1
+	return count
+func pour_oil()->RigidBody2D:
+	game._take_ingredient(game._definition("oil"))
+	var world=game.world
+	world._held.position=Vector2(1186,605)
+	world._squeezing=true
+	print("BURNER_POUR_SETUP ",JSON.stringify({"held":world._held.position,"nozzle":world._nozzle_world_position(),"pan":world.pan.offset,"on_stove":world.pan.on_stove(),"aim":world._aim_at_burner(world._nozzle_world_position()),"heating":world.cooking}))
+	var before:float=world._held.get_meta("remaining_ml")
+	var portion:RigidBody2D=world._dispense_seasoning(3.0)
+	check(is_instance_valid(portion) and portion.get_meta("burner_pour",false),"unclamped oil portion starts at the actual nozzle over the exposed stove")
+	check(is_equal_approx(before-float(world._held.get_meta("remaining_ml")),3.0),"the real oil bottle loses exactly the poured volume")
+	world._stop_squeezing()
+	game._return_to_storage(world._held,true)
+	return portion
+func run():
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):folder=arg.trim_prefix("--qa-out=")
+	root.content_scale_size=Vector2i(1600,946)
+	game=preload("res://modules/restaurant/restaurant.tscn").instantiate()
+	game.configure({"food_truck":true,"locale":"en" if "--english" in OS.get_cmdline_user_args() else "zh","repository_path":"user://qa/burner/cookbook.json"})
+	root.add_child(game);await wait_s(.55)
+	var world=game.world
+	var burner=world.truck_burner
+	check(is_instance_valid(burner) and not burner.lit(),"the gas ring is a fixed, initially unlit stove object")
+	check(game.truck_room.window_note.oil_warning.text==( "Keep oil off\nthe flame." if "--english" in OS.get_cmdline_user_args() else "不要往火上浇油。"),"fixed window warning follows the selected language")
+	check(game.truck_room.window_note.oil_warning.get_line_count()<=2,"warning fits on the original window paper")
+	if DisplayServer.get_name()!="headless":
+		for width in [1280,1920,2560]:
+			root.size=Vector2i(width,roundi(width*946.0/1600.0))
+			game._change_heat("off")
+			var off:=await snap("burner-off-"+str(width))
+			game._change_heat("low");await wait_s(.1)
+			var low:=await snap("burner-low-"+str(width))
+			check(blue_difference(off,low,Rect2(1040,697,290,65))>20,"small flame is visibly drawn below the seated pot at "+str(width))
+			game._change_heat("high");await wait_s(.1)
+			var high:=await snap("burner-high-"+str(width))
+			check(blue_difference(off,high,Rect2(1040,697,290,65))>blue_difference(off,low,Rect2(1040,697,290,65)),"high flame is visibly larger at "+str(width))
+			await wait_s(.25)
+			var later:=await snap("burner-moving-"+str(width))
+			check(blue_difference(high,later,Rect2(1040,697,290,65))>0,"flames visibly animate at "+str(width))
+	game._change_heat("medium")
+	world.pan.runoff.emit_water(12.0,Vector2(1186,695))
+	check(burner.lit(),"water in flight does not extinguish the flame early")
+	world.pan.runoff.advance(.4)
+	check(not burner.lit() and not game.session.heating and burner.water_contact_ml>0,"actual water impact puts the gas out and resets the knob state")
+	var inventory:Dictionary=world.pan.runoff.inventory()
+	check(absf(float(inventory.received_ml)-float(inventory.surface_ml)-float(inventory.flight_ml)-float(inventory.sink_ml)-float(inventory.drained_ml)-float(inventory.floor_ml)-float(inventory.wiped_ml)-float(inventory.sink_overflow_ml))<.001,"extinguishing does not invent or delete the spilled water")
+	game._change_heat("high")
+	check(not game.session.heating,"a wet burner cannot instantly relight")
+	await wait_s(2.6)
+	game._change_heat("medium")
+	check(burner.lit(),"turning the knob relights the dried burner")
+	# Move the actual rigid pan to the sink, exposing the fixed gas ring.
+	# This controlled contact test holds that pose; native pan transport is
+	# verified separately through the ordinary hand controls.
+	world.pan.set_physics_process(false)
+	world.pan.rigid.freeze=true
+	world.pan.rigid.position=world.pan.PIVOT+world.pan.sink_offset()
+	world.pan.offset=world.pan.sink_offset()
+	world.pan._sync_pose()
+	game._change_heat("off")
+	var cold:=await pour_oil()
+	await wait_s(.8)
+	check(not burner.charred and not game.achievements.has_charred_truck(),"oil falling onto an unlit stove grants no achievement")
+	game._change_heat("high")
+	var before_fuel:float=burner.fuel_mass_kg
+	var hot:=await pour_oil()
+	check(not burner.charred,"pressing pour grants no achievement before the oil arrives")
+	await wait_s(.8)
+	check(burner.charred and burner.smoke>0,"oil actually reaching the lit ring chars and smokes the truck")
+	check(is_equal_approx(burner.fuel_mass_kg-before_fuel,.00273),"burner fuel retains the exact mass of the 3 ml oil portion")
+	check(game.achievements.has_charred_truck() and not game.achievements.pending,"achievement is stored before its success banner")
+	check(game.achievements.unlock_charred_truck()==0,"repeat unlocking is idempotent")
+	var reopened=preload("res://modules/restaurant/storage/kitchen_achievements.gd").new(game.achievements.path)
+	check(reopened.has_charred_truck(),"achievement survives a fresh store instance")
+	if DisplayServer.get_name()!="headless":
+		var monochrome:=await snap("charcoal-grilled-truck")
+		var chroma:=0.0
+		# Sample coloured original areas on both sides of the smoke, excluding UI.
+		for uv:Vector2 in [Vector2(.08,.30),Vector2(.53,.34),Vector2(.95,.44),Vector2(.42,.60)]:
+			var c:=monochrome.get_pixelv(Vector2i(uv*Vector2(monochrome.get_size())))
+			chroma=maxf(chroma,maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b)))
+		check(chroma<.016,"the actual charred truck frame is black and white, chroma="+str(chroma))
+	game._interact("trash")
+	check(burner.charred,"cleanup cannot silently clear an enabled gas knob")
+	game._change_heat("off")
+	game._interact("trash")
+	check(not burner.charred and burner.smoke==0 and game.achievements.has_charred_truck(),"heat off and cleanup restore colour without removing the earned achievement")
+	game._show_notes()
+	var earned:Label=game.modal.find_child("CharredTruckNotebookRecord",true,false)
+	check(earned!=null and earned.text==("Unlocked: Charcoal-grilled Truck" if "--english" in OS.get_cmdline_user_args() else "已解锁：碳烤餐车"),"the earned achievement is readable later in the real kitchen notebook, in the selected language")
+	game._close_modal()
+	var failed=preload("res://modules/restaurant/storage/kitchen_achievements.gd").new("user://qa/burner/write-failure.json")
+	DirAccess.make_dir_recursive_absolute(failed.path+".tmp")
+	check(failed.unlock_charred_truck()==-1 and failed.pending and not failed.has_charred_truck(),"blocked save keeps achievement pending and reports no false success")
+	DirAccess.remove_absolute(failed.path+".tmp")
+	check(failed.unlock_charred_truck()==1 and not failed.pending,"the same pending achievement saves on retry")
+	reopened=null
+	failed=null
+	world.audio.stop_all();game.queue_free();await process_frame;await process_frame
+	for failure in failures:push_error(failure)
+	print("%s: authored burner, water, oil, achievement, %d checks / %d failures"%["PASS" if failures.is_empty() else "FAIL",checks,failures.size()])
+	quit(0 if failures.is_empty() else 1)

@@ -27,6 +27,8 @@ const DARK: = Color("382e25")
 
 var session = Session.new()
 var repository
+var achievements
+var _achievement_toast: Control
 var poster_store
 var world
 var context: Dictionary = {}
@@ -119,6 +121,7 @@ func _ready() -> void :
 	if context.has("npc_profiles"):
 		session.set_customers(context["npc_profiles"])
 	repository = Repository.new(str(context.get("repository_path", "user://after_hours_kitchen/cookbook.json")))
+	achievements = preload("res://modules/restaurant/storage/kitchen_achievements.gd").new(repository.storage_path.get_base_dir()+"/achievements.json")
 	session.set_menu_recipes(repository.load_recipes())
 	_load_letters()
 	poster_store = PosterStore.new(repository.storage_path.get_basename() + "_poster.json")
@@ -678,6 +681,12 @@ func _show_notes() -> void:
 	_paper_action(modal_body, "翻看菜谱", _show_cookbook, "book")
 	_button(modal_body, "画张海报", _show_poster)
 	_button(modal_body, "客人的留言", _show_letters)
+	if achievements.has_charred_truck():
+		var earned:=_text("已解锁：碳烤餐车",20,Color("80533b"))
+		earned.name="CharredTruckNotebookRecord"
+	elif achievements.pending:
+		_button(modal_body,"重试保存餐车成就",func():
+			if _persist_achievements():_show_notes())
 
 func _show_help() -> void :
 	_open_modal("help", "从一颗番茄开始", 940)
@@ -759,6 +768,11 @@ func _interact(action: String, payload: String = "") -> void :
 		"serve": _serve()
 		"talk": _ask_guest()
 		"trash":
+			if is_instance_valid(world.truck_burner) and world.truck_burner.charred:
+				if session.heating:
+					_notify("先关火，再清理这辆碳烤餐车。")
+					return
+				world.truck_burner.clear_charcoal()
 			session.clear_dish()
 			world.clear_workspace()
 			_food_by_physics.clear()
@@ -767,6 +781,13 @@ func _interact(action: String, payload: String = "") -> void :
 		"cookbook": _show_cookbook()
 		"poster": _show_poster()
 		"notice": _notify(payload)
+		"burner_extinguished":
+			session.set_heating(false)
+			_notify("火被水浇灭了。等火口干一会儿，再转旋钮点火。")
+			_update_hud()
+		"truck_charred":
+			_persist_achievements(true)
+			_notify("咸鱼：我让你看餐车，没让你烤餐车！先关火，再清理。")
 
 func _food_entered(id: String, cut: bool, body: RigidBody2D) -> void :
 	var accepted: bool = session.add_ingredient(id, world.describe_body(body))
@@ -828,6 +849,13 @@ func _update_hud() -> void :
 
 func _change_heat(level: String) -> void :
 	if modal.visible or session.phase == "closed": return
+	if level!="off" and is_instance_valid(world.truck_burner):
+		if world.truck_burner.charred:
+			_notify("先关火，再清理这辆碳烤餐车。")
+			return
+		if world.truck_burner.wet_seconds>0.0:
+			_notify("火口还湿着，等一会儿再点火。")
+			return
 	if world.material_play.power_out:
 		session.set_heating(false)
 		_notify("先关水，等水退下去再开火。")
@@ -1768,11 +1796,40 @@ func _ledger_row(parent:Control,caption:String,value:String)->void:
 
 func _request_exit() -> void :
 	if _exit_emitted: return
+	if not _persist_achievements():
+		_show_settlement_save_problem(_word("成就还没存上。再点一次「收起围裙」重试。"))
+		return
 	_exit_emitted = true
 	if not _result_emitted: _settle(false)
 	world.set_controls_enabled(false)
 	Input.mouse_mode = _saved_mouse_mode
 	exit_requested.emit()
+
+func _persist_achievements(unlock := false) -> bool:
+	if achievements==null or (not unlock and not achievements.pending): return true
+	var saved: int = achievements.unlock_charred_truck()
+	if saved<0:
+		_notify("成就还没存上。退出时会再试一次。")
+		return false
+	if saved==1:
+		if is_instance_valid(_achievement_toast):_achievement_toast.queue_free()
+		var tag := VBoxContainer.new()
+		tag.name="CharredTruckAchievement"
+		tag.position=Vector2(570,84)
+		tag.size=Vector2(460,86)
+		tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tag.z_index=45
+		hud.add_child(tag)
+		var heading := _label(tag,"成就解锁",Vector2.ZERO,18,Color("674c36"))
+		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var title := _label(tag,"碳烤餐车",Vector2.ZERO,30,DARK)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		_achievement_toast=tag
+		var tween := tag.create_tween()
+		tween.tween_interval(4.0)
+		tween.tween_property(tag,"modulate:a",0.0,.3)
+		tween.tween_callback(tag.queue_free)
+	return true
 
 func _plating_changed() -> void :
 	_plating_revision += 1

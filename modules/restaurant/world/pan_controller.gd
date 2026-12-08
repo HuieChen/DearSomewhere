@@ -56,7 +56,12 @@ var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
 
 func home_offset() -> Vector2:
-	return Vector2(376,110) if world.backdrop_context.get("food_truck",false) else HOME
+	# The drawn vessel has a deep front. Its bottom rests on the authored
+	# burner grate, rather than sinking through it and hiding the gas ring.
+	return Vector2(376,55) if world.backdrop_context.get("food_truck",false) else HOME
+
+func support_height(at_x: float) -> float:
+	return home_offset().y if world.backdrop_context.get("food_truck",false) and absf(at_x-(PIVOT.x+home_offset().x))<148.0 else HOME.y
 
 func sink_offset() -> Vector2:
 	# The authored truck tap is lower than the old zoomed worktop. Let the pan
@@ -147,6 +152,7 @@ func _build_rigid_pan() -> void:
 	if world.backdrop_context.get("food_truck",false):
 		var basin: Rect2 = faucet_art.BASIN_RECT
 		planes = [Rect2(10,counter_y-7,basin.position.x-10,14),Rect2(basin.end.x,counter_y-7,1590-basin.end.x,14),Rect2(basin.position.x,PIVOT.y+sink_offset().y+3.5,basin.size.x,14)]
+		planes.append(Rect2(1050,PIVOT.y+home_offset().y+3.5,270,14))
 	for plane: Rect2 in planes:
 		var surface := CollisionShape2D.new()
 		surface.shape = RectangleShape2D.new()
@@ -160,7 +166,7 @@ func _build_rigid_pan() -> void:
 	rigid.freeze = not world.controls_enabled
 
 func on_stove() -> bool:
-	return absf(offset.x - home_offset().x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling and not placing
+	return absf(offset.x - home_offset().x) < 45 and absf(offset.y - home_offset().y) < 8 and absf(angle) < 0.16 and not active and not falling and not placing
 
 func tap_impact() -> Vector2:
 	var spout: Vector2 = faucet_art.outlet()
@@ -336,12 +342,14 @@ func release_pan(assist_placement := true) -> void:
 	var intended: Vector2 = world.to_local(grip.target) - arm
 	# Retain a fast horizontal placement that reached the counter before the
 	# heavy body did. A lifted/flicked/tilted release remains a free-body toss.
-	placing = assist_placement and absf(intended.y - (PIVOT.y+HOME.y)) < 45.0 and absf(grip.target_angle) < 0.20 and intended.distance_to(rigid.position) > 45.0
+	var destination_y := PIVOT.y+support_height(intended.x)
+	var across_surface := absf(intended.y-rigid.position.y)<30.0 and absf(intended.y-destination_y)<105.0
+	placing = assist_placement and (absf(intended.y-destination_y)<45.0 or across_surface) and absf(grip.target_angle) < 0.20 and intended.distance_to(rigid.position) > 45.0
 	if placing and world.backdrop_context.get("food_truck",false) and absf(intended.x-(PIVOT.x+sink_offset().x))<70:
 		grip.target = world.to_global(PIVOT+sink_offset()+arm)
 	_placing_time = 0.0
 	if not placing: grip.release()
-	falling = rigid.linear_velocity.length() > 8 or offset.y < HOME.y - 8
+	falling = rigid.linear_velocity.length() > 8 or offset.y < support_height(rigid.position.x) - 8
 	world.held_changed.emit("")
 
 func _physics_process(delta: float) -> void:
@@ -390,7 +398,7 @@ func _physics_process(delta: float) -> void:
 	offset = rigid.position - PIVOT
 	angle = rigid.rotation
 	var was_falling := falling
-	falling = not active and (rigid.linear_velocity.length() > 12.0 or offset.y < HOME.y - 8.0)
+	falling = not active and (rigid.linear_velocity.length() > 12.0 or offset.y < support_height(rigid.position.x) - 8.0)
 	if was_falling and not falling: world.audio.play_effect("pan", clampf(_last_velocity.length()/180.0,0.2,1.0))
 	var acceleration := (rigid.linear_velocity - _last_velocity) / maxf(delta, 0.001)
 	_last_velocity = rigid.linear_velocity
