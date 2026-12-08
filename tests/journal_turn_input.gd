@@ -37,6 +37,18 @@ func run():
     h.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind in ["flip","journal_turn"]:flips+=1)
     await snap("01-open")
+    check(b._previous.disabled and b._next.has_focus(),"keyboard reading starts on the next leaf, with the first boundary disabled")
+    var page_key:=InputEventKey.new()
+    page_key.pressed=true
+    page_key.keycode=KEY_PAGEDOWN
+    root.push_input(page_key,true)
+    check(b._page==1,"Page Down turns one leaf")
+    page_key=page_key.duplicate()
+    page_key.keycode=KEY_PAGEUP
+    root.push_input(page_key,true)
+    check(b._page==0,"Page Up returns one leaf")
+    await create_timer(.45).timeout
+    flips=0
     b._turn(-1)
     check(flips==0 and b._page==0,"no flip or page change at the first leaf")
     var echo:=InputEventKey.new()
@@ -70,7 +82,7 @@ func run():
     await create_timer(.45).timeout
     var before:=flips
     b._turn(1)
-    check(flips==before and b._page==11,"no flip at the final leaf")
+    check(flips==before and b._page==11 and b._next.disabled,"no flip at the final leaf")
     b._turn(-1)
     h.preferences.set_value("language","zh" if h.preferences.values.language=="en" else "en")
     check(b._page==10,"a language switch preserves the page")

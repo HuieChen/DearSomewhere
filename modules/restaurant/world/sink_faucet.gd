@@ -15,7 +15,7 @@ const BASIN_RECT := Rect2(207,717,405,75)
 const INTERIOR := [Vector2(190, 14), Vector2(567, 16), Vector2(486, 92), Vector2(35, 87)]
 const FLOOR := [Vector2(213, 70), Vector2(405, 72), Vector2(392, 83), Vector2(192, 81)]
 
-func basin_point(pixel: Vector2) -> Vector2:
+static func basin_point(pixel: Vector2) -> Vector2:
 	return BASIN_RECT.position + pixel * (BASIN_RECT.size / Vector2(589,108))
 
 func water_shape(fill: float) -> PackedVector2Array:

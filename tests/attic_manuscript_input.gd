@@ -86,9 +86,7 @@ func run()->void:
     verify(node("DeskMayaLetter")==null,"desk letter absent before permission on day four")
     host.campaign._show_manuscript("maya_truth")
     verify(not is_instance_valid(host.modal),"permission cannot be bypassed")
-    if not await travel("bookstore"):quit(1);return
-    host.campaign.open_current()
-    if node("TalkPrompt")!=null:await click("TalkPrompt")
+    if not await open_current():quit(1);return
     for i in 35:
         if j.token()!="maya_truth:0":break
         await key(KEY_SPACE);await settle(.18)
