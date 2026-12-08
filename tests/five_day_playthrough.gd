@@ -222,7 +222,31 @@ func slide_on_desk(from:Vector2,to:Vector2)->void:
     up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false
     Input.parse_input_event(up);await settle()
 
+func solve_address() -> void:
+    var work=node("SealedAddressWork")
+    if not is_instance_valid(work):return
+    var frame:Transform2D=work.get_global_transform()
+    var mode:String=work.mode
+    match mode:
+        "dust":
+            for i in 7:
+                if i not in work.progress.done:await slide_on_desk(frame*work.BRUSH_HOME,frame*work.dust_at(i))
+        "letters":
+            for i in 3:await click_at(frame*work.glyph_at(i))
+            await click("TurnAddressTicket")
+            for i in 4:await click_at(frame*Vector2(204+i*75,181))
+        "mask":
+            var grip:=Vector2(35,31)
+            await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
+        "flap":await slide_on_desk(frame*(work.FOLD+Vector2(0,-65)),frame*(work.FOLD+Vector2(0,88)))
+        "pieces":
+            var grip:=Vector2(31,29)
+            for i in 3:await slide_on_desk(frame*(work.pieces[i]+grip),frame*(work.piece_target(i)+grip))
+    await settle(.95)
+    verify(node("SealedAddressWork")==null,"restored the sealed exterior by hand: "+mode)
+
 func inspect_detail() -> void:
+    await solve_address()
     var trace=node("EnvelopeTrace")
     if is_instance_valid(trace) and not trace.ready_to_read:
         var start:Vector2=trace.handle.get_global_rect().get_center()
@@ -328,6 +352,7 @@ func run()->void:
             var day:int=journey.state.day
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
+            if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
             if node("TalkPrompt")!=null:await click("TalkPrompt")
             for speech in 24:
                 if node("CampaignConversation")==null:break

@@ -50,6 +50,7 @@ func run() -> void:
             paper.configure(host.campaign, journey.current_step())
             await settle(.3)
             if node("DrawOutLetter")!=null:await extract_sheet()
+            await solve_address()
             var counter := paper.find_child("PostalCounter", true, false) as NinePatchRect
             if step.place=="post_office":
                 verify(counter!=null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"),"postal mail lies on the supplied counter")

@@ -319,6 +319,7 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
+    if area.has_node("SealedAddressWork"):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
     # Keep the same tool beside the mail while opening, reading or filing it.
     # The shelf, street and residents' own tables have their own furnishings.
@@ -696,6 +697,22 @@ func _inspection() -> void:
     answer.seen = seen
     accessibility_name = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
     title_label.hide()
+    var exterior=preload("res://scripts/campaign/sealed_address_work.gd")
+    if expected_token in exterior.KINDS and seen.is_empty() and not answer.get("exterior_restored",false):
+        finish_button.hide()
+        var work=exterior.new()
+        UI.place(work,area,Rect2(Vector2.ZERO,area.size))
+        work.configure(expected_token,answer.get("exterior",{}),english)
+        work.checkpoint.connect(func(saved:Dictionary):
+            answer.exterior=saved
+            _persist())
+        work.restored.connect(func():
+            answer.exterior_restored=true
+            if not _persist():answer.erase("exterior_restored")
+            else:sound.play("paper")
+            _build.call_deferred())
+        return
+    finish_button.show()
     var desk := Desk.new()
     UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
     var folio: String = step.get("folio","")
@@ -770,6 +787,8 @@ func _inspection() -> void:
             _build()
             return
         sound.play("paper")
+        if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
+            preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe")
         if expected_token == "music_home:1" and card_player == null:
             _update_card_tune()
         finish_button.disabled = seen.size() < pages.size())
