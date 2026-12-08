@@ -1,0 +1,32 @@
+[
+  {
+    "font": "BadScript-Regular.ttf",
+    "source": "https://github.com/google/fonts/blob/1179807583d55291a13604e30b6affd988d08bb4/ofl/badscript/BadScript-Regular.ttf",
+    "license": "badscript-OFL.txt",
+    "sha256": "40ec737eee65ec4efbc24ae636fa31d7d84d1ccca83ab54cd555edb72cb3eaf0"
+  },
+  {
+    "font": "Handlee-Regular.ttf",
+    "source": "https://github.com/google/fonts/blob/1179807583d55291a13604e30b6affd988d08bb4/ofl/handlee/Handlee-Regular.ttf",
+    "license": "handlee-OFL.txt",
+    "sha256": "7b99c0f291b5d52e06c66498a1d0dd6dff45a32e32d13be089c60d2d8dc00445"
+  },
+  {
+    "font": "Itim-Regular.ttf",
+    "source": "https://github.com/google/fonts/blob/1179807583d55291a13604e30b6affd988d08bb4/ofl/itim/Itim-Regular.ttf",
+    "license": "itim-OFL.txt",
+    "sha256": "9164d7eb92ca717b53b07193e3445c96782222d24215151b8d2851b576b17645"
+  },
+  {
+    "font": "Kalam-Light.ttf",
+    "source": "https://github.com/google/fonts/blob/1179807583d55291a13604e30b6affd988d08bb4/ofl/kalam/Kalam-Light.ttf",
+    "license": "kalam-OFL.txt",
+    "sha256": "2b8f2c0208d397a1823688783da3317d6af18ea007a9a1b56ddb17e27820507e"
+  },
+  {
+    "font": "PatrickHand-Regular.ttf",
+    "source": "https://github.com/google/fonts/blob/1179807583d55291a13604e30b6affd988d08bb4/ofl/patrickhand/PatrickHand-Regular.ttf",
+    "license": "patrickhand-OFL.txt",
+    "sha256": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc"
+  }
+]

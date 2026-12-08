@@ -312,14 +312,8 @@ func _draw_layout()->void:
 	_focus_available()
 
 func _draw_landing_mark() -> void:
-	var ink := Color("#ffedcc") if ready_to_place else Color("#d5b48d")
-	var length:=23 if ready_to_place else 15
-	for x in [0, 1]:
-		for y in [0, 1]:
-			var corner := drop_mark.size * Vector2(x, y)
-			var across := Vector2(length * (1 - 2*x), 0)
-			var down := Vector2(0, length * (1 - 2*y))
-			drop_mark.draw_polyline(PackedVector2Array([corner+across,corner,corner+down]),ink,3 if ready_to_place else 2,true)
+	var strength := 1.0 if ready_to_place else .45
+	preload("res://scripts/ui/interaction_feedback.gd").draw_local_light(drop_mark,Rect2(Vector2.ZERO,drop_mark.size),strength)
 
 func _draw_prompt()->void:
 	var instruction:=words("点一张牌，或把它向上抽出","Choose a card, or pull one upward")

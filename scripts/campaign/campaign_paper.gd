@@ -1517,7 +1517,8 @@ func _strikes()->void:
     title_label.hide()
     var sentences:=_labels("sentences")
     LetterInk.margin_art(area,paper,event_id,0)
-    var font:Font=LetterInk.Hand.FINE
+    var writer:String=LetterInk.AUTHORS[event_id]
+    var font:Font=LetterInk.Hand.font_for(writer,controller.host.preferences.values.language=="en")
     var longest:=1.0
     for sentence:String in sentences:
         longest=maxf(longest,font.get_string_size(sentence,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
@@ -1533,7 +1534,7 @@ func _strikes()->void:
         button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
         button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
         for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
-            button.add_theme_color_override(style,Color("4e433b"))
+            button.add_theme_color_override(style,Color(str(LetterInk.Hand.profile(writer)[2])))
         button.add_theme_font_override("font",font)
         button.add_theme_font_size_override("font_size",print_size)
         button.add_theme_constant_override("outline_size",0)

@@ -1056,7 +1056,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         slip.hide()
         var ink := UI.body(slip,"\n\n".join(facts),Rect2(42,28,332,110),22)
         ink.focus_mode=Control.FOCUS_ALL
-        ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+        ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
         var notes := DailyDesk.bare(UI.button(root,host._tr("随信手记","Field notes"),Rect2(item_rect.get_center().x-110,item_rect.end.y+1,220,48),func():
             slip.visible=not slip.visible
             host.sound.play("flip")))
@@ -1200,7 +1200,7 @@ func _mount_card_table_note()->void:
     UI.painted_stock(note)
     var ink:=UI.label(note,"",Rect2(22,27,111,60),19,Color("503e33"))
     ink.name="Caption"
-    ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("夏透明"))
+    ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("夏透明",host.preferences.values.language=="en"))
     ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     ink.text=title
@@ -1353,7 +1353,7 @@ func _dialogue_pages(turns:Array,language:String)->Array:
     for group:int in groups.size():
         var entry:Dictionary=groups[group]
         var who:String=entry.speaker_en if language=="en" else entry.speaker
-        var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}])
+        var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}],language)
         for part:int in parts.size():
             parts[part].group=group
             parts[part].part=part
@@ -1682,7 +1682,7 @@ func show_mail_records()->void:
         text=host._tr("今天还没记下什么。","Nothing written here yet.")
     var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),25)
     body.name="CampaignJournalText"
-    body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+    body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
     preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(488,552,86,57),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"

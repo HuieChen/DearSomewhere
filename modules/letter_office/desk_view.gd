@@ -5,7 +5,7 @@ const ART := "res://modules/letter_office/"
 const SURFACE := Rect2(0, 0, 1440, 810)
 # The machine art retains the PSD coordinates used by its keys and roller.
 const MACHINE_SOURCE := Rect2(275, 212, 455, 352)
-const MACHINE := Rect2(994, 281, 231, 179)
+const MACHINE := Rect2(902, 233, 352, 272.32)
 const SCRAPS := Rect2(155, 300, 132, 77)
 const LETTERS := Rect2(946, 603, 196, 94)
 
