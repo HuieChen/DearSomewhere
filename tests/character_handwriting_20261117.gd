@@ -67,6 +67,7 @@ func run():
 			await create_timer(.5).timeout
 			var spoken:RichTextLabel=dialogue.get_node("SpokenLine")
 			check(spoken.get_theme_font("normal_font")==Writing.font_for(speaker,language=="en"),"dialogue writer "+speaker+language)
+			check(dialogue._speaker_label.get_theme_font("font")==Writing.font_for(speaker,true),"Latin signature keeps the same pen "+speaker+language)
 			check(spoken.get_parsed_text()==quote and spoken.get_content_height()<=spoken.size.y,"spoken line fits "+speaker+language)
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out+"/dialogue-"+speaker+"-"+language+".png")
