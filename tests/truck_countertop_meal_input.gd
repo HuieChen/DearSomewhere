@@ -52,6 +52,8 @@ func run() -> void:
 	if not verify(is_instance_valid(body) and body.get_meta("id") == ingredient, "pick the original ingredient"):return
 	var batch = body.get_meta("batch_uid")
 	var board: Vector2 = w._stations.chop.get_center() + Vector2(45,0)
+	await move(board,false)
+	await wait_s(.35)
 	await tap_world(board)
 	await wait_s(.9)
 	if not verify(body.get_meta("on_board", false), "food on chopping board"):return
@@ -60,12 +62,15 @@ func run() -> void:
 	var grip: Vector2 = w._knife_handle_rect().get_center()
 	await mouse(grip,true)
 	if not verify(w._knife_held, "knife gripped on the handle"):return
+	await wait_s(.2)
 	var arm: Vector2 = w._knife_visual.to_global(w.KNIFE_BLADE_MID) - grip
 	var target: Vector2 = body.position
-	var before := target - arm - Vector2(0,63)
+	var forward := Vector2.DOWN.rotated(w._knife_visual.global_rotation)
+	var before := target - arm - forward * 75
+	var after := target - arm + forward * 75
 	await slide(grip,before,.50)
-	await slide(before,before + Vector2(0,138),.30)
-	await mouse(before + Vector2(0,138),false)
+	await slide(before,after,.30)
+	await mouse(after,false)
 	await wait_s(.35)
 	var parts: Array = []
 	var mass := 0.0
@@ -176,7 +181,6 @@ func run() -> void:
 		var bowl_center: Vector2 = w.pan.point(Vector2(810,582))
 		var inward := signf(bowl_center.x-food.x)
 		if is_zero_approx(inward): inward=1.0
-		if j==0: inward=-inward # First touch the rim, then fold back through the middle.
 		var left := food+reach-Vector2(35*inward,-4)
 		var right := food+reach+Vector2(43*inward,-7)
 		await slide(hand,left,.45)
