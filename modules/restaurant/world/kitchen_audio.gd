@@ -18,7 +18,6 @@ const TRUCK_LOOP_TRIM := {"flame":-5.0, "water":-4.0, "sizzle":-5.0, "boil":-3.0
 var truck_mix := false
 const OILS := ["oil", "butter", "olive_oil", "sesame_oil"]
 const LID_LEVELS := {"lid_tick": -27.0, "lid_close": -20.0, "lid_pop": -13.0, "lid_land": -18.0, "lid_rebound": -23.0, "steam_release": -20.0}
-const SAUCES := ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "soy", "cream", "milk", "honey"]
 var muted := false:
 	set(value):
 		muted = value
@@ -91,11 +90,15 @@ func _composition_amount(state: Dictionary, ids: Array) -> float:
 	return amount
 
 func cooking_profile(world: Node2D) -> String:
-	# The same 80 ml boundary as the cooking model, not a separate audio rule.
+	return _cooking_bed(world).profile
+
+func _cooking_bed(world: Node2D) -> Dictionary:
+	# Share the visual model's thresholds. Only food actually in the pan
+	# can set the recording or its level.
 	if world.pan.water_ml >= 80.0:
-		return "boil" if world.reactions.water_activity()>0.08 else ""
+		var boiling: float = world.reactions.water_activity()
+		return {"profile":"boil" if boiling > 0.08 else "", "strength":boiling}
 	var oil := 0.0
-	var sauce := 0.0
 	var frying := 0.0
 	var simmer := 0.0
 	var wet_mass := 0.0
@@ -106,28 +109,24 @@ func cooking_profile(world: Node2D) -> String:
 		if body.is_queued_for_deletion() or not body.get_meta("enrolled", false) or body.get_meta("plated", false) or body.get_meta("is_container", false): continue
 		if not world.pan.contains(body.position): continue
 		var reaction: Dictionary = world.reactions.activity(body)
-		frying=maxf(frying,float(reaction.fry))
-		simmer=maxf(simmer,float(reaction.sauce))
-		var definition: Dictionary = body.get_meta("definition", {})
-		var id := str(definition.get("id", ""))
+		simmer = maxf(simmer, float(reaction.sauce))
 		for state in [body.get_meta("liquid_state", {}), body.get_meta("surface_sauce", {})]:
 			oil += _composition_amount(state, OILS)
-			sauce += _composition_amount(state, SAUCES)
 		if body.has_meta("liquid_state"): continue
-		if stir_profile(definition) == "hard": continue
+		var definition: Dictionary = body.get_meta("definition", {})
+		var kind := stir_profile(definition)
+		if kind == "hard": continue
+		frying = maxf(frying, float(reaction.fry))
 		food_mass += body.mass
-		if id == "egg": egg_mass += body.mass
-		elif stir_profile(definition) == "meat": meat_mass += body.mass
-		elif stir_profile(definition) == "wet": wet_mass += body.mass
-	# One thermal state drives both the visible bubbles and these CC0 recordings.
-	# Residual heat continues after switching the burner off or moving the pan.
-	if simmer>0.08: return "simmer_sauce"
-	if frying<0.08: return ""
-	if food_mass <= 0.001: return "" # Clean oil alone is not an automatic loud sizzle.
-	if egg_mass > 0 and egg_mass >= maxf(meat_mass, wet_mass): return "fry_egg"
-	if meat_mass > 0 and meat_mass >= wet_mass: return "fry_meat"
-	if wet_mass > 0 or oil >= 1.0: return "fry_vegetable"
-	return ""
+		if definition.get("id") == "egg": egg_mass += body.mass
+		elif kind == "meat": meat_mass += body.mass
+		elif kind == "wet": wet_mass += body.mass
+	if simmer > 0.08: return {"profile":"simmer_sauce", "strength":simmer}
+	if frying < 0.08 or food_mass <= 0.001: return {"profile":"", "strength":0.0}
+	if egg_mass > 0 and egg_mass >= maxf(meat_mass, wet_mass): return {"profile":"fry_egg", "strength":frying}
+	if meat_mass > 0 and meat_mass >= wet_mass: return {"profile":"fry_meat", "strength":frying}
+	var profile := "fry_vegetable" if wet_mass > 0 or oil >= 1.0 else ""
+	return {"profile":profile, "strength":frying}
 
 func _dispense_bank(mode: String, ingredient_id: String) -> String:
 	if mode == "pour" and ingredient_id in OILS: return "pour_oil"
@@ -136,7 +135,8 @@ func _dispense_bank(mode: String, ingredient_id: String) -> String:
 
 func update_kitchen(world: Node2D) -> void:
 	var audible := not muted and focused
-	var profile := cooking_profile(world)
+	var bed := _cooking_bed(world) if audible and world.simulation_running else {"profile":"", "strength":0.0}
+	var profile: String = bed.profile
 	var dispensing := ""
 	var ingredient_id := ""
 	if world._squeezing and is_instance_valid(world._held) and float(world._held.get_meta("remaining_ml", 0.0)) > 0.001:
@@ -161,17 +161,15 @@ func update_kitchen(world: Node2D) -> void:
 			player.volume_db = LOOPS[id] + lerpf(-9.0, 0.0, pressure)
 		elif id == "runoff": player.volume_db = LOOPS[id] + linear_to_db(clampf(maxf(world.pan.outflow_ml_s,world.pan.runoff.recent_rate)/280.0,0.02,1.0))
 		elif id == "water": player.volume_db = LOOPS[id] + lerpf(-8.0, 0.0, world.pan.faucet_amount)
-		elif id in ["sizzle", "sauce", "boil", "flame"]:
-			if id=="flame": player.volume_db=LOOPS[id]+world.material_play.fire*5.0
-			elif id=="boil": player.volume_db=LOOPS[id]+lerpf(-14.0,0.0,world.reactions.water_activity())
-			else:
-				var strength := 0.0
-				for food in world._foods.get_children():
-					if food is RigidBody2D and not food.is_queued_for_deletion():
-						var activity: Dictionary=world.reactions.activity(food)
-						strength=maxf(strength,float(activity.sauce if id=="sauce" else activity.fry))
-				player.volume_db=LOOPS[id]+lerpf(-12.0,0.0,strength)
-		if truck_mix: player.volume_db += float(TRUCK_LOOP_TRIM.get(id, 0.0))
+		elif id == "flame":
+			player.volume_db = LOOPS[id] + world.material_play.fire * 5.0
+		else:
+			var level := float(LOOPS[id]) + lerpf(-14.0 if id == "boil" else -12.0, 0.0, bed.strength)
+			if world.lid.covered: level -= 7.0
+			if truck_mix: level += float(TRUCK_LOOP_TRIM.get(id, 0.0))
+			var same_bed: bool = player.playing and loop_banks.get(id, "") == group
+			player.volume_db = move_toward(player.volume_db, level, world.get_process_delta_time() * 90.0) if same_bed else level
+		if truck_mix and id not in ["sizzle", "sauce", "boil"]: player.volume_db += float(TRUCK_LOOP_TRIM.get(id, 0.0))
 		if not player.playing or loop_banks.get(id, "") != group:
 			player.stream = _stream(group, true)
 			loop_banks[id] = group
@@ -243,6 +241,10 @@ func play_chop(definition: Dictionary, strength := 1.0) -> void:
 
 func play_food_drop(body: RigidBody2D) -> void:
 	if not is_instance_valid(body): return
+	var world = get_parent()
+	# The waterline has already played this impact with its visible ripple.
+	if world.pan.water_ml > 0.0 and world.pan.contains(body.position) and world._time - float(body.get_meta("last_water_impact", -10.0)) < .25:
+		return
 	var p := preload("res://modules/restaurant/domain/material_response.gd").profile(body.get_meta("definition", {}))
 	var speed := maxf(body.linear_velocity.length(), float(body.get("impact_speed")))
 	# px/s converted to a relative energy proxy; recordings remain CC0 samples.
@@ -251,7 +253,6 @@ func play_food_drop(body: RigidBody2D) -> void:
 	if body.get_meta("dispensed", false):
 		bank = "drop_dry" if body.get_meta("dispense_mode", "") == "powder" else "drop"
 	play_effect(bank, clampf(sqrt(energy) * 0.8, 0.45, 1.0))
-	var world = get_parent()
 	if world.pan.on_stove() and world.pan.contains(body.position) and world.reactions.pan_c >= 115.0 and world.pan.water_ml < 80.0 and not body.get_meta("is_container", false) and not body.has_meta("liquid_state"):
 		var thermal: Dictionary = world.reactions.ensure_state(body)
 		if float(thermal.get("water_kg", 0.0)) > 0.0005:

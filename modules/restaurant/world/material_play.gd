@@ -152,6 +152,7 @@ func _water_contact(body: RigidBody2D, previous: Vector2, dt: float) -> void:
 	var foot := collider.shape.get_rect().size.y * 0.5 / geometry.ART_SCALE.y
 	var line := center.y - radius.y * sqrt(1.0 - dx*dx) * 0.6 + dx * clampf(world.pan.slosh*8.0,-5.0,5.0)
 	if before.y + foot >= line or local.y + foot < line: return
+	body.set_meta("last_water_impact", world._time)
 	world.pan.pan_surface.touch(Vector2(local.x,line), body.mass, (local.y-before.y)/dt)
 
 func _buoyancy(body: RigidBody2D) -> void:

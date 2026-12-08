@@ -36,7 +36,8 @@ func run()->void:
         await click("ShopConversation")
         if node("PresentEnvelope")!=null:await key(KEY_ESCAPE)
         if is_instance_valid(host.modal) and (node("ReadDialogue")!=null or node("ResidentInvitation")!=null):
-            verify(actor.visible==host.modal._right_art.is_empty() and not bubble.visible,"a single speaker remains in "+shop)
+            await settle(.3)
+            verify((actor.visible and actor.self_modulate.a>.98)==host.modal._right_art.is_empty() and not bubble.visible,"a single speaker remains in "+shop)
             await key(KEY_ESCAPE)
             verify(actor.visible and bubble.visible,"keeper and speech bubble return to the room")
         if is_instance_valid(host.modal):host._close()
