@@ -185,11 +185,7 @@ func run()->void:
 	for id in host.modal.session.deck:unique_fan[id]=true
 	check(unique_fan.size()==78,"each offered card is distinct")
 	await snap("fan")
-	var keeper:=node("TarotReaderPortrait") as TextureRect
-	var free_cards := is_instance_valid(keeper) and keeper.texture != null
-	for card: Button in host.modal.fan:
-		free_cards = free_cards and not keeper.get_rect().intersects(card.get_rect())
-	check(free_cards,"Xia Touming stays beside the draw without covering the cards")
+	check(node("TarotReaderPortrait")==null,"the draw shows the cloth beside the fan")
 	await pull(node("Fan77"),Vector2(36,8))
 	await create_timer(.24).timeout
 	check(host.modal.held==-1 and host.modal.session.order.is_empty(),"a sideways slip returns the card")
@@ -217,6 +213,8 @@ func run()->void:
 	await click(node("Fan14"))
 	await create_timer(.48).timeout
 	check(host.modal.session.phase=="turning" and host.modal.session.revealed.is_empty(),"three cards wait face down for the player")
+	check(node("TarotReaderPortrait")==null,"the turning spread keeps the right side clear")
+	await snap("turning")
 	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()
 	await click(node("Laid2"))
 	await create_timer(.36).timeout
@@ -240,7 +238,7 @@ func run()->void:
 	await click(node("Face2"))
 	check(host.modal.session.page==4,"selecting the last print opens its interpretation")
 	await snap("reading")
-	check(node("TarotReaderPortrait")!=null and node("TarotReaderPortrait").texture!=null,"the reader delivers the spoken reading")
+	check(node("TarotReaderPortrait")==null and node("ReadingText")!=null,"the reading appears on the paper with the cloth visible at the right")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
 	await click(node("Gather"))
 	check(host.modal.session.phase=="question" and host.modal.session.question.is_empty() and host.modal.session.order.is_empty(),"gathering starts a clean reading")

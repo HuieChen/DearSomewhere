@@ -89,6 +89,11 @@ static func open(campaign:Node)->void:
         if rows.size()==ROW_TOP.size():break
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
+    var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
+    var last_mark_row := -1
+    if not marks.is_empty() and rows.size()<ROW_TOP.size():
+        last_mark_row=rows.size()
+        rows.append(campaign.impressions.describe(str(marks.back())))
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
     paper.texture=checklist_texture(rows.size())
@@ -100,6 +105,10 @@ static func open(campaign:Node)->void:
     title.name="TaskSlipHeading"
     title.autowrap_mode=TextServer.AUTOWRAP_OFF
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
+    if not marks.is_empty():
+        var tally:=UI.label(paper,host._tr("今日办妥 %d 项","%d done today")%marks.size(),Rect2(Vector2(739,741-height_removed)-region.position,Vector2(143,34)),17,Color("396557"))
+        tally.name="DailyTaskMarks"
+        tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     for i in rows.size():
@@ -110,7 +119,15 @@ static func open(campaign:Node)->void:
         caption.max_lines_visible=2
         caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
         caption.clip_text=true
-        caption.text=rows[i]
+        if i==last_mark_row:
+            var tick:=Control.new()
+            UI.place(tick,paper,Rect2(Vector2(1131,ROW_TOP[i]+25)-region.position,Vector2(27,25)))
+            tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(3,13),Vector2(10,19),Vector2(23,4)]),Color("396557"),3.0,true))
+            caption.name="LastTaskMark"
+            caption.add_theme_color_override("font_color",Color("396557"))
+            caption.text=host._tr("办妥 · ", "Done · ")+rows[i]
+        else:caption.text=rows[i]
         caption.tooltip_text=rows[i]
     var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
