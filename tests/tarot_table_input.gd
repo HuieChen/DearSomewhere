@@ -102,6 +102,10 @@ func answer(id:String)->void:
 	check(false,"missing dialogue choice "+id)
 
 func check_keeper_portrait(context:String)->void:
+	var caption:Label = host.modal._speaker_label
+	var font:=caption.get_theme_font("font")
+	var points:=caption.get_theme_font_size("font_size")
+	check(font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x<=caption.size.x-4,context+": the full speaker name fits the paper tag")
 	var portrait:TextureRect = host.modal._right_portrait
 	var source := "res://assets/authoring/cast_20261119/xia_touming_colored.png"
 	check(FileAccess.get_sha256(source)=="8bccc508efc87200297df433fdd7f73d8b540edc03aa4dc713767d51b2792ec5",context+": archived Xia original matches")
@@ -134,6 +138,15 @@ func whole_pack_reads(table)->bool:
 			if not result.valid or result.segments.size()<6:return false
 			if table.Words.reading(result,engine).size()<6:return false
 	return true
+
+func pick_exposed_card()->void:
+	while host.modal.busy:await process_frame
+	for i in range(host.modal.fan.size()-1,-1,-1):
+		var card:Button=host.modal.fan[i]
+		if card.is_visible_in_tree():
+			await click(card)
+			break
+	while host.modal.busy:await process_frame
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
@@ -172,6 +185,9 @@ func run()->void:
 	check(host.modal.session.phase=="question" and node("YourQuestion")!=null,"the table opens directly on the question")
 	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
 	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
+	var note:=node("QuestionPaper").get_global_rect()
+	for id in ["YourQuestion","Reversals","Shuffle"]:
+		check(note.encloses(node(id).get_global_rect()),id+" fits on the question paper")
 	check(whole_pack_reads(host.modal),"all 78 cards have upright and reversed readings in both languages")
 	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
@@ -225,17 +241,16 @@ func run()->void:
 	check(not is_instance_valid(host.modal),"Escape leaves mid-deal")
 	await show_table()
 	check(host.modal.session.order==reserved_cards and host.modal.session.used==reserved_slots and reserved_slots.size()==1 and not node("Fan"+str(reserved_slots[0])).visible,"return restores the same card and its gap")
-	await click(node("Fan8"))
-	await create_timer(.4).timeout
+	await pick_exposed_card()
 	host.modal.cue.connect(func(kind):cues.append(kind))
-	await click(node("Fan14"))
-	await create_timer(.48).timeout
+	await pick_exposed_card()
 	check(host.modal.session.phase=="turning" and host.modal.session.revealed.is_empty(),"three cards wait face down for the player")
+	if host.modal.session.phase!="turning":quit(6);return
 	check(node("TarotReaderPortrait")==null,"the turning spread keeps the right side clear")
 	await snap("turning")
 	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()
 	await click(node("Laid2"))
-	await create_timer(.36).timeout
+	while host.modal.busy:await process_frame
 	check(host.modal.session.revealed==[2] and node("Laid2").face_index>=0,"the player turns the right card first")
 	check(heard.filter(func(c):return c[0]=="tarot_settle").size()==settled_before+1,"the turned card sounds once when it settles onto the cloth")
 	await key(KEY_ESCAPE)
@@ -243,10 +258,10 @@ func run()->void:
 	await show_table()
 	check(host.modal.session.revealed==[2],"returning preserves the turned print")
 	await click(node("Laid0"))
-	await create_timer(.36).timeout
+	while host.modal.busy:await process_frame
 	node("Laid1").grab_focus()
 	await key(KEY_ENTER)
-	await create_timer(.38).timeout
+	while host.modal.busy:await process_frame
 	check(heard.any(func(c):return c[0]=="tarot_slide" and str(c[1]).begins_with("tarot/slide-tight-")) and heard.any(func(c):return c[0]=="tarot_place" and str(c[1]).begins_with("tarot/place-tight-")),"contact and turnover use the original recordings")
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	var order:Array=host.modal.session.order

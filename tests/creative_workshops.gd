@@ -343,15 +343,17 @@ func _exercise_records(journey:RefCounted)->void:
 	studio.open_shelf()
 	var sleeve:Button
 	for control in studio.drawer.find_children("*","Button",true,false):
-		if str(control.text).begins_with("Harbour"):
+		if str(control.tooltip_text).begins_with("Harbour"):
 			sleeve=control
 			break
-	if check(sleeve!=null and sleeve.icon!=null and not sleeve.tooltip_text.is_empty(),"the record shelf uses the saved cover and keeps its full title"):
+	if check(sleeve!=null and sleeve.get_node("RecordCover").texture!=null and not studio.mixer.visible,"the record shelf shows the real cover in the room without the mixing sheet"):
 		await shot("record-sleeve-library")
 		await click_at(sleeve.get_global_rect().get_center())
 		check(studio.player.stream!=null and studio.player.playing,"clicking the saved cover starts playback")
+		await click_at(sleeve.get_global_rect().get_center())
+		check(not studio.player.playing,"click the same sleeve to stop playback")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
-	check(not is_instance_valid(studio.drawer) and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
+	check(not is_instance_valid(studio.drawer) and studio.mixer.visible and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(host.view=="record_store" and not is_instance_valid(host.modal),"returns to the record shop")
 	finish()

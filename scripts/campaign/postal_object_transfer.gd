@@ -27,6 +27,25 @@ class Destination extends Button:
     signal received(item:Source)
     var station:Control
 
+    # A receiving mark appears only while the player has the letter in hand.
+    func enable_receiving_mark() -> void:
+        draw.connect(_draw_receiving_mark)
+        for change:Signal in [mouse_entered,mouse_exited,focus_entered,focus_exited]:
+            change.connect(queue_redraw)
+
+    func _draw_receiving_mark() -> void:
+        var engaged:=has_focus() or is_hovered()
+        var center:=size*Vector2(.5,.75)
+        var ink:=Color("574734")
+        var stock:=Color("fff0cf")
+        var paper:=Rect2(center-Vector2(12,20 if engaged else 25),Vector2(24,15))
+        draw_rect(paper,stock)
+        draw_rect(paper,ink,false,2,true)
+        draw_polyline(PackedVector2Array([paper.position,paper.get_center()+Vector2(0,2),Vector2(paper.end.x,paper.position.y)]),ink,1.8,true)
+        var tray:=PackedVector2Array([center+Vector2(-17,-8),center+Vector2(-14,2),center+Vector2(14,2),center+Vector2(17,-8)])
+        draw_polyline(tray,ink,5,true)
+        draw_polyline(tray,stock,2.4,true)
+
     func _can_drop_data(_at:Vector2,data:Variant)->bool:
         return data is Source and is_instance_valid(station) and data.station==station
 

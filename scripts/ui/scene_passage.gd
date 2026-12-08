@@ -60,6 +60,8 @@ var _frames: Array[Texture2D] = []
 var _frame_time := 0.0
 var _paper: TextureRect
 var _art: TextureRect
+var _caption_percent := -1
+var _caption_locale := ""
 var _caption: Label
 var _snapshot: TextureRect
 var _frozen_frame: SubViewport
@@ -82,13 +84,11 @@ func _ready() -> void:
 
     _paper = TextureRect.new()
     _paper.name = "LoadingPaper"
-    _paper.texture = load(PAPER_TEXTURE_PATH) as Texture2D
     _paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     _paper.stretch_mode = TextureRect.STRETCH_TILE
     _paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var paper_material := ShaderMaterial.new()
-    paper_material.shader = load("res://scripts/ui/cotton_paper.gdshader")
-    _paper.material = paper_material
+    if loading_enabled:
+        _bind_loading_paper()
     add_child(_paper)
 
     _art = TextureRect.new()
@@ -116,11 +116,21 @@ func _ready() -> void:
     _sync_visibility()
     queue_redraw()
 
+func _bind_loading_paper() -> void:
+    if _paper.texture != null:
+        return
+    _paper.texture = load(PAPER_TEXTURE_PATH) as Texture2D
+    var material := ShaderMaterial.new()
+    material.shader = preload("res://scripts/ui/cotton_paper.gdshader")
+    _paper.material = material
+
 func _process(delta: float) -> void:
     if coverage<=0.002 or not loading_enabled:return
     _frame_time = fposmod(_frame_time + delta, 1.2)
     if not _frames.is_empty() and is_instance_valid(_art):
-        _art.texture = _frames[mini(_frames.size() - 1, int(_frame_time / 0.2))]
+        var frame := _frames[mini(_frames.size() - 1, int(_frame_time / 0.2))]
+        if _art.texture != frame:
+            _art.texture = frame
     _display_progress=move_toward(_display_progress,progress,delta*0.9)
     _refresh_caption()
 
@@ -156,6 +166,10 @@ func _apply_caption_font() -> void:
 func _refresh_caption() -> void:
     if is_instance_valid(_caption):
         var percent:=roundi(_display_progress*100.0)
+        if percent == _caption_percent and locale == _caption_locale:
+            return
+        _caption_percent = percent
+        _caption_locale = locale
         _caption.text = ("加载中 %d%%" % percent) if locale=="zh" else ("Loading %d%%" % percent)
 
 func _sync_visibility() -> void:
@@ -171,8 +185,13 @@ func _sync_visibility() -> void:
 
 func set_loading_enabled(enabled: bool) -> void:
     loading_enabled = enabled
-    if enabled and is_node_ready() and _frames.is_empty():
-        warm_cache();_frames=frame_cache
+    if enabled and is_node_ready():
+        _bind_loading_paper()
+        if _frames.is_empty():
+            warm_cache()
+            _frames = frame_cache
+            if not _frames.is_empty():
+                _art.texture = _frames[0]
     _sync_visibility()
 
 func _draw()->void:
