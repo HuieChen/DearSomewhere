@@ -1,0 +1,91 @@
+{
+  "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+  "pck_sha256": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3",
+  "directory": "D:\\CodexDeliveries\\DearSomewhere-Kitchen-and-Keepsakes-7c42d12f",
+  "independently_read_latest": [
+    {
+      "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-05\\new-chat\\outputs\\DearSomewhere-Latest",
+      "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+      "actual_files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+      }
+    },
+    {
+      "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest",
+      "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+      "actual_files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+      }
+    },
+    {
+      "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest-20261119",
+      "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+      "actual_files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+      }
+    }
+  ],
+  "independent_gates": [
+    {
+      "fixture": "published-canonical_identity",
+      "checks": 51,
+      "exit": 0,
+      "runtime_overlay": false,
+      "pack": "D:/CodexDeliveries/DearSomewhere-Kitchen-and-Keepsakes-7c42d12f/DearSomewhere.pck",
+      "evidence": "D:\\Codex-build-cache\\Kitchen-materials-20261207\\qa\\published-canonical_identity-055330549",
+      "engine_errors": []
+    },
+    {
+      "fixture": "published-recipe_locale_layout",
+      "checks": 681,
+      "exit": 0,
+      "runtime_overlay": false,
+      "pack": "D:/CodexDeliveries/DearSomewhere-Kitchen-and-Keepsakes-7c42d12f/DearSomewhere.pck",
+      "evidence": "D:\\Codex-build-cache\\Kitchen-materials-20261207\\qa\\published-recipe_locale_layout-055411813",
+      "engine_errors": []
+    },
+    {
+      "fixture": "published-recipe_handle_input",
+      "checks": 4,
+      "exit": 0,
+      "runtime_overlay": false,
+      "pack": "D:/CodexDeliveries/DearSomewhere-Kitchen-and-Keepsakes-7c42d12f/DearSomewhere.pck",
+      "evidence": "D:\\Codex-build-cache\\Kitchen-materials-20261207\\qa\\published-recipe_handle_input-055424280",
+      "engine_errors": []
+    }
+  ],
+  "publisher_reported": {
+    "checks": {
+      "zh": 1354,
+      "en": 1377,
+      "food_truck_cooking_input-zh": 396,
+      "paint_sampling_20261208-zh": 23,
+      "test_kitchen_close_audio-en": 62,
+      "test_sealed_envelope_sides-en": 45,
+      "test_sealed_envelope_sides-zh": 45,
+      "test_storage_still_feedback-zh": 30,
+      "test_truck_burner-en": 37,
+      "test_truck_burner-zh": 37,
+      "test_truck_render_scale-en": 29,
+      "word_slips_zh": 33,
+      "mix_zh": 86,
+      "word_slips_en": 33,
+      "mix_en": 86,
+      "first_letter_zh": 62,
+      "first_letter_en": 72,
+      "photo_colour": 15
+    },
+    "record": "D:\\CodexDeliveries\\DearSomewhere-Kitchen-and-Keepsakes-7c42d12f\\QA\\release-checks.json",
+    "native_day_four": "D:\\CodexDeliveries\\DearSomewhere-Kitchen-and-Keepsakes-7c42d12f\\QA\\system-play\\native-fourth-day\\verified.json"
+  },
+  "identity_scope": "51 Git-canonical runtime changes from c83798f7, plus new .gd self-remaps. The 230 working-tree/raw-source probe from the b21 package is incompatible with the newer compiled/imported base and is not reported as a pass. First attempt retained in published-source_identity-055031126.",
+  "limits": [
+    "No subjective headphone listening or novice test.",
+    "Original independent 77a23e12 PCK and published be29c2dd PCK results are separate.",
+    "Two native OS corner drags were misses; exact engine handle and native wheel/Undo were verified.",
+    "Publisher retains the seven-object exit observation on its whole-five-day fixture; this was not erased by kitchen-specific clean exit tests."
+  ]
+}
