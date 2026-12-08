@@ -239,7 +239,7 @@ func run()->void:
 	await snap("turning")
 	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()
 	await click(node("Laid2"))
-	await create_timer(.36).timeout
+	while host.modal.busy:await process_frame
 	check(host.modal.session.revealed==[2] and node("Laid2").face_index>=0,"the player turns the right card first")
 	check(heard.filter(func(c):return c[0]=="tarot_settle").size()==settled_before+1,"the turned card sounds once when it settles onto the cloth")
 	await key(KEY_ESCAPE)
@@ -247,10 +247,10 @@ func run()->void:
 	await show_table()
 	check(host.modal.session.revealed==[2],"returning preserves the turned print")
 	await click(node("Laid0"))
-	await create_timer(.36).timeout
+	while host.modal.busy:await process_frame
 	node("Laid1").grab_focus()
 	await key(KEY_ENTER)
-	await create_timer(.38).timeout
+	while host.modal.busy:await process_frame
 	check(heard.any(func(c):return c[0]=="tarot_slide" and str(c[1]).begins_with("tarot/slide-tight-")) and heard.any(func(c):return c[0]=="tarot_place" and str(c[1]).begins_with("tarot/place-tight-")),"contact and turnover use the original recordings")
 	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
 	var order:Array=host.modal.session.order
