@@ -364,11 +364,27 @@ func _physics_process(delta: float) -> void:
 	advance_water(delta)
 	_toss_sound_left = maxf(0.0, _toss_sound_left - delta)
 	for food in world._foods.get_children():
+		if not active and absf(angle)<.12 and food.get_meta("enrolled",false):
+			_rest_on_curved_side(food)
 		# A sound follows a real airborne relative velocity; it never launches food.
 		if active and _toss_sound_left <= 0.0 and food.get_meta("enrolled", false) and food.linear_velocity.y - rigid.linear_velocity.y < -70.0 and food.get_contact_count() == 0:
 			world.audio.play_effect("toss", clampf(absf(food.linear_velocity.y-rigid.linear_velocity.y)/280.0, 0.2, 0.8))
 			_toss_sound_left = 0.4
 		if food.get_meta("enrolled",false) and not contains(food.position) and absf(angle)>0.3: food.set_meta("poured",true)
+
+func _rest_on_curved_side(food: RigidBody2D) -> void:
+	if food.freeze or food==world._held or food.get_meta("plated",false) or food.get_meta("container_location","")=="spoon": return
+	var local := local_point(food.position)
+	var x := local.x-809.0
+	var distance := absf(x)
+	# The bowl bottom is flat to x=732/884. On its rising side gravity
+	# rolls a resting slice back down and friction brakes an outward slide.
+	if distance<=77 or distance>119 or local.y<553 or local.y>606: return
+	var outward := Vector2.RIGHT.rotated(angle)*signf(x)
+	var speed := (food.linear_velocity-rigid.linear_velocity).dot(outward)
+	var incline := smoothstep(77.0,111.0,distance)
+	var down_slope := 650.0*incline + maxf(0.0,speed)*12.0*incline
+	food.apply_central_force(-outward*food.mass*down_slope)
 
 func advance_water(dt: float) -> void:
 	outflow_ml_s = 0.0
