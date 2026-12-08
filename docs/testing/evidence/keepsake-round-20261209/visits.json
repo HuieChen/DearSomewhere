@@ -224,6 +224,17 @@
         540
       ],
       "sha256": "77cb2603c13ee3dfe15e7726ea0f815966054216e4e0f0fdefab7751efbc9c5a"
+    },
+    {
+      "day": 1,
+      "place": "bookstore interior",
+      "input": "manual viewport input",
+      "capture": "manual-window/day-1-open/005-inside-bookshop.jpg",
+      "dimensions": [
+        960,
+        540
+      ],
+      "sha256": "1fd88e27b4b6748d9a7490a954486f64e4d35963d4d8d15da7eea46188709cb4"
     }
   ],
   "hours_checkpoint": {
@@ -237,6 +248,7 @@
   },
   "diagnostics": {
     "normal_boot_quit": "clean at exit 0",
-    "five_day_verbose": "six zero-reference RefCounted instances at process exit; earlier run reported seven. No script or engine error."
+    "five_day_verbose": "six zero-reference RefCounted instances at process exit; earlier run reported seven. No script or engine error.",
+    "shops_wasapi": "Normal-clock Windows WASAPI replay through shops and back to the street produced six zero-reference RefCounted warnings at shutdown. No script or engine errors."
   }
 }
