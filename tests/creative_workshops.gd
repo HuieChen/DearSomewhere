@@ -7,6 +7,7 @@ var errors: Array[String] = []
 var out := ""
 var english := false
 var records_only := false
+var letters_only := false
 var checks := 0
 
 func _initialize() -> void:
@@ -14,6 +15,7 @@ func _initialize() -> void:
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
 		if arg=="--english":english=true
 		if arg=="--records-only":records_only=true
+		if arg=="--letters-only":letters_only=true
 	run.call_deferred()
 
 func check(ok:bool,what:String) -> bool:
@@ -142,7 +144,17 @@ func run() -> void:
 	if not check(desk.modal!=null and desk.packing==null,"the resident asks for the memory before sealing"):finish();return
 	await key(KEY_ESCAPE);await wait_for()
 	await click_at(desk.ui.get_node("PaperStockDrawer").get_global_rect().get_center()*fit)
-	await key(KEY_RIGHT);await key(KEY_ENTER);await wait_for()
+	var sheet=desk.modal.get_child(0)
+	for stock in desk.stocks.size():
+		if sheet.data.id=="receipt":break
+		var arrows=desk.modal.get_children().filter(func(x):return x is Button and x.text=="›")
+		await click_at(arrows[-1].get_global_rect().get_center()*fit)
+		await wait_for()
+		sheet=desk.modal.get_child(0)
+	if not check(sheet.data.id=="receipt","select the June 17 cafe receipt"):finish();return
+	var cut_rect:Rect2=sheet.region_rect(0)
+	await click_at((sheet.global_position+cut_rect.get_center())*fit)
+	await wait_for()
 	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
 	# Walk back to the personal sheet; both unfinished letters survive switching.
 	desk.request_index=3
@@ -218,6 +230,7 @@ func run() -> void:
 	if not check(is_instance_valid(desk.packing),"the desk stamp opens folding and sealing"):finish();return
 	await shot("03-fold")
 	var packing=desk.packing
+	check(packing.paper_style==desk.composer.paper_style,"selected stock carries through folding")
 	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
 	var edge:=Vector2(720,535)
 	await drag_at(edge*fit,(edge-Vector2(0,132))*fit)
@@ -297,6 +310,7 @@ func run() -> void:
 	await click_at(shared_button.get_global_rect().get_center()*fit)
 	check(desk.active_letter()==str(desk.Letters.sea_letters[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	if letters_only:finish();return
 	await _exercise_records(journey)
 
 func _exercise_records(journey:RefCounted)->void:

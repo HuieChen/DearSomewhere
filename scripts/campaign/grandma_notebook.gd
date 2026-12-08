@@ -180,7 +180,10 @@ func _finish_opening() -> void:
 	_window.show()
 	_close_button.position = Vector2(1333, 77)
 	_set_navigation_visible(true)
-	_close_button.grab_focus()
+	if not _next.disabled:
+		_next.grab_focus()
+	else:
+		_close_button.grab_focus()
 
 func _unlocked_count() -> int:
 	return COUNTS[clampi(int(_host.campaign.journey.state.get("day", 1)), 1, COUNTS.size()) - 1]
@@ -268,10 +271,10 @@ func _open_page(index: int) -> bool:
 func _input(event: InputEvent) -> void:
 	if not _reading or not is_instance_valid(_host) or _host.modal != get_parent() or _host._modal_dismissing_id != 0: return
 	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_LEFT:
+		if event.keycode in [KEY_LEFT, KEY_PAGEUP]:
 			if not event.echo: _turn(-1)
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_RIGHT:
+		elif event.keycode in [KEY_RIGHT, KEY_PAGEDOWN]:
 			if not event.echo: _turn(1)
 			get_viewport().set_input_as_handled()
 
@@ -296,8 +299,10 @@ func _refresh_navigation(before: int) -> void:
 	_close_button.accessibility_name = _host._tr("合上外婆的本子", "Close Grandma’s notebook")
 	_previous.accessibility_name = _host._tr("上一页", "Previous page")
 	_next.accessibility_name = _host._tr("下一页", "Next page")
-	_previous.modulate.a = 1.0 if _page > 0 else .38
-	_next.modulate.a = 1.0 if _valid_page(_page + 1) else .38
+	_previous.disabled = not _valid_page(_page - 1)
+	_next.disabled = not _valid_page(_page + 1)
+	_previous.modulate.a = .38 if _previous.disabled else 1.0
+	_next.modulate.a = .38 if _next.disabled else 1.0
 	for index in _tabs.size():
 		var tab := _tabs[index]
 		var first: int = 0 if index == 0 else COUNTS[index - 1]
