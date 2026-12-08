@@ -231,6 +231,24 @@ func book_and_portrait() -> void:
 	check(book.page==chosen+1,"tapping without a drag still turns a single page")
 	await key(KEY_LEFT)
 	await create_timer(.43).timeout
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	move.button_mask=0
+	Input.parse_input_event(move)
+	await process_frame
+	check(book.turn==0,"unpressed motion cannot pull the paper")
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move)
+	await process_frame
+	release.position=fold_to
+	release.global_position=fold_to
+	Input.parse_input_event(release)
+	await create_timer(.42).timeout
+	check(book.page==chosen+1 and book.answer.text==book.entries[chosen+1][int(locale=="en")],"releasing a deliberate drag lands on the adjacent printed page")
+	await key(KEY_LEFT)
+	await create_timer(.43).timeout
 	await key(KEY_RIGHT)
 	await create_timer(.43).timeout
 	check(book.page==chosen+1,"the adjacent leaf turns forward")

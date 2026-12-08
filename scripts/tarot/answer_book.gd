@@ -12,6 +12,9 @@ const GOLD := Color("#e5be80")
 const PAPER := Color("#f4e4c7")
 const LINEN := Color("#735265")
 const SPINE := 800.0
+const ROWS := 6
+const COLS := 20
+const FACE_POINTS := (ROWS+1)*(COLS+1)
 var locale := "zh"
 var cover_only := false
 var entries: Array
@@ -32,7 +35,10 @@ var table: Texture2D
 var grain: Texture2D
 var coast: Texture2D
 var sheet_atlas: SubViewport
-var sheet_mesh: ArrayMesh
+var vertices := PackedVector2Array()
+var texcoords := PackedVector2Array()
+var tones := PackedColorArray()
+var faces := PackedInt32Array()
 var sheet_print: Control
 var sheet_words: Label
 var grabbed_depth := 1.0
@@ -148,6 +154,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and (thumbing or drag_side != 0):
 		if motion and motion.is_running(): return
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT): return
 		var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if thumbing: _thumb(at)
 		else: _move_corner(at)
@@ -227,7 +234,7 @@ func _open_at(index: int) -> void:
 
 func _start_turn(side: int, at := Vector2.ZERO) -> bool:
 	var next := page + side
-	if next < 0 or next >= entries.size(): return false
+	if drag_side != 0 or next < 0 or next >= entries.size(): return false
 	target = next
 	drag_side = side
 	turn = 0
@@ -415,6 +422,16 @@ func _open_art() -> void:
 		draw_colored_polygon(PackedVector2Array([hover_corner+Vector2(dx,0),hover_corner+Vector2(0,dy),hover_corner+Vector2(dx*.65,dy*.66)]),Color("#dbc6a8"))
 
 func _build_sheet() -> void:
+	vertices.resize(FACE_POINTS*2)
+	texcoords.resize(FACE_POINTS*2)
+	tones.resize(FACE_POINTS*2)
+	faces.resize(COLS*ROWS*6)
+	for row in ROWS+1:
+		for col in COLS+1:
+			var i := row*(COLS+1)+col
+			var u := clampf(float(col)/COLS*.5,.0005,.4995)
+			texcoords[i] = Vector2(.5+u,float(row)/ROWS)
+			texcoords[i+FACE_POINTS] = Vector2(.5-u,float(row)/ROWS)
 	sheet_atlas = SubViewport.new()
 	sheet_atlas.size = Vector2i(1064,564)
 	sheet_atlas.disable_3d = true
@@ -470,26 +487,27 @@ func _leaf_art() -> void:
 	if bend > .01:
 		var shift := Vector2(12*drag_side,8)*bend
 		turning_leaf.draw_colored_polygon(PackedVector2Array([top,bottom,bottom+shift,top+shift]),Color(.23,.16,.15,.20*bend))
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const ROWS := 6
-	const COLS := 20
+	for row in ROWS+1:
+		for col in COLS+1:
+			var i := row*(COLS+1)+col
+			var depth := float(col)/COLS
+			var point := _sheet_point(depth,float(row)/ROWS)
+			var shade := 1.0-bend*(.045+.105*sin(PI*depth))
+			vertices[i] = point
+			vertices[i+FACE_POINTS] = point
+			tones[i] = Color(shade,shade,shade)
+			tones[i+FACE_POINTS] = tones[i]
 	for row in ROWS:
 		for col in COLS:
-			var a := Vector2(float(col)/COLS,float(row)/ROWS)
-			var b := Vector2(float(col+1)/COLS,float(row+1)/ROWS)
-			var uv := [a,Vector2(b.x,a.y),b,Vector2(a.x,b.y)]
-			var grid := PackedVector2Array()
-			for v: Vector2 in uv:
-				grid.append(_sheet_point(v.x,v.y))
-			for indices in [[0,1,2],[0,2,3]]:
-				var right_face := (grid[indices[1]]-grid[indices[0]]).cross(grid[indices[2]]-grid[indices[0]]) > 0
-				var face_direction := 1.0 if right_face else -1.0
-				for index: int in indices:
-					var v: Vector2 = uv[index]
-					surface.set_uv(Vector2(.5+face_direction*clampf(v.x*.5,.0005,.4995),v.y))
-					var shade := 1.0-bend*(.045+.105*sin(PI*v.x))
-					surface.set_color(Color(shade,shade,shade))
-					surface.add_vertex(Vector3(grid[index].x,grid[index].y,0))
-	sheet_mesh = surface.commit()
-	turning_leaf.draw_mesh(sheet_mesh,sheet_atlas.get_texture())
+			var a := row*(COLS+1)+col
+			var d := a+COLS+1
+			var index := (row*COLS+col)*6
+			_face(index,a,a+1,d+1)
+			_face(index+3,a,d+1,d)
+	RenderingServer.canvas_item_add_triangle_array(turning_leaf.get_canvas_item(),faces,vertices,tones,texcoords,PackedInt32Array(),PackedFloat32Array(),sheet_atlas.get_texture().get_rid())
+
+func _face(index: int, a: int, b: int, c: int) -> void:
+	var offset := 0 if (vertices[b]-vertices[a]).cross(vertices[c]-vertices[a])>0 else FACE_POINTS
+	faces[index] = a+offset
+	faces[index+1] = b+offset
+	faces[index+2] = c+offset
