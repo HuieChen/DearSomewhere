@@ -372,15 +372,15 @@ func _read_enclosure()->void:
     title_label.hide()
     var bounds:=_reading_page(step.pull_sheet,pages[manuscript_page],true)
     var at:=Vector2(bounds.get_center().x,bounds.end.y-53)
-    var previous:=_action(area,"‹",Rect2(at+Vector2(-97,0),Vector2(53,43)),_enclosure_page.bind(manuscript_page-1))
+    var previous:=_folio_arrow("‹",at+Vector2(-97,0),-1,_enclosure_page.bind(manuscript_page-1))
     previous.name="EnclosurePrevious"
     previous.disabled=manuscript_page==0
     previous.accessibility_name=_tr("上一页","Previous page")
-    var next:=_action(area,"›",Rect2(at+Vector2(44,0),Vector2(53,43)),_enclosure_page.bind(manuscript_page+1))
+    var next:=_folio_arrow("›",at+Vector2(44,0),1,_enclosure_page.bind(manuscript_page+1))
     next.name="EnclosureNext"
     next.disabled=manuscript_page==pages.size()-1
     next.accessibility_name=_tr("下一页","Next page")
-    _caption(area,"%d / %d"%[manuscript_page+1,pages.size()],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,MailDesk.INK,true)
+    _caption(area,"%d / %d"%[manuscript_page+1,pages.size()],Rect2(at+Vector2(-40,0),Vector2(80,40)),21,Color("65523e"),true)
     var back:=UI.paper_action(area,_tr("放回信纸","Put the pages back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
     back.name="EnclosureBack"
 
@@ -520,8 +520,9 @@ func _read_first_letter(pages:Array,seen:Array)->void:
     next.name="PageNext";next.disabled=page==pages.size()-1
     finish_button.disabled=seen.size()<pages.size()
 
-func _folio_arrow(glyph:String,at:Vector2,direction:int)->Button:
-    var arrow:=_action(area,glyph,Rect2(at,Vector2(53,40)),_page.bind(direction))
+func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Button:
+    var turn:=on_turn if on_turn.is_valid() else _page.bind(direction)
+    var arrow:=_action(area,glyph,Rect2(at,Vector2(53,40)),turn)
     arrow.accessibility_name=_tr("上一页","Previous page") if direction<0 else _tr("下一页","Next page")
     arrow.add_theme_font_override("font",FirstSheet.EN_HAND)
     arrow.add_theme_font_size_override("font_size",31)
