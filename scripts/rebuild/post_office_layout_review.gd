@@ -71,29 +71,29 @@ class SceneArrow extends Button:
 		# Slightly rounded corners and a quiet edge keep the paper marker legible
 		# over both the sunny counter and the shadowed workroom.
 		var points := PackedVector2Array([
-			Vector2(-13,-16),Vector2(-9,-18),Vector2(15,-4),
-			Vector2(18,-1),Vector2(17,3),Vector2(-9,18),
-			Vector2(-13,16),
+			Vector2(-18,-20),Vector2(-16,-23),Vector2(-12,-23),
+			Vector2(21,-5),Vector2(24,-2),Vector2(24,2),
+			Vector2(21,5),Vector2(-12,23),Vector2(-16,22),Vector2(-18,19),
 		])
 		for index:int in points.size():
 			points[index].x *= direction
 		draw_colored_polygon(points,ink)
 		points.append(points[0])
-		draw_polyline(points,Color(0.35,0.26,0.18,0.77*ink.a),1.7,true)
+		draw_polyline(points,Color(0.37,0.29,0.20,0.55*ink.a),1.65,true)
 
 	func _draw() -> void:
 		var drift := sin(_idle_phase) * 1.2 * (1.0-_hover_amount) if not is_close else 0.0
 		var center := size * 0.5 + Vector2(float(direction)*(drift+3.5*_hover_amount),1.0*_press_amount)
 		var drawn_scale := 1.0 + 0.025*_hover_amount - 0.06*_press_amount
 		draw_set_transform(center,0.0,Vector2.ONE*drawn_scale)
-		var ink := Color("f5e6c9").lerp(Color("fff5df"),_hover_amount)
+		var ink := Color("efdbb2").lerp(Color("fff6dd"),_hover_amount)
 		if disabled: ink.a = 0.55
 		if is_close:
 			_stroke(PackedVector2Array([Vector2(-9,-9),Vector2(9,9)]),ink,4.4)
 			_stroke(PackedVector2Array([Vector2(9,-9),Vector2(-9,9)]),ink,4.4)
 		else:
 			_painted_triangle(ink)
-		if has_focus() and not disabled:
+		if is_close and has_focus() and not disabled:
 			_stroke(PackedVector2Array([Vector2(-4,25),Vector2(4,25)]),ink,2.0)
 
 func _ready() -> void:

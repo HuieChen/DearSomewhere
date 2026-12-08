@@ -145,7 +145,7 @@ func _reset()->void:
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
 	var label:=Label.new()
-	label.clip_text=true
+	UI.contain_caption(label)
 	label.text=text
 	label.add_theme_font_override("font",UI.ACTION_FONT)
 	label.add_theme_color_override("font_color",colour)
@@ -413,9 +413,10 @@ func _result()->void:
 	paper.texture=Art.texture("paper_dialogue.png")
 	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	UI.place(paper,layer,Rect2(224,434,1152,339))
 	_message(words("夏透明","Xia Touming"),Rect2(332,442,172,60),23,INK)
-	var body:=UI.body(layer,str(pages[page]),Rect2(360,528,875,169),25)
+	var body:=UI.body(layer,str(pages[page]),Rect2(360,530,840,153),25)
 	body.name="ReadingText"
 	body.add_theme_font_override("normal_font",UI.ACTION_FONT)
 	body.add_theme_color_override("default_color",INK)

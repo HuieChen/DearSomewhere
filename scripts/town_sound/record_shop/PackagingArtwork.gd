@@ -166,38 +166,25 @@ static func serial_label(c: CanvasItem, center: Vector2, serial: int) -> void:
 	words(c,center+Vector2(-51,4),"LOCAL-%04d"%serial,13)
 
 static func paint(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO,c.size),Color("ece7db"))
-	c.draw_rect(Rect2(28,324,1035,535),Color("b7a081"))
-	for i in 40:
-		c.draw_line(Vector2(30,330+i*13),Vector2(1061,332+i*13),Color(.28,.23,.18,.055),.7,true)
+	c.draw_rect(Rect2(Vector2.ZERO,c.size),Color(.21,.14,.17,.35))
+	var edge:=PackedVector2Array([Vector2(67,322),Vector2(1008,324),Vector2(1126,878),Vector2(-30,877)])
+	c.draw_colored_polygon(edge,Color("bf9479"))
+	c.draw_colored_polygon(PackedVector2Array([edge[3],edge[2],Vector2(1126,901),Vector2(-30,901)]),Color("956c56"))
+	for y in [345.0, 479.0, 664.0, 839.0]:
+		var inset:=lerpf(67,-30,(y-322.0)/556.0)+20.0
+		var end:=lerpf(1008,1126,(y-322.0)/556.0)-25.0
+		c.draw_polyline(PackedVector2Array([Vector2(inset,y+3),Vector2((inset+end)*.48,y),Vector2(end,y+2)]),Color(.43,.23,.16,.13),1.7,true)
 	if c.step==0:
 		var note:=Rect2(126,370,758,395)
 		shadow(c,note); c.draw_rect(note,Color("faf0d9"))
 		c.draw_rect(Rect2(387,356,210,29),Color("c6b77f",.75))
 		words(c,Vector2(170,420),"留给这段声音的话",26)
-		words(c,Vector2(1140,426),"一张唱片，慢慢做。",24)
-		words(c,Vector2(1140,476),"先写下名字与作者，",19)
-		words(c,Vector2(1140,511),"再留下声音里的一个画面。",19)
-		disc(c,Vector2(1280,700))
 		return
 	if c.step==1:
-		words(c,Vector2(604,421),"声音里，哪一刻最像今天？",24)
-		words(c,Vector2(604,468),"拖动取景条，再点左边画面。",18)
-		words(c,Vector2(604,504),"也可以翻开本地相册，选自己拍的照片。",18)
 		return
-	for i in range(2,11):
-		var x:=110.0+(i-2)*105
-		if i<10: c.draw_line(Vector2(x,277),Vector2(x+105,277),Color("cec5b4"),2)
-		c.draw_circle(Vector2(x,277),15,Color("7d8a74") if i<c.step else (Color("a15f47") if i==c.step else Color("d5cebf")))
-		words(c,Vector2(x-4,282),str(i-1),12,Color("fffaef"))
-		words(c,Vector2(x-24,311),["封套","装标","压制","内袋","纸套","外袋","封口","编号","入库"][i-2],12)
 	var left:=Vector2(320,505); var right:=Vector2(760,505)
 	var moving: Vector2=(c.drag_position if c.dragging else c.source_rect().get_center())-Vector2(0,125)
 	var origin: Vector2=c.action_origin-Vector2(0,125)
-	if c.dragging:
-		var destination: Rect2=c.target_rect()
-		c.draw_rect(destination,Color(.4,.62,.48,.10))
-		c.draw_rect(destination,Color(.28,.47,.33,.65),false,1.5)
 	if c.locked:
 		if c.step in [5,7]:
 			var entry:=right-Vector2(0,170)
@@ -216,7 +203,6 @@ static func paint(c: Control) -> void:
 				c.draw_rect(Rect2(260,479,250,h),PAPER)
 				if c.texture!=null and h>1:
 					c.draw_texture_rect_region(c.texture,Rect2(263,479,244,h),Rect2(0,0,512,512*c.progress))
-			words(c,Vector2(700,430),"印刷与折糊后的纸板封套",18)
 			jacket(c,Vector2(803,581),c.texture)
 		3:
 			c.draw_circle(left+Vector2(0,8),67,Color("332f29"))
@@ -246,22 +232,16 @@ static func paint(c: Control) -> void:
 			words(c,Vector2(270,703),"装载双面标签与料饼 → 压制 → 冷却 → 修边与检视",17)
 		5:
 			paper_back(c,right); disc(c,moving); paper_front(c,right)
-			words(c,Vector2(597,695),"纸袋顶端开口 · 标签从圆窗露出",16)
 		6:
 			jacket_back(c,left); paper(c,moving); jacket_front(c,left,c.texture)
-			words(c,Vector2(192,695),"封套右侧开口 · 内袋开口朝上，避免唱片滑出",16)
 		7:
 			plastic_back(c,right); jacket(c,moving,c.texture); plastic_front(c,right)
-			words(c,Vector2(570,695),"透明 PP 外袋 · 防止封面磨损，唱片不直接接触它",16)
 		8:
 			var fold: float=c.progress if c.locked else (clampf((moving.y-330)/58,0,1) if c.dragging else 0.0)
 			packed(c,right,c.texture,c.serial,false,fold)
-			words(c,Vector2(173,464),"揭开离型条，向下折合透明翻盖。",18)
-			words(c,Vector2(173,500),"胶条落在保护袋上，不贴封面。",17)
 		9:
 			packed(c,right,c.texture,c.serial,false)
 			serial_label(c,moving,c.serial)
-			words(c,Vector2(173,650),"编号贴在保护袋外侧 · 封面保持完整",16)
 		10,11:
 			c.draw_rect(Rect2(163,363,330,294),Color("695c4c"))
 			c.draw_rect(Rect2(173,373,310,131),Color("443f35"))
@@ -292,10 +272,12 @@ static func paint(c: Control) -> void:
 	c.draw_set_transform(Vector2.ZERO)
 	# The sidebar explains construction while keeping the work surface unobstructed.
 	var notes: Array = ["","","先制作印刷封套。\n唱片与包装分别加工。","标签不是贴纸。\n纸标签随 PVC 一起压制。","母版刻录、电铸制成的\n压模已经装入机器。\n冷却后修边，检查唱片。","只握边缘与标签区。\n唱片音槽面不接触手指。","纸内袋保护音槽；\n硬纸封套保护整体。","外袋有独立的透明前片、\n背片、焊缝与翻盖。\n封面在塑料膜下面。","本店使用可重复封口外袋。\n收好翻盖，轻轻抹平。","作品编号与封面分离，\n贴在透明保护袋上。","音频、封面和包装信息\n一起保存在本地唱片架。","唱片已入库。"]
-	if c.size.x>1380:
-		words(c,Vector2(1135,380),"12-inch / 33⅓ RPM",25)
-		words(c,Vector2(1135,414),"180 g · 黑胶 · 单张封套",18)
-		var y:=475
+	if c.assisted and c.room.studio.locale=="zh":
+		var note:=Rect2(1110,367,409,222)
+		shadow(c,note)
+		c.draw_rect(note,Color("f4e6ca"))
+		words(c,Vector2(1140,409),"12-inch / 33⅓ RPM",25)
+		words(c,Vector2(1140,441),"180 g · 黑胶 · 单张封套",18)
+		var y:=487
 		for line in str(notes[c.step]).split("\n"):
-			words(c,Vector2(1135,y),line,18); y+=33
-		words(c,Vector2(1135,681),"点书脊 → 看封面" if c.step==11 else "拿起 → 对齐开口 → 松手",17)
+			words(c,Vector2(1140,y),line,18); y+=28
