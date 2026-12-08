@@ -64,6 +64,22 @@ func _run() -> void:
 	_expect(sound.cooking_profile(world) == "boil", "boiling water takes priority over sauce and frying")
 	sound.update_kitchen(world)
 	_expect(sound.loops.boil.playing and not sound.loops.sizzle.playing and not sound.loops.sauce.playing, "wet cooking uses one appropriate cooking bed")
+	var open_level: float = sound.loops.boil.volume_db
+	var open_stream: AudioStream = sound.loops.boil.stream
+	world.lid.covered = true
+	for i in 20: sound.update_kitchen(world)
+	_expect(sound.loops.boil.playing and sound.loops.boil.stream == open_stream and sound.loops.boil.volume_db < open_level - 5, "covered boil is quieter without restarting the record")
+	world.lid.covered = false
+	for i in 20: sound.update_kitchen(world)
+	_expect(is_equal_approx(sound.loops.boil.volume_db, open_level), "opening the lid restores the audible boil")
+	var previous_tomato := tomato.position
+	tomato.position = world.pan.point(Vector2(810, 595))
+	sound._last_effect.clear()
+	world.material_play._water_contact(tomato, world.pan.point(Vector2(810,500)), .03)
+	_expect(sound._last_effect.has("drop_water"), "a waterline crossing uses the same timed event for ripple and splash")
+	sound.play_food_drop(tomato)
+	_expect(not sound._last_effect.has("drop") and not sound._last_effect.has("drop_dry"), "that splash is not followed by a dry knock for the same submerged fragment")
+	tomato.position = previous_tomato
 	world.set_controls_enabled(false)
 	sound.update_kitchen(world)
 	_expect(sound.active_loop_count() == 0, "modal immediately stops every kitchen bed")

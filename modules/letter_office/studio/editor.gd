@@ -250,7 +250,14 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		if paint and paint.active:paint.move(event.position);paint.end()
 		if glue_drawing:glue_drawing=false;changed()
-		if dragging and is_instance_valid(selected):selected.position=(event.position+drag_offset).clamp(Vector2(25,130),Vector2(1415,770));selected.release_lift();dragging=false;changed()
+		if dragging and is_instance_valid(selected):
+			selected.position=(event.position+drag_offset).clamp(Vector2(25,130),Vector2(1415,770))
+			dragging=false
+			selected.release_lift()
+			if not press_glued_piece(selected):
+				audio.play("PHOTO_DROP" if selected.source_id==4 else "PAPER_PRESS")
+			changed()
+			get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not ready_done or help_open or busy or dock_open or conversation_open:
@@ -316,11 +323,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				finish_cut(mouse)
 			if tape_drawing:
 				finish_tape(mouse)
-			if dragging:
-				selected.release_lift()
-				press_glued_piece(selected)
-				audio.play("PHOTO_DROP" if selected.source_id==4 else "PAPER_PRESS")
-			dragging = false
 			changed()
 	elif event is InputEventMouseMotion:
 		if stage == "WORKBENCH":
@@ -532,9 +534,10 @@ func apply_glue(at: Vector2, amount: float) -> void:
 	piece.add_glue(at);piece.glue_flash=0.8;piece.back_visible=false;audio.play("GLUE_BRUSH",0.3)
 	press_glued_piece(piece);changed()
 
-func press_glued_piece(piece) -> void:
-	if piece.source_id<0 or piece.back_visible or piece.glue_coverage<0.6 or not LETTER.has_point(piece.position):return
+func press_glued_piece(piece) -> bool:
+	if piece.is_glued or piece.source_id<0 or piece.back_visible or piece.glue_coverage<0.6 or not LETTER.has_point(piece.position):return false
 	piece.is_glued=true;piece.release_lift();piece.queue_redraw();audio.play("PAPER_PRESS");say("贴好了，仍然可以拖动和调整大小。")
+	return true
 
 func transform_selected(factor: float, angle: float) -> void:
 	if not is_instance_valid(selected):return
