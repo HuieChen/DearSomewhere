@@ -73,12 +73,17 @@ func _run() -> void:
 	for i in 20: sound.update_kitchen(world)
 	_expect(is_equal_approx(sound.loops.boil.volume_db, open_level), "opening the lid restores the audible boil")
 	var previous_tomato := tomato.position
+	tomato.position = world.pan.point(Vector2(810, 485))
+	world.material_play._water_contact(tomato, .03)
 	tomato.position = world.pan.point(Vector2(810, 595))
 	sound._last_effect.clear()
-	world.material_play._water_contact(tomato, world.pan.point(Vector2(810,500)), .03)
+	world.material_play._water_contact(tomato, .03)
 	_expect(sound._last_effect.has("drop_water"), "a waterline crossing uses the same timed event for ripple and splash")
 	sound.play_food_drop(tomato)
 	_expect(not sound._last_effect.has("drop") and not sound._last_effect.has("drop_dry"), "that splash is not followed by a dry knock for the same submerged fragment")
+	sound._last_effect.clear()
+	world.material_play._water_contact(tomato, .03)
+	_expect(not sound._last_effect.has("drop_water"), "holding an ingredient still in the water does not replay the splash")
 	tomato.position = previous_tomato
 	world.set_controls_enabled(false)
 	sound.update_kitchen(world)

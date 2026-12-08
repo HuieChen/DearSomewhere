@@ -14,6 +14,7 @@ var splatter := 0.0
 var _last_water := 0.0
 var _foam_sound := 0.0
 var _previous: Dictionary = {}
+var _water_depths: Dictionary[int, float] = {}
 var _overlay: Node2D
 var _fire_root: Node2D
 var _fire_sheet: ColorRect
@@ -28,6 +29,7 @@ func reset_effects() -> void:
 	splatter = 0.0
 	_last_water = 0.0
 	_previous.clear()
+	_water_depths.clear()
 	if has_meta("fire_warned"): remove_meta("fire_warned")
 
 func _ready() -> void:
@@ -64,6 +66,8 @@ func _physics_process(dt: float) -> void:
 	var rubbing := false
 	var fuel := 0.0
 	var oil := 0.0
+	var open_water: bool = world.pan.water_ml > 25.0 and not world.lid.covered
+	if not open_water: _water_depths.clear()
 	for body in world._foods.get_children():
 		if not body is RigidBody2D or body.is_queued_for_deletion(): continue
 		var id := str(body.get_meta("id", ""))
@@ -86,8 +90,11 @@ func _physics_process(dt: float) -> void:
 			_scatter(body)
 		if body != world._held and not body.get_meta("plated", false):
 			_buoyancy(body)
-			if world.pan.water_ml > 25.0 and not world.lid.covered and not body.get_meta("is_container", false) and not body.get_meta("dispensed", false):
-				_water_contact(body, previous, dt)
+		if open_water:
+			if body.get_meta("plated", false) or body.get_meta("is_container", false) or body.get_meta("dispensed", false) or body.get_meta("on_board", false):
+				_water_depths.erase(key)
+			else:
+				_water_contact(body, dt)
 	var covered: bool = world.lid.covered
 	var dangerous: bool = world.reactions.pan_c > 245.0 and (oil > 8.0 or fuel > 0.005) and not covered and world.pan.water_ml < 30.0
 	fire = clampf(fire + dt * (0.12 if dangerous else (-0.9 if covered else -0.22)), 0.0, 1.0)
@@ -108,7 +115,9 @@ func _physics_process(dt: float) -> void:
 	splatter = maxf(0.0, splatter - dt * 1.3)
 	# Clear stale identities rather than accumulating a history of deleted cuts.
 	for key in _previous.keys():
-		if not is_instance_id_valid(key): _previous.erase(key)
+		if not is_instance_id_valid(key):
+			_previous.erase(key)
+			_water_depths.erase(key)
 	if not rubbing:
 		foam_linger = maxf(0.0, foam_linger - dt)
 		foam = move_toward(foam, 0.0, dt * (0.15 if foam_linger > 0.0 else 1.3))
@@ -136,24 +145,43 @@ func _physics_process(dt: float) -> void:
 	_overlay.transform = world.get_global_transform_with_canvas()
 	_overlay.queue_redraw()
 
-func _water_contact(body: RigidBody2D, previous: Vector2, dt: float) -> void:
-	var local: Vector2 = world.pan.local_point(body.position)
-	var before: Vector2 = world.pan.local_point(previous)
-	if local.y <= before.y or not world.pan.contains(body.position): return
+func _water_contact(body: RigidBody2D, dt: float) -> void:
+	var pose: Transform2D = world.pan.transform_pan().affine_inverse() * body.transform
+	var key := body.get_instance_id()
+	if not Rect2(625, 385, 370, 290).has_point(pose.origin):
+		_water_depths.erase(key)
+		return
 	var geometry := preload("res://modules/restaurant/world/pan_geometry.gd")
 	var fill: float = world.pan_fill_ratio()
 	var center := geometry.water_center(fill)
 	var radius := geometry.water_radius(fill)
-	var dx := (local.x-center.x) / radius.x
-	if absf(dx) >= 1.0: return
-	# The lower edge of the ingredient meets the visible back half of the water.
-	var collider := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
-	if not collider or not collider.shape: return
-	var foot := collider.shape.get_rect().size.y * 0.5 / geometry.ART_SCALE.y
-	var line := center.y - radius.y * sqrt(1.0 - dx*dx) * 0.6 + dx * clampf(world.pan.slosh*8.0,-5.0,5.0)
-	if before.y + foot >= line or local.y + foot < line: return
+	var slope := clampf(world.pan.slosh * 8.0, -5.0, 5.0)
+	var hull: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	var depth := -INF
+	var contact := Vector2.ZERO
+	if hull.is_empty(): return
+	var previous_corner := pose * hull[-1]
+	for corner in hull:
+		var current := pose * corner
+		# A long straight cut may meet the middle of the curved surface first.
+		for sample in 2:
+			var point := current if sample == 0 else current.lerp(previous_corner, .5)
+			var dx := (point.x - center.x) / radius.x
+			if absf(dx) >= 1.0: continue
+			var line := center.y - radius.y * sqrt(1.0 - dx*dx) * .6 + dx * slope
+			if point.y - line > depth:
+				depth = point.y - line
+				contact = Vector2(point.x, line)
+		previous_corner = current
+	if not is_finite(depth):
+		_water_depths.erase(key)
+		return
+	var before: float = _water_depths.get(key, depth)
+	# Tiny oscillations at the surface belong to the same dip.
+	_water_depths[key] = maxf(.01, depth) if before >= 0.0 and depth > -3.0 else depth
+	if before >= 0.0 or depth < 0.0: return
 	body.set_meta("last_water_impact", world._time)
-	world.pan.pan_surface.touch(Vector2(local.x,line), body.mass, (local.y-before.y)/dt)
+	world.pan.pan_surface.touch(contact, body.mass, (depth-before) / dt)
 
 func _buoyancy(body: RigidBody2D) -> void:
 	var surface: float = world.flood_art.surface_y(body.position.x)
