@@ -95,6 +95,15 @@ func configure(value: Node) -> void:
                 letter.hide()
                 controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT),letter)
     var day: int = controller.journey.state.day
+    if day>=4 and "Rest" not in preload("res://scripts/campaign/heirloom_words.gd").read(controller.journey).words:
+        var corner:=UI.paper_action(self,controller.host._tr("枕下的纸角","Pillow slip"),Rect2(473,509,127,44),func():
+            if day>=5:
+                if preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Rest"):
+                    var slip:=get_node_or_null("PillowSlip")
+                    if slip:slip.queue_free()
+            else:_rest())
+        corner.name="PillowSlip"
+        corner.rotation=-.09
     if day < 5:
         _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
     # The childhood print travelled with Anne. It is already in the bag,

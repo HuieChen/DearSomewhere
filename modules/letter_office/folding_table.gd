@@ -132,7 +132,7 @@ func key_action(down:bool)->void:
 			working.mouse_move(Vector2(720,292));working.mouse_move(Vector2(720,535))
 			working.input(Vector2(720,535),false)
 		else:
-			working.input(Vector2(720,270),true);working.mouse_move(Finish.SEAM);working.input(Finish.SEAM,false)
+			working.input(working.flap_tip(),true);working.mouse_move(Finish.SEAM);working.input(Finish.SEAM,false)
 	elif stage=="WAX_SEAL":
 		match working.phase:
 			"MATCH":
@@ -147,7 +147,7 @@ func key_action(down:bool)->void:
 			"POUR":
 				if down:
 					working.input(working.spoon,true)
-					working.mouse_move(Finish.SEAM-Vector2(-32,2).rotated(-.46)-Vector2(0,55));working.input(working.spoon,false)
+					working.mouse_move(Finish.SEAM-Finish.pour_offset());working.input(working.spoon,false)
 			"STAMP":
 				if down:working.input(working.stamp,true);working.mouse_move(working.pool)
 				else:working.input(working.pool,false)
@@ -194,8 +194,6 @@ func _draw()->void:
 			if stamp==NAMES[i]:r.position.y-=7
 			Paper.paint(self,r,i,false)
 			draw_stamp(r.get_center(),i,.62)
-	elif stage=="WAX_SEAL":
-		draw_stamp(Vector2(892,466),NAMES.find(stamp),.72)
 
 func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
 	draw_set_transform(at,0,Vector2.ONE*factor)
