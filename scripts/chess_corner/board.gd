@@ -123,7 +123,7 @@ func _cancel_hand() -> void:
 func animate() -> void:
 	# A fast reply can interrupt the previous slide. Settle it before starting the next.
 	_finish_contact()
-	var from_hand:=dragging and chess and model.origin==press_at
+	var from_hand:bool=dragging and chess and model.origin==press_at
 	travel_start=held_position if from_hand else (center(model.origin) if chess else center(model.last)-Vector2(0,18))
 	travel_time=.10 if from_hand else (.20 if chess else .14)
 	if from_hand:
