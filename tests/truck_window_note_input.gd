@@ -58,6 +58,7 @@ func run() -> void:
     await send_key(KEY_ESCAPE)
     check(not game.modal.visible and room.station == "room" and game.world.controls_enabled, "Escape returns to the same kitchen")
     check(note.has_focus(), "keyboard focus returns to the order note")
+    check(note.get_tooltip().is_empty() and not note.accessibility_description.is_empty(), "the instructions remain available without covering the painted order")
     check(note.body.get_line_count() > note.page_lines, "the guest's tastes fill multiple lines of the order")
     var ink_height: int = note.body.get_line_height() * note.page_lines + note.body.get_theme_constant("line_spacing") * (note.page_lines - 1)
     check(note.body.position.y + ink_height <= note.footer.position.y - 8, "the last line of tastes leaves clear paper above the footer")
