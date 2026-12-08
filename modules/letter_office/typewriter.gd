@@ -3,19 +3,22 @@ extends Control
 signal page_taken
 const Slugs=preload("res://modules/letter_office/type_slugs.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
-# These centres are measured on the actual 976 × 549 crop of the panorama.
+# Key centres are in the original machine artwork coordinates.
 const KEY_CENTRES=[Vector2(379,339),Vector2(407,345),Vector2(444,350),Vector2(479,356),Vector2(516,362),Vector2(557,371),Vector2(599,381),
 	Vector2(357,353),Vector2(391,361),Vector2(425,367),Vector2(463,372),Vector2(497,379),Vector2(533,387),Vector2(573,393),
 	Vector2(372,375),Vector2(406,383),Vector2(443,391),Vector2(479,397),Vector2(513,403),Vector2(552,408),Vector2(586,416),
 	Vector2(358,392),Vector2(401,404),Vector2(432,410),Vector2(462,416),Vector2(492,422),Vector2(524,427),Vector2(566,436)]
 const KEYS="qwertyuiopasdfghjklzxc⇧vbnm↵"
-const FIT=1440.0/976.0
+# Frame the entire machine and the loose sheet above the desk lip.
+const ART_TO_DESK := Transform2D(Vector2(1.25,0), Vector2(0,1.25), Vector2(110,-56))
 const SLOT=Rect2(355,191,362,120)
-const STOCK=Rect2(65,440,123,102)
+const STOCK_ART := Rect2(18,356,181,199)
+const STOCK := Rect2(STOCK_ART.position+Vector2(47,40),Vector2(123,102))
 const PAPER_EDGE=Vector2(407,249)
 const PITCH=Vector2(9.4,14)
 const ANGLE=.17
 var office
+var paper_face:Texture2D
 var letters:=""
 var loaded:=false
 var pixel:=true
@@ -40,7 +43,7 @@ func _ready()->void:
 	loaded=bool(draft.get("carriage_loaded",not letters.is_empty()))
 	pixel=bool(draft.get("pixel_mode",true))
 	feed=1.0 if loaded else 0.0
-	selector=office.button(self,"",Rect2((Vector2(671,376)-Vector2(17,11))*FIT,Vector2(34,22)*FIT),change_mode,true)
+	selector=office.button(self,"",ART_TO_DESK * Rect2(654,365,34,22),change_mode,true)
 	selector.name="SelectRibbon"
 	refresh()
 	grab_focus()
@@ -63,20 +66,23 @@ func change_mode()->void:
 
 func _draw()->void:
 	Desk.draw_surface(self,true)
-	draw_texture_rect(Desk.machine_art(),Rect2(Vector2.ZERO,Desk.machine_art().get_size()*FIT),false)
+	draw_set_transform_matrix(ART_TO_DESK)
+	draw_texture(Desk.machine_art(),Vector2.ZERO)
 	if not loaded and not feeding and held!="stock":
-		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(Vector2(18,400)*FIT,Vector2(181,199)*FIT),false)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),STOCK_ART,false)
 	if loaded or feeding:
 		var rows:=Slugs.wrap_all(letters)
 		var strike_y:float=-37.0-(rows.size()-1)*PITCH.y
 		var top:float=maxf(-196,strike_y-69)*feed
 		var pull:=clampf((grip_start.y-pointer.y),0,125) if held=="out" else 0.0
-		draw_set_transform(PAPER_EDGE*FIT+Vector2(0,-pull)*FIT,ANGLE,Vector2.ONE*FIT)
-		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"))
+		draw_set_transform_matrix(ART_TO_DESK * Transform2D(ANGLE,PAPER_EDGE+Vector2(0,-pull)))
+		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"),true,-1,true)
+		if paper_face:
+			var exposed:=14.0-top
+			draw_texture_rect_region(paper_face,Rect2(0,top,237,exposed),Rect2(Vector2.ZERO,Vector2(414,exposed*414.0/237.0)))
 		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y),PITCH,top+2)
 		# Restore the original roller, end knobs and front paper bail over the entering sheet.
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
+		draw_set_transform_matrix(ART_TO_DESK)
 		var face:=PackedVector2Array([Vector2(351,253),Vector2(374,225),Vector2(404,219),Vector2(426,230),Vector2(445,239),Vector2(632,271),Vector2(665,260),Vector2(706,257),Vector2(728,288),Vector2(711,330),Vector2(679,354),Vector2(350,280)])
 		var uv:=PackedVector2Array()
 		for pt:Vector2 in face:uv.append(pt/Desk.machine_art().get_size())
@@ -84,16 +90,16 @@ func _draw()->void:
 	for i in KEYS.length():
 		var c:=KEYS[i]
 		var p:Vector2=KEY_CENTRES[i]
-		draw_set_transform(p*FIT,.18,Vector2.ONE*FIT)
+		draw_set_transform_matrix(ART_TO_DESK * Transform2D(.18,p))
 		var ink=Color("783e2e") if press_key==c else Color("55453c")
 		draw_string(office.FONT,Vector2(-9,3),c.to_upper() if shift else c,HORIZONTAL_ALIGNMENT_CENTER,18,10,ink)
-	draw_set_transform(Vector2(671,376)*FIT,.18,Vector2.ONE*FIT)
+	draw_set_transform_matrix(ART_TO_DESK * Transform2D(.18,Vector2(671,376)))
 	draw_line(Vector2(-11,0),Vector2(11,0),Color("362f29"),5,true)
 	draw_circle(Vector2(-9 if pixel else 9,0),5,Color("c4b19b"),true,-1,true)
 	if held=="stock":
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
-		var stock_at:=Vector2(18,400)+pointer-grip_start
-		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,Vector2(181,199)),false)
+		draw_set_transform_matrix(ART_TO_DESK)
+		var stock_at:=STOCK_ART.position+pointer-grip_start
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,STOCK_ART.size),false)
 	draw_set_transform(Vector2.ZERO)
 
 var grip_start:=Vector2.ZERO
@@ -101,10 +107,10 @@ var grip_start:=Vector2.ZERO
 func _gui_input(e:InputEvent)->void:
 	if feeding:return
 	if e is InputEventMouseMotion:
-		pointer=e.position/FIT
+		pointer=ART_TO_DESK.affine_inverse() * e.position
 		if not held.is_empty():queue_redraw();accept_event()
 	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
-		pointer=e.position/FIT
+		pointer=ART_TO_DESK.affine_inverse() * e.position
 		if e.pressed:
 			grab_focus()
 			if not loaded and STOCK.grow(10).has_point(pointer):

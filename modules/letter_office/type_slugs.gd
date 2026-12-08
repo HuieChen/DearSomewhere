@@ -70,5 +70,7 @@ static func paint_mixed(canvas:CanvasItem,value:String,styles:String,origin:Vect
 				# Centre full-width characters on their original typewriter stops.
 				var advance:=face.get_string_size(c,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
 				var baseline:=at+Vector2((pitch.x-advance)*.5,pitch.x*.9)
-				canvas.draw_string(face,baseline,c,HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color("423831"))
+				canvas.draw_string(face,baseline,c,HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color("423831"),
+					TextServer.JUSTIFICATION_KASHIDA | TextServer.JUSTIFICATION_WORD_BOUND,
+					TextServer.DIRECTION_AUTO,TextServer.ORIENTATION_HORIZONTAL,2.0)
 		col+=1

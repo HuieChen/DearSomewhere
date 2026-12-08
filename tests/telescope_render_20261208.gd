@@ -16,12 +16,104 @@ func wheel(up:bool)->void:
 	event=event.duplicate();event.pressed=false;root.push_input(event)
 func settle()->void:
 	await process_frame;await process_frame;await RenderingServer.frame_post_draw
+func travel_key(code:Key,down:bool)->void:
+	var event:=InputEventKey.new()
+	event.physical_keycode=code;event.keycode=code;event.pressed=down
+	root.push_input(event)
+
+func check_depth()->void:
+	view.reset_view();await settle()
+	var home:Vector3=view.space.camera.position
+	var direction:Vector3=-view.space.camera.basis.z
+	var fov:float=view.space.camera.fov
+	var initial:Image=view.render.get_texture().get_image()
+	initial.resize(768,432,Image.INTERPOLATE_BILINEAR)
+	initial.save_jpg(out.path_join("approach-0.jpg"),.9)
+	view.refresh_language("en");verify("W forward" in view.travel_hint.text,"English travel keys are visible")
+	view.refresh_language("zh");verify("前进" in view.travel_hint.text,"Chinese travel keys are visible")
+	await settle();root.get_texture().get_image().save_jpg(out.path_join("controls-zh.jpg"),.9)
+	travel_key(KEY_W,true)
+	for i in range(1,9):
+		await create_timer(.18).timeout;await settle()
+		var frame:Image=view.render.get_texture().get_image()
+		frame.resize(768,432,Image.INTERPOLATE_BILINEAR)
+		frame.save_jpg(out.path_join("approach-%d.jpg"%i),.9)
+		if i==8:verify(frame.get_data()!=initial.get_data(),"forward travel changes rendered nebula")
+	travel_key(KEY_W,false)
+	var near_position:Vector3=view.space.camera.position
+	var displacement:=near_position-home
+	verify(displacement.dot(direction)>15.0 and displacement.normalized().dot(direction)>.999,"W moves the camera along the sightline")
+	verify(is_equal_approx(view.space.camera.fov,fov),"depth travel retains lens field of view")
+	await create_timer(.10).timeout
+	var coast:float=view.space.camera.position.distance_to(near_position)
+	verify(coast>0 and coast<3.2,"release glides a short distance")
+	await create_timer(.65).timeout
+	near_position=view.space.camera.position
+	await create_timer(.16).timeout
+	verify(view.space.camera.position.is_equal_approx(near_position) and not view.gliding,"released lens settles and stays still")
+	var offset:Vector3=view.travel
+	var meta:Dictionary=view.photo_metadata()
+	verify(meta.travel==[offset.x,offset.y,offset.z] and is_equal_approx(meta.distance,fov),"photo records translation separately from optics")
+	view.select_target(1);verify(view.travel==Vector3.ZERO,"unvisited target starts at its original station")
+	view.select_target(0);verify(view.travel.is_equal_approx(offset),"return restores this nebula's position")
+	view.pan(Vector2(-420,90))
+	var turning:Vector3=-view.space.camera.basis.z
+	travel_key(KEY_S,true);await create_timer(.45).timeout;travel_key(KEY_S,false)
+	verify((view.travel-offset).normalized().dot(-turning)>.999,"S backs along the newly aimed sightline")
+	travel_key(KEY_W,true);view.toggle_explanation()
+	offset=view.travel;await create_timer(.22).timeout;travel_key(KEY_W,true);travel_key(KEY_W,false)
+	verify(view.travel==offset and not view.forward_held,"reading stops travel and ignores held keys")
+	view.request_close();view.hide_interface()
+	travel_key(KEY_W,true);travel_key(KEY_W,false)
+	verify(view.travel==offset,"a tap never teleports the lens on the key event")
+	await create_timer(.15).timeout
+	verify(view.travel!=offset and not view.travel_hint.is_visible_in_tree(),"brief tap moves with the interface hidden")
+	view.restore_interface();travel_key(KEY_S,true)
+	view.notification(NOTIFICATION_APPLICATION_FOCUS_OUT);offset=view.travel
+	await create_timer(.20).timeout
+	verify(not view.back_held and view.travel==offset,"focus loss releases the travel control")
+	view.state.orbits[str(view.entries[0].id)]={"distance":45}
+	view._load_target();verify(view.travel==Vector3.ZERO and view.distance==45,"old observation keeps its aim and lens at the original station")
+	view.set_process(false)
+	travel_key(KEY_W,true)
+	for i in 120:view._glide(1.0/60)
+	var cruising:float=view.travel_velocity.length()
+	for i in 240:view._glide(1.0/60)
+	verify(cruising>20 and view.travel_velocity.length()<cruising*.12 and view.travel.length()<=view.TRAVEL_RADIUS,"slows before reaching the boundary")
+	travel_key(KEY_W,false)
+	for i in 60:view._glide(1.0/60)
+	var edge:float=view.travel.length()
+	travel_key(KEY_S,true);travel_key(KEY_S,false)
+	for i in 20:view._glide(1.0/60)
+	verify(view.travel.length()<edge-.2,"first back tap leaves the near limit")
+	view.reset_view()
+	travel_key(KEY_W,true)
+	for i in 45:view._glide(1.0/60)
+	travel_key(KEY_W,false);travel_key(KEY_S,true)
+	view._glide(1.0/60)
+	verify(view.travel_velocity.dot(direction)>0,"changing direction first sheds forward speed")
+	for i in 12:view._glide(1.0/60)
+	verify(view.travel_velocity.dot(direction)<0,"reversal then builds backward speed")
+	view.reset_view();verify(view.travel==Vector3.ZERO,"reset returns to original station")
+	var samples:Array[Vector3]=[]
+	for fps in [30,60,120]:
+		view.reset_view();travel_key(KEY_W,true)
+		for i in fps:view._glide(1.0/fps)
+		travel_key(KEY_W,false)
+		for i in fps:view._glide(1.0/fps)
+		samples.append(view.travel)
+	verify(samples[0].distance_to(samples[2])<.02,"same one-second hold at 30 and 120 fps reaches the same point")
+	view.reset_view();view.set_process(true)
+
 func run()->void:
 	root.unfocusable=true;root.size=Vector2i(1600,900);root.position=Vector2i(-15000,-15000)
+	if "--visible-depth-review" in OS.get_cmdline_user_args():
+		root.title="Dear Somewhere · 星云纵深";root.unfocusable=false;root.position=Vector2i(60,60)
 	root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	DirAccess.make_dir_recursive_absolute(out)
 	view=Viewer.new();view.save_state=func(_d:Dictionary):return true
 	root.add_child(view);view.size=Vector2(1600,900);await settle()
+	await check_depth()
 	for _i in 25:wheel(false)
 	await settle()
 	var wide:float=view.space.camera.fov
@@ -63,6 +155,22 @@ func run()->void:
 	var resized:Image=await view.capture_image()
 	verify(resized.get_size()==Vector2i(3840,2160),"resize recovers native 4K")
 	verify(resized.get_pixel(1920,1080).get_luminance()>.01,"resize redraw does not leave blank frame")
+	var starting_position:Vector3=view.travel
+	var starting_fov:float=view.space.camera.fov
+	# Native input on this desktop has supplied a valid logical key together
+	# with a mismatched physical Pause code. Exercise the same event fields.
+	var forward:=InputEventKey.new();forward.keycode=KEY_W;forward.physical_keycode=KEY_PAUSE;forward.pressed=true
+	root.push_input(forward);await create_timer(.2).timeout
+	forward=forward.duplicate();forward.pressed=false;root.push_input(forward);await settle()
+	verify(view.travel.distance_to(starting_position)>.1,"logical W moves despite mismatched physical code")
+	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"forward travel redraws retained sky without shutter")
+	verify(is_equal_approx(view.space.camera.fov,starting_fov),"forward travel preserves optical zoom")
+	await create_timer(.7).timeout
+	var released_position:Vector3=view.travel;await create_timer(.2).timeout
+	verify(view.travel.is_equal_approx(released_position),"logical key release settles at rest")
+	var backward:=InputEventKey.new();backward.keycode=KEY_S;backward.physical_keycode=KEY_PAUSE;backward.pressed=true
+	root.push_input(backward);backward=backward.duplicate();backward.pressed=false;root.push_input(backward);await create_timer(.15).timeout
+	verify(view.travel.distance_to(starting_position)<released_position.distance_to(starting_position),"logical S retraces the view direction")
 	view.hide_interface();await create_timer(4).timeout
 	view.pan(Vector2(150,0));await settle()
 	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"hidden interface still refreshes drag")

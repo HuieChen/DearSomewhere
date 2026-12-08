@@ -10,6 +10,7 @@ var panorama:ShaderMaterial
 var loaded_id:=""
 const MIN_FOV:=26.0
 const MAX_FOV:=85.0
+const SKY_ROTATION:=Vector3(.45,.4,.2)
 func _ready()->void:
 	camera=Camera3D.new();camera.near=.1;camera.far=1500;camera.fov=50;add_child(camera)
 	var environment:=WorldEnvironment.new();var env:=Environment.new()
@@ -19,7 +20,7 @@ func _ready()->void:
 	panorama.set_shader_parameter("star_map",ImageTexture.create_from_image(sky_image))
 	var sky:=Sky.new();sky.sky_material=panorama;sky.radiance_size=Sky.RADIANCE_SIZE_32
 	env.background_mode=Environment.BG_SKY;env.sky=sky
-	env.sky_rotation=Vector3(.45,.4,.2)
+	env.sky_rotation=SKY_ROTATION
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("b1b7d0");env.ambient_light_energy=.7
 	environment.environment=env;add_child(environment)
 # Each selected image has its own continuous surrounding sky.
@@ -64,8 +65,8 @@ func build(entry:Dictionary)->void:
 		components.append(sheet);vertices+=points.size()
 	bounds=AABB(Vector3(-180,-180,-180),Vector3(360,360,360))
 func heading(index:int)->Vector2:return HEADINGS[index]
-func pose(yaw:float,pitch:float,zoom:float)->void:
-	# Small optical head movement reveals depth without orbiting through photo edges.
-	camera.position=Vector3(sin(yaw)*3,sin(pitch)*2,cos(yaw)*3-3)
+func pose(yaw:float,pitch:float,zoom:float,travel:=Vector3.ZERO)->void:
+	camera.position=travel+Vector3(sin(yaw)*3,sin(pitch)*2,cos(yaw)*3-3)
+	panorama.set_shader_parameter("cloud_origin",Basis.from_euler(SKY_ROTATION).inverse()*travel/240.0)
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
 	camera.look_at(camera.position+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)),Vector3.UP)
