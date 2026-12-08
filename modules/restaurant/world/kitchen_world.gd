@@ -762,11 +762,21 @@ func _food_at(pos: Vector2) -> RigidBody2D:
 	var bodies := _foods.get_children()
 	bodies.sort_custom(func(a, b): return a.z_index < b.z_index or (a.z_index == b.z_index and a.get_index() < b.get_index()))
 	bodies.reverse()
+	var board_edge: RigidBody2D
 	for body in bodies:
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("overflow", false) or body.get_meta("egg_cracking", false): continue
 		if body.z_index + _foods.z_index < pan.pan_front.z_index and preload("res://modules/restaurant/world/pan_geometry.gd").front_occludes(pan.local_point(pos)): continue
 		if food_hit(body, pos): return body
-	return null
+		# A sliver can move by a screen pixel between the press and physics.
+		# An exact hit on another piece always wins over this small margin.
+		if board_edge == null and body.get_meta("on_board", false) and body.get_meta("cut", false):
+			var reach := float(body.get_meta("cut_radius", 0.0)) + 4.0
+			if body.position.distance_squared_to(pos) <= reach * reach:
+				for offset: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+					if food_hit(body, pos + offset * 2.5):
+						board_edge = body
+						break
+	return board_edge
 
 func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 	var visual := body.get_node_or_null("FoodArt") as Node2D

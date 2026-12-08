@@ -329,12 +329,26 @@ func verify_pan_transfer(view: Control, locale: String) -> void:
 		for dy in range(-18, 19, 3):
 			for dx in range(-24, 25, 3):
 				var p := food.position + Vector2(dx, dy)
-				if world._food_at(p) == food:
+				if world.food_hit(food, p) and world._food_at(p) == food and world._food_at(p + Vector2(0, 2)) == food:
 					grip = p
 					break
 			if grip.is_finite(): break
 	check(pieces.size() == 2 and grip.is_finite(), "the cut portion can be picked up by its visible pixels")
 	if pieces.size() != 2 or not grip.is_finite(): return
+	var found_edge := false
+	for piece in pieces:
+		var outline: PackedVector2Array = piece.get_meta("fragment_polygon")
+		for vertex in outline:
+			var point := piece.position
+			var outward := vertex.rotated(piece.rotation).normalized()
+			for distance in range(ceili(vertex.length()) + 5):
+				point = piece.position + outward * distance
+				if not world.food_hit(pieces[0], point) and not world.food_hit(pieces[1], point) and world._food_at(point) == piece:
+					found_edge = true
+					break
+			if found_edge: break
+		if found_edge: break
+	check(found_edge, "a press just outside a cut edge can still catch the slice")
 	await pointer(view, grip, "move")
 	await pointer(view, grip, "down")
 	check(pieces.has(world._held) and world._drag_group.size() == 1, "a real board pickup carries both cut pieces")
