@@ -17,7 +17,7 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 # collider: the held free end must keep following the pointer over the cap.
 const MIN_GRIP_RADIUS := 52.0
 const KEY_TURN := PI / 12.0
-static func add_address(face:Control,bounds:Rect2,english:bool)->void:
+static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
     var font:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆")
     var origin:=bounds.position+bounds.size*Vector2(.085,.62)
     var scale_factor:=bounds.size.x/628.0
@@ -32,6 +32,7 @@ static func add_address(face:Control,bounds:Rect2,english:bool)->void:
         face.add_child(label)
         label.position=origin+Vector2(0,row[2])*scale_factor
         label.scale=Vector2.ONE*scale_factor
+    return face.get_node("HoldForCollection") as Label
 
 var art:Texture2D=Art.texture("grandmother_closed")
 var open_art:Texture2D=Art.texture("grandmother_opened")

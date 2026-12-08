@@ -36,6 +36,7 @@ func run()->void:
     await wait_ready()
     if not verify(node("TalkToOpeningMossner")!=null and not is_instance_valid(host.modal),"fresh arrival waits for Anne to approach Mossner"):quit(1);return
     var held:=node("MossnerHoldingLetter")
+    verify(held.get_node("OutsideAddress").text=="Anne","the address is already on the envelope in Mossner’s hand")
     await shot("arrival")
     await hover_on(held)
     verify(not held.has_node("InteractionLight"),"the held letter has no hover lamp")
@@ -78,14 +79,26 @@ func run()->void:
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
     verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
     var dock:=node("LoupeDock")
+    var read_ink:=node("ReadEnvelopeAddress") as Button
+    var target:=fine.get_global_rect().get_center()
+    if not verify(read_ink!=null and read_ink.get_global_rect().has_point(target),"the written line can be examined where it is drawn"):quit(1);return
+    var lens:=node("InspectionLoupe")
+    if english:
+        read_ink.grab_focus()
+        await key(KEY_ENTER)
+    else:
+        await click_at(target)
+    verify(lens.visible and dock.get_parent().carrying and (lens.get_global_transform()*(lens.size*lens.CENTER)).distance_to(target)<2,"choosing the ink brings the same magnifier to the handwriting")
+    verify(j.token()=="grandmother:2" and not is_instance_valid(node("FirstLetterSheet")),"reading the address preserves the seal")
+    await shot("read-address")
+    await key(KEY_ESCAPE)
+    verify(not lens.visible and dock.is_visible_in_tree(),"putting the glass back leaves the paper within reach")
     await shot("loupe-rest")
     dock.grab_focus()
     await key(KEY_SHIFT)
     verify(dock.has_focus() and not dock.has_node("InteractionLight"),"the magnifier accepts keyboard focus without a lamp")
     await shot("loupe-focus")
     await key(KEY_ENTER)
-    var lens:=node("InspectionLoupe")
-    var target:=fine.get_global_rect().get_center()
     var movement:=InputEventMouseMotion.new()
     movement.position=root.get_final_transform()*target
     movement.global_position=movement.position

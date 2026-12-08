@@ -901,8 +901,19 @@ func _first_envelope()->void:
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)
     seal.cue.connect(sound.play)
-    seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
-    _letter_loupe(FirstSheet.ENVELOPE.grow(22))
+    var fine_print:Label=seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
+    var loupe:=_letter_loupe(FirstSheet.ENVELOPE.grow(22))
+    var read_ink:=Button.new()
+    read_ink.name="ReadEnvelopeAddress"
+    read_ink.accessibility_name=_tr("细看信封上的字","Look closer at the address")
+    read_ink.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    MailDesk.bare(read_ink)
+    var ink_bounds:Rect2=seal.get_node("OutsideAddress").get_global_rect().merge(fine_print.get_global_rect())
+    UI.place(read_ink,area,area.get_global_transform().affine_inverse()*ink_bounds.grow(5))
+    read_ink.pressed.connect(func():
+        var point:=fine_print.get_global_rect().get_center()
+        loupe.read_print_at(loupe.get_global_transform().affine_inverse()*point))
+    area.move_child(read_ink,loupe.get_index())
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
