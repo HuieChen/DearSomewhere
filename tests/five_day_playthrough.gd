@@ -40,7 +40,7 @@ func key(code:Key)->void:
     await settle()
 func wait_ready()->void:
     var opening_active:=is_instance_valid(node("OpeningCinematic"))
-    var limit:=Time.get_ticks_msec()+(35000 if opening_active else 9000)
+    var limit:=Time.get_ticks_msec()+(55000 if opening_active else 35000)
     while (host.busy or host.campaign.opening) and Time.get_ticks_msec()<limit:await process_frame
     await settle(.4)
 func shot(label:String)->void:

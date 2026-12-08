@@ -48,6 +48,9 @@ func apply(body: RigidBody2D, dt: float) -> void:
 	body.angular_velocity = clampf(body.angular_velocity, -3.8, 3.8)
 	body.sleeping = false
 
+func moving_up() -> bool:
+	return _target_velocity.y < -185.0 and -_target_velocity.y > absf(_target_velocity.x) * 0.55
+
 func release() -> void:
 	enabled = false
 	last_force = Vector2.ZERO
