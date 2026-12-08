@@ -447,10 +447,16 @@ func run()->void:
 	await click(host.stage.get_node("ShopConversation"))
 	await create_timer(.4).timeout
 	check_keeper_portrait("return visit")
+	var standing:Control=host.stage.get_node("ShopResident")
+	var at:Vector2=standing.global_position
 	await answer("later")
+	check(standing.visible and standing.global_position==at,"resident stays at the chair during dismissal")
+	await create_timer(.33).timeout
+	check(standing.self_modulate.a>.99 and standing.global_position==at,"dismissal returns the same resident at the same spot")
 	check(not is_instance_valid(host.modal),"deferred return invitation leaves the player in the room")
 	await click(host.stage.get_node("ShopConversation"))
 	await answer("accept")
+	await create_timer(.32).timeout
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the saved return invitation opens the same reading")
 	await key(KEY_ESCAPE)
 	# Resume the authored damaged-parcel conversation in an isolated day-two save.

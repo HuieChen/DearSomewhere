@@ -104,6 +104,8 @@ func _cancel_gesture() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree(): return
 	if event is InputEventKey and event.pressed:
+		if event.keycode != KEY_ESCAPE and thumbing:
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				get_viewport().set_input_as_handled()
