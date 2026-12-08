@@ -5,12 +5,20 @@ var host
 var lang: String
 var out: String
 var fails: Array=[]
+var not_assessed: Array[String]=[]
 var checks:=0
 
 func check(ok:bool,title:String)->void:
 	checks+=1
 	print("CHECK ",ok," ",title)
 	if not ok:fails.append(title)
+
+func focus_check(ok:bool,title:String)->void:
+	if OS.get_environment("TRUCK_TEST_OFFSCREEN")=="1":
+		print("NOT_ASSESSED native window focus: ",title)
+		not_assessed.append(title)
+		return
+	check(ok,title)
 
 func _ready()->void:
 	out=OS.get_environment("TRUCK_TEST_OUT")+"/"
@@ -26,7 +34,10 @@ func wait_s(t:float)->void:
 func point_at(button: Control, fraction: Vector2) -> Vector2:
 	var point := button.get_global_transform_with_canvas() * (button.size * fraction)
 	if button.get_viewport() != get_viewport():
-		point = host.modal.container.get_global_transform_with_canvas() * point
+		# The kitchen renders at the actual framebuffer resolution, while its
+		# objects keep authored 1600x946 coordinates. Cross that viewport's pixel
+		# transform before going through the container and the outer window.
+		point = host.modal.container.get_global_transform_with_canvas() * button.get_viewport().get_final_transform() * point
 	return get_viewport().get_final_transform() * point
 
 func hover_at(button: Control, fraction: Vector2) -> Vector2:
@@ -56,12 +67,15 @@ func click_heat(knob: Control, stop: int) -> void:
 	await click(knob, mark / knob.size)
 
 func world_button(point:Vector2,down:bool)->void:
-	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
+	var screen:=world_point(point)
 	var event:=InputEventMouseButton.new()
 	event.position=screen;event.global_position=screen;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=down
 	event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
 	Input.parse_input_event(event)
 	await get_tree().process_frame
+
+func world_point(point:Vector2)->Vector2:
+	return get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*host.modal.viewport.get_final_transform()*point
 
 func key_enter_shop() -> void:
 	for down: bool in [true, false]:
@@ -270,13 +284,13 @@ func run()->void:
 	var rack = game.world.audio
 	root.grab_focus()
 	await wait_s(.18)
-	check(root.has_focus() and rack.focused and not rack.muted, "the native truck window is ready to play audio")
+	focus_check(root.has_focus() and rack.focused and not rack.muted, "the native truck window is ready to play audio")
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
 		root.grab_focus()
 		await wait_s(.18)
-		check(root.has_focus() and rack.focused and not rack.muted, "the window has focus after the exhaustive stock route")
+		focus_check(root.has_focus() and rack.focused and not rack.muted, "the window has focus after the exhaustive stock route")
 	await snap("truck")
 	var ribbon: Control = room.buttons["confetti"]
 	var pick: Vector2 = exposed(ribbon, room)
@@ -323,7 +337,7 @@ func run()->void:
 	check(door.position.is_equal_approx(rest), "fridge settles in place with the mouse still above it")
 	root.grab_focus()
 	await wait_s(.12)
-	check(root.has_focus() and rack.focused, "the truck window has focus before the fridge foley")
+	focus_check(root.has_focus() and rack.focused, "the truck window has focus before the fridge foley")
 	await click(room.canvas.get_node("OpenFridge"))
 	check(room.station=="fridge" and room.fridge.visible,"fridge opens on original layers")
 	check(room.canvas.visible and room.canvas.scale.is_equal_approx(Vector2.ONE), "the same window remains alongside the open fridge")
@@ -377,7 +391,8 @@ func run()->void:
 	var last_fridge_close := int(rack._last_effect.get("fridge_close", -1))
 	await click(room.back)
 	var close_played := int(rack._last_effect.get("fridge_close", -1)) > last_fridge_close
-	check(room.station == "room" and listening and close_played and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge plays a different closing cue (focus %s, played %s)" % [listening, close_played])
+	check(room.station == "room" and close_played and rack.effects.fridge_close.stream != rack.effects.shelf_close.stream, "leaving the fridge uses its different closing cue")
+	focus_check(listening,"the closing cue was checked with real window focus")
 	var blade=game.world._spatula
 	await click(room.canvas.get_node("UtensilCup"))
 	var handle:Vector2=blade.art_rect().position+blade.art_rect().size*Vector2(.90,.50)
@@ -385,7 +400,7 @@ func run()->void:
 	check(game.world._spatula.active and room.visible,"authored spatula drives real grip")
 	var starting_pose:Vector2=blade.position
 	var motion:=InputEventMouseMotion.new()
-	var pt:Vector2=root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(842,535)
+	var pt:=world_point(Vector2(842,535))
 	motion.position=pt
 	motion.global_position=pt
 	Input.parse_input_event(motion)
@@ -465,10 +480,13 @@ func run()->void:
 	check(faucet.hits_handle(Vector2(416,732)) and faucet.hits_handle(Vector2(452,732)), "each painted knob can open the same faucet")
 	check(not faucet.hits_handle(Vector2(163,603)), "bare counter cannot turn the faucet")
 	check(game.world._knife_visual.hits(game.world._knife_visual.GRIP, true), "knife handle paint accepts the hand")
-	check(not game.world._knife_visual.hits(Vector2(-79,26)), "transparent knife corner leaves the board interactive")
+	var source_corner:=Vector2(.02,.02)
+	var empty_source:Vector2=knife.ART_RECT.position+knife.ART_RECT.size*source_corner
+	var empty_pixel:=Vector2i(source_corner*Vector2(knife.pixels.get_size()))
+	check(knife.pixels.get_pixelv(empty_pixel).a<.12 and not knife.hits(knife.MOUNT*empty_source), "the actual transparent source corner leaves the board interactive")
 	print("RESULT ",checks," ",fails)
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
-	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))
+	f.store_string(JSON.stringify({"checks":checks,"failures":fails,"execution":"engine input/render, native focus separate","not_assessed":not_assessed}))
 	f.close()
 	host._close()
 	host.queue_free()
@@ -500,7 +518,7 @@ func inspect_stock(game,room)->void:
 		var hand_extent := held_size(w, id)
 		check(stocked_size.distance_to(hand_extent) < .05, "unscaled handoff %s (%s to %s)" % [id, stocked_size, hand_extent])
 		var uid: String=w._held.get_meta("instance_uid")
-		var pt:Vector2=get_tree().root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(890,418)
+		var pt:=world_point(Vector2(890,418))
 		var e:=InputEventMouseMotion.new()
 		e.position=pt
 		e.global_position=pt
@@ -509,7 +527,7 @@ func inspect_stock(game,room)->void:
 		var texture:Texture2D=sprites.food(id)
 		var r:Rect2=sprites.fit(texture,Vector2.ZERO,Vector2(78,78))
 		var physical:Rect2=w._held_proxy.transform*r
-		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*physical)
+		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*host.modal.viewport.get_final_transform()*physical)
 		var crop:=Rect2i(screen_rect.grow(4))
 		crop = crop.intersection(Rect2i(Vector2i.ZERO, Vector2i(get_viewport().get_visible_rect().size)))
 		check(crop.has_area(),"visible held paint "+id)
