@@ -10,6 +10,9 @@ var owner_name="Mara"
 var selected
 var read_only=false
 var paper_style=1
+var custom_stock:=-1
+var studio_texture: Texture2D
+var studio_overlay:TextureRect
 var typed_body := ""
 var typed_styles := ""
 const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
@@ -17,8 +20,31 @@ func _ready() -> void:
  mouse_filter=Control.MOUSE_FILTER_IGNORE;size=Vector2(1440,810)
  texture_filter=TEXTURE_FILTER_LINEAR
 func _draw() -> void:
- Paper.sheet(self,PAGE,paper_style)
+ if custom_stock>=0:preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,PAGE,custom_stock,true)
+ else:Paper.sheet(self,PAGE,paper_style)
  preload("res://modules/letter_office/type_slugs.gd").paint_mixed(self,typed_body,typed_styles,PAGE.position+Vector2(20,32),Vector2(15,24))
+
+
+func install_studio(encoded:String)->void:
+ studio_texture=null
+ if not encoded.is_empty():
+  var sheet:=Image.new()
+  if sheet.load_png_from_buffer(Marshalls.base64_to_raw(encoded))==OK:studio_texture=ImageTexture.create_from_image(sheet)
+ set_studio_texture(studio_texture)
+
+func set_studio_texture(tex:Texture2D)->void:
+ studio_texture=tex
+ if not is_instance_valid(studio_overlay) and tex:
+  studio_overlay=TextureRect.new()
+  studio_overlay.position=PAGE.position
+  studio_overlay.size=PAGE.size
+  studio_overlay.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  studio_overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  studio_overlay.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+  studio_overlay.z_index=1
+  add_child(studio_overlay)
+ if is_instance_valid(studio_overlay):studio_overlay.texture=tex
+
 func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
  var p=Piece.new()
  var word=str(d.get("word",""))

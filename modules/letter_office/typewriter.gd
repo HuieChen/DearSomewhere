@@ -16,6 +16,7 @@ const PAPER_EDGE=Vector2(407,249)
 const PITCH=Vector2(9.4,14)
 const ANGLE=.17
 var office
+var paper_face:Texture2D
 var letters:=""
 var loaded:=false
 var pixel:=true
@@ -74,6 +75,9 @@ func _draw()->void:
 		var pull:=clampf((grip_start.y-pointer.y),0,125) if held=="out" else 0.0
 		draw_set_transform(PAPER_EDGE*FIT+Vector2(0,-pull)*FIT,ANGLE,Vector2.ONE*FIT)
 		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"),true,-1,true)
+		if paper_face:
+			var exposed:=14.0-top
+			draw_texture_rect_region(paper_face,Rect2(0,top,237,exposed),Rect2(Vector2.ZERO,Vector2(414,exposed*414.0/237.0)))
 		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y),PITCH,top+2)
 		# Restore the original roller, end knobs and front paper bail over the entering sheet.
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
