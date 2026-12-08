@@ -36,7 +36,6 @@ func configure(owner_paper:Control)->void:
     bag.name="PickupBag";bag.station=self
     _object_button(bag)
     bag.accessibility_name=paper._tr("把选中的邮件装进邮袋","Put the selected mail in the bag")
-    bag.tooltip_text=bag.accessibility_name
     UI.place(bag,self,Rect2(778,581,236,249) if not envelopes else Rect2(1114,528,278,293))
     var art:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
     art.texture=OpenBag
@@ -69,7 +68,6 @@ func _item(i:int)->void:
     var row:int=i if envelopes else [1,0,2][i]
     source.set_meta("row",row)
     source.accessibility_name=entries[row][locale]
-    source.tooltip_text=source.accessibility_name
     source.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     _object_button(source)
     var box:Rect2=[Rect2(562,122,365,212),Rect2(824,368,320,185),Rect2(460,525,348,196)][i] if envelopes else Shelves[i]
