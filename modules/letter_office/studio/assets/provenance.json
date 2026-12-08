@@ -1,0 +1,17 @@
+{
+  "source": "Solmere CollageLetter Workbench (September 2026), as preserved in SOLMERE_Playable/extensions/collage_letter",
+  "catalog": "Original materials.json with stable integer indices and bilingual provenance fields",
+  "catalog_sha256": "967f5668b3ec15465601952bd3f03fd8071aed15886e36f8241c6eedee3e97c1",
+  "sources": "The 195 referenced source images are bundled locally. SVG artwork is preserved. Raster scans are scaled to a maximum edge of 1024 pixels for display.",
+  "credits": [
+    "licenses/CLASSIC_SOURCES.md",
+    "licenses/chinese-poetry-MIT.txt",
+    "open_pack/licenses/"
+  ],
+  "seated_window": {
+    "method": "ImageGen",
+    "reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png (right half)",
+    "role": "Close view from the orange chair in the authored postal workroom",
+    "file": "modules/letter_office/seated_window.webp"
+  }
+}
