@@ -32,7 +32,18 @@ func run()->void:
 	walker._window_focused=true
 	walker.held[KEY_D]=true
 	walker._process(.05)
-	walker.walk_to(Vector2(270,600),func():landed+=1)
+	var door:=Button.new()
+	root.add_child(door)
+	door.position=Vector2(160,150)
+	door.size=Vector2(120,90)
+	door.pressed.connect(func():walker.walk_to(Vector2(270,600),func():landed+=1))
+	for down in [true,false]:
+		var click:=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.position=door.get_global_rect().get_center()
+		click.global_position=click.position
+		click.pressed=down
+		root.push_input(click,true)
 	for i in 160:walker._process(.016)
 	await process_frame
 	check(landed==1 and walker.foot.distance_to(Vector2(270,600))<1,"a door click completes once even while the previous direction remains held")
@@ -40,6 +51,7 @@ func run()->void:
 	walker.held[KEY_LEFT]=true
 	walker._process(.06)
 	check(not walker.walking and walker._manual_active and not walker._pending_action.is_valid(),"a fresh direction cancels the latest pointer approach")
+	door.queue_free()
 	walker.queue_free()
 	await process_frame
 	var d:=Dialogue.new()
@@ -55,7 +67,7 @@ func run()->void:
 	press(KEY_SPACE)
 	check(d._spoken.visible_characters==-1 and turns==0 and flips==0,"press during entrance reveals this line without skipping or making a page sound")
 	await create_timer(.5).timeout
-	d.set_line_immediately("夏透明",("\n".join(PackedStringArray([sentence,sentence,sentence,sentence,sentence,sentence,sentence,sentence,sentence,sentence,sentence,sentence]))))
+	d.set_line_immediately("夏透明",(sentence+"\n").repeat(11)+sentence)
 	await create_timer(.2).timeout
 	var bar:VScrollBar=d._spoken.get_v_scroll_bar()
 	check(bar.max_value>bar.page+1,"the long speech actually overflows the paper")
