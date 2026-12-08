@@ -176,9 +176,9 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and page >= 0 and drag_side == 0:
 		var p: Vector2 = event.position
 		var side := signf(p.x-SPINE)
-		var corner := Vector2(SPINE+side*532,134 if p.y < 416 else 698)
+		var corner := _nearest_corner(p)
 		var available := page + int(side) >= 0 and page + int(side) < entries.size()
-		var hovered := corner if available and OPEN.has_point(p) and p.distance_to(corner)<85 else Vector2.ZERO
+		var hovered := corner if available and OPEN.has_point(p) and p.distance_to(corner)<=85 else Vector2.ZERO
 		if hover_corner != hovered:
 			hover_corner = hovered
 			queue_redraw()
@@ -200,16 +200,14 @@ func _gui_input(event: InputEvent) -> void:
 			_thumb(event.position)
 			queue_redraw()
 			accept_event()
-		elif page >= 0 and _at_page_corner(event.position):
+		elif page >= 0 and OPEN.has_point(event.position) and event.position.distance_to(_nearest_corner(event.position)) <= 85:
 			var side := 1 if event.position.x > SPINE else -1
 			if _start_turn(side,event.position):
 				accept_event()
 
-func _at_page_corner(at: Vector2) -> bool:
-	if not OPEN.has_point(at): return false
-	var corner := Vector2(OPEN.position.x if at.x < SPINE else OPEN.end.x,
+func _nearest_corner(at: Vector2) -> Vector2:
+	return Vector2(OPEN.position.x if at.x < SPINE else OPEN.end.x,
 			OPEN.position.y if at.y < OPEN.get_center().y else OPEN.end.y)
-	return at.distance_to(corner) <= 85.0
 
 func _thumb(at: Vector2) -> void:
 	var next := roundi(clampf((at.x - BOARD.position.x) / BOARD.size.x,0,1) * (entries.size()-1))

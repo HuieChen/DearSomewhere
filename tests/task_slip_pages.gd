@@ -37,6 +37,11 @@ func run()->void:
         var sheet:=node("TaskSlip")
         verify(sheet.get_global_rect().encloses(node("TasksToBag").get_global_rect()),"footer fits page %d"%index)
         verify(not node("TaskPageNumber").get_global_rect().intersects(node("TasksToBag").get_global_rect()),"page count clears bag link")
+        var counter:=node("TaskPageNumber")
+        verify(absf(counter.get_global_rect().get_center().y-node("NextTaskPage").get_global_rect().get_center().y)<4.0,"page number shares the arrows’ baseline")
+        for line in sheet.find_children("*","Label",false,false):
+            if line.name=="LastTaskMark" or line.name=="CurrentTask" or str(line.name).begins_with("PendingTask"):
+                verify(line.get_line_count()==line.get_visible_line_count(),"all ink fits "+str(line.name))
         for button in sheet.find_children("FindMail_*","Button",true,false):
             seen.append(str(button.name).trim_prefix("FindMail_"))
         verify(node("FindMail_grandmother")==null,"private envelope is absent")

@@ -26,9 +26,9 @@ static func texture(kind:String)->Texture2D:
     stock[kind]=result
     return result
 
-static func checklist_texture(row_count: int, extra: int = 0) -> Texture2D:
-    if row_count >= ROW_TOP.size() and extra==0: return texture("clipped")
-    var key := "clipped_%d_%d" % [row_count,extra]
+static func checklist_texture(row_count: int, padding: PackedInt32Array = []) -> Texture2D:
+    if row_count >= ROW_TOP.size() and padding.is_empty(): return texture("clipped")
+    var key := "clipped_%d_%s" % [row_count,str(padding)]
     if stock.has(key): return stock[key]
     var original := texture("clipped").get_image()
     var width := original.get_width()
@@ -47,9 +47,12 @@ static func checklist_texture(row_count: int, extra: int = 0) -> Texture2D:
                 var from_top := original.get_pixel(x,seam-SEAM_BLEND+line)
                 var from_tail := original.get_pixel(x,TAIL_START-SEAM_BLEND+line)
                 sheet.set_pixel(x,seam-SEAM_BLEND+line,from_top.lerp(from_tail,weight))
-    if extra>0:
+    # Work upwards so the original row positions remain valid.
+    for row in range(padding.size()-1,-1,-1):
+        var extra:=padding[row]
+        if extra==0:continue
         # Lengthen the uniform middle of the printed row. Keep the clip, edges and foot at the original scale.
-        var splice:=int(ROW_TOP[0]-REGIONS.clipped.position.y)+10
+        var splice:=int(ROW_TOP[row]-REGIONS.clipped.position.y)+10
         var enlarged:=Image.create(width,sheet.get_height()+extra,false,sheet.get_format())
         enlarged.blit_rect(sheet,Rect2i(0,0,width,splice),Vector2i.ZERO)
         var strip:=sheet.get_region(Rect2i(0,splice,width,1))
@@ -134,31 +137,34 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     root.add_child(paper)
     var extra:=0
+    var padding:=PackedInt32Array()
     for i in visible_rows:
         var entry:=first+i
-        var row_top:float=ROW_TOP[i]+8.0+(0 if i==0 else extra)
+        var row_top:float=ROW_TOP[i]+8.0+extra
         var caption:=UI.label(paper,"",Rect2(Vector2(794,row_top)-region.position,Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT)),CHECKLIST_INK)
         caption.name="CurrentTask" if entry==0 else "PendingTask%d"%entry
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         caption.add_theme_font_override("font",UI.ACTION_FONT)
         caption.add_theme_constant_override("line_spacing",3)
-        UI.contain_caption(caption,8 if i==0 else 2)
+        caption.clip_text=true
         caption.text=rows[entry]
         if entry==last_mark_row:
             caption.name="LastTaskMark"
             caption.add_theme_color_override("font_color",Color("396557"))
             caption.text=host._tr("办妥 · ", "Done · ")+caption.text
+        var lines:=caption.get_line_count()
+        var required:=3*maxi(0,lines-1)+5
+        for line in lines:
+            required+=caption.get_line_height(line)
+        var growth:=maxi(0,ceili((required-ROW_TEXT_HEIGHT)/8.0)*8)
+        padding.append(growth)
+        extra+=growth
+        caption.size.y=ROW_TEXT_HEIGHT+growth
+        if entry==last_mark_row:
             var tick:=Control.new()
-            UI.place(tick,paper,Rect2(Vector2(1131,ROW_TOP[i]+extra+25)-region.position,Vector2(27,25)))
+            UI.place(tick,paper,Rect2(Vector2(1141,ROW_TOP[i]+extra+25)-region.position,Vector2(27,25)))
             tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
             tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(3,13),Vector2(10,19),Vector2(23,4)]),Color("396557"),3.0,true))
-        if i==0:
-            var lines:=mini(caption.get_line_count(),caption.max_lines_visible)
-            var required:=3*maxi(0,lines-1)+5
-            for line in lines:
-                required+=caption.get_line_height(line)
-            extra=maxi(0,ceili((required-ROW_TEXT_HEIGHT)/8.0)*8)
-            caption.size.y+=extra
         if entry<mail_ids.size() and not mail_ids[entry].is_empty():
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick := Button.new()
@@ -176,17 +182,17 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
                 if pick.has_focus() or pick.is_hovered():
                     pick.draw_line(Vector2(0,pick.size.y-3),pick.size-Vector2(5,3),Color("836951"),1.5,true))
             pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
-    paper.texture=checklist_texture(page_size if page_count>1 else visible_rows,extra)
+    paper.texture=checklist_texture(page_size if page_count>1 else visible_rows,padding if extra else PackedInt32Array())
     var height_removed := region.size.y - paper.texture.get_height()
     var offset := Vector2(800,456)-FRONT.get_center()+Vector2(0,height_removed*.5)
     paper.position=region.position+offset
     paper.size=paper.texture.get_size()
-    var title:=UI.label(paper,"",Rect2(Vector2(808,344)-region.position,Vector2(293,43)),28)
+    var title:=UI.label(paper,"",Rect2(Vector2(777 if page_count>1 else 808,344)-region.position,Vector2(222 if page_count>1 else 293,43)),28)
     title.name="TaskSlipHeading"
     UI.contain_caption(title)
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     if not marks.is_empty():
-        var tally_pos:=Vector2(739,741-height_removed) if page_count==1 else Vector2(887,307)
+        var tally_pos:=Vector2(739,741-height_removed)
         var tally:=UI.label(paper,host._tr("今日办妥 %d 项","%d done today")%marks.size(),Rect2(tally_pos-region.position,Vector2(143,34)),17,Color("396557"))
         tally.name="DailyTaskMarks"
         tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -202,13 +208,15 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     bag.name="TasksToBag"
     corner(paper,Rect2(Vector2(1130,732)-region.position-footer,Vector2(73,54)),host._tr("翻看手记","Turn over for field notes"),campaign.show_mail_records).name="OpenMailRecords"
     if page_count>1:
-        var nav:=Vector2(732,735)-region.position-footer
+        var nav:=Vector2(997,344)-region.position
         var prev:=UI.ink_action(paper,"‹",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
         prev.name="PreviousTaskPage"
         prev.accessibility_name=host._tr("上一页","Previous page")
         prev.disabled=page_index==0
         _page_shortcut(prev,KEY_PAGEUP)
-        var count:=UI.label(paper,"%d / %d"%[page_index+1,page_count],Rect2(nav+Vector2(42,0),Vector2(58,42)),18)
+        var count:=UI.label(paper,"",Rect2(nav+Vector2(42,0),Vector2(58,42)),18)
+        UI.contain_caption(count)
+        count.text="%d / %d"%[page_index+1,page_count]
         count.name="TaskPageNumber"
         count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
