@@ -180,6 +180,7 @@ func run() -> void:
 	host._close()
 	# Keep the very same open record and page while switching both ways.
 	host.core.new_game()
+	host._post_office_room()
 	var notice=Observation.new()
 	root.add_child(notice)
 	notice.effective_clue_id="shuttle_timetable"

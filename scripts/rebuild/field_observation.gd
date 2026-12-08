@@ -6,6 +6,7 @@ signal closed
 signal cue(name:String)
 
 const Art = preload("res://scripts/rebuild/physical_art.gd")
+const Stationery = preload("res://scripts/campaign/task_slip.gd")
 const DESIGN := Vector2(1600, 900)
 const PAPER := Rect2(315, 164, 970, 568)
 const PHOTO := Rect2(390,175,820,560)
@@ -396,7 +397,7 @@ func _draw() -> void:
 			"paper": _draw_paper()
 			"photo": _draw_photo()
 			"notice":
-				Art.paint(self, "service_paper", PAPER)
+				_draw_stationery(PAPER)
 				if not _notice_queued:
 					_notice_queued = true
 					_record_presented_notice.call_deferred(_presentation)
@@ -408,9 +409,15 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+func _draw_stationery(rect: Rect2) -> void:
+	var paper := Art.texture("service_paper")
+	if paper == null: paper = Stationery.texture("plain")
+	if paper != null: draw_texture_rect(paper, rect, false)
+
+
 func _draw_paper() -> void:
 	
-	Art.paint(self,"service_paper",PAPER)
+	_draw_stationery(PAPER)
 	
 	_text(str(_spec.title), Vector2(388, 242), 35, INK)
 	if _page == 0:
@@ -438,7 +445,7 @@ func _draw_photo() -> void:
 	if _page==0:
 		Art.paint(self,"old_music_photo",_photo_rect(),Color.WHITE,true)
 	else:
-		Art.paint(self,"service_paper",PHOTO)
+		_draw_stationery(PHOTO)
 		_text(_t("照片背面的题注", "On the back of the photograph"),Vector2(454,245),27,SOFT)
 		for index:int in range(_spec.rows.size()):
 			var rect:=_photo_row_rect(index)
