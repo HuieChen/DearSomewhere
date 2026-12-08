@@ -1,3 +1,7 @@
+## 2026-12-09 · Five-day emotional score and closing image
+
+Runtime 06394aa4, Windows PCK SHA-256 817798115799b7805766f44f825c16f77dba85233ed0b4df5853c80441ff2e3f. Verified the integrated package in isolated profiles at 1280x720 (Chinese) and 960x540 (English), 17 checks each. Used individual day checkpoints for Grandma's letter, the departure photo, the wartime letter, Rae's conversation and Anne's closing line. Measured the music bus, fade-in, dismissal, guitar recovery and final fade. Advanced the last conversation by keyboard, compared the held image pixel-for-pixel to the authored cover with its controls hidden, waited past the score, then returned to the menu and resumed the completed save. Stock Windows executable launched and closed normally. Headphone listening and an uninterrupted five-day run were outside this focused check.
+
 ## 2026-12-08 · 夏透明递书和书页短句
 
 重读全部 400 页，校订其中 63 页的中英文，保留页序。夏透明回应安妮是否要说出问题，操作提示留在合起的书旁，翻开时收起。完整操作说明保留在无障碍描述中。Windows 实机用中文和英文各完成 127 项店内与书页检查。运行时代码 be0428bb，PCK SHA-256 为 e66e45da2cb602304887b87a5150f735ea14d0eeaa7e6cb3b4e304dca1507c47。
