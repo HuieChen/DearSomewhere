@@ -6,6 +6,7 @@ var grab_offset := Vector2.ZERO
 var wetness := 0.0
 var absorbed_kg := 0.0
 var _last_sound := -10.0
+var trailing_fold := 0.0
 const HOME := Vector2(455, 742)
 const CAPACITY_KG := 0.01
 
@@ -20,6 +21,7 @@ func _draw() -> void:
 	paint(self)
 
 func paint(target: Node2D) -> void:
+	target.draw_set_transform(Vector2.ZERO, trailing_fold * .06, Vector2(1.0 - absf(trailing_fold) * .08, 1.0))
 	var paper := Color("efdfbf").darkened(wetness * 0.14)
 	var shape := PackedVector2Array([Vector2(-48,-19),Vector2(40,-22),Vector2(48,19),Vector2(-42,24)])
 	target.draw_colored_polygon(shape, paper)
@@ -27,8 +29,12 @@ func paint(target: Node2D) -> void:
 	target.draw_line(Vector2(-40,16),Vector2(42,13),Color("c6b493"),2,true)
 	if absorbed_kg > 0.000001:
 		for i in range(4): target.draw_circle(Vector2(-18+i*12, sin(i*2.0)*8), 5, Color("735038",clampf(absorbed_kg*300,0.12,0.6)))
+	target.draw_set_transform(Vector2.ZERO)
 
 func _process(delta: float) -> void:
+	if not is_zero_approx(trailing_fold):
+		trailing_fold = move_toward(trailing_fold, 0.0, delta * 4.0)
+		queue_redraw()
 	if not world.controls_enabled: return
 	if active and world.pan.faucet_on and world.pan.faucet_art.can_rinse(position, Vector2(48, 22)):
 		wetness = minf(1.0, wetness + delta * 1.4)
@@ -70,6 +76,7 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed and Rect2(position-Vector2(50,26), Vector2(100,52)).has_point(point) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
 			active = true
 			grab_offset = position - point
+			if world.audio.truck_mix: world.audio.play_effect("wipe", .23)
 			world.held_changed.emit("抹布")
 			world.focus_changed.emit("抹布", "先关火、装盘；在水龙头下打湿，再按住拖过空锅的残留")
 			get_viewport().set_input_as_handled()
@@ -82,6 +89,9 @@ func _input(event: InputEvent) -> void:
 
 func _drag_to(point: Vector2) -> void:
 	var next := (point + grab_offset).clamp(Vector2(50,530),Vector2(1550,765))
+	if world.backdrop_context.get("food_truck",false):
+		trailing_fold = clampf(trailing_fold - (next.x - position.x) / 64.0, -1.0, 1.0)
+		queue_redraw()
 	wipe_segment(position, next)
 	position = next
 

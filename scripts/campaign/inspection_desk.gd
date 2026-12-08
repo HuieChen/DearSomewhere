@@ -453,6 +453,14 @@ func _carry(point: Vector2) -> void:
     set_process(inspecting_evidence)
     tool_lifted.emit()
 
+# The sheet can move under the glass without recording a finding on the new sheet.
+func rest_loupe(point:Vector2)->void:
+    lens.show()
+    dock.modulate.a=0.0
+    _move_lens(point.clamp(move_rect.position,move_rect.end))
+    set_process_input(true)
+    queue_redraw()
+
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER
     if trace != null: trace.sight(mark.grow(14).has_point(point))

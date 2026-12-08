@@ -220,7 +220,7 @@ func _input(event: InputEvent) -> void :
 				_faucet_drag_start_amount = faucet_amount
 				world.interaction.emit("notice", "按住把手向下转开，向上回转关闭。")
 				get_viewport().set_input_as_handled()
-			elif Rect2(80, 748, 270, 32).has_point(p) and under_tap():
+			elif under_tap() and (Geometry2D.is_point_in_polygon(p, faucet_art.water_shape(1.0)) if world.backdrop_context.get("food_truck",false) else Rect2(80, 748, 270, 32).has_point(p)):
 				draining = not draining
 				world.interaction.emit("notice", "正在缓缓倒水；再点一下停止。" if draining else "停止倒水。")
 				get_viewport().set_input_as_handled()
@@ -397,7 +397,7 @@ func advance_water(dt: float) -> void:
 	elif faucet_on:
 		var incoming := dt * Tuning.number("liquid","tap_ml_s") * faucet_amount
 		water_input_ml += incoming
-		runoff.emit_water(incoming, Vector2(200,700))
+		world.receive_faucet_runoff(incoming)
 	var over_capacity: float = maxf(0.0, world.pan_contents_ml() - world.PAN_CAPACITY_ML)
 	var displaced := minf(water_ml,over_capacity)
 	water_ml -= displaced

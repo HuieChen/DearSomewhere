@@ -251,13 +251,19 @@ func _test_solid_seasoning(id: String) -> void:
 	original.set_deferred("position",original.position)
 	original.freeze = true
 	await process_frame
-	_mouse_button(game.world._knife_handle_rect().get_center(), true)
+	var blade: Node2D = game.world._knife_visual
+	var grip: Vector2 = blade.to_global(blade.GRIP)
+	_mouse_button(grip, true)
 	await process_frame
-	_motion(Vector2(1210,680)-game.world._knife_drag_offset-Vector2(-50,-22),true)
+	_expect(game.world._knife_held, "%s cutting starts by grasping the painted handle" % id)
+	var edge_to_grip: Vector2 = grip - blade.to_global(blade.BLADE_MID)
+	var stroke: Vector2 = Vector2.DOWN.rotated(blade.rotation) * 105.0
+	var finish := original.global_position + stroke + edge_to_grip
+	_motion(original.global_position - stroke + edge_to_grip, true)
 	await process_frame
-	_motion(Vector2(1210,775)-game.world._knife_drag_offset-Vector2(-50,-22),true)
+	_motion(finish, true)
 	await process_frame
-	_mouse_button(Vector2(1420, 220), false)
+	_mouse_button(finish, false)
 	await process_frame
 	var fragments: Array = []
 	for body in game.world._foods.get_children():

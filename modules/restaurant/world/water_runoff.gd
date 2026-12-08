@@ -13,6 +13,7 @@ var floor_cells := PackedFloat64Array()
 var drained_ml := 0.0
 var floor_ml := 0.0
 var wiped_ml := 0.0
+var ledger_epoch := 0
 var received_ml := 0.0
 var recent_rate := 0.0
 var clock := 0.0
@@ -45,6 +46,8 @@ func advance(dt: float) -> void:
 func _step(dt: float) -> void:
 	clock += dt
 	recent_rate *= exp(-dt * 5.0)
+	var truck_bowl: PackedVector2Array = world.pan.faucet_art.water_shape(1.0) if world.backdrop_context.get("food_truck",false) else PackedVector2Array()
+	var water_y: float = world.pan.faucet_art.sink_surface_y()
 	for i in range(flights.size() - 1, -1, -1):
 		var parcel := flights[i]
 		parcel.age += dt
@@ -55,7 +58,9 @@ func _step(dt: float) -> void:
 		if trail.size() > 24: trail.remove_at(0)
 		parcel.trail = trail
 		var sink: bool = parcel.p.x > 35 and parcel.p.x < 370
-		var surface: float = 900.0 if parcel.get("floor",false) else (world.pan.faucet_art.sink_surface_y() if sink else 736.0)
+		if not truck_bowl.is_empty():
+			sink = Geometry2D.is_point_in_polygon(Vector2(parcel.p.x,water_y),truck_bowl)
+		var surface: float = 900.0 if parcel.get("floor",false) else (water_y if sink else 736.0)
 		if parcel.p.y >= surface:
 			if parcel.get("floor",false):
 				floor_ml += float(parcel.ml)
@@ -80,8 +85,9 @@ func _step(dt: float) -> void:
 	for y in ROWS:
 		for x in COLS:
 			var i := y * COLS + x
+			if cells[i] <= 0.0: continue
 			var p := ORIGIN + Vector2(x + 0.5, y + 0.5) * CELL
-			if p.x > 35 and p.x < 370:
+			if Geometry2D.is_point_in_polygon(p,truck_bowl) if not truck_bowl.is_empty() else (p.x > 35 and p.x < 370):
 				var drained := cells[i] * (1.0 - exp(-dt * 5.0))
 				cells[i] -= drained
 				_receive_sink(drained)
@@ -102,7 +108,7 @@ func _step(dt: float) -> void:
 	var overflow:=sink_overflow_ml*(1.0-exp(-dt*10.0))
 	sink_overflow_ml-=overflow
 	if overflow>0.000001:
-		var origin:=Vector2(343,744)
+		var origin:=Vector2(343,744) if truck_bowl.is_empty() else truck_bowl[2].lerp(truck_bowl[3],.16)
 		flights.append({"ml":overflow,"p":origin,"v":Vector2(15,25),"age":0.0,"trail":PackedVector2Array([origin]),"floor":true})
 	else: sink_overflow_ml+=overflow
 	# Turning off the tap lets finite standing water drain; no visual reset.
@@ -172,6 +178,7 @@ func _draw() -> void:
 			draw_polyline(trail, Color(0.64,0.83,0.80,0.22), clampf(sqrt(float(parcel.ml))*2.3,0.8,4.0), true)
 
 func clear() -> void:
+	ledger_epoch += 1
 	world.sink_water_ml=0.0
 	world.flood_water_ml=0.0
 	world.drained_flood_ml=0.0

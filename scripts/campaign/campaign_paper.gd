@@ -321,6 +321,7 @@ func _build()->void:
     _build_contents()
     if area.has_node("SealedAddressWork"):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
+    if expected_token=="somewhere:0":return
     # Keep the same tool beside the mail while opening, reading or filing it.
     # The shelf, street and residents' own tables have their own furnishings.
     for object:Node in area.get_children():
@@ -715,6 +716,7 @@ func _inspection() -> void:
     finish_button.show()
     var desk := Desk.new()
     UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
+    desk.name = "EvidenceDesk"
     var folio: String = step.get("folio","")
     var printed: Array = step.get("pages_en",step.pages) if english else step.pages
     if folio == "comparison":
@@ -802,12 +804,16 @@ func _inspection() -> void:
         var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
+        if page > 0:
+            _label_source_tab(prev, pages[page-1], true, english)
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
         pagination.add_theme_color_override("font_color",MailDesk.INK)
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
+        if not next.disabled:
+            _label_source_tab(next, pages[page+1], false, english)
     if folio!="comparison" and not folding_card:
         var edge:=Button.new()
         edge.name="ObjectEdge"
@@ -820,6 +826,18 @@ func _inspection() -> void:
             elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
+
+func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:bool)->void:
+    var sides:Array = record.get("header",["另一面","Other side"])
+    var caption:String = str(sides[int(english)]) if sides.size()>int(english) else ""
+    if caption.strip_edges().is_empty():caption=_tr("另一面","Other side")
+    button.position.x = -5 if previous else 437
+    button.size.x = 285
+    button.add_theme_font_size_override("font_size",19)
+    button.text = "← "+caption if previous else caption+" →"
+    button.tooltip_text = _tr("在纸上滚动滚轮，或按 Page Up / Page Down 翻看。","Scroll over the paper, or use Page Up / Page Down.")
+    button.accessibility_name = caption
+    button.accessibility_description = button.tooltip_text
 
 func _new_page_leaf()->Control:
     page_leaf = Control.new()
@@ -926,6 +944,13 @@ func _parcel_shelf() -> void:
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
 
 func _first_envelope()->void:
+    title_label.position=Vector2(152,688)
+    title_label.size=Vector2(940,64)
+    title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title_label.add_theme_font_size_override("font_size",25)
+    title_label.add_theme_color_override("font_color",Color("fff1cf"))
+    title_label.text=controller._task_summary()
+    title_label.show()
     var handling:String=answer.get("handling","sealed")
     if handling in ["inside","folded"]:
         _handle_first_sheet(handling)
@@ -951,6 +976,7 @@ func _first_envelope()->void:
     seal.focus_mode=Control.FOCUS_ALL
     seal.grab_focus()
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
+    seal.tooltip_text=tip
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
 
 func _save_handling(next:String)->void:
@@ -997,6 +1023,12 @@ func _sequence() -> void:
     UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
     var caption: String = _tr("投进发信格","Slide into the outgoing slot") if count == total else str(_labels("actions")[count])
     if last_letter and count == 3: caption = _tr("写上收件人","Write the address")
+    if event_id=="solmere":
+        var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
+        var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
+        # The closing and signature identify the same public letter on the unfolded sheet.
+        var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
+        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
     hand.configure(event_id,count,caption,_tr,sound)
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
@@ -1257,6 +1289,24 @@ func _input(input: InputEvent) -> void:
         reading_stack.turn(-1 if input.is_action_pressed("ui_left") else 1)
         get_viewport().set_input_as_handled()
         return
+    if is_instance_valid(area) and area.has_node("EvidenceDesk") and area.has_node("PagePrevious") and area.has_node("PageNext"):
+        var direction := 0
+        var desk := area.get_node("EvidenceDesk") as Desk
+        if input is InputEventMouseButton and input.pressed and Desk.OBJECT.has_point(desk.get_global_transform_with_canvas().affine_inverse()*input.position):
+            if input.button_index==MOUSE_BUTTON_WHEEL_DOWN:direction=1
+            elif input.button_index==MOUSE_BUTTON_WHEEL_UP:direction=-1
+        elif input is InputEventKey and input.pressed and not input.echo:
+            if input.keycode==KEY_PAGEDOWN:direction=1
+            elif input.keycode==KEY_PAGEUP:direction=-1
+        if direction != 0 and not desk.pointer_down:
+            get_viewport().set_input_as_handled()
+            var last_page := page
+            var on_paper := desk.lens.visible
+            var center:Vector2 = desk.lens.position + desk.lens.size*desk.Loupe.CENTER
+            _page(direction)
+            if on_paper and page != last_page:
+                (area.get_node("EvidenceDesk") as Desk).rest_loupe(center)
+            return
     if drag_item.is_empty():return
     var piece: Control = pieces[drag_item]
     if input is InputEventMouseMotion:
