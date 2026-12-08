@@ -22,6 +22,8 @@ func run()->void:
         host.preferences.values.language=locale;host._post_office_room(1)
         var journey=host.campaign.journey
         journey.state.day=4;journey.state.selected="maya_private";journey.state.events.maya_private.collected=true;journey.state.events.maya_private.step=1
+        for dependency: String in journey.event("maya_private").get("after",[]):
+            journey.state.events[dependency].done=true
         var page:Control=Paper.new();host.modal=page;host.add_child(page);page.size=Vector2(1600,900);page.configure(host.campaign,journey.current_step())
         var cues:Array[String]=[];host.sound.cue_played.connect(func(kind:String,_sample:String):cues.append(kind))
         await create_timer(.3).timeout

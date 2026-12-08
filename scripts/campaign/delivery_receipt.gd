@@ -107,11 +107,11 @@ func _stamp() -> void:
     for impression: TextureRect in [mark, paw]:
         if impression == null:
             continue
-        impression.pivot_offset = impression.size * .5
-        impression.scale = Vector2.ONE * 1.07
+        var ink_at:=impression.position
+        impression.position.y-=3.0
         var settle := create_tween().set_parallel(true)
         settle.tween_property(impression, "modulate:a", 1.0, .09)
-        settle.tween_property(impression, "scale", Vector2.ONE, .15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+        settle.tween_property(impression, "position", ink_at, .15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 static func inventory_art(parent: Control, box: Rect2) -> Control:
     var art := Control.new()

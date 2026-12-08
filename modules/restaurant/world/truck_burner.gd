@@ -1,7 +1,7 @@
 extends Node2D
 ## Fixed to the painted stove, never to the movable pan. Two flat colours,
 ## bounded flicker, and actual liquid contacts drive this small gas ring.
-const CENTER := Vector2(1186,739)
+const CENTER := Vector2(1017.0+354.0*.5,681.0+142.0*95.0/273.0)
 const CONTACT := Rect2(1068,709,236,52)
 const AIM := Rect2(1055,490,263,320)
 var world: Node2D
@@ -17,12 +17,13 @@ var _previous: Dictionary = {}
 var _screen: ColorRect
 var _smoke_ink: Node2D
 var _snapshot: BackBufferCopy
+var flame: Node2D
 
 func lit() -> bool:
 	return world.cooking and wet_seconds <= 0.0 and not charred
 
 func flame_height() -> float:
-	return {"low":10.0,"medium":18.0,"high":27.0}.get(world.heat_level,18.0) if lit() else 0.0
+	return 7.0+19.0*world.burner_watts()/2600.0 if lit() else 0.0
 
 func can_aim(point: Vector2) -> bool:
 	return AIM.has_point(point) and not world.pan.on_stove()
@@ -33,6 +34,11 @@ func surface_y() -> float:
 func _ready() -> void:
 	name = "TruckGasBurner"
 	z_index = 2
+	flame = Node2D.new()
+	flame.name = "GasFlame"
+	add_child(flame)
+	flame.draw.connect(_draw_flame)
+	flame.visible = lit()
 	# Finish the scene composite first, then sample that exact rendered frame.
 	var layer := CanvasLayer.new()
 	# Above held objects (layer 2) and material effects (layer 3), so the
@@ -55,7 +61,8 @@ func _ready() -> void:
 	_screen.hide()
 
 func _process(_dt: float) -> void:
-	queue_redraw()
+	flame.visible = lit() or (charred and smoke_age<1.1)
+	flame.queue_redraw()
 	_screen.visible = charred
 	_snapshot.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT if charred else BackBufferCopy.COPY_MODE_DISABLED
 	_screen.material.set_shader_parameter("amount", minf(1.0,smoke_age*5.0) if charred else 0.0)
@@ -128,18 +135,21 @@ func clear_charcoal() -> void:
 	_screen.hide()
 	_snapshot.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
 
-func _draw() -> void:
+func _draw_flame() -> void:
 	var height := flame_height()
 	var flare := charred and smoke_age<1.1
 	if flare:height=46.0*sin(clampf(smoke_age/1.1,0,1)*PI)
 	if height<=0.0: return
-	for i in 18:
-		var angle := TAU*float(i)/18.0
-		var base := CENTER+Vector2(cos(angle)*104,sin(angle)*10)
-		var h := height*(.93+.07*sin(world._time*6.0+i*2.1))
-		var lean := sin(world._time*4.5+i)*1.7
-		draw_colored_polygon(PackedVector2Array([base+Vector2(-5,0),base+Vector2(-4,-h*.4),base+Vector2(lean,-h),base+Vector2(5,-h*.3),base+Vector2(5,1)]),Color("d89342") if flare else Color("539cac"))
-		draw_colored_polygon(PackedVector2Array([base+Vector2(-2,0),base+Vector2(lean*.5,-h*.55),base+Vector2(2,0)]),Color("f2d497") if flare else Color("c3e2d9"))
+	var power := world.burner_watts()/2600.0
+	for i in 28:
+		var direction := Vector2.from_angle(TAU*float(i)/28.0)
+		var base := CENTER+direction*Vector2(43,8)
+		var wave := sin(world._time*8.0+i*2.3)
+		var tip := base+direction*Vector2(18,14)*power+Vector2(wave*1.7,-height*(.92+.08*wave))
+		var width := Vector2(2.4+2.8*power,0)
+		var shoulder := base.lerp(tip,.42)
+		flame.draw_colored_polygon(PackedVector2Array([base-width,shoulder-width*.76,tip,shoulder+width*.76,base+width]),Color("d89342") if flare else Color("508bca"))
+		flame.draw_colored_polygon(PackedVector2Array([base-width*.72,base.lerp(tip,.61),base+width*.72]),Color("f2d497") if flare else Color("a5e4dc"))
 
 func _draw_smoke() -> void:
 	# Broad two-tone puffs, no noisy particles, scene shake or cabinet distortion.

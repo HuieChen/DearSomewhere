@@ -286,7 +286,8 @@ func run()->void:
 	check(chef.position.y >= 173.0 and chef.position.y <= 218.0 and chef.get_rect().end.y > 660.0, "Xianyu's hat sits near the upper window and the lower figure extends behind the sill")
 	var hob:TextureRect=room.canvas.get_node("GasRange")
 	var pan=game.world.pan
-	check(hob.is_visible_in_tree() and pan.pan_back.is_visible_in_tree() and hob.get_rect().has_point(pan.transform_pan()*Vector2(810,622)),"the real pan rests over the painted burner")
+	check(not game.session.heating,"empty pan starts with the stove off")
+	check(hob.is_visible_in_tree() and pan.pan_back.is_visible_in_tree() and hob.get_rect().has_point(pan.point(Vector2(810,pan.pan_front.Geometry.FRONT_BOTTOM_CENTER_Y+pan.pan_front.Geometry.FRONT_BOTTOM_RADIUS_Y))),"the painted underside of the real pan rests over the burner")
 	var rack = game.world.audio
 	root.grab_focus()
 	await wait_s(.18)
@@ -433,6 +434,20 @@ func run()->void:
 	check(room.visible and room.station=="room","work stays on the same truck counter")
 	var knife=game.world._knife_visual
 	var grip:Vector2=knife.to_global(knife.GRIP)
+	if game.world._pan_over_worktop(grip):
+		await world_button(grip,true)
+		check(not game.world._knife_held,"the knife under the skillet cannot be lifted through it")
+		await world_button(grip,false)
+		for down:bool in [true,false]:
+			var back:=InputEventKey.new()
+			back.physical_keycode=KEY_R
+			back.keycode=KEY_R
+			back.pressed=down
+			Input.parse_input_event(back)
+			await get_tree().process_frame
+		var until:=Time.get_ticks_msec()+5000
+		while not pan.on_stove() and Time.get_ticks_msec()<until:await get_tree().physics_frame
+		check(pan.on_stove() and not game.world._pan_over_worktop(grip),"returning the skillet exposes the painted knife handle")
 	await snap("knife-rest")
 	await world_button(grip,true)
 	check(game.world._knife_held and room.visible,"board hands over actual knife")
@@ -448,8 +463,8 @@ func run()->void:
 	check(room.visible and pan.active,"skillet opens working hob")
 	check(rack._last_effect.has("pan") and rack.effects.pan.stream.get_length() < .5, "picking the skillet plays one short metal cue")
 	await world_button(rim,false)
-	check(not game.session.heating,"empty pan starts with the stove off")
 	var preheat_knob: Control = game._stove_knob
+	if game.session.heating:await click_heat(preheat_knob,0)
 	await click_heat(preheat_knob, 1)
 	check(game.session.heating and game.session.heat_level == "low", "the physical burner can preheat the empty pan")
 	await snap("stove-low")
@@ -642,7 +657,7 @@ func inspect_cleaning(game)->void:
 	await drag_over(puddle)
 	await wait_s(.14)
 	var held_ml:float=pad.absorbed_ml
-	check(pad.active and pad.compression>.5 and held_ml>1,"the working sponge flattens and absorbs water across its actual path")
+	check(pad.active and pad.compression>.5 and held_ml>1,"the working sponge absorbs water along its actual path")
 	await snap("sponge-wet")
 	await drag_over(pan.faucet_art.outlet()+Vector2(0,8))
 	await wait_s(.55)
@@ -651,7 +666,7 @@ func inspect_cleaning(game)->void:
 	await drag_over(home)
 	await world_button(home,false)
 	await wait_s(.18)
-	check(not pad.active and pad.compression<.1,"released sponge regains its shape")
+	check(not pad.active and pad.compression<.1,"released sponge clears its contact cue")
 	await world_button(knob,true)
 	await drag_over(knob-Vector2(0,62))
 	await world_button(knob-Vector2(0,62),false)

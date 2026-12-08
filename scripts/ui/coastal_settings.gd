@@ -71,7 +71,7 @@ func _image(key:String,rect:Rect2) -> TextureRect:
 	var image:=TextureRect.new();image.texture=Art.texture(key);image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE;UI.place(image,self,rect);return image
 func _build() -> void:
-	if _closing:return
+	if _closing or not is_inside_tree() or is_queued_for_deletion():return
 	_close_options()
 	_release_held_lemon()
 	if is_instance_valid(_entrance):_entrance.kill()
@@ -157,9 +157,9 @@ func _build() -> void:
 	# A consistent screen-corner close target, outside paper/artwork controls.
 	UI.place(cross,self,Rect2(1504,28,64,64));cross.pressed.connect(request_close)
 	_feedback.bind_button(cross)
-	_option("language",_t("界面语言","Language"),Rect2(636,165,217,40),Rect2(864,169,159,40),["zh","en"],[_t("中文 · 界面","中文 · UI"),"English · UI"])
+	_option("language",_t("界面语言","Language"),Rect2(636,165,217,40),Rect2(864,169,159,40),["zh","en"],[_t("中文","Chinese"),_t("英文","English")])
 	_option("display_mode",_t("显示模式","Display Mode"),Rect2(526,252,297,40),Rect2(864,252,159,40),["windowed","fullscreen","borderless"],[_t("窗口","Windowed"),_t("全屏","Full Screen"),_t("无边框","Borderless")])
-	_option("resolution",_t("画面分辨率","Resolution"),Rect2(526,310,295,40),Rect2(864,310,159,40),["auto","1280x720","1600x900","1920x1080"],["AUTO","1280 × 720","1600 × 900","1920 × 1080"])
+	_option("resolution",_t("画面分辨率","Resolution"),Rect2(526,310,295,40),Rect2(864,310,159,40),["auto","1280x720","1600x900","1920x1080"],[_t("自动","Auto"),"1280 × 720","1600 × 900","1920 × 1080"])
 	_slider("master",_t("整体音量","Master Volume"),428,0.0,1.0)
 	_slider("music",_t("音乐音量","Music Volume"),478,0.0,1.0)
 	_slider("sfx",_t("音效音量","SFX Volume"),528,0.0,1.0)
@@ -284,8 +284,7 @@ func _open_options(key:String,choice:Button,values:Array,texts:Array) -> void:
 		rows.append(row)
 		row.pressed.connect(func():
 			_close_options()
-			preferences.set_value(key,values[index]);choice.text=str(texts[index]);cue.emit("paper");_save()
-			if key=="language":_build.call_deferred())
+			preferences.set_value(key,values[index]);cue.emit("paper");_save())
 		if values[index]==preferences.values[key]:row.grab_focus()
 	# The visible cross remains usable in one click even while a dropdown is open.
 	move_child(get_node("CloseSettings"),get_child_count()-1)
@@ -349,6 +348,9 @@ func _slider_value_text(key:String,value:float) -> String:
 
 func _model_changed(key:String,value:Variant) -> void:
 	# F11 and external preference updates share the same source of truth as mouse input.
+	if key=="language":
+		_build.call_deferred()
+		return
 	if not controls.has(key):return
 	if controls[key] is Slider:
 		controls[key].set_value_no_signal(float(value))

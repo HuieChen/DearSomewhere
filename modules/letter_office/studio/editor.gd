@@ -32,6 +32,11 @@ var tape_start := Vector2.ZERO
 var tape_drawing := false
 var glue_drawing:=false
 var glue_last:=Vector2.ZERO
+var glue_piece:Node2D
+var glue_tip:=Vector2.ZERO
+var wet_time:=0.0
+var cutouts:Dictionary={}
+var leaf_cache:Dictionary={}
 var textures: Array[Texture2D] = []
 var sources:Array[Rect2]=[]
 var stage := "WORKBENCH"
@@ -146,7 +151,8 @@ func choose_letter_paper(index:int)->void:
 	changed()
 	build_ui()
 
-func _process(_dt:float)->void:
+func _process(dt:float)->void:
+	wet_time=maxf(0.0,wet_time-dt)
 	if taping_or_drawing():queue_redraw()
 	for child in get_children():
 		if child is InkOverlay:child.queue_redraw()
@@ -173,7 +179,7 @@ func flush()->void:
 		var overrides:Dictionary={}
 		for key in source_overrides:
 			overrides[key]=Marshalls.raw_to_base64(source_overrides[key].get_image().save_png_to_buffer())
-		office.draft().studio={"pieces":records,"overrides":overrides}
+		office.draft().studio={"pieces":records,"overrides":overrides,"cutouts":cutouts}
 		office.draft().erase("folding")
 		await RenderingServer.frame_post_draw
 		if not is_inside_tree():return
@@ -185,6 +191,7 @@ func flush()->void:
 	updating=false
 
 func restore(data:Dictionary)->void:
+	cutouts=data.get("cutouts",{}).duplicate(true)
 	for key in data.get("overrides",{}):
 		var image:=Image.new()
 		if image.load_png_from_buffer(Marshalls.base64_to_raw(data.overrides[key]))==OK:
@@ -196,7 +203,7 @@ func restore(data:Dictionary)->void:
 		piece.font=font
 		piece.material_revision=int(record.get("material_revision",1))
 		if piece.source_id>=0 and piece.source_id<textures.size():
-			piece.source_language=str(record.get("source_language","en"))
+			piece.source_language=L.language if str(record.get("painted_png","")).is_empty() else str(record.get("source_language",L.language))
 			piece.texture=get_material_texture(piece.source_id,piece.source_language,piece.material_revision)
 		for p in record.get("polygon",[]):
 			piece.polygon.append(Vector2(p[0],p[1]))
@@ -249,7 +256,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:event=make_input_local(event)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		if paint and paint.active:paint.move(event.position);paint.end()
-		if glue_drawing:glue_drawing=false;changed()
+		if glue_drawing:
+			stroke_to(event.position)
+			glue_drawing=false
+			if is_instance_valid(glue_piece):
+				press_glued_piece(glue_piece)
+				changed()
 		if dragging and is_instance_valid(selected):
 			selected.position=(event.position+drag_offset).clamp(Vector2(25,130),Vector2(1415,770))
 			dragging=false
@@ -291,15 +303,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			last_sound = mouse
 			if tool in ["rect","free"]:
 				for i in ([source_preview_id] if shelf_open and source_preview_id>=0 else []):
-					if sources[i].has_point(mouse):
+					if sources[i].has_point(mouse) and has_leaf_at(i,(mouse-sources[i].position)/sources[i].size):
 						cutting_source = i
 						path = PackedVector2Array([mouse])
-						audio.play("KNIFE_SLICE")
 						break
 			elif tool=="brush":
 				paint.begin(mouse)
 			elif tool=="glue":
-				glue_drawing=true;glue_last=mouse;apply_glue(mouse,0.12)
+				glue_piece=pick(mouse)
+				glue_drawing=is_instance_valid(glue_piece) and glue_piece.source_id>=0 and not glue_piece.is_glued
+				glue_last=mouse
+				if glue_drawing:apply_glue(mouse)
 			elif tool == "tape":
 				tape_start = mouse
 				tape_drawing = true
@@ -327,7 +341,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if stage == "WORKBENCH":
 			if paint.active:paint.move(mouse)
-			if glue_drawing:apply_glue(mouse,minf(0.25,mouse.distance_to(glue_last)*0.015));glue_last=mouse
+			if glue_drawing:stroke_to(mouse)
 			if doodle_drawing and LETTER.has_point(mouse) and doodle_path[-1].distance_to(mouse)>2:
 				doodle_path.append(mouse);audio.play("PENCIL_DRAW")
 			if dragging and selected:
@@ -339,10 +353,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				var clamped := mouse.clamp(bound.position+Vector2(1,1),bound.end-Vector2(1,1))
 				if path[-1].distance_to(clamped)>4:
 					path.append(clamped)
-			if mouse.distance_to(last_sound)>30:
-				if cutting_source>=0:
-					audio.play("KNIFE_SLICE",0.65)
-				last_sound = mouse
+					if clamped.distance_to(last_sound)>21 and bound.has_point(mouse):
+						audio.play("KNIFE_SLICE",0.52)
+						last_sound=clamped
 	queue_redraw()
 
 func roughen(poly: PackedVector2Array) -> PackedVector2Array:
@@ -384,13 +397,19 @@ func finish_cut(mouse: Vector2) -> void:
 	piece.source_id = source
 	piece.font = font
 	piece.source_language=L.language
-	piece.texture = get_material_texture(source)
-	if source_overrides.has(L.language+":"+str(source)):piece.painted_png=Marshalls.raw_to_base64(piece.texture.get_image().save_png_to_buffer())
-	for point in roughen(poly):
+	piece.texture = leaf_texture(source)
+	if cutouts.has(str(source)) or source_overrides.has(L.language+":"+str(source)):piece.painted_png=Marshalls.raw_to_base64(piece.texture.get_image().save_png_to_buffer())
+	for point in poly:
 		piece.polygon.append(point-center)
 		piece.uv.append((point-bound.position).clamp(Vector2.ZERO,bound.size)/bound.size)
-	piece.position = Vector2(680+randf_range(-80,80),430+randf_range(-70,70))
-	piece.rotation = randf_range(-0.04,0.04)
+	piece.position=LETTER.get_center()+(center-bound.get_center())*0.35
+	var uv_loop:Array=[]
+	for point in piece.uv:uv_loop.append([point.x,point.y])
+	var key:=str(source)
+	if not cutouts.has(key):cutouts[key]=[]
+	cutouts[key].append(uv_loop)
+	leaf_cache.erase(key)
+	piece.alpha_hit=true
 	pieces_root.add_child(piece)
 	select(piece)
 	audio.play("PAPER_CUT")
@@ -527,12 +546,55 @@ func take_material_whole(id: int, at: Vector2) -> void:
 	if source_overrides.has(override_key):piece.painted_png=Marshalls.raw_to_base64(piece.texture.get_image().save_png_to_buffer())
 	pieces_root.add_child(piece);select(piece);set_tool("move");audio.play("PAPER_MOVE",0.5);changed()
 
-func apply_glue(at: Vector2, amount: float) -> void:
-	var piece=pick(at)
-	if not piece or piece.source_id<0:return
-	if amount<=0:return
-	piece.add_glue(at);piece.glue_flash=0.8;piece.back_visible=false;audio.play("GLUE_BRUSH",0.3)
-	press_glued_piece(piece);changed()
+func stroke_to(at:Vector2)->void:
+	var span:=at-glue_last
+	var steps:=maxi(1,ceili(span.length()/9.0))
+	for i in range(1,steps+1):apply_glue(glue_last+span*(float(i)/steps))
+	glue_last=at
+
+func apply_glue(at:Vector2)->void:
+	if not is_instance_valid(glue_piece) or not LETTER.has_point(at) or pick(at)!=glue_piece:return
+	glue_tip=at
+	if glue_piece.add_glue(at):
+		wet_time=1.2
+		audio.play("GLUE_BRUSH",0.42)
+
+func has_leaf_at(id:int,unit:Vector2)->bool:
+	for saved in cutouts.get(str(id),[]):
+		var loop:=PackedVector2Array()
+		for p in saved:loop.append(Vector2(p[0],p[1]))
+		if Geometry2D.is_point_in_polygon(unit,loop):return false
+	return true
+
+func leaf_texture(id:int)->Texture2D:
+	var original:=get_material_texture(id)
+	var key:=str(id)
+	if not cutouts.has(key):return original
+	var cached:Dictionary=leaf_cache.get(key,{})
+	if cached.get("base")==original:return cached.texture
+	var image:=original.get_image()
+	if not image or image.get_used_rect().size==Vector2i.ZERO:return original
+	image.convert(Image.FORMAT_RGBA8)
+	# Scan-convert each saved cut into the preview. The catalogue master stays intact.
+	for saved in cutouts[key]:
+		var loop:=PackedVector2Array()
+		for p in saved:loop.append(Vector2(p[0],p[1])*Vector2(image.get_size()))
+		for row in image.get_height():
+			var y:=row+0.5
+			var hits:=PackedFloat32Array()
+			for i in loop.size():
+				var a:=loop[i-1]
+				var b:=loop[i]
+				if (a.y<=y and b.y>y) or (b.y<=y and a.y>y):
+					hits.append(lerpf(a.x,b.x,(y-a.y)/(b.y-a.y)))
+			hits.sort()
+			for i in range(1,hits.size(),2):
+				var left:=clampi(ceili(hits[i-1]-0.5),0,image.get_width())
+				var right:=clampi(ceili(hits[i]-0.5),left,image.get_width())
+				if right>left:image.fill_rect(Rect2i(left,row,right-left,1),Color.TRANSPARENT)
+	var result:=ImageTexture.create_from_image(image)
+	leaf_cache[key]={"base":original,"texture":result}
+	return result
 
 func press_glued_piece(piece) -> bool:
 	if piece.is_glued or piece.source_id<0 or piece.back_visible or piece.glue_coverage<0.6 or not LETTER.has_point(piece.position):return false

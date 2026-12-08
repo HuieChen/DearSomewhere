@@ -82,12 +82,13 @@ var last_save_notice := ""
 var manuscript_page := -1
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
+var animate_card_turn := false
 
 func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
-    unfolded_music_card=bool(answer.get("unfolded",true))
+    unfolded_music_card=bool(answer.get("unfolded",false))
     kept_letter=kept
     if kept:
         expected_token="grandmother:3"
@@ -634,40 +635,39 @@ func _layout_roadside_card(close: Button) -> void:
     UI.apply_stationery_action(finish_button, false)
     finish_button.position = Vector2(430, 608)
 
-func _music_card(animate := false) -> void:
-    var role := "music_open" if unfolded_music_card else "music_folded"
-    var label: String = controller.host._tr("合上贺卡","Fold the card") if unfolded_music_card else controller.host._tr("打开贺卡","Open the card")
+func _music_card() -> void:
     var button := MailDesk.bare(Button.new())
     button.name = "MusicCardFold"
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-    button.accessibility_name = label
-    var art_box:=AuthoredMail.music_card_box(Rect2(218,-48,600,510),role)
-    UI.place(button, area, Rect2(art_box.position,Vector2(art_box.size.x,art_box.size.y+47)))
-    var shadow := AuthoredMail.place(button,role,Rect2(4,7,art_box.size.x,art_box.size.y))
-    shadow.name="MusicCardShadow"
-    shadow.modulate=Color(.19,.13,.08,.36)
-    var art := AuthoredMail.place(button, role, Rect2(Vector2.ZERO,art_box.size))
-    if animate:
-        art.pivot_offset = Vector2(art.size.x * .5, art.size.y)
-        art.scale.y = .86 if unfolded_music_card else 1.07
-        create_tween().tween_property(art, "scale:y", 1.0, .21).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    var caption := _caption(button, label, Rect2(0,art_box.size.y+8,art_box.size.x,38), 27, MailDesk.INK, true)
-    caption.add_theme_color_override("font_outline_color", Color("302828"))
-    caption.add_theme_constant_override("outline_size", 4)
+    var art_box := Rect2(228,0,680,466)
+    UI.place(button,area,Rect2(art_box.position,art_box.size))
+    var card := AuthoredMail.place_music_card(button,unfolded_music_card,Rect2(Vector2.ZERO,art_box.size))
+    if unfolded_music_card:
+        card.opening=0.0
+        card.set_open(true,true)
+    var caption := _caption(area,"",Rect2(228,465,680,38),27,MailDesk.INK,true)
+    caption.add_theme_color_override("font_outline_color",Color("302828"))
+    caption.add_theme_constant_override("outline_size",4)
+    var update_label := func():
+        caption.text = _tr("合上贺卡","Fold the card") if unfolded_music_card else _tr("打开贺卡","Open the card")
+        button.accessibility_name = caption.text
+    update_label.call()
     button.pressed.connect(func():
-        var return_focus := button.has_focus()
         var was_open := unfolded_music_card
+        var had_opened := bool(answer.get("found",false))
         answer.unfolded = not was_open
+        answer.found = had_opened or not was_open
         if not _persist():
             answer.unfolded = was_open
+            answer.found = had_opened
             return
         unfolded_music_card = not was_open
         sound.play("letter_fold")
+        card.set_open(unfolded_music_card,true)
+        update_label.call()
         _update_card_tune()
-        _clear_area()
-        _music_card(true)
-        if return_focus: area.get_node("MusicCardFold").grab_focus())
-    answer.found = true
+        finish_button.disabled = not bool(answer.found))
+    finish_button.disabled = not bool(answer.get("found",false))
     notice.text = ""
     finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
     if card_player == null:_update_card_tune()
@@ -748,10 +748,12 @@ func _inspection() -> void:
             record.inside_tint = AuthoredMail.letter_tint(event_id,page)
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
-        if expected_token=="music_found:1":
-            record.hinge = page==0
-            if unfolded_music_card!=record.hinge or (record.hinge and card_player==null):
-                unfolded_music_card=record.hinge
+        if expected_token in ["music_found:1","music_home:1"]:
+            var opened := page==0 if expected_token=="music_found:1" else unfolded_music_card
+            record.authored_mail="music_open" if opened else "music_folded"
+            record.animate_hinge=animate_card_turn
+            if unfolded_music_card!=opened or card_player==null:
+                unfolded_music_card=opened
                 _update_card_tune()
         if record.has("trace_notes"):
             # Legacy observations of this page recorded both facts together.
@@ -783,6 +785,9 @@ func _inspection() -> void:
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
+        if expected_token=="music_home:1" and not unfolded_music_card:
+            notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
+            return
         seen.append(page)
         if not _persist():
             seen.erase(page)
@@ -791,8 +796,6 @@ func _inspection() -> void:
         sound.play("paper")
         if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
             preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe")
-        if expected_token == "music_home:1" and card_player == null:
-            _update_card_tune()
         finish_button.disabled = seen.size() < pages.size())
     var folding_card := expected_token=="music_found:1"
     if folding_card:
@@ -800,6 +803,10 @@ func _inspection() -> void:
         var action:=_action(area,_tr("打开贺卡","Open the card") if folded else _tr("合上贺卡","Fold the card"),
             Rect2(259,400,230,48),_page.bind(-1 if folded else 1))
         action.name="PagePrevious" if folded else "PageNext"
+    elif expected_token=="music_home:1":
+        var action:=_action(area,_tr("合上贺卡","Fold the card") if unfolded_music_card else _tr("打开贺卡","Open the card"),
+            Rect2(259,400,230,48),_flip_returning_card)
+        action.name="DayFiveMusicCardFold"
     elif pages.size() > 1 and folio != "comparison":
         var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
@@ -814,7 +821,7 @@ func _inspection() -> void:
         next.disabled = page == pages.size()-1
         if not next.disabled:
             _label_source_tab(next, pages[page+1], false, english)
-    if folio!="comparison" and not folding_card:
+    if folio!="comparison" and not folding_card and expected_token!="music_home:1":
         var edge:=Button.new()
         edge.name="ObjectEdge"
         edge.flat=true;MailDesk.bare(edge)
@@ -827,6 +834,19 @@ func _inspection() -> void:
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
 
+func _flip_returning_card()->void:
+    var opened := not unfolded_music_card
+    answer.unfolded=opened
+    if not _persist():
+        answer.unfolded=unfolded_music_card
+        return
+    unfolded_music_card=opened
+    sound.play("letter_fold")
+    _update_card_tune()
+    animate_card_turn=true
+    _build()
+    animate_card_turn=false
+
 func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:bool)->void:
     var sides:Array = record.get("header",["另一面","Other side"])
     var caption:String = str(sides[int(english)]) if sides.size()>int(english) else ""
@@ -835,7 +855,7 @@ func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:
     button.size.x = 285
     button.add_theme_font_size_override("font_size",19)
     button.text = "← "+caption if previous else caption+" →"
-    button.tooltip_text = _tr("在纸上滚动滚轮，或按 Page Up / Page Down 翻看。","Scroll over the paper, or use Page Up / Page Down.")
+    button.tooltip_text = _tr("在纸上滚动滚轮，或按上翻页键、下翻页键。","Scroll over the paper, or use Page Up / Page Down.")
     button.accessibility_name = caption
     button.accessibility_description = button.tooltip_text
 
@@ -852,12 +872,10 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     turning_page = true
     leaf.position = offset
     leaf.pivot_offset = leaf.size*.5
-    leaf.scale = Vector2(.91,1.0) if turn else Vector2.ONE
     leaf.rotation = offset.x*.00075 if turn else 0.0
     leaf.modulate.a = .76
     var landing := leaf.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     landing.tween_property(leaf,"position",Vector2.ZERO,.22)
-    landing.tween_property(leaf,"scale",Vector2.ONE,.22)
     landing.tween_property(leaf,"rotation",0.0,.22)
     landing.tween_property(leaf,"modulate:a",1.0,.15)
     landing.chain().tween_callback(func():turning_page=false)
@@ -881,9 +899,12 @@ func _page(direction:int,animate:=true)->void:
             answer.seen=previous_seen
             _build()
         return
-    sound.play("letter_fold" if expected_token=="music_found:1" else "flip")
+    var folds_card := expected_token=="music_found:1"
+    sound.play("letter_fold" if folds_card else "flip")
+    animate_card_turn=animate and folds_card
     _build()
-    if animate:_ease_in_leaf(Vector2(24.0*direction,3),true)
+    animate_card_turn=false
+    if animate and not folds_card:_ease_in_leaf(Vector2(24.0*direction,3),true)
 
 func _choices()->void:
     finish_button.visible=false

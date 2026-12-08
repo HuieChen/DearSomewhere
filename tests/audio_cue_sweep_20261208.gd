@@ -1,0 +1,105 @@
+extends SceneTree
+const Sound = preload("res://scripts/ui/audio_feedback.gd")
+const Workshop = preload("res://extensions/collage_letter/scripts/audio_manager.gd")
+const Kitchen = preload("res://modules/restaurant/world/kitchen_audio.gd")
+var out := ""
+var checks := 0
+var failures: Array[String] = []
+var readings: Array[Dictionary] = []
+var capture: AudioEffectCapture
+var sound: AudioFeedback
+var last_sample := ""
+var all_pcm := PackedByteArray()
+const DESK_EVENTS := ["SEA_WAVE","PAGE_TURN","GLUE_BRUSH","TOOL_PICK","TYPE_KEY","CORK_OPEN","CORK_CLOSE","CORK_DROP","KNIFE_SLICE","PAPER_CUT","TAPE_TEAR","TAPE_PULL","BRUSH_DRAW","PENCIL_DRAW","WRITE_INK","STAMP_PRESS","STAMP_RELEASE","PAPER_PRESS","TAPE_STICK","MATCH_STRIKE","WAX_PELLETS","DIALOGUE_ADVANCE","MAIL_DROP","WAX_POUR","PAPER_PICK","PAPER_MOVE","PAPER_SLIDE","PAPER_FOLD"]
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+	if out.is_empty():quit(2);return
+	run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+	checks+=1
+	if not ok:failures.append(label);printerr(label)
+
+func excerpt(label: String, action: Callable, seconds: float, sample: Callable) -> void:
+	await create_timer(.08).timeout
+	capture.clear_buffer()
+	var at: float=float(all_pcm.size())/4.0/AudioServer.get_mix_rate()
+	action.call()
+	var selected: String=str(sample.call())
+	await create_timer(seconds).timeout
+	var frames := capture.get_buffer(capture.get_frames_available())
+	var peak := 0.0
+	var energy := 0.0
+	var pcm := PackedByteArray();pcm.resize(frames.size()*4)
+	for i in frames.size():
+		var value:Vector2=frames[i]
+		peak=maxf(peak,maxf(absf(value.x),absf(value.y)));energy+=value.length_squared()
+		pcm.encode_s16(i*4,clampi(roundi(value.x*32767),-32768,32767));pcm.encode_s16(i*4+2,clampi(roundi(value.y*32767),-32768,32767))
+	all_pcm.append_array(pcm)
+	var gap:=PackedByteArray();gap.resize(int(AudioServer.get_mix_rate()*.18)*4);all_pcm.append_array(gap)
+	check(frames.size()>5000,label+" rendered actual frames")
+	check(peak>.000001,label+" produced sound")
+	check(peak<.98,label+" has sample peak headroom")
+	readings.append({"cue":label,"at_s":at,"seconds":float(frames.size())/AudioServer.get_mix_rate(),"source":selected,"peak":peak,"rms":sqrt(energy/maxi(1,frames.size()*2))})
+	print("CUE "+label)
+
+func stop_contacts() -> void:
+	for shot in sound._shots:
+		if is_instance_valid(shot):shot.stop();shot.queue_free()
+	sound._clean_shots()
+
+func select_take(kind: String, index: int, count: int) -> void:
+	# A reproducible seed selects each take through the production play() path.
+	# Do not wait for random sampling to happen to cover every variant.
+	for candidate in 1000:
+		sound._rng.seed=candidate
+		if sound._rng.randi_range(0,count-1)==index:
+			sound._rng.seed=candidate
+			sound._last_variant[kind]=-1
+			return
+	check(false,"seed for "+kind+" take "+str(index))
+
+func run() -> void:
+	DirAccess.make_dir_recursive_absolute(out)
+	check(AudioServer.get_driver_name()!="Dummy","PCM rendered by real audio driver")
+	AudioServer.set_bus_volume_db(0,-80.0)
+	capture=AudioEffectCapture.new();capture.buffer_length=4.0;AudioServer.add_bus_effect(0,capture)
+	sound=Sound.new();sound.settings_path=out.path_join("preferences.cfg");root.add_child(sound)
+	sound.cue_played.connect(func(_kind:String,file:String):last_sample=file)
+	sound.set_location("post_office",600,true);sound.set_volumes(0,.85,0);sound.set_process(false)
+	for kind in Sound.POOLS:
+		# One actual trigger for every selected take, with native no-repeat routing.
+		for n in Sound.POOLS[kind].size():
+			stop_contacts();sound._elapsed+=3.0
+			select_take(kind,n,Sound.POOLS[kind].size())
+			await excerpt("global/"+kind+"/"+str(n),func():sound.play(kind),.75,func():return last_sample)
+			check(last_sample==Sound.POOLS[kind][n],"selected exact take "+kind+"/"+str(n))
+	for place in ["post_office","residential","bus_stop"]:
+		sound.set_location(place,600,place=="post_office")
+		for n in 3:
+			stop_contacts();sound._elapsed+=3.0
+			select_take("step",n,3)
+			await excerpt("footstep/"+place+"/"+str(n),func():sound.play("step"),.5,func():return last_sample)
+	stop_contacts()
+	var workshop=Workshop.new();root.add_child(workshop)
+	for event in DESK_EVENTS:
+		for voice in workshop.pool:voice.stop()
+		await excerpt("workbench/"+event,func():workshop.play(event),.8,func():return workshop.last_clip)
+	workshop.shutdown();workshop.queue_free()
+	var kitchen=Kitchen.new();kitchen.truck_mix=true;root.add_child(kitchen)
+	# Exactly the bus routing used by Restaurant._route_audio.
+	for player in kitchen.effects.values()+kitchen.loops.values():player.bus=Sound.SFX_BUS
+	for id in kitchen.effects:
+		if id=="stock_lift":continue # This contact needs a material body; separate kitchen coverage.
+		kitchen.stop_all()
+		await excerpt("kitchen/"+id,func():kitchen.play_effect(id),.8,func():return kitchen.effects[id].stream.resource_path if kitchen.effects[id].stream else "")
+	kitchen.stop_all();kitchen.queue_free();sound.shutdown();sound.queue_free()
+	await process_frame;await process_frame
+	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
+	var wav:=AudioStreamWAV.new();wav.mix_rate=int(AudioServer.get_mix_rate());wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.stereo=true;wav.data=all_pcm
+	check(wav.save_to_wav(out.path_join("runtime-cue-excerpts.wav"))==OK,"indexed excerpt reel saved")
+	var result:={"checks":checks,"failures":failures,"readings":readings,"method":"Isolated real engine cue excerpts at game effects gain .85. Excerpts may omit tails; not a full gameplay playthrough.","subjective_listening":"pending; no audio input available"}
+	FileAccess.open(out.path_join("verified.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"  "))
+	print("AUDIO_CUE_SWEEP checks=%d failures=%d"%[checks,failures.size()]);quit(0 if failures.is_empty() else 1)

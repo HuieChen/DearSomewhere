@@ -16,7 +16,7 @@ const DELIVERY_MILESTONES := {
     "visible:2":{"signer":"cici","recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange","item":"音乐交流申请","item_en":"Music exchange application","proof":"cici 留下申请，说交流组会给 Visible 回信。","proof_en":"cici took the application. The music group will write back to Visible."},
     "rae:2":{"recipient":"Rae","recipient_en":"Rae","item":"外婆写给 Rae 的信","item_en":"Grandma’s letter to Rae","proof":"Rae 认出了外婆的字，想自己拆信。","proof_en":"Rae recognised Grandma’s handwriting and wanted to open it herself."},
     "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
-    "music_home:2":{"recipient":"夏透明","recipient_en":"Xia Touming","item":"音乐贺卡","item_en":"Musical card","proof":"夏透明接过贺卡，打开来听。","proof_en":"Xia Touming opened the card to listen."}
+    "music_home:2":{"recipient":"小浣熊","recipient_en":"Raccoon","item":"音乐贺卡","item_en":"Musical card","proof":"小浣熊听见怪兽吼，认出了朋友寄来的贺卡。","proof_en":"Raccoon heard the roar and recognised the card from their friend."}
 }
 const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
 
@@ -255,6 +255,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     for clue:String in step.get("requires",[]):
         if not state.evidence.has(clue):return "还有记录尚未核对，可以在本子里查看。"
     if step.get("handoff_item","")=="bone" and not bone_given():return "先把骨头交给南星。"
+    if expected_token=="food_application:2" and not work(id).get("stash_recovered",false):
+        return "面包袋还在棋摊下。"
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error

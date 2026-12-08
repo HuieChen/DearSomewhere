@@ -1,5 +1,7 @@
 extends Node2D
 ## Constrained tabletop tool. Contact removes actual spill bodies and volume.
+const Art = preload("res://modules/restaurant/assets/sprite_library.gd")
+
 var world: Node2D
 var active := false
 var grab_offset := Vector2.ZERO
@@ -11,6 +13,8 @@ var compression:=0.0
 var rinse_phase:=0.0
 var stock_sponge:RigidBody2D
 var last_stock_point:=Vector2.ZERO
+var painted: Texture2D
+var footprint := Rect2()
 
 func _physics_process(dt: float) -> void:
 	var squeeze:=move_toward(compression,1.0 if active else 0.0,dt*10.0)
@@ -81,16 +85,18 @@ func _rinse(point:Vector2,water:float,dt:float)->float:
 func _ready() -> void:
 	position = Vector2(372, 750)
 	z_index = 43
+	painted = Art.food("sponge")
+	if painted:
+		footprint = Art.fit(painted, Vector2(0, -1), Vector2(56, 32))
 
 func _draw() -> void:
 	paint(self)
 
 func paint(target: Node2D) -> void:
-	target.draw_set_transform(Vector2(0,2.5*compression),0,Vector2(1+.07*compression,1-.19*compression))
-	target.draw_rect(Rect2(-28,-9,56,23), Color("e1b454").darkened((absorbed_ml+absorbed_spill_ml)/CAPACITY_ML*0.25))
-	target.draw_rect(Rect2(-28,-16,56,7), Color("486f61"))
-	for i in range(7): target.draw_circle(Vector2(-21+i*6, 2+(i%2)*5), 1.1, Color("c49542"))
-	target.draw_set_transform(Vector2.ZERO)
+	if painted:
+		var ink := Color.WHITE.darkened((absorbed_ml + absorbed_spill_ml) / CAPACITY_ML * .25 + compression * .08)
+		var visible := Rect2(footprint.position + Vector2(0, 2 * compression), footprint.size)
+		target.draw_texture_rect(painted, visible, false, ink)
 	if active and absorbed_ml>1.0:
 		for i in 3:
 			var phase:=fmod(rinse_phase+i*.37,1.0)
@@ -104,7 +110,7 @@ func _input(event: InputEvent) -> void:
 			_move_over_surface(point)
 			release_tool()
 			get_viewport().set_input_as_handled()
-		elif event.pressed and Rect2(position-Vector2(30,18),Vector2(60,36)).has_point(point) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
+		elif event.pressed and footprint.grow(3).has_point(point - position) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
 			active = true
 			grab_offset = position-point
 			world.audio.play_effect("wipe",.24)

@@ -58,7 +58,7 @@ var tap_surface_point := Vector2(810, 590)
 func home_offset() -> Vector2:
 	# The drawn vessel has a deep front. Its bottom rests on the authored
 	# burner grate, rather than sinking through it and hiding the gas ring.
-	return Vector2(376,55) if world.backdrop_context.get("food_truck",false) else HOME
+	return Vector2(376,39) if world.backdrop_context.get("food_truck",false) else HOME
 
 func support_height(at_x: float) -> float:
 	if world.backdrop_context.get("food_truck",false):
@@ -157,7 +157,8 @@ func _build_rigid_pan() -> void:
 		_add_counter_surface(support, 10, basin.position.x, top)
 		_add_counter_surface(support, basin.position.x, basin.end.x, basin.end.y - 9)
 		_add_counter_surface(support, basin.end.x, 1590, top)
-		_add_counter_surface(support,1050,1320,PIVOT.y+home_offset().y+3.5)
+		var grate := PIVOT + home_offset()
+		_add_counter_surface(support, grate.x - 88, grate.x + 88, grate.y + 3.5)
 	else:
 		_add_counter_surface(support, 10, 1590, top)
 	world.add_child(support)

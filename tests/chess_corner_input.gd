@@ -121,6 +121,13 @@ func run()->void:
 	host.sound.cue_played.connect(func(kind,sample):cues.append([kind,sample]))
 	var visitor=host._street_road.world.get_node("ChessVisitor")
 	check(visitor.guest=="resident" and visitor.figure.texture!=null,"Arthur by the board")
+	check(not visitor.figure.z_as_relative and visitor.figure.z_index < host.walker.z_index and host.walker.z_index < visitor.z_index, "Anne walks in front of the uphill guest while the conversation bubble stays above both")
+	var arrival: Vector2 = host.walker.foot
+	host.walker.foot = Vector2(visitor.FOOT.x, arrival.y)
+	await process_frame
+	await snap("chess-street-overlap")
+	host.walker.foot = arrival
+	await process_frame
 	await snap("street")
 	for game in ["no","chess","go","gomoku","gomoku"]:
 		await click(visitor.bubble)
@@ -195,8 +202,10 @@ func run()->void:
 		await click(bubble)
 		await create_timer(.45).timeout
 		if await choose("yes"):
-			check(host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the reader invites Anne to ask her question")
-			await click(node("CloseTable"))
+			var until := Time.get_ticks_msec()+2000
+			while node("YourQuestion")==null and Time.get_ticks_msec()<until: await process_frame
+			check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the reader invites Anne to ask her question")
+			if node("CloseTable")!=null: await click(node("CloseTable"))
 			await create_timer(.3).timeout
 		else:check(false,"accept the reading")
 	print("CORNER_INPUT ",locale," ",checks," checks / ",failures)

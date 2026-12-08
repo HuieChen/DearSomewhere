@@ -16,7 +16,7 @@
           "lines": [
             "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
             "看起来尘封已久啊，外婆只给我写了这一封信么？",
-            "时候未到。先拆开面前的这一封吧。",
+            "还有些事以后再说。我把你的信搁柜台上了，先拿写着 Anne 的那封。",
             "是她的字。外婆去世以后，我一直想来收拾她的东西。真到了这儿，又不知道先碰哪样。",
             "那就先坐会儿。东西都在楼上，钥匙在我这儿。",
             "嗯，我今年休学，有的是时间。她以前天天给人送信，我也想走一趟，看看她一天都去哪儿。",
@@ -30,7 +30,7 @@
             "那我带上这两封，照着信封去问问。",
             "行。要是想让你拆开看，寄信的人会在信封上留话。你外婆这封，先拆了吧。",
             "收件人是我没错，让我看看……",
-            "名字底下还有一行小字。看不清的话，放大镜就在你手边。"
+            "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。"
           ],
           "turns": [
             {
@@ -45,8 +45,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "时候未到。先拆开面前的这一封吧。",
-              "en": "The time hasn't come yet. For now, why don't you open this one?"
+              "zh": "还有些事以后再说。我把你的信搁柜台上了，先拿写着 Anne 的那封。",
+              "en": "The rest can wait. I’ve put your letter on the counter. Take the one marked Anne."
             },
             {
               "speaker": "Anne",
@@ -115,8 +115,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "名字底下还有一行小字。看不清的话，放大镜就在你手边。",
-              "en": "There’s a little line under your name. Here’s the magnifying glass if you need it."
+              "zh": "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。",
+              "en": "There’s a little line under your name. The magnifier is on the right if you need it."
             }
           ],
           "title_en": "Mossner"
@@ -360,14 +360,14 @@
     {
       "id": "offer",
       "day": 1,
-      "title": "Congratulations",
+      "title": "恭喜你",
       "steps": [
         {
           "kind": "inspect",
           "place": "post_office",
-          "title": "一封 Offer",
+          "title": "一封喜讯",
           "pages": [
-            "收件人：周晓六。地址：海阶居民楼。\n外封印着 Congratulations / Exclusive Offer。"
+            "收件人：周晓六。地址：海阶居民楼。\n外封印着“恭喜你”和“专属优惠”。"
           ],
           "title_en": "A job offer",
           "pages_en": [
@@ -386,7 +386,7 @@
           "turns": [
             {
               "speaker": "周晓六",
-              "zh": "哇 ——！这个标题……Congratulations！不会是我投的那家回复了吧！",
+              "zh": "哇，这标题……“恭喜你”！不会是我投的那家回信了吧？",
               "en": "Whoa—that subject line... Congratulations! Could it be the studio I applied to?",
               "speaker_en": "Xiaoliu"
             },
@@ -398,13 +398,13 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "……\nExclusive Offer？哦，Exclusive…… 专属折扣？",
+              "zh": "……\n“专属优惠”？哦……原来是折扣啊。",
               "en": "...Exclusive Offer? Oh. Exclusive... discount?",
               "speaker_en": "Xiaoliu"
             },
             {
               "speaker": "周晓六",
-              "zh": "不是入职 Offer，是软件订阅打折啊我的天。",
+              "zh": "我的天，等了这么久，等来一张软件订阅优惠券。",
               "en": "It's not a job offer. It's a discount on a software subscription. Oh my god.",
               "speaker_en": "Xiaoliu"
             },
@@ -422,7 +422,7 @@
             },
             {
               "speaker": "Anne",
-              "zh": "慢慢投，总会有真的 Offer 砸过来的！",
+              "zh": "慢慢投，总会等到录用通知的！",
               "en": "Keep at it. A real offer's bound to land sooner or later!"
             },
             {
@@ -444,7 +444,7 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等着 Offer 的美术狗下手。",
+              "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等录用通知的美术狗下手。",
               "en": "And it's a software ad. They know exactly how to get us art students waiting for an offer.",
               "speaker_en": "Xiaoliu"
             },
@@ -456,7 +456,7 @@
             },
             {
               "speaker": "Anne",
-              "zh": "就当提前预热一下，真 Offer 不远了。",
+              "zh": "就当提前练习拆信啦，下回说不定就是真的。",
               "en": "Call it a dress rehearsal. The real offer can't be far behind."
             },
             {
@@ -701,7 +701,7 @@
           "kind": "sound",
           "place": "chess_stall",
           "title": "路边的音乐贺卡",
-          "text": "声音从路边的长椅附近传来。",
+          "text": "棋摊那条街上，远远传来一声怪兽叫。",
           "gives": {
             "music_card": "路边捡到一张会响的贺卡，未写收件人。"
           },
@@ -715,13 +715,13 @@
           "place": "post_office",
           "title": "暂存贺卡",
           "pages": [
-            "卡上没有收件人。合页内藏着发声片；合起后音乐停了。",
-            "先放在待认领格，不替它猜一个主人。"
+            "合页里夹着一块发声片。翻开是怪兽吼和轰隆声，合起来就安静了。",
+            "封面没写名字。先放在待认领格，等有人来找。"
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
-            "No name on the card. There's a little sound chip in the fold. The music stops when the card shuts.",
-            "Leave it in the unclaimed tray until someone comes looking for it."
+            "A sound chip sits inside the fold. The card opens on a monster's roar and a crash. Shut it and the sound stops.",
+            "There's no name on the cover. Leave it in the unclaimed tray until someone comes looking."
           ]
         },
         {
@@ -1072,6 +1072,11 @@
               "speaker": "Siri",
               "zh": "Siri 把菜单碎片推过来，转身跑向树下棋摊。",
               "en": "Siri nudges the menu scrap towards you, then trots off to the chess stall."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "海鸥刚把空薯条盒叼走，小浣熊就拖着面包袋跟上去了。Siri，等等我！",
+              "en": "The gull took off with an empty fry carton, and there went the raccoon with the bread bag. Siri, wait for me!"
             }
           ],
           "title_en": "Siri"
@@ -1089,6 +1094,11 @@
             "arthur_thursday": "Arthur 周四在棋摊；本子里没写约见者的名字。"
           },
           "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "找到了！一整袋面包边。它还在袋子上系了个结。",
+              "en": "Found it! A whole bag of crusts. It even tied a bow."
+            },
             {
               "speaker": "Anne",
               "zh": "你认识它？",
@@ -2481,7 +2491,7 @@
           "place": "post_office",
           "title": "注明可核实内容的申请",
           "pages": [
-            "Solmere音乐交流活动的工作人员：\n\n你们好！\n\n我叫金帅，英文名字叫 Visible。我住在很远的山里。\n\n我听说你们那里要举办音乐交流活动，我特别想参加！\n\n我最喜欢Rap了。我平时经常听歌，有时候还会跟着音乐自己编词。虽然我写得还没有特别好，但是我觉得以后我一定可以成为一个很厉害的Rapper。\n\n我们这里没有很多人喜欢这种音乐，所以我经常只能自己听。我一直很好奇，其他地方的人是不是也会喜欢和我一样的歌。",
+            "Solmere音乐交流活动的工作人员：\n\n你们好！\n\n我叫金帅，英文名字叫 Visible。我住在很远的山里。\n\n我听说你们那里要举办音乐交流活动，我特别想参加！\n\n我最喜欢说唱了。我平时经常听歌，有时候还会跟着音乐自己编词。虽然我写得还没有特别好，但是我觉得以后我一定可以成为一个很厉害的说唱歌手。\n\n我们这里没有很多人喜欢这种音乐，所以我经常只能自己听。我一直很好奇，其他地方的人是不是也会喜欢和我一样的歌。",
             "如果去了你们那里，我可以认识很多喜欢音乐的朋友吗？我们能不能一起写歌？我还想知道别人都是怎么录歌的，是不是需要很大的录音室？\n\n对了，我还想问一下，Xanni会来吗？\n\n我听说她很厉害！如果能见到她就太好了。我有好多问题想问她，不知道她愿不愿意听我写的歌词。\n\n因为我住得很远，所以需要提前准备路费和行李。如果可以参加的话，请一定告诉我！\n\n希望你们能选上我！\n\n金帅（Visible）"
           ],
           "title_en": "A request with forwarding instructions",
@@ -2558,7 +2568,7 @@
     {
       "id": "solmere",
       "day": 4,
-      "title": "To Solmere",
+      "title": "致 Solmere",
       "steps": [
         {
           "kind": "inspect",
@@ -2708,7 +2718,7 @@
           ]
         }
       ],
-      "memory": "To Solmere 在镇上传阅，最后留在邮局的公开栏。",
+      "memory": "《致 Solmere》在镇上传阅，最后留在邮局的公开栏。",
       "after": [
         "visible"
       ],
@@ -3345,9 +3355,9 @@
           "title": "宇星晴",
           "speaker": "宇星晴",
           "lines": [
-            "你说的那段旋律，我做过一张会响的卡。是准备送给夏透明的。",
-            "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
-            "你哼两句？我回邮局听听，是那张就给她送去。"
+            "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
+            "海鸥帮我捎过去的。飞过棋摊时它没叼稳，卡就掉到长椅边了。",
+            "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。"
           ],
           "requires": [
             "music_card"
@@ -3355,18 +3365,18 @@
           "turns": [
             {
               "speaker": "宇星晴",
-              "zh": "你说的那段旋律，我做过一张会响的卡。是准备送给夏透明的。",
-              "en": "That tune you mentioned? I made a card that plays it. It was for Xia Touming."
+              "zh": "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
+              "en": "Does it go da, da, DUM, then a monster bellows? That's the birthday card I sent Raccoon."
             },
             {
               "speaker": "宇星晴",
-              "zh": "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
-              "en": "I had my binoculars with me that day. I must've lost the card while I was packing up. She's at the tarot shop."
+              "zh": "海鸥帮我捎过去的。飞过棋摊时它没叼稳，卡就掉到长椅边了。",
+              "en": "Gull was bringing it over for me. It lost its grip above the chess corner and the card fell by the bench."
             },
             {
               "speaker": "Anne",
-              "zh": "你哼两句？我回邮局听听，是那张就给她送去。",
-              "en": "Could you hum the first bit? I’ll listen again back at the post office. If it’s the same tune, I’ll take it to her."
+              "zh": "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。",
+              "en": "I'd remember that roar anywhere. I'll listen once more at the post office, then take the card to the chess corner."
             }
           ],
           "title_en": "Yu Xingqing"
@@ -3376,56 +3386,56 @@
           "place": "post_office",
           "title": "待认领的卡",
           "pages": [
-            "熟悉的旋律与宇星晴哼出的调子相同。折角和制作方式也对得上。"
+            "开头三声过后，怪兽吼了一声。声音和宇星晴说的一样。"
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
-            "The tune is the same one Yu Xingqing hummed. The folded corner and the way the card was made match, too."
+            "Three notes, then a monster's roar. It sounds just like the card Yu Xingqing described."
           ]
         },
         {
           "kind": "talk",
-          "place": "tarot_shop",
-          "title": "夏透明",
-          "speaker": "夏透明",
+          "place": "chess_stall",
+          "title": "小浣熊",
+          "speaker": "小浣熊",
           "lines": [
-            "原来是给我的。我打开听听。",
-            "谢谢你一直替它找主人。"
+            "噢！怪兽打到第三声才出场，这就是我的。宇星晴知道我爱看这个。",
+            "我在长椅边捡的。海鸥路过棋摊的时候没叼稳。",
+            "还好是怪兽在喊。我刚才喊它好多声，它可一声都没听见。"
           ],
           "gives": {
-            "music_delivered": "宇星晴做的音乐贺卡，已交给夏透明。"
+            "music_delivered": "宇星晴寄出的生日贺卡已归还小浣熊。海鸥送信时不慎掉在棋摊旁。"
           },
           "turns": [
             {
-              "speaker": "夏透明",
-              "zh": "原来是给我的。我打开听听。",
-              "en": "So it was for me. Let's hear it."
+              "speaker": "小浣熊",
+              "zh": "噢！怪兽打到第三声才出场，这就是我的。宇星晴知道我爱看这个。",
+              "en": "Oh! The monster comes in after the third note. That's mine. Yu Xingqing knows I love these films."
             },
             {
-              "speaker": "夏透明",
-              "zh": "居然还是这个调子。行吧，我收下了。",
-              "en": "Same tune after all this time. All right, I'll keep it.",
-              "source_id": "c27_0374"
+              "speaker": "Anne",
+              "zh": "我在长椅边捡的。海鸥路过棋摊的时候没叼稳。",
+              "en": "I picked it up by the bench. Gull lost its grip over the chess corner."
             },
             {
-              "speaker": "夏透明",
-              "zh": "谢谢你一直替它找主人。",
-              "en": "Thanks for seeing it all the way here."
+              "speaker": "小浣熊",
+              "zh": "还好是怪兽在喊。我刚才喊它好多声，它可一声都没听见。",
+              "en": "Good thing the monster knew how to shout. I called after Gull about ten times and it didn't hear a thing."
             }
           ],
-          "title_en": "Xia Touming",
+          "title_en": "Raccoon",
           "gives_en": {
-            "music_delivered": "Yu Xingqing's musical card has reached Xia Touming."
+            "music_delivered": "Yu Xingqing's birthday card is back with Raccoon. Gull dropped it by the chess corner on the way."
           }
         }
       ],
-      "memory": "第一晚捡到的音乐贺卡，交到了夏透明手里。",
+      "memory": "第一晚听见的那声怪兽吼，原来是小浣熊的生日贺卡。",
       "after": [
         "dog_gift"
       ],
       "minute": 660,
       "title_en": "The musical card finds its owner",
-      "memory_en": "The card I found on the first evening reached Xia Touming."
+      "memory_en": "The roar I heard on the first evening came from Raccoon's birthday card."
     },
     {
       "id": "cover_letter",

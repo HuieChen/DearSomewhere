@@ -16,6 +16,7 @@ const OPEN_FRIDGE_X := 575.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
+var flame: Node2D
 var cupboard_entry: Button
 var fridge_entry: Button
 var greeted := false
@@ -186,10 +187,11 @@ func _ready()->void:
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
 	burner.name="GasRange"
-	var flame := preload("res://modules/restaurant/world/truck_burner.gd").new()
-	flame.world = kitchen.world
-	kitchen.world.truck_burner = flame
-	kitchen.world.add_child(flame)
+	var burner_controller := preload("res://modules/restaurant/world/truck_burner.gd").new()
+	burner_controller.world = kitchen.world
+	kitchen.world.truck_burner = burner_controller
+	kitchen.world.add_child(burner_controller)
+	flame = burner_controller.flame
 	fridge=Control.new()
 	fridge.name="OpenRefrigerator"
 	fridge.size=DESIGN
