@@ -55,6 +55,8 @@ var rubbed:=false
 var motion:Tween
 var end_point:=STRING_END
 var grab_offset:=Vector2.ZERO
+var grip_origin:=STRING_END
+var moved_grip:=false
 var unwound:=0.0
 var released_slack:=0.0:
     set(value):
@@ -68,8 +70,42 @@ func _ready()->void:
     set_process(false)
 
 func _has_point(point:Vector2)->bool:
+    if opening:return false
     var pixel:=BODY.position+point/size*BODY.size
-    return pixel.distance_to(end_point)<=48.0
+    # Hit the visible free strand, including its last 120px, not an invisible
+    # endpoint-only dot. Leave the attached winding and paper caps alone.
+    var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
+    var tolerance:=maxf(18.0,12.0/maxf(scale_factor,.1))
+    if pixel.distance_to(end_point)<=tolerance:return true
+    var path:=loose_grip_path()
+    var reach:=0.0
+    for i in range(path.size()-1,0,-1):
+        var a:Vector2=path[i]
+        var b:Vector2=path[i-1]
+        reach+=a.distance_to(b)
+        if reach>120.0:break
+        if Geometry2D.get_closest_point_to_segment(pixel,a,b).distance_to(pixel)<=tolerance:return true
+    return false
+
+func loose_grip_path()->PackedVector2Array:
+    return Cord.loose_path(end_point,unwound,released_slack,end_point-grab_offset if pulling else null)
+
+func _input(event:InputEvent)->void:
+    # A valid grip owns motion/release until the button is let go, including
+    # beyond this Control's rectangle. No other UI can steal a held strand.
+    if not pulling or opening:return
+    if event is InputEventMouseMotion:
+        if not (event.button_mask&MOUSE_BUTTON_MASK_LEFT):
+            pulling=false
+            _settle()
+        else:_track(get_global_transform_with_canvas().affine_inverse()*event.position)
+        get_viewport().set_input_as_handled()
+    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+        _track(get_global_transform_with_canvas().affine_inverse()*event.position)
+        pulling=false
+        if not event.canceled and armed:open_seal()
+        else:_settle()
+        get_viewport().set_input_as_handled()
 
 func _gui_input(event:InputEvent)->void:
     if opening:return
@@ -92,6 +128,8 @@ func _gui_input(event:InputEvent)->void:
             pulling=true
             keyboard_grip=false
             rubbed=false
+            moved_grip=false
+            grip_origin=end_point
             released_slack=0.0
             grab_offset=end_point-(BODY.position+event.position/size*BODY.size)
         elif pulling:
@@ -110,8 +148,11 @@ func _track(point:Vector2)->void:
     _move_end(BODY.position+point/size*BODY.size+grab_offset)
 
 func _move_end(point:Vector2)->void:
-    var radial:=point-WINDING_CENTER
-    var previous:=end_point-WINDING_CENTER
+    # Winding follows the point actually held, even when pinching the strand
+    # short of its tip. The remaining tail stays beyond the fingers.
+    var offset:=grab_offset if pulling else Vector2.ZERO
+    var radial:=point-offset-WINDING_CENTER
+    var previous:=end_point-offset-WINDING_CENTER
     var next:=radial
     var closest:=Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,next)
     # The same angle drives the visible winding and the completion gate.
@@ -121,7 +162,8 @@ func _move_end(point:Vector2)->void:
     # the first near-side contact and subsequent motion cannot resume.
     if closest.length()>=MIN_GRIP_RADIUS:
         unwound=clampf(unwound+next.angle_to(previous),0.0,UNWIND_ANGLE)
-    end_point=WINDING_CENTER+next
+    end_point=point
+    if end_point.distance_to(grip_origin)>2.0:moved_grip=true
     lift=unwound/UNWIND_ANGLE
     armed=unwound>=UNWIND_ANGLE-0.00001
     if not rubbed and end_point.distance_to(STRING_END)>13.0:
@@ -139,20 +181,13 @@ func _stop_motion()->void:
 
 func _settle()->void:
     _stop_motion()
-    # Let a stretched loose end fall back onto the envelope. Clamping only to the
-    # window can leave it behind another control or too far away to finish a turn.
-    # Returning the tip never awards winding.
-    var rest_vector := (end_point - WINDING_CENTER).limit_length(STRING_END.distance_to(WINDING_CENTER))
-    var paper := BODY.grow(-24.0)
-    end_point = (WINDING_CENTER + rest_vector).clamp(paper.position, paper.end)
-    var canvas:=get_global_transform_with_canvas()
-    var tip:=canvas*((end_point-BODY.position)/BODY.size*size)
-    var view:=get_viewport_rect().grow(-16.0)
-    var visible_tip:=tip.clamp(view.position,view.end)
-    if not visible_tip.is_equal_approx(tip):
-        end_point=BODY.position+(canvas.affine_inverse()*visible_tip)/size*BODY.size
+    if not moved_grip:return
+    # Lay the free strand along the tangent of the remaining visible winding.
+    # A long pull cannot strand it off the paper or rotate it independently of
+    # the loop. This movement never touches unwound / armed.
     released_slack=1.0
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_method(func(point:Vector2):end_point=point;queue_redraw(),end_point,Cord.rest_tip(unwound),.18)
     motion.tween_property(self,"released_slack",0.0,.24)
     queue_redraw()
 
@@ -185,8 +220,8 @@ func _draw()->void:
     var opacity:=1.0-smoothstep(.04,.86,flap)
     draw_set_transform(-BODY.position*ratio,0.0,ratio)
     draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
-    if pulling or keyboard_grip or end_point!=STRING_END or released_slack>0.0 or opening:
-        Cord.draw_on(self,cord_art,art,end_point,unwound,slip,opacity,released_slack)
+    if cord_art:
+        Cord.draw_on(self,cord_art,art,end_point,unwound,slip,opacity,released_slack,end_point-grab_offset if pulling else null)
         _button_face(BUTTON,Vector2(65,58),opacity)
         _button_face(WINDING_CENTER,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)
