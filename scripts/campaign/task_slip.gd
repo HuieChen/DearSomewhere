@@ -106,7 +106,7 @@ static func open(campaign:Node)->void:
     title.autowrap_mode=TextServer.AUTOWRAP_OFF
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     if not marks.is_empty():
-        var tally:=UI.label(paper,host._tr("今日办妥 %d 项","%d done today")%marks.size(),Rect2(Vector2(803,310)-region.position,Vector2(303,30)),19,Color("396557"))
+        var tally:=UI.label(paper,host._tr("今日办妥 %d 项","%d done today")%marks.size(),Rect2(Vector2(739,741-height_removed)-region.position,Vector2(143,34)),17,Color("396557"))
         tally.name="DailyTaskMarks"
         tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -120,6 +120,10 @@ static func open(campaign:Node)->void:
         caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
         caption.clip_text=true
         if i==last_mark_row:
+            var tick:=Control.new()
+            UI.place(tick,paper,Rect2(Vector2(1131,ROW_TOP[i]+25)-region.position,Vector2(27,25)))
+            tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(3,13),Vector2(10,19),Vector2(23,4)]),Color("396557"),3.0,true))
             caption.name="LastTaskMark"
             caption.add_theme_color_override("font_color",Color("396557"))
             caption.text=host._tr("办妥 · ", "Done · ")+rows[i]

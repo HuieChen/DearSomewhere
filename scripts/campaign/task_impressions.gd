@@ -20,7 +20,8 @@ func configure(controller: Node) -> void:
     campaign = controller
     name = "TaskImpressions"
     mouse_filter = MOUSE_FILTER_IGNORE
-    z_index = 16
+    # Paper overlays are at 100. The receipt and transitions keep their own turn.
+    z_index = 150
     # Use the binding holes, stock and lower edge of the actual task pad.
     var source := preload("res://scripts/campaign/task_slip.gd").texture("plain").get_image()
     var sheet := Image.create(source.get_width(),111,false,source.get_format())
@@ -35,13 +36,13 @@ func configure(controller: Node) -> void:
     paper.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(paper,self,Rect2(0,0,430,176))
     paper.name = "TaskImpressionPaper"
-    heading = UI.label(paper, "", Rect2(91, 33, 309, 29), 22, GREEN)
+    heading = UI.label(paper, "", Rect2(91, 52, 309, 29), 22, GREEN)
     subject = UI.label(paper, "", Rect2(91, 63, 309, 56), 25, INK)
-    next_line = UI.label(paper, "", Rect2(31, 126, 370, 51), 20, INK)
+    next_line = UI.label(paper, "", Rect2(31, 144, 370, 51), 20, INK)
     for label: Label in [heading, subject, next_line]:
         label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     stamp = Control.new()
-    UI.place(stamp, paper, Rect2(24, 45, 55, 55))
+    UI.place(stamp, paper, Rect2(24, 61, 55, 55))
     stamp.mouse_filter = MOUSE_FILTER_IGNORE
     stamp.pivot_offset = stamp.size * .5
     stamp.rotation = -.12
@@ -92,7 +93,8 @@ func _process(delta: float) -> void:
     show()
     elapsed += delta
     var arrived := clampf(elapsed/.23, 0, 1)
-    position = ORIGIN - Vector2(30 * pow(1-arrived, 3), 0)
+    var origin := Vector2(23,14) if is_instance_valid(host.modal) else ORIGIN
+    position = origin - Vector2(30 * pow(1-arrived, 3), 0)
     var arrival_only := str(current.key).is_empty()
     var impact := clampf((elapsed - .18)/.15, 0, 1)
     stamp.modulate.a = 1 if arrival_only else impact
@@ -119,12 +121,12 @@ func _prepare() -> void:
     subject.text = next if key.is_empty() else describe(key)
     next_line.text = "" if key.is_empty() or next.is_empty() else host._tr("接下来 · ", "Next · ") + next
     if key.is_empty():
-        paper.size.y = 155
-        subject.position = Vector2(91,63)
+        paper.size.y = 169
+        subject.position = Vector2(91,81)
         subject.size = Vector2(308,78)
     else:
-        paper.size.y = 190 if not next.is_empty() else 141
-        subject.position = Vector2(91,63)
+        paper.size.y = 207 if not next.is_empty() else 158
+        subject.position = Vector2(91,81)
         subject.size = Vector2(308,60)
     _fit(subject,25)
     _fit(next_line,20)
