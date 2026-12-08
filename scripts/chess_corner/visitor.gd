@@ -88,6 +88,7 @@ func _dialogue(choosing:bool,page:=0) -> void:
 		for id:String in ids:
 			options.append({"id":id,"text":_words("favorite" if likes_gomoku and id=="gomoku" else id)})
 	var d:=new_dialogue(host,"ChessInvitation")
+	d.track_scene_actors(host.walker, figure)
 	var who:="Anne" if choosing or (dog_story and page==1) else guest_name()
 	var line:=_words("choose") if choosing else _words(guest)
 	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
@@ -107,7 +108,7 @@ func _answer(id:String,dialogue:Control) -> void:
 
 static func new_dialogue(game,id:String) -> Control:
 	game._close()
-	game._hide_courier_for_closeup()
+	game._hide_courier_for_closeup(true)
 	var d:=Dialogue.new()
 	d.name=id
 	d.authored_text_enabled=true
@@ -162,7 +163,7 @@ func _save_game(key:String,next:Dictionary) -> bool:
 
 static func tarot_invite(game) -> void:
 	var d:=new_dialogue(game,"TarotInvitation")
-	game._hide_shop_speaker()
+	game._hide_shop_speaker(d)
 	var response:Array=[]
 	var continuing:bool=not game._tarot_session.is_empty()
 	for id:String in ["yes","later"]:
@@ -174,5 +175,4 @@ static func tarot_invite(game) -> void:
 	d.chosen.connect(func(id:String):
 		if id=="book":game._ask_about_answer_book();return
 		if id=="later":d.finish();return
-		game._close()
-		game._open_tarot_table())
+		game._after_shop_conversation(d, game._open_tarot_table))

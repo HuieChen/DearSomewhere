@@ -62,7 +62,8 @@ func set_daily_stop(new_foot:Vector2,kind:String)->void:
 	_daily_stop = new_foot
 	conversation_kind = kind
 	greeting.text = "!" if kind == "delivery" else "…"
-	if not _has_daily_stop or not is_visible_in_tree():
+	# A close-up may hide this actor while the clock changes. Only spawn once.
+	if not _has_daily_stop:
 		_place_feet(_daily_stop, 0.0)
 		_has_daily_stop = true
 
