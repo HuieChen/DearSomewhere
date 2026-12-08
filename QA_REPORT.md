@@ -1650,3 +1650,11 @@ The physical drawer holds warm-white envelopes, kraft envelopes and a working co
 Runtime `1687a22d9ee96afde3152ccd913b4db709fe3cd4`, PCK `0290e883f22d286b2ae5d3d9e142f2a8bdeedcebaac4eff41a5120d0466ff623`. On the Windows package, Chinese 1280×720 and English 960×540 each passed 129 workshop checks and 29 collage checks. Separate Win32 input confirmed that a clipping and typed text survived closing the game. Both languages passed 35 daily checks each across days 1–5 for sitting down, reaching the drawer, selecting stock, typing access and leaving. The full commission and its next-day reply were exercised on days 2–3.
 
 The additional 1024×768 letterbox run initially sampled the black-bar offset when comparing flame screenshots. Sampling the actual viewport texture fixed the assertion. All 107 letter-workshop checks then passed, including the moving flame and stationary holder. After an exploratory run logged a JSON parse error in the adjoining record-shop fixture, both suites were also repeated together in a fresh 4:3 profile. All 129 checks passed without an engine error. Package screenshots, the physical input trace and individual logs are in `QA/workbench.json` and its directory.
+
+## 2026-12-09 · 顺着怪兽声找贺卡并归还小浣熊
+
+地上的矩形贺卡是第一晚唯一声源。越靠近棋摊旁的贺卡，怪兽声越响。在可触及的位置拾起来，再翻开卡片才可收进邮袋。宇星晴在第五天说明这是寄给小浣熊的生日贺卡，海鸥送信途中没叼稳。安妮在邮局对过声音后，把卡带回棋摊交给小浣熊。送达后邮袋只留记录，小浣熊在回执出现时留在原地。
+
+桌面贺卡放大，合上是四边齐整的矩形。清理地球、人物和云层切边残留的底色，纸撑随开合升降。原曲已换成约八秒的怪兽短段，号角、怪兽声与光束声原创，撞击采样来自 Kenney Impact Sounds（CC0 1.0）。可查 Licenses/KAIJU_CARD_CREDITS.txt。引擎确认实际开停与播放进度，未安排真人听感评审。
+
+Windows 成品运行时 d6039b725b23adfcda1927b874fc03105d78d9f6，PCK SHA-256 为 239b2cb2a14ab8c693cb7d7272a273d19f4858cf75fea1c75907a76d15e0b289，核对 3674 项内容，EXE 正常加载封面。中文 1280×720 和英文 1920×1080 的实机窗口各通过 68 项专项检查，覆盖第一天接近、拾取与双面检查，第 2 至第 4 天邮袋重开，第五天再次比对、递交、对话及保存回执。完整五日主线未纳入本轮专项。截图和日志在 DearSomewhere-MusicCard-d6039b72 的 QA/zh-final 与 QA/en-final。
