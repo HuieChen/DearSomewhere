@@ -8,7 +8,7 @@ const UI:=preload("res://scripts/ui/paper_ui.gd")
 const GAMES:=["chess","go","gomoku"]
 const NAMES:=[["国际象棋","Chess"],["围棋","Go"],["五子棋","Gomoku"]]
 const RULES:=[
-	["选一枚白棋，再选它的落点。","Pick a white piece, then its square."],
+	["把白棋拖到有标记的格子，也可以依次点选棋子和落点。","Drag a white piece to a marked square, or click the piece and then its square."],
 	["你执黑。围住对方的棋子即可提子。双方停着后数子，白贴 6.5 点。","You play Black. Surround stones to capture. Two passes start area scoring. White gets 6.5 points."],
 	["横、竖或斜向连成五子即胜。","Make a line of five or more in any direction."]
 ]

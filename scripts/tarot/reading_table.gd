@@ -471,7 +471,8 @@ func _gather()->void:
 		stack.tween_property(card,"size",Vector2(141,225),.27).set_delay(delay)
 		stack.tween_property(card,"rotation",deg_to_rad(i-1),.27).set_delay(delay)
 	for item in layer.get_children():
-		if item not in laid:stack.tween_property(item,"modulate:a",0.0,.18)
+		if item is Button and item in laid:continue
+		stack.tween_property(item,"modulate:a",0.0,.18)
 	cue.emit("tarot_slide")
 	await stack.finished
 	if quitting:return
