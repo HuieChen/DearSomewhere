@@ -72,7 +72,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
 	column.add_child(room.studio.label(room.studio.t("唱片压制台","Record press"), 28))
-	instructions = room.studio.label(room.studio.t("给这张唱片起个名字。","Give the record a name."), 20)
+	instructions = room.studio.label("", 20)
 	Paper.contain_caption(instructions,2)
 	instructions.custom_minimum_size=Vector2(698,56)
 	column.add_child(instructions)
@@ -108,6 +108,7 @@ func _ready() -> void:
 		assisted=not assisted
 		next_button.visible=assisted
 		helper.text=room.studio.t("收起操作帮助","Hide controls") if assisted else room.studio.t("操作帮助","Controls")
+		instructions.text=step_hint()
 		queue_redraw())
 	helper.text=room.studio.t("操作帮助","Controls")
 	helper.position=Vector2(1170,235); helper.size=Vector2(310,46); helper.hide(); add_child(helper)
@@ -251,7 +252,7 @@ func complete_action() -> void:
 			next_button.disabled = false
 			return
 		if room.studio.has_signal("keepsake_action"):room.studio.emit_signal("keepsake_action","Make")
-		instructions.text = room.studio.t("老板把唱片放上架。","The shopkeeper puts your record on the shelf.")
+		instructions.text = ""
 		var tween := create_tween()
 		tween.tween_property(self, "progress", 1.0, 3.5).set_trans(Tween.TRANS_CUBIC)
 		await tween.finished
@@ -265,7 +266,7 @@ func complete_action() -> void:
 	if step == 11:
 		next_button.show(); helper.hide()
 		var balance := library.money()
-		instructions.text = room.studio.t("唱片已上架 · 收到 %d · 余额 %d","Record shelved · Earned %d · Balance %d") % [saved_record.payment,balance]+"\n"+step_hint()
+		instructions.text = room.studio.t("唱片已上架 · 收到 %d · 余额 %d","Record shelved · Earned %d · Balance %d") % [saved_record.payment,balance]
 	else:
 		instructions.text = step_hint()
 	queue_redraw()
@@ -283,7 +284,7 @@ func use_photo_cover(image: Image, metadata: Dictionary) -> void:
 	cover_container.hide()
 	photo_preview.show()
 	next_button.text = room.studio.word("使用这张照片的当前取景")
-	instructions.text = room.studio.t("拖动滑条裁取封面。","Drag the slider to frame the cover.")
+	instructions.text = step_hint()
 
 func _process(delta: float) -> void:
 	if guided_step!=step:
@@ -306,6 +307,7 @@ func _process(delta: float) -> void:
 	if locked: queue_redraw()
 
 func step_hint()->String:
+	if not assisted:return ""
 	const ZH:=["给这张唱片起个名字。","选好取景，再点画面。","按下打印机的绿键。","把纸标签放到圆心。","往下拉红把手，按住片刻。","拿住唱片边缘，滑进纸袋。","把纸内袋滑进封套右侧。","从上方把封套放进保护袋。","把透明翻盖向下折。","把编号贴在右下角。","把唱片放到柜台托盘。","点唱片脊背，拿近看看。"]
 	const EN:=["Give the record a name.","Frame the cover, then click the image.","Press the green printer button.","Set the paper label over the centre.","Pull the red lever down and hold briefly.","Hold the rim and slide the record into the sleeve.","Slide the inner sleeve in from the right.","Slip the jacket into the clear sleeve from above.","Fold the clear flap down.","Put the number on the lower-right corner.","Set the record on the counter tray.","Click the spine to look at your record."]
 	return room.studio.t(ZH[step],EN[step])
@@ -432,7 +434,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed and source_rect().has_point(event.position):
 			# Keep the exact grab offset; grabbing the rim never snaps the disc center to the cursor.
 			if not _can_grab(event.position):
-				instructions.text=room.studio.t("可以拿唱片的边缘或中心。","Hold the edge or the centre.")
+				instructions.text=step_hint()
 				return
 			dragging=true; drag_offset=event.position-source_rect().get_center()
 			drag_position=source_rect().get_center(); accept_event()

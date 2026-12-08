@@ -102,12 +102,10 @@ func _update_grip() -> void:
     mouse_default_cursor_shape = CURSOR_DRAG if opened else CURSOR_POINTING_HAND
     if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
     else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
-    tooltip_text = accessibility_name
     if is_instance_valid(outer_note):
         outer_note.text=str(outer_words[int(english)])
         if not opened:
             accessibility_name=outer_note.text+" · "+accessibility_name
-            tooltip_text=accessibility_name
 
 func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)

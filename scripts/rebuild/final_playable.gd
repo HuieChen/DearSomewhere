@@ -702,6 +702,7 @@ func _mount_opening_mossner()->void:
 	held.rotation=-.13
 	var hand:=actor_position+Vector2(100,473)*actor_scale
 	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
+	BagFirstSeal.add_address(held,Rect2(Vector2.ZERO,held.size),preferences.values.language=="en")
 	held.pressed.connect(_open_mossner_guide)
 	body.visible=room.room_index==0
 	held.visible=body.visible
@@ -1366,7 +1367,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
 	if campaign.active():
-		bar.add_heirloom()
+		bar.add_heirloom(campaign)
 		preload("res://scripts/campaign/task_slip.gd").mount(bar,campaign)
 	if show_carried:_refresh_selected_letter()
 
@@ -1653,7 +1654,6 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
 		overlay.desk.keepsake_action.connect(func(word:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
-	if kind!="seated":hit.tooltip_text=caption
 	hit.accessibility_name=caption
 	var focus:=StyleBoxFlat.new()
 	focus.bg_color=Color.TRANSPARENT;focus.set_border_width_all(2);focus.border_color=Color("f6deb6")

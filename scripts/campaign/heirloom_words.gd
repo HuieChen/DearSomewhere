@@ -52,8 +52,12 @@ static func earn(controller, word:String) -> bool:
     if not write(j,data):
         controller.host._show_save_problem(controller.localized_error(j.last_error))
         return false
-    controller.impressions.word_found(word)
+    arrived(controller,word)
     return true
+
+static func arrived(controller,word:String)->void:
+    controller.host.sound.play("paper",-5.0)
+    controller.set_meta("new_heirloom_word",word)
 
 static func move(journey, source:int, target:int) -> bool:
     var data:=read(journey)

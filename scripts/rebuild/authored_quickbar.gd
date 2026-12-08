@@ -10,6 +10,7 @@ const ART="res://assets/authoring/quickbar_20261106/"
 # These replacements already contain the user's authored white rim.
 const EXTRA_EDGE={"bag":0.0,"book":0.0,"map":0.0,"camera":0.0,"recorder":0.0,"settings":0.0}
 var buttons:Dictionary={}
+var keepsakes:Node
 var carries_notebook:Callable
 var _has_notebook:=false
 var available:Callable
@@ -92,7 +93,8 @@ func _ready()->void:
 		button.pressed.connect(func():_activate(id))
 	resized.connect(_layout)
 	_layout();_localize();_link_focus()
-func add_heirloom()->void:
+func add_heirloom(controller:Node)->void:
+	keepsakes=controller
 	var button:=PaperButton.new()
 	button.name="OpenHeirloom"
 	button.texture_normal=preload("res://assets/authoring/heirloom/closed.png")
@@ -137,10 +139,35 @@ func _localize()->void:
 	_link_focus()
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
+	if visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
+		var word:String=keepsakes.get_meta("new_heirloom_word")
+		keepsakes.remove_meta("new_heirloom_word")
+		tuck_word(word)
 	var obtained:bool=carries_notebook.is_valid() and carries_notebook.call()
 	if obtained!=_has_notebook or locale!=_last_locale:
 		_has_notebook=obtained
 		_localize()
+func tuck_word(word:String)->void:
+	var box:Control=buttons.heirloom
+	var slip:=Label.new()
+	slip.text=word
+	slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	slip.add_theme_font_size_override("font_size",14)
+	slip.add_theme_color_override("font_color",Color("544439"))
+	var stock:=StyleBoxFlat.new()
+	stock.bg_color=Color("efe1b9")
+	slip.add_theme_stylebox_override("normal",stock)
+	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	slip.size=Vector2(70,22)
+	slip.position=Vector2(5,-8)
+	slip.rotation=-.08
+	box.add_child(slip)
+	box.move_child(slip,0)
+	var motion:=slip.create_tween()
+	motion.tween_interval(.7)
+	motion.tween_property(slip,"position:y",31.0,.38).set_trans(Tween.TRANS_SINE)
+	motion.tween_callback(slip.queue_free)
+
 func preference_changed(key:String,value:Variant)->void:
 	if key=="language":locale=str(value)
 func _activate(id:String)->void:
