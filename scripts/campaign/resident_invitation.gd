@@ -1,5 +1,6 @@
 extends "res://scripts/rebuild/scene_dialogue.gd"
 ## Keep the exchange and Anne's answer on the same conversation paper.
+const DialoguePaper = preload("res://scripts/rebuild/scene_dialogue.gd")
 const TALKS := {
     "trial":[
         ["咸鱼","东西都拿齐了？我看看——行，这几样能凑一锅。","Got everything? Let me see. Yes, we can make a panful with these."],
@@ -32,7 +33,7 @@ const ACCEPT := {
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
     var previous_portrait := ""
-    if host.modal is preload("res://scripts/rebuild/scene_dialogue.gd"):
+    if host.modal is DialoguePaper:
         previous_portrait = host.modal._right_art
     host._close()
     var paper=new()
