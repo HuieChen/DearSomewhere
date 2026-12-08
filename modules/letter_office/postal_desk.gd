@@ -1,4 +1,5 @@
 extends Node2D
+signal keepsake_action(word:String)
 
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Composer=preload("res://extensions/collage_letter/scripts/v3/composer.gd")
@@ -191,12 +192,23 @@ func close_studio(editor)->void:
 	if busy:return
 	busy=true
 	if editor.paint.active:editor.paint.end()
+	if editor.doodle_drawing:editor.finish_doodle()
+	if editor.dragging or editor.glue_drawing:
+		editor.dragging=false
+		editor.glue_drawing=false
+		editor.changed()
 	editor.select(null)
-	editor.changed()
 	await editor.flush()
 	while editor.updating:await get_tree().process_frame
+	if save_game():
+		# The close button may still be dispatching into the editor's viewport.
+		finish_studio_close.call_deferred(editor)
+	else:busy=false
+
+func finish_studio_close(editor)->void:
+	if is_instance_valid(editor) and is_instance_valid(modal) and modal.is_ancestor_of(editor):
+		close_modal()
 	busy=false
-	if save_game():close_modal()
 
 func open_typewriter()->void:
 	if busy:return
@@ -355,6 +367,7 @@ func on_sent(mark:String)->void:
 		if key!="own":state.shelved["own"]=state.draft
 		state.sent.pop_back();state.active_letter=key;state.draft=old_draft;cancel_packaging()
 		status.text=t("封好的信仍在桌上，请再试一次。","Your letter is still on the desk. Please try again.");return
+	keepsake_action.emit("Make")
 	cancel_packaging()
 	remove_child(composer);composer.queue_free()
 	load_page()
@@ -427,7 +440,7 @@ func switch_letter(key:String,shared:Dictionary={})->void:
 	if not shared.is_empty() and not draft().has("shared_word"):
 		draft().shared_word=shared.word
 		composer.add_fragment(shared,Composer.PAGE.position+Vector2(42,85))
-	save_game()
+	if save_game() and not shared.is_empty():keepsake_action.emit("Exchange")
 	queue_redraw()
 
 func filed(who:String)->Dictionary:
@@ -523,6 +536,7 @@ func keep_reward(word:String)->void:
 	state.rewards.append(word)
 	if not write_state():
 		state.rewards.erase(word);return
+	keepsake_action.emit("Exchange")
 	var piece=Source.item("reply_"+word,t("回信里夹着的纸片","A scrap from a reply"),"","note")
 	piece.cuts=[Source.region(word)]
 	stocks.append(piece)
