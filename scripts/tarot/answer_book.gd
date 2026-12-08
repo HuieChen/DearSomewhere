@@ -7,6 +7,7 @@ const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const WORDS = "res://data/tarot_table/answer_book.json"
 const BOARD := Rect2(540,134,520,560)
 const OPEN := Rect2(268,134,1064,568)
+const PAGE_EDGES := Rect2(268,684,1064,38)
 const INK := Color("#513d46")
 const GOLD := Color("#e5be80")
 const PAPER := Color("#f4e4c7")
@@ -73,7 +74,7 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		answer.text = str(entries[page][1 if locale == "en" else 0])
-	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("拖动页角或用方向键翻页。","Drag a page corner or use the arrow keys to turn.")
+	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("沿下方书口滑动选页，松手翻开。页角可单翻。","Slide along the lower page edges and release to open there. Drag a corner for one page.")
 	accessibility_name = words("答案之书","Book of Answers")
 	accessibility_description = answer.text if page >= 0 else guide.text
 	queue_redraw()
@@ -118,7 +119,13 @@ func _input(event: InputEvent) -> void:
 					if event.keycode == KEY_END: marked = entries.size()-1
 					_rustle()
 					queue_redraw()
-				else: _turn_page(step)
+				else:
+					var chosen := page + step
+					match event.keycode:
+						KEY_HOME: chosen = 0
+						KEY_END: chosen = entries.size()-1
+						KEY_PAGEUP, KEY_PAGEDOWN: chosen = page + step*20
+					_turn_to(chosen)
 			KEY_ENTER, KEY_SPACE:
 				if page >= 0 or (get_viewport().gui_get_focus_owner() != self): return
 				if not event.echo: _open_at(marked)
@@ -136,7 +143,11 @@ func _input(event: InputEvent) -> void:
 		var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if thumbing:
 			_thumb(at)
-			_open_at(marked)
+			if page < 0: _open_at(marked)
+			else:
+				thumbing = false
+				_turn_to(marked)
+				queue_redraw()
 		else:
 			_move_corner(at)
 			_settle(turn > .19 or at.distance_to(drag_origin) < 9)
@@ -155,7 +166,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
-		if page < 0 and BOARD.grow(22).has_point(event.position):
+		if (page < 0 and BOARD.grow(22).has_point(event.position)) or (page >= 0 and PAGE_EDGES.has_point(event.position)):
 			thumbing = true
 			_thumb(event.position)
 			queue_redraw()
@@ -167,7 +178,8 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 
 func _thumb(at: Vector2) -> void:
-	var next := roundi(clampf((at.x - BOARD.position.x) / BOARD.size.x,0,1) * (entries.size()-1))
+	var edge := BOARD if page < 0 else PAGE_EDGES
+	var next := roundi(clampf((at.x - edge.position.x) / edge.size.x,0,1) * (entries.size()-1))
 	if next != marked:
 		marked = next
 		_rustle()
@@ -196,6 +208,12 @@ func _start_turn(side: int) -> bool:
 	drag_side = side
 	turn = 0
 	return true
+
+func _turn_to(index: int) -> void:
+	index = clampi(index,0,entries.size()-1)
+	if index != page and _start_turn(signi(index-page)):
+		target = index
+		_settle(true)
 
 func _turn_page(side: int) -> void:
 	if _start_turn(side): _settle(true)
@@ -315,6 +333,12 @@ func _open_art() -> void:
 	_center(str(n),Vector2(1066,652),21,Color("#8e7665"))
 	# The sewn ribbon peeks from the foot of the gutter.
 	draw_colored_polygon(PackedVector2Array([Vector2(793,692),Vector2(810,692),Vector2(808,737),Vector2(799,730),Vector2(791,737)]),Color("#9a5561"))
+
+	if thumbing:
+		var x := PAGE_EDGES.position.x + PAGE_EDGES.size.x * marked / float(maxi(1,entries.size()-1))
+		for i in 7:
+			var lift := Vector2(x, 707 - i*1.8)
+			draw_polyline(PackedVector2Array([lift+Vector2(-26,1), lift, lift+Vector2(24,-6-i)]),PAPER,1.5,true)
 
 func _leaf_art() -> void:
 	if drag_side == 0: return

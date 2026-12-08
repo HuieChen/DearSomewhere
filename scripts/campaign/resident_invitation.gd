@@ -31,6 +31,9 @@ const ACCEPT := {
     "cards_return":["那我挑一张。","I’ll pick one."],"board":["我陪你下一盘。","I’ll play."]}
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
+    var previous_portrait := ""
+    if host.modal is preload("res://scripts/rebuild/scene_dialogue.gd"):
+        previous_portrait = host.modal._right_art
     host._close()
     var paper=new()
     paper.name="ResidentInvitation"
@@ -42,7 +45,9 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
     var resident:String=turns.back()[0]
     var bindings:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
     var portrait:String=bindings.get(resident,SuppliedCast.portrait_key(resident))
-    host._hide_shop_speaker(not portrait.is_empty())
+    # Asking about another object continues the exchange with the same people.
+    paper._presented = not portrait.is_empty() and previous_portrait == portrait
+    host._hide_shop_speaker(paper)
     host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900))
     paper.cue.connect(host.sound.play)
@@ -76,8 +81,9 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
         show_turn.call())
     paper.chosen.connect(func(id:String):
         if host.modal!=paper:return
-        host._close()
-        if id=="accept":accepted.call()
-        elif id=="book":host._ask_about_answer_book()
-        elif id=="chat" and chat.is_valid():chat.call())
+        if id=="accept":host._after_shop_conversation(paper,accepted)
+        elif id=="book":host._after_shop_conversation(paper,host._ask_about_answer_book)
+        elif id=="chat" and chat.is_valid():host._after_shop_conversation(paper,chat)
+        else:paper.finish())
     show_turn.call()
+    paper._blend_scene_actors()

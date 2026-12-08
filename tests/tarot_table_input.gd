@@ -135,16 +135,21 @@ func show_table()->void:
 	await click(host.stage.get_node("ShopConversation"))
 	await create_timer(.36).timeout
 	check_keeper_portrait("shop invitation")
-	check(not host.stage.get_node("ShopResident").visible,"the seated figure yields during conversation")
+	check(host.stage.get_node("ShopResident").self_modulate.a < .02,"the seated figure yields during conversation")
 	await snap("keeper")
 	await answer("yes")
+	await create_timer(.32).timeout
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","accepting the keeper's invitation opens the table")
 
 func book_and_portrait() -> void:
+	var seated := host.stage.get_node("ShopResident") as Control
+	var chair_at := seated.global_position
 	var object := host.stage.get_node("ShopAnswerBook") as Button
 	check(object != null and not object.disabled,"the painted book on the stack can be opened")
 	await click(host.stage.get_node("ShopConversation"))
+	check(seated.visible and seated.self_modulate.a > .05,"the seated resident remains in place as the portrait enters")
 	await create_timer(.35).timeout
+	check(seated.global_position == chair_at and seated.self_modulate.a < .02,"the seated figure yields by opacity at its original spot")
 	check(host.modal._right_portrait != null and host.modal._right_portrait.texture != null and host.modal._right_art in ["cast/tarot_touming.png","supplied/xia_portrait"],"the reader uses the full-proportion conversation portrait")
 	await snap("keeper")
 	await answer("book")
@@ -210,6 +215,27 @@ func book_and_portrait() -> void:
 	await key(KEY_LEFT)
 	await create_timer(.43).timeout
 	check(book.page==chosen and book.answer.text==same,"turning back restores the printed words")
+	var start_edge:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1200,703)
+	var end_edge:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(410,703)
+	down.position=start_edge
+	down.global_position=start_edge
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=end_edge
+	move.global_position=end_edge
+	Input.parse_input_event(move)
+	await process_frame
+	var new_mark:int=book.marked
+	check(book.thumbing and book.page==chosen and chosen-new_mark>100,"thumb across a stack without revealing the answer")
+	await snap("book-riffle")
+	release.position=end_edge
+	release.global_position=end_edge
+	Input.parse_input_event(release)
+	await create_timer(.64).timeout
+	check(book.page==new_mark and book.answer.text==book.entries[new_mark][1 if locale=="en" else 0],"release lands on the selected distant answer")
+	await key(KEY_PAGEDOWN)
+	await create_timer(.52).timeout
+	check(book.page==new_mark+20,"keyboard can move through a bundle of leaves")
 	await click(node("CloseCover"))
 	book.grab_focus()
 	await key(KEY_END)
@@ -226,6 +252,7 @@ func book_and_portrait() -> void:
 	check(book.page==0,"the first leaf is accessible and does not wrap")
 	await key(KEY_ESCAPE)
 	await create_timer(.22).timeout
+	check(seated.visible and seated.self_modulate.a>.99 and seated.global_position==chair_at,"the keeper returns to the same chair")
 	await click(object)
 	check(is_instance_valid(host.modal) and host.modal.name=="AnswerBook","the scene book also works without an invitation")
 	await click(node("PutBookDown"))
