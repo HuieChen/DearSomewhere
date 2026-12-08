@@ -14,6 +14,10 @@ const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const WORDS := Color("493c30")
 const ACCENT := Color("217b87")
 const CHOICES_PER_PAGE := 4
+const CHOICE_AREA := Rect2(388,691,824,153)
+const CHOICE_GAP := 3.0
+const CHOICE_INSET := 12.0
+const CHOICE_SIZE := 23
 const PAPER_SOURCE_SIZE:=Vector2(Authored.DIALOGUE_PAPER_AREA.size)
 const PAPER_HEIGHT:=1030.0*PAPER_SOURCE_SIZE.y/PAPER_SOURCE_SIZE.x
 const PAPER_RECT:=Rect2(290,900-PAPER_HEIGHT,1030,PAPER_HEIGHT)
@@ -30,6 +34,7 @@ var _choices: Array = []
 var _showing_choices := false
 var _locked := false
 var _choice_page := 0
+var _visible_choices := Vector2i.ZERO
 var choice_navigation_words := false
 var _left_art := ""
 var _right_art := ""
@@ -217,30 +222,13 @@ func _render() -> void:
 	_close_button.add_theme_font_size_override("font_size",31)
 	_close_button.pressed.connect(request_close)
 	_speaker_label=UI.label(self,_speaker,Rect2(375,675,155,38),22,WORDS)
-	_speaker_label.name="Speaker";_speaker_label.clip_text=true
-	_speaker_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-	_speaker_label.size=Vector2(155,38)
+	_speaker_label.name="Speaker"
+	UI.contain_caption(_speaker_label)
+	_speaker_label.size=Vector2(142,34)
 	_speaker_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_speaker_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	_speaker_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	if _showing_choices:
-		var first:=_choice_page*CHOICES_PER_PAGE
-		for index in range(first,mini(first+CHOICES_PER_PAGE,_choices.size())):
-			var choice:Dictionary=_choices[index]
-			var button:=_text_button(str(choice.get("text","")),Rect2(378,696+(index-first)*37,850,36))
-			button.name="Choice_"+str(choice.get("id",index));button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-			button.add_theme_font_size_override("font_size",23)
-			button.add_theme_font_override("font",Handwriting.font_for("Anne"))
-			button.pressed.connect(func():_choose(str(choice.get("id",index))))
-		if _choice_page>0:
-			var previous:=_text_button("‹ 上一页" if choice_navigation_words else "‹",Rect2(389,831,130 if choice_navigation_words else 84,45));previous.name="ChoicePagePrevious"
-			if choice_navigation_words:previous.add_theme_font_size_override("font_size",20)
-			previous.pressed.connect(func():_choice_page-=1;cue.emit("flip");_render())
-		if first+CHOICES_PER_PAGE<_choices.size():
-			var next_page:=_text_button("下一页 ›" if choice_navigation_words else "›",Rect2(1100 if choice_navigation_words else 1178,831,130 if choice_navigation_words else 84,45));next_page.name="ChoicePageNext"
-			if choice_navigation_words:next_page.add_theme_font_size_override("font_size",20)
-			next_page.pressed.connect(func():_choice_page+=1;cue.emit("flip");_render())
+		_render_choices()
 	else:
 		var reading_area:=_text_button("",Rect2())
 		reading_area.name="ReadDialogue"
@@ -251,7 +239,8 @@ func _render() -> void:
 		_spoken.add_theme_color_override("default_color",WORDS)
 		_spoken.add_theme_font_size_override("normal_font_size",26)
 		_spoken.add_theme_constant_override("line_separation",6)
-		var ink_rect:=Rect2(_paper_point(Vector2(250,210)),Vector2(2100,360)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
+		_spoken.clip_contents=true
+		var ink_rect:=Rect2(_paper_point(Vector2(250,225)),Vector2(2070,345)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
 		UI.place(_spoken,self,ink_rect)
 		Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT)
 		# The supplied paper already contains its drawn down arrow.
@@ -262,6 +251,51 @@ func _render() -> void:
 		_spoken.visible_characters=0 if _text_rate>0.0 else -1
 	_align_paper_controls()
 	_focus_paper()
+
+func _render_choices()->void:
+	var font:=Handwriting.font_for("Anne")
+	var heights:=PackedFloat32Array()
+	var pages:Array[Vector2i]=[]
+	var start:=0
+	var used:=0.0
+	for index:int in _choices.size():
+		var line:String=str(_choices[index].get("text",""))
+		var measured:=font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,CHOICE_AREA.size.x-CHOICE_INSET*2-4,CHOICE_SIZE)
+		var height:=clampf(ceilf(measured.y)+9.0,34.0,CHOICE_AREA.size.y)
+		if index>start and (index-start==CHOICES_PER_PAGE or used+height>CHOICE_AREA.size.y):
+			pages.append(Vector2i(start,index))
+			start=index
+			used=0.0
+		heights.append(height)
+		used+=height+CHOICE_GAP
+	pages.append(Vector2i(start,_choices.size()))
+	_visible_choices=pages[_choice_page]
+	var y:=CHOICE_AREA.position.y
+	for index in range(_visible_choices.x,_visible_choices.y):
+		var choice:Dictionary=_choices[index]
+		var button:=_text_button(str(choice.get("text","")),Rect2(CHOICE_AREA.position.x,y,CHOICE_AREA.size.x,heights[index]))
+		button.name="Choice_"+str(choice.get("id",index))
+		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size",CHOICE_SIZE)
+		button.add_theme_font_override("font",font)
+		var inset:=StyleBoxEmpty.new()
+		inset.content_margin_left=CHOICE_INSET
+		inset.content_margin_right=CHOICE_INSET
+		for state:String in ["normal","hover","pressed","hover_pressed"]:
+			button.add_theme_stylebox_override(state,inset)
+		button.pressed.connect(func():_choose(str(choice.get("id",index))))
+		y+=heights[index]+CHOICE_GAP
+	if _choice_page>0:
+		_choice_nav(-1,"ChoicePagePrevious","‹ 上一页" if choice_navigation_words else "‹",392)
+	if _choice_page+1<pages.size():
+		_choice_nav(1,"ChoicePageNext","下一页 ›" if choice_navigation_words else "›",1084)
+
+func _choice_nav(direction:int,node_name:String,label:String,x:float)->void:
+	var button:=_text_button(label,Rect2(x,848,136,34))
+	button.name=node_name
+	button.add_theme_font_size_override("font_size",20)
+	button.pressed.connect(func():_choice_page+=direction;cue.emit("flip");_render())
 
 func _paper_point(source_point:Vector2)->Vector2:
 	return paper_point(_leaf.get_rect(),source_point)
@@ -321,6 +355,8 @@ func _text_button(text:String,rect:Rect2) -> Button:
 
 static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	var button:=Button.new();button.text=text;button.flat=true
+	button.clip_text=true
+	button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size",25)
 	button.add_theme_color_override("font_color",WORDS)
@@ -359,5 +395,5 @@ func _input(event:InputEvent) -> void:
 			if focused is BaseButton and is_ancestor_of(focused) and focused.name!=advance_name:return
 			_advance()
 		elif _showing_choices and event.keycode>=KEY_1 and event.keycode<=KEY_9:
-			var index:int=_choice_page*CHOICES_PER_PAGE+int(event.keycode)-KEY_1
-			if int(event.keycode)-KEY_1<CHOICES_PER_PAGE and index<_choices.size():_choose(str(_choices[index].get("id",index)))
+			var index:int=_visible_choices.x+int(event.keycode)-KEY_1
+			if index<_visible_choices.y:_choose(str(_choices[index].get("id",index)))

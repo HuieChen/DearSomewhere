@@ -33,10 +33,10 @@ func configure(value: Control, record: Dictionary) -> void:
     paper.name = "DeliveryReceiptPaper"
     UI.place(paper, self, CARD)
     _receipt_stock(paper, CARD.size)
-    var title := _ink(_tr("送达成功", "Delivered"), Rect2(91, 24, 485, 48), 39, INK)
+    var title := _ink(_tr("送达成功", "Delivered"), Rect2(115, 20, 493, 56), 39, INK)
     title.name = "DeliveryHeading"
     _rule(Vector2(47, 88), Vector2(681, 88))
-    _rule(Vector2(47, 287), Vector2(681, 287))
+    _rule(Vector2(47, 282), Vector2(681, 282))
 
     var event := str(record.token).get_slice(":", 0)
     var parcel := event in ["radio", "dog_gift"]
@@ -57,7 +57,7 @@ func configure(value: Control, record: Dictionary) -> void:
     _ink(_tr("签收人", "Received by"), Rect2(311, 108, 250, 31), 23, PENCIL)
     var recipient := _ink(_local(record, "recipient"), Rect2(311, 141, 277 if event=="mayor" else 362, 47), 34, INK)
     recipient.name = "DeliveryRecipient"
-    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 198, 361, 79), 24)
+    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 198, 348, 76), 22)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false
     proof.selection_enabled = false
@@ -65,6 +65,7 @@ func configure(value: Control, record: Dictionary) -> void:
     proof.add_theme_font_override("normal_font", _font())
     proof.add_theme_color_override("default_color", INK)
     proof.add_theme_constant_override("line_separation", 2)
+    _allow_proof_scroll.call_deferred(proof)
 
     if event == "mayor":
         paw = paw_art(paper, Rect2(608, 117, 58, 50))
@@ -72,10 +73,11 @@ func configure(value: Control, record: Dictionary) -> void:
         paw.modulate.a = 0
     var next := _local(record, "next")
     if not next.is_empty():
-        var next_line := _ink(next, Rect2(47, 305, 399, 34), 22, PENCIL)
+        var next_line := _ink(next, Rect2(47, 296, 399, 51), 21, PENCIL, 2)
         next_line.name = "DeliveryFilingHint"
-    mark = _cutout(paper, CHECK, Rect2(820, 420, 230, 180), Rect2(48, 35, 31, 24))
+    mark = _cutout(paper, CHECK, Rect2(812, 411, 246, 198), Rect2(45, 23, 55, 44))
     mark.name = "DeliveryCheck"
+    mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     var pigment := ShaderMaterial.new()
     pigment.shader = CHECK_INK
     mark.material = pigment
@@ -83,7 +85,7 @@ func configure(value: Control, record: Dictionary) -> void:
     var close := _action("×", Rect2(634, 22, 54, 53))
     close.name = "CloseDeliveryReceipt"
     close.accessibility_name = _tr("关闭回执", "Close receipt")
-    var put_away := _action(_tr("收好回执", "Keep receipt"), Rect2(482, 297, 199, 47), true)
+    var put_away := _action(_tr("收好回执", "Keep receipt"), Rect2(468, 289, 213, 54), true)
     put_away.name = "DeliveryContinue"
     put_away.grab_focus()
 
@@ -127,7 +129,7 @@ static func _receipt_stock(parent: Control, dimensions: Vector2) -> void:
     var paper_stock := stock.get_node("PaperStock") as CanvasItem
     paper_stock.self_modulate = Color("fff9ef")
     var grain := stock.get_node("PaperGrain") as CanvasItem
-    grain.self_modulate.a = .10
+    grain.self_modulate.a = .18
 
 static func paw_art(parent: Control, box: Rect2) -> TextureRect:
     var print_art := _cutout(parent, PAW, Rect2(150, 190, 500, 430), box)
@@ -155,16 +157,24 @@ func _rule(start: Vector2, end: Vector2) -> void:
     rule.antialiased = true
     paper.add_child(rule)
 
-func _ink(words: String, box: Rect2, point_size: int, color: Color) -> Label:
+func _allow_proof_scroll(proof:RichTextLabel)->void:
+    if not is_instance_valid(proof):return
+    if proof.get_content_height() <= proof.size.y:return
+    proof.scroll_active = true
+    proof.mouse_filter = MOUSE_FILTER_STOP
+    proof.focus_mode = FOCUS_ALL
+
+func _ink(words: String, box: Rect2, point_size: int, color: Color, lines:int=1) -> Label:
     var label := Label.new()
     var hand := _font()
-    while point_size > 18 and hand.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, point_size).x > box.size.x:
+    while lines==1 and point_size > 18 and hand.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, point_size).x > box.size.x-10.0:
         point_size -= 1
     label.add_theme_font_override("font", hand)
     label.add_theme_color_override("font_color", color)
     label.add_theme_font_size_override("font_size", point_size)
     label.mouse_filter = MOUSE_FILTER_IGNORE
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    UI.contain_caption(label,lines)
     label.text = words
     UI.place(label, paper, box)
     return label
@@ -175,12 +185,14 @@ func _action(words: String, box: Rect2, primary := false) -> Button:
     for state in ["normal", "pressed", "hover", "hover_pressed"]:
         button.add_theme_stylebox_override(state, blank)
     if primary:
-        button.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e8d5"),Vector2(10,0)))
-        button.add_theme_stylebox_override("hover",UI.label_stock(Color("f7efdf"),Vector2(10,0)))
-        button.add_theme_stylebox_override("pressed",UI.label_stock(Color("eaddc5"),Vector2(10,0)))
-    button.add_theme_stylebox_override("focus", UI.ink_focus())
+        button.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e8d5"),UI.ACTION_INSET))
+        button.add_theme_stylebox_override("hover",UI.label_stock(Color("f7efdf"),UI.ACTION_INSET))
+        button.add_theme_stylebox_override("pressed",UI.label_stock(Color("eaddc5"),UI.ACTION_INSET))
+        button.add_theme_stylebox_override("focus",UI.label_stock(Color("ebdbc0"),UI.ACTION_INSET))
+    else:
+        button.add_theme_stylebox_override("focus", UI.ink_focus())
     button.add_theme_font_override("font", _font())
-    button.add_theme_font_size_override("font_size", 27 if primary else 32)
+    button.add_theme_font_size_override("font_size", 26 if primary else 32)
     for state in ["font_color", "font_focus_color", "font_hover_color", "font_hover_pressed_color", "font_pressed_color"]:
         button.add_theme_color_override(state, INK if state == "font_color" else RED)
     return button

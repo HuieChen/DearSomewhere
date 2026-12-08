@@ -317,6 +317,9 @@ func _input(event:InputEvent)->void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
+		if view=="observatory" and is_instance_valid(_observation) and _observation.ui_hidden:
+			if event.keycode in [KEY_E,KEY_ESCAPE] or event.physical_keycode in [KEY_E,KEY_ESCAPE]:
+				_observation.restore_interface();get_viewport().set_input_as_handled();return
 		# Telescope tools keep their own save/review close rules, before a focused
 		# shutter or paper control can consume the cancel key in GUI dispatch.
 		if view=="observatory" and not busy and (event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE):
@@ -343,7 +346,7 @@ func _tool_shortcut(code:Key)->bool:
 	if view=="postal_loft" and code not in [KEY_B,KEY_J,KEY_T]:return false
 	var action:String={KEY_B:"bag",KEY_M:"map",KEY_J:"book",KEY_T:"tasks",KEY_C:"camera",KEY_R:"recorder"}.get(code,"")
 	if action.is_empty():return false
-	if view=="observatory" and action=="tasks":return false
+	if view=="observatory" and (action=="tasks" or _observation.ui_hidden):return false
 	if is_instance_valid(_observation) and not _observation.persist():return true
 	if action=="tasks" and not campaign.active():return false
 	if action=="book" and campaign.active() and not campaign.journey.state.evidence.has("notebook"):return false
@@ -1048,16 +1051,32 @@ func _shop_room(place: String) -> void:
 		ink.name="HandwrittenNote"
 		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor]))
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		UI.contain_caption(ink,3)
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
 	if place=="tarot_shop" and whereabouts=="inside":
 		_install_tarot_deck()
 	if place=="record_store" and campaign.shop_open(place):
-		_workshop_target("RecordWorktable", _tr("唱片制作台","Record-making table"),Rect2(12,748,465,67),"records")
-	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(42,817,200,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
+		_record_turntable()
+	var exit_x:=1350 if place=="record_store" else 42
+	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
 	campaign.mount()
+
+func _record_turntable()->void:
+	var turntable:=_workshop_target("RecordWorktable",_tr("唱片制作台","Record-making table"),Rect2(78,750,228,98),"records")
+	turntable.set_meta("owns_interaction_feedback",true)
+	turntable.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	turntable.draw.connect(func():
+		if not (turntable.is_hovered() or turntable.has_focus()):return
+		var rim:=PackedVector2Array()
+		for i in 65:
+			var angle:=TAU*float(i)/64.0
+			rim.append(Vector2(113,52)+Vector2(105*cos(angle),34*sin(angle)).rotated(-.18))
+		turntable.draw_polyline(rim,Color("fff5df"),3.0,true))
+	for signal_:Signal in [turntable.mouse_entered,turntable.mouse_exited,turntable.focus_entered,turntable.focus_exited]:
+		signal_.connect(turntable.queue_redraw)
 
 func _install_tarot_deck()->void:
 	var deck:=preload("res://scripts/tarot/printed_card.gd").new()
@@ -1260,12 +1279,16 @@ func _open_telescope()->void:
 	if is_instance_valid(tasks) and tasks.visible:_observation_hidden.append(weakref(tasks));tasks.hide()
 	_observation=observation;view="observatory";observation.z_index=2
 	observation.closed.connect(_leave_telescope)
+	observation.interface_visibility_changed.connect(func(hidden:bool):
+		var bar:=stage.get_node_or_null("AuthoredQuickbar")
+		if is_instance_valid(bar):bar.visible=not hidden)
 	UI.place(observation,stage,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(observation);sound.play("tool")
 
 func _leave_telescope()->void:
 	if not is_instance_valid(_observation) or is_instance_valid(modal):return
 	if not _observation.persist():return
+	_observation.restore_interface()
 	stage.remove_child(_observation);_observation.queue_free();_observation=null
 	for ref in _observation_hidden:
 		var node=ref.get_ref()
@@ -1305,7 +1328,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	var bar=preload("res://scripts/rebuild/authored_quickbar.gd").new()
 	bar.locale=preferences.values.language
 	if campaign.active():bar.carries_notebook=func():return campaign.journey.state.evidence.has("notebook")
-	bar.available=func():return not busy and not is_instance_valid(modal)
+	bar.available=func():return not busy and not is_instance_valid(modal) and (not is_instance_valid(_observation) or not _observation.ui_hidden)
 	stage.add_child(bar)
 	bar.cue.connect(sound.play)
 	preferences.changed.connect(bar.preference_changed)
@@ -1323,7 +1346,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 
 func _quickbar_action(action:String) -> void:
 	if busy or is_instance_valid(modal):return
-	if view=="observatory" and action=="tasks":return
+	if view=="observatory" and (action=="tasks" or _observation.ui_hidden):return
 	if is_instance_valid(_observation) and not _observation.persist():return
 	_remember_tool_opener(action)
 	match action:
@@ -1396,7 +1419,7 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -1555,28 +1578,24 @@ func _post_office_room(index:int=0) -> void:
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
-	# The sorting tray against the window is behind the writing supplies and the typewriter.
+	# The painted compartments below the window still open the sorting tray.
 	var desk:=_surface_hotspot(stage,"OpenPostalDesk","",Rect2(545,577,434,56),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
-	var tools := preload("res://modules/letter_office/desk_tools.gd").new()
-	tools.name="WritingDeskTools"
-	tools.position=Vector2(517.5,492.5)
-	tools.scale=Vector2(.5,.5)
-	stage.add_child(tools)
-	tools.visible=post_office_room_index==1
-	var craft := _workshop_target("WritingDeskSupplies",_tr("信纸和封缄工具","Stationery and sealing tools"),Rect2(684,668,426,147),"collage")
-	craft.visible=tools.visible
-	var machine := _workshop_target("RightDeskTypewriter",_tr("打字机 · 书信事务所","Typewriter · Letter Office"),Rect2(1120,570,279,210),"letters")
-	machine.visible=post_office_room_index==1
+	# The chair and the window-side writing ledge share one seated view.
+	# The recessed pigeonholes have their own sorting action.
+	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
+	chair.set_script(WindowChairTarget)
+	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(533,550,483,27),"seated")
+	chair.visible=post_office_room_index==1
+	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
 	reference.visible=campaign.active() and post_office_room_index==0
 	desk.visible=campaign.active() and post_office_room_index==1
 	room.room_changed.connect(func(next_index:int):
-		machine.visible=next_index==1
-		tools.visible=machine.visible
-		craft.visible=machine.visible
+		chair.visible=next_index==1
+		ledge.visible=chair.visible
 		post_office_room_index=next_index
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0
@@ -1586,6 +1605,16 @@ func _post_office_room(index:int=0) -> void:
 	campaign.mount()
 	_mount_opening_mossner()
 
+class WindowChairTarget extends Button:
+	# Outline of the chair back, seat and legs in the right-room panorama.
+	func _has_point(point:Vector2)->bool:
+		return Geometry2D.is_point_in_polygon(point,PackedVector2Array([
+			Vector2(0,138),Vector2(20,123),Vector2(114,114),Vector2(120,62),
+			Vector2(143,18),Vector2(164,0),Vector2(183,17),Vector2(179,95),
+			Vector2(170,180),Vector2(148,201),Vector2(148,260),Vector2(127,260),
+			Vector2(126,210),Vector2(47,212),Vector2(44,260),Vector2(23,260),
+			Vector2(22,204),Vector2(0,179)]))
+
 func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Button:
 	var action:=func():
 		var interior:=stage.get_node_or_null("PostOfficeInterior")
@@ -1594,9 +1623,9 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.name="CreativeWorkshop"
 		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day))
+		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
-	hit.tooltip_text=caption
+	if kind!="seated":hit.tooltip_text=caption
 	hit.accessibility_name=caption
 	var focus:=StyleBoxFlat.new()
 	focus.bg_color=Color.TRANSPARENT;focus.set_border_width_all(2);focus.border_color=Color("f6deb6")
@@ -1954,16 +1983,14 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
-	_bag_title_label=UI.label(contents,"",Rect2(402,629,500,34),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
-	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_title_label.clip_text=true
+	_bag_title_label=UI.label(contents,"",Rect2(413,623,478,36),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT)
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	_bag_title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bag_note_label=UI.label(contents,"",Rect2(405,663,494,52),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
-	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT);_bag_note_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	UI.contain_caption(_bag_title_label)
+	_bag_note_label=UI.label(contents,"",Rect2(423,659,458,48),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT)
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	_bag_note_label.clip_text=true
-	_bag_note_label.max_lines_visible=2
-	_bag_note_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	UI.contain_caption(_bag_note_label,2)
 	if not _bag_entries.is_empty():
 		var focus_index:=0
 		if not focus_letter.is_empty():
@@ -2177,6 +2204,9 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	if _bag_note_label.text==_bag_title_label.text:_bag_note_label.text=""
 	_bag_note_label.visible=not _bag_note_label.text.is_empty()
 	var slot:Button=_bag_slots[index]
+	slot.tooltip_text=_bag_title_label.text
+	if _bag_note_label.visible:
+		slot.tooltip_text+="\n"+_bag_note_label.text
 	for item:Button in _bag_slots:
 		var icon:=item.find_child("SelectedItemArtwork",false,false)
 		if icon!=null:icon.name="ItemIcon"

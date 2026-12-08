@@ -22,4 +22,7 @@ static func paint(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 		var below:=PackedVector2Array()
 		for point in poly:below.append(point+Vector2(2,4))
 		node.draw_colored_polygon(below,Color("3c291a42"))
-	node.draw_colored_polygon(poly,STOCK[posmod(style,STOCK.size())])
+	var stock:Color=STOCK[posmod(style,STOCK.size())]
+	node.draw_colored_polygon(poly,stock)
+	poly.append(poly[0])
+	node.draw_polyline(poly,stock,1.15,true)

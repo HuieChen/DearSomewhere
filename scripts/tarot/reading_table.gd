@@ -145,7 +145,7 @@ func _reset()->void:
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
 	var label:=Label.new()
-	label.clip_text=true
+	UI.contain_caption(label)
 	label.text=text
 	label.add_theme_font_override("font",UI.ACTION_FONT)
 	label.add_theme_color_override("font_color",colour)
@@ -188,18 +188,14 @@ func _card(id:String,rect:Rect2,action:Callable,object_name:String,label:String)
 func _name_for(id:String)->String:
 	return reading_engine.cards[id].name_cn if locale=="zh" else reading_engine.source[id].name
 
-func _speaker_portrait(anne:bool, rect:Rect2)->TextureRect:
-	var key := "courier_source.jpg" if anne else Art.TAROT_PORTRAIT
+func _question()->void:
+	var key := "courier_source.jpg"
 	var portrait := Art.portrait(key)
 	portrait.material=null
-	if anne:Art.crop_to_hips(portrait,key)
-	portrait.name="TarotAnnePortrait" if anne else "TarotReaderPortrait"
-	portrait.set_meta("speaker","Anne" if anne else "Xia Touming")
-	UI.place(portrait,layer,rect)
-	return portrait
-
-func _question()->void:
-	_speaker_portrait(true,Rect2(108,269,230,344))
+	Art.crop_to_hips(portrait,key)
+	portrait.name="TarotAnnePortrait"
+	portrait.set_meta("speaker","Anne")
+	UI.place(portrait,layer,Rect2(108,269,230,344))
 	var note:=UI.stationery(layer,Rect2(356,225,888,440))
 	note.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_message(words("我想问……","I’d like to ask…"),Rect2(410,278,780,72),33,INK)
@@ -290,7 +286,6 @@ func _slot(index:int)->Rect2:
 	return Rect2(800-(SPREAD_SIZE-1)*step*.5-width*.5+index*step,199,width,263)
 
 func _draw_layout()->void:
-	_speaker_portrait(false,Rect2(1309,178,196,294))
 	drop_mark=Control.new()
 	drop_mark.name="TarotLandingMark"
 	drop_mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -368,7 +363,6 @@ func _pick(index:int,already_sliding:=false)->void:
 	_render()
 
 func _turn_layout()->void:
-	_speaker_portrait(false,Rect2(1309,178,196,294))
 	_message(words("挑一张翻开","Choose a card to turn over")+"   %d / %d"%[session.revealed.size(),SPREAD_SIZE],Rect2(270,87,1060,96),32)
 	var next_card:Button
 	for i in session.order.size():
@@ -408,7 +402,6 @@ func _compose()->Array:
 func _result()->void:
 	if pages.is_empty():pages=_compose()
 	var page:int=clampi(session.page,0,pages.size()-1)
-	_speaker_portrait(false,Rect2(1320,154,220,330))
 	for i in range(session.order.size()):
 		var id:String=session.order[i]
 		var rect:=_slot(i)
@@ -420,9 +413,10 @@ func _result()->void:
 	paper.texture=Art.texture("paper_dialogue.png")
 	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	UI.place(paper,layer,Rect2(224,434,1152,339))
 	_message(words("夏透明","Xia Touming"),Rect2(332,442,172,60),23,INK)
-	var body:=UI.body(layer,str(pages[page]),Rect2(360,528,875,169),25)
+	var body:=UI.body(layer,str(pages[page]),Rect2(360,530,840,153),25)
 	body.name="ReadingText"
 	body.add_theme_font_override("normal_font",UI.ACTION_FONT)
 	body.add_theme_color_override("default_color",INK)
