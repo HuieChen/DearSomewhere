@@ -89,6 +89,8 @@ func run() -> void:
     for page in pages:
         await send_key(KEY_RIGHT)
     check(note.body.lines_skipped == (pages - 1) * note.page_lines and not game.modal.visible, "turning forward at the end keeps the last page open")
+    await press_control(view, note)
+    check(not game.modal.visible and note.body.lines_skipped==0,"after hearing the guest once the last page returns to the front")
     await press_control(view, game._stove_knob, Vector2(.36,.26))
     check(game.session.heating and game.session.heat_level == "low", "the stove responds after reading")
     await press_control(view, game._stove_knob, Vector2(.20,.42))

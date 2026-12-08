@@ -51,11 +51,13 @@ static func earn(controller, word:String) -> bool:
     var data:=read(j)
     if word in data.words:return true
     if int(j.state.day)<DAYS[WORDS.find(word)]:return false
+    if word=="Eat":data.erase("lunch_waiting")
     data.words.append(word)
     data.order.append(word)
     if not write(j,data):
         controller.host._show_save_problem(controller.localized_error(j.last_error))
         return false
+    controller.host._clear_save_problem()
     arrived(controller,word)
     return true
 
