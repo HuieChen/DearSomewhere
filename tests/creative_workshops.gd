@@ -271,9 +271,20 @@ func run() -> void:
 	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
 	await drag_path([w.match_pos*fit,(w.BOX.position+Vector2(3,6))*fit,(w.BOX.end-Vector2(3,10))*fit,w.WICK*fit])
 	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")
+	var first_fire:Image
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		first_fire=root.get_texture().get_image()
 	await shot("04-flame-a")
 	await wait_for(.31)
 	await shot("04-flame-b")
+	if first_fire:
+		var second_fire:=root.get_texture().get_image()
+		var display_scale:=root.get_final_transform()*Transform2D(0,Vector2.ONE*fit,0,Vector2.ZERO)
+		var fire:=Rect2i(display_scale*Rect2(w.WICK-Vector2(33,73),Vector2(66,70)))
+		var holder:=Rect2i(display_scale*Rect2(w.WICK+Vector2(-35,14),Vector2(95,108)))
+		check(first_fire.get_region(fire).get_data()!=second_fire.get_region(fire).get_data(),"the painted flame changes between rendered frames")
+		check(first_fire.get_region(holder).get_data()==second_fire.get_region(holder).get_data(),"the candle and brass holder stay planted while the flame moves")
 	check(w.BOX.end.y<672,"the striking strip stays on the wooden top")
 	check(w.SPOON_SIZE.is_equal_approx(w.Tools.AREAS.spoon.size*w.KIT_ZOOM) and w.SEAL_SIZE.is_equal_approx(w.Tools.AREAS.seal.size*w.KIT_ZOOM),"spoon and stamp take the same close-up scale as the envelope")
 	await drag_at(w.BEAD_PILE*fit,w.spoon*fit)
@@ -289,7 +300,8 @@ func run() -> void:
 	await shot("05-pouring")
 	await wait_for(1.1)
 	await drag_hold(w.stamp*fit,w.pool*fit,1.15)
-	check(w.phase=="COOL" and absf(w.stamp.x-w.pool.x)<1 and w.stamp.y<w.pool.y,"the stamp lifts clear before it travels sideways")
+	await wait_for(.10)
+	check(w.phase=="COOL" and absf(w.stamp.x-w.stamp_contact.x)<1 and w.stamp.y<w.stamp_contact.y,"the stamp lifts clear before it travels sideways")
 	await shot("06-impression")
 	await wait_for(.85)
 	await shot("06-cooled-seal")
