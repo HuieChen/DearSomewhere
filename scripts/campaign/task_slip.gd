@@ -49,7 +49,7 @@ static func mount(bar:Control,campaign:Node)->void:
     var button:=TextureButton.new()
     button.name="OpenTasks"
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    var art := checklist_texture(1)
+    var art:=texture("clipped")
     button.texture_normal=art
     button.ignore_texture_size=true
     button.stretch_mode=TextureButton.STRETCH_SCALE
@@ -57,8 +57,7 @@ static func mount(bar:Control,campaign:Node)->void:
         var mask:=BitMap.new()
         mask.create_from_image_alpha(art.get_image(),.45)
         button.texture_click_mask=mask
-    var sheet_size := art.get_size() if art != null else REGIONS.clipped.size
-    UI.place(button,bar,Rect2(Vector2(36,124),sheet_size*HUD_SCALE))
+    UI.place(button,bar,Rect2(Vector2(36,124),REGIONS.clipped.size*HUD_SCALE))
     var row:=Rect2((Vector2(786,ROW_TOP[0]+3)-REGIONS.clipped.position)*HUD_SCALE,Vector2(348,72)*HUD_SCALE)
     var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
     caption.name="TaskCaption"
