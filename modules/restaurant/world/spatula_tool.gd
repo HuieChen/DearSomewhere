@@ -192,7 +192,7 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 	click_carry=follow_pointer
 	var resuming := releasing
 	if docked and not resuming and world.audio.truck_mix:
-		world.audio.play_effect("stir_wood" if kind == "wood" else "stir_metal", .23)
+		world.audio.play_effect("stir_metal" if kind == "black" else "stir_wood", .23)
 	active = true
 	releasing = false
 	_release_elapsed = 0.0
