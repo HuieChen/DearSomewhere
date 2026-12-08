@@ -49,11 +49,12 @@ func run() -> void:
             paper.size = Vector2(1600,900)
             paper.configure(host.campaign, journey.current_step())
             await settle(.3)
+            if journey.token()=="music_home:1":await click("DayFiveMusicCardFold")
             if node("DrawOutLetter")!=null:await extract_sheet()
             await solve_address()
-            var counter := paper.find_child("PostalCounter", true, false) as NinePatchRect
+            var counter := paper.find_child("PostalCounter", true, false) as TextureRect
             if step.place=="post_office":
-                verify(counter!=null and counter.texture.resource_path.ends_with("post_office_counter_foreground.png"),"postal mail lies on the supplied counter")
+                verify(counter!=null and counter.texture==preload("res://assets/authoring/postal_sorting_20261208/sorting_counter_closeup.png") and counter.mouse_filter==Control.MOUSE_FILTER_IGNORE,"postal mail lies on the close-up of the supplied sorting counter and receives input above it")
             else:
                 var field:=paper.find_child("FieldInspectionShade",true,false) as ColorRect
                 verify(counter==null and field!=null and field.color.a<.6,"field inspections keep the town behind the actual object")
