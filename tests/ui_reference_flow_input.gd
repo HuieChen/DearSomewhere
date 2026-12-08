@@ -35,7 +35,7 @@ func inspect_locale(locale:String)->void:
         return
     verify(action.art.texture.atlas==preload("res://assets/authoring/opening_cover_20261204/elements/start.png"),"restart uses original tag texture")
     verify(action.translated_ink.text==("开始新旅程" if locale=="zh" else "Start over"),"restart has localized ink")
-    verify(action.blank_ink.get_shader_parameter("sky_blue") and action.translated_ink.get_theme_color("font_color")==Color.WHITE,"the restart tag keeps its original silhouette with blue paper and white ink")
+    verify(action.blank_ink.get_shader_parameter("colored_stock") and action.blank_ink.get_shader_parameter("stock_ink")==CoverTag.START_INK and action.translated_ink.get_theme_color("font_color")==Color.WHITE,"restart uses the original Start ink on the tag with a white caption")
     verify(paper.get_global_rect().grow(-22).encloses(node("SheetBody").get_global_rect()) and not node("SheetBody").get_global_rect().intersects(action.get_global_rect()),"backup explanation fits above the action")
     for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size=dimensions
@@ -56,7 +56,17 @@ func inspect_locale(locale:String)->void:
     verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),Tasks.REGIONS.clipped.size.aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
     verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
     verify(node("TaskCaption").text==host._tr("任务单","Task slip") and node("TaskCaption1")==null,"closed paper shows its name without printing the next instruction")
+    var door:=node("PostOfficeExit") as Button
+    var cue:=door.get_node_or_null("InteractionAccent") as Control
+    verify(cue!=null and door.get_theme_stylebox("focus") is StyleBoxEmpty,"painted door uses the shared light instead of a focus border")
     await shot("hud_"+locale)
+    if cue!=null:
+        door.grab_focus()
+        await settle(.20)
+        verify(cue.get("amount")>.95 and Rect2(Vector2.ZERO,door.size).grow(-5).encloses(cue.get("surface_light")),"the stationary painted door responds to keyboard focus")
+        await shot("door_focus_"+locale)
+        door.release_focus()
+        await settle(.20)
     await click("OpenTasks")
     await settle(.35)
     paper=node("TaskSlip")

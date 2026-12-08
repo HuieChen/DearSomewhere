@@ -72,7 +72,7 @@ func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_speaker_label.text=_speaker
 	_authored_text=line
 	_sync_supplied_portrait()
-	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT)
+	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT,locale)
 	_begin_reveal(instant)
 	_sync_spoken_input.call_deferred(_spoken)
 	_speaker_emphasis()
@@ -241,7 +241,7 @@ func _render() -> void:
 	_spoken.clip_contents=true
 	var ink_rect:=Rect2(_paper_point(Vector2(250,225)),Vector2(2070,345)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
 	UI.place(_spoken,self,ink_rect)
-	Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT)
+	Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT,locale)
 	# The supplied paper already contains its drawn down arrow.
 	var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
 	next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
@@ -260,7 +260,7 @@ func _render_choice_page() -> void:
 		_cover_advance_arrow()
 
 
-	var font:=Handwriting.font_for("Anne")
+	var font:=Handwriting.font_for("Anne",locale=="en")
 	var ink_start := _paper_point(Vector2(317, 220))
 	var ink_end := _paper_point(Vector2(2307, 600))
 	var ink := Rect2(ink_start, ink_end - ink_start)

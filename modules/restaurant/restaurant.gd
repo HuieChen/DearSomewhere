@@ -286,11 +286,11 @@ func _build_ui() -> void :
 		theme.set_color("font_color", field, CREAM)
 		theme.set_color("font_placeholder_color", field, MUTED)
 	hud.theme = theme
-	var footer: = ColorRect.new()
+	var footer:=Panel.new()
 	footer.name = "DedicatedInstructionBar"
-	footer.position = Vector2(0, 900)
-	footer.size = Vector2(1600, 46)
-	footer.color = Color("302e2b")
+	footer.position = Vector2(176, 901)
+	footer.size = Vector2(1248, 43)
+	footer.add_theme_stylebox_override("panel",UI.label_stock(Color("ead7b7"),Vector2(26,6)))
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(footer)
 	storage_display = StorageDisplay.new()
@@ -313,8 +313,8 @@ func _build_ui() -> void :
 	_refresh_recipe_stand()
 	var trash: = _dock_button(hud, "丢弃 / 清理台面", func():
 		if is_instance_valid(world._held): world.discard_held()
-		else: _interact("trash"), 130)
-	trash.position = Vector2(1440, 832)
+		else: _interact("trash"), 208)
+	trash.position = Vector2(1352, 832)
 	if context.get("food_truck", false):
 		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
 	else:
@@ -357,23 +357,20 @@ func _build_ui() -> void :
 	dock.position = Vector2(48, 853)
 	dock.add_theme_constant_override("separation", 12)
 	hud.add_child(dock)
-	_dock_button(dock, "食材柜", _show_pantry, 112)
-	_dock_button(dock, "菜谱", _show_cookbook, 62)
-	_dock_button(dock, "出餐", func(): _interact("serve"), 80)
-	_dock_button(dock, "手记", _show_notes, 80)
-	hint_label = _label(hud, "", Vector2(40, 907), 19, Color("f1e2c4"))
-	hint_label.size = Vector2(1520, 28)
-	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.clip_text = true
-	toast_label = _label(hud, "", Vector2(40, 907), 19, Color("ffe0a2"))
-	toast_label.size = Vector2(1520, 28)
-	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.clip_text = true
-	if context.get("food_truck",false):
-		for message: Label in [hint_label,toast_label]:
-			message.position.x = 240
-			message.size.x = 1110
-			message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dock_button(dock, "食材柜", _show_pantry, 141)
+	_dock_button(dock, "菜谱", _show_cookbook, 107)
+	_dock_button(dock, "出餐", func(): _interact("serve"), 90)
+	_dock_button(dock, "手记", _show_notes, 115)
+	hint_label = _label(hud, "", Vector2(204, 901), 17, DARK)
+	toast_label = _label(hud, "", Vector2(204, 901), 17, Color("784b34"))
+	for caption in [hint_label,toast_label]:
+		caption.size=Vector2(1192,43)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		UI.contain_caption(caption)
+		if context.get("food_truck",false):
+			caption.position.x=240
+			caption.size.x=1110
 	_build_recipe_guide()
 	# Flood water crosses the whole screen, including shelves and HUD. Modals
 	# added afterwards remain legible above it, and input still reaches controls.
@@ -538,7 +535,13 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 	title_row.add_child(heading)
 	if kind != "intro" and kind != "result" and kind != "dish_showcase":
 		if kind in ["recipe", "cookbook", "recipe_editor", "poster", "order_paper"]: _paper_action(title_row, "合上手记", _close_modal, "arrow", 175)
-		else: _button(title_row, "关闭  ×", _close_modal)
+		else:
+			var close:=_button(title_row,"×",_close_modal,52)
+			close.accessibility_name=_word("关闭  ×")
+			close.alignment=HORIZONTAL_ALIGNMENT_CENTER
+			close.add_theme_font_size_override("font_size",30)
+			for state:String in ["normal","hover","pressed","hover_pressed"]:
+				close.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 
 func _close_modal() -> void :
 	var return_to_note := _guest_note if _modal_kind == "guest_talk" else null
@@ -852,7 +855,6 @@ func _definition(id: String) -> Dictionary:
 
 func _show_pantry() -> void :
 	_open_modal("pantry", "食材架", 1120)
-	_text("每种原料本班备一件；未加工原料和调料瓶可拖回原位，用过的瓶子保留余量。", 16)
 	var search: = LineEdit.new()
 	search.placeholder_text = _word("搜索食材，例如：番茄、虾、袜子…")
 	search.text = _pantry_search
@@ -861,8 +863,15 @@ func _show_pantry() -> void :
 	search.text_changed.connect( func(value): _pantry_search = value;_refresh_pantry())
 	var tabs: = _row(modal_body)
 	var cats: = {"all": "全部", "basic": "基础食材", "seasoning": "调味料", "sweet": "甜品饮品", "odd": "怪异材料"}
+	var group:=ButtonGroup.new()
 	for key in cats:
-		_button(tabs, cats[key], func(): _pantry_category = key;_refresh_pantry(), 190)
+		var tab:=_button(tabs,cats[key],func():_pantry_category=key;_refresh_pantry(),193)
+		tab.alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tab.add_theme_font_size_override("font_size",19)
+		tab.toggle_mode=true
+		tab.button_group=group
+		tab.button_pressed=key==_pantry_category
+		tab.tooltip_text=tab.text
 	var scroll: = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1050, 427)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -887,15 +896,23 @@ func _refresh_pantry() -> void :
 		var in_hand := occupied and str(world._held.get_meta("id","")) == str(entry.id)
 		var can_return := in_hand and _can_restock(world._held)
 		var action := _return_from_pantry if can_return else _take_from_pantry.bind(entry)
-		var button := _button(_pantry_grid, "%s\n%.0f g · %s" % [entry["name"], float(entry.get("mass", 0.15)) * 1000.0, _word("需做熟" if entry.get("needs_cook", false) else "自由处理")], action, 198)
-		button.custom_minimum_size.y = 162
+		var button := _button(_pantry_grid, str(entry.name), action, 198)
+		button.custom_minimum_size.y = 136
 		button.name = "Pantry_" + str(entry.id)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.disabled = (occupied or not stocked) and not can_return
-		var status := "剩余 1 件" if stocked else "已取走"
+		var status := "" if stocked else "已取走"
 		if in_hand: status = "放回原位" if can_return else "已加工"
-		button.text += "\n" + _word(status)
-		button.add_theme_font_size_override("font_size", 15)
+		if not status.is_empty():button.text+="\n"+_word(status)
+		button.add_theme_font_size_override("font_size",17)
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		var resting:=StyleBoxEmpty.new()
+		resting.content_margin_top=82
+		resting.content_margin_bottom=7
+		resting.content_margin_left=12
+		resting.content_margin_right=12
+		button.add_theme_stylebox_override("normal",resting)
+		button.add_theme_stylebox_override("disabled",resting)
 		var thumbnail := preload("res://modules/restaurant/assets/food_art.gd").new()
 		thumbnail.name = "FoodArt"
 		thumbnail.definition = entry.duplicate(true)
@@ -905,7 +922,7 @@ func _refresh_pantry() -> void :
 		button.add_child(thumbnail)
 		# Reserve a separate image area so wide quantities and ingredient names
 		# never draw over the artwork, including in hover/disabled states.
-		for state in ["normal", "hover", "pressed", "disabled"]:
+		for state in ["hover","pressed","hover_pressed"]:
 			var card := button.get_theme_stylebox(state).duplicate() as StyleBox
 			card.content_margin_top = 82
 			card.content_margin_bottom = 8
@@ -1715,19 +1732,31 @@ func _settle(show_result: bool = true) -> void :
 	_open_modal("result", "收班了", 790)
 	_paper_modal()
 	modal_panel.position.y = 188
-	var income := _reading_section(modal_body, "今日账目")
-	_reading_line(income, "营业收入    ¥ %.2f\n主厨收入    ¥ %.2f" % [result.get("revenue", 0), result.get("share", 0)], 32, CREAM)
-	_reading_line(income, "分成按营业收入的 30% 计算。")
-	var guests := _reading_section(modal_body, "今天的招待")
-	_reading_bullets(guests, ["成功招待 %d 位客人。" % result.get("served", 0), "离开 %d 位客人。" % result.get("missed", 0)])
-	_text("菜谱收好了，下次还能翻。", 18)
+	var income:=_reading_section(modal_body,"今日账目")
+	_ledger_row(income,"营业收入","¥ %.2f"%result.get("revenue",0.0))
+	_ledger_row(income,"主厨分成（30%）","¥ %.2f"%result.get("share",0.0))
+	_reading_line(income,"成功招待 %d 位客人。"%result.get("served",0),19)
+	if int(result.get("missed",0))>0:
+		_reading_line(income,"离开 %d 位客人。"%result.get("missed",0),19)
 	if not _settlement_save_problem.is_empty():
 		var notice := _text(_settlement_save_problem, 20, Color("82482f"))
 		notice.name = "SettlementSaveNotice"
 	var actions := _row(modal_body)
-	var leave := _paper_action(actions, "收起围裙", _request_exit, "arrow", 280)
+	actions.alignment=BoxContainer.ALIGNMENT_CENTER
+	var leave := _button(actions,"收起围裙",_request_exit,292)
 	leave.tooltip_text = "收好账目，离开厨房。"
-	_paper_action(actions, "翻开厨房手记", _show_cookbook, "book", 360)
+	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,292)
+	for button:Button in [leave,journal]:
+		button.alignment=HORIZONTAL_ALIGNMENT_CENTER
+		UI.apply_stationery_action(button,button==leave)
+
+func _ledger_row(parent:Control,caption:String,value:String)->void:
+	var row:=_row(parent)
+	row.custom_minimum_size.y=48
+	var name_label:=_reading_line(row,caption,23,CREAM)
+	name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var total:=_label(row,value,Vector2.ZERO,26,ACCENT)
+	total.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
 func _request_exit() -> void :
 	if _exit_emitted: return
@@ -2027,15 +2056,17 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	button.add_theme_font_size_override("font_size", 18)
 	for state in ["normal", "hover", "pressed"]:
 		var box: = StyleBoxFlat.new()
-		box.bg_color = Color.TRANSPARENT if state=="normal" else Color("483828" if state=="pressed" else "6a5440",.72)
+		box.bg_color = Color.TRANSPARENT if state=="normal" else Color("fff0d75e" if state=="hover" else "ecd8b28a")
+		box.set_corner_radius_all(5)
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
-	var on_painted_wood: bool = context.get("food_truck", false) and (parent == hud or hud.is_ancestor_of(parent))
-	var normal_ink := DARK if on_painted_wood else Color("ecd6b6")
-	button.add_theme_color_override("font_focus_color", normal_ink)
-	button.add_theme_color_override("font_color", normal_ink)
-	button.add_theme_color_override("font_hover_color", Color("fff0ce"))
-	button.add_theme_color_override("font_pressed_color", Color("fff0ce"))
+	var on_painted_wood:bool=context.get("food_truck",false) and (parent==hud or hud.is_ancestor_of(parent))
+	var ink:=DARK if on_painted_wood else Color("fff4da")
+	if not on_painted_wood:
+		button.add_theme_color_override("font_outline_color",Color("3e2f28"))
+		button.add_theme_constant_override("outline_size",3)
+	for state:String in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(state,ink)
 	return button
 
 func _route_audio(node:Node,bus:String)->void:

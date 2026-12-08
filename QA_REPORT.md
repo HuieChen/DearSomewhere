@@ -1,5 +1,9 @@
 ## 2026-12-08 · 居民在原处收话，摊开的答案之书可以选页
 
+## 2026-12-08 · Resident handwriting
+
+The first native bilingual letter pass caught two crowded English leaves and one sparse one. Retuning the manuscript sizes passed all 338 sheet, author, navigation and sound assertions. The native character pass checked 335 speaker styles, aliases, language changes and dialogue bounds. Granny’s first letter, reread and loft input passed 72, 32 and 211 checks respectively. Original scanned ink remains in the seven English war-letter sheets.
+
 中文 1280×720、英文 1600×900 的 Windows 图形窗口各通过 126 项检查。街上被近景遮住的居民更换日程目标时保留脚下位置，重新出现的第一步小于 8 个场景单位。店内 Q 版人物和正常比例立绘交替淡入淡出，返回同一把椅子。从摊开的书口横滑一次跨越上百页，松手后中英文答案与选中页匹配；保留逐页、取消及书首书末检查。独立包来源 03848614，PCK SHA-256 为 49cd0194afdda46b63532559efc9febdc292c1d79289a09e95845316e8b8c665。退出时引擎仍提示 6 个 ObjectDB 实例。
 
 ## 2026-12-08 · 外婆的九位遗物盒与五封密封邮件
@@ -1576,3 +1580,11 @@ Windows 运行时 b548a30e971739a0eb66b1a71faafefc80dc07e8，PCK SHA-256 为 6ce
 以桌上的信封为全景与封蜡近景的共同尺寸参照，放大打字机，重新安排火柴盒、蜡勺、蜡粒、印章和烛台。火柴与烛芯使用原画中的火苗，火尖随时间摇动，靠近勺底时收短。印章先往上提，露出蜡印后再归位。
 
 Windows 成品运行时 `329513e88eb59a84bb1479947ac272b684114be6`。中文 1280×720 和英文 960×540 各通过工作间 104 项、素材夹 28 项，覆盖点火、熔蜡、倾倒、抬章、归档与再进场。间隔约 0.31 秒的实机画面中，两种尺寸的火苗区域分别有 339 和 184 个像素的通道差超过 6；烛身与烛台取样区像素相同。Windows 隔离桌面鼠标输入完成入座、取票、关闭重开、进纸、敲键、抽纸和离座。图形夹具退出时仍有原有的 6 个 ObjectDB 实例警告。成品目录 DearSomewhere-Wick-329513e8 的 QA/workbench.json、两语日志和帧图可复核，PCK SHA-256 为 `bbe0f75ad2c41b7113a1ff119f3dd47ef567b20d9ec380d27ef5731418e87db1`。
+
+## 2026-12-08 — Interaction cues, task slip, record press and kitchen blade
+
+- The same cover ink is used for the Chinese Start lettering and the restart tag's background. The button caption retains white lettering. The dual-room postal artwork stays authoritative. Fixed surfaces show a local change in light, movable objects use their own motion, and the shop press no longer draws hover outlines.
+- Mossner's handover writes to the authored task slip only. Each tick uses the measured centre of the printed circle. The task suite passed 25 checks in each language, including real handover input, reopening after save, rejected writes and mark alignment. The bilingual cover and door suite passed 70 checks over three resolutions.
+- The record's jacket physically slides onto the shelf. The shelf face reports payment and balance. The record workshop passed 21 checks per language on the corrected visual layout, including audio/cover persistence and shelf playback. Other generated paper surfaces use the original cut-corner stock. Authored ordinary dialogue retains its original stock.
+- The original kitchen knife layer is reflected in its board-mounted coordinates. The clickable grip, visual blade point and cut sweep match the new pose. The normal bilingual kitchen entry, handle pickup, carrot separation and return flow passed 290 input checks.
+- Windows preview runtime source: `43101893807890a73eb0c54c23bd7a19822a1d1c`. Package: `D:/Codex-Deliveries/DearSomewhere-UI-43101893`. PCK SHA-256: `aedede47ba7d84f6356cca0d69d78941fcb1ca78336b7e596295b7e73dc61379`. The exact PCK passed 498 content checks and 26 render checks, and the official Windows executable completed an OpenGL startup smoke test. Package verification does not imply a complete five-day playthrough of this preview.

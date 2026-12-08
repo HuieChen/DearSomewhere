@@ -30,6 +30,7 @@ var crop_slider: HSlider
 var cover_time := 0.0
 var sound: AudioStreamPlayer
 var saved_record: Dictionary = {}
+var balance_after_shelving := 0
 var photo_album: Control
 var library := LocalRecordLibrary.new()
 var progress := 0.0
@@ -41,7 +42,6 @@ var assisted := false
 var helper: Button
 var lever_start := Vector2.ZERO
 var lever_pull := 0.0
-var summary_label: Label
 var cover_sources: HBoxContainer
 var pending_photo: Image
 var photo_preview: TextureRect
@@ -65,17 +65,13 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(1000, 720)
 	library.root_path = room.studio.library.root_path
 	serial = library.list_records().size() + 1
-	Paper.paper_leaf(self,Rect2(50,35,766,168))
-	var column := VBoxContainer.new()
-	column.position = Vector2(84, 51)
-	column.size.x = 698
-	column.add_theme_constant_override("separation", 4)
-	add_child(column)
-	column.add_child(room.studio.label(room.studio.t("唱片压制台","Record press"), 28))
-	instructions = room.studio.label("", 20)
+	instructions = room.studio.label("", 23)
+	instructions.name = "PressInstruction"
 	Paper.contain_caption(instructions,2)
-	instructions.custom_minimum_size=Vector2(698,56)
-	column.add_child(instructions)
+	instructions.add_theme_color_override("font_color",Color("fff4dc"))
+	instructions.add_theme_color_override("font_shadow_color",Color("3d2c29"))
+	instructions.add_theme_constant_override("shadow_offset_y",2)
+	Paper.place(instructions,self,Rect2(74,253,730,57))
 	title_input = LineEdit.new()
 	title_input.placeholder_text = room.studio.word("TITLE / 唱片标题")
 	title_input.max_length = 60
@@ -88,9 +84,7 @@ func _ready() -> void:
 	note_input.placeholder_text = room.studio.word("ONE LINE NOTE / 一句话，留空也可以")
 	note_input.max_length = 160
 	note_input.position=Vector2(170,594); note_input.size=Vector2(660,48); add_child(note_input)
-	summary_label = room.studio.label("", 17)
-	column.add_child(summary_label)
-	summary_label.hide()
+
 	cover_sources = HBoxContainer.new()
 	Paper.place(cover_sources,self,Rect2(50,695,700,52))
 	cover_sources.add_child(room.studio.button("选择程序画面", func() -> void:
@@ -152,7 +146,10 @@ func _ready() -> void:
 	crop_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 	crop_overlay.draw.connect(func() -> void:
 		if step == 1:
-			crop_overlay.draw_rect(Rect2(crop_slider.value * 210, 0, 270, 270), Color("fff8e5"), false, 3))
+			var start_x := crop_slider.value * 210.0
+			var shade := Color(.17,.12,.15,.36)
+			crop_overlay.draw_rect(Rect2(0,0,start_x,270),shade)
+			crop_overlay.draw_rect(Rect2(start_x+270,0,210-start_x,270),shade))
 	add_child(crop_overlay)
 	crop_slider.value_changed.connect(func(_value: float) -> void: crop_overlay.queue_redraw())
 	sound = AudioStreamPlayer.new()
@@ -175,8 +172,7 @@ func advance() -> void:
 		title_input.hide()
 		artist_input.hide()
 		note_input.hide()
-		summary_label.text = "「%s」  /  %s  ·  LOCAL-%04d" % [title_input.text, artist_input.text, serial]
-		summary_label.show()
+
 		step = 1
 		next_button.position=Vector2(620,584)
 		cover_sources.show()
@@ -251,7 +247,9 @@ func complete_action() -> void:
 			locked = false
 			next_button.disabled = false
 			return
-		if room.studio.has_signal("keepsake_action"):room.studio.emit_signal("keepsake_action","Make")
+		balance_after_shelving = library.money()
+		if room.studio.has_signal("keepsake_action"):
+			room.studio.emit_signal("keepsake_action","Make")
 		instructions.text = ""
 		var tween := create_tween()
 		tween.tween_property(self, "progress", 1.0, 3.5).set_trans(Tween.TRANS_CUBIC)
@@ -264,9 +262,10 @@ func complete_action() -> void:
 	var buttons := {3: "辅助操作：对齐标签", 4: "辅助操作：压下把手", 5: "辅助操作：滑入内袋", 6: "辅助操作：装进外套", 7: "辅助操作：装入透明外袋", 8: "辅助操作：折合翻盖", 9: "辅助操作：贴上编号", 10: "辅助操作：交给老板", 11: "回到声音手作桌"}
 	next_button.text = room.studio.word(buttons.get(step, "继续"))
 	if step == 11:
+		next_button.text = room.studio.t("回声音桌","Back to the sound desk")
+		next_button.position = Vector2(163,804)
 		next_button.show(); helper.hide()
-		var balance := library.money()
-		instructions.text = room.studio.t("唱片已上架 · 收到 %d · 余额 %d","Record shelved · Earned %d · Balance %d") % [saved_record.payment,balance]
+		instructions.text = ""
 	else:
 		instructions.text = step_hint()
 	queue_redraw()
@@ -329,35 +328,18 @@ func _can_grab(at:Vector2)->bool:
 
 func _draw_guidance()->void:
 	if locked or step==0:return
-	var cream:=Color("fff6de")
+	var light := preload("res://scripts/ui/interaction_feedback.gd")
 	if dragging:
 		var opening:=target_rect()
-		var aligned:=opening.has_point(drag_position)
-		cream.a=1.0 if aligned else .64
-		if step==3:
-			draw_arc(opening.get_center(),23.0,0,TAU,64,cream,3.0,true)
-		elif step==6:
-			draw_line(Vector2(opening.position.x+32,opening.position.y+1),Vector2(opening.position.x+32,opening.end.y-1),cream,3.5,true)
-		else:
-			var lip:=opening.get_center()
-			draw_line(lip-Vector2(opening.size.x*.42,0),lip+Vector2(opening.size.x*.42,0),cream,3.5,true)
+		light.draw_local_light(self,opening,1.0 if opening.has_point(drag_position) else .55)
 		return
 	var hover:=pointer_over and _can_grab(get_local_mouse_position())
-	cream.a=1.0 if hover or holding else .74*(1.0-smoothstep(.42,1.65,guide_age))
-	if cream.a<.01:return
-	var box:=_grab_area()
-	match step:
-		2,3,4,5:
-			var center:=Vector2(813,513+lever_pull) if step==4 else box.get_center()
-			var radius:float={2:25.0,3:38.0,4:24.0,5:115.0}[step]
-			draw_arc(center,radius,0,TAU,96,cream,3.0,true)
-		_:
-			var edge:=StyleBoxFlat.new()
-			edge.bg_color=Color.TRANSPARENT
-			edge.set_corner_radius_all(7)
-			edge.set_border_width_all(3)
-			edge.border_color=cream
-			draw_style_box(edge,box)
+	var strength:=1.0 if hover or holding else .85*(1.0-smoothstep(.42,1.65,guide_age))
+	if strength<.01:return
+	var area:=_grab_area()
+	if step==4:
+		area=Rect2(Vector2(776,476+lever_pull),Vector2(74,74))
+	light.draw_local_light(self,area,strength)
 
 func play_feedback() -> void:
 	if step in [2,3,5,6,7,8,9]:
