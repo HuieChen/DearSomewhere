@@ -1272,7 +1272,7 @@ func _prepared_name(data: Dictionary) -> String:
 	if mains.size() != 2: return ""
 	mains.sort()
 	var serving: Dictionary = data.get("presentation", {})
-	var soup := serving.get("vessel", "plate") == "bowl" and float(serving.get("broth_ml",0.0)) >= 50.0
+	var soup: bool = serving.get("vessel", "plate") == "bowl" and float(serving.get("broth_ml",0.0)) >= 50.0
 	var english := str(context.get("locale","zh")) == "en"
 	match "+".join(mains):
 		"egg+tomato":
