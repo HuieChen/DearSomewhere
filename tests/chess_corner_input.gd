@@ -17,19 +17,15 @@ func choose(id:String)->bool:
 	return false
 
 func square(board:Control,i:int)->void:
-	var hit:=Control.new()
-	hit.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	board.add_child(hit)
-	hit.position=board.center(i)
-	await click(hit)
-	hit.queue_free()
+	for phase in ["hover","down","up"]:
+		await board_pointer(board,board.center(i),phase)
 
 func board_pointer(board:Control,point:Vector2,phase:String)->void:
 	var pos:=root.get_final_transform()*(board.get_global_transform_with_canvas()*point)
 	var event:InputEventMouse
-	if phase=="move":
+	if phase in ["move","hover"]:
 		event=InputEventMouseMotion.new()
-		event.button_mask=MOUSE_BUTTON_MASK_LEFT
+		event.button_mask=MOUSE_BUTTON_MASK_LEFT if phase=="move" else 0
 	else:
 		var button:=InputEventMouseButton.new()
 		button.button_index=MOUSE_BUTTON_LEFT
@@ -50,6 +46,9 @@ func move_pawn(board:Control)->void:
 	await board_pointer(board,board.center(52),"down")
 	await board_pointer(board,board.center(28),"move")
 	check(board.dragging and board.model.moves.is_empty(),"held pawn leaves the start without recording a move")
+	var grip:Vector2=board.held_position
+	await board_pointer(board,board.center(0),"hover")
+	check(board.held_position.is_equal_approx(grip),"a hover without the held button cannot carry the pawn")
 	await key(KEY_ESCAPE)
 	await board_pointer(board,board.center(28),"up")
 	check(is_instance_valid(node("PlayingBoard")) and not board.dragging and board.model.moves.is_empty(),"Escape puts the held piece back and keeps the board open")

@@ -62,7 +62,7 @@ func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		keyboard=false
 		cursor=index_at(event.position)
-		_track_drag(event.position)
+		if event.button_mask&MOUSE_BUTTON_MASK_LEFT:_track_drag(event.position)
 		queue_redraw()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		var i:=index_at(event.position)

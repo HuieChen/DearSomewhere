@@ -82,6 +82,15 @@ func pull(card:Control,offset:Vector2,cancel:=false,skip_motion:=false)->void:
 				var held_point:Vector2=held_card.get_global_transform_with_canvas()*host.modal.grip_local
 				check(held_point.distance_to(start+offset)<2.0,"the touched corner stays under the pointer as the card straightens")
 			check(host.modal.drop_mark.visible and host.modal.ready_to_place==(offset.y<=-card.size.y*.45),"the drop mark follows the same threshold as release")
+			if host.modal.held>=0:
+				var card_in_hand:Control=host.modal.fan[host.modal.held]
+				var before:=card_in_hand.position
+				var hover:=InputEventMouseMotion.new()
+				hover.position=p+Vector2(16,-90)
+				hover.global_position=hover.position
+				Input.parse_input_event(hover)
+				await process_frame
+				check(card_in_hand.position.is_equal_approx(before),"unpressed pointer motion leaves the held card in place")
 			if offset.y < -100 and not cancel:await snap("pull")
 			if cancel:await key(KEY_ESCAPE)
 

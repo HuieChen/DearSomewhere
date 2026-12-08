@@ -100,7 +100,7 @@ func _input(event:InputEvent)->void:
 				sliding=false
 				drop_mark.hide()
 				_pick(selected,pulled)
-	elif event is InputEventMouseMotion and held>=0:
+	elif event is InputEventMouseMotion and held>=0 and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
 		var point:Vector2=layer.get_global_transform_with_canvas().affine_inverse()*event.position
 		_track_pull(point)
 		get_viewport().set_input_as_handled()
