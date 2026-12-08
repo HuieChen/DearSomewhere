@@ -95,7 +95,7 @@ func configure(value: Node) -> void:
             suitcase.disabled=true
             suitcase.mouse_filter=MOUSE_FILTER_IGNORE
             controller.host.sound.play("paper")
-            var bar:=controller.host.stage.get_node_or_null("AuthoredQuickbar")
+            var bar:Control=controller.host.stage.get_node_or_null("AuthoredQuickbar")
             if is_instance_valid(bar):
                 var icon:Control=bar.buttons.heirloom
                 icon.visible=true
