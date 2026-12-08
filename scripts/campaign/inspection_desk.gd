@@ -182,18 +182,8 @@ func _paper(record: Dictionary) -> void:
     elif kind == "kraft":
         _image(sheet, Art.texture("grandmother_opened"), Rect2(65,0,594,362), Rect2(235,320,1030,595))
     elif kind == "envelope":
-        var stock := ColorRect.new()
-        stock.color = Color("faecd2")
-        stock.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(stock, sheet, Rect2(4,4,722,357))
-        var edge := NinePatchRect.new()
-        edge.texture = ENVELOPE
-        edge.region_rect = Rect2(19,56,1621,841)
-        edge.draw_center = false
-        for axis in [SIDE_TOP,SIDE_BOTTOM,SIDE_LEFT,SIDE_RIGHT]:
-            edge.set_patch_margin(axis, 14)
-        edge.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(edge, sheet, Rect2(0,0,730,365))
+        # Use the same painted stock as the other town letters.
+        UI.paper_leaf(sheet, Rect2(0,0,730,365), Color("f5e9d5"))
         _image(sheet, ENVELOPE, Rect2(622,22,83,91), Rect2(1409,100,179,202))
     elif record.get("direct_lookup", false):
         var envelope := AuthoredMail.place(sheet, "cici_closed", Rect2(0,75,280,200))

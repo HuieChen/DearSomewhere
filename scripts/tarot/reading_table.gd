@@ -9,6 +9,7 @@ const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const Art = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
+const CARD_RATIO := 65.0 / 111.0
 const SPREAD_SIZE := 3
 const CREAM:=Color("#fff2d7")
 const INK:=UI.INK
@@ -255,13 +256,13 @@ func _begin_draw()->void:
 	var piles:Array=[]
 	var deck_at:=Vector2(738,572)
 	for i in 3:
-		var pile:=_card("",Rect2(deck_at+Vector2(3,3)*i,Vector2(110,188)),Callable(),"Packet"+str(i),"")
+		var pile:=_card("",Rect2(deck_at+Vector2(3,3)*i,Vector2(188*CARD_RATIO,188)),Callable(),"Packet"+str(i),"")
 		pile.set("stack",true)
 		piles.append(pile)
 	await Motion.shuffle(self,piles,deck_at,cue.emit)
 	var top:Button=piles.back()
 	var stack_center:=top.position+top.size*.5
-	var stack_scale:=top.size/fan[0].size
+	var stack_scale:=top.size.y/fan[0].size.y
 	for pile in piles:
 		pile.hide()
 		pile.queue_free()
@@ -269,7 +270,7 @@ func _begin_draw()->void:
 	for i in range(fan.size()):
 		fan[i].position=start
 		fan[i].rotation=0
-		fan[i].scale=stack_scale
+		fan[i].scale=Vector2.ONE*stack_scale
 		fan[i].show()
 	cue.emit("tarot_deal")
 	var motion:=create_tween()
@@ -278,7 +279,7 @@ func _begin_draw()->void:
 			var end_at:=.18+(1.0-float(i)/maxi(1,fan.size()-1))*.82
 			var t:=smoothstep(0,1,clampf(progress/end_at,0,1))
 			fan[i].position=start.lerp(poses[i],t)
-			fan[i].scale=stack_scale.lerp(Vector2.ONE,t)
+			fan[i].scale=Vector2.ONE*lerpf(stack_scale,1.0,t)
 			fan[i].rotation=lerpf(0,angles[i],t)
 	,0.0,1.0,1.35)
 	await motion.finished
@@ -286,7 +287,7 @@ func _begin_draw()->void:
 	_focus_available()
 
 func _slot(index:int)->Rect2:
-	var width:=172.0
+	var width:=263.0*CARD_RATIO
 	var step:=216.0
 	return Rect2(800-(SPREAD_SIZE-1)*step*.5-width*.5+index*step,199,width,263)
 
@@ -303,7 +304,7 @@ func _draw_layout()->void:
 		laid.append(_card("",_slot(i),Callable(),"Laid"+str(i),words("已抽的牌","Drawn card")))
 	for i in range(session.deck.size()):
 		# The original reader fans from the right along a shallow circular arc.
-		var dimensions:=Vector2(65,111)
+		var dimensions:=Vector2(111*CARD_RATIO,111)
 		var pose:=Motion.fan_pose(i,session.deck.size(),dimensions)
 		var b:=_card("",Rect2(pose.position,dimensions),_pick.bind(i),"Fan"+str(i),words("第 %d 张牌","Card %d")%(i+1))
 		b.rotation=pose.angle
@@ -462,7 +463,7 @@ func _gather()->void:
 		card.focus_mode=Control.FOCUS_NONE
 		var delay:=i*.045
 		stack.tween_property(card,"position",Vector2(728+i*2,226-i*2),.27).set_delay(delay)
-		stack.tween_property(card,"size",Vector2(141,225),.27).set_delay(delay)
+		stack.tween_property(card,"size",Vector2(225*CARD_RATIO,225),.27).set_delay(delay)
 		stack.tween_property(card,"rotation",deg_to_rad(i-1),.27).set_delay(delay)
 	for item in layer.get_children():
 		if item is Button and item in laid:continue

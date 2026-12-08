@@ -84,7 +84,7 @@ class Accent extends Control:
     func _draw() -> void:
         if amount < .01 or is_instance_valid(moving_art) or not is_instance_valid(target) or not _enabled():return
         if surface_light.has_area():
-            controller.draw_local_light(self,surface_light,amount*(.85 if held else 1.0),held)
+            controller.draw_local_light(self,surface_light.intersection(Rect2(Vector2.ZERO,target.size)),amount*(.85 if held else 1.0),held)
             return
         # Keep keyboard-only hotspots visible when navigating without a pointer.
         if not target.has_focus(true) or not controller.get("keyboard_navigation"):return
@@ -100,6 +100,7 @@ var keyboard_navigation := false
 static var _light: GradientTexture2D
 
 static func draw_local_light(canvas:CanvasItem,bounds:Rect2,strength:float,pressed:bool=false)->void:
+    if not bounds.has_area():return
     if _light == null:
         var gradient := Gradient.new()
         gradient.offsets = PackedFloat32Array([0.0,.42,.76,1.0])

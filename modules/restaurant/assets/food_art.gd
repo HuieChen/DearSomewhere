@@ -19,7 +19,6 @@ var softness: = 0.0:
 		queue_redraw()
 var shadows: = true
 var storage_clip := Rect2(-10000, -10000, 20000, 20000)
-var flex := 0.0
 var dangling := 0.0
 var motion_time := 0.0
 var thermal: Dictionary = {}:
@@ -96,11 +95,7 @@ func _draw() -> void :
 			draw_arc(Vector2(2,11),12.0+liquid*12.0,0.3,2.3,18,base.lightened(0.24),1.8,true)
 			if solid<0.025: return
 			rect=Rect2(rect.position*sqrt(solid),rect.size*sqrt(solid))
-		if id == "sock" and not definition.has("pickup_scale") and (absf(flex) > 0.01 or dangling > 0.01):
-			_draw_cloth(painted, rect)
-		elif definition.get("dispense_mode", "") == "squeeze" and compression > 0.0001:
-			_draw_grip_mesh(painted, rect)
-		else: _draw_supported_texture(painted, rect)
+		_draw_supported_texture(painted, rect, pressure_ink())
 		if id == "egg" and crack_progress > 0.0:
 			_draw_egg_fissure(rect)
 		return
@@ -197,24 +192,8 @@ func _draw_egg_fissure(rect: Rect2) -> void:
 	draw_polyline(line, Color("88623d", 0.9), 2.8, true)
 	draw_polyline(line + PackedVector2Array([c + Vector2(23, 0)]), Color("fff7df", 0.65), 1.0, true)
 
-func grip_vertex(uv: Vector2, rect: Rect2) -> Vector2:
-	# The cap and base retain their original position. Only the middle grip
-	# narrows; every vertex, including the label, follows the same local mesh.
-	var sideways: bool = str(definition.get("id", "")) == "toothpaste"
-	var along := uv.x if sideways else uv.y
-	var across := uv.y if sideways else uv.x
-	var grip := pow(sin(clampf((along - 0.16) / 0.7, 0.0, 1.0) * PI), 2.0)
-	across = 0.5 + (across - 0.5) * (1.0 - compression * grip)
-	var mapped := Vector2(along, across) if sideways else Vector2(across, along)
-	return rect.position + mapped * rect.size
-
-func _draw_grip_mesh(texture: Texture2D, rect: Rect2) -> void:
-	for y in 12:
-		for x in 4:
-			var uv := PackedVector2Array([Vector2(x / 4.0, y / 12.0), Vector2((x + 1) / 4.0, y / 12.0), Vector2((x + 1) / 4.0, (y + 1) / 12.0), Vector2(x / 4.0, (y + 1) / 12.0)])
-			var vertices := PackedVector2Array()
-			for point in uv: vertices.append(grip_vertex(point, rect))
-			draw_polygon(vertices, PackedColorArray([Color.WHITE]), uv, texture)
+func pressure_ink() -> Color:
+	return Color.WHITE.lerp(Color("d3ba9e"), clampf(compression * 2.6, 0.0, 1.0))
 
 func _noodles(base: Color, alpha: float = 1.0) -> void :
 	var state := CookingAppearance.surface(definition, heat,thermal,coating)
@@ -231,28 +210,12 @@ func _noodles(base: Color, alpha: float = 1.0) -> void :
 			var x: = lerpf( - spread, spread, ratio)
 			var wave: = sin(ratio * TAU * 1.45 + strand * 0.73) * lerpf(5.0, 2.5, softness)
 			var y: = row * depth / 7.0 + wave + sin(strand * 1.7) * 1.6
-			var lift := dangling * softness
-			var hanging := Vector2(row * 1.9 + sin(ratio * 3.7 + strand * 0.2) * (7.0 + absf(flex)*9.0) + flex*ratio*ratio*25.0, -18.0 + ratio * (55.0 + strand % 4 * 5.0))
-			points.append(Vector2(x, y).lerp(hanging, lift))
+			points.append(Vector2(x, y))
 		draw_polyline(points, noodle_color.darkened(0.32), 4.4, true)
 		draw_polyline(points, noodle_color.lightened(0.16), 2.5, true)
 		if dangling * softness > 0.2:
 			var drip := fmod(motion_time * 0.7 + strand * 0.17, 1.0)
 			draw_line(points[-1] + Vector2(0, drip*25), points[-1]+Vector2(0,drip*25+3), Color(0.72,0.86,0.81,(1.0-drip)*0.4*softness),1.1,true)
-
-func _draw_cloth(texture: Texture2D, rect: Rect2) -> void:
-	# A shared strip mesh keeps the commissioned sock pixels and joins intact.
-	# This is visual flex around a conservative collision envelope.
-	for row in 12:
-		var polygon := PackedVector2Array()
-		var uv := PackedVector2Array()
-		for corner in [Vector2(0,row/12.0),Vector2(1,row/12.0),Vector2(1,(row+1)/12.0),Vector2(0,(row+1)/12.0)]:
-			var p: Vector2 = rect.position + rect.size * corner
-			p.x += sin(corner.y * 2.3) * flex * 12.0
-			p.y += dangling * corner.y * corner.y * 7.0
-			polygon.append(p)
-			uv.append(corner)
-		draw_polygon(polygon,PackedColorArray([Color.WHITE]),uv,texture)
 
 func _ellipse(center: Vector2, radii: Vector2, color: Color, angle: float = 0.0) -> void :
 	if color.a < 0.75:

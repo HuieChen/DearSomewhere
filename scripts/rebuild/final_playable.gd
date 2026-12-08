@@ -20,7 +20,6 @@ const AuthoredCast = preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
-const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
 const BagMail = preload("res://scripts/campaign/authored_mail.gd")
 const BagCampaignArt = preload("res://scripts/campaign/campaign_art.gd")
 const BagFirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
@@ -1498,9 +1497,11 @@ func _icon(parent:Node, kind:String, caption:String, rect:Rect2, callback:Callab
 	icon.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	UI.place(icon,parent,rect)
-	icon.pivot_offset=rect.size*0.5
-	icon.mouse_entered.connect(func():icon.scale=Vector2(1.015,1.015))
-	icon.mouse_exited.connect(func():icon.scale=Vector2.ONE)
+	var shade:=func():
+		var active:=icon.has_focus() or icon.is_hovered()
+		icon.self_modulate=Color("e5d7c1") if icon.button_pressed else (Color(1.08,1.06,1) if active else Color.WHITE)
+	for change:Signal in [icon.mouse_entered,icon.mouse_exited,icon.focus_entered,icon.focus_exited,icon.button_down,icon.button_up]:
+		change.connect(shade)
 	icon.pressed.connect(callback)
 	return icon
 
@@ -2203,10 +2204,10 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		var print_art:=FieldCamera.PhotoPaper.new();print_art.image=texture;print_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		return UI.place(print_art,parent,Rect2(bounds.get_center()-print_size*.5,print_size))
 	if texture==null:
-		var icon:=BagItemIcon.new()
-		icon.kind=kind
-		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		return UI.place(icon,parent,bounds)
+		var missing := UI.label(parent,_tr("找不到原件","Original missing"),bounds,18,Color("775a43"))
+		missing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		missing.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		return missing
 	var art:=TextureRect.new()
 	art.texture=texture
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

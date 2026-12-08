@@ -84,9 +84,8 @@ class SceneArrow extends Button:
 	func _draw() -> void:
 		var drift := sin(_idle_phase) * 1.2 * (1.0-_hover_amount) if not is_close else 0.0
 		var center := size * 0.5 + Vector2(float(direction)*(drift+3.5*_hover_amount),1.0*_press_amount)
-		var drawn_scale := 1.0 + 0.025*_hover_amount - 0.06*_press_amount
-		draw_set_transform(center,0.0,Vector2.ONE*drawn_scale)
-		var ink := Color("efdbb2").lerp(Color("fff6dd"),_hover_amount)
+		draw_set_transform(center)
+		var ink := Color("efdbb2").lerp(Color("fff6dd"),_hover_amount).lerp(Color("d8b88b"),_press_amount)
 		if disabled: ink.a = 0.55
 		if is_close:
 			_stroke(PackedVector2Array([Vector2(-9,-9),Vector2(9,9)]),ink,4.4)

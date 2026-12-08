@@ -852,12 +852,10 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     turning_page = true
     leaf.position = offset
     leaf.pivot_offset = leaf.size*.5
-    leaf.scale = Vector2(.91,1.0) if turn else Vector2.ONE
     leaf.rotation = offset.x*.00075 if turn else 0.0
     leaf.modulate.a = .76
     var landing := leaf.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     landing.tween_property(leaf,"position",Vector2.ZERO,.22)
-    landing.tween_property(leaf,"scale",Vector2.ONE,.22)
     landing.tween_property(leaf,"rotation",0.0,.22)
     landing.tween_property(leaf,"modulate:a",1.0,.15)
     landing.chain().tween_callback(func():turning_page=false)

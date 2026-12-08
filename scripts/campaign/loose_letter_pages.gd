@@ -130,7 +130,6 @@ func turn(step:int)->void:
         var lift:=sin(PI*t)
         moving.position=from.lerp(landing,t)+Vector2(-30,-22)*lift
         moving.rotation=lerpf(angle,tilt,t)-.045*lift
-        moving.scale=Vector2(1.0-.045*lift,1.0)
         if t>.72:_stack_in_order()
     travel.call(0.0)
     turn_motion.tween_method(travel,0.0,1.0,.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

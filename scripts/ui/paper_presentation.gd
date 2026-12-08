@@ -21,20 +21,15 @@ static func leave(surface:Control,finished:Callable)->void:
 	cancel(surface)
 	var motion:=surface.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	surface.set_meta(MOTION,motion)
-	surface.pivot_offset=surface.size*.5
 	motion.tween_property(surface,"modulate:a",0.0,.12)
-	motion.tween_property(surface,"scale",Vector2.ONE*.994,.12)
 	motion.chain().tween_callback(finished)
 
 static func enter(surface:Control)->void:
 	if not is_instance_valid(surface):return
 	cancel(surface)
-	surface.pivot_offset=surface.size*.5
-	surface.scale=Vector2.ONE*.978
 	surface.modulate.a=0.0
 	var motion:=surface.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	surface.set_meta(MOTION,motion)
-	motion.tween_property(surface,"scale",Vector2.ONE,.24)
 	motion.tween_property(surface,"modulate:a",1.0,.18)
 
 static func backing(color:Color)->StyleBoxFlat:
