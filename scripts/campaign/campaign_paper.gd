@@ -916,6 +916,7 @@ func _first_envelope()->void:
     area.move_child(read_ink,loupe.get_index())
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
+    seal.grab_focus()
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
 
