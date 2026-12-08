@@ -250,25 +250,21 @@ static func paint(c: Control) -> void:
 				spine(c,Rect2(180+i*32,380,24,121),titles[i],i+1,Color("9c9e81") if i%2 else Color("b89a7e"))
 			c.draw_rect(Rect2(171,540,314,109),Color("8f7a5e"))
 			c.draw_line(Vector2(173,504),Vector2(483,504),Color("ae9778"),4)
-			words(c,Vector2(191,528),"LOCAL RECORDINGS",20,Color("f4ecda"))
+			words(c,Vector2(191,528),c.room.studio.t("本店唱片","LOCAL RECORDINGS"),20,Color("f4ecda"))
 			if c.step==11 or c.locked:
 				var t: float=1 if c.step==11 else c.progress
 				shelve(c,t,origin)
 			else: packed(c,moving,c.texture,c.serial,true)
 			if c.step==11:
-				words(c,Vector2(190,579),"已收好 · 点右边的米白色书脊",17,Color("fff4df"))
-				words(c,Vector2(190,611),"拿近看看你的唱片",17,Color("fff4df"))
-				c.draw_line(Vector2(453,558),Vector2(453,509),Color("fff4df"),1)
+				var payment: int = c.saved_record.get("payment",0)
+				var balance: int = c.balance_after_shelving
+				words(c,Vector2(190,582),c.room.studio.t("唱片已上架","Record shelved"),20,Color("fff4df"))
+				var receipt: String = c.room.studio.t("收款 %d · 余额 %d","Paid %d · Balance %d") % [payment,balance]
+				words(c,Vector2(190,615),fitted(c,receipt,16,270),16,Color("fff4df"))
 				if c.inspecting_record:
-					words(c,Vector2(628,342),"封面近看 / YOUR RECORD",19)
 					c.draw_set_transform(Vector2(790,633),0,Vector2.ONE*1.12)
 					packed(c,Vector2.ZERO,c.texture,c.serial,true)
 					c.draw_set_transform(Vector2(0,125))
-					words(c,Vector2(628,702),"标题、署名和画面一起留在唱片里。",16)
-				else:
-					words(c,Vector2(637,442),"留给今天的声音，",25)
-					words(c,Vector2(637,484),"在这里有了自己的位置。",25)
-					words(c,Vector2(637,554),"点书脊查看封面，或回店里继续听。",17)
 	c.draw_set_transform(Vector2.ZERO)
 	# The sidebar explains construction while keeping the work surface unobstructed.
 	var notes: Array = ["","","先制作印刷封套。\n唱片与包装分别加工。","标签不是贴纸。\n纸标签随 PVC 一起压制。","母版刻录、电铸制成的\n压模已经装入机器。\n冷却后修边，检查唱片。","只握边缘与标签区。\n唱片音槽面不接触手指。","纸内袋保护音槽；\n硬纸封套保护整体。","外袋有独立的透明前片、\n背片、焊缝与翻盖。\n封面在塑料膜下面。","本店使用可重复封口外袋。\n收好翻盖，轻轻抹平。","作品编号与封面分离，\n贴在透明保护袋上。","音频、封面和包装信息\n一起保存在本地唱片架。","唱片已入库。"]

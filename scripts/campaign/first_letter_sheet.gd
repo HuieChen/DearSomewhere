@@ -3,14 +3,10 @@ extends Control
 signal finished
 signal cue(kind: String)
 
-const HAND_PATH="res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf"
-static var ZH_HAND:FontFile=_load_hand()
-const EN_HAND=preload("res://assets/fonts/Caveat.ttf")
-
-static func _load_hand()->FontFile:
-    var font:=FontFile.new()
-    font.data=FileAccess.get_file_as_bytes(HAND_PATH)
-    return font
+const Writing=preload("res://scripts/rebuild/character_handwriting.gd")
+const HAND_PATH=Writing.GRANDMA_FILE
+static var ZH_HAND:FontFile=Writing.grandma_chinese()
+const EN_HAND=Writing.LATIN
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const ENVELOPE := Rect2(204, 84, 628, 407)
 const FOLDED := Rect2(320, 107, 396, 256)

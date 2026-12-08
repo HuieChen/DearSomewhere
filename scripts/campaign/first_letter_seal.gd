@@ -18,7 +18,7 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 const MIN_GRIP_RADIUS := 52.0
 const KEY_TURN := PI / 12.0
 static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
-    var font:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆")
+    var font:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆",english)
     var origin:=bounds.position+bounds.size*Vector2(.085,.62)
     var scale_factor:=bounds.size.x/628.0
     for row in [["Anne",33,0],["Hold for collection" if english else "邮局留交",17,36]]:

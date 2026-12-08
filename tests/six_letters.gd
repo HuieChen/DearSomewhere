@@ -78,6 +78,11 @@ func run()->void:
                 var doc:=node("CampaignDocument") as RichTextLabel
                 var tag:="%s-%s-%d"%[lang,id,index]
                 if not verify(is_instance_valid(doc),"page present "+tag):break
+                var writing=Paper.LetterInk.Hand
+                var writer:String=Paper.LetterInk.AUTHORS[id]
+                verify(doc.get_theme_font("normal_font")==writing.font_for(writer,lang=="en"),"same pen as dialogue "+tag)
+                if id=="food_application":
+                    verify(doc.get_theme_font("italics_font")==writing.font_for("海鸥",lang=="en"),"gull's interjection "+tag)
                 verify(doc.get_parsed_text()==pages[index],"all words on page "+tag)
                 verify(doc.get_content_height()<=doc.size.y+1,"ink fits page "+tag+" "+str(doc.get_content_height())+"/"+str(doc.size.y))
                 var stock:=doc.get_parent().get_node("Authored_"+str(step.pull_sheet)) as Control

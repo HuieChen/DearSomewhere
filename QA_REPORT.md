@@ -1,5 +1,9 @@
 ## 2026-12-08 · 居民在原处收话，摊开的答案之书可以选页
 
+## 2026-12-08 · Resident handwriting
+
+The first native bilingual letter pass caught two crowded English leaves and one sparse one. Retuning the manuscript sizes passed all 338 sheet, author, navigation and sound assertions. The native character pass checked 335 speaker styles, aliases, language changes and dialogue bounds. Granny’s first letter, reread and loft input passed 72, 32 and 211 checks respectively. Original scanned ink remains in the seven English war-letter sheets.
+
 中文 1280×720、英文 1600×900 的 Windows 图形窗口各通过 126 项检查。街上被近景遮住的居民更换日程目标时保留脚下位置，重新出现的第一步小于 8 个场景单位。店内 Q 版人物和正常比例立绘交替淡入淡出，返回同一把椅子。从摊开的书口横滑一次跨越上百页，松手后中英文答案与选中页匹配；保留逐页、取消及书首书末检查。独立包来源 03848614，PCK SHA-256 为 49cd0194afdda46b63532559efc9febdc292c1d79289a09e95845316e8b8c665。退出时引擎仍提示 6 个 ObjectDB 实例。
 
 ## 2026-12-08 · 外婆的九位遗物盒与五封密封邮件
@@ -1586,3 +1590,11 @@ Windows 成品运行时 `329513e88eb59a84bb1479947ac272b684114be6`。中文 1280
 ### Cord rebuild shared-entry readback
 
 Unified release 84216f3 includes the rebuilt grip. Independently read all three actual Latest EXE/PCK pairs, both cord scripts and their runtime remaps; PCK c2ea4a6b2bf7785745164ddb0a5e29192a82744d149365e248b6bcb8e1dee1a9 matches in all three. The twenty observatory entries remain present. This closes package synchronization, not the pending new OS-mouse feel check. See docs/testing/CORD_GRIP_REBUILD_20261208.md.
+
+## 2026-12-08 — Interaction cues, task slip, record press and kitchen blade
+
+- The same cover ink is used for the Chinese Start lettering and the restart tag's background. The button caption retains white lettering. The dual-room postal artwork stays authoritative. Fixed surfaces show a local change in light, movable objects use their own motion, and the shop press no longer draws hover outlines.
+- Mossner's handover writes to the authored task slip only. Each tick uses the measured centre of the printed circle. The task suite passed 25 checks in each language, including real handover input, reopening after save, rejected writes and mark alignment. The bilingual cover and door suite passed 70 checks over three resolutions.
+- The record's jacket physically slides onto the shelf. The shelf face reports payment and balance. The record workshop passed 21 checks per language on the corrected visual layout, including audio/cover persistence and shelf playback. Other generated paper surfaces use the original cut-corner stock. Authored ordinary dialogue retains its original stock.
+- The original kitchen knife layer is reflected in its board-mounted coordinates. The clickable grip, visual blade point and cut sweep match the new pose. The normal bilingual kitchen entry, handle pickup, carrot separation and return flow passed 290 input checks.
+- Windows preview runtime source: `43101893807890a73eb0c54c23bd7a19822a1d1c`. Package: `D:/Codex-Deliveries/DearSomewhere-UI-43101893`. PCK SHA-256: `aedede47ba7d84f6356cca0d69d78941fcb1ca78336b7e596295b7e73dc61379`. The exact PCK passed 498 content checks and 26 render checks, and the official Windows executable completed an OpenGL startup smoke test. Package verification does not imply a complete five-day playthrough of this preview.

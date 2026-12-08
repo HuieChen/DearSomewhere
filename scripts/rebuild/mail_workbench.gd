@@ -510,6 +510,14 @@ func _on_completed(mode: String, snapshot: Dictionary) -> void:
 func _open_reading() -> void:
 	var text: String=core.body_text(case_id)
 	if text.is_empty() or not model.body_is_currently_visible(): return
+	var writing=preload("res://scripts/rebuild/character_handwriting.gd")
+	var signer:String=core.case_data(case_id).get("sender_id","")
+	if not signer.is_empty():
+		body_reader.add_theme_font_override("normal_font",writing.font_for(signer,writing.is_latin_line(text)))
+		body_reader.add_theme_color_override("default_color",Color(str(writing.profile(signer)[2])))
+	else:
+		body_reader.add_theme_font_override("normal_font",preload("res://assets/fonts/DearRounded.tres"))
+		body_reader.add_theme_color_override("default_color",INK)
 	_reading=true;body_reader.text=text;body_reader.visible=true;queue_redraw()
 	_reading_original=false
 
@@ -602,7 +610,7 @@ func _draw() -> void:
 	if _rejection>0.0:
 		var item:=model.object_rect("envelope")
 		var at:=to_canvas(item.position)/_fit
-		draw_rect(Rect2(at,item.size*float(_snapshot.zoom)).grow(3),Color(0.74,0.33,0.23,_rejection*0.55),false,2)
+		preload("res://scripts/ui/interaction_feedback.gd").draw_local_light(self,Rect2(at,item.size*float(_snapshot.zoom)),minf(1.0,_rejection*5.0),true)
 	draw_set_transform(Vector2.ZERO)
 
 func _tool_is_enabled(id: String) -> bool:
