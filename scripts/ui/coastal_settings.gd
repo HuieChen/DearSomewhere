@@ -71,7 +71,7 @@ func _image(key:String,rect:Rect2) -> TextureRect:
 	var image:=TextureRect.new();image.texture=Art.texture(key);image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE;UI.place(image,self,rect);return image
 func _build() -> void:
-	if _closing:return
+	if _closing or not is_inside_tree() or is_queued_for_deletion():return
 	_close_options()
 	_release_held_lemon()
 	if is_instance_valid(_entrance):_entrance.kill()
