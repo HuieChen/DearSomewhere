@@ -1716,9 +1716,9 @@ func _settle(show_result: bool = true) -> void :
 		notice.name = "SettlementSaveNotice"
 	var actions := _row(modal_body)
 	actions.alignment=BoxContainer.ALIGNMENT_CENTER
-	var leave := _button(actions,"收起围裙",_request_exit,245)
+	var leave := _button(actions,"收起围裙",_request_exit,292)
 	leave.tooltip_text = "收好账目，离开厨房。"
-	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,245)
+	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,292)
 	for button:Button in [leave,journal]:
 		button.alignment=HORIZONTAL_ALIGNMENT_CENTER
 		UI.apply_stationery_action(button,button==leave)

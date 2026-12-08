@@ -167,6 +167,9 @@ func run():
 			check(game.modal_panel.get_global_rect().encloses(notice.get_global_rect()), "the save message is inside the paper")
 		for button: Button in game.modal_body.find_children("*", "Button", true, false):
 			check(game.modal_panel.get_global_rect().encloses(button.get_global_rect()), "each settlement action is inside the paper")
+			var label_width:=button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,button.get_theme_font_size("font_size")).x
+			var usable:=button.size.x-button.get_theme_stylebox("normal").get_minimum_size().x
+			check(label_width+4.0<=usable,"both languages display each settlement button's complete label")
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join(locale+"_ledger_retry.png"))
