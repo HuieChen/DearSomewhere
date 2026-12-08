@@ -90,6 +90,9 @@ func select(which:String,feedback:=true) -> void:
 	board.accessibility_name=words("棋盘，方向键移动，回车落子","Board. Arrow keys to move, Enter to play.")
 	UI.place(board,self,Rect2(189,85,718,718))
 	board.picked.connect(_pick)
+	board.illegal_drop.connect(func(i:int):_refuse(i,words("这枚棋子走不到那里。","This piece can’t reach that square.")))
+	board.captured_piece_removed.connect(func():cue.emit("chess_wood_take" if mode=="chess" else "chess_capture",-2))
+	board.landed.connect(_contact)
 	board.grab_focus()
 	board.keyboard=false
 	board.cursor=-1
@@ -129,7 +132,7 @@ func _pick(i:int) -> void:
 			for m:Vector2i in model.legal:
 				if m.x==board.selection:board.allowed.append(m.y)
 			board.queue_redraw()
-			cue.emit("wood",-9)
+			if board.selection>=0:cue.emit("chess_lift",0)
 			return
 		var move:=Vector2i(board.selection,i)
 		if move not in model.legal:
@@ -164,9 +167,10 @@ func _player_moved() -> void:
 
 func _land() -> void:
 	board.animate()
+
+func _contact(game_over:bool) -> void:
 	cue.emit("chess_wood" if mode=="chess" else "chess_stone",0)
-	if not model.captured.is_empty():cue.emit("chess_capture",-3)
-	if not model.result.is_empty():cue.emit("bell",-3)
+	if game_over:cue.emit("bell",-3)
 
 func _refuse(i:int,why:String) -> void:
 	board.reject(i)
@@ -217,6 +221,7 @@ func _action(label:String,action:Callable) -> void:
 	b.custom_minimum_size=Vector2(maxf(66,ceilf(text_width+padding)+4),45)
 
 func _refresh() -> void:
+	board.can_lift=not restarting and pending.x<0 and model.side==1 and model.result.is_empty()
 	for b in actions.get_children():
 		actions.remove_child(b)
 		b.queue_free()

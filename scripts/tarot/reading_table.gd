@@ -26,6 +26,7 @@ var rng:=RandomNumberGenerator.new()
 var pages:Array=[]
 var held := -1
 var press_at := Vector2.ZERO
+var grip_local := Vector2.ZERO
 var origin := Vector2.ZERO
 var original_angle := 0.0
 var sliding := false
@@ -76,9 +77,11 @@ func _input(event:InputEvent)->void:
 		if event.pressed and held<0:
 			for i in range(fan.size()-1,-1,-1):
 				var card := fan[i]
-				if card.visible and Rect2(Vector2.ZERO,card.size).has_point(card.get_transform().affine_inverse()*point):
+				var local_point:=card.get_transform().affine_inverse()*point
+				if card.visible and card._has_point(local_point):
 					held=i
 					press_at=point
+					grip_local=local_point
 					origin=card.position
 					original_angle=card.rotation
 					card.grab_focus()
@@ -105,6 +108,7 @@ func _input(event:InputEvent)->void:
 func _track_pull(point: Vector2) -> void:
 	var delta := point - press_at
 	var card := fan[held]
+	var just_lifted:=not sliding
 	if not sliding:
 		if delta.length_squared() <= 49.0:return
 		sliding = true
@@ -112,11 +116,15 @@ func _track_pull(point: Vector2) -> void:
 		drop_mark.position = _slot(session.order.size()).position
 		drop_mark.show()
 		cue.emit("tarot_slide")
-	card.position = origin + delta
 	var travel := clampf(-delta.y / (card.size.y * .45), 0, 1)
+	card.rotation=lerp_angle(original_angle,0.0,travel*.72)
+	card.position+=point-card.get_transform()*grip_local
+	var was_ready:=ready_to_place
 	ready_to_place = travel >= 1.0
 	drop_mark.modulate.a = lerpf(.30, 1.0, travel)
-	_draw_prompt()
+	if just_lifted or was_ready!=ready_to_place:
+		drop_mark.queue_redraw()
+		_draw_prompt()
 
 func _cancel_hold() -> void:
 	if held >= 0 and not quitting:_return_to_fan()
@@ -307,13 +315,14 @@ func _draw_layout()->void:
 	_focus_available()
 
 func _draw_landing_mark() -> void:
-	var ink := Color("#e3c598")
+	var ink := Color("#ffedcc") if ready_to_place else Color("#d5b48d")
+	var length:=23 if ready_to_place else 15
 	for x in [0, 1]:
 		for y in [0, 1]:
 			var corner := drop_mark.size * Vector2(x, y)
-			var across := Vector2(15 * (1 - 2*x), 0)
-			var down := Vector2(0, 15 * (1 - 2*y))
-			drop_mark.draw_polyline(PackedVector2Array([corner+across,corner,corner+down]),ink,2,true)
+			var across := Vector2(length * (1 - 2*x), 0)
+			var down := Vector2(0, length * (1 - 2*y))
+			drop_mark.draw_polyline(PackedVector2Array([corner+across,corner,corner+down]),ink,3 if ready_to_place else 2,true)
 
 func _draw_prompt()->void:
 	var instruction:=words("点一张牌，或把它向上抽出","Choose a card, or pull one upward")
@@ -407,7 +416,7 @@ func _result()->void:
 		var rect:=_slot(i)
 		rect.position.y=88
 		rect.size.y=304
-		_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id))
+		laid.append(_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id)))
 	var paper:=TextureRect.new()
 	paper.name="SpokenPaper"
 	paper.texture=Art.texture("paper_dialogue.png")
@@ -442,12 +451,30 @@ func _page(delta:int)->void:
 	_render()
 
 func _reread_card(index:int)->void:
+	if busy or session.phase!="result":return
 	var card_pages:Array=[1,2,4]
 	session.page=card_pages[index]
 	_render()
 
 func _gather()->void:
-	if busy:return
-	cue.emit("tarot_place")
+	if busy or session.phase!="result":return
+	busy=true
 	_reset()
+	var stack:=create_tween().set_parallel(true)
+	stack.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for i in laid.size():
+		var card:=laid[i]
+		card.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		card.focus_mode=Control.FOCUS_NONE
+		var delay:=i*.045
+		stack.tween_property(card,"position",Vector2(728+i*2,226-i*2),.27).set_delay(delay)
+		stack.tween_property(card,"size",Vector2(141,225),.27).set_delay(delay)
+		stack.tween_property(card,"rotation",deg_to_rad(i-1),.27).set_delay(delay)
+	for item in layer.get_children():
+		if item not in laid:stack.tween_property(item,"modulate:a",0.0,.18)
+	cue.emit("tarot_slide")
+	await stack.finished
+	if quitting:return
+	cue.emit("tarot_settle")
+	busy=false
 	_render()
