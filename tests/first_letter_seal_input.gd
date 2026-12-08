@@ -23,15 +23,20 @@ func run()->void:
     host.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind.begins_with("cord_"):cord_cues.append(kind))
     await settle(.4)
-    await click("NewShift")
-    await settle(.8)
-    var film=root.find_child("OpeningCinematic",true,false)
-    if is_instance_valid(film):film._request_skip()
+    if not await click("NewShift"):quit(1);return
+    var deadline:=Time.get_ticks_msec()+20000
+    while node("SkipOpening")==null and Time.get_ticks_msec()<deadline:await process_frame
+    if not await click("SkipOpening"):quit(1);return
+    deadline=Time.get_ticks_msec()+20000
+    while node("TalkToOpeningMossner")==null and Time.get_ticks_msec()<deadline:await process_frame
     await wait_ready()
     await click("TalkToOpeningMossner")
+    await wait_ready()
     for turn in range(12):
         if journey.token()!="grandmother:0":break
-        if not await click("ReadDialogue"):break
+        if node("AdvanceDialogue")==null:break
+        await key(KEY_SPACE)
+        await settle(.3)
     if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
         quit(1);return
     verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
