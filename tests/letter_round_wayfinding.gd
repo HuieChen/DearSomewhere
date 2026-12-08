@@ -48,6 +48,7 @@ func run()->void:
     var bus:=host.campaign.carried_observations("blank") as Array
     verify(bus.size()==1 and ("ticket" if english else "票角") in bus[0],"observing just the ticket does not add the unseen cup ring")
     var next:Dictionary=j.state.events.anonymous
+    j.state.events.maya_fracture.done=true
     next.collected=true
     next.step=2
     var anonymous:=host.campaign.place_carried_exterior(host,"anonymous",Rect2(0,0,325,184)) as Control
@@ -57,9 +58,13 @@ func run()->void:
     anonymous.queue_free()
     j.state=fresh
     j.state.intro_seen=true
+    j.state.events.grandmother.done=true
+    j.state.events.grandmother.step=j.event("grandmother").steps.size()
     j.state.selected="mayor"
     j.state.events.mayor.collected=true
     j.state.events.mayor.step=1
+    j.state.minute=738
+    host.core.state.minute=738
     host.core.state.location="community_center"
     host._world("food_truck")
     await settle(.4)
@@ -76,7 +81,7 @@ func run()->void:
     host._world("food_truck")
     await settle(.5)
     await key(KEY_B)
-    var marks:String="paw print" if english else "爪纹"
+    var marks:String="paw print" if english else "爪印"
     var pen:String="pen printed" if english else "一支笔"
     if not verify(node("BagItemDescription")!=null and marks in node("BagItemDescription").text,"the held stamp can be seen in the mailbag"):quit(1);return
     for slot:Button in host._bag_slots:
@@ -100,6 +105,7 @@ func run()->void:
     verify(host.modal.find_child("LetterPencilMark",true,false)==null,"before Anne chooses, no building is circled")
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
     verify(not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
+    verify(node("TurnMapTestimony")==null,"a first clue needs no paging control")
     if DisplayServer.get_name()!="headless":
         await settle(.35)
         await RenderingServer.frame_post_draw
@@ -131,17 +137,14 @@ func run()->void:
     await click("Map_food_truck")
     await wait_ready()
     verify(not is_instance_valid(host.modal) and host.campaign.at("food_truck"),"choosing the current stop from a bag map returns to the resident")
-    var chef:=node("TalkToChef")
-    if not verify(chef!=null,"chef can be approached at the wrong stop"):quit(1);return
-    await click_at(chef.get_global_rect().get_center())
-    await click("ChefCatBubble")
+    if not verify(host.campaign.intercept_actor("chef",true),"chef accepts the wrong-stop conversation at the food truck"):quit(1);return
     await click("PresentEnvelope")
     await click("OfferToResident")
     verify(node("ReadDialogue")!=null and node("TalkPrompt")==null,"the resident answers when shown the stamp")
     await shot("ask-about-stamp")
     await key(KEY_ESCAPE)
     verify(j.token()=="mayor:1" and j.work("mayor").get("heard_referrals",[]).is_empty(),"interrupting a witness leaves their account available")
-    await click("ChefCatBubble")
+    host.campaign.intercept_actor("chef",true)
     await click("PresentEnvelope")
     await click("OfferToResident")
     for i in 6:
@@ -161,19 +164,69 @@ func run()->void:
     await key(KEY_E)
     await click("PresentEnvelope")
     await click("OfferToResident")
-    await click("TalkPrompt")
+    verify(node("TalkPrompt")==null,"a handoff started with E needs no second invitation")
     if not verify(node("ReadDialogue")!=null,"cici still has the original conversation"):quit(1);return
     await key(KEY_ESCAPE)
     verify(j.token()=="mayor:1" and j.delivery_record("mayor:4").is_empty(),"leaving cici mid-conversation never signs the letter")
     await key(KEY_E)
     await click("PresentEnvelope")
     await click("OfferToResident")
-    await click("TalkPrompt")
+    if not verify(node("ReadDialogue")!=null and node("TalkPrompt")==null,"the recipient responds directly on retry"):quit(1);return
     for i in 35:
         if j.token()!="mayor:1":break
         await click(host.modal.advance_name)
     verify(j.token()=="mayor:2" and j.delivery_record("mayor:4").is_empty(),"hearing cici unlocks the duty desk, before signature")
     verify(host.campaign.current_hunch().is_empty(),"the previous search ends when the duty desk is unlocked")
+    j.state.selected="offer"
+    j.state.events.mayor.done=true
+    j.state.events.mayor.step=j.event("mayor").steps.size()
+    j.state.minute=738
+    host.core.state.minute=738
+    host.core.state.location="post_office"
+    host._world("bookstore")
+    await wait_ready()
+    if not verify(j.token()=="offer:1","the red flyer is in hand"):quit(1);return
+    for witness:String in ["Maya","咸鱼"]:
+        var actor:String=host.campaign.ACTORS.find_key(witness)
+        if not await travel("bookstore" if witness=="Maya" else "food_truck"):quit(1);return
+        host.campaign.intercept_actor(actor)
+        if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
+        if not verify(node("ReadDialogue")!=null and node("TalkPrompt")==null,"instant response from "+witness):quit(1);return
+        for page in 10:
+            if node("ReadDialogue")==null:break
+            await click(host.modal.advance_name)
+    verify(j.load_journey() and j.work("offer").get("heard_referrals",[])==["Maya","咸鱼"],"the two heard sources survive reload in order")
+    var chosen_stop:String=host.campaign.current_hunch()
+    host.campaign.show_mail_records()
+    var record:=node("CampaignJournalText") as RichTextLabel
+    record.get_v_scroll_bar().value=60
+    var offset:=record.get_v_scroll_bar().value
+    await key(KEY_M)
+    var flyer_note:=node("MapLetterLead") as Label
+    var pager:=node("TurnMapTestimony") as Button
+    if not verify(pager!=null and flyer_note!=null and ("Xianyu" if english else "咸鱼") in flyer_note.text,"the map opens at the latest source"):quit(1);return
+    await shot("flyer-two-sources")
+    await click("TurnMapTestimony")
+    verify("Maya" in flyer_note.text and "2 / 2" in pager.text,"the earlier witness can be reread on the map")
+    await shot("flyer-first-witness")
+    await key(KEY_PAGEUP)
+    verify("1 / 2" in pager.text and j.token()=="offer:1" and host.campaign.current_hunch()==chosen_stop,"paging returns to the latest source without changing the chosen destination")
+    await key(KEY_ESCAPE)
+    record=node("CampaignJournalText") as RichTextLabel
+    if not verify(record!=null and is_equal_approx(record.get_v_scroll_bar().value,offset),"folding the map restores the field notes at their reading position"):quit(1);return
+    await key(KEY_ESCAPE)
+    j.state.day=4
+    j.state.selected="solmere"
+    for predecessor:String in j.event("solmere").get("after",[]):j.state.events[predecessor].done=true
+    j.state.events.solmere.collected=true
+    var relay:Array=j.event("solmere").steps
+    for index in range(2,7):
+        j.state.events.solmere.step=index
+        var recalled:Array[String]=host.campaign.map_letter_notes()
+        if not verify(recalled.size()==index-1,"only completed relay stops appear at step %d"%index):quit(1);return
+        for k in recalled.size():
+            var last:Dictionary=relay[index-1-k].turns.back()
+            verify(str(last.en if english else last.zh) in recalled[k],"the relay preserves the actual speaker's last line")
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()

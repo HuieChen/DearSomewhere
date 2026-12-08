@@ -85,6 +85,28 @@ var _caption_target:Button
 var _pending_caption:Button
 var _hover_dwell:=0.0
 var _pointer_still:=0.0
+var _sources:Array[String]=[]
+var _source_index:=0
+var _source_label:Label
+var _source_button:Button
+var _source_title:String
+
+func bind_sources(sources:Array[String],caption:Label,button:Button,title:String)->void:
+	_sources=sources
+	_source_label=caption
+	_source_button=button
+	_source_title=title
+	_display_source()
+
+func turn_source(direction:int)->void:
+	if _sources.size()<2:return
+	_source_index=posmod(_source_index+direction,_sources.size())
+	_display_source()
+
+func _display_source()->void:
+	_source_label.text=_sources[_source_index]
+	_source_button.text="%s  %d / %d  ›" % [_source_title,_source_index+1,_sources.size()]
+	_source_button.accessibility_name=_source_button.tooltip_text+" · "+_source_button.text
 const HOVER_DWELL:=0.26
 const EXIT_GRACE:=0.30
 const HOVER_GAP_GRACE:=0.16
@@ -191,6 +213,11 @@ func _hotspot_at(viewport_point:Vector2)->Button:
 
 func _input(event:InputEvent)->void:
 	if not is_visible_in_tree():return
+	if _sources.size()>1 and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
+		turn_source(-1 if event.keycode==KEY_PAGEUP else 1)
+		_host().sound.play("paper")
+		get_viewport().set_input_as_handled()
+		return
 	# Focus can also change programmatically or on a mouse press. Only an
 	# actual navigation event replaces the pointer's current target.
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_TAB,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
