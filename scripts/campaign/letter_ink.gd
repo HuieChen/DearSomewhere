@@ -18,7 +18,7 @@ const WRITERS:=["cat_letter","food_application","old_quarrel","visible","solmere
 const AUTHORS:={
     "grandmother":"外婆","last_letter":"外婆","future_self":"外婆","maya_truth":"外婆",
     "war_letter":"艾琳","cat_letter":"小孩","old_quarrel":"闹闹","food_application":"小浣熊",
-    "visible":"Visible","solmere":"同学们"
+    "visible":"Visible","solmere":"同学们","cover_letter":"周晓六"
 }
 
 static func set_writer(body:RichTextLabel,id:String,english:bool)->void:
