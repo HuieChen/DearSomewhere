@@ -151,6 +151,7 @@ func _warm_arrival_art()->void:
 
 func _exit_tree()->void:
 	Walker.finish_preparation()
+	preload("res://scripts/ui/street_sea_recording.gd").finish()
 	preload("res://scripts/rebuild/authored_bitmap.gd").finish_pending()
 
 func _tr(zh:String,en:String) -> String:
