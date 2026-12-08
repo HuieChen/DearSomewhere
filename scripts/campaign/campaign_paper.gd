@@ -7,6 +7,7 @@ const KitchenPiece = preload("res://scripts/campaign/kitchen_piece.gd")
 const BoneArt = preload("res://scripts/campaign/campaign_bone_trade.gd")
 const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd")
 const LetterHandling = preload("res://scripts/campaign/letter_handling.gd")
+const LetterInk=preload("res://scripts/campaign/letter_ink.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const PostcardRack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
 const LETTER_CUTOUTS := {
@@ -312,6 +313,7 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+            pull.mark_sheet(event_id)
             if event_id=="war_letter":pull.mark_cover(["请开封核实转交身份","Please open to verify the recipient"])
             elif event_id=="visible":pull.mark_cover(["申请资料可供核实","Application enclosed for review"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
@@ -383,8 +385,39 @@ func _read_enclosure()->void:
     back.name="EnclosureBack"
 
 
+func _restore_letter_layout(pages:Array)->void:
+    if not step.has("prior_page_paragraphs") or answer.get("stationery_layout",false):return
+    var language:String="en" if controller.host.preferences.values.language=="en" else "zh"
+    var previous:Array=step.prior_page_paragraphs[language]
+    var old_index:=clampi(int(answer.get("page",0)),0,previous.size()-1)
+    var old_seen:Array=answer.get("seen",[])
+    var covered:={}
+    var anchor:=0
+    var start:=0
+    for i in previous.size():
+        if i==old_index:anchor=start
+        var end:=start+int(previous[i])
+        if i in old_seen:
+            for paragraph in range(start,end):covered[paragraph]=true
+        start=end
+    var seen:=[]
+    start=0
+    for i in pages.size():
+        var end:=start+str(pages[i]).split("\n\n").size()
+        if anchor>=start and anchor<end:answer.page=i
+        var complete:=true
+        for paragraph in range(start,end):
+            if not covered.has(paragraph):
+                complete=false
+                break
+        if complete:seen.append(i)
+        start=end
+    answer.seen=seen
+    answer.stationery_layout=true
+
 func _pages()->void:
     var pages:Array=_labels("pages")
+    _restore_letter_layout(pages)
     if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
         # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
         var previous:Array=answer.get("seen",[])
@@ -419,14 +452,15 @@ func _pages()->void:
 
 func _reading_page(role:String,words:String,has_footer:bool)->Rect2:
     var leaf := _new_page_leaf()
-    var paper:=AuthoredMail.place_reading_sheet(leaf,role,READING_WELL,AuthoredMail.letter_tint(event_id,page))
+    var well:=Rect2(-8,-145,780,740) if event_id in LetterInk.WRITERS else READING_WELL
+    var paper:=AuthoredMail.place_reading_sheet(leaf,role,well,AuthoredMail.letter_tint(event_id,page))
     var document:=UI.body(leaf,words,paper.grow_individual(-39,-41,-39,-82 if has_footer else -40),27)
     document.name="CampaignDocument"
     document.add_theme_font_override("normal_font",FirstSheet.EN_HAND if controller.host.preferences.values.language=="en" else FirstSheet.ZH_HAND)
     document.add_theme_color_override("default_color",Color("423a34"))
     document.add_theme_constant_override("line_separation",5)
-    if event_id in ["cat_letter","food_application","old_quarrel","visible","solmere","last_letter"]:
-        preload("res://scripts/campaign/letter_ink.gd").apply(document,leaf,paper,event_id,words,controller.host.preferences.values.language=="en",manuscript_page if manuscript_page>=0 else page)
+    if event_id in LetterInk.WRITERS:
+        LetterInk.apply(document,leaf,paper,event_id,words,controller.host.preferences.values.language=="en",manuscript_page if manuscript_page>=0 else page)
     return paper
 
 func _reading_navigation(paper:Rect2,total:int)->void:
@@ -657,6 +691,7 @@ func _inspection() -> void:
         desk.handling_sound.connect(sound.play)
         if step.has("pull_sheet"):
             record.inside_sheet = step.pull_sheet
+            record.inside_writer = event_id
             record.inside_tint = AuthoredMail.letter_tint(event_id,page)
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
@@ -1315,7 +1350,8 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     title_label.hide()
     var sentences:=_labels("sentences")
-    var font:=get_theme_font("font","Button")
+    LetterInk.margin_art(area,paper,event_id,0)
+    var font:Font=LetterInk.Hand.FINE
     var longest:=1.0
     for sentence:String in sentences:
         longest=maxf(longest,font.get_string_size(sentence,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
@@ -1435,12 +1471,17 @@ func _writing()->void:
     editor=TextEdit.new()
     editor.name="LetterText"
     editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-    editor.add_theme_font_override("font",UI.ACTION_FONT)
+    editor.add_theme_font_override("font",LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER)
     editor.add_theme_font_size_override("font_size",26)
     editor.add_theme_color_override("font_color",Color("534739"))
     editor.add_theme_color_override("font_placeholder_color",Color("887863"))
     var letter_bounds:=Rect2(0,4,main_width,area.size.y-8)
-    UI.paper_leaf(area,letter_bounds,Color("fff9ee")).name="DraftWritingPaper"
+    var stock:=Control.new()
+    stock.name="DraftWritingPaper"
+    stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(stock,area,letter_bounds)
+    letter_bounds=AuthoredMail.place_reading_sheet(stock,AuthoredMail.COMMON_SHEET,Rect2(Vector2.ZERO,letter_bounds.size),Color("fbf3e6"),true)
+    letter_bounds.position+=stock.position
     var stationery:=StyleBoxEmpty.new()
     stationery.content_margin_left=41
     stationery.content_margin_right=41

@@ -266,6 +266,7 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)
     var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-23,714,410),
         record.get("inside_tint",Color.WHITE),true)
+    preload("res://scripts/campaign/letter_ink.gd").margin_art(surface,paper,record.get("inside_writer",""),0)
     var heading_box:=Rect2(paper.position+Vector2(45,30),Vector2(paper.size.x-90,50))
     var title := UI.label(surface,record.header[english_index],heading_box,25,INK)
     title.name = "OpenedLetterHeading"
