@@ -78,9 +78,10 @@ func _draw() -> void:
     if score.size()>1:
      draw_set_transform(Vector2(0,1.8));draw_polyline(score,Color("f7e6c4"),2,true)
      draw_set_transform(Vector2.ZERO);draw_polyline(score,Color("735b48"),1.6,true)
-    draw_set_transform(blade,-0.48)
-    draw_texture_rect(preload("res://modules/letter_office/gripped_knife.png"),Rect2(-1,-4,94,15),false)
-    draw_set_transform(Vector2.ZERO)
+ if tracing and active>=0:
+  draw_set_transform(blade,-0.48)
+  draw_texture_rect(preload("res://modules/letter_office/gripped_knife.png"),Rect2(-1,-4,94,15),false)
+  draw_set_transform(Vector2.ZERO)
 func _gui_input(e:InputEvent) -> void:
  if not scissors:return
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:

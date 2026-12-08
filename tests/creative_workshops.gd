@@ -94,11 +94,10 @@ func key(code:Key,unicode:int=0) -> void:
 var recorder:AudioEffectRecord
 var record_bus:=-1
 
-func listen_to_paper()->void:
+func listen_to_paper(mixer)->void:
 	if out.is_empty():return
-	record_bus=AudioServer.get_bus_index("TownWorldSoundEffects")
-	if record_bus<0:record_bus=AudioServer.get_bus_index("SoundEffects")
-	if record_bus<0:return
+	record_bus=AudioServer.get_bus_index(mixer.effect_bus())
+	if not check(record_bus>=0,"the writing desk has a working effects bus"):return
 	recorder=AudioEffectRecord.new()
 	AudioServer.add_bus_effect(record_bus,recorder)
 	recorder.set_recording_active(true)
@@ -197,7 +196,7 @@ func run() -> void:
 		traced.append((sheet.global_position+outline[i].lerp(outline[i+1],.6))*fit)
 	traced.append((sheet.global_position+outline[4])*fit)
 	check(not desk.composer.visible and not desk.tape_work.visible,"only the source stock and scrap tray occupy the cutting surface")
-	listen_to_paper()
+	listen_to_paper(desk.audio)
 	await drag_path(traced,"01-stock-incision",3)
 	keep_sound("01-cut")
 	check(desk.audio.cooldown.has("KNIFE_SLICE"),"the cutting edge sounds while crossing paper")
@@ -338,7 +337,7 @@ func run() -> void:
 	await drag_path([near_left*fit,(near_left-Vector2(0,31))*fit])
 	await wait_for(.35)
 	check(packing.stage=="FOLDING" and is_zero_approx(packing.fold_visual),"releasing a short lift lays the same sheet flat")
-	listen_to_paper()
+	listen_to_paper(desk.audio)
 	await drag_path([near_left*fit,(near_left-Vector2(0,83))*fit,(near_left-Vector2(0,175))*fit,(near_left-Vector2(0,275))*fit],"03-finger-fold",3)
 	await wait_for(.5)
 	if not check(packing.stage=="ENVELOPE" and packing.working.HALF_PAPER*2==Vector2(328,232),"one fold keeps the full width and fits the pocket"):finish();return
@@ -597,7 +596,7 @@ func exercise_folio(desk,fit:float)->void:
 		if item is Button and item.tool_id=="glue":glue=item
 	await click_at(glue.get_global_rect().get_center())
 	var mark:Vector2=cut.position
-	listen_to_paper()
+	listen_to_paper(desk.audio)
 	await drag_path([mark-Vector2(15,0),mark,mark+Vector2(17,3),mark+Vector2(7,11)],"02-glue-contact",2)
 	keep_sound("02-paste")
 	check(desk.audio.cooldown.has("GLUE_BRUSH") and cut.is_glued,"brushing the clipping and pressing it flat produce physical feedback")

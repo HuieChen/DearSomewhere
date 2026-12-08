@@ -209,7 +209,8 @@ func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	draw_line(Vector2(r.position.x,r.end.y-2),r.end-Vector2(0,2),Color("c7b69b"),1.5,true)
 
 func leaf_edge(u:float)->Vector2:
-	var lag:=0.17*sin(PI*fold_visual)*absf(u-grip)
+	var distance:=absf(u-grip)/.56
+	var lag:=.12*sin(PI*fold_visual)*(1.0-exp(-distance*distance))
 	return Vector2(LETTER.position.x+u*LETTER.size.x,LETTER.get_center().y+LETTER.size.y*(0.5-fold_visual+lag))
 
 func draw_turning_page()->void:
@@ -248,13 +249,16 @@ func draw_turning_page()->void:
 			top_l=Vector2(left.x,hinge);top_r=Vector2(right.x,hinge)
 			if maxf(absf(left.y-hinge),absf(right.y-hinge))<.02:continue
 			var face_up:=0.5*(left.y+right.y)>=hinge
-			var color:=Color.WHITE.darkened(shade*(.08 if face_up else .16))
+			var warm:=Color("947c62")
+			var at_hinge:=Color.WHITE.lerp(warm,shade*(.19 if face_up else .37))
+			var at_edge:=Color.WHITE.lerp(warm,shade*(.025 if face_up else .12))
 			var edge_v:=1.0 if face_up else 0.0
 			var shape:=PackedVector2Array([top_l,top_r,right,left])
 			var coords:=PackedVector2Array([Vector2(u,.5),Vector2(v,.5),Vector2(v,edge_v),Vector2(u,edge_v)])
-			if absf(right.y-hinge)<.02:shape.remove_at(2);coords.remove_at(2)
-			elif absf(left.y-hinge)<.02:shape.remove_at(3);coords.remove_at(3)
-			draw_polygon(shape,PackedColorArray([color]),coords,front if face_up else reverse)
+			var tones:=PackedColorArray([at_hinge,at_hinge,at_edge,at_edge])
+			if absf(right.y-hinge)<.02:shape.remove_at(2);coords.remove_at(2);tones.remove_at(2)
+			elif absf(left.y-hinge)<.02:shape.remove_at(3);coords.remove_at(3);tones.remove_at(3)
+			draw_polygon(shape,tones,coords,front if face_up else reverse)
 	var reach:=smoothstep(0,.82,fold_visual)
 	var contact:=Vector2(lerpf(top.position.x,top.end.x,grip),hinge)
 	draw_line(contact.lerp(Vector2(top.position.x,hinge),reach),contact.lerp(top.end,reach),Color("a89479"),1.7,true)
