@@ -1,4 +1,6 @@
 extends "res://tests/authored_shop_and_kitchen_input.gd"
+## Replay the working kitchen with a fresh shift. Ingredient, heat and water
+## states are produced by ordinary input. Capture uses the live master mix.
 var recording := AudioEffectRecord.new()
 var phase := ""
 var start_ms := 0
@@ -33,14 +35,17 @@ func run() -> void:
 	await wait_s(.75)
 	kitchen = host.modal.kitchen
 	w = kitchen.world
-	ingredient = OS.get_environment("MEAL")
+	ingredient = OS.get_environment("MEAL") if OS.has_environment("MEAL") else "potato"
 	AudioServer.add_bus_effect(0,recording)
 	recording.set_recording_active(true)
 	start_ms = Time.get_ticks_msec()
 	step("stock")
 	await click(kitchen.truck_room.open_service)
 	await click(kitchen.truck_room.fridge_entry,Vector2(.54,.49))
-	var slot: Control = kitchen.truck_room.buttons[ingredient]
+	var slot: Control = kitchen.truck_room.buttons.get(ingredient)
+	if not is_instance_valid(slot):
+		verify(false,"ingredient is stocked in the fridge")
+		return
 	var uv := exposed(slot,kitchen.truck_room)
 	await click(slot,uv)
 	var body: RigidBody2D = w._held
@@ -131,9 +136,13 @@ func run() -> void:
 	print("PICK ",mark," held ",w._held," group ",w._drag_group.size())
 	if not verify(parts.has(w._held),"lift a real cut piece"):return
 	var clear_rim := pan_point-Vector2(0,148)
-	await slide(mark,clear_rim,.85)
+	var lifted := mark-Vector2(0,145)
+	await slide(mark,lifted,.53)
+	await wait_s(.28)
+	await slide(lifted,clear_rim,.85)
 	await wait_s(.32)
-	await slide(clear_rim,pan_point,.52)
+	await slide(clear_rim,pan_point,.60)
+	await wait_s(.28)
 	await mouse(pan_point,false)
 	for i in 20:
 		await wait_s(.24)
@@ -172,7 +181,6 @@ func run() -> void:
 		var right := food+reach+Vector2(43*inward,-7)
 		await slide(hand,left,.45)
 		await slide(left,right,.48)
-		print('sweep ',j,' head ',tool.position,' food ',food,' aim ',right,' active ',tool.active,' count ',tool._contacts.size())
 		hand=right
 	print("STIR contacts ",tool._contacts.size())
 	var touched := false
