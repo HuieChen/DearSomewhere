@@ -8,6 +8,7 @@ var out := ""
 var english := false
 var records_only := false
 var letters_only := false
+var stationery_days := false
 var checks := 0
 
 func _initialize() -> void:
@@ -16,6 +17,7 @@ func _initialize() -> void:
 		if arg=="--english":english=true
 		if arg=="--records-only":records_only=true
 		if arg=="--letters-only":letters_only=true
+		if arg=="--stationery-days":stationery_days=true
 	run.call_deferred()
 
 func check(ok:bool,what:String) -> bool:
@@ -118,6 +120,10 @@ func run() -> void:
 	journey.state.day=2
 	journey.state.intro_seen=true
 	host.preferences.values.language="en" if english else "zh"
+	if stationery_days:
+		await exercise_stationery_days(journey)
+		finish()
+		return
 	if records_only:
 		await _exercise_records(journey)
 		return
@@ -349,7 +355,9 @@ func run() -> void:
 	await shot("04-flame-b")
 	if first_fire:
 		var second_fire:=root.get_texture().get_image()
-		var display_scale:=root.get_final_transform()*Transform2D(0,Vector2.ONE*fit,0,Vector2.ZERO)
+		# The rendered texture excludes the window's letterbox bars.
+		var pixels_per_unit:=Vector2(first_fire.get_size())/Vector2(host.modal.room_view.size)
+		var display_scale:=Transform2D(0,pixels_per_unit,0,Vector2.ZERO)
 		var fire:=Rect2i(display_scale*Rect2(w.WICK-Vector2(33,73),Vector2(66,70)))
 		var holder:=Rect2i(display_scale*Rect2(w.WICK+Vector2(-35,14),Vector2(95,108)))
 		check(first_fire.get_region(fire).get_data()!=second_fire.get_region(fire).get_data(),"the painted flame changes between rendered frames")
@@ -443,6 +451,31 @@ func run() -> void:
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	if letters_only:finish();return
 	await _exercise_records(journey)
+
+func exercise_stationery_days(journey:RefCounted) -> void:
+	var fit:=1600.0/1440.0
+	for day in range(1,6):
+		journey.state.day=day
+		host._post_office_room(1)
+		await wait_for(.6)
+		await click_at(Vector2(426,635))
+		if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","chair opens on day %d"%day):return
+		var desk=host.modal.desk
+		check(desk.day==day,"desk follows the actual round on day %d"%day)
+		await click_at(desk.ui.get_node("StationeryDrawer").get_global_rect().get_center()*fit)
+		await wait_for(.35)
+		if not check(is_instance_valid(desk.modal) and desk.modal.name=="EnvelopeDrawer","front drawer opens on day %d"%day):return
+		var kind:="kraft" if day%2==1 else "cream"
+		var supply=desk.modal.find_child("Supply_"+kind,true,false)
+		if not check(is_instance_valid(supply),"drawer contains selected stock on day %d"%day):return
+		await click_at(supply.get_global_rect().get_center()*fit)
+		check(desk.modal==null and desk.draft().get("envelope_stock")==kind,"selected envelope reaches the draft on day %d"%day)
+		await click_at(desk.ui.get_node("UseTypewriter").get_global_rect().get_center()*fit)
+		check(is_instance_valid(desk.find_child("OfficeTypewriter",true,false)),"typewriter opens on day %d"%day)
+		await key(KEY_ESCAPE)
+		await wait_for()
+		await click_at(host.modal.exit_button.get_global_rect().get_center())
+		check(not is_instance_valid(host.modal),"stand up in the post office on day %d"%day)
 
 func _exercise_records(journey:RefCounted)->void:
 	host.core.state.minute=13*60
