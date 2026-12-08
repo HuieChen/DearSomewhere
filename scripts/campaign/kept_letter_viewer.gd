@@ -32,6 +32,7 @@ static func show_grandma(game: Control, id := "grandmother") -> void:
         return
     var overlay: Control = game._overlay(true, .39)
     overlay.name = "KeptLetterViewer"
+    game.sound.play_emotional(overlay)
     if game.view=="postal_loft":
         var desk_focus:=Vector2(1062,371) if id=="grandmother" else Vector2(974,367)
         var zoom:=2.65
@@ -47,6 +48,7 @@ static func show_grandma(game: Control, id := "grandmother") -> void:
 static func show_manuscript(game:Control,id:String,ids:Array,finished:Callable)->void:
     var overlay:Control=game._overlay(true,.44)
     overlay.name="AtticLetterViewer"
+    game.sound.play_emotional(overlay)
     var viewer=(load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
     viewer.name="AtticLetterObject"
     viewer.manuscripts=ids.duplicate()
