@@ -102,6 +102,10 @@ func answer(id:String)->void:
 	check(false,"missing dialogue choice "+id)
 
 func check_keeper_portrait(context:String)->void:
+	var caption:Label = host.modal._speaker_label
+	var font:=caption.get_theme_font("font")
+	var points:=caption.get_theme_font_size("font_size")
+	check(font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x<=caption.size.x-4,context+": the full speaker name fits the paper tag")
 	var portrait:TextureRect = host.modal._right_portrait
 	var source := "res://assets/authoring/cast_20261119/xia_touming_colored.png"
 	check(FileAccess.get_sha256(source)=="8bccc508efc87200297df433fdd7f73d8b540edc03aa4dc713767d51b2792ec5",context+": archived Xia original matches")

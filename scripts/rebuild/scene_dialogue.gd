@@ -228,6 +228,7 @@ func _render() -> void:
 	_speaker_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_speaker_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if _showing_choices:
+		Handwriting.apply_name(_speaker_label,_speaker)
 		_render_choices()
 	else:
 		var reading_area:=_text_button("",Rect2())
