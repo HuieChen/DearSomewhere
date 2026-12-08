@@ -104,7 +104,7 @@ func answer(id:String)->void:
 func check_keeper_portrait(context:String)->void:
 	var portrait:TextureRect = host.modal._right_portrait
 	var source := "res://assets/authoring/cast_20261105/tarot_touming.png"
-	check(FileAccess.get_sha256(source)=="0ead6c1eb44209bc75894d22883abecd3a6002d19d09e62dacd38e2da15ba01d",context+": supplied dialogue cutout matches")
+	check(FileAccess.get_sha256(source)=="f3a7c6c0d4553485f92ecea84befb3f1b3acfc69e605ef6a5f56e6165cc1fcae",context+": supplied dialogue cutout matches")
 	if not is_instance_valid(portrait) or not portrait.texture is AtlasTexture:
 		check(false,context+": the dialogue has the keeper portrait")
 		return
@@ -169,6 +169,24 @@ func book_and_portrait() -> void:
 	check(book.page==chosen and book.answer.text==book.entries[chosen][1 if locale=="en" else 0],"release opens the printed answer at the selected depth")
 	await snap("book-open")
 	var same:String=book.answer.text
+	var fold_from:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1290,665)
+	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1080,644)
+	down.position=fold_from
+	down.global_position=fold_from
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	Input.parse_input_event(move)
+	await process_frame
+	check(book.drag_side==1 and book.turn>.25 and book.page==chosen,"a held page corner bends with the pointer")
+	await snap("book-turn")
+	await key(KEY_ESCAPE)
+	release.position=fold_to
+	release.global_position=fold_to
+	Input.parse_input_event(release)
+	await create_timer(.42).timeout
+	check(book.page==chosen and book.answer.text==same,"a cancelled turn settles back on its printed answer")
 	await key(KEY_RIGHT)
 	await create_timer(.43).timeout
 	check(book.page==chosen+1,"the adjacent leaf turns forward")

@@ -28,12 +28,14 @@ var answer: Label
 var guide: Label
 var close_cover: Button
 var table: Texture2D
+var grain: Texture2D
 var last_rustle := 0
 
 func words(zh: String, en: String) -> String:
 	return en if locale == "en" else zh
 
 func _ready() -> void:
+	grain = Bitmap.texture("res://assets/authoring/loading_20261114/paper_texture.png")
 	if cover_only:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_process_input(false)
@@ -97,8 +99,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
 			KEY_ESCAPE:
+				get_viewport().set_input_as_handled()
 				if thumbing or (drag_side != 0 and not (motion and motion.is_running())): _cancel_gesture()
 				else: request_close()
+				return
 			KEY_RIGHT, KEY_LEFT, KEY_PAGEUP, KEY_PAGEDOWN, KEY_HOME, KEY_END:
 				if motion and motion.is_running(): return
 				var step := 1 if event.keycode in [KEY_RIGHT, KEY_PAGEDOWN] else -1
@@ -166,7 +170,7 @@ func _thumb(at: Vector2) -> void:
 func _rustle() -> void:
 	var now := Time.get_ticks_msec()
 	if now - last_rustle >= 115:
-		cue.emit("flip")
+		cue.emit("journal_turn")
 		last_rustle = now
 
 func _open_at(index: int) -> void:
@@ -267,6 +271,7 @@ func _closed_art() -> void:
 	for i in range(20,0,-1):
 		_round_box(Rect2(rect.position+Vector2(i*.57,i*1.25),rect.size),Color("#dfc9a9") if i%4 else Color("#bda388"),9)
 	_round_box(rect,LINEN,10)
+	draw_texture_rect(grain,rect.grow(-5),false,Color(.61,.44,.54,.26))
 	draw_rect(Rect2(rect.position+Vector2(24,0),Vector2(9,rect.size.y)),Color("#4e394a"))
 	for margin in [44,50]:
 		draw_rect(rect.grow(-margin),GOLD,false,1.5,true)
@@ -292,6 +297,8 @@ func _open_art() -> void:
 		_round_box(Rect2(800,140+i,532+i*(18.0-thickness)/12.0,561),c,8)
 	_round_box(Rect2(268,134,534,564),Color("#ecdbbc"),9)
 	_round_box(Rect2(800,134,532,564),PAPER,9)
+	draw_texture_rect(grain,Rect2(275,140,523,552),false,Color(.91,.83,.73,.45))
+	draw_texture_rect(grain,Rect2(802,140,523,552),false,Color(1,.98,.91,.43))
 	for i in 26:
 		var alpha := .19 * pow(1.0-i/26.0,2)
 		draw_rect(Rect2(800+i,137,1,556),Color(.30,.20,.16,alpha))
@@ -313,6 +320,7 @@ func _leaf_art() -> void:
 		var b := float(i+1)/32.0
 		var xa := SPINE+side*(cos(angle)*532*a + bend*87*sin(a*PI))
 		var xb := SPINE+side*(cos(angle)*532*b + bend*87*sin(b*PI))
+		if absf(xb-xa)<.02:continue
 		var ya := -bend*56*pow(a,.8)
 		var yb := -bend*56*pow(b,.8)
 		var tone := (LINEN if opening and turn<.50 else PAPER).darkened(bend*(.06+.16*(1.0-a)))

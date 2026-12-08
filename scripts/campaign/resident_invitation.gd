@@ -66,7 +66,7 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
             book.name="OfferedAnswerBook"
             book.cover_only=true
             book.locale=paper.locale
-            UI.place(book,paper,Rect2(707,305,217,239))
+            UI.place(book,paper,Rect2(714,423,199,220))
             book.rotation=-.07
             paper.move_child(book,paper.get_node("DialogueLeaf").get_index())
         paper.set_text_rate(host.preferences.text_rate())
