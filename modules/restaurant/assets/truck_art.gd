@@ -25,7 +25,7 @@ static func texture(id: String) -> Texture2D:
 	if pixels == null or pixels.is_empty(): return null
 	for fleck: Rect2i in EDGE_FLECKS[id]:
 		pixels.fill_rect(fleck, Color.TRANSPARENT)
-	pixels.generate_mipmaps()
+	Bitmap.prepare_mipmaps(pixels)
 	var cleaned := ImageTexture.create_from_image(pixels)
 	Bitmap.textures[path] = cleaned
 	return cleaned

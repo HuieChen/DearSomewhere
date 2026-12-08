@@ -375,6 +375,9 @@ func run()->void:
                 await click("SheetAction_0");await settle()
             await shot("night_"+str(journey.state.day))
             var day:int=journey.state.day
+            if day==4:
+                await click("PillowSlip")
+                verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words and journey.state.day==4,"taking the paper under the pillow keeps Anne in the room")
             await click("CampaignSleep");await wait_ready()
             if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
             if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")

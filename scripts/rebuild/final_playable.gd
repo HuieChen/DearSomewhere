@@ -2161,14 +2161,18 @@ func _bag_entry_texture(entry:Dictionary,thumbnail:bool)->Texture2D:
 	var kind:String=str(entry.get("kind",""))
 	if kind=="photo":
 		var path:String=str(entry.get("path",""))
-		var cache_key:=path+("#thumbnail" if thumbnail else "#preview")
+		var display_scale := (get_viewport().get_final_transform()*get_global_transform_with_canvas()).get_scale().abs()
+		var maximum:Vector2i=Vector2i(((Vector2(170,132) if thumbnail else Vector2(540,440))*display_scale).ceil()).max(Vector2i.ONE)
+		var cache_key:=path+"#"+str(maximum)
 		if _bag_photo_texture_cache.has(cache_key):return _bag_photo_texture_cache[cache_key]
 		var image:=Image.new()
 		if image.load(ProjectSettings.globalize_path(path))==OK:
-			var maximum:=Vector2i(170,132) if thumbnail else Vector2i(540,440)
 			var ratio:=minf(float(maximum.x)/image.get_width(),float(maximum.y)/image.get_height())
-			image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)),Image.INTERPOLATE_LANCZOS)
-			var texture:=ImageTexture.create_from_image(image);_bag_photo_texture_cache[cache_key]=texture;return texture
+			if ratio<1.0:image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)),Image.INTERPOLATE_LANCZOS)
+			var texture:=ImageTexture.create_from_image(image)
+			if _bag_photo_texture_cache.size()>=64:_bag_photo_texture_cache.erase(_bag_photo_texture_cache.keys()[0])
+			_bag_photo_texture_cache[cache_key]=texture
+			return texture
 	if kind=="letter":
 		var envelope:=PhysicalArt.texture("envelope_front")
 		return envelope if envelope!=null else BagCampaignArt.texture("envelope")

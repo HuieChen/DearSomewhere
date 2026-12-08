@@ -855,9 +855,8 @@ func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:
     button.size.x = 285
     button.add_theme_font_size_override("font_size",19)
     button.text = "← "+caption if previous else caption+" →"
-    button.tooltip_text = _tr("在纸上滚动滚轮，或按上翻页键、下翻页键。","Scroll over the paper, or use Page Up / Page Down.")
     button.accessibility_name = caption
-    button.accessibility_description = button.tooltip_text
+    button.accessibility_description = _tr("在纸上滚动滚轮，或按上翻页键、下翻页键。","Scroll over the paper, or use Page Up / Page Down.")
 
 func _new_page_leaf()->Control:
     page_leaf = Control.new()
@@ -987,7 +986,6 @@ func _first_envelope()->void:
     seal.focus_mode=Control.FOCUS_ALL
     seal.grab_focus()
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
-    seal.tooltip_text=tip
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
 
 func _save_handling(next:String)->void:

@@ -67,7 +67,7 @@ func update_window_note(npc: Dictionary, preference: String) -> void:
 		words += ("\n\nOrder: %s" if english else "\n\n本单：《%s》") % dish
 	if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
 		words += "\n\n" + preference.strip_edges()
-	var can_ask := not npc.is_empty()
+	var can_ask: bool = not npc.is_empty() and not npc.get("preferences_known",false)
 	if full_text == title + "\n\n" + words and can_ask_guest == can_ask:
 		return
 	_cancel_press()
@@ -92,14 +92,18 @@ func _update_window_footer() -> void:
 	focus_mode = Control.FOCUS_ALL if pages > 1 or can_ask_guest else Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_STOP if pages > 1 or can_ask_guest else Control.MOUSE_FILTER_IGNORE
 	footer.text = ""
-	tooltip_text = ""
+	accessibility_description = ""
 	if can_ask_guest and body.lines_skipped + page_lines >= body.get_line_count():
 		footer.text = "Ask about tastes" if english else "问问客人的口味"
-		tooltip_text = footer.text
+		accessibility_description = footer.text
 	elif pages > 1:
 		var page := floori(float(body.lines_skipped) / page_lines) + 1
+		if body.lines_skipped + page_lines >= body.get_line_count():
+			footer.text = "Back to first page" if english else "翻回第一页"
+			accessibility_description = footer.text
+			return
 		footer.text = ("%d/%d · next" if english else "%d/%d · 续页") % [page, pages]
-		tooltip_text = "Read the next lines" if english else "接着往下读"
+		accessibility_description = "Read the next lines" if english else "接着往下读"
 
 
 func _setup_standalone_paper() -> void:

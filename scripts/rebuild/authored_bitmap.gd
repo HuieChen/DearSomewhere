@@ -3,12 +3,20 @@ extends RefCounted
 static var textures: Dictionary = {}
 # Workers read pixels for the first room and its dialogue, while
 # the main thread retains ownership of ImageTextures, controls and hit masks.
+# Raw PNG/WebP bypass the importer. Bleed colour into invisible texels before
+# creating reduced levels, so a tilted or small cutout samples its paint at the edge.
+static func prepare_mipmaps(pixels: Image) -> void:
+	if pixels == null or pixels.is_empty() or pixels.has_mipmaps(): return
+	if pixels.detect_alpha() != Image.ALPHA_NONE:
+		pixels.fix_alpha_edges()
+	pixels.generate_mipmaps()
+
 class PreparedImage:
 	var pixels: Image
 	var task: int
-	func decode(path: String, mipmaps: bool) -> void:
+	func decode(path: String, prepare: Callable) -> void:
 		pixels = Image.load_from_file(path)
-		if pixels != null and mipmaps: pixels.generate_mipmaps()
+		if prepare.is_valid(): prepare.call(pixels)
 
 static var _pending: Dictionary = {}
 
@@ -16,7 +24,7 @@ static func prepare_image(path: String, mipmaps := true) -> void:
 	if _pending.has(path): return
 	var job := PreparedImage.new()
 	_pending[path] = job
-	job.task = WorkerThreadPool.add_task(job.decode.bind(path, mipmaps))
+	job.task = WorkerThreadPool.add_task(job.decode.bind(path, prepare_mipmaps if mipmaps else Callable()))
 
 static func ready_to_upload(path: String) -> bool:
 	if not _pending.has(path): return false
@@ -30,7 +38,7 @@ static func take_image(path: String, mipmaps := true) -> Image:
 		_pending.erase(path)
 		return job.pixels
 	var pixels := Image.load_from_file(path)
-	if pixels != null and mipmaps: pixels.generate_mipmaps()
+	if mipmaps: prepare_mipmaps(pixels)
 	return pixels
 
 static func finish_pending() -> void:
@@ -44,7 +52,7 @@ static func texture(path: String, retain: bool = true) -> Texture2D:
 		if pixels == null or pixels.is_empty():
 			push_error("Could not open artwork: " + path)
 			return null
-		pixels.generate_mipmaps()
+		prepare_mipmaps(pixels)
 		var result:=ImageTexture.create_from_image(pixels)
 		if not retain:return result
 		textures[path] = result

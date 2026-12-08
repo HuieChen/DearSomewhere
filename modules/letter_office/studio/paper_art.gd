@@ -20,7 +20,7 @@ func _ready() -> void:
 	if sheet_data.kind=="photo":
 		photo_region=Rect2(art.get_image().get_used_rect())
 		if photo_region.size.x/photo_region.size.y>3:photo_region=Rect2(Vector2(photo_region.size.x*0.25,0),Vector2(photo_region.size.y*1.5,photo_region.size.y))
-	if sheet_data.kind=="letter": texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var variant:=str(sheet_data.get("font_style","print"))
 	var locale:=str(sheet_data.get("display_locale","zh"))
 	var font_key:=locale+":"+variant

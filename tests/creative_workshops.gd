@@ -406,7 +406,7 @@ func run() -> void:
 	if first_fire:
 		var second_fire:=root.get_texture().get_image()
 		# The rendered texture excludes the window's letterbox bars.
-		var pixels_per_unit:=Vector2(first_fire.get_size())/Vector2(host.modal.room_view.size)
+		var pixels_per_unit:=Vector2(first_fire.get_size())/Vector2(host.modal.room_view.size_2d_override)
 		var display_scale:=Transform2D(0,pixels_per_unit,0,Vector2.ZERO)
 		var fire:=Rect2i(display_scale*Rect2(w.WICK-Vector2(33,73),Vector2(66,70)))
 		var holder:=Rect2i(display_scale*Rect2(w.WICK+Vector2(-35,14),Vector2(95,108)))

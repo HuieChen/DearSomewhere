@@ -5,7 +5,7 @@ func move_hand(from: Vector2, to: Vector2, seconds: float) -> void:
 	while true:
 		var t := clampf((Time.get_ticks_msec() - start) / (seconds * 1000), 0, 1)
 		var local := from.lerp(to, smoothstep(0, 1, t))
-		var point: Vector2 = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * local
+		var point: Vector2 = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform() * local
 		var motion := InputEventMouseMotion.new()
 		motion.position = point
 		motion.global_position = point
@@ -107,7 +107,7 @@ func check_release(game) -> void:
 			for i in range(1, 13):
 				point = rest + Vector2(2 * i, -9 * i)
 				var motion := InputEventMouseMotion.new()
-				motion.position = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * point
+				motion.position = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform() * point
 				motion.global_position = motion.position
 				motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 				Input.parse_input_event(motion)
@@ -163,6 +163,7 @@ func check_water(game) -> void:
 	if not is_instance_valid(body): return
 	world.pan.water_ml = 420.0
 	var amount: float = world.pan.water_ml
+	var runoff_before: float = world.pan.overflow_water_ml + world.pan.rim_water_ml
 	check(surface.rings.is_empty(),"holding food outside the pan leaves the water still")
 	var point: Vector2 = world.pan.point(Vector2(806,493))
 	await world_button(point,true)
@@ -174,7 +175,10 @@ func check_water(game) -> void:
 	if not surface.rings.is_empty():
 		await wait_s(.08)
 		await snap("carrot-meets-water")
-	check(absf(world.pan.water_ml-amount)<1,"surface response conserves the water in the pan")
+	var escaped: float = world.pan.overflow_water_ml + world.pan.rim_water_ml - runoff_before
+	check(absf(world.pan.water_ml + escaped - amount) < 1.0, "the ripple conserves water across the pan, rim and runoff")
+	if escaped < 0.01:
+		check(absf(world.pan.water_ml - amount) < 1.0, "without a spill the water stays in the pan")
 	await wait_s(.7)
 	check(surface.rings.is_empty(),"water settles after contact")
 

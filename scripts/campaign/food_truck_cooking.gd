@@ -74,6 +74,7 @@ func _ready() -> void:
 	close.name = "CloseCooking"
 	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
 
+	get_viewport().size_changed.connect(_fit)
 	resized.connect(_fit)
 	get_viewport().size_changed.connect(_fit)
 	_fit()

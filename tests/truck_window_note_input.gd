@@ -58,6 +58,7 @@ func run() -> void:
     await send_key(KEY_ESCAPE)
     check(not game.modal.visible and room.station == "room" and game.world.controls_enabled, "Escape returns to the same kitchen")
     check(note.has_focus(), "keyboard focus returns to the order note")
+    check(note.get_tooltip().is_empty() and not note.accessibility_description.is_empty(), "the instructions remain available without covering the painted order")
     check(note.body.get_line_count() > note.page_lines, "the guest's tastes fill multiple lines of the order")
     var ink_height: int = note.body.get_line_height() * note.page_lines + note.body.get_theme_constant("line_spacing") * (note.page_lines - 1)
     check(note.body.position.y + ink_height <= note.footer.position.y - 8, "the last line of tastes leaves clear paper above the footer")
@@ -76,7 +77,7 @@ func run() -> void:
     var wheel := InputEventMouseButton.new()
     wheel.button_index = MOUSE_BUTTON_WHEEL_UP
     wheel.pressed = true
-    wheel.position = root.get_final_transform() * view.container.get_global_transform_with_canvas() * center
+    wheel.position = root.get_final_transform() * view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * center
     wheel.global_position = wheel.position
     Input.parse_input_event(wheel)
     await process_frame
@@ -89,6 +90,8 @@ func run() -> void:
     for page in pages:
         await send_key(KEY_RIGHT)
     check(note.body.lines_skipped == (pages - 1) * note.page_lines and not game.modal.visible, "turning forward at the end keeps the last page open")
+    await press_control(view, note)
+    check(not game.modal.visible and note.body.lines_skipped==0,"after hearing the guest once the last page returns to the front")
     await press_control(view, game._stove_knob, Vector2(.36,.26))
     check(game.session.heating and game.session.heat_level == "low", "the stove responds after reading")
     await press_control(view, game._stove_knob, Vector2(.20,.42))
