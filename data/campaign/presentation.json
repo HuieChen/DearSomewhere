@@ -8,7 +8,7 @@
   "performance_audio": "res://assets/audio/rae_performance_excerpt.wav",
   "portraits": {
     "咸鱼": "cast/chef_portrait.png",
-    "夏透明": "cast/tarot_touming.png",
+    "夏透明": "supplied/xia_portrait",
     "cici": "cast/community_portrait.png",
     "Xanni": "cast/record_clerk_portrait.png",
     "Maya": "cast/bookseller_portrait.png",

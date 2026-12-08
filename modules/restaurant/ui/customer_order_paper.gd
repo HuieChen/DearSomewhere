@@ -12,6 +12,8 @@ var on_window := false
 var english := false
 var page_lines := 6
 var can_ask_guest := false
+var press_on_note := false
+var window_page_limit := 0
 
 func _ready() -> void:
 	if on_window:
@@ -32,7 +34,8 @@ func _setup_window_ink() -> void:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	body.add_theme_constant_override("line_spacing", 4)
-	body.max_lines_visible = page_lines
+	window_page_limit = page_lines
+	body.clip_text = true
 	footer = _label(Vector2(0, size.y - 22), Vector2(size.x, 22), 16)
 	footer.clip_text = true
 	footer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -41,9 +44,15 @@ func _setup_window_ink() -> void:
 	accessibility_name = "Note by the window" if english else "窗边的纸条"
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
+	focus_exited.connect(_cancel_press)
+	visibility_changed.connect(_cancel_press)
+	get_window().focus_exited.connect(_cancel_press)
+
+func _cancel_press() -> void:
+	press_on_note = false
 
 func update_window_note(npc: Dictionary, preference: String) -> void:
-	var title := "Kitchen notes" if english else "厨房须知"
+	var title := "Kitchen" if english else "厨房须知"
 	var words := "Turn off the heat.\nPut tools away." if english else "用完关火。\n刀具放回原处。"
 	if npc.has("ordered_recipe"):
 		var dish := str(npc.ordered_recipe.get("title", ""))
@@ -53,12 +62,22 @@ func update_window_note(npc: Dictionary, preference: String) -> void:
 	var can_ask := not npc.is_empty()
 	if full_text == title + "\n\n" + words and can_ask_guest == can_ask:
 		return
+	_cancel_press()
 	can_ask_guest = can_ask
 	full_text = title + "\n\n" + words
 	heading.text = title
 	body.text = words
 	body.lines_skipped = 0
+	_fit_window_lines()
 	_update_window_footer.call_deferred()
+
+func _fit_window_lines() -> void:
+	var available := footer.position.y - body.position.y - 8.0
+	var line_height := body.get_line_height()
+	var spacing := body.get_theme_constant("line_spacing")
+	var capacity := floori((available + spacing) / maxf(1.0, line_height + spacing))
+	page_lines = clampi(capacity, 1, window_page_limit)
+	body.max_lines_visible = page_lines
 
 func _update_window_footer() -> void:
 	var pages := maxi(1, ceili(float(body.get_line_count()) / page_lines))
@@ -150,19 +169,43 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(83,8),Vector2(154,10),Vector2(152,22),Vector2(84,20)]),Color("bcad7c",0.42))
 
 func _gui_input(event: InputEvent) -> void:
-	var clicked: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if not clicked and not (on_window and event.is_action_pressed("ui_accept")):
-		return
-	if on_window:
-		var next := body.lines_skipped + page_lines
-		if can_ask_guest and next >= body.get_line_count():
-			body.lines_skipped = 0
-			_update_window_footer()
+	if not on_window:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
-			ask_guest.emit()
-			return
-		body.lines_skipped = next if next < body.get_line_count() else 0
-		_update_window_footer()
-	else:
-		opened.emit()
-	accept_event()
+			opened.emit()
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			var inside := Rect2(Vector2.ZERO, size).has_point(event.position)
+			if event.pressed:
+				press_on_note = inside and not event.canceled
+			else:
+				var activate: bool = press_on_note and inside and not event.canceled
+				_cancel_press()
+				if activate:
+					_activate_window_note()
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			accept_event()
+			_turn_page(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		return
+	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		accept_event()
+		_turn_page(-1 if event.is_action_pressed("ui_left") else 1)
+	elif event.is_action_pressed("ui_accept"):
+		accept_event()
+		_activate_window_note()
+
+func _turn_page(direction: int) -> void:
+	var last := floori(float(maxi(0, body.get_line_count() - 1)) / page_lines) * page_lines
+	body.lines_skipped = clampi(body.lines_skipped + direction * page_lines, 0, last)
+	_update_window_footer()
+
+func _activate_window_note() -> void:
+	if body.lines_skipped + page_lines < body.get_line_count():
+		_turn_page(1)
+		return
+	body.lines_skipped = 0
+	_update_window_footer()
+	if can_ask_guest:
+		ask_guest.emit()

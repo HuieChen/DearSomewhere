@@ -18,6 +18,7 @@ const POOLS := {
 	"chess_capture":["chess_gather.wav"],
 	"journal_clasp": ["tool_metal.wav"],
 	"journal_cover": ["paper_1.wav"],
+	"journal_turn": ["paper_1.wav", "paper_2.wav"],
 	"cord_friction": ["cord_friction.wav"],
 	"cord_release": ["cord_release.wav"],
 	"title_hover": ["paper_1.wav", "paper_2.wav"],
@@ -282,6 +283,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind in ["snap", "tool", "repair"]: gain = -18.0
 	elif kind == "journal_clasp": gain = -19.0
 	elif kind == "journal_cover": gain = -16.5
+	elif kind == "journal_turn": gain = -16.0
 	elif kind == "cord_friction": gain = -15.0
 	elif kind == "cord_release": gain = -16.0
 	elif kind == "stamp": gain = -14.0
