@@ -1642,3 +1642,15 @@ Windows 运行包 de7603b0，PCK SHA-256 `fdabecfeac4a9ea4ea6dc15de31f32692da7aa
 用《未命名作品 38》作封面，用《未命名作品 37》切出地球、两位角色、三朵云和两组音符。原文件的尺寸和 SHA-256 见素材出处记录。左右纸页围绕合页翻转，内侧纸片随开合收展。路边拾取、邮局放大镜检查和邮袋重看共用这套贺卡。保留原授权爵士录音与播放设置。
 
 Windows 运行时 14227509dec936bc42dca079425aad426573fc2a。PCK SHA-256 为 ad6947b309f10e07ce925376fc50a2cec82d43b2cd4e29fc6abdb14e59f8ef33，核对 3660 项内容。中文 1280×720、英文 1920×1080 共 64 项 OpenGL 窗口检查通过。核对封面、半开和撑起的纸片，音乐开停、邮局存档失败重试、邮袋返回，以及成品 EXE 启动。初包移除旧绘制后留下失效的常量引用，已移除另一处旧图逻辑。复验中英文有一轮击中邮袋贺卡失败，改用逐帧的窗口输入重新验证，同一成品通过。爵士已验证实际播放时间，真人听感尚未验收。日志和实机画面在 DearSomewhere-MusicCard-14227509 的 QA/zh-window、QA/en-window。
+
+## 2026-12-08 global audio audit
+
+Workbench/record preview/pressing effects-zero bypass and random delivery take imbalance reproduced (26 checks / 4 failures), then repaired. 161 original audio files fully decoded unchanged; 141 mixer excerpts / 489 checks, bilingual five-day counter/routes 86 each, settings 27, continuity 22, shutdown 40, recorder 14 and smoke 95 passed. Headless/Dummy lifecycle checks are separate from WASAPI PCM. Subjective listening remains NOT_ASSESSED because the tool cannot supply audio input; no native mouse or complete new five-day journey claimed. First sweep fixture failure retained, corrected sweep accepted. See [full evidence and limits](docs/testing/AUDIO_GLOBAL_AUDIT_20261208.md). Three Latest entries remain with the unified release owner.
+
+## 2026-12-08 · Window writing desk, stationery and seal
+
+The physical drawer holds warm-white envelopes, kraft envelopes and a working collage kit. The chosen envelope accompanies the same letter through folding, tucking, closing, sealing and filing. The typewriter ejects along the roller axis. In two 1280×720 captures the wooden stamp handle measured 52×87 and 51×87 pixels at rest and rising. The wax retains the contact point and impression depth.
+
+Runtime `1687a22d9ee96afde3152ccd913b4db709fe3cd4`, PCK `0290e883f22d286b2ae5d3d9e142f2a8bdeedcebaac4eff41a5120d0466ff623`. On the Windows package, Chinese 1280×720 and English 960×540 each passed 129 workshop checks and 29 collage checks. Separate Win32 input confirmed that a clipping and typed text survived closing the game. Both languages passed 35 daily checks each across days 1–5 for sitting down, reaching the drawer, selecting stock, typing access and leaving. The full commission and its next-day reply were exercised on days 2–3.
+
+The additional 1024×768 letterbox run initially sampled the black-bar offset when comparing flame screenshots. Sampling the actual viewport texture fixed the assertion. All 107 letter-workshop checks then passed, including the moving flame and stationary holder. After an exploratory run logged a JSON parse error in the adjoining record-shop fixture, both suites were also repeated together in a fresh 4:3 profile. All 129 checks passed without an engine error. Package screenshots, the physical input trace and individual logs are in `QA/workbench.json` and its directory.
