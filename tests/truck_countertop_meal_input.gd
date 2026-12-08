@@ -164,8 +164,12 @@ func run() -> void:
 	for j in 7:
 		var food: Vector2 = parts[j%parts.size()].global_position
 		var reach: Vector2 = tool.to_global(tool.grip.local_anchor) - tool.global_position
-		var left := food+reach-Vector2(44,0)
-		var right := food+reach+Vector2(52,0)
+		var bowl_center: Vector2 = w.pan.point(Vector2(810,582))
+		var inward := signf(bowl_center.x-food.x)
+		if is_zero_approx(inward): inward=1.0
+		if j==0: inward=-inward # First touch the rim, then fold back through the middle.
+		var left := food+reach-Vector2(35*inward,-4)
+		var right := food+reach+Vector2(43*inward,-7)
 		await slide(hand,left,.45)
 		await slide(left,right,.48)
 		print('sweep ',j,' head ',tool.position,' food ',food,' aim ',right,' active ',tool.active,' count ',tool._contacts.size())
