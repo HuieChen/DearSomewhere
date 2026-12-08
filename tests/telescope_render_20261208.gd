@@ -16,12 +16,71 @@ func wheel(up:bool)->void:
 	event=event.duplicate();event.pressed=false;root.push_input(event)
 func settle()->void:
 	await process_frame;await process_frame;await RenderingServer.frame_post_draw
+func travel_key(code:Key,down:bool)->void:
+	var event:=InputEventKey.new()
+	event.physical_keycode=code;event.keycode=code;event.pressed=down
+	root.push_input(event)
+
+func check_depth()->void:
+	view.reset_view();await settle()
+	var home:Vector3=view.space.camera.position
+	var direction:Vector3=-view.space.camera.basis.z
+	var fov:float=view.space.camera.fov
+	var initial:Image=view.render.get_texture().get_image()
+	initial.resize(768,432,Image.INTERPOLATE_BILINEAR)
+	initial.save_jpg(out.path_join("approach-0.jpg"),.9)
+	view.refresh_language("en");verify("W forward" in view.travel_hint.text,"English travel keys are visible")
+	view.refresh_language("zh");verify("前进" in view.travel_hint.text,"Chinese travel keys are visible")
+	await settle();root.get_texture().get_image().save_jpg(out.path_join("controls-zh.jpg"),.9)
+	travel_key(KEY_W,true)
+	for i in range(1,9):
+		await create_timer(.18).timeout;await settle()
+		var frame:Image=view.render.get_texture().get_image()
+		frame.resize(768,432,Image.INTERPOLATE_BILINEAR)
+		frame.save_jpg(out.path_join("approach-%d.jpg"%i),.9)
+		if i==8:verify(frame.get_data()!=initial.get_data(),"forward travel changes rendered nebula")
+	travel_key(KEY_W,false)
+	var near_position:Vector3=view.space.camera.position
+	var displacement:=near_position-home
+	verify(displacement.dot(direction)>15.0 and displacement.normalized().dot(direction)>.999,"W moves the camera along the sightline")
+	verify(is_equal_approx(view.space.camera.fov,fov),"depth travel retains lens field of view")
+	await create_timer(.25).timeout
+	verify(view.space.camera.position.is_equal_approx(near_position),"key release stops without drift")
+	var offset:Vector3=view.travel
+	var meta:Dictionary=view.photo_metadata()
+	verify(meta.travel==[offset.x,offset.y,offset.z] and is_equal_approx(meta.distance,fov),"photo records translation separately from optics")
+	view.select_target(1);verify(view.travel==Vector3.ZERO,"unvisited target starts at its original station")
+	view.select_target(0);verify(view.travel.is_equal_approx(offset),"return restores this nebula's position")
+	view.pan(Vector2(-420,90))
+	var turning:Vector3=-view.space.camera.basis.z
+	travel_key(KEY_S,true);await create_timer(.45).timeout;travel_key(KEY_S,false)
+	verify((view.travel-offset).normalized().dot(-turning)>.999,"S backs along the newly aimed sightline")
+	travel_key(KEY_W,true);view.toggle_explanation()
+	offset=view.travel;await create_timer(.22).timeout;travel_key(KEY_W,true);travel_key(KEY_W,false)
+	verify(view.travel==offset and not view.forward_held,"reading stops travel and ignores held keys")
+	view.request_close();view.hide_interface()
+	travel_key(KEY_W,true);travel_key(KEY_W,false)
+	verify(view.travel!=offset and not view.travel_hint.is_visible_in_tree(),"brief tap moves with the interface hidden")
+	view.restore_interface();travel_key(KEY_S,true)
+	view.notification(NOTIFICATION_APPLICATION_FOCUS_OUT);offset=view.travel
+	await create_timer(.20).timeout
+	verify(not view.back_held and view.travel==offset,"focus loss releases the travel control")
+	view.state.orbits[str(view.entries[0].id)]={"distance":45}
+	view._load_target();verify(view.travel==Vector3.ZERO and view.distance==45,"old observation keeps its aim and lens at the original station")
+	view._move_depth(2000);verify(is_equal_approx(view.travel.length(),view.TRAVEL_RADIUS),"approach stops before the near photograph")
+	travel_key(KEY_S,true);travel_key(KEY_S,false)
+	verify(view.travel.length()<view.TRAVEL_RADIUS,"first back tap leaves the near limit")
+	view.reset_view();verify(view.travel==Vector3.ZERO,"reset returns to original station")
+
 func run()->void:
 	root.unfocusable=true;root.size=Vector2i(1600,900);root.position=Vector2i(-15000,-15000)
+	if "--visible-depth-review" in OS.get_cmdline_user_args():
+		root.title="Dear Somewhere · 星云纵深";root.unfocusable=false;root.position=Vector2i(60,60)
 	root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	DirAccess.make_dir_recursive_absolute(out)
 	view=Viewer.new();view.save_state=func(_d:Dictionary):return true
 	root.add_child(view);view.size=Vector2(1600,900);await settle()
+	await check_depth()
 	for _i in 25:wheel(false)
 	await settle()
 	var wide:float=view.space.camera.fov

@@ -4,6 +4,7 @@ const ATLAS = preload("res://modules/letter_office/type_slugs.png")
 const ALPHABET := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 const COLUMNS := 24
 const ROWS := 14
+const INK_SCALE := 1.12
 
 static func lines(text: String) -> PackedStringArray:
 	var result := PackedStringArray([""])
@@ -39,7 +40,8 @@ static func paint(canvas: CanvasItem, text: String, origin: Vector2, pitch: Vect
 			if index < 0:
 				continue
 			var source := Rect2((index % 13) * 16, (index / 13) * 16, 16, 16)
-			var dest := Rect2(Vector2(origin.x + col * pitch.x, top), Vector2.ONE * pitch.x)
+			var side := pitch.x * INK_SCALE
+			var dest := Rect2(Vector2(origin.x + col * pitch.x + (pitch.x - side) * .5, top), Vector2.ONE * side)
 			canvas.draw_texture_rect_region(ATLAS, dest, source)
 
 
@@ -63,5 +65,12 @@ static func paint_mixed(canvas:CanvasItem,value:String,styles:String,origin:Vect
 		var at:=origin+Vector2(col*pitch.x,row*pitch.y)
 		if at.y>=min_y:
 			if i>=styles.length() or styles[i]=="1":paint(canvas,c,at,pitch,min_y)
-			else:canvas.draw_string(face,at+Vector2(0,pitch.x*.9),c,HORIZONTAL_ALIGNMENT_CENTER,pitch.x,maxi(10,roundi(pitch.x)),Color("423831"))
+			else:
+				var points:=roundi(maxf(10.0,pitch.x)*INK_SCALE)
+				# Centre full-width characters on their original typewriter stops.
+				var advance:=face.get_string_size(c,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+				var baseline:=at+Vector2((pitch.x-advance)*.5,pitch.x*.9)
+				canvas.draw_string(face,baseline,c,HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color("423831"),
+					TextServer.JUSTIFICATION_KASHIDA | TextServer.JUSTIFICATION_WORD_BOUND,
+					TextServer.DIRECTION_AUTO,TextServer.ORIENTATION_HORIZONTAL,2.0)
 		col+=1
