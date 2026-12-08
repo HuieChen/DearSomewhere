@@ -24,10 +24,19 @@ func run():
 			var lines:Array=lib.ambient_lines(actor,language)
 			check(not lines.is_empty(),"localized conversation present "+actor+language)
 			check(game._supplied_conversation(actor),"conversation opens directly "+actor+language);await create_timer(.5).timeout
-			var d=game.modal;d.set_text_rate(0)
+			var cue:=game.modal.find_child("TalkPrompt",true,false) as TextureButton
+			check(is_instance_valid(cue),"resident offers a conversation "+actor+language)
+			if not is_instance_valid(cue):quit(1);return
+			cue.pressed.emit()
+			await create_timer(.5).timeout
+			var d=game.modal
+			check(d.has_method("set_text_rate"),"speaking to the resident opens the dialogue paper")
+			if not d.has_method("set_text_rate"):quit(1);return
+			d.set_text_rate(0)
 			check(not d._showing_choices,"no dialogue selection "+actor+language)
 			for i:int in lines.size():
 				check(d.get_node("SpokenLine").get_parsed_text()==lines[i].text,"page matches "+actor+language+str(i))
+				check(d.get_node("SpokenLine").get_theme_font("normal_font")==lib.Ink.font_for(str(lines[i].speaker),language=="en"),"the speaking resident owns the pen "+actor+language+str(i))
 				check(d.get_node("SpokenLine").get_content_height()<=d.get_node("SpokenLine").size.y,"page fits "+actor+language+str(i))
 				if language=="en":
 					var chinese_found:=false
