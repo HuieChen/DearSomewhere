@@ -1,5 +1,12 @@
 ### 正式复验 · 姓名纸签
 
+## 2026-12-08 — Writer-specific stationery and bilingual folios
+
+Windows Godot 4.7.2, isolated saves. On the focused package from `90aae333`, all 26 Chinese and English pages retained exactly the same original text when concatenated. Five manuscripts now take two sheets and Jo’s last letter takes three. The Chinese original reference fills 64–71% of sheet height and the English original fills 75–84%. The six repaginated manuscripts span approximately 59–82% across both languages. English and Chinese are measured with their own actual fonts.
+
+Native checks passed for six manuscripts (154), the original first letter at 1280/1920/2560 widths in both languages (72), kept mail (32), the three loft manuscripts and Maya’s post-office desk letter (211), and writing, selecting stock, cutting and folding in the letter workshop (70). The older loft test stopped outside the bookstore and the older workshop test selected the wrong clipping. Replayed using the shop conversation entry and the dated café receipt. The separate record studio is outside this stationery check. Source images were reused from the supplied stationery. Evidence and comparison images are in `D:/Solmere-Deliveries/DearSomewhere-Stationery-1208/`.
+
+
 英文窗口的纸签曾把夏透明显示为“Xia Toumi…”。现按角色笔迹实际字宽排版。以源码 `57c8dee0580fd2f365b50f487737a7544c09c3f4` 打包，PCK SHA-256 为 `1e391268070c318f02e9a77ddf07e8c758588637f4a0b5892dd33d47cf9f0089`。中文 78 项、英文 78 项塔罗检查全部通过。两个语言的店外、店内和缺件包裹对话逐像素核对原稿，截图可读到全名。这个包复跑了 1835 项本子检查与双语翻页音效专项，均零失败。正式 EXE 以独立存档冷启动并从实际窗口核对封面，正常退出时仍报告六个 ObjectDB 实例。英文初次回桌检查超时，另一次在翻牌落桌前提前采样。保留初检记录，翻牌检查改为等待动作完成，再核对落桌声音次数。截图、原生日志、音效采样位于独立包的 QA 目录。[英文纸签](docs/testing/xia-touming-name-20261208.jpg)
 
 ## 2026-12-08 · 夏透明的原稿与外婆本子的翻页
