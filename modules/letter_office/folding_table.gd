@@ -23,6 +23,7 @@ var start:=Vector2.ZERO
 var working
 var fold_tween:Tween
 var stamp:="Lighthouse"
+var envelope_stock:="cream"
 
 func _ready()->void:
 	size=Vector2(1440,810)

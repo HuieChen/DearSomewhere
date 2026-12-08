@@ -21,7 +21,9 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     journey=host.campaign.journey
     journey.path=folder+"campaign.json"
-    if "--other-rounds" in OS.get_cmdline_user_args():
+    if "--food-stash" in OS.get_cmdline_user_args():
+        await stash_route()
+    elif "--other-rounds" in OS.get_cmdline_user_args():
         await remaining_rounds()
     else:
         await food_route()
@@ -108,6 +110,56 @@ func speak_here(token:String)->bool:
     if not verify(journey.token()==token,"at story step "+token):return false
     if not await open_current():return false
     return await finish_speech()
+
+func stash_route()->void:
+    await start_route("food_application",1,2)
+    host.core.state.location="community_center"
+    host._world("market")
+    await wait_ready()
+    if not await speak_here("food_application:1"):return
+    if not verify(journey.token()=="food_application:2","Siri leads Anne from the market to the chess stall"):return
+    if not await travel("chess_stall"):return
+    await shot("chess-tree")
+    if not await click("StashAtTree"):return
+    for i in 65:
+        if node("StashBoard")!=null:break
+        await settle(.1)
+    var board=node("StashBoard")
+    if not verify(board!=null,"carton at the tree opens the stash"):return
+    await shot("stash-start")
+    var bag:=node("StashPiece0")
+    var bag_pos:=bag.position
+    var center:=bag.get_global_rect().get_center()
+    await slide_on_desk(center,center+Vector2.RIGHT*board.CELL)
+    verify(bag.position==bag_pos,"occupied cells block a drag")
+    var carton:=node("StashPiece6")
+    center=carton.get_global_rect().get_center()
+    await slide_on_desk(center,center+Vector2.LEFT*board.CELL)
+    verify(board.positions[6]==12,"carton slides into the left vacancy")
+    await click("StashClose")
+    await settle(.4)
+    verify(journey.load_journey() and journey.token()=="food_application:2","close and reload keeps the story step")
+    host.campaign.open_current()
+    board=node("StashBoard")
+    if not verify(board!=null and board.positions[6]==12,"saved board reopens after leaving"):return
+    await click("StashReset")
+    verify(board.positions==board.START,"reset restores the reference layout")
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    verify(node("StashBoard")==null,"Escape leaves the search")
+    if not await click("StashAtTree"):return
+    for frame in 65:
+        if node("StashBoard")!=null:break
+        await settle(.1)
+    if not verify(node("StashBoard")!=null,"the carton reopens from the street"):return
+    if not await solve_food_stash(not english):return
+    if not verify(node("ReadDialogue")!=null,"finding the bag opens Arthur’s authored conversation"):return
+    await shot("found-food")
+    if not await finish_speech():return
+    verify(journey.load_journey() and journey.token()=="food_application:3","the food list now goes to Xianyu")
+    verify(node("StashAtTree")==null,"cleared stash leaves the street")
+    if not await travel("food_truck") or not await speak_here("food_application:3"):return
+    verify(journey.state.events.food_application.done,"Xianyu receives the list")
 
 func food_route()->void:
     await start_route("food_application",1,2)

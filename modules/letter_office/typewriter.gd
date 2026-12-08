@@ -72,14 +72,13 @@ func _draw()->void:
 	if loaded or feeding:
 		var rows:=Slugs.wrap_all(letters)
 		var strike_y:float=-37.0-(rows.size()-1)*PITCH.y
-		var top:float=maxf(-196,strike_y-69)*feed
-		var pull:=clampf((grip_start.y-pointer.y),0,125) if held=="out" else 0.0
-		draw_set_transform_matrix(ART_TO_DESK * Transform2D(ANGLE,PAPER_EDGE+Vector2(0,-pull)))
+		var top:float=maxf(-196,strike_y-69)*feed-sheet_pull
+		draw_set_transform_matrix(ART_TO_DESK * Transform2D(ANGLE,PAPER_EDGE))
 		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"),true,-1,true)
 		if paper_face:
 			var exposed:=14.0-top
 			draw_texture_rect_region(paper_face,Rect2(0,top,237,exposed),Rect2(Vector2.ZERO,Vector2(414,exposed*414.0/237.0)))
-		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y),PITCH,top+2)
+		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y-sheet_pull),PITCH,top+2)
 	# Draw the machine once so its translucent roller edge composites over the sheet once.
 	draw_set_transform_matrix(ART_TO_DESK)
 	draw_texture(Desk.machine_art(),Vector2.ZERO)
@@ -99,11 +98,14 @@ func _draw()->void:
 	draw_set_transform(Vector2.ZERO)
 
 var grip_start:=Vector2.ZERO
+var sheet_pull:=0.0
+var pull_at_press:=0.0
 
 func _gui_input(e:InputEvent)->void:
 	if feeding:return
 	if e is InputEventMouseMotion:
 		pointer=ART_TO_DESK.affine_inverse() * e.position
+		if held=="out":update_pull()
 		if not held.is_empty():queue_redraw();accept_event()
 	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		pointer=ART_TO_DESK.affine_inverse() * e.position
@@ -111,8 +113,8 @@ func _gui_input(e:InputEvent)->void:
 			grab_focus()
 			if not loaded and STOCK.grow(10).has_point(pointer):
 				held="stock";grip_start=pointer;refresh();accept_event();return
-			if loaded and sheet_area().has_point(pointer):
-				held="out";grip_start=pointer;accept_event();return
+			if loaded and exposed_paper().has_point((pointer-PAPER_EDGE).rotated(-ANGLE)):
+				held="out";grip_start=pointer;pull_at_press=sheet_pull;accept_event();return
 			if loaded:
 				for i in KEYS.length():
 					var d:Vector2=(pointer-KEY_CENTRES[i])/Vector2(15,10)
@@ -120,15 +122,22 @@ func _gui_input(e:InputEvent)->void:
 				if Rect2(367,426,176,36).has_point(pointer):strike(" ");accept_event()
 		else:
 			var was:=held
+			if was=="out":update_pull()
 			held=""
 			if was=="stock" and SLOT.has_point(pointer):load_sheet()
-			elif was=="out" and (grip_start.y-pointer.y>32 or grip_start.distance_to(pointer)>100):take_page()
+			elif was=="out" and sheet_pull>32:take_page()
 			else:refresh()
 			if not was.is_empty():accept_event()
 
+func update_pull()->void:
+	sheet_pull=clampf(pull_at_press+(grip_start-pointer).rotated(-ANGLE).y,0,125)
+
+func exposed_paper()->Rect2:
+	var top:=maxf(-196,-106.0-(Slugs.wrap_all(letters).size()-1)*PITCH.y)-sheet_pull
+	return Rect2(0,top,237,-top-10)
+
 func sheet_area()->Rect2:
-	var extent:=minf(191,81+(Slugs.wrap_all(letters).size()-1)*PITCH.y)
-	return Rect2(PAPER_EDGE+Vector2(8,-extent),Vector2(224,extent-12))
+	return Transform2D(ANGLE,PAPER_EDGE)*exposed_paper()
 
 func load_sheet()->void:
 	if loaded or feeding:return
@@ -161,6 +170,9 @@ func tap(c:String)->void:
 	else:strike(c.to_upper() if shift else c)
 
 func _process(dt:float)->void:
+	if held!="out" and sheet_pull>0:
+		sheet_pull=move_toward(sheet_pull,0.0,dt*280)
+		queue_redraw()
 	if press_time>0:
 		press_time-=dt
 		if press_time<=0:press_key="";queue_redraw()
