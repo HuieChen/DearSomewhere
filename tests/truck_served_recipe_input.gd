@@ -15,11 +15,18 @@ func run() -> void:
 	host._world("food_truck")
 	await wait_s(.7)
 	await place_at_door("food_truck",780)
-	if not await accept_invitation("food_truck"):
-		conclude()
-		return
-	await key_enter_shop()
+	# The regular test follows the town entrance. A focused shutter run can
+	# prepare the counter directly without depending on camera arrival time.
+	if "--counter-fixture" in OS.get_cmdline_user_args():
+		host._open_food_truck_kitchen(true)
+	else:
+		if not await accept_invitation("food_truck"):
+			conclude()
+			return
+		await key_enter_shop()
 	await wait_s(.6)
+	check(is_instance_valid(host.modal) and host.modal.name == "FoodTruckKitchen", "the active scene is the physical kitchen")
+	if not is_instance_valid(host.modal) or host.modal.name != "FoodTruckKitchen": conclude();return
 	var game=host.modal.kitchen
 	await click(game.truck_room.open_service)
 	check(game.session.phase=="service","the visible counter action opens for guests")
@@ -56,14 +63,47 @@ func run() -> void:
 		conclude()
 		return
 	check(is_equal_approx(float(game.session.presentation.get("broth_ml",0)),100),"the serving bowl contains one measured ladle")
-	if not await act(game,"拍照并交给顾客"): conclude();return
+	var notes_before: int = game._letters.size()
+	var served_before: int = game.session.served
+	var serve_button := find_action(game, "拍照并交给顾客")
+	check(is_instance_valid(serve_button), "the plated dish has a visible shutter")
+	if serve_button == null: conclude();return
+	var guest: Dictionary = game.session.current_customer.duplicate(true)
+	game.session.current_customer = {}
+	game.session._arrival_delay = 30.0
+	serve_button.pressed.emit()
+	await wait_s(.35)
+	check(game._modal_kind == "plating" and game.session.dish.size() == 2, "a missing guest leaves the arrangement open")
+	game.session.current_customer = guest
+	if game._modal_kind != "plating":
+		game._show_plating()
+		await wait_s(.25)
+		serve_button = find_action(game, "拍照并交给顾客")
+		if serve_button == null: conclude();return
+	serve_button.pressed.emit()
+	game._close_modal()
+	await wait_s(.45)
+	var cancelled: bool = not game.modal.visible and game.session.served == served_before and game.session.dish.size() == 2 and game._letters.size() == notes_before
+	check(cancelled, "leaving the counter before the photo completes neither serves nor removes the dish")
+	if not cancelled: conclude();return
+	game._show_plating()
+	await wait_s(.25)
+	serve_button = find_action(game, "拍照并交给顾客")
+	var book_button := find_action(game, "拍照并加入菜谱")
+	check(is_instance_valid(serve_button) and is_instance_valid(book_button), "the same meal can be photographed again")
+	if serve_button == null or book_button == null: conclude();return
+	serve_button.pressed.emit()
+	book_button.pressed.emit()
 	await wait_s(.7)
 	var title: String="Carrot and potato soup" if lang=="en" else "胡萝卜土豆汤"
 	check(game._modal_kind=="dish_showcase" and game._prepared_name(game._last_dish)==title and not game._photo.is_empty(),"served photo and recipe describe the same meal")
+	check(game.session.served == served_before + 1, "competing shutter presses serve at most once")
+	var notes: Variant = preload("res://modules/restaurant/storage/kitchen_archive.gd").read(game._letters_path(), TYPE_ARRAY).value
+	check(notes is Array and game._letters.size() == notes_before + 1 and notes.size() == notes_before + 1, "the guest note is saved before opening the tasting page")
 	check_ui_language(game, "finished dish")
 	await snap("finished-soup")
 	if not await act(game,"看看客人的反馈  →"): conclude();return
-	check(game._modal_kind=="feedback" and not game._letters.is_empty(),"reading the guest's response records their actual rating")
+	check(game._modal_kind=="feedback" and game._letters.size() == notes_before + 1,"reading the guest response does not log a second note")
 	check_ui_language(game, "guest feedback")
 	await snap("tasting")
 	if not await act(game,"把这道菜写入菜谱"): conclude();return
@@ -85,17 +125,23 @@ func check_ui_language(game, stage: String) -> void:
 			if han.search(node.text): untranslated.append(node.text)
 	check(untranslated.is_empty(), stage + " uses English: " + str(untranslated))
 
-func act(game, caption:String) -> bool:
-	for button:Button in game.modal_body.find_children("*","Button",true,false):
-		if button.text!=game._word(caption) or not button.is_visible_in_tree(): continue
-		var parent:=button.get_parent()
-		while parent and not parent is ScrollContainer: parent=parent.get_parent()
-		if parent: parent.ensure_control_visible(button)
-		await get_tree().process_frame
-		await click(button)
-		return true
-	check(false,"visible action "+caption)
-	return false
+func find_action(game, caption: String) -> Button:
+	for button: Button in game.modal_body.find_children("*", "Button", true, false):
+		if button.text == game._word(caption) and button.is_visible_in_tree():
+			return button
+	return null
+
+func act(game, caption: String) -> bool:
+	var button := find_action(game, caption)
+	if button == null:
+		check(false, "visible action " + caption)
+		return false
+	var parent := button.get_parent()
+	while parent and not parent is ScrollContainer: parent = parent.get_parent()
+	if parent: parent.ensure_control_visible(button)
+	await get_tree().process_frame
+	await click(button)
+	return true
 
 func conclude()->void:
 	print("SOUP SERVICE ",checks," ",fails)
