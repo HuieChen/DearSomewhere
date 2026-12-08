@@ -360,7 +360,7 @@ const COOKING := {
 	"成品最多保留 24 笔酱汁，可清除后重淋。":"There’s no room for another drizzle. Wipe the dish to start again.",
 	"拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。":"Drag a piece to place it. Scroll to turn it.\nWith a sauce bottle from the shelf, hold to drizzle and release to stop.",
 	"拍照并交给顾客":"Photograph and serve",
-	"拍照并加入菜谱":"Keep photo in cookbook",
+	"拍照并加入菜谱":"Photo for cookbook",
 	"完成摆盘，回厨房":"Back to the stove",
 	"照片没有生成，请再试一次。":"The photo did not develop. Try again.",
 	"已换成平盘。":"Plate ready.",

@@ -213,14 +213,37 @@ func run() -> void:
 	await click_heat(kitchen._stove_knob,0)
 	if not verify(not kitchen.session.heating,"heat off"):return
 	step("plate")
+	var sauce_id := OS.get_environment("TRUCK_GARNISH")
+	if not sauce_id.is_empty():
+		await click(kitchen.truck_room.fridge_entry, Vector2(.54,.49))
+		var bottle_slot: Control = kitchen.truck_room.buttons[sauce_id]
+		await click(bottle_slot, exposed(bottle_slot, kitchen.truck_room))
+		if not verify(is_instance_valid(w._held) and w._held.get_meta("id") == sauce_id, "take the sauce bottle for this dish"): return
+		var counter_rest := Vector2(1220, 730)
+		await move(counter_rest,false)
+		await wait_s(.65)
+		await key(KEY_Q)
+		if not verify(not is_instance_valid(w._held), "set the bottle down before lifting the plate"): return
 	await tap_world(w.plate.center)
 	if not verify(kitchen._modal_kind=="plating","painted dish opens plating"):return
 	for caption in ["汤碗","从锅盛汤（100 ml）","全部装盘（%d 块）" % parts.size(),"拍照并交给顾客"]:
 		if not await action(caption):finish();return
 		if caption.begins_with("全部装盘"):
 			if not verify(parts.all(func(p):return p.get_meta("plated",false)),"all original pieces are in the serving bowl"):return
+			if not sauce_id.is_empty():
+				if not await action("成品淋酱"): finish(); return
+				var canvas: Control = kitchen._plating_canvas
+				var start: Vector2 = canvas.get_global_transform_with_canvas() * (canvas.center() + Vector2(-.52,.44) * canvas.radius())
+				var end: Vector2 = canvas.get_global_transform_with_canvas() * (canvas.center() + Vector2(.42,.37) * canvas.radius())
+				await mouse(start,true)
+				await slide(start,end,.64)
+				await mouse(end,false)
+				if not verify(not kitchen.session.garnishes.is_empty() and kitchen.session.garnishes[0].id == sauce_id, "the measured drizzle belongs to the cooked dish"): return
+				await snap("plated-"+ingredient)
 	await wait_s(.5)
 	if not verify(kitchen._modal_kind=="dish_showcase" and not kitchen._photo.is_empty(),"served photo exists"):return
+	if not sauce_id.is_empty():
+		if not verify(not kitchen._last_dish.presentation.strokes.is_empty() and kitchen._last_dish.presentation.strokes[0].id == sauce_id, "the photographed meal keeps the same sauce"): return
 	await snap("served-"+ingredient)
 	step("guest")
 	if not await action("看看客人的反馈  →"):finish();return
