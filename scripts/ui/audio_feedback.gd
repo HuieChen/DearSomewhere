@@ -305,8 +305,13 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		gain = -20.0
 		if kind in ["letter_return","letter_address"]: gain = -25.0
 		if kind in ["letter_fold","letter_postage"]: gain = -18.0
-	# Match the denser recording to the other paper variants; retain the source.
-	if kind in ["paper","sheet_turn"] and str(variants[index])=="paper_3.wav":gain-=9.0
+	# Compare takes within the same action. The third paper take has ~9 dB
+	# more active energy than paper_1/2, but only ~2 dB more than paper_slide.
+	# Preserve all source bytes and the existing distinct action levels.
+	if str(variants[index])=="paper_3.wav":
+		if kind in ["paper","sheet_turn","deliver"]:gain-=9.0
+		elif kind=="repair":gain-=2.0
+	if kind=="water":gain=_water_gain(str(variants[index]),gain)
 	gain+=gain_offset_db
 	if kind=="chess_lift":
 		_spawn(kind,str(variants[index]),-23.0+gain_offset_db,SFX_BUS,1.22)
@@ -314,6 +319,8 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		_spawn(kind,str(variants[index]),-15.0+gain_offset_db,SFX_BUS,.77)
 	elif kind.begins_with("tarot_"):
 		var contact_gain := -14.0 if kind=="tarot_settle" else -5.0
+		# The first placing take is ~5 dB denser; do not boost the quiet take.
+		if str(variants[index])=="tarot/place-tight-1.wav":contact_gain-=5.0
 		_spawn(kind, str(variants[index]), contact_gain + gain_offset_db, SFX_BUS, 1.0)
 	else:
 		_spawn(kind, str(variants[index]), gain, SFX_BUS, _rng.randf_range(0.98, 1.02) if kind=="step" else _rng.randf_range(0.97, 1.03))

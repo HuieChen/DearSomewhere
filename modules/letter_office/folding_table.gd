@@ -20,6 +20,7 @@ var start:=Vector2.ZERO
 var working
 var fold_tween:Tween
 var stamp:="Lighthouse"
+var envelope_stock:="cream"
 
 func _ready()->void:
 	size=Vector2(1440,810)
@@ -121,7 +122,10 @@ func _gui_input(e:InputEvent)->void:
 		accept_event()
 	elif e is InputEventMouseMotion:
 		if not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):return
-		if pressing_edge:_fold_frame(clampf((start.y-e.position.y)/(LETTER.size.y*.5),0,1))
+		if pressing_edge:
+			var hinge:=LETTER.get_center().y
+			var projection:=clampf((e.position.y-hinge)/maxf(1,start.y-hinge),-1,1)
+			_fold_frame(acos(projection)/PI)
 		elif stage!="FOLDING" and not working.drag.is_empty():working.mouse_move(e.position)
 
 func key_action(down:bool)->void:

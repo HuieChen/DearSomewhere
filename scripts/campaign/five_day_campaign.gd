@@ -1,5 +1,6 @@
 extends Node
 const AuthoredMail=preload("res://scripts/campaign/authored_mail.gd")
+const FoodStash=preload("res://scripts/campaign/food_stash.gd")
 const DailyDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const State=preload("res://scripts/campaign/five_day_state.gd")
 const Paper=preload("res://scripts/campaign/campaign_paper.gd")
@@ -616,7 +617,10 @@ func mount()->void:
     if current.is_empty() or host.view!="world":return
     var place:String=current.place
     if place in host.SHOP_INTERIORS:return
-    if place=="chess_stall" and current.get("speaker")=="Arthur":return
+    if place=="chess_stall" and current.get("speaker")=="Arthur":
+        if host._street_road.family=="postal" and _needs_food_stash():
+            _mount_food_stash()
+        return
     if host._street_road.family!=FAMILIES.get(place,""):return
     var label:String=_interaction_label(current)
     target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
@@ -637,6 +641,32 @@ func mount()->void:
         icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
         UI.place(icon,target,Rect2(42,5,50,39))
+
+func _needs_food_stash()->bool:
+    return journey.token()==FoodStash.TOKEN and not journey.work(FoodStash.EVENT).get("stash_recovered",false)
+
+func _mount_food_stash()->void:
+    var x := _anchor("chess_stall")+143
+    target=DailyDesk.bare(UI.button(host._street_road.world,"",Rect2(x,792,83,66),func():
+        if host.busy or is_instance_valid(host.modal):return
+        host.walker.walk_to(Vector2(x,871),func():
+            if _needs_food_stash() and at("chess_stall"):open_current())))
+    target.name="StashAtTree"
+    target.accessibility_name=host._tr("树下的空薯条盒","Empty fry carton under the tree")
+    target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    target.z_index=3
+    var carton:=TextureRect.new()
+    carton.texture=FoodStash.sprite(1)
+    carton.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    carton.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(carton,target,Rect2(13,3,55,54))
+    carton.rotation=-.14
+
+func _after_food_stash()->void:
+    if journey.token()!=FoodStash.TOKEN or not at("chess_stall"):return
+    host._close()
+    mount()
+    _start_conversation(journey.current_step())
 
 func _mount_maya_letter()->void:
     var old:=host.stage.get_node_or_null("DeskMayaLetter") as Button
@@ -667,6 +697,8 @@ func _show_room_objects(index:int)->void:
 
 func _interaction_label(current:Dictionary)->String:
     match journey.token():
+        "food_application:2":
+            if _needs_food_stash():return host._tr("查看树下的空薯条盒","Inspect the fry carton under the tree")
         "blank:1":return host._tr("出示布面信封","Show cloth envelope")
         "maya_fracture:0":return host._tr("看节目单","Read the programme")
         "maya_truth:1":return host._tr("对照节目单和原稿","Compare the programme and draft")
@@ -906,6 +938,23 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     if at("post_office") and _awaiting_pickup() and _morning_seen():
         _show_pile()
+        return
+    if _needs_food_stash():
+        var overlay:Control=host._overlay(false,.45)
+        overlay.name="FoodStash"
+        for figure in host._street_road.ambient_figures:
+            if is_instance_valid(figure) and figure.visible and figure.has_meta("campaign_resident"):
+                figure.hide()
+                overlay.tree_exiting.connect(figure.show,CONNECT_ONE_SHOT)
+        if is_instance_valid(target) and target.name=="StashAtTree":
+            var clue:Control=target
+            clue.hide()
+            overlay.tree_exiting.connect(func():
+                if is_instance_valid(clue):clue.visible=_needs_food_stash(),CONNECT_ONE_SHOT)
+        var board:=FoodStash.new()
+        board.name="StashBoard"
+        UI.place(board,overlay,Rect2(0,0,1600,900))
+        board.configure(self)
         return
     if (current.kind=="talk" or journey.token()=="blank:1") and has_mail_to_present():
         _present_letter(current,"",from_dialogue_cue)
@@ -1159,7 +1208,8 @@ func map_letter_note()->String:
         "last_letter:0":
             return host._tr("回邮局柜台找 Mossner。","Catch up with Mossner at the post office counter.")
         "food_application:2":
-            return host._tr("Siri 把菜单推到我手边，转身往树下棋摊跑了。","Siri pushed the menu towards me, then ran off towards the chess corner.")
+            if _needs_food_stash():return host._tr("跟着 Siri 去树下棋摊。那儿掉了个空薯条盒。","Follow Siri to the chess corner. There’s an empty fry carton under the tree.")
+            return host._tr("面包袋找到了。去问问 Arthur。","Found the bread bag. Ask Arthur about it.")
         "food_application:3":
             return host._tr("Arthur 让我把清单交给咸鱼。回餐车去。","Arthur asked me to take the list to Xianyu at the food truck.")
         "cat_letter:5":
@@ -1693,6 +1743,7 @@ func show_mail_records()->void:
 func localized_error(message:String)->String:
     if message.is_empty():return ""
     var statuses:Dictionary={
+        "面包袋还在棋摊下。":["面包袋还在棋摊下。","The bread bag is still under the chess stall."],
         "这一步已经变化，请重新查看。":["这一步已经变化，请重新查看。", "This step has changed. Take another look."],
         "先到信件所指的地点，再完成这一步。":["先到信件所指的地点，再完成这一步。", "Go to the location on the letter first."],
         "还有记录尚未核对，可以在本子里查看。":["还有一条没核对，翻翻本子。", "There’s still a detail to check in your notes."],
