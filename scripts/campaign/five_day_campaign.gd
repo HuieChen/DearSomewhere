@@ -418,6 +418,9 @@ func _wednesday_stall()->bool:
 func shop_open(place: String) -> bool:
     var minute := int(host.core.state.minute)
     var day := int(journey.state.get("day",1))
+    if active() and place=="record_store" and day==5:
+        var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
+        if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
     if active() and journey.current_step().get("place")==place:
         # A visit written into the story is an appointment with that resident.
@@ -1687,6 +1690,7 @@ func _build_loft()->void:
 
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
+    var pillow:bool=int(journey.state.day)==4 and "Rest" not in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words
     host._change_scene(func():
         if not journey.sleep():
             host._show_save_problem(localized_error(journey.last_error))
@@ -1695,6 +1699,7 @@ func _sleep()->void:
         host.core.state.location="post_office"
         host._post_office_room(0)
         if persist():
+            if pillow:preload("res://scripts/campaign/heirloom_words.gd").arrived(self,"Rest")
             _morning_handoff(),true)
 
 func offer_tarot_return()->bool:
