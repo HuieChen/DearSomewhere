@@ -136,4 +136,3 @@ func finish() -> void:
 	output.store_string(JSON.stringify({"checks":checks,"failures":fails}))
 	output.close()
 	get_tree().quit(0 if fails.is_empty() else 1)
-
