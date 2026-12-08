@@ -51,7 +51,7 @@ func inspect_locale(locale:String)->void:
     host._post_office_room(0)
     await settle(.7)
     var task:=node("OpenTasks") as TextureButton
-    if not verify(task!=null and task.texture_normal==Tasks.checklist_texture(1) and task.texture_click_mask!=null,"task HUD uses the author’s red-clip sheet and real alpha hit target"):
+    if not verify(task!=null and task.texture_normal==Tasks.texture("clipped") and task.texture_click_mask!=null,"task HUD uses the author’s red-clip sheet and real alpha hit target"):
         return
     verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),task.texture_normal.get_size().aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
     verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
@@ -71,7 +71,7 @@ func inspect_locale(locale:String)->void:
     await settle(.35)
     paper=node("TaskSlip")
     if not verify(paper!=null,"top-left paper opens its full checklist"):return
-    verify(paper.texture.get_width()==task.texture_normal.get_width() and paper.size.y<Tasks.REGIONS.clipped.size.y,"single task keeps the original clip and removes the two empty printed rows")
+    verify(paper.texture==task.texture_normal and paper.size==Tasks.REGIONS.clipped.size,"a single task uses the intact sheet at its original aspect ratio")
     var current:=node("CurrentTask") as Label
     verify(current.get_visible_line_count()==current.get_line_count(),"the active task fits on the printed row in "+locale)
     for id in ["TaskSlipHeading","CurrentTask","TasksToBag","OpenMailRecords","CloseTaskSlip"]:
