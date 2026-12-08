@@ -237,28 +237,29 @@ func draw_turning_page()->void:
 		var b:=float(i+1)/22.0
 		var left:=leaf_edge(a)
 		var right:=leaf_edge(b)
-		var top_l:=Vector2(left.x,hinge)
-		var top_r:=Vector2(right.x,hinge)
-		# Split at the hinge when a single strip shows both sides.
-		var stops:Array[float]=[a,b]
-		if (left.y-hinge)*(right.y-hinge)<0:stops.insert(1,lerpf(a,b,(hinge-left.y)/(right.y-left.y)))
-		for j in range(1,stops.size()):
-			var u:float=stops[j-1]
-			var v:float=stops[j]
-			left=leaf_edge(u);right=leaf_edge(v)
-			top_l=Vector2(left.x,hinge);top_r=Vector2(right.x,hinge)
-			if maxf(absf(left.y-hinge),absf(right.y-hinge))<.02:continue
-			var face_up:=0.5*(left.y+right.y)>=hinge
+		var pieces:Array[float]=[0.0,1.0]
+		if (left.y-hinge)*(right.y-hinge)<0:
+			pieces.insert(1,(hinge-left.y)/(right.y-left.y))
+		for j in range(1,pieces.size()):
+			var t0:=pieces[j-1]
+			var t1:=pieces[j]
+			# Interpolate the straight mesh edge itself so the split lies exactly on the hinge.
+			var p:=left.lerp(right,t0)
+			var q:=left.lerp(right,t1)
+			var face_up:=(p.y+q.y)*.5>=hinge
 			var warm:=Color("947c62")
-			var at_hinge:=Color.WHITE.lerp(warm,shade*(.19 if face_up else .37))
-			var at_edge:=Color.WHITE.lerp(warm,shade*(.025 if face_up else .12))
+			var crease_tone:=Color.WHITE.lerp(warm,shade*(.19 if face_up else .37))
+			var edge_tone:=Color.WHITE.lerp(warm,shade*(.025 if face_up else .12))
 			var edge_v:=1.0 if face_up else 0.0
-			var shape:=PackedVector2Array([top_l,top_r,right,left])
-			var coords:=PackedVector2Array([Vector2(u,.5),Vector2(v,.5),Vector2(v,edge_v),Vector2(u,edge_v)])
-			var tones:=PackedColorArray([at_hinge,at_hinge,at_edge,at_edge])
-			if absf(right.y-hinge)<.02:shape.remove_at(2);coords.remove_at(2);tones.remove_at(2)
-			elif absf(left.y-hinge)<.02:shape.remove_at(3);coords.remove_at(3);tones.remove_at(3)
-			draw_polygon(shape,tones,coords,front if face_up else reverse)
+			var tex:=front if face_up else reverse
+			var u:=lerpf(a,b,t0)
+			var v:=lerpf(a,b,t1)
+			var fixed_left:=Vector2(p.x,hinge)
+			var fixed_right:=Vector2(q.x,hinge)
+			if absf(q.y-hinge)*(q.x-p.x)>.2:
+				draw_polygon(PackedVector2Array([fixed_left,fixed_right,q]),PackedColorArray([crease_tone,crease_tone,edge_tone]),PackedVector2Array([Vector2(u,.5),Vector2(v,.5),Vector2(v,edge_v)]),tex)
+			if absf(p.y-hinge)*(q.x-p.x)>.2:
+				draw_polygon(PackedVector2Array([fixed_left,q,p]),PackedColorArray([crease_tone,edge_tone,edge_tone]),PackedVector2Array([Vector2(u,.5),Vector2(v,edge_v),Vector2(u,edge_v)]),tex)
 	var reach:=smoothstep(0,.82,fold_visual)
 	var contact:=Vector2(lerpf(top.position.x,top.end.x,grip),hinge)
 	draw_line(contact.lerp(Vector2(top.position.x,hinge),reach),contact.lerp(top.end,reach),Color("a89479"),1.7,true)
