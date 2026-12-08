@@ -165,28 +165,31 @@ func return_to_mixer() -> void:
 	press=null
 	mixer.show()
 
-func panel(heading:String) -> VBoxContainer:
+func panel(heading:String,paper_size:=Vector2(760,525)) -> VBoxContainer:
 	close_drawer()
 	drawer=Control.new()
-	drawer.position=Vector2(325,120)
-	drawer.size=Vector2(950,675)
+	drawer.size=size
 	drawer.mouse_filter=Control.MOUSE_FILTER_STOP
 	add_child(drawer)
-	Paper.paper_leaf(drawer,Rect2(Vector2.ZERO,drawer.size))
+	var shade:=ColorRect.new()
+	shade.color=Color(.19,.13,.12,.20)
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	Paper.place(shade,drawer,Rect2(Vector2.ZERO,size))
+	var paper:=Paper.paper_leaf(drawer,Rect2((size-paper_size)*.5,paper_size))
 	var title:=label(heading,30)
-	Paper.place(title,drawer,Rect2(48,32,854,48))
+	Paper.place(title,paper,Rect2(42,28,paper_size.x-84,48))
 	var scroll:=ScrollContainer.new()
-	scroll.position=Vector2(48,99)
-	scroll.size=Vector2(854,465)
+	scroll.position=Vector2(42,87)
+	scroll.size=Vector2(paper_size.x-84,paper_size.y-180)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	drawer.add_child(scroll)
+	paper.add_child(scroll)
 	var column:=VBoxContainer.new()
 	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",12)
 	scroll.add_child(column)
 	var back:=button(t("放回","Put back"),close_drawer)
-	back.position=Vector2(686,587);back.size=Vector2(216,54)
-	drawer.add_child(back)
+	back.add_theme_stylebox_override("focus",Paper.label_stock(Color("ebdbc0"),Paper.ACTION_INSET))
+	Paper.place(back,paper,Rect2(paper_size.x-221,paper_size.y-72,179,48))
 	back.grab_focus()
 	return column
 
@@ -206,19 +209,30 @@ func choose_photo(callback:Callable) -> void:
 		column.add_child(label(t("用相机拍下的照片会放在这里。","Photos taken with your camera appear here.")))
 
 func open_shelf() -> void:
-	var column:=panel(t("我的唱片架","My record shelf"))
-	for record in library.list_records():
+	var records:Array=library.list_records()
+	var paper_height:=clampf(180.0+153.0*maxi(records.size(),1),333.0,645.0)
+	var column:=panel(t("我的唱片架","My record shelf"),Vector2(650,paper_height))
+	for record in records:
 		var sleeve:=button(str(record.title)+"   /   "+str(record.artist),func():
 			player.stream=AudioStreamWAV.load_from_file(record.final_audio_path)
 			if player.stream:player.play())
 		sleeve.tooltip_text=str(record.title)+" · "+str(record.artist)
 		sleeve.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		sleeve.custom_minimum_size.y=95
+		sleeve.custom_minimum_size.y=136
 		sleeve.expand_icon=true
-		sleeve.add_theme_constant_override("icon_max_width",74)
+		sleeve.add_theme_constant_override("icon_max_width",123)
+		sleeve.add_theme_constant_override("h_separation",20)
+		var blank:=StyleBoxEmpty.new()
+		blank.content_margin_left=14
+		blank.content_margin_right=16
+		blank.content_margin_top=8
+		blank.content_margin_bottom=8
+		sleeve.add_theme_stylebox_override("normal",blank)
+		for state:String in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color","icon_hover_pressed_color"]:
+			sleeve.add_theme_color_override(state,Color.WHITE)
 		var cover:=Image.load_from_file(record.cover_path)
 		if cover!=null:
-			cover.resize(94,94,Image.INTERPOLATE_LANCZOS)
+			cover.resize(142,142,Image.INTERPOLATE_LANCZOS)
 			sleeve.icon=ImageTexture.create_from_image(cover)
 		column.add_child(sleeve)
 	if column.get_child_count()==0:
