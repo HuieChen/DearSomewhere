@@ -33,16 +33,16 @@ func run():
 		var camera=game.modal
 		var format:Button=camera._format_button
 		await press(format,true);await create_timer(.1).timeout
-		check(format.scale.x<.99,locale+" camera action has a gentle held press")
+		check(format.scale==Vector2.ONE and format.self_modulate.r<.99,locale+" camera action darkens without shrinking")
 		await press(format,false);await create_timer(.18).timeout
-		check(format.scale.is_equal_approx(Vector2.ONE) and camera.instant_format,locale+" release restores size and activates once")
+		check(format.scale==Vector2.ONE and format.self_modulate.is_equal_approx(Color.WHITE) and camera.instant_format,locale+" release restores pigment and activates once")
 		await press(format,true);await create_timer(.1).timeout
 		format.disabled=true;await create_timer(.2).timeout
-		check(format.scale.is_equal_approx(Vector2.ONE),locale+" disabled while held releases feedback")
+		check(format.scale==Vector2.ONE and format.self_modulate.is_equal_approx(Color.WHITE),locale+" disabled while held releases feedback")
 		await press(format,false);format.disabled=false
 		await press(format,true);await create_timer(.1).timeout
 		format.get_window().focus_exited.emit();await process_frame
-		check(format.scale.is_equal_approx(Vector2.ONE),locale+" focus loss clears the held press")
+		check(format.scale==Vector2.ONE and format.self_modulate.is_equal_approx(Color.WHITE),locale+" focus loss clears the held press")
 		await press(format,false);await create_timer(.15).timeout
 		camera.lab.toggle.grab_focus();camera.lab._toggle_panel();await create_timer(.15).timeout
 		check(camera.is_visible_in_tree() and camera.lab.scene_copy.copy_mode==BackBufferCopy.COPY_MODE_VIEWPORT,locale+" film previews use a live scene copy with the viewfinder still visible")
@@ -65,7 +65,7 @@ func run():
 			if node is Label and node.position==Vector2(270,800) and node.text==moving_location:matched=true
 		check(matched,locale+" recorder location follows movement without reopening")
 		await press(recorder.library_button,true);await create_timer(.1).timeout
-		check(recorder.library_button.scale.x<.99,locale+" recorder shares held press")
+		check(recorder.library_button.scale==Vector2.ONE and recorder.library_button.self_modulate.r<.99,locale+" recorder shares the rigid held press")
 		await press(recorder.library_button,false);await create_timer(.2).timeout
 		check(recorder.library.get_parent().visible,locale+" one release opens list")
 		await key(KEY_ESCAPE);await create_timer(.2).timeout

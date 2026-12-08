@@ -39,7 +39,7 @@ func run() -> void:
     verify(is_instance_valid(host.modal) and host.modal.name=="CampaignTasks","keyboard can activate the focused task slip")
     await key(KEY_ESCAPE)
     await click("TalkToOpeningMossner")
-    for i in 12:
+    for i in 30:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
     if not verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk" and journey.token()=="grandmother:1","the conversation places real uncollected mail within reach"):quit(1);return
@@ -67,7 +67,7 @@ func run() -> void:
     if not verify(reader!=null and node("CampaignDocument")!=null,"the first handwritten letter opens in its ordinary reader"):quit(1);return
     var turn := node("PageNext") as Button
     turn.pressed.emit()
-    verify(reader.page==1 and reader.turning_page and node("ReadingLeaf").scale.x<1.0,"turn shows the sheet moving before settling")
+    verify(reader.page==1 and reader.turning_page and node("ReadingLeaf").position!=Vector2.ZERO and node("ReadingLeaf").scale==Vector2.ONE,"turn moves the sheet without changing its proportions")
     reader._page(-1)
     verify(reader.page==1,"fast reverse does not interrupt the moving sheet")
     await settle(.32)

@@ -155,10 +155,10 @@ func open_desk()->void:
         return
     _show_pile()
 
-func approach_sorting_counter()->void:
+func approach_sorting_counter(letter_id:String="")->void:
     var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
     if host.busy or opening or is_instance_valid(host.modal) or room==null or room.transitioning or room.room_index!=0:return
-    _show_pile()
+    _show_pile(false,letter_id)
 
 func take_counter_loupe()->void:
     if host.busy or opening or is_instance_valid(host.modal):return
@@ -171,7 +171,7 @@ func take_counter_loupe()->void:
         return
     _show_pile(true)
 
-func _show_pile(take_loupe:=false)->void:
+func _show_pile(take_loupe:=false,approached_letter:="")->void:
     host._close()
     var desk:=DailyDesk.new()
     desk.name="DailyMailDesk"
@@ -184,6 +184,7 @@ func _show_pile(take_loupe:=false)->void:
     tool.configure_reader(host.preferences.values.language=="en",DailyDesk.MAIL_SURFACE,DailyDesk.LOUPE_REST)
     tool.tool_lifted.connect(func():host.sound.play("tool"))
     if take_loupe:tool.take_from_tray()
+    elif not approached_letter.is_empty():desk.invite.call_deferred(approached_letter)
     hand_over_batch=false
 
 func pick_desk_letter(id:String)->void:
