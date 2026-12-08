@@ -307,7 +307,7 @@ func show_kept_scraps() -> void:
 	for index in range(drawer_page*4,mini(kept.size(),drawer_page*4+4)):
 		var record: Dictionary = kept[index]
 		var pos := Vector2(18+(index%2)*171,16+int((index%4)/2)*86)
-		var pick := button(tray,"",Rect2(pos,Vector2(154,76)),retrieve_scrap.bind(index),true)
+		var pick := button(tray,"",Rect2(pos,Vector2(154,76)),_activate_kept_scrap.bind(index),true)
 		pick.name = "KeptScrap%d" % index
 		pick.accessibility_name = t("取回纸片","Take scrap") + " · " + Text.show(str(record.data.get("word","")))
 		var dims := Composer.fragment_dimensions(record.data)
@@ -324,6 +324,9 @@ func show_kept_scraps() -> void:
 			var turn:=button(modal,"‹" if direction<0 else "›",Rect2(1112 if direction<0 else 1240,490,54,42),func():drawer_page+=direction;open_stock(),true)
 			turn.disabled=drawer_page+direction<0 or (drawer_page+direction)*4>=kept.size()
 			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
+
+func _activate_kept_scrap(index: int) -> void:
+	if pressed_scrap<0: retrieve_scrap(index)
 
 func _scrap_press_input(event: InputEvent, index: int, pick: Control) -> void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
@@ -351,14 +354,16 @@ func _input(event: InputEvent) -> void:
 		if dragging:
 			var page_at: Vector2 = composer.get_transform().affine_inverse()*point
 			if Composer.PAGE.has_point(page_at): retrieve_scrap(index,page_at)
-			get_viewport().set_input_as_handled()
+		elif point.distance_to(scrap_press)<=7:
+			retrieve_scrap(index)
+		get_viewport().set_input_as_handled()
 
 func _lift_kept_scrap(index: int) -> void:
 	var kept: Array = draft().get("scrap_drawer",[])
 	if index < 0 or index >= kept.size(): return
 	var record: Dictionary = kept[index]
 	for child in modal.get_children():
-		if child is CanvasItem and child.visible:
+		if child is CanvasItem and child.visible and child.name!="ScrapCompartments":
 			covered_stock.append(child)
 			child.hide()
 	var piece = Composer.Piece.new()
