@@ -139,6 +139,15 @@ func whole_pack_reads(table)->bool:
 			if table.Words.reading(result,engine).size()<6:return false
 	return true
 
+func pick_exposed_card()->void:
+	while host.modal.busy:await process_frame
+	for i in range(host.modal.fan.size()-1,-1,-1):
+		var card:Button=host.modal.fan[i]
+		if card.is_visible_in_tree():
+			await click(card)
+			break
+	while host.modal.busy:await process_frame
+
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
 	await scene_changed
@@ -176,6 +185,9 @@ func run()->void:
 	check(host.modal.session.phase=="question" and node("YourQuestion")!=null,"the table opens directly on the question")
 	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
 	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
+	var note:=node("QuestionPaper").get_global_rect()
+	for id in ["YourQuestion","Reversals","Shuffle"]:
+		check(note.encloses(node(id).get_global_rect()),id+" fits on the question paper")
 	check(whole_pack_reads(host.modal),"all 78 cards have upright and reversed readings in both languages")
 	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
@@ -229,12 +241,11 @@ func run()->void:
 	check(not is_instance_valid(host.modal),"Escape leaves mid-deal")
 	await show_table()
 	check(host.modal.session.order==reserved_cards and host.modal.session.used==reserved_slots and reserved_slots.size()==1 and not node("Fan"+str(reserved_slots[0])).visible,"return restores the same card and its gap")
-	await click(node("Fan8"))
-	await create_timer(.4).timeout
+	await pick_exposed_card()
 	host.modal.cue.connect(func(kind):cues.append(kind))
-	await click(node("Fan14"))
-	await create_timer(.48).timeout
+	await pick_exposed_card()
 	check(host.modal.session.phase=="turning" and host.modal.session.revealed.is_empty(),"three cards wait face down for the player")
+	if host.modal.session.phase!="turning":quit(6);return
 	check(node("TarotReaderPortrait")==null,"the turning spread keeps the right side clear")
 	await snap("turning")
 	var settled_before:int=heard.filter(func(c):return c[0]=="tarot_settle").size()

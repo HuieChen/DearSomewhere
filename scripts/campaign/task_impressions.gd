@@ -38,9 +38,10 @@ func configure(controller: Node) -> void:
     paper.name = "TaskImpressionPaper"
     heading = UI.label(paper, "", Rect2(91, 52, 309, 29), 22, GREEN)
     subject = UI.label(paper, "", Rect2(91, 63, 309, 56), 25, INK)
-    next_line = UI.label(paper, "", Rect2(31, 144, 370, 51), 20, INK)
+    next_line = UI.label(paper, "", Rect2(31, 147, 368, 49), 20, INK)
     for label: Label in [heading, subject, next_line]:
         label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        UI.contain_caption(label,1 if label==heading else 3)
     stamp = Control.new()
     UI.place(stamp, paper, Rect2(24, 61, 55, 55))
     stamp.mouse_filter = MOUSE_FILTER_IGNORE
@@ -73,9 +74,12 @@ func credited(key: String) -> void:
     var finished := false
     var bits := key.split(":")
     if key.begins_with("step:"):
+        # The dedicated receipt already shows and sounds the saved delivery.
+        if not campaign.journey.delivery_record(key.trim_prefix("step:")).is_empty():return
         finished = campaign.journey.state.events[bits[1]].done
     var next := "" if campaign.journey.state.get("finished",false) else str(campaign._task_summary())
-    pending.append({"key":key, "finished":finished, "next":next})
+    var cue := "paper" if key=="step:mayor:5" else "stamp"
+    pending.append({"key":key, "finished":finished, "next":next, "cue":cue})
 
 func _process(delta: float) -> void:
     if current.is_empty() and pending.is_empty():return
@@ -101,7 +105,7 @@ func _process(delta: float) -> void:
     stamp.scale = Vector2.ONE * (1 + (1-impact)*.28) if not arrival_only else Vector2.ONE
     if not sounded and elapsed >= (.05 if arrival_only else .18):
         sounded = true
-        host.sound.play("flip" if arrival_only else "stamp", -7.0 if arrival_only else -4.0)
+        host.sound.play("flip" if arrival_only else str(current.get("cue","stamp")), -7.0 if arrival_only else -4.0)
     next_line.modulate.a = clampf((elapsed-.40)/.25, 0, 1)
     var hold := 4.6 if not str(current.next).is_empty() else 3.0
     if not pending.is_empty():hold = 2.2
@@ -121,13 +125,13 @@ func _prepare() -> void:
     subject.text = next if key.is_empty() else describe(key)
     next_line.text = "" if key.is_empty() or next.is_empty() else host._tr("接下来 · ", "Next · ") + next
     if key.is_empty():
-        paper.size.y = 169
-        subject.position = Vector2(91,81)
-        subject.size = Vector2(308,78)
+        paper.size.y = 179
+        subject.position = Vector2(91,84)
+        subject.size = Vector2(308,75)
     else:
-        paper.size.y = 207 if not next.is_empty() else 158
-        subject.position = Vector2(91,81)
-        subject.size = Vector2(308,60)
+        paper.size.y = 216 if not next.is_empty() else 162
+        subject.position = Vector2(91,84)
+        subject.size = Vector2(308,57)
     _fit(subject,25)
     _fit(next_line,20)
     accessibility_name = heading.text + " · " + subject.text + " " + next_line.text
@@ -136,7 +140,7 @@ func _prepare() -> void:
 func _fit(label: Label, ideal: int) -> void:
     for font_size: int in range(ideal, 14, -1):
         label.add_theme_font_size_override("font_size",font_size)
-        if label.get_line_count()*label.get_line_height() <= (78 if label==subject and str(current.key).is_empty() else (60 if label==subject else 51)):break
+        if label.get_line_count()*label.get_line_height() <= label.size.y-5.0:break
 
 func describe(key: String) -> String:
     var host: Control = campaign.host
