@@ -16,6 +16,31 @@ static func outline(rect: Rect2, style: int) -> PackedVector2Array:
 			points.append(a.lerp(b,t)+inward*wobble*sin(t*PI))
 	return points
 
+# Letter faces use the same scans as the correspondence on the post-office counter.
+# Keep the existing clipping/stamp stock separate from the paper being written on.
+const CATALOG=preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
+const ROLES:=["cans_sheet","thanks_sheet","rae_sheet","cici_sheet"]
+static var scans:Dictionary={}
+
+static func sheet(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
+	if not rect.has_area():return
+	var role:String=ROLES[posmod(style,ROLES.size())]
+	var entry:Dictionary=CATALOG.data[role]
+	if not scans.has(role):
+		scans[role]=load("res://assets/authoring/campaign_mail_20261204/"+str(entry.cutout))
+	var scan:Texture2D=scans[role]
+	var b:Array=entry.cutout_bounds
+	var sample:=Rect2(float(b[0]),float(b[1]),float(b[2]-b[0]),float(b[3]-b[1]))
+	sample=sample.grow(-minf(sample.size.x,sample.size.y)*.075)
+	var poly:=outline(rect,style)
+	if shadow:
+		var shade:=PackedVector2Array()
+		for pt in poly:shade.append(pt+Vector2(2,4))
+		node.draw_colored_polygon(shade,Color("3c291a42"))
+	var uv:=PackedVector2Array()
+	for pt in poly:uv.append((sample.position+(pt-rect.position)/rect.size*sample.size)/scan.get_size())
+	node.draw_colored_polygon(poly,Color.WHITE,uv,scan)
+
 static func paint(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 	var poly:=outline(rect,style)
 	if shadow:
