@@ -16,10 +16,14 @@ var audio
 var envelope_inserted:=false
 var fold_visual:=0.0
 var pressing_edge:=false
+var grip:=0.5
+var lifting:=false
+var reverse_page:SubViewport
 var start:=Vector2.ZERO
 var working
 var fold_tween:Tween
 var stamp:="Lighthouse"
+var envelope_stock:="cream"
 
 func _ready()->void:
 	size=Vector2(1440,810)
@@ -27,6 +31,18 @@ func _ready()->void:
 	focus_mode=Control.FOCUS_ALL
 	accessibility_name="Letter, envelope and sealing tools" if Text.locale=="en" else "信纸、信封与封缄工具"
 	working=Finish.new(self)
+	reverse_page=SubViewport.new()
+	reverse_page.size=Vector2i(LETTER.size)
+	reverse_page.transparent_bg=true
+	reverse_page.disable_3d=true
+	reverse_page.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(reverse_page)
+	var face:=Node2D.new()
+	reverse_page.add_child(face)
+	face.draw.connect(func():
+		var r:=Rect2(Vector2.ZERO,LETTER.size)
+		if custom_stock>=0:preload("res://modules/letter_office/studio/letter_paper.gd").paint(face,r,custom_stock,false)
+		else:Paper.sheet(face,r,paper_style,false))
 	grab_focus()
 	say("")
 
@@ -83,10 +99,10 @@ func _fold_to(target:float)->void:
 	if fold_tween:fold_tween.kill()
 	pressing_edge=false
 	fold_tween=create_tween()
-	fold_tween.tween_method(_fold_frame,fold_visual,target,.26).set_trans(Tween.TRANS_SINE)
+	fold_tween.tween_method(_fold_frame,fold_visual,target,lerpf(.12,.31,absf(target-fold_visual))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if target>0:
-		audio.play("PAPER_FOLD")
 		fold_tween.tween_callback(func():
+			audio.play("PAPER_FOLD",0.66)
 			stage="ENVELOPE"
 			working.letter_pos=LETTER.position+Finish.HALF_PAPER
 			say("");changed())
@@ -113,7 +129,11 @@ func _gui_input(e:InputEvent)->void:
 				for i in NAMES.size():
 					if postage_rect(i).has_point(e.position):stamp=NAMES[i];audio.play("STAMP_RELEASE");changed();return
 		if stage=="FOLDING":
-			if e.pressed:pressing_edge=Rect2(LETTER.position+Vector2(0,LETTER.size.y*.65),LETTER.size*Vector2(1,.35)).has_point(e.position)
+			if e.pressed:
+				if fold_tween and fold_tween.is_running():return
+				pressing_edge=Rect2(LETTER.position+Vector2(0,LETTER.size.y*.65),LETTER.size*Vector2(1,.35)).has_point(e.position)
+				grip=clampf((start.x-LETTER.position.x)/LETTER.size.x,0,1)
+				lifting=false
 			elif pressing_edge:_fold_to(1 if start.y-e.position.y>=65 else 0)
 		elif stage!="SEND":
 			if not e.pressed and working.drag!="":working.mouse_move(e.position)
@@ -121,12 +141,20 @@ func _gui_input(e:InputEvent)->void:
 		accept_event()
 	elif e is InputEventMouseMotion:
 		if not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):return
-		if pressing_edge:_fold_frame(clampf((start.y-e.position.y)/(LETTER.size.y*.5),0,1))
+		if pressing_edge:
+			var travel:float=start.y-e.position.y
+			if travel>5 and not lifting:
+				lifting=true
+				audio.play("FOLD_LIFT",0.42)
+			_fold_frame(clampf(travel/(2.0*(start.y-LETTER.get_center().y)),0,1))
 		elif stage!="FOLDING" and not working.drag.is_empty():working.mouse_move(e.position)
 
 func key_action(down:bool)->void:
 	if stage=="FOLDING":
-		if down:_fold_to(1)
+		if down and not (fold_tween and fold_tween.is_running()):
+			grip=0.5
+			audio.play("FOLD_LIFT",0.42)
+			_fold_to(1)
 	elif stage=="ENVELOPE" and down:
 		if not working.inserted:
 			working.input(working.letter_pos,true)
@@ -181,20 +209,65 @@ func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	draw_stock(r)
 	draw_line(Vector2(r.position.x,r.end.y-2),r.end-Vector2(0,2),Color("c7b69b"),1.5,true)
 
+func leaf_edge(u:float)->Vector2:
+	var distance:=absf(u-grip)/.56
+	var lag:=.12*sin(PI*fold_visual)*(1.0-exp(-distance*distance))
+	return Vector2(LETTER.position.x+u*LETTER.size.x,LETTER.get_center().y+LETTER.size.y*(0.5-fold_visual+lag))
+
+func draw_turning_page()->void:
+	var reverse:=reverse_page.get_texture()
+	var front:=preview if preview else reverse
+	if fold_visual<=0.0001:
+		draw_stock(LETTER)
+		if preview:draw_texture_rect(preview,LETTER,false)
+		return
+	var hinge:=LETTER.get_center().y
+	var top:=Rect2(LETTER.position,LETTER.size*Vector2(1,0.5))
+	draw_stock(top)
+	draw_texture_rect_region(front,top,Rect2(Vector2.ZERO,front.get_size()*Vector2(1,.5)))
+	var shade:=sin(PI*fold_visual)
+	var tip_a:=leaf_edge(0)
+	var tip_b:=leaf_edge(1)
+	tip_a.y=maxf(tip_a.y,hinge)
+	tip_b.y=maxf(tip_b.y,hinge)
+	if shade>.002:
+		draw_colored_polygon(PackedVector2Array([Vector2(top.position.x,hinge),Vector2(top.end.x,hinge),tip_b+Vector2(5,13)*shade,tip_a+Vector2(5,13)*shade]),Color(.27,.21,.16,.13*shade))
+	# A small lag across the sheet lets its free corner trail the finger.
+	for i in 22:
+		var a:=float(i)/22.0
+		var b:=float(i+1)/22.0
+		var left:=leaf_edge(a)
+		var right:=leaf_edge(b)
+		var pieces:Array[float]=[0.0,1.0]
+		if (left.y-hinge)*(right.y-hinge)<0:
+			pieces.insert(1,(hinge-left.y)/(right.y-left.y))
+		for j in range(1,pieces.size()):
+			var t0:=pieces[j-1]
+			var t1:=pieces[j]
+			# Interpolate the straight mesh edge itself so the split lies exactly on the hinge.
+			var p:=left.lerp(right,t0)
+			var q:=left.lerp(right,t1)
+			var face_up:=(p.y+q.y)*.5>=hinge
+			var warm:=Color("947c62")
+			var crease_tone:=Color.WHITE.lerp(warm,shade*(.19 if face_up else .37))
+			var edge_tone:=Color.WHITE.lerp(warm,shade*(.025 if face_up else .12))
+			var edge_v:=1.0 if face_up else 0.0
+			var tex:=front if face_up else reverse
+			var u:=lerpf(a,b,t0)
+			var v:=lerpf(a,b,t1)
+			var fixed_left:=Vector2(p.x,hinge)
+			var fixed_right:=Vector2(q.x,hinge)
+			if absf(q.y-hinge)*(q.x-p.x)>.2:
+				draw_polygon(PackedVector2Array([fixed_left,fixed_right,q]),PackedColorArray([crease_tone,crease_tone,edge_tone]),PackedVector2Array([Vector2(u,.5),Vector2(v,.5),Vector2(v,edge_v)]),tex)
+			if absf(p.y-hinge)*(q.x-p.x)>.2:
+				draw_polygon(PackedVector2Array([fixed_left,q,p]),PackedColorArray([crease_tone,edge_tone,edge_tone]),PackedVector2Array([Vector2(u,.5),Vector2(v,edge_v),Vector2(u,edge_v)]),tex)
+	var reach:=smoothstep(0,.82,fold_visual)
+	var contact:=Vector2(lerpf(top.position.x,top.end.x,grip),hinge)
+	draw_line(contact.lerp(Vector2(top.position.x,hinge),reach),contact.lerp(top.end,reach),Color("a89479"),1.7,true)
+
 func _draw()->void:
 	if not working:return
-	if stage=="FOLDING":
-		var half:=LETTER.size.y*.5
-		var hinge:=LETTER.get_center().y
-		var top:=Rect2(LETTER.position,Vector2(LETTER.size.x,half))
-		var moving_height:=half*cos(PI*fold_visual)
-		draw_stock(top)
-		if preview:draw_texture_rect_region(preview,top,Rect2(Vector2.ZERO,preview.get_size()*Vector2(1,.5)))
-		if absf(moving_height)>.15:
-			var moving:=Rect2(LETTER.position.x,hinge+minf(0,moving_height),LETTER.size.x,absf(moving_height))
-			draw_stock(moving)
-			if preview and moving_height>0:draw_texture_rect_region(preview,moving,Rect2(Vector2(0,preview.get_height()*.5),preview.get_size()*Vector2(1,.5)))
-		draw_line(Vector2(top.position.x,hinge),top.end,Color("b6a895"),1,true)
+	if stage=="FOLDING":draw_turning_page()
 	else:working.draw()
 	if stage in ["FOLDING","ENVELOPE"]:
 		for i in NAMES.size():
