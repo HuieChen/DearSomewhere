@@ -308,12 +308,22 @@ func _build_physics() -> void :
 	_static_box(Vector2(1608, 450), Vector2(32, 900))
 	# The visible worktop is a real support surface.  Loose bottles and unused
 	# ingredients settle here instead of falling behind the lower UI.
-	_static_segment(Vector2(365, 718), Vector2(1590, 718), false)
-
-
-	_static_segment(Vector2(12, 657), Vector2(40, 744), false)
-	_static_segment(Vector2(40, 744), Vector2(342, 744), false)
-	_static_segment(Vector2(342, 744), Vector2(418, 657), false)
+	if backdrop_context.get("food_truck", false):
+		var sink := preload("res://modules/restaurant/world/sink_faucet.gd")
+		var left := sink.basin_point(sink.INTERIOR[3])
+		var right := sink.basin_point(sink.INTERIOR[1])
+		var floor_left := sink.basin_point(sink.FLOOR[3])
+		var floor_right := sink.basin_point(sink.FLOOR[2])
+		_static_segment(Vector2(0, left.y), left, false)
+		_static_segment(left, floor_left, false)
+		_static_segment(floor_left, floor_right, false)
+		_static_segment(floor_right, right, false)
+		_static_segment(right, Vector2(1590, right.y), false)
+	else:
+		_static_segment(Vector2(365, 718), Vector2(1590, 718), false)
+		_static_segment(Vector2(12, 657), Vector2(40, 744), false)
+		_static_segment(Vector2(40, 744), Vector2(342, 744), false)
+		_static_segment(Vector2(342, 744), Vector2(418, 657), false)
 
 
 	_static_segment(Vector2(695, 566), Vector2(732, 599))
@@ -1387,7 +1397,8 @@ func _static_box(pos: Vector2, dimensions: Vector2) -> void :
 
 func _static_segment(from: Vector2, to: Vector2, pan_wall: = true) -> void :
 	var body: = StaticBody2D.new()
-	if not pan_wall and is_equal_approx(from.y, 718.0) and is_equal_approx(to.y, 718.0): body.set_meta("counter_support", true)
+	if not pan_wall and (backdrop_context.get("food_truck", false) or (is_equal_approx(from.y, 718.0) and is_equal_approx(to.y, 718.0))):
+		body.set_meta("counter_support", true)
 	var collision: = CollisionShape2D.new()
 	var shape: = SegmentShape2D.new()
 	shape.a = from

@@ -75,6 +75,8 @@ func run() -> void:
 			check(world._held == null and world._foods.get_children().any(func(part): return part.get_meta("id","") == "confetti"), "released ribbon can separate into pieces")
 		else:
 			check(is_instance_valid(body) and world._held == null and world._foods.is_ancestor_of(body), "same object stays on the counter "+id)
+		if id == "sock" and is_instance_valid(body):
+			check(body.position.distance_to(board) < 48 and body.get_meta("on_board", false), "sock clears the sink lip and lands where released")
 		if id=="carrot": await snap("carrot-on-board")
 		if is_instance_valid(body): game._return_to_storage(body,true)
 	check_recipes(game)
