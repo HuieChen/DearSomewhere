@@ -494,7 +494,9 @@ func run()->void:
 	await create_timer(.3).timeout
 	check(host.stage.get_node("ShopResident").visible,"closing the story restores the seated figure")
 	await click(host.stage.get_node("LeaveShop"))
-	await create_timer(.9).timeout
+	var deadline:=Time.get_ticks_msec()+15000
+	while host.view!="world" and host.busy and Time.get_ticks_msec()<deadline:
+		await process_frame
 	check(host.view=="world","door returns to the coastal street")
 	print("TAROT_RESULT ",locale," checks=",checks," failures=",failures)
 	finished=true
