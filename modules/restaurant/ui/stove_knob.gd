@@ -5,6 +5,7 @@ signal heat_selected(level: String)
 const LEVELS := ["off", "low", "medium", "high"]
 const DETENTS := [-1.18, -.39, .39, 1.18]
 const CENTER := Vector2(57, 55)
+const FACE_RADIUS := 26.0
 const FONT = preload("res://modules/restaurant/ui/paper_ink.gd")
 var english := false
 var level_index := 0
@@ -75,6 +76,9 @@ func _select(index: int) -> void:
 	if index != level_index:
 		heat_selected.emit(LEVELS[index])
 
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(point) and point.distance_squared_to(CENTER) <= 42.0 * 42.0
+
 func _draw() -> void:
 	var ink := Color("ead8b3") if enabled else Color("9e9480")
 	if has_focus() or get_rect().has_point(get_parent().get_local_mouse_position()):
@@ -82,9 +86,8 @@ func _draw() -> void:
 	for i in DETENTS.size():
 		var tick := Vector2.UP.rotated(DETENTS[i])
 		draw_line(CENTER + tick * 33, CENTER + tick * 39, ink, 2.0, true)
-	draw_circle(CENTER + Vector2(1, 4), 27, Color("392e29"), true, -1.0, true)
-	draw_circle(CENTER, 26, Color("8b7563") if enabled else Color("675b52"), true, -1.0, true)
-	draw_arc(CENTER, 24.0, 3.45, 5.6, 21, Color("b6a089"), 2.4, true)
+	draw_circle(CENTER + Vector2(0, 1), FACE_RADIUS, Color("9e462e"), true, -1.0, true)
+	draw_circle(CENTER - Vector2(0, 1), FACE_RADIUS - 1.3, Color("bd5838") if enabled else Color("a1644d"), true, -1.0, true)
+	draw_arc(CENTER, FACE_RADIUS - 3.0, 3.45, 5.6, 21, Color("de885d"), 2.5, true)
 	var ridge := Vector2.UP.rotated(DETENTS[level_index])
-	draw_line(CENTER - ridge * 13, CENTER + ridge * 16, Color("58473b"), 10.0, true)
-	draw_line(CENTER + ridge * 11, CENTER + ridge * 21, ink, 2.5, true)
+	draw_line(CENTER + ridge * 14, CENTER + ridge * 22, ink, 2.8, true)
