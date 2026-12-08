@@ -1,50 +1,34 @@
 extends RefCounted
 
 const Hand = preload("res://scripts/rebuild/character_handwriting.gd")
-const Grandma = preload("res://scripts/campaign/first_letter_sheet.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 
 const SIZE_OFFSET:={
     "cat_letter":Vector2i(2,5),
-    "food_application":Vector2i(3,5),
-    "old_quarrel":Vector2i(-1,-1),
-    "visible":Vector2i(0,2),
+    "food_application":Vector2i(3,3),
+    "old_quarrel":Vector2i(-1,0),
+    "visible":Vector2i(0,0),
     "solmere":Vector2i(-2,-1),
     "last_letter":Vector2i(0,1),
 }
 const WRITERS:=["cat_letter","food_application","old_quarrel","visible","solmere","last_letter"]
 
-# Small marks sit in the margin of the actual sheet and move with its ink.
+# The body follows the hand that held the pen. Niangao dictates to a child;
+# the younger Jo's manuscripts and the older Jo's letters have one writer.
+const AUTHORS:={
+    "grandmother":"外婆","last_letter":"外婆","future_self":"外婆","maya_truth":"外婆",
+    "war_letter":"艾琳","cat_letter":"小孩","old_quarrel":"闹闹","food_application":"小浣熊",
+    "visible":"Visible","solmere":"同学们","cover_letter":"周晓六"
+}
+
+static func set_writer(body:RichTextLabel,id:String,english:bool)->void:
+    if not AUTHORS.has(id):return
+    var author:String=AUTHORS[id]
+    body.add_theme_font_override("normal_font",Hand.font_for(author,english))
+    body.add_theme_color_override("default_color",Color(str(Hand.profile(author)[2])))
+
 static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:String,english:bool,index:int)->void:
-    var face:Font = Hand.PEN
-    var ink:=Color("494443")
-    match id:
-        "cat_letter":
-            face=Hand.MARKER
-            ink=Color("50485b")
-        "food_application":
-            face=Hand.ROUND
-            ink=Color("514734")
-        "old_quarrel":
-            face=Hand.FINE
-            ink=Color("5d4c42")
-        "visible":
-            face=Hand.LOOSE
-            ink=Color("384a77")
-        "solmere":
-            face=Hand.MARKER
-            ink=Color("334d63")
-        "last_letter":
-            face=Grandma.EN_HAND if english else Grandma.ZH_HAND
-            ink=Color("51443d")
-    if english and id in ["cat_letter","visible","food_application"]:face=Hand.LATIN if id!="food_application" else Hand.ROUND
-    var hand:=FontVariation.new()
-    hand.base_font=face
-    hand.fallbacks=[Hand.LATIN,Hand.PEN,Hand.FALLBACK]
-    hand.variation_embolden=.17 if id=="food_application" else 0.0
-    hand.variation_transform=Transform2D(Vector2(1,0),Vector2(-.095 if id in ["cat_letter","visible"] else 0.0,1),Vector2.ZERO)
-    body.add_theme_font_override("normal_font",hand)
-    body.add_theme_color_override("default_color",ink)
+    set_writer(body,id,english)
     var inset:=Vector2(paper.size.x*.055,paper.size.y*.046)
     var box:=paper.grow_individual(-inset.x,-inset.y,-inset.x,-paper.size.y*.105)
     body.position=box.position
@@ -55,14 +39,14 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
     body.add_theme_font_size_override("normal_font_size",point_size)
     body.add_theme_constant_override("line_separation",2)
     if id=="food_application":
-        body.add_theme_font_override("italics_font",Hand.LATIN if english else Hand.LOOSE)
+        body.add_theme_font_override("italics_font",Hand.font_for("海鸥",english))
         body.add_theme_font_size_override("italics_font_size",point_size)
     body.bbcode_enabled=true
     var paragraphs:=PackedStringArray()
     for paragraph:String in words.split("\n\n"):
         var safe:=paragraph.replace("[","[lb]")
         if id=="food_application" and (paragraph.begins_with("我也要！") or paragraph.begins_with("Me too!")):
-            safe="[i][color=#365971]"+safe+"[/color][/i]"
+            safe="[i][color=#"+str(Hand.profile("海鸥")[2])+"]"+safe+"[/color][/i]"
         elif id=="food_application" and paragraph in ["小浣熊","Raccoon"]:
             safe="[font_size="+str(point_size+3)+"]"+safe+"[/font_size]"
         elif id=="solmere" and (paragraph.begins_with("我拿到") or paragraph.begins_with("I got the colored pencils")):

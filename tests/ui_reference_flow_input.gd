@@ -35,7 +35,7 @@ func inspect_locale(locale:String)->void:
         return
     verify(action.art.texture.atlas==preload("res://assets/authoring/opening_cover_20261204/elements/start.png"),"restart uses original tag texture")
     verify(action.translated_ink.text==("开始新旅程" if locale=="zh" else "Start over"),"restart has localized ink")
-    verify(action.blank_ink.get_shader_parameter("sky_blue") and action.translated_ink.get_theme_color("font_color")==Color.WHITE,"the restart tag keeps its original silhouette with blue paper and white ink")
+    verify(action.blank_ink.get_shader_parameter("colored_stock") and action.blank_ink.get_shader_parameter("stock_ink")==CoverTag.START_INK and action.translated_ink.get_theme_color("font_color")==Color.WHITE,"restart uses the original Start ink on the tag with a white caption")
     verify(paper.get_global_rect().grow(-22).encloses(node("SheetBody").get_global_rect()) and not node("SheetBody").get_global_rect().intersects(action.get_global_rect()),"backup explanation fits above the action")
     for dimensions:Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
         root.size=dimensions
@@ -51,31 +51,71 @@ func inspect_locale(locale:String)->void:
     host._post_office_room(0)
     await settle(.7)
     var task:=node("OpenTasks") as TextureButton
-    if not verify(task!=null and task.texture_normal==Tasks.texture("clipped") and task.texture_click_mask!=null,"task HUD uses the author’s red-clip sheet and real alpha hit target"):
+    if not verify(task!=null and task.texture_normal==Tasks.checklist_texture(1) and task.texture_click_mask!=null,"task HUD uses the author’s red-clip sheet and real alpha hit target"):
         return
-    verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),Tasks.REGIONS.clipped.size.aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
+    verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),task.texture_normal.get_size().aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
     verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
     verify(node("TaskCaption").text==host._tr("任务单","Task slip") and node("TaskCaption1")==null,"closed paper shows its name without printing the next instruction")
+    var door:=node("PostOfficeExit") as Button
+    var cue:=door.get_node_or_null("InteractionAccent") as Control
+    verify(cue!=null and door.get_theme_stylebox("focus") is StyleBoxEmpty,"painted door uses the shared light instead of a focus border")
     await shot("hud_"+locale)
+    if cue!=null:
+        door.grab_focus()
+        await settle(.20)
+        verify(cue.get("amount")>.95 and Rect2(Vector2.ZERO,door.size).grow(-5).encloses(cue.get("surface_light")),"the stationary painted door responds to keyboard focus")
+        await shot("door_focus_"+locale)
+        door.release_focus()
+        await settle(.20)
     await click("OpenTasks")
     await settle(.35)
     paper=node("TaskSlip")
     if not verify(paper!=null,"top-left paper opens its full checklist"):return
-    verify(paper.texture.get_width()==task.texture_normal.get_width() and paper.size.y<task.texture_normal.get_height(),"single task keeps the original clip and removes the two empty printed rows")
+    verify(paper.texture.get_width()==task.texture_normal.get_width() and paper.size.y<Tasks.REGIONS.clipped.size.y,"single task keeps the original clip and removes the two empty printed rows")
     var current:=node("CurrentTask") as Label
     verify(current.get_visible_line_count()==current.get_line_count(),"the active task fits on the printed row in "+locale)
     for id in ["TaskSlipHeading","CurrentTask","TasksToBag","OpenMailRecords","CloseTaskSlip"]:
         verify(paper.get_global_rect().grow(-5.0).encloses(node(id).get_global_rect()),"task field fits its paper "+id)
     verify(node("TaskSlipHeading").get_global_rect().end.y<node("CurrentTask").get_global_rect().position.y,"heading stays above the first printed row")
     await shot("slip_"+locale)
-    await click("OpenMailRecords")
+    var notes:=node("OpenMailRecords") as Button
+    verify(not notes.get_rect().intersects(node("TasksToBag").get_rect()),"the notes and mailbag buttons have independent tap areas")
+    await press_footer_button(notes,"notes_"+locale)
     await settle(.35)
     paper=node("DeliveryRecordsPaper")
     if not verify(paper!=null and paper.get_global_rect().grow(-25.0).encloses(node("CampaignJournalText").get_global_rect()),"task flip reads field notes on unprinted stock"):return
     await shot("notes_"+locale)
-    await click("BackToTasks")
+    await press_footer_button(node("BackToTasks") as Button,"back_"+locale)
     await click("CloseTaskSlip")
     verify(not is_instance_valid(host.modal),"both sides of the task slip remain dismissible")
     host.sound.shutdown()
     host.queue_free()
+    await settle(.3)
+
+
+func press_footer_button(button:Button,evidence_name:String)->void:
+    if not verify(button!=null and not button.text.is_empty(),"both page controls expose a visible caption"):return
+    for state:String in ["normal","hover","pressed","hover_pressed"]:
+        verify(button.get_theme_stylebox(state) is StyleBoxTexture,"the "+state+" state has a full paper face")
+    var extent:=button.get_global_rect()
+    var point:=root.get_final_transform()*extent.get_center()
+    var hover:=InputEventMouseMotion.new()
+    hover.position=point
+    hover.global_position=point
+    Input.parse_input_event(hover)
+    await settle(.08)
+    var down:=InputEventMouseButton.new()
+    down.position=point
+    down.global_position=point
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.pressed=true
+    Input.parse_input_event(down)
+    await settle(.12)
+    var pressed:=button.get_global_rect().size
+    verify(button.button_pressed and pressed.x>=extent.size.x*.95 and pressed.y>=extent.size.y*.95,
+        "holding the mouse keeps a full button face")
+    await shot(evidence_name+"_held")
+    var up:=down.duplicate() as InputEventMouseButton
+    up.pressed=false
+    Input.parse_input_event(up)
     await settle(.3)

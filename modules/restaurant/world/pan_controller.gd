@@ -128,16 +128,27 @@ func _build_rigid_pan() -> void:
 	var support := StaticBody2D.new()
 	support.collision_layer = 128
 	support.collision_mask = 64 | 256
-	var surface := CollisionShape2D.new()
-	surface.shape = RectangleShape2D.new()
-	surface.shape.size = Vector2(1580, 14)
-	surface.position = Vector2(800, PIVOT.y + HOME.y + 10.5)
-	support.add_child(surface)
+	var top := PIVOT.y + HOME.y + 3.5
+	if world.backdrop_context.get("food_truck", false):
+		# Leave the painted basin open. The pan and lid can rest on its floor.
+		var basin: Rect2 = faucet_art.BASIN_RECT
+		_add_counter_surface(support, 10, basin.position.x, top)
+		_add_counter_surface(support, basin.position.x, basin.end.x, basin.end.y - 9)
+		_add_counter_surface(support, basin.end.x, 1590, top)
+	else:
+		_add_counter_surface(support, 10, 1590, top)
 	world.add_child(support)
 	for wall in world._pan_walls:
 		wall.collision_layer = 0
 		wall.collision_mask = 0
 	rigid.freeze = not world.controls_enabled
+
+func _add_counter_surface(support: StaticBody2D, left: float, right: float, top: float) -> void:
+	var surface := CollisionShape2D.new()
+	surface.shape = RectangleShape2D.new()
+	surface.shape.size = Vector2(right - left, 14)
+	surface.position = Vector2((left + right) * .5, top + 7)
+	support.add_child(surface)
 
 func on_stove() -> bool:
 	return absf(offset.x - home_offset().x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling
@@ -209,7 +220,7 @@ func _input(event: InputEvent) -> void :
 				_faucet_drag_start_amount = faucet_amount
 				world.interaction.emit("notice", "按住把手向下转开，向上回转关闭。")
 				get_viewport().set_input_as_handled()
-			elif Rect2(80, 748, 270, 32).has_point(p) and under_tap():
+			elif under_tap() and (Geometry2D.is_point_in_polygon(p, faucet_art.water_shape(1.0)) if world.backdrop_context.get("food_truck",false) else Rect2(80, 748, 270, 32).has_point(p)):
 				draining = not draining
 				world.interaction.emit("notice", "正在缓缓倒水；再点一下停止。" if draining else "停止倒水。")
 				get_viewport().set_input_as_handled()
@@ -273,7 +284,13 @@ func move_pointer(p: Vector2) -> void:
 	var bounded := p.clamp(Vector2(80,180), Vector2(1480,755))
 	# Bound the vessel centre as well as the cursor, including handle grabs.
 	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
-	var center: Vector2 = (bounded - arm).clamp(Vector2(175,205), Vector2(1280,730))
+	var requested := bounded - arm
+	var bottom := 730.0
+	if world.backdrop_context.get("food_truck", false):
+		var basin: Rect2 = faucet_art.BASIN_RECT
+		if requested.x >= basin.position.x and requested.x <= basin.end.x:
+			bottom = basin.end.y
+	var center := requested.clamp(Vector2(175,205), Vector2(1280,bottom))
 	grip.target = world.to_global(center + arm)
 
 func move_to(destination: Variant) -> void:
@@ -347,11 +364,27 @@ func _physics_process(delta: float) -> void:
 	advance_water(delta)
 	_toss_sound_left = maxf(0.0, _toss_sound_left - delta)
 	for food in world._foods.get_children():
+		if not active and absf(angle)<.12 and food.get_meta("enrolled",false):
+			_rest_on_curved_side(food)
 		# A sound follows a real airborne relative velocity; it never launches food.
 		if active and _toss_sound_left <= 0.0 and food.get_meta("enrolled", false) and food.linear_velocity.y - rigid.linear_velocity.y < -70.0 and food.get_contact_count() == 0:
 			world.audio.play_effect("toss", clampf(absf(food.linear_velocity.y-rigid.linear_velocity.y)/280.0, 0.2, 0.8))
 			_toss_sound_left = 0.4
 		if food.get_meta("enrolled",false) and not contains(food.position) and absf(angle)>0.3: food.set_meta("poured",true)
+
+func _rest_on_curved_side(food: RigidBody2D) -> void:
+	if food.freeze or food==world._held or food.get_meta("plated",false) or food.get_meta("container_location","")=="spoon": return
+	var local := local_point(food.position)
+	var x := local.x-809.0
+	var distance := absf(x)
+	# The bowl bottom is flat to x=732/884. On its rising side gravity
+	# rolls a resting slice back down and friction brakes an outward slide.
+	if distance<=77 or distance>119 or local.y<553 or local.y>606: return
+	var outward := Vector2.RIGHT.rotated(angle)*signf(x)
+	var speed := (food.linear_velocity-rigid.linear_velocity).dot(outward)
+	var incline := smoothstep(77.0,111.0,distance)
+	var down_slope := 650.0*incline + maxf(0.0,speed)*12.0*incline
+	food.apply_central_force(-outward*food.mass*down_slope)
 
 func advance_water(dt: float) -> void:
 	outflow_ml_s = 0.0
@@ -364,7 +397,7 @@ func advance_water(dt: float) -> void:
 	elif faucet_on:
 		var incoming := dt * Tuning.number("liquid","tap_ml_s") * faucet_amount
 		water_input_ml += incoming
-		runoff.emit_water(incoming, Vector2(200,700))
+		world.receive_faucet_runoff(incoming)
 	var over_capacity: float = maxf(0.0, world.pan_contents_ml() - world.PAN_CAPACITY_ML)
 	var displaced := minf(water_ml,over_capacity)
 	water_ml -= displaced

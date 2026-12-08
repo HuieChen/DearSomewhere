@@ -22,13 +22,40 @@ func run()->void:
     host._post_office_room(1)
     await settle(.5)
     var entry:=node("OpenHeirloom")
-    verify(entry!=null and entry.position.x<node("OpenSettings").position.x,"keepsake sits left of settings")
+    verify(entry!=null and not entry.visible,"no suitcase icon before it is picked up")
+    j.state.evidence.attic_key="key"
+    host.campaign.open_attic()
+    await settle(1)
+    if not verify(node("LoftKeepsakeCase")!=null,"the actual suitcase waits in the loft"):quit(1);return
+    await shot("loft-before-pickup")
+    var saved_path:String=j.path
+    j.path=saved_path.path_join("blocked.json")
+    await click("LoftKeepsakeCase")
+    verify(not Words.collected(j) and node("LoftKeepsakeCase").visible and not node("OpenHeirloom").visible,"failed pickup save leaves the painted case in reach")
+    j.path=saved_path
+    await click("LoftKeepsakeCase")
+    await settle(.5)
+    entry=node("OpenHeirloom")
+    verify(Words.collected(j) and entry.is_visible_in_tree() and node("LoftKeepsakeCase")==null,"taking the case leaves one toolbar entry")
+    verify(entry.position.x<node("OpenSettings").position.x and entry.size==node("OpenCamera").size,"the outlined suitcase shares the tool row")
+    var resumed=preload("res://scripts/campaign/five_day_state.gd").new()
+    resumed.path=j.path
+    verify(resumed.load_journey() and Words.collected(resumed),"the acquired suitcase survives a reload")
+    await shot("loft-keepsake-toolbar")
+    host._post_office_room(1)
+    await settle(.5)
     await click("OpenHeirloom")
     var box=host.modal.get_child(-1)
-    verify(box.page.find_children("LetterWheel*","Button",true,false).size()==9,"nine individual lock wheels")
+    verify(node("KeepsakeCase")!=null and node("LetterWheel1")==null,"full suitcase first")
+    await shot("keepsake-exterior")
+    await click("LookAtKeepsakeLock")
+    verify(box.page.find_children("LetterWheel*","Label",true,false).size()==9,"nine passive windows display the initials")
+    verify(box.page.find_children("LetterWheel*","Button",true,false).is_empty(),"the lock has no adjustable wheel controls")
     verify(box.page.find_children("WordStrip*","Button",true,false).size()==9,"nine vertical word strips")
     await click("KeepsakeLatch")
     verify(not Words.read(j).open,"incomplete combination stays locked")
+    await key(KEY_ESCAPE)
+    verify(node("KeepsakeCase")!=null,"leave the lock close-up and return to the suitcase")
     await key(KEY_ESCAPE)
     verify(not Words.earn(host.campaign,"Exhale"),"coast cannot unlock on day one")
     for i in Words.WORDS.size():
@@ -37,26 +64,44 @@ func run()->void:
             await click("OpenHeirloom")
             await click("InspectCaseMark")
             var move:=InputEventMouseMotion.new()
-            move.position=root.get_final_transform()*Vector2(524,380)
+            move.position=root.get_final_transform()*Vector2(695,588)
             move.global_position=move.position
             Input.parse_input_event(move)
             await settle(.8)
-            if not verify("Observe" in Words.read(j).words,"optical observation of the painted leaf"):
+            if not verify("Observe" in Words.read(j).words,"optical observation of the painted lemon sticker"):
                 print("LENS ",host.modal.get_child(-1).lens.position," ",host.modal.get_child(-1).lens.size," ",host.modal.get_child(-1).look_time)
                 quit(1);return
             await key(KEY_ESCAPE)
         else:verify(Words.earn(host.campaign,Words.WORDS[i]),"saved "+str(Words.WORDS[i]))
     host.campaign.remove_meta("new_heirloom_word")
     await click("OpenHeirloom")
+    await click("LookAtKeepsakeLock")
     await shot("nine-before")
     await click("KeepsakeLatch")
     verify(not Words.read(j).open,"all words alone do not open the box")
+    var original_order:Array=Words.read(j).order.duplicate()
+    var left:Control=node("LetterWheel1")
+    var right:Control=node("WordStrip2")
+    var first:Control=node("WordStrip1")
+    verify(left.mouse_filter==Control.MOUSE_FILTER_IGNORE and left.focus_mode==Control.FOCUS_NONE,"the letters cannot capture the pointer or keyboard")
+    await click_at(left.get_global_rect().get_center())
+    await slide_on_desk(left.get_global_rect().get_center(),node("LetterWheel2").get_global_rect().get_center())
+    await slide_on_desk(first.get_global_rect().get_center(),left.get_global_rect().get_center())
+    await click_at(first.get_global_rect().get_center())
+    await click_at(right.get_global_rect().get_center())
+    verify(Words.read(j).order==original_order,"clicks, dragging a letter and dropping outside the strips leave the combination unchanged")
     var solution:=["Sit","Observe","Make","Eat","Wander","Hear","Exchange","Rest","Exhale"]
     for i in 9:
         var source:int=Words.read(j).order.find(solution[i])
         if source!=i:
-            await click("WordStrip"+str(source+1))
-            await click("WordStrip"+str(i+1))
+            var start:Vector2=node("WordStrip"+str(source+1)).get_global_rect().get_center()
+            var end:Vector2=node("WordStrip"+str(i+1)).get_global_rect().get_center()
+            await slide_on_desk(start,end)
+            var order:Array=Words.read(j).order
+            var shown:=""
+            for k in 9:shown+=node("LetterWheel"+str(k+1)).text
+            if not verify(order[i]==solution[i] and shown==Words.initials(Words.read(j)),"moving a magnetic strip changes the corresponding initials"):quit(1);return
+            if i==0:await shot("first-strip-moved")
     if not verify(Words.initials(Words.read(j))=="SOMEWHERE","player arranged every initial"):quit(1);return
     var restored=load("res://scripts/campaign/five_day_state.gd").new()
     restored.path=j.path

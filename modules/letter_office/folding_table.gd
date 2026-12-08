@@ -120,6 +120,7 @@ func _gui_input(e:InputEvent)->void:
 			working.input(e.position,e.pressed)
 		accept_event()
 	elif e is InputEventMouseMotion:
+		if not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):return
 		if pressing_edge:_fold_frame(clampf((start.y-e.position.y)/(LETTER.size.y*.5),0,1))
 		elif stage!="FOLDING" and not working.drag.is_empty():working.mouse_move(e.position)
 
@@ -138,10 +139,10 @@ func key_action(down:bool)->void:
 			"MATCH":
 				if down:
 					working.input(working.match_pos,true)
-					working.mouse_move(Finish.BOX.position+Vector2(3,4));working.mouse_move(Finish.BOX.position+Vector2(120,4))
+					working.mouse_move(Finish.BOX.position+Vector2(3,4));working.mouse_move(Vector2(Finish.BOX.end.x-3,Finish.BOX.position.y+4))
 					working.mouse_move(Finish.WICK);working.input(Finish.WICK,false)
 			"PELLETS":
-				if down:working.input(Vector2(310,600),true);working.input(working.spoon,false)
+				if down:working.input(Finish.BEAD_PILE,true);working.input(working.spoon,false)
 			"MELT":
 				if down:working.input(working.spoon,true);working.mouse_move(Finish.WICK-Vector2(0,40));working.input(working.spoon,false)
 			"POUR":
@@ -163,8 +164,15 @@ func draw_ellipse_custom(center:Vector2,radius:Vector2,color:Color)->void:
 func painted_polygon(points:PackedVector2Array,color:Color,_grain:float)->void:
 	draw_colored_polygon(points,color)
 
-func imprint_at(pool:Vector2)->void:
-	draw_texture_rect(WAX,Rect2(pool-Vector2(31,24),Vector2(62,48)),false)
+func imprint_at(contact:Vector2,wax:PackedVector2Array,depth:float)->void:
+	var die:=Rect2(contact-Finish.DIE_HALF,Finish.DIE_HALF*2)
+	var bounds:=PackedVector2Array([die.position,Vector2(die.end.x,die.position.y),die.end,Vector2(die.position.x,die.end.y)])
+	var pigment:=Color(1,1,1,lerpf(.32,1.0,smoothstep(0,1,depth)))
+	for mark:PackedVector2Array in Geometry2D.intersect_polygons(wax,bounds):
+		if mark.size()<3:continue
+		var uv:=PackedVector2Array()
+		for point in mark:uv.append((point-die.position)/die.size)
+		draw_polygon(mark,PackedColorArray([pigment]),uv,WAX)
 
 func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	var r:=Rect2(at-half,half*2)

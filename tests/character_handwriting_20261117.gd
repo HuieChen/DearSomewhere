@@ -17,17 +17,18 @@ func run():
 	DirAccess.make_dir_recursive_absolute(out)
 	var names:Array=Writing.PROFILES.keys()
 	var descriptions:={"Anne":"圆润轻快 · 小幅起伏","cici":"活泼便签 · 字距更松","Maya":"钢笔书写 · 工整收笔","Rae":"纤细修长 · 利落时尚","guitarist":"随性行草 · 摇滚笔势","Arthur":"复古笔意 · 轻微不齐","Mossner":"温和整齐 · 邮务书写","Xanni":"松弛连笔 · 音乐节奏","尘缘":"收敛小字 · 认真克制","冥冥":"细笔手账 · 略有迟疑","周晓六":"松散速记 · 低精力感","BEETMAN":"宽稳硬笔 · 偶尔跳脱","夏透明":"细字疏行 · 安静倾听","宇星晴":"清瘦留白 · 温和安静","咸鱼":"厚实快写 · 热情直接","闹闹":"斜势连笔 · 夜间随性","Theo":"紧凑清晰 · 条理分明"}
-	for batch:int in range(3):
+	var batches:=ceili(names.size()/6.0)
+	for batch:int in batches:
 		var sheet:=Control.new();root.add_child(sheet);sheet.size=Vector2(1600,900)
 		var background:=ColorRect.new();background.color=Color("f3eee1");background.size=sheet.size;sheet.add_child(background)
-		var title:=Label.new();sheet.add_child(title);title.position=Vector2(55,22);title.text="Dear Somewhere 角色手写字样  "+str(batch+1)+" / 3";title.add_theme_color_override("font_color",Color("354a4a"));title.add_theme_font_size_override("font_size",28)
+		var title:=Label.new();sheet.add_child(title);title.position=Vector2(55,22);title.text="Dear Somewhere 角色手写字样  "+str(batch+1)+" / "+str(batches);title.add_theme_color_override("font_color",Color("354a4a"));title.add_theme_font_size_override("font_size",28)
 		for offset:int in range(6):
 			var index:=batch*6+offset
 			if index>=names.size():break
 			var speaker:String=names[index]
 			var origin:=Vector2(55+(offset%2)*760,90+(offset/2)*260)
 			var card:=ColorRect.new();card.color=Color("fffaf0");sheet.add_child(card);card.position=origin;card.size=Vector2(730,242)
-			var name_label:=Label.new();sheet.add_child(name_label);name_label.position=origin+Vector2(24,14);name_label.size=Vector2(680,38);name_label.text=("黄毛乐队男（未定名）" if speaker=="guitarist" else speaker)+"  /  "+descriptions[speaker]
+			var name_label:=Label.new();sheet.add_child(name_label);name_label.position=origin+Vector2(24,14);name_label.size=Vector2(680,38);name_label.text=("黄毛乐队男（未定名）" if speaker=="guitarist" else speaker)+("  /  "+str(descriptions[speaker]) if descriptions.has(speaker) else "")
 			var body:=RichTextLabel.new();sheet.add_child(body);body.position=origin+Vector2(24,66);body.size=Vector2(680,160);body.scroll_active=false
 			var sample:="今天的风很轻，雨停以后再出发。\n把想说的话，慢慢写在这张纸上。\nDear Somewhere, 2026. 手写样字。"
 			Writing.apply(body,name_label,speaker,sample)
@@ -41,6 +42,37 @@ func run():
 		await create_timer(.4).timeout;await RenderingServer.frame_post_draw
 		check(first.get_data()==root.get_texture().get_image().get_data(),"writing marks remain static page "+str(batch))
 		sheet.queue_free();await process_frame
+	# Both alphabets are selected by author, even where a Chinese line consists only of a name.
+	for language:String in ["zh","en"]:
+		var shapes:Dictionary={}
+		for speaker:String in names:
+			var font:=Writing.font_for(speaker,language=="en")
+			var shape:=[font.base_font.get_font_name(),font.variation_transform,font.variation_embolden,font.spacing_glyph]
+			check(not shapes.has(shape),"distinct "+language+" hand: "+speaker)
+			shapes[shape]=true
+		for alias:String in Writing.ALIASES:
+			check(Writing.font_for(alias,language=="en")==Writing.font_for(Writing.ALIASES[alias],language=="en"),"alias "+alias+" "+language)
+		for speaker:String in ["Mossner","cici"]:
+			var quote:String
+			if speaker=="Mossner":
+				quote="Sit with me a minute. Her things are upstairs. I’ve got the key." if language=="en" else "那就先坐会儿。东西都在楼上，钥匙在我这儿。"
+			else:
+				quote="Yep, that’s me. Thanks for bringing it round." if language=="en" else "嗯，这回对了。谢谢你跑一趟。"
+			var dialogue=load("res://scripts/rebuild/scene_dialogue.gd").new()
+			dialogue.locale=language
+			dialogue.authored_text_enabled=true
+			root.add_child(dialogue)
+			dialogue.size=Vector2(1600,900)
+			dialogue.configure(speaker,quote,[],"courier_source.jpg","supplied/mossner_portrait" if speaker=="Mossner" else "cast/community_portrait.png")
+			await create_timer(.5).timeout
+			var spoken:RichTextLabel=dialogue.get_node("SpokenLine")
+			check(spoken.get_theme_font("normal_font")==Writing.font_for(speaker,language=="en"),"dialogue writer "+speaker+language)
+			check(dialogue._speaker_label.get_theme_font("font")==Writing.font_for(speaker,true),"Latin signature keeps the same pen "+speaker+language)
+			check(spoken.get_parsed_text()==quote and spoken.get_content_height()<=spoken.size.y,"spoken line fits "+speaker+language)
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out+"/dialogue-"+speaker+"-"+language+".png")
+			dialogue.queue_free()
+			await process_frame
 	# Speaker switch and actual notebook layout, including literal brackets and long lines.
 	for speaker:String in ["Maya","Rae","guitarist","Arthur","Anne","cici"]:
 		var dialogue=load("res://scripts/rebuild/scene_dialogue.gd").new();root.add_child(dialogue);dialogue.size=Vector2(1600,900);dialogue.authored_text_enabled=true

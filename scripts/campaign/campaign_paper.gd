@@ -321,6 +321,7 @@ func _build()->void:
     _build_contents()
     if area.has_node("SealedAddressWork"):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
+    if expected_token=="somewhere:0":return
     # Keep the same tool beside the mail while opening, reading or filing it.
     # The shelf, street and residents' own tables have their own furnishings.
     for object:Node in area.get_children():
@@ -715,6 +716,7 @@ func _inspection() -> void:
     finish_button.show()
     var desk := Desk.new()
     UI.place(desk, area, Rect2(Vector2.ZERO, area.size))
+    desk.name = "EvidenceDesk"
     var folio: String = step.get("folio","")
     var printed: Array = step.get("pages_en",step.pages) if english else step.pages
     if folio == "comparison":
@@ -802,12 +804,16 @@ func _inspection() -> void:
         var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
+        if page > 0:
+            _label_source_tab(prev, pages[page-1], true, english)
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
         pagination.add_theme_color_override("font_color",MailDesk.INK)
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
+        if not next.disabled:
+            _label_source_tab(next, pages[page+1], false, english)
     if folio!="comparison" and not folding_card:
         var edge:=Button.new()
         edge.name="ObjectEdge"
@@ -820,6 +826,18 @@ func _inspection() -> void:
             elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
+
+func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:bool)->void:
+    var sides:Array = record.get("header",["另一面","Other side"])
+    var caption:String = str(sides[int(english)]) if sides.size()>int(english) else ""
+    if caption.strip_edges().is_empty():caption=_tr("另一面","Other side")
+    button.position.x = -5 if previous else 437
+    button.size.x = 285
+    button.add_theme_font_size_override("font_size",19)
+    button.text = "← "+caption if previous else caption+" →"
+    button.tooltip_text = _tr("在纸上滚动滚轮，或按 Page Up / Page Down 翻看。","Scroll over the paper, or use Page Up / Page Down.")
+    button.accessibility_name = caption
+    button.accessibility_description = button.tooltip_text
 
 func _new_page_leaf()->Control:
     page_leaf = Control.new()
@@ -891,12 +909,6 @@ func _choices()->void:
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         button.name="Choice_"+str(option.id)
-        var baseline:=Line2D.new()
-        baseline.default_color=Color(.48,.36,.25,.26)
-        baseline.width=1.0
-        baseline.antialiased=true
-        baseline.points=PackedVector2Array([box.position+Vector2(0,62),box.position+Vector2(button_width-12,62)])
-        area.add_child(baseline)
 
 func _signature_choices()->void:
     title_label.text = _tr("投递回执","Delivery receipt")
@@ -910,10 +922,6 @@ func _signature_choices()->void:
         button.name = "Choice_"+str(option.id)
         button.accessibility_name = _localized(option,"label")
         button.pressed.connect(func():answer.choice=option.id;_submit())
-        var rule := ColorRect.new()
-        rule.color = Color("bca88b")
-        rule.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(rule,area,Rect2(280,76+68*i,360,1))
 
 func _parcel_shelf() -> void:
     title_label.hide()
@@ -926,6 +934,13 @@ func _parcel_shelf() -> void:
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
 
 func _first_envelope()->void:
+    title_label.position=Vector2(152,688)
+    title_label.size=Vector2(940,64)
+    title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title_label.add_theme_font_size_override("font_size",25)
+    title_label.add_theme_color_override("font_color",Color("fff1cf"))
+    title_label.text=controller._task_summary()
+    title_label.show()
     var handling:String=answer.get("handling","sealed")
     if handling in ["inside","folded"]:
         _handle_first_sheet(handling)
@@ -951,6 +966,7 @@ func _first_envelope()->void:
     seal.focus_mode=Control.FOCUS_ALL
     seal.grab_focus()
     var tip:=_tr("捏住绳头，沿下面的扣子逆时针绕，松开了就放手。","Hold the loose end and follow the cord counterclockwise around the lower button. Let go when it comes loose.")
+    seal.tooltip_text=tip
     seal.accessibility_name=tip+" "+_tr("按左方向键解绳，绳子松了按回车。","Use the Left arrow to unwind, then press Enter to let go.")
 
 func _save_handling(next:String)->void:
@@ -997,6 +1013,12 @@ func _sequence() -> void:
     UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
     var caption: String = _tr("投进发信格","Slide into the outgoing slot") if count == total else str(_labels("actions")[count])
     if last_letter and count == 3: caption = _tr("写上收件人","Write the address")
+    if event_id=="solmere":
+        var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
+        var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
+        # The closing and signature identify the same public letter on the unfolded sheet.
+        var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
+        hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
     hand.configure(event_id,count,caption,_tr,sound)
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
@@ -1123,15 +1145,16 @@ func _packing()->void:
             _place_piece(Vector2i((event.position / cell_size).floor()))
     )
 
+    # Small notches in the lip reveal the packing pitch without ruling the box floor.
     for axis: int in 2:
         var limit: int = step.columns if axis == 0 else step.rows
         for slot: int in range(1,limit):
-            var line := Line2D.new()
-            line.width = 1.2
-            line.default_color = Color("73583e",0.35)
-            var offset := slot*cell_size
-            line.points = PackedVector2Array([Vector2(offset,5),Vector2(offset,grid.size.y-5)]) if axis==0 else PackedVector2Array([Vector2(5,offset),Vector2(grid.size.x-5,offset)])
-            grid.add_child(line)
+            var tick := Line2D.new()
+            tick.width = 1.5
+            tick.default_color = Color("796048", .62)
+            var offset := slot * cell_size
+            tick.points = PackedVector2Array([Vector2(offset,grid.size.y-7),Vector2(offset,grid.size.y-2)]) if axis==0 else PackedVector2Array([Vector2(2,offset),Vector2(7,offset)])
+            grid.add_child(tick)
     for i:int in step.items.size():
         var item:Dictionary=step.items[i]
         var pos:Array=answer.positions.get(item.id,[-1,-1,false])
@@ -1146,12 +1169,13 @@ func _packing()->void:
         piece.accessibility_name = _localized(item,"label")
         for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
             piece.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-        _piece_art(piece,item.id,shown_size)
+        _piece_art(piece,item.id,footprint)
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
         piece.add_theme_font_size_override("font_size", 18 if dimensions.x < 2 else 21)
-        piece.size = shown_size
+        piece.size = footprint
+        piece.scale = shown_size / footprint
         piece.set_meta("resting_position",at)
         piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
@@ -1255,12 +1279,30 @@ func _input(input: InputEvent) -> void:
         reading_stack.turn(-1 if input.is_action_pressed("ui_left") else 1)
         get_viewport().set_input_as_handled()
         return
+    if is_instance_valid(area) and area.has_node("EvidenceDesk") and area.has_node("PagePrevious") and area.has_node("PageNext"):
+        var direction := 0
+        var desk := area.get_node("EvidenceDesk") as Desk
+        if input is InputEventMouseButton and input.pressed and Desk.OBJECT.has_point(desk.get_global_transform_with_canvas().affine_inverse()*input.position):
+            if input.button_index==MOUSE_BUTTON_WHEEL_DOWN:direction=1
+            elif input.button_index==MOUSE_BUTTON_WHEEL_UP:direction=-1
+        elif input is InputEventKey and input.pressed and not input.echo:
+            if input.keycode==KEY_PAGEDOWN:direction=1
+            elif input.keycode==KEY_PAGEUP:direction=-1
+        if direction != 0 and not desk.pointer_down:
+            get_viewport().set_input_as_handled()
+            var last_page := page
+            var on_paper := desk.lens.visible
+            var center:Vector2 = desk.lens.position + desk.lens.size*desk.Loupe.CENTER
+            _page(direction)
+            if on_paper and page != last_page:
+                (area.get_node("EvidenceDesk") as Desk).rest_loupe(center)
+            return
     if drag_item.is_empty():return
     var piece: Control = pieces[drag_item]
     if input is InputEventMouseMotion:
         moving_piece = moving_piece or input.position.distance_to(packing_drag_start) > 5.0
         if moving_piece:
-            piece.size = piece.get_meta("footprint")
+            piece.scale = Vector2.ONE
             piece.position = area.get_global_transform_with_canvas().affine_inverse() * input.position - drag_origin
             _preview_placement(Vector2i(((piece.position-grid_origin)/cell_size).round()))
         get_viewport().set_input_as_handled()
@@ -1286,6 +1328,8 @@ func _set_piece(pos: Array, on_tray := false) -> void:
         var error := State.packing_error(step, item, pos, answer.positions)
         if on_tray:
             error = ""
+        var carried := moving_piece
+        var released_at: Vector2 = pieces[selected_item].position
         moving_piece = false
         if error.is_empty():
             var previous: Dictionary = answer.positions.duplicate(true)
@@ -1307,6 +1351,11 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             returned.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(returned,"position",rest,.16)
             return
         _build()
+        if carried and pieces.has(selected_item):
+            var seated: Control = pieces[selected_item]
+            var destination := seated.position
+            seated.position += (released_at - destination).limit_length(cell_size * .6)
+            seated.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(seated, "position", destination, .14)
         return
 
 func _rotate() -> void:
@@ -1467,7 +1516,8 @@ func _strikes()->void:
     title_label.hide()
     var sentences:=_labels("sentences")
     LetterInk.margin_art(area,paper,event_id,0)
-    var font:Font=LetterInk.Hand.FINE
+    var writer:String=LetterInk.AUTHORS[event_id]
+    var font:Font=LetterInk.Hand.font_for(writer,controller.host.preferences.values.language=="en")
     var longest:=1.0
     for sentence:String in sentences:
         longest=maxf(longest,font.get_string_size(sentence,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x)
@@ -1483,7 +1533,7 @@ func _strikes()->void:
         button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if button.marked else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
         button.mouse_default_cursor_shape=Control.CURSOR_IBEAM
         for style:String in ["font_color","font_focus_color","font_pressed_color","font_hover_color"]:
-            button.add_theme_color_override(style,Color("4e433b"))
+            button.add_theme_color_override(style,Color(str(LetterInk.Hand.profile(writer)[2])))
         button.add_theme_font_override("font",font)
         button.add_theme_font_size_override("font_size",print_size)
         button.add_theme_constant_override("outline_size",0)

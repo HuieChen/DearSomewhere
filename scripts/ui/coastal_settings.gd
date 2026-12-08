@@ -160,12 +160,10 @@ func _build() -> void:
 	_option("language",_t("界面语言","Language"),Rect2(636,165,217,40),Rect2(864,169,159,40),["zh","en"],[_t("中文 · 界面","中文 · UI"),"English · UI"])
 	_option("display_mode",_t("显示模式","Display Mode"),Rect2(526,252,297,40),Rect2(864,252,159,40),["windowed","fullscreen","borderless"],[_t("窗口","Windowed"),_t("全屏","Full Screen"),_t("无边框","Borderless")])
 	_option("resolution",_t("画面分辨率","Resolution"),Rect2(526,310,295,40),Rect2(864,310,159,40),["auto","1280x720","1600x900","1920x1080"],["AUTO","1280 × 720","1600 × 900","1920 × 1080"])
-	_separator(389)
 	_slider("master",_t("整体音量","Master Volume"),428,0.0,1.0)
 	_slider("music",_t("音乐音量","Music Volume"),478,0.0,1.0)
 	_slider("sfx",_t("音效音量","SFX Volume"),528,0.0,1.0)
 	_slider("ambience",_t("环境音量","Ambience Volume"),578,0.0,1.0)
-	_separator(615)
 	_slider("sensitivity",_t("鼠标灵敏度","Mouse Sensitivity"),658,0.5,2.0)
 	controls.sensitivity.tooltip_text=_t("纸面缩放与平移；物件仍紧随指针。","Paper zoom and pan; held objects remain attached to the pointer.")
 	_option("text_speed",_t("文字显示速度","Text Speed"),Rect2(526,718,274,40),Rect2(804,715,161,42),["slow","normal","fast","instant"],[_t("慢","Slow"),_t("中","Normal"),_t("快","Fast"),_t("即时","Instant")])
@@ -235,7 +233,7 @@ func _option(key:String,label:String,label_rect:Rect2,rect:Rect2,values:Array,te
 		if state!="normal":state_style.bg_color=Color("0874c2")
 		choice.add_theme_stylebox_override(state,state_style)
 	var focus_style:=style.duplicate() as StyleBoxFlat
-	focus_style.bg_color=Color.TRANSPARENT;focus_style.border_color=Color("fff4ba")
+	focus_style.bg_color=Color("0874c2");focus_style.set_border_width_all(0)
 	choice.add_theme_stylebox_override("focus",focus_style)
 	UI.place(choice,self,rect);controls[key]=choice
 	var arrow:=Label.new();arrow.text="▼";arrow.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -310,8 +308,6 @@ func _close_options() -> void:
 	_dropdown=null
 	if is_instance_valid(get_node_or_null("CloseSettings")) and not controls.is_empty():_focus_page()
 	if is_instance_valid(restore_focus) and restore_focus.is_visible_in_tree() and not restore_focus.is_queued_for_deletion():restore_focus.grab_focus()
-func _separator(y:float) -> void:
-	var line:=ColorRect.new();line.color=Color(0.7,0.91,1.0,0.18);line.mouse_filter=Control.MOUSE_FILTER_IGNORE;UI.place(line,self,Rect2(560,y,470,3))
 func _slider(key:String,text:String,y:float,minimum:float,maximum:float) -> void:
 	var chinese:bool=preferences.values.language=="zh"
 	if chinese and key=="sensitivity":text="操作灵敏度"

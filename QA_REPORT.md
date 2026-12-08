@@ -1,3 +1,37 @@
+## 2026-12-08 · 阁楼遗物箱与磁条密码锁
+
+中英文各通过 109 项输入检查。两个 Windows 图形窗口均验证了点击左侧字窗和拖动左侧字母仍保留原序，松开右侧磁条后才更新首字母。[拾取、工具栏与锁面实机记录](docs/testing/HEIRLOOM_SUITCASE_20261208.md)
+
+## 2026-12-08 · 邮局装箱、纸片归位与餐车出餐
+
+中英文装箱和抽屉共 102 项通过。三种食材从冰箱取出到顾客接菜共 106 项通过。标题及长转场之后正常退出，均无原先的六个资源泄漏警告。[画面、操作和成品指纹](docs/testing/COUNTERTOP_AND_DRAWER_20261208.md)
+
+## 2026-12-08 · 餐车切片入锅
+
+中英文窗口验证了切片边缘拾取、锅内投影、浸入和提离、水纹与水声、两块原食材入锅和质量守恒。详见[案板到锅的实机复验](docs/testing/TRUCK_PAN_CONTACT_20261208.md)。
+
+## 2026-12-08 · 从红色广告单到第五天末信
+
+Windows 包 `fee4b57c`。中文完整开场及五天 1279 项、英文分支 1258 项通过。核对解绳提示可见、持镜换纸不代记发现、第四天当面交代保留在地图、公开信署名在纸内、第五天先去观景台，以及末信与结局读档。[逐日试玩记录](design/ux/FIVE_DAY_FIRST_PLAY_20261208.md)
+
+## 2026-12-08 · 餐车案板、取物与清洁
+
+切线随真实食材轮廓出现，划穿后食材分成可取的两块。中英文窗口覆盖原画库存、物理材质、清洗和音效。见[操作与实机复验](docs/testing/TRUCK_HANDS_20261208.md)。
+
+## 2026-12-08 · 居民在原处收话，摊开的答案之书可以选页
+
+## 2026-12-08 · Resident handwriting
+
+The first native bilingual letter pass caught two crowded English leaves and one sparse one. Retuning the manuscript sizes passed all 338 sheet, author, navigation and sound assertions. The native character pass checked 335 speaker styles, aliases, language changes and dialogue bounds. Granny’s first letter, reread and loft input passed 72, 32 and 211 checks respectively. Original scanned ink remains in the seven English war-letter sheets.
+
+中文 1280×720、英文 1600×900 的 Windows 图形窗口各通过 126 项检查。街上被近景遮住的居民更换日程目标时保留脚下位置，重新出现的第一步小于 8 个场景单位。店内 Q 版人物和正常比例立绘交替淡入淡出，返回同一把椅子。从摊开的书口横滑一次跨越上百页，松手后中英文答案与选中页匹配；保留逐页、取消及书首书末检查。独立包来源 03848614，PCK SHA-256 为 49cd0194afdda46b63532559efc9febdc292c1d79289a09e95845316e8b8c665。退出时引擎仍提示 6 个 ObjectDB 实例。
+
+## 2026-12-08 · 外婆的九位遗物盒与五封密封邮件
+
+Windows 构建 `666f93f3` 的中英文窗口均逐一操作九个字位、九张词条、错误排列、保存重载、锁扣与四封原信。测试从盒里抽出每张原稿，展开并翻至末页，随后在第五天 20:00 将遗物唱片带进唱片店试听。五个外封机关均用指针操作，并能回到原信的查验流程。中文版 1600×900，英文版 1280×720，各 99 项通过。五日路线中文 1270 项、英文 1292 项通过。步行、用餐、听唱片、停坐和海边呼吸专项 16 项通过。右桌纸片交换及唱片制作回归结果见同包 QA/workshop-zh/receipt.json。
+
+首次无界面启动遇到整机内存不足。另一次使用虚拟渲染器时出现纹理分配诊断，两次回执保存在包内 QA 目录。最终验证串行运行，单独启动并关闭原生 EXE。部分测试退出时 Godot 仍报告资源或对象未释放。PCK SHA-256 为 `6e259452f4ea8d8fd7f412f7ae2887d2966848f38b48647947859a794277e18d`。[操作与参考](design/ux/KEEPSAKE_AND_SEALED_MAIL.md)
+
 ## 2026-12-08 · 柜台交信与按需查看的任务单
 
 交信前由 Mossner 提起细字和放大镜。信封上的名字可以直接用鼠标或键盘查看，绳结仍由 Anne 解开。当天办妥的事记在任务单上，取信、完成任务和读档均不再弹出进度卡。
@@ -1550,6 +1584,54 @@ Windows 专项成品运行时为 `e74b91c70eb49a3ce9f160ad4bf9505d2dad58a8`。�
 ## 2026-12-08 · 塔罗店的海湾书封与跟手翻页
 
 塔罗店实机包 49a98047，中文版与英文版各通过 115 项检查，并从第二日试玩入口确认夏透明在店。书封使用原画里的海湾，翻动的纸在同一张曲面上承载字、页码和纸纹。英文首次回访退出检查单项未通过，同包复验通过。[画面、输入与音效验收](docs/testing/TAROT_ANSWER_BOOK_20261208.md)
+
+
+## 2026-12-08 — Envelope cord grip rebuilt
+
+Free-strand grip, held input beyond paper bounds, visible remaining winding and physical settling now share geometry. Complete source candidate 6d97e3ee passed 314 checks on its standalone PCK; previous grip implementation failed 20/48 adversarial checks. Original art is retained. Native mouse acceptance remains pending after a helper crash and wrong-window captures; no native pass or shared Latest update is claimed. See [cord report](docs/testing/CORD_GRIP_REBUILD_20261208.md).
+
+## 2026-12-08 · 餐车出餐、炉火与锅内声音
+
+旧包复现两处出餐中断问题。服务窗前没有客人时，出餐会丢掉摆盘界面。刚拍照就离开摆盘时，后台会继续出餐。新版只接受仍在使用的同一盘菜的照片。没有客人时可继续摆盘，重复按下快门只执行一次。客人接到菜时就记录来信，打开评价只负责展示。沿用餐车炉身原画，火力旋钮与原来的位置对齐，点击四角的空白不会转动。开合锅盖时同一段烹饪声渐变，盖上低 7 dB。食材过水面已有落水声时，同一动作不会紧接着播一次干撞声。
+
+Windows 运行时 b548a30e971739a0eb66b1a71faafefc80dc07e8，PCK SHA-256 为 6ceb0d1ced5621ae5588053ad18f009cfc9e6c107167decd00a01f7da10951f3，EXE SHA-256 为 d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562，逐项核对 3177 项。同一成品跑过 270 项双语真实入口到收班的输入检查、34 项双语出餐专项、198 项音效检查及 75 项货架与清洁检查。成品 EXE 正常加载标题。早期源码轮有食材纹理解码失败，成品货架复测通过。图形用例仍见六个 ObjectDB 退出警告。音效验证覆盖声音触发、响度与播放连续性，耳机听感待实听。明细在 DearSomewhere-Truck-b548a30 的 QA 目录。
+
+## 2026-12-08 · 外婆信解绳、五日街区和餐车取放
+
+运行时 `84216f3` 已从三个 Latest 分别启动并回读。中文五日 1301 项、英文 1323 项，对照了 13 处原画；松绳可重新捏住，四处店门悬空标记与餐车货架重影已移除。[输入、原画及发行验收](docs/testing/TOWN_WALK_AND_LETTER_CORD_20261208.md)
+
+## 2026-12-08 · 窗边工作台的比例与烛火
+
+以桌上的信封为全景与封蜡近景的共同尺寸参照，放大打字机，重新安排火柴盒、蜡勺、蜡粒、印章和烛台。火柴与烛芯使用原画中的火苗，火尖随时间摇动，靠近勺底时收短。印章先往上提，露出蜡印后再归位。
+
+Windows 成品运行时 `329513e88eb59a84bb1479947ac272b684114be6`。中文 1280×720 和英文 960×540 各通过工作间 104 项、素材夹 28 项，覆盖点火、熔蜡、倾倒、抬章、归档与再进场。间隔约 0.31 秒的实机画面中，两种尺寸的火苗区域分别有 339 和 184 个像素的通道差超过 6；烛身与烛台取样区像素相同。Windows 隔离桌面鼠标输入完成入座、取票、关闭重开、进纸、敲键、抽纸和离座。图形夹具退出时仍有原有的 6 个 ObjectDB 实例警告。成品目录 DearSomewhere-Wick-329513e8 的 QA/workbench.json、两语日志和帧图可复核，PCK SHA-256 为 `bbe0f75ad2c41b7113a1ff119f3dd47ef567b20d9ec380d27ef5731418e87db1`。
+
+
+### Cord rebuild shared-entry readback
+
+Unified release 84216f3 includes the rebuilt grip. Independently read all three actual Latest EXE/PCK pairs, both cord scripts and their runtime remaps; PCK c2ea4a6b2bf7785745164ddb0a5e29192a82744d149365e248b6bcb8e1dee1a9 matches in all three. The twenty observatory entries remain present. This closes package synchronization, not the pending new OS-mouse feel check. See docs/testing/CORD_GRIP_REBUILD_20261208.md.
+
+## 2026-12-08 — Interaction cues, task slip, record press and kitchen blade
+
+- The same cover ink is used for the Chinese Start lettering and the restart tag's background. The button caption retains white lettering. The dual-room postal artwork stays authoritative. Fixed surfaces show a local change in light, movable objects use their own motion, and the shop press no longer draws hover outlines.
+- Mossner's handover writes to the authored task slip only. Each tick uses the measured centre of the printed circle. The task suite passed 25 checks in each language, including real handover input, reopening after save, rejected writes and mark alignment. The bilingual cover and door suite passed 70 checks over three resolutions.
+- The record's jacket physically slides onto the shelf. The shelf face reports payment and balance. The record workshop passed 21 checks per language on the corrected visual layout, including audio/cover persistence and shelf playback. Other generated paper surfaces use the original cut-corner stock. Authored ordinary dialogue retains its original stock.
+- The original kitchen knife layer is reflected in its board-mounted coordinates. The clickable grip, visual blade point and cut sweep match the new pose. The normal bilingual kitchen entry, handle pickup, carrot separation and return flow passed 290 input checks.
+- Windows preview runtime source: `43101893807890a73eb0c54c23bd7a19822a1d1c`. Package: `D:/Codex-Deliveries/DearSomewhere-UI-43101893`. PCK SHA-256: `aedede47ba7d84f6356cca0d69d78941fcb1ca78336b7e596295b7e73dc61379`. The exact PCK passed 498 content checks and 26 render checks, and the official Windows executable completed an OpenGL startup smoke test. Package verification does not imply a complete five-day playthrough of this preview.
+
+- 2026-12-08 · [答案之书和任务便条](docs/testing/BOOK_AND_TASK_SLIP_20261208.md)。Windows 成品 91c63a8，任务分页中英文各 40，任务与手记 66，书店中英文各 127。
+
+## 2026-12-08 · 书信事务所的火漆印痕
+
+玩家把章底压在蜡上，蜡沿随按压略微鼓起。实机截图中，靠近中央停留一秒能看见完整的枝叶，短暂擦过右缘只在接触的蜡上留下浅印。落在空纸上可以重新拿章。寄件保存落点和深浅，旧存档中的封蜡能恢复。参考 [Forgery Craft 官方展示](https://store.steampowered.com/app/1540720/Forgery_Craft/) 中工具改变材料外观的原则。
+
+Windows 运行包 de7603b0，PCK SHA-256 `fdabecfeac4a9ea4ea6dc15de31f32692da7aa9a9eeef54562f3f7193e8f7e0b`。中文 1280×720、英文 960×540 各 100 项检查通过。两次都从邮局右侧的窗边写字桌坐下，完成拼贴、打字、折信、封缄、寄出及次日取回信。初次使用导出模板的脚本参数未启动自动输入，改用隔离的验收窗口。修正检查脚本的重名局部变量后，从头跑通两种语言。结果图、原始截图与日志保存在成品的 QA 目录。
+
+## 2026-12-08 — Task buttons stay full-sized and UI underlines are removed
+
+- Both sides of the original task slip use regular paper buttons. Mouse holds and releases were verified in Chinese and English, including full pressed artwork, switching between tasks and notes, and closing. The 92-check cover/notes suite passed, as did the 40-check pagination suite in each language.
+- Interaction rules were removed from generated paper choices, signer and register entries, receipt separators, and the truck tool and guest-note cues. Selected states use a fill or text tint. Settings keeps the full arrow when opening and closing. Recipe page transitions fade at full width. Receipt 134, settings 108, kitchen note 22 per language, focused forwarding 19 per language and recipe turnover 21 checks passed. The preexisting combined postal/tarot fixture cannot reach the tarot inventory on the current baseline without the current story setup. Its output is kept separately from the focused forwarding check.
+- The exact Windows PCK contains 3585 verified entries, passed the repository pack/resource/walking checks, and booted with the official executable in a fresh local test profile. Source f41ee12b1f49bfce664e92ea5f93c4540a821291, PCK SHA-256 10c7a65a236a6d8f5c8f791c8ada0092a003fbc2e1072a3a70fb4c16847e99ae. Playable preview and evidence: D:/Codex-Deliveries/DearSomewhere-UI-f41ee12b. Full campaign was outside this test pass.
 
 ## 2026-12-08 · 浣熊与海鸥的藏食处
 

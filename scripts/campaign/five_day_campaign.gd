@@ -1105,7 +1105,7 @@ func _present_letter(current:Dictionary,other_person:String="",from_dialogue_cue
         slip.hide()
         var ink := UI.body(slip,"\n\n".join(facts),Rect2(42,28,332,110),22)
         ink.focus_mode=Control.FOCUS_ALL
-        ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+        ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
         var notes := DailyDesk.bare(UI.button(root,host._tr("随信手记","Field notes"),Rect2(item_rect.get_center().x-110,item_rect.end.y+1,220,48),func():
             slip.visible=not slip.visible
             host.sound.play("flip")))
@@ -1187,6 +1187,13 @@ func map_letter_note()->String:
         return words
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
+    # This letter is passed on by word of mouth. Recall the line Anne actually heard.
+    if journey.current_id()=="solmere":
+        var index := int(journey.state.events.solmere.step)
+        if index>=2 and index<=6:
+            var turns:Array = journey.event("solmere").steps[index-1].turns
+            var last:Dictionary = turns.back()
+            return host._tr(str(last.zh),str(last.en))
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
         "maya_truth:letter":
@@ -1194,6 +1201,12 @@ func map_letter_note()->String:
         "somewhere:0":
             if at("post_office"):return host._tr("坐下来，写一封自己的信。","Sit down and write a letter of my own.")
             return host._tr("我也想回邮局写封信。","I’d like to write a letter back at the post office.")
+        "music_home:0":
+            return host._tr("沿海边的小路去观景台。","Follow the seaside path to the lookout.")
+        "music_home:1":
+            return host._tr("到邮局书桌，取出暂存的音乐贺卡。","Take the unclaimed musical card out at the post office desk.")
+        "last_letter:0":
+            return host._tr("回邮局柜台找 Mossner。","Catch up with Mossner at the post office counter.")
         "food_application:2":
             if _needs_food_stash():return host._tr("跟着 Siri 去树下棋摊。那儿掉了个空薯条盒。","Follow Siri to the chess corner. There’s an empty fry carton under the tree.")
             return host._tr("面包袋找到了。去问问 Arthur。","Found the bread bag. Ask Arthur about it.")
@@ -1201,6 +1214,27 @@ func map_letter_note()->String:
             return host._tr("Arthur 让我把清单交给咸鱼。回餐车去。","Arthur asked me to take the list to Xianyu at the food truck.")
         "cat_letter:5":
             return host._tr("孩子说是寄给隔壁豆包家的。去海阶居民楼敲隔壁的门。","The child said it was for Doubao’s family next door. Try their door at the seaside residences.")
+    # Unclaimed rounds can name a public stop without identifying the owner of a mystery letter.
+    if not _morning_seen():return ""
+    var current:Dictionary = journey.current_step()
+    if current.is_empty():return ""
+    if _awaiting_pickup():
+        if not at("post_office"):return host._tr("回邮局柜台，取今天余下的邮件。","Pick up the remaining mail at the post office counter.")
+        return ""
+    if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
+        return host._tr("带回邮局书桌 · %s","Back to the post office desk · %s") % host._tr(str(current.title),str(current.title_en))
+    match journey.token():
+        "portfolio:0":return host._tr("周晓六还在整理作品集，问问他要寄什么。","Xiaoliu is still sorting his portfolio. Ask what he wants to send.")
+        "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
+        "music_found:0":return host._tr("回邮局前，沿树下棋摊那条街走走。","Take the street past the chess corner on the way back.")
+        "theo:0":return host._tr("去唱片店看看今天有没有寄件。","Stop at the record shop for today’s outgoing mail.")
+        "recipe:0":return host._tr("去餐车问问咸鱼。","Catch up with Xianyu at the food truck.")
+        "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
+        "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
+        "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
+        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Start the round by checking on Nanxing at the community centre.")
+        "performance:0":return host._tr("走一趟海边的观景台。","Take the path to the seaside lookout.")
+        "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Xiaoliu’s application at the residences.")
     return ""
 
 func _mount_card_table_note()->void:
@@ -1216,7 +1250,7 @@ func _mount_card_table_note()->void:
     UI.painted_stock(note)
     var ink:=UI.label(note,"",Rect2(22,27,111,60),19,Color("503e33"))
     ink.name="Caption"
-    ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("夏透明"))
+    ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("夏透明",host.preferences.values.language=="en"))
     ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     ink.text=title
@@ -1303,23 +1337,23 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 error=journey.last_error
             elif current.has("revisit"):
                 if journey.finish_rae_memory(int(current.revisit)):
-                    host._close(true)
+                    dialogue.finish()
                     return
                 error=journey.last_error
             elif current.has("referral_token"):
                 if journey.token() != current.referral_token:
-                    host._close(true)
+                    dialogue.finish()
                     return
                 var id: String = journey.current_id()
                 var heard: Array = journey.work(id).get("heard_referrals",[])
                 if current.speaker in heard:
-                    host._close(true)
+                    dialogue.finish()
                     return
                 heard.append(current.speaker)
                 if journey.remember(id,"heard_referrals",heard):
                     _refresh_task_caption()
                     refresh_conversation_cues()
-                    host._close(true)
+                    dialogue.finish()
                     return
                 error=journey.last_error
             elif current.has("news_key") and not journey.state.get("heard_town_news",{}).has(current.news_key):
@@ -1330,14 +1364,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 if journey.save():
                     refresh_conversation_cues()
                     if after_conversation.is_valid():after_conversation.call()
-                    else:host._close(true)
+                    else:dialogue.finish()
                     return
                 journey.state.heard_town_news=previous
                 error=journey.last_error
             elif after_conversation.is_valid():
                 if after_conversation.call():return
                 error=journey.last_error
-            elif current.get("ambient",false):host._close(true);return
+            elif current.get("ambient",false):dialogue.finish();return
             else:
                 error=complete(expected,{"heard":true},str(current.place))
                 if error.is_empty():return
@@ -1369,7 +1403,7 @@ func _dialogue_pages(turns:Array,language:String)->Array:
     for group:int in groups.size():
         var entry:Dictionary=groups[group]
         var who:String=entry.speaker_en if language=="en" else entry.speaker
-        var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}])
+        var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}],language)
         for part:int in parts.size():
             parts[part].group=group
             parts[part].part=part
@@ -1595,10 +1629,17 @@ func _task_summary()->String:
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
     if journey.token()=="maya_truth:letter":
         return host._tr("去邮局书桌看 Jo 的信。","Read Jo’s letter on the post office writing desk.")
+    if journey.token()=="grandmother:2":
+        match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
+            "inside":return host._tr("捏住露出的纸边，抽出外婆的信。","Take the edge of the paper and draw out Grandma’s letter.")
+            "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
+        return host._tr("捏住露出的绳头，绕下面的扣子逆时针转。","Hold the loose cord and unwind it counterclockwise around the lower button.")
     if not _morning_seen():
         return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
+    if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
         if journey.token()=="grandmother:1":return host._tr("柜台上有封信写着 Anne。","There’s a letter marked Anne on the counter.")
+        if not at("post_office"):return map_letter_note()
         return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
     var id:String=journey.current_id()
     if id.is_empty():
@@ -1691,10 +1732,11 @@ func show_mail_records()->void:
         text=host._tr("今天还没记下什么。","Nothing written here yet.")
     var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),25)
     body.name="CampaignJournalText"
-    body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne"))
+    body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
-    preload("res://scripts/campaign/task_slip.gd").corner(paper,Rect2(488,552,86,57),host._tr("翻回任务单","Turn back to the tasks"),show_tasks).name="BackToTasks"
+    var tasks:=UI.paper_action(paper,host._tr("回到任务单","Back to tasks"),Rect2(390,550,165,46),show_tasks)
+    tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 func localized_error(message:String)->String:
@@ -1736,6 +1778,7 @@ func _build_loft()->void:
     host._new_stage("postal_loft")
     var loft:=preload("res://scripts/campaign/postal_loft.gd").new()
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
+    host._hud("postal_loft",false)
     host.sound.set_location("post_office",int(host.core.state.minute),true)
     persist()
 

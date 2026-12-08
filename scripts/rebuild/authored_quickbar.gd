@@ -7,8 +7,6 @@ const NAMES=["OpenMap","OpenBook","OpenBag","OpenCamera","OpenRecorder","OpenSet
 const REGIONS=[Rect2(530,141,843,786),Rect2(576,100,767,870),Rect2(625,96,678,883),Rect2(461,88,1027,840),Rect2(486,148,957,847),Rect2(643,221,634,638)]
 const LABELS={"bag":["背包","Bag"],"book":["本子","Journal"],"map":["地图","Map"],"camera":["相机","Camera"],"recorder":["录音机","Recorder"],"settings":["设置","Settings"]}
 const ART="res://assets/authoring/quickbar_20261106/"
-# These replacements already contain the user's authored white rim.
-const EXTRA_EDGE={"bag":0.0,"book":0.0,"map":0.0,"camera":0.0,"recorder":0.0,"settings":0.0}
 var buttons:Dictionary={}
 var keepsakes:Node
 var carries_notebook:Callable
@@ -83,11 +81,11 @@ func _ready()->void:
 	for i in range(IDS.size()):
 		var id:String=IDS[i]
 		var region:Rect2=REGIONS[i]
-		var padding:=ceilf(EXTRA_EDGE[id]*maxf(region.size.x,region.size.y)/60.0)+2
+		var padding:=2
 		var button:=PaperButton.new()
 		button.name=NAMES[i];button.texture_normal=artwork(id,padding);button.size=Vector2(80,108)
 		button.nameplate_texture=nameplate_texture()
-		button.source_content_size=region.size;button.outline_extra=EXTRA_EDGE[id]
+		button.source_content_size=region.size
 		button.focus_mode=Control.FOCUS_ALL;button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		add_child(button);buttons[id]=button
 		button.pressed.connect(func():_activate(id))
@@ -97,11 +95,12 @@ func add_heirloom(controller:Node)->void:
 	keepsakes=controller
 	var button:=PaperButton.new()
 	button.name="OpenHeirloom"
-	button.texture_normal=preload("res://assets/authoring/heirloom/closed.png")
+	button.texture_normal=preload("res://assets/authoring/heirloom/suitcase_icon.png")
 	button.source_content_size=button.texture_normal.get_size()
 	button.nameplate_texture=nameplate_texture()
 	button.size=Vector2(80,108)
 	button.focus_mode=Control.FOCUS_ALL
+	button.visible=preload("res://scripts/campaign/heirloom_words.gd").collected(keepsakes.journey)
 	add_child(button)
 	buttons.heirloom=button
 	button.pressed.connect(func():_activate("heirloom"))
@@ -116,7 +115,7 @@ func _layout()->void:
 func _localize()->void:
 	_last_locale=locale
 	for id:String in buttons:
-		buttons[id].caption=(["遗物盒","Keepsake"] if id=="heirloom" else LABELS[id])[1 if locale=="en" else 0]
+		buttons[id].caption=(["遗物箱","Keepsake"] if id=="heirloom" else LABELS[id])[1 if locale=="en" else 0]
 		buttons[id].accessibility_name=buttons[id].caption
 		buttons[id].caption_size=16 if locale=="en" else 21
 		buttons[id].queue_redraw()
@@ -139,7 +138,12 @@ func _localize()->void:
 	_link_focus()
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
-	if visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
+	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
+		var carried:bool=preload("res://scripts/campaign/heirloom_words.gd").collected(keepsakes.journey)
+		if buttons.heirloom.visible!=carried:
+			buttons.heirloom.visible=carried
+			_link_focus()
+	if visible and buttons.has("heirloom") and buttons.heirloom.visible and is_instance_valid(keepsakes) and keepsakes.has_meta("new_heirloom_word"):
 		var word:String=keepsakes.get_meta("new_heirloom_word")
 		keepsakes.remove_meta("new_heirloom_word")
 		tuck_word(word)

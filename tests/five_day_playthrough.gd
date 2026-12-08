@@ -315,11 +315,17 @@ func run()->void:
     var opening_deadline:=Time.get_ticks_msec()+10000
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
         await process_frame
-    if node("SkipOpening")!=null:
+    var watch_opening := "--qa-watch-opening" in OS.get_cmdline_user_args()
+    if node("SkipOpening")!=null and not watch_opening:
         await settle(.65)
         await click("SkipOpening")
-    var dialogue_deadline:=Time.get_ticks_msec()+12000
+    var dialogue_deadline:=Time.get_ticks_msec()+(240000 if watch_opening else 12000)
     while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
+    if watch_opening:
+        # Mossner is mounted under the opaque transition before the film releases input.
+        while node("OpeningCinematic")!=null and Time.get_ticks_msec()<dialogue_deadline:
+            await process_frame
+        verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
     if node("TalkToOpeningMossner")!=null:
         await click("TalkToOpeningMossner")
     await wait_ready()
@@ -365,7 +371,17 @@ func run()->void:
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
         if token=="somewhere:0" or token=="maya_truth:letter":
             verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
+        if token=="solmere:3":
+            var turns:Array=journey.event("solmere").steps[2].turns
+            var heard:String=turns.back()["en" if language=="en" else "zh"]
+            verify(host.campaign.map_letter_note()==heard and host.campaign._task_summary()==heard,"Xanni’s last words accompany the walk to Maya")
+        if token=="music_home:0":
+            var coast:String=host.campaign.map_letter_note()
+            verify(("lookout" if language=="en" else "观景台") in coast and coast==host.campaign._task_summary(),"the unclaimed card starts with the visit to the lookout")
         if not await open_current():break
+        if token=="somewhere:0":
+            verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
+            await shot("last-writing-table")
         if token=="offer:0":
             # Leave the paper after spotting the first mark, then use the same
             # desk a returning player sees. The collected letter and mark must persist.
@@ -405,6 +421,24 @@ func run()->void:
                     for index in current.pages.size():
                         if index > 0: await click("PageNext")
                         if kind == "inspect": await inspect_detail()
+                        if token=="returned_mayor:0" and index==0:
+                            var recorded:Array=host.modal.answer.get("seen",[]).duplicate()
+                            var source_tab:=node("PageNext") as Button
+                            verify(source_tab!=null and source_tab.text.length()>1,"the edge of the first source names the facing document")
+                            await key(KEY_PAGEDOWN)
+                            verify(host.modal.page==1 and node("InspectionLoupe").visible,"turning the source leaves the magnifier over the paper")
+                            verify(host.modal.answer.get("seen",[])==recorded,"turning a sheet cannot record an unseen clue")
+                            await shot("return-mail-sources")
+                            var paper:=node("InspectMark")
+                            var point:Vector2=root.get_final_transform()*paper.get_global_rect().get_center()
+                            var wheel:=InputEventMouseButton.new()
+                            wheel.position=point
+                            wheel.global_position=point
+                            wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+                            wheel.pressed=true
+                            Input.parse_input_event(wheel)
+                            await settle(.45)
+                            verify(host.modal.page==0,"rolling the wheel over the paper goes back to the first source")
                 await click("CampaignFinish")
             "purchase":
                 await click("BoneIncrease")
@@ -418,14 +452,18 @@ func run()->void:
                 if token=="cat_letter:2":chosen="outside" if "--qa-keep-sealed" in OS.get_cmdline_user_args() else "open"
                 if token=="old_quarrel:2":chosen=quarrel_choice
                 if token=="grandmother:2":
+                    verify(host.modal.title_label.is_visible_in_tree() and host.modal.title_label.text==host.campaign._task_summary() and ("cord" if language=="en" else "绳") in host.modal.title_label.text,"the first clue names the envelope cord")
+                    await shot("grandma-cord")
                     var seal:=node("FirstLetterSeal")
                     await unwind_cord(seal)
                     await settle(.65)
+                    verify(("draw out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
                     var sheet:=node("FirstLetterSheet")
                     if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):break
                     var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
                     await slide_on_desk(tip,tip+Vector2(0,-115))
                     await settle(.65)
+                    verify(("Unfold" if language=="en" else "展开") in host.modal.title_label.text,"the loose folded sheet cues unfolding")
                     var fold:Vector2=node("FirstLetterSheet").get_global_transform()*Vector2(518,135)
                     await click_at(fold)
                     await settle(.5)
@@ -443,6 +481,13 @@ func run()->void:
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
                     await click("SequenceAction")
                     await click("SequenceTarget")
+                    if token=="solmere:6" and index==0:
+                        var signoff:=node("PublicLetterSignoff") as Label
+                        verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")
+                        if signoff!=null:
+                            var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
+                            verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
+                        await shot("town-letter")
                     if token=="somewhere:1" and index==3:
                         # Wait for the address to finish appearing, then pick up the addressed envelope.
                         for frame in 90:
@@ -504,7 +549,7 @@ func run()->void:
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
                 await click("Cutout_leaf")
-                verify(str(journey.work(journey.current_id()).answer.get("cutout","")) == "leaf", "letter cutout saved before sealing")
+                verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
                 await click_at(node("LetterText").get_global_rect().get_center())
                 for character:String in "Dear Somewhere, I will keep walking.":
                     var event:=InputEventKey.new();event.pressed=true;event.unicode=character.unicode_at(0);Input.parse_input_event(event)

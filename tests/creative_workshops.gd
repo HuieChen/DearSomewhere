@@ -64,6 +64,7 @@ func drag_path(points:Array,frame:="",at_step:=-1)->void:
 		var point:Vector2=root.get_final_transform()*points[i]
 		var e:=InputEventMouseMotion.new()
 		e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
+		if i>0:e.relative=root.get_final_transform().basis_xform(points[i]-points[i-1])
 		send_input(e);await process_frame
 		if i==at_step:await shot(frame)
 		if i==0 or i==points.size()-1:
@@ -166,6 +167,54 @@ func run() -> void:
 	await click_at((sheet.global_position+cut_rect.get_center())*fit)
 	await wait_for()
 	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
+	var clip = desk.composer.fragments[0]
+	var source_cut: Dictionary = clip.data.duplicate(true)
+	var drawer: Button = desk.ui.get_node("PaperStockDrawer")
+	var paper_at: Vector2 = clip.get_global_transform() * (clip.size * .5)
+	await drag_path([paper_at * fit, paper_at.lerp(drawer.get_global_rect().get_center(),.5) * fit, drawer.get_global_rect().get_center()*fit])
+	var kept: Array = desk.draft().get("scrap_drawer", [])
+	if not check(kept.size()==1 and desk.composer.fragments.is_empty(),"put the actual clipping away"):finish();return
+	check(kept[0].data==source_cut,"store the original clipping and its source")
+	await click_at(drawer.get_global_rect().get_center()*fit)
+	var saved_drawer: Variant = JSON.parse_string(FileAccess.get_file_as_string(desk.SAVE))
+	check(saved_drawer.draft.scrap_drawer.size()==1 and saved_drawer.draft.pieces.is_empty(),"drawer ownership survives saving")
+	var pocket: Button = desk.modal.find_child("KeptScrap0",true,false)
+	if not check(pocket!=null,"the original cut is visible in its compartment"):finish();return
+	await shot("clipping-in-drawer")
+	var p0: Vector2 = pocket.get_global_rect().get_center()*fit
+	await drag_path([p0,p0-Vector2(25,0),Vector2(40,75),Vector2(40,75)])
+	check(desk.modal!=null and desk.draft().scrap_drawer.size()==1,"a missed drop leaves the clipping in the drawer")
+	var other_cell: Vector2 = (desk.SCRAP_TRAY.position+Vector2(269,140))*fit
+	await drag_path([p0,p0+Vector2(26,0),other_cell,other_cell])
+	if not check(desk.draft().scrap_drawer.size()==1 and desk.draft().scrap_drawer[0].cell==3,"choose the lower right pocket even when the others are empty"):finish();return
+	pocket=desk.modal.find_child("KeptScrap0",true,false)
+	p0=pocket.get_global_rect().get_center()*fit
+	await shot("clipping-sorted")
+	var stock_sheet=desk.modal.get_child(0)
+	var next_cut:Rect2=stock_sheet.region_rect(1)
+	await click_at((stock_sheet.global_position+next_cut.get_center())*fit)
+	if not check(desk.composer.fragments.size()==1,"cut a different clipping for the other pocket"):finish();return
+	var next_piece=desk.composer.fragments[0]
+	var next_at:Vector2=next_piece.get_global_transform()*(next_piece.size*.5)*fit
+	var drawer_at:=drawer.get_global_rect().get_center()*fit
+	await drag_path([next_at,next_at.lerp(drawer_at,.5),drawer_at])
+	await click_at(drawer_at)
+	var second:Button=desk.modal.find_child("KeptScrap1",true,false)
+	if not check(second!=null,"two physical cuts appear in distinct pockets"):finish();return
+	var second_at:=second.get_global_rect().get_center()*fit
+	await drag_path([second_at,second_at+Vector2(20,0),other_cell,other_cell])
+	check(desk.draft().scrap_drawer[0].cell==0 and desk.draft().scrap_drawer[1].cell==3,"two clippings exchange pockets")
+	second=desk.modal.find_child("KeptScrap1",true,false)
+	await click_at(second.get_global_rect().get_center()*fit)
+	desk.return_cut()
+	await click_at(drawer_at)
+	pocket=desk.modal.find_child("KeptScrap0",true,false)
+	p0=pocket.get_global_rect().get_center()*fit
+	var dest: Vector2 = desk.composer.get_global_transform() * desk.Composer.PAGE.get_center() * fit
+	await drag_path([p0,p0-Vector2(30,0),p0.lerp(dest,.4),dest,dest])
+	if not check(desk.modal==null and desk.composer.placed().size()==1,"lift the clipping from the drawer and lay it on the sheet"):finish();return
+	check(desk.draft().scrap_drawer.is_empty() and desk.composer.fragments[0].data==source_cut,"the sheet now owns exactly the same original")
+	await shot("clipping-on-letter")
 	# Walk back to the personal sheet; both unfinished letters survive switching.
 	desk.request_index=3
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
@@ -269,9 +318,25 @@ func run() -> void:
 	check(w.flap==0 and packing.stage=="ENVELOPE","release above the crease settles open for a retry")
 	await drag_path([Vector2(720,270)*fit,Vector2(720,390)*fit,Vector2(720,525)*fit],"03-half-flap",1);await wait_for(.18)
 	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
-	await drag_path([w.match_pos*fit,Vector2(112,693)*fit,Vector2(226,694)*fit,w.WICK*fit])
+	await drag_path([w.match_pos*fit,(w.BOX.position+Vector2(3,6))*fit,(w.BOX.end-Vector2(3,10))*fit,w.WICK*fit])
 	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")
-	await drag_at(Vector2(310,600)*fit,w.spoon*fit)
+	var first_fire:Image
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		first_fire=root.get_texture().get_image()
+	await shot("04-flame-a")
+	await wait_for(.31)
+	await shot("04-flame-b")
+	if first_fire:
+		var second_fire:=root.get_texture().get_image()
+		var display_scale:=root.get_final_transform()*Transform2D(0,Vector2.ONE*fit,0,Vector2.ZERO)
+		var fire:=Rect2i(display_scale*Rect2(w.WICK-Vector2(33,73),Vector2(66,70)))
+		var holder:=Rect2i(display_scale*Rect2(w.WICK+Vector2(-35,14),Vector2(95,108)))
+		check(first_fire.get_region(fire).get_data()!=second_fire.get_region(fire).get_data(),"the painted flame changes between rendered frames")
+		check(first_fire.get_region(holder).get_data()==second_fire.get_region(holder).get_data(),"the candle and brass holder stay planted while the flame moves")
+	check(w.BOX.end.y<672,"the striking strip stays on the wooden top")
+	check(w.SPOON_SIZE.is_equal_approx(w.Tools.AREAS.spoon.size*w.KIT_ZOOM) and w.SEAL_SIZE.is_equal_approx(w.Tools.AREAS.seal.size*w.KIT_ZOOM),"spoon and stamp take the same close-up scale as the envelope")
+	await drag_at(w.BEAD_PILE*fit,w.spoon*fit)
 	check(w.pellets and w.heat==0,"the cold spoon holds solid wax")
 	await drag_at(w.spoon*fit,(w.WICK-Vector2(0,40))*fit);await wait_for(1.2)
 	check(w.heat>0 and w.heat<1,"heat builds only above the burning wick")
@@ -283,11 +348,29 @@ func run() -> void:
 	check(w.phase=="POURING" and w.pour_good,"wax falls from the lip onto the closed seam")
 	await shot("05-pouring")
 	await wait_for(1.1)
-	await drag_hold(w.stamp*fit,w.pool*fit,1.15)
+	await drag_at(w.stamp*fit,(w.pool+Vector2(0,-77))*fit)
+	check(w.phase=="STAMP" and not w.impressed,"a press on the bare envelope leaves the wax untouched")
+	await wait_for(.48)
+	check(w.stamp.distance_to(w.STAMP_REST)<1,"the missed stamp returns to its place")
+	var contact:Vector2=w.pool+Vector2(5,-2)
+	await drag_hold(w.stamp*fit,contact*fit,1.15)
+	await wait_for(.10)
+	check(w.phase=="COOL" and absf(w.stamp.x-w.stamp_contact.x)<1 and w.stamp.y<w.stamp_contact.y,"the stamp lifts clear before it travels sideways")
 	await shot("06-impression")
+	check(w.stamp_contact.distance_to(contact)<2 and w.impression_depth==1.0 and w.impression_good,"a settled die leaves a deep impression at the point of contact")
+	check(desk.audio.cooldown.has("STAMP_PRESS"),"pressing the die plays the contact recording")
+	var old_save:Dictionary=w.serialize()
+	old_save.erase("impression_depth")
+	old_save.erase("stamp_contact")
+	var older=w.get_script().new(packing)
+	older.restore(old_save)
+	check(older.stamp_contact==older.pool and older.impression_depth==1,"existing cooled seals recover the original centered impression")
+	await wait_for(.85)
+	await shot("06-cooled-seal")
 	await wait_for(2.1)
 	if not check(desk.state.sent.size()==1,"one cooled impression files exactly one letter"):finish();return
 	check(desk.state.sent[0].typed_body=="Dear Anne\nLove7." and desk.state.sent[0].wax_seal=="sprig" and desk.state.sent[0].stamp=="Lighthouse","filed letter retains its text, postage and wax")
+	check(Vector2(desk.state.sent[0].wax_contact[0],desk.state.sent[0].wax_contact[1]).distance_to(contact)<2 and desk.state.sent[0].wax_depth==1,"filing preserves the actual die placement and depth")
 	# Reopen the commissioned draft after filing the personal sheet.
 	desk.request_index=0
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
@@ -309,8 +392,12 @@ func run() -> void:
 	await key(KEY_ENTER);await wait_for(1.5)
 	if not check(is_instance_valid(desk.packing) and desk.packing.working.phase=="STAMP","keyboard feeds, closes, melts and pours on the commissioned envelope"):finish();return
 	var wax=desk.packing.working
-	await drag_hold(wax.stamp*fit,wax.pool*fit,1.15)
-	await wait_for(2.1)
+	var wax_edge:Vector2=wax.pool+Vector2(24,5)
+	await drag_hold(wax.stamp*fit,wax_edge*fit,.17)
+	check(wax.phase=="COOL" and not wax.impression_good and wax.impression_depth<.75 and wax.stamp_contact.distance_to(wax_edge)<2,"a brief off-center touch leaves a shallow partial imprint on that side")
+	await wait_for(.86)
+	await shot("06-edge-seal")
+	await wait_for(1.25)
 	if not check(desk.state.sent.size()==2 and desk.filed("Mara").day==2,"the accepted commission is filed once with its posting day"):finish();return
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
 	check(desk.modal.find_child("TakeLetter",true,false)==null,"a reply is not available before the next round")
@@ -365,7 +452,7 @@ func _exercise_records(journey:RefCounted)->void:
 	if not check(press.step==3,"press the actual printer button"):finish();return
 	await drag_at(press.source_rect().get_center(),press.target_rect().get_center())
 	await wait_for(1.45)
-	if not check(press.step==4,"move the label to its outlined centre"):finish();return
+	if not check(press.step==4,"move the label to the centre"):finish();return
 	await drag_hold(Vector2(813,513),Vector2(813,660),.8)
 	await wait_for(4.8)
 	if not check(press.step==5,"the press responds to the red handle"):finish();return

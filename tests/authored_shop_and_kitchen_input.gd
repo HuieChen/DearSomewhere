@@ -155,7 +155,12 @@ func place_at_door(shop: String, minute: int) -> void:
 
 func snap(which:String)->void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out+which+"-"+lang+".png")
+	var path:=out+which+"-"+lang+".png"
+	var frame:=get_viewport().get_texture().get_image()
+	if frame.save_png(path)!=OK:
+		await wait_s(.24)
+		await RenderingServer.frame_post_draw
+		check(get_viewport().get_texture().get_image().save_png(path)==OK,"save native frame "+which)
 
 func run()->void:
 	var root:=get_tree().root
@@ -174,7 +179,8 @@ func run()->void:
 	host.campaign.journey.state.intro_seen=true
 	host.campaign.journey.state.day = 2
 	host.campaign.journey.state.minute = 780
-	for shop: String in ["bookstore", "record_store", "tarot_shop"]:
+	var shops: Array = [] if "--truck-interaction-only" in OS.get_cmdline_user_args() else ["bookstore", "record_store", "tarot_shop"]
+	for shop: String in shops:
 		host.campaign.journey.state.day = 2 if shop == "tarot_shop" else 1
 		host.core.state.location = "post_office" if shop == "bookstore" else "tarot_shop"
 		host._world(shop)
@@ -266,6 +272,8 @@ func run()->void:
 	check(rack.truck_mix and not rack._last_effect.has("shelf_open") and not rack._last_effect.has("fridge_open"), "the teaching nudges leave both doors silent")
 	if "--verify-all-stock" in OS.get_cmdline_user_args():
 		await inspect_stock(game,room)
+		await inspect_pantry_materials(game)
+		await inspect_cleaning(game)
 		root.grab_focus()
 		await wait_s(.18)
 		check(root.has_focus() and rack.focused and not rack.muted, "the window has focus after the exhaustive stock route")
@@ -403,9 +411,15 @@ func run()->void:
 	check(room.visible and room.station=="room","work stays on the same truck counter")
 	var knife=game.world._knife_visual
 	var grip:Vector2=knife.to_global(knife.GRIP)
+	await snap("knife-rest")
 	await world_button(grip,true)
 	check(game.world._knife_held and room.visible,"board hands over actual knife")
+	await wait_s(.16)
+	check(is_equal_approx(knife.rotation,deg_to_rad(34.0)) and grip.distance_to(knife.to_global(knife.GRIP))<2,"the lift turns the blade while the painted handle stays in the hand")
+	check(rack._last_effect.has("knife_lift"),"lifting produces a steel contact")
+	await snap("knife-held")
 	await world_button(grip,false)
+	check(is_zero_approx(knife.rotation) and rack._last_effect.has("knife_rest"),"setting down returns the resting pose with a board contact")
 	check(room.visible and room.station=="room","work stays on the same truck counter")
 	var rim:Vector2=pan.transform_pan()*Vector2(964,578)
 	await world_button(rim,true)
@@ -457,7 +471,7 @@ func run()->void:
 	check(faucet.hits_handle(Vector2(416,732)) and faucet.hits_handle(Vector2(452,732)), "each painted knob can open the same faucet")
 	check(not faucet.hits_handle(Vector2(163,603)), "bare counter cannot turn the faucet")
 	check(game.world._knife_visual.hits(game.world._knife_visual.GRIP, true), "knife handle paint accepts the hand")
-	check(not game.world._knife_visual.hits(Vector2(-79,26)), "transparent knife corner leaves the board interactive")
+	check(not game.world._knife_visual.hits(Vector2(-79,-26)), "transparent knife corner leaves the board interactive")
 	print("RESULT ",checks," ",fails)
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))
@@ -475,12 +489,18 @@ func inspect_stock(game,room)->void:
 	var bank:Dictionary=preload("res://modules/restaurant/assets/truck_art.gd").parts()
 	var sprites=preload("res://modules/restaurant/assets/sprite_library.gd")
 	for id: String in bank:
+		if not get_tree().root.has_focus():
+			get_tree().root.grab_focus()
+			await wait_s(.18)
 		var bslot:Control=room.buttons[id]
 		var need := "fridge" if bank[id].group=="fridge" else ("shelf" if bslot.position.y<495 else "room")
 		if room.station!=need:
 			if room.station!="room":await click(room.back)
 			if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
 			elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
+		if not await stock_view_ready(room,need):
+			check(false,"storage door fully open for "+id)
+			return
 		if id=="sock":await snap("sock-on-shelf")
 		var uv:=exposed(bslot,room)
 		check(uv!=Vector2.INF,"unobstructed paint in slot "+id)
@@ -516,10 +536,132 @@ func inspect_stock(game,room)->void:
 		check(room.visible and room.station=="room","work stays on the same truck counter")
 		if need=="fridge":await click(room.canvas.get_node("OpenFridge"))
 		elif need=="shelf":await click(room.canvas.get_node("OpenShelf"),Vector2(.49,.2))
+		if not await stock_view_ready(room,need):
+			check(false,"storage door fully open before returning "+id)
+			return
 		await click(room.buttons[id],uv)
-		check(not is_instance_valid(w._held) and game._stock.get(id,false) and game._stock_bodies[id].get_meta("instance_uid")==uid,"return exactly one original "+id)
+		var returned:bool=not is_instance_valid(w._held) and game._stock.get(id,false) and game._stock_bodies[id].get_meta("instance_uid")==uid
+		if not returned:print("RETURN ",id," view=",room.station," moving=",room.moving," held=",w._held," stocked=",game._stock.get(id)," focus=",get_tree().root.has_focus())
+		check(returned,"return exactly one original "+id)
 		if is_instance_valid(w._held):break
 	if room.station!="room":await click(room.back)
+
+func stock_view_ready(room,need:String)->bool:
+	var deadline:=Time.get_ticks_msec()+1400
+	while room.moving and Time.get_ticks_msec()<deadline: await get_tree().process_frame
+	return not room.moving and room.station==need
+
+func inspect_pantry_materials(game) -> void:
+	var world = game.world
+	var families := {}
+	for entry: Dictionary in game.session.active_ingredients():
+		if not get_tree().root.has_focus() or not world.audio.focused:
+			get_tree().root.grab_focus()
+			await wait_s(.15)
+		var id := str(entry.id)
+		game._pantry_search = id
+		game._show_pantry()
+		var button: Button = game._pantry_grid.get_node_or_null("Pantry_" + id)
+		if not is_instance_valid(button) or button.disabled:
+			check(false,"stock can be selected " + id)
+			return
+		button.pressed.emit()
+		var lift: AudioStreamPlayer = world.audio.effects.stock_lift
+		check(lift.playing and lift.stream != null and lift.stream.get_length() > 0, "recorded pickup " + id)
+		await get_tree().physics_frame
+		var body: RigidBody2D = world._held
+		if not is_instance_valid(body) or str(body.get_meta("id")) != id:
+			check(false,"pantry handed over the selected stock " + id)
+			return
+		var family := str(body.response.get("family",""))
+		families[family] = true
+		var shape: CollisionShape2D = body.get_node("CollisionShape2D")
+		check(not family.is_empty() and body.mass > 0 and shape.shape != null and is_instance_valid(body.physics_material_override), "live material and collision " + id)
+		check(game._return_to_storage(body,true) and game._stock_bodies.get(id)==body,"return the same pantry object " + id)
+		await get_tree().process_frame
+	game._pantry_search = ""
+	print("CATALOGUE ",game.session.active_ingredients().size()," families ",families.size())
+
+func drag_over(point:Vector2)->void:
+	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
+	var event:=InputEventMouseMotion.new()
+	event.position=screen
+	event.global_position=screen
+	event.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+
+func inspect_cleaning(game)->void:
+	var world=game.world
+	get_tree().root.grab_focus()
+	await wait_s(.12)
+	var pad=world.sponge
+	var pan=world.pan
+	var home:Vector2=pad.position
+	var knob:=Vector2(416,732)
+	var bus:=AudioServer.get_bus_index("SolmereFoley")
+	var capture:=AudioEffectCapture.new()
+	capture.buffer_length=5.0
+	AudioServer.add_bus_effect(bus,capture)
+	await world_button(knob,true)
+	await drag_over(knob+Vector2(0,45))
+	await world_button(knob+Vector2(0,45),false)
+	await wait_s(.48)
+	check(pan.faucet_on and pan.faucet_amount>.45 and world.audio.loops.water.playing,"turning the tap controls the visible and audible stream")
+	var spout:Vector2=pan.faucet_art.outlet()
+	check(pan.runoff.flights.any(func(parcel):return absf(parcel.p.x-spout.x)<1) and world.sink_water_ml>0,"water falls from the painted spout into the painted basin")
+	var puddle:=Vector2(720,735)
+	pan.runoff._deposit(puddle,32)
+	pan.runoff.received_ml+=32
+	await world_button(home,true)
+	await drag_over(puddle)
+	await wait_s(.14)
+	var held_ml:float=pad.absorbed_ml
+	check(pad.active and pad.compression>.5 and held_ml>1,"the working sponge flattens and absorbs water across its actual path")
+	await snap("sponge-wet")
+	await drag_over(pan.faucet_art.outlet()+Vector2(0,8))
+	await wait_s(.55)
+	check(pad.absorbed_ml<held_ml and pan.runoff.drained_ml>0,"the open tap rinses water out of the compressed sponge")
+	await snap("sponge-rinse")
+	await drag_over(home)
+	await world_button(home,false)
+	await wait_s(.18)
+	check(not pad.active and pad.compression<.1,"released sponge regains its shape")
+	await world_button(knob,true)
+	await drag_over(knob-Vector2(0,62))
+	await world_button(knob-Vector2(0,62),false)
+	check(not pan.faucet_on,"the same handle closes the water")
+	var frames:=capture.get_buffer(capture.get_frames_available())
+	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	var samples:=PackedByteArray()
+	samples.resize(frames.size()*4)
+	var peak:=0.0
+	for i in frames.size():
+		var pair:=frames[i]
+		peak=maxf(peak,maxf(absf(pair.x),absf(pair.y)))
+		samples.encode_s16(i*4,clampi(roundi(pair.x*32767),-32768,32767))
+		samples.encode_s16(i*4+2,clampi(roundi(pair.y*32767),-32768,32767))
+	check(peak>.001,"wiping and running water reach the kitchen foley bus")
+	var wav:=AudioStreamWAV.new()
+	wav.format=AudioStreamWAV.FORMAT_16_BITS
+	wav.stereo=true
+	wav.mix_rate=roundi(AudioServer.get_mix_rate())
+	wav.data=samples
+	wav.save_to_wav(out+"sink-"+lang+".wav")
+
+	game._take_ingredient(game._definition("sponge"))
+	var carried:RigidBody2D=world._held
+	if not is_instance_valid(carried):
+		check(false,"inventory sponge can be carried")
+		return
+	pan.runoff._deposit(puddle,26)
+	pan.runoff.received_ml+=26
+	for step in 8:
+		await drag_over(puddle+Vector2((step-4)*12,0))
+		await wait_s(.07)
+	check(float(carried.get_meta("sponge_water_ml",0))>0 and carried.get_node("FoodArt").self_modulate!=Color.WHITE,"inventory sponge absorbs real water and darkens in the hand")
+	check(is_equal_approx(carried.mass,.025+float(carried.get_meta("sponge_water_ml",0))/1000.0),"absorbed water contributes its actual weight")
+	check(game._return_to_storage(carried,true),"the damp sponge can be stored with its absorbed water")
 
 func held_size(world: Node, id: String) -> Vector2:
 	var texture := Sprites.food(id)

@@ -66,9 +66,10 @@ func impact(speed: float) -> void:
 	if _impact_cooldown > 0.0 or speed < 18.0: return
 	_impact_cooldown = 0.12
 	impact_speed = speed
-	if not get_meta("definition", {}).has("pickup_scale"):
-		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
+	# Preserve the registered resting size; only a real impact briefly deforms the art.
 	var world = get_parent().get_parent() if get_parent() else null
+	if not is_instance_valid(world) or world.get("_held") != self:
+		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
 	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled:
 		world.audio.play_food_drop(self)
 
