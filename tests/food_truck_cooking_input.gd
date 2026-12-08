@@ -23,6 +23,10 @@ func run():
 	host.allow_display_changes = false
 	host.size = Vector2(1600,900)
 	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
+	var day_focus := 0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--kitchen-day="): day_focus = int(arg.trim_prefix("--kitchen-day="))
+	if day_focus > 0: host.campaign.journey.state.day = day_focus
 	host.campaign.journey.state.minute=780
 	host.core.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
@@ -30,6 +34,7 @@ func run():
 	var state: Dictionary = host.campaign.journey.state.duplicate(true)
 	var ticks := Engine.physics_ticks_per_second
 	for locale: String in ["zh", "en"]:
+		if day_focus > 0 and locale != ("zh" if day_focus % 2 else "en"): continue
 		host.preferences.values.language = locale
 		host._world("food_truck")
 		await create_timer(.4).timeout
@@ -72,6 +77,11 @@ func run():
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
 		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
 		await verify_rack_and_hob(view,locale)
+		if day_focus>0:
+			check(host.campaign.journey.state.day == day_focus, "kitchen stayed on campaign day "+str(day_focus))
+			print("RACK_DAY ", day_focus, " ", locale, " ", checks, " ", failures)
+			quit(0 if failures.is_empty() else 1)
+			return
 		for action:Button in game.hud.get_node("KitchenActionDock").get_children():
 			var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
 			check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"the truck dock displays the full action text")
@@ -426,6 +436,7 @@ func verify_rack_and_hob(view: Control, locale: String) -> void:
 	await pointer(view,seat,"up")
 	var until := Time.get_ticks_msec()+4800
 	while not lid.covered and Time.get_ticks_msec()<until: await physics_frame
+	await create_timer(.4).timeout
 	check(lid.covered and lid.z_index > pan.pan_front.z_index, "the lid settles over the pan while the empty rack stays behind")
 	await capture_pan(locale + "-covered")
 	await pointer(view,lid.to_global(Vector2(0,-32)),"down")

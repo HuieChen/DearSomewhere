@@ -205,7 +205,7 @@ func _ready() -> void :
 	_foods.child_entered_tree.connect(_connect_food_audio)
 	var contact_shadows := preload("res://modules/restaurant/world/contact_shadows.gd").new()
 	contact_shadows.world = self
-	contact_shadows.z_index = 4
+	contact_shadows.z_index = 2 if backdrop_context.get("food_truck",false) else 4
 	add_child(contact_shadows)
 	_egg_shells = Node2D.new()
 	_egg_shells.name = "EggShells"
@@ -246,7 +246,7 @@ func _ready() -> void :
 	_knife_visual = preload("res://modules/restaurant/world/knife_tool.gd").new()
 	_knife_visual.name = "ChefKnife"
 	_knife_visual.show_food_guide = bool(backdrop_context.get("food_truck", false))
-	_knife_visual.z_index = 40
+	_knife_visual.z_index = 3 if backdrop_context.get("food_truck",false) else 40
 	if backdrop_context.get("food_truck",false):
 		_knife_rest_position=Vector2(718,745)
 		_knife_last_valid_rest=_knife_rest_position
@@ -589,16 +589,17 @@ func _unhandled_input(event: InputEvent) -> void :
 			else:
 				var pointer: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 				var food: = _food_at(pointer)
+				var knife_visible := not _pan_over_worktop(pointer)
 				if _wipe_spill_at(pointer):
 					get_viewport().set_input_as_handled()
-				elif _knife_visual.hits(_knife_visual.to_local(to_global(pointer)), true):
+				elif knife_visible and _knife_visual.hits(_knife_visual.to_local(to_global(pointer)), true):
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
 				elif food:
 					_pickup(food)
 					begin_food_drag(pointer)
 					get_viewport().set_input_as_handled()
-				elif _knife_visual.hits(_knife_visual.to_local(to_global(pointer))):
+				elif knife_visible and _knife_visual.hits(_knife_visual.to_local(to_global(pointer))):
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
 				else:
@@ -756,6 +757,9 @@ func _make_food_visual(body: RigidBody2D, definition: Dictionary) -> void :
 		sprite.color = Color(str(definition.get("color", "d95b40")))
 		body.add_child(sprite)
 
+func _pan_over_worktop(pos: Vector2) -> bool:
+	return backdrop_context.get("food_truck",false) and preload("res://modules/restaurant/world/pan_geometry.gd").painted_at(pan.local_point(pos))
+
 func _food_at(pos: Vector2) -> RigidBody2D:
 	if is_instance_valid(lid) and lid.blocks(pos): return null
 	_update_food_depth()
@@ -765,6 +769,7 @@ func _food_at(pos: Vector2) -> RigidBody2D:
 	var board_edge: RigidBody2D
 	for body in bodies:
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("overflow", false) or body.get_meta("egg_cracking", false): continue
+		if body.get_meta("on_board",false) and _pan_over_worktop(pos): continue
 		if body.z_index + _foods.z_index < pan.pan_front.z_index and preload("res://modules/restaurant/world/pan_geometry.gd").front_occludes(pan.local_point(pos)): continue
 		if food_hit(body, pos): return body
 		# A sliver can move by a screen pixel between the press and physics.
@@ -818,6 +823,7 @@ func _update_food_depth() -> void:
 			body.z_index = 20
 			continue
 		if body.get_meta("overflow", false): body.z_index = 6
+		elif body.get_meta("on_board",false) and backdrop_context.get("food_truck",false): body.z_index = -2
 		elif body.get_meta("plated", false): body.z_index = 0 if body.has_meta("liquid_state") else 1
 		elif pan.contains(body.position): body.z_index = 0 if body.has_meta("liquid_state") else 1
 		else: body.z_index = 6 if body.position.y > pan.point(Vector2(810, 617)).y else 1

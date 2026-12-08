@@ -49,7 +49,7 @@ var _paused_spin := 0.0
 var recovering := false
 
 func home_offset() -> Vector2:
-	return Vector2(376,56) if world.backdrop_context.get("food_truck",false) else HOME
+	return Vector2(376,39) if world.backdrop_context.get("food_truck",false) else HOME
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
@@ -345,7 +345,13 @@ func _physics_process(delta: float) -> void:
 	if not active and not recovering and (rigid.position.x < 100 or rigid.position.x > 1470 or rigid.position.y > 920 or rigid.position.y < 50): recover_to_stove()
 	if recovering:
 		var upright := absf(angle_difference(rigid.rotation, 0.0)) < 0.18
-		grip.target = world.to_global(PIVOT + home_offset() - Vector2(0, 0 if upright else 80))
+		var dest := PIVOT + home_offset()
+		var waypoint := dest
+		if world.backdrop_context.get("food_truck",false) and absf(rigid.position.x-dest.x)>10:
+			waypoint.y -= 87
+			if rigid.position.y > waypoint.y+15: waypoint.x = rigid.position.x
+		elif not upright: waypoint.y -= 80
+		grip.target = world.to_global(waypoint)
 		grip.apply(rigid, delta)
 		if upright and rigid.position.distance_to(PIVOT + home_offset()) < 5 and rigid.linear_velocity.length() < 12:
 			recovering = false

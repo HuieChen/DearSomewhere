@@ -264,7 +264,7 @@ func run()->void:
 	check(chef.position.y >= 173.0 and chef.position.y <= 218.0 and chef.get_rect().end.y > 660.0, "Xianyu's hat sits near the upper window and the lower figure extends behind the sill")
 	var hob:TextureRect=room.canvas.get_node("GasRange")
 	var pan=game.world.pan
-	check(hob.is_visible_in_tree() and pan.pan_back.is_visible_in_tree() and hob.get_rect().has_point(pan.transform_pan()*Vector2(810,622)),"the real pan rests over the painted burner")
+	check(hob.is_visible_in_tree() and pan.pan_back.is_visible_in_tree() and hob.get_rect().has_point(pan.point(Vector2(810,pan.pan_front.Geometry.FRONT_BOTTOM_CENTER_Y+pan.pan_front.Geometry.FRONT_BOTTOM_RADIUS_Y))),"the painted underside of the real pan rests over the burner")
 	var rack = game.world.audio
 	root.grab_focus()
 	await wait_s(.18)

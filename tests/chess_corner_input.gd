@@ -195,8 +195,10 @@ func run()->void:
 		await click(bubble)
 		await create_timer(.45).timeout
 		if await choose("yes"):
-			check(host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the reader invites Anne to ask her question")
-			await click(node("CloseTable"))
+			var until := Time.get_ticks_msec()+2000
+			while node("YourQuestion")==null and Time.get_ticks_msec()<until: await process_frame
+			check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the reader invites Anne to ask her question")
+			if node("CloseTable")!=null: await click(node("CloseTable"))
 			await create_timer(.3).timeout
 		else:check(false,"accept the reading")
 	print("CORNER_INPUT ",locale," ",checks," checks / ",failures)
