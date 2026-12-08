@@ -392,9 +392,9 @@ func run() -> void:
 	await key(KEY_ENTER);await wait_for(1.5)
 	if not check(is_instance_valid(desk.packing) and desk.packing.working.phase=="STAMP","keyboard feeds, closes, melts and pours on the commissioned envelope"):finish();return
 	var wax=desk.packing.working
-	var edge:Vector2=wax.pool+Vector2(24,5)
-	await drag_hold(wax.stamp*fit,edge*fit,.17)
-	check(wax.phase=="COOL" and not wax.impression_good and wax.impression_depth<.75 and wax.stamp_contact.distance_to(edge)<2,"a brief off-center touch leaves a shallow partial imprint on that side")
+	var wax_edge:Vector2=wax.pool+Vector2(24,5)
+	await drag_hold(wax.stamp*fit,wax_edge*fit,.17)
+	check(wax.phase=="COOL" and not wax.impression_good and wax.impression_depth<.75 and wax.stamp_contact.distance_to(wax_edge)<2,"a brief off-center touch leaves a shallow partial imprint on that side")
 	await wait_for(.86)
 	await shot("06-edge-seal")
 	await wait_for(1.25)
