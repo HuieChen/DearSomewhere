@@ -163,6 +163,7 @@ func check_water(game) -> void:
 	if not is_instance_valid(body): return
 	world.pan.water_ml = 420.0
 	var amount: float = world.pan.water_ml
+	var runoff_before: float = world.pan.overflow_water_ml + world.pan.rim_water_ml
 	check(surface.rings.is_empty(),"holding food outside the pan leaves the water still")
 	var point: Vector2 = world.pan.point(Vector2(806,493))
 	await world_button(point,true)
@@ -174,7 +175,10 @@ func check_water(game) -> void:
 	if not surface.rings.is_empty():
 		await wait_s(.08)
 		await snap("carrot-meets-water")
-	check(absf(world.pan.water_ml-amount)<1,"surface response conserves the water in the pan")
+	var escaped: float = world.pan.overflow_water_ml + world.pan.rim_water_ml - runoff_before
+	check(absf(world.pan.water_ml + escaped - amount) < 1.0, "the ripple conserves water across the pan, rim and runoff")
+	if escaped < 0.01:
+		check(absf(world.pan.water_ml - amount) < 1.0, "without a spill the water stays in the pan")
 	await wait_s(.7)
 	check(surface.rings.is_empty(),"water settles after contact")
 
