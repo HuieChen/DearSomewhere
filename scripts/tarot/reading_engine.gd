@@ -52,6 +52,35 @@ func classify(question: String,override: String="AUTO") -> Dictionary:
 	if override in data.contexts: selected=override
 	return {"category":selected,"label":data.contexts[selected][0],"scores":scores,"candidates":candidates,"ambiguous":candidates.size()>1 or high==0,"overridden":override in data.contexts}
 
+## Each physical slot and its orientation are fixed before the fan opens.
+func shuffle_pack(reversals: bool) -> Dictionary:
+	var deck := cards.keys()
+	var crypto := Crypto.new()
+	var bytes := PackedByteArray()
+	var cursor := 0
+	var remaining := deck.size()
+	while remaining > 1:
+		if cursor == bytes.size():
+			bytes = crypto.generate_random_bytes(128)
+			cursor = 0
+			if bytes.is_empty():return {}
+		var sample := int(bytes[cursor])
+		cursor += 1
+		# Discard the incomplete tail so all remaining slots have equal probability.
+		if sample >= 256 - 256 % remaining:continue
+		var pick := sample % remaining
+		remaining -= 1
+		var last: String = deck[remaining]
+		deck[remaining] = deck[pick]
+		deck[pick] = last
+	var bits := crypto.generate_random_bytes(16)
+	if bits.size() != 16:return {}
+	var orient := {}
+	for i in deck.size():
+		var flipped := (int(bits[i >> 3]) & (1 << (i % 8))) != 0
+		orient[deck[i]] = "reversed" if reversals and flipped else "upright"
+	return {"deck":deck,"orient":orient,"language_seed":int(bits.decode_u32(12))}
+
 func generate(question: String,spread: Array,category: String="AUTO",language_seed: int=0) -> Dictionary:
 	if spread.size()!=3 or question.strip_edges().is_empty(): return {"valid":false,"error":"需要一个问题和三张牌。"}
 	var ids: Array=[]

@@ -79,9 +79,57 @@ func run() -> void:
 			check(body.position.distance_to(board) < 48 and body.get_meta("on_board", false), "sock clears the sink lip and lands where released")
 		if id=="carrot": await snap("carrot-on-board")
 		if is_instance_valid(body): game._return_to_storage(body,true)
+	await check_release(game)
 	check_recipes(game)
 	await check_water(game)
 	finish()
+
+func check_release(game) -> void:
+	var room = game.truck_room
+	var world = game.world
+	for quick in [false, true]:
+		await click(room.fridge_entry, Vector2(.54, .49))
+		var stock: Control = room.buttons["potato"]
+		var uv := exposed(stock, room)
+		var start := stock.get_global_transform_with_canvas() * (stock.size * uv)
+		await hover_at(stock, uv)
+		await world_button(start, true)
+		var rest := Vector2(660, 493)
+		await move_hand(start, rest, .8)
+		await wait_s(.45)
+		var body: RigidBody2D = world._held
+		if not is_instance_valid(body):
+			check(false, "potato is held during release test")
+			return
+		var point := rest
+		if quick:
+			# Move the mouse at a steady speed until release, with no end-of-drag ease.
+			for i in range(1, 13):
+				point = rest + Vector2(2 * i, -9 * i)
+				var motion := InputEventMouseMotion.new()
+				motion.position = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * point
+				motion.global_position = motion.position
+				motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+				Input.parse_input_event(motion)
+				await get_tree().physics_frame
+		else:
+			point = Vector2(675, 395)
+			await move_hand(rest, point, .85)
+			await wait_s(.45)
+		var pos := body.position
+		await world_button(point, false)
+		await get_tree().physics_frame
+		var v := body.linear_velocity
+		check(world._held == null and not body.freeze, "release frees the same rigid body")
+		check(v.y < -100.0 if quick else v.y > -50.0, "upward wrist motion and gentle placement have different release velocity")
+		var min_y := body.position.y
+		for _step in range(Engine.physics_ticks_per_second * 2):
+			await get_tree().physics_frame
+			min_y = minf(min_y, body.position.y)
+		check(min_y < pos.y - 8 if quick else min_y >= pos.y - 5, "only the upward release rises before falling")
+		check(body.position.y > min_y + 8, "gravity takes over after release")
+		game._return_to_storage(body, true)
+		await wait_s(.35)
 
 func check_recipes(game) -> void:
 	var ingredients := [{"id":"egg","thermal":{"cooked":1.0,"egg_opened":true}},{"id":"tomato","heat":8.0},{"id":"salt"}]

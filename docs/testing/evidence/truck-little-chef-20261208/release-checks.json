@@ -1,0 +1,81 @@
+{
+  "runtime": "533f28cde865b612548ab92c90aad4a0cf154132",
+  "pck_sha256": "954810e2e5e49e61a2d052d5219c55c5b2d394fc83a1ef3fc7b1efb8271a6aa1",
+  "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+  "entries": 3120,
+  "source": {
+    "original_source_root": "D:/CodexBuilds/kitchen-physics-main/prototypes/100-restaurant",
+    "manifest_count": 421,
+    "original_missing": [],
+    "original_digest_changes": [],
+    "runtime_missing": [],
+    "byte_identical_runtime": 264,
+    "adapted_runtime": 157,
+    "original_test_suites": 46,
+    "missing_suites": []
+  },
+  "cutouts": 64,
+  "window_runs": {
+    "counter-zh1280": {
+      "checks": 125,
+      "failures": []
+    },
+    "counter-en1024": {
+      "checks": 125,
+      "failures": []
+    },
+    "zh1280": {
+      "checks": 37,
+      "failures": []
+    },
+    "en1024": {
+      "checks": 37,
+      "failures": []
+    },
+    "served-zh1280": {
+      "checks": 17,
+      "failures": []
+    },
+    "served-en1280": {
+      "checks": 19,
+      "failures": []
+    },
+    "release-zh1280": {
+      "checks": 17,
+      "failures": []
+    },
+    "release-en1024": {
+      "checks": 17,
+      "failures": []
+    },
+    "stock-zh": {
+      "checks": 334,
+      "failures": []
+    },
+    "stock-en": {
+      "checks": 334,
+      "failures": []
+    }
+  },
+  "physics": {
+    "60": {
+      "checks": 3974,
+      "suites": 50,
+      "failed": []
+    },
+    "120": {
+      "checks": 3974,
+      "suites": 50,
+      "failed": []
+    }
+  },
+  "native_mouse_frames": {
+    "native-01-zh.png": "00a44ac04a956fe2545fb0a5f6ca2bd56fdcae8d0deee84a61725230a25291f7",
+    "native-03-zh.png": "a016c88a3b46c55e281080487097623908be432567f053de954def891b15d3c1",
+    "native-05-zh.png": "8f4b15bc4775906768f9bb58a077baf7d7dd9716025b9531ebbd863bbc63aec3"
+  },
+  "ledger_checks": 27,
+  "visit_checks": 64,
+  "repeat_visits": 8,
+  "check_total": 9101
+}

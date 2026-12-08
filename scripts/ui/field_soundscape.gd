@@ -1,6 +1,7 @@
 extends Node
 ## World-space sound sources. Same voices are heard, aimed at and recorded.
 const ROOT:="res://assets/audio/foley/"
+const Sea := preload("res://scripts/ui/street_sea_recording.gd")
 var road:Control
 var sources:Array[Dictionary]=[]
 # Multiple sources share the same sample. Players and spatial effects stay independent.
@@ -11,6 +12,7 @@ var _clock:=0.0
 var _gain:=0.0
 var _owned_buses:Array[String]=[]
 var _rng:=RandomNumberGenerator.new()
+
 func _ready()->void:
 	_rng.randomize()
 	var birds:Array=preload("res://scripts/rebuild/street_bird_motion.gd").inventory(road.family,0)
@@ -22,7 +24,7 @@ func _ready()->void:
 		var crown:Vector4=trees[i]
 		_add("leaves",Vector2((crown.x+crown.z)*.75,(crown.y+crown.w)*.75),"leaves_soft_cc0.ogg",true,-25.0,1000.0,0)
 	var sea_db:float={"coastal":-19.0,"postal":-30.0,"community":-36.0,"residential":-25.0}.get(road.family,-26.0)
-	_add("sea",Vector2(road.world.size.x*.63,480),"gentle_ocean_cc0.mp3",true,sea_db,3800.0,0)
+	_add("sea",Vector2(road.world.size.x*.63,480),Sea.PATH,true,sea_db,3800.0,0)
 	if is_instance_valid(road.fountain):
 		_add("fountain",road.fountain.position+road.fountain.size*Vector2(.5,.82),"fountain_flow_cc0.mp3",true,-20.0,650.0,0)
 	match road.family:
@@ -46,7 +48,10 @@ func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay
 	var path:=file if file.begins_with("res://") else ROOT+file
 	var sample_key:=path+"#loop" if loop else path
 	var stream:AudioStream=_samples.get(sample_key)
-	if stream==null:
+	if path == Sea.PATH and loop:
+		stream = Sea.recording()
+		if stream == null:return
+	elif stream==null:
 		if path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
 		elif path.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(path)
 		else:stream=AudioStreamOggVorbis.load_from_file(path)
