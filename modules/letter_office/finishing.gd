@@ -9,7 +9,20 @@ var grip:=Vector2.ZERO
 var spoon_grip:=Vector2.ZERO
 var stamp_grip:=Vector2.ZERO
 const HALF_PAPER:=Vector2(164,116)
-var letter_pos:=Vector2(720,290)
+const MOUTH_Y:=430.0
+const REST:=Vector2(720,290)
+const POCKET_LEFT:=500.0
+const POCKET_RIGHT:=940.0
+const POCKET_BOTTOM:=675.0
+const POUR_ANGLE:=-.46
+const SPOON_LIP:=Vector2(-32,2)
+const DROP_HEIGHT:=55.0
+var letter_pos:=REST
+var returning_sheet:=false
+var return_from:=REST
+var return_time:=0.0
+var flap_grip:=0.0
+var returning_flap:=false
 var inserted:=false
 var flap:=0.0
 var phase:="MATCH"
@@ -56,15 +69,21 @@ func mouse_move(p: Vector2) -> void:
 	match drag:
 		"letter":
 			var following:Vector2=(p-grip).clamp(HALF_PAPER,Vector2(1440,810)-HALF_PAPER)
-			var lip_y:=430.0-HALF_PAPER.y
-			if following.y<lip_y-2 or absf(following.x-720)>55:
-				in_pocket=false
-			elif not in_pocket and letter_pos.y<=lip_y+.5 and following.y>letter_pos.y and following.y>=lip_y:
-				var crossing:=clampf((lip_y-letter_pos.y)/(following.y-letter_pos.y),0.0,1.0)
-				in_pocket=absf(lerpf(letter_pos.x,following.x,crossing)-720)<=55
+			var entry_y:=MOUTH_Y-HALF_PAPER.y
+			if in_pocket:
+				in_pocket=following.y>=entry_y
+			elif letter_pos.y<=entry_y and following.y>=entry_y and following.y>letter_pos.y:
+				var crossing:=(entry_y-letter_pos.y)/(following.y-letter_pos.y)
+				var entry_x:=lerpf(letter_pos.x,following.x,crossing)
+				in_pocket=entry_x>=POCKET_LEFT+HALF_PAPER.x and entry_x<=POCKET_RIGHT-HALF_PAPER.x
+			if in_pocket:
+				following.x=clampf(following.x,POCKET_LEFT+HALF_PAPER.x,POCKET_RIGHT-HALF_PAPER.x)
+				following.y=minf(following.y,POCKET_BOTTOM-HALF_PAPER.y)
 			letter_pos=following
-			if in_pocket: letter_pos.x=lerpf(letter_pos.x,720,0.5)
-		"flap": flap=clampf((p.y-270)/255.0,0,1)
+		"flap":
+			var tip:=p.y-flap_grip
+			var length:=160.0 if tip<MOUTH_Y else 95.0
+			flap=acos(clampf((MOUTH_Y-tip)/length,-1,1))/PI
 		"match":
 			match_pos=p
 			if BOX.grow(9).has_point(p):
@@ -82,15 +101,24 @@ func input(p: Vector2, down: bool) -> void:
 	if g.stage=="ENVELOPE":
 		if down:
 			if not inserted and Rect2(letter_pos-HALF_PAPER,HALF_PAPER*2).has_point(p):
+				returning_sheet=false
 				drag="letter";grip=p-letter_pos;g.audio.play("PAPER_PICK")
-			elif inserted and p.distance_to(Vector2(720,270+flap*255))<125: drag="flap"
+			elif inserted and touches_flap(p):
+				returning_flap=false
+				flap_grip=p.y-flap_tip().y
+				drag="flap"
 		else:
 			if drag=="letter":
 				inserted=in_pocket and letter_pos.y>=512
-				if inserted:g.envelope_inserted=true;g.audio.play("ENVELOPE_INSERT")
-				else:in_pocket=false;letter_pos=Vector2(720,290)
-			elif drag=="flap" and flap>=0.94:
-				flap=1;g.stage="WAX_SEAL";g.audio.play("ENVELOPE_CLOSE");g.build_ui()
+				if inserted:
+					g.envelope_inserted=true;g.audio.play("ENVELOPE_INSERT")
+				else:
+					return_from=letter_pos;return_time=0.0;returning_sheet=true
+			elif drag=="flap":
+				if flap>=.94:
+					flap=1;g.stage="WAX_SEAL";g.audio.play("ENVELOPE_CLOSE");g.build_ui()
+				else:
+					returning_flap=true
 			drag="";say();g.changed()
 	elif g.stage=="WAX_SEAL": wax_input(p,down)
 func wax_input(p: Vector2, down: bool) -> void:
@@ -108,18 +136,26 @@ func wax_input(p: Vector2, down: bool) -> void:
 		elif drag=="pellets" and p.distance_to(spoon)<39:
 			pellets=true;phase="MELT";g.audio.play("PAPER_PRESS")
 		elif drag=="spoon" and phase=="POUR" and spoon.x>440 and spoon.y>350:
-			pool=spoon+Vector2(-32,2).rotated(-.46)+Vector2(0,55);pour=0;pour_committed=true
+			pool=spoon+pour_offset();pour=0;pour_committed=true
 			pour_good=pool.distance_to(SEAM)<=25 and heat>=0.95
 			phase="POURING";g.audio.play("WAX_POUR")
 		elif drag=="stamp":
 			if stamp.distance_to(pool)<52:
 				impressed=true;impression_good=pour_good and press_time>=1.0 and stamp.distance_to(pool)<=23
 				phase="COOL";cool=0;g.audio.play("STAMP_RELEASE")
-			stamp=Vector2(1160,490)
+			if phase!="COOL":stamp=Vector2(1160,490)
 		drag="";say();g.changed()
 func tick(delta: float) -> void:
 	time+=delta
 	if not active(): return
+	if returning_sheet:
+		return_time=minf(1,return_time+delta/.18)
+		letter_pos=return_from.lerp(REST,smoothstep(0.0,1.0,return_time))
+		if letter_pos.y+HALF_PAPER.y<MOUTH_Y:in_pocket=false
+		returning_sheet=return_time<1
+	if returning_flap:
+		flap=move_toward(flap,0,delta*3.5)
+		returning_flap=flap>0
 	if inserted and g.stage=="ENVELOPE":letter_pos=letter_pos.lerp(Vector2(720,555),1-exp(-delta*8))
 	if phase in ["STAMP","COOL"]:spoon=spoon.lerp(Vector2(340,380),1-exp(-delta*5))
 	if match_lit:
@@ -136,19 +172,26 @@ func tick(delta: float) -> void:
 		else: press_time=0
 	if phase=="COOL":
 		cool+=delta
+		stamp=stamp.lerp(Vector2(1160,490),1-exp(-delta*6))
 		if cool>=1.8 and g.stage=="WAX_SEAL": g.stage="SEND";g.build_ui();say();g.changed()
 func serialize() -> Dictionary:
 	var state: Dictionary={}
 	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","cool","letter_pos","spoon","in_pocket"]:
 		var value=get(key)
 		state[key]=[value.x,value.y] if value is Vector2 else value
+	if returning_sheet:
+		state.letter_pos=[REST.x,REST.y]
+		state.in_pocket=false
+	if returning_flap:state.flap=0.0
 	return state
 func restore(state: Dictionary) -> void:
 	for key in state:
 		if key not in serialize(): continue
 		var value=state[key]
 		set(key,Vector2(value[0],value[1]) if value is Array else value)
-	if g.stage=="ENVELOPE" and inserted: letter_pos=Vector2(720,555)
+	if g.stage=="ENVELOPE" and inserted:
+		letter_pos=Vector2(720,555)
+		returning_flap=flap>0 and flap<1
 func ellipse(center: Vector2, radius: Vector2, color: Color) -> void: g.draw_ellipse_custom(center,radius,color)
 func poly(points: Array, color: String) -> void: g.painted_polygon(PackedVector2Array(points),Color(color),0.22)
 func flame(at: Vector2, scale: float = 1.0) -> void:
@@ -177,7 +220,8 @@ func stamp_art(at: Vector2) -> void:
 	Tools.paint(g,"seal",Rect2(at-Vector2(33,106),Vector2(66,122)))
 func wax_art() -> void:
 	if not pour_committed: return
-	var amount:=maxf(0.06,pour)
+	var amount:=wax_in_pool()
+	if amount<=0.001:return
 	var radius:=33*sqrt(amount)
 	var points:=PackedVector2Array()
 	for i in 49:
@@ -199,12 +243,39 @@ func wax_art() -> void:
 		else:
 			g.draw_arc(pool+Vector2(10,4),23,0.4,4.0,28,Color("c48260"),2,true)
 			g.draw_line(pool-Vector2(18,9),pool+Vector2(14,15),Color("6b342a"),2)
+func flap_tip()->Vector2:
+	var projection:=cos(PI*flap)
+	return Vector2(720,MOUTH_Y-projection*(160 if projection>=0 else 95))
+
+func touches_flap(p:Vector2)->bool:
+	var tip:=flap_tip()
+	var triangle:=PackedVector2Array([Vector2(POCKET_LEFT,MOUTH_Y),Vector2(POCKET_RIGHT,MOUTH_Y),tip])
+	return p.distance_to(tip)<=7 or Geometry2D.is_point_in_polygon(p,triangle)
+
+func draw_flap(tip:Vector2,front:bool)->void:
+	var left:=Vector2(POCKET_LEFT,MOUTH_Y)
+	var right:=Vector2(POCKET_RIGHT,MOUTH_Y)
+	if absf(tip.y-MOUTH_Y)<.5:
+		g.draw_line(left,right,Color("bba886"),1.5,true)
+		return
+	if front:
+		var lift:=maxf(0.0,sin(flap*PI))
+		var shadow_tip:=tip+Vector2(2,6)*lift
+		g.draw_colored_polygon(PackedVector2Array([left,right,shadow_tip]),Color(.27,.21,.13,.18))
+	envelope_paper([left,right,tip],"e8e5d8" if front else "e6e3d6")
+	g.draw_polyline(PackedVector2Array([left,tip,right]),Color("bdac90"),1.4,true)
+
+static func pour_offset()->Vector2:
+	return SPOON_LIP.rotated(POUR_ANGLE)+Vector2.DOWN*DROP_HEIGHT
+
+func wax_in_pool()->float:
+	return smoothstep(.24,.82,pour)
+
 func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: bool = false) -> void:
 	g.draw_set_transform(at-Vector2(720,545)*scale,0,Vector2.ONE*scale)
 	g.paper(Rect2(500,430,440,245),Color("cbc5b6"))
-	if flap<=0:
-		envelope_paper([Vector2(500,430),Vector2(940,430),Vector2(720,270+flap*255)],"e6e3d6")
-		g.draw_line(Vector2(505,431),Vector2(720,274+flap*250),Color("b19a73"),1.5)
+	var tip:=flap_tip()
+	if tip.y<=MOUTH_Y:draw_flap(tip,false)
 	g.draw_rect(Rect2(510,431,420,213),Color("e3cfa8") if flap>=0.95 else Color("ae9879"))
 	if show_letter and (in_pocket or inserted):g.folded_sheet(letter_pos, HALF_PAPER,true)
 	# Front pocket occludes the letter continuously as it crosses the opening.
@@ -213,11 +284,9 @@ func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: b
 	envelope_paper([Vector2(500,675),Vector2(720,500),Vector2(940,675)],"edeadd")
 	g.draw_line(Vector2(503,672),Vector2(720,501),Color("c3ac86"),1.4)
 	g.draw_line(Vector2(937,672),Vector2(720,501),Color("c3ac86"),1.4)
-	if flap>0:
-		envelope_paper([Vector2(500,430),Vector2(940,430),Vector2(720,270+flap*255)],"e8e5d8")
-		g.draw_line(Vector2(500,430),Vector2(720,270+flap*255),Color("b8a07d"),1.4)
-		g.draw_line(Vector2(940,430),Vector2(720,270+flap*255),Color("b8a07d"),1.4)
+	if tip.y>MOUTH_Y:draw_flap(tip,true)
 	if show_letter and not in_pocket and not inserted:g.folded_sheet(letter_pos,HALF_PAPER)
+	if g.stage=="WAX_SEAL":g.draw_stamp(Vector2(892,466),g.NAMES.find(g.stamp),.72)
 	if Rect2(500,430,440,245).has_point(pool): wax_art()
 	g.draw_set_transform(Vector2.ZERO)
 func envelope_paper(vertices: Array, color: String) -> void:
@@ -240,16 +309,19 @@ func draw() -> void:
 		if match_lit: flame(mp,0.65)
 		Tools.paint(g,"beads",Rect2(274,557,132,56))
 		var tilt:=0.0
-		if phase=="POURING":tilt=sin(clampf(pour*4,0,1)*PI*.5)*-.46
-		var lip:=spoon+Vector2(-32,2).rotated(tilt)
+		if phase=="POURING":tilt=POUR_ANGLE*smoothstep(0,.2,pour)*(1.0-smoothstep(.83,1,pour))
+		var lip:=spoon+SPOON_LIP.rotated(tilt)
 		if phase=="POURING":
-			var flow:=sin(PI*pour)
-			if flow>.03:g.draw_line(lip,pool,Color("ad5442"),2.0+flow*4,true)
+			var first_drop:=smoothstep(.14,.24,pour)
+			var last_drop:=smoothstep(.73,.82,pour)
+			if first_drop>0 and last_drop<1:
+				var flow:=sin(PI*clampf((pour-.14)/.68,0,1))
+				g.draw_line(lip.lerp(pool,last_drop),lip.lerp(pool,first_drop),Color("ad5442"),2+flow*4,true)
 		g.draw_set_transform(spoon,tilt,Vector2.ONE)
 		Tools.paint(g,"spoon",Rect2(-34,-32,164,50))
 		if pellets:
-			var liquid:=heat*(1.0-pour)
-			if liquid>.01:ellipse(Vector2(-5*pour,-1),Vector2(27,13)*sqrt(liquid),Color("a65343"))
+			var liquid:=heat*(1.0-smoothstep(.14,.73,pour))
+			if liquid>.01:ellipse(Vector2(-8*smoothstep(.0,.67,pour),-2),Vector2(27,13)*sqrt(liquid),Color("a65343"))
 			if heat<.98:
 				for n in 6:bead(Vector2((n%3-1)*15,(n/3)*9-6),.8*(1-heat),n)
 		g.draw_set_transform(Vector2.ZERO)
