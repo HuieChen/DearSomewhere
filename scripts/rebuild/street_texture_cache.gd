@@ -5,6 +5,7 @@ extends RefCounted
 const MAX_FAMILIES:=2
 static var _families:Dictionary={}
 static var _clock:=0
+static var _preparing := false
 const Paint=preload("res://scripts/rebuild/fountain_paint.gd")
 const Registration=preload("res://scripts/rebuild/postal_morning_registration.gd")
 
@@ -38,7 +39,25 @@ static func paths_for(family:String)->Array[String]:
 # decode. Resource upload stays on the render thread and within the same LRU.
 static func prepare_arrival(tree:SceneTree,family:String)->void:
  await preload("res://scripts/rebuild/final_walker.gd").prepare_street(tree)
+ while _preparing and not _families.has(family):
+  await tree.process_frame
  if _families.has(family):return
+ _preparing = true
+ _trim_to(MAX_FAMILIES - 1)
+ await _prepare_family(tree, family)
+ _preparing = false
+
+static func _decode_batch(tree: SceneTree, paths: Array[String]) -> Array[Image]:
+ var images: Array[Image] = []
+ images.resize(paths.size())
+ var decode := func(index: int): images[index] = Image.load_from_file(paths[index])
+ var task := WorkerThreadPool.add_group_task(decode, paths.size(), 2)
+ while not WorkerThreadPool.is_group_task_completed(task):
+  await tree.process_frame
+ WorkerThreadPool.wait_for_group_task_completion(task)
+ return images
+
+static func _prepare_family(tree: SceneTree, family: String) -> void:
  var paths:=paths_for(family)
  # Cold visits also need the painted foreground, cloud masks and three water frames.
  var assets:=paths.duplicate()
@@ -50,13 +69,7 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
   var path:=mask_root+family+suffix
   if FileAccess.file_exists(path):assets.append(path)
  for index in 3:assets.append("res://assets/authoring/fountain_20261030/frame_%d.png"%index)
- var images:Array[Image]=[]
- images.resize(assets.size())
- var decode:=func(index:int):images[index]=Image.load_from_file(assets[index])
- var task:=WorkerThreadPool.add_group_task(decode,assets.size(),2)
- while not WorkerThreadPool.is_group_task_completed(task):
-  await tree.process_frame
- WorkerThreadPool.wait_for_group_task_completion(task)
+ var images := await _decode_batch(tree, paths)
  if _families.has(family):return
  # Use the pixels already decoded for this street before uploading them.
  # The fountain and registration no longer need to read the panoramas back from the GPU.
@@ -67,14 +80,10 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
  if _families.has(family):return
  var textures:Array[Texture2D]=[]
  var auxiliary_art:Dictionary={}
- for i in assets.size():
-  if images[i]==null:
-   if i<paths.size():return
-   continue
-  var texture:=ImageTexture.create_from_image(images[i])
-  if i<paths.size():textures.append(texture)
-  else:auxiliary_art[assets[i]]=texture
-  images[i]=null
+ for i in paths.size():
+  if images[i] == null or images[i].is_empty():return
+  textures.append(ImageTexture.create_from_image(images[i]))
+  images[i] = null
   await tree.process_frame
  var fountain_sources:Array[Texture2D]=textures.duplicate()
  var registered:Array[Texture2D]=[]
@@ -85,6 +94,17 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
   await tree.process_frame
  var water:Array[Texture2D]=[]
  for image in paint.water:water.append(ImageTexture.create_from_image(image))
+ paint.water.clear()
+ # Large foreground masks needn't coexist in CPU memory with all four panoramas.
+ for start in range(paths.size(), assets.size(), 2):
+  var batch: Array[String] = assets.slice(start, mini(start + 2, assets.size()))
+  var layers := await _decode_batch(tree, batch)
+  for i in batch.size():
+   if layers[i] != null and not layers[i].is_empty():
+    auxiliary_art[batch[i]] = ImageTexture.create_from_image(layers[i])
+   layers[i] = null
+  await tree.process_frame
+ if _families.has(family):return
  _retain_family(family,paths,textures)
  _families[family].auxiliary=auxiliary_art
  if not registered.is_empty():retain_derived(family,"postal_morning",[textures[0]],registered)
@@ -117,7 +137,10 @@ static func acquire(family:String,paths:Array[String],selected_index:int)->Array
 
 static func _retain_family(family:String,paths:Array[String],textures:Array[Texture2D])->void:
  _families[family]={"paths":paths.duplicate(),"textures":textures,"used":_clock}
- while _families.size()>MAX_FAMILIES:
+ _trim_to(MAX_FAMILIES)
+
+static func _trim_to(limit: int) -> void:
+ while _families.size()>limit:
   var oldest:=""
   var age:=_clock+1
   for key:String in _families:
