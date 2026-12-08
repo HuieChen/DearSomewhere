@@ -62,7 +62,10 @@ func change_mode()->void:
 	grab_focus()
 
 func _draw()->void:
-	Desk.draw(self,Desk.TYPE,loaded or feeding or held=="stock")
+	Desk.draw_surface(self,true)
+	draw_texture_rect(Desk.machine_art(),Rect2(Vector2.ZERO,Desk.machine_art().get_size()*FIT),false)
+	if not loaded and not feeding and held!="stock":
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(Vector2(18,400)*FIT,Vector2(181,199)*FIT),false)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
 	if loaded or feeding:
 		var rows:=Slugs.wrap_all(letters)
@@ -76,8 +79,8 @@ func _draw()->void:
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
 		var face:=PackedVector2Array([Vector2(351,253),Vector2(374,225),Vector2(404,219),Vector2(426,230),Vector2(445,239),Vector2(632,271),Vector2(665,260),Vector2(706,257),Vector2(728,288),Vector2(711,330),Vector2(679,354),Vector2(350,280)])
 		var uv:=PackedVector2Array()
-		for pt:Vector2 in face:uv.append((Vector2(4080,696)+pt)/Desk.ROOM.get_size())
-		draw_colored_polygon(face,Color.WHITE,uv,Desk.ROOM)
+		for pt:Vector2 in face:uv.append(pt/Desk.machine_art().get_size())
+		draw_colored_polygon(face,Color.WHITE,uv,Desk.machine_art())
 	for i in KEYS.length():
 		var c:=KEYS[i]
 		var p:Vector2=KEY_CENTRES[i]

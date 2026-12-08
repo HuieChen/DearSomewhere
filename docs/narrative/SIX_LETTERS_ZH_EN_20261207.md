@@ -34,19 +34,19 @@
 
 Dear Doubao’s family,
 
-Hello! It’s Niangao. I’m so mad about something that I got someone to write this down for me.
+Hello. It’s Niangao. I’m mad enough that I got someone to write this for me.
 
-Your dog keeps coming over and eating out of my bowl. The first time, I thought he was just passing by. Now he comes every day, and guess who gets to eat more? Him.
+Your dog keeps helping himself to my dinner. The first time he came by, I thought he was just passing. Now he’s at my bowl every day. He eats more of it than I do.
 
-Last time I’d had TWO bites when he stuck his whole head in my bowl. I meowed at him and meowed at him. He pretended he couldn’t hear me!
+Last time I’d had two bites. Two! Then he stuck his whole head in my bowl. I meowed right in his ear and he pretended he couldn’t hear me.
 
-I know he likes food. So do I. Does he have to do this every single day?
+He likes his food. Fine. Does he have to take mine every day?
 
-Please do something about your dog. My dinner belongs to me. Just because he gets there faster doesn’t mean he gets the lot.
+Please do something about him. It’s my dinner even if he gets to it first.
 
-If he’s that hungry, he can go find his own dinner. I’d like to eat mine.
+If he’s hungry, he can go and find something to eat. Leave mine alone.
 
-Also, I’ve started keeping track of when he comes over. The next time I catch him, I won’t be nearly this polite.
+I know what time he comes over now. Next time I catch him, I won’t be this polite.
 
 Niangao
 
@@ -92,21 +92,21 @@ Niangao
 
 Dear Nanxing,
 
-We’ve decided to write to you because there’s something important we need you to take care of. We haven’t been getting enough to eat.
+We’ve got a problem for you. There hasn’t been enough food to go around lately.
 
-Raccoon here. I think this should go right to the top of your list. It’s a lot of trouble looking for food every day. Sometimes I go all that way and there’s nothing good to eat.
+Raccoon here. I think you should see to this first. I spend ages looking for food every day and sometimes there’s nothing worth eating.
 
-What we’d like is a regular meal. I like nuts, fruit, and little dried fish. Every day, please. I don’t want to turn up tomorrow and find there’s nothing.
+We’d like regular meals. Nuts, fruit and little dried fish for me. Every day, mind. No good feeding us today if there’s nothing for us tomorrow.
 
-The gull has something to say.
+The gull wants a word.
 
-Me too! But I don’t want nuts. I want fish! Fresh fish if you can get it. And bread. More bread than last time. That was hardly any!
+Me too! Not the nuts. Fish for me! Fresh if you’ve got it. And bread. More than last time, please. That was nowhere near enough.
 
-Right. That was the gull.
+Right, that’s the gull done.
 
-We’ll leave the food to you from now on. Two helpings, remember. Mine should be a little bigger. I’m the boss, after all.
+We’ll leave it to you, then. Two helpings. Mine should be a bit bigger since I’m in charge.
 
-And don’t go giving our food to any other animals. I’ll know.
+And don’t give any of ours to the other animals. I’ll know.
 
 Raccoon
 
@@ -153,25 +153,25 @@ Xanni：
 
 Xanni,
 
-I’ve started this letter over so many times. I’m going to send it this time.
+I keep crossing things out and starting again. This time I’m sending it.
 
 Do you remember that show twenty years ago?
 
-I got there ages before it started. I waited for you by the door. I remember how cold it was, and then it started to rain. I kept thinking you’d be there any minute. The show started. Still no sign of you.
+I got there early and waited by the door. I still remember the cold. Then it started raining. I kept thinking you’d be there in a minute, right up until the show started without you.
 
 I was so angry with you.
 
-We’d said we’d go together. I’d even saved you a seat. After the show I walked home on my own, going over the whole thing. It didn’t add up.
+We’d said we’d go together. I’d saved you a seat. I walked home on my own afterward, still trying to make sense of it.
 
-I think I could’ve taken it if you hadn’t come. What got to me was that you never said a word.
+I could’ve lived with you missing the show. You could’ve told me, though.
 
-We had that fight afterward. I know I said some pretty ugly things. Looking back, I think we were both too stubborn to be the first to say sorry.
+I know what I said when we fought about it. Some of it was ugly. Maybe we were both too stubborn to say sorry first.
 
-It still comes back to me sometimes, even after all these years.
+I still think about that day sometimes.
 
 Do you ever think about it?
 
-There’s something I’ve wanted to ask you all this time. Why didn’t you come that day?
+I’ve wanted to ask you this for years. Why didn’t you come?
 
 …
 
@@ -219,21 +219,21 @@ Solmere音乐交流活动的工作人员：
 
 Hi everyone at the Solmere music exchange!
 
-My name’s Jin Shuai. My English name is Visible, and I live way out in the mountains.
+My name’s Jin Shuai. My English name is Visible. I live way out in the mountains.
 
-I heard about your music exchange and I really, really want to come!
+I heard about your music exchange. I’d love to come!
 
-Rap is my favorite. I listen to music all the time. Sometimes I make up my own words and rap along. My lyrics aren’t that good yet, but one day I’m going to be a really good rapper. I mean it.
+Rap is my favorite. Sometimes when I’m listening to a song I make up my own words to go with it. They’re not that good yet. Someday I’m going to be a really good rapper, though.
 
-Not many people here are into rap, so I mostly listen on my own. I wonder if kids in other places have the same favorite songs as me.
+Hardly anyone here likes rap, so I usually listen by myself. I wonder if anybody there likes the same songs I do.
 
-If I come, will I get to meet other kids who love music? Can we write a song together? I want to see how people record songs, too. Do you need a huge studio?
+Will there be other kids who like music? Could we write a song together? I’d love to see how you record one. Does the studio have to be really big?
 
-Oh! Is Xanni coming?
+Oh, is Xanni coming?
 
-I hear she’s amazing. I’d love to meet her! I have about a million questions. Do you think she’d listen to some lyrics I wrote?
+I hear she’s amazing! I’ve got so much I want to ask her. Do you think she’d listen to some of my lyrics?
 
-It’s a long way from here, so I’ll need time to get the money together for the trip and pack my things. Please let me know if I can come!
+Please let me know if I can come. It’s a long way from here and I’ll need time to get my fare together and pack.
 
 I hope you pick me!
 
@@ -287,25 +287,25 @@ Jin Shuai (Visible)
 
 Dear everyone in Solmere,
 
-Hello from our class! Your package got here a few days ago. When we opened it, everybody crowded around to see inside.
+Hello! Your package came a few days ago. We all crowded around to see what was inside.
 
-There were books and school supplies and things we can use every day. Everybody found something they liked.
+We found books and school supplies and things for everyday use. There was something for everybody.
 
-I got a box of colored pencils. I love to draw. My old pencils were nearly used up, and a few of them hardly left any color on the paper. Now I can finish a whole picture!
+I got the colored pencils. I love drawing, but I’d worn my old ones down so far that some colors hardly showed up. Now I can finish a whole picture!
 
-The boy who sits next to me got a storybook. He’s read it a few times already. He keeps saying one of the characters is just like somebody in our class.
+The boy who sits next to me got a storybook. He’s read it a few times already. He keeps saying somebody in our class is just like one of the characters.
 
-Some of us got new schoolbags and notebooks. We’re so happy with them. We use them in class every day.
+Some of us got new schoolbags and notebooks. We bring them out in class every day. We’re really happy with them.
 
-We don’t know who these things belonged to before, or what made you think of sending them to us. We wanted you to know we really like them. We’ll take good care of them.
+We don’t know whose things these used to be or how you thought of sending them to our school. We really like them. We’ll look after them.
 
-We talked it over and decided we should write you a letter. So thank you for the presents! We’d like to send you something too, if we get the chance.
+We talked about it in class and decided to write to you. Thank you for our presents! We’d like to send you something sometime, too.
 
-What’s it like where you live? Is the sea really big? Where do you go for fun?
+What’s it like in Solmere? Is the sea really big? Where do you go for fun?
 
-We’d love to come to Solmere one day.
+We’d love to come and see for ourselves one day.
 
-We hope you all have a good day tomorrow, and the day after that too!
+Hope things are going well for all of you!
 
 From all the kids who got your presents
 
@@ -361,33 +361,33 @@ From all the kids who got your presents
 
 ### English
 
-My dear Anne,
+Dear Anne,
 
-If you’re reading this, you’ve made it this far.
+So you’ve made it this far.
 
-I wonder how you are. Perhaps you know half the town by now. Or perhaps it still feels a little strange to be here. Either way, I hope you’ve had a few days when you could take it easy.
+I wonder how you’re getting on. Do you know many people in town yet? It may still feel strange there. I hope you’ve had a few easy days, anyway.
 
-I used to think I ought to know exactly where I was headed. When I was young there were so many things I wanted to do. Later on there were things I felt I had to finish, and others I couldn’t bear to give up. It took getting older to see how much time I’d spent worrying about things that hadn’t even happened.
+When I was young I thought I ought to know where I was going. I had so many things I wanted to do. Then there were things I had to finish, things I couldn’t bring myself to give up. Looking back, I wish I’d spent less time worrying about what might happen.
 
-I still get scared sometimes.
+I do still get scared.
 
-I worry I’ll run out of time. There are things I want to say, places I’ve never been, things I’d still like to do.
+I worry I’ll run out of time. There’s so much I haven’t done, places I haven’t been. And there are things I’d hate to leave unsaid.
 
-I’ve made some good friends lately. We have meals together and sit around talking. Sometimes we’ll spend half the afternoon disagreeing about the silliest little thing. It’s been a while since my days were this lively.
+I’ve met some lovely people lately. We eat together and talk. You’d be surprised how long we can keep an argument going over some little thing. I’d forgotten how nice it was to have company.
 
-Anne, there’s no hurry to decide who you’re going to be.
+Anne, you’ve got time to work out who you want to be.
 
-It’s all right if you don’t quite know what you like yet. Go down and look at the sea. Make a friend, or try a place you’ve never been. Or do none of those things and have a good long sleep.
+It’s all right if you don’t know what you like yet. You could go down to the sea, meet somebody new, go somewhere you’ve never been. Or just have a good long sleep.
 
-There are so many things in life with no one right answer. I was a long time learning that.
+It took me years to realize how often there’s more than one right answer.
 
-I hope you won’t feel you ought to choose one way or another just because you know my story.
+Just because I’ve told you about my life, I hope you don’t feel you have to go one way or another.
 
-This is your life, love.
+You have a life of your own, love.
 
-If you find somewhere you feel at home, stay a little longer. You needn’t rush away. You needn’t decide just yet what to call it, either.
+If you find a place where you feel at home, stay a while. There’s no hurry to leave. You don’t have to decide what to call it yet, either.
 
-And as for me, don’t worry about remembering every last thing.
+And Anne, you don’t have to remember every last thing about me.
 
 The bits that made you happy will do.
 
