@@ -262,7 +262,7 @@ func _open_page(index: int) -> bool:
 	_turn_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_turn_motion.tween_method(fold, 0.0, 1.0, .32)
 	_turn_motion.finished.connect(_clear_turn)
-	_host.sound.play("flip")
+	_host.sound.play("journal_turn")
 	return true
 
 func _input(event: InputEvent) -> void:

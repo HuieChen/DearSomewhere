@@ -35,7 +35,7 @@ func run():
     b._finish_opening()
     await create_timer(.4).timeout
     h.sound.cue_played.connect(func(kind:String,_sample:String):
-        if kind=="flip":flips+=1)
+        if kind in ["flip","journal_turn"]:flips+=1)
     await snap("01-open")
     b._turn(-1)
     check(flips==0 and b._page==0,"no flip or page change at the first leaf")
@@ -45,11 +45,22 @@ func run():
     echo.echo=true
     root.push_input(echo,true)
     check(b._page==0,"holding the key keeps the place")
+    var recording:=AudioEffectRecord.new()
+    var bus:=AudioServer.get_bus_index("SolmereFoley")
+    var slot:=AudioServer.get_bus_effect_count(bus)
+    AudioServer.add_bus_effect(bus,recording)
+    recording.set_recording_active(true)
     b._open_page(1)
+    check(flips==1,"one paper sound when the sheet starts moving")
     if b._turn_motion:
         b._turn_motion.pause()
         b._turn_motion.custom_step(.13)
     await snap("02-turn")
+    await create_timer(.85).timeout
+    recording.set_recording_active(false)
+    var audio:=recording.get_recording()
+    check(audio!=null and audio.save_to_wav(out.path_join("page-turn.wav"))==OK,"capture the actual paper cue on the foley bus")
+    AudioServer.remove_bus_effect(bus,slot)
     b._turn(-1)
     b._turn(1)
     await create_timer(.45).timeout
