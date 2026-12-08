@@ -26,18 +26,23 @@ func run()->void:
     if not await click("NewShift"):quit(1);return
     var deadline:=Time.get_ticks_msec()+20000
     while node("SkipOpening")==null and Time.get_ticks_msec()<deadline:await process_frame
+    await settle(.65)
     if not await click("SkipOpening"):quit(1);return
     deadline=Time.get_ticks_msec()+20000
     while node("TalkToOpeningMossner")==null and Time.get_ticks_msec()<deadline:await process_frame
     await wait_ready()
     await click("TalkToOpeningMossner")
     await wait_ready()
+    if node("AdvanceDialogue")==null and not await open_current():
+        quit(1);return
     for turn in range(12):
         if journey.token()!="grandmother:0":break
         if node("AdvanceDialogue")==null:break
         await key(KEY_SPACE)
         await settle(.3)
     if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
+        print("HANDOVER ",host.view," ",host.modal.name if is_instance_valid(host.modal) else "none"," ",journey.token())
+        await shot("handover-interrupted")
         quit(1);return
     verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
     verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
