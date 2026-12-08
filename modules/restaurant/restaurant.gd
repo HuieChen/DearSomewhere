@@ -220,18 +220,31 @@ func _unhandled_input(event: InputEvent) -> void :
 			_turn_recipe(-1 if event.keycode == KEY_LEFT else 1)
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode == KEY_ESCAPE:
-			if modal.visible and _modal_kind != "intro" and _modal_kind != "result":
-				_close_modal()
-			elif not modal.visible:
-				_show_pause()
+		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
+			# An embedded kitchen also sees the host's key through its viewport.
+			if context.get("host_handles_escape", false): return
+			if not release_pointer_gesture():
+				if modal.visible and _modal_kind != "intro" and _modal_kind != "result":
+					_close_modal()
+				elif not modal.visible:
+					_show_pause()
 			get_viewport().set_input_as_handled()
+			return
 		if not modal.visible:
 			match event.keycode:
 				KEY_TAB: _show_pantry()
 				KEY_J: _show_cookbook()
 				KEY_F1: _show_help()
 				KEY_P: _show_poster()
+
+func release_pointer_gesture() -> bool:
+	if modal.visible: return false
+	if is_instance_valid(truck_room) and is_instance_valid(truck_room.pending_slot):
+		truck_room.pending_slot = null
+		return true
+	if is_instance_valid(_stove_knob) and _stove_knob.finish_turn():
+		return true
+	return world.release_pointer_gesture()
 
 func _build_ui() -> void :
 	layer = CanvasLayer.new()
