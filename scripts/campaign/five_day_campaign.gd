@@ -742,11 +742,13 @@ func _mount_supplied_actor()->void:
         supplied_actor=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
         return
     if speaker=="小浣熊" and place=="chess_stall" and family=="postal":
+        supplied_actor=host._street_road.world.get_node_or_null("RaccoonAtChess") as TextureRect
+        if is_instance_valid(supplied_actor):return
         supplied_actor=TextureRect.new()
         supplied_actor.texture=RACCOON_ART
         supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        supplied_actor.name="SuppliedCampaignActor"
+        supplied_actor.name="RaccoonAtChess"
         supplied_actor.modulate=host.walker.modulate
         supplied_actor.z_index=1
         UI.place(supplied_actor,host._street_road.world,Rect2(_anchor(place)-150,725,151,123))
