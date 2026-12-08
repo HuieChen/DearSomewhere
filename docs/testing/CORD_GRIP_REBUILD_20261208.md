@@ -32,6 +32,10 @@ The rendered partial winding was inspected at normal size: remaining cord is vis
 
 ## Native and release boundary
 
-Native Windows mouse acceptance and final package identity are recorded below when completed. The unified release chat alone updates the three Latest entries. Existing telescope updates and collaborator main history must be preserved.
+The complete standalone candidate is `D:/CodexDeliveries/DearSomewhere-Cord-Rebuilt-6d97e3ee/DearSomewhere.exe`, with adjacent PCK SHA-256 `239e9eaa7322ec0c34d6cf2d3f0687631748e60dad9a2137cec0155f7eb6821a`. It contains source `6d97e3eef1098f2674f89e8ddf0497429998dcc7`; all 3,389 entries were read back. New collaborator image dependencies were imported using Godot 4.7.2 with their supplied import settings. The same five suites above passed again on this PCK (314 checks, no failures), loading only external test fixtures and no runtime script overrides.
+
+Native Windows mouse acceptance is **pending**, not passed. The independent real counter setup reached the sealed envelope (`native-164824/native-state.json`). The Windows helper exited with code 3221225477 during activation; after re-binding, capture returned the active Codex/PDF window or another Godot splash instead of the selected game. No mouse or keyboard input was issued against these mismatched images. The owned QA process was stopped. Two earlier setup attempts failed (release EXE disallows `--main-pack`, then reused isolated setup state); neither was counted as acceptance. The separate engine-rendered screenshots are not substitutes for native acceptance.
+
+The unified release chat alone updates the three Latest entries. Existing telescope updates and collaborator main history are preserved. Candidate validation does not claim that those shared entries have already changed.
 
 The sparse checkout's studio dispatch remains blocked by its missing legacy `assets/faefever_v2/manifest.json`; it is not recorded as a successful studio gate.

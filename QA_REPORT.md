@@ -1550,3 +1550,8 @@ Windows 专项成品运行时为 `e74b91c70eb49a3ce9f160ad4bf9505d2dad58a8`。�
 ## 2026-12-08 · 塔罗店的海湾书封与跟手翻页
 
 塔罗店实机包 49a98047，中文版与英文版各通过 115 项检查，并从第二日试玩入口确认夏透明在店。书封使用原画里的海湾，翻动的纸在同一张曲面上承载字、页码和纸纹。英文首次回访退出检查单项未通过，同包复验通过。[画面、输入与音效验收](docs/testing/TAROT_ANSWER_BOOK_20261208.md)
+
+
+## 2026-12-08 — Envelope cord grip rebuilt
+
+Free-strand grip, held input beyond paper bounds, visible remaining winding and physical settling now share geometry. Complete source candidate 6d97e3ee passed 314 checks on its standalone PCK; previous grip implementation failed 20/48 adversarial checks. Original art is retained. Native mouse acceptance remains pending after a helper crash and wrong-window captures; no native pass or shared Latest update is claimed. See [cord report](docs/testing/CORD_GRIP_REBUILD_20261208.md).
