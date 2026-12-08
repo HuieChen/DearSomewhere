@@ -16,7 +16,7 @@ const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.
 func _ready() -> void:
  mouse_filter=Control.MOUSE_FILTER_IGNORE;size=Vector2(1440,810)
 func _draw() -> void:
- Paper.paint(self,PAGE,paper_style,true)
+ Paper.sheet(self,PAGE,paper_style)
  texture_filter=TEXTURE_FILTER_NEAREST
  preload("res://modules/letter_office/type_slugs.gd").paint_mixed(self,typed_body,typed_styles,PAGE.position+Vector2(20,32),Vector2(15,24))
 func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
