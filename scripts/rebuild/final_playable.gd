@@ -2087,7 +2087,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 				for step:Dictionary in event.steps:english_notes.merge(step.get("gives_en",{}),true)
 		for key:Variant in campaign.journey.state.get("evidence",{}):
 			var id:=str(key)
-			if id=="bone":continue
+			if id=="bone" or (id=="music_card" and campaign.journey.state.events.music_home.done):continue
 			var value:Variant=campaign.journey.state.evidence[key]
 			var labels:Array=BAG_NOTE_TITLES.get(id,["现场记录","Field note"])
 			var title:String=str(labels[1 if preferences.values.language=="en" else 0])

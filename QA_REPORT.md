@@ -1651,6 +1651,14 @@ Runtime `1687a22d9ee96afde3152ccd913b4db709fe3cd4`, PCK `0290e883f22d286b2ae5d3d
 
 The additional 1024×768 letterbox run initially sampled the black-bar offset when comparing flame screenshots. Sampling the actual viewport texture fixed the assertion. All 107 letter-workshop checks then passed, including the moving flame and stationary holder. After an exploratory run logged a JSON parse error in the adjoining record-shop fixture, both suites were also repeated together in a fresh 4:3 profile. All 129 checks passed without an engine error. Package screenshots, the physical input trace and individual logs are in `QA/workbench.json` and its directory.
 
+## 2026-12-09 · 顺着怪兽声找贺卡并归还小浣熊
+
+地上的矩形贺卡是第一晚唯一声源。越靠近棋摊旁的贺卡，怪兽声越响。在可触及的位置拾起来，再翻开卡片才可收进邮袋。宇星晴在第五天说明这是寄给小浣熊的生日贺卡，海鸥送信途中没叼稳。安妮在邮局对过声音后，把卡带回棋摊交给小浣熊。送达后邮袋只留记录，小浣熊在回执出现时留在原地。
+
+桌面贺卡放大，合上是四边齐整的矩形。清理地球、人物和云层切边残留的底色，纸撑随开合升降。原曲已换成约八秒的怪兽短段，号角、怪兽声与光束声原创，撞击采样来自 Kenney Impact Sounds（CC0 1.0）。可查 Licenses/KAIJU_CARD_CREDITS.txt。引擎确认实际开停与播放进度，未安排真人听感评审。
+
+Windows 成品运行时 d6039b725b23adfcda1927b874fc03105d78d9f6，PCK SHA-256 为 239b2cb2a14ab8c693cb7d7272a273d19f4858cf75fea1c75907a76d15e0b289，核对 3674 项内容，EXE 正常加载封面。中文 1280×720 和英文 1920×1080 的实机窗口各通过 68 项专项检查，覆盖第一天接近、拾取与双面检查，第 2 至第 4 天邮袋重开，第五天再次比对、递交、对话及保存回执。完整五日主线未纳入本轮专项。截图和日志在 DearSomewhere-MusicCard-d6039b72 的 QA/zh-final 与 QA/en-final。
+
 ## 2026-12-08 · 浣熊与海鸥的藏食处
 
 第 2 天跟随 Siri 到树下棋摊，点掉在地上的薯条盒。4×5 开局和中央两格出口对应参考视频。Anne 从缺口拖出面包袋后接回 Arthur 的原稿，再把清单交给咸鱼。保留既有剧情步骤编号，移动和找回标记写入本步存档。
@@ -1664,3 +1672,13 @@ The additional 1024×768 letterbox run initially sampled the black-bar offset wh
 
 纸盒、石头、木头和面包袋采用更少的色块。保留参考图的 4×5 开局和底边中间的出口。Windows 包 fbdcedf6 的 3667 项文件已校验，PCK SHA-256 为 56b847ae6ab276dadf387b6434f7b2a68af494fafceb0fd72f308a01cab82b71。中文 1600×900 使用鼠标从头拖完 27 步，102 项检查通过。英文 1280×720 使用键盘解题，79 项检查通过。两条路线都完成了集市对话、地图移动、从棋摊地上的薯条盒进入、碰撞、续玩、重摆、取袋和餐车交接。独立 EXE 启动成功。食物申请是第 2 天独有的委托。
 
+
+合并棋摊藏粮任务后的成品运行时 04a97720330ea754734af3f61b9e1174c26b9950，PCK SHA-256 为 0d9fe01c6365832a3f1dc5792d709ad632e576800057f3943109bd85e7039ef3，核对 3680 项。中文 68 项通过。英文首轮在打开测试前遇到引擎内存分配失败，同一成品使用隔离存档复验 68 项通过。日志在 DearSomewhere-MusicCard-04a97720 的 QA/zh-verified、QA/en-verified 与 QA/en-recheck。
+
+## 2026-12-08 · 窗边书桌的裁纸、拼贴和折信
+
+裁纸台使用邮局信纸原画和原有刻刀，原稿与纸片格并排。拼贴桌按素材夹、信纸、文具盒排布，选纸时展开纸样。刀尖沿材料留缝，自由裁切保存原页缺口；胶棒只在纸片上留痕，够量后松手贴牢。提起信纸时，抓住的一侧先弯，松开浅折会回落。声音跟随刀刃行进、胶棒移动、提纸和折页落下，接入游戏的音效音量控制。手工参考为 [Forgery Craft 官方展示](https://store.steampowered.com/app/1540720/Forgery_Craft/)。
+
+Windows 成品运行源码 `7140e83b77e8c7bd5f27caaccd72c296c2d57110`，PCK SHA-256 `ac465c217e2cdd6ef6ad7acf887949a16d19acea3b03f045410a7b3823fd944c`。中文 1280×720、英文 960×540 各通过 108 项书桌操作和 33 项素材夹检查。另用各天独立存档环境进入第 1–5 天的邮局右侧窗边，两种语言每一天各通过 35 项操作检查，涵盖拿取素材、裁切、刷胶、存取缺口和折好入封。次日回信另由主流程验证。三种操作的音效从游戏输出总线录制为 WAV，核对非静音信号；主观试听未验收。中途遇到系统内存紧张、磁盘空间不足和临时图形缓存读错，改用独立存档、可用盘和干净缓存复测。各阶段截图、原始录音与日志随版本保存在 QA 目录。
+
+12 月 9 日接入统一的 SolmereFoley 音量和其他窗口更新的信封抽屉。原生复验覆盖从新抽屉取出文具、再次打开同一封拼贴信、合上信纸，逐步的截图和音频随各次运行包保存。

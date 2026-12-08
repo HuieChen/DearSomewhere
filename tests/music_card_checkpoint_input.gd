@@ -48,13 +48,37 @@ func run() -> void:
     host.core.state.location="chess_stall"
     host._world("chess_stall")
     await settle(.35)
-    var street=show_card(0)
-    verify(street.unfolded_music_card and street.card_player.playing,"audible open card is discovered")
-    verify(street.card_player.stream is AudioStreamMP3 and street.card_player.stream.get_length()>200.0,"the card plays the complete licensed jazz recording")
-    await settle(.5)
-    verify(street.card_player.get_playback_position()>.2,"the recording advances in engine")
-    var mechanism:=node("Authored_music_open")
-    await settle(.3)
+    var anchor:float=host.campaign._anchor("chess_stall")
+    host.walker.foot.x=anchor+1450
+    await settle(.85)
+    verify(not host.campaign.music.playing,"the card is silent beyond the hearing radius")
+    host.walker.foot.x=anchor+610
+    await settle(.45)
+    var far_gain:float=host.campaign.street_music_gain
+    verify(far_gain>0.0 and host.campaign.music.playing,"audible kaiju cue at a distance")
+    host.walker.foot.x=anchor+196
+    await settle(.55)
+    verify(host.campaign.street_music_gain>far_gain*2.0,"the sound grows with proximity")
+    verify(not host.campaign.interact_here(),"cannot pick up the card from out of reach")
+    host.walker.foot.x=anchor-62
+    await settle(.35)
+    verify(is_instance_valid(node("DroppedMusicCard")),"the supplied cover is on the pavement")
+    await shot("ground-before-pickup")
+    await click("CampaignInteract")
+    var street:Control=host.modal
+    if not verify(is_instance_valid(street) and node("MusicCardFold")!=null,"clicking the ground card opens the held card"):
+        quit(1)
+        return
+    verify(street.finish_button.disabled and not street.unfolded_music_card and not host.campaign.music.playing,
+        "pickup stops the street sound and the closed card waits for a hand")
+    var mechanism:=node("Authored_music_folded")
+    await click("MusicCardFold")
+    verify(street.unfolded_music_card and street.card_player.playing and not street.finish_button.disabled,
+        "player opens the held card and hears it")
+    verify(street.card_player.stream is AudioStreamWAV and is_equal_approx(street.card_player.stream.get_length(),8.0),
+        "the card plays the recorded eight-second kaiju cue")
+    await settle(.55)
+    verify(street.card_player.get_playback_position()>.2,"the short cue advances in engine")
     verify(is_equal_approx(mechanism.opening,1.0),"first lift reaches its open pose")
     await shot("roadside-open")
     await click("MusicCardFold")
@@ -68,8 +92,10 @@ func run() -> void:
     await settle()
     street=show_card(0)
     verify(node("Authored_music_folded")!=null and not street.card_player.playing,"street revisit restores folded artwork and silence")
-    street.request_close()
-    await settle()
+    await click("CampaignFinish")
+    verify(int(journey.state.events.music_found.step)==1 and journey.state.evidence.has("music_card"),
+        "picking up on day one records and advances the same object")
+    verify(not host.campaign.music.playing and node("DroppedMusicCard")==null,"street emitter and discarded prop are removed")
     var paper=show_card(1)
     verify(node("Authored_music_open")!=null and paper.card_player.playing,"counter opens on the same original stock")
     var open_width:float=node("Authored_music_open").size.x
@@ -119,6 +145,68 @@ func run() -> void:
     verify(journey.token()==current_token,"reopening the card from the bag does not advance the story")
     await key(KEY_ESCAPE)
     verify(host.modal.name=="CampaignSatchel","Esc restores the same mailbag")
+    for day in [2,3,4]:
+        journey.state.day=day
+        host._bag("campaign:music_card",false,true)
+        await settle()
+        var item:Button=host._bag_slots[host._bag_selected_index]
+        item.grab_focus()
+        await key(KEY_ENTER)
+        await click("KeptCardFold")
+        var bag_view:Control=host.modal
+        verify(is_instance_valid(bag_view) and bag_view._music.playing and bag_view._music.stream==host.campaign.MUSIC_CARD_TRACK,"same bag card on day %d"%day)
+        await key(KEY_ESCAPE)
+        verify(host.modal.name=="CampaignSatchel","day %d returns to the bag"%day)
+    host._close()
+    journey.state.day=5
+    journey.state.events.dog_gift.done=true
+    journey.state.selected="music_home"
+    var event:Dictionary=journey.event("music_home")
+    verify(event.steps[0].turns[1].zh.contains("海鸥") and event.steps[0].turns[1].en.contains("Gull"),
+        "the sender explains who dropped the card")
+    journey.state.events.music_home.step=1
+    var claim:=Paper.new()
+    host.modal=claim
+    host.add_child(claim)
+    claim.size=Vector2(1600,900)
+    claim.configure(host.campaign,journey.current_step())
+    verify(node("Authored_music_folded")!=null and not claim.card_player.playing,"day five starts with the same closed card")
+    await click("DayFiveMusicCardFold")
+    await settle(.68)
+    verify(node("Authored_music_open")!=null and claim.card_player.stream==host.campaign.MUSIC_CARD_TRACK and claim.card_player.playing,
+        "day five manually unfolds the same card and plays the same sound")
+    await shot("day-five-card")
+    await inspect_detail()
+    verify(0 in claim.answer.seen and not claim.finish_button.disabled,"day five records the monster cue after opening")
+    claim.request_close()
+    await settle()
+    journey.state.events.music_home.step=2
+    host._world("chess_stall")
+    host.walker.foot.x=anchor
+    await settle(.65)
+    verify(event.steps[2].speaker=="小浣熊" and is_instance_valid(host.campaign.supplied_actor),
+        "the raccoon waits by the chess corner")
+    host.campaign.open_current()
+    await settle(.3)
+    verify(is_instance_valid(node("PresentEnvelope")) and host.modal.name=="ShowCarriedLetter","card is offered through the physical handoff")
+    await shot("day-five-return")
+    await click("PresentEnvelope")
+    await click("OfferToResident")
+    await settle(.35)
+    await click("TalkPrompt")
+    verify(is_instance_valid(node("AdvanceDialogue")),"the recipient speaks only after the conversation cue")
+    for turn in 20:
+        if journey.token()!="music_home:2":break
+        await key(KEY_SPACE)
+        await settle(.15)
+    var delivery:Dictionary=journey.delivery_record("music_home:2")
+    verify(journey.state.events.music_home.done and delivery.get("recipient")=="小浣熊",
+        "the raccoon receives the card and the delivery is saved")
+    verify(is_instance_valid(node("RaccoonAtChess")) and node("RaccoonAtChess").is_visible_in_tree(),
+        "the recipient stays on the street when the receipt appears")
+    verify(host._collect_bag_entries().all(func(item:Dictionary):return item.id!="campaign:music_card"),
+        "a delivered card no longer remains in the bag")
+    await shot("day-five-receipt")
     host.sound.shutdown()
     host.queue_free()
     await process_frame
