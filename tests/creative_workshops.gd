@@ -324,6 +324,7 @@ func run() -> void:
 	if not check(is_instance_valid(reply),"the resident’s reply has arrived on day three"):finish();return
 	await click_at(reply.get_global_rect().get_center()*fit)
 	check("STILL" in desk.state.rewards and desk.stocks[-1].cuts[0].word=="STILL","the enclosed word can be cut into a future letter")
+	check("Exchange" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"taking the actual reply enclosure collects Exchange")
 	desk.request_index=4
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
 	await shot("07-sea-letter")
@@ -372,6 +373,7 @@ func _exercise_records(journey:RefCounted)->void:
 		await press.complete_action()
 		check(press.step==stage+1,"press or sleeve step "+str(stage))
 	var records=studio.library.list_records()
+	check("Make" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"pressing and filing an actual record collects Make")
 	if check(records.size()==1,"one record persists on the shelf"):
 		check(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved master and sleeve can be replayed")
 	await shot("05-record-shelf")
