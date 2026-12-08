@@ -61,6 +61,14 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
             options.append({"id":"later","text":host._tr("我先跑完这趟。","Let me finish my round.") if errands else host._tr("我待会儿来。","I’ll come back in a bit.")})
         var speaker:String=host.campaign.EN_SPEAKERS.get(row[0],row[0]) if english else row[0]
         paper.configure(speaker,row[2 if english else 1],options,"courier_source.jpg",portrait)
+        if occasion=="answer_book":
+            var book := preload("res://scripts/tarot/answer_book.gd").new()
+            book.name="OfferedAnswerBook"
+            book.cover_only=true
+            book.locale=paper.locale
+            UI.place(book,paper,Rect2(707,305,217,239))
+            book.rotation=-.07
+            paper.move_child(book,paper.get_node("DialogueLeaf").get_index())
         paper.set_text_rate(host.preferences.text_rate())
     paper.refresh_language=show_turn
     paper.advanced.connect(func():

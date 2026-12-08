@@ -133,6 +133,8 @@ func book_and_portrait() -> void:
 	await answer("book")
 	await create_timer(.32).timeout
 	check(host.modal.get_meta("occasion","")=="answer_book","Anne can ask about the book")
+	check(node("OfferedAnswerBook")!=null and node("OfferedAnswerBook").cover_only,"the same bound volume appears on the conversation paper")
+	await snap("book-dialogue")
 	await answer("accept")
 	await create_timer(.25).timeout
 	var book = host.modal

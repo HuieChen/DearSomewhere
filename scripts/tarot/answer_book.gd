@@ -13,6 +13,7 @@ const PAPER := Color("#f4e4c7")
 const LINEN := Color("#735265")
 const SPINE := 800.0
 var locale := "zh"
+var cover_only := false
 var entries: Array
 var page := -1
 var marked := 0
@@ -33,6 +34,10 @@ func words(zh: String, en: String) -> String:
 	return en if locale == "en" else zh
 
 func _ready() -> void:
+	if cover_only:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process_input(false)
+		return
 	z_index = 60
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
@@ -111,14 +116,14 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and (thumbing or drag_side != 0):
 		if motion and motion.is_running(): return
-		var at := get_global_transform_with_canvas().affine_inverse() * event.position
+		var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if thumbing: _thumb(at)
 		else: _move_corner(at)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if not thumbing and drag_side == 0: return
 		if motion and motion.is_running(): return
-		var at := get_global_transform_with_canvas().affine_inverse() * event.position
+		var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if thumbing:
 			_thumb(at)
 			_open_at(marked)
@@ -243,6 +248,11 @@ func _print(pos: Vector2, ink: Color) -> void:
 	_star(pos+Vector2(-45,0),4,ink)
 
 func _draw() -> void:
+	if cover_only:
+		var fit := minf(size.x/(BOARD.size.x+22),size.y/(BOARD.size.y+35))
+		draw_set_transform(-BOARD.position*fit,0,Vector2.ONE*fit)
+		_closed_art()
+		return
 	if table == null: return
 	draw_texture_rect(table,Rect2(0,0,1600,900),false)
 	if page < 0 and not opening:
