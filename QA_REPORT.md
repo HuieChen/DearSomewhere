@@ -1445,3 +1445,7 @@ Windows 成品源码为 736163752a3078d7991c655cc4650ac19be3d913，PCK 的 SHA-2
 最终验证的游戏源码为 `50a18a4c`。合入主线角色更新后，夏透明仍在店内对话，抽牌、翻牌和解读时保留牌桌右侧的空布面。
 
 [实机画面对照](docs/testing/chess-corner-20261207/table-ui-review.jpg) · [窗口、检查数与包校验值](docs/testing/chess-corner-20261207/table-ui-review.json)
+
+## 2026-12-08 · 从任务纸拿到同一封信
+
+在正式 Windows 资源包 `c7dd361edb5f4bca185b69474f85279e25d44070` 上，中文、英文五日分别 1,272、1,248 项通过。两种语言各覆盖 23 个检查台、367 项检查，各通过 34 项邮袋和装箱检查。另从正式主场景封面继续到实物外封再返回，9 项通过；手记与晚间返回通过 24 项。可玩 PCK 的 SHA-256 为 `ecbfe9bac370d233923d25df0a3a986173112bf1d3f75978735e9115161ca37d`。正式 EXE 正常关闭后仍报告 6 个 RefCounted；系统桌面点击未取得有效画面。逐项范围、原生渲染截图和研究出处见[邮务连贯度验收](docs/testing/POSTAL_CONTINUITY_ACCEPTANCE_20261208.md)。
