@@ -396,6 +396,7 @@ func run()->void:
                     await settle(.3)
             "manuscript":await read_attic_sheets()
             "read","inspect":
+                if token=="music_home:1":await click("DayFiveMusicCardFold")
                 if current.get("folio","") == "comparison":
                     for index in 2:
                         await click("LoupeDock")
@@ -528,7 +529,9 @@ func run()->void:
                 sentence.grab_focus();await key(KEY_ENTER)
                 verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
                 await click("CampaignFinish")
-            "sound":await click("CampaignFinish")
+            "sound":
+                await click("MusicCardFold")
+                await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
                 await click("Cutout_leaf")

@@ -701,7 +701,7 @@
           "kind": "sound",
           "place": "chess_stall",
           "title": "路边的音乐贺卡",
-          "text": "声音从路边的长椅附近传来。",
+          "text": "棋摊那条街上，远远传来一声怪兽叫。",
           "gives": {
             "music_card": "路边捡到一张会响的贺卡，未写收件人。"
           },
@@ -715,13 +715,13 @@
           "place": "post_office",
           "title": "暂存贺卡",
           "pages": [
-            "卡上没有收件人。合页内藏着发声片；合起后音乐停了。",
-            "先放在待认领格，不替它猜一个主人。"
+            "合页里夹着一块发声片。翻开是怪兽吼和轰隆声，合起来就安静了。",
+            "封面没写名字。先放在待认领格，等有人来找。"
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
-            "No name on the card. There's a little sound chip in the fold. The music stops when the card shuts.",
-            "Leave it in the unclaimed tray until someone comes looking for it."
+            "A sound chip sits inside the fold. The card opens on a monster's roar and a crash. Shut it and the sound stops.",
+            "There's no name on the cover. Leave it in the unclaimed tray until someone comes looking."
           ]
         },
         {
@@ -3345,9 +3345,9 @@
           "title": "宇星晴",
           "speaker": "宇星晴",
           "lines": [
-            "你说的那段旋律，我做过一张会响的卡。是准备送给夏透明的。",
-            "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
-            "你哼两句？我回邮局听听，是那张就给她送去。"
+            "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
+            "海鸥帮我捎过去的。飞过棋摊时它没叼稳，卡就掉到长椅边了。",
+            "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。"
           ],
           "requires": [
             "music_card"
@@ -3355,18 +3355,18 @@
           "turns": [
             {
               "speaker": "宇星晴",
-              "zh": "你说的那段旋律，我做过一张会响的卡。是准备送给夏透明的。",
-              "en": "That tune you mentioned? I made a card that plays it. It was for Xia Touming."
+              "zh": "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
+              "en": "Does it go da, da, DUM, then a monster bellows? That's the birthday card I sent Raccoon."
             },
             {
               "speaker": "宇星晴",
-              "zh": "那天带着望远镜，收东西时把卡弄丢了。她在塔罗店。",
-              "en": "I had my binoculars with me that day. I must've lost the card while I was packing up. She's at the tarot shop."
+              "zh": "海鸥帮我捎过去的。飞过棋摊时它没叼稳，卡就掉到长椅边了。",
+              "en": "Gull was bringing it over for me. It lost its grip above the chess corner and the card fell by the bench."
             },
             {
               "speaker": "Anne",
-              "zh": "你哼两句？我回邮局听听，是那张就给她送去。",
-              "en": "Could you hum the first bit? I’ll listen again back at the post office. If it’s the same tune, I’ll take it to her."
+              "zh": "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。",
+              "en": "I'd remember that roar anywhere. I'll listen once more at the post office, then take the card to the chess corner."
             }
           ],
           "title_en": "Yu Xingqing"
@@ -3376,56 +3376,56 @@
           "place": "post_office",
           "title": "待认领的卡",
           "pages": [
-            "熟悉的旋律与宇星晴哼出的调子相同。折角和制作方式也对得上。"
+            "开头三声过后，怪兽吼了一声。声音和宇星晴说的一样。"
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
-            "The tune is the same one Yu Xingqing hummed. The folded corner and the way the card was made match, too."
+            "Three notes, then a monster's roar. It sounds just like the card Yu Xingqing described."
           ]
         },
         {
           "kind": "talk",
-          "place": "tarot_shop",
-          "title": "夏透明",
-          "speaker": "夏透明",
+          "place": "chess_stall",
+          "title": "小浣熊",
+          "speaker": "小浣熊",
           "lines": [
-            "原来是给我的。我打开听听。",
-            "谢谢你一直替它找主人。"
+            "噢！怪兽打到第三声才出场，这就是我的。宇星晴知道我爱看这个。",
+            "我在长椅边捡的。海鸥路过棋摊的时候没叼稳。",
+            "还好是怪兽在喊。我刚才喊它好多声，它可一声都没听见。"
           ],
           "gives": {
-            "music_delivered": "宇星晴做的音乐贺卡，已交给夏透明。"
+            "music_delivered": "宇星晴寄出的生日贺卡已归还小浣熊。海鸥送信时不慎掉在棋摊旁。"
           },
           "turns": [
             {
-              "speaker": "夏透明",
-              "zh": "原来是给我的。我打开听听。",
-              "en": "So it was for me. Let's hear it."
+              "speaker": "小浣熊",
+              "zh": "噢！怪兽打到第三声才出场，这就是我的。宇星晴知道我爱看这个。",
+              "en": "Oh! The monster comes in after the third note. That's mine. Yu Xingqing knows I love these films."
             },
             {
-              "speaker": "夏透明",
-              "zh": "居然还是这个调子。行吧，我收下了。",
-              "en": "Same tune after all this time. All right, I'll keep it.",
-              "source_id": "c27_0374"
+              "speaker": "Anne",
+              "zh": "我在长椅边捡的。海鸥路过棋摊的时候没叼稳。",
+              "en": "I picked it up by the bench. Gull lost its grip over the chess corner."
             },
             {
-              "speaker": "夏透明",
-              "zh": "谢谢你一直替它找主人。",
-              "en": "Thanks for seeing it all the way here."
+              "speaker": "小浣熊",
+              "zh": "还好是怪兽在喊。我刚才喊它好多声，它可一声都没听见。",
+              "en": "Good thing the monster knew how to shout. I called after Gull about ten times and it didn't hear a thing."
             }
           ],
-          "title_en": "Xia Touming",
+          "title_en": "Raccoon",
           "gives_en": {
-            "music_delivered": "Yu Xingqing's musical card has reached Xia Touming."
+            "music_delivered": "Yu Xingqing's birthday card is back with Raccoon. Gull dropped it by the chess corner on the way."
           }
         }
       ],
-      "memory": "第一晚捡到的音乐贺卡，交到了夏透明手里。",
+      "memory": "第一晚听见的那声怪兽吼，原来是小浣熊的生日贺卡。",
       "after": [
         "dog_gift"
       ],
       "minute": 660,
       "title_en": "The musical card finds its owner",
-      "memory_en": "The card I found on the first evening reached Xia Touming."
+      "memory_en": "The roar I heard on the first evening came from Raccoon's birthday card."
     },
     {
       "id": "cover_letter",

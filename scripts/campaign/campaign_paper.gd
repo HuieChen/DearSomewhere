@@ -88,7 +88,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
-    unfolded_music_card=bool(answer.get("unfolded",true))
+    unfolded_music_card=bool(answer.get("unfolded",false))
     kept_letter=kept
     if kept:
         expected_token="grandmother:3"
@@ -654,16 +654,20 @@ func _music_card() -> void:
     update_label.call()
     button.pressed.connect(func():
         var was_open := unfolded_music_card
+        var had_opened := bool(answer.get("found",false))
         answer.unfolded = not was_open
+        answer.found = had_opened or not was_open
         if not _persist():
             answer.unfolded = was_open
+            answer.found = had_opened
             return
         unfolded_music_card = not was_open
         sound.play("letter_fold")
         card.set_open(unfolded_music_card,true)
         update_label.call()
-        _update_card_tune())
-    answer.found = true
+        _update_card_tune()
+        finish_button.disabled = not bool(answer.found))
+    finish_button.disabled = not bool(answer.get("found",false))
     notice.text = ""
     finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
     if card_player == null:_update_card_tune()
@@ -744,11 +748,12 @@ func _inspection() -> void:
             record.inside_tint = AuthoredMail.letter_tint(event_id,page)
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
-        if expected_token=="music_found:1":
+        if expected_token in ["music_found:1","music_home:1"]:
+            var opened := page==0 if expected_token=="music_found:1" else unfolded_music_card
+            record.authored_mail="music_open" if opened else "music_folded"
             record.animate_hinge=animate_card_turn
-            record.hinge = page==0
-            if unfolded_music_card!=record.hinge or (record.hinge and card_player==null):
-                unfolded_music_card=record.hinge
+            if unfolded_music_card!=opened or card_player==null:
+                unfolded_music_card=opened
                 _update_card_tune()
         if record.has("trace_notes"):
             # Legacy observations of this page recorded both facts together.
@@ -780,6 +785,9 @@ func _inspection() -> void:
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
+        if expected_token=="music_home:1" and not unfolded_music_card:
+            notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
+            return
         seen.append(page)
         if not _persist():
             seen.erase(page)
@@ -788,8 +796,6 @@ func _inspection() -> void:
         sound.play("paper")
         if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
             preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe")
-        if expected_token == "music_home:1" and card_player == null:
-            _update_card_tune()
         finish_button.disabled = seen.size() < pages.size())
     var folding_card := expected_token=="music_found:1"
     if folding_card:
@@ -797,6 +803,10 @@ func _inspection() -> void:
         var action:=_action(area,_tr("打开贺卡","Open the card") if folded else _tr("合上贺卡","Fold the card"),
             Rect2(259,400,230,48),_page.bind(-1 if folded else 1))
         action.name="PagePrevious" if folded else "PageNext"
+    elif expected_token=="music_home:1":
+        var action:=_action(area,_tr("合上贺卡","Fold the card") if unfolded_music_card else _tr("打开贺卡","Open the card"),
+            Rect2(259,400,230,48),_flip_returning_card)
+        action.name="DayFiveMusicCardFold"
     elif pages.size() > 1 and folio != "comparison":
         var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
@@ -811,7 +821,7 @@ func _inspection() -> void:
         next.disabled = page == pages.size()-1
         if not next.disabled:
             _label_source_tab(next, pages[page+1], false, english)
-    if folio!="comparison" and not folding_card:
+    if folio!="comparison" and not folding_card and expected_token!="music_home:1":
         var edge:=Button.new()
         edge.name="ObjectEdge"
         edge.flat=true;MailDesk.bare(edge)
@@ -823,6 +833,19 @@ func _inspection() -> void:
             elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
+
+func _flip_returning_card()->void:
+    var opened := not unfolded_music_card
+    answer.unfolded=opened
+    if not _persist():
+        answer.unfolded=unfolded_music_card
+        return
+    unfolded_music_card=opened
+    sound.play("letter_fold")
+    _update_card_tune()
+    animate_card_turn=true
+    _build()
+    animate_card_turn=false
 
 func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:bool)->void:
     var sides:Array = record.get("header",["另一面","Other side"])

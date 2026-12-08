@@ -52,7 +52,7 @@ const LETTER_REFERRALS := {
         "Xanni":["节目单我收过一份。你想问那晚听起来是什么样，去观景台吧。那边有人比我记得清楚。","I kept a programme. If you want to know what it sounded like, try the lookout. Someone there remembers it better than I do."]
     },
     "music_home:2": {
-        "咸鱼":["夏透明？她来拿吃的，手上还常拿着半副牌。你往塔罗店走。","Xia Touming? She comes for food with half a deck still in her hand. Try the tarot shop."]
+        "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
         "Maya":["这张我没见过。你问问餐车老板？午饭那会儿，她能见到半个镇的人。","I haven’t seen that flyer. Ask at the food truck. Half the town comes by at lunch."],
@@ -93,8 +93,8 @@ const ROUND_LEADS := {
         "社区中心平时接待街坊。我去值班台问问怎么传阅。","People come through the community center all day. I’ll ask at the desk about passing the letter around."],
     "rae:1": ["谁还记得周四那场演出？","Who remembers that Thursday concert?",
         "我带上节目单去观景台，问问那晚听歌的人。","I’ll take the programme to the lookout and ask about that night."],
-    "music_home:2": ["到哪里能找到做牌占的人？","Where can I find the card reader?",
-        "宇星晴说起了夏透明。我把会响的卡带去塔罗店。","Yu Xingqing mentioned Xia Touming. I’ll take the musical card to the tarot shop."]
+    "music_home:2": ["小浣熊这会儿在哪儿？","Where's Raccoon right now?",
+        "把贺卡带到树下棋摊，交给小浣熊。","Bring the card to Raccoon at the chess corner."]
 }
 const WEDNESDAY_NOTICE := ["周三下午去社区中心摆桌。牌盒我带走了。","On Wednesday afternoons I set up at the community center. I’ve taken the box of cards with me."]
 
@@ -114,7 +114,11 @@ var host:Control
 var journey:RefCounted=State.new()
 var target:Button
 var music:AudioStreamPlayer
-const MUSIC_CARD_TRACK := preload("res://assets/audio/story/just_as_soon.mp3")
+const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
+const MusicPopUp := preload("res://scripts/campaign/music_pop_up.gd")
+const RACCOON_ART := preload("res://assets/authoring/music_card_20261208/raccoon.webp")
+const CARD_PICKUP_DISTANCE := 102.0
+const CARD_HEARING_DISTANCE := 1120.0
 var street_music_gain := 0.0
 var opening:=false
 var hand_over_batch:=false
@@ -618,6 +622,9 @@ func mount()->void:
     if place in host.SHOP_INTERIORS:return
     if place=="chess_stall" and current.get("speaker")=="Arthur":return
     if host._street_road.family!=FAMILIES.get(place,""):return
+    if current.kind=="sound":
+        _mount_dropped_card(place)
+        return
     var label:String=_interaction_label(current)
     target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
@@ -626,7 +633,7 @@ func mount()->void:
     DailyDesk.bare(target)
     target.accessibility_name=label
     target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","")=="Arthur" or current.get("handoff_item","")=="bone"):
+    if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","") in ["Arthur","小浣熊"] or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position
         target.size=supplied_actor.size
         target.text=""
@@ -637,6 +644,25 @@ func mount()->void:
         icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
         UI.place(icon,target,Rect2(42,5,50,39))
+
+func _mount_dropped_card(place: String) -> void:
+    var x:=_anchor(place)
+    target=UI.button(host._street_road.world,"",Rect2(x-50,826,100,48),func():
+        if host.busy or is_instance_valid(host.modal):return
+        if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:
+            open_current()
+        else:
+            host.walker.walk_to(Vector2(x,872),open_current))
+    target.name="CampaignInteract"
+    target.z_index=2
+    target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    target.accessibility_name=_interaction_label(journey.current_step())
+    DailyDesk.bare(target)
+    var card:=MusicPopUp.new()
+    card.name="DroppedMusicCard"
+    card.ground_pose=true
+    card.modulate=host.walker.modulate
+    UI.place(card,target,Rect2(12,2,76,43))
 
 func _mount_maya_letter()->void:
     var old:=host.stage.get_node_or_null("DeskMayaLetter") as Button
@@ -715,6 +741,17 @@ func _mount_supplied_actor()->void:
     if family=="community" and not at_card_table:
         supplied_actor=host._street_road.world.get_node_or_null("NanxingWorld") as TextureRect
         return
+    if speaker=="小浣熊" and place=="chess_stall" and family=="postal":
+        supplied_actor=TextureRect.new()
+        supplied_actor.texture=RACCOON_ART
+        supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        supplied_actor.name="SuppliedCampaignActor"
+        supplied_actor.modulate=host.walker.modulate
+        supplied_actor.z_index=1
+        UI.place(supplied_actor,host._street_road.world,Rect2(_anchor(place)-150,725,151,123))
+        host._street_road.ambient_figures.append(supplied_actor)
+        return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
     if arthur_at_chess:return # The chess visitor owns Arthur and his speech bubble here.
     if (key.is_empty() and not arthur_at_chess and not at_card_table) or family!=FAMILIES.get(place,""):return
@@ -763,6 +800,7 @@ func interact_here()->bool:
             return true
     var current:Dictionary=journey.current_step()
     if current.is_empty() or not at(str(current.place)):return false
+    if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:return false
     open_current()
     return true
 
@@ -880,9 +918,6 @@ func _resident_after_work(id: String) -> Array:
                 return [{"speaker":"Theo","zh":"你把这一段再哼一次。我总把最后一个音唱早。","en":"Hum that bit again, would you? I keep coming in early on the last note."},
                     {"speaker":"Anne","zh":"我也不知道该在哪儿进。","en":"I don’t know when it comes in either."},
                     {"speaker":"Theo","zh":"那正好。咱俩各唱各的，我听听哪个顺耳。","en":"Perfect. You do yours, I’ll do mine. Let’s hear which one works."}]
-        "TarotGuest":
-            if events.music_home.done:
-                return [{"speaker":"夏透明","zh":"我合上了，脑子里还在响。等宇星晴来，我倒要问问，怎么就偏挑了这个调子。","en":"I closed the card and it’s still playing in my head. Next time I see Yu Xingqing I’m asking why it had to be that tune."}]
         "lookout":
             if events.performance.done:
                 return [{"speaker":"Anne","zh":"刚才我连咳嗽都忍着。忘了这是录下来的。","en":"I was holding in a cough just now. I forgot it was a recording."},
@@ -899,6 +934,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
+    if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:
+        host.walker.walk_to(Vector2(_anchor(current.place),872),open_current)
+        return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
         host._enter_shop(str(current.place))
         return
@@ -1252,6 +1290,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
+    if current.speaker=="小浣熊":portrait=""
     if host.view == "world":
         host._hide_courier_for_closeup(true)
     host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
@@ -1260,6 +1299,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
     dialogue.cue.connect(host.sound.play)
+    if journey.token()=="music_home:2" and current.speaker=="小浣熊":
+        var card_sound:=AudioStreamPlayer.new()
+        card_sound.stream=MUSIC_CARD_TRACK
+        card_sound.bus=music.bus
+        card_sound.volume_db=-13.0
+        dialogue.add_child(card_sound)
+        card_sound.play()
+        host.sound.focus_story_recording(card_sound)
     dialogue.set_meta("campaign_page",0)
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0}
     dialogue.refresh_language=func():
@@ -1778,14 +1825,13 @@ func _process(delta:float)->void:
         street_music_gain=0.0
         return
     var current:Dictionary=journey.current_step()
-    var place:=""
-    if current.get("kind")=="sound" and bool(journey.work(journey.current_id()).get("answer",{}).get("unfolded",true)):place=str(current.place)
-    elif journey.token() == "music_home:0":place="lookout"
-    elif journey.state.evidence.has("music_delivered"):place="tarot_shop"
-    var aim := 0.0
-    if not place.is_empty() and is_instance_valid(host._street_road) and host._street_road.family==FAMILIES.get(place,""):
-        var distance:float=absf(host.walker.foot.x-_anchor(place))
-        aim=clampf(1.0-distance/1200.0,0.0,1.0)*.17
+    var aim:=0.0
+    if current.get("kind")=="sound" and is_instance_valid(host._street_road):
+        var place:=str(current.place)
+        if host._street_road.family==FAMILIES.get(place,""):
+            var distance := absf(host.walker.foot.x-_anchor(place))
+            var proximity := clampf(1.0-distance/CARD_HEARING_DISTANCE,0.0,1.0)
+            aim=.38*pow(proximity,1.65)
     street_music_gain=move_toward(street_music_gain,aim,delta*.62)
     if street_music_gain<.001:
         if music.playing:music.stop()
