@@ -432,7 +432,7 @@ func _apply_hand(dt: float) -> void:
 		elif kind!="spoon" and not world.pan.active and Rect2(687,534,246,104).has_point(pan_local):
 			# A low stroke meets the inner wall. Limit the painted blade edge,
 			# leaving room for a slice between it and the rim. Lifting clears it.
-			var blade_arm := (Vector2(-14,0)-grip.local_anchor).rotated(grip.target_angle)
+			var blade_arm: Vector2 = (Vector2(-14,0)-grip.local_anchor).rotated(grip.target_angle)
 			var blade: Vector2 = world.pan.local_point(world.to_local(requested+blade_arm))
 			if blade.y>=550 and blade.y<=632 and blade.x>=656 and blade.x<=965:
 				var wall_x := clampf(blade.x,718,903)
