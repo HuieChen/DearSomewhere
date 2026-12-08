@@ -20,11 +20,15 @@ func run()->void:
     host._post_office_room(0)
     await settle(.6)
     var hud:=node("OpenTasks")
-    var full_size:Vector2=preload("res://scripts/campaign/task_slip.gd").REGIONS.clipped.size*.39
-    verify(hud.size.y < full_size.y-75 and is_equal_approx(hud.size.x,full_size.x),"folded HUD returns vertical space to the room at full original width")
+    var artwork:=preload("res://scripts/campaign/task_slip.gd").texture("clipped")
+    verify(hud.size.y <= 160 and is_equal_approx(hud.size.aspect(),artwork.get_size().aspect()),"compact HUD keeps the supplied drawing in proportion")
     await shot("counter-"+locale)
     await click("OpenTasks")
     verify(node("CurrentTask")!=null and node("NextTaskPage")==null,"one task needs no pagination")
+    var page_bounds:=node("TaskSlip").get_global_rect()
+    var footer:=node("TasksToBag").get_global_rect()
+    verify(node("TaskSlip").texture==artwork,"single-row page uses the full source artwork")
+    await shot("single-"+locale)
     await key(KEY_ESCAPE)
     var ids:Array[String]=[]
     for item:Dictionary in journey.catalog.events:
@@ -40,6 +44,7 @@ func run()->void:
     var seen:Array[String]=[]
     for index in 3:
         var sheet:=node("TaskSlip")
+        verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"sheet and footer stay in place on page %d"%index)
         verify(sheet.get_global_rect().encloses(node("TasksToBag").get_global_rect()),"footer fits page %d"%index)
         verify(not node("TaskPageNumber").get_global_rect().intersects(node("TasksToBag").get_global_rect()),"page count clears bag link")
         var counter:=node("TaskPageNumber")
@@ -69,8 +74,13 @@ func run()->void:
     preload("res://scripts/campaign/task_slip.gd").open(long_task)
     await settle(.32)
     var line:=node("CurrentTask") as Label
-    verify(line.get_line_count()>=3 and line.get_line_count()==line.get_visible_line_count(),"long assignment is visible in full")
-    verify(line.get_rect().end.y<node("PendingTask1").get_rect().position.y,"extra ink stays above the next assignment")
+    var pieces:PackedStringArray=[line.text]
+    for continuation in node("TaskSlip").find_children("TaskContinuation*","Label",false,false):
+        pieces.append(continuation.text)
+        verify(continuation.get_line_count()==continuation.get_visible_line_count(),"continued ink remains visible")
+    verify(pieces.size()>1 and "".join(pieces).replace(" ","")==long_task._task_summary().replace(" ",""),"every word of the long task appears on the paper")
+    verify(node("TaskSlip").texture==artwork and node("TaskSlip").get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"long copy preserves the paper, clip, and footer position")
+    await shot("long-"+locale)
     await key(KEY_ESCAPE)
     long_task.free()
     print("TASK_PAGES ",locale," checks=",checks," failures=",errors)

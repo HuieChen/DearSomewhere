@@ -72,9 +72,13 @@ func _long_task(fixture:LongTask,tag:String)->void:
 	await settle(.3)
 	var paper:=node("TaskSlip") as TextureRect
 	var label:=node("CurrentTask") as Label
-	verify(paper.texture.get_height()>Tasks.checklist_texture(1).get_height(),tag+" growing a long printed row preserves the paper edges")
-	verify(label.get_line_count()>=3 and label.get_visible_line_count()==label.get_line_count(),tag+" the entire task remains visible")
-	verify(label.get_rect().end.y+18.0<node("TasksToBag").get_rect().position.y,tag+" the end of the task leaves space above the bag action")
+	verify(paper.texture==Tasks.texture("clipped") and paper.size==Tasks.REGIONS.clipped.size,tag+" the printed sheet keeps its original size")
+	var ink:=label.text
+	for line in paper.find_children("TaskContinuation*","Label",false,false):
+		ink+=line.text
+		verify(line.get_line_count()==line.get_visible_line_count(),tag+" continuation ink remains legible")
+	verify(ink.replace(" ","")==fixture.copy.replace(" ",""),tag+" the entire task remains visible")
+	verify(label.get_rect().end.y+18.0<node("TasksToBag").get_rect().position.y,tag+" the task leaves space above the bag action")
 	_verify_action(node("TasksToBag") as Button,tag+" task")
 	if tag.ends_with("1280"):await shot("task-"+tag)
 	host._close()
