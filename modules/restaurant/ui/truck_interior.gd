@@ -263,14 +263,15 @@ func refresh()->void:
 	for id:String in buttons:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
-		var b:TextureButton=buttons[id]
+		var b:PartButton=buttons[id]
 		b.visible=stocked or held
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
 		b.focus_mode = Control.FOCUS_ALL if selectable else Control.FOCUS_NONE
-		b.modulate.a=1.0 if stocked else .3
+		b.moving_art.visible = stocked
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
+		b.accessibility_name = b.tooltip_text
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
@@ -394,6 +395,9 @@ func _input(event: InputEvent) -> void:
 			select(id, slot_press_position)
 		return
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if event.canceled:
+		pending_slot = null
 		return
 	# A click carries the object. Moving a pressed object transfers the same grip to the counter.
 	if not event.pressed:
