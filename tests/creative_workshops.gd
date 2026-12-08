@@ -478,6 +478,8 @@ func exercise_stationery_days(journey:RefCounted) -> void:
 		check(not is_instance_valid(host.modal),"stand up in the post office on day %d"%day)
 
 func _exercise_records(journey:RefCounted)->void:
+	# Make unlocks on day three in the heirloom route.
+	journey.state.day=3
 	host.core.state.minute=13*60
 	journey.state.minute=13*60
 	host._shop_room("record_store")
