@@ -1,5 +1,6 @@
 extends Control
 signal changed
+signal fragment_released(piece)
 signal picked
 const Piece=preload("res://extensions/collage_letter/scripts/v3/paper_object.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
@@ -45,8 +46,7 @@ func set_studio_texture(tex:Texture2D)->void:
   add_child(studio_overlay)
  if is_instance_valid(studio_overlay):studio_overlay.texture=tex
 
-func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
- var p=Piece.new()
+static func fragment_dimensions(d:Dictionary) -> Vector2:
  var word=str(d.get("word",""))
  var shown=preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(word)
  var text_width=CutStyle.font_for(d).get_string_size(shown,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x
@@ -54,12 +54,16 @@ func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
  if d.has("asset_path"):dimensions=Vector2(153,128) if d.kind=="photo" else Vector2(78,96)
  if d.get("kind","")=="tape":
   var ext:Array=d.get("extent",[128,34]);dimensions=Vector2(ext[0],ext[1])
+ return dimensions
+func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
+ var p=Piece.new()
+ var dimensions:=fragment_dimensions(d)
  p.setup(d,at,dimensions);p.data.fragment=true;p.resizable=true;p.movable=not read_only
  if read_only:p.mouse_filter=Control.MOUSE_FILTER_IGNORE
  p.picked.connect(func(paper):selected=paper;picked.emit())
  p.changed.connect(func(_p):changed.emit())
  p.examined.connect(func(paper):selected=paper)
- p.dropped.connect(func(_p):changed.emit())
+ p.dropped.connect(func(piece):fragment_released.emit(piece);changed.emit())
  add_child(p);fragments.append(p);changed.emit();return p
 func placed() -> Array:
  var result=[]

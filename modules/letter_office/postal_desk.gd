@@ -22,6 +22,11 @@ var status:Label
 var state:Dictionary={"draft":{},"sent":[]}
 var stocks:Array=[]
 var stock_index:=0
+var drawer_page := 0
+var lifted_scrap: Control
+var pressed_scrap := -1
+var scrap_press := Vector2.ZERO
+var covered_stock: Array[CanvasItem] = []
 var busy:=false
 var delay:Timer
 var preview:Texture2D
@@ -74,7 +79,7 @@ func load_page()->void:
 		var previous:=Transform2D(-.035,Vector2(.97,.84),0,Vector2(-120,122))
 		var moved:Array=[]
 		for xy:Array in draft().loose_tape:
-			var point:Vector2=composer.transform*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
+			var point:Vector2=composer.get_transform()*(previous.affine_inverse()*Vector2(xy[0],xy[1]))
 			moved.append([point.x,point.y])
 		draft().loose_tape=moved
 	draft().window_table_v2=true
@@ -82,6 +87,7 @@ func load_page()->void:
 	composer.install_studio(str(draft().get("studio_png","")))
 	composer.restore(draft().get("pieces",[]))
 	composer.changed.connect(_edited_sheet)
+	composer.fragment_released.connect(_drop_on_drawer)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
 	if is_instance_valid(tape_work):remove_child(tape_work);tape_work.queue_free()
 	tape_work=preload("res://modules/letter_office/tape_work.gd").new()
@@ -143,7 +149,8 @@ func surface_tools()->void:
 	printed.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	ui.add_child(printed)
 	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
-	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("取一张可剪的素材纸","Take a sheet of printed scraps")
+	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("纸片抽屉","Paper drawer")
+	drawer.tooltip_text=t("打开抽屉 · 拖入纸片可收好","Open the drawer · Drop scraps here to keep them")
 	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
 	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
 	var machine=button(ui,"",Desk.MACHINE,open_typewriter,true)
@@ -240,6 +247,7 @@ func open_stock()->void:
 	sheet.sound.connect(func(event):audio.play(event))
 	sheet.cut.connect(func(region:Dictionary,index:int):take_cut(sheet,region,index))
 	modal.add_child(sheet)
+	show_kept_scraps()
 	if sheet.data.cuts.size()>6:
 		for direction in [-1,1]:
 			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(733 if direction<0 else 941,595,35,36),sheet.turn_page.bind(direction),true)
@@ -262,6 +270,189 @@ func open_stock()->void:
 		else:return
 		get_viewport().set_input_as_handled())
 
+func _drop_on_drawer(part: Control) -> void:
+	if is_instance_valid(modal) or is_instance_valid(packing): return
+	var middle := to_local(part.get_global_transform() * (part.size * .5))
+	if Desk.SCRAPS.grow(8).has_point(middle): store_scrap(part)
+
+const SCRAP_TRAY := Rect2(1038,290,362,192)
+const POCKET_SIZE := Vector2(171,86)
+
+func _kept_scraps() -> Array:
+	var kept: Array = draft().get("scrap_drawer",[])
+	for i in kept.size():
+		if not kept[i].has("cell"): kept[i].cell=i
+	return kept
+
+func _cell_at(point: Vector2) -> int:
+	var local := point - SCRAP_TRAY.position - Vector2(10,10)
+	if not Rect2(Vector2.ZERO,POCKET_SIZE*2).has_point(local): return -1
+	return drawer_page*4 + floori(local.x/POCKET_SIZE.x) + 2*floori(local.y/POCKET_SIZE.y)
+
+func _move_kept(index: int, cell: int) -> void:
+	var kept := _kept_scraps()
+	if cell<0 or index<0 or index>=kept.size() or int(kept[index].cell)==cell: return
+	var previous: int = kept[index].cell
+	for other: Dictionary in kept:
+		if int(other.cell)==cell:
+			other.cell=previous
+			break
+	kept[index].cell=cell
+	save_game()
+	audio.play("PAPER_SLIDE")
+	open_stock()
+
+func store_scrap(part: Control) -> void:
+	if not is_instance_valid(part) or not composer.fragments.has(part): return
+	var kept := _kept_scraps()
+	var occupied := {}
+	for previous: Dictionary in kept: occupied[int(previous.cell)]=true
+	var cell:=0
+	while occupied.has(cell): cell+=1
+	kept.append({"cell":cell,"data":part.data.duplicate(true), "rotation":part.rotation, "scale":[part.scale.x,part.scale.y]})
+	draft().scrap_drawer = kept
+	composer.selected = part
+	composer.remove_selected()
+	drawer_page = floori(float(cell)/4)
+	audio.play("PAPER_SLIDE")
+	save_game()
+
+func show_kept_scraps() -> void:
+	var kept := _kept_scraps()
+	var last_page:=0
+	for record: Dictionary in kept: last_page=maxi(last_page,floori(float(record.cell)/4))
+	drawer_page=clampi(drawer_page,0,last_page)
+	var tray := Control.new()
+	tray.name = "ScrapCompartments"
+	tray.position = SCRAP_TRAY.position
+	tray.size = SCRAP_TRAY.size
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(tray)
+	preload("res://scripts/campaign/gift_parcel.gd").packing_tray(tray)
+	# Match the little bevels on the painted front lip. The divisions remain
+	# visible when every scrap is on the letter.
+	for seam: Rect2 in [Rect2(178,7,5,178), Rect2(7,93,348,5)]:
+		var wood := ColorRect.new()
+		wood.position=seam.position
+		wood.size=seam.size
+		wood.color=Color("ac8253")
+		wood.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tray.add_child(wood)
+	for index in kept.size():
+		var record: Dictionary = kept[index]
+		var cell := int(record.cell)
+		if floori(float(cell)/4)!=drawer_page: continue
+		var pos := Vector2(18+(cell%2)*171,16+floori(float(cell%4)/2)*86)
+		var pick := button(tray,"",Rect2(pos,Vector2(154,76)),_activate_kept_scrap.bind(index),true)
+		pick.name = "KeptScrap%d" % index
+		pick.accessibility_name = t("取回纸片","Take scrap") + " · " + Text.show(str(record.data.get("word","")))
+		var dims := Composer.fragment_dimensions(record.data)
+		var sample = Composer.Piece.new()
+		sample.setup(record.data,Vector2.ZERO,dims)
+		pick.gui_input.connect(_scrap_press_input.bind(index,pick))
+		pick.tooltip_text=t("拖到另一格，或放回信纸。","Move to another pocket or back to the letter.")
+		sample.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		sample.movable=false
+		sample.rotation=record.rotation
+		var stored_scale := Vector2(record.scale[0],record.scale[1])
+		var envelope := Transform2D(sample.rotation,stored_scale,0,Vector2.ZERO)*Rect2(Vector2.ZERO,dims)
+		sample.scale=stored_scale*minf(1.0,minf(145.0/envelope.size.x,68.0/envelope.size.y))
+		sample.position=(pick.size-dims)*.5
+		pick.add_child(sample)
+	if last_page>0:
+		for direction in [-1,1]:
+			var turn:=button(modal,"‹" if direction<0 else "›",Rect2(1112 if direction<0 else 1240,490,54,42),func():drawer_page+=direction;open_stock(),true)
+			turn.disabled=drawer_page+direction<0 or drawer_page+direction>last_page
+			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
+
+func _activate_kept_scrap(index: int) -> void:
+	if pressed_scrap<0: retrieve_scrap(index)
+
+func _scrap_press_input(event: InputEvent, index: int, pick: Control) -> void:
+	if event is InputEventKey and event.pressed and event.shift_pressed:
+		var delta: int = {KEY_LEFT:-1,KEY_RIGHT:1,KEY_UP:-2,KEY_DOWN:2}.get(event.keycode,0)
+		if delta:
+			var cell: int = _kept_scraps()[index].cell
+			var to_cell := cell+delta
+			if to_cell>=drawer_page*4 and to_cell<drawer_page*4+4 and (absi(delta)==2 or floori(float(cell)/2)==floori(float(to_cell)/2)):
+				_move_kept(index,to_cell)
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		pressed_scrap = index
+		scrap_press = modal.get_global_transform().affine_inverse() * pick.get_global_transform() * event.position
+
+func _input(event: InputEvent) -> void:
+	if pressed_scrap<0 or not is_instance_valid(modal): return
+	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and is_instance_valid(lifted_scrap):
+		_reset_drawer_drag()
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventMouse: return
+	var point: Vector2 = modal.get_global_transform_with_canvas().affine_inverse()*event.position
+	if event is InputEventMouseMotion:
+		if not is_instance_valid(lifted_scrap) and point.distance_to(scrap_press)>7:
+			_lift_kept_scrap(pressed_scrap)
+		if is_instance_valid(lifted_scrap):
+			lifted_scrap.position = point-lifted_scrap.size*.5
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		var index := pressed_scrap
+		var dragging := is_instance_valid(lifted_scrap)
+		_reset_drawer_drag()
+		if dragging:
+			var page_at: Vector2 = composer.get_transform().affine_inverse()*point
+			if Composer.PAGE.has_point(page_at): retrieve_scrap(index,page_at)
+			else: _move_kept(index,_cell_at(point))
+		elif point.distance_to(scrap_press)<=7:
+			retrieve_scrap(index)
+		get_viewport().set_input_as_handled()
+
+func _lift_kept_scrap(index: int) -> void:
+	var kept := _kept_scraps()
+	if index < 0 or index >= kept.size(): return
+	var record: Dictionary = kept[index]
+	for child in modal.get_children():
+		if child is CanvasItem and child.visible and child.name!="ScrapCompartments":
+			covered_stock.append(child)
+			child.hide()
+	var pocket=modal.find_child("KeptScrap%d"%index,true,false)
+	if is_instance_valid(pocket):
+		for sample in pocket.get_children():
+			if sample is Composer.Piece:
+				covered_stock.append(sample)
+				sample.hide()
+	var piece = Composer.Piece.new()
+	piece.setup(record.data,Vector2.ZERO,Composer.fragment_dimensions(record.data))
+	piece.movable = false
+	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piece.rotation = record.rotation
+	piece.scale = Vector2(record.scale[0],record.scale[1])
+	modal.add_child(piece)
+	lifted_scrap = piece
+	audio.play("PAPER_PICK")
+
+func _reset_drawer_drag() -> void:
+	pressed_scrap = -1
+	for child in covered_stock:
+		if is_instance_valid(child): child.show()
+	covered_stock.clear()
+	if is_instance_valid(lifted_scrap):
+		lifted_scrap.queue_free()
+		lifted_scrap = null
+
+func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,140)) -> void:
+	var kept := _kept_scraps()
+	if index<0 or index>=kept.size(): return
+	var record: Dictionary = kept.pop_at(index)
+	var piece = composer.add_fragment(record.data,center-Composer.fragment_dimensions(record.data)*.5)
+	piece.rotation = record.rotation
+	piece.scale = Vector2(record.scale[0],record.scale[1])
+	composer.selected = piece
+	close_modal()
+	audio.play("PAPER_PICK")
+	save_game()
+
 func take_cut(sheet,region:Dictionary,index:int)->void:
 	var id:String=sheet.data.id
 	if not draft().has("cuts"):draft().cuts={}
@@ -281,6 +472,8 @@ func return_cut()->void:
 		# The first release stored the cut number only at the end of its ID.
 		var index:int=int(data.get("cut_index",str(data.id).get_slice("_",1).to_int()))
 		var last_piece:=true
+		for kept:Dictionary in draft().get("scrap_drawer",[]):
+			if kept.data.get("source","")==source and int(kept.data.get("cut_index",-1))==index:last_piece=false
 		for sibling in composer.fragments:
 			if sibling!=part and sibling.data.get("source","")==source and int(sibling.data.get("cut_index",-1))==index:
 				last_piece=false;break
@@ -292,6 +485,8 @@ func _unhandled_key_input(event:InputEvent)->void:
 	if not event is InputEventKey or not event.pressed or event.echo or is_instance_valid(modal) or is_instance_valid(packing):return
 	match event.keycode:
 		KEY_DELETE:return_cut()
+		KEY_D:
+			if is_instance_valid(composer.selected):store_scrap(composer.selected)
 		KEY_BRACKETLEFT:composer.lower_selected()
 		KEY_X:
 			if composer.split_selected():audio.play("PAPER_CUT")
@@ -375,6 +570,7 @@ func on_sent(mark:String)->void:
 	status.text=t("信封已经收好了。","Your sealed letter is filed.")
 
 func close_modal()->void:
+	_reset_drawer_drag()
 	if is_instance_valid(modal):remove_child(modal);modal.queue_free()
 	modal=null
 	if is_instance_valid(ui):

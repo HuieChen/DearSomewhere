@@ -1155,15 +1155,16 @@ func _packing()->void:
             _place_piece(Vector2i((event.position / cell_size).floor()))
     )
 
+    # Small notches in the lip reveal the packing pitch without ruling the box floor.
     for axis: int in 2:
         var limit: int = step.columns if axis == 0 else step.rows
         for slot: int in range(1,limit):
-            var line := Line2D.new()
-            line.width = 1.2
-            line.default_color = Color("73583e",0.35)
-            var offset := slot*cell_size
-            line.points = PackedVector2Array([Vector2(offset,5),Vector2(offset,grid.size.y-5)]) if axis==0 else PackedVector2Array([Vector2(5,offset),Vector2(grid.size.x-5,offset)])
-            grid.add_child(line)
+            var tick := Line2D.new()
+            tick.width = 1.5
+            tick.default_color = Color("796048", .62)
+            var offset := slot * cell_size
+            tick.points = PackedVector2Array([Vector2(offset,grid.size.y-7),Vector2(offset,grid.size.y-2)]) if axis==0 else PackedVector2Array([Vector2(2,offset),Vector2(7,offset)])
+            grid.add_child(tick)
     for i:int in step.items.size():
         var item:Dictionary=step.items[i]
         var pos:Array=answer.positions.get(item.id,[-1,-1,false])
@@ -1178,12 +1179,13 @@ func _packing()->void:
         piece.accessibility_name = _localized(item,"label")
         for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
             piece.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-        _piece_art(piece,item.id,shown_size)
+        _piece_art(piece,item.id,footprint)
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
         piece.add_theme_font_size_override("font_size", 18 if dimensions.x < 2 else 21)
-        piece.size = shown_size
+        piece.size = footprint
+        piece.scale = shown_size / footprint
         piece.set_meta("resting_position",at)
         piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
@@ -1310,7 +1312,7 @@ func _input(input: InputEvent) -> void:
     if input is InputEventMouseMotion:
         moving_piece = moving_piece or input.position.distance_to(packing_drag_start) > 5.0
         if moving_piece:
-            piece.size = piece.get_meta("footprint")
+            piece.scale = Vector2.ONE
             piece.position = area.get_global_transform_with_canvas().affine_inverse() * input.position - drag_origin
             _preview_placement(Vector2i(((piece.position-grid_origin)/cell_size).round()))
         get_viewport().set_input_as_handled()
@@ -1336,6 +1338,8 @@ func _set_piece(pos: Array, on_tray := false) -> void:
         var error := State.packing_error(step, item, pos, answer.positions)
         if on_tray:
             error = ""
+        var carried := moving_piece
+        var released_at: Vector2 = pieces[selected_item].position
         moving_piece = false
         if error.is_empty():
             var previous: Dictionary = answer.positions.duplicate(true)
@@ -1357,6 +1361,11 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             returned.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(returned,"position",rest,.16)
             return
         _build()
+        if carried and pieces.has(selected_item):
+            var seated: Control = pieces[selected_item]
+            var destination := seated.position
+            seated.position += (released_at - destination).limit_length(cell_size * .6)
+            seated.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(seated, "position", destination, .14)
         return
 
 func _rotate() -> void:

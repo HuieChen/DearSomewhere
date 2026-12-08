@@ -64,6 +64,7 @@ func drag_path(points:Array,frame:="",at_step:=-1)->void:
 		var point:Vector2=root.get_final_transform()*points[i]
 		var e:=InputEventMouseMotion.new()
 		e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
+		if i>0:e.relative=root.get_final_transform().basis_xform(points[i]-points[i-1])
 		send_input(e);await process_frame
 		if i==at_step:await shot(frame)
 		if i==0 or i==points.size()-1:
@@ -166,6 +167,54 @@ func run() -> void:
 	await click_at((sheet.global_position+cut_rect.get_center())*fit)
 	await wait_for()
 	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
+	var clip = desk.composer.fragments[0]
+	var source_cut: Dictionary = clip.data.duplicate(true)
+	var drawer: Button = desk.ui.get_node("PaperStockDrawer")
+	var paper_at: Vector2 = clip.get_global_transform() * (clip.size * .5)
+	await drag_path([paper_at * fit, paper_at.lerp(drawer.get_global_rect().get_center(),.5) * fit, drawer.get_global_rect().get_center()*fit])
+	var kept: Array = desk.draft().get("scrap_drawer", [])
+	if not check(kept.size()==1 and desk.composer.fragments.is_empty(),"put the actual clipping away"):finish();return
+	check(kept[0].data==source_cut,"store the original clipping and its source")
+	await click_at(drawer.get_global_rect().get_center()*fit)
+	var saved_drawer: Variant = JSON.parse_string(FileAccess.get_file_as_string(desk.SAVE))
+	check(saved_drawer.draft.scrap_drawer.size()==1 and saved_drawer.draft.pieces.is_empty(),"drawer ownership survives saving")
+	var pocket: Button = desk.modal.find_child("KeptScrap0",true,false)
+	if not check(pocket!=null,"the original cut is visible in its compartment"):finish();return
+	await shot("clipping-in-drawer")
+	var p0: Vector2 = pocket.get_global_rect().get_center()*fit
+	await drag_path([p0,p0-Vector2(25,0),Vector2(40,75),Vector2(40,75)])
+	check(desk.modal!=null and desk.draft().scrap_drawer.size()==1,"a missed drop leaves the clipping in the drawer")
+	var other_cell: Vector2 = (desk.SCRAP_TRAY.position+Vector2(269,140))*fit
+	await drag_path([p0,p0+Vector2(26,0),other_cell,other_cell])
+	if not check(desk.draft().scrap_drawer.size()==1 and desk.draft().scrap_drawer[0].cell==3,"choose the lower right pocket even when the others are empty"):finish();return
+	pocket=desk.modal.find_child("KeptScrap0",true,false)
+	p0=pocket.get_global_rect().get_center()*fit
+	await shot("clipping-sorted")
+	var stock_sheet=desk.modal.get_child(0)
+	var next_cut:Rect2=stock_sheet.region_rect(1)
+	await click_at((stock_sheet.global_position+next_cut.get_center())*fit)
+	if not check(desk.composer.fragments.size()==1,"cut a different clipping for the other pocket"):finish();return
+	var next_piece=desk.composer.fragments[0]
+	var next_at:Vector2=next_piece.get_global_transform()*(next_piece.size*.5)*fit
+	var drawer_at:=drawer.get_global_rect().get_center()*fit
+	await drag_path([next_at,next_at.lerp(drawer_at,.5),drawer_at])
+	await click_at(drawer_at)
+	var second:Button=desk.modal.find_child("KeptScrap1",true,false)
+	if not check(second!=null,"two physical cuts appear in distinct pockets"):finish();return
+	var second_at:=second.get_global_rect().get_center()*fit
+	await drag_path([second_at,second_at+Vector2(20,0),other_cell,other_cell])
+	check(desk.draft().scrap_drawer[0].cell==0 and desk.draft().scrap_drawer[1].cell==3,"two clippings exchange pockets")
+	second=desk.modal.find_child("KeptScrap1",true,false)
+	await click_at(second.get_global_rect().get_center()*fit)
+	desk.return_cut()
+	await click_at(drawer_at)
+	pocket=desk.modal.find_child("KeptScrap0",true,false)
+	p0=pocket.get_global_rect().get_center()*fit
+	var dest: Vector2 = desk.composer.get_global_transform() * desk.Composer.PAGE.get_center() * fit
+	await drag_path([p0,p0-Vector2(30,0),p0.lerp(dest,.4),dest,dest])
+	if not check(desk.modal==null and desk.composer.placed().size()==1,"lift the clipping from the drawer and lay it on the sheet"):finish();return
+	check(desk.draft().scrap_drawer.is_empty() and desk.composer.fragments[0].data==source_cut,"the sheet now owns exactly the same original")
+	await shot("clipping-on-letter")
 	# Walk back to the personal sheet; both unfinished letters survive switching.
 	desk.request_index=3
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)

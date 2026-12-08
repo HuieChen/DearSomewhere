@@ -58,6 +58,19 @@ func run() -> void:
         var piece := node("Pack_"+str(first.id))
         if not verify(piece!=null,"opened the "+job+" packing table"):break
         verify(paper.title_label.get_global_rect().end.y <= piece.get_global_rect().position.y,"title sits above the loose pieces")
+        var grip := piece.size*Vector2(.26,.38)
+        var start := piece.get_global_transform_with_canvas()*grip
+        var cell:Vector2 = paper.area.get_global_transform_with_canvas()*(paper.grid_origin+grip+Vector2(4,3))
+        if job=="dog_gift":await shot("dog_gift-before")
+        await drag_object(start,cell)
+        verify(paper.answer.positions.get(first.id)==[0,0,false],"mouse release fits the object in the box")
+        await shot(job+"-fitted")
+        piece=node("Pack_"+str(first.id))
+        var loose:Vector2 = paper.area.get_global_transform_with_canvas()*Vector2(118,180)
+        await drag_object(piece.get_global_transform_with_canvas()*grip,loose)
+        verify(paper.answer.positions.get(first.id)==[-1,-1,false],"lift the packed object back out by its artwork")
+        if job=="dog_gift":await shot("dog_gift-lifted")
+        piece=node("Pack_"+str(first.id))
         piece.grab_focus()
         await key(KEY_ENTER)
         var guide = node("PackingFootprint")
@@ -101,3 +114,29 @@ func run() -> void:
     await process_frame
     print("POSTAL_CONTINUITY checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
+
+func drag_object(start:Vector2,finish:Vector2)->void:
+    var previous:=start
+    for i in 13:
+        var at:=start.lerp(finish,float(i)/12)
+        var point:=root.get_final_transform()*at
+        var motion:=InputEventMouseMotion.new()
+        motion.position=point
+        motion.global_position=point
+        motion.relative=root.get_final_transform().basis_xform(at-previous)
+        motion.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
+        Input.parse_input_event(motion)
+        Input.flush_buffered_events()
+        await process_frame
+        if i==0 or i==12:
+            var click:=InputEventMouseButton.new()
+            click.position=point
+            click.global_position=point
+            click.button_index=MOUSE_BUTTON_LEFT
+            click.pressed=i==0
+            click.button_mask=MOUSE_BUTTON_MASK_LEFT if click.pressed else 0
+            Input.parse_input_event(click)
+            Input.flush_buffered_events()
+            await process_frame
+        previous=at
+    await settle(.24)

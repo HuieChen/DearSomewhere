@@ -424,6 +424,22 @@ func _apply_hand(dt: float) -> void:
 	if cup_mouth().has_point(world.to_local(requested)) and absf(world.pan.angle)<0.35 and Rect2(655,520,325,160).has_point(pan_local):
 		var clear_y: float = world.pan.point(Vector2(pan_local.x,508)).y
 		grip.target = rigid.to_global(grip.local_anchor) + Vector2(0,clear_y-rigid.position.y)
+	elif not world.lid.covered and absf(world.pan.angle)<0.35:
+		var destination: Vector2 = world.pan.local_point(world.to_local(requested))
+		if Rect2(735,535,153,91).has_point(destination) and (pan_local.x < 728 or pan_local.x > 894):
+			# Bring the head above the rim before crossing. The same spring drives
+			# the approach and the cooking stroke, with contacts still enabled.
+			var waypoint := Vector2(pan_local.x if pan_local.y>519 else destination.x,488)
+			grip.target = world.to_global(world.pan.point(waypoint))+rigid.to_global(grip.local_anchor)-rigid.global_position
+		elif kind!="spoon" and not world.pan.active and Rect2(687,534,246,104).has_point(pan_local):
+			# A low stroke meets the inner wall. Limit the painted blade edge,
+			# leaving room for a slice between it and the rim. Lifting clears it.
+			var blade_arm: Vector2 = (Vector2(-14,0)-grip.local_anchor).rotated(grip.target_angle)
+			var blade: Vector2 = world.pan.local_point(world.to_local(requested+blade_arm))
+			if blade.y>=550 and blade.y<=632 and blade.x>=656 and blade.x<=965:
+				var wall_x := clampf(blade.x,718,903)
+				var slide: Vector2 = world.pan.point(Vector2(wall_x,blade.y))-world.pan.point(blade)
+				grip.target += world.global_transform.basis_xform(slide)
 	grip.apply(rigid,dt)
 	grip.target = requested
 
