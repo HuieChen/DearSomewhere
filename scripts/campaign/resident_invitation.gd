@@ -7,8 +7,8 @@ const TALKS := {
         ["咸鱼","来，你自己来。我在旁边看着，锅糊了算你的，锅没糊才是我的。","Go on, you cook. I’ll keep an eye on it. If it burns, it’s yours. If it doesn’t, it’s mine."]],
     "kitchen":[
         ["咸鱼","等一下，盘子边上还烫。你拿这块布垫着。","Mind the rim. It’s still hot. Here, take it with this cloth."],
-        ["Anne","你一边看火，还得腾出手来递盘子。","You’ve got one hand on the pan and the other handing out plates."],
-        ["咸鱼","可不是。腾得出手来吗？锅铲给你，我来端盘子。","That’s about right. Got a hand free? You take the spatula. I’ll take the plates."]],
+        ["Anne","盘子我帮你端？","Want me to take the plates?"],
+        ["咸鱼","盘子给我。你来试试这锅？","Here, I’ll take those. Want a turn at the stove?"]],
     "after_trial":[
         ["Anne","照片我收好了。剩下的菜，你也要做成刚才那样吗？","I’ve put the photo away. Are you cooking the rest the same way?"],
         ["咸鱼","你来定。锅还热着，想不想自己再炒一盘？","Your call. The pan’s still warm. Want to make another plate?"]],
@@ -20,7 +20,7 @@ const TALKS := {
         ["夏透明","当然。来，你挑。","Of course. Go on."]],
     "board":[
         ["Anne","没人陪你下的时候，两边都是你走？","When it’s just you, do you play both sides?"],
-        ["Arthur","嗯。你坐下来，我就能少管一边。来一盘？","I do. Sit down and that’s one side off my hands. Fancy a game?"]]
+        ["Arthur","嗯。看了这么久，要不要过来下一局？","I do. You’ve been watching a while. Want to play?"]]
 }
 const ACCEPT := {
     "trial":["锅铲给我吧。","Pass me the spatula."],"kitchen":["我来掌勺。","I’ll take the pan."],

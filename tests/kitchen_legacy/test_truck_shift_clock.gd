@@ -18,12 +18,11 @@ func run() -> void:
 	await process_frame
 	var world = game.world
 	world.audio.muted = true
-	check(not world.simulation_running, "intro waits for the player")
+	check(game.truck_room.visible and not game.modal.visible and world.controls_enabled and game.session.phase == "prep" and is_zero_approx(game.session.elapsed), "the counter is playable before the guest clock starts")
 	game._start_shift()
 	var room = game.truck_room
-	check(room.visible and not world.controls_enabled and world.simulation_running, "browse stock with the stove clock running and the counter hand disabled")
+	check(room.visible and world.controls_enabled and world.simulation_running, "the same counter stays playable during service")
 	room.activate("counter")
-	room.hide()
 	world.pan.faucet_on = true
 	world.pan.water_ml = 180.0
 	game.session.water_ml = world.pan.water_ml
@@ -55,7 +54,7 @@ func run() -> void:
 	var x: float = pan.faucet_art.outlet().x
 	var geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
 	pan.angle = .20
-	pan.move_to(Vector2(x-geometry.CENTER.x+47,pan.HOME.y-12))
+	pan.move_to(Vector2(x-geometry.CENTER.x+14,148))
 	var impact: Vector2 = pan.tap_impact()
 	check(impact.is_finite() and is_equal_approx(impact.x,x) and pan.under_tap(),"a decentered and gently tilted skillet catches the stream at the spout")
 	world.lid.covered = true
@@ -65,7 +64,7 @@ func run() -> void:
 	pan.move_to(pan.offset)
 	check(not pan.under_tap(),"edge-on pan does not catch a bowlful of water")
 	pan.angle = 0.0
-	pan.move_to(pan.HOME)
+	pan.move_to(pan.home_offset())
 	check(not pan.under_tap(),"stream misses a pan back on the stove")
 	game.queue_free()
 	await process_frame

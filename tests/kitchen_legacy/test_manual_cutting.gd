@@ -100,11 +100,14 @@ func _run() -> void:
 		_check(minf(thin_slices[0].mass, thin_slices[1].mass) < second_definition.mass * 0.25, "cut position controls slice thickness and mass")
 	_release(Vector2(200, 300))
 	await process_frame
-	world._sound.stop()
-	await create_timer(0.1).timeout
 	world.audio.muted = true
+	world._sound.stop()
+	world.audio.stop_all()
+	await create_timer(.2).timeout
 	world.queue_free()
 	await process_frame
+	await physics_frame
+	await create_timer(.15).timeout
 	if failures.is_empty():
 		print("PASS: manual knife cutting, %d checks" % checks)
 		quit(0)
