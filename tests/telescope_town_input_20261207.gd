@@ -83,6 +83,7 @@ func run()->void:
     verify(not is_instance_valid(host.modal) and host._observation==object,"native logical Escape closes recorder despite mismatched physical key")
     await key(KEY_C);await settle(.4)
     verify(node("FieldCamera")!=null,"C opens normal camera over nebula")
+    verify(node("ZoomIn")==null and node("ZoomOut")==null,"observatory camera has no zoom steppers")
     await click("CameraShutter");await settle(1.5)
     var paths:Array=preload("res://scripts/ui/field_camera.gd").photo_paths(host._photo_directory())
     verify(paths.size()==1,"one shutter creates one real saved photo")

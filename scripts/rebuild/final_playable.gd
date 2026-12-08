@@ -1412,6 +1412,7 @@ func _camera()->void:
 	camera.save_directory=_photo_directory()
 	camera.capture_provider=_capture_camera_scene
 	if view=="observatory" and is_instance_valid(_observation):
+		camera.show_zoom_buttons=false
 		camera.capture_provider=_observation.capture_image
 		camera.capture_metadata_provider=_observation.photo_metadata
 		camera.pan_provider=_observation.pan;camera.zoom_provider=_observation.magnify;camera.reset_provider=_observation.reset_view

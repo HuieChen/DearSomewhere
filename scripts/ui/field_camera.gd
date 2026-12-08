@@ -23,6 +23,7 @@ var capture_provider:Callable
 var capture_metadata_provider:Callable
 var pan_provider:Callable
 var zoom_provider:Callable
+var show_zoom_buttons:=true
 var interaction_sensitivity:float=1.0
 var reset_provider:Callable
 var _dragging:=false
@@ -161,6 +162,7 @@ func _ready()->void:
 	if pan_provider.is_valid() and not gallery_only:
 		_label(_t("拖动取景 · 方向键微调","Drag to frame · Arrow keys"),Rect2(1180,697,260,28),16,HORIZONTAL_ALIGNMENT_CENTER)
 		for spec:Array in [["ZoomOut","−",1216.0],["ResetComposition",_t("复位","Reset"),1270.0],["ZoomIn","+",1374.0]]:
+			if spec[0]!="ResetComposition" and not show_zoom_buttons:continue
 			var control:=_button(str(spec[1]),Rect2(float(spec[2]),735,94 if spec[0]=="ResetComposition" else 44,38),20)
 			control.name=str(spec[0]);_composition_buttons.append(control)
 			if spec[0]=="ResetComposition":control.pressed.connect(func():if _can_pan() and reset_provider.is_valid():reset_provider.call())

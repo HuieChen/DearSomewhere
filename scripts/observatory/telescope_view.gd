@@ -132,6 +132,13 @@ func _enabled()->bool:return not snapshot_busy and (not available.is_valid() or 
 func pan(delta:Vector2)->void:
 	yaw=wrapf(yaw-delta.x*.003,-PI,PI);pitch=clampf(pitch+delta.y*.003,-1.48,1.48)
 	dirty=true;view_changed_at=Time.get_ticks_msec();_camera()
+# The field camera has its own optical lens. Travelling through the telescope
+# always moves the observer; only turning the camera lens changes its FOV.
+func magnify(amount:float)->void:
+	distance=clampf(distance*exp(-amount*.9),Space.MIN_FOV,Space.MAX_FOV)
+	dirty=true
+	_camera()
+
 func reset_view()->void:
 	var aim:Vector2=space.heading(selected)
 	_stop_travel()
