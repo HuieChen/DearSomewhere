@@ -112,10 +112,13 @@ func speak_here(token:String)->bool:
     return await finish_speech()
 
 func stash_route()->void:
-    await start_route("food_application",2,2)
-    host.core.state.location="chess_stall"
-    host._world("chess_stall")
+    await start_route("food_application",1,2)
+    host.core.state.location="community_center"
+    host._world("market")
     await wait_ready()
+    if not await speak_here("food_application:1"):return
+    if not verify(journey.token()=="food_application:2","Siri leads Anne from the market to the chess stall"):return
+    if not await travel("chess_stall"):return
     await shot("chess-tree")
     if not await click("StashAtTree"):return
     for i in 65:
@@ -144,8 +147,12 @@ func stash_route()->void:
     await key(KEY_ESCAPE)
     await settle(.4)
     verify(node("StashBoard")==null,"Escape leaves the search")
-    host.campaign.open_current()
-    if not await solve_food_stash():return
+    if not await click("StashAtTree"):return
+    for frame in 65:
+        if node("StashBoard")!=null:break
+        await settle(.1)
+    if not verify(node("StashBoard")!=null,"the carton reopens from the street"):return
+    if not await solve_food_stash(not english):return
     if not verify(node("ReadDialogue")!=null,"finding the bag opens Arthur’s authored conversation"):return
     await shot("found-food")
     if not await finish_speech():return

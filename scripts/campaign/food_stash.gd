@@ -107,13 +107,6 @@ func _draw() -> void:
     for row in range(1,5):
         var y := ORIGIN.y + row*CELL
         draw_line(Vector2(569,y+1),Vector2(1031,y-1),Color("d9bb8e"),2,true)
-    for col in range(1,4):
-        for row in range(5):
-            var p := ORIGIN+Vector2(col,row)*CELL
-            draw_line(p+Vector2(0,10),p+Vector2(0,CELL-9),Color("e1c397"),1.5,true)
-    for n in 4:
-        var x := 553.0+n*158
-        draw_line(Vector2(x,122),Vector2(x+24,121),Color("bd966c"),2,true)
     var gap := Rect2(ORIGIN.x+CELL,ORIGIN.y+5*CELL,2*CELL,31)
     draw_rect(gap,Color("e5c697"))
     draw_colored_polygon(PackedVector2Array([Vector2(785,730),Vector2(815,730),Vector2(800,741)]),Color("a77952"))
