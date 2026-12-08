@@ -172,6 +172,11 @@ func answer_invitation(choice:String)->bool:
         await click("AdvanceDialogue")
     return verify(false,"the resident waits for Anne’s reply")
 
+func wait_for_sheet(stack:Control)->void:
+    if not is_instance_valid(stack):return
+    var turn:Tween=stack.get("turn_motion")
+    if turn and turn.is_running():await turn.finished
+
 func read_attic_sheets()->void:
     var reader=node("AtticLetterObject")
     if not verify(reader!=null,"manuscript is in the attic reader"):return
@@ -188,7 +193,10 @@ func read_attic_sheets()->void:
             joined.append(doc.text)
             if not verify(doc.get_content_height()<=doc.size.y,"ink inside "+id+" "+str(i)):return
             if i==0:await shot(id)
-            if i+1<total and not await click("KeptLetterNext"):return
+            if i+1<total:
+                if not await click("KeptLetterNext"):return
+                await wait_for_sheet(reader.stack)
+                if not verify(reader.page==i+1,"the next physical sheet lands before reading "+id):return
         if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id].zh),"complete original "+id):return
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
@@ -434,7 +442,9 @@ func run()->void:
                         await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
                 else:
                     for index in current.pages.size():
-                        if index > 0: await click("PageNext")
+                        if index > 0:
+                            await click("PageNext")
+                            if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
                         if kind == "inspect": await inspect_detail()
                         if token=="returned_mayor:0" and index==0:
                             var recorded:Array=host.modal.answer.get("seen",[]).duplicate()
@@ -535,6 +545,13 @@ func run()->void:
                         verify(node("CampaignNotice").text.is_empty() and node("Pack_cv").position.is_equal_approx(node("Pack_cv").get_meta("resting_position")), "the sheet settles back onto the tray after catching the edge")
                         await click_at(corner + Vector2.ONE*spacing*.5)
                         verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
+                        continue
+                    if item.id == "frame":
+                        # The keepsake has its own tag shape. Pick it up at the centre and put it in the open cell.
+                        await click("Pack_frame")
+                        var free_cell:=node("PackingBox").global_position+Vector2(0.5,1.5)*spacing
+                        await click_at(free_cell)
+                        verify(host.modal.answer.positions.has("frame"), "the photo frame goes into the gift box")
                         continue
                     # Select via press near the uncovered top edge, never through overlapping tray pieces.
                     var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))

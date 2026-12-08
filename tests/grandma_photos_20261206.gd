@@ -179,7 +179,7 @@ func run():
         pointer.global_position=center
         root.push_input(pointer,true)
         await create_timer(.18).timeout
-        check(desktop_photo.position==rest and desktop_hit.get_node_or_null("InteractionAccent")==null,"hover leaves the photo flat without generic feedback")
+        check(desktop_photo.position.is_equal_approx(rest-Vector2(0,5)) and desktop_hit.get_node_or_null("InteractionAccent")==null,"hover lifts the same print slightly off its desk plane")
         for pressed in [true,false]:
             var event := InputEventMouseButton.new()
             event.position=center

@@ -20,6 +20,5 @@ static func material(raw: Dictionary, locale: String) -> Dictionary:
 	var data:=raw.duplicate()
 	data["display_locale"]=locale
 	for field in ["title","headline","body","brand","footer","badge"]:
-		var text_locale:=str(raw.get("text_language_zh","zh")) if locale=="zh" and field!="title" else locale
-		data[field]=raw.get(field+"_"+text_locale,raw.get(field,""))
+		data[field]=raw.get(field+"_"+locale,raw.get(field,""))
 	return data

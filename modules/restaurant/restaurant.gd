@@ -825,6 +825,7 @@ func _change_heat(level: String) -> void :
 		_notify("先关水，等水退下去再开火。")
 		return
 	var can_preheat := is_instance_valid(_stove_knob)
+	var previous: String = session.heat_level if session.heating else "off"
 	if level == "off":
 		session.set_heating(false, can_preheat)
 	elif world.plated:
@@ -832,8 +833,10 @@ func _change_heat(level: String) -> void :
 		return
 	elif session.set_heat_level(level):
 		session.set_heating(true, can_preheat)
+	var setting: String = session.heat_level if session.heating else "off"
+	if setting != previous and can_preheat: world.audio.play_stove_detent(setting)
+	world.set_heat_level(session.heat_level)
 	world.set_cooking(session.heating)
-
 	_notify(session.last_notice)
 	_update_hud()
 	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0

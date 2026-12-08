@@ -105,8 +105,12 @@ func run() -> void:
 	expect(w.lid.parked and w.lid.position.distance_to(w.lid.HOME)<1.0,"parked lid remains on its rack after pause/resume")
 	w.spawn_ingredient(game._definition("potato"))
 	var whole: RigidBody2D = w._held
-	whole.position=w._knife_visual.global_position+w.KNIFE_BLADE_MID+Vector2(0,45)
+	# Leave room for the full downstroke on the painted board.
+	w._knife_last_valid_rest=w.KNIFE_HOME-Vector2(0,42)
+	w._release_knife()
+	whole.position=(w._knife_visual.global_position+w.KNIFE_BLADE_MID+Vector2(0,45)).clamp(w._board_food_min(),w._board_food_max())
 	w.drop_held(false)
+	expect(whole.get_meta("on_board",false),"the potato actually rests on the board before testing batch pickup")
 	whole.stop_board_settle()
 	await process_frame
 	var handle: Vector2=w._knife_handle_rect().get_center()

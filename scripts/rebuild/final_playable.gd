@@ -192,6 +192,8 @@ func _refresh_language_dialogue() -> void:
 		if modal._closing:return
 		modal.locale=preferences.values.language
 		if modal.refresh_language.is_valid():modal.refresh_language.call()
+	elif modal.has_meta("dialogue_cue_names"):
+		_refresh_dialogue_cue(modal)
 	elif modal.has_method("refresh_language"):
 		modal.refresh_language()
 
@@ -734,15 +736,22 @@ func _open_mossner_guide()->void:
 	if busy or is_instance_valid(modal) or not campaign.active() or campaign.journey.token()!="grandmother:0" or post_office_room_index!=0:return
 	campaign.open_current(false,true)
 
-func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable)->void:
+func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, english_name:String="")->void:
 	var root:=_overlay(false,0.0,true)
 	root.name="ResidentDialogueCue"
-	var bubble := _new_dialogue_bubble(_tr("和 %s 交谈","Talk to %s")%speaker)
+	var bubble := _new_dialogue_bubble("")
 	UI.place(bubble,root,Rect2(position,Vector2(104,69)))
 	bubble.pressed.connect(accepted,CONNECT_ONE_SHOT)
 	var close := UI.paper_close(root,Rect2(position+Vector2(109,2),Vector2(32,32)),_dismiss_modal.bind(true))
-	close.accessibility_name=_tr("收起对话气泡","Dismiss the dialogue bubble")
+	root.set_meta("dialogue_cue_names",[speaker, english_name if not english_name.is_empty() else speaker])
+	close.name="DismissTalkPrompt"
+	_refresh_dialogue_cue(root)
 	bubble.grab_focus.call_deferred()
+
+func _refresh_dialogue_cue(panel:Control)->void:
+	var names:Array=panel.get_meta("dialogue_cue_names")
+	panel.get_node("TalkPrompt").accessibility_name=_tr("和 %s 交谈","Talk to %s")%_tr(names[0],names[1])
+	panel.get_node("DismissTalkPrompt").accessibility_name=_tr("收起对话气泡","Dismiss the dialogue bubble")
 
 func _new_dialogue_bubble(label:String)->TextureButton:
 	var bubble:=TextureButton.new()
@@ -761,7 +770,7 @@ func _new_dialogue_bubble(label:String)->TextureButton:
 
 func _begin_briefing() -> void:
 	if view not in ["counter","post_office_room"]:return
-	offer_dialogue_cue(_tr("主管","Supervisor"),Vector2(1034,268),_show_opening_briefing)
+	offer_dialogue_cue("主管",Vector2(1034,268),_show_opening_briefing,"Supervisor")
 
 func _show_opening_briefing()->void:
 	_close()
@@ -771,7 +780,9 @@ func _show_opening_briefing()->void:
 	UI.place(briefing,self,Rect2(0,0,1600,900))
 	briefing.locale=preferences.values.language
 	briefing.authored_text_enabled=true
-	briefing.configure(_tr("主管","Supervisor"),_tr("先看看邮件箱里那封信。镇上换过街名，社区中心还留着登记簿。跑完回来，把你见到的和信的去向写在处理单上，盖个章。","Take a look at the letter in the mail box. The town changed some street names. The community centre kept the register. When you get back, write down what you saw and where the letter went, then stamp the slip."))
+	var text_for_language := func():return _tr("先看看邮件箱里那封信。镇上换过街名，社区中心还留着登记簿。跑完回来，把你见到的和信的去向写在处理单上，盖个章。","Take a look at the letter in the mail box. The town changed some street names. The community centre kept the register. When you get back, write down what you saw and where the letter went, then stamp the slip.")
+	briefing.configure(_tr("主管","Supervisor"),text_for_language.call())
+	briefing.refresh_language=func():briefing.set_line_immediately(_tr("主管","Supervisor"),text_for_language.call())
 	briefing.cue.connect(sound.play)
 	briefing.set_text_rate(preferences.text_rate())
 	briefing.advanced.connect(_finish_briefing)
@@ -1764,6 +1775,7 @@ func _observe(id:String) -> void:
 	_hide_courier_for_closeup()
 	var error:String=paper.configure(core,id,preferences.values.language,preferences.values.sensitivity)
 	if not error.is_empty(): _close();_say(error);return
+	preferences.changed.connect(paper.preference_changed)
 	paper.cue.connect(sound.play)
 	paper.closed.connect(func():_close();_save())
 	sound.play("paper")
@@ -2374,7 +2386,8 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 
 func _talk(id:String, via_cue:=false) -> void:
 	if not via_cue:
-		offer_dialogue_cue(core.known_person_label(id),Vector2(1104,304),_talk.bind(id,true))
+		var speaker:String=core.known_person_label(id)
+		offer_dialogue_cue(speaker,Vector2(1104,304),_talk.bind(id,true),"Unknown resident" if speaker=="尚未确认身份" else speaker)
 		return
 	var error:String=core.meet(id)
 	if not error.is_empty():_say(error);return
@@ -2942,7 +2955,7 @@ func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 		story_first=story_first or ((required_talk or required_purchase) and campaign.at(str(step.get("place",""))))
 		if story_first and campaign.intercept_actor("chef",via_cue):return
 	if index==0 and not via_cue:
-		offer_dialogue_cue(_tr("咸鱼","Xianyu"),Vector2(1104,304),_chef_conversation.bind(index,offer_cooking,true))
+		offer_dialogue_cue("咸鱼",Vector2(1104,304),_chef_conversation.bind(index,offer_cooking,true),"Xianyu")
 		return
 	if index==0 and offer_cooking:
 		_food_truck_offer()
@@ -2974,7 +2987,10 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 	var lines:Array=preload("res://scripts/rebuild/supplied_dialogue.gd").ambient_lines(actor_id,preferences.values.language)
 	if lines.is_empty():return false
 	if not via_cue:
-		offer_dialogue_cue(str(lines[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true))
+		var supplied=preload("res://scripts/rebuild/supplied_dialogue.gd")
+		var zh:Array=lines if preferences.values.language=="zh" else supplied.ambient_lines(actor_id,"zh")
+		var en:Array=lines if preferences.values.language=="en" else supplied.ambient_lines(actor_id,"en")
+		offer_dialogue_cue(str(zh[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true),str(en[0].speaker))
 		return true
 	_close()
 	_hide_courier_for_closeup(true)

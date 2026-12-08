@@ -49,7 +49,7 @@ var _paused_spin := 0.0
 var recovering := false
 
 func home_offset() -> Vector2:
-	return Vector2(376,110) if world.backdrop_context.get("food_truck",false) else HOME
+	return Vector2(376,39) if world.backdrop_context.get("food_truck",false) else HOME
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
@@ -135,6 +135,8 @@ func _build_rigid_pan() -> void:
 		_add_counter_surface(support, 10, basin.position.x, top)
 		_add_counter_surface(support, basin.position.x, basin.end.x, basin.end.y - 9)
 		_add_counter_surface(support, basin.end.x, 1590, top)
+		var grate := PIVOT + home_offset()
+		_add_counter_surface(support, grate.x - 88, grate.x + 88, grate.y + 3.5)
 	else:
 		_add_counter_surface(support, 10, 1590, top)
 	world.add_child(support)
@@ -151,7 +153,8 @@ func _add_counter_surface(support: StaticBody2D, left: float, right: float, top:
 	support.add_child(surface)
 
 func on_stove() -> bool:
-	return absf(offset.x - home_offset().x) < 45 and absf(offset.y - HOME.y) < 8 and absf(angle) < 0.16 and not active and not falling
+	var rest := home_offset()
+	return absf(offset.x - rest.x) < 45 and absf(offset.y - rest.y) < 8 and absf(angle) < 0.16 and not active and not falling
 
 func tap_impact() -> Vector2:
 	var spout: Vector2 = faucet_art.outlet()
@@ -321,7 +324,7 @@ func release_pan() -> void:
 	active = false
 	_tipping = false
 	grip.release()
-	falling = rigid.linear_velocity.length() > 8 or offset.y < HOME.y - 8
+	falling = rigid.linear_velocity.length() > 8 or offset.y < home_offset().y - 8
 	world.held_changed.emit("")
 
 func _physics_process(delta: float) -> void:
@@ -342,7 +345,13 @@ func _physics_process(delta: float) -> void:
 	if not active and not recovering and (rigid.position.x < 100 or rigid.position.x > 1470 or rigid.position.y > 920 or rigid.position.y < 50): recover_to_stove()
 	if recovering:
 		var upright := absf(angle_difference(rigid.rotation, 0.0)) < 0.18
-		grip.target = world.to_global(PIVOT + home_offset() - Vector2(0, 0 if upright else 80))
+		var dest := PIVOT + home_offset()
+		var waypoint := dest
+		if world.backdrop_context.get("food_truck",false) and absf(rigid.position.x-dest.x)>10:
+			waypoint.y -= 87
+			if rigid.position.y > waypoint.y+15: waypoint.x = rigid.position.x
+		elif not upright: waypoint.y -= 80
+		grip.target = world.to_global(waypoint)
 		grip.apply(rigid, delta)
 		if upright and rigid.position.distance_to(PIVOT + home_offset()) < 5 and rigid.linear_velocity.length() < 12:
 			recovering = false
@@ -353,7 +362,7 @@ func _physics_process(delta: float) -> void:
 	offset = rigid.position - PIVOT
 	angle = rigid.rotation
 	var was_falling := falling
-	falling = not active and (rigid.linear_velocity.length() > 12.0 or offset.y < HOME.y - 8.0)
+	falling = not active and (rigid.linear_velocity.length() > 12.0 or offset.y < home_offset().y - 8.0)
 	if was_falling and not falling: world.audio.play_effect("pan", clampf(_last_velocity.length()/180.0,0.2,1.0))
 	var acceleration := (rigid.linear_velocity - _last_velocity) / maxf(delta, 0.001)
 	_last_velocity = rigid.linear_velocity

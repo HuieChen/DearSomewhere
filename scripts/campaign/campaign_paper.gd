@@ -855,7 +855,7 @@ func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:
     button.size.x = 285
     button.add_theme_font_size_override("font_size",19)
     button.text = "← "+caption if previous else caption+" →"
-    button.tooltip_text = _tr("在纸上滚动滚轮，或按 Page Up / Page Down 翻看。","Scroll over the paper, or use Page Up / Page Down.")
+    button.tooltip_text = _tr("在纸上滚动滚轮，或按上翻页键、下翻页键。","Scroll over the paper, or use Page Up / Page Down.")
     button.accessibility_name = caption
     button.accessibility_description = button.tooltip_text
 

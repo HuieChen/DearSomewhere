@@ -16,6 +16,7 @@ const OPEN_FRIDGE_X := 575.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
+var flame: Node2D
 var cupboard_entry: Button
 var fridge_entry: Button
 var greeted := false
@@ -183,18 +184,11 @@ func _ready()->void:
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
 	burner.name="GasRange"
-	var flame:=Node2D.new()
+	flame=Node2D.new()
 	flame.name="GasFlame"
-	flame.position=Vector2(1186,737)
+	flame.position=BURNER_RECT.position + BURNER_RECT.size * Vector2(235.0/470.0, 95.0/273.0)
 	canvas.add_child(flame)
-	flame.draw.connect(func():
-		if not kitchen.session.heating:return
-		var height:float={"low":8.0,"medium":14.0,"high":20.0}.get(kitchen.session.heat_level,8.0)
-		for i in 27:
-			var angle:=TAU*float(i)/27
-			var at:=Vector2(cos(angle)*78,sin(angle)*18)
-			var tip:=Vector2(2.4*sin(kitchen.world._time*5+i),-height*(.9+.1*sin(kitchen.world._time*7-i)))
-			flame.draw_colored_polygon(PackedVector2Array([at-Vector2(4,0),at+tip,at+Vector2(4,0)]),Color("78bfc7")))
+	flame.draw.connect(_draw_gas_ring)
 	fridge=Control.new()
 	fridge.name="OpenRefrigerator"
 	fridge.size=DESIGN
@@ -385,9 +379,23 @@ func activate(which:String)->void:
 
 
 func _process(_delta:float)->void:
-	if is_instance_valid(canvas):
-		var flame:=canvas.get_node_or_null("GasFlame")
-		if flame:flame.queue_redraw()
+	if is_instance_valid(flame):
+		flame.visible = kitchen.world.burner_watts() > 0.0
+		if flame.visible: flame.queue_redraw()
+
+func _draw_gas_ring() -> void:
+	var power: float = kitchen.world.burner_watts() / 2600.0
+	if power <= 0.0: return
+	var clock: float = kitchen.world._time
+	for i in 28:
+		var direction := Vector2.from_angle(TAU * i / 28.0)
+		var root := direction * Vector2(43, 8)
+		var wave := sin(clock * 8.0 + i * 2.3)
+		var tip := root + direction * Vector2(18, 14) * power + Vector2(wave * 1.7, -(7.0 + 19.0 * power) * (.92 + .08 * wave))
+		var width := Vector2(2.4 + 2.8 * power, 0.0)
+		var shoulder := root.lerp(tip, .42)
+		flame.draw_colored_polygon(PackedVector2Array([root-width,shoulder-width*.76,tip,shoulder+width*.76,root+width]),Color("508bca"))
+		flame.draw_colored_polygon(PackedVector2Array([root-width*.72,root.lerp(tip,.61),root+width*.72]),Color("a5e4dc"))
 
 var pending_slot: PartButton
 var slot_press_position := Vector2.ZERO
