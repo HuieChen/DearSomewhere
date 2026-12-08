@@ -40,7 +40,6 @@ func _ready()->void:
 	cat.pressed.connect(_talk)
 	cat.mouse_entered.connect(func():cat.self_modulate=Color(1.04,1.04,1.04))
 	cat.mouse_exited.connect(func():cat.self_modulate=Color.WHITE)
-	preload("res://scripts/ui/interaction_feedback.gd").mark_light(cat,Vector2(.79,.31),true)
 	bubble=cat
 	UI.place(bubble,self,Rect2(foot+Vector2(actor_size.x*0.5+12,-actor_height+18),Vector2(104,68.8)))
 	var shadow:=TextureRect.new();shadow.texture=cat.texture_normal
