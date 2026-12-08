@@ -56,6 +56,8 @@ func run() -> void:
 			expect(false,id+" could not be taken")
 			continue
 		expect(Sprites.food(str(body.get_meta("definition").get("pickup_art",id)))==slot.art,id+" keeps the same painting")
+		expect(not slot.moving_art.visible,id+" leaves no duplicate stock artwork")
+		expect(slot.visible and slot.focus_mode==Control.FOCUS_ALL,id+" keeps the return target available")
 		check_size(world._held_proxy,expected,id+" pickup")
 		await create_timer(.12).timeout
 		check_size(world._held_proxy,expected,id+" midway")
@@ -69,6 +71,7 @@ func run() -> void:
 		world._pickup(body)
 		check_size(world._held_proxy,expected,id+" picked up again")
 		expect(game._return_to_storage(body,true),id+" return")
+		expect(slot.moving_art.visible,id+" restored artwork after return")
 	game._show_pantry()
 	var thumb=game._pantry_grid.get_node("Pantry_carrot/FoodArt")
 	var inventory_size:=measure(thumb)
