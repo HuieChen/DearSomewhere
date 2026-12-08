@@ -20,8 +20,8 @@ const TALKS := {
         ["Anne","上回你说可以挑一张。","You said I could pick a card."],
         ["夏透明","当然。来，你挑。","Of course. Go on."]],
     "answer_book":[
-        ["Anne","这本书没有目录？","There’s no table of contents?"],
-        ["夏透明","嗯。心里放个问题，手沿着书口慢慢滑。想停就停，翻开读那一页。","No. Keep a question in mind and run your thumb along the edges. When you feel like stopping, open it there."]],
+        ["Anne","我得把问题说出来吗？","Do I have to say my question out loud?"],
+        ["夏透明","不用。上回我问的也没告诉你呀。","No. I kept mine to myself last time."]],
     "board":[
         ["Anne","没人陪你下的时候，两边都是你走？","When it’s just you, do you play both sides?"],
         ["Arthur","嗯。看了这么久，要不要过来下一局？","I do. You’ve been watching a while. Want to play?"]]
