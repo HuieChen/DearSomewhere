@@ -428,6 +428,10 @@ func _dock_input(event: InputEvent) -> void:
         _carry(center)
         dock.accept_event()
 
+func read_print_at(point:Vector2)->void:
+    dock.grab_focus()
+    _carry(point)
+
 func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 

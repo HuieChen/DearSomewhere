@@ -110,7 +110,6 @@ const AMBIENT={
     "BEETMAN":["别看那根萝卜，我还没想好拿它做什么呢。","Don't mind that radish. I haven't worked out what to do with it yet."],
     "guitarist":["有些曲子，我喜欢归喜欢。编曲有问题，我也照说。","I can like a song and still have a thing or two to say about the arrangement."],
 }
-var impressions := preload("res://scripts/campaign/task_impressions.gd").new()
 var host:Control
 var journey:RefCounted=State.new()
 var target:Button
@@ -419,6 +418,9 @@ func _wednesday_stall()->bool:
 func shop_open(place: String) -> bool:
     var minute := int(host.core.state.minute)
     var day := int(journey.state.get("day",1))
+    if active() and place=="record_store" and day==5:
+        var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
+        if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
     if active() and journey.current_step().get("place")==place:
         # A visit written into the story is an appointment with that resident.
@@ -437,7 +439,6 @@ func sync_time()->void:
     host.core.state.minute=int(journey.state.get("minute",540))
 
 func begin_arrival()->void:
-    impressions.reset()
     if journey.state.get("intro_seen",false):
         host._post_office_room(int(journey.state.get("room",0)))
         return
@@ -452,13 +453,9 @@ func begin_arrival()->void:
         journey.state["intro_seen"]=false
         host._show_save_problem(localized_error(journey.last_error))
         return
-    impressions.arrival()
 
 func setup(value:Control)->void:
     host=value
-    host.add_child(impressions)
-    impressions.configure(self)
-    journey.task_marked.connect(impressions.credited)
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
@@ -528,7 +525,6 @@ func persist()->bool:
 
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
-    impressions.reset()
     host.core.new_game()
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
@@ -1735,6 +1731,7 @@ func _build_loft()->void:
 
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
+    var pillow:bool=int(journey.state.day)==4 and "Rest" not in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words
     host._change_scene(func():
         if not journey.sleep():
             host._show_save_problem(localized_error(journey.last_error))
@@ -1743,7 +1740,7 @@ func _sleep()->void:
         host.core.state.location="post_office"
         host._post_office_room(0)
         if persist():
-            impressions.arrival()
+            if pillow:preload("res://scripts/campaign/heirloom_words.gd").arrived(self,"Rest")
             _morning_handoff(),true)
 
 func offer_tarot_return()->bool:

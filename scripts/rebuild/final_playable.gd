@@ -337,7 +337,7 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
-	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","settings":"OpenSettings"}
+	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","heirloom":"OpenHeirloom","settings":"OpenSettings"}
 	var focus:=get_node_or_null("ModalFocus")
 	if focus!=null and is_instance_valid(stage) and names.has(action):
 		focus.remember_opener(stage.find_child(names[action],true,false))
@@ -702,6 +702,7 @@ func _mount_opening_mossner()->void:
 	held.rotation=-.13
 	var hand:=actor_position+Vector2(100,473)*actor_scale
 	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
+	BagFirstSeal.add_address(held,Rect2(Vector2.ZERO,held.size),preferences.values.language=="en")
 	held.pressed.connect(_open_mossner_guide)
 	body.visible=room.room_index==0
 	held.visible=body.visible
@@ -807,41 +808,13 @@ func _install_shop_doors(road: Control) -> void:
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(func():
-			if road.can_walk.call() and _shop_door_ready(place) and campaign.can_enter_shop(place):
+			if not road.can_walk.call():return
+			if not campaign.can_enter_shop(place):
+				_show_closed_hours(place)
+			elif _shop_door_ready(place):
 				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
-		var hint:=_door_mark(road.world,Vector2(x+8,door_y-16),true)
-		hint.name="EntryHint_"+place
-		hint.pressed.connect(_enter_shop.bind(place))
-		var shut:=_door_mark(road.world,Vector2(x+8,door_y-16),false)
-		shut.name="ClosedSign_"+place
-		shut.pressed.connect(_show_closed_hours.bind(place))
-		_shop_fronts[place]={"door":door,"hint":hint,"closed":shut,"x":x, "arrival":arrival, "admission":"waiting"}
+		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
 	_refresh_shop_fronts()
-
-func _door_mark(world:Control,at:Vector2,is_open:bool)->Button:
-	var mark:=Button.new()
-	preload("res://scripts/campaign/daily_mail_desk.gd").bare(mark)
-	mark.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	mark.z_index=4
-	mark.hide()
-	UI.place(mark,world,Rect2(at,Vector2(52,52)))
-	var caption := UI.label(mark, "", Rect2(-42,46,136,28), 20, Color("fff6dc"))
-	caption.name = "DoorCaption"
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption.add_theme_color_override("font_outline_color", Color("3c312b"))
-	caption.add_theme_constant_override("outline_size", 5)
-	mark.draw.connect(func():
-		var ink:=Color("594d47")
-		mark.draw_circle(Vector2(26,26),19,Color("f3e9cd"),true,-1,true)
-		if is_open:
-			mark.draw_polyline(PackedVector2Array([Vector2(25,14),Vector2(34,14),Vector2(34,38),Vector2(25,38)]),ink,2.4,true)
-			mark.draw_line(Vector2(13,26),Vector2(28,26),ink,2.4,true)
-			mark.draw_polyline(PackedVector2Array([Vector2(23,21),Vector2(28,26),Vector2(23,31)]),ink,2.4,true)
-		else:
-			mark.draw_arc(Vector2(26,24),6,PI,TAU,16,ink,2.5,true)
-			mark.draw_rect(Rect2(17,24,18,13),ink,false,2.5,true))
-	return mark
 
 func _show_closed_hours(place:String)->void:
 	if busy or is_instance_valid(modal) or campaign.can_enter_shop(place):return
@@ -853,18 +826,15 @@ func _refresh_shop_fronts()->void:
 	for place: String in _shop_fronts:
 		var front:Dictionary=_shop_fronts[place]
 		var open:bool=campaign.can_enter_shop(place)
-		var nearby := _near_shop_front(place)
-		var available:bool=not busy and not is_instance_valid(modal)
-		var rest:=not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
-		var closed_title:=_tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
-		var invited:=open and _shop_door_ready(place)
-		front.door.disabled=not invited
-		front.hint.get_node("DoorCaption").text = _tr("E 进店", "E Enter")
-		front.closed.get_node("DoorCaption").text = closed_title
-		front.hint.accessibility_name = _tr("进店", "Enter shop") + " · E"
-		front.closed.accessibility_name=closed_title+" · "+ShopHours.posted_hours(place)
-		front.hint.visible=available and nearby and invited
-		front.closed.visible=available and nearby and not open
+		var door: Button = front.door
+		var available := not busy and not is_instance_valid(modal)
+		door.disabled = not available or (open and not _shop_door_ready(place))
+		if open:
+			door.accessibility_description = _tr("E 进店", "E Enter")
+		else:
+			var rest := not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
+			var closed := _tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
+			door.accessibility_description = closed + " · " + ShopHours.posted_hours(place)
 
 func _near_shop_front(place: String) -> bool:
 	var front: Dictionary = _shop_fronts[place]
@@ -1087,6 +1057,7 @@ func _shop_room(place: String) -> void:
 	campaign.mount()
 
 func _record_turntable()->void:
+	preload("res://scripts/campaign/heirloom_outings.gd").record_sleeves(self)
 	var turntable:=_workshop_target("RecordWorktable",_tr("唱片制作台","Record-making table"),Rect2(78,750,228,98),"records")
 	turntable.set_meta("owns_interaction_feedback",true)
 	turntable.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
@@ -1299,6 +1270,7 @@ func _world(arrival:String="") -> void:
 	var old_map:Node=road.get_node_or_null("RoadMapReturn")
 	if old_map!=null:old_map.hide()
 	_hud(str(core.state.location),false)
+	if campaign.active():preload("res://scripts/campaign/heirloom_outings.gd").mount_street(self,road)
 	campaign.mount()
 	if not campaign.active():campaign.refresh_street_residents()
 	if road.family=="residential":
@@ -1395,6 +1367,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
 	if campaign.active():
+		bar.add_heirloom(campaign)
 		preload("res://scripts/campaign/task_slip.gd").mount(bar,campaign)
 	if show_carried:_refresh_selected_letter()
 
@@ -1404,6 +1377,7 @@ func _quickbar_action(action:String) -> void:
 	if is_instance_valid(_observation) and not _observation.persist():return
 	_remember_tool_opener(action)
 	match action:
+		"heirloom":preload("res://scripts/campaign/heirloom_box.gd").show_box(self)
 		"map":_map()
 		"book":_book()
 		"tasks":campaign.show_tasks()
@@ -1678,8 +1652,8 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 		overlay.closed.connect(_close.bind(true))
 		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
+		overlay.desk.keepsake_action.connect(func(word:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
-	if kind!="seated":hit.tooltip_text=caption
 	hit.accessibility_name=caption
 	var focus:=StyleBoxFlat.new()
 	focus.bg_color=Color.TRANSPARENT;focus.set_border_width_all(2);focus.border_color=Color("f6deb6")

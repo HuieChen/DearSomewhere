@@ -29,6 +29,33 @@ func snapshot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(path.path_join(label+".png"))
 
+func check_cancelled_pickup(room: Control) -> void:
+	var ribbon: TextureButton = room.buttons["confetti"]
+	var point: Vector2
+	for y in range(1, 10):
+		for x in range(1, 10):
+			var local_point := Vector2(x, y) * ribbon.size / 10.0
+			if ribbon._has_point(local_point):
+				point = ribbon.get_global_transform_with_canvas() * local_point
+				break
+		if point != Vector2.ZERO: break
+	expect(point != Vector2.ZERO, "the ribbon has a painted grip")
+	var press := InputEventMouseButton.new()
+	press.position = point
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	press.pressed = true
+	root.push_input(press, true)
+	await process_frame
+	expect(room.pending_slot == ribbon, "the actual press starts a potential ribbon pickup")
+	var stop := InputEventMouseButton.new()
+	stop.position = point
+	stop.button_index = MOUSE_BUTTON_LEFT
+	stop.canceled = true
+	root.push_input(stop, true)
+	await process_frame
+	expect(room.pending_slot == null and game._stock.get("confetti", true) and not is_instance_valid(game.world._held), "a cancelled click leaves the ribbon in its tray")
+
 func run() -> void:
 	root.size=Vector2i(1024,768) if "--compact" in OS.get_cmdline_user_args() else Vector2i(1280,720)
 	root.content_scale_size=Vector2i(1600,946)
@@ -41,6 +68,7 @@ func run() -> void:
 	var room=game.truck_room
 	var world=game.world
 	world.audio.muted=true
+	await check_cancelled_pickup(room)
 	for id: String in room.buttons:
 		room.reveal()
 		var slot=room.buttons[id]
@@ -56,6 +84,8 @@ func run() -> void:
 			expect(false,id+" could not be taken")
 			continue
 		expect(Sprites.food(str(body.get_meta("definition").get("pickup_art",id)))==slot.art,id+" keeps the same painting")
+		expect(not slot.moving_art.visible,id+" leaves no duplicate stock artwork")
+		expect(slot.visible and slot.focus_mode==Control.FOCUS_ALL,id+" keeps the return target available")
 		check_size(world._held_proxy,expected,id+" pickup")
 		await create_timer(.12).timeout
 		check_size(world._held_proxy,expected,id+" midway")
@@ -69,6 +99,7 @@ func run() -> void:
 		world._pickup(body)
 		check_size(world._held_proxy,expected,id+" picked up again")
 		expect(game._return_to_storage(body,true),id+" return")
+		expect(slot.moving_art.visible,id+" restored artwork after return")
 	game._show_pantry()
 	var thumb=game._pantry_grid.get_node("Pantry_carrot/FoodArt")
 	var inventory_size:=measure(thumb)

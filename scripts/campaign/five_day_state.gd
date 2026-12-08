@@ -410,6 +410,12 @@ func can_sleep()->bool:
 func sleep()->bool:
     if not can_sleep():return false
     var before:=state.duplicate(true)
+    if int(state.day)==4:
+        var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(self)
+        if "Rest" not in keepsake.words:
+            keepsake.words.append("Rest")
+            keepsake.order.append("Rest")
+            state.heirloom=keepsake
     state.day=int(state.day)+1;state.selected="";state.location="post_office";state.room=0;state["minute"]=540
     state["view"]="post_office_room"
     if state.get("exploration") is Dictionary:
