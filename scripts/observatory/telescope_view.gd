@@ -116,7 +116,9 @@ func reset_view()->void:
 
 func _input(event:InputEvent)->void:
 	if not event is InputEventKey or not is_node_ready():return
-	var code:Key=event.physical_keycode if event.physical_keycode!=KEY_NONE else event.keycode
+	# Accept logical W/S even when the desktop supplies an unrelated scan code;
+	# retain physical-key access for players using a different keyboard layout.
+	var code:Key=event.keycode if event.keycode in [KEY_W,KEY_S] else event.physical_keycode
 	if code not in [KEY_W,KEY_S]:return
 	if not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):return
 	if event.pressed and (event.alt_pressed or event.ctrl_pressed or event.meta_pressed):return
