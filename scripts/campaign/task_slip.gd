@@ -1,5 +1,6 @@
 extends RefCounted
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Marks = preload("res://scripts/campaign/task_impressions.gd")
 const STOCK = "res://assets/authoring/task_slips_20261206/"
 const REGIONS = {
     "plain": Rect2(704,284,511,513), "lemon": Rect2(705,283,511,513),
@@ -114,7 +115,7 @@ static func open(campaign:Node)->void:
     var last_mark_row := -1
     if not marks.is_empty() and rows.size()<ROW_TOP.size():
         last_mark_row=rows.size()
-        rows.append(campaign.impressions.describe(str(marks.back())))
+        rows.append(Marks.describe(campaign,str(marks.back())))
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE

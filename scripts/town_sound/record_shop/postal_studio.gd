@@ -62,7 +62,7 @@ func _ready() -> void:
 	place(button(t("拿走选段","Remove clip"),remove_clip),Rect2(432,645,202,55))
 	place(button(t("压制唱片","Press record"),begin_press),Rect2(921,645,214,55))
 	place(button(t("我的唱片架","My record shelf"),open_shelf),Rect2(1152,645,234,55))
-	status=label(t("拖动波形移动，拖两头裁剪。","Drag a sound to move it. Drag either end to trim."),20)
+	status=label("",20)
 	Paper.contain_caption(status,2)
 	place(status,Rect2(214,722,1172,54))
 	if not model.error.is_empty():status.text=word(model.error)
@@ -242,7 +242,7 @@ func open_shelf() -> void:
 	Paper.place(shelf_status,drawer,Rect2(480,724,640,44))
 	var records:Array=library.list_records()
 	if records.is_empty():
-		shelf_status.text=t("唱片压好之后就会放到这里。","Your pressed records will go here.")
+		shelf_status.text=""
 		return
 	var columns:=mini(3,records.size())
 	var side:=332.0 if columns==1 else 274.0

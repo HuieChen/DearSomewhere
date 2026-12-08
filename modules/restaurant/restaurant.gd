@@ -220,18 +220,31 @@ func _unhandled_input(event: InputEvent) -> void :
 			_turn_recipe(-1 if event.keycode == KEY_LEFT else 1)
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode == KEY_ESCAPE:
-			if modal.visible and _modal_kind != "intro" and _modal_kind != "result":
-				_close_modal()
-			elif not modal.visible:
-				_show_pause()
+		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
+			# An embedded kitchen also sees the host's key through its viewport.
+			if context.get("host_handles_escape", false): return
+			if not release_pointer_gesture():
+				if modal.visible and _modal_kind != "intro" and _modal_kind != "result":
+					_close_modal()
+				elif not modal.visible:
+					_show_pause()
 			get_viewport().set_input_as_handled()
+			return
 		if not modal.visible:
 			match event.keycode:
 				KEY_TAB: _show_pantry()
 				KEY_J: _show_cookbook()
 				KEY_F1: _show_help()
 				KEY_P: _show_poster()
+
+func release_pointer_gesture() -> bool:
+	if modal.visible: return false
+	if is_instance_valid(truck_room) and is_instance_valid(truck_room.pending_slot):
+		truck_room.pending_slot = null
+		return true
+	if is_instance_valid(_stove_knob) and _stove_knob.finish_turn():
+		return true
+	return world.release_pointer_gesture()
 
 func _build_ui() -> void :
 	layer = CanvasLayer.new()
@@ -698,7 +711,8 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	return note
 
 func _focus(title: String, hint: String) -> void :
-	hint_label.text = (_word(title) + " · " + _word(hint)) if not title.is_empty() else _word("从冰箱拿食材，放到右边菜板上。")
+	hint_label.text = _word(title) if not title.is_empty() else ""
+	hint_label.accessibility_description = _word(hint) if not hint.is_empty() else ""
 
 func _notify(message: String) -> void :
 	if is_instance_valid(toast_label):
@@ -1850,9 +1864,7 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 95)
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
-	var description: = _label(tools, "拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。", Vector2.ZERO, 16, MUTED)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.custom_minimum_size.x = 430
+	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
 	var status_label := _label(modal_body, "", Vector2.ZERO, 19, MUTED)
 	status_label.custom_minimum_size.y = 32
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())

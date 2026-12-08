@@ -231,8 +231,9 @@ func _refresh() -> void:
 	rule.text=words(RULES[index][0],RULES[index][1])
 	if mode=="go":detail.text=words("提子   黑 %d   白 %d","Captures   Black %d   White %d")%model.prisoners
 	restart.visible=not restarting and pending.x<0
-	rule.visible=restart.visible and model.result.is_empty()
-	detail.visible=rule.visible
+	detail.visible=restart.visible and model.result.is_empty()
+	rule.visible=detail.visible and mode!="chess"
+	board.accessibility_description=rule.text
 	if restarting:
 		status.text=words("收起这一局，重新摆棋？","Clear this game and start again?")
 		_action(words("重新摆棋","Start again"),_restart)
@@ -254,7 +255,8 @@ func _refresh() -> void:
 	elif mode=="go" and model.scoring:
 		status.text=words("双方停着 · 数子","Two passes · Score")
 		detail.text=_score()
-		rule.text=words("点选死棋可整组标记，再点一次可恢复。","Tap a dead group to mark it. Tap again to restore it.")
+		rule.hide()
+		board.accessibility_description=words("点选死棋可整组标记，再点一次可恢复。","Tap a dead group to mark it. Tap again to restore it.")
 		_action(words("确认数子","Finish scoring"),func():
 			model.finish_scoring()
 			if not _commit():return
