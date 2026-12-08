@@ -109,6 +109,13 @@ func run()->void:
     await shot("nine-letter-lock")
     await click("KeepsakeLatch")
     verify(Words.read(j).open and node("BoxLetter4")!=null,"latch reveals four originals")
+    var case_art:=node("OpenCase") as TextureRect
+    verify(case_art.texture.resource_path=="res://assets/authoring/heirloom/suitcase.png" and case_art.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"unlocked case keeps the supplied suitcase and its painted proportions")
+    var occupied:Array[Rect2]=[case_art.get_global_rect(),node("BoxRecord").get_global_rect()]
+    for i in 4:
+        var envelope:=node("BoxLetter"+str(i+1)).get_global_rect()
+        for other:Rect2 in occupied:verify(not envelope.intersects(other),"letters lie separately beside the unlocked suitcase")
+        occupied.append(envelope)
     await shot("open-case")
     for i in 4:
         await click("BoxLetter"+str(i+1))
