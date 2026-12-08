@@ -98,9 +98,11 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		answer.text = str(entries[page][1 if locale == "en" else 0])
-	guide.text = words("按住书口，沿着纸边滑动，松手翻开。","Hold the page edges. Slide your thumb, then release to open.") if page < 0 else words("沿下方书口滑动选页，轻点或拖动页角翻一页。","Slide along the bottom edge to pick a page. Tap or drag a corner to turn one leaf.")
+	guide.text = words("沿书口滑动，松手翻开。","Slide along the edge. Let go to open.")
+	guide.visible = page < 0 and not opening
 	accessibility_name = words("答案之书","Book of Answers")
-	accessibility_description = answer.text if page >= 0 else guide.text
+	var controls := words("拖书口选页，拖页角单翻。左右键单翻，翻页键跳二十页。","Slide along the edge to pick a page. Drag a corner or use the arrows for one page. Page Up and Page Down skip twenty.")
+	accessibility_description = (answer.text + " " + controls) if page >= 0 else guide.text + " " + words("方向键选页，回车翻开。","Choose with the arrows and press Enter to open.")
 	queue_redraw()
 	turning_leaf.queue_redraw()
 
@@ -241,6 +243,7 @@ func _open_at(index: int) -> void:
 	if motion and motion.is_running(): return
 	thumbing = false
 	opening = true
+	guide.hide()
 	target = clampi(index,0,entries.size()-1)
 	drag_side = 1
 	turn = 0

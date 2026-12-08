@@ -632,7 +632,7 @@ func inspect_cleaning(game)->void:
 	await drag_over(puddle)
 	await wait_s(.14)
 	var held_ml:float=pad.absorbed_ml
-	check(pad.active and pad.compression>.5 and held_ml>1,"the working sponge flattens and absorbs water across its actual path")
+	check(pad.active and pad.compression>.5 and held_ml>1,"the working sponge absorbs water along its actual path")
 	await snap("sponge-wet")
 	await drag_over(pan.faucet_art.outlet()+Vector2(0,8))
 	await wait_s(.55)
@@ -641,7 +641,7 @@ func inspect_cleaning(game)->void:
 	await drag_over(home)
 	await world_button(home,false)
 	await wait_s(.18)
-	check(not pad.active and pad.compression<.1,"released sponge regains its shape")
+	check(not pad.active and pad.compression<.1,"released sponge clears its contact cue")
 	await world_button(knob,true)
 	await drag_over(knob-Vector2(0,62))
 	await world_button(knob-Vector2(0,62),false)

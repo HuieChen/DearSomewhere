@@ -23,6 +23,7 @@ var capture_provider:Callable
 var capture_metadata_provider:Callable
 var pan_provider:Callable
 var zoom_provider:Callable
+var show_zoom_buttons:=true
 var interaction_sensitivity:float=1.0
 var reset_provider:Callable
 var _dragging:=false
@@ -77,19 +78,20 @@ func _init()->void:set_meta("owns_interaction_feedback",true)
 class ArtButton extends Button:
 	var art:Texture2D
 	var round_hit:=false
-	var visual:=1.0
+	var depth:=0.0
 	func _ready()->void:
 		flat=true;mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		for state:String in ["normal","hover","pressed","focus","disabled"]:add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	func _has_point(point:Vector2)->bool:
 		return point.distance_to(size*.5)<=minf(size.x,size.y)*.5 if round_hit else Rect2(Vector2.ZERO,size).has_point(point)
 	func _process(delta:float)->void:
-		var target:=0.91 if button_pressed else (1.045 if is_hovered() or has_focus() else 1.0)
-		visual=lerpf(visual,target,1.0-exp(-18.0*delta));queue_redraw()
+		var target:=1.0 if not disabled and button_pressed else (-1.0 if not disabled and (is_hovered() or has_focus()) else 0.0)
+		depth=lerpf(depth,target,1.0-exp(-18.0*delta));queue_redraw()
 	func _draw()->void:
 		if art==null:return
-		draw_set_transform(size*.5,0.0,Vector2.ONE*visual)
-		draw_texture_rect(art,Rect2(-size*.5,size),false,Color(1,1,1,0.48 if disabled else 1.0))
+		var tint:=Color.WHITE.lerp(Color("dfd1b7"),maxf(depth,0.0)*.4)
+		if disabled:tint.a=.48
+		draw_texture_rect(art,Rect2(Vector2(0,depth*2.0),size),false,tint)
 
 class PhotoPaper extends Control:
 	var image:Texture2D
@@ -161,6 +163,7 @@ func _ready()->void:
 	if pan_provider.is_valid() and not gallery_only:
 		_label(_t("拖动取景 · 方向键微调","Drag to frame · Arrow keys"),Rect2(1180,697,260,28),16,HORIZONTAL_ALIGNMENT_CENTER)
 		for spec:Array in [["ZoomOut","−",1216.0],["ResetComposition",_t("复位","Reset"),1270.0],["ZoomIn","+",1374.0]]:
+			if spec[0]!="ResetComposition" and not show_zoom_buttons:continue
 			var control:=_button(str(spec[1]),Rect2(float(spec[2]),735,94 if spec[0]=="ResetComposition" else 44,38),20)
 			control.name=str(spec[0]);_composition_buttons.append(control)
 			if spec[0]=="ResetComposition":control.pressed.connect(func():if _can_pan() and reset_provider.is_valid():reset_provider.call())

@@ -2,6 +2,10 @@
 
 逐日从咸鱼的邀请进入餐车，复验炉火、锅盖、刀具和食材。另查了街景、棋摊人物和室内前景。可复现的遮挡问题、逐日记录和包校验见[餐车与全场景遮挡复验](docs/testing/TRUCK_DEPTH_AND_BURNER_20261209.md)。
 
+## 2026-12-09 · 观景台星云穿行
+
+Windows 实测包 `9549534a`。第 1–5 天分别从街上的望远镜进入、前行、返回并恢复位置。第一天同时检查相机快门、录音、星图、地图与隐藏界面。共 493 项通过，其中 339 项覆盖全部 20 个观测目标、中英文讲解、四周视野及 3840×2160 成像，48 项检查穿行、刹停、逆行、鼠标长按、滚轮、存档兼容和拍照。另有 106 项经过街景和全局工具的实际输入路径。复核中修正了望远镜相机的取景回调及背光方向过暗的问题。八秒实录含进弯、途中环顾、松手及退行。Windows 包和逐项回执位于 `DearSomewhere-ObservatoryPassage-1208`。
+
 ## 2026-12-08 · 解锁后的遗物箱原画
 
 成品 `3c2d284b` 使用供稿《手提箱-密码锁(2)》和《密码锁-俯视》。已逐字节比对两份原图、源码和 PCK，并检查导入纹理。拨开锁扣后，原比例箱身旁摆着四封信与唱片；各件可单独拾取。中英文遗物箱专项各 124 项通过，包含解锁、逐封抽纸、回到箱旁和唱片店播放。五日路线中文 1282 项、英文 1303 项通过。Windows 独立窗口启动并正常退出。实机图及双语记录在成品目录的 QA 文件夹。
@@ -1683,6 +1687,8 @@ Windows 成品运行时 d6039b725b23adfcda1927b874fc03105d78d9f6，PCK SHA-256 �
 
 合并棋摊藏粮任务后的成品运行时 04a97720330ea754734af3f61b9e1174c26b9950，PCK SHA-256 为 0d9fe01c6365832a3f1dc5792d709ad632e576800057f3943109bd85e7039ef3，核对 3680 项。中文 68 项通过。英文首轮在打开测试前遇到引擎内存分配失败，同一成品使用隔离存档复验 68 项通过。日志在 DearSomewhere-MusicCard-04a97720 的 QA/zh-verified、QA/en-verified 与 QA/en-recheck。
 
+GitHub 主线提交 45db8e3e 的独立 Windows 包也完成同一路线。包内核验 3673 项，PCK SHA-256 为 8a0cbe5ecba994bd0de3a355d8480f1f56d068e45c9c646c4c3409adbc7eea0b。中文鼠标 102 项、英文键盘 79 项均通过，独立 EXE 启动退出码为 0。
+
 ## 2026-12-08 · 窗边书桌的裁纸、拼贴和折信
 
 裁纸台使用邮局信纸原画和原有刻刀，原稿与纸片格并排。拼贴桌按素材夹、信纸、文具盒排布，选纸时展开纸样。刀尖沿材料留缝，自由裁切保存原页缺口；胶棒只在纸片上留痕，够量后松手贴牢。提起信纸时，抓住的一侧先弯，松开浅折会回落。声音跟随刀刃行进、胶棒移动、提纸和折页落下，接入游戏的音效音量控制。手工参考为 [Forgery Craft 官方展示](https://store.steampowered.com/app/1540720/Forgery_Craft/)。
@@ -1690,3 +1696,41 @@ Windows 成品运行时 d6039b725b23adfcda1927b874fc03105d78d9f6，PCK SHA-256 �
 Windows 成品运行源码 `7140e83b77e8c7bd5f27caaccd72c296c2d57110`，PCK SHA-256 `ac465c217e2cdd6ef6ad7acf887949a16d19acea3b03f045410a7b3823fd944c`。中文 1280×720、英文 960×540 各通过 108 项书桌操作和 33 项素材夹检查。另用各天独立存档环境进入第 1–5 天的邮局右侧窗边，两种语言每一天各通过 35 项操作检查，涵盖拿取素材、裁切、刷胶、存取缺口和折好入封。次日回信另由主流程验证。三种操作的音效从游戏输出总线录制为 WAV，核对非静音信号；主观试听未验收。中途遇到系统内存紧张、磁盘空间不足和临时图形缓存读错，改用独立存档、可用盘和干净缓存复测。各阶段截图、原始录音与日志随版本保存在 QA 目录。
 
 12 月 9 日接入统一的 SolmereFoley 音量和其他窗口更新的信封抽屉。原生复验覆盖从新抽屉取出文具、再次打开同一封拼贴信、合上信纸，逐步的截图和音频随各次运行包保存。
+
+## 2026-12-09 · 任务单在五天内保持原画比例
+
+收起、展开都使用原始红夹任务纸。进度、分页和中英文换行只改变文字与勾选位置。每行两行字，长内容按字形断行续排。纸面与页脚的大小和坐标固定，打开时只淡入，关闭时原位收起。
+
+- 在隔离存档中，第 1 至第 5 天各选择该日实际任务，通过 T 键打开并核对当日标题、正文、纸面和页脚。中文 1280×720 的页面专项通过 67 项，英文 960×540 通过 70 项，覆盖单条、多页、超长文字及完成标记。收取、读档和失败重试各语言通过 26 项。
+- 对任务单单独运行原有排版检查，1280、1920、2560 像素宽度与中英文六种组合共 60 项通过。Windows EXE 从封面进入邮局，T 打开、Esc 收起、再点击左上任务单。两次截图裁取的任务纸一致。早期版本曾将标签高度误排至千余像素，已用实际截图及逐行高度检查复验。
+- 游玩包为 `DearSomewhere-TaskPaper-90ca413f`，3621 个包内条目逐项校验通过。PCK SHA-256 为 `8fe418db62a520327989de8ca7b59361b09fe7ce6ba15ad645b8ce6445da7d8e`。截图及结果随包存于 QA 目录。
+
+## 2026-12-09 · 收信台和物件反馈
+
+开场由 Mossner 指认柜台上写着 Anne 的信。点击场景中的信进入手绘柜台近景，取信由玩家下一次操作触发。五批邮件共用同一近景、原信封、立起反馈及稳定的接触区域。场景主画保留双房间和原窗景。以 [Pelican Post](https://pelican-post.github.io/) 的居民交代、[Genuine Article](https://store.steampowered.com/app/5089930/Genuine_Article/) 的实物观察为参考。
+
+Windows 成品运行时为 `4f7dcdc60e0cd8fcc876a015bf67a4581f0c5acd`，校验 3683 个包条目。PCK SHA-256 为 `d231b382c2ea866245a0f7f1bee55898947fb1f5d3b8a8348649bf8c72b05f6a`。实际 PCK 通过 498 项资源检查、26 项走路轮廓校验及 120 帧正式 EXE 启动。中英文五天收信台 189 项通过，英文开场与实物翻纸 53 项通过，唱片工坊各 22 项。唱片的测试存档改用可获得 Make 的第三天。录像未采集，QA 收录逐日画面和日志。
+
+以前一运行时做的完整中英文旅程均达到第三天，分别停在 Maya 和阁楼手稿，计时结束前没有产出全程通过结论。并行图形测试曾因系统提交内存不足中止，隔离顺序复测后取得上述成品结果。中文唱片工坊退出仍报四件资源在用。游戏其余生成物件的逐件视觉验收仍待完成。
+
+## 2026-12-09 · Five-day emotional score and closing image
+
+Runtime 06394aa4, Windows PCK SHA-256 817798115799b7805766f44f825c16f77dba85233ed0b4df5853c80441ff2e3f. Verified the integrated package in isolated profiles at 1280x720 (Chinese) and 960x540 (English), 17 checks each. Used individual day checkpoints for Grandma's letter, the departure photo, the wartime letter, Rae's conversation and Anne's closing line. Measured the music bus, fade-in, dismissal, guitar recovery and final fade. Advanced the last conversation by keyboard, compared the held image pixel-for-pixel to the authored cover with its controls hidden, waited past the score, then returned to the menu and resumed the completed save. Stock Windows executable launched and closed normally. Headphone listening and an uninterrupted five-day run were outside this focused check.
+
+## 2026-12-08 · 夏透明递书和书页短句
+
+重读全部 400 页，校订其中 63 页的中英文，保留页序。夏透明回应安妮是否要说出问题，操作提示留在合起的书旁，翻开时收起。完整操作说明保留在无障碍描述中。Windows 实机用中文和英文各完成 127 项店内与书页检查。运行时代码 be0428bb，PCK SHA-256 为 e66e45da2cb602304887b87a5150f735ea14d0eeaa7e6cb3b4e304dca1507c47。
+
+## 2026-12-09 · 餐车淋酱与出餐
+
+两款冰箱原画酱瓶对准落点，跨出盘沿会断开酱线和挤压声，瓶内余量跟随实际用量。五天中英文店门到摆盘及三道完整出餐在同一 Windows 成品共通过 509 项检查。[成品截图和逐日输入记录](docs/testing/TRUCK_DRIZZLE_20261209.md)
+
+## 2026-12-09 · 合并后的纸张翻阅与五日复验
+
+合并纸张落定和邮局改动后，旧回放在第三天第二张手稿、第五天私人信连翻时过早再次点按。回放现等待可见纸页落下，再读取下一页，并逐页核对手稿原文。Windows 包 `DearSomewhere-PostalRound-f84e7486` 的中文新档 1309 项、英文新档 1290 项通过，均完成第五天写信与结尾。独立口信复验中文 175 项、英文 178 项通过。PCK SHA-256 `15a3ba5d52443524471951ecd7fbef8705a13c8045bac4769e533634f9526d22`。
+
+## 2026-12-09 · 居民接信与地图口信
+
+Windows 验证包 `DearSomewhere-PostalRound-9c50542d`，PCK SHA-256 `a81d262ab8c60aac1c17d002b3145cbce6f0c24b2979d6d5c0295622a5f555ed`。3621 项资源逐项校验，正式程序完成 GPU 启动，成品资源检查 498 项通过。两次隔离新档从开头走到结尾，中文渲染输入 1298 项、英文无界面输入 1279 项通过。中文回放按天经过 20、25、13、29、20 个投递或办件节点。
+
+地图及交接专项在 1600×900 中文与 1280×720 英文图形窗口分别通过 175 与 178 项检查。检查覆盖拒绝提前记录未听完的口信、读档保留两人原话、两种方向翻阅、保留原先圈定的地点、折回手记后的阅读位置，以及第四天只显示已经传到的站。截图保存在对应包的 `QA/round-zh` 与 `QA/round-en`。输入由测试驱动。真人冷启动试玩和主观听感仍待观察。[参考与逐日落实](design/ux/POSTAL_HANDOFF_AND_WITNESSES_20261209.md)

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Separate back/content/front passes, all in the same table coordinate system.
+const UI = preload("res://scripts/ui/paper_ui.gd")
 const PAPER=Color("eee8d8")
 const INK=Color("343a39")
 const SHELF_SPINE:=Rect2(446,380,14,121)
@@ -68,15 +69,12 @@ static func label(c: CanvasItem, center: Vector2, radius:=36.0) -> void:
 static func disc(c: CanvasItem, center: Vector2, shade:=true) -> void:
 	if shade:
 		for i in 5: c.draw_circle(center+Vector2(2,5),114+i,Color(0,0,0,.018))
-	c.draw_circle(center,113,Color("101616"))
-	c.draw_arc(center,112,0,TAU,160,Color("555e5a"),1.1,true)
-	for i in range(40,110,2):
-		c.draw_arc(center,i,0,TAU,144,Color("303835") if i%6==0 else Color("232b29"),.55,true)
-	# Specular light follows the radial grooves, not a white circle painted on top.
-	for i in range(43,109):
-		c.draw_arc(center,i,-1.20,-.85,16,Color(.75,.83,.80,.13),.65,true)
-		c.draw_arc(center,i,1.94,2.25,16,Color(.65,.76,.75,.08),.65,true)
-	c.draw_arc(center,39,0,TAU,80,Color("525a55"),.6,true)
+	c.draw_circle(center,113,Color("222a29"))
+	c.draw_arc(center,111,0,TAU,96,Color("4d5851"),1.3,true)
+	for radius in [48.0, 58.0, 70.0, 83.0, 97.0]:
+		c.draw_arc(center,radius,0,TAU,80,Color("37413c"),.9,true)
+		c.draw_arc(center,radius+.6,-1.25,-.75,18,Color("879381",.22),1.2,true)
+	c.draw_arc(center,39,0,TAU,64,Color("525d55"),.9,true)
 	label(c,center)
 
 static func paper_back(c: CanvasItem, center: Vector2) -> void:
@@ -176,9 +174,13 @@ static func paint(c: Control) -> void:
 		c.draw_polyline(PackedVector2Array([Vector2(inset,y+3),Vector2((inset+end)*.48,y),Vector2(end,y+2)]),Color(.43,.23,.16,.13),1.7,true)
 	if c.step==0:
 		var note:=Rect2(126,370,758,395)
-		shadow(c,note); c.draw_rect(note,Color("faf0d9"))
-		c.draw_rect(Rect2(387,356,210,29),Color("c6b77f",.75))
-		words(c,Vector2(170,420),"留给这段声音的话",26)
+		shadow(c,note)
+		var grain := UI.NOTEBOOK_GRAIN
+		grain.size.x = grain.size.y * note.size.aspect()
+		grain.position.x = UI.NOTEBOOK_GRAIN.get_center().x - grain.size.x * .5
+		c.draw_texture_rect_region(UI.NOTEBOOK_PAPER,note,grain,Color("fff6e5"))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(390,358),Vector2(593,356),Vector2(596,384),Vector2(388,382)]),Color("c6b77f",.75))
+		words(c,Vector2(170,420),c.room.studio.t("留给这段声音的话","A note for this recording"),26)
 		return
 	if c.step==1:
 		return
@@ -197,7 +199,7 @@ static func paint(c: Control) -> void:
 			c.draw_rect(Rect2(180,366,460,120),Color("53645d"))
 			c.draw_rect(Rect2(206,465,405,14),Color("202e29"))
 			c.draw_circle(Vector2(576,416),23,Color("b4ca8d"))
-			words(c,Vector2(220,414),"JACKET PRINT / 20 pt BOARD",23,Color("f5ecdb"))
+			words(c,Vector2(220,414),c.room.studio.t("印制封套","Jacket press"),23,Color("f5ecdb"))
 			if c.locked:
 				var h: float=228*c.progress
 				c.draw_rect(Rect2(260,479,250,h),PAPER)
@@ -210,7 +212,7 @@ static func paint(c: Control) -> void:
 			c.draw_arc(left,64,0,TAU,90,Color("56625a"),2,true)
 			c.draw_circle(left,4,Color("bfb8a5"))
 			label(c,moving)
-			words(c,Vector2(204,665),"PVC 料饼 · B 面标签已装载",16)
+			words(c,Vector2(204,665),c.room.studio.t("B 面已经放好","Side B is in place"),16)
 		4:
 			c.draw_rect(Rect2(225,354,645,322),Color("65746d"))
 			c.draw_rect(Rect2(269,583,470,54),Color("3a4b45"))
@@ -228,8 +230,7 @@ static func paint(c: Control) -> void:
 				c.draw_line(Vector2(858,400),Vector2(858,535),Color("eadfc6"),2)
 				c.draw_line(Vector2(850,526),Vector2(858,535),Color("eadfc6"),2)
 				c.draw_line(Vector2(866,526),Vector2(858,535),Color("eadfc6"),2)
-				words(c,Vector2(640,657),"向下拉，再保持半秒",16,Color("fff6dd"))
-			words(c,Vector2(270,703),"装载双面标签与料饼 → 压制 → 冷却 → 修边与检视",17)
+				words(c,Vector2(640,657),c.room.studio.t("拉住把手","Pull and hold"),16,Color("fff6dd"))
 		5:
 			paper_back(c,right); disc(c,moving); paper_front(c,right)
 		6:
