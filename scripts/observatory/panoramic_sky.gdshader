@@ -4,5 +4,5 @@ shader_type sky;
 uniform sampler2D star_map : source_color, filter_linear_mipmap, repeat_enable;
 void sky() {
     vec3 stars = texture(star_map, SKY_COORDS).rgb;
-    COLOR = stars * 0.73 + vec3(0.009, 0.015, 0.0405);
+    COLOR = stars * 0.73 + vec3(0.024, 0.037, 0.086);
 }
