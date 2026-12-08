@@ -231,7 +231,7 @@ func _ready()->void:
 	back=kitchen._dock_button(self,words("回到餐车","Back to truck"),func():zoom("room"),158)
 	back.position=Vector2(1396,905)
 	back.hide()
-	open_service = kitchen._dock_button(kitchen.hud.get_node("KitchenActionDock"), words("开门营业", "Open for orders"), kitchen._start_shift, 150)
+	open_service = kitchen._dock_button(kitchen.hud.get_node("KitchenActionDock"), words("开门营业", "Open for orders"), kitchen._start_shift, 194)
 	open_service.name = "TruckOpenService"
 	var supplies:Button=kitchen._dock_button(self,words("其余库存","More stock"),other_stock,138)
 	supplies.position=Vector2(39,905)

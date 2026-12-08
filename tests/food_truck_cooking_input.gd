@@ -71,6 +71,9 @@ func run():
 		check(players.size()>20,"recorded material audio retained")
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
 		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
+		for action:Button in game.hud.get_node("KitchenActionDock").get_children():
+			var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
+			check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"the truck dock displays the full action text")
 		game._show_pantry()
 		await create_timer(.25).timeout
 		var pantry_slot:=game._pantry_grid.get_node_or_null("Pantry_carrot") as Button
