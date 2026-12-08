@@ -122,6 +122,21 @@ func run()->void:
 	var resized:Image=await view.capture_image()
 	verify(resized.get_size()==Vector2i(3840,2160),"resize recovers native 4K")
 	verify(resized.get_pixel(1920,1080).get_luminance()>.01,"resize redraw does not leave blank frame")
+	var starting_position:Vector3=view.travel
+	var starting_fov:float=view.space.camera.fov
+	# Native input on this desktop has supplied a valid logical key together
+	# with a mismatched physical Pause code. Exercise the same event fields.
+	var forward:=InputEventKey.new();forward.keycode=KEY_W;forward.physical_keycode=KEY_PAUSE;forward.pressed=true
+	root.push_input(forward);await create_timer(.2).timeout
+	forward=forward.duplicate();forward.pressed=false;root.push_input(forward);await settle()
+	verify(view.travel.distance_to(starting_position)>.1,"logical W moves despite mismatched physical code")
+	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"forward travel redraws retained sky without shutter")
+	verify(is_equal_approx(view.space.camera.fov,starting_fov),"forward travel preserves optical zoom")
+	var released_position:Vector3=view.travel;await create_timer(.2).timeout
+	verify(view.travel.is_equal_approx(released_position),"release stops travel")
+	var backward:=InputEventKey.new();backward.keycode=KEY_S;backward.physical_keycode=KEY_PAUSE;backward.pressed=true
+	root.push_input(backward);backward=backward.duplicate();backward.pressed=false;root.push_input(backward);await settle()
+	verify(view.travel.distance_to(starting_position)<released_position.distance_to(starting_position),"logical S retraces the view direction")
 	view.hide_interface();await create_timer(4).timeout
 	view.pan(Vector2(150,0));await settle()
 	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"hidden interface still refreshes drag")
