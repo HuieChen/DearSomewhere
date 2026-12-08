@@ -117,17 +117,23 @@ func configure(owner_node:Control,item:Dictionary):
 	close.grab_focus()
 
 func _draw_card():
-	for child:Node in _card_area.get_children():_card_area.remove_child(child);child.queue_free()
-	var button:=Desk.bare(Button.new());button.name="KeptCardFold";button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	var button:=Desk.bare(Button.new())
+	button.name="KeptCardFold"
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	UI.place(button,_card_area,Rect2(Vector2.ZERO,_card_area.size))
-	var role:="music_folded" if _folded else "music_open"
-	Mail.place(button,role,Mail.music_card_box(Rect2(Vector2.ZERO,_card_area.size),role))
-	button.accessibility_name=host._tr("展开贺卡","Unfold card") if _folded else host._tr("合上贺卡","Fold card")
+	var card:=Mail.place_music_card(button,false,Rect2(Vector2.ZERO,_card_area.size))
+	var update_label:=func():
+		button.accessibility_name=host._tr("展开贺卡","Unfold card") if _folded else host._tr("合上贺卡","Fold card")
+	update_label.call()
 	button.pressed.connect(func():
-		_folded=not _folded;host.sound.play("letter_fold")
+		_folded=not _folded
+		host.sound.play("letter_fold")
 		if _folded:_music.stop()
-		else:_music.play()
-		_draw_card();_card_area.get_node("KeptCardFold").grab_focus())
+		else:
+			_music.play()
+			host.sound.focus_story_recording(_music)
+		card.set_open(not _folded,true)
+		update_label.call())
 
 func _visit_nanxing():
 	var step:Dictionary=host.campaign.journey.current_step()

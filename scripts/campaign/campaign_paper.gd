@@ -82,6 +82,7 @@ var last_save_notice := ""
 var manuscript_page := -1
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
+var animate_card_turn := false
 
 func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
@@ -634,28 +635,24 @@ func _layout_roadside_card(close: Button) -> void:
     UI.apply_stationery_action(finish_button, false)
     finish_button.position = Vector2(430, 608)
 
-func _music_card(animate := false) -> void:
-    var role := "music_open" if unfolded_music_card else "music_folded"
-    var label: String = controller.host._tr("合上贺卡","Fold the card") if unfolded_music_card else controller.host._tr("打开贺卡","Open the card")
+func _music_card() -> void:
     var button := MailDesk.bare(Button.new())
     button.name = "MusicCardFold"
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-    button.accessibility_name = label
-    var art_box:=AuthoredMail.music_card_box(Rect2(218,-48,600,510),role)
-    UI.place(button, area, Rect2(art_box.position,Vector2(art_box.size.x,art_box.size.y+47)))
-    var shadow := AuthoredMail.place(button,role,Rect2(4,7,art_box.size.x,art_box.size.y))
-    shadow.name="MusicCardShadow"
-    shadow.modulate=Color(.19,.13,.08,.36)
-    var art := AuthoredMail.place(button, role, Rect2(Vector2.ZERO,art_box.size))
-    if animate:
-        art.pivot_offset = Vector2(art.size.x * .5, art.size.y)
-        art.scale.y = .86 if unfolded_music_card else 1.07
-        create_tween().tween_property(art, "scale:y", 1.0, .21).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    var caption := _caption(button, label, Rect2(0,art_box.size.y+8,art_box.size.x,38), 27, MailDesk.INK, true)
-    caption.add_theme_color_override("font_outline_color", Color("302828"))
-    caption.add_theme_constant_override("outline_size", 4)
+    var art_box := Rect2(228,0,680,466)
+    UI.place(button,area,Rect2(art_box.position,art_box.size))
+    var card := AuthoredMail.place_music_card(button,unfolded_music_card,Rect2(Vector2.ZERO,art_box.size))
+    if unfolded_music_card:
+        card.opening=0.0
+        card.set_open(true,true)
+    var caption := _caption(area,"",Rect2(228,465,680,38),27,MailDesk.INK,true)
+    caption.add_theme_color_override("font_outline_color",Color("302828"))
+    caption.add_theme_constant_override("outline_size",4)
+    var update_label := func():
+        caption.text = _tr("合上贺卡","Fold the card") if unfolded_music_card else _tr("打开贺卡","Open the card")
+        button.accessibility_name = caption.text
+    update_label.call()
     button.pressed.connect(func():
-        var return_focus := button.has_focus()
         var was_open := unfolded_music_card
         answer.unfolded = not was_open
         if not _persist():
@@ -663,10 +660,9 @@ func _music_card(animate := false) -> void:
             return
         unfolded_music_card = not was_open
         sound.play("letter_fold")
-        _update_card_tune()
-        _clear_area()
-        _music_card(true)
-        if return_focus: area.get_node("MusicCardFold").grab_focus())
+        card.set_open(unfolded_music_card,true)
+        update_label.call()
+        _update_card_tune())
     answer.found = true
     notice.text = ""
     finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
@@ -749,6 +745,7 @@ func _inspection() -> void:
         else:
             record.authored_mail = AuthoredMail.inspection(expected_token, page, record.material)
         if expected_token=="music_found:1":
+            record.animate_hinge=animate_card_turn
             record.hinge = page==0
             if unfolded_music_card!=record.hinge or (record.hinge and card_player==null):
                 unfolded_music_card=record.hinge
@@ -879,9 +876,12 @@ func _page(direction:int,animate:=true)->void:
             answer.seen=previous_seen
             _build()
         return
-    sound.play("letter_fold" if expected_token=="music_found:1" else "flip")
+    var folds_card := expected_token=="music_found:1"
+    sound.play("letter_fold" if folds_card else "flip")
+    animate_card_turn=animate and folds_card
     _build()
-    if animate:_ease_in_leaf(Vector2(24.0*direction,3),true)
+    animate_card_turn=false
+    if animate and not folds_card:_ease_in_leaf(Vector2(24.0*direction,3),true)
 
 func _choices()->void:
     finish_button.visible=false
