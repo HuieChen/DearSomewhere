@@ -187,7 +187,8 @@ func book_and_portrait() -> void:
 	await snap("book-open")
 	var same:String=book.answer.text
 	var fold_from:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1290,665)
-	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1080,644)
+	var held_at := Vector2(920,610)
+	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*held_at
 	down.position=fold_from
 	down.global_position=fold_from
 	Input.parse_input_event(down)
@@ -197,6 +198,8 @@ func book_and_portrait() -> void:
 	Input.parse_input_event(move)
 	await process_frame
 	check(book.drag_side==1 and book.turn>.25 and book.page==chosen,"a held page corner bends with the pointer")
+	check(book._sheet_point(book.grabbed_depth,book.grabbed_height).distance_to(held_at)<2,"the paper stays under the fingertip on both axes")
+	check(book.sheet_words.text==same and book.sheet_atlas.get_texture()!=null,"the moving paper carries the printed answer")
 	await snap("book-turn")
 	await key(KEY_ESCAPE)
 	release.position=fold_to
@@ -204,6 +207,30 @@ func book_and_portrait() -> void:
 	Input.parse_input_event(release)
 	await create_timer(.42).timeout
 	check(book.page==chosen and book.answer.text==same,"a cancelled turn settles back on its printed answer")
+	down.position=fold_from
+	down.global_position=fold_from
+	Input.parse_input_event(down)
+	await process_frame
+	move.position=fold_to
+	move.global_position=fold_to
+	Input.parse_input_event(move)
+	await process_frame
+	move.position=fold_from
+	move.global_position=fold_from
+	Input.parse_input_event(move)
+	await process_frame
+	release.position=fold_from
+	release.global_position=fold_from
+	Input.parse_input_event(release)
+	await create_timer(.42).timeout
+	check(book.page==chosen and book.drag_side==0,"drawing a lifted corner back and releasing leaves the page in place")
+	Input.parse_input_event(down)
+	await process_frame
+	Input.parse_input_event(release)
+	await create_timer(.43).timeout
+	check(book.page==chosen+1,"tapping without a drag still turns a single page")
+	await key(KEY_LEFT)
+	await create_timer(.43).timeout
 	await key(KEY_RIGHT)
 	await create_timer(.43).timeout
 	check(book.page==chosen+1,"the adjacent leaf turns forward")
