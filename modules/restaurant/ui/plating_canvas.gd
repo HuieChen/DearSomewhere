@@ -6,7 +6,12 @@ const MAX_STROKES := 24
 const POINTS_PER_STROKE := 24
 var game: Node
 var render_only: = false
-var mode: = "move"
+var mode := "move":
+	set(value):
+		if value == mode: return
+		stop_gesture()
+		mode = value
+		queue_redraw()
 var sauce_id: = "ketchup"
 var selected: RigidBody2D
 var dragging: = false
@@ -268,14 +273,14 @@ func _draw() -> void :
 		if broth_ml > 0.001:
 			var fill := clampf(broth_ml / 750.0, 0.0, 1.0)
 			_ellipse(center() + Vector2(0, 3), (radius() - Vector2(19, 15)) * lerpf(0.82, 0.99, fill), Color("c6ab66", 0.72))
-		if not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
+		if mode == "move" and not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
 			draw_arc(_visuals[selected.get_instance_id()].art.position, 62, 0, TAU, 48, Color("987642"), 2, true)
 		return
 	_ellipse(center() + Vector2(0, 10), radius() + Vector2(22, 13), Color("8c7e61"))
 	_ellipse(center(), radius() + Vector2(20, 12), Color("f7eed8"))
 	_ellipse(center(), radius(), Color("e6dcc0"))
 	_ellipse(center(), radius() - Vector2(15, 10), Color("f7f0dc"))
-	if not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
+	if mode == "move" and not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
 		draw_arc(_visuals[selected.get_instance_id()].art.position, 62, 0, TAU, 48, Color("987642"), 2, true)
 
 func _ellipse(at: Vector2, r: Vector2, color: Color) -> void :

@@ -237,6 +237,7 @@ func run() -> void:
 				var end: Vector2 = canvas.get_global_transform_with_canvas() * (canvas.center() + Vector2(.42,.37) * canvas.radius())
 				await mouse(start,true)
 				await slide(start,end,.64)
+				await snap("bottle-"+ingredient)
 				await mouse(end,false)
 				if not verify(not kitchen.session.garnishes.is_empty() and kitchen.session.garnishes[0].id == sauce_id, "the measured drizzle belongs to the cooked dish"): return
 				await snap("plated-"+ingredient)
