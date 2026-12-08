@@ -31,7 +31,7 @@
   "完成摆盘，回厨房": "Back to the stove",
   "拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。": "Drag food to arrange it. Use the wheel to turn it.\nTake a sauce bottle from the shelf first.\nHold to pour; release to stop. Bottles keep their remaining contents.",
   "照片只记录当前餐具中的实际食物和汤。选择交给客人，或带进 DIY 菜谱继续拼贴。": "The photograph keeps the food and broth in this dish. Serve it, or use it on your recipe page.",
-  "从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。": "Served %.0f ml of broth; %.0f ml in the bowl.",
+  "从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。": "Added %.0f ml of broth. The bowl holds %.0f ml.",
   "已换成平盘。": "Switched to a plate.",
   "已换成汤碗，可以盛汤。": "Switched to a bowl. It can hold broth.",
   "汤碗里还没有汤。": "There is no broth in the bowl yet.",

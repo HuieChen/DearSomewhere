@@ -623,7 +623,7 @@ func inspect_pantry_materials(game) -> void:
 	print("CATALOGUE ",game.session.active_ingredients().size()," families ",families.size())
 
 func drag_over(point:Vector2)->void:
-	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
+	var screen:Vector2=world_point(point)
 	var event:=InputEventMouseMotion.new()
 	event.position=screen
 	event.global_position=screen

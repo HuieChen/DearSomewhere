@@ -77,6 +77,15 @@ The next complete package must include the Escape, wet-ring and gas-envelope
 changes and pass matching-package checks. Native cutting, photographs, recipe
 save, service, and final official-EXE entry still need completion. Existing
 native evidence covers a different, precisely identified earlier package.
+
+The full English carrot replay reached the bowl in bare runtime `1846d9bc`.
+Its precise 100 ml transfer was correct, but an older supplementary translation
+overrode the public current English sentence. The duplicate now uses the same
+current wording. The unchanged numerical/text assertion passes in source replay
+`countertop_meal-031519060`, which also cuts, fills, heats, stirs, photographs and
+serves the physical meal to a resident. Its coordinate helper was corrected to
+the same actual viewport projection. This was not a bare-package rerun; its
+normal saved-shutdown follow-up remains necessary.
 Neither an automated PASS nor this report constitutes those missing checks.
 The studio adapter still reports `Upstream snapshot inventory changed`; no
 dispatch, independent review or handoff was fabricated. Latest publication

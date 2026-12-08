@@ -281,7 +281,7 @@ func mouse(at:Vector2,down:bool)->void:
 	await world_button(at,down)
 	await get_tree().physics_frame
 func move(at:Vector2,held:bool)->void:
-	var p := get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*at as Vector2
+	var p := world_point(at)
 	var e:=InputEventMouseMotion.new()
 	e.position=p;e.global_position=p;e.button_mask=MOUSE_BUTTON_MASK_LEFT if held else 0
 	Input.parse_input_event(e)
@@ -322,4 +322,6 @@ func finish()->void:
 	var f:=FileAccess.open(out+"result.json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails,"frames":times,"steps":phase_times,"ingredient":ingredient,"water_ml":captured_water,"sounds":w.audio._last_effect if is_instance_valid(w) else {}}))
 	f.close()
-	get_tree().quit(0 if fails.is_empty() else 1)
+	if fails.is_empty() and is_instance_valid(host) and host.has_method("_close_window_after_save"):
+		host._close_window_after_save.call_deferred()
+	else:get_tree().quit.call_deferred(0 if fails.is_empty() else 1)
