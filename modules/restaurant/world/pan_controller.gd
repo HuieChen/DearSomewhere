@@ -241,7 +241,10 @@ func _input(event: InputEvent) -> void :
 		move_pointer(world.get_global_transform_with_canvas().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and active and event.pressed:
-		if world.key_is(event,KEY_Q) or world.key_is(event,KEY_ESCAPE):
+		if world.key_is(event,KEY_ESCAPE):
+			suspend()
+			get_viewport().set_input_as_handled()
+		elif world.key_is(event,KEY_Q):
 			release_pan(false)
 			get_viewport().set_input_as_handled()
 		elif world.key_is(event,KEY_A) or world.key_is(event,KEY_D):

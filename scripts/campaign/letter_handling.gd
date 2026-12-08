@@ -436,7 +436,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
-            UI.texture(art,"res://assets/ui/inspection/paw_seal.png",Rect2(mid-Vector2(33,38),Vector2(66,76))).mouse_filter=MOUSE_FILTER_IGNORE
+            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,72,-13,.83)
         "loupe": UI.texture(art,"res://assets/ui/inspection/loupe.png",Rect2(mid-Vector2(80,80),Vector2(160,160))).mouse_filter=MOUSE_FILTER_IGNORE
         "file":
             Mail.place(art,"thanks_sheet",box)
@@ -497,7 +497,10 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var stock:=Mail.place(art,role,box)
             stock.modulate=paper_tint
             if role in ["cici_sheet","thanks_sheet"]:
-                preload("res://scripts/campaign/letter_ink.gd").margin_art(stock,Mail.stock_bounds(stock),writer,0)
+                var edges:=Mail.stock_bounds(stock)
+                if writer=="returned_mayor" and role=="cici_sheet":
+                    preload("res://scripts/campaign/letter_ink.gd").impression(stock,"dog",edges.position+edges.size*Vector2(.77,.83),edges.size.x*.15,-11,.75)
+                else:preload("res://scripts/campaign/letter_ink.gd").margin_art(stock,edges,writer,0)
     return art
 
 func _postage_texture(parent: Control, bounds: Rect2, region: Rect2) -> void:

@@ -17,40 +17,46 @@ var returning:Control
 var documents:Array[RichTextLabel]=[]
 var active_document:StringName
 
-func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument")->void:
+const Ink=preload("res://scripts/campaign/letter_ink.gd")
+var resting:=Rect2(REST,PAGE)
+var folios:Array[Label]=[]
+var active_folio:StringName=&"PageNumber"
+var turn_motion:Tween
+
+func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
     mouse_filter=MOUSE_FILTER_IGNORE
+    var manuscript:=id in ["maya_truth","future_self"]
+    var physical_role:="jo_sheet" if role.is_empty() else role
     for i in pages.size():
         var leaf:=Control.new()
         leaf.name="Leaf_"+str(i)
-        UI.place(leaf,self,Rect2(REST,PAGE))
-        leaf.focus_mode=FOCUS_ALL
+        add_child(leaf)
+        var stock:=Mail.place_reading_sheet(leaf,physical_role,Rect2(Vector2.ZERO,well.size),Mail.letter_tint(id,period if manuscript else i))
+        var surface:=leaf.get_child(0) as Control
+        surface.position-=stock.position
+        if id=="future_self":surface.get_child(0).material=Mail.period_finish(period)
+        resting=Rect2(well.position+stock.position,stock.size)
+        leaf.size=stock.size
+        leaf.pivot_offset=leaf.size*.5
         leaf.mouse_default_cursor_shape=CURSOR_DRAG
-        var bounds:=Rect2(Vector2.ZERO,PAGE)
-        if id=="grandmother":
-            var paper:=TextureRect.new()
-            var atlas:=AtlasTexture.new()
-            atlas.atlas=Sheet.Seal.Art.texture("grandmother_sheet")
-            atlas.region=Sheet.PAPER
-            paper.texture=atlas
-            paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-            paper.stretch_mode=TextureRect.STRETCH_SCALE
-            UI.place(paper,leaf,bounds)
-            Mail.filter_paper(paper)
-            paper.mouse_filter=MOUSE_FILTER_IGNORE
-        else:
-            bounds=Mail.place_reading_sheet(leaf,role,bounds,Mail.letter_tint(id,i))
-        var words:=UI.body(leaf,str(pages[i]),bounds.grow_individual(-32,-35,-32,-69),25 if english else 26)
+        var bounds:=Rect2(Vector2.ZERO,stock.size)
+        var shadow:=surface.duplicate() as Control
+        leaf.add_child(shadow)
+        leaf.move_child(shadow,0)
+        shadow.name="PaperShadow"
+        shadow.position+=Vector2(2.3,3.5)
+        shadow.modulate=Color(.12,.075,.045,.18)
+        var box:=bounds.grow_individual(-36,-40,-36,-83) if manuscript else bounds.grow_individual(-32,-35,-32,-69)
+        var words:=UI.body(leaf,str(pages[i]),box,25 if english else 26)
         words.name="LetterText"
         words.mouse_filter=MOUSE_FILTER_IGNORE
         words.scroll_active=false
         words.add_theme_font_override("normal_font",Sheet.EN_HAND if english else Sheet.ZH_HAND)
         words.add_theme_color_override("default_color",Color("423a34"))
         words.add_theme_constant_override("line_separation",2)
-        if id=="last_letter":
-            preload("res://scripts/campaign/letter_ink.gd").apply(words,leaf,bounds,id,str(pages[i]),english,i)
+        if id in Ink.WRITERS:Ink.apply(words,leaf,bounds,id,str(pages[i]),english,i)
         var mark:=Label.new()
-        mark.name="PageNumber"
         mark.text="%d / %d"%[i+1,pages.size()]
         mark.add_theme_font_override("font",Sheet.EN_HAND)
         mark.add_theme_font_size_override("font_size",23)
@@ -58,8 +64,10 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         mark.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         mark.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(mark,leaf,Rect2(bounds.position.x,bounds.end.y-60,bounds.size.x,37))
+        UI.place(mark,leaf,Rect2(0,bounds.end.y-58,bounds.size.x,36))
+        mark.visible=pages.size()>1
         leaf.accessibility_name=("Sheet %d of %d" if english else "第 %d 张，共 %d 张")%[i+1,pages.size()]
+        folios.append(mark)
         documents.append(words)
         leaves.append(leaf)
         leaf.gui_input.connect(_handle.bind(i))
@@ -67,14 +75,22 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
     _arrange()
 
 func _arrange()->void:
+    var step:=minf(17.0,63.0/maxi(1,leaves.size()-1))
     for i in leaves.size():
         var leaf:=leaves[i]
-        var read_already:=i<current
-        leaf.position=REST+Vector2(-235+(i-current+1)*14,24+(i-current+1)*4) if read_already else REST+Vector2(18,6)*(i-current)
-        leaf.rotation=deg_to_rad(-4.0) if read_already else deg_to_rad(0.8*(i-current))
+        var depth:=i-current
+        if depth<0:
+            leaf.position=resting.position+Vector2(-resting.size.x*.34+(depth+1)*step,14+(depth+1)*3)
+            leaf.rotation=deg_to_rad(-3.0+(depth+1)*.45)
+        else:
+            leaf.position=resting.position+Vector2(step,step*.58)*depth
+            leaf.rotation=deg_to_rad(.65*depth)
+        leaf.scale=Vector2.ONE
+        leaf.modulate=Color.WHITE.darkened(minf(.11,.038*absf(depth)))
         leaf.mouse_filter=MOUSE_FILTER_STOP if i==current or i==current-1 else MOUSE_FILTER_IGNORE
         leaf.focus_mode=FOCUS_ALL if i==current or i==current-1 else FOCUS_NONE
         documents[i].name=active_document if i==current else &"LetterText"
+        folios[i].name=active_folio if i==current else &"PageNumber"
     _stack_in_order()
     leaves[current].grab_focus()
 
@@ -96,15 +112,37 @@ func turn(step:int)->void:
     var next:=clampi(current+step,0,leaves.size()-1)
     if next==current:return
     _finish_return()
+    if turn_motion and turn_motion.is_valid():
+        turn_motion.kill()
+        _arrange()
     held=null
+    var moving:=leaves[current if step>0 else next]
+    var from:=moving.position
+    var angle:=moving.rotation
     current=next
     _arrange()
+    var landing:=moving.position
+    var tilt:=moving.rotation
+    move_child(moving,-1)
+    turn_motion=create_tween()
+    var travel:=func(t:float):
+        var lift:=sin(PI*t)
+        moving.position=from.lerp(landing,t)+Vector2(-30,-22)*lift
+        moving.rotation=lerpf(angle,tilt,t)-.045*lift
+        moving.scale=Vector2(1.0-.045*lift,1.0)
+        if t>.72:_stack_in_order()
+    travel.call(0.0)
+    turn_motion.tween_method(travel,0.0,1.0,.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    turn_motion.tween_callback(_stack_in_order)
     changed.emit(current)
 
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed:
             _finish_return()
+            if turn_motion and turn_motion.is_valid():
+                turn_motion.kill()
+                _arrange()
             held=leaves[index]
             move_child(held,-1)
             direction=1 if index==current else -1

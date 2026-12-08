@@ -501,35 +501,9 @@ static func key_is(event: InputEventKey, code: Key) -> bool:
 	return not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and (event.keycode == code or event.physical_keycode == code)
 
 func cancel_active_gesture() -> bool:
-	# Called by both the standalone kitchen and its campaign viewport. Escape
-	# first ends the object action, rather than opening a page over a live pour.
-	if not controls_enabled: return false
-	if _squeezing:
-		_stop_squeezing()
-		return true
-	if _knife_held:
-		_release_knife()
-		return true
-	if pan.active or pan.placing:
-		pan.suspend()
-		return true
-	if lid.active:
-		lid.suspend()
-		return true
-	for tool in utensils:
-		if tool.active:
-			tool.release_tool()
-			return true
-	if sponge.active:
-		sponge.release_tool()
-		return true
-	if cloth.active:
-		cloth.release_tool(backdrop_script!=null)
-		return true
-	if _dragging or _pending_drop:
-		_finish_food_drag(true)
-		return true
-	return false
+	# One cancellation route also covers the host's knob, pending shelf gesture,
+	# physical plate and faucet. Keep this entry for tools and existing callers.
+	return release_pointer_gesture()
 
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
@@ -668,6 +642,33 @@ func set_poster(_data: Dictionary) -> void :
 	if is_instance_valid(_poster_canvas):
 		_poster_canvas.queue_free()
 		_poster_canvas = null
+
+# A cancelled gesture stops at the current pose. Completed cuts, wipes and heat settings stay.
+func release_pointer_gesture() -> bool:
+	if not controls_enabled: return false
+	if _squeezing:
+		_stop_squeezing()
+	elif _dragging or _pending_drop:
+		_finish_food_drag(true)
+	elif _knife_held:
+		_release_knife()
+	elif pan.active or pan.placing or pan.faucet_dragging:
+		pan.suspend()
+	elif lid.active:
+		lid.suspend()
+	elif plate.active:
+		plate.finish(false)
+	elif sponge.active:
+		sponge.release_tool()
+	elif cloth.active:
+		cloth.release_tool(true)
+	else:
+		for tool in utensils:
+			if tool.active:
+				tool.release_tool()
+				return true
+		return false
+	return true
 
 func set_controls_enabled(value: bool, browsing_stock := false) -> void :
 	if not value and is_instance_valid(lid): lid.suspend()
@@ -868,8 +869,8 @@ func _finish_food_drag(force: = false) -> void :
 	_dragging = false
 	_food_drag_offset = Vector2.ZERO
 	_food_drag_from_storage = false
-	if not is_instance_valid(_held) or keep_carried: return
 	if force: _pending_drop = false
+	if not is_instance_valid(_held) or keep_carried: return
 	var gap := _held.to_global(held_grip.local_anchor).distance_to(held_grip.target)
 	# Only an upward stroke in open air releases a lagging body early. A fast trip
 	# to a board, vessel or return slot still settles on the intended target.
@@ -899,7 +900,7 @@ func _finish_food_drag(force: = false) -> void :
 	if not force and _held_is_sauce_bottle() and _squeeze_region().has_point(point):
 		interaction.emit("notice", "调料已拿到锅边。" + get_held_operation_hint())
 		return
-	if _is_whole_egg(_held) and _egg_tap_target(to_local(held_grip.target)) and _food_drag_moved:
+	if not force and _is_whole_egg(_held) and _egg_tap_target(release_point) and _food_drag_moved:
 		_tap_egg(to_local(held_grip.target))
 		_drag_group.clear()
 		return
@@ -2005,7 +2006,7 @@ func _knife_handle_rect() -> Rect2:
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_event_pointer = Vector2.INF
-		if _dragging: _finish_food_drag(true)
+		if _dragging or _pending_drop: _finish_food_drag(true)
 		_stop_squeezing()
 		if _knife_held and is_instance_valid(_knife_visual):
 			_release_knife()

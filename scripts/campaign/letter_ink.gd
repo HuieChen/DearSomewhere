@@ -70,85 +70,77 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
         paragraphs.append(safe)
     body.text="\n\n".join(paragraphs)
     if id!="last_letter":
-        margin_art(leaf,paper,id,index)
+        margin_art(leaf,paper,id,index,words)
 
-static func margin_art(leaf:Control,paper:Rect2,id:String,index:int)->void:
+const IMPRESSIONS=preload("res://assets/art/letter_impressions/ink.png")
+const CUTS:={
+    "cat":Rect2(97,136,260,224),"dog":Rect2(490,116,342,280),
+    "raccoon":Rect2(214,81,489,708),"gull":Rect2(944,62,712,740),
+    "fish":Rect2(57,597,336,133),"headphones":Rect2(493,514,317,293),
+    "pencils":Rect2(140,154,1486,628),"revision":Rect2(1384,553,321,220)
+}
+
+const SHORE_TRACKS=preload("res://assets/art/letter_impressions/shore_tracks.png")
+const COLORED_PENCILS=preload("res://assets/art/letter_impressions/pencils.png")
+const PRINT_INK=preload("res://scripts/campaign/footprint_ink.gdshader")
+
+static func impression(parent:Control,kind:String,centre:Vector2,width:float,tilt:float,opacity:float)->TextureRect:
+    var stamp:=TextureRect.new()
+    var piece:=AtlasTexture.new()
+    piece.atlas=IMPRESSIONS
+    if kind in ["raccoon","gull"]:
+        piece.atlas=SHORE_TRACKS
+        var pigment:=ShaderMaterial.new()
+        pigment.shader=PRINT_INK
+        pigment.set_shader_parameter("pigment",Color("806249") if kind=="raccoon" else Color("a67e4e"))
+        stamp.material=pigment
+    elif kind=="pencils":piece.atlas=COLORED_PENCILS
+    piece.region=CUTS[kind]
+    piece.filter_clip=true
+    stamp.name=kind.capitalize()+"Impression"
+    stamp.texture=piece
+    stamp.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    stamp.stretch_mode=TextureRect.STRETCH_SCALE
+    stamp.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    stamp.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var dimensions:=Vector2(width,width*piece.region.size.y/piece.region.size.x)
+    UI.place(stamp,parent,Rect2(centre-dimensions*.5,dimensions))
+    stamp.pivot_offset=dimensions*.5
+    stamp.rotation=deg_to_rad(tilt)
+    stamp.modulate.a=opacity
+    return stamp
+
+static func margin_art(leaf:Control,paper:Rect2,id:String,index:int,words:="")->void:
     if id not in WRITERS or id=="last_letter":return
-    if id=="old_quarrel":
-        var folds:=Control.new()
-        folds.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        UI.place(folds,leaf,paper)
-        folds.draw.connect(func():
-            var a:=Vector2(folds.size.x*.025,folds.size.y*.483)
-            var b:=Vector2(folds.size.x*.977,folds.size.y*.491)
-            folds.draw_line(a,b,Color("82674728"),1.4,true)
-            folds.draw_line(a+Vector2.DOWN*2,b+Vector2.DOWN*2,Color("fff6db78"),1.2,true))
     var margin:=Control.new()
     margin.name="LetterMargin"
     margin.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var unit:=paper.size.y/812.0
-    var corner:=Vector2(paper.position.x+paper.size.x*.085,paper.end.y-70*unit)
-    if id in ["visible","solmere"]:
-        corner.x=paper.end.x-paper.size.x*.085-88*unit
-    if id=="cat_letter" and index==0 and paper.size.y>paper.size.x:
-        corner=paper.position+Vector2(paper.size.x*.74,paper.size.y*.042)
-    UI.place(margin,leaf,Rect2(corner,Vector2(98,52)*unit))
-    margin.draw.connect(func():
-        margin.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*unit)
-        _marks(margin,id,index))
-
-static func stroke(c:Control,points:PackedVector2Array,color:Color,width:=1.7)->void:
-    c.draw_polyline(points,color,width,true)
-
-static func _marks(c:Control,id:String,index:int)->void:
+    UI.place(margin,leaf,paper)
+    var sz:=paper.size
+    var unit:=minf(sz.x/540.0,sz.y/740.0)
     match id:
         "cat_letter":
-            var ink:=Color("9b7982")
-            for offset:Vector2 in [Vector2(12,22),Vector2(39,9)]:
-                c.draw_circle(offset+Vector2(3,7),5.4,ink,true,-1,true)
-                c.draw_circle(offset+Vector2(7,7),3.7,ink,true,-1,true)
-                for toe:Vector2 in [Vector2(-3,3),Vector2(1,-2),Vector2(6,-3),Vector2(11,1)]:
-                    c.draw_circle(offset+toe,2.3,ink,true,-1,true)
-            for i in 3:
-                stroke(c,[Vector2(65+i*4,21+i),Vector2(69+i*4,14),Vector2(71+i*4,9)],Color("bca596"),1.05)
+            var corner:=Vector2(sz.x*.84,sz.y*.09) if index==0 and sz.y>sz.x else Vector2(sz.x*.16,sz.y*.92)
+            impression(margin,"cat",corner,42*unit,-13,.74)
+            impression(margin,"cat",corner+Vector2(37,-23)*unit,27*unit,8,.42)
         "food_application":
-            var pencil:=Color("766452")
-            if index>0:
-                var mask:=Color("7a7061")
-                stroke(c,[Vector2(5,14),Vector2(6,4),Vector2(15,10),Vector2(25,9),Vector2(33,4),Vector2(34,17),Vector2(38,22),Vector2(28,30),Vector2(20,33),Vector2(11,29),Vector2(2,21),Vector2(5,14)],mask)
-                stroke(c,[Vector2(6,19),Vector2(13,21),Vector2(17,24)],mask,3.2)
-                stroke(c,[Vector2(22,24),Vector2(27,20),Vector2(33,19)],mask,3.2)
-                c.draw_circle(Vector2(20,27),2.2,mask,true,-1,true)
-            else:c.draw_arc(Vector2(22,18),16,.42,3.51,19,Color("c2a57b"),2.6,true)
-            if index==0:c.draw_arc(Vector2(23,18),17,.73,2.15,12,Color("d0b88c"),1.4,true)
-            for pt:Vector2 in [Vector2(11,9),Vector2(19,10),Vector2(16,16)]:
-                c.draw_circle(pt,1.8,Color("b1976e"),true,-1,true)
-            stroke(c,[Vector2(47,29),Vector2(75,17),Vector2(81,11),Vector2(82,20),Vector2(75,17)],pencil)
-            for i in 4:
-                var p:=Vector2(51+i*5,27-i*2)
-                stroke(c,[p+Vector2(-1,-6),p,p+Vector2(4,4)],pencil,1.3)
+            # The two trails enter from opposite corners of the same application.
+            var left:=Vector2(sz.x*.12,sz.y*.927)
+            var right:=Vector2(sz.x*.84,sz.y*.92)
+            impression(margin,"raccoon",left,42*unit,-14,.85)
+            if index==0:impression(margin,"raccoon",left+Vector2(39,-24)*unit,26*unit,5,.43)
+            if words.is_empty() or "海鸥" in words or "Gull" in words or "Me too!" in words:
+                impression(margin,"gull",right,55*unit,8,.91)
+                impression(margin,"fish",right+Vector2(-61,6)*unit,43*unit,-9,.64)
         "old_quarrel":
-            var graphite:=Color("ad9685")
-            for i in 2:
-                var dy:=float(i)*4
-                stroke(c,[Vector2(8,21+dy),Vector2(15,18+dy),Vector2(19,22+dy),Vector2(26,17+dy),Vector2(33,19+dy),Vector2(40,16+dy)],graphite,1.25)
-            stroke(c,[Vector2(5,24),Vector2(24,20),Vector2(42,18)],Color("867365"),1.8)
-            stroke(c,[Vector2(7,17),Vector2(24,21),Vector2(44,24)],Color("907d70"),1.4)
+            impression(margin,"revision",Vector2(sz.x*.15,sz.y*.923),53*unit,-7,.50)
+            margin.draw.connect(func():
+                var a:=Vector2(sz.x*.022,sz.y*.482)
+                var b:=Vector2(sz.x*.978,sz.y*.491)
+                margin.draw_line(a,b,Color("846c501d"),3*unit,true)
+                margin.draw_line(a+Vector2.DOWN*2*unit,b+Vector2.DOWN*2*unit,Color("fff2cd50"),1.2*unit,true))
         "visible":
-            var blue:=Color("65799b")
-            c.draw_arc(Vector2(53,24),16,PI+.07,TAU-.12,16,blue,2.1,true)
-            c.draw_arc(Vector2(53,24),19,PI+.30,TAU-.35,16,blue,1.2,true)
-            for x in [37,65]:
-                stroke(c,[Vector2(x,22),Vector2(x+4,21),Vector2(x+5,31),Vector2(x+1,33),Vector2(x,22)],blue)
-            stroke(c,[Vector2(67,32),Vector2(73,38),Vector2(80,38),Vector2(85,32)],blue,1.2)
-            stroke(c,[Vector2(10,23),Vector2(10,9),Vector2(21,6),Vector2(21,20)],blue,1.6)
-            for p:Vector2 in [Vector2(8,23),Vector2(19,20)]:c.draw_circle(p,2.7,blue,true,-1,true)
+            impression(margin,"headphones",Vector2(sz.x*.83,sz.y*.924),50*unit,-11,.88)
         "solmere":
-            var blue:=Color("68849a")
-            stroke(c,[Vector2(8,16),Vector2(20,14),Vector2(28,17),Vector2(39,13),Vector2(52,13),Vector2(50,32),Vector2(37,32),Vector2(28,35),Vector2(19,31),Vector2(7,31),Vector2(8,16)],blue)
-            stroke(c,[Vector2(28,17),Vector2(28,34)],blue,1.2)
-            for i in 3:
-                var tip:=Vector2(58+i*6,28+i*2)
-                var col:Color=[Color("b16f60"),Color("b8964d"),Color("729581")][i]
-                stroke(c,[tip+Vector2(0,-4),tip+Vector2(9,-21)],col,3.1)
-                stroke(c,[tip+Vector2(0,-4),tip+Vector2(-1,-1)],Color("796b55"),1.3)
+            if words.is_empty() or "彩色铅笔" in words or "colored pencils" in words.to_lower():
+                impression(margin,"pencils",Vector2(sz.x*.813,sz.y*.92),135*unit,-4,.96)

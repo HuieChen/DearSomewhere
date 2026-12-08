@@ -356,7 +356,11 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and active:
 		grip.target=world.to_global((world.get_global_transform_with_canvas().affine_inverse()*event.position).clamp(Vector2(160,180),Vector2(1450,750)))
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and active and event.pressed and (world.key_is(event,KEY_Q) or world.key_is(event,KEY_ESCAPE)):
+	elif event is InputEventKey and active and event.pressed and world.key_is(event,KEY_ESCAPE):
+		suspend()
+		world.held_changed.emit("")
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and active and event.pressed and world.key_is(event,KEY_Q):
 		rest_lid()
 		world.held_changed.emit("")
 		get_viewport().set_input_as_handled()
