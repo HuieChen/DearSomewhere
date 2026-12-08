@@ -22,7 +22,6 @@ var prompt:Label
 var draft:LineEdit
 var busy:=false
 var quitting:=false
-var rng:=RandomNumberGenerator.new()
 var pages:Array=[]
 var held := -1
 var press_at := Vector2.ZERO
@@ -39,7 +38,6 @@ func _ready()->void:
 	z_index=60
 	get_window().focus_exited.connect(_cancel_hold)
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	rng.randomize()
 	reading_engine=EngineScript.new()
 	var backdrop:=TextureRect.new()
 	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -140,7 +138,7 @@ func _return_to_fan()->void:
 
 func _reset()->void:
 	session.clear()
-	session.merge({"phase":"question","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":false,"revealed":[]})
+	session.merge({"phase":"question","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":true,"revealed":[]})
 	pages.clear()
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
@@ -231,13 +229,12 @@ func _submit_question()->void:
 	_begin_draw()
 
 func _begin_draw()->void:
-	session.deck=reading_engine.cards.keys()
-	# Fisher–Yates from the original reader's shuffle_with_rng.
-	for i in range(session.deck.size()-1,0,-1):
-		var j:=rng.randi_range(0,i)
-		var old:String=session.deck[i]
-		session.deck[i]=session.deck[j]
-		session.deck[j]=old
+	var pack: Dictionary = reading_engine.shuffle_pack(session.reversals)
+	if pack.is_empty():
+		draft.placeholder_text = words("请再洗一次牌。","Please shuffle again.")
+		push_warning("System randomness unavailable for the tarot deck.")
+		return
+	session.merge(pack,true)
 	session.phase="drawing"
 	busy=true
 	_render()
@@ -340,7 +337,9 @@ func _pick(index:int,already_sliding:=false)->void:
 		session.phase="turning"
 		session.revealed=[]
 		session.page=0
-	session.orient[id]="reversed" if session.reversals and rng.randf()<.5 else "upright"
+	# An older in-progress fan stored only the orientations already drawn.
+	if not session.orient.has(id):
+		session.orient[id] = "reversed" if session.reversals and (randi() & 1) != 0 else "upright"
 	var target:=_slot(session.order.size()-1)
 	var print_origin:=source.position+Vector2(0,-float(source.get("lift"))).rotated(source.rotation)
 	var card:=_card("",Rect2(print_origin,source.size),Callable(),"Laid"+str(laid.size()),"")
@@ -395,7 +394,7 @@ func _compose()->Array:
 	for id:String in session.order:
 		spread.append({"id":id,"orientation":session.orient[id]})
 	var category:=Words.english_context(session.question) if locale=="en" else "AUTO"
-	var snapshot:Dictionary=reading_engine.generate(session.question,spread,category)
+	var snapshot:Dictionary=reading_engine.generate(session.question,spread,category,int(session.get("language_seed",0)))
 	if locale=="en":return Words.reading(snapshot,reading_engine)
 	return snapshot.segments.map(func(item):return item.text)
 

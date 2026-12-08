@@ -160,16 +160,16 @@
     },
     "xia_portrait": {
       "character": "夏透明",
-      "source_filename": "xia_touming_colored.png",
-      "source_project_path": "SOLMERE_Playable/art/user_scenes/xia_touming_colored.png",
-      "path": "res://assets/authoring/cast_20261119/xia_touming_colored.png",
+      "source_filename": "5c696234c5aab69c9347193459956a2f.jpg",
+      "source_sha256": "6186a34426897854cd055fa33c0032e3d2b2d61e17166cc24b93668f1551e559",
+      "path": "res://assets/authoring/cast_20261105/tarot_touming.png",
       "region": [
-        175,
-        23,
-        748,
-        1627
+        0,
+        0,
+        411,
+        1140
       ],
-      "sha256": "8bccc508efc87200297df433fdd7f73d8b540edc03aa4dc713767d51b2792ec5"
+      "sha256": "0ead6c1eb44209bc75894d22883abecd3a6002d19d09e62dacd38e2da15ba01d"
     }
   }
 }

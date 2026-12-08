@@ -103,13 +103,13 @@ func answer(id:String)->void:
 
 func check_keeper_portrait(context:String)->void:
 	var portrait:TextureRect = host.modal._right_portrait
-	var source := "res://assets/authoring/cast_20261119/xia_touming_colored.png"
-	check(FileAccess.get_sha256(source)=="8bccc508efc87200297df433fdd7f73d8b540edc03aa4dc713767d51b2792ec5",context+": archived Xia original matches")
+	var source := "res://assets/authoring/cast_20261105/tarot_touming.png"
+	check(FileAccess.get_sha256(source)=="0ead6c1eb44209bc75894d22883abecd3a6002d19d09e62dacd38e2da15ba01d",context+": supplied dialogue cutout matches")
 	if not is_instance_valid(portrait) or not portrait.texture is AtlasTexture:
 		check(false,context+": the dialogue has the keeper portrait")
 		return
 	var drawn := portrait.texture.get_image()
-	var expected := Image.load_from_file(source).get_region(Rect2i(175,23,748,1627))
+	var expected := Image.load_from_file(source)
 	drawn.clear_mipmaps()
 	check(drawn.get_size()==expected.get_size() and drawn.get_data()==expected.get_data(),context+": visible portrait pixels come from the original")
 	check(portrait.is_visible_in_tree() and portrait.get_global_rect().intersects(host.get_global_rect()),context+": portrait is on screen")
@@ -122,6 +122,92 @@ func show_table()->void:
 	await snap("keeper")
 	await answer("yes")
 	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable","accepting the keeper's invitation opens the table")
+
+func book_and_portrait() -> void:
+	var object := host.stage.get_node("ShopAnswerBook") as Button
+	check(object != null and not object.disabled,"the painted book on the stack can be opened")
+	await click(host.stage.get_node("ShopConversation"))
+	await create_timer(.35).timeout
+	check(host.modal._right_portrait != null and host.modal._right_portrait.texture != null and host.modal._right_art in ["cast/tarot_touming.png","supplied/xia_portrait"],"the reader uses the full-proportion conversation portrait")
+	await snap("keeper")
+	await answer("book")
+	await create_timer(.32).timeout
+	check(host.modal.get_meta("occasion","")=="answer_book","Anne can ask about the book")
+	await answer("accept")
+	await create_timer(.25).timeout
+	var book = host.modal
+	check(book.name=="AnswerBook" and book.page==-1 and book.entries.size()==400,"the invitation puts the closed book in hand")
+	var printed := {}
+	for line in book.entries:printed[line[0]]=line[1]
+	check(printed.size()==400 and not printed.values().has(""),"all four hundred leaves have distinct Chinese answers and English text")
+	await snap("book-cover")
+	var edge:Vector2 = book.get_global_transform_with_canvas()*Vector2(913,690)
+	var down:=InputEventMouseButton.new()
+	down.position=edge
+	down.global_position=edge
+	down.button_index=MOUSE_BUTTON_LEFT
+	down.pressed=true
+	Input.parse_input_event(down)
+	await process_frame
+	var to:Vector2=book.get_global_transform_with_canvas()*Vector2(970,690)
+	var move:=InputEventMouseMotion.new()
+	move.position=to
+	move.global_position=to
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move)
+	await process_frame
+	var chosen:int=book.marked
+	check(book.thumbing and chosen>280 and book.page==-1,"sliding the page edges picks a depth without revealing the answer")
+	var release:=InputEventMouseButton.new()
+	release.position=to
+	release.global_position=to
+	release.button_index=MOUSE_BUTTON_LEFT
+	Input.parse_input_event(release)
+	await create_timer(.60).timeout
+	check(book.page==chosen and book.answer.text==book.entries[chosen][1 if locale=="en" else 0],"release opens the printed answer at the selected depth")
+	await snap("book-open")
+	var same:String=book.answer.text
+	await key(KEY_RIGHT)
+	await create_timer(.43).timeout
+	check(book.page==chosen+1,"the adjacent leaf turns forward")
+	await key(KEY_LEFT)
+	await create_timer(.43).timeout
+	check(book.page==chosen and book.answer.text==same,"turning back restores the printed words")
+	await click(node("CloseCover"))
+	book.grab_focus()
+	await key(KEY_END)
+	await key(KEY_ENTER)
+	await create_timer(.55).timeout
+	await key(KEY_RIGHT)
+	check(book.page==399,"the last printed leaf is accessible and does not wrap")
+	await click(node("CloseCover"))
+	book.grab_focus()
+	await key(KEY_HOME)
+	await key(KEY_ENTER)
+	await create_timer(.55).timeout
+	await key(KEY_LEFT)
+	check(book.page==0,"the first leaf is accessible and does not wrap")
+	await key(KEY_ESCAPE)
+	await create_timer(.22).timeout
+	await click(object)
+	check(is_instance_valid(host.modal) and host.modal.name=="AnswerBook","the scene book also works without an invitation")
+	await click(node("PutBookDown"))
+	check(not is_instance_valid(host.modal) and host.stage.has_node("TarotDeck"),"putting the book down returns to the same room")
+
+func shuffled_packs(engine) -> bool:
+	var seen := {}
+	var both := {}
+	for i in 128:
+		var pack:Dictionary=engine.shuffle_pack(i%2==0)
+		if pack.deck.size()!=78 or pack.orient.size()!=78:return false
+		var cards:Dictionary={}
+		for id in pack.deck:
+			if cards.has(id) or not engine.cards.has(id):return false
+			cards[id]=true
+			if i%2==1 and pack.orient[id]!="upright":return false
+			if i%2==0:both[pack.orient[id]]=true
+		seen[str(pack.deck)]=true
+	return seen.size()==128 and both.size()==2
 
 func whole_pack_reads(table)->bool:
 	var engine=table.reading_engine
@@ -176,6 +262,7 @@ func run()->void:
 	check(host.stage.has_node("ShopConversation"),"resident conversation is still available")
 	check(host.stage.get_node("ShopResident").visible,"the seated figure is present between conversations")
 	await snap("shop")
+	await book_and_portrait()
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
 	await show_table()
 	check(host.modal.session.phase=="question" and node("YourQuestion")!=null,"the table opens directly on the question")
@@ -187,6 +274,9 @@ func run()->void:
 	check(whole_pack_reads(host.modal),"all 78 cards have upright and reversed readings in both languages")
 	await snap("question")
 	check(node("Shuffle").disabled,"blank question waits for writing")
+	check(shuffled_packs(host.modal.reading_engine),"128 independent full packs have unique orders and respect upright-only mode")
+	await click(node("Reversals"))
+	check(not host.modal.session.reversals,"upright-only remains available")
 	await click(node("Reversals"))
 	check(host.modal.session.reversals,"the next deal allows reversed cards")
 	var input:=node("YourQuestion") as LineEdit
@@ -230,12 +320,16 @@ func run()->void:
 	await click(node("Fan2"))
 	await create_timer(.39).timeout
 	check(host.modal.session.order.size()==1,"rapid input reserves one card")
+	var fixed_deck: Array=host.modal.session.deck.duplicate()
+	var fixed_orient:Dictionary=host.modal.session.orient.duplicate()
+	check(fixed_orient.size()==78,"the orientation of every card is fixed before drawing")
 	var reserved_cards:Array=host.modal.session.order.duplicate()
 	var reserved_slots:Array=host.modal.session.used.duplicate()
 	await key(KEY_ESCAPE)
 	await create_timer(.25).timeout
 	check(not is_instance_valid(host.modal),"Escape leaves mid-deal")
 	await show_table()
+	check(host.modal.session.deck==fixed_deck and host.modal.session.orient==fixed_orient,"resuming preserves every unturned card and its orientation")
 	check(host.modal.session.order==reserved_cards and host.modal.session.used==reserved_slots and reserved_slots.size()==1 and not node("Fan"+str(reserved_slots[0])).visible,"return restores the same card and its gap")
 	await pick_exposed_card()
 	host.modal.cue.connect(func(kind):cues.append(kind))
