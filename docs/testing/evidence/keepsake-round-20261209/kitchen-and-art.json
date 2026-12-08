@@ -1,0 +1,149 @@
+{
+  "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+  "files": {
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+  },
+  "public_source_at_release": "1d194573e1cfb06dea74b2de2d62ad0d75c15d65",
+  "resources": 3783,
+  "inherited_resource_bytes_verified": 3678,
+  "original_photos": {
+    "assets/authoring/grandma_photos_20261206/childhood_photo.png": {
+      "source": "1e9a7fae492e46ce123c3d153765d7a0eae1408a48b20df9ecfa177f73d6b1d6",
+      "rendered_resource": ".godot/imported/childhood_photo.png-e3a49b7bfea82366b9df095c8f32bf34.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/departure_photo.png": {
+      "source": "ce6cf79f658da238867745902cbbc53a287bebd216be2b4c6e1285a43bc6b3b5",
+      "rendered_resource": ".godot/imported/departure_photo.png-4849896b42b14aa70ecf6d62dd9639a0.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/food_truck_photo.png": {
+      "source": "b7ae5ddfba3e4ba232b9c2a604ec85d920fbec9a5ff3a2cc6a06582f2a46415f",
+      "rendered_resource": ".godot/imported/food_truck_photo.png-11a58232c269d658687c0ccc590605e1.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/last_photo.png": {
+      "source": "d5ac1202f9d401edaac7fdd46bd51ec8324edb331fa005c14bdacb23c82f9dbe",
+      "rendered_resource": ".godot/imported/last_photo.png-4ade0baabe084ec259f69e9acbe690b9.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/maya_photo.png": {
+      "source": "b644e62df5b92fb71a3ad1177685d9928cdb52095bc28c12e43a2917977ae747",
+      "rendered_resource": ".godot/imported/maya_photo.png-bb65176b1e4b32a67340d3fa934327ec.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/rae_photo.png": {
+      "source": "efd1028b7cc00e3545122157fcdb47b9202455461b6ab5a6cb5855efb7da4cf4",
+      "rendered_resource": ".godot/imported/rae_photo.png-ff96f49593e6395be15a4f51b235b0de.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/theo_photo.png": {
+      "source": "6957c6603b33f98a23f0ce913cca2cfac6ef9d2d62249aee1cd3302cee16a81f",
+      "rendered_resource": ".godot/imported/theo_photo.png-b4df63ac691ced5c071d74239c7a30b7.ctex"
+    },
+    "assets/authoring/grandma_photos_20261206/young_photo.png": {
+      "source": "cc4249df6c0f037ae9e0ff7247d48ad9a9490ac997be5a2fd9b8e1fbe1866314",
+      "rendered_resource": ".godot/imported/young_photo.png-67fc3b599b47387a7ecd1600a1bec33c.ctex"
+    }
+  },
+  "decoded_images": {
+    "decoded_ctex_levels": 1391,
+    "ctex": 894,
+    "decoded": 300,
+    "alpha": 234
+  },
+  "test_assertions": 3822,
+  "checks": {
+    "zh": 1354,
+    "en": 1377,
+    "food_truck_cooking_input-zh": 396,
+    "paint_sampling_20261208-zh": 23,
+    "test_kitchen_close_audio-en": 62,
+    "test_sealed_envelope_sides-en": 45,
+    "test_sealed_envelope_sides-zh": 45,
+    "test_storage_still_feedback-zh": 30,
+    "test_truck_burner-en": 37,
+    "test_truck_burner-zh": 37,
+    "test_truck_render_scale-en": 29,
+    "word_slips_zh": 33,
+    "mix_zh": 86,
+    "word_slips_en": 33,
+    "mix_en": 86,
+    "first_letter_zh": 62,
+    "first_letter_en": 72,
+    "photo_colour": 15
+  },
+  "native_day_four": {
+    "source": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+    "pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3",
+    "input": "Windows system mouse on the standalone executable, fourth-day Continue, no test overlay",
+    "actions": [
+      "Chapter from a real day-four save",
+      "clicked chef and accepted invitation",
+      "entered the kitchen",
+      "spoke to the guest about the order",
+      "opened fridge door",
+      "took and placed carrot on board",
+      "closed the shift and returned to same street"
+    ],
+    "photos": {
+      "01-street.png": "1de46419955c39c0fed0c050f37f456cb4a059d7f4e933cc529c3d5b04682e3d",
+      "02-ask-for-help.png": "ffd5f9f83ea3c30c73040e44d8b3cf6090c99f7e490497d3ac765d2734125441",
+      "03-kitchen.png": "a8f115996ec1ba84c4eefe65649f10bdd03c077e7d4050096b03fc2177be6bd3",
+      "04-resident-order.png": "d8ba9826a4cb6f2784db59c0edeb24a49aa100df742445eb9bcf72cc983176d8",
+      "05-fridge-door.png": "b4615f072c7e6dd27be2647e91602482011344d378b4c034f6759d3aa9df4cf4",
+      "06-carrot-in-hand.png": "3e9d17371745ad3f435591aae0e5ecbd30b0b6805df30162ac24e09a98d1d3c4",
+      "07-cutting-board.png": "f37f05fcad9c1dda5b25e37692f25d7524eb19d31fbca75d990e6f79ae5a6f82",
+      "08-return-to-street.png": "6aa0b64e08bb1d1d442bf765ca2c84c8e88cc392c9b9e9f5e85fa8d622449ae8"
+    },
+    "normal_window_close": true,
+    "engine_errors": []
+  },
+  "latest": [
+    {
+      "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-05\\new-chat\\outputs\\DearSomewhere-Latest",
+      "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+      "files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+      },
+      "verified_main": "1d194573e1cfb06dea74b2de2d62ad0d75c15d65",
+      "startup_exit": 0,
+      "graphics": "OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU",
+      "cover_screenshot": {
+        "name": "native-start-0/cover.png",
+        "sha256": "53ffd471a294b2d4aea9698f774a3fc9c07d1d30ea7bdb0eae2de91637191b27"
+      }
+    },
+    {
+      "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest",
+      "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+      "files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+      },
+      "verified_main": "1d194573e1cfb06dea74b2de2d62ad0d75c15d65",
+      "startup_exit": 0,
+      "graphics": "OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU",
+      "cover_screenshot": {
+        "name": "native-start-1/cover.png",
+        "sha256": "53ffd471a294b2d4aea9698f774a3fc9c07d1d30ea7bdb0eae2de91637191b27"
+      }
+    },
+    {
+      "directory": "C:\\Users\\22416\\Documents\\Codex\\2026-11-02\\wo-2\\outputs\\DearSomewhere-Latest-20261119",
+      "runtime": "7c42d12f1da6dc0d95334db4676e0787eeee8092",
+      "files": {
+        "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+        "DearSomewhere.pck": "be29c2ddb9bd2764518e6860c624ce517979a9103bb0c85557c8901b8fe071c3"
+      },
+      "verified_main": "1d194573e1cfb06dea74b2de2d62ad0d75c15d65",
+      "startup_exit": 0,
+      "graphics": "OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU",
+      "cover_screenshot": {
+        "name": "native-start-2/cover.png",
+        "sha256": "53ffd471a294b2d4aea9698f774a3fc9c07d1d30ea7bdb0eae2de91637191b27"
+      }
+    }
+  ],
+  "limits": [
+    "Both full routes exited with 7 objects still referenced.",
+    "No subjective headphone listening test.",
+    "Pixel comparisons are sampled. Two 96-pixel Settings samples differed slightly more from the reference after the change."
+  ]
+}
