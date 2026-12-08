@@ -1746,6 +1746,7 @@ func _observe(id:String) -> void:
 	_hide_courier_for_closeup()
 	var error:String=paper.configure(core,id,preferences.values.language,preferences.values.sensitivity)
 	if not error.is_empty(): _close();_say(error);return
+	preferences.changed.connect(paper.preference_changed)
 	paper.cue.connect(sound.play)
 	paper.closed.connect(func():_close();_save())
 	sound.play("paper")
