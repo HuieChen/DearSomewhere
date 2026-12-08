@@ -88,7 +88,7 @@ func accept_invitation(shop: String) -> bool:
 		keeper.set_daily_stop(original, keeper.conversation_kind)
 		await wait_s(.6)
 		check(keeper.foot == original and gesture.position.is_equal_approx(initial_hit), "a changed stop returns the resident and cue together")
-	if shop=="food_truck":check(not front.hint.visible and front.door.disabled, "the working kitchen awaits its invitation")
+		check(front.door.disabled, "the working kitchen awaits its invitation")
 	host.walker.foot.x = keeper.foot.x - 160.0
 	await get_tree().process_frame
 	var bubble: Control = keeper.get_node("ChefCatBubble")
@@ -133,7 +133,7 @@ func accept_invitation(shop: String) -> bool:
 		await get_tree().process_frame
 	await place_at_door(shop, int(host.core.state.minute))
 	check(host._shop_invited(shop) and not keeper.portrait.visible, "keeper goes through the door first " + shop)
-	check(front.hint.visible and not front.door.disabled, "only then does the entrance appear " + shop)
+	check(not front.door.disabled, "only then does the entrance appear " + shop)
 	await snap(shop + "-invited")
 	return host._shop_invited(shop)
 
@@ -147,6 +147,8 @@ func place_at_door(shop: String, minute: int) -> void:
 	host.core.state.minute = minute
 	host._street_road.set_time_of_day(float(minute))
 	host.walker.foot = Vector2(float(host._shop_fronts[shop].x), 872)
+	host._street_road.camera_director.frame_foot(host.walker.foot.x, host._street_road.world.size.x, true)
+	host._street_road.world.position.x = -host._street_road.camera_director.scroll
 	host.campaign.refresh_street_residents()
 	host._refresh_shop_fronts()
 	await get_tree().process_frame
@@ -179,15 +181,15 @@ func run()->void:
 		await wait_s(.6)
 		await place_at_door(shop, 1260)
 		var road = host._street_road.world
-		var notice := road.get_node("ClosedSign_" + shop) as Button
-		check(notice.visible and notice.get_node("DoorCaption").text.begins_with("Closed" if lang == "en" else "已关门"), "late storefront shows closed hours " + shop)
-		check(not road.get_node("EntryHint_" + shop).visible and road.get_node("Enter_" + shop).disabled, "late storefront hides E and locks the door " + shop)
-		await key_enter_shop()
+		var door := road.get_node("Enter_" + shop) as Button
+		check(not road.has_node("ClosedSign_" + shop) and not road.has_node("EntryHint_" + shop), "only the painted entrance receives input " + shop)
+		check(not door.disabled and door.accessibility_description.contains("Closed" if lang == "en" else "已关门"), "closed door offers its posted hours " + shop)
+		await click(door)
 		check(host.view == "world" and is_instance_valid(host.modal), "closed door opens posted hours on paper " + shop)
 		host._close()
 		await snap(shop + "-closed")
 		await place_at_door(shop, {"bookstore":738,"record_store":1075,"tarot_shop":668}[shop])
-		check(road.get_node("EntryHint_" + shop).visible and road.get_node("EntryHint_" + shop + "/DoorCaption").text.begins_with("E ") and not notice.visible, "an open shop also admits a walk-in " + shop)
+		check(not door.disabled and door.accessibility_description.contains("E"), "an open painted door admits a walk-in " + shop)
 		await snap(shop + "-entrance")
 		if not await accept_invitation(shop):
 			get_tree().quit(1)
@@ -219,14 +221,14 @@ func run()->void:
 	host.core.state.location = "food_truck"
 	host._world("food_truck")
 	await place_at_door("food_truck", 1260)
-	check(host._shop_fronts.food_truck.closed.visible and not host._shop_fronts.food_truck.hint.visible, "late truck is closed")
-	check(host._shop_fronts.food_truck.closed.get_node("DoorCaption").text == ("已关门" if lang == "zh" else "Closed"), "the truck posts a visible closed sign")
+	check(not host._shop_fronts.food_truck.door.disabled, "the closed truck door can be inspected")
+	check(host._shop_fronts.food_truck.door.accessibility_description.contains("已关门" if lang == "zh" else "Closed"), "the truck reports that it is closed")
 	await snap("truck-closed")
 	await key_enter_shop()
 	check(host.view == "world" and is_instance_valid(host.modal) and host.modal.name != "FoodTruckKitchen", "late E reads the hours without opening the truck")
 	host._close()
 	await place_at_door("food_truck", 780)
-	check(not host._shop_fronts.food_truck.hint.visible, "the truck has no entry affordance before the invitation")
+	check(host._shop_fronts.food_truck.door.disabled, "the truck has no entry affordance before the invitation")
 	await snap("truck-entrance")
 	if not await accept_invitation("food_truck"):
 		get_tree().quit(1)
@@ -460,6 +462,10 @@ func run()->void:
 	var f:=FileAccess.open(out+"result-"+lang+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify({"checks":checks,"failures":fails}))
 	f.close()
+	host._close()
+	host.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit(0 if fails.is_empty() else 1)
 
 

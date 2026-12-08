@@ -158,6 +158,25 @@ func run()->void:
     for i in 20:await key(KEY_LEFT)
     await key(KEY_ENTER);await create_timer(.6).timeout
     check(seal.flap==1.0 and opened==11,"keyboard follows the same complete winding")
+    for factor in [.7,1.0,1.25]:
+        await fresh(factor)
+        # The supplied screenshot has the tip above both buttons, outside the envelope.
+        await mouse(Seal.STRING_END,true)
+        await arc(.55,12)
+        var high_tip:=pivot+Vector2(205,-663)
+        await move(high_tip)
+        var paid_before_release:float=seal.unwound
+        await mouse(high_tip,false)
+        var grip:Vector2=seal.end_point
+        check(Seal.BODY.grow(-16.0).has_point(grip),"released tip rests on the envelope "+str(factor))
+        check(grip.distance_to(pivot)<=Seal.STRING_END.distance_to(pivot)+.1,"released cord has a reachable turning radius "+str(factor))
+        check(not seal.opening and is_equal_approx(seal.unwound,paid_before_release),"returning the tip does not change winding "+str(factor))
+        await mouse(grip,true)
+        check(seal.pulling,"visible returned tip can be picked up "+str(factor))
+        await arc(Seal.UNWIND_ANGLE-seal.unwound+.03,48)
+        await mouse(seal.end_point,false)
+        await create_timer(.6).timeout
+        check(seal.flap==1.0,"screenshot position can be recovered to open flap "+str(factor))
     print("CORD_UNWIND checks=%d failures=%d"%[checks,errors.size()])
     if not out.is_empty():FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors}))
     quit(0 if errors.is_empty() else 1)

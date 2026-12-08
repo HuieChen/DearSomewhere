@@ -39,3 +39,7 @@ Native Windows evidence is partial and explicit. Actual mouse input navigated Ch
 The initial source fixture used an obsolete 11cde32 base and failed to resolve ACTION_FONT. The constant still exists; switching to the current complete 46dbf81 base resolved that setup error. No shared-font modification was made. Failed setup and pre-fix logs remain in the candidate QA directory.
 
 Normal fast-forward publication was independently read back as 308d4d201b8a48dd08f4e9df0af2aa4196eab60b, retaining public collaborators through 4caf1767. Observatory code, images and data match the tested ce41 candidate byte-for-byte. Three Latest entries remain exclusively owned by the unified release chat, which has the candidate, exact hashes and partial native results; this chat has not overwritten them.
+
+## Depth movement integration
+
+The published W/S movement was preserved during main integration. Its enlarged render suite now also sends the actual desktop mismatch (logical W/S, physical Pause): before the fix, three of 41 assertions failed; recognizing logical W/S while retaining physical-layout fallback passes 41/0. This run used the previously verified ce41 PCK plus only current observatory scripts/shader and the external fixture. It verifies movement updates retained pixels without changing FOV, release stops, and S retraces the direction. Evidence: D:/Codex-build-cache/telescope-1207/integrated-depth/before and after. This integration check is engine input, not a new OS keyboard acceptance claim.
