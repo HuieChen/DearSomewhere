@@ -220,7 +220,7 @@ func _ready()->void:
 		b.position = anchor - b.pivot_offset
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else str(kitchen._definition(id).get("name",id))
+		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else kitchen.ingredient_label(id)
 		captions[id]=title
 		b.accessibility_name=title
 		b.tooltip_text=title

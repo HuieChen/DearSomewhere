@@ -42,6 +42,8 @@ func run() -> void:
 	check(world.controls_enabled and not game.modal.visible, "counter is ready before service")
 	for id: String in room.buttons:
 		var slot: Control = room.buttons[id]
+		if id == "potato" or id == "sock":
+			check(slot.accessibility_name == game.ingredient_label(id), "label uses the selected language "+id)
 		var opened_fridge: bool = room.fridge.is_ancestor_of(slot)
 		var door: Control = room.fridge_entry if opened_fridge else room.cupboard_entry
 		if opened_fridge or slot.position.y < 495:

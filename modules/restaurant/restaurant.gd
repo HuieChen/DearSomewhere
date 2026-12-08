@@ -1284,11 +1284,17 @@ func _prepared_name(data: Dictionary) -> String:
 			if soup: return "Mushroom and tofu soup" if english else "鲜菇豆腐汤"
 	return ""
 
+func ingredient_label(id: String) -> String:
+	if str(context.get("locale","zh")) != "en": return str(_definition(id).get("name", id))
+	if id.begins_with("bell_pepper_"): return id.trim_prefix("bell_pepper_").capitalize() + " bell pepper"
+	if id == "soap_smooth": return "Bar soap"
+	return id.replace("_"," ").capitalize()
+
 func _dish_names(data: Dictionary) -> String:
 	var names: PackedStringArray = []
 	for entry in data.get("ingredients", []):
 		var id: String = str(entry) if entry is String else str(entry.get("id", entry.get("ingredient_id", "")))
-		var title := id.replace("_", " ").capitalize() if str(context.get("locale","zh")) == "en" else str(_definition(id).get("name", id))
+		var title := ingredient_label(id)
 		if not title in names: names.append(title)
 	return " + ".join(names) if not names.is_empty() else ("No ingredients recorded yet" if str(context.get("locale","zh")) == "en" else "尚未记录实际用料")
 
