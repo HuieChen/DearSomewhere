@@ -77,6 +77,7 @@ func configure(value: Control, record: Dictionary) -> void:
         next_line.name = "DeliveryFilingHint"
     mark = _cutout(paper, CHECK, Rect2(812, 411, 246, 198), Rect2(45, 23, 55, 44))
     mark.name = "DeliveryCheck"
+    mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     var pigment := ShaderMaterial.new()
     pigment.shader = CHECK_INK
     mark.material = pigment
@@ -187,7 +188,9 @@ func _action(words: String, box: Rect2, primary := false) -> Button:
         button.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e8d5"),UI.ACTION_INSET))
         button.add_theme_stylebox_override("hover",UI.label_stock(Color("f7efdf"),UI.ACTION_INSET))
         button.add_theme_stylebox_override("pressed",UI.label_stock(Color("eaddc5"),UI.ACTION_INSET))
-    button.add_theme_stylebox_override("focus", UI.ink_focus())
+        button.add_theme_stylebox_override("focus",UI.label_stock(Color("ebdbc0"),UI.ACTION_INSET))
+    else:
+        button.add_theme_stylebox_override("focus", UI.ink_focus())
     button.add_theme_font_override("font", _font())
     button.add_theme_font_size_override("font_size", 26 if primary else 32)
     for state in ["font_color", "font_focus_color", "font_hover_color", "font_hover_pressed_color", "font_pressed_color"]:

@@ -126,7 +126,9 @@ func _receipt(tag:String)->void:
 	verify(proof.get_content_height()<=proof.size.y or proof.scroll_active,tag+" the proof fits or scrolls inside the slip")
 	var stamp:=node("DeliveryCheck")
 	verify(stamp.size.x>=54.0 and stamp.size.y>=42.0 and stamp.get_rect().end.x+12.0<=node("DeliveryHeading").position.x,tag+" the larger stamp has room beside the heading")
-	_verify_action(node("DeliveryContinue") as Button,tag+" receipt")
+	var keep:=node("DeliveryContinue") as Button
+	verify(keep.has_focus() and keep.get_theme_stylebox("focus") is StyleBoxTexture,tag+" keyboard focus uses the paper fill")
+	_verify_action(keep,tag+" receipt")
 	if tag.ends_with("1280"):await shot("receipt-"+tag)
 	host._close()
 
