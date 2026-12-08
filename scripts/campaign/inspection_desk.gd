@@ -153,6 +153,7 @@ func _add_tool() -> void:
     dock.accessibility_description = "Enter to lift, arrow keys to move, Enter to examine." if english else "回车拿起，方向键移动，回车观察。"
     tool_directions=dock.accessibility_description
     UI.place(dock, self, tray_rect)
+    preload("res://scripts/ui/interaction_feedback.gd").mark_light(dock,Vector2(.24,.18),true,func():return not carrying)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(func():dock.self_modulate=Color(1.12,1.12,1.12))
     dock.focus_exited.connect(func():dock.self_modulate=Color.WHITE)

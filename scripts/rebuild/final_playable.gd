@@ -698,6 +698,7 @@ func _mount_opening_mossner()->void:
 	held.rotation=-.13
 	var hand:=actor_position+Vector2(100,473)*actor_scale
 	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
+	preload("res://scripts/ui/interaction_feedback.gd").mark_light(held,Vector2(.82,.22),true,Callable(),[body,bubble])
 	held.pressed.connect(_open_mossner_guide)
 	body.visible=room.room_index==0
 	held.visible=body.visible
@@ -736,6 +737,7 @@ func _new_dialogue_bubble(label:String)->TextureButton:
 	dots.name="SpeechMark"
 	dots.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	dots.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	preload("res://scripts/ui/interaction_feedback.gd").mark_light(bubble,Vector2(.79,.31),true)
 	return bubble
 
 func _begin_briefing() -> void:
@@ -1941,6 +1943,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		UI.place(art,slot,bounds)
 		_bag_place_entry_art(art,entry,Rect2(Vector2.ZERO,bounds.size),count>2)
 		slot.attach_art(art)
+		if not entry.is_empty():preload("res://scripts/ui/interaction_feedback.gd").mark_light(slot,Vector2(.65,.38),false)
 		var caption:=Label.new();caption.text=str(entry.get("label",""));caption.clip_text=true
 		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

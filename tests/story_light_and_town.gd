@@ -61,6 +61,8 @@ func run()->void:
     host._shop_room("bookstore")
     await settle()
     verify(host.campaign.resident_cue("bookseller")=="news" and node("ShopConversation").visible,"unheard bookshop observation has a bubble")
+    var news_lamp:=node("ShopConversation").get_node_or_null("InteractionLight") as Control
+    verify(news_lamp!=null and news_lamp.is_visible_in_tree(),"an available resident message carries the light")
     await click("TalkToMaya")
     verify(node("ReadDialogue")!=null,"a direct click starts her conversation")
     await key(KEY_ESCAPE)
@@ -71,6 +73,7 @@ func run()->void:
         await click(host.modal.advance_name)
     await settle(.3)
     verify(host.campaign.resident_cue("bookseller")=="" and not node("ShopConversation").visible and node("TalkToMaya").visible,"read news goes quiet and Maya remains approachable")
+    verify(not news_lamp.is_visible_in_tree(),"heard news extinguishes the lamp")
     await click("TalkToMaya")
     verify(node("ReadDialogue")!=null,"quiet resident can still speak")
     await key(KEY_ESCAPE)
