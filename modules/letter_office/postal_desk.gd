@@ -192,12 +192,23 @@ func close_studio(editor)->void:
 	if busy:return
 	busy=true
 	if editor.paint.active:editor.paint.end()
+	if editor.doodle_drawing:editor.finish_doodle()
+	if editor.dragging or editor.glue_drawing:
+		editor.dragging=false
+		editor.glue_drawing=false
+		editor.changed()
 	editor.select(null)
-	editor.changed()
 	await editor.flush()
 	while editor.updating:await get_tree().process_frame
+	if save_game():
+		# The close button may still be dispatching into the editor's viewport.
+		finish_studio_close.call_deferred(editor)
+	else:busy=false
+
+func finish_studio_close(editor)->void:
+	if is_instance_valid(editor) and is_instance_valid(modal) and modal.is_ancestor_of(editor):
+		close_modal()
 	busy=false
-	if save_game():close_modal()
 
 func open_typewriter()->void:
 	if busy:return
