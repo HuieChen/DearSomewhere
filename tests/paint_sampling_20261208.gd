@@ -35,6 +35,9 @@ func run() -> void:
 	var portrait:AtlasTexture=Cast.texture("chenyuan_portrait")
 	check(portrait.atlas.get_width()==1019 and portrait.atlas.get_height()==2180,"original portrait resolution")
 	check(portrait.region.size.y>=1900,"full-height clean cutout")
+	var original_paint := portrait.atlas.get_image()
+	check(original_paint.get_pixel(773,1500).a>.99,"pale shopping bag stays opaque on dark backgrounds")
+	check(original_paint.get_pixel(741,1320).a<.01,"the space inside the handle shows its backdrop")
 	assets.append({"id":"chenyuan","texture":portrait,"filter":CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS})
 	var renders:Array=[]
 	for extent:int in [40,60,96]:

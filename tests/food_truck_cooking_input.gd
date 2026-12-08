@@ -299,7 +299,7 @@ func click_exit(view:Control) -> void:
 	check(mounted_during_release[0],"viewport stays mounted through mouse release dispatch")
 
 func pointer(view:Control,point:Vector2,kind:String):
-	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*point
+	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform()*point
 	if kind=="move":
 		var e:=InputEventMouseMotion.new();e.position=screen;e.global_position=screen;e.button_mask=MOUSE_BUTTON_MASK_LEFT if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0
 		Input.parse_input_event(e)

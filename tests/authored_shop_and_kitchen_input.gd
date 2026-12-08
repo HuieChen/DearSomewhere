@@ -26,7 +26,7 @@ func wait_s(t:float)->void:
 func point_at(button: Control, fraction: Vector2) -> Vector2:
 	var point := button.get_global_transform_with_canvas() * (button.size * fraction)
 	if button.get_viewport() != get_viewport():
-		point = host.modal.container.get_global_transform_with_canvas() * point
+		point = host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform() * point
 	return get_viewport().get_final_transform() * point
 
 func hover_at(button: Control, fraction: Vector2) -> Vector2:
@@ -56,7 +56,7 @@ func click_heat(knob: Control, stop: int) -> void:
 	await click(knob, mark / knob.size)
 
 func world_button(point:Vector2,down:bool)->void:
-	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
+	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform()*point
 	var event:=InputEventMouseButton.new()
 	event.position=screen;event.global_position=screen;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=down
 	event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
@@ -384,7 +384,7 @@ func run()->void:
 	check(game.world._spatula.active and room.visible,"authored spatula drives real grip")
 	var starting_pose:Vector2=blade.position
 	var motion:=InputEventMouseMotion.new()
-	var pt:Vector2=root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(842,535)
+	var pt:Vector2=root.get_final_transform()*host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform()*Vector2(842,535)
 	motion.position=pt
 	motion.global_position=pt
 	Input.parse_input_event(motion)
@@ -511,7 +511,7 @@ func inspect_stock(game,room)->void:
 		var hand_extent := held_size(w, id)
 		check(stocked_size.distance_to(hand_extent) < .05, "unscaled handoff %s (%s to %s)" % [id, stocked_size, hand_extent])
 		var uid: String=w._held.get_meta("instance_uid")
-		var pt:Vector2=get_tree().root.get_final_transform()*host.modal.container.get_global_transform_with_canvas()*Vector2(890,418)
+		var pt:Vector2=get_tree().root.get_final_transform()*host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform()*Vector2(890,418)
 		var e:=InputEventMouseMotion.new()
 		e.position=pt
 		e.global_position=pt
@@ -520,7 +520,7 @@ func inspect_stock(game,room)->void:
 		var texture:Texture2D=sprites.food(id)
 		var r:Rect2=sprites.fit(texture,Vector2.ZERO,Vector2(78,78))
 		var physical:Rect2=w._held_proxy.transform*r
-		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas()*physical)
+		var screen_rect:Rect2=get_tree().root.get_final_transform()*(host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform()*physical)
 		var crop:=Rect2i(screen_rect.grow(4))
 		crop = crop.intersection(Rect2i(Vector2i.ZERO, Vector2i(get_viewport().get_visible_rect().size)))
 		check(crop.has_area(),"visible held paint "+id)
@@ -582,7 +582,7 @@ func inspect_pantry_materials(game) -> void:
 	print("CATALOGUE ",game.session.active_ingredients().size()," families ",families.size())
 
 func drag_over(point:Vector2)->void:
-	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas()*point
+	var screen:Vector2=get_viewport().get_final_transform()*host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform()*point
 	var event:=InputEventMouseMotion.new()
 	event.position=screen
 	event.global_position=screen

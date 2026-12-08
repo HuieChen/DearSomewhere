@@ -5,7 +5,7 @@ func move_hand(from: Vector2, to: Vector2, seconds: float) -> void:
 	while true:
 		var t := clampf((Time.get_ticks_msec() - start) / (seconds * 1000), 0, 1)
 		var local := from.lerp(to, smoothstep(0, 1, t))
-		var point: Vector2 = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * local
+		var point: Vector2 = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform() * local
 		var motion := InputEventMouseMotion.new()
 		motion.position = point
 		motion.global_position = point
@@ -107,7 +107,7 @@ func check_release(game) -> void:
 			for i in range(1, 13):
 				point = rest + Vector2(2 * i, -9 * i)
 				var motion := InputEventMouseMotion.new()
-				motion.position = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * point
+				motion.position = get_viewport().get_final_transform() * host.modal.container.get_global_transform_with_canvas() * host.modal.viewport.get_final_transform() * point
 				motion.global_position = motion.position
 				motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 				Input.parse_input_event(motion)

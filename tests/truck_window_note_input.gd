@@ -76,7 +76,7 @@ func run() -> void:
     var wheel := InputEventMouseButton.new()
     wheel.button_index = MOUSE_BUTTON_WHEEL_UP
     wheel.pressed = true
-    wheel.position = root.get_final_transform() * view.container.get_global_transform_with_canvas() * center
+    wheel.position = root.get_final_transform() * view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * center
     wheel.global_position = wheel.position
     Input.parse_input_event(wheel)
     await process_frame
