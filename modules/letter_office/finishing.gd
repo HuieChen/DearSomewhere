@@ -15,7 +15,16 @@ const POCKET_LEFT:=500.0
 const POCKET_RIGHT:=940.0
 const POCKET_BOTTOM:=675.0
 const POUR_ANGLE:=-.46
-const SPOON_LIP:=Vector2(-32,2)
+# The same kit enlarges in proportion to the envelope when the player leans in.
+const KIT_ZOOM:=440.0/preload("res://modules/letter_office/desk_view.gd").LETTERS.size.x
+const SPOON_SIZE:Vector2=Tools.AREAS.spoon.size*KIT_ZOOM
+const SEAL_SIZE:Vector2=Tools.AREAS.seal.size*KIT_ZOOM
+const BEADS_SIZE:Vector2=Tools.AREAS.beads.size*KIT_ZOOM
+const SPOON_BOWL:=Vector2(.205,.64)
+const SPOON_LIP:=Vector2(-.192,.039)*SPOON_SIZE
+const BEAD_PILE:=Vector2(310,591)
+const STAMP_REST:=Vector2(1160,490)
+const MATCH_REST:=Vector2(425,640)
 const DROP_HEIGHT:=55.0
 var letter_pos:=REST
 var returning_sheet:=false
@@ -29,11 +38,12 @@ var phase:="MATCH"
 var drag:=""
 var pointer:=Vector2.ZERO
 var previous:=Vector2.ZERO
-var match_pos:=Vector2(280,690)
+var match_pos:=MATCH_REST
 var match_lit:=false
 var match_life:=0.0
 var strike:=0.0
 var candle:=false
+var burn_age:=0.0
 var pellets:=false
 var spoon:=Vector2(355,380)
 var heat:=0.0
@@ -41,7 +51,8 @@ var pour:=0.0
 var pool:=Vector2(720,525)
 var pour_good:=false
 var pour_committed:=false
-var stamp:=Vector2(1160,490)
+var stamp:=STAMP_REST
+var stamp_contact:=Vector2(720,525)
 var press_time:=0.0
 var impressed:=false
 var impression_good:=false
@@ -49,7 +60,7 @@ var cool:=0.0
 var time:=0.0
 const SEAM=Vector2(720,525)
 const WICK=Vector2(160,461)
-const BOX=Rect2(104,685,133,28)
+const BOX=Rect2(240,626,107,18)
 func _init(host: Control) -> void: g=host
 func active() -> bool: return g.stage in ["ENVELOPE","WAX_SEAL"]
 func hint() -> String:
@@ -126,15 +137,15 @@ func wax_input(p: Vector2, down: bool) -> void:
 	if down:
 		if phase=="MATCH" and (p.distance_to(match_pos)<65 or BOX.has_point(p)):
 			drag="match";match_pos=p;strike=0
-		elif phase=="PELLETS" and p.distance_to(Vector2(310,600))<58: drag="pellets"
-		elif phase in ["MELT","POUR"] and (p.distance_to(spoon)<56 or p.distance_to(spoon+Vector2(65,-24))<48): drag="spoon";spoon_grip=p-spoon
-		elif phase=="STAMP" and (p.distance_to(stamp)<65 or p.distance_to(stamp-Vector2(0,65))<55): drag="stamp";stamp_grip=p-stamp;press_time=0
+		elif phase=="PELLETS" and p.distance_to(BEAD_PILE)<32: drag="pellets"
+		elif phase in ["MELT","POUR"] and tool_hit("spoon",p,spoon-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE): drag="spoon";spoon_grip=p-spoon
+		elif phase=="STAMP" and tool_hit("seal",p,stamp-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE): drag="stamp";stamp_grip=p-stamp;press_time=0
 	else:
 		if drag=="match":
-			match_pos=Vector2(280,690)
+			match_pos=MATCH_REST
 			if candle: match_lit=false
 		elif drag=="pellets" and p.distance_to(spoon)<39:
-			pellets=true;phase="MELT";g.audio.play("PAPER_PRESS")
+			pellets=true;phase="MELT";g.audio.play("WAX_PELLETS")
 		elif drag=="spoon" and phase=="POUR" and spoon.x>440 and spoon.y>350:
 			pool=spoon+pour_offset();pour=0;pour_committed=true
 			pour_good=pool.distance_to(SEAM)<=25 and heat>=0.95
@@ -142,8 +153,8 @@ func wax_input(p: Vector2, down: bool) -> void:
 		elif drag=="stamp":
 			if stamp.distance_to(pool)<52:
 				impressed=true;impression_good=pour_good and press_time>=1.0 and stamp.distance_to(pool)<=23
-				phase="COOL";cool=0;g.audio.play("STAMP_RELEASE")
-			if phase!="COOL":stamp=Vector2(1160,490)
+				stamp_contact=stamp;phase="COOL";cool=0;g.audio.play("STAMP_RELEASE")
+			if phase!="COOL":stamp=STAMP_REST
 		drag="";say();g.changed()
 func tick(delta: float) -> void:
 	time+=delta
@@ -161,7 +172,8 @@ func tick(delta: float) -> void:
 	if match_lit:
 		match_life-=delta
 		if match_life<=0: match_lit=false
-	if phase=="MELT" and candle and spoon.distance_to(WICK-Vector2(0,40))<52:
+	if candle:burn_age+=delta
+	if phase=="MELT" and candle and bowl_above_flame():
 		heat=minf(1,heat+delta/3.2)
 		if heat>=1: phase="POUR";say();g.changed()
 	if phase=="POURING":
@@ -172,11 +184,11 @@ func tick(delta: float) -> void:
 		else: press_time=0
 	if phase=="COOL":
 		cool+=delta
-		stamp=stamp.lerp(Vector2(1160,490),1-exp(-delta*6))
+		stamp=cooling_stamp_position()
 		if cool>=1.8 and g.stage=="WAX_SEAL": g.stage="SEND";g.build_ui();say();g.changed()
 func serialize() -> Dictionary:
 	var state: Dictionary={}
-	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","cool","letter_pos","spoon","in_pocket"]:
+	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","cool","letter_pos","spoon","in_pocket","stamp_contact"]:
 		var value=get(key)
 		state[key]=[value.x,value.y] if value is Vector2 else value
 	if returning_sheet:
@@ -189,22 +201,35 @@ func restore(state: Dictionary) -> void:
 		if key not in serialize(): continue
 		var value=state[key]
 		set(key,Vector2(value[0],value[1]) if value is Array else value)
+	if candle:burn_age=1.0
+	if phase=="COOL":
+		if not state.has("stamp_contact"):stamp_contact=pool
+		stamp=cooling_stamp_position()
 	if g.stage=="ENVELOPE" and inserted:
 		letter_pos=Vector2(720,555)
 		returning_flap=flap>0 and flap<1
 func ellipse(center: Vector2, radius: Vector2, color: Color) -> void: g.draw_ellipse_custom(center,radius,color)
 func poly(points: Array, color: String) -> void: g.painted_polygon(PackedVector2Array(points),Color(color),0.22)
-func flame(at: Vector2, scale: float = 1.0) -> void:
-	var sway:=sin(time*7.3)*4+sin(time*13)*2
-	for layer in 3:
-		var factor: float=[1.0,0.65,0.34][layer]*scale*(0.97+sin(time*5.8+layer)*.055)
-		var points:=PackedVector2Array()
-		for i in 25:
-			var a:=TAU*i/24.0
-			var y:=cos(a)
-			points.append(at+Vector2(sin(a)*11*(1-y*0.55)+sway*(y+1)*0.4,-20-y*24)*factor)
-		g.draw_colored_polygon(points,[Color("df873b"),Color("ffc963"),Color("fff2b3")][layer])
-	ellipse(at+Vector2(0,-13)*scale,Vector2(28,34)*scale,Color(1,0.65,0.19,0.035))
+func bowl_above_flame()->bool:
+	var offset:=spoon-WICK
+	return absf(offset.x)<SPOON_SIZE.x*.13 and offset.y>=-55 and offset.y<=-22
+
+func cooling_stamp_position()->Vector2:
+	var travel:=smoothstep(.22,.76,cool)
+	var lift:=42.0*smoothstep(0,.20,cool)*(1.0-smoothstep(.55,.82,cool))
+	return stamp_contact.lerp(STAMP_REST,travel)-Vector2.DOWN*lift
+
+static var tool_masks:Dictionary={}
+func tool_hit(id:String,point:Vector2,origin:Vector2,extent:Vector2)->bool:
+	var uv:=(point-origin)/extent
+	if not Rect2(Vector2.ZERO,Vector2.ONE).has_point(uv):return false
+	if not tool_masks.has(id):
+		var mask:=BitMap.new()
+		mask.create_from_image_alpha(Tools.ART[id].get_image(),.16)
+		tool_masks[id]=mask
+	var mask:BitMap=tool_masks[id]
+	return mask.get_bitv(Vector2i(uv*Vector2(mask.get_size())))
+
 func bead(at: Vector2, size: float = 1.0, seed_value: int = 0) -> void:
 	var points:=PackedVector2Array()
 	for i in 7:
@@ -214,10 +239,12 @@ func bead(at: Vector2, size: float = 1.0, seed_value: int = 0) -> void:
 	ellipse(at+Vector2(-1,-2)*size,Vector2(6,3)*size,Color("b6634a"))
 	g.draw_line(at+Vector2(-4,-3)*size,at+Vector2(1,-4)*size,Color("d18d6a"),1.2)
 func candle_art() -> void:
-	var scale:=.94
-	Tools.paint_candle(g,Rect2(WICK-Vector2(58,66)*scale,Vector2(146,229)*scale),candle)
+	var extent:Vector2=Tools.AREAS.candle.size*KIT_ZOOM
+	var scale:=extent.x/146.0
+	var cover:=1.0-smoothstep(0,48,spoon.distance_to(WICK-Vector2(0,37)))
+	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
 func stamp_art(at: Vector2) -> void:
-	Tools.paint(g,"seal",Rect2(at-Vector2(33,106),Vector2(66,122)))
+	Tools.paint(g,"seal",Rect2(at-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE))
 func wax_art() -> void:
 	if not pour_committed: return
 	var amount:=wax_in_pool()
@@ -231,7 +258,7 @@ func wax_art() -> void:
 	var shadow:=PackedVector2Array()
 	for point in points: shadow.append(point+Vector2(1,3))
 	g.draw_colored_polygon(shadow,Color("6f352e"))
-	g.draw_colored_polygon(points,Color("a55140") if cool<1.8 else Color("914335"))
+	g.draw_colored_polygon(points,Color("a55140").lerp(Color("914335"),smoothstep(.15,1.6,cool)))
 	g.draw_arc(pool,radius*0.78,3.5,5.5,24,Color("d5906a"),2,true)
 	if impressed and impression_good:
 		g.imprint_at(pool)
@@ -298,16 +325,16 @@ func draw() -> void:
 		if not Rect2(500,430,440,245).has_point(pool): wax_art()
 		candle_art()
 		# Matchbox: lid, drawer and rough striking surface are separate visible layers.
-		g.paper(Rect2(99,658,145,57),Color("c38c5f"))
-		g.draw_rect(Rect2(106,651,132,38),Color("e9d4a6"))
+		var lid:=Rect2(BOX.position-Vector2(0,25),Vector2(BOX.size.x,26))
+		g.paper(lid.grow(3),Color("c38c5f"))
+		g.draw_rect(lid,Color("e9d4a6"))
 		g.draw_rect(BOX,Color("725b48"))
-		for x in range(110,232,6): g.draw_line(Vector2(x,690),Vector2(x+3,706),Color("a58a67"),1)
-		
-		var mp:=match_pos
-		g.draw_line(mp+Vector2(51,20),mp,Color("b9a079"),5,true)
-		g.draw_circle(mp,5,Color("9c4b39"))
-		if match_lit: flame(mp,0.65)
-		Tools.paint(g,"beads",Rect2(274,557,132,56))
+		for x in range(int(BOX.position.x)+4,int(BOX.end.x)-3,5):
+			g.draw_line(Vector2(x,BOX.position.y+3),Vector2(x+3,BOX.end.y-3),Color("a58a67"),1,true)
+		g.draw_line(match_pos+Vector2(45,17),match_pos,Color("b9a079"),4,true)
+		g.draw_circle(match_pos,4,Color("9c4b39"),true,-1,true)
+		if match_lit:Tools.paint_flame(g,match_pos,.53,time)
+		Tools.paint(g,"beads",Rect2(BEAD_PILE-Vector2(.19,.76)*BEADS_SIZE,BEADS_SIZE))
 		var tilt:=0.0
 		if phase=="POURING":tilt=POUR_ANGLE*smoothstep(0,.2,pour)*(1.0-smoothstep(.83,1,pour))
 		var lip:=spoon+SPOON_LIP.rotated(tilt)
@@ -318,10 +345,10 @@ func draw() -> void:
 				var flow:=sin(PI*clampf((pour-.14)/.68,0,1))
 				g.draw_line(lip.lerp(pool,last_drop),lip.lerp(pool,first_drop),Color("ad5442"),2+flow*4,true)
 		g.draw_set_transform(spoon,tilt,Vector2.ONE)
-		Tools.paint(g,"spoon",Rect2(-34,-32,164,50))
+		Tools.paint(g,"spoon",Rect2(-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE))
 		if pellets:
 			var liquid:=heat*(1.0-smoothstep(.14,.73,pour))
-			if liquid>.01:ellipse(Vector2(-8*smoothstep(.0,.67,pour),-2),Vector2(27,13)*sqrt(liquid),Color("a65343"))
+			if liquid>.01:ellipse(Vector2(-8*smoothstep(.0,.67,pour),-2),Vector2(.151,.235)*SPOON_SIZE*sqrt(liquid),Color("a65343"))
 			if heat<.98:
 				for n in 6:bead(Vector2((n%3-1)*15,(n/3)*9-6),.8*(1-heat),n)
 		g.draw_set_transform(Vector2.ZERO)

@@ -138,10 +138,10 @@ func key_action(down:bool)->void:
 			"MATCH":
 				if down:
 					working.input(working.match_pos,true)
-					working.mouse_move(Finish.BOX.position+Vector2(3,4));working.mouse_move(Finish.BOX.position+Vector2(120,4))
+					working.mouse_move(Finish.BOX.position+Vector2(3,4));working.mouse_move(Vector2(Finish.BOX.end.x-3,Finish.BOX.position.y+4))
 					working.mouse_move(Finish.WICK);working.input(Finish.WICK,false)
 			"PELLETS":
-				if down:working.input(Vector2(310,600),true);working.input(working.spoon,false)
+				if down:working.input(Finish.BEAD_PILE,true);working.input(working.spoon,false)
 			"MELT":
 				if down:working.input(working.spoon,true);working.mouse_move(Finish.WICK-Vector2(0,40));working.input(working.spoon,false)
 			"POUR":
