@@ -93,8 +93,6 @@ func _draw_desk_fixture(active: bool) -> void:
 		else: _draw_door()
 		draw_set_transform(Vector2.ZERO)
 		_draw_caption(93,17,active)
-	if active:
-		draw_line(Vector2(24,size.y-7),Vector2(size.x-24,size.y-7),CLAY,2,true)
 
 func _draw_letter(active: bool) -> void:
 	var width: float = minf(size.x-17.0,315.0)
@@ -127,9 +125,7 @@ func _draw_caption(baseline: float, font_size: int, active: bool) -> void:
 	var x := maxf(7.0,(size.x-width)*0.5)
 	if scene_caption:
 		draw_string_outline(font,Vector2(x,baseline),caption,HORIZONTAL_ALIGNMENT_LEFT,size.x-14,font_size,5,Color("f8efd8"))
-	draw_string(font,Vector2(x,baseline),caption,HORIZONTAL_ALIGNMENT_LEFT,size.x-14,font_size,INK)
-	if active:
-		draw_line(Vector2(x,baseline+5),Vector2(minf(size.x-7,x+width),baseline+5),Color("9d8061"),1.0,true)
+	draw_string(font,Vector2(x,baseline),caption,HORIZONTAL_ALIGNMENT_LEFT,size.x-14,font_size,Color("396557") if active else INK)
 
 func _polygon(points: PackedVector2Array, color: Color, shadow: bool = true) -> void:
 	if shadow:

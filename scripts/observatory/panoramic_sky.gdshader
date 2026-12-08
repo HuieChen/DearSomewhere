@@ -3,12 +3,17 @@ shader_type sky;
 // The low-frequency cloud colour is original atmospheric staging, not survey data.
 uniform sampler2D star_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D nebula_image : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 cloud_origin = vec3(0.);
 float field(vec3 p) {
     return sin(p.x + sin(p.y * 1.17)) * cos(p.y * .91 + sin(p.z))
         + sin(p.z * 1.31 + cos(p.x * .8)) * .55;
 }
 void sky() {
     vec3 d = normalize(EYEDIR);
+    // The surrounding clouds have finite depth. Distant stars stay on the celestial sphere.
+    float along = dot(cloud_origin, d);
+    float reach = sqrt(1. - dot(cloud_origin, cloud_origin) + along * along) - along;
+    d = normalize(cloud_origin + d * reach);
     float wide = field(d * 3.1 + vec3(2.4, 1.2, -.6));
     float fine = field(d * 10.7 + vec3(5., -2., 3.)) * .18;
     float mist = smoothstep(-1.2, 1.25, wide + fine);

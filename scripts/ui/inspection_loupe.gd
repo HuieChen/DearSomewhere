@@ -19,6 +19,25 @@ static func silhouette()->PackedVector2Array:
             Vector2(.93,.96),Vector2(.86,.97),Vector2(.80,.92)]))
     return points
 
+class FocusMarks extends Node2D:
+    var progress := -1.0
+    var radius := 0.0
+
+    func _draw() -> void:
+        if progress < 0:return
+        # Two fine arcs close in at the sides of the measured aperture.
+        var r:=radius*lerpf(.86,.56,progress)
+        for angle:float in [0.0,PI]:
+            draw_arc(Vector2.ZERO,r,angle-.23,angle+.23,12,Color("705936"),3.2,true)
+            draw_arc(Vector2.ZERO,r,angle-.23,angle+.23,12,Color("fff1cf"),1.6,true)
+
+var focus_marks := FocusMarks.new()
+
+func set_reading_progress(value: float) -> void:
+    if is_equal_approx(focus_marks.progress,value):return
+    focus_marks.progress = value
+    focus_marks.queue_redraw()
+
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
     var copy := BackBufferCopy.new()
@@ -38,7 +57,11 @@ func _ready() -> void:
     frame.mouse_filter = MOUSE_FILTER_IGNORE
     add_child(frame)
     frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+    focus_marks.name="OpticalFocusMarks"
+    add_child(focus_marks)
     var fit := func():
+        focus_marks.position = size * CENTER
+        focus_marks.radius = minf(size.x*OPENING.x,size.y*OPENING.y)*.5
         glass.size = size * OPENING
         glass.position = size * CENTER - glass.size * 0.5
     resized.connect(fit)

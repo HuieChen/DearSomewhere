@@ -85,16 +85,13 @@ func _draw()->void:
 			contour.append(center+Vector2(cos(angle),sin(angle))*(r+softness))
 	contour.append(contour[0])
 	if nameplate_texture:
-		draw_texture_rect(nameplate_texture,paper,false,tint)
-		if has_focus():draw_line(p+Vector2(w*.3,h-4),p+Vector2(w*.7,h-4),Color("546f62"),1.4,true)
+		draw_texture_rect(nameplate_texture,paper,false,tint*Color("e5d5b6") if has_focus() else tint)
 	else:
 		var shadow:=PackedVector2Array()
 		for point in contour:shadow.append(point+Vector2(0,2))
 		draw_colored_polygon(shadow,Color(0.25,0.23,0.18,0.13)*tint)
-		draw_colored_polygon(contour,Color("fff3d9")*tint)
+		draw_colored_polygon(contour,Color("e7d7bc" if has_focus() else "fff3d9")*tint)
 		draw_polyline(contour,Color("998266")*tint,1.1,true)
-		draw_line(p+Vector2(9,h-4),p+Vector2(w*.4,h-3),Color(0.60,0.48,0.34,0.25)*tint,0.8,true)
-		if has_focus():draw_polyline(contour,Color("546f62"),2.0,true)
 	var text_size:=FONT.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size)
 	var at:=p+Vector2((w-text_size.x)*.5,(h-FONT.get_height(caption_size))*.5+FONT.get_ascent(caption_size))
 	draw_string(FONT,at,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size,Color("665240")*tint)

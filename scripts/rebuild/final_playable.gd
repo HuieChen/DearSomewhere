@@ -702,7 +702,6 @@ func _mount_opening_mossner()->void:
 	held.rotation=-.13
 	var hand:=actor_position+Vector2(100,473)*actor_scale
 	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
-	preload("res://scripts/ui/interaction_feedback.gd").mark_light(held,Vector2(.82,.22),true,Callable(),[body,bubble])
 	held.pressed.connect(_open_mossner_guide)
 	body.visible=room.room_index==0
 	held.visible=body.visible
@@ -741,7 +740,6 @@ func _new_dialogue_bubble(label:String)->TextureButton:
 	dots.name="SpeechMark"
 	dots.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	dots.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	preload("res://scripts/ui/interaction_feedback.gd").mark_light(bubble,Vector2(.79,.31),true)
 	return bubble
 
 func _begin_briefing() -> void:
@@ -933,6 +931,27 @@ func _begin_shop_escort(place: String) -> void:
 	keeper.enter_door(Vector2(front.x, 848), arrived)
 	_refresh_shop_fronts()
 
+func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> void:
+	var resident: CanvasItem
+	var courier: CanvasItem
+	if view == "world" and is_instance_valid(_street_road):
+		courier = walker
+		var actor: Control = _street_road.world.get_node_or_null("Resident_" + actor_id)
+		if is_instance_valid(actor): resident = actor.portrait
+	elif view in SHOP_INTERIORS:
+		resident = stage.get_node_or_null("ShopResident") as TextureRect
+	dialogue.track_scene_actors(courier, resident)
+
+func _after_shop_conversation(dialogue: SceneDialogue, action: Callable) -> void:
+	if modal != dialogue:
+		return
+	dialogue.finish()
+	await dialogue.closed
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	if is_inside_tree() and not is_instance_valid(modal):
+		action.call()
+
 func _offer_shop_entry(place: String) -> void:
 	if view != "world" or not _shop_fronts.has(place) or not campaign.can_enter_shop(place):
 		return
@@ -945,9 +964,10 @@ func _offer_shop_entry(place: String) -> void:
 	var speaker: String = campaign.ACTORS[keeper]
 	var localized: String = campaign.EN_SPEAKERS.get(speaker, speaker)
 	_close()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue := SceneDialogue.new()
 	dialogue.name = "ShopInvitation"
+	_track_conversation_actors(dialogue, keeper)
 	dialogue.authored_text_enabled = true
 	dialogue.locale = preferences.values.language
 	dialogue.light_source = walker
@@ -963,9 +983,9 @@ func _offer_shop_entry(place: String) -> void:
 		{"id":"leave", "text":_tr("下次再来", "Maybe later")}
 	], "courier_source.jpg", SuppliedCast.portrait_key(speaker))
 	dialogue.chosen.connect(func(action: String):
-		if action == "enter_shop":_begin_shop_escort.call_deferred(place)
-		elif action == "chat":_supplied_conversation.call_deferred(keeper, true)
-		else:_close.call_deferred())
+		if action == "enter_shop": _after_shop_conversation(dialogue, _begin_shop_escort.bind(place))
+		elif action == "chat": _after_shop_conversation(dialogue, _supplied_conversation.bind(keeper, true))
+		else: dialogue.finish())
 
 func _enter_shop(place:String)->void:
 	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
@@ -1054,8 +1074,9 @@ func _shop_room(place: String) -> void:
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(ink,3)
 		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
-	if place=="tarot_shop" and whereabouts=="inside":
-		_install_tarot_deck()
+	if place=="tarot_shop":
+		_install_answer_book()
+		if whereabouts=="inside":_install_tarot_deck()
 	if place=="record_store" and campaign.shop_open(place):
 		_record_turntable()
 	var exit_x:=1350 if place=="record_store" else 42
@@ -1078,6 +1099,38 @@ func _record_turntable()->void:
 		turntable.draw_polyline(rim,Color("fff5df"),3.0,true))
 	for signal_:Signal in [turntable.mouse_entered,turntable.mouse_exited,turntable.focus_entered,turntable.focus_exited]:
 		signal_.connect(turntable.queue_redraw)
+
+func _install_answer_book() -> void:
+	# The plum hardback is already painted on the pile beside the candle.
+	var title := _tr("答案之书","Book of Answers")
+	var hit := _surface_hotspot(stage,"ShopAnswerBook",title,Rect2(1068,538,208,84),_open_answer_book)
+	hit.accessibility_name = title
+	hit.tooltip_text = title
+	var foil := UI.label(hit,title,Rect2(19,13,165,32),19,Color("#f1cd91"))
+	foil.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	foil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foil.rotation = .12
+	foil.scale.y = .75
+	hit.draw.connect(func():
+		if hit.is_hovered() or hit.has_focus():
+			hit.draw_polyline(PackedVector2Array([Vector2(12,24),Vector2(74,0),Vector2(202,33),Vector2(132,61),Vector2(12,24)]),Color("#eacb90"),2,true))
+	for changed:Signal in [hit.focus_entered,hit.focus_exited,hit.mouse_entered,hit.mouse_exited]:
+		changed.connect(hit.queue_redraw)
+
+func _ask_about_answer_book() -> void:
+	preload("res://scripts/campaign/resident_invitation.gd").offer(self,"answer_book",_open_answer_book)
+
+func _open_answer_book() -> void:
+	if view!="tarot_shop" or busy or is_instance_valid(modal):return
+	var book := preload("res://scripts/tarot/answer_book.gd").new()
+	book.name = "AnswerBook"
+	book.locale = preferences.values.language
+	book.cue.connect(sound.play)
+	book.closed.connect(_close)
+	get_node("ModalFocus").remember_opener(stage.get_node("ShopAnswerBook"))
+	modal = book
+	UI.place(book,self,Rect2(0,0,1600,900))
+	sound.play("journal_cover")
 
 func _install_tarot_deck()->void:
 	var deck:=preload("res://scripts/tarot/printed_card.gd").new()
@@ -1973,7 +2026,6 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		UI.place(art,slot,bounds)
 		_bag_place_entry_art(art,entry,Rect2(Vector2.ZERO,bounds.size),count>2)
 		slot.attach_art(art)
-		if not entry.is_empty():preload("res://scripts/ui/interaction_feedback.gd").mark_light(slot,Vector2(.65,.38),false)
 		var caption:=Label.new();caption.text=str(entry.get("label",""));caption.clip_text=true
 		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -2903,8 +2955,9 @@ func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 		modal.configure_managed_chef(index)
 		return
 	_close()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new();dialogue.light_source=walker;modal=dialogue
+	_track_conversation_actors(dialogue, "chef")
 	dialogue.set_meta("chef_page",index)
 	dialogue.refresh_language=func():dialogue.configure_managed_chef(int(dialogue.get_meta("chef_page",index)))
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
@@ -2925,9 +2978,9 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		offer_dialogue_cue(str(lines[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true))
 		return true
 	_close()
-	_hide_shop_speaker()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue, actor_id)
 	dialogue.authored_text_enabled=true
 	dialogue.light_source=walker
 	dialogue.locale=preferences.values.language
@@ -2969,8 +3022,9 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _food_truck_offer()->void:
 	_close()
-	_hide_courier_for_closeup()
+	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	_track_conversation_actors(dialogue, "chef")
 	dialogue.authored_text_enabled=true
 	dialogue.light_source=walker
 	dialogue.locale=preferences.values.language
@@ -2985,9 +3039,9 @@ func _food_truck_offer()->void:
 		{"id":"leave","text":_tr("下次再来","Maybe later")}
 	],"courier_source.jpg","chef_source.jpg")
 	dialogue.chosen.connect(func(id:String):
-		if id=="cook":_begin_shop_escort.call_deferred("food_truck")
-		elif id=="chat":_chef_conversation.call_deferred(0,false,true)
-		else:_close.call_deferred())
+		if id == "cook": _after_shop_conversation(dialogue, _begin_shop_escort.bind("food_truck"))
+		elif id == "chat": _after_shop_conversation(dialogue, _chef_conversation.bind(0, false, true))
+		else: dialogue.finish())
 
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return

@@ -7,6 +7,7 @@ var errors: Array[String] = []
 var out := ""
 var english := false
 var records_only := false
+var letters_only := false
 var checks := 0
 
 func _initialize() -> void:
@@ -14,6 +15,7 @@ func _initialize() -> void:
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
 		if arg=="--english":english=true
 		if arg=="--records-only":records_only=true
+		if arg=="--letters-only":letters_only=true
 	run.call_deferred()
 
 func check(ok:bool,what:String) -> bool:
@@ -142,7 +144,17 @@ func run() -> void:
 	if not check(desk.modal!=null and desk.packing==null,"the resident asks for the memory before sealing"):finish();return
 	await key(KEY_ESCAPE);await wait_for()
 	await click_at(desk.ui.get_node("PaperStockDrawer").get_global_rect().get_center()*fit)
-	await key(KEY_RIGHT);await key(KEY_ENTER);await wait_for()
+	var sheet=desk.modal.get_child(0)
+	for stock in desk.stocks.size():
+		if sheet.data.id=="receipt":break
+		var arrows=desk.modal.get_children().filter(func(x):return x is Button and x.text=="›")
+		await click_at(arrows[-1].get_global_rect().get_center()*fit)
+		await wait_for()
+		sheet=desk.modal.get_child(0)
+	if not check(sheet.data.id=="receipt","select the June 17 cafe receipt"):finish();return
+	var cut_rect:Rect2=sheet.region_rect(0)
+	await click_at((sheet.global_position+cut_rect.get_center())*fit)
+	await wait_for()
 	check(desk.composer.placed().size()==1,"cut an authored fragment from Mara’s papers")
 	# Walk back to the personal sheet; both unfinished letters survive switching.
 	desk.request_index=3
@@ -218,6 +230,7 @@ func run() -> void:
 	if not check(is_instance_valid(desk.packing),"the desk stamp opens folding and sealing"):finish();return
 	await shot("03-fold")
 	var packing=desk.packing
+	check(packing.paper_style==desk.composer.paper_style,"selected stock carries through folding")
 	check(not is_instance_valid(machine) or not machine.is_visible_in_tree(),"the typewriter has left the surface")
 	var edge:=Vector2(720,535)
 	await drag_at(edge*fit,(edge-Vector2(0,132))*fit)
@@ -297,6 +310,7 @@ func run() -> void:
 	await click_at(shared_button.get_global_rect().get_center()*fit)
 	check(desk.active_letter()==str(desk.Letters.sea_letters[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
+	if letters_only:finish();return
 	await _exercise_records(journey)
 
 func _exercise_records(journey:RefCounted)->void:
@@ -343,15 +357,17 @@ func _exercise_records(journey:RefCounted)->void:
 	studio.open_shelf()
 	var sleeve:Button
 	for control in studio.drawer.find_children("*","Button",true,false):
-		if str(control.text).begins_with("Harbour"):
+		if str(control.tooltip_text).begins_with("Harbour"):
 			sleeve=control
 			break
-	if check(sleeve!=null and sleeve.icon!=null and not sleeve.tooltip_text.is_empty(),"the record shelf uses the saved cover and keeps its full title"):
+	if check(sleeve!=null and sleeve.get_node("RecordCover").texture!=null and not studio.mixer.visible,"the record shelf shows the real cover in the room without the mixing sheet"):
 		await shot("record-sleeve-library")
 		await click_at(sleeve.get_global_rect().get_center())
 		check(studio.player.stream!=null and studio.player.playing,"clicking the saved cover starts playback")
+		await click_at(sleeve.get_global_rect().get_center())
+		check(not studio.player.playing,"click the same sleeve to stop playback")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
-	check(not is_instance_valid(studio.drawer) and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
+	check(not is_instance_valid(studio.drawer) and studio.mixer.visible and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(host.view=="record_store" and not is_instance_valid(host.modal),"returns to the record shop")
 	finish()

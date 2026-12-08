@@ -73,7 +73,7 @@ func _draw()->void:
 		var top:float=maxf(-196,strike_y-69)*feed
 		var pull:=clampf((grip_start.y-pointer.y),0,125) if held=="out" else 0.0
 		draw_set_transform(PAPER_EDGE*FIT+Vector2(0,-pull)*FIT,ANGLE,Vector2.ONE*FIT)
-		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"))
+		draw_rect(Rect2(0,top,237,-top+14),Color("f6e8ca"),true,-1,true)
 		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y),PITCH,top+2)
 		# Restore the original roller, end knobs and front paper bail over the entering sheet.
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*FIT)
