@@ -81,7 +81,12 @@ func flood_ratio() -> float:
 
 func receive_faucet_runoff(amount_ml: float) -> void:
 	# External callers add water at the sink mouth, preserving flight time.
-	if amount_ml > 0.0: pan.runoff.emit_water(amount_ml, Vector2(200, 700))
+	if amount_ml <= 0.0: return
+	var origin := Vector2(200, 700)
+	if backdrop_context.get("food_truck", false):
+		var contact: Vector2 = pan.tap_impact()
+		origin = contact if contact.is_finite() else pan.faucet_art.outlet()
+	pan.runoff.emit_water(amount_ml, origin)
 
 var _food_drag_offset: = Vector2.ZERO
 var _food_drag_origin: = Vector2.ZERO
@@ -160,6 +165,10 @@ const KNIFE_REST_ART_BOUNDS := Rect2(-98, -44, 196, 92)
 var _knife_rest_position: = KNIFE_HOME
 var _knife_last_valid_rest: = KNIFE_HOME
 var _knife_drag_offset: = Vector2.ZERO
+const TRUCK_KNIFE_LIFT_ANGLE := deg_to_rad(34.0)
+const TRUCK_KNIFE_LIFT_SECONDS := .13
+var _knife_lift_time := TRUCK_KNIFE_LIFT_SECONDS
+var _knife_settle: Tween
 var _poster_canvas: Control
 var _stations: = {
 	"pantry": Rect2(40, 190, 300, 310),
@@ -236,6 +245,7 @@ func _ready() -> void :
 	add_child(_sound)
 	_knife_visual = preload("res://modules/restaurant/world/knife_tool.gd").new()
 	_knife_visual.name = "ChefKnife"
+	_knife_visual.show_food_guide = bool(backdrop_context.get("food_truck", false))
 	_knife_visual.z_index = 40
 	if backdrop_context.get("food_truck",false):
 		_knife_rest_position=Vector2(718,745)
@@ -381,6 +391,9 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 						_squeeze_dispensed = true
 
 func _process(delta: float) -> void :
+	_advance_knife_lift(delta)
+	if _knife_held and _knife_visual.show_food_guide:
+		_update_knife_guide()
 	_storage_lift_time += delta
 	if _storage_lift_time >= 0.24 and not storage_pickup_view.is_empty():
 		var origin: Vector2 = storage_pickup_view.transform.origin
@@ -526,6 +539,7 @@ func _unhandled_input(event: InputEvent) -> void :
 	if not controls_enabled or pan.active or plate.active or lid.active:
 		return
 	if event is InputEventMouseButton and event.pressed and _knife_held and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_advance_knife_lift(TRUCK_KNIFE_LIFT_SECONDS)
 		_rotate_knife_by(deg_to_rad(-15.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 15.0))
 		get_viewport().set_input_as_handled()
 		return
@@ -934,6 +948,7 @@ func _pickup(body: RigidBody2D) -> void :
 	body.collision_mask = 1 if bool(body.get_meta("dispensed", false)) else 17
 	body.z_index = 20
 	_held = body
+	audio.play_stock_lift(body)
 	held_grip.begin(body, body.global_position)
 	var sauce = body.get_node_or_null("SauceBlob")
 	if is_instance_valid(sauce):
@@ -1519,6 +1534,7 @@ func _sync_held_foreground() -> void :
 			_held_foreground.add_child(_held_proxy)
 	if is_instance_valid(source) and is_instance_valid(_held_proxy):
 		source.visible = false
+		_held_proxy.self_modulate = source.self_modulate
 		_held_proxy.transform = source.get_global_transform_with_canvas() * _container_art_transform()
 		if source.name == "FoodArt" and not _held.get_meta("definition", {}).has("pickup_scale") and not _held.get_meta("cut", false) and is_zero_approx(float(_held.get_meta("cooking_heat", 0.0))) and not _squeezing:
 			# Storage, worktop and hand share the calibrated whole-ingredient size.
@@ -1847,8 +1863,7 @@ func _wipe_spill_at(pointer: Vector2, using_sponge := false) -> bool:
 
 func pickup_knife_at_cursor() -> void:
 	var cursor := hand_pointer()
-	if pickup_knife(cursor):
-		_knife_drag_offset = -_knife_visual.GRIP
+	if pickup_knife(_knife_visual.to_global(_knife_visual.GRIP)):
 		_knife_visual.global_position = cursor + _knife_drag_offset
 		_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 		_knife_stroke_origin = _previous_blade_tip
@@ -1857,12 +1872,16 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active:
 		return false
 	_knife_held = true
+	if _knife_settle: _knife_settle.kill()
 	_knife_cutting = true
 	_knife_visual.visible = true
 	_knife_visual.cutting_guide = true
 	var grab_point: = hand_pointer() if pointer == Vector2.INF else pointer
 	_knife_drag_offset = _knife_visual.global_position - grab_point
 	_knife_last_valid_rest = _knife_rest_position
+	if backdrop_context.get("food_truck",false):
+		_knife_lift_time = 0.0
+		audio.play_effect("knife_lift",.55)
 	_previous_blade_tip = _knife_visual.to_global(KNIFE_BLADE_MID)
 	_knife_stroke_origin = _previous_blade_tip
 	held_changed.emit("主厨刀")
@@ -1870,7 +1889,14 @@ func pickup_knife(pointer: = Vector2.INF) -> bool:
 	return true
 
 func _rotate_knife() -> void:
+	_advance_knife_lift(TRUCK_KNIFE_LIFT_SECONDS)
 	_rotate_knife_by(-PI / 2.0)
+
+func _advance_knife_lift(delta: float) -> void:
+	if not _knife_held or _knife_lift_time >= TRUCK_KNIFE_LIFT_SECONDS: return
+	_knife_lift_time = minf(_knife_lift_time + delta, TRUCK_KNIFE_LIFT_SECONDS)
+	var angle := TRUCK_KNIFE_LIFT_ANGLE * smoothstep(0.0, TRUCK_KNIFE_LIFT_SECONDS, _knife_lift_time)
+	_rotate_knife_by(angle - _knife_visual.rotation)
 
 func _rotate_knife_by(amount: float) -> void:
 	var grip_point := _knife_visual.global_position - _knife_drag_offset
@@ -1887,19 +1913,58 @@ func put_knife_back() -> void :
 	_release_knife()
 
 func _release_knife() -> void :
+	var setting_down: bool = _knife_held and backdrop_context.get("food_truck",false)
+	if setting_down:
+		audio.play_effect("knife_rest",.60)
+	if _knife_settle: _knife_settle.kill()
 	_knife_held = false
+	_knife_lift_time = TRUCK_KNIFE_LIFT_SECONDS
 	_knife_cutting = false
 	_knife_visual.cutting_guide = false
+	_knife_visual.cut_marks = PackedVector2Array()
 	_knife_visual.rotation = 0.0
 	_knife_rest_position = _knife_last_valid_rest
 	_knife_visual.global_position = _knife_rest_position
+	if setting_down:
+		_knife_rest_position = _nearest_clear_knife_rest(_knife_rest_position)
+		if not _knife_rest_position.is_equal_approx(_knife_last_valid_rest):
+			_knife_settle = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			_knife_settle.tween_property(_knife_visual,"global_position",_knife_rest_position,.14)
+			_knife_last_valid_rest = _knife_rest_position
 	_knife_visual.visible = true
 	held_changed.emit("")
 	focus_changed.emit("料理台", "食材先放在砧板；按住刀柄拖动切开，松手放下")
 
+func _nearest_clear_knife_rest(preferred: Vector2) -> Vector2:
+	var food_shapes: Array[PackedVector2Array] = []
+	for body: RigidBody2D in _foods.get_children():
+		if body.is_queued_for_deletion() or not body.get_meta("on_board",false): continue
+		var shape: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+		if shape.size() >= 3: food_shapes.append(body.global_transform * shape)
+	if food_shapes.is_empty(): return preferred
+	var outline: PackedVector2Array = _knife_visual.rest_outline()
+	var clearance := Geometry2D.offset_polygon(outline,5.0)
+	if not clearance.is_empty(): outline = clearance[0]
+	var bounds := _knife_rest_center_bounds()
+	# Try the requested spot first, then adjacent positions on the same strip of wood.
+	for step in range(ceili(bounds.size.x/18.0)+1):
+		for side in ([-1,1] if step>0 else [0]):
+			var place := preferred + Vector2(step*int(side)*18,0)
+			if not bounds.has_point(place): continue
+			var footprint := Transform2D(0.0,place) * outline
+			var clear := true
+			for shape in food_shapes:
+				if not Geometry2D.intersect_polygons(footprint,shape).is_empty():
+					clear = false
+					break
+			if clear: return place
+	return preferred
+
 func _move_knife(pointer: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or not controls_enabled:
 		return
+	if pointer.distance_to(_knife_visual.global_position - _knife_drag_offset) > 3.0:
+		_advance_knife_lift(TRUCK_KNIFE_LIFT_SECONDS)
 	_knife_visual.global_position = pointer + _knife_drag_offset
 	var blade_tip: = _knife_visual.to_global(KNIFE_BLADE_MID)
 	if blade_tip.distance_to(_previous_blade_tip) > 2.0:
@@ -1910,8 +1975,12 @@ func _move_knife(pointer: Vector2) -> void :
 		elif motion.dot(forward) < -2.0 or absf(motion.cross(forward)) > 6.0:
 			_knife_stroke_origin = blade_tip
 	_previous_blade_tip = blade_tip
-	if _knife_rest_center_bounds().has_point(_knife_visual.global_position):
-		_knife_last_valid_rest = _knife_visual.global_position
+	var rest_center:=_knife_visual.global_position
+	if backdrop_context.get("food_truck",false):
+		# Lay the original painting back under the same grip after turning the wrist.
+		rest_center=_knife_visual.to_global(_knife_visual.GRIP)-_knife_visual.GRIP
+	if _knife_rest_center_bounds().has_point(rest_center):
+		_knife_last_valid_rest = rest_center
 
 func _knife_rest_center_bounds() -> Rect2:
 	var board: Rect2 = cutting_board.rect()
@@ -1936,6 +2005,55 @@ func _exit_tree() -> void :
 		_sound.stop()
 		_sound.stream = null
 
+func _board_cut_candidate(body: RigidBody2D) -> bool:
+	if body.is_queued_for_deletion() or body == _held: return false
+	if body.get_meta("is_container", false) or body.get_meta("dispensed", false): return false
+	return _stations.chop.grow(8.0).has_point(body.global_position) and _time - float(body.get_meta("last_cut_time", -100.0)) >= .3
+
+# Entry and exit of the swept blade in traversal order. A stroke which only
+# enters the piece, grazes a vertex or passes through empty board has no chord.
+func _knife_chord(body: RigidBody2D, start: Vector2, end: Vector2) -> PackedVector2Array:
+	var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	var local_start := body.to_local(start)
+	var local_end := body.to_local(end)
+	var near := Vector2.INF
+	var far := Vector2.INF
+	var min_distance := INF
+	var max_distance := -1.0
+	for i in polygon.size():
+		var at: Variant = Geometry2D.segment_intersects_segment(local_start, local_end, polygon[i], polygon[(i+1) % polygon.size()])
+		if at == null: continue
+		var distance := local_start.distance_squared_to(at)
+		if distance < min_distance:
+			near = at
+			min_distance = distance
+		if distance > max_distance:
+			far = at
+			max_distance = distance
+	if not near.is_finite() or near.distance_squared_to(far) <= 4.0:
+		return PackedVector2Array()
+	return PackedVector2Array([body.to_global(near), body.to_global(far)])
+
+func _update_knife_guide() -> void:
+	var edge := _knife_visual.to_global(KNIFE_BLADE_MID)
+	var forward := Vector2.DOWN.rotated(_knife_visual.rotation)
+	var marks := PackedVector2Array()
+	var nearest := INF
+	if _stations.chop.grow(44.0).has_point(edge) and _foods.get_child_count() < 63:
+		for body: RigidBody2D in _foods.get_children():
+			if not _board_cut_candidate(body) or not body.get_meta("definition", {}).get("cuttable", true) or int(body.get_meta("cut_depth", 0)) >= 6: continue
+			var chord := _knife_chord(body, edge-forward*260.0, edge+forward*260.0)
+			if chord.is_empty(): continue
+			var approach := (chord[0]-edge).dot(forward)
+			if approach > 36.0 or (chord[1]-edge).dot(forward) < 0.0 or maxf(approach,0.0) >= nearest: continue
+			var polygon: PackedVector2Array = body.get_meta("fragment_polygon")
+			var normal := forward.orthogonal().rotated(-body.rotation)
+			var offset: float = body.to_local(edge).dot(normal)
+			if _polygon_area(_clip_half(polygon,normal,offset)) < 20 or _polygon_area(_clip_half(polygon,-normal,-offset)) < 20: continue
+			nearest = maxf(approach,0.0)
+			marks = PackedVector2Array([_knife_visual.to_local(chord[0]), _knife_visual.to_local(chord[1])])
+	_knife_visual.cut_marks = marks
+
 func _perform_knife_sweep(from: Vector2, to: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or from.distance_to(to) < 2.0:
 		return
@@ -1946,32 +2064,7 @@ func _perform_knife_sweep(from: Vector2, to: Vector2) -> void :
 	if direction.dot(Vector2.DOWN.rotated(_knife_visual.rotation)) < 0.7:
 		return
 	for body in _foods.get_children():
-		if body.is_queued_for_deletion() or body == _held or bool(body.get_meta("is_container", false)) or bool(body.get_meta("dispensed", false)):
-			continue
-		if not _stations.chop.grow(8.0).has_point(body.global_position):
-			continue
-		if _time - float(body.get_meta("last_cut_time", -100.0)) < 0.3:
-			continue
-		var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
-		if polygon.size() < 3:
-			continue
-		var local_from: Vector2 = body.to_local(from)
-		var local_to: Vector2 = body.to_local(to)
-		var padding := (local_to - local_from).normalized() * 2.0
-		var first := Vector2.INF
-		var crossed := false
-		for i in polygon.size():
-			var intersection: Variant = Geometry2D.segment_intersects_segment(
-				local_from - padding, local_to + padding, polygon[i], polygon[(i + 1) % polygon.size()])
-			if intersection == null: continue
-			if not first.is_finite():
-				first = intersection
-			elif first.distance_squared_to(intersection) > 4.0:
-				crossed = true
-				break
-		# Use the actual entry and exit points on the piece, including strokes
-		# through the narrow end of a tapered ingredient.
-		if crossed:
+		if _board_cut_candidate(body) and not _knife_chord(body,from-direction*2.0,to+direction*2.0).is_empty():
 			split_food(body, normal, from, 6)
 
 func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2.INF, max_depth: = 2) -> Array[RigidBody2D]:
@@ -2034,6 +2127,9 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 				fragment.set_meta(key, body.get_meta(key))
 		fragment.set_meta("title", str(definition.get("name", "食材")) + (" · 小块" if cut_style == "dice" else " · 切片"))
 		fragment.set_meta("root_area", root_area)
+		if body.has_meta("sponge_water_ml"):
+			fragment.set_meta("sponge_water_ml", float(body.get_meta("sponge_water_ml")) * ratio)
+			fragment.set_meta("sponge_ledger_epoch", body.get_meta("sponge_ledger_epoch", -1))
 		fragment.set_meta("source_fraction", float(body.get_meta("source_fraction",1.0))*ratio)
 		fragment.set_meta("cut_axis", local_normal)
 		fragment.set_meta("cut_style", cut_style)
@@ -2080,6 +2176,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		visual.cut_style = cut_style
 		visual.cut_variant = int(fragment.get_meta("cut_variant"))
 		visual.source_fraction = float(fragment.get_meta("source_fraction"))
+		if body.has_meta("sponge_water_ml"):
+			visual.self_modulate = body.get_node("FoodArt").self_modulate
 		visual.heat = float(body.get_meta("saved_heat", 0.0))
 		visual.thermal = fragment.get_meta("thermal",{}).duplicate(true)
 		visual.coating = coating.duplicate(true)

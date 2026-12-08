@@ -87,6 +87,8 @@ func finish(open_editor: = true) -> void :
 	if not active: return
 	active = false
 	_sync()
+	if moved and open_editor and world.audio.truck_mix:
+		world.audio.play_effect("lid_tick", .56)
 	if not moved and open_editor and world.controls_enabled: world.interaction.emit("plate", "")
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: finish(false)
