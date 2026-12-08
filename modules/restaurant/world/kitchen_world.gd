@@ -1971,7 +1971,9 @@ func _exit_tree() -> void :
 		_sound.stream = null
 
 func _board_cut_candidate(body: RigidBody2D) -> bool:
-	return not body.is_queued_for_deletion() and body != _held and not body.get_meta("is_container", false) and not body.get_meta("dispensed", false) and _stations.chop.grow(8.0).has_point(body.global_position) and _time - float(body.get_meta("last_cut_time", -100.0)) >= .3
+	if body.is_queued_for_deletion() or body == _held: return false
+	if body.get_meta("is_container", false) or body.get_meta("dispensed", false): return false
+	return _stations.chop.grow(8.0).has_point(body.global_position) and _time - float(body.get_meta("last_cut_time", -100.0)) >= .3
 
 # Entry and exit of the swept blade in traversal order. A stroke which only
 # enters the piece, grazes a vertex or passes through empty board has no chord.
@@ -2003,7 +2005,7 @@ func _update_knife_guide() -> void:
 	var marks := PackedVector2Array()
 	var nearest := INF
 	if _stations.chop.grow(44.0).has_point(edge) and _foods.get_child_count() < 63:
-		for body in _foods.get_children():
+		for body: RigidBody2D in _foods.get_children():
 			if not _board_cut_candidate(body) or not body.get_meta("definition", {}).get("cuttable", true) or int(body.get_meta("cut_depth", 0)) >= 6: continue
 			var chord := _knife_chord(body, edge-forward*260.0, edge+forward*260.0)
 			if chord.is_empty(): continue
@@ -2011,7 +2013,7 @@ func _update_knife_guide() -> void:
 			if approach > 36.0 or (chord[1]-edge).dot(forward) < 0.0 or maxf(approach,0.0) >= nearest: continue
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon")
 			var normal := forward.orthogonal().rotated(-body.rotation)
-			var offset := body.to_local(edge).dot(normal)
+			var offset: float = body.to_local(edge).dot(normal)
 			if _polygon_area(_clip_half(polygon,normal,offset)) < 20 or _polygon_area(_clip_half(polygon,-normal,-offset)) < 20: continue
 			nearest = maxf(approach,0.0)
 			marks = PackedVector2Array([_knife_visual.to_local(chord[0]), _knife_visual.to_local(chord[1])])
