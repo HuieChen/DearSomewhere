@@ -26,16 +26,22 @@ func check(ok:bool,what:String) -> bool:
 func wait_for(seconds:float=.20) -> void:
 	await create_timer(seconds).timeout
 
+# Deliver each recorded contact before the next frame so window input accumulation
+# cannot merge an approach from the side with the movement over the pocket.
+func send_input(event:InputEvent)->void:
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
 func click_at(at:Vector2) -> void:
 	var point:=root.get_final_transform()*at
 	var motion:=InputEventMouseMotion.new()
 	motion.position=point
 	motion.global_position=point
-	Input.parse_input_event(motion)
+	send_input(motion)
 	for pressed:bool in [true,false]:
 		var e:=InputEventMouseButton.new()
 		e.position=point;e.global_position=point;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=pressed
-		Input.parse_input_event(e)
+		send_input(e)
 		await process_frame
 	await wait_for()
 
@@ -45,12 +51,12 @@ func drag_at(start:Vector2,end:Vector2)->void:
 		if i==0 or i==2:
 			var e:=InputEventMouseMotion.new()
 			e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i==2 else 0
-			Input.parse_input_event(e)
+			send_input(e)
 		else:
 			var e:=InputEventMouseButton.new()
 			e.position=point;e.global_position=point;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=i==1
 			e.button_mask=MOUSE_BUTTON_MASK_LEFT if e.pressed else 0
-			Input.parse_input_event(e)
+			send_input(e)
 		await process_frame
 
 func drag_path(points:Array,frame:="",at_step:=-1)->void:
@@ -58,30 +64,30 @@ func drag_path(points:Array,frame:="",at_step:=-1)->void:
 		var point:Vector2=root.get_final_transform()*points[i]
 		var e:=InputEventMouseMotion.new()
 		e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
-		Input.parse_input_event(e);await process_frame
+		send_input(e);await process_frame
 		if i==at_step:await shot(frame)
 		if i==0 or i==points.size()-1:
 			var b:=InputEventMouseButton.new()
 			b.position=point;b.global_position=point;b.button_index=MOUSE_BUTTON_LEFT;b.pressed=i==0;b.button_mask=MOUSE_BUTTON_MASK_LEFT if b.pressed else 0
-			Input.parse_input_event(b);await process_frame
+			send_input(b);await process_frame
 	await wait_for(.2)
 
 func drag_hold(first:Vector2,last:Vector2,seconds:float)->void:
 	var down:=InputEventMouseButton.new()
 	down.position=root.get_final_transform()*first;down.global_position=down.position;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
-	Input.parse_input_event(down);await process_frame
+	send_input(down);await process_frame
 	var move:=InputEventMouseMotion.new()
 	move.position=root.get_final_transform()*last;move.global_position=move.position;move.button_mask=MOUSE_BUTTON_MASK_LEFT
-	Input.parse_input_event(move);await wait_for(seconds)
+	send_input(move);await wait_for(seconds)
 	var up:=InputEventMouseButton.new()
 	up.position=move.position;up.global_position=up.position;up.button_index=MOUSE_BUTTON_LEFT
-	Input.parse_input_event(up);await process_frame
+	send_input(up);await process_frame
 
 func key(code:Key,unicode:int=0) -> void:
 	for pressed:bool in [true,false]:
 		var event:=InputEventKey.new()
 		event.keycode=code;event.physical_keycode=code;event.unicode=unicode;event.pressed=pressed
-		Input.parse_input_event(event)
+		send_input(event)
 		await process_frame
 
 func shot(id:String) -> void:
