@@ -20,7 +20,6 @@ const AuthoredCast = preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast = preload("res://scripts/rebuild/supplied_character_art.gd")
 const FieldCamera = preload("res://scripts/ui/field_camera.gd")
 const CoverPaperButton = preload("res://scripts/ui/cover_paper_button.gd")
-const BagItemIcon = preload("res://scripts/ui/bag_item_icon.gd")
 const BagMail = preload("res://scripts/campaign/authored_mail.gd")
 const BagCampaignArt = preload("res://scripts/campaign/campaign_art.gd")
 const BagFirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
@@ -265,7 +264,7 @@ func _prepare_quit() -> bool:
 		# physical-paper guards below still protect actual play progress.
 		push_warning(_tr("设置未保存","Settings not saved"))
 		_update_preference_save_notice()
-	if not is_instance_valid(core) or view=="title":return true
+	if not is_instance_valid(core) or view in ["title","ending_still"]:return true
 	if busy:
 		_show_save_problem(_tr("正在完成这次移动，请稍等一下再关闭。","Finishing this move. Please wait a moment before closing."))
 		return false
@@ -304,6 +303,7 @@ func _show_save_problem(message:String,diagnostic:String="") -> void:
 func _update_preference_save_notice()->void:
 	var previous:=get_node_or_null("PreferencesSaveNotice")
 	if is_instance_valid(previous):remove_child(previous);previous.queue_free()
+	if view=="ending_still":return
 	if not is_instance_valid(preferences) or not preferences.dirty or preferences.last_error.is_empty():return
 	# The settings paper owns its own localized status; show one short system
 	# notice after returning, without exposing a path or technical error code.
@@ -314,6 +314,11 @@ func _update_preference_save_notice()->void:
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func _input(event:InputEvent)->void:
+	if view=="ending_still":
+		if not busy and event.is_action_pressed("ui_cancel"):
+			_change_scene(_title)
+		get_viewport().set_input_as_handled()
+		return
 	# Keep the outgoing paper in charge until the last fade frame. Repeated
 	# Escape/Enter/clicks must not activate a newly exposed world control.
 	if _modal_dismissing_id!=0:
@@ -361,7 +366,7 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
-		var fold_map:=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.has_meta("on_dismiss")))
+		var fold_map:bool=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.get_meta("returns_to_bag",false)))
 		if fold_map or (in_bag and action=="bag") or (modal.name=="CampaignTasks" and action=="tasks"):
 			_dismiss_modal(true)
 			return true
@@ -466,11 +471,7 @@ func _sprite(parent:Node, key:String, rect:Rect2, preserve_aspect:bool=false) ->
 	UI.place(art,parent,rect)
 	return art
 
-func _title() -> void:
-	_tarot_session.clear()
-	_new_stage("title")
-	sound.set_location("title",540,false)
-	PhysicalArt.reload_manifest()
+func _place_cover_art() -> void:
 	var cover:=TextureRect.new()
 	cover.name="UserCoverArt"
 	cover.texture=load("res://assets/authoring/opening_cover_20261204/cover_background_2x.png") as Texture2D
@@ -478,6 +479,20 @@ func _title() -> void:
 	cover.stretch_mode=TextureRect.STRETCH_SCALE
 	cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(cover,stage,Rect2(0,0,1600,900))
+
+func _ending_still() -> void:
+	_new_stage("ending_still")
+	_update_preference_save_notice()
+	_place_cover_art()
+	sound.set_location("ending_still", 1080, true)
+	sound.play_emotional(stage)
+
+func _title() -> void:
+	_tarot_session.clear()
+	_new_stage("title")
+	sound.set_location("title",540,false)
+	PhysicalArt.reload_manifest()
+	_place_cover_art()
 	# The supplied transparent lettering is cropped into separate, full-resolution
 	# layers so the painted background stays still while each paper tag can respond.
 	var logo:=TextureRect.new();logo.name="AuthoredTitle"
@@ -1423,6 +1438,7 @@ func _camera()->void:
 	camera.save_directory=_photo_directory()
 	camera.capture_provider=_capture_camera_scene
 	if view=="observatory" and is_instance_valid(_observation):
+		camera.show_zoom_buttons=false
 		camera.capture_provider=_observation.capture_image
 		camera.capture_metadata_provider=_observation.photo_metadata
 		camera.pan_provider=_observation.pan;camera.zoom_provider=_observation.magnify;camera.reset_provider=_observation.reset_view
@@ -1509,9 +1525,11 @@ func _icon(parent:Node, kind:String, caption:String, rect:Rect2, callback:Callab
 	icon.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	UI.place(icon,parent,rect)
-	icon.pivot_offset=rect.size*0.5
-	icon.mouse_entered.connect(func():icon.scale=Vector2(1.015,1.015))
-	icon.mouse_exited.connect(func():icon.scale=Vector2.ONE)
+	var shade:=func():
+		var active:=icon.has_focus() or icon.is_hovered()
+		icon.self_modulate=Color("e5d7c1") if icon.button_pressed else (Color(1.08,1.06,1) if active else Color.WHITE)
+	for change:Signal in [icon.mouse_entered,icon.mouse_exited,icon.focus_entered,icon.focus_exited,icon.button_down,icon.button_up]:
+		change.connect(shade)
 	icon.pressed.connect(callback)
 	return icon
 
@@ -2098,7 +2116,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 				for step:Dictionary in event.steps:english_notes.merge(step.get("gives_en",{}),true)
 		for key:Variant in campaign.journey.state.get("evidence",{}):
 			var id:=str(key)
-			if id=="bone":continue
+			if id=="bone" or (id=="music_card" and campaign.journey.state.events.music_home.done):continue
 			var value:Variant=campaign.journey.state.evidence[key]
 			var labels:Array=BAG_NOTE_TITLES.get(id,["现场记录","Field note"])
 			var title:String=str(labels[1 if preferences.values.language=="en" else 0])
@@ -2215,10 +2233,10 @@ func _bag_place_entry_art(parent:Control,entry:Dictionary,bounds:Rect2,thumbnail
 		var print_art:=FieldCamera.PhotoPaper.new();print_art.image=texture;print_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		return UI.place(print_art,parent,Rect2(bounds.get_center()-print_size*.5,print_size))
 	if texture==null:
-		var icon:=BagItemIcon.new()
-		icon.kind=kind
-		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		return UI.place(icon,parent,bounds)
+		var missing := UI.label(parent,_tr("找不到原件","Original missing"),bounds,18,Color("775a43"))
+		missing.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		missing.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		return missing
 	var art:=TextureRect.new()
 	art.texture=texture
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -2635,12 +2653,13 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
-func _map(return_to_bag:Callable=Callable()) -> void:
+func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	if busy:return
 	var root:=_overlay()
 	root.name="MapInspection"
-	if return_to_bag.is_valid():
-		root.set_meta("on_dismiss",return_to_bag)
+	if return_to_paper.is_valid():
+		root.set_meta("on_dismiss",return_to_paper)
+		root.set_meta("returns_to_bag",from_bag)
 	var map:=PaperMap.new()
 	map.current_destination=_nearest_landmark()
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
@@ -2669,9 +2688,12 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
-	var field_note:String=campaign.map_letter_note() if campaign.active() else ""
-	if not field_note.is_empty():
-		var thought:=UI.label(root,"",Rect2(185,817,1230,76),24,Color("fff2d8"))
+	var field_notes:Array[String]=[]
+	if campaign.active():field_notes=campaign.map_letter_notes()
+	if not field_notes.is_empty():
+		var note_bounds:=Rect2(185,817,1230,76)
+		if field_notes.size()>1:note_bounds=Rect2(100,810,1145,82)
+		var thought:=UI.label(root,"",note_bounds,24,Color("fff2d8"))
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2679,7 +2701,12 @@ func _map(return_to_bag:Callable=Callable()) -> void:
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		thought.add_theme_color_override("font_outline_color",Color("483729"))
 		thought.add_theme_constant_override("outline_size",6)
-		thought.text=field_note
+		thought.text=field_notes[0]
+		if field_notes.size()>1:
+			var turn:=UI.paper_action(root,"",Rect2(1260,827,225,54),map.turn_source.bind(1))
+			turn.name="TurnMapTestimony"
+			turn.tooltip_text=_tr("翻看听过的口信（Page Up / Page Down）","Browse the accounts you heard (Page Up / Page Down)")
+			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 

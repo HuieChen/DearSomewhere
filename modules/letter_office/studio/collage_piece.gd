@@ -79,12 +79,6 @@ func _draw() -> void:
 	else:
 		draw_colored_polygon(polygon,Color("f5eddb"))
 		draw_string(font,Vector2(-bounds().size.x/2+10,9),handwriting,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("40566b"))
-	if glue_flash>0 and texture:
-		draw_polygon(polygon,PackedColorArray([Color(1,1,0.82,glue_flash*0.22)]),uv,texture)
-	if selected and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		var border := polygon.duplicate()
-		border.append(polygon[0])
-		draw_polyline(border,Color(0.96,0.9,0.75,0.5),0.8,true)
 	draw_set_transform(Vector2.ZERO)
 
 func local_offset(world_delta: Vector2) -> Vector2:
@@ -163,8 +157,9 @@ func hit(point: Vector2) -> bool:
 	if alpha_hit and texture:
 		if texture_pending:return false
 		if not hit_image: hit_image=texture.get_image()
-		var pixel:=Vector2(150,119)+to_local(point)
+		var pixel:Vector2
 		if source_id==-4:pixel=(to_local(point)-bounds().position)/bounds().size*Vector2(hit_image.get_size())
+		else:pixel=texture_point(to_local(point),Vector2(hit_image.get_size()))
 		return hit_image.get_pixelv(Vector2i(pixel).clamp(Vector2i.ZERO,hit_image.get_size()-Vector2i.ONE)).a>0.1
 	return true
 
@@ -182,10 +177,14 @@ func serialize() -> Dictionary:
 	return {"material_revision":material_revision,"letter_page":int(get_meta("letter_page",0)),"back_visible":back_visible,"glue_marks":marks,"painted_png":painted_png,"glued":is_glued,"glue_coverage":glue_coverage,"paper_thickness":paper_thickness,"alpha_hit":alpha_hit,"strokes":points,"tape_style":tape_style,"pen_color":pen_color.to_html(),"pen_width":pen_width,"source":source_id,"source_language":source_language,"polygon":poly,"uv":uvs,"position":[position.x,position.y],"rotation":rotation,"scale":[scale.x,scale.y],"taped":is_taped,"text":handwriting}
 
 func texture_point(local: Vector2, image_size: Vector2) -> Vector2:
-	return (uv[0]+(local-polygon[0])/Vector2(300,240))*image_size
-func add_glue(world: Vector2) -> void:
+	var span:=bounds().size
+	var uv_bounds:=Rect2(uv[0],Vector2.ZERO)
+	for coord in uv:uv_bounds=uv_bounds.expand(coord)
+	return (uv[0]+(local-polygon[0])*uv_bounds.size/span)*image_size
+func add_glue(world: Vector2) -> bool:
 	var point:=to_local(world)
-	if glue_marks.size()>0 and glue_marks[-1].distance_to(point)<8:return
+	for mark in glue_marks:
+		if mark.distance_squared_to(point)<64:return false
 	glue_marks.append(point)
 	var covered:=0;var possible:=0
 	var rect:=bounds()
@@ -198,6 +197,7 @@ func add_glue(world: Vector2) -> void:
 				if mark.distance_to(sample)<36:covered+=1;break
 	glue_coverage=float(covered)/maxi(1,possible)
 	back_texture=null;queue_redraw()
+	return true
 func rebuild_back() -> void:
 	if not texture:return
 	var image:=texture.get_image();image.convert(Image.FORMAT_RGBA8)

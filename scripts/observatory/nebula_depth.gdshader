@@ -8,9 +8,10 @@ void vertex(){photo_uv=UV;}
 void fragment(){
  vec3 photo=texture(source_image,photo_uv).rgb;
  vec2 p=abs(photo_uv*2.-1.);
- float edge=(1.-smoothstep(.70,1.,p.x))*(1.-smoothstep(.72,1.,p.y));
  vec3 coverage=textureLod(source_image,photo_uv,6.).rgb;
  float l=max(coverage.r,max(coverage.g,coverage.b));
+ float rim=pow(pow(p.x,3.1)+pow(p.y,3.1),1.0/3.1);
+ float edge=1.0-smoothstep(.54+.12*l,1.01,rim);
  ALBEDO=photo;
  ALPHA=edge*smoothstep(.012,.15,l);
 }

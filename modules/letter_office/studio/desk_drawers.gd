@@ -20,9 +20,10 @@ var book_amount:=1.0
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	size=Vector2(1440,900)
-	shelf=PanelArt.new();shelf.g=g;shelf.material_book=true;shelf.size=Vector2(366,520);shelf.position=Vector2(38,306);add_child(shelf)
+	shelf=PanelArt.new();shelf.g=g;shelf.material_book=true;shelf.size=Vector2(366,520);shelf.position=Vector2(66,288);add_child(shelf)
 	shelf.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	kit=PanelArt.new();kit.g=g;kit.size=Vector2(360,626);kit.position=Vector2(1039 if g.tools_open else 1454,142);add_child(kit)
+	kit=PanelArt.new();kit.g=g;var height:float={"brush":626,"stock":626,"pen":348,"tape":550}.get(g.tool,226)
+	kit.size=Vector2(360,height);kit.position=Vector2(1010 if g.tools_open else 1610,minf(288,846-height));add_child(kit)
 	build_shelf()
 	build_kit()
 	shelf.visible=g.shelf_open
@@ -81,7 +82,8 @@ func build_shelf() -> void:
 		shelf.add_child(card)
 		var caption:=label(g.materials[id].title,Rect2(card.position+Vector2(0,card.size.y+2),Vector2(card.size.x,22)),12,shelf);caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var prev:=button("‹",Rect2(25,456,47,34),func():turn_book_page(-1),false,shelf);prev.name="BookPrevious";prev.disabled=pages<2
-	label("— %d / %d —" % [g.drawer_page+1,pages],Rect2(88,460,192,27),15,shelf)
+	var counter:=label("%d / %d" % [g.drawer_page+1,pages],Rect2(88,460,192,27),15,shelf)
+	counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var next:=button("›",Rect2(294,456,47,34),func():turn_book_page(1),false,shelf);next.name="BookNext";next.disabled=pages<2
 func page_size() -> int:
 	return 1 if g.drawer_group in ["文字","乐谱"] else (2 if g.drawer_group in ["票据","广告"] else 4)
@@ -123,13 +125,15 @@ func change_book_group(group: String) -> void:
 	g.drawer_group=group;g.drawer_page=0;g.source_preview_id=-1
 	finish_book_turn(old_leaf,1)
 func build_kit() -> void:
-	label("文具盒",Rect2(25,20,250,33),22,kit)
-	button("›",Rect2(303,19,37,34),func():toggle("tools"),false,kit)
-	var ids: Array=["move","rect","free","tape","pen","brush","glue"]
-	var names: Array=["移动","方框裁剪","自由裁剪","胶带","涂鸦笔","水粉笔","胶棒"]
+	var title:=label("文具盒",Rect2(25,13,250,33),22,kit)
+	title.add_theme_color_override("font_color",Color("f4e6c9"))
+	var close:=button("›",Rect2(303,12,37,34),func():toggle("tools"),false,kit)
+	close.add_theme_color_override("font_color",Color("f4e6c9"))
+	var ids: Array=["move","rect","free","tape","pen","brush","glue","stock"]
+	var names: Array=["移动","方框裁剪","自由裁剪","胶带","涂鸦笔","水粉笔","胶棒","信纸"]
 	for i in ids.size():
 		var id: String=ids[i]
-		var b:=button(names[i],Rect2(23+i%4*81,64+i/4*70,74,63),func():g.audio.play("TOOL_PICK",0.55);g.set_tool(id),g.tool==id,kit);b.tool_id=id;b.add_theme_font_size_override("font_size",11)
+		var b:=button(names[i],Rect2(23+i%4*81,64+i/4*70,74,63),func():g.audio.play("TOOL_PICK",0.55);g.set_tool(id),g.tool==id,kit);b.tool_id=id;b.add_theme_font_size_override("font_size",12);b.add_theme_color_override("font_color",Color("463f34"))
 		for state in ["normal","hover","pressed","focus"]:
 			var skin=b.get_theme_stylebox(state);skin.content_margin_top=34;skin.bg_color=Color("d8c5a0") if g.tool==id else Color(0,0,0,0);skin.set_border_width_all(0)
 		b.size=Vector2(74,63)
@@ -152,7 +156,7 @@ func build_kit() -> void:
 		button("清水晕染" if not g.paint.dilute else "浓颜料",Rect2(25,484,307,37),func():g.paint.dilute=not g.paint.dilute;g.build_ui(),false,kit)
 		button("撤回这一笔",Rect2(25,535,307,37),func():g.paint.undo(),false,kit)
 		pigment_level=label(t("余量")+" %d%%" % int(g.paint.load_amount*100),Rect2(28,589,300,24),13,kit)
-	else:
+	elif g.tool=="stock":
 		label("信纸",Rect2(26,224,300,29),18,kit)
 		for i in g.LetterPaper.NAMES.size():
 			var index: int=i;var sample:=button("",Rect2(25+i%4*80,268+i/4*49,70,40),func():g.choose_letter_paper(index),g.letter_paper_style==i,kit);sample.paper_style_index=i;sample.accessibility_name=t(g.LetterPaper.NAMES[i]);sample.name="LetterPaper_"+str(i)
@@ -163,7 +167,7 @@ func book_pose(amount:float) -> void:
 	book_amount=amount
 	var unfold:=clampf(amount/0.60,0,1)
 	var enlarge:=smoothstep(0.60,1.0,amount)
-	shelf.position=Vector2(84,480).lerp(Vector2(38,306),enlarge)
+	shelf.position=Vector2(84,480).lerp(Vector2(66,288),enlarge)
 	shelf.scale=(Vector2(245,348)/shelf.size).lerp(Vector2.ONE,enlarge)
 	shelf.open_amount=unfold
 	for child in shelf.get_children():
@@ -179,7 +183,7 @@ func toggle(side: String) -> void:
 		if not g.shelf_open:book_animation.tween_callback(func():shelf.hide())
 	else:
 		g.tools_open=not g.tools_open
-		create_tween().tween_property(kit,"position:x",1039 if g.tools_open else 1454,0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		create_tween().tween_property(kit,"position:x",1010 if g.tools_open else 1610,0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	g.audio.play("PAGE_TURN" if side=="shelf" else "PAPER_MOVE")
 func _input(event: InputEvent) -> void:
 	if g.conversation_open:return
@@ -193,7 +197,7 @@ func _input(event: InputEvent) -> void:
 			if handle_was_open:direction*=-1
 			var distance: float=(event.position.x-drag_origin.x)*direction;handle_fraction=clampf(distance/200,0,1)
 			var node: Control=shelf if handle_side=="shelf" else kit
-			var closed: float=-380 if handle_side=="shelf" else 1454;var opened: float=38 if handle_side=="shelf" else 1039
+			var closed: float=-380 if handle_side=="shelf" else 1610;var opened: float=66 if handle_side=="shelf" else 1010
 			if handle_side=="shelf":shelf.visible=true;book_pose(1.0-handle_fraction if handle_was_open else handle_fraction)
 			else:node.position.x=lerpf(opened if handle_was_open else closed,closed if handle_was_open else opened,handle_fraction)
 			get_viewport().set_input_as_handled()
@@ -217,7 +221,7 @@ func _process(_dt: float) -> void:
 		if child is DeskObject:
 			var covered:bool=(child.kind=="folio" and shelf.visible) or (child.position.x<400 and g.shelf_open) or (child.get_global_rect().intersects(kit.get_global_rect()) and g.tools_open)
 			child.visible=not covered
-	kit.visible=g.tools_open or kit.position.x<1453
+	kit.visible=g.tools_open or kit.position.x<1609
 	if is_instance_valid(pigment_level):pigment_level.text=t("余量")+" %d%%" % int(g.paint.load_amount*100)
 	if preview_id>=0:
 		g.sources[preview_id]=Rect2(shelf.position+Vector2(27,176),Vector2(312,250));g.queue_redraw()

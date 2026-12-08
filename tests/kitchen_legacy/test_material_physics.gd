@@ -70,17 +70,18 @@ func run() -> void:
 	var bottle = sample("ketchup")
 	var glass = sample("oil")
 	var tube = sample("mustard")
+	var artwork:=bottle.get_node("FoodArt") as Node2D
+	var initial_pose:=artwork.transform
+	var initial_hit_shape:Rect2=bottle.get_node("CollisionShape2D").shape.get_rect()
 	for i in 60:
 		bottle.advance_feedback(1.0/60.0,Vector2.ZERO,1.0)
 		glass.advance_feedback(1.0/60.0,Vector2.ZERO,1.0)
 		tube.advance_feedback(1.0/60.0,Vector2.ZERO,1.0)
 	expect(bottle.compression > 0.05 and tube.compression > bottle.compression, "tube and soft bottle have different pressure compliance")
 	expect(is_zero_approx(glass.compression), "rigid oil glass never squeezes")
-	var art = bottle.get_node("FoodArt")
-	var rect := Rect2(-20,-39,40,78)
-	expect(art.grip_vertex(Vector2(.5,0),rect)==Vector2(0,-39), "squeeze keeps nozzle anchored")
-	expect(art.grip_vertex(Vector2(1,.5),rect).x < 20, "local grip indents the middle of the same painted art")
-	expect(art.grip_vertex(Vector2(1,0),rect).x == 20, "cap width stays rigid while grip indents")
+	expect(artwork.transform==initial_pose, "pressure keeps the bottle's artwork rigid")
+	expect(bottle.get_node("CollisionShape2D").shape.get_rect()==initial_hit_shape, "pressure keeps the collision footprint fixed")
+	expect(artwork.call("pressure_ink") != Color.WHITE, "pressure darkens the painted bottle")
 	for i in 100: bottle.advance_feedback(1.0/60.0,Vector2.ZERO,0.0)
 	expect(bottle.compression < 0.0001, "soft bottle recovers continuously after release")
 	# Real dispensing into the live kitchen checks loss = portion mass, including very small doses.

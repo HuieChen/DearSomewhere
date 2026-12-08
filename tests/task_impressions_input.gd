@@ -104,12 +104,10 @@ func run() -> void:
     var tick:=host.find_child("TaskCompletionTick",true,false) as Control
     check(slip!=null and tick!=null,"the saved task has a tick on the original paper")
     if tick!=null:
-        var circle:=Vector2(1153.5,559)-Vector2(688,181)
-        # The task slip lengthens its printed rows when the current instruction wraps.
-        # On this two-row slip both extensions precede the second printed circle.
-        var original:Texture2D=preload("res://scripts/campaign/task_slip.gd").checklist_texture(2)
-        circle.y+=(slip as TextureRect).texture.get_height()-original.get_height()
-        check(tick.get_rect().get_center().distance_to(circle)<.6,"the check tick is centred in the second printed circle")
+        var printed:=preload("res://scripts/campaign/task_slip.gd")
+        var center:=tick.get_rect().get_center()+printed.REGIONS.clipped.position
+        check(is_equal_approx(center.x,printed.ROW_CHECK_X) and printed.ROW_CHECK_Y.has(center.y),"the check tick is centred on an original printed circle")
+        check(absf(last.get_rect().get_center().y-tick.get_rect().get_center().y)<.6,"the tick stays on the completed task's own row")
     await shot("03-task-slip")
     await key(KEY_ESCAPE)
     check(journey.collect_mail("grandmother",["grandmother"]),"reopen held envelope")

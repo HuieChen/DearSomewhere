@@ -2,7 +2,7 @@ extends Node
 ## One cancellable motion per button; interrupted input always releases the paper.
 var _button:BaseButton
 var _motion:Tween
-var _rest_scale:=Vector2.ONE
+var _rest_ink:=Color.WHITE
 var _pressing:=false
 
 func _ready()->void:
@@ -10,7 +10,7 @@ func _ready()->void:
 	if _button==null:
 		set_process(false)
 		return
-	_rest_scale=_button.scale
+	_rest_ink=_button.self_modulate
 	_button.button_down.connect(_press)
 	_button.button_up.connect(_release)
 	_button.focus_exited.connect(_reset)
@@ -23,28 +23,31 @@ func _press()->void:
 	if _button.disabled or not _button.is_visible_in_tree():return
 	_pressing=true
 	set_process(true)
-	_animate(_rest_scale*.97,.08)
+	_rest_ink=_button.self_modulate if _motion==null else _rest_ink
+	_animate(_rest_ink*Color(.93,.94,.91),.075)
 
 func _release()->void:
 	if not _pressing:return
 	_pressing=false
 	set_process(false)
-	_animate(_rest_scale,.12)
+	_animate(_rest_ink,.12)
 
-func _animate(target:Vector2,duration:float)->void:
+func _animate(target:Color,duration:float)->void:
 	_cancel_motion()
 	_motion=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_motion.tween_property(_button,"scale",target,duration)
+	_motion.tween_property(_button,"self_modulate",target,duration)
+	_motion.tween_callback(func():_motion=null)
 
 func _cancel_motion()->void:
 	if _motion!=null and _motion.is_valid():_motion.kill()
 	_motion=null
 
 func _reset()->void:
+	var was_active := _pressing or _motion != null
 	_cancel_motion()
 	_pressing=false
 	set_process(false)
-	if is_instance_valid(_button):_button.scale=_rest_scale
+	if was_active and is_instance_valid(_button):_button.self_modulate=_rest_ink
 
 func _visibility_changed()->void:
 	if not _button.is_visible_in_tree():_reset()

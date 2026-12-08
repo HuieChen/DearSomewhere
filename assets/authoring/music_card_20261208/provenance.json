@@ -1,5 +1,5 @@
 {
-  "method": "Colour and silhouette masks applied to the supplied flat artwork. No generated illustration.",
+  "method": "Source silhouette masks with matte removed and smoothed paper cut edges. The raccoon world figure is extracted from the supplied inside art.",
   "source_sha256": {
     "cover": "5e2c5989d9928af284e174cede94b3406e6a1b96edf03512773286359a6f3a97",
     "inside": "b646b84f09d3076694f3c8f8aa25d9beda47266400f30e3efb2f8d6bce70684f"
@@ -21,6 +21,7 @@
     "notes_high.webp",
     "notes_side.webp",
     "performers.webp",
+    "raccoon.webp",
     "sky.webp"
   ]
 }

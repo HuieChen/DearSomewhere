@@ -4,12 +4,12 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const Loupe = preload("res://scripts/ui/inspection_loupe.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
-const COUNTER = preload("res://assets/authoring/post_office_20261120/post_office_counter_foreground.png")
+const COUNTER = preload("res://assets/authoring/postal_sorting_20261208/sorting_counter_closeup.png")
 const FirstSeal = preload("res://scripts/campaign/first_letter_seal.gd")
 const CounterProjection = preload("res://scripts/campaign/counter_projection.gd")
 const INK := Color("fff0cf")
 const LOUPE_REST := Rect2(Vector2(1230, 194), Loupe.DESK_SIZE)
-const MAIL_SURFACE := Rect2(155, 155, 1165, 510)
+const MAIL_SURFACE := Rect2(94, 187, 1412, 542)
 const SLOT_DEPTH := [720,752,722,755]
 const BATCHES := [
     ["grandmother","mayor","offer"],
@@ -48,22 +48,19 @@ class DeskLetter extends Button:
         if picked_up:return
         if hover_motion: hover_motion.kill()
         var raised:=has_focus() or is_hovered()
+        var offset := 1.0 if button_pressed else (-5.0 if raised else 0.0)
         hover_motion=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-        hover_motion.tween_property(face,"position:y",-5.0 if raised else 0.0,.12)
+        hover_motion.tween_property(face,"position:y",offset,.12)
         hover_motion.tween_property(shadow,"position",Vector2(3,7) if raised else Vector2(2,4),.12)
 
 static func counter(parent:Control)->void:
-    var wood:=NinePatchRect.new()
-    wood.name="PostalCounter"
-    wood.texture=COUNTER
-    # Only the empty work surface extends. The parcel, rotary dial and front edge keep their proportions.
-    wood.region_rect=Rect2(460,1076,1980,304)
-    wood.set_patch_margin(SIDE_TOP,212)
-    wood.set_patch_margin(SIDE_BOTTOM,72)
-    var zoom:=1600.0/1980.0
-    UI.place(wood,parent,Rect2(Vector2.ZERO,Vector2(1600,900)/zoom))
-    wood.scale=Vector2.ONE*zoom
-    wood.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var wood := TextureRect.new()
+    wood.name = "PostalCounter"
+    wood.texture = COUNTER
+    wood.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    wood.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    wood.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(wood,parent,Rect2(0,0,1600,900))
 
 static func bare(button:Button)->Button:
     var empty := StyleBoxEmpty.new()
@@ -115,7 +112,10 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
             letter.position+=Vector2(-26,-118-i*9)
             var deal:=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
             deal.tween_property(letter,"position",rest,.31).set_delay(.16*i if day==1 else .055*i)
-            deal.finished.connect(func():handoff_pending=maxi(0,handoff_pending-1))
+            deal.finished.connect(func():
+                handoff_pending=maxi(0,handoff_pending-1)
+                if handoff_pending==0:
+                    invite(str(controller.journey.current_id())))
             letter.set_meta("arrival_tween",deal)
     if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
     if small:
@@ -158,15 +158,15 @@ func _letter(id:String,index:int,total:int)->Button:
     var english:bool=controller.host.preferences.values.language=="en"
     var ink:String=LABELS[id][1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
-    var spacing:=minf(160,355.0/maxi(total-1,1)) if small else minf(250,700.0/maxi(total-1,1))
-    var x:=(726.0 if small else 620.0)+(index-(total-1)*.5)*spacing
+    var spacing:=minf(160,355.0/maxi(total-1,1)) if small else 451.0
+    var x:=(726.0 if small else 800.0)+(index-(total-1)*.5)*spacing
     var role := AuthoredMail.sealed_for(id)
     if role == "cloth_closed":
         btn.accessibility_name=controller.host._tr("布面信封","Cloth envelope")
     var physical_size := AuthoredMail.envelope_size(role)
     var w:=physical_size.x
     var h:=physical_size.y
-    var y:float=SLOT_DEPTH[index%4] if small else 377.0+[0,82,-29,69][index%4]
+    var y:float=SLOT_DEPTH[index%4] if small else 476.0+[0,36,93,32][index%4]
     UI.place(btn,self,Rect2(x-w*.5,y-h*.5,w,h))
     btn.pivot_offset=Vector2(w,h)*.5
     var yaw:float=[-.085,.058,-.043,.091][index%4]
@@ -218,9 +218,13 @@ func _letter(id:String,index:int,total:int)->Button:
     btn.mouse_exited.connect(btn.rest_pose)
     btn.focus_entered.connect(btn.rest_pose)
     btn.focus_exited.connect(btn.rest_pose)
+    btn.button_down.connect(btn.rest_pose)
+    btn.button_up.connect(btn.rest_pose)
     btn.pressed.connect(func():
         if lifting or controller.host.busy or handoff_pending>0:return
-        if small and is_instance_valid(controller.host.modal):return
+        if small:
+            if not is_instance_valid(controller.host.modal):controller.approach_sorting_counter(id)
+            return
         lifting=true
         btn.picked_up=true
         if btn.hover_motion:btn.hover_motion.kill()
@@ -228,7 +232,7 @@ func _letter(id:String,index:int,total:int)->Button:
             (btn.get_meta("arrival_tween") as Tween).kill()
         btn.z_index=1
         var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-        lift.tween_property(btn,"position:y",btn.position.y-(9 if small else 22),.16)
+        lift.tween_property(btn,"position:y",btn.position.y-22.0,.16)
         lift.tween_property(btn,"rotation",0.0,.16)
         lift.tween_property(shadow,"position",Vector2(7,15),.16)
         await lift.finished
@@ -236,6 +240,15 @@ func _letter(id:String,index:int,total:int)->Button:
         controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
+
+func invite(id:String)->void:
+    var letter := get_node_or_null("DeskLetter_"+id) as DeskLetter
+    if not is_instance_valid(letter) or letter.picked_up or letter.is_hovered() or letter.has_focus():return
+    if letter.hover_motion:letter.hover_motion.kill()
+    var nudge := create_tween().set_trans(Tween.TRANS_SINE)
+    letter.hover_motion = nudge
+    nudge.tween_property(letter.face,"position:y",-6.0,.19).set_ease(Tween.EASE_OUT)
+    nudge.tween_property(letter.face,"position:y",0.0,.22).set_ease(Tween.EASE_IN_OUT)
 
 func request_close()->void:
     controller.host._close(true)
