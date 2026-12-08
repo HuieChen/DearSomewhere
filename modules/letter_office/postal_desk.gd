@@ -395,21 +395,9 @@ func open_requests(review:=false,boundary:=false)->void:
 		subject=t("自己的信","My letter")
 		caption=t("铺开信纸","Lay out the paper");action=switch_letter.bind("own")
 	else:
-		var entry:Dictionary=Letters.SEA[sea_index()]
+		var entry:Dictionary=Letters.sea_letters[sea_index()]
 		subject=t("海上来信","A letter from the sea")
-		var words:=PackedStringArray()
-		for fragment in entry.fragment_list:words.append(Text.show(fragment.word))
-		message="  ".join(words)
-		if filed(str(entry.letter_id)).is_empty():
-			for i in entry.shareable_fragments.size():
-				var word:String=entry.shareable_fragments[i]
-				var pending:Dictionary=draft() if active_letter()==entry.letter_id else state.get("shelved",{}).get(entry.letter_id,{})
-				if word!=pending.get("shared_word",word):continue
-				var scrap={"id":"shared_"+str(entry.letter_id),"word":word,"fragment":true,"style":3,"tags":{}}
-				var pick:=button(leaf,word,Rect2(52+i*165,345,147,51),switch_letter.bind(str(entry.letter_id),scrap))
-				pick.name="SeaScrap"+str(i)
-				pick.accessibility_name=t("留下这片纸并回信","Keep this scrap and reply")+" · "+Text.show(word)
-			message+="\n\n"+t("留一片纸，写封回信。","Keep a scrap to write back.")
+		lay_out_sea_letter(leaf,entry)
 		caption=t("另一封","Another letter");action=turn_sea
 	label(leaf,subject,Rect2(48,38,541,44),29)
 	var body:=label(leaf,"",Rect2(50,104,535,325),22)
@@ -423,6 +411,30 @@ func open_requests(review:=false,boundary:=false)->void:
 	button(leaf,"‹",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
 	button(leaf,"›",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
 	audio.play("PAGE_TURN",.6)
+
+func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:
+	var key:=str(entry.letter_id)
+	var pending:Dictionary=draft() if active_letter()==key else state.get("shelved",{}).get(key,{})
+	for i in entry.fragment_list.size():
+		var source:Dictionary=entry.fragment_list[i]
+		var words:=str(source.word).split(" ")
+		var data:Dictionary=source.duplicate()
+		data.merge({"id":key+"_"+str(i),"fragment":true,"print_variant":int(source.style)%7})
+		var piece=Composer.Piece.new()
+		var pos:=Vector2(source.position[0],source.position[1])
+		piece.setup(data,Vector2(56,120)+pos*1.36,Vector2(145,46))
+		piece.movable=false;piece.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		piece.rotation_degrees=float(source.rotation)
+		leaf.add_child(piece)
+		if not filed(key).is_empty():continue
+		for j in entry.shareable_fragments.size():
+			var word:String=entry.shareable_fragments[j]
+			if word!=pending.get("shared_word",word) or (word!=source.word and not words.has(word)):continue
+			var scrap={"id":"shared_"+key,"word":word,"fragment":true,"style":source.style,"tags":{}}
+			var pick:=button(piece,"",Rect2(Vector2.ZERO,piece.size),switch_letter.bind(key,scrap),true)
+			pick.name="SeaScrap"+str(j)
+			pick.accessibility_name=t("留下这片纸并回信","Keep this scrap and reply")+" · "+Text.show(word)
+			break
 
 func keep_reward(word:String)->void:
 	if not state.has("rewards"):state.rewards=[]
@@ -440,9 +452,9 @@ func turn_request(delta:int)->void:
 	open_requests()
 
 func sea_index()->int:
-	return posmod(int(state.get("sea_index",0)),Letters.SEA.size())
+	return posmod(int(state.get("sea_index",0)),Letters.sea_letters.size())
 
 func turn_sea()->void:
-	state.sea_index=(sea_index()+1)%Letters.SEA.size()
+	state.sea_index=(sea_index()+1)%Letters.sea_letters.size()
 	defer_save()
 	open_requests()

@@ -17,7 +17,6 @@ func open(kind: String, locale: String, day: int, round_complete := false) -> vo
 	add_child(surface)
 	room_view = SubViewport.new()
 	room_view.size = dimensions
-	if letters:room_view.msaa_2d=Viewport.MSAA_2X
 	room_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	surface.add_child(room_view)
 	if letters:

@@ -286,10 +286,11 @@ func run() -> void:
 	check("STILL" in desk.state.rewards and desk.stocks[-1].cuts[0].word=="STILL","the enclosed word can be cut into a future letter")
 	desk.request_index=4
 	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	await shot("07-sea-letter")
 	var shared_button=desk.modal.find_child("SeaScrap0",true,false)
 	if not check(is_instance_valid(shared_button),"the sea letter offers a real clipping"):finish();return
 	await click_at(shared_button.get_global_rect().get_center()*fit)
-	check(desk.active_letter()==str(desk.Letters.SEA[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
+	check(desk.active_letter()==str(desk.Letters.sea_letters[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	host.core.state.minute=13*60
 	journey.state.minute=13*60
