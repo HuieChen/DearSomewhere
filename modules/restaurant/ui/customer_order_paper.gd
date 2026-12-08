@@ -13,6 +13,7 @@ var english := false
 var page_lines := 6
 var can_ask_guest := false
 var press_on_note := false
+var window_page_limit := 0
 
 func _ready() -> void:
 	if on_window:
@@ -33,7 +34,8 @@ func _setup_window_ink() -> void:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	body.add_theme_constant_override("line_spacing", 4)
-	body.max_lines_visible = page_lines
+	window_page_limit = page_lines
+	body.clip_text = true
 	footer = _label(Vector2(0, size.y - 22), Vector2(size.x, 22), 16)
 	footer.clip_text = true
 	footer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -66,7 +68,16 @@ func update_window_note(npc: Dictionary, preference: String) -> void:
 	heading.text = title
 	body.text = words
 	body.lines_skipped = 0
+	_fit_window_lines()
 	_update_window_footer.call_deferred()
+
+func _fit_window_lines() -> void:
+	var available := footer.position.y - body.position.y - 8.0
+	var line_height := body.get_line_height()
+	var spacing := body.get_theme_constant("line_spacing")
+	var capacity := floori((available + spacing) / maxf(1.0, line_height + spacing))
+	page_lines = clampi(capacity, 1, window_page_limit)
+	body.max_lines_visible = page_lines
 
 func _update_window_footer() -> void:
 	var pages := maxi(1, ceili(float(body.get_line_count()) / page_lines))
