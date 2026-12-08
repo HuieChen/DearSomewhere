@@ -318,6 +318,7 @@ func _build_ui() -> void :
 		for label: Label in [money_label, clock_label]: label.add_theme_color_override("font_color", DARK)
 		settings.add_theme_color_override("font_color", DARK)
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
+	_recipe_stand.locale = str(context.get("locale","zh"))
 	hud.add_child(_recipe_stand)
 	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
 	_refresh_recipe_stand()
@@ -513,7 +514,7 @@ func _row(parent: Node) -> HBoxContainer:
 	parent.add_child(row)
 	return row
 
-func _open_modal(kind: String, title: String, width: float = 800) -> void :
+func _open_modal(kind: String, title: String, width: float = 800, translate_title := true) -> void :
 	_clear_guest_conversation()
 	var old_counter := modal.get_node_or_null("PlatingCounter")
 	if old_counter:
@@ -540,9 +541,9 @@ func _open_modal(kind: String, title: String, width: float = 800) -> void :
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.clip_text = true
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	heading.tooltip_text = _word(title)
+	heading.tooltip_text = _word(title) if translate_title else title
 	heading.add_theme_font_size_override("font_size", 30)
-	heading.text = _word(title)
+	heading.text = _word(title) if translate_title else title
 	title_row.add_child(heading)
 	if kind != "intro" and kind != "result" and kind != "dish_showcase":
 		if kind in ["recipe", "cookbook", "recipe_editor", "poster", "order_paper"]: _paper_action(title_row, "合上手记", _close_modal, "arrow", 175)
@@ -1209,12 +1210,13 @@ func _show_recipe_editor(record: Dictionary = {}, illustrated: bool = false) -> 
 	if not paper_record.has("title") and not illustrated:
 		paper_record.title = _prepared_name(_recipe_dish)
 	_recipe_canvas = PosterCanvas.new()
+	_recipe_canvas.locale = str(context.get("locale","zh"))
 	modal_body.add_child(_recipe_canvas)
 	if paper_record.has("poster"): _recipe_canvas.import_data(paper_record.poster)
 	var desk
 	if illustrated:
 		if _recipe_canvas.recipe_sheet.is_empty():
-			_recipe_canvas.recipe_sheet=preload("res://modules/restaurant/ui/recipe_sheet.gd").from_dish(_recipe_dish,session.ingredients)
+			_recipe_canvas.recipe_sheet=preload("res://modules/restaurant/ui/recipe_sheet.gd").from_dish(_recipe_dish,session.ingredients,str(context.get("locale","zh")))
 			_recipe_canvas._rebuild_layers()
 		desk=preload("res://modules/restaurant/ui/recipe_drawing_workbench.gd").new()
 		modal_body.add_child(desk)
@@ -1275,7 +1277,7 @@ func _import_collage_photo(canvas) -> void :
 	var dialog: = FileDialog.new()
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; 图片素材"])
+	dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; "+_word("图片素材")])
 	modal.add_child(dialog)
 	dialog.file_selected.connect( func(path: String):
 		if not is_instance_valid(canvas):
@@ -1283,38 +1285,38 @@ func _import_collage_photo(canvas) -> void :
 			return
 		var source: = Image.load_from_file(path)
 		if source == null or source.is_empty():
-			_editor_status.text = "这张图片未能读取，请选择 PNG、JPG 或 WebP。"
+			_editor_status.text = _word("这张图片未能读取，请选择 PNG、JPG 或 WebP。")
 		else:
 			var previous_count: int = canvas.stickers.size()
 			canvas.add_photo(ImageTexture.create_from_image(source))
-			_editor_status.text = "图片已加入。可移动、缩放、旋转或剪成形状。" if canvas.stickers.size() > previous_count else "未加入图片：纸面最多 32 个素材，请删除一些或换一张较小的图。"
+			_editor_status.text = _word("图片已加入。可移动、缩放、旋转或剪成形状。" if canvas.stickers.size() > previous_count else "未加入图片：纸面最多 32 个素材，请删除一些或换一张较小的图。")
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(1000, 640))
 
 func _add_dish_photo(canvas) -> void :
 	if session.dish.is_empty() and _last_dish.is_empty():
-		_editor_status.text = "先做一道菜，再拍摄料理；也可以导入自己的图片。"
+		_editor_status.text = _word("先做一道菜，再拍摄料理；也可以导入自己的图片。")
 		return
 	if _photo.is_empty() or not _photo_is_plating or _plating_photo_revision != _plating_revision:
-		_editor_status.text = "请先到装盘台摆好实际食物，选择“拍照并加入菜谱”。"
+		_editor_status.text = _word("请先到装盘台摆好实际食物，选择“拍照并加入菜谱”。")
 		return
 	if not is_instance_valid(canvas): return
 	if _photo.is_empty():
-		_editor_status.text = "暂时无法拍摄。"
+		_editor_status.text = _word("暂时无法拍摄。")
 		return
 	var source: = Image.new()
 	if source.load_png_from_buffer(Marshalls.base64_to_raw(_photo)) == OK:
 		if is_instance_valid(_recipe_canvas) and canvas == _recipe_canvas: _recipe_photo = _photo
 		var previous_count: int = canvas.stickers.size()
 		canvas.add_photo(ImageTexture.create_from_image(source))
-		_editor_status.text = "实拍照片已加入纸面，可以继续剪贴。" if canvas.stickers.size() > previous_count else "纸面已满，最多 32 个素材；请先删除不需要的内容。"
+		_editor_status.text = _word("实拍照片已加入纸面，可以继续剪贴。" if canvas.stickers.size() > previous_count else "纸面已满，最多 32 个素材；请先删除不需要的内容。")
 
 func _capture_photo() -> void :
 	await _snapshot_photo()
 	if _modal_kind == "recipe_editor": _recipe_photo = _photo
 	if is_instance_valid(_editor_status):
-		_editor_status.text = "照片已拍好，将随这道菜一起保存。"
+		_editor_status.text = _word("照片已拍好，将随这道菜一起保存。")
 
 func _snapshot_photo() -> void :
 	_photo_is_plating = false
@@ -1335,14 +1337,14 @@ func _save_recipe(as_copy: bool = false) -> void :
 	if poster.has("recipe_sheet"):
 		var sheet=preload("res://modules/restaurant/ui/recipe_sheet.gd")
 		if not sheet.has_title(poster):
-			_editor_status.text="先用涂鸦笔，在纸页顶部手写菜名。"; return
+			_editor_status.text=_word("先用涂鸦笔，在纸页顶部手写菜名。"); return
 		if not sheet.has_drawing(poster):
-			_editor_status.text="再给一道步骤画上自己的配图。"; return
-		if title.is_empty() or as_copy: title="手绘菜谱 %d" % (repository.load_recipes().size()+1)
-		notes="材料：\n"+str(poster.recipe_sheet.materials)
+			_editor_status.text=_word("再给一道步骤画上自己的配图。"); return
+		if title.is_empty() or as_copy: title=_word("手绘菜谱 %d") % (repository.load_recipes().size()+1)
+		notes=_word("材料")+":\n"+str(poster.recipe_sheet.materials)
 		for i in 4: notes+="\n%d. %s" % [i+1,poster.recipe_sheet.steps[i]]
 	elif title.is_empty():
-		_editor_status.text = "先在纸页上方写下菜名，再收进菜谱。"
+		_editor_status.text = _word("先在纸页上方写下菜名，再收进菜谱。")
 		return
 	var clean_dish: Dictionary = _recipe_dish.duplicate(true)
 	for entry in clean_dish.get("ingredients", []):
@@ -1369,7 +1371,7 @@ func _save_recipe(as_copy: bool = false) -> void :
 		_recipe_photo = ""
 		_show_cookbook()
 	else:
-		_editor_status.text = "保存失败：" + repository.get_last_error()
+		_editor_status.text = _word("保存失败：" + repository.get_last_error())
 
 # A name belongs to the food on the plate. Recipe titles written by the player
 # remain editable and the pan's remaining water never counts as served soup.
@@ -1416,7 +1418,7 @@ func _dish_names(data: Dictionary) -> String:
 
 func _refresh_recipe_stand() -> void:
 	var records: Array = repository.load_recipes()
-	var selected: Dictionary = records[-1] if not records.is_empty() else RecipeMethod.starter()
+	var selected: Dictionary = records[-1] if not records.is_empty() else RecipeMethod.starter(str(context.get("locale","zh")))
 	if _recipe_selected.get("reference", false): selected = _recipe_selected
 	for entry in records:
 		if entry.get("id", "") == _recipe_selected.get("id", "__none__"):
@@ -1457,20 +1459,21 @@ func _show_cookbook() -> void :
 	list.add_theme_constant_override("separation", 10)
 	scroll.add_child(list)
 	_label(list, "先从一碗热面开始", Vector2.ZERO, 23, CREAM)
-	_paper_action(list, "番茄清汤面（厨房示范）", func(): _view_recipe(RecipeMethod.starter()))
+	_paper_action(list, "番茄清汤面（厨房示范）", func(): _view_recipe(RecipeMethod.starter(str(context.get("locale","zh")))))
 	_label(list, "我的菜谱（%d 页）" % recipes.size(), Vector2.ZERO, 21, ACCENT)
 	if recipes.is_empty():
 		var empty: = _label(list, "还没有写下自己的菜谱。\n\n做好一道菜、拍张照片，\n把今天的做法记在这里。", Vector2.ZERO, 21, MUTED)
 		empty.custom_minimum_size.y = 210
 	for record in recipes:
-		var button: = _button(list, "%s\n主厨：%s\n材料：%s" % [record.get("title", "未命名"), record.get("author", "匿名主厨"), _dish_names(record.get("dish", {}))], func(): _view_recipe(record))
+		var button: = _button(list, "", func(): _view_recipe(record))
+		button.text="%s\n%s: %s\n%s: %s" % [record.get("title",_word("未命名")),_word("主厨"),record.get("author",_word("匿名主厨")),_word("材料"),_dish_names(record.get("dish",{}))]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.clip_text = true
 		button.custom_minimum_size.y = 90
 
 func _view_recipe(record: Dictionary) -> void :
 	_recipe_pages.clear()
-	_recipe_pages.append(RecipeMethod.starter())
+	_recipe_pages.append(RecipeMethod.starter(str(context.get("locale","zh"))))
 	for saved in repository.load_recipes(): _recipe_pages.append(saved)
 	_recipe_page_index = 0
 	for index in _recipe_pages.size():
@@ -1481,7 +1484,7 @@ func _view_recipe(record: Dictionary) -> void :
 	_recipe_stand.setup(record)
 	if record.get("poster",{}).has("recipe_sheet"):
 		_view_drawing_recipe(record); return
-	_open_modal("recipe", str(record.get("title", "菜谱")), 1230)
+	_open_modal("recipe", str(record.get("title", "菜谱")), 1230, false)
 	_paper_modal()
 	modal_body.add_theme_constant_override("separation", 10)
 	var columns := _row(modal_body)
@@ -1507,7 +1510,7 @@ func _view_recipe(record: Dictionary) -> void :
 	var materials := _reading_section(method, "这道菜的材料")
 	_reading_line(materials, _dish_names(record.get("dish", {})), 20, CREAM)
 	_label(method, "厨房示范，过程图为状态示意" if record.get("reference", false) else "按成品状态整理，过程图为做法示意", Vector2.ZERO, 16, MUTED)
-	var sequence := RecipeMethod.steps(record, session.ingredients)
+	var sequence := RecipeMethod.steps(record, session.ingredients, str(context.get("locale","zh")))
 	var steps := _reading_section(method, "做法")
 	steps.add_theme_constant_override("separation", 20)
 	for i in range(sequence.size()):
@@ -1538,7 +1541,8 @@ func _view_recipe(record: Dictionary) -> void :
 		method.add_child(photo)
 	if not str(record.get("notes", "")).is_empty():
 		var notes := _reading_section(method, "主厨的叮嘱")
-		_reading_line(notes, str(record.notes))
+		var player_notes := _reading_line(notes, str(record.notes))
+		player_notes.text = str(record.notes)
 	var page_row := _row(modal_body)
 	var previous_page := _paper_action(page_row, "← 上一页", func(): _turn_recipe(-1), "arrow", 175)
 	previous_page.disabled = _recipe_page_index == 0
@@ -1668,7 +1672,7 @@ func _recipe_has_retired_ingredient(record: Dictionary) -> bool:
 
 func _start_recipe_guide(record: Dictionary) -> void:
 	if session.phase == "closed" or _recipe_has_retired_ingredient(record): return
-	recipe_guide.start(record, session.ingredients)
+	recipe_guide.start(record, session.ingredients, str(context.get("locale","zh")))
 	_close_modal()
 	_update_recipe_guide()
 
@@ -1702,6 +1706,7 @@ func _update_recipe_guide() -> void:
 			for target in RecipeMethod.targets(recipe_guide.record):
 				if item.id == target.id and target.heat <= 14:
 					_guide_text.text = "火候超过这页的做法了，先关火。可以保留这次实验自由出餐，或收起引导下次再试。"
+	_guide_text.text = _word(_guide_text.text)
 	_guide_text.tooltip_text = _guide_text.text
 
 func _file_dialog(exporting: bool) -> void :

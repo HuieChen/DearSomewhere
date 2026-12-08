@@ -6,8 +6,10 @@ var author_input: LineEdit
 var notes_input: TextEdit
 var status: Label
 var canvas
+var owner_game
 
 func build(game, paper, record: Dictionary) -> void:
+	owner_game=game
 	canvas=paper
 	custom_minimum_size=Vector2(1330,690)
 	canvas.reparent(self)
@@ -25,7 +27,7 @@ func build(game, paper, record: Dictionary) -> void:
 	_label("涂鸦笔",Vector2(795,174),23)
 	for i in 3:
 		var tool := preload("res://modules/restaurant/ui/craft_workbench.gd").Tool.new()
-		tool.text=["细笔","铅笔","宽笔"][i]; tool.symbol="pencil"; tool.canvas=canvas; tool.mode="draw"; tool.brush=["ink","pencil","marker"][i]
+		tool.text=game._word(["细笔","铅笔","宽笔"][i]); tool.symbol="pencil"; tool.canvas=canvas; tool.mode="draw"; tool.brush=["ink","pencil","marker"][i]
 		tool.position=Vector2(790+i*104,211); tool.size=Vector2(94,78); add_child(tool)
 		tool.pressed.connect(func():
 			canvas.mode="draw"; canvas.brush_width=[3.8,3.4,9.0][i]; canvas.brush_kind=["ink","pencil","marker"][i]; canvas.changed.emit())
@@ -36,7 +38,7 @@ func build(game, paper, record: Dictionary) -> void:
 		swatch.position=Vector2(796+i*57,310); swatch.size=Vector2(43,36)
 		for state in ["normal","hover","pressed"]:
 			var style := StyleBoxFlat.new(); style.bg_color=colors[i]; style.set_corner_radius_all(18); style.set_border_width_all(2); style.border_color=Color("f3e8d0"); swatch.add_theme_stylebox_override(state,style)
-		swatch.tooltip_text=["砖红","深墨","草绿","姜黄","蓝灰"][i]
+		swatch.tooltip_text=game._word(["砖红","深墨","草绿","姜黄","蓝灰"][i])
 		swatch.pressed.connect(func(): canvas.ink=colors[i]; canvas.mode="draw"; canvas.changed.emit())
 		add_child(swatch)
 	_button("橡皮擦",Vector2(796,366),func(): canvas.mode="erase"; canvas.changed.emit())
@@ -45,20 +47,22 @@ func build(game, paper, record: Dictionary) -> void:
 	_button("重做",Vector2(940,418),canvas.redo)
 	_label("主厨署名",Vector2(795,486),20)
 	author_input=LineEdit.new(); author_input.max_length=40
-	author_input.text=str(record.get("author",game.context.get("display_name","主厨")))
+	author_input.text=str(record.get("author",game.context.get("display_name",game._word("主厨"))))
 	Ink.style(author_input,22); author_input.position=Vector2(795,524); author_input.size=Vector2(300,40); add_child(author_input)
 	status=_label("顶部写菜名，再给步骤画配图。\n画错了，可以擦掉或撤销。",Vector2(795,596),19)
 	status.size=Vector2(410,70); status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	canvas.changed.emit()
 
 func _label(words: String, position_value: Vector2, font_size: int) -> Label:
-	var label := Label.new(); label.text=words; label.position=position_value
+	var label := Label.new(); label.text=owner_game._word(words); label.position=position_value
 	label.add_theme_font_override("font",Ink.font()); label.add_theme_font_size_override("font_size",font_size)
 	label.add_theme_color_override("font_color",Color("5c503e")); label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label.size.x=410
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	add_child(label); return label
 
 func _button(words: String, position_value: Vector2, callback: Callable) -> void:
-	var tool := Button.new(); tool.text=words; tool.position=position_value; tool.size=Vector2(136,36)
+	var tool := Button.new(); tool.text=owner_game._word(words); tool.position=position_value; tool.size=Vector2(136,36)
 	for state in ["normal","hover","pressed","focus"]: tool.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	tool.add_theme_font_override("font",Ink.font()); tool.add_theme_font_size_override("font_size",21)
 	tool.add_theme_color_override("font_color",Color("685940")); tool.add_theme_color_override("font_hover_color",Color("b46745"))

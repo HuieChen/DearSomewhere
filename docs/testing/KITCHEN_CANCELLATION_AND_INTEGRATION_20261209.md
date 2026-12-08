@@ -90,3 +90,54 @@ Neither an automated PASS nor this report constitutes those missing checks.
 The studio adapter still reports `Upstream snapshot inventory changed`; no
 dispatch, independent review or handoff was fabricated. Latest publication
 continues to belong to the unified release chat.
+
+## Native meal and recipe follow-up
+
+The next native session used the exact standalone `4c686c531becebd10ac8e625e338f7a3e0653da4`
+PCK, `fb390b6d34f47fee75e11eddd81fb67088e8f1a6848f157ed25d6260c8721a49`,
+through the official editor engine's observational fixture, with no runtime
+overlay. This is not an official release-EXE playthrough. Its unique window was
+raised and checked before OS mouse input; the session ended through the normal
+window close. Evidence is in
+`D:/Codex-build-cache/Kitchen-materials-20261207/qa/native-material-en-032033`.
+
+Actual mouse actions: read the four new-card/favour pages, enter the original
+kitchen, greet town residents, take a carrot from the fridge, cut it into two
+visible pieces with a forward knife stroke, take the cut batch into the pan,
+set medium heat, place and remove the lid, turn off the heat, plate both pieces,
+photograph the actual dish, save `Carrot supper`, serve the photographed dish,
+read Beetman's rating/reaction, finish the shift and return to the same street.
+The saved cookbook contains the exact player title and empty notes, with a
+95,549-byte 640x357 PNG. Its SHA-256 is
+`005930c5e0df7f862fcf52b657af5973f79042ef7df182ebddc84c49103dc11e`.
+One recipe and one served guest were observed. Stirring was not attempted in
+this native session; it remains covered by the engine replay.
+
+`native-meal-proof.json` links the actual save records, event log, 34 engine
+frames and 11 Master-bus PCM segments. Total captured PCM is 1,242.773 seconds,
+peak -13.021 dBFS, zero full-scale samples. Segment stop/save/restart gaps are
+recorded explicitly; this is not an uninterrupted recording or a subjective
+listening verdict. The earlier Chinese session separately covered actual water,
+overflow, extinguishing, oil-on-fire, saved achievement and cleanup.
+
+The English native session exposed untranslated cut/add notices and editor
+statuses, plus clipped recipe actions. These have been localized/shortened.
+System recipe pages, measured steps and illustrated editor now follow the
+selected language. Player titles/notes remain exactly as typed, including
+Chinese writing in an English game; blank notes acquire no invented prose.
+The paper renderer retains actual photographs/collages and wraps the player's
+text. No new art or backing panel was introduced.
+
+`test_recipe_locale_layout-042515373` passes 681 checks at 1280, 1920 and 2560
+width: new/edit/reading/contents/illustrated modes, ink width, English system
+words, live guidance, g/ml quantities and player-writing preservation. This was
+a source overlay; a matching final-PCK rerun is still required. Its exit logged
+two ObjectDB instances/one resource, retained as a fixture diagnostic rather
+than silently treated as a clean stderr. Earlier DIY 81, drawing 39, guide 44
+and stock/volume 26 source regressions also passed.
+
+The two unshared, superseded 40b6889-r2 and 76110a7 generated PCKs were removed
+only after checking their saved hashes and the complete 4c686c53 replacement.
+Their source, inventories, logs, EXEs and native recordings remain, with exact
+`REPLACED.json` records. No user originals, public Latest files or Git objects
+were removed. Final exact-package checks and normal publication remain pending.

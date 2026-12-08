@@ -5,9 +5,43 @@ var record: Dictionary = {}
 var _image: Texture2D
 var _collage: Control
 var _dish_sketch: Control
+var locale := "zh"
+var _title_label: Label
+var _notes_label: Label
 
-func setup(value: Dictionary) -> void:
+func setup(value: Dictionary, language := "zh") -> void:
+	locale = language
 	record = value.duplicate(true)
+	if record.get("reference",false) and record.get("id","")=="kitchen_tomato_noodles":
+		record=preload("res://modules/restaurant/domain/recipe_method.gd").starter(locale)
+	if not is_instance_valid(_title_label):
+		_title_label = Label.new()
+		_title_label.name = "RecipePlayerTitle"
+		_title_label.position = Vector2(58,18)
+		_title_label.size = Vector2(435,80)
+		_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_title_label.add_theme_font_override("font",FONT)
+		_title_label.add_theme_color_override("font_color",Color("76523d"))
+		add_child(_title_label)
+		_notes_label = Label.new()
+		_notes_label.name = "RecipePlayerNotes"
+		_notes_label.position = Vector2(58,520)
+		_notes_label.size = Vector2(444,180)
+		_notes_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_notes_label.max_lines_visible = 6
+		_notes_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_notes_label.add_theme_font_override("font",FONT)
+		_notes_label.add_theme_font_size_override("font_size",18)
+		_notes_label.add_theme_color_override("font_color",Color("665d4a"))
+		add_child(_notes_label)
+	var illustrated:bool = record.get("poster",{}).has("recipe_sheet")
+	_title_label.visible = not illustrated
+	_notes_label.visible = not illustrated
+	_title_label.text = str(record.get("title",_word("厨房食谱")))
+	_title_label.add_theme_font_size_override("font_size",31 if _title_label.text.length()<=14 else 21)
+	# These are the player's words. Empty notes stay empty; no invented prose.
+	_notes_label.text = str(record.get("notes",""))
 	_image = null
 	if is_instance_valid(_dish_sketch):
 		remove_child(_dish_sketch)
@@ -22,6 +56,7 @@ func setup(value: Dictionary) -> void:
 		if img.load_png_from_buffer(Marshalls.base64_to_raw(record.thumbnail)) == OK: _image = ImageTexture.create_from_image(img)
 	if record.has("poster"):
 		var paper = preload("res://modules/restaurant/ui/poster_canvas.gd").new()
+		paper.locale = locale
 		add_child(paper)
 		paper.import_data(record.poster)
 		paper.editable = false
@@ -55,35 +90,26 @@ func _draw() -> void:
 	preload("res://modules/restaurant/ui/paper_surface.gd").paint(self,Rect2(0,0,560,760))
 	if record.get("poster",{}).has("recipe_sheet"): return
 	draw_line(Vector2(30, 25), Vector2(30, 730), Color("c68d6c", 0.4), 1.5)
-	var title := str(record.get("title", "厨房食谱"))
-	if title.length() <= 14:
-		_words(title, Vector2(58, 81), 31, Color("76523d"), 435)
-	else:
-		for i in range(3): _words(title.substr(i * 20, 20), Vector2(58, 42 + i * 25), 21, Color("76523d"), 435)
 	draw_polyline(PackedVector2Array([Vector2(57, 96), Vector2(277, 99), Vector2(492, 95)]), Color("b47050"), 2, true)
-	_words("100饭店：每一餐，慢慢记下来", Vector2(59, 126), 16, Color("847456"), 435)
+	_words(_word("厨房手记"), Vector2(59, 126), 16, Color("847456"), 435)
 	if record.is_empty():
 		for i in range(3):
 			_sketch(Vector2(278, 239 + i * 170), i)
-			_words(["暖暖的汤", "新鲜的蔬菜", "慢慢煮的面"][i], Vector2(180, 310 + i * 170), 21, Color("76523d"), 270)
-		_words("从一次真实的烹饪，写下第一页。", Vector2(65, 727), 16, Color("847456"), 440)
+			_words(_word(["暖暖的汤", "新鲜的蔬菜", "慢慢煮的面"][i]), Vector2(180, 310 + i * 170), 21, Color("76523d"), 270)
 	else:
 		if _image != null and (not is_instance_valid(_collage) or not _collage.visible):
 			var photo_size := _image.get_size()
 			photo_size *= minf(472.0 / photo_size.x, 272.0 / photo_size.y)
 			draw_texture_rect(_image, Rect2(Vector2(280, 308) - photo_size * 0.5, photo_size), false)
 		elif is_instance_valid(_dish_sketch):
-			_words("成品状态示意，拍照后可保留实际摆盘", Vector2(65, 465), 16, Color("847456"), 450)
+			_words(_word("成品状态示意，拍照后可保留实际摆盘"), Vector2(65, 465), 16, Color("847456"), 450)
 		elif not is_instance_valid(_collage) or not _collage.visible:
-			_words("这一页还没有照片", Vector2(160, 318), 21, Color("847456"), 310)
-		_words("主厨  " + str(record.get("author", "匿名主厨")), Vector2(57, 491), 19, Color("76523d"), 448)
-		var notes := str(record.get("notes", "")).strip_edges()
-		if notes.is_empty(): notes = "记住这一餐的颜色，也记住亲手做它的过程。"
-		var line := 0
-		for offset in range(0, mini(notes.length(), 132), 22):
-			_words(notes.substr(offset, 22), Vector2(58, 541 + line * 30), 18, Color("665d4a"), 444)
-			line += 1
-		_words("— 我的厨房手记 —", Vector2(162, 733), 15, Color("9b795c"), 300)
+			_words(_word("这一页还没有照片"), Vector2(160, 318), 21, Color("847456"), 310)
+		_words(_word("主厨")+"  "+str(record.get("author",_word("匿名主厨"))), Vector2(57, 491), 19, Color("76523d"), 448)
+		_words(_word("厨房手记"), Vector2(162, 733), 15, Color("9b795c"), 300)
+
+func _word(value: String) -> String:
+	return preload("res://modules/restaurant/ui/local_words.gd").english(value) if locale=="en" else value
 
 func _words(value: String, point: Vector2, font_size: int, color: Color, width: float) -> void:
 	draw_string(FONT, point, value, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)

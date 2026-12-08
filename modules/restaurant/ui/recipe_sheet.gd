@@ -8,15 +8,18 @@ const TEXT_RECTS := [Rect2(254,136,262,74), Rect2(55,337,205,100), Rect2(285,465
 var canvas
 var fields: Array[TextEdit] = []
 
-static func from_dish(dish: Dictionary, catalog: Array) -> Dictionary:
+static func from_dish(dish: Dictionary, catalog: Array, locale := "zh") -> Dictionary:
+	var words_ui = preload("res://modules/restaurant/ui/local_words.gd")
 	if dish.get("ingredients",[]).is_empty():
+		if locale=="en":return {"version":1,"materials":"1 tomato\n1 portion of noodles\nWater, a pinch of salt","steps":["Wash and cut\nthe tomato.","Cook the tomato\nuntil juicy.","Add water and noodles.\nCook until soft.","Turn off the heat.\nSeason and serve."],"source":"Recipe example; draw your own pictures."}
 		return {"version":1,"materials":"番茄一颗\n面条一份\n清水、少许盐","steps":["番茄洗净，\n切成小块。","番茄入锅，\n炒出汁。","加入清水和面条，\n慢慢煮软。","关火调味，\n盛进汤碗。"],"source":"做法示例，配图由你画"}
 	var method = preload("res://modules/restaurant/domain/recipe_method.gd")
 	var names: PackedStringArray = []
 	for item in method.targets({"dish":dish}):
-		names.append(method.name_of(str(item.id),catalog))
+		var name_text:String=method.name_of(str(item.id),catalog)
+		names.append(words_ui.english(name_text) if locale=="en" else name_text)
 	var groups: Array = [[],[],[],[]]
-	for step in method.steps({"dish":dish},catalog):
+	for step in method.steps({"dish":dish},catalog,locale):
 		var index := 0
 		match str(step.kind):
 			"take", "cut": index=0
@@ -26,8 +29,12 @@ static func from_dish(dish: Dictionary, catalog: Array) -> Dictionary:
 		if not str(step.title) in groups[index]: groups[index].append(str(step.title))
 	var words: Array = []
 	for i in 4:
-		words.append("、".join(groups[i]).left(80) if not groups[i].is_empty() else ["准备材料。","按做法搭配材料。","留意这餐的状态。","慢慢摆盘。"][i])
-	return {"version":1,"materials":"\n".join(names).left(180),"steps":words,"source":"按成品状态整理，配图由你画"}
+		if locale=="en":
+			var translated:PackedStringArray=[]
+			for part in groups[i]:translated.append(words_ui.english(str(part)))
+			words.append("; ".join(translated).left(120) if not translated.is_empty() else ["Prepare the ingredients.","Put the ingredients in the pan.","Check the food as it cooks.","Plate the dish."][i])
+		else:words.append("、".join(groups[i]).left(80) if not groups[i].is_empty() else ["准备材料。","按做法搭配材料。","留意这餐的状态。","慢慢摆盘。"][i])
+	return {"version":1,"materials":"\n".join(names).left(180),"steps":words,"source":"From this dish; draw your own pictures." if locale=="en" else "按成品状态整理，配图由你画"}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary or data.get("version") != 1: return false
@@ -95,13 +102,16 @@ func _draw() -> void:
 	var accent := Color("b97558")
 	draw_polyline(PackedVector2Array([Vector2(46,115),Vector2(270,117),Vector2(514,113)]),accent,1.5,true)
 	if canvas.editable and not has_title({"strokes":canvas.strokes}):
-		draw_string(Ink.font(),Vector2(116,74),"在这里，用笔写下菜名",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ab9d83",0.7))
-	draw_string(Ink.font(),Vector2(55,142),"材料",HORIZONTAL_ALIGNMENT_LEFT,-1,24,ink)
+		draw_string(Ink.font(),Vector2(116,74),_word("在这里，用笔写下菜名"),HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ab9d83",0.7))
+	draw_string(Ink.font(),Vector2(55,142),_word("材料"),HORIZONTAL_ALIGNMENT_LEFT,-1,24,ink)
 	for i in 4:
 		var point: Vector2 = TEXT_RECTS[i].position+Vector2(-18,14)
 		draw_arc(point,13,0,TAU,32,accent,1.5,true)
 		draw_string(Ink.font(),point+Vector2(-5,7),str(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,19,accent)
 		if canvas.editable and not has_ink({"strokes":canvas.strokes},DRAWING_RECTS[i]):
 			var area: Rect2 = DRAWING_RECTS[i]
-			draw_string(Ink.font(),area.get_center()+Vector2(-55,8),"在这里画配图",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("b5a990",0.65))
+			draw_string(Ink.font(),area.get_center()+Vector2(-55,8),_word("在这里画配图"),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("b5a990",0.65))
 	draw_string(Ink.font(),Vector2(55,737),canvas.recipe_sheet.source,HORIZONTAL_ALIGNMENT_LEFT,455,15,Color("94836a"))
+
+func _word(value: String) -> String:
+	return preload("res://modules/restaurant/ui/local_words.gd").english(value) if canvas.locale=="en" else value

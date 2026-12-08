@@ -1,4 +1,5 @@
 extends Control
+var locale := "zh"
 
 signal changed
 const Ink = preload("res://modules/restaurant/ui/paper_ink.gd")

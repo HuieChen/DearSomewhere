@@ -1,7 +1,11 @@
 extends RefCounted
 ## Read-only recipe interpretation. Never mutates food, stock, heat or recipe data.
 ## Old saves have final states, not action chronology; these are reconstruction hints.
-static func starter() -> Dictionary:
+static func starter(locale := "zh") -> Dictionary:
+	if locale=="en":
+		return {"id":"kitchen_tomato_noodles","title":"Tomato noodle soup","author":"Kitchen example","reference":true,
+			"notes":"Cut the tomato. Cook the noodles in boiling water until soft. Turn off the heat, then ladle the soup into a bowl.","dish":{"water_ml":250.0,
+			"ingredients":[{"id":"tomato","cut":true,"heat":6.0},{"id":"noodles","heat":6.0,"softness":.8}]}}
 	return {"id": "kitchen_tomato_noodles", "title": "番茄清汤面", "author": "100饭店 · 厨房示范", "reference": true,
 		"notes": "番茄切开，面条在沸水中慢慢散开。关火后装进汤碗，从锅里盛入热汤。", "dish": {"water_ml": 250.0,
 		"ingredients": [{"id":"tomato", "cut":true, "heat":6.0}, {"id":"noodles", "heat":6.0, "softness":0.8}]}}
@@ -28,7 +32,8 @@ static func name_of(id: String, catalog: Array) -> String:
 		if definition.get("id", "") == id: return str(definition.get("name", id))
 	return id
 
-static func steps(record: Dictionary, catalog: Array) -> Array:
+static func steps(record: Dictionary, catalog: Array, locale := "zh") -> Array:
+	var words_ui=preload("res://modules/restaurant/ui/local_words.gd")
 	var materials := targets(record)
 	if materials.is_empty(): return []
 	var result: Array = []
@@ -55,7 +60,9 @@ static func steps(record: Dictionary, catalog: Array) -> Array:
 		var instruction := "把食材拖进锅口，松手后等它落稳。"
 		if item.cut: instruction = "逐片拿起下锅，也可以用锅铲收拢。"
 		if item.volume_ml > 0: instruction = "瓶口对准锅内，持续按住出料，达到用量后松开。"
-		result.append({"kind":"pan", "target":item, "title":title + "下锅", "detail":instruction + quantity, "art":"pan"})
+		var pan_detail:String=instruction+quantity
+		if locale=="en":pan_detail=words_ui.english(instruction)+(" "+words_ui.english(quantity) if not quantity.is_empty() else "")
+		result.append({"kind":"pan", "target":item, "title":title + "下锅", "detail":pan_detail, "art":"pan"})
 	for item in materials:
 		if item.garnish or (item.heat < 0.5 and item.softness < 0.1): continue
 		var title := name_of(item.id, catalog)
@@ -68,6 +75,10 @@ static func steps(record: Dictionary, catalog: Array) -> Array:
 	for item in materials:
 		if item.garnish:
 			result.append({"kind":"garnish", "target":item, "title":"淋上" + name_of(item.id, catalog), "detail":"在摆盘页选择对应的酱，按住鼠标淋到盘里。", "art":"plate"})
+	if locale=="en":
+		for step in result:
+			step.title=words_ui.english(str(step.title))
+			step.detail=words_ui.english(str(step.detail))
 	return result
 
 static func enough(items: Array, target: Dictionary, kind: String) -> bool:
@@ -118,9 +129,9 @@ var completed: Dictionary = {}
 var index := 0
 var active := false
 
-func start(value: Dictionary, catalog: Array) -> void:
+func start(value: Dictionary, catalog: Array, locale := "zh") -> void:
 	record = value.duplicate(true)
-	sequence = steps(record, catalog)
+	sequence = steps(record, catalog, locale)
 	completed.clear()
 	index = 0
 	active = not sequence.is_empty()

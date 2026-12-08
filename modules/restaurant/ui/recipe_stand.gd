@@ -2,6 +2,7 @@ extends Node2D
 var page
 var viewport: SubViewport
 var record: Dictionary = {}
+var locale := "zh"
 
 func _ready() -> void:
 	viewport = SubViewport.new()
@@ -15,12 +16,12 @@ func _ready() -> void:
 	page = preload("res://modules/restaurant/ui/recipe_page.gd").new()
 	page.size = Vector2(560, 760)
 	viewport.add_child(page)
-	page.setup(record)
+	page.setup(record,locale)
 	queue_redraw()
 
 func setup(value: Dictionary) -> void:
 	record = value.duplicate(true)
-	if is_instance_valid(page): page.setup(record)
+	if is_instance_valid(page): page.setup(record,locale)
 	queue_redraw()
 
 func _draw() -> void:
