@@ -53,6 +53,7 @@ var hinge_amount := 0.0
 var postage := false
 var inserting := false
 var envelope_mouth := Vector2.ZERO
+var envelope_bounds := Rect2()
 var envelope_face: Control
 var insert_cue: Control
 var reusable_envelope: LetterPocket
@@ -110,6 +111,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
         if inserting:
             var outline := receiver.get_transform() * reusable_envelope.bounds if reusable_envelope else _mail_outline(receiver)
+            envelope_bounds = outline
+            # A folded sheet fits between the sealed side seams. Preserve its
+            # proportions instead of pushing an oversized paper through the sides.
+            var paper_fit := minf(1.0,outline.size.x*.96/source_rect.size.x)
+            source_rect.size *= paper_fit
             var lip := .20 if reusable_envelope else (.39 if destination == "collage_empty" else .41)
             envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
             target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
@@ -124,6 +130,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
                 target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
+    if inserting: from_piece.z_index = 1 # Outside paper is in front of the whole envelope.
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
     if inserting:
@@ -307,10 +314,19 @@ func _place() -> void:
     elif inserting:
         insert_cue.queue_redraw()
         if reusable_envelope: reusable_envelope._pose(1.0)
-        var lip := envelope_mouth - Vector2(from_piece.size.x*.5, from_piece.size.y*.71)
-        motion.tween_property(from_piece,"position",lip,.09)
+        # Clear the closed side first, then move above the top mouth. Only the
+        # vertical leg is occluded by the front. A diagonal tween used to make
+        # the sheet appear to pass straight through the left glued seam.
+        var clear_y := minf(from_piece.position.y,envelope_mouth.y-from_piece.size.y-12.0)
+        var clear := Vector2(from_piece.position.x,clear_y)
+        var above := Vector2(envelope_mouth.x-from_piece.size.x*.5,clear_y)
+        motion.tween_property(from_piece,"position",clear,.12)
         motion.tween_property(moving_art,"rotation",0.0,.09)
         motion.tween_property(moving_art,"position",Vector2.ZERO,.09)
+        motion.chain().tween_property(from_piece,"position",above,.14)
+        motion.chain().tween_callback(func():from_piece.z_index=0)
+        var lip := Vector2(above.x,envelope_mouth.y-from_piece.size.y*.71)
+        motion.chain().tween_property(from_piece,"position",lip,.10)
         motion.chain().tween_callback(_contact)
         motion.chain().tween_property(from_piece,"position",lip+Vector2(0,from_piece.size.y*.72),.13)
     else:
@@ -339,6 +355,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     held = false
     tracking = false
     moving = false
+    if inserting: from_piece.z_index=1
     set_process_input(false)
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

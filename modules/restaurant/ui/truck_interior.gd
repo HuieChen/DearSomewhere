@@ -16,6 +16,8 @@ var window_note: Control
 var cupboard_entry: Button
 var fridge_entry: Button
 var greeted := false
+var window_guest: TextureRect
+var window_guest_id := ""
 var back: Button
 var open_service: Button
 var fridge: Control
@@ -142,6 +144,7 @@ func _ready()->void:
 	# The original window is transparent. The street figure is underneath the
 	# entire painting, so the sill, cups and window frame mask it naturally.
 	var chef := Cast.scene_figure("chef")
+	window_guest = chef
 	chef.name = "TruckCook"
 	chef.size = Vector2(610.0 * chef.texture.get_size().aspect(), 610.0)
 	chef.position = Vector2(908.0 - chef.size.x * .5, 188.0)
@@ -258,6 +261,7 @@ func other_stock()->void:
 
 func refresh()->void:
 	if not is_instance_valid(canvas):return
+	refresh_guest()
 	if is_instance_valid(open_service):
 		open_service.visible = station == "room" and kitchen.session.phase == "prep"
 	for id:String in buttons:
@@ -271,6 +275,24 @@ func refresh()->void:
 		b.focus_mode = Control.FOCUS_ALL if selectable else Control.FOCUS_NONE
 		b.modulate.a=1.0 if stocked else .3
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
+
+func refresh_guest() -> void:
+	if not is_instance_valid(window_guest): return
+	var id := str(kitchen.session.current_customer.get("id",""))
+	# During practice the owner shows the tools. Service puts the actual waiting
+	# resident at the window, under the original sill and cups.
+	if kitchen.session.phase == "prep": id = "shi_yongqi"
+	if id == window_guest_id: return
+	window_guest_id = id
+	window_guest.visible = not id.is_empty()
+	if id.is_empty(): return
+	var texture: Texture2D = Cast.scene_texture("chef") if id == "shi_yongqi" else preload("res://modules/restaurant/domain/truck_guests.gd").texture(id,true)
+	window_guest.texture = texture
+	window_guest.visible = texture != null
+	if texture == null: return
+	window_guest.size = Vector2(610.0*texture.get_size().aspect(),610.0)
+	window_guest.position = Vector2(908.0-window_guest.size.x*.5,188.0)
+	window_guest.set_meta("guest_id",id)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:

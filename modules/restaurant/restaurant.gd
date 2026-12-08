@@ -105,6 +105,8 @@ func _ready() -> void :
 	_saved_mouse_mode = Input.mouse_mode
 	session_id = "%s-%s" % [Time.get_ticks_usec(), randi()]
 	session.setup()
+	if bool(context.get("food_truck",false)) and not context.has("npc_profiles"):
+		session.customers = preload("res://modules/restaurant/domain/truck_guests.gd").profiles(session.customers)
 	if str(context.get("locale","zh"))=="en":
 		for ingredient:Dictionary in session.ingredients:
 			ingredient.name=str(ingredient.id).replace("_"," ").capitalize()
@@ -208,6 +210,7 @@ func _process(delta: float) -> void :
 	if customer_id != last_customer:
 		last_customer = customer_id
 		world.set_customer(session.current_customer)
+		if is_instance_valid(truck_room): truck_room.refresh_guest()
 	world.set_cooking(session.heating)
 	world.set_heat_level(session.heat_level)
 	world.set_dish(session.dish, session.ingredients)
@@ -304,6 +307,7 @@ func _build_ui() -> void :
 		if is_instance_valid(world._held): world.discard_held()
 		else: _interact("trash"), 130)
 	trash.position = Vector2(1440, 832)
+	trash.position.x = minf(trash.position.x,1572.0-trash.custom_minimum_size.x)
 	if context.get("food_truck", false):
 		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
 	else:
@@ -590,7 +594,7 @@ func _ask_guest() -> void:
 	conversation.authored_text_enabled = true
 	UI.place(conversation, modal, Rect2(0, 24, 1600, 900))
 	var npc: Dictionary = session.current_customer
-	conversation.configure(_word(str(npc.name)), _word(str(npc.last_chat)))
+	conversation.configure(_word(str(npc.name)), _word(str(npc.last_chat)),[],"courier_source.jpg",preload("res://modules/restaurant/domain/truck_guests.gd").portrait(str(npc.get("id",""))))
 	conversation.advanced.connect(conversation.finish)
 	conversation.closed.connect(_close_modal)
 	conversation.cue.connect(func(_kind: String): world.audio.play_effect("paper", .45))
@@ -607,7 +611,7 @@ func _show_intro() -> void:
 	modal_body.get_child(0).hide()
 	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	modal_panel.position.y = 606
-	var speaker := "Chef" if context.get("locale", "zh") == "en" else "咸鱼"
+	var speaker := "Xianyu" if context.get("locale", "zh") == "en" else "咸鱼"
 	var line := _word("从食材架上挑一根胡萝卜，拿到砧板上。")
 	if not str(context.get("procurement_note", "")).is_empty():
 		line += " " + str(context.procurement_note)
@@ -2006,6 +2010,11 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 		box.bg_color = Color.TRANSPARENT if state=="normal" else Color("483828" if state=="pressed" else "6a5440",.72)
 		box.set_content_margin_all(6)
 		button.add_theme_stylebox_override(state, box)
+	# Keep the chosen language readable. Narrow fixed Chinese widths used to
+	# turn Ingredients/Recipes/Notebook into almost identical clipped labels.
+	var ink_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+	button.custom_minimum_size.x=maxf(width,ceilf(ink_width)+16.0)
+	button.tooltip_text=button.text
 	var on_painted_wood: bool = context.get("food_truck", false) and (parent == hud or hud.is_ancestor_of(parent))
 	var normal_ink := DARK if on_painted_wood else Color("ecd6b6")
 	button.add_theme_color_override("font_focus_color", normal_ink)

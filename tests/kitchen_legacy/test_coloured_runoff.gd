@@ -31,14 +31,14 @@ func run() -> void:
 	var clear: Color = model.CLEAR
 	model.emit_water(80.0,Vector2(800,650))
 	model.advance(0.65)
-	paint = Color(0,0,0,0)
-	for value in model.cell_paint: paint += value
+	paint = model.optical_inventory()
 	var expected: Color = red*80.0+clear*80.0
 	check(absf(paint.r-expected.r)<0.0005 and absf(paint.a-expected.a)<0.0005,"fresh water dilutes rather than overwrites coloured counter spills")
 	var before: Dictionary = model.inventory()
 	var wiped: float = model.wipe(Vector2(800,736),15.0)
 	var after: Dictionary = model.inventory()
 	check(wiped>0.0 and is_equal_approx(before.surface_ml,after.surface_ml+wiped),"wiping removes the same finite coloured film")
+	check(absf(model.optical_inventory().r-expected.r)<0.0005,"cleaned and drained colour remains accounted for outside the visible film")
 	model.clear()
 	check(model.cell_paint[0].a==0.0 and model.floor_paint[0].a==0.0,"clearing leaves no hidden colour for later clean water")
 	pan.move_to(pan.HOME)

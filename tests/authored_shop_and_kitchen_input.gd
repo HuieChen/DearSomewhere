@@ -100,8 +100,16 @@ func accept_invitation(shop: String) -> bool:
 		return false
 	if shop == "food_truck":
 		var greeting: String = host.modal._authored_text
-		check(greeting.contains("Carrots are in the fridge" if lang == "en" else "胡萝卜在冰箱里"), "the storage tip is spoken by Xianyu")
+		check(greeting.contains("new card" if lang == "en" else "新卡"), "Xianyu asks for help so she can play her game")
 		await snap("xianyu-dialogue")
+		var pages=preload("res://scripts/campaign/chef_favour.gd").LINES
+		var heard_storage:=false
+		for attempt in 12:
+			if int(host.modal.get_meta("favour_page",0))==2:
+				heard_storage=host.modal._authored_text.contains("Carrots in the fridge" if lang=="en" else "胡萝卜在冰箱里")
+			if int(host.modal.get_meta("favour_page",0))==pages.size()-1:break
+			await click(host.modal.get_node("AdvanceDialogue"))
+		check(heard_storage,"the actual handoff explains where the carrots are")
 	check(not host._shop_invited(shop), "speaking alone does not send the keeper inside " + shop)
 	var same_paper: TextureRect = host.modal.get_node("DialogueLeaf")
 	var same_portrait: TextureRect = host.modal._right_portrait

@@ -157,7 +157,9 @@ func build(owner_game, paper, record: Dictionary, dish: Dictionary, is_recipe :=
 	var sync := func():
 		var settings: Dictionary=canvas.selected_decoration_settings() if canvas.mode=="select" else {}
 		dims.visible=not settings.is_empty()
-		picker.text=_word("素材颜色" if dims.visible else "画笔颜色")
+		picker.text=""
+		picker.tooltip_text=_word("素材颜色" if dims.visible else "画笔颜色")
+		picker.accessibility_name=picker.tooltip_text
 		picker.color=Color(settings.get("color",canvas.ink.to_html()))
 		if dims.visible:
 			dims.get_node("TapeLength").set_value_no_signal(settings.length)
@@ -183,6 +185,8 @@ func _label(words: String, point: Vector2, font_size: int) -> Label:
 
 func _ink_button(words: String, point: Vector2, box: Vector2, callback: Callable) -> Button:
 	var button := Button.new(); button.text=_word(words)
+	if words=="移到底层": button.tooltip_text=_word("把所选素材放到其他素材后面")
+	elif words=="恢复原图": button.tooltip_text=_word("恢复裁剪前的原图")
 	for state in ["normal","hover","pressed","focus"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	button.add_theme_font_override("font",Ink.font()); button.add_theme_font_size_override("font_size",18)
 	button.add_theme_color_override("font_color",Color("69583e"))

@@ -19,12 +19,16 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	var originals: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/data/customers.json"))
+	var by_id := {}
+	for original: Dictionary in originals: by_id[str(original.id)]=original
 	for i in game.session.customers.size():
 		var guest: Dictionary = game.session.customers[i]
 		for field: String in ["name","quote","today_story","past_story","habit","role","leave_quote","schedule"]:
 			if not guest.has(field): continue
 			if english: check(cjk.search(str(guest[field])) == null, "English guest %s / %s" % [guest.id,field])
-			else: check(guest[field] == originals[i][field], "Chinese guest %s / %s stays original" % [guest.id,field])
+			else:
+				var original: Variant = "cici" if guest.id=="wu_wu" and field=="name" else by_id[str(guest.id)][field]
+				check(guest[field] == original, "Chinese guest %s / %s stays original" % [guest.id,field])
 	for method: String in ["_show_intro","_show_help","_show_plating","_show_pantry","_show_cookbook","_show_letters","_show_poster"]:
 		game.call(method)
 		await process_frame

@@ -15,6 +15,8 @@ var floor_cells := PackedFloat64Array()
 var floor_paint := PackedColorArray()
 var sink_paint := Color(0,0,0,0)
 var brim_paint := Color(0,0,0,0)
+var drained_paint := Color(0,0,0,0)
+var wiped_paint := Color(0,0,0,0)
 var drained_ml := 0.0
 var floor_ml := 0.0
 var wiped_ml := 0.0
@@ -143,7 +145,9 @@ func _step(dt: float) -> void:
 	# Turning off the tap lets finite standing water drain; no visual reset.
 	if not world.pan.faucet_on:
 		var sink_drain:=minf(world.sink_water_ml,dt*Tuning.number("liquid","sink_drain_ml_s"))
-		sink_paint *= 1.0-sink_drain/maxf(world.sink_water_ml,0.000001)
+		var sink_removed := sink_paint*(sink_drain/maxf(world.sink_water_ml,0.000001))
+		drained_paint += sink_removed
+		sink_paint -= sink_removed
 		world.sink_water_ml-=sink_drain
 		drained_ml+=sink_drain
 		var floor_drain:=minf(floor_ml,dt*Tuning.number("liquid","floor_drain_ml_s"))
@@ -151,6 +155,7 @@ func _step(dt: float) -> void:
 			var retained:=maxf(0.0,1.0-floor_drain/floor_ml)
 			for x in COLS:
 				floor_cells[x]*=retained
+				drained_paint += floor_paint[x]*(1.0-retained)
 				floor_paint[x]*=retained
 		floor_ml-=floor_drain
 		drained_ml+=floor_drain
@@ -159,6 +164,7 @@ func _step(dt: float) -> void:
 		var retained: float=world.KITCHEN_FLOOD_ML/floor_ml
 		for x in COLS:
 			floor_cells[x]*=retained
+			drained_paint += floor_paint[x]*(1.0-retained)
 			floor_paint[x]*=retained
 		floor_ml-=beyond
 		drained_ml+=beyond
@@ -191,6 +197,15 @@ func floor_colour() -> Color:
 func sink_colour() -> Color:
 	return sink_paint/world.sink_water_ml if world.sink_water_ml>0.000001 else CLEAR
 
+func optical_inventory() -> Color:
+	# Passive colour moments follow volume through all destinations, including
+	# water that has already drained or been wiped from the visible worktop.
+	var result := sink_paint+brim_paint+drained_paint+wiped_paint
+	for value in cell_paint: result += value
+	for value in floor_paint: result += value
+	for parcel in flights: result += parcel.get("tint",CLEAR)*float(parcel.ml)
+	return result
+
 func inventory() -> Dictionary:
 	var surface := 0.0
 	var flying := 0.0
@@ -204,7 +219,9 @@ func wipe(p: Vector2, capacity: float) -> float:
 		var center := ORIGIN + Vector2(i % COLS + 0.5, int(i / COLS) + 0.5) * CELL
 		if center.distance_to(p) > 48.0: continue
 		var take := minf(cells[i], maxf(0.0, capacity - removed))
-		cell_paint[i] *= 1.0-take/maxf(cells[i],0.000001)
+		var removed_paint := cell_paint[i]*(take/maxf(cells[i],0.000001))
+		wiped_paint += removed_paint
+		cell_paint[i] -= removed_paint
 		cells[i] -= take
 		removed += take
 	wiped_ml += removed
@@ -243,6 +260,8 @@ func clear() -> void:
 	floor_paint.fill(Color(0,0,0,0))
 	sink_paint = Color(0,0,0,0)
 	brim_paint = Color(0,0,0,0)
+	drained_paint = Color(0,0,0,0)
+	wiped_paint = Color(0,0,0,0)
 	flights.clear()
 	drained_ml=0.0
 	floor_ml=0.0

@@ -32,13 +32,13 @@ func run() -> void:
 		root.size = Vector2i(width, roundi(width * 946.0 / 1600.0))
 		game.truck_room.reveal()
 		await capture("room-%d" % width)
-	game.truck_room.hide()
+	game.truck_room.reveal()
 	game.hud.show()
 	game.world.set_controls_enabled(false)
 	var pan = game.world.pan
 	pan.water_ml = 500.0
 	pan.water_heat = 22.0
-	pan.offset = pan.HOME
+	pan.offset = pan.home_offset()
 	pan.angle = 0.0
 	pan._sync_pose()
 	pan.tap_aeration = 0.8

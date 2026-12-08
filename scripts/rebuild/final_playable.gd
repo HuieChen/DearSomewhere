@@ -3033,11 +3033,12 @@ func _food_truck_offer()->void:
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
 	dialogue.cue.connect(sound.play)
 	dialogue.closed.connect(_close)
-	dialogue.configure(_tr("咸鱼","Xianyu"),_tr("想做点吃的吗？锅和菜板都在车里。胡萝卜在冰箱里，柜里还有纸卷。", "Feel like cooking? The pan and board are in the truck. Carrots are in the fridge, and the spare rolls are up top."),[
-		{"id":"cook","text":_tr("去餐车做饭","Cook in the food truck")},
-		{"id":"chat","text":_tr("聊一会儿","Stay and chat")},
-		{"id":"leave","text":_tr("下次再来","Maybe later")}
-	],"courier_source.jpg","chef_source.jpg")
+	var favour = preload("res://scripts/campaign/chef_favour.gd")
+	dialogue.refresh_language=func():favour.present(dialogue,int(dialogue.get_meta("favour_page",0)))
+	dialogue.advanced.connect(func():favour.present(dialogue,int(dialogue.get_meta("favour_page",0))+1))
+	dialogue.closed.connect(func():favour.clear(dialogue))
+	dialogue.tree_exiting.connect(func():favour.clear(dialogue))
+	favour.present(dialogue,0)
 	dialogue.chosen.connect(func(id:String):
 		if id == "cook": _after_shop_conversation(dialogue, _begin_shop_escort.bind("food_truck"))
 		elif id == "chat": _after_shop_conversation(dialogue, _chef_conversation.bind(0, false, true))

@@ -461,7 +461,7 @@ func _rebuild_queue() -> void :
 				break
 	# A short shift cannot reach all twelve in fixed file order. Each new shift
 	# draws from the authored roster; externally supplied test/host order stays intact.
-	if not _custom_customer_profiles and customers.size() == 12:
+	if not _custom_customer_profiles and not customers.is_empty():
 		_queue.shuffle()
 
 func _arrive() -> void :

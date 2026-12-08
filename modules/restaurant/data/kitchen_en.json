@@ -318,8 +318,8 @@
   "撤销": "Undo",
   "复制": "Copy",
   "删除": "Delete",
-  "移到底层": "Send to back",
-  "恢复原图": "Restore image",
+  "移到底层": "To back",
+  "恢复原图": "Restore",
   "重做": "Redo",
   "双击字迹可改写，拖动边角调整大小与方向": "Double-click to edit writing. Drag the corners to resize or turn.",
   "给这一页取个名字……": "Name this page…",
@@ -334,5 +334,7 @@
   "蛋壳裂开了，正在流入锅里": "The egg is cracked and flowing into the pan.",
   "切好的食材": "Cut ingredients",
   "这一份一起拿起了。移到锅里松手；按住 Shift 可只拿一片。": "Carry this batch to the pan and release. Hold Shift to take one piece.",
-  "%s 来了，聊聊再决定今晚的主厨推荐。": "%s is here. Have a chat before choosing the special."
+  "%s 来了，聊聊再决定今晚的主厨推荐。": "%s is here. Have a chat before choosing the special.",
+  "把所选素材放到其他素材后面": "Move the selected item behind the other layers.",
+  "恢复裁剪前的原图": "Restore the original image before cutting."
 }
