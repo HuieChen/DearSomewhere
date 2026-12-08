@@ -178,9 +178,9 @@ func run() -> void:
 	check(machine.pixel,"the same selector returns to the supplied pixel slugs")
 	await key(KEY_A,97)
 	check(not machine.loaded and machine.letters.is_empty(),"empty platen cannot type")
-	var usable_wood := Rect2(0,0,1440,760)
+	var usable_wood := Rect2(0,0,1440,670)
 	check(usable_wood.encloses(machine.ART_TO_DESK * machine.Desk.MACHINE_SOURCE),"whole machine rests above the front edge of the desk")
-	check(usable_wood.encloses(machine.ART_TO_DESK * Rect2(18,400,181,199)),"all four corners of the loose paper are on the desk")
+	check(usable_wood.encloses(machine.ART_TO_DESK * machine.STOCK_ART),"all four corners of the loose paper are on the desk")
 	var feed_start:Vector2=(machine.ART_TO_DESK * machine.STOCK.get_center())*fit
 	var slot:Vector2=(machine.ART_TO_DESK * machine.SLOT.get_center())*fit
 	await drag_path([feed_start,Vector2(900,760),Vector2(900,760)],"00-exposed-wood",1);await wait_for(.3)

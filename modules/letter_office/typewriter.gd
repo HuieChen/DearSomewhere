@@ -10,9 +10,10 @@ const KEY_CENTRES=[Vector2(379,339),Vector2(407,345),Vector2(444,350),Vector2(47
 	Vector2(358,392),Vector2(401,404),Vector2(432,410),Vector2(462,416),Vector2(492,422),Vector2(524,427),Vector2(566,436)]
 const KEYS="qwertyuiopasdfghjklzxc⇧vbnm↵"
 # Frame the entire machine and the loose sheet above the desk lip.
-const ART_TO_DESK := Transform2D(Vector2(1.25,0), Vector2(0,1.25), Vector2(110,0))
+const ART_TO_DESK := Transform2D(Vector2(1.25,0), Vector2(0,1.25), Vector2(110,-56))
 const SLOT=Rect2(355,191,362,120)
-const STOCK=Rect2(65,440,123,102)
+const STOCK_ART := Rect2(18,356,181,199)
+const STOCK := Rect2(STOCK_ART.position+Vector2(47,40),Vector2(123,102))
 const PAPER_EDGE=Vector2(407,249)
 const PITCH=Vector2(9.4,14)
 const ANGLE=.17
@@ -68,7 +69,7 @@ func _draw()->void:
 	draw_set_transform_matrix(ART_TO_DESK)
 	draw_texture(Desk.machine_art(),Vector2.ZERO)
 	if not loaded and not feeding and held!="stock":
-		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(18,400,181,199),false)
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),STOCK_ART,false)
 	if loaded or feeding:
 		var rows:=Slugs.wrap_all(letters)
 		var strike_y:float=-37.0-(rows.size()-1)*PITCH.y
@@ -97,8 +98,8 @@ func _draw()->void:
 	draw_circle(Vector2(-9 if pixel else 9,0),5,Color("c4b19b"),true,-1,true)
 	if held=="stock":
 		draw_set_transform_matrix(ART_TO_DESK)
-		var stock_at:=Vector2(18,400)+pointer-grip_start
-		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,Vector2(181,199)),false)
+		var stock_at:=STOCK_ART.position+pointer-grip_start
+		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),Rect2(stock_at,STOCK_ART.size),false)
 	draw_set_transform(Vector2.ZERO)
 
 var grip_start:=Vector2.ZERO
