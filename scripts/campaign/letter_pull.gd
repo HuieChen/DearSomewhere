@@ -32,6 +32,10 @@ func mark_cover(words:Array)->void:
     outer_note.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
     _update_grip()
 
+func mark_sheet(writer:String)->void:
+    if is_instance_valid(sheet):
+        preload("res://scripts/campaign/letter_ink.gd").margin_art(sheet,Mail.stock_bounds(sheet),writer,0)
+
 func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE, pocket:=POCKET) -> void:
     name = "DrawOutLetter"
     focus_mode = FOCUS_ALL
