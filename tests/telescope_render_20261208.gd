@@ -45,7 +45,7 @@ func check_depth()->void:
 	verify(displacement.dot(direction)>15.0 and displacement.normalized().dot(direction)>.999,"W moves the camera along the sightline")
 	verify(is_equal_approx(view.space.camera.fov,fov),"depth travel retains lens field of view")
 	await create_timer(.10).timeout
-	var coast:=view.space.camera.position.distance_to(near_position)
+	var coast:float=view.space.camera.position.distance_to(near_position)
 	verify(coast>0 and coast<3.2,"release glides a short distance")
 	await create_timer(.65).timeout
 	near_position=view.space.camera.position
