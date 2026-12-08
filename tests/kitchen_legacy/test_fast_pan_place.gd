@@ -51,6 +51,18 @@ func run() -> void:
 	check(not pan.recovering or pan.grip.enabled,"focus suspension never strands a return action with a released grip")
 	for i in 4*Engine.physics_ticks_per_second: await physics_frame
 	check(pan.rigid.position.distance_to(pan.PIVOT+pan.home_offset())<20.0,"return finishes after a focus interruption without teleporting")
+	for i in Engine.physics_ticks_per_second:await physics_frame
+	var source: Vector2 = pan.point(Vector2(1000,580))
+	mouse(source,true)
+	# Reproduce the real native release: down into the lower basin as well as
+	# left, rather than the earlier test's perfectly horizontal quick stroke.
+	var destination: Vector2 = source+pan.PIVOT+pan.sink_offset()-pan.rigid.position
+	mouse(destination,false)
+	check(pan.placing,"native downward sink release retains a physical placement action")
+	var first:Vector2=pan.rigid.position
+	check(first.distance_to(pan.PIVOT+pan.home_offset())<30,"a correct sink target still never teleports the pan on release")
+	for i in 3*Engine.physics_ticks_per_second:await physics_frame
+	check(pan.rigid.position.distance_to(pan.PIVOT+pan.sink_offset())<22.0 and pan.under_tap(),"native downward release settles on the actual basin floor beneath the spout")
 	game.queue_free()
 	await process_frame
 	await process_frame

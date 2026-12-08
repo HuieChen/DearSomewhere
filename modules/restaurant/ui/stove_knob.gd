@@ -30,7 +30,9 @@ func sync_heat(level: String, temperature: float, available: bool) -> void:
 		queue_redraw()
 	var setting: String = (["Off", "Low", "Medium", "High"] if english else ["关火", "小火", "中火", "大火"])[level_index]
 	accessibility_name = ("%s, pan %d°" if english else "%s，锅温 %d°") % [setting, roundi(temperature)]
-	tooltip_text = ("Turn the stove knob · " if english else "转动灶台旋钮 · ") + accessibility_name
+	# Godot keeps an already-open tooltip's text until the pointer leaves.
+	# Keep instructions static; current heat stays on the moving dial and AX name.
+	tooltip_text = "Turn knob · ↑↓ heat · Home off" if english else "转动旋钮 · ↑↓ 调火 · Home 关火"
 
 func _gui_input(event: InputEvent) -> void:
 	if not enabled:

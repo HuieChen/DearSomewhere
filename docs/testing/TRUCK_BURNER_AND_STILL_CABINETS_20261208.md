@@ -74,3 +74,41 @@ these candidate commits have been published by this document.
 The studio adapter still reports `Upstream snapshot inventory changed`; no
 dispatch, finish or independent review was fabricated. Public main must be
 normally merged and preserved before final testing and fast-forward push.
+
+## Public integration and actual Windows follow-up
+
+Public `1757212a` was normally merged as `40b68899`, preserving its knife lift,
+cut portions, ingredient contact shadows, sink outline, carried sponge and UI
+focus work. Finite stain capacity/rinsing were retained for both sponge forms;
+the public draw/compression and water-ledger bookkeeping remain. The old green
+water wash was not restored over the shared broth surface.
+
+The first complete candidate (`3c876944...`) was rejected at the production
+entry: the difference pack omitted `extensions/`, leaving the new postal desk
+with an old composer. Source code did not need a duplicate method. The complete
+replacement is `DearSomewhere-Kitchen-40b6889-r2`, PCK SHA-256
+`5e98ffb943f41a9781e4d89689bf602ed63d82eea76cacce51aea02ef66a0deb`.
+All 3,432 packed entries and 148 current source files/remaps were checked;
+`composer.fragment_dimensions` is present. Bare-package production host smoke
+has no script error. The runner now rejects script errors even when a fixture
+prints PASS and exits zero.
+
+The revised package passed mixed-medium 54, hot-oil 12, coloured runoff 65 and
+authored-sink 11 checks. These are engine checks, not native acceptance.
+
+Native session `native-material-zh-232608` used that exact PCK without a runtime
+overlay. CUA visibly verified all four favour pages, help selection, E entry,
+the original right-window warning, actual knob ignition, End selecting high
+heat, visible moving flames, and Escape pause. Its actual Master PCM was saved
+on normal close: `native-kitchen-mix.wav`, 2,752.128 s, 48 kHz stereo. This is not
+subjective listening and does not prove the still-unplayed cooking chain.
+
+Two real mouse drags failed to move the pan. The recorded native coordinates
+showed a correct lower-basin target, while release assistance compared it with
+ordinary counter height. The follow-up uses each actual support's height and
+derives the sink target from the basin floor. `test_fast_pan_place-001537231`
+passes 13 checks, including both the earlier horizontal stroke and the actual
+downward native stroke, no teleport, real sink water and interrupted R return.
+Native retesting of that correction is still required. The live tooltip was
+also found stale after changing heat with a key; it now contains static controls,
+while the current setting stays on the dial, notice and accessibility name.

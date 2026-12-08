@@ -61,12 +61,15 @@ func home_offset() -> Vector2:
 	return Vector2(376,55) if world.backdrop_context.get("food_truck",false) else HOME
 
 func support_height(at_x: float) -> float:
-	return home_offset().y if world.backdrop_context.get("food_truck",false) and absf(at_x-(PIVOT.x+home_offset().x))<148.0 else HOME.y
+	if world.backdrop_context.get("food_truck",false):
+		if at_x>=faucet_art.BASIN_RECT.position.x and at_x<=faucet_art.BASIN_RECT.end.x:return sink_offset().y
+		if absf(at_x-(PIVOT.x+home_offset().x))<148.0:return home_offset().y
+	return HOME.y
 
 func sink_offset() -> Vector2:
 	# The authored truck tap is lower than the old zoomed worktop. Let the pan
 	# sit inside its basin, below the spout, rather than on an invisible counter.
-	return Vector2(faucet_art.BASIN_RECT.get_center().x-PIVOT.x,150) if world.backdrop_context.get("food_truck",false) else Vector2(SINK_X-PIVOT.x,HOME.y)
+	return Vector2(faucet_art.BASIN_RECT.get_center().x-PIVOT.x,faucet_art.BASIN_RECT.end.y-12.5-PIVOT.y) if world.backdrop_context.get("food_truck",false) else Vector2(SINK_X-PIVOT.x,HOME.y)
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
@@ -323,7 +326,7 @@ func move_pointer(p: Vector2) -> void:
 func move_to(destination: Variant) -> void:
 	# Explicit placement API for initialisation/fixtures, never pointer motion.
 	var desired: Vector2 = destination if destination is Vector2 else Vector2(float(destination), 0)
-	offset = desired.clamp(Vector2(-650,-520),Vector2(610,150))
+	offset = desired.clamp(Vector2(-650,-520),Vector2(610,maxf(150,sink_offset().y)))
 	rigid.position = PIVOT + offset
 	rigid.rotation = angle
 	rigid.reset_physics_interpolation()
@@ -352,7 +355,7 @@ func release_pan(assist_placement := true) -> void:
 	# Retain a fast horizontal placement that reached the counter before the
 	# heavy body did. A lifted/flicked/tilted release remains a free-body toss.
 	var destination_y := PIVOT.y+support_height(intended.x)
-	var across_surface := absf(intended.y-rigid.position.y)<30.0 and absf(intended.y-destination_y)<105.0
+	var across_surface := absf(intended.y-rigid.position.y)<30.0 and absf(intended.y-destination_y)<145.0
 	placing = assist_placement and (absf(intended.y-destination_y)<45.0 or across_surface) and absf(grip.target_angle) < 0.20 and intended.distance_to(rigid.position) > 45.0
 	if placing and world.backdrop_context.get("food_truck",false) and absf(intended.x-(PIVOT.x+sink_offset().x))<70:
 		grip.target = world.to_global(PIVOT+sink_offset()+arm)
