@@ -208,6 +208,7 @@ func _process(_delta: float) -> void:
 	faucet_art.queue_redraw()
 
 func _input(event: InputEvent) -> void :
+	if event is InputEventKey and world.key_is(event,KEY_ESCAPE) and world.backdrop_context.get("host_handles_escape",false):return
 	if event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed and world.key_is(event,KEY_R) and world.controls_enabled and not world._knife_held and not is_instance_valid(world._held) and not world.has_active_utensil():
 		recover_to_stove()
 		get_viewport().set_input_as_handled()

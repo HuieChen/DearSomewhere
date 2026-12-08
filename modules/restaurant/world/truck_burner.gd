@@ -116,8 +116,10 @@ func water_landed(amount: float, x: float) -> void:
 	if not is_finite(amount) or amount<=0.0 or x<CONTACT.position.x or x>CONTACT.end.x: return
 	# Called only on impact by the existing finite-volume runoff transport.
 	water_contact_ml+=amount
-	if not lit(): return
+	var was_lit := lit()
+	# Further drops keep the ring wet, even after the first drop put it out.
 	wet_seconds=2.5
+	if not was_lit:return
 	extinguish_puff=1.0
 	world.set_cooking(false)
 	world.audio.play_effect("wet_drop",.7)

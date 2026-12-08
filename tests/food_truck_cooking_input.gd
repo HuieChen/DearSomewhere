@@ -46,7 +46,9 @@ func run():
 		check(is_instance_valid(host.modal) and host.modal.has_node("AdvanceDialogue") and host.modal._speaker == ("咸鱼" if locale == "zh" else "Xianyu"), "the chef speaks before offering a shift")
 		if not is_instance_valid(host.modal): break
 		await create_timer(.32).timeout
-		for turn in 2:
+		# The optional help now includes the authored new-card exchange before
+		# the choice. Advance the actual pages until that choice is present.
+		for turn in 8:
 			if host.modal.has_node("Choice_cook"): break
 			await click_root_control(host.modal.get_node("AdvanceDialogue"))
 		var invitation: Button = host.modal.get_node_or_null("Choice_cook")
@@ -80,7 +82,11 @@ func run():
 		if day_focus>0:
 			check(host.campaign.journey.state.day == day_focus, "kitchen stayed on campaign day "+str(day_focus))
 			print("RACK_DAY ", day_focus, " ", locale, " ", checks, " ", failures)
-			quit(0 if failures.is_empty() else 1)
+			var day_report := FileAccess.open(out.path_join("day-integration.json"),FileAccess.WRITE)
+			day_report.store_string(JSON.stringify({"day":day_focus,"locale":locale,"checks":checks,"failures":failures}))
+			day_report.close()
+			if failures.is_empty():host._close_window_after_save.call_deferred()
+			else:quit.call_deferred(1)
 			return
 		for action:Button in game.hud.get_node("KitchenActionDock").get_children():
 			var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
@@ -99,6 +105,11 @@ func run():
 		await process_frame
 		check(game.truck_room.open_service.visible,"orders can start from the truck bottom rail")
 		await verify_cancel_gestures(view)
+		if "--cancel-only" in OS.get_cmdline_user_args():
+			print("CANCEL_ONLY ",JSON.stringify({"locale":locale,"checks":checks,"failures":failures}))
+			if failures.is_empty():host._close_window_after_save.call_deferred()
+			else:quit.call_deferred(1)
+			return
 		await pick_painted_ingredient(view,"carrot",Vector2(.62,.60))
 		check(is_instance_valid(game.world._held) and game.world._held.get_meta("id","")=="carrot","taking the painted carrot produces that food body")
 		var board_point:Vector2=game.world.cutting_board.rect().get_center()
@@ -310,7 +321,9 @@ func click_exit(view:Control) -> void:
 	check(mounted_during_release[0],"viewport stays mounted through mouse release dispatch")
 
 func pointer(view:Control,point:Vector2,kind:String):
-	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*point
+	# The kitchen is drawn at the real framebuffer size. Project authored
+	# coordinates through that viewport before crossing its outer container.
+	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*point
 	if kind=="move":
 		var e:=InputEventMouseMotion.new();e.position=screen;e.global_position=screen;e.button_mask=MOUSE_BUTTON_MASK_LEFT if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0
 		Input.parse_input_event(e)
@@ -524,7 +537,9 @@ func verify_cancel_gestures(view: Control) -> void:
 	await pointer(view, plate_center, "move")
 	await pointer(view, plate_center, "down")
 	check(world.plate.active, "the painted plate captures the mouse")
+	log_cancel_state(game,"plate-before-escape")
 	await send_escape()
+	log_cancel_state(game,"plate-after-escape")
 	check(not world.plate.active and not game.modal.visible and world.controls_enabled, "Escape releases the plate without opening a modal")
 	await pointer(view, plate_center, "up")
 	check(not game.modal.visible, "releasing a cancelled plate cannot open plating or pause")
@@ -582,7 +597,9 @@ func verify_cancel_gestures(view: Control) -> void:
 		await pointer(view, press, "move")
 		await pointer(view, press, "down")
 		check(world._squeezing, "a pressed mustard tube begins squeezing")
+		log_cancel_state(game,"bottle-before-escape")
 		await send_escape()
+		log_cancel_state(game,"bottle-after-escape")
 		check(not world._squeezing and world._held == bottle and not game.modal.visible, "Escape stops dispensing but keeps the same bottle in hand")
 		var left: float = bottle.get_meta("remaining_ml")
 		await pointer(view, press + Vector2(12, 12), "move")
@@ -595,3 +612,7 @@ func verify_cancel_gestures(view: Control) -> void:
 	check(game.modal.visible and game._modal_kind == "pause", "Escape with no active hand gesture opens pause")
 	await send_escape()
 	check(not game.modal.visible and world.controls_enabled, "Escape resumes the same counter")
+
+func log_cancel_state(game: Node, checkpoint: String) -> void:
+	var w = game.world
+	print("CANCEL_STATE ",JSON.stringify({"checkpoint":checkpoint,"plate":w.plate.active,"lid":w.lid.active,"pan":w.pan.active,"placing":w.pan.placing,"recovering":w.pan.recovering,"tap_drag":w.pan.faucet_dragging,"knife":w._knife_held,"drag":w._dragging,"pending_drop":w._pending_drop,"squeezing":w._squeezing,"held":is_instance_valid(w._held),"controls":w.controls_enabled,"modal":game.modal.visible,"modal_kind":game._modal_kind,"station":game.truck_room.station}))

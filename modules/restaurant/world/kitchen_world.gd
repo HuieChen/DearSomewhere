@@ -531,7 +531,9 @@ func _input(event: InputEvent) -> void :
 			else: interaction.emit("notice", "把瓶口移到锅上方，再按 P 出料。")
 			get_viewport().set_input_as_handled()
 			return
-		if key_is(event,KEY_ESCAPE) and cancel_active_gesture():
+		# The outer campaign viewport owns Escape for embedded kitchens. A
+		# child viewport's handled flag cannot consume the outer copy of a key.
+		if key_is(event,KEY_ESCAPE) and not backdrop_context.get("host_handles_escape",false) and cancel_active_gesture():
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventMouse:

@@ -27,6 +27,15 @@ func _run() -> void:
 	_expect(sound.banks.boil.size() >= 2, "boiling has multiple recordings")
 	_expect(not sound.banks.has("rice_open") and not sound.banks.has("rice_close"), "removed cooker sounds are absent from playback banks")
 	_expect(sound.banks.toss.size() >= 2 and sound.banks.hot_drop.size() >= 1, "pan motion and hot food entry have separate recorded layers")
+	world.set_cooking(true)
+	world.set_heat_level("low");sound.update_kitchen(world)
+	var low_gas_db:float=sound.loops.flame.volume_db
+	var gas_recording:AudioStream=sound.loops.flame.stream
+	_expect(sound.loops.flame.playing,"the low burner has a real gas recording")
+	world.set_heat_level("high");sound.update_kitchen(world)
+	_expect(sound.loops.flame.volume_db>low_gas_db+3.0,"high gas is audibly stronger in the actual mix envelope")
+	_expect(sound.loops.flame.playing and sound.loops.flame.stream==gas_recording,"changing gas power retains the current recording")
+	world.set_heat_level("medium");world.set_cooking(false)
 	world.spawn_ingredient(game._definition("tomato"))
 	var tomato: RigidBody2D = world._held
 	world.drop_into_pan()

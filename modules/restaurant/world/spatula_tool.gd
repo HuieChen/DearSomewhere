@@ -155,6 +155,7 @@ func paint(target: Node2D) -> void :
 		target.draw_circle(Vector2(-25, 4), clampf(3.0 + sqrt(float(_residue.volume_ml)) * 1.6, 3.0, 10.0), Color("a75d3d").lerp(Color("d0965a"), float(_residue.get("mixedness", 0.0)) * 0.4))
 
 func _input(event: InputEvent) -> void :
+	if event is InputEventKey and world.key_is(event,KEY_ESCAPE) and world.backdrop_context.get("host_handles_escape",false):return
 	if event is InputEventMouseButton and active and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		grip.target_angle = clampf(grip.target_angle + deg_to_rad(10) * (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), -2.45, 2.45)
 		queue_redraw()

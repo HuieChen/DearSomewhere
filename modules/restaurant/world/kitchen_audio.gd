@@ -175,7 +175,10 @@ func update_kitchen(world: Node2D) -> void:
 		elif id == "runoff": player.volume_db = LOOPS[id] + linear_to_db(clampf(maxf(world.pan.outflow_ml_s,world.pan.runoff.recent_rate)/280.0,0.02,1.0))
 		elif id == "water": player.volume_db = LOOPS[id] + lerpf(-8.0, 0.0, world.pan.faucet_amount)
 		elif id == "flame":
-			player.volume_db = LOOPS[id] + world.material_play.fire * 5.0
+			# The same gas recording continues across detents. Low heat has a
+			# quieter gas bed; moving the knob never restarts that recording.
+			var power: float = clampf(world.burner_watts()/2600.0,0.0,1.0)
+			player.volume_db = LOOPS[id] + lerpf(-7.0,0.0,power) + world.material_play.fire * 5.0
 		else:
 			var level := float(LOOPS[id]) + lerpf(-14.0 if id == "boil" else -12.0, 0.0, bed.strength)
 			if world.lid.covered: level -= 7.0

@@ -355,6 +355,7 @@ func suspend() -> void:
 		world.held_changed.emit("")
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and world.key_is(event,KEY_ESCAPE) and world.backdrop_context.get("host_handles_escape",false):return
 	if not world.controls_enabled: return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		var pointer: Vector2=world.get_global_transform_with_canvas().affine_inverse()*event.position

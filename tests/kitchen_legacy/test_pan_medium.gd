@@ -93,7 +93,9 @@ func run() -> void:
 	await process_frame
 	for failure in failures: push_error(failure)
 	print("%s: pan medium, %d checks" % ["PASS" if failures.is_empty() else "FAIL", checks])
-	quit(0 if failures.is_empty() else 1)
+	# Let this coroutine's local RefCounted media owners leave scope before
+	# the engine audits shutdown resources.
+	quit.call_deferred(0 if failures.is_empty() else 1)
 
 func expect(ok: bool, message: String) -> void:
 	checks += 1

@@ -61,4 +61,4 @@ func run() -> void:
 	await process_frame
 	for failure in failures: push_error(failure)
 	print("%s: hot oil splatter, %d checks" % ["PASS" if failures.is_empty() else "FAIL",checks])
-	quit(0 if failures.is_empty() else 1)
+	quit.call_deferred(0 if failures.is_empty() else 1)
