@@ -255,6 +255,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     for clue:String in step.get("requires",[]):
         if not state.evidence.has(clue):return "还有记录尚未核对，可以在本子里查看。"
     if step.get("handoff_item","")=="bone" and not bone_given():return "先把骨头交给南星。"
+    if expected_token=="food_application:2" and not work(id).get("stash_recovered",false):
+        return "面包袋还在棋摊下。"
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
