@@ -1,6 +1,5 @@
 extends RefCounted
-## Labels the saved completion on Anne's task slip.
-
+## Wording for the saved entries on Anne’s task slip.
 static func describe(campaign: Node, key: String) -> String:
     var host: Control = campaign.host
     var journey = campaign.journey

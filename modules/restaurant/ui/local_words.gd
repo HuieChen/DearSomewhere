@@ -131,7 +131,7 @@ const SERVING := {
 	"铅笔": "Pencil",
 	"宽笔": "Broad",
 	"选择笔触粗细，在纸上按住拖动": "Choose a pen, then draw on the page",
-	"小贴纸": "Stickers",
+	"小贴纸": "Stickers", "食材": "Ingredients",
 	"星星": "Star",
 	"爱心": "Heart",
 	"叶子": "Leaf",

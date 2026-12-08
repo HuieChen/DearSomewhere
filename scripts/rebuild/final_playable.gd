@@ -702,6 +702,7 @@ func _mount_opening_mossner()->void:
 	held.rotation=-.13
 	var hand:=actor_position+Vector2(100,473)*actor_scale
 	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
+	BagFirstSeal.add_address(held,Rect2(Vector2.ZERO,held.size),preferences.values.language=="en")
 	held.pressed.connect(_open_mossner_guide)
 	body.visible=room.room_index==0
 	held.visible=body.visible
@@ -1636,7 +1637,6 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.closed.connect(_close.bind(true))
 		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
-	if kind!="seated":hit.tooltip_text=caption
 	hit.accessibility_name=caption
 	hit.set_meta("feedback_light",Rect2(bounds.size*.08,bounds.size*.84))
 	return hit

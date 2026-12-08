@@ -1,11 +1,15 @@
 extends RefCounted
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Marks = preload("res://scripts/campaign/task_impressions.gd")
 const STOCK = "res://assets/authoring/task_slips_20261206/"
 const REGIONS = {
     "plain": Rect2(704,284,511,513), "lemon": Rect2(705,283,511,513),
     "clipped": Rect2(688,181,558,636), "rows": Rect2(769,394,405,78)
 }
 const FRONT := Rect2(705,284,510,511)
+# Circle centres measured on the supplied clipped task sheet.
+const ROW_CHECK_Y := [431.0,559.0,685.0]
+const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
 const TAIL_START := 563
 const SEAM_BLEND := 10
@@ -114,7 +118,7 @@ static func open(campaign:Node)->void:
     var last_mark_row := -1
     if not marks.is_empty() and rows.size()<ROW_TOP.size():
         last_mark_row=rows.size()
-        rows.append(preload("res://scripts/campaign/task_impressions.gd").describe(campaign,str(marks.back())))
+        rows.append(Marks.describe(campaign,str(marks.back())))
     var paper:=TextureRect.new()
     paper.name="TaskSlip"
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -134,9 +138,17 @@ static func open(campaign:Node)->void:
             caption.add_theme_color_override("font_color",Color("396557"))
             caption.text=host._tr("办妥 · ", "Done · ")+caption.text
             var tick:=Control.new()
-            UI.place(tick,paper,Rect2(Vector2(1131,ROW_TOP[i]+extra+25)-region.position,Vector2(27,25)))
+            tick.name="TaskCompletionTick"
+            var tick_size:=Vector2(26,26)
+            var center:=Vector2(ROW_CHECK_X,ROW_CHECK_Y[i]+extra)-region.position
+            UI.place(tick,paper,Rect2(center-tick_size*.5,tick_size))
             tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
-            tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(3,13),Vector2(10,19),Vector2(23,4)]),Color("396557"),3.0,true))
+            tick.draw.connect(func():
+                var ink:=Color("396557")
+                var stroke:=PackedVector2Array([Vector2(6.5,13),Vector2(11,17.5),Vector2(19.5,8.5)])
+                tick.draw_polyline(stroke,ink,2.7,true)
+                for point:Vector2 in stroke:
+                    tick.draw_circle(point,1.35,ink,true,-1,true))
         if i==0:
             var lines:=mini(caption.get_line_count(),caption.max_lines_visible)
             var required:=3*maxi(0,lines-1)+5

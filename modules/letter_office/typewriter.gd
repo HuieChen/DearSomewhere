@@ -67,7 +67,6 @@ func change_mode()->void:
 func _draw()->void:
 	Desk.draw_surface(self,true)
 	draw_set_transform_matrix(ART_TO_DESK)
-	draw_texture(Desk.machine_art(),Vector2.ZERO)
 	if not loaded and not feeding and held!="stock":
 		draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"machine_stock.webp"),STOCK_ART,false)
 	if loaded or feeding:
@@ -81,12 +80,9 @@ func _draw()->void:
 			var exposed:=14.0-top
 			draw_texture_rect_region(paper_face,Rect2(0,top,237,exposed),Rect2(Vector2.ZERO,Vector2(414,exposed*414.0/237.0)))
 		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y),PITCH,top+2)
-		# Restore the original roller, end knobs and front paper bail over the entering sheet.
-		draw_set_transform_matrix(ART_TO_DESK)
-		var face:=PackedVector2Array([Vector2(351,253),Vector2(374,225),Vector2(404,219),Vector2(426,230),Vector2(445,239),Vector2(632,271),Vector2(665,260),Vector2(706,257),Vector2(728,288),Vector2(711,330),Vector2(679,354),Vector2(350,280)])
-		var uv:=PackedVector2Array()
-		for pt:Vector2 in face:uv.append(pt/Desk.machine_art().get_size())
-		draw_colored_polygon(face,Color.WHITE,uv,Desk.machine_art())
+	# Draw the machine once so its translucent roller edge composites over the sheet once.
+	draw_set_transform_matrix(ART_TO_DESK)
+	draw_texture(Desk.machine_art(),Vector2.ZERO)
 	for i in KEYS.length():
 		var c:=KEYS[i]
 		var p:Vector2=KEY_CENTRES[i]

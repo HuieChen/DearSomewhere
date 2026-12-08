@@ -93,23 +93,27 @@ func run() -> void:
     check(journey.state.task_marks["1"].size()==2,"stale action earns no stamp")
     check(campaign.resume(),"resume the saved journey")
     await wait(.35)
-    check(host.find_child("TaskImpressions",true,false)==null,"resuming never adds a task popup")
+    check(host.find_child("TaskImpressions",true,false)==null,"resuming never replays old achievements")
     await key(KEY_T)
     await wait(.35)
     var tally:=host.find_child("DailyTaskMarks",true,false) as Label
     var last:=host.find_child("LastTaskMark",true,false) as Label
     check(is_instance_valid(tally) and tally.text.contains("2"),"T shows today's two marks")
     check(is_instance_valid(last) and last.text.contains("Anne"),"last completed object remains on paper")
+    var slip:=host.find_child("TaskSlip",true,false) as Control
+    var tick:=host.find_child("TaskCompletionTick",true,false) as Control
+    if check(slip!=null and tick!=null,"the saved task has a tick on the original paper"):
+        var circle:=Vector2(1153.5,559)-Vector2(688,181)
+        check(tick.get_rect().get_center().distance_to(circle)<.6,"the check tick is centred in the second printed circle")
     await shot("03-task-slip")
     await key(KEY_ESCAPE)
     check(journey.collect_mail("grandmother",["grandmother"]),"reopen held envelope")
-    check(journey.state.task_marks["1"].size()==2 ,"reopening held mail earns nothing")
+    check(journey.state.task_marks["1"].size()==2,"reopening held mail earns nothing")
     var decision:Dictionary=journey.current_step()
     check(journey.submit(journey.token(),{"choice":decision.correct},"post_office").is_empty(),"correct recipient confirmed")
     var letter:Dictionary=journey.current_step()
     check(journey.submit(journey.token(),{"seen":range(letter.pages.size())},"post_office").is_empty(),"finish Grandma's complete letter")
-    check(journey.state.events.grandmother.done and host.find_child("TaskImpressions",true,false)==null,"finishing the request persists without a task popup")
-    await shot("04-request-complete")
+    check(journey.state.task_marks["1"].has("step:grandmother:3") and host.find_child("TaskImpressions",true,false)==null,"the completed request is recorded without a pop-up")
     var file:=FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE)
     file.store_string(JSON.stringify({"checks":checks,"errors":errors,"viewport":[root.size.x,root.size.y]}, "  "))
     file.close()
