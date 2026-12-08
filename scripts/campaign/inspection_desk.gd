@@ -157,7 +157,6 @@ func _add_tool() -> void:
     dock.accessibility_description = "Enter to lift, arrow keys to move, Enter to examine." if english else "回车拿起，方向键移动，回车观察。"
     tool_directions=dock.accessibility_description
     UI.place(dock, self, tray_rect)
-    preload("res://scripts/ui/interaction_feedback.gd").mark_light(dock,Vector2(.24,.18),true,func():return not carrying)
     dock.gui_input.connect(_dock_input)
     dock.focus_entered.connect(func():dock.self_modulate=Color(1.12,1.12,1.12))
     dock.focus_exited.connect(func():dock.self_modulate=Color.WHITE)
@@ -270,6 +269,7 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)
     var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-23,714,410),
         record.get("inside_tint",Color.WHITE),true)
+    preload("res://scripts/campaign/letter_ink.gd").margin_art(surface,paper,record.get("inside_writer",""),0)
     var heading_box:=Rect2(paper.position+Vector2(45,30),Vector2(paper.size.x-90,50))
     var title := UI.label(surface,record.header[english_index],heading_box,25,INK)
     title.name = "OpenedLetterHeading"

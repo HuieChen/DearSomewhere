@@ -36,6 +36,7 @@ var held := false
 var caption: String
 var localized: Callable
 var folded_stock: String
+var writer:String
 var paper_tint := Color.WHITE
 var writing_contact: Label
 var host_sound: Node
@@ -63,6 +64,7 @@ func _ready() -> void:
     set_process_input(false)
 
 func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node) -> void:
+    writer=event_id
     localized = tr_text
     host_sound = sound
     caption = words
@@ -474,7 +476,11 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var stock := Mail.place(art,role,box)
             stock.modulate = paper_tint
             stock.get_child(0).material = Mail.period_finish(envelope_period)
-        _: Mail.place(art,role,box).modulate=paper_tint
+        _:
+            var stock:=Mail.place(art,role,box)
+            stock.modulate=paper_tint
+            if role in ["cici_sheet","thanks_sheet"]:
+                preload("res://scripts/campaign/letter_ink.gd").margin_art(stock,Mail.stock_bounds(stock),writer,0)
     return art
 
 func _postage_texture(parent: Control, bounds: Rect2, region: Rect2) -> void:

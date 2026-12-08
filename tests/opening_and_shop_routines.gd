@@ -36,16 +36,12 @@ func run()->void:
     await wait_ready()
     if not verify(node("TalkToOpeningMossner")!=null and not is_instance_valid(host.modal),"fresh arrival waits for Anne to approach Mossner"):quit(1);return
     var held:=node("MossnerHoldingLetter")
-    var first_light:=held.get_node_or_null("InteractionLight") as Control
-    if not verify(first_light!=null and first_light.is_visible_in_tree() and first_light.mouse_filter==Control.MOUSE_FILTER_IGNORE,"the held envelope has a visible pass-through lamp"):quit(1);return
-    verify(first_light.position.distance_to(held.size*Vector2(.82,.22))<1,"the lamp follows the paper corner")
     await shot("arrival")
     await hover_on(held)
-    verify(first_light.get("strength")>.9,"pointing at the held letter brightens its lamp")
+    verify(not held.has_node("InteractionLight"),"the held letter has no hover lamp")
     await shot("arrival-hover")
     await click("CounterMagnifier")
     verify(node("InspectionLoupe")!=null and j.token()=="grandmother:0","the glass can be explored before the conversation")
-    verify(not first_light.is_visible_in_tree(),"the lamp behind the inspection desk goes out")
     await click("DeskClose")
     if english:await click("MossnerHoldingLetter")
     else:await click("TalkToOpeningMossner")
@@ -60,12 +56,9 @@ func run()->void:
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
     verify(letter.has_node("LetterFace/HoldForCollection") and not node("MossnerHoldingLetter").visible,"the named envelope moves from hand to wood")
-    var letter_light:=letter.get_node_or_null("InteractionLight") as Control
-    var other_light:=host.modal.get_node("DeskLetter_offer/InteractionLight") as Control
-    verify(letter_light!=null and letter_light.is_visible_in_tree() and not other_light.is_visible_in_tree(),"only Anne’s waiting envelope is lit at rest")
+    verify(host.modal.find_child("InteractionLight",true,false)==null,"the mail on the counter has no lamps")
     await shot("handover")
     await hover_on(letter)
-    verify(letter_light.get("strength")>.9,"the envelope light answers the pointer")
     await shot("handover-hover")
     var paper_point:Vector2=root.get_final_transform()*letter.get_global_transform()*Vector2(62,120)
     var touch:=InputEventMouseButton.new()
@@ -75,7 +68,7 @@ func run()->void:
     touch.pressed=true
     Input.parse_input_event(touch)
     await settle(.14)
-    verify(letter_light.get("pressed") and letter_light.is_visible_in_tree(),"pressing the real paper contracts the light")
+    verify(not letter.has_node("InteractionLight"),"pressing the paper adds no lamp")
     await shot("handover-press")
     var release:=touch.duplicate() as InputEventMouseButton
     release.pressed=false
@@ -85,16 +78,13 @@ func run()->void:
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
     verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
     var dock:=node("LoupeDock")
-    var glass_light:=dock.get_node_or_null("InteractionLight") as Control
-    verify(glass_light!=null and glass_light.is_visible_in_tree(),"the resting magnifier has its own light")
     await shot("loupe-rest")
     dock.grab_focus()
     await key(KEY_SHIFT)
-    verify(glass_light.get("strength")>.90,"keyboard focus makes the same light brighter")
+    verify(dock.has_focus() and not dock.has_node("InteractionLight"),"the magnifier accepts keyboard focus without a lamp")
     await shot("loupe-focus")
     await key(KEY_ENTER)
     var lens:=node("InspectionLoupe")
-    verify(not glass_light.is_visible_in_tree(),"the empty dock stops glowing while the glass is in hand")
     var target:=fine.get_global_rect().get_center()
     var movement:=InputEventMouseMotion.new()
     movement.position=root.get_final_transform()*target
@@ -174,16 +164,15 @@ func run()->void:
     await click("OpenBag")
     await settle(.5)
     var slots:Array=host.modal.find_children("*","Button",true,false) if is_instance_valid(host.modal) else []
-    var item:Button=null
+    var item:BagItem=null
     for slot:Button in slots:
         if slot is BagItem and not slot.disabled:
             item=slot
             break
     if verify(item!=null,"a carried object remains available in the bag"):
         await hover_on(item)
-        var item_light:=item.get_node_or_null("InteractionLight") as Control
-        verify(item_light!=null and item_light.is_visible_in_tree() and item_light.get("strength")>.9,"hover lights the actual bag item")
-        await shot("bag-highlight")
+        verify(item.artwork.scale.x>1.0 and not item.has_node("InteractionLight"),"hover lifts the bag object without a lamp")
+        await shot("bag-hover")
     print("OPENING_AND_ROUTINES ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()

@@ -318,6 +318,8 @@ func walk_to(destination: Vector2, action: Callable = Callable()) -> void:
 		_walk_time=_idle_time
 		_step_distance=0.0
 	_command += 1
+	# The newly chosen destination owns movement until a fresh direction is pressed.
+	_block_held_movement_keys()
 	_manual_active = false
 	_gesture_name = ""
 	_pending_action = action
