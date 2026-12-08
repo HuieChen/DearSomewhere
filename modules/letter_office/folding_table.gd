@@ -10,6 +10,7 @@ const LETTER=Rect2(556,92,328,464)
 const NAMES=["Lemon","Lighthouse","Train"]
 var stage:="FOLDING"
 var paper_style:=1
+var custom_stock:=-1
 var preview:Texture2D
 var audio
 var envelope_inserted:=false
@@ -169,7 +170,7 @@ func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	var r:=Rect2(at-half,half*2)
 	if inside:r.size.y=minf(r.size.y,675-r.position.y)
 	if r.size.y<=0:return
-	Paper.sheet(self,r,paper_style,false)
+	draw_stock(r)
 	draw_line(Vector2(r.position.x,r.end.y-2),r.end-Vector2(0,2),Color("c7b69b"),1.5,true)
 
 func _draw()->void:
@@ -179,11 +180,11 @@ func _draw()->void:
 		var hinge:=LETTER.get_center().y
 		var top:=Rect2(LETTER.position,Vector2(LETTER.size.x,half))
 		var moving_height:=half*cos(PI*fold_visual)
-		Paper.sheet(self,top,paper_style,false)
+		draw_stock(top)
 		if preview:draw_texture_rect_region(preview,top,Rect2(Vector2.ZERO,preview.get_size()*Vector2(1,.5)))
 		if absf(moving_height)>.15:
 			var moving:=Rect2(LETTER.position.x,hinge+minf(0,moving_height),LETTER.size.x,absf(moving_height))
-			Paper.sheet(self,moving,paper_style,false)
+			draw_stock(moving)
 			if preview and moving_height>0:draw_texture_rect_region(preview,moving,Rect2(Vector2(0,preview.get_height()*.5),preview.get_size()*Vector2(1,.5)))
 		draw_line(Vector2(top.position.x,hinge),top.end,Color("b6a895"),1,true)
 	else:working.draw()
@@ -210,3 +211,9 @@ func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
 			draw_rect(Rect2(-24,-8,34,23),Color("9c7056"));draw_rect(Rect2(8,-22,18,37),Color("8a9a8b"));draw_rect(Rect2(12,-17,9,12),Color("f4dfb6"))
 			draw_rect(Rect2(-18,-19,7,13),Color("746b55"));draw_circle(Vector2(-13,17),6,Color("56685c"));draw_circle(Vector2(17,17),6,Color("56685c"))
 	draw_set_transform(Vector2.ZERO)
+
+func draw_stock(rect:Rect2)->void:
+	if custom_stock>=0:
+		preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,rect,custom_stock,false)
+	else:
+		Paper.sheet(self,rect,paper_style,false)
