@@ -58,7 +58,7 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     if progress.get("mask") is Array:mask_at=Vector2(progress.mask[0],progress.mask[1])
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
-    var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Rect2(18,0,616,374),mode=="pieces")
+    var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Mail.RAE_ENVELOPE,mode=="pieces")
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":
         dust_amount=Dust.remaining(progress)
@@ -66,6 +66,7 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
             if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
         dust_layer=Dust.attach(original,dust_amount,en)
     if mode=="pieces":
+        Mail.place_rae_enclosure(self,Mail.RAE_ENCLOSURE)
         torn_mail=TornMail.new()
         add_child(torn_mail)
         torn_mail.configure(original)
