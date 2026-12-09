@@ -1737,11 +1737,10 @@ func _post_office_room(index:int=0) -> void:
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
-	# The chair and the window-side writing ledge share one seated view.
-	# The recessed pigeonholes have their own sorting action.
+	# Both the roll-top cabinet and its chair lead to the same seated view.
 	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
 	chair.set_script(WindowChairTarget)
-	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(533,550,483,27),"seated")
+	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(128,297,211,311),"seated")
 	chair.visible=post_office_room_index==1
 	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
@@ -2776,11 +2775,25 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	map.current_destination=_nearest_landmark()
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
+	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
 	var bounds:=Rect2(175,80,1250,740)
 	if not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		_place_map_letter(root,held_id,facts)
+	elif investigating:
+		bounds=Rect2(458,80,1090,740)
+		campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
 	UI.place(map,root,bounds)
+	var hunch_button:Button
+	if investigating:
+		var hunch_caption:=func()->String:
+			return _tr("记下猜测","Mark a hunch") if campaign.current_hunch().is_empty() else _tr("改猜测","Revise hunch")
+		hunch_button=UI.ink_action(root,hunch_caption.call(),Rect2(105,728,252,62),func():
+			var selecting:bool=not root.get_meta("pinning_hunch",false)
+			root.set_meta("pinning_hunch",selecting)
+			var pin:=root.get_node("MapHunch") as Button
+			pin.text=_tr("点地图上的地点","Pick a spot on the map") if selecting else hunch_caption.call())
+		hunch_button.name="MapHunch"
 	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
@@ -2792,6 +2805,13 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 		var destination:String=entry[0]
 		var area:Rect2=entry[1]
 		var button:=UI.button(map,"",Rect2(origin+area.position*scale_factor,area.size*scale_factor),func():
+			if root.get_meta("pinning_hunch",false):
+				if campaign.journey.current_id()!=held_id or not campaign.remember_map_guess(destination):return
+				map.mark_letter_destination(destination)
+				root.set_meta("pinning_hunch",false)
+				hunch_button.text=_tr("改猜测","Revise hunch")
+				sound.play("paper")
+				return
 			_visit_map_destination(destination))
 		button.name="Map_"+destination
 		var names:Array=PaperMap.DESTINATION_NAMES[destination]
@@ -2847,7 +2867,6 @@ func _place_map_letter(root:Control,id:String,facts:Array)->void:
 func _visit_map_destination(destination:String)->void:
 	if busy:return
 	if campaign.active():
-		if not campaign.remember_map_guess(destination):return
 		# Reading the map at a landmark should not respawn Anne or restart its mix.
 		if view=="world" and campaign.at(destination):
 			# Choosing the place is a visit, even when Anne is already there.

@@ -11,8 +11,8 @@ const FRONT := Rect2(705,284,510,511)
 const ROW_CHECK_Y := [431.0,559.0,685.0]
 const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
-const HUD_SCALE := .25
-const HUD_INK := 16
+const HUD_SCALE := .43
+const HUD_INK := 18
 const CHECKLIST_INK := 22
 const ROW_LABEL_WIDTH := 335.0
 const ROW_TEXT_HEIGHT := 72.0
@@ -56,13 +56,22 @@ static func mount(bar:Control,campaign:Node)->void:
         mask.create_from_image_alpha(art.get_image(),.45)
         button.texture_click_mask=mask
     UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
-    var row:=Rect2((Vector2(784,ROW_TOP[0])-REGIONS.clipped.position)*HUD_SCALE,Vector2(352,80)*HUD_SCALE)
+    var row:=Rect2((Vector2(770,337)-REGIONS.clipped.position)*HUD_SCALE,Vector2(338,48)*HUD_SCALE)
     var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
     caption.name="TaskCaption"
     UI.contain_caption(caption)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
+    for i in ROW_CHECK_Y.size():
+        var box:=Rect2(795,ROW_CHECK_Y[i]-36,330,72)
+        var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),16,Color("604838"))
+        line.name="TaskPreview%d"%i
+        line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        line.add_theme_font_override("font",UI.ACTION_FONT)
+        line.add_theme_constant_override("line_spacing",0)
+        line.clip_text=true
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
         var active := button.has_focus() or button.is_hovered()
@@ -74,12 +83,34 @@ static func mount(bar:Control,campaign:Node)->void:
 
 static func refresh(button:TextureButton,campaign:Node)->void:
     var title:String=campaign.host._tr("任务单","Task slip")
+    var task:String=campaign._task_summary() if campaign.active() else ""
     button.accessibility_name=title+" · T"
-    button.tooltip_text=title+" (T)"
-    (button.get_node("TaskCaption") as Label).text=title+" · T"
-    if campaign.active():
-        button.tooltip_text=campaign._task_summary()+" (T)"
-        button.accessibility_description=button.tooltip_text
+    if not task.is_empty():button.accessibility_name+=" · "+task
+    button.tooltip_text=title+" (T)" if task.is_empty() else title+" (T)\n"+task
+    button.accessibility_description=task
+    button.set_meta("current_task",task)
+    var heading:=button.get_node("TaskCaption") as Label
+    heading.text=campaign.host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(campaign.journey.state.day) if campaign.active() else title
+    var layout:=TextParagraph.new()
+    layout.width=330*HUD_SCALE-2
+    layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+    var points:=16
+    var language:String=campaign.host.preferences.values.language
+    while true:
+        layout.clear()
+        layout.add_string(task,UI.ACTION_FONT,points,language)
+        if layout.get_line_count()<=6 or points==14:break
+        points-=1
+    for i in ROW_CHECK_Y.size():
+        var label:=button.get_node("TaskPreview%d"%i) as Label
+        label.add_theme_font_size_override("font_size",points)
+        var lines:=PackedStringArray()
+        for index in range(i*2,mini(i*2+2,layout.get_line_count())):
+            var span:=layout.get_line_range(index)
+            var line:=task.substr(span.x,span.y-span.x).strip_edges()
+            if index==5 and layout.get_line_count()>6:line=line.left(maxi(1,line.length()-2))+"…"
+            lines.append(line)
+        label.text="\n".join(lines)
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host

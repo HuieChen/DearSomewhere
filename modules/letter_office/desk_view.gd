@@ -3,20 +3,18 @@ extends RefCounted
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const ART := "res://modules/letter_office/"
 const SURFACE := Rect2(0, 0, 1440, 810)
-const SEATED_CROP:=Rect2(96,108,1248,702)
 # The machine art retains the PSD coordinates used by its keys and roller.
 const MACHINE_SOURCE := Rect2(275, 212, 455, 352)
-const MACHINE := Rect2(907, 208, 386, 298.62)
-const SCRAPS := Rect2(165, 294, 187, 101)
+const MACHINE := Rect2(857, 211, 386, 298.62)
+const SCRAPS := Rect2(194, 308, 187, 101)
 const LETTERS := Rect2(936, 575, 253, 117)
 
 static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
-	var wood := Bitmap.texture(ART + "seated_window.webp")
+	var wood := Bitmap.texture(ART + "seated_rolltop.webp")
 	if close_up:
-		canvas.draw_texture_rect_region(wood, SURFACE, Rect2(wood.get_size() * Vector2(.14,.27), wood.get_size() * Vector2(.72,.72)))
+		canvas.draw_texture_rect_region(wood, SURFACE, Rect2(wood.get_size() * Vector2(.17,.26), wood.get_size() * Vector2(.68,.68)))
 	else:
-		var pixels:=wood.get_size()/SURFACE.size
-		canvas.draw_texture_rect_region(wood,SURFACE,Rect2(SEATED_CROP.position*pixels,SEATED_CROP.size*pixels))
+		canvas.draw_texture_rect(wood,SURFACE,false)
 
 # Trace only the outside of the supplied cutout. The RGB artwork and its internal
 # transparency stay intact, including the narrow slots in the roller assembly.
@@ -59,7 +57,7 @@ static func machine_art() -> Texture2D:
 	return _machine
 
 const FOLIO := Rect2(274,471,143,207)
-const DRAWER_PULL := Rect2((Vector2(143,727)-SEATED_CROP.position)*SURFACE.size/SEATED_CROP.size,Vector2(218,62)*SURFACE.size/SEATED_CROP.size)
+const DRAWER_PULL := Rect2(658,751,128,42)
 
 const PAPER_STACK := Rect2(126,455,112,133)
 const OUTGOING := Rect2(86,590,173,96.33)

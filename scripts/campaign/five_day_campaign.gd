@@ -68,7 +68,7 @@ const LETTER_REFERRALS := {
 const ROUND_LEADS := {
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "戳上写着「社区值班」。我去社区中心找值班的人认一认。","The stamp says “community duty.” I’ll try the desk at the community center."],
-    "offer:1": ["把广告单带去餐车，给咸鱼看看右下角的笔。","Take the flyer to Xianyu at the food truck. Show her the pen in the bottom corner.",
+    "offer:1": ["广告单右下角画了支笔。镇上谁认得？","There’s a pen drawn in the bottom corner. Who might recognise it?",
         "先去餐车问问。等餐的人来来往往，也许有人见过这张单子。","I’ll take the flyer to the food truck. Someone in the lunch queue might have seen it."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
         "昨天那张回执也是爪印。我带退件回社区中心问问。","Yesterday’s receipt had a paw print too. I’ll take the returned letter back to the community center."],
@@ -317,9 +317,13 @@ func resident_cue(id:String)->String:
     if not active():return ""
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
+    if has_mail_to_present() and not speaker.is_empty():
+        # An unresolved address should never put a delivery marker over the
+        # answer. Witnesses and the receiving resident offer the same cue.
+        if current.get("speaker","")==speaker or LETTER_REFERRALS.get(journey.token(),{}).has(speaker):
+            return "news"
     if speaker!="" and current.get("speaker","")==speaker:return "delivery"
     if (id=="chef" and current.get("kind")=="purchase") or (id=="bookseller" and current.get("place")=="bookstore"):return "delivery"
-    if has_mail_to_present() and LETTER_REFERRALS.get(journey.token(),{}).has(speaker) and speaker not in journey.work(journey.current_id()).get("heard_referrals",[]):return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
     var turns:=_resident_after_work(id)
@@ -487,6 +491,8 @@ func carried_observations(id:String)->Array:
 func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var role:=AuthoredMail.sealed_for(id)
     var face:=AuthoredMail.place(parent,role,box)
+    var dust:=preload("res://scripts/campaign/mail_dust.gd")
+    dust.attach(face,dust.saved_coverage(journey,id))
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)

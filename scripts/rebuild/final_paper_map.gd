@@ -55,7 +55,15 @@ static func hotspot_entries()->Array:
 	for entry in entries:entry[1].position-=SOURCE_REGION.position
 	return entries
 
+var _marked_letter_destination:= ""
 func mark_letter_destination(destination:String)->void:
+	var previous_mark:=get_node_or_null("LetterPencilMark")
+	if previous_mark:
+		remove_child(previous_mark)
+		previous_mark.queue_free()
+	var previous:=get_node_or_null("Map_"+_marked_letter_destination) as Button
+	if previous:previous.accessibility_description=""
+	_marked_letter_destination=destination
 	if not DESTINATION_NAMES.has(destination):return
 	var building:=get_node("Map_"+destination) as Button
 	var mark:=Line2D.new()

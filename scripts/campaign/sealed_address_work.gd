@@ -4,6 +4,7 @@ signal checkpoint(progress:Dictionary)
 signal restored
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
+const Dust=preload("res://scripts/campaign/mail_dust.gd")
 const KINDS={"mayor:0":"dust","blank:0":"letters","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
 const CUES={
     "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
@@ -19,6 +20,7 @@ const PLATE:=Vector2(346,142)
 const FOLD:=Vector2(317,222)
 const MASK_HOME:=Vector2(560,245)
 const BRUSH_HOME:=Vector2(677,132)
+const BRISTLES:=Vector2(-9,5)
 var mode:String
 var en:bool
 var progress:Dictionary
@@ -35,11 +37,12 @@ var offset:=Vector2.ZERO
 var mask_image:ImageTexture
 var finished:=false
 var cue:Label
-var dust_mask:Image
-var dust_texture:ImageTexture
 var using_keyboard:=false
 var strip_origin:=Vector2.ZERO
 var fragments:Array[Node2D]=[]
+var dust_layer:Control
+var dust_amount:Array[float]=[]
+var mouse_drag:=false
 
 
 func configure(token:String,saved:Dictionary,english:bool)->void:
@@ -57,7 +60,9 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     focus_mode=FOCUS_ALL
     var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Rect2(18,0,616,374))
     original.mouse_filter=MOUSE_FILTER_IGNORE
-    if mode=="dust":setup_dust(original)
+    if mode=="dust":
+        dust_amount=Dust.remaining(progress)
+        dust_layer=Dust.attach(original,dust_amount)
     if mode=="pieces":
         setup_fragments(original)
         for i in 3:
@@ -80,6 +85,7 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     pointer=home()
     accessibility_name=cue.text
     grab_focus()
+    if mode=="dust" and dust_amount.max()<=0.0:complete.call_deferred()
 
 func home()->Vector2:
     match mode:
@@ -89,7 +95,10 @@ func home()->Vector2:
         "flap":return FOLD+Vector2(0,-66+fold*132)
         _:return pieces[selected]+Vector2(48,33)
 
-func dust_at(i:int)->Vector2:return Vector2(190+i*47,175+sin(i*1.9)*6)
+func dust_at(i:int)->Vector2:
+    if is_instance_valid(dust_layer):
+        return Vector2(18,0)+dust_layer.position+Dust.patch(i)*dust_layer.scale
+    return Vector2(18,0)+Dust.patch(i)
 func glyph_at(i:int)->Vector2:return Vector2(215+i*93,181)
 func piece_target(i:int)->Vector2:return strip_origin+Vector2(i*94,0)
 func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
@@ -126,21 +135,11 @@ func marks(pos:Vector2,color:Color)->void:
     for p:Vector2 in [pos+Vector2(10,11),pos+PLATE-Vector2(11,10)]:
         stamp.draw_arc(p,5,0,TAU,18,color,2,true)
 func paint()->void:
-    if mode in ["letters","mask"]:
+    if mode not in ["flap","pieces","dust"]:
         stamp.draw_rect(Rect2(ORIGIN,PLATE),PAPER)
     match mode:
         "dust":
-            for i in 7:
-                var p:=dust_at(i)
-                var remaining:=dust_mask.get_pixelv(Vector2i(p/3.0)).r
-                var tint:=INK.lerp(Color("a49a9b"),remaining*.88)
-                ink("NANXING"[i],Vector2(p.x-8,190),27,tint)
-            var end:=brush+Vector2(43,-43)
-            stamp.draw_line(brush,end,Color("795444"),13,true)
-            stamp.draw_line(brush-Vector2(12,-13),brush+Vector2(3,-3),Color("ccaa70"),21,true)
-            for i in 4:
-                var p:=brush+Vector2(i*3-10,i*3-6)
-                stamp.draw_line(p,p+Vector2(-11,13),Color("976f4b"),2,true)
+            paint_brush()
         "letters":
             var text:String="STOP" if progress.back else "BUS"
             ink("←  loop line  ·  Wednesday" if progress.back else "Wednesday  ·  loop line  →",ORIGIN+Vector2(14,26),17)
@@ -177,36 +176,6 @@ func paint()->void:
             # Both halves share the same baseline when the outer corner lies flat.
     if using_keyboard and has_focus() and not grabbed:
         stamp.draw_arc(pointer,9,0,TAU,18,Color("8a6551"),2,true)
-
-func setup_dust(original:Control)->void:
-    dust_mask=Image.create(260,128,false,Image.FORMAT_L8)
-    dust_mask.fill(Color.WHITE)
-    var saved:=Marshalls.base64_to_raw(str(progress.get("wipes","")))
-    if saved.size()==260*128:
-        dust_mask.set_data(260,128,false,Image.FORMAT_L8,saved)
-    else:
-        for i in progress.done:
-            if int(i)>=0 and int(i)<7:wipe_dust(dust_at(int(i)),dust_at(int(i)))
-    dust_texture=ImageTexture.create_from_image(dust_mask)
-    var veil:=original.get_child(0).duplicate() as CanvasItem
-    original.add_child(veil)
-    var finish:=ShaderMaterial.new()
-    finish.shader=preload("res://scripts/campaign/envelope_dust.gdshader")
-    finish.set_shader_parameter("remaining",dust_texture)
-    finish.set_shader_parameter("paper_origin",original.position)
-    veil.material=finish
-
-func wipe_dust(a:Vector2,b:Vector2)->void:
-    var start:=a/3.0
-    var end:=b/3.0
-    var box:=Rect2i(Rect2(start,Vector2.ZERO).expand(end).grow(9)).intersection(Rect2i(0,0,260,128))
-    for y in range(box.position.y,box.end.y):
-        for x in range(box.position.x,box.end.x):
-            var pt:=Vector2(x,y)
-            var nearest:=start if start.is_equal_approx(end) else Geometry2D.get_closest_point_to_segment(pt,start,end)
-            var edge:=smoothstep(3.3,8.5,pt.distance_to(nearest))
-            var prev:=dust_mask.get_pixel(x,y).r
-            if edge<prev:dust_mask.set_pixel(x,y,Color(edge,edge,edge))
 
 func torn_finish(part:int,origin:Vector2,shadow:=false)->ShaderMaterial:
     var finish:=ShaderMaterial.new()
@@ -251,6 +220,22 @@ func place_fragments()->void:
         piece.z_index=2 if grabbed and selected==i else 0
         piece.get_child(0).visible=not in_place
 
+func paint_brush()->void:
+    stamp.draw_set_transform(brush,deg_to_rad(-39),Vector2.ONE)
+    var shadow:=PackedVector2Array()
+    for i in 28:
+        shadow.append(Vector2(23,8)+Vector2.from_angle(float(i)*TAU/28.0)*Vector2(44,12))
+    stamp.draw_colored_polygon(shadow,Color(.25,.14,.08,.14))
+    stamp.draw_colored_polygon(PackedVector2Array([Vector2(-20,-16),Vector2(12,-11),Vector2(24,-7),Vector2(24,7),Vector2(12,11),Vector2(-20,16),Vector2(-24,9),Vector2(-24,-9)]),Color("c6a171"))
+    stamp.draw_line(Vector2(23,0),Vector2(64,0),Color("975f3c"),14.0,true)
+    stamp.draw_circle(Vector2(64,0),7,Color("975f3c"),true,-1.0,true)
+    stamp.draw_line(Vector2(24,-3),Vector2(64,-3),Color("bc8456"),3.0,true)
+    stamp.draw_colored_polygon(PackedVector2Array([Vector2(7,-12),Vector2(23,-8),Vector2(23,8),Vector2(7,12)]),Color("a79063"))
+    for i in 6:
+        var y:=float(i-2)*4
+        stamp.draw_line(Vector2(-20,y),Vector2(6,y*.68),Color("ae895c"),1.0,true)
+    stamp.draw_set_transform(Vector2.ZERO)
+
 func turn()->void:
     progress.back=not progress.back
     save_progress()
@@ -267,6 +252,7 @@ func _gui_input(event:InputEvent)->void:
         if event.pressed:
             grab_focus()
             take(pointer)
+            mouse_drag=mode=="dust" and grabbed
         else:drop()
         accept_event()
     elif event is InputEventMouseMotion and grabbed:
@@ -274,19 +260,36 @@ func _gui_input(event:InputEvent)->void:
         accept_event()
     elif event is InputEventKey and event.pressed:
         using_keyboard=true
-        var dir:Vector2={KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}.get(event.keycode,Vector2.ZERO)
+        var code:int=event.keycode if event.keycode!=0 else event.physical_keycode
+        var dir:Vector2={KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}.get(code,Vector2.ZERO)
         if dir!=Vector2.ZERO:
             move_to((pointer+dir*(3 if event.shift_pressed else 16)).clamp(Vector2.ZERO,Vector2(765,375)))
-        elif event.keycode in [KEY_SPACE,KEY_ENTER]:
+        elif code in [KEY_SPACE,KEY_ENTER]:
             if grabbed:drop()
             else:take(pointer)
         else:return
         accept_event()
     queue_ink()
 
+func _input(event:InputEvent)->void:
+    if mode!="dust" or not mouse_drag:return
+    if event is InputEventMouseMotion:
+        move_to(make_input_local(event).position)
+    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+        if not event.canceled:move_to(make_input_local(event).position)
+        drop()
+    else:return
+    get_viewport().set_input_as_handled()
+
+func _notification(what:int)->void:
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and mode=="dust" and grabbed:drop()
+
 func take(pos:Vector2)->void:
     match mode:
-        "dust":grabbed=pos.distance_to(brush)<69
+        "dust":
+            var contact:Vector2=(pos-brush).rotated(deg_to_rad(39))
+            grabbed=Rect2(-26,-19,100,38).has_point(contact)
+            offset=brush-pos
         "letters":
             var idx:int=progress.letters
             if idx>=7 or progress.back!=(idx>=3):return
@@ -308,30 +311,45 @@ func take(pos:Vector2)->void:
                     break
 
 func move_to(pos:Vector2)->void:
-    var start:=pointer
     pointer=pos
     if grabbed:
         match mode:
             "dust":
-                brush=pos
-                wipe_dust(start,pos)
-                dust_texture.update(dust_mask)
-                for i in 7:
-                    if i not in progress.done and Geometry2D.get_closest_point_to_segment(dust_at(i),start,pos).distance_to(dust_at(i))<25:
-                        progress.done.append(i)
-                if progress.done.size()==7:complete()
+                var start:=brush
+                brush=pos+offset
+                _sweep(start+BRISTLES,brush+BRISTLES)
             "mask":mask_at=pos+offset
             "flap":fold=clampf((pos.y-FOLD.y+89)/178,0,1)
             "pieces":pieces[selected]=pos+offset
     queue_ink()
 
+func _sweep(from:Vector2,to:Vector2)->void:
+    var distance:=from.distance_to(to)
+    if distance<.5:return
+    # Integrate over travelled distance so identical strokes clean the same
+    # amount even when the pointer reports fewer motion events.
+    var samples:=maxi(1,ceili(distance/6.0))
+    for i in Dust.PATCH_COUNT:
+        if dust_amount[i]<=0.0:continue
+        var cleared:=0.0
+        for sample in samples:
+            var at:=from.lerp(to,(float(sample)+.5)/samples)
+            cleared+=(1.0-smoothstep(5.0,34.0,at.distance_to(dust_at(i))))*distance/samples
+        dust_amount[i]=maxf(0.0,dust_amount[i]-cleared/72.0)
+        if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
+    progress.dust=dust_amount.duplicate()
+    if is_instance_valid(dust_layer):dust_layer.refresh()
+
 func drop()->void:
     if not grabbed:return
     grabbed=false
+    mouse_drag=false
     match mode:
         "dust":
             brush=BRUSH_HOME
-            progress.wipes=Marshalls.raw_to_base64(dust_mask.get_data())
+            if progress.done.size()==Dust.PATCH_COUNT:
+                save_progress()
+                complete()
         "mask":
             if mask_at.distance_to(ORIGIN)<=18:
                 mask_at=ORIGIN

@@ -19,11 +19,21 @@ static func loose_path(tip:Vector2,unwound:float,slack:float=0.0,grip:Variant=nu
     var start:=contact(unwound)
     var held:Vector2=tip if grip==null else Vector2(grip)
     var tangent:=Vector2.from_angle(maxf(ENTRY,EXIT-unwound)+PI*.5)
-    var control:=start+tangent*minf(130.0,start.distance_to(held)*.45)
-    control.y+=minf(25.0,start.distance_to(held)*.12)*slack
+    var reach:=start.distance_to(held)
+    var control:=start+tangent*minf(130.0,reach*.45)
+    control.y+=minf(25.0,reach*.12)*slack
     var points:=PackedVector2Array()
-    _curve(points,start,control,held,36)
-    if grip!=null:_curve(points,held,held.lerp(tip,.5),tip,12)
+    if grip!=null and held.distance_to(tip)>1.0:
+        # The strand passes through the fingers without a corner. Both sides
+        # share the tail's tangent; the actual grabbed fibre stays under hand.
+        var tail:Vector2=(tip-held).normalized()
+        var handle:=minf(held.distance_to(tip)*.45,reach*.3)
+        for i in range(37):
+            var t:=float(i)/36.0
+            points.append(start.bezier_interpolate(control,held-tail*handle,held,t))
+        _curve(points,held,held.lerp(tip,.5),tip,12)
+    else:
+        _curve(points,start,control,held,36)
     return points
 
 static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float,released_slack:float,grip:Variant=null)->void:
@@ -65,19 +75,36 @@ static func _curve(path:PackedVector2Array,a:Vector2,b:Vector2,c:Vector2,count:i
         path.append(a.lerp(b,t).lerp(b.lerp(c,t),t))
 
 static func _ribbon(canvas:Control,atlas:Texture2D,path:PackedVector2Array,tint:Color)->void:
-    for i in range(1,path.size()):
-        var a:=path[i-1]
-        var b:=path[i]
-        if a.distance_squared_to(b)<.01:continue
-        var normal:Vector2=(b-a).normalized().orthogonal()*10.0
-        var t0:=float(i-1)/(path.size()-1)
-        var t1:=float(i)/(path.size()-1)
-        var source_a:=_source(t0)
-        var source_b:=_source(t1)
-        var source_normal:Vector2=(source_b-source_a).normalized().orthogonal()*10.0
-        var points:=PackedVector2Array([a-normal,a+normal,b+normal,b-normal])
-        var uv:=PackedVector2Array([(source_a-source_normal)/atlas.get_size(),(source_a+source_normal)/atlas.get_size(),(source_b+source_normal)/atlas.get_size(),(source_b-source_normal)/atlas.get_size()])
-        canvas.draw_primitive(points,PackedColorArray([tint]),uv,atlas)
+    var mesh:=ribbon_mesh(path,atlas.get_size())
+    var vertices:PackedVector2Array=mesh.vertices
+    var uv:PackedVector2Array=mesh.uv
+    for i in range(0,vertices.size()-2,2):
+        canvas.draw_primitive(PackedVector2Array([vertices[i],vertices[i+1],vertices[i+3],vertices[i+2]]),PackedColorArray([tint]),PackedVector2Array([uv[i],uv[i+1],uv[i+3],uv[i+2]]),atlas)
+
+static func ribbon_mesh(path:PackedVector2Array,atlas_size:Vector2)->Dictionary:
+    var line:=PackedVector2Array()
+    var lengths:=PackedFloat32Array([0.0])
+    for point in path:
+        if not line.is_empty() and point.distance_squared_to(line[-1])<.04:continue
+        if not line.is_empty():lengths.append(lengths[-1]+point.distance_to(line[-1]))
+        line.append(point)
+    var vertices:=PackedVector2Array()
+    var uv:=PackedVector2Array()
+    if line.size()<2:return {"vertices":vertices,"uv":uv}
+    for i in line.size():
+        var before:Vector2=(line[i]-line[maxi(0,i-1)]).normalized()
+        var after:Vector2=(line[mini(i+1,line.size()-1)]-line[i]).normalized()
+        var direction:Vector2=(before+after).normalized()
+        if direction.is_zero_approx():direction=after if not after.is_zero_approx() else before
+        # Shared vertices close the join. Bounded normals avoid miter spikes
+        # when the loose end doubles back beside a button.
+        var normal:=direction.orthogonal()*10.0
+        var t:float=lengths[i]/lengths[-1]
+        var sample:=_source(t)
+        var source_normal:Vector2=Vector2(109,13).lerp(Vector2(105,64),t).normalized().orthogonal()*10.0
+        vertices.append_array(PackedVector2Array([line[i]-normal,line[i]+normal]))
+        uv.append_array(PackedVector2Array([(sample-source_normal)/atlas_size,(sample+source_normal)/atlas_size]))
+    return {"vertices":vertices,"uv":uv}
 
 static func _source(t:float)->Vector2:
     var a:=Vector2(446,10)
