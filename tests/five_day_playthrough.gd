@@ -66,6 +66,7 @@ func shot(label:String)->void:
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png(evidence+label+".png")
 func travel(place:String)->bool:
+    await wait_ready()
     if host.campaign.at(place):return true
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await wait_ready()
@@ -131,6 +132,11 @@ func open_current()->bool:
             if not await click("CampaignInteract"):return false
             for frame in 200:
                 if is_instance_valid(host.modal):break
+                await process_frame
+        elif current.get("speaker")=="Arthur" and current.place=="chess_stall" and node("StashBoard")==null and not host.campaign._needs_food_stash():
+            if not await click("ChessConversation"):return false
+            var approach_deadline:=Time.get_ticks_msec()+10000
+            while not is_instance_valid(host.modal) and Time.get_ticks_msec()<approach_deadline:
                 await process_frame
         elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
