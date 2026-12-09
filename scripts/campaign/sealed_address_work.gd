@@ -38,6 +38,8 @@ var cue:Label
 var dust_mask:Image
 var dust_texture:ImageTexture
 var using_keyboard:=false
+var strip_origin:=Vector2.ZERO
+var fragments:Array[Node2D]=[]
 
 
 func configure(token:String,saved:Dictionary,english:bool)->void:
@@ -51,13 +53,16 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     progress.fold=clampf(float(progress.get("fold",0)),0,1)
     fold=progress.fold
     if progress.get("mask") is Array:mask_at=Vector2(progress.mask[0],progress.mask[1])
-    for i in 3:
-        if i in progress.done:pieces[i]=piece_target(i)
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
     var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Rect2(18,0,616,374))
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":setup_dust(original)
+    if mode=="pieces":
+        setup_fragments(original)
+        for i in 3:
+            if i in progress.done:pieces[i]=piece_target(i)
+        place_fragments()
     stamp=Control.new()
     UI.place(stamp,self,Rect2(0,0,777,383))
     stamp.mouse_filter=MOUSE_FILTER_IGNORE
@@ -86,7 +91,7 @@ func home()->Vector2:
 
 func dust_at(i:int)->Vector2:return Vector2(190+i*47,175+sin(i*1.9)*6)
 func glyph_at(i:int)->Vector2:return Vector2(215+i*93,181)
-func piece_target(i:int)->Vector2:return Vector2(178+i*94,154)
+func piece_target(i:int)->Vector2:return strip_origin+Vector2(i*94,0)
 func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
 
 func make_mask()->void:
@@ -170,17 +175,6 @@ func paint()->void:
                 stamp.draw_line(shape[1],shape[2],Color("fff1e6"),1.6,true)
             stamp.draw_line(FOLD+Vector2(-136,0),FOLD+Vector2(136,0),Color("926e614d"),1.2,true)
             # Both halves share the same baseline when the outer corner lies flat.
-        "pieces":
-            # The old gum and the surviving ends locate the strip on the envelope.
-            stamp.draw_rect(Rect2(piece_target(0)-Vector2(2,1),Vector2(286,68)),Color("a6886c24"))
-            for x in [0,281]:
-                var end:=piece_target(0)+Vector2(x,0)
-                stamp.draw_line(end+Vector2(-6,11),end+Vector2(7,11),Color("ae826074"),1.6,true)
-                stamp.draw_line(end+Vector2(-6,56),end+Vector2(7,56),Color("ae826074"),1.6,true)
-            for i in 3:
-                if not (grabbed and selected==i):draw_fragment(i)
-            if grabbed:draw_fragment(selected)
-            stamp.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
     if using_keyboard and has_focus() and not grabbed:
         stamp.draw_arc(pointer,9,0,TAU,18,Color("8a6551"),2,true)
 
@@ -214,41 +208,56 @@ func wipe_dust(a:Vector2,b:Vector2)->void:
             var prev:=dust_mask.get_pixel(x,y).r
             if edge<prev:dust_mask.set_pixel(x,y,Color(edge,edge,edge))
 
-func torn_edge(side:int)->PackedVector2Array:
-    var edge:=PackedVector2Array()
-    for n in 18:
-        var y:=66.0*n/17
-        var x:=0.0
-        if side in [1,2]:
-            x=sin(n*.69+side)*6.0+sin(n*1.85+side)*2.8
-        edge.append(Vector2(x,y))
-    return edge
+func torn_finish(part:int,origin:Vector2,shadow:=false)->ShaderMaterial:
+    var finish:=ShaderMaterial.new()
+    finish.shader=preload("res://scripts/campaign/torn_envelope.gdshader")
+    finish.set_shader_parameter("part",part)
+    finish.set_shader_parameter("strip_in_art",origin)
+    finish.set_shader_parameter("shadow",shadow)
+    return finish
 
-func draw_fragment(i:int)->void:
-    var left:=torn_edge(i)
-    var right:=torn_edge(i+1)
-    var points:=PackedVector2Array()
-    for p in right:points.append(p+Vector2(94,0))
-    for n in range(left.size()-1,-1,-1):points.append(left[n])
-    var loose:bool=i not in progress.done
-    var tilt:float=[-.105,.07,-.08][i] if loose and not grabbed else 0.0
-    var shadow:=Vector2(3,5) if loose else Vector2(.8,1.1)
-    if grabbed and selected==i:shadow=Vector2(5,8)
-    stamp.draw_set_transform(pieces[i]+shadow,tilt,Vector2.ONE)
-    stamp.draw_colored_polygon(points,Color("50372d40"))
-    stamp.draw_set_transform(pieces[i],tilt,Vector2.ONE)
-    stamp.draw_colored_polygon(points,Color("ede2c6"))
-    if i>0:stamp.draw_polyline(left,Color("fff5d9"),2.2,true)
-    for row in [11,56]:
-        var dy:=float(row)
-        stamp.draw_line(Vector2(left[3].x+2,dy),Vector2(94+right[3].x-2,dy),Color("af7d696b"),1.2,true)
-    ink(["TH","URS","DAY"][i],Vector2(10,44),29,Color("65534b"))
+func setup_fragments(original:Control)->void:
+    var art:=original.get_child(0) as CanvasItem
+    var cut:=Mail.stock_bounds(original).end-Vector2(282,66)
+    strip_origin=original.position+cut
+    art.material=torn_finish(-1,cut)
+    for index in 3:
+        var scrap:=Node2D.new()
+        scrap.name="TornCorner"+str(index)
+        add_child(scrap)
+        fragments.append(scrap)
+        for shadow:bool in [true,false]:
+            var stock=art.duplicate()
+            scrap.add_child(stock)
+            stock.position=original.position-piece_target(index)
+            if shadow:stock.position+=Vector2(2,3)
+            stock.material=torn_finish(index,cut,shadow)
+        var clip:=Control.new()
+        clip.clip_contents=true
+        clip.mouse_filter=MOUSE_FILTER_IGNORE
+        scrap.add_child(clip)
+        clip.position=Vector2(0,12)
+        clip.size=Vector2(94,42)
+        var date:=UI.label(clip,"THURSDAY",Rect2(6-94*index,0,270,42),32,Color("77564d"))
+        date.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        date.mouse_filter=MOUSE_FILTER_IGNORE
+
+func place_fragments()->void:
+    for i in fragments.size():
+        var piece:=fragments[i]
+        piece.position=pieces[i]
+        var in_place:bool=i in progress.done
+        piece.rotation=0.0 if in_place or (grabbed and selected==i) else [-.12,.08,-.06][i]
+        piece.z_index=2 if grabbed and selected==i else 0
+        piece.get_child(0).visible=not in_place
 
 func turn()->void:
     progress.back=not progress.back
     save_progress()
     queue_ink()
-func queue_ink()->void:stamp.queue_redraw()
+func queue_ink()->void:
+    if mode=="pieces":place_fragments()
+    stamp.queue_redraw()
 
 func _gui_input(event:InputEvent)->void:
     if finished:return
