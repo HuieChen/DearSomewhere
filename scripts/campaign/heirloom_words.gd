@@ -78,6 +78,7 @@ static func earn(controller, word:String) -> bool:
 
 static func arrived(controller,word:String)->void:
     controller.host.sound.play("paper",-5.0)
+    controller._refresh_task_caption()
     var waiting:Array=controller.get_meta("arriving_word_slips",[])
     waiting.append(word)
     controller.set_meta("arriving_word_slips",waiting)

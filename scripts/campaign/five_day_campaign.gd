@@ -1724,6 +1724,9 @@ func offer_last_photo(done:Callable=Callable())->void:
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()
     mount()
+    if journey.token()=="cat_letter:3" and next.get("kind")=="read" and at("residential"):
+        _open_paper(next)
+        return
     # A street or shop visit leaves the next resident or object in the world.
     # Mail spread on the same postal table can stay in Anne's hands.
     if next.is_empty() or next.kind=="talk" or host.view!="post_office_room" or next.place!="post_office":return
@@ -1871,7 +1874,7 @@ func _task_summary()->String:
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住露出的纸边，抽出外婆的信。","Take the edge of the paper and draw out Grandma’s letter.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
-        return host._tr("捏住上扣右侧的绳头，逆时针绕开，再松手。","Hold the loose end to the right of the upper button. Unwind counterclockwise, then let go.")
+        return host._tr("看看外婆的信封。","Look at Grandma’s envelope.")
     if not _morning_seen():
         return host._tr("找 Mossner 交班。","Meet Mossner.")
     if journey.token()=="music_home:0":return map_letter_note()

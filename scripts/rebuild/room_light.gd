@@ -3,7 +3,7 @@ extends RefCounted
 const Atmosphere=preload("res://scripts/rebuild/street_atmosphere.gd")
 const PAINT=preload("res://scripts/rebuild/room_light.gdshader")
 const ROOM_COLORS=[Color("fff9f0"),Color.WHITE,Color("f4d4b7"),Color("abb0bf")]
-const SKY_COLORS=[Color("f6f6ff"),Color.WHITE,Color("f5b5a0"),Color("434f79")]
+const SKY_COLORS=[Color("d5e1ff"),Color.WHITE,Color("ffae83"),Color("39446d")]
 const PANES={
     "post_office":[Vector4(.17,.156,.353,.508),Vector4(.036,.23,.121,.468),Vector4(.632,.305,.84,.600)],
     "tarot_shop":[Vector4(.337,.092,.593,.543)],

@@ -452,12 +452,12 @@
           "From Irene"
         ],
         "ink": [
-          "旧址停用　／　邮员可开封核实",
-          "Address retired / courier may open to check identity"
+          "旧址停用",
+          "Address retired"
         ],
         "note": [
-          "外封有开封许可，旧地址被划去了一道。",
-          "A line crosses the old address; the outside gives the courier permission to open it."
+          "旧地址被划去了一道。",
+          "A line crosses the old address."
         ]
       }
     ]
