@@ -1,3 +1,18 @@
+
+## 2026-12-09 · Letter Office at the writing chair
+
+The verified Windows build is `DearSomewhere-ChairStudio-21d99b63`, runtime commit `21d99b630024ca4853e9c5319969a3835d5ed6f6`. The working surface is the roll-top cabinet beside the orange chair in the supplied right room. The sorting tray remains below the window. The cabinet, machine, supplies and folio have independent hit areas. The writing procedure uses the supplied letter and candle. The 195 existing source images, original correspondence and candle compare identically with the incoming postal build. The 12 new issuer graphics match their upstream Twemoji v16.0.1 SVG hashes.
+
+| Day | Chinese and English checks in the chair scene |
+| --- | --- |
+| 1 | Sat down, checked the paper slots, opened the drawer, selected kraft, used the machine, stood up. Chinese also exercised all 678 folio records, cutting, gluing, reloading and folding. |
+| 2 | Repeated the chair, paper slots, cream envelope, machine and exit. Separate commissioned-letter run exercised cutting, typing, packing, sealing and filing. |
+| 3 | Repeated the chair, slots, kraft envelope, machine and exit. The actual Windows executable was also driven through title, chapter selection, right room, seated desk, drawer, typewriter and standing up. |
+| 4 | Repeated the chair, slots, cream envelope, machine and exit. |
+| 5 | Repeated the chair, slots, kraft envelope, machine and exit. |
+
+The final GPU suites passed 55 checks in Chinese (1280 × 720), 55 in English (960 × 540), 38 in the folio and 116 in the commissioned-letter flow. The folio and full commission were targeted checks on the days above. Protected sources, exact export hashes, captures and native logs are in the versioned build's QA and SOURCE_VERSION.json. Some intermediate runs missed a click after pointer movement. The final harness allows the embedded viewport a frame to resolve the pointer. The native Windows run used ordinary clicks and Escape and a separate save profile.
+
 ## 2026-12-09 · Direction triangles across the five-day journey
 
 The Windows playtest build from `dba9d8c8` uses the conversation stationery’s filled triangle for the stair controls, page turns, room passages and settings selectors. The icon rotates independently of the caption font. Chinese and English use the same shape. The recipe book’s next-page button now points to the right once.
