@@ -63,12 +63,6 @@ static func mount(bar:Control,campaign:Node)->void:
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
-    var lead:=UI.label(button,"",Rect2(15,75,107,57),15,Color("503c2f"))
-    lead.name="TaskLead"
-    lead.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    lead.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    lead.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    lead.mouse_filter=Control.MOUSE_FILTER_IGNORE
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
         var active := button.has_focus() or button.is_hovered()
@@ -83,7 +77,6 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     button.accessibility_name=title+" · T"
     button.tooltip_text=title+" (T)"
     (button.get_node("TaskCaption") as Label).text=title+" · T"
-    (button.get_node("TaskLead") as Label).text=campaign.task_landmark() if campaign.active() else ""
     if campaign.active():
         button.tooltip_text=campaign._task_summary()+" (T)"
         button.accessibility_description=button.tooltip_text
@@ -102,6 +95,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var rows:Array[String]=[campaign._task_summary()]
     var active_id:String = journey.current_id()
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
+    var investigation:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(journey.token(),{})
+    if not investigation.is_empty() and not campaign._awaiting_pickup():
+        rows.append(investigation.question[int(host.preferences.values.language=="en")])
+        mail_ids.append("")
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
         if item.id in campaign.State.PERSONAL_LETTERS:continue

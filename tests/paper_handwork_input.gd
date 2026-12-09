@@ -1,0 +1,87 @@
+extends "res://tests/five_day_playthrough.gd"
+
+func run()->void:
+    var english:bool="--english" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
+    root.unfocusable=true
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    host.preferences.values.language="en" if english else "zh"
+    var j=host.campaign.journey
+    j.path="user://qa/handwork.json"
+    j.new_journey()
+    j.state.intro_seen=true
+    var n:=0
+    for token:String in ["mayor:0","rae:0","cici_forward:0","returned_mayor:0"]:
+        host._close()
+        var id:=token.get_slice(":",0)
+        var story:Dictionary=j.event(id)
+        j.state.day=int(story.day)
+        j.state.briefings[str(story.day)]=true
+        for dep in story.get("after",[]):j.state.events[dep].done=true
+        j.state.events[id].collected=true
+        j.state.events[id].step=0
+        j.state.selected=id
+        host._post_office_room(1)
+        var paper=preload("res://scripts/campaign/campaign_paper.gd").new()
+        host.modal=paper
+        host.add_child(paper)
+        paper.size=Vector2(1600,900)
+        paper.configure(host.campaign,story.steps[0])
+        await settle(.4)
+        var work=node("SealedAddressWork")
+        if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
+        var trans:Transform2D=work.get_global_transform()
+        await shot("before-"+work.mode)
+        if work.mode=="dust":
+            await slide_on_desk(trans*work.BRUSH_HOME,trans*work.dust_at(4))
+            verify(work.progress.done.size()>0 and work.progress.done.size()<7,"brush leaves a partial stroke")
+            await shot("partial-dust")
+            for i in 7:
+                if i not in work.progress.done:await slide_on_desk(trans*work.BRUSH_HOME,trans*work.dust_at(i))
+        elif work.mode=="pieces":
+            for i in 3:
+                var grip:=Vector2(31,29)
+                await slide_on_desk(trans*(work.pieces[i]+grip),trans*(work.piece_target(i)+grip))
+                if i==1:await shot("partial-pieces")
+        elif work.mode=="mask":
+            await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
+        else:await slide_on_desk(trans*(work.FOLD+Vector2(0,-60)),trans*(work.FOLD+Vector2(0,88)))
+        await shot("after-"+work.mode)
+        await settle(.9)
+        verify(paper.answer.get("exterior_restored",false),"restored exterior saved "+id)
+        n+=1
+    host._close()
+    j.state.day=1
+    j.state.evidence.attic_key="key"
+    j.state.evidence.notebook="received"
+    host.campaign.open_attic()
+    await settle(.65)
+    await click("AtticFirstLetter")
+    await settle(.45)
+    await shot("loose-pages")
+    if node("KeptLetterNext")!=null:
+        await click("KeptLetterNext")
+        await settle(.4)
+        await shot("turned-pages")
+    host._close()
+    host._post_office_room(1)
+    await settle(.5)
+    await click_at(Vector2(426,635))
+    await settle(.4)
+    var desk=host.modal.desk
+    await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*1600.0/1440.0)
+    await settle(.45)
+    verify(desk.modal.find_child("OfficeEnvelopes",true,false)!=null,"correspondence stack opens from the chair")
+    await shot("office-envelopes")
+    var exposed:Button=desk.modal.find_child("OfficeEnvelope_Theo",true,false)
+    if verify(exposed!=null,"another envelope is reachable"):
+        await click_at((exposed.get_global_transform()*Vector2(97,56))*1600.0/1440.0)
+        await settle(.4)
+        verify(str(desk.active_letter())!="Theo" and desk.request_index==1,"turning to Theo reads the request without accepting it")
+        await shot("office-theo")
+    print("HANDWORK ",n," exteriors, ",checks," checks, failures=",errors)
+    quit(0 if errors.is_empty() else 1)

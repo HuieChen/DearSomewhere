@@ -1727,28 +1727,6 @@ func _observed_facts(id:String, english:bool)->Array:
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
     return records
 
-func task_landmark()->String:
-    if journey.state.finished:return host._tr("末信已寄出","Letter posted")
-    var step:Dictionary=journey.current_step()
-    if step.is_empty():
-        if host.view=="postal_loft":return host._tr("到床边","Bedside") if journey.can_sleep() else host._tr("看看旧物","Look around")
-        return host._tr("上阁楼","Upstairs") if at("post_office") else host._tr("回邮局","Post office")
-    if host.view=="postal_loft" and step.place!="postal_loft":return host._tr("下楼","Downstairs")
-    if not _morning_seen():return host._tr("柜台交班","Check in")
-    if _awaiting_pickup():return host._tr("柜台取件","Collect mail")
-    if has_mail_to_present():
-        return host._tr("出门问问","Ask in town") if at("post_office") else host._tr("出示邮件","Show the mail")
-    if not at(step.place):
-        if step.place=="postal_loft" and at("post_office"):
-            return host._tr("往右到书桌","Writing room") if host.post_office_room_index==0 else host._tr("上阁楼","Upstairs")
-        if step.place in ["post_office","postal_loft"]:return host._tr("回邮局","Post office")
-        if at("post_office"):return host._tr("出门看地图","Go outside")
-        return host._tr("翻地图 · M","Map · M")
-    if step.place=="postal_loft":return host._tr("阁楼信封","Loft envelope")
-    if step.kind=="talk":return host._tr("上前交谈","Speak to them")
-    if step.kind=="write":return host._tr("坐下写信","Write a letter")
-    return host._tr("查看邮件","Look at mail") if step.place=="post_office" else host._tr("查看物件","Look closer")
-
 func evening_lead(english:bool)->String:
     var day:int=journey.state.day
     var seen:Array=journey.state.attic.get(str(day),[])

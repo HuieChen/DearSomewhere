@@ -79,7 +79,7 @@ func run() -> void:
                     var address:=face.to_global(bounds.position+bounds.size*Vector2(.30,.88))
                     var hit:=node("InspectMark").get_global_rect()
                     verify(hit.has_point(pencil) and not hit.has_point(address),"the printed pencil is observable separately from the contact line")
-                verify(paper.title_label.visible and paper.title_label.text==paper.InspectionPages.data[paper.expected_token].question[int(en)] and node("ObservationNote")==null,"the question is visible before the evidence has been found")
+                verify(not paper.title_label.visible and node("ObservationNote")==null,"the desk stays clear before the evidence has been found")
                 verify(not dock.accessibility_description.is_empty(),"keyboard handling stays available on the magnifier")
                 verify(not desk.mark.has_point(desk.TRAY.get_center()), "real tool bay outside observation")
                 if desk.other_rows.size() > 0:
