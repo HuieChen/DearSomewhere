@@ -39,8 +39,7 @@ func _ready()->void:
 	cat.ignore_texture_size=true;cat.stretch_mode=TextureButton.STRETCH_SCALE
 	cat.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	cat.accessibility_name=tr("Talk")
-	var hit_mask:=BitMap.new();hit_mask.create_from_image_alpha(cat.texture_normal.get_image(),0.1)
-	cat.texture_click_mask=hit_mask
+	cat.texture_click_mask=Art.bubble_mask
 	cat.pressed.connect(_talk)
 	cat.mouse_entered.connect(func():cat.self_modulate=Color(1.04,1.04,1.04))
 	cat.mouse_exited.connect(func():cat.self_modulate=Color.WHITE)

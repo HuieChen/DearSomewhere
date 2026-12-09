@@ -10,7 +10,7 @@ Tested the Windows game data built from `e54e8fd9` with Godot 4.7.2 OpenGL. The 
 | 4 | The old-quarrel inspection control and BEETMAN’s market speech prompt. |
 | 5 | The music-card inspection control, BEETMAN’s market speech prompt, and crossing out and restoring a line in Xiaoliu’s draft. |
 
-The scheduled Xiaoliu application events occur on days 1 and 5. The shared checks used daily checkpoints. A complete uninterrupted story run is outstanding. A separate longer route replay on this host exhausted available memory entering the street. The earlier route run reached both flyer witnesses and their map notes but reported two dialogue-advance timing failures. The focused runs exercised pickup, recipient confirmation and response directly. The Chinese run also logged a GLES shader-cache initialization error during a low-disk interval. Both sets of captured frames opened successfully. The Windows package and bilingual screenshots are in `D:/CodexDeliveries/DearSomewhere-Xiaoliu-e54e8fd9`.
+The scheduled Xiaoliu application events occur on days 1 and 5. The shared checks used daily checkpoints. A complete uninterrupted story run is outstanding. A full graphical replay of the route hit the host memory limit. Replayed the same route with the headless input runner after synchronizing dialogue transitions. Chinese passed 175 checks and English passed 177, including both flyer witnesses, returning to the map, and keeping their accounts through a reload. The focused native runs exercised pickup, recipient confirmation and response directly. The Chinese run logged a GLES shader-cache initialization error during a low-disk interval. Both sets of captured frames opened successfully. The Windows package and bilingual screenshots are in `D:/CodexDeliveries/DearSomewhere-Xiaoliu-e54e8fd9`.
 
 ## 2026-12-09 · Map arrivals and errand handoff
 
@@ -1813,3 +1813,11 @@ Runtime `7c42d12f`, standalone PCK `77a23e12e6f132becf2df8bc692572113062613c3fea
 ## 2026-12-09 · 地图悬停即时反馈
 
 移入建筑后即显示名称和标记，取消原先的悬停/静止等待；小幅连续移动和按住鼠标不再推迟或清空名称。保留空隙退隐、取消点选、键盘导航、原图和原热区。完整基础 PCK 加单份地图脚本的对照：旧版 72 项中 42 项失败，修复后 72/0；OpenGL 双语五天地图入口、13 地点和三尺寸 384/0，另补键鼠切换及同尺寸矩阵 396/0。图形十次首次悬停九次约 16–17 ms，一次 42.7 ms；旧版约 429–456 ms。不是五日完整通关验收。额外旧跨街区 GPU 夹具因分配失败中止；实际系统鼠标复核遇捕获错窗及用户输入，仍待验。三个 Latest 本窗未更新。[证据、逐日范围及未通过项](docs/testing/MAP_HOVER_RESPONSE_20261209.md)。
+
+## 2026-12-09 · Anne 步态与观景台星图
+
+Windows 独立包 `9587de7d` 复验。Anne 用获认可的 12 张整帧走路原画，在当前帧期间不叠下一帧。旧包相同着色回归 26 项中 24 项失败，新包 26 项全部通过，移动、转身和交互回调 101 项通过。
+
+共 100 个观测目标，逐张切换、拍摄 4K、环顾并检查中英文内容共 1620 项通过，连续前进、坐标折返、后退、保存、流动与镜头检查 51 项通过。第 1–5 天分别从观景台让 Anne 走向望远镜并操作，每天的检查数为 55, 14, 14, 14, 14。Windows 实际游戏窗口从独立的第 3 天存档进入，按住 W 到 185.7，松手后相机停稳，云气持续移动，S 返回 160.6。旧前进限位为 88。QA 使用隔离存档。
+
+在内存紧张时并行运行的早期两个测试进程曾分配失败。改为只取照片的小尺寸层来生成浮雕，并用最终包串行复验。每个原始观测源及重建说明保存在观测页。发行包 SHA-256 为 `5315fa91abf2f8b52e5a6f37a85375c6f68d54c31f0f5b386528caf913ea908b`。

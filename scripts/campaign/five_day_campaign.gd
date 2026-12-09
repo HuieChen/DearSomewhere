@@ -1734,12 +1734,22 @@ func _observed_facts(id:String, english:bool)->Array:
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
     return records
 
+func evening_lead(english:bool)->String:
+    var day:int=journey.state.day
+    var seen:Array=journey.state.attic.get(str(day),[])
+    var objects:Array=journey.catalog.nights[day-1].objects
+    for i in objects.size():
+        if i not in seen:
+            var object:Dictionary=objects[i]
+            return ("Look for %s." % object.title_en) if english else ("找一找「%s」。" % object.title)
+    return "Turn in for the night." if english else "去床边休息。"
+
 func _task_summary()->String:
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("末信已经寄出。","Your letter has been posted.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
         if host.view=="postal_loft":
-            return host._tr("去床边休息。","Turn in for the night.") if journey.can_sleep() else host._tr("看看阁楼里今晚的旧物。","Look through tonight’s keepsakes.")
+            return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
             return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")

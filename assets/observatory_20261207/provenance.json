@@ -285,5 +285,972 @@
     "casa.jpg": "Clean NIRCam observation 3493 x 4000; original with inset and annotation retained as historical source",
     "crab.jpg": "Webb observation 4000 x 3483; previous mosaic edge rejected in 360 degree presentation, source retained"
   },
-  "presentation": "Photograph-derived relief geometry, on a 360-degree 3D sky. Artistic depth, placement and enlarged apparent scale; not measured tomography or astronomical coordinates. Original source files unchanged."
+  "presentation": "Photograph-derived relief geometry, on a 360-degree 3D sky. Artistic depth, placement and enlarged apparent scale; not measured tomography or astronomical coordinates. Original source files unchanged.",
+  "esa_hubble_additions": {
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "usage": "https://esahubble.org/copyright/",
+    "treatment": "Resized where needed and JPEG encoded. Surrounding animated gas and travel depth are artistic reconstructions.",
+    "assets": [
+      {
+        "file": "heic0101a.jpg",
+        "source": "https://esahubble.org/images/heic0101a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0101a.jpg",
+        "source_sha256": "51e2bbc9e2cf827cc10bf33e692b8ca06bdac4a78bd6b854d2b43d3b4ec6ebe7",
+        "sha256": "417616dc35ee8c5e12054bacfcafd91595165fd1222ed90fa45544d380c84b80",
+        "pixels": [
+          1072,
+          708
+        ],
+        "credit": "NASA, ESA and the Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "heic0307a.jpg",
+        "source": "https://esahubble.org/images/heic0307a/",
+        "url": "https://cdn.esahubble.org/archives/images/publicationjpg/heic0307a.jpg",
+        "source_sha256": "cf930cf572440f6bc390a62d4eca8ddf8579ce69e523ecb520fafb69968e26d5",
+        "sha256": "eb5f4961c042bc0384214fc5da17190c492193efbc89826083d1ab26a4606876",
+        "pixels": [
+          3840,
+          3840
+        ],
+        "credit": "NASA, NOAO, ESA, the Hubble Helix Nebula Team, M. Meixner (STScI), and T.A. Rector (NRAO)."
+      },
+      {
+        "file": "heic0414a.jpg",
+        "source": "https://esahubble.org/images/heic0414a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0414a.jpg",
+        "source_sha256": "7c1b9a71f3cfcdfb49bce71ed03cc989e977158e4f28ea9efbd6612d21f272c0",
+        "sha256": "2188b1a56a564b7a003e6dec9ce94824adc01f4da99def5d02a96093630634c4",
+        "pixels": [
+          1417,
+          1417
+        ],
+        "credit": "ESA, NASA, HEIC and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "heic0206c.jpg",
+        "source": "https://esahubble.org/images/heic0206c/",
+        "url": "https://cdn.esahubble.org/archives/images/publicationjpg/heic0206c.jpg",
+        "source_sha256": "16b7b52bfbc7ef2b5124baca08f9d5e3ab80d152738e870b0f33fa3e7bef7bfb",
+        "sha256": "e1300047e59e2c4a395e999c67249a34c75517e05f25a63a6a0dc1ffb1cf12a7",
+        "pixels": [
+          3840,
+          2880
+        ],
+        "credit": "NASA, Holland Ford (JHU), the ACS Science Team and ESA"
+      },
+      {
+        "file": "heic0206d.jpg",
+        "source": "https://esahubble.org/images/heic0206d/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0206d.jpg",
+        "source_sha256": "11f5dee3c87bf12ed1269d3755864517b8d4b673f9268a475b199d96c61a1526",
+        "sha256": "24cca6f1fd545f26a88750fcbde1d2fa0adf8efd21b67bb05b87eddc8888317e",
+        "pixels": [
+          3220,
+          2415
+        ],
+        "credit": "NASA, Holland Ford (JHU), the ACS Science Team and ESA"
+      },
+      {
+        "file": "heic0301a.jpg",
+        "source": "https://esahubble.org/images/heic0301a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0301a.jpg",
+        "source_sha256": "59baf259a3a7f8650fe1e9684a655da506e48fe6dd8d562b33e64eb84b244938",
+        "sha256": "23850ede91e2cfeb59eb197461e863cd4e986f3ef97156fa9323631fd3fa6474",
+        "pixels": [
+          1590,
+          1590
+        ],
+        "credit": "European Space Agency, NASA"
+      },
+      {
+        "file": "heic0408a.jpg",
+        "source": "https://esahubble.org/images/heic0408a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0408a.jpg",
+        "source_sha256": "bf922e3303ebb7c6279f83038afdb57a914a7cb52c0bad1ca90096cdc69dae85",
+        "sha256": "83d237589c366182eb0a03752a1424715d44cf3c92e2d5ad9233ac800c70554a",
+        "pixels": [
+          690,
+          526
+        ],
+        "credit": "NASA/ESA, Hans Van Winckel (Catholic University of Leuven, Belgium) and Martin Cohen (University of California, USA)"
+      },
+      {
+        "file": "heic0109a.jpg",
+        "source": "https://esahubble.org/images/heic0109a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0109a.jpg",
+        "source_sha256": "1720b8a70fbb22db552f204593d2b8923b9a465879019b6de1f544b4504c938b",
+        "sha256": "6fc7ac4c3da6510d065c4dc2659533c3346660176670cdfc741fcf881d32879a",
+        "pixels": [
+          3206,
+          1785
+        ],
+        "credit": "ESA & Garrelt Mellema (Leiden University, the Netherlands)"
+      },
+      {
+        "file": "heic0111a.jpg",
+        "source": "https://esahubble.org/images/heic0111a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0111a.jpg",
+        "source_sha256": "0d6a9b12d4dfda1921536c1fa7249440012c9759245da3eccaa0bd2ddef940e6",
+        "sha256": "b8c4e2f941b976d3f9b323f6452e2494e7f56afa7309b62e54050c2497897795",
+        "pixels": [
+          843,
+          794
+        ],
+        "credit": "ESA & Valentin Bujarrabal (Observatorio Astronomico Nacional, Spain)"
+      },
+      {
+        "file": "heic0114a.jpg",
+        "source": "https://esahubble.org/images/heic0114a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0114a.jpg",
+        "source_sha256": "fd51e8be80c163733bf68ca4f43a255939d187f7eba005b20567d0353d86b844",
+        "sha256": "aebb35cb0fc594591bde1ff3c3455845f647e116aa11616eaf1ceaccd1b2bdd1",
+        "pixels": [
+          1348,
+          1348
+        ],
+        "credit": "ESA, NASA, & Mohammad Heydari-Malayeri (Observatoire de Paris, France)"
+      },
+      {
+        "file": "heic0308a.jpg",
+        "source": "https://esahubble.org/images/heic0308a/",
+        "url": "https://cdn.esahubble.org/archives/images/screen/heic0308a.jpg",
+        "source_sha256": "05a033e88fb3bb9e34a9889619d30540fae20ae12fa3e38cbb863b4347daff41",
+        "sha256": "47cb987686b3a622c521d70e15faf9fe6a922db4f2a7d6d0286f9384cd0e05da",
+        "pixels": [
+          1280,
+          990
+        ],
+        "credit": "European Space Agency, A. Riera (Universitat Politecnica de Catalunya, Spain) and P. Garcia-Lario (European Space Agency ISO Data Centre, Spain)"
+      },
+      {
+        "file": "heic0915a.jpg",
+        "source": "https://esahubble.org/images/heic0915a/",
+        "url": "https://cdn.esahubble.org/archives/images/screen/heic0915a.jpg",
+        "source_sha256": "84c4a79afd8c854775c88ef0be4e88d2939a40bb9b35d5ff1a5c52d2c62d94cb",
+        "sha256": "b0baff5ad5dafd37adc045a6938482ce099ff6844d86a5190744de6d4c620597",
+        "pixels": [
+          1280,
+          1240
+        ],
+        "credit": "NASA & ESA"
+      },
+      {
+        "file": "heic1518a.jpg",
+        "source": "https://esahubble.org/images/heic1518a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic1518a.jpg",
+        "source_sha256": "7a74e152adb7b5b7e510f8a466055bc9bb85dbdd853577140e1969ca02c1cdff",
+        "sha256": "50d00e97575ffae7d71999022093489bf95e5ad23604ab1e5645911c4b8594c1",
+        "pixels": [
+          988,
+          826
+        ],
+        "credit": "ESA/Hubble & NASA Acknowledgement: Judy Schmidt"
+      },
+      {
+        "file": "heic1618a.jpg",
+        "source": "https://esahubble.org/images/heic1618a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic1618a.jpg",
+        "source_sha256": "4f97937970329cca5bf360be8d91973404f34e151bc0d108193284c8cca9ad13",
+        "sha256": "f21a4b2dc8b0c992fc18a0114f099aac6b5adbbe6653766a78cc206fc2a1e830",
+        "pixels": [
+          906,
+          906
+        ],
+        "credit": "ESA/Hubble & NASA"
+      },
+      {
+        "file": "heic1818a.jpg",
+        "source": "https://esahubble.org/images/heic1818a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic1818a.jpg",
+        "source_sha256": "64a338c417d880e324bcbe566174d8487357271d93942904bb1ebbb7493b7a46",
+        "sha256": "1e5feed7b39489973d3c3a27815b83c41ba629f8106453683f9904c58fbf1b8b",
+        "pixels": [
+          3783,
+          3840
+        ],
+        "credit": "ESA/Hubble, NASA"
+      },
+      {
+        "file": "heic1907a.jpg",
+        "source": "https://esahubble.org/images/heic1907a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic1907a.jpg",
+        "source_sha256": "c0e1a691d17e825d6f95df39706cb64d0041a7c620adfc5a329693633e793f01",
+        "sha256": "3f0fc2cc7f7ff5d914b898d546439337fe10f2ecea1ff37b1561e342ed1cebd2",
+        "pixels": [
+          2100,
+          2460
+        ],
+        "credit": "NASA, ESA, and STScI"
+      },
+      {
+        "file": "heic2408a.jpg",
+        "source": "https://esahubble.org/images/heic2408a/",
+        "url": "https://cdn.esahubble.org/archives/images/screen/heic2408a.jpg",
+        "source_sha256": "11d5351450f1e1de0be11b9e09a069625a5a710c453b19366f813c60ddc6689a",
+        "sha256": "c027b309bce48e5f379afdbb6e6067ae0041dc1fa47468d1728c1b642836ba47",
+        "pixels": [
+          1280,
+          808
+        ],
+        "credit": "NASA, ESA, STScI, A. Pagan (STScI)"
+      },
+      {
+        "file": "opo0417b.jpg",
+        "source": "https://esahubble.org/images/opo0417b/",
+        "url": "https://cdn.esahubble.org/archives/images/large/opo0417b.jpg",
+        "source_sha256": "f6b169d202de3135232d4b6660d23a890561f429f3527ab8efc9b7579fafa7aa",
+        "sha256": "a21f8b721296b3688678a33f4de34077a4b79e1e80495aa7526cd25d427bf677",
+        "pixels": [
+          2311,
+          1461
+        ],
+        "credit": "NASA, ESA, and The Hubble Heritage Team (AURA/STScI)"
+      },
+      {
+        "file": "opo0316a.jpg",
+        "source": "https://esahubble.org/images/opo0316a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/opo0316a.jpg",
+        "source_sha256": "932f9fbfde687c13ba255ceb9670e7cff7bf25b381e8183f599df55289ab2d8e",
+        "sha256": "aa852cbb6f545d1a556b983efbca4f36defcadb668ab2af74de87de631b1f9b7",
+        "pixels": [
+          3289,
+          3252
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0306a.jpg",
+        "source": "https://esahubble.org/images/opo0306a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/opo0306a.jpg",
+        "source_sha256": "11b89982ce1e19c512d49fa2ea4f9d1eae9965c6263e2110a81cc8407187b4fe",
+        "sha256": "bcb0fc0c66b6686267cded6f6a17f23357e9bbea053c88f5e32c74e21c29c1e5",
+        "pixels": [
+          1262,
+          750
+        ],
+        "credit": "NASA/ESA and the Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0028a.jpg",
+        "source": "https://esahubble.org/images/opo0028a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/opo0028a.jpg",
+        "source_sha256": "b258651397662cb374f53752eae6b89527e63dc61d39d96ea11cc65e35c74c62",
+        "sha256": "cb28e7f7a4bb3cf6eadb67ddbd3dbcffc89d84f3a5887fd57274060416b1332c",
+        "pixels": [
+          465,
+          495
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo9607a.jpg",
+        "source": "https://esahubble.org/images/opo9607a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/opo9607a.jpg",
+        "source_sha256": "7f50edca85f5c24bb7dfc5dec0c5f7b81afbb30a60e8ed9676639a4213310a3f",
+        "sha256": "2a48ff4c402a1d9a65abfd77f51f8176f892b3a5d4af03140bec762e733b4f46",
+        "pixels": [
+          540,
+          537
+        ],
+        "credit": "Raghvendra Sahai and John Trauger (JPL), the WFPC2 science team, and NASA/ESA"
+      },
+      {
+        "file": "opo9738g.jpg",
+        "source": "https://esahubble.org/images/opo9738g/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9738g.jpg",
+        "source_sha256": "fa86c80409802f155ba7455ec0d1cecdf8cbdcd43d586fb472c513b8bdf0731e",
+        "sha256": "89b4f2b437da9949f30f233b776900935f7a78f7129b531bc26d058824df4c62",
+        "pixels": [
+          512,
+          512
+        ],
+        "credit": "Bruce Balick (University of Washington), Jason Alexander (University of Washington), Arsen Hajian (U.S. Naval Observatory), Yervant Terzian (Cornell University), Mario Perinotto (University of Florence, Italy), Patrizio Patriarchi (Arcetri Observatory, Italy), NASA/ESA"
+      },
+      {
+        "file": "opo9811f.jpg",
+        "source": "https://esahubble.org/images/opo9811f/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9811f.jpg",
+        "source_sha256": "b2d83c0087c863bef01cb12d022c8e57a78e587cebbebff5b0389b8d9a68b178",
+        "sha256": "dc2b2d1af71efdb08adbf5fddcd16867b16a3c7a3ac27b2ba60cdad48dcb1865",
+        "pixels": [
+          512,
+          512
+        ],
+        "credit": "Sun Kwok and Kate Su (University of Calgary), Bruce Hrivnak (Valparaiso University), and NASA/ESA"
+      },
+      {
+        "file": "potw1133a.jpg",
+        "source": "https://esahubble.org/images/potw1133a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1133a.jpg",
+        "source_sha256": "4f58fb7867ef85e7bf0db63ab09686f5098567a75a90f3d3d5f12c9c0c83c2f6",
+        "sha256": "08114ea5605b62cef77736e7b827b4d6d697d540edfbc6bdac231d2f5bfd6a2f",
+        "pixels": [
+          3840,
+          2756
+        ],
+        "credit": "NASA, ESA and the Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "heic2604a.jpg",
+        "source": "https://esahubble.org/images/heic2604a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic2604a.jpg",
+        "source_sha256": "58409c28aa9a9744150dcb325f9d666b3b63777365226c3a07aa3ca01e1af850",
+        "sha256": "0b8d0a6922690df75f198cfb29956851829b40b4289a5fb0f0f8615bd4309064",
+        "pixels": [
+          1668,
+          1552
+        ],
+        "credit": "ESA/Hubble & NASA, B. Balick (University of Washington)"
+      },
+      {
+        "file": "opo0012a.jpg",
+        "source": "https://esahubble.org/images/opo0012a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0012a.jpg",
+        "source_sha256": "a76a3dd86129fd5a2173e23d18c82883516efc466fbe5c9eaa79434c7284f889",
+        "sha256": "49b7f7015c29a32a321be877f6dc93b684dea10726b15aa0c16739419fcaf086",
+        "pixels": [
+          704,
+          842
+        ],
+        "credit": "NASA/ESA, The Hubble Heritage Team STScI/AURA"
+      },
+      {
+        "file": "opo9811h.jpg",
+        "source": "https://esahubble.org/images/opo9811h/",
+        "url": "https://esahubble.org/media/archives/images/large/opo9811h.jpg",
+        "source_sha256": "1e76e473c25b04b38773611e4d633cbe0ee83c1e25261556c27ccd27d5614107",
+        "sha256": "396495c243888f4901fd1220535f7fdfc04cd8877a763d275de0d20e799f4542",
+        "pixels": [
+          598,
+          583
+        ],
+        "credit": "Robert Rubin (NASA/ESA Ames Research Center), Reginald Dufour and Matt Browning (Rice University), Patrick Harrington (University of Maryland), and NASA/ESA"
+      },
+      {
+        "file": "potw1022a.jpg",
+        "source": "https://esahubble.org/images/potw1022a/",
+        "url": "https://esahubble.org/media/archives/images/large/potw1022a.jpg",
+        "source_sha256": "cdbd79c5fe9b05f5d76f29851548d2a114e6dfd4f17af83ff2606a1eb2b52a42",
+        "sha256": "39d0d62463dc3280f861ac3774930436b1abf9f41528eb506591848fe66c756a",
+        "pixels": [
+          523,
+          523
+        ],
+        "credit": "ESA/Hubble and NASA"
+      },
+      {
+        "file": "potw1149a.jpg",
+        "source": "https://esahubble.org/images/potw1149a/",
+        "url": "https://esahubble.org/media/archives/images/large/potw1149a.jpg",
+        "source_sha256": "0c5808ea9772901cebdb2929960acd17d9986f1bf3476c20fe898cb171de3b14",
+        "sha256": "32fbfa1986cc0f3ffd8778e2c247943af6f76772999c6da28a771336188f7289",
+        "pixels": [
+          1006,
+          1027
+        ],
+        "credit": "ESA/Hubble & NASA"
+      },
+      {
+        "file": "opo9733a.jpg",
+        "source": "https://esahubble.org/images/opo9733a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9733a.jpg",
+        "source_sha256": "810e7c163ff9f99c60f338640ee5923ff69f479d316ed7180d8f0869b684ebff",
+        "sha256": "3621878e409f3f218f80105a1d1a8b507ff56e731b8e656fc4eac720691192fa",
+        "pixels": [
+          505,
+          508
+        ],
+        "credit": "Don F. Figer (UCLA), and NASA/ESA"
+      },
+      {
+        "file": "heic1406a.jpg",
+        "source": "https://esahubble.org/images/heic1406a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1406a.jpg",
+        "source_sha256": "05d73892aa1927c3caf578ddeb133843040dccfb150ea31fb73e0e9469ba7a28",
+        "sha256": "71352e210502997dc15adcd6c9994fcc8e5c08442ed1e169233bd36b71da40c5",
+        "pixels": [
+          1858,
+          1858
+        ],
+        "credit": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "potw1322a.jpg",
+        "source": "https://esahubble.org/images/potw1322a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1322a.jpg",
+        "source_sha256": "f823ed1c36ac9c13748aba28ee894ccaec7fd2b8b9e6926a00008ee8b9deaa62",
+        "sha256": "94785b769d6ae29114273639e2768a8442349cf258c396a868ed54790779cf2b",
+        "pixels": [
+          1482,
+          1500
+        ],
+        "credit": "ESA/Hubble & NASA Acknowledgement: Bruno Conti"
+      },
+      {
+        "file": "opo0036a.jpg",
+        "source": "https://esahubble.org/images/opo0036a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0036a.jpg",
+        "source_sha256": "619be2d43a7b46f09247c8023f8d0c7b07b212466bd3c8efca7bcf0ebc2bb382",
+        "sha256": "a03965da23c948a1bdb3c0b7dbbe9c8acec754685cab80f3b612947912c5f72e",
+        "pixels": [
+          645,
+          724
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA), George Herbig and Theodore Simon (University of Hawaii)."
+      },
+      {
+        "file": "opo9935c.jpg",
+        "source": "https://esahubble.org/images/opo9935c/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9935c.jpg",
+        "source_sha256": "6fc1d887a2aed014d5f8610c52a22beabbb4cd1db685c257b9f6c83c99ac021f",
+        "sha256": "28a94611c04b37a1582c7440a6d25b3d63870068aa418fc71a66ab4da37e3224",
+        "pixels": [
+          1472,
+          1505
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (AURA/STScI)."
+      },
+      {
+        "file": "heic1819a.jpg",
+        "source": "https://esahubble.org/images/heic1819a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1819a.jpg",
+        "source_sha256": "790f70a7c5964c153c8fa8321d69b13fb131450bae84444eb2982a34282b10d2",
+        "sha256": "a68d46d2804e2120e0c3964cdb5ef09c8ec711319b29c2ee84d9d706b11114b7",
+        "pixels": [
+          3840,
+          3477
+        ],
+        "credit": "NASA, ESA, and STScI"
+      },
+      {
+        "file": "heic0507a.jpg",
+        "source": "https://esahubble.org/images/heic0507a/",
+        "url": "https://esahubble.org/media/archives/images/large/heic0507a.jpg",
+        "source_sha256": "0efedb5013cedcca8ac296252c34d8701d1d7e3be37ff24cab4e2ba45c5fdbcf",
+        "sha256": "4338b8a85acb705efbaaef0e5890703522c212335baaef4a63af79fd052f8557",
+        "pixels": [
+          867,
+          658
+        ],
+        "credit": "Image Credit: NASA, ESA, HEIC, and the Hubble Heritage Team (STScI/AURA). Acknowledgment: Y.-H. Chu and R. M. Williams (UIUC)."
+      },
+      {
+        "file": "heic0910j.jpg",
+        "source": "https://esahubble.org/images/heic0910j/",
+        "url": "https://esahubble.org/media/archives/images/large/heic0910j.jpg",
+        "source_sha256": "4cd566c99f9f81996ec7ec2feb35b63333d29ac115161d5127411bcbeafea0fb",
+        "sha256": "7e67447b4cf0c9491d86b20a94a414146b9e7dd447828c4e33f20816c1fd5644",
+        "pixels": [
+          3650,
+          3105
+        ],
+        "credit": "NASA, ESA and the Hubble SM4 ERO Team"
+      },
+      {
+        "file": "heic1018a.jpg",
+        "source": "https://esahubble.org/images/heic1018a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1018a.jpg",
+        "source_sha256": "a2665f14ce693c23cf6d32f82d1d90c548045ed5750de20765bebabefef929ff",
+        "sha256": "84781995966d211afd15254505500711ef10ef40abf7c1498a2848b07608671e",
+        "pixels": [
+          2942,
+          2287
+        ],
+        "credit": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA). Acknowledgement: J. Hughes (Rutgers University)"
+      },
+      {
+        "file": "heic1707a.jpg",
+        "source": "https://esahubble.org/images/heic1707a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1707a.jpg",
+        "source_sha256": "cc0f9446b84bb338145229840a40e9b19f24eadfcd8eb3b667525ed67fd0a304",
+        "sha256": "4102fa7c93d2c7f701c6502ff5d29919d1a8708baefc0bbd2b9662b588e0bf42",
+        "pixels": [
+          3587,
+          3491
+        ],
+        "credit": "ESA/Hubble, NASA"
+      },
+      {
+        "file": "heic2102a.jpg",
+        "source": "https://esahubble.org/images/heic2102a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic2102a.jpg",
+        "source_sha256": "764f1ee42075e5f45da0f7fd9653a9e2b6370cb524c3b2551a5df8e6b55e428f",
+        "sha256": "816e70a0c613b7fefa7d77aa5992d327a94cb8876f967df94e73ea833c848bcb",
+        "pixels": [
+          2160,
+          1294
+        ],
+        "credit": "NASA, ESA, and J. Banovetz and D. Milisavljevic (Purdue University)"
+      },
+      {
+        "file": "opo0320a.jpg",
+        "source": "https://esahubble.org/images/opo0320a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0320a.jpg",
+        "source_sha256": "db44781c92f7057e8fc823dc9b3b8b2a4b44cd319a0e9da71db27f2644e5eef7",
+        "sha256": "dea4ec55a0d1fb38001e2cc544f7273d4b8feffc0337305b4b3d4e6d33872c22",
+        "pixels": [
+          2603,
+          2783
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0822a.jpg",
+        "source": "https://esahubble.org/images/opo0822a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0822a.jpg",
+        "source_sha256": "ca204ba772ec20bdb8fb41b9fe42359d3a7ae7c7389df27c38ef7cf7566fcafd",
+        "sha256": "3459696764eeda15d26009d76fba19905ced4619f6603e8bb8e5f10182d561ff",
+        "pixels": [
+          3840,
+          3565
+        ],
+        "credit": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA) Acknowledgment: W. Blair (Johns Hopkins University)"
+      },
+      {
+        "file": "opo1030a.jpg",
+        "source": "https://esahubble.org/images/opo1030a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo1030a.jpg",
+        "source_sha256": "4b76aa54a28c853da6e0290ad9a519ac2f4bcb311f47cc7f3f2f04be8270959e",
+        "sha256": "7a42c50bef88fcaf3ba47af7d97f2aee4530aa84ed08662c79028e067f16128d",
+        "pixels": [
+          655,
+          528
+        ],
+        "credit": "NASA, ESA, K. France (University of Colordo, Boulder, USA), and P. Challis and R. Kirshner (Harvard-Smithsonian Center for Astrophysics, USA)"
+      },
+      {
+        "file": "heic0104a.jpg",
+        "source": "https://esahubble.org/images/heic0104a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic0104a.jpg",
+        "source_sha256": "10c2494e12a6e816ac3cc5dc8cedab19195cf823c7dcbf422382d83fa910e06d",
+        "sha256": "05e3b23e9888b50e25d212a63e28971a1af13915ac9d789bb91bc8a16672be14",
+        "pixels": [
+          1464,
+          738
+        ],
+        "credit": "ESA, NASA & Mohammad Heydari-Malayeri (Observatoire de Paris, France)"
+      },
+      {
+        "file": "heic0210a.jpg",
+        "source": "https://esahubble.org/images/heic0210a/",
+        "url": "https://esahubble.org/static/archives/images/screen/heic0210a.jpg",
+        "source_sha256": "ceef09cb62eee12ab32d6923a65044da0baf2ddc80df1291c3416a15621f80f0",
+        "sha256": "cef5432678dee05f97081bd275c36d6fc5cfe7fa9aa007395ff64cda4db13192",
+        "pixels": [
+          1280,
+          1012
+        ],
+        "credit": "European Space Agency & Mohammad Heydari-Malayeri (Observatoire de Paris, France)"
+      },
+      {
+        "file": "heic0413a.jpg",
+        "source": "https://esahubble.org/images/heic0413a/",
+        "url": "https://esahubble.org/static/archives/images/screen/heic0413a.jpg",
+        "source_sha256": "ce94c5890ecd208c802441ba6ec9b036170114dc6023285626cdb62124da54c8",
+        "sha256": "75f9d068470b77c04f3322920bac2a639a1e4e2cf65e893f9b2d9562ee3b2393",
+        "pixels": [
+          1280,
+          724
+        ],
+        "credit": "ESA/NASA, Yäel Nazé (University of Liège, Belgium) and You-Hua Chu (University of Illinois, Urbana, USA)"
+      },
+      {
+        "file": "heic0702a.jpg",
+        "source": "https://esahubble.org/images/heic0702a/",
+        "url": "https://cdn.esahubble.org/archives/images/large/heic0702a.jpg",
+        "source_sha256": "7d11d8b0e26fabb4527b2044abba017451e738073d41b15d92e58a51027aa4dc",
+        "sha256": "734bb95372bb8211127c193fcc419eef838211ba287eae3404432f07ff0a52ad",
+        "pixels": [
+          3749,
+          3659
+        ],
+        "credit": "NASA, ESA and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration"
+      },
+      {
+        "file": "heic1012a.jpg",
+        "source": "https://esahubble.org/images/heic1012a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1012a.jpg",
+        "source_sha256": "8a8274b2bad39948ac05c68565ff9826e6ff021762b35536ee7a9b93338769e7",
+        "sha256": "6ac8b806ed062e304b9f6a5e162b7ecff9cb3000ecbebba817a330f830fb2b64",
+        "pixels": [
+          3840,
+          3746
+        ],
+        "credit": "NASA, ESA and Orsola De Marco (Macquarie University)"
+      },
+      {
+        "file": "heic1623a.jpg",
+        "source": "https://esahubble.org/images/heic1623a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1623a.jpg",
+        "source_sha256": "729dc95b9180ba09c4ab70bda37ff5d769f6d0d3dd1eae5fbb1353f900696c65",
+        "sha256": "3975e7f079d2f0746604842f2384ecec0dce08c3df7477b7b84615f5c97dae84",
+        "pixels": [
+          2667,
+          2667
+        ],
+        "credit": "NASA, ESA, STScI, K. Sandstrom (University of California, San Diego), and the SMIDGE team."
+      },
+      {
+        "file": "heic1901c.jpg",
+        "source": "https://esahubble.org/images/heic1901c/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1901c.jpg",
+        "source_sha256": "3907d3827d0e9235e43efbf2eb77022d75d7e8c30e052e44fe1a123713c0e82e",
+        "sha256": "64e52ce7dc48282587d1265802887349606ba09441f4c6f9e2e6e0bdea1bcd2f",
+        "pixels": [
+          2118,
+          2111
+        ],
+        "credit": "NASA, ESA, and M. Durbin, J. Dalcanton, and B. F. Williams (University of Washington)"
+      },
+      {
+        "file": "heic2304a.jpg",
+        "source": "https://esahubble.org/images/heic2304a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic2304a.jpg",
+        "source_sha256": "5790e12600d8745e4eececc1815fe6fc7cde852ad0e6859ec98493345d614f6b",
+        "sha256": "2212a9a8e8057f2582c5f6760cd633e2fb567d9b5ed112726c2ddd3ddbb304fa",
+        "pixels": [
+          2520,
+          3840
+        ],
+        "credit": "NASA, ESA, STScI"
+      },
+      {
+        "file": "opo0010a.jpg",
+        "source": "https://esahubble.org/images/opo0010a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0010a.jpg",
+        "source_sha256": "4ae2dcd3c849c7fa4c05762d99a802ef6e36b29da5dc93a65d5b1c41ad071b16",
+        "sha256": "667d7a6a1480b80808a0104ced47d0aa9e1fa71669049f1b7d11d3ce2f018949",
+        "pixels": [
+          750,
+          763
+        ],
+        "credit": "NASA/ESA and the Hubble Heritage Team (STScI)"
+      },
+      {
+        "file": "opo0030a.jpg",
+        "source": "https://esahubble.org/images/opo0030a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0030a.jpg",
+        "source_sha256": "98736ac49f4a1e7a9432cd6723f0a7e3b1d43efc401157eb2c9f02eee5e8a842",
+        "sha256": "06d71d2e8e6fb7d1ff82787c241ef96244de9287c5927051b421c50480591139",
+        "pixels": [
+          570,
+          618
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0201a.jpg",
+        "source": "https://esahubble.org/images/opo0201a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0201a.jpg",
+        "source_sha256": "a0d437d48bc115403943e2cb549cb79eee3002a848c24ea810d80c7d4cfb926f",
+        "sha256": "e323d36581b3d6717716dd7860161a100d5b093ddef9f48bc677be57ef18d7d2",
+        "pixels": [
+          1480,
+          1498
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0229a.jpg",
+        "source": "https://esahubble.org/images/opo0229a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0229a.jpg",
+        "source_sha256": "0d668bbfecdc7dc24453b3628f9b57229937b67eb6de15caff11c6e0e8342ba3",
+        "sha256": "16d1b829d1734ef5a583cab7a21594ed3bc9bd662f9121b4615933c158033787",
+        "pixels": [
+          747,
+          1218
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0613a.jpg",
+        "source": "https://esahubble.org/images/opo0613a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0613a.jpg",
+        "source_sha256": "4b02cc5e40c5be41ab31951f1160c29022c1c4481102256aa10130ec804340b2",
+        "sha256": "486542a7960c193601ef1b7729009d6ac250592574b102c830d95c46fc46afe5",
+        "pixels": [
+          2840,
+          3840
+        ],
+        "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA) Acknowledgment: P. McCullough (STScI)"
+      },
+      {
+        "file": "opo9631b.jpg",
+        "source": "https://esahubble.org/images/opo9631b/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9631b.jpg",
+        "source_sha256": "bab32d3548e07df16fe4ee8047765110fd66c60590519b28a58fa1e98fa3bd25",
+        "sha256": "25483e444f6e2f208641c15244bbafa56ce9be6970cf1753ae8cc765029ca9a6",
+        "pixels": [
+          901,
+          821
+        ],
+        "credit": "Laurent Drissen, Jean-Rene Roy and Carmelle Robert (Department de Physique and Observatoire du mont Megantic, Universite Laval) and NASA/ESA"
+      },
+      {
+        "file": "opo9923b.jpg",
+        "source": "https://esahubble.org/images/opo9923b/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9923b.jpg",
+        "source_sha256": "18506900b239605c8cc693e7ed33b8a413cb585fa8570ae312adc2302d7469e2",
+        "sha256": "0f53212d6a3602237e02ce8f714f09572fefc4fa5eb525df753295638a6aef75",
+        "pixels": [
+          1500,
+          1479
+        ],
+        "credit": "M. Heydari-Malayeri (Paris Observatory) and NASA/ESA"
+      },
+      {
+        "file": "potw1130a.jpg",
+        "source": "https://esahubble.org/images/potw1130a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1130a.jpg",
+        "source_sha256": "efdba44810904b635c464f18b96c9ab4d39a64dcb24755f02265125a152904c4",
+        "sha256": "9ec492cb8846e6319a12cbf64579408fe917237d48f97b0e3a9e5931d8babd1d",
+        "pixels": [
+          3840,
+          3776
+        ],
+        "credit": "ESA/Hubble & NASA"
+      },
+      {
+        "file": "potw1716a.jpg",
+        "source": "https://esahubble.org/images/potw1716a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1716a.jpg",
+        "source_sha256": "18f9f9818d1708f9cbe08e9b981982891fa4c1763b02b8588112c52692c198ad",
+        "sha256": "ce4a08cac3805ffac2a8975df7c5fa28885c63c4de203ea7cba312b97a2e6938",
+        "pixels": [
+          3761,
+          3840
+        ],
+        "credit": "ESA/Hubble & NASA"
+      },
+      {
+        "file": "potw2425a.jpg",
+        "source": "https://esahubble.org/images/potw2425a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw2425a.jpg",
+        "source_sha256": "2fc9197e1e595d2fc56a0ab58230c2d85f331545c6019aacaf740e4d0541e66c",
+        "sha256": "fed456837f1aa897d6d1fb610269a066d38250010636384705f1a7e3353d89dd",
+        "pixels": [
+          907,
+          1023
+        ],
+        "credit": "ESA/Hubble & NASA, J. Tan (Chalmers University & University of Virginia), R. Fedriani (Institute for Astrophysics of Andalusia)"
+      },
+      {
+        "file": "potw2119a.jpg",
+        "source": "https://esahubble.org/images/potw2119a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw2119a.jpg",
+        "source_sha256": "874fcb9d46d18609297ade8538bf801d7406317eeeb0324b0dc98dd07ee958a6",
+        "sha256": "3a130d0dc38e1987cc84563f7ee4a02af732124fd6fed70bdaf673c780b16b12",
+        "pixels": [
+          1904,
+          1790
+        ],
+        "credit": "ESA/Hubble, R. Sahai"
+      },
+      {
+        "file": "heic0703a.jpg",
+        "source": "https://esahubble.org/images/heic0703a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic0703a.jpg",
+        "source_sha256": "4141e68bb0b83bf2023791c7f99fec1e5f21208ac75d7ad7bbdb6380a0a1c573",
+        "sha256": "d0e5c3759dfdd4ff161cb68e60e361919c0ca10ddcc4eb3993471dd6336376e6",
+        "pixels": [
+          1241,
+          1207
+        ],
+        "credit": "NASA, ESA, and K. Noll (STScI)"
+      },
+      {
+        "file": "heic1220a.jpg",
+        "source": "https://esahubble.org/images/heic1220a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1220a.jpg",
+        "source_sha256": "625863f8973a734e1c9cbaca25a4dc2c94c6920736d46b59b4b427981cf35368",
+        "sha256": "85c677a41d009b59365e0741e226942bc0593c218de205b39ee9b8ae9333bf77",
+        "pixels": [
+          3604,
+          3840
+        ],
+        "credit": "NASA, ESA and the Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "heic1316a.jpg",
+        "source": "https://esahubble.org/images/heic1316a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic1316a.jpg",
+        "source_sha256": "9d3a78ed7287b142313f76a17d9155ec1478e6ad3721b041d338a192664d91a8",
+        "sha256": "2f6fe4f509b6bf76d46c6adb6fb4cbba0b8766461bc61feb2c4f4798363af66f",
+        "pixels": [
+          595,
+          541
+        ],
+        "credit": "NASA, ESA Acknowledgement: Josh Barrington"
+      },
+      {
+        "file": "heic2011c.jpg",
+        "source": "https://esahubble.org/images/heic2011c/",
+        "url": "https://esahubble.org/static/archives/images/large/heic2011c.jpg",
+        "source_sha256": "9f391c571ed3317aee63f3dce0be678c9a335e275d51fcca8fca00f1568f99e2",
+        "sha256": "a9e1c1f30c7d033667b326bb5b059712296a4b425ccf56f8bee2dbd22c4363c7",
+        "pixels": [
+          1764,
+          1249
+        ],
+        "credit": "NASA, ESA, and J. Kastner (RIT)"
+      },
+      {
+        "file": "heic9910a.jpg",
+        "source": "https://esahubble.org/images/heic9910a/",
+        "url": "https://esahubble.org/static/archives/images/large/heic9910a.jpg",
+        "source_sha256": "d801ee0d77bf259342e69ce1183ae4be601e537129d940c87eb1de15af2e655c",
+        "sha256": "f4710baa94ba34787472b1491929dce2ca0f9e68e5e55128cfce951e25edb9ff",
+        "pixels": [
+          1500,
+          1500
+        ],
+        "credit": "NASA, ESA, Andrew Fruchter (STScI), and the ERO team (STScI + ST-ECF)"
+      },
+      {
+        "file": "opo0214a.jpg",
+        "source": "https://esahubble.org/images/opo0214a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0214a.jpg",
+        "source_sha256": "98db6b9fd932e05a7bf1ff515b9ab85126bcb6329c971829a65d7550a37090fa",
+        "sha256": "36e1fa6c093c7ada36fbec2d73cd14434f1ba55e3923b94cebfabef7aa837f4f",
+        "pixels": [
+          2859,
+          1866
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team STScI/AURA"
+      },
+      {
+        "file": "opo0225a.jpg",
+        "source": "https://esahubble.org/images/opo0225a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0225a.jpg",
+        "source_sha256": "a19888ec22c0c8b2af500ed6fadf8cb11ff7ecfc5a3542db5493f77b99338505",
+        "sha256": "12209659c13c4c171b96df2601e70775509820b5ae0433836c5ebc0fc55c2f54",
+        "pixels": [
+          1450,
+          1450
+        ],
+        "credit": "NASA/ESA and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0733c.jpg",
+        "source": "https://esahubble.org/images/opo0733c/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0733c.jpg",
+        "source_sha256": "7aa84d10dc5cc80db9d1e9b89b85111b30741acce10f51f35031bec5896b0be6",
+        "sha256": "67ce3582e615adb6870015f97efc83d3ba5560ccfbda71966070f748e269ea86",
+        "pixels": [
+          1024,
+          1024
+        ],
+        "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0733d.jpg",
+        "source": "https://esahubble.org/images/opo0733d/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0733d.jpg",
+        "source_sha256": "a7557a1fb3518c849e2870f4c3aa6b696518f4dfd4b0d9979d0ac05f96d81ee4",
+        "sha256": "60d3722808755a44e72011b265d69872e641bc34b91d5ae074970e71e934ea11",
+        "pixels": [
+          966,
+          966
+        ],
+        "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0733e.jpg",
+        "source": "https://esahubble.org/images/opo0733e/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0733e.jpg",
+        "source_sha256": "1fdb1b86cd898611b05dc6705db440e648185210ef04044cf568f5b4ca2c54e6",
+        "sha256": "927e272f7395088b7e1aa71a2909798bd014ea4d4e72c421f6bb05b5389a372f",
+        "pixels": [
+          1100,
+          1100
+        ],
+        "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0813a.jpg",
+        "source": "https://esahubble.org/images/opo0813a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0813a.jpg",
+        "source_sha256": "e4e55a44751ee4937832cac70611fb6b422f253e96d516df946e6ef082903aa3",
+        "sha256": "d3a13d6f70dc2103a455b58654c6148130e2aab2c30f050a7b7a86b0116fdad4",
+        "pixels": [
+          1510,
+          2195
+        ],
+        "credit": "NASA, ESA, and the Hubble Heritage Team (STScI/AURA)"
+      },
+      {
+        "file": "opo0921a.jpg",
+        "source": "https://esahubble.org/images/opo0921a/",
+        "url": "https://esahubble.org/static/archives/images/large/opo0921a.jpg",
+        "source_sha256": "6598b0339cddffcc4285245cd8438c3eea102848720e38967744a0a8e5e64b37",
+        "sha256": "029d0177d066a58fbf2c5ffb22e2d4614accfef6cdbeb918c08e0d4de08204dc",
+        "pixels": [
+          1226,
+          1397
+        ],
+        "credit": "NASA, ESA and the Hubble Heritage Team (STScI/AURA). Acknowledgment: R. Sahai and J. Trauger (Jet Propulsion Laboratory)"
+      },
+      {
+        "file": "opo9738d.jpg",
+        "source": "https://esahubble.org/images/opo9738d/",
+        "url": "https://esahubble.org/static/archives/images/large/opo9738d.jpg",
+        "source_sha256": "888e41f8cda2ced14193dbe6ad653d9f15e293268938eeaa584339f34fc72ffe",
+        "sha256": "28b7fbb04efcb378666ff2505f6d5e5c9d92f0755c64509dcf0955f57c600874",
+        "pixels": [
+          737,
+          737
+        ],
+        "credit": "Bruce Balick (University of Washington), Jason Alexander (University of Washington), Arsen Hajian (U.S. Naval Observatory), Yervant Terzian (Cornell University), Mario Perinotto (University of Florence, Italy), Patrizio Patriarchi (Arcetri Observatory, Italy) and NASA/ESA"
+      },
+      {
+        "file": "potw1015a.jpg",
+        "source": "https://esahubble.org/images/potw1015a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1015a.jpg",
+        "source_sha256": "feaa8497e7c0670af96544665f7a80745e63536200d7f059235e6c337148ac0a",
+        "sha256": "05c2de64a85a5a28df40e7e1ff6e0966c7e0185545a4b1a31c81f54e4bddfc2b",
+        "pixels": [
+          667,
+          667
+        ],
+        "credit": "ESA/Hubble and NASA"
+      },
+      {
+        "file": "potw1312a.jpg",
+        "source": "https://esahubble.org/images/potw1312a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1312a.jpg",
+        "source_sha256": "70b910ba067a47d57ae0af7cf1bb8f3def8a11469e0291c374a5eb089b674ce8",
+        "sha256": "da097ec81977d9063c896ae03f8feb0497af020583bb011d1c7b7112d7373243",
+        "pixels": [
+          568,
+          586
+        ],
+        "credit": "ESA/Hubble & NASA Acknowledgement: Josh Barrington"
+      },
+      {
+        "file": "potw1606a.jpg",
+        "source": "https://esahubble.org/images/potw1606a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw1606a.jpg",
+        "source_sha256": "2ceeeb1ca332c369b23bc065502fbd8d16c8500e1306e897d4427289e908d4d4",
+        "sha256": "f09ce3a549c23b8fb803435e2715f7c6c32ead525b46af541e835a8822a048d0",
+        "pixels": [
+          1397,
+          977
+        ],
+        "credit": "ESA/Hubble & NASA Acknowledgement: Judy Schmidt (Geckzilla)"
+      },
+      {
+        "file": "potw2111a.jpg",
+        "source": "https://esahubble.org/images/potw2111a/",
+        "url": "https://esahubble.org/static/archives/images/large/potw2111a.jpg",
+        "source_sha256": "eb98daa69c88990dd4bac47c0b2f435d64879464dc0a81534436765dcfde2ee9",
+        "sha256": "8537dc1b398ffabc29beda111e6215f14c76763bf0cb041e2cd8cdc235436b77",
+        "pixels": [
+          3591,
+          3840
+        ],
+        "credit": "ESA/Hubble & NASA, M. Guerrero Acknowledgement: Judy Schmidt"
+      }
+    ]
+  }
 }

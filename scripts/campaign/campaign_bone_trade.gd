@@ -122,6 +122,8 @@ func _handoff_controls()->void:
 # The supplied portrait is aspect-fitted inside a taller control. Place the prop
 # against the painted muzzle, using coordinates within the cropped portrait.
 func _dog_art_rect()->Rect2:
+    # The saved handoff can continue even if the expression failed to load.
+    if resident.texture==null:return resident.get_rect()
     var pixels := resident.texture.get_size()
     var drawn := pixels*minf(resident.size.x/pixels.x,resident.size.y/pixels.y)
     return Rect2(resident.position+(resident.size-drawn)*.5,drawn)
