@@ -318,9 +318,15 @@ func toggle_explanation()->void:
 	explanation=Control.new();explanation.name="NebulaExplanation";UI.place(explanation,chrome,Rect2(720,140,820,650))
 	UI.paper_leaf(explanation,Rect2(0,0,820,650))
 	UI.label(explanation,str(entry["en" if locale=="en" else "zh"]),Rect2(36,26,690,54),28)
-	var content:=UI.body(explanation,t("观测笔记\n","Observation\n")+str(entry.get("fact_en" if locale=="en" else "fact_zh",""))+"\n\n"+t("仰望片刻\n","A moment under the sky\n")+str(entry.get("poem_en" if locale=="en" else "poem_zh","")),Rect2(36,92,748,338),23)
+	var column:=VBoxContainer.new()
+	UI.place(column,explanation,Rect2(36,92,748,482))
+	column.add_theme_constant_override("separation",12)
+	var content:=UI.body(column,t("观测笔记\n","Observation\n")+str(entry.get("fact_en" if locale=="en" else "fact_zh",""))+"\n\n"+t("仰望片刻\n","A moment under the sky\n")+str(entry.get("poem_en" if locale=="en" else "poem_zh","")),Rect2(0,0,748,338),23)
+	content.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	content.name="NebulaStory";content.add_theme_font_override("normal_font",UI.ACTION_FONT);content.add_theme_constant_override("line_separation",5)
-	var provenance:=UI.body(explanation,t("影像来源：","Image credit: ")+str(entry.credit)+"\n"+str(entry.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright。外围云气与纵深为艺术重建。","Sky: NASA/GSFC/SVS · Ernie Wright. Surrounding clouds and depth are artistic reconstructions."),Rect2(36,444,748,130),16)
+	var provenance:=UI.body(column,t("影像来源：","Image credit: ")+str(entry.credit)+"\n"+str(entry.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright。外围云气与纵深为艺术重建。","Sky: NASA/GSFC/SVS · Ernie Wright. Surrounding clouds and depth are artistic reconstructions."),Rect2(36,444,748,130),16)
+	provenance.fit_content=true
+	provenance.scroll_active=false
 	provenance.name="NebulaProvenance";provenance.add_theme_constant_override("line_separation",2)
 	provenance.add_theme_font_override("normal_font",UI.ACTION_FONT)
 	var link:=LinkButton.new();link.name="NebulaSourceLink";link.text=t("查看原始图源 ↗","Open original image ↗");link.uri=str(entry.source)
