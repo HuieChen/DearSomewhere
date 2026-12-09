@@ -1,6 +1,12 @@
 extends "res://tests/five_day_playthrough.gd"
 
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
+const VISITS := {
+    2: ["recipe", 1, "market"],
+    3: ["maya_fracture", 0, "bookstore"],
+    4: ["rae", 1, "lookout"],
+    5: ["performance", 1, "lookout"],
+}
 
 func click_at(point:Vector2)->void:
     var move:=InputEventMouseMotion.new()
@@ -67,9 +73,21 @@ func run() -> void:
     var saved: String="user://qa/music-%d/campaign.json"%Time.get_ticks_usec()
     journey.path=saved
     verify(journey.new_journey(),"create isolated save")
+    host.core.new_game()
+    # Each unrelated street visit can run cold to keep its textures separate
+    # from the full, two-checkpoint card replay.
+    for arg:String in OS.get_cmdline_user_args():
+        if not arg.begins_with("--visit-day="):continue
+        var day := int(arg.trim_prefix("--visit-day="))
+        if not VISITS.has(day):
+            quit(2)
+            return
+        var visit: Array = VISITS[day]
+        await check_visit(day,visit[0],visit[1],visit[2])
+        await report("CAMPAIGN_VISIT day=%d " % day)
+        return
     journey.state.events.xanni.done=true
     journey.state.selected="music_found"
-    host.core.new_game()
     host.core.state.location="chess_stall"
     host._world("chess_stall")
     await settle(.35)
@@ -250,12 +268,11 @@ func run() -> void:
     verify(host._collect_bag_entries().all(func(item:Dictionary):return item.id!="campaign:music_card"),
         "a delivered card no longer remains in the bag")
     await shot("day-five-receipt")
-    await check_visit(2,"recipe",1,"market")
-    await check_visit(3,"maya_fracture",0,"bookstore")
-    await check_visit(4,"rae",1,"lookout")
-    await check_visit(5,"performance",1,"lookout")
+    await report("MUSICAL_CARD ")
+
+func report(label: String) -> void:
     host.sound.shutdown()
     host.queue_free()
     await process_frame
-    print("MUSICAL_CARD checks=",checks," failures=",errors.size())
+    print(label,"checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
