@@ -595,7 +595,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0,0,1600,900),Color(0.08,0.15,0.13,0.20))
 		_draw_sprite("letter_paper",READING_PAPER)
 		_text("原文记录" if _reading_original else "当前纸面",Vector2(551,91),250,16,INK)
-		_text("查看现稿 ↔" if _reading_original else "查看原文 ↔",Vector2(882,91),169,16,INK)
+		_text("查看现稿 ▶" if _reading_original else "查看原文 ▶",Vector2(882,91),169,16,INK)
 	if _presentation<1.0:
 		var displayed:=_displayed_envelope_rect()
 		_draw_sprite("envelope_front",Rect2(displayed.position+Vector2(7,9),displayed.size),Color(0.03,0.05,0.04,0.18))
@@ -665,7 +665,7 @@ func _draw_envelope(face:String,physical_details:bool=true) -> void:
 	if physical_details and _snapshot.seal_condition in ["open","closed_unsealed"]:_paint_envelope_flap(rect)
 	if physical_details and _snapshot.operation_mode=="reseal" and _snapshot.paper_location=="inside":
 		var flap: Rect2=model.object_rect("flap")
-		_text("↓",flap.position+Vector2(10,24),40,24,INK)
+		_text("▼",flap.position+Vector2(10,24),40,24,INK)
 
 func envelope_text_layout(text:String,safe:Rect2,font_size:int) -> Dictionary:
 	return Imprint.layout(get_theme_font("font"),text,safe,font_size)
@@ -713,7 +713,7 @@ func _draw_paper() -> void:
 		var amount:float=_snapshot.fold_progress[index]
 		var fold:Rect2=model.object_rect("fold_"+str(index))
 		if amount<1.0:_draw_sprite("letter_paper",Rect2(rect.position+Vector2(12,25+index*70),Vector2(160*(1-amount),45)))
-		_text("→" if index==0 else "↓",fold.position+Vector2(4,7),70,18,INK)
+		_text("▶" if index==0 else "▼",fold.position+Vector2(4,7),70,18,INK)
 	if model.body_is_currently_visible() and not core.body_text(case_id).is_empty():
 		_text(core.body_text(case_id).left(80)+"…",rect.position+Vector2(16,18),170,11,INK)
 		if _snapshot.attachment_location!="none":Art.paint(self,"attachment_photo",model.object_rect("attachment"))
@@ -780,6 +780,10 @@ func _edit_text(text: String, at: Vector2, width: float, font_size: int, color: 
 	draw_set_transform((EDIT_ORIGIN-paper_position*EDIT_ZOOM)*_fit,0,Vector2.ONE*_fit*EDIT_ZOOM)
 
 func _text(text: String, at: Vector2, width: float, font_size: int, color: Color) -> float:
+	if preload("res://scripts/ui/navigation_mark.gd").ROTATION.has(text):
+		var mark:=preload("res://scripts/ui/navigation_mark.gd").texture(text,font_size)
+		draw_texture(mark,at,color)
+		return float(font_size)
 	var paragraph:=TextParagraph.new()
 	paragraph.width=width
 	paragraph.add_string(text,get_theme_font("font"),font_size)

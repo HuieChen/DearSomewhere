@@ -196,11 +196,12 @@ func _page_controls(section: String, location: Vector2, width: float, page: int,
 	for direction in [-1, 1]:
 		var button := Button.new()
 		button.name = section.capitalize() + ("PreviousPage" if direction < 0 else "NextPage")
-		button.text = "‹" if direction < 0 else "›"
+		button.text = "◀" if direction < 0 else "▶"
 		button.tooltip_text = "看看旁边的架子"
 		button.position = location + Vector2(0 if direction < 0 else width - 34, 0)
 		button.size = Vector2(34, 28)
 		_compact_sign(button)
+		preload("res://scripts/ui/navigation_mark.gd").caption(button,button.text,15)
 		button.pressed.connect(_turn_page.bind(section, direction))
 		_content.add_child(button)
 

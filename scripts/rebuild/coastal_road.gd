@@ -163,7 +163,7 @@ func _ready()->void:
   cat_hotspot.language=func():return locale
   UI.place(cat_hotspot,world,Rect2(Vector2(3870,236)*1.5,Vector2(91,68)*1.5))
   cat_hotspot.meowed.connect(func():cat_requested.emit())
- UI.button(self,"↩",Rect2(30,28,72,64),func():map_requested.emit()).name="RoadMapReturn"
+ UI.button(self,"◀",Rect2(30,28,72,64),func():map_requested.emit()).name="RoadMapReturn"
  set_time_of_day(float(minute))
  field_sound=preload("res://scripts/ui/field_soundscape.gd").new()
  field_sound.road=self;add_child(field_sound)

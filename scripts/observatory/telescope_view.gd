@@ -304,8 +304,8 @@ func _show_catalog_page()->void:
 	page.select(catalog_page)
 	page.item_selected.connect(func(index:int):_catalog_turn(index-catalog_page))
 	UI.place(page,selector,Rect2(190,500,244,52))
-	var prev:=UI.ink_action(selector,"‹",Rect2(34,502,80,48),_catalog_turn.bind(-1));prev.name="PreviousStarChart";prev.disabled=catalog_page==0
-	var next:=UI.ink_action(selector,"›",Rect2(420,502,80,48),_catalog_turn.bind(1));next.name="NextStarChart";next.disabled=catalog_page==count-1
+	var prev:=UI.ink_action(selector,"◀",Rect2(34,502,80,48),_catalog_turn.bind(-1));prev.name="PreviousStarChart";prev.disabled=catalog_page==0
+	var next:=UI.ink_action(selector,"▶",Rect2(420,502,80,48),_catalog_turn.bind(1));next.name="NextStarChart";next.disabled=catalog_page==count-1
 	UI.ink_action(selector,"×",Rect2(544,502,44,48),_fold_selector)
 func _catalog_turn(step:int)->void:
 	catalog_page=clampi(catalog_page+step,0,ceili(entries.size()/5.0)-1);_show_catalog_page()

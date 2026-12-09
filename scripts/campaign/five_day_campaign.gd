@@ -598,7 +598,7 @@ func mount()->void:
             host.stage.remove_child(old)
             old.queue_free()
         if journey.state.evidence.has("attic_key"):
-            var attic:=UI.paper_action(host.stage,host._tr("↑ 二楼","↑ Upstairs"),Rect2(1330,113,170,54),open_attic)
+            var attic:=UI.paper_action(host.stage,host._tr("▲ 二楼","▲ Upstairs"),Rect2(1330,113,170,54),open_attic)
             attic.name="AtticEntry";attic.z_index=3
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
@@ -764,7 +764,7 @@ func refresh_stage_language()->void:
         notice.get_node("Caption").text=title
         notice.accessibility_name=title
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
-    if attic!=null:attic.text=host._tr("↑ 二楼","↑ Upstairs")
+    if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
@@ -1755,13 +1755,10 @@ func _observed_facts(id:String, english:bool)->Array:
     return records
 
 func evening_lead(english:bool)->String:
-    var day:int=journey.state.day
-    var seen:Array=journey.state.attic.get(str(day),[])
-    var objects:Array=journey.catalog.nights[day-1].objects
-    for i in objects.size():
-        if i not in seen:
-            var object:Dictionary=objects[i]
-            return ("Look for %s." % object.title_en) if english else ("找一找「%s」。" % object.title)
+    var index:int=journey.next_evening_object()
+    if index>=0:
+        var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[index]
+        return str(object.room_hint_en if english else object.room_hint)
     return "Turn in for the night." if english else "去床边休息。"
 
 func _task_summary()->String:
@@ -1771,6 +1768,7 @@ func _task_summary()->String:
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
+            if host.post_office_room_index==0:return host._tr("先到右边的书桌。楼梯就在那一间。","Go right to the writing room. The stairs are in there.")
             return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
     if journey.token()=="maya_truth:letter":
