@@ -26,10 +26,10 @@ func trace(start:Vector2,angle:float):
  for i in range(1,41):await move(Seal.WINDING_CENTER+(start-Seal.WINDING_CENTER).rotated(-angle*i/40.0))
 func run():
  root.focus_exited.connect(func():focus_losses+=1)
- root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1280,720)
+ root.unfocusable=true;root.size=Vector2i(1280,1100);root.content_scale_size=Vector2i(1280,1100)
  for scale_value:float in [.7,1.0,1.25]:
   factor=scale_value
-  seal=Seal.new();root.add_child(seal);seal.position=Vector2(210,100);seal.size=Vector2(628,407)*scale_value;seal.focus_mode=Control.FOCUS_ALL;seal.opened.connect(func():opened+=1);await process_frame
+  seal=Seal.new();root.add_child(seal);seal.position=Vector2(210,410);seal.size=Vector2(628,407)*scale_value;seal.focus_mode=Control.FOCUS_ALL;seal.opened.connect(func():opened+=1);await process_frame
   await mouse(Seal.STRING_END,true)
   await trace(Seal.STRING_END,1.6)
   var paid:float=seal.unwound
@@ -54,7 +54,7 @@ func run():
  check(opened==3,"one opened signal per successful grip")
  for scale_value:float in [.7,1.0,1.25]:
   factor=scale_value
-  seal=Seal.new();root.add_child(seal);seal.position=Vector2(210,100);seal.size=Vector2(628,407)*scale_value;seal.focus_mode=Control.FOCUS_ALL;seal.opened.connect(func():opened+=1);await process_frame
+  seal=Seal.new();root.add_child(seal);seal.position=Vector2(210,410);seal.size=Vector2(628,407)*scale_value;seal.focus_mode=Control.FOCUS_ALL;seal.opened.connect(func():opened+=1);await process_frame
   await mouse(Seal.STRING_END,true);await trace(Seal.STRING_END,2.25)
   var paid:float=seal.unwound
   var ray:Vector2=(seal.end_point-Seal.WINDING_CENTER).normalized()
