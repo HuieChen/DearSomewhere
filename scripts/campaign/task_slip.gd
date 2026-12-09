@@ -55,7 +55,7 @@ static func mount(bar:Control,campaign:Node)->void:
         var mask:=BitMap.new()
         mask.create_from_image_alpha(art.get_image(),.45)
         button.texture_click_mask=mask
-    UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
+    UI.place(button,bar,Rect2(Vector2(1254,181),art.get_size()*HUD_SCALE))
     var row:=Rect2((Vector2(770,337)-REGIONS.clipped.position)*HUD_SCALE,Vector2(338,48)*HUD_SCALE)
     var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
     caption.name="TaskCaption"
@@ -64,7 +64,7 @@ static func mount(bar:Control,campaign:Node)->void:
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
     for i in ROW_CHECK_Y.size():
-        var box:=Rect2(795,ROW_CHECK_Y[i]-36,330,72)
+        var box:=Rect2(795,ROW_CHECK_Y[i]-47,330,94)
         var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),16,Color("604838"))
         line.name="TaskPreview%d"%i
         line.mouse_filter=Control.MOUSE_FILTER_IGNORE

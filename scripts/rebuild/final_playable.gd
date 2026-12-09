@@ -1740,7 +1740,8 @@ func _post_office_room(index:int=0) -> void:
 	# Both the roll-top cabinet and its chair lead to the same seated view.
 	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
 	chair.set_script(WindowChairTarget)
-	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(128,297,211,311),"seated")
+	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(123,218,219,539),"seated")
+	ledge.set_script(RollTopWritingTarget)
 	chair.visible=post_office_room_index==1
 	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
@@ -1757,6 +1758,13 @@ func _post_office_room(index:int=0) -> void:
 	_footer()
 	campaign.mount()
 	_mount_opening_mossner()
+
+class RollTopWritingTarget extends Button:
+	func _has_point(point:Vector2)->bool:
+		return Geometry2D.is_point_in_polygon(point,PackedVector2Array([
+			Vector2(0,539),Vector2(0,63),Vector2(30,51),Vector2(67,51),
+			Vector2(67,12),Vector2(87,0),Vector2(137,4),Vector2(186,29),
+			Vector2(219,97),Vector2(219,539)]))
 
 class WindowChairTarget extends Button:
 	# Outline of the chair back, seat and legs in the right-room panorama.

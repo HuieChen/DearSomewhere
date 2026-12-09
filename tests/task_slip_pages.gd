@@ -25,6 +25,9 @@ func run()->void:
     var preview:=hud.get_node("TaskPreview0") as Label
     verify(hud.get_meta("current_task")==host.campaign._task_summary() and not preview.text.is_empty(),"current task is visible without opening the sheet")
     verify(preview.is_visible_in_tree() and preview.get_line_count()==preview.get_visible_line_count(),"HUD task ink fits the printed row")
+    for action in ["PostOfficeExit","ToWorkroom","AtticEntry"]:
+        var door:=node(action)
+        if door:verify(not hud.get_global_rect().intersects(door.get_global_rect()),"the task slip leaves "+action+" reachable")
     await shot("counter-"+locale)
     await click("OpenTasks")
     verify(node("CurrentTask")!=null and node("NextTaskPage")==null,"one task needs no pagination")
@@ -105,7 +108,8 @@ func run()->void:
         await key(KEY_T)
         var sheet:=node("TaskSlip")
         if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
-        verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"day %d keeps the original geometry"%day)
+        var next_action:=node("TasksToMap") if node("TasksToMap")!=null else node("TasksToBag")
+        verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and next_action!=null and next_action.get_global_rect()==footer,"day %d keeps the original geometry"%day)
         verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
         await key(KEY_ESCAPE)
     for size in [Vector2i(960,540),Vector2i(1280,720),Vector2i(1920,1080)]:
@@ -119,6 +123,7 @@ func run()->void:
     host.campaign._refresh_task_caption()
     verify(hud.get_meta("current_task")==host.campaign._task_summary(),"HUD switches to the selected language immediately")
     host.queue_free()
+    await process_frame
     await process_frame
     print("TASK_PAGES ",locale," checks=",checks," failures=",errors)
     quit(0 if errors.is_empty() else 1)
