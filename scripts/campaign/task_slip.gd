@@ -11,14 +11,109 @@ const FRONT := Rect2(705,284,510,511)
 const ROW_CHECK_Y := [431.0,559.0,685.0]
 const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
-const HUD_SCALE := .31
-const HUD_INK := 15
+const HUD_SCALE := .372
+const HUD_INK := 17
+const HUD_PREFERRED_MIN_INK := 14
+const HUD_MIN_INK := 12
+const HUD_HEADING := 18
+const HUD_ROW_HEIGHT := 68.0
+const COMPLETION_INK := Color("396557")
 const CHECKLIST_INK := 22
 const ROW_LABEL_WIDTH := 335.0
 const ROW_TEXT_HEIGHT := 72.0
 const LINES_PER_ROW := 2
 static var stock:Dictionary={}
 static var clipped_mask:BitMap
+
+class TaskPreview extends TextureButton:
+    var campaign:Node
+    var rows:Array[Label]=[]
+    var tick:Control
+    var transition:Tween
+    var day:=0
+
+    func show_current(current_day:int)->void:
+        if day!=current_day:
+            if transition:transition.kill()
+            transition=null
+            set_process(false)
+            day=current_day
+        if transition:return
+        if campaign.task_hud_checks.is_empty():
+            _print(campaign.task_hud_text,false)
+            return
+        _print(campaign.task_hud_checks.front(),true)
+        transition=create_tween()
+        transition.tween_interval(.72)
+        transition.tween_method(_ink_opacity,1.0,0.0,.16)
+        transition.tween_callback(func():
+            campaign.task_hud_checks.pop_front()
+            _print(campaign.task_hud_text,false)
+            _ink_opacity(0.0))
+        transition.tween_method(_ink_opacity,0.0,1.0,.20)
+        transition.finished.connect(func():
+            transition=null
+            set_process(false)
+            show_current(day))
+        set_process(true)
+        _process(0.0)
+
+    func _process(_delta:float)->void:
+        if not transition:return
+        # A close-up can cover the slip immediately after the save.
+        var can_see_slip:=is_visible_in_tree() and not is_instance_valid(campaign.host.modal)
+        if can_see_slip and not transition.is_running():
+            transition.play()
+        elif not can_see_slip and transition.is_running():
+            transition.pause()
+
+    func _ink_opacity(opacity:float)->void:
+        for label:Label in rows:label.modulate.a=opacity
+        tick.modulate.a=opacity
+
+    func _print(task:String,checked:bool)->void:
+        tick.visible=checked
+        _ink_opacity(1.0)
+        var sample:=rows[0]
+        var points:=HUD_INK
+        var fewest_lines:=0
+        var layout:=TextParagraph.new()
+        layout.width=sample.size.x-2.0
+        layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+        for candidate in range(HUD_INK,HUD_MIN_INK-1,-1):
+            sample.add_theme_font_size_override("font_size",candidate)
+            var available_lines:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
+            _shape(layout,task,candidate)
+            var count:=layout.get_line_count()
+            if count<=rows.size()*available_lines and (fewest_lines==0 or count<fewest_lines):
+                points=candidate
+                fewest_lines=count
+            if count<=1 or (candidate<=HUD_PREFERRED_MIN_INK and fewest_lines>0):
+                break
+            if candidate==HUD_MIN_INK and fewest_lines==0:
+                points=candidate
+        _shape(layout,task,points)
+        sample.add_theme_font_size_override("font_size",points)
+        var lines_per_row:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
+        var capacity:=rows.size()*lines_per_row
+        for i in rows.size():
+            var label:=rows[i]
+            label.add_theme_font_size_override("font_size",points)
+            label.add_theme_color_override("font_color",COMPLETION_INK if checked else Color("604838"))
+            var lines:=PackedStringArray()
+            for index in range(i*lines_per_row,mini((i+1)*lines_per_row,layout.get_line_count())):
+                var span:=layout.get_line_range(index)
+                var line:=task.substr(span.x,span.y-span.x).strip_edges()
+                if index==capacity-1 and layout.get_line_count()>capacity:
+                    while not line.is_empty() and UI.ACTION_FONT.get_string_size(line+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>layout.width:
+                        line=line.left(line.length()-1).strip_edges()
+                    line+="…"
+                lines.append(line)
+            label.text="\n".join(lines)
+
+    func _shape(layout:TextParagraph,task:String,points:int)->void:
+        layout.clear()
+        layout.add_string(task,UI.ACTION_FONT,points,campaign.host.preferences.values.language)
 
 static func texture(kind:String)->Texture2D:
     if stock.has(kind):return stock[kind]
@@ -48,8 +143,10 @@ static func _row_text(text:String,language:String)->Array[String]:
     return pieces
 
 static func mount(bar:Control,campaign:Node)->void:
-    var button:=TextureButton.new()
+    var button:=TaskPreview.new()
     button.name="OpenTasks"
+    button.campaign=campaign
+    button.set_process(false)
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var art:=texture("clipped")
     button.texture_normal=art
@@ -58,15 +155,15 @@ static func mount(bar:Control,campaign:Node)->void:
     button.texture_click_mask=clipped_mask
     UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
     var row:=Rect2((Vector2(759,321)-REGIONS.clipped.position)*HUD_SCALE,Vector2(372,70)*HUD_SCALE)
-    var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
+    var caption:=UI.label(button,"",row,HUD_HEADING,Color("604838"))
     caption.name="TaskCaption"
     UI.contain_caption(caption)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
     for i in ROW_CHECK_Y.size():
-        var box:=Rect2(795,ROW_CHECK_Y[i]-54,330,108)
-        var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),16,Color("604838"))
+        var box:=Rect2(795,ROW_CHECK_Y[i]-HUD_ROW_HEIGHT*.5,ROW_LABEL_WIDTH,HUD_ROW_HEIGHT)
+        var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),HUD_INK,Color("604838"))
         line.name="TaskPreview%d"%i
         line.mouse_filter=Control.MOUSE_FILTER_IGNORE
         line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -74,6 +171,9 @@ static func mount(bar:Control,campaign:Node)->void:
         line.add_theme_font_override("font",UI.ACTION_FONT)
         line.add_theme_constant_override("line_spacing",0)
         line.clip_text=true
+        button.rows.append(line)
+    button.tick=_check_mark(button,0,HUD_SCALE,"TaskHudCompletionTick")
+    button.tick.hide()
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
         var active := button.has_focus() or button.is_hovered()
@@ -83,7 +183,7 @@ static func mount(bar:Control,campaign:Node)->void:
     bar._link_focus()
     refresh(button,campaign)
 
-static func refresh(button:TextureButton,campaign:Node)->void:
+static func refresh(button:TaskPreview,campaign:Node)->void:
     var title:String=campaign.host._tr("任务单","Task slip")
     var task:String=campaign._task_summary() if campaign.active() else ""
     button.accessibility_name=title+" · T"
@@ -92,29 +192,26 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     button.accessibility_description=task
     button.set_meta("current_task",task)
     var heading:=button.get_node("TaskCaption") as Label
-    heading.text=campaign.host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(campaign.journey.state.day) if campaign.active() else title
-    var layout:=TextParagraph.new()
-    layout.width=330*HUD_SCALE-2
-    layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
-    var points:=15
-    var language:String=campaign.host.preferences.values.language
-    var sample:=button.get_node("TaskPreview0") as Label
-    while true:
-        sample.add_theme_font_size_override("font_size",points)
-        layout.clear()
-        layout.add_string(task,UI.ACTION_FONT,points,language)
-        if (layout.get_line_count()<=6 and sample.get_line_height()*2<=sample.size.y) or points==12:break
-        points-=1
-    for i in ROW_CHECK_Y.size():
-        var label:=button.get_node("TaskPreview%d"%i) as Label
-        label.add_theme_font_size_override("font_size",points)
-        var lines:=PackedStringArray()
-        for index in range(i*2,mini(i*2+2,layout.get_line_count())):
-            var span:=layout.get_line_range(index)
-            var line:=task.substr(span.x,span.y-span.x).strip_edges()
-            if index==5 and layout.get_line_count()>6:line=line.left(maxi(1,line.length()-2))+"…"
-            lines.append(line)
-        label.text="\n".join(lines)
+    var day:=int(campaign.journey.state.get("day",0))
+    heading.text=campaign.host._tr("第 %d 天 · 任务","Day %d · Tasks")%day if campaign.active() else title
+    if campaign.task_hud_day!=day:
+        campaign.task_hud_checks.clear()
+        campaign.task_hud_day=day
+    campaign.task_hud_text=task
+    campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
+    button.show_current(day)
+
+static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Control:
+    var tick:=Control.new()
+    tick.name=mark_name
+    tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var center:=(Vector2(ROW_CHECK_X,ROW_CHECK_Y[row])-REGIONS.clipped.position)*scale
+    var extent:=Vector2(26,26)*scale
+    UI.place(tick,parent,Rect2(center-extent*.5,extent))
+    tick.draw.connect(func():
+        var stroke:=PackedVector2Array([Vector2(6.5,13)*scale,Vector2(11,17.5)*scale,Vector2(19.5,8.5)*scale])
+        tick.draw_polyline(stroke,COMPLETION_INK,maxf(1.25,2.7*scale),true))
+    return tick
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host
@@ -195,18 +292,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             caption.add_theme_color_override("font_color",Color("396557"))
         if entry==last_mark_row and slot.first:
             caption.name="LastTaskMark"
-            var tick:=Control.new()
-            tick.name="TaskCompletionTick"
-            var tick_size:=Vector2(26,26)
-            var center:=Vector2(ROW_CHECK_X,ROW_CHECK_Y[i])-region.position
-            UI.place(tick,paper,Rect2(center-tick_size*.5,tick_size))
-            tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
-            tick.draw.connect(func():
-                var ink:=Color("396557")
-                var stroke:=PackedVector2Array([Vector2(6.5,13),Vector2(11,17.5),Vector2(19.5,8.5)])
-                tick.draw_polyline(stroke,ink,2.7,true)
-                for point:Vector2 in stroke:
-                    tick.draw_circle(point,1.35,ink,true,-1,true))
+            _check_mark(paper,i,1.0,"TaskCompletionTick")
         if slot.first and entry<mail_ids.size() and not mail_ids[entry].is_empty():
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick := Button.new()

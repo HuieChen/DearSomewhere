@@ -8,6 +8,8 @@ var fixture := ""
 var language := "zh"
 var checks := 0
 var morning_only := false
+var morning_all := false
+var failed := false
 
 func _initialize() -> void:
     for arg in OS.get_cmdline_user_args():
@@ -15,6 +17,7 @@ func _initialize() -> void:
         if arg.begins_with("--qa-language="):language=arg.trim_prefix("--qa-language=")
         if arg.begins_with("--day="):day=int(arg.trim_prefix("--day="))
         if arg=="--morning-only":morning_only=true
+        if arg=="--morning-all":morning_all=true
         if arg.begins_with("--save-fixture="):fixture=arg.trim_prefix("--save-fixture=")
     if language not in ["zh", "en"] or output.is_empty() or not OS.get_user_data_dir().contains("letter-office-qa") or DisplayServer.get_name()=="headless":
         quit(2)
@@ -24,6 +27,7 @@ func _initialize() -> void:
 func check(ok:bool, why:String)->bool:
     checks+=1
     if not ok:
+        failed=true
         push_error(why)
         quit(1)
     return ok
@@ -95,12 +99,17 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     var journey=host.campaign.journey
-    journey.path="user://campaign.json"
-    if not check(DirAccess.copy_absolute(fixture,ProjectSettings.globalize_path(journey.path))==OK and journey.load_journey() and journey.select_chapter(day),"restore day "+str(day)):return
     host.preferences.values.language=language
-    if morning_only:
-        await exercise_morning(journey)
+    if morning_only or morning_all:
+        var days := range(1,6) if morning_all else [day]
+        for each:int in days:
+            day=each
+            if not restore_day(journey):return
+            await exercise_morning(journey)
+            if failed:return
+        host._close_window_after_save()
         return
+    if not restore_day(journey):return
     host._post_office_room(0)
     await settle(.6)
     var task_button = host.find_child("OpenTasks",true,false)
@@ -221,6 +230,10 @@ func run()->void:
     host._close_window_after_save()
 
 
+func restore_day(journey) -> bool:
+    journey.path="user://campaign-%d.json"%day
+    return check(DirAccess.copy_absolute(fixture,ProjectSettings.globalize_path(journey.path))==OK and journey.load_journey() and journey.select_chapter(day),"restore day "+str(day))
+
 func exercise_morning(journey) -> void:
     const Desk = preload("res://scripts/campaign/daily_mail_desk.gd")
     var ids:Array = Desk.BATCHES[day-1]
@@ -269,4 +282,3 @@ func exercise_morning(journey) -> void:
     for id:String in ids:
         if not check(host.stage.get_node("CounterMailPile/DeskLetter_"+id).position==positions[id],"table placements stay stable: "+id):return
     print("DAILY_MOSSNER day=",day," checks=",checks)
-    host._close_window_after_save()

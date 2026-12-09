@@ -21,7 +21,8 @@ func run()->void:
     await settle(.6)
     var hud:=node("OpenTasks")
     var artwork:=preload("res://scripts/campaign/task_slip.gd").texture("clipped")
-    verify(hud.position.is_equal_approx(Vector2(36,124)) and hud.size.is_equal_approx(artwork.get_size()*.31),"larger HUD keeps the supplied drawing in proportion")
+    verify(hud.position.is_equal_approx(Vector2(36,124)) and hud.size.is_equal_approx(artwork.get_size()*.31*1.20),"HUD grows by 20 percent around the same anchor")
+    verify(hud.material==null,"HUD shows the original untextured stock")
     var preview:=hud.get_node("TaskPreview0") as Label
     verify(hud.get_meta("current_task")==host.campaign._task_summary() and not preview.text.is_empty(),"current task is visible without opening the sheet")
     verify(preview.is_visible_in_tree() and preview.get_line_count()==preview.get_visible_line_count(),"HUD task ink fits the printed row")
@@ -33,7 +34,7 @@ func run()->void:
     verify(node("CurrentTask")!=null and node("NextTaskPage")==null,"one task needs no pagination")
     var page_bounds:=node("TaskSlip").get_global_rect()
     var footer:=node("TasksToBag").get_global_rect()
-    verify(node("TaskSlip").texture==artwork,"single-row page uses the full source artwork")
+    verify(node("TaskSlip").texture==artwork and node("TaskSlip").material==null,"single-row page uses the untextured source artwork")
     await shot("single-"+locale)
     await key(KEY_ESCAPE)
     var ids:Array[String]=[]
@@ -96,6 +97,8 @@ func run()->void:
     for day in range(1,6):
         journey.state.day=day
         journey.state.selected=""
+        journey.state["briefings"]={}
+        journey.state.task_marks.erase(str(day))
         for event:Dictionary in journey.catalog.events:
             journey.state.events[event.id].done=int(event.day)<day
             journey.state.events[event.id].collected=false
@@ -105,6 +108,12 @@ func run()->void:
         await process_frame
         verify(hud.get_meta("current_task")==host.campaign._task_summary() and preview.get_line_count()==preview.get_visible_line_count(),"day %d current task updates directly on the HUD"%day)
         verify(hud.get_node("TaskCaption").text.contains(str(day)),"day %d HUD heading follows the actual day"%day)
+        for row in range(3):
+            var ink:=hud.get_node("TaskPreview%d"%row) as Label
+            var shaded:=Rect2(769,[394,518,650][row],405,78)
+            var scale:=hud.size.x/artwork.get_width()
+            var source_rect:=Rect2(ink.position/scale+Vector2(688,181),ink.size/scale)
+            verify(shaded.encloses(source_rect) and ink.get_line_count()==ink.get_visible_line_count(),"day %d ink stays in shaded slot %d"%[day,row+1])
         await key(KEY_T)
         var sheet:=node("TaskSlip")
         if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
@@ -112,6 +121,21 @@ func run()->void:
         verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and next_action!=null and next_action.get_global_rect()==footer,"day %d keeps the original geometry"%day)
         verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
         await key(KEY_ESCAPE)
+        var old_ink:=preview.text
+        var tick:=hud.get_node("TaskHudCompletionTick") as Control
+        if day==1:
+            verify(journey.submit("grandmother:0",{"heard":true},"post_office").is_empty(),"day 1 can save the handoff")
+        else:
+            journey.state.briefings[str(day)]=true
+            verify(journey.save_with_mark("briefing"),"day %d can save the morning briefing"%day)
+        verify(tick.visible and preview.text==old_ink,"day %d checks the old assignment first"%day)
+        await settle(1.15)
+        verify(not tick.visible and preview.text!=old_ink and not preview.text.is_empty(),"day %d shows the new assignment in the same slip"%day)
+        if day==1:
+            var anne_task:String=hud.get_meta("current_task")
+            verify(journey.collect_mail("offer",["offer"]),"another envelope can be collected first")
+            verify(tick.visible and host.campaign.task_hud_checks.front()!=anne_task,"collecting the flyer does not check off Anne’s letter")
+            await settle(1.15)
     for size in [Vector2i(960,540),Vector2i(1280,720),Vector2i(1920,1080)]:
         root.size=size
         await settle(.12)
