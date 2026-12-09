@@ -29,6 +29,9 @@ static func caption(button:Button, value:String, edge:int = 18) -> void:
 	button.text = (label.substr(1) if leading else label.left(-1)).strip_edges()
 	button.icon = texture(mark, edge)
 	button.set_meta("navigation_mark", mark)
+	if button.text.is_empty() and button.accessibility_name.is_empty():
+		var names:Dictionary = {"▲":["向上","Up"], "▼":["向下","Down"], "◀":["上一页","Previous"], "▶":["下一页","Next"]}
+		button.accessibility_name = names[mark][int(TranslationServer.get_locale().begins_with("en"))]
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if button.text.is_empty() else (HORIZONTAL_ALIGNMENT_LEFT if leading else HORIZONTAL_ALIGNMENT_RIGHT)
 	for state:String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var ink := "font_color" if state == "normal" else "font_" + state + "_color"

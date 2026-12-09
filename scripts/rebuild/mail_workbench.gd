@@ -595,7 +595,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0,0,1600,900),Color(0.08,0.15,0.13,0.20))
 		_draw_sprite("letter_paper",READING_PAPER)
 		_text("原文记录" if _reading_original else "当前纸面",Vector2(551,91),250,16,INK)
-		_text("查看现稿 ↔" if _reading_original else "查看原文 ↔",Vector2(882,91),169,16,INK)
+		_text("查看现稿 ▶" if _reading_original else "查看原文 ▶",Vector2(882,91),169,16,INK)
 	if _presentation<1.0:
 		var displayed:=_displayed_envelope_rect()
 		_draw_sprite("envelope_front",Rect2(displayed.position+Vector2(7,9),displayed.size),Color(0.03,0.05,0.04,0.18))
@@ -780,6 +780,10 @@ func _edit_text(text: String, at: Vector2, width: float, font_size: int, color: 
 	draw_set_transform((EDIT_ORIGIN-paper_position*EDIT_ZOOM)*_fit,0,Vector2.ONE*_fit*EDIT_ZOOM)
 
 func _text(text: String, at: Vector2, width: float, font_size: int, color: Color) -> float:
+	if preload("res://scripts/ui/navigation_mark.gd").ROTATION.has(text):
+		var mark:=preload("res://scripts/ui/navigation_mark.gd").texture(text,font_size)
+		draw_texture(mark,at,color)
+		return float(font_size)
 	var paragraph:=TextParagraph.new()
 	paragraph.width=width
 	paragraph.add_string(text,get_theme_font("font"),font_size)

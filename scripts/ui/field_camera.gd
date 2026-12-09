@@ -149,7 +149,7 @@ func _ready()->void:
 		_place(_focus_marks,canvas,Rect2(645,345,310,209))
 	var heading:=ToolUI.heading(canvas,_t("相机","Camera"))
 	heading.name="CameraHeading"
-	_format_button=_button(_t("横向照片  ⇄  R","Landscape  ⇄  R"),ToolUI.STATUS,20)
+	_format_button=_button(_t("横向照片 · R ▶","Landscape · R ▶"),ToolUI.STATUS,20)
 	_format_button.name="PhotoFormat";_format_button.tooltip_text=_t("切换相纸 · R","Switch format · R");_format_button.pressed.connect(_toggle_format)
 	count_label=_label("",Rect2(1130,60,280,42),24,HORIZONTAL_ALIGNMENT_RIGHT)
 	_label(location_caption,ToolUI.LOCATION,22)
@@ -205,7 +205,7 @@ func _t(zh:String,en:String)->String:return en if locale=="en" else zh
 func _toggle_format()->void:
 	if capture_busy or _album_busy or _review.visible:return
 	instant_format=not instant_format
-	_format_button.text=_t("竖版拍立得  ⇄  R","Instant print  ⇄  R") if instant_format else _t("横向照片  ⇄  R","Landscape  ⇄  R")
+	ToolUI.Paper.NavigationMark.caption(_format_button,_t("竖版拍立得 · R ▶","Instant print · R ▶") if instant_format else _t("横向照片 · R ▶","Landscape · R ▶"),20)
 	if _frame:
 		_frame.position=Vector2(374,24) if instant_format else Vector2(24,24)
 		_frame.size=Vector2(852,852) if instant_format else Vector2(1552,852)
