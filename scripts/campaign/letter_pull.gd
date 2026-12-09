@@ -9,6 +9,7 @@ var face: Control
 var sheet: Control
 var lining: Polygon2D
 var flap: Polygon2D
+var flap_inside: Polygon2D
 var front: Polygon2D
 var bounds: Rect2
 var down_at: Vector2
@@ -63,6 +64,10 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     lining.modulate = Color(.73,.67,.60)
     var tongue := PackedVector2Array([Vector2(.015,.02),Vector2(.985,.02),Vector2(.62,.50),Vector2(.60,.62),Vector2(.47,.64),Vector2(.40,.51)])
     flap = _piece(texture,region,tongue,tongue)
+    if envelope_role == "rae_closed":
+        lining.modulate = Color.WHITE
+        _inner_stock(lining, Color("c5aa90"))
+        flap_inside = _inner_stock(flap, Color("e2cbb3"))
     var paper_size := bounds.size*Vector2(.88,.85)
     if not sheet_role.is_empty():
         sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
@@ -106,6 +111,20 @@ func _piece(texture: Texture2D, region: Rect2, shape: PackedVector2Array, sampli
     add_child(piece)
     return piece
 
+func _inner_stock(piece: Polygon2D, tint: Color) -> Polygon2D:
+    var stock := Polygon2D.new()
+    stock.polygon = piece.polygon
+    stock.color = tint
+    stock.antialiased = true
+    piece.add_child(stock)
+    var fibre := Polygon2D.new()
+    fibre.polygon = stock.polygon
+    fibre.texture = Mail.Fibre.MASK
+    fibre.uv = stock.polygon
+    fibre.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+    stock.add_child(fibre)
+    return stock
+
 func _update_grip() -> void:
     mouse_default_cursor_shape = CURSOR_DRAG if opened else CURSOR_POINTING_HAND
     if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
@@ -146,6 +165,8 @@ func _pose(value: float) -> void:
     flap.visible = lining.visible
     front.visible = lining.visible
     flap.scale.y = cos(hinge*PI)*lerpf(1.0,.82,hinge)
+    if is_instance_valid(flap_inside):
+        flap_inside.visible = hinge >= .5
     flap.position.y = bounds.position.y + bounds.size.y * .03 * hinge
     flap.modulate = Color.WHITE.darkened(.12*sin(hinge*PI))
     if is_instance_valid(sheet):
