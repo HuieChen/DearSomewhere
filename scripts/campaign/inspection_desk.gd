@@ -312,6 +312,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var with_transcription:=kind.is_empty() and not ink.is_empty()
     var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
     var art:=AuthoredMail.place(sheet,role,art_box)
+    if kind=="civic":AuthoredMail.add_civic_address(art)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)
     if surface is TextureRect:
@@ -405,7 +406,7 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     else:
         image.texture = texture
     image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    AuthoredMail.filter_paper(image)
+    AuthoredMail.filter_paper(image,region.has_area())
     image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if fit else TextureRect.STRETCH_SCALE
     image.texture_filter = TEXTURE_FILTER_LINEAR
     image.mouse_filter = MOUSE_FILTER_IGNORE

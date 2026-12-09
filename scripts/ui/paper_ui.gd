@@ -60,6 +60,7 @@ static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatch
 	var stock:=NinePatchRect.new()
 	stock.name="PaintedStock"
 	stock.texture=LABEL_PAPER
+	preload("res://scripts/ui/paper_fibre.gd").on_stock(stock)
 	stock.region_rect=LABEL_REGION
 	for side:Side in [SIDE_TOP,SIDE_LEFT,SIDE_BOTTOM,SIDE_RIGHT]:
 		stock.set_patch_margin(side,46)
@@ -83,21 +84,11 @@ static func stationery(parent:Node,rect:Rect2)->Control:
 	paper.name = "PaperStock"
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.texture = LABEL_PAPER
+	preload("res://scripts/ui/paper_fibre.gd").on_stock(paper)
 	paper.region_rect = LABEL_REGION
 	for edge:Side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 		paper.set_patch_margin(edge,46)
 	place(paper,sheet,Rect2(Vector2.ZERO,rect.size))
-	var grain := texture(sheet,"",Rect2(24,23,rect.size.x-48,rect.size.y-46))
-	grain.name = "PaperGrain"
-	var atlas := AtlasTexture.new()
-	atlas.atlas = NOTEBOOK_PAPER
-	atlas.region = NOTEBOOK_GRAIN
-	atlas.filter_clip = true
-	grain.texture = atlas
-	grain.stretch_mode = TextureRect.STRETCH_SCALE
-	grain.self_modulate.a = 0.16
-	# Fade the sampled fibers at the edge of the inner patch.
-	grain.material = preload("res://scripts/ui/stationery_grain_material.tres")
 	return sheet
 
 static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,primary:bool=false)->Button:

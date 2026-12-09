@@ -28,7 +28,7 @@ func _ready():
 	face=Rack.inspection_texture(str(card.face))
 	card_image=TextureRect.new();card_image.name="OriginalCardFace";card_image.texture=face
 	card_image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;card_image.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var clarity:=ShaderMaterial.new();clarity.shader=preload("res://scripts/ui/postcard_clarity.gdshader");clarity.set_shader_parameter("card_source",face)
+	var clarity:=preload("res://scripts/ui/paper_fibre.gd").finish(preload("res://scripts/ui/postcard_clarity.gdshader"));clarity.set_shader_parameter("card_source",face)
 	card_image.material=clarity;add_child(card_image)
 	var dimensions:=face.get_size()
 	# The supplied layers are 123–203 px wide. Avoid presenting them as huge

@@ -69,3 +69,7 @@ func request_close() -> void:
 func leave() -> void:
 	if desk.save_game(): closed.emit()
 
+
+func shutdown_audio_for_quit() -> void:
+	if is_instance_valid(desk) and desk.has_method("shutdown_audio_for_quit"):
+		await desk.shutdown_audio_for_quit()

@@ -1,3 +1,17 @@
+## 2026-12-09 · Paper on the desk and throughout the postal round
+
+Runtime c827d58384e0a80c3ca7ff6ac956eef221e4452a. The self-contained Windows build is DearSomewhere-Paper-c827d583. All 3,826 PCK entries were read and checked after packing. PCK SHA-256 dc17e08829acefe3695c1c7837cf3c7094a69c4e6c17c73718e8a45db596225c.
+
+| Day | New-save Chinese input route in Godot | Desk and task coverage | Retired dust interaction |
+| --- | --- | --- | --- |
+| 1 | Grandma's counter handoff, red flyer, mayor's letter, bedtime | Chair, rack, envelope stocks, typewriter, current and expanded task | Mid-brush save reloaded; address visible and paw clue still requires the loupe |
+| 2 | Returned civic envelope, comparison, evening photograph and bedtime | Same physical desk, paper drawer and daily task | Not used |
+| 3 | War manuscript, Cici's forwarding work, three dated letters and bedtime | Same physical desk, paper drawer and daily task | Not used |
+| 4 | Posted correspondence, radio parcel, pillow slip and bedtime | Same physical desk, paper drawer and daily task | Not used |
+| 5 | Gift, last letter, performance, personal final letter and ending cover | Same physical desk, paper drawer and daily task | Not used |
+
+On the final Windows PCK, a separate Chinese new save ran from the title to the ending in headless Godot through the normal player input paths. The harness restarted the engine at checkpoints and resumed that same journey from the chapter menu. It reached day 5 and persisted the ending. The last segment logged FIVE_DAY_INPUT checks=81 failures=0. Logs and the saved journey are in QA/five-checkpoints. The source run continued the same save through the chapter menu between mornings. The ending image and finished journey were saved. During the optional unsigned route the host exhausted committed memory. A new process opened that save in the packaged game and completed the last optional delivery, including a reload (16 checks). Independently, the Windows PCK passed 55 desk checks across the five dates and 116 full writing-chair checks, including the mixed cutting and folding audio. The prior package in the same release passed the bilingual task-slip and responsive checks (88 Chinese and 91 English) and the old exterior fixture (5 checks). The final package adds grain on the three rack faces; the QA gallery includes native captures of the sheet, finger fold, drawer and task page. Map and postcard materials and restaurant paper were inspected in source; separate screenshot checks on every day are pending.
+
 
 ## 2026-12-09 · Letter Office at the writing chair
 
@@ -1919,6 +1933,12 @@ The standalone `45d07b82` Windows data passed the uninterrupted Chinese and Engl
 
 Windows 试玩运行时为 `6728187d3f8fe15a9da395769172c95c2bac13d2`，PCK SHA-256 为 `6800e6faac19b454465d9f801de5c733b0541464c80e5f01cbc7d67de5ae6f02`，核对 3825 个条目。中英文在 960×540 Windows 图形窗口各通过 80 项专项，含提前合卡、错选、旧档再次试听、邮袋重听与归还。较大分辨率首轮截图因系统内存不足中止，专项最终回放关闭了截图采集。日志与署名随 `DearSomewhere-OpenCard-6728187d` 试玩包交付。
 
+## 2026-12-09 · 信封颜色的简体字形
+
+Xanni 的柜台对白原文为「奶油黄信封」。此前的繁体文楷把 U+9EC4「黄」与 U+9EC3「黃」映射到同一个字形。使用项目内已有的简体霞鹜文楷后，两字有不同的有效字形，原句、邮袋手记及英文保留。第 1 天在唱片店截取原句，第 2 天在 Theo 处核对后续对白。其余三天沿用共用字形。六封信的双语排版和双向翻页由原生窗口回放核对，翻页检查在上一张纸落稳后发出下一次操作。
+
+修正试玩包对应 `85419f57a22028252380066d15fb266cc0dba662`，PCK SHA-256 为 `aa4203f23ab4ac8f2385f1281f94d7299666c14ef6d9dd13dc5b87e338ed0c6e`，校验 3821 个包内条目。Windows 原生图形回放通过角色字迹 356 项、六封信 338 项、居民口信中英文各 54 项、可划改原稿中英文各 21 项。首次中文柜台回放遇到机器内存不足，重新启动后 54 项通过并重新截图，最终六组回放均无脚本或引擎报错。五天主线曾在前一版 `a19ee7c7` 从新档走到结局，第四天从同一存档继续。本次新包按上述具体场景复验。
+
 ## 2026-12-09 · 居民口信、纸面修复和角色字迹
 
 Windows 独立试玩包对应 `a19ee7c7fd5075dbb574890fc5f50ef557afc90e`，PCK SHA-256 为 `aa2770a816e3f8eefc6f7fc0edb4932aad1b4a4f3dfde7cbd509b4480987d740`。七处口信各有一位见证人和一次后文呼应。中英文各通过 54 项定向检查，涵盖未听见时不提示、交谈后存档重读、随信手记及唱片柜台的实机交谈。周晓六和闹闹的可划改原稿中英文各通过 25 项字体、排版和手势检查。字体调整共涉及 13 个角色，字样、别名、对白换人和中英文排版在相同字体资源上通过 350 项检查。
@@ -1932,3 +1952,9 @@ Windows 独立试玩包对应 `a19ee7c7fd5075dbb574890fc5f50ef557afc90e`，PCK S
 | 五 | 小浣熊的怪兽贺卡接上第二天的见闻。cici 留下的相框纸样接到晓六的求职信；晓六自己的原稿按她的字体划改。 |
 
 实机原图随包保存在 Screenshots 目录。字体对比取自同一句 Xanni 台词，原稿图取自正常划改界面。新玩家能否在没有陪同的情况下独立推断，仍需真人试玩。
+
+## 2026-12-09 · 贺卡新音轨的五日接续复测
+
+在 `DearSomewhere-OpenCard-6728187d` 从独立新档开始回放。中文到第四天后从原存档副本的章节入口继续，剩余 505 项检查通过。英文首轮到第三天阁楼，旧测试误用中文核对英文手稿。使用主分支已有的按语言核对方式后，从第三天原存档副本继续，剩余 773 项检查通过。两个最终存档均保存结局、第一天拾卡，以及第五天听辨正确后归还。英文回放有一次居民立绘因系统内存分配失败而未加载，流程检查继续。以上是加载相同游戏数据的分段输入回放。
+
+另以 `DearSomewhere-GroundCard-Final` 的 Windows 图形窗口完成中英文各 86 项贺卡专项，覆盖第一天寻声、纸边抬起、靠近拾卡，第二至第四天从邮袋重听，第五天听辨、退回重听及交还。运行时 `4a6c4770753f745e7e5a1f10c3e00735201334fd`，PCK SHA-256 为 `def6e86f3eedd603161114db4f7ae633bfea7b64d44ead223782b819caee2fcc`。包内《Monster Battle Sounds》截段、引擎导入音频与署名的 SHA-256 都与上一版逐项一致。

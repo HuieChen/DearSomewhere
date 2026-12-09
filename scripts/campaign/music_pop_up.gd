@@ -61,18 +61,71 @@ func _printed_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, art: Texture2
 			_project(b.lerp(c, bottom)), _project(a.lerp(d, bottom))])
 		var uv := PackedVector2Array([Vector2(0,top), Vector2(1,top), Vector2(1,bottom), Vector2(0,bottom)])
 		draw_polygon(vertices, PackedColorArray([tone]), uv, art)
+		if art==SKY or art==COVER:
+			preload("res://scripts/ui/paper_fibre.gd").polygon(self,vertices,uv)
+
+# The back leaf stays on the street. Only the free edge reacts to a hand.
+var edge_lift := 0.0:
+	set(value):
+		edge_lift = value
+		queue_redraw()
+var lift_progress := 0.0:
+	set(value):
+		lift_progress = value
+		queue_redraw()
+var lifting := false
+var _edge_motion: Tween
+
+func feel_edge(amount: float) -> void:
+	if lifting: return
+	if _edge_motion: _edge_motion.kill()
+	_edge_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_edge_motion.tween_property(self, "edge_lift", amount, .12)
+
+func lift_from_ground(taken: Callable) -> void:
+	if lifting: return
+	lifting = true
+	if _edge_motion: _edge_motion.kill()
+	var motion := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	motion.tween_property(self, "lift_progress", 1.0, .19)
+	motion.tween_callback(taken)
+
+func settle_on_ground() -> void:
+	lifting = false
+	lift_progress = 0.0
+	edge_lift = 0.0
+	show()
+
+func _ground_point(across: float, along: float, height: float) -> Vector2:
+	var point := Vector2(across, along * HALF_LENGTH).rotated(-.34) * size.x * .40
+	# Positive depth is towards the player, along the surface of the paving.
+	var perspective := 1.0 / (1.0 - point.y / (size.x * 5.0))
+	return size * Vector2(.50,.64) + Vector2(point.x, point.y * .36 - height) * perspective
+
+func _draw_ground() -> void:
+	if size.x <= 0.0: return
+	var corners := [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]
+	var back := PackedVector2Array()
+	var front := PackedVector2Array()
+	var shadow := PackedVector2Array()
+	for corner: Vector2 in corners:
+		var free_edge := (corner.x + 1.0) * .5
+		var raised := lift_progress * (11.0 + 8.0 * free_edge)
+		back.append(_ground_point(corner.x,corner.y,raised))
+		front.append(_ground_point(corner.x,corner.y,raised + .6 + free_edge * (1.1 + edge_lift * 3.2)))
+		shadow.append(_ground_point(corner.x,corner.y,0.0) + Vector2(1.1,1.5) * (1.0 + lift_progress * 2.0))
+	draw_colored_polygon(shadow, Color(.25,.18,.13,.24 * (1.0 - lift_progress * .85)))
+	draw_colored_polygon(back, CARD_EDGE)
+	var rim := PackedVector2Array([front[1],back[1],back[2],front[2]])
+	draw_colored_polygon(rim,Color("c6b897"))
+	draw_colored_polygon(PackedVector2Array([front[2],back[2],back[3],front[3]]),CARD_EDGE)
+	var uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+	draw_polygon(front,PackedColorArray([Color("f7f0e1")]),uv,COVER)
+	preload("res://scripts/ui/paper_fibre.gd").polygon(self,front,uv)
 
 func _draw() -> void:
 	if ground_pose:
-		var points := PackedVector2Array([Vector2(.13,.20),Vector2(.84,.08),Vector2(.94,.72),Vector2(.20,.88)])
-		for i in points.size():
-			points[i] *= size
-		var uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
-		var shadow := points.duplicate()
-		for i in shadow.size():
-			shadow[i] += Vector2(0,2)
-		draw_colored_polygon(shadow,Color(.14,.10,.07,.48))
-		draw_polygon(points,PackedColorArray([Color.WHITE]),uv,COVER)
+		_draw_ground()
 		return
 
 	var turning := sin(PI * opening)

@@ -1950,8 +1950,6 @@ func _persist()->bool:
 
 func checkpoint_for_quit()->bool:
     if kept_letter:return true
-    var work:=find_child("SealedAddressWork",true,false)
-    if is_instance_valid(work) and work.mode=="dust":answer.exterior=work.progress.duplicate(true)
     return _persist()
 func request_close()->void:
     if locked:return

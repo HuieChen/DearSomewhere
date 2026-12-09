@@ -11,19 +11,23 @@ const FRONT := Rect2(705,284,510,511)
 const ROW_CHECK_Y := [431.0,559.0,685.0]
 const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
-const HUD_SCALE := .43
-const HUD_INK := 18
+const HUD_SCALE := .31
+const HUD_INK := 15
 const CHECKLIST_INK := 22
 const ROW_LABEL_WIDTH := 335.0
 const ROW_TEXT_HEIGHT := 72.0
 const LINES_PER_ROW := 2
 static var stock:Dictionary={}
+static var clipped_mask:BitMap
 
 static func texture(kind:String)->Texture2D:
     if stock.has(kind):return stock[kind]
     var image:=Image.new()
     if image.load_png_from_buffer(FileAccess.get_file_as_bytes(STOCK+kind+".png"))!=OK:return null
     var cut:=image.get_region(Rect2i(REGIONS[kind]))
+    if kind=="clipped":
+        clipped_mask=BitMap.new()
+        clipped_mask.create_from_image_alpha(cut,.45)
     var result:=ImageTexture.create_from_image(cut)
     stock[kind]=result
     return result
@@ -49,14 +53,12 @@ static func mount(bar:Control,campaign:Node)->void:
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var art:=texture("clipped")
     button.texture_normal=art
+    preload("res://scripts/ui/paper_fibre.gd").on_stock(button)
     button.ignore_texture_size=true
     button.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-    if art!=null:
-        var mask:=BitMap.new()
-        mask.create_from_image_alpha(art.get_image(),.45)
-        button.texture_click_mask=mask
-    UI.place(button,bar,Rect2(Vector2(454,24),art.get_size()*HUD_SCALE))
-    var row:=Rect2((Vector2(770,337)-REGIONS.clipped.position)*HUD_SCALE,Vector2(338,48)*HUD_SCALE)
+    button.texture_click_mask=clipped_mask
+    UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
+    var row:=Rect2((Vector2(759,321)-REGIONS.clipped.position)*HUD_SCALE,Vector2(372,70)*HUD_SCALE)
     var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
     caption.name="TaskCaption"
     UI.contain_caption(caption)
@@ -95,14 +97,14 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     var layout:=TextParagraph.new()
     layout.width=330*HUD_SCALE-2
     layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
-    var points:=16
+    var points:=15
     var language:String=campaign.host.preferences.values.language
     var sample:=button.get_node("TaskPreview0") as Label
     while true:
         sample.add_theme_font_size_override("font_size",points)
         layout.clear()
         layout.add_string(task,UI.ACTION_FONT,points,language)
-        if (layout.get_line_count()<=6 and sample.get_line_height()*2<=sample.size.y) or points==14:break
+        if (layout.get_line_count()<=6 and sample.get_line_height()*2<=sample.size.y) or points==12:break
         points-=1
     for i in ROW_CHECK_Y.size():
         var label:=button.get_node("TaskPreview%d"%i) as Label
@@ -174,6 +176,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     root.add_child(paper)
     paper.texture=texture("clipped")
+    preload("res://scripts/ui/paper_fibre.gd").on_stock(paper)
     paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     paper.position=region.position+Vector2(800,456)-FRONT.get_center()

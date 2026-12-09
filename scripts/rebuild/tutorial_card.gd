@@ -17,7 +17,6 @@ func _ready()->void:
 	_paper = UI.stationery(self, Rect2(Vector2.ZERO, CARD_SIZE))
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_paper.get_node("PaperStock").set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
-	_paper.get_node("PaperGrain").set_anchor_and_offset(SIDE_BOTTOM, 1.0, -23.0)
 	_step = _line(_paper, Rect2(21, 12, 252, 23), 15, SECONDARY_INK)
 	_hint = _line(_paper, Rect2(278, 12, 125, 23), 15, SECONDARY_INK)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

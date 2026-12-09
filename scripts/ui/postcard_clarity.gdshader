@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/ui/paper_fibre.gdshaderinc"
 render_mode unshaded;
 uniform sampler2D card_source : filter_nearest, repeat_disable;
 varying vec4 item_tint;
@@ -35,5 +36,5 @@ void fragment(){
 	// Remove the low-coverage fringe; keep about one output pixel of AA.
 	float width=max(fwidth(clean_alpha)*.65,.025);
 	float coverage=smoothstep(.48-width,.48+width,clean_alpha);
-	COLOR=vec4(pigment,coverage)*item_tint;
+	COLOR=vec4(paper_fibres(pigment, UV),coverage)*item_tint;
 }

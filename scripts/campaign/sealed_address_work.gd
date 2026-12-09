@@ -4,11 +4,9 @@ signal checkpoint(progress:Dictionary)
 signal restored
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
-const Dust=preload("res://scripts/campaign/mail_dust.gd")
 const TornMail=preload("res://scripts/campaign/torn_mail.gd")
-const KINDS={"mayor:0":"dust","blank:0":"letters","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
+const KINDS={"blank:0":"letters","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
 const CUES={
-    "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
     "letters":["顺着车票两面的路线，记下写得特别大的字母。","Follow the route on both faces of the ticket. Pick out the large letters."],
     "mask":["把孔纸的两个套准点对在信封的小圆点上。","Match the two registration dots on the pierced paper to the envelope."],
     "flap":["沿旧折线把翻到背面的外角折回来。","Fold the bent outer corner back along its crease."],
@@ -20,8 +18,6 @@ const ORIGIN:=Vector2(165,107)
 const PLATE:=Vector2(346,142)
 const FOLD:=Vector2(317,222)
 const MASK_HOME:=Vector2(560,245)
-const BRUSH_HOME:=Vector2(677,132)
-const BRISTLES:=Vector2(-9,5)
 var mode:String
 var en:bool
 var progress:Dictionary
@@ -29,7 +25,6 @@ var stamp:Control
 var pointer:=Vector2.ZERO
 var grabbed:=false
 var selected:=0
-var brush:=BRUSH_HOME
 var mask_at:=MASK_HOME
 var fold:=0.0
 var folded_ink:Control
@@ -39,9 +34,6 @@ var mask_image:ImageTexture
 var finished:=false
 var cue:Label
 var using_keyboard:=false
-var dust_layer:Control
-var dust_amount:Array[float]=[]
-var mouse_drag:=false
 var torn_mail:TornMail
 
 
@@ -60,11 +52,6 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     focus_mode=FOCUS_ALL
     var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Rect2(18,0,616,374))
     original.mouse_filter=MOUSE_FILTER_IGNORE
-    if mode=="dust":
-        dust_amount=Dust.remaining(progress)
-        for i in Dust.PATCH_COUNT:
-            if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
-        dust_layer=Dust.attach(original,dust_amount)
     if mode=="pieces":
         torn_mail=TornMail.new()
         add_child(torn_mail)
@@ -90,20 +77,14 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     pointer=home()
     accessibility_name=cue.text
     grab_focus()
-    if mode=="dust" and dust_amount.max()<=0.0:complete.call_deferred()
 
 func home()->Vector2:
     match mode:
-        "dust":return brush
         "letters":return glyph_at(int(progress.letters)%3)
         "mask":return mask_at+PLATE*.5
         "flap":return FOLD+Vector2(0,-66+fold*132)
         _:return pieces[selected]
 
-func dust_at(i:int)->Vector2:
-    if is_instance_valid(dust_layer):
-        return Vector2(18,0)+dust_layer.position+Dust.patch(i)*dust_layer.scale
-    return Vector2(18,0)+Dust.patch(i)
 func glyph_at(i:int)->Vector2:return Vector2(215+i*93,181)
 func piece_target(i:int)->Vector2:return torn_mail.targets[i]
 func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
@@ -140,11 +121,9 @@ func marks(pos:Vector2,color:Color)->void:
     for p:Vector2 in [pos+Vector2(10,11),pos+PLATE-Vector2(11,10)]:
         stamp.draw_arc(p,5,0,TAU,18,color,2,true)
 func paint()->void:
-    if mode not in ["flap","pieces","dust"]:
+    if mode not in ["flap","pieces"]:
         stamp.draw_rect(Rect2(ORIGIN,PLATE),PAPER)
     match mode:
-        "dust":
-            paint_brush()
         "letters":
             var text:String="STOP" if progress.back else "BUS"
             ink("←  loop line  ·  Wednesday" if progress.back else "Wednesday  ·  loop line  →",ORIGIN+Vector2(14,26),17)
@@ -187,22 +166,6 @@ func place_fragments()->void:
     for i in pieces.size():
         torn_mail.move_scrap(i,pieces[i],i in progress.done,grabbed and selected==i)
 
-func paint_brush()->void:
-    stamp.draw_set_transform(brush,deg_to_rad(-39),Vector2.ONE)
-    var shadow:=PackedVector2Array()
-    for i in 28:
-        shadow.append(Vector2(23,8)+Vector2.from_angle(float(i)*TAU/28.0)*Vector2(44,12))
-    stamp.draw_colored_polygon(shadow,Color(.25,.14,.08,.14))
-    stamp.draw_colored_polygon(PackedVector2Array([Vector2(-20,-16),Vector2(12,-11),Vector2(24,-7),Vector2(24,7),Vector2(12,11),Vector2(-20,16),Vector2(-24,9),Vector2(-24,-9)]),Color("c6a171"))
-    stamp.draw_line(Vector2(23,0),Vector2(64,0),Color("975f3c"),14.0,true)
-    stamp.draw_circle(Vector2(64,0),7,Color("975f3c"),true,-1.0,true)
-    stamp.draw_line(Vector2(24,-3),Vector2(64,-3),Color("bc8456"),3.0,true)
-    stamp.draw_colored_polygon(PackedVector2Array([Vector2(7,-12),Vector2(23,-8),Vector2(23,8),Vector2(7,12)]),Color("a79063"))
-    for i in 6:
-        var y:=float(i-2)*4
-        stamp.draw_line(Vector2(-20,y),Vector2(6,y*.68),Color("ae895c"),1.0,true)
-    stamp.draw_set_transform(Vector2.ZERO)
-
 func turn()->void:
     progress.back=not progress.back
     save_progress()
@@ -219,7 +182,6 @@ func _gui_input(event:InputEvent)->void:
         if event.pressed:
             grab_focus()
             take(pointer)
-            mouse_drag=mode=="dust" and grabbed
         else:drop()
         accept_event()
     elif event is InputEventMouseMotion and grabbed:
@@ -238,25 +200,8 @@ func _gui_input(event:InputEvent)->void:
         accept_event()
     queue_ink()
 
-func _input(event:InputEvent)->void:
-    if mode!="dust" or not mouse_drag:return
-    if event is InputEventMouseMotion:
-        move_to(make_input_local(event).position)
-    elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-        if not event.canceled:move_to(make_input_local(event).position)
-        drop()
-    else:return
-    get_viewport().set_input_as_handled()
-
-func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and mode=="dust" and grabbed:drop()
-
 func take(pos:Vector2)->void:
     match mode:
-        "dust":
-            var contact:Vector2=(pos-brush).rotated(deg_to_rad(39))
-            grabbed=Rect2(-26,-19,100,38).has_point(contact)
-            offset=brush-pos
         "letters":
             var idx:int=progress.letters
             if idx>=7 or progress.back!=(idx>=3):return
@@ -282,42 +227,15 @@ func move_to(pos:Vector2)->void:
     pointer=pos
     if grabbed:
         match mode:
-            "dust":
-                var start:=brush
-                brush=pos+offset
-                _sweep(start+BRISTLES,brush+BRISTLES)
             "mask":mask_at=pos+offset
             "flap":fold=clampf((pos.y-FOLD.y+89)/178,0,1)
             "pieces":pieces[selected]=pos+offset
     queue_ink()
 
-func _sweep(from:Vector2,to:Vector2)->void:
-    var distance:=from.distance_to(to)
-    if distance<.5:return
-    # Integrate over travelled distance so identical strokes clean the same
-    # amount even when the pointer reports fewer motion events.
-    var samples:=maxi(1,ceili(distance/6.0))
-    for i in Dust.PATCH_COUNT:
-        if dust_amount[i]<=0.0:continue
-        var cleared:=0.0
-        for sample in samples:
-            var at:=from.lerp(to,(float(sample)+.5)/samples)
-            cleared+=(1.0-smoothstep(5.0,34.0,at.distance_to(dust_at(i))))*distance/samples
-        dust_amount[i]=maxf(0.0,dust_amount[i]-cleared/72.0)
-        if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
-    progress.dust=dust_amount.duplicate()
-    if is_instance_valid(dust_layer):dust_layer.refresh()
-
 func drop()->void:
     if not grabbed:return
     grabbed=false
-    mouse_drag=false
     match mode:
-        "dust":
-            brush=BRUSH_HOME
-            if progress.done.size()==Dust.PATCH_COUNT:
-                save_progress()
-                complete()
         "mask":
             if mask_at.distance_to(ORIGIN)<=18:
                 mask_at=ORIGIN
@@ -343,7 +261,7 @@ func complete()->void:
     if finished:return
     finished=true
     grabbed=false
-    cue.text=["NANXING","BUS STOP","CICI","DUTY DESK","THURSDAY"][["dust","letters","mask","flap","pieces"].find(mode)]
+    cue.text=["BUS STOP","CICI","DUTY DESK","THURSDAY"][["letters","mask","flap","pieces"].find(mode)]
     cue.add_theme_font_size_override("font_size",30)
     queue_ink()
     # Leave the aligned holes and joined lettering visible before recording the clue.

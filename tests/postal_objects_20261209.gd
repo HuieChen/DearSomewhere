@@ -1,9 +1,6 @@
 extends SceneTree
 const Sheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const Cord=preload("res://scripts/campaign/first_letter_cord.gd")
-const Dust=preload("res://scripts/campaign/mail_dust.gd")
-const Exterior=preload("res://scripts/campaign/sealed_address_work.gd")
-const State=preload("res://scripts/campaign/five_day_state.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 var checks:=0
 var failures:Array[String]=[]
@@ -40,46 +37,6 @@ func run()->void:
     check(mesh.vertices.size()/2<line.size(),"the duplicated grip does not create a strip")
     for index in range(0,mesh.vertices.size(),2):
         check(is_equal_approx(mesh.vertices[index].distance_to(mesh.vertices[index+1]),20.0),"cord never widens into a spike")
-    var journey:=State.new()
-    journey.path="user://qa/postal-objects.json"
-    check(journey.new_journey(),"new isolated saved journey")
-    journey.state.events.grandmother.done=true
-    journey.state.events.grandmother.step=journey.event("grandmother").steps.size()
-    var work:=Exterior.new()
-    work.position=Vector2(247,116)
-    work.size=Vector2(777,465)
-    root.add_child(work)
-    work.configure("mayor:0",{},false)
-    var saved:Dictionary={}
-    work.checkpoint.connect(func(snapshot:Dictionary):saved.merge(snapshot,true))
-    check(Dust.saved_coverage(journey,"mayor")==work.dust_amount,"desk and inspection start equally dusty")
-    await shot("dust-before")
-    var start:Vector2=work.dust_at(0)-Vector2(35,0)
-    var end:Vector2=work.dust_at(6)+Vector2(35,0)
-    work.take(work.BRUSH_HOME+Vector2(10,-9))
-    work.move_to(start+Vector2(10,-9))
-    check(work.brush.is_equal_approx(start),"brush retains the player's grip offset")
-    work.move_to(end+Vector2(10,-9))
-    work.drop()
-    check(work.dust_amount.min()<1.0 and work.dust_amount.max()>0.0,"first pass removes only part of the powder")
-    check(journey.remember("mayor","answer",{"exterior":saved}),"the partial sweep is saved")
-    check(journey.load_journey(),"load partial sweep from disk")
-    var from_save:=Dust.saved_coverage(journey,"mayor")
-    for index in Dust.PATCH_COUNT:
-        check(is_equal_approx(from_save[index],work.dust_amount[index]),"saved powder patch %d matches the visible envelope"%index)
-    await shot("dust-partial")
-    for stroke in 4:
-        if work.finished:break
-        work.take(work.BRUSH_HOME)
-        work.move_to(start)
-        work.move_to(end)
-        work.drop()
-    check(work.finished and work.dust_amount.max()==0.0,"repeated strokes clean the complete address")
-    check(journey.remember("mayor","answer",{"exterior":saved,"exterior_restored":true}),"clean condition saved")
-    check(journey.load_journey() and Dust.saved_coverage(journey,"mayor").max()==0.0,"a cleaned envelope stays clean after reload")
-    check(Dust.saved_coverage(journey,"returned_mayor").is_empty(),"returning the envelope the next day does not restore dust")
-    await shot("dust-clean")
-    work.queue_free()
     for english in [false,true]:
         var letter:Dictionary=journey.event("grandmother").steps[3]
         var written:String=letter.pages_en[0] if english else letter.pages[0]

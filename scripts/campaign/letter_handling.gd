@@ -501,8 +501,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             shaft.add_child(nib)
         "ordinary_closed":
             var envelope := Mail.place(art, role, box)
-            var material := ShaderMaterial.new()
-            material.shader = Mail.STATIONERY
+            var material := Mail.Fibre.finish(Mail.STATIONERY)
             material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
             envelope.get_child(0).material = material
         "standard_envelope":

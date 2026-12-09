@@ -17,14 +17,18 @@ func _draw() -> void:
 		"decision": _form()
 		_: _drawer()
 
+func _paper(rect: Rect2, tint: Color) -> void:
+	draw_rect(rect,tint)
+	preload("res://scripts/ui/paper_fibre.gd").rect(self,rect)
+
 func _drawer() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("785a3e"))
 	draw_rect(Rect2(11,10,size.x-22,size.y-24),Color("b58f65"))
 	draw_rect(Rect2(23,22,size.x-46,size.y-57),Color("6b806b"))
-	draw_rect(Rect2(27,27,size.x-54,size.y-65),Color("f5ecd4"))
+	_paper(Rect2(27,27,size.x-54,size.y-65),Color("f5ecd4"))
 	draw_line(Vector2(28,143),Vector2(size.x-28,143),Color("c7b99b"),1.5,true)
 	for y: float in [183.0,253.0,323.0]:
-		draw_rect(Rect2(40,y,825,54),Color("f9f1dc"))
+		_paper(Rect2(40,y,825,54),Color("f9f1dc"))
 		draw_rect(Rect2(40,y,825,54),Color("b6a889"),false,1.0)
 		draw_circle(Vector2(68,y+27),8,Color("bd9d6a"))
 	draw_line(Vector2(28,size.y-45),Vector2(size.x-28,size.y-45),Color("c7b99b"),1.5,true)
@@ -38,8 +42,8 @@ func _drawer() -> void:
 func _ledger() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("536d5f"))
 	draw_rect(Rect2(10,9,size.x-20,size.y-23),Color("dfcfad"))
-	draw_rect(Rect2(18,15,214,size.y-40),Color("fbf3df"))
-	draw_rect(Rect2(244,15,size.x-262,size.y-40),Color("f7eed9"))
+	_paper(Rect2(18,15,214,size.y-40),Color("fbf3df"))
+	_paper(Rect2(244,15,size.x-262,size.y-40),Color("f7eed9"))
 	draw_line(Vector2(238,140),Vector2(238,size.y-27),Color("9e967b"),4,true)
 	for y: float in [84.0,146.0,208.0,270.0,332.0,394.0,456.0,518.0]:
 		draw_line(Vector2(24,y),Vector2(size.x-22,y),Color("d9d2ba"),1,true)
@@ -49,7 +53,7 @@ func _ledger() -> void:
 
 func _form() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("b8a47f"))
-	draw_rect(Rect2(10,10,size.x-20,size.y-23),Color("fff6df"))
+	_paper(Rect2(10,10,size.x-20,size.y-23),Color("fff6df"))
 	draw_rect(Rect2(10,10,size.x-20,size.y-23),Color("ad9a7b"),false,1.5)
 	for y: float in [75.0,145.0,222.0,315.0,565.0]:
 		draw_line(Vector2(28,y),Vector2(size.x-28,y),Color("d4c5aa"),1.0,true)

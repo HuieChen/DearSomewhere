@@ -1,4 +1,5 @@
 extends RefCounted
+const Fibre = preload("res://scripts/ui/paper_fibre.gd")
 const STOCK := [Color("eccba2"),Color("fff0d7"),Color("e4c4a1"),Color("f7e5b0")]
 static func outline(rect: Rect2, style: int) -> PackedVector2Array:
 	var points:=PackedVector2Array()
@@ -40,6 +41,7 @@ static func sheet(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 	var outer := rect.grow(half_edge)
 	var inset := (inner.position - rect.position) / rect.size * sample.size
 	node.draw_texture_rect_region(scan, inner, Rect2(sample.position + inset, sample.size - 2.0 * inset))
+	Fibre.rect(node,inner)
 	var inside := _corners(inner)
 	var outside := _corners(outer)
 	var colors := PackedColorArray([Color.WHITE, Color.WHITE, Color(1,1,1,0), Color(1,1,1,0)])
@@ -65,5 +67,8 @@ static func paint(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 		node.draw_colored_polygon(below,Color("3c291a42"))
 	var stock:Color=STOCK[posmod(style,STOCK.size())]
 	node.draw_colored_polygon(poly,stock)
+	var coords:=PackedVector2Array()
+	for point in poly:coords.append((point-rect.position)/rect.size)
+	Fibre.polygon(node,poly,coords)
 	poly.append(poly[0])
 	node.draw_polyline(poly,stock,1.15,true)

@@ -78,6 +78,9 @@ func _draw()->void:
 		if paper_face:
 			var exposed:=14.0-top
 			draw_texture_rect_region(paper_face,Rect2(0,top,237,exposed),Rect2(Vector2.ZERO,Vector2(414,exposed*414.0/237.0)))
+		else:
+			var exposed:=14.0-top
+			preload("res://scripts/ui/paper_fibre.gd").rect(self,Rect2(0,top,237,exposed),Rect2(0,0,1,exposed/316.0))
 		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y-sheet_pull),PITCH,top+2)
 	# Draw the machine once so its translucent roller edge composites over the sheet once.
 	draw_set_transform_matrix(ART_TO_DESK)

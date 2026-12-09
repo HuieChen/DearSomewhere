@@ -7,6 +7,7 @@ var pool: Array[AudioStreamPlayer] = []
 var cooldown: Dictionary = {}
 var ages: Dictionary = {}
 var durations: Dictionary = {}
+var recent_playbacks: Array[WeakRef] = []
 var cursor := 0
 var last_clip := ""
 var rng := RandomNumberGenerator.new()
@@ -86,7 +87,29 @@ func play(event: String, strength: float = 1.0) -> void:
 	voice.set_meta("gain_db",voice.volume_db)
 	ages[voice]=0.0;durations[voice]=duration
 	var length: float = voice.stream.get_length()
-	voice.play(clampf(offset,0,maxf(0,length-duration)))
+	_play_voice(voice, clampf(offset,0,maxf(0,length-duration)))
+
+# A short foley clip can stop before Godot has released it on the mixer thread.
+func _play_voice(voice: AudioStreamPlayer, offset: float) -> void:
+	_prune_playbacks()
+	voice.play(offset)
+	if voice.has_stream_playback():
+		recent_playbacks.append(weakref(voice.get_stream_playback()))
+
+func _prune_playbacks() -> void:
+	for i in range(recent_playbacks.size() - 1, -1, -1):
+		if recent_playbacks[i].get_ref() == null:
+			recent_playbacks.remove_at(i)
+
+func shutdown_for_quit() -> void:
+	shutdown()
+	var deadline := Time.get_ticks_msec() + 1000
+	_prune_playbacks()
+	while not recent_playbacks.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		_prune_playbacks()
+	if not recent_playbacks.is_empty():
+		push_warning("Writing desk audio was still retiring at the quit deadline.")
 
 func toggle() -> void:
 	muted=not muted
@@ -111,7 +134,7 @@ func play_pen(kind: String, volume: float) -> void:
 	voice.bus=_effects_bus()
 	voice.pitch_scale=rng.randf_range(0.94,1.06);voice.volume_db=linear_to_db(volume)+rng.randf_range(-3,0)
 	if voice.bus=="SolmereFoley":voice.volume_db-=6.0
-	voice.set_meta("gain_db",voice.volume_db);ages[voice]=0.0;durations[voice]=0.14 if kind!="paper_move" else 0.20;last_clip=clip;voice.play()
+	voice.set_meta("gain_db",voice.volume_db);ages[voice]=0.0;durations[voice]=0.14 if kind!="paper_move" else 0.20;last_clip=clip;_play_voice(voice, 0.0)
 
 func _effects_bus(physical := true) -> String:
 	if AudioServer.get_bus_index("SolmereFoley")>=0:return "SolmereFoley"
