@@ -177,6 +177,8 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         art.texture = crop
         filter_paper(art)
         UI.place(art, frame, Rect2(Vector2.ZERO, box.size))
+        if role == "rae_closed":
+            _inscribe_rae(frame)
         return frame
 
     var pixels := PackedVector2Array()
@@ -222,3 +224,22 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         ticket.scale=Vector2.ONE*fitted.x/520.0
         ticket.rotation=-.06
     return frame
+
+static func _inscribe_rae(frame: Control) -> void:
+    var bounds := stock_bounds(frame)
+    var ink := Control.new()
+    ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(ink, frame, Rect2(bounds.position, Vector2(600,380)))
+    ink.scale = bounds.size / ink.size
+    var pen := preload("res://assets/fonts/Caveat.ttf")
+    var dedication := UI.label(ink,"To my darling",Rect2(141,27,318,79),57,Color("61403e"))
+    dedication.name = "RaeDedication"
+    dedication.rotation = -.042
+    dedication.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    dedication.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    dedication.add_theme_font_override("font",pen)
+    var date := UI.label(ink,"Thursday",Rect2(223,263,178,60),46,Color("714e46"))
+    date.name = "RaeDate"
+    date.rotation = -.054
+    date.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    date.add_theme_font_override("font",pen)

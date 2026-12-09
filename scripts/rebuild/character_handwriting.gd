@@ -109,6 +109,22 @@ static func font_for(speaker:String,english:=false)->FontVariation:
 	_fonts[key]=font
 	return font
 
+# Dialogue uses a modest stroke floor at small on-screen sizes. Keep letter ink
+# unchanged, and retain every resident's face, slant, spacing and ink colour.
+static var _dialogue_fonts:Dictionary={}
+static func dialogue_font_for(speaker:String,english:=false)->FontVariation:
+	var key:=identity(speaker)+("/en" if english else "/zh")
+	if _dialogue_fonts.has(key):return _dialogue_fonts[key]
+	var font:FontVariation=font_for(speaker,english).duplicate()
+	var face:=font.base_font
+	var stroke:=0.35
+	if face==FINE or face==KALAM:stroke=0.65
+	elif face==SCRIPT or face==HANDLEE or face==LOOSE:stroke=0.5
+	elif face==BRUSH or face==ROCK or face==ROUND:stroke=0.15
+	font.variation_embolden=maxf(font.variation_embolden,stroke)
+	_dialogue_fonts[key]=font
+	return font
+
 static func is_latin_line(text:String)->bool:
 	for i in text.length():
 		var ch:=text.unicode_at(i)
@@ -118,7 +134,7 @@ static func is_latin_line(text:String)->bool:
 static func apply(body:RichTextLabel,name_label:Label,speaker:String,text:String,locale:="")->void:
 	var p:=profile(speaker)
 	var english:=locale=="en" if not locale.is_empty() else is_latin_line(text)
-	var font:=font_for(speaker,english)
+	var font:=dialogue_font_for(speaker,english)
 	body.add_theme_font_override("normal_font",font)
 	body.add_theme_font_size_override("normal_font_size",int(p[1]))
 	body.add_theme_color_override("default_color",Color(str(p[2])))
@@ -136,7 +152,7 @@ static func apply(body:RichTextLabel,name_label:Label,speaker:String,text:String
 	apply_name(name_label,speaker)
 
 static func apply_name(label:Label,speaker:String)->void:
-	var font:=font_for(speaker,is_latin_line(speaker))
+	var font:=dialogue_font_for(speaker,is_latin_line(speaker))
 	var points:=23
 	while points>14 and font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>label.size.x-4:
 		points-=1

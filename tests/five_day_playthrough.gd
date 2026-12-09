@@ -297,8 +297,7 @@ func solve_address() -> void:
             await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
         "flap":await slide_on_desk(frame*(work.FOLD+Vector2(0,-65)),frame*(work.FOLD+Vector2(0,88)))
         "pieces":
-            var grip:=Vector2(31,29)
-            for i in 3:await slide_on_desk(frame*(work.pieces[i]+grip),frame*(work.piece_target(i)+grip))
+            for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)
     verify(node("SealedAddressWork")==null,"restored the sealed exterior by hand: "+mode)
 

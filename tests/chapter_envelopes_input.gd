@@ -5,6 +5,12 @@ func arrive()->void:
 	while host.view=="title" and Time.get_ticks_msec()<until:await process_frame
 	await wait_ready()
 
+func wait_for_board()->bool:
+	var until:=Time.get_ticks_msec()+5000
+	while node("ChapterDay1")==null and Time.get_ticks_msec()<until:
+		await process_frame
+	return verify(node("ChapterDay1")!=null,"chapter envelopes appear after the cover animation")
+
 func run()->void:
 	var english:="--english" in OS.get_cmdline_user_args()
 	root.size=Vector2i(1024,768) if english else Vector2i(1280,720)
@@ -78,10 +84,11 @@ func run()->void:
 		journey.state.erase("chapter_saves")
 		journey.save()
 		await click("ContinueShift")
-		verify(not node("ChapterDay1").disabled and node("ChapterDay2").disabled and not node("ChapterDay5").disabled,"old day-five save exposes its actual day and first morning")
-		await click("ChapterDay1")
-		await arrive()
-		verify(journey.chapter_available(5) and int(journey.state.day)==1,"old journey survives opening day one")
+		if await wait_for_board():
+			verify(not node("ChapterDay1").disabled and node("ChapterDay2").disabled and not node("ChapterDay5").disabled,"old day-five save exposes its actual day and first morning")
+			await click("ChapterDay1")
+			await arrive()
+			verify(journey.chapter_available(5) and int(journey.state.day)==1,"old journey survives opening day one")
 	print("CHAPTER_ENVELOPES checks=",checks," failures=",errors.size())
 	host.sound.shutdown()
 	host.queue_free()
