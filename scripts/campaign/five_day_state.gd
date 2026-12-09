@@ -53,12 +53,46 @@ func _init()->void:
     if parsed is Dictionary:catalog=parsed
 
 func active()->bool:return not state.is_empty()
-func new_journey()->bool:
-    var previous:=state.duplicate(true)
-    state={"format":FORMAT,"version":1,"day":1,"minute":540,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
+func _first_morning()->Dictionary:
+    var morning:={"format":FORMAT,"version":1,"day":1,"minute":540,"events":{},"flags":{},"evidence":{},"attic":{},"journal":[],"selected":"","finished":false,"location":"post_office","room":0}
     for event:Dictionary in catalog.events:
-        state.events[event.id]={"step":0,"done":false,"work":{},"choices":{}}
-    Photos.restore_earned(state)
+        morning.events[event.id]={"step":0,"done":false,"work":{},"choices":{}}
+    Photos.restore_earned(morning)
+    return morning
+
+func new_journey()->bool:
+    var previous:=state
+    state=_first_morning()
+    if save():return true
+    state=previous
+    return false
+
+func chapter_available(day:int)->bool:
+    if day<1 or day>5:return false
+    if day==1 or day==int(state.get("day",0)):return true
+    return _valid_chapter(day)
+
+func _valid_chapter(day:int)->bool:
+    var slots:Variant=state.get("chapter_saves",{})
+    if not slots is Dictionary:return false
+    var entry:Variant=slots.get(str(day))
+    return entry is Dictionary and int(entry.get("day",0))==day and _valid_save(entry)
+
+func _snapshot()->Dictionary:
+    var snapshot:=state.duplicate()
+    snapshot.erase("chapter_saves")
+    return snapshot.duplicate(true)
+
+func select_chapter(day:int)->bool:
+    if not chapter_available(day):return false
+    if state.is_empty():return new_journey()
+    if int(state.day)==day:return true
+    var previous:=state
+    var slots:Dictionary=state.get("chapter_saves",{}).duplicate()
+    slots[str(state.day)]=_snapshot()
+    # Old saves have no earlier chapters. Day one is always reconstructible.
+    state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
+    state["chapter_saves"]=slots
     if save():return true
     state=previous
     return false
@@ -312,6 +346,10 @@ func validate(step:Dictionary,answer:Dictionary)->String:
     if step.has("desk_work"):
         if not preload("res://scripts/campaign/postal_reconciliation_rules.gd").discrepancy(step.desk_work,answer).is_empty():
             return "记录还对不上，再看看信封上的信息。"
+    if step.has("card_cue_seconds") and answer.get("card_listened")!=true:
+        return "先听到贺卡里的那声怪兽吼。"
+    if step.has("card_match") and answer.get("card_match")!=step.card_match:
+        return "声音没对上，再打开听一次。"
     match str(step.kind):
         "read","inspect":
             var seen:Array=answer.get("seen",[]).map(func(value:Variant):return int(value))
@@ -411,7 +449,11 @@ func can_sleep()->bool:
 
 func sleep()->bool:
     if not can_sleep():return false
+    var next_day:=int(state.day)+1
+    if _valid_chapter(next_day):return select_chapter(next_day)
     var before:=state.duplicate(true)
+    if not state.has("chapter_saves"):state["chapter_saves"]={}
+    state.chapter_saves[str(state.day)]=_snapshot()
     state.day=int(state.day)+1;state.selected="";state.location="post_office";state.room=0;state["minute"]=540
     state["view"]="post_office_room"
     if state.get("exploration") is Dictionary:
@@ -422,6 +464,17 @@ func sleep()->bool:
 
 func has_save()->bool:return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")
 
+func _valid_save(parsed:Variant)->bool:
+    if not parsed is Dictionary or parsed.get("format")!=FORMAT or int(parsed.get("version",0))!=1:return false
+    if int(parsed.get("day",0))<1 or int(parsed.get("day",0))>5:return false
+    if not parsed.get("events") is Dictionary or not parsed.get("flags") is Dictionary or not parsed.get("evidence") is Dictionary:return false
+    for item:Dictionary in catalog.events:
+        var progress:Variant=parsed.events.get(item.id)
+        if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary or int(progress.get("step",-1))<0 or int(progress.step)>item.steps.size():return false
+        if bool(progress.get("done",false))!=(int(progress.step)==item.steps.size()):return false
+    if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:return false
+    return true
+
 func load_journey()->bool:
     last_error=""
     for candidate:String in [path,path+".bak"]:
@@ -429,17 +482,9 @@ func load_journey()->bool:
         var reader:=JSON.new()
         if reader.parse(FileAccess.get_file_as_string(candidate))!=OK:continue
         var parsed:Variant=reader.data
-        if not parsed is Dictionary or parsed.get("format")!=FORMAT or int(parsed.get("version",0))!=1:continue
-        if int(parsed.get("day",0))<1 or int(parsed.get("day",0))>5:continue
-        if not parsed.get("events") is Dictionary or not parsed.get("flags") is Dictionary or not parsed.get("evidence") is Dictionary:continue
-        var valid:=true
-        for item:Dictionary in catalog.events:
-            var progress:Variant=parsed.events.get(item.id)
-            if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary or int(progress.get("step",-1))<0 or int(progress.step)>item.steps.size():valid=false;break
-            if bool(progress.get("done",false))!=(int(progress.step)==item.steps.size()):valid=false;break
-        if not valid:continue
-        if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:continue
+        if not _valid_save(parsed):continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
+        if not state.get("chapter_saves",{}) is Dictionary:state.erase("chapter_saves")
         state.day=int(state.day)
         # Recover the older two-write pickup interruption without opening the
         # letter, granting its contents, or changing any uncollected envelope.

@@ -11,8 +11,10 @@ const CLOUD_RIGHT = preload("res://assets/authoring/music_card_20261208/cloud_ri
 const NOTES_HIGH = preload("res://assets/authoring/music_card_20261208/notes_high.webp")
 const NOTES_SIDE = preload("res://assets/authoring/music_card_20261208/notes_side.webp")
 const HALF_LENGTH := 3508.0 / 2480.0 * .5
-const OPEN_ANGLE := .10
+const OPEN_ANGLE := .57
 const CARD_EDGE := Color("d4c5a9")
+const FOLD_LIGHT := Color("a8d1e0")
+const FOLD_SHADE := Color("5b90ba")
 
 var opening := 0.0:
 	set(value):
@@ -23,7 +25,6 @@ var _turn: Tween
 var _unit: float
 var _anchor: Vector2
 var _deck_pitch: float
-var _spread: float
 var _depth_view: float
 
 func _ready() -> void:
@@ -77,7 +78,7 @@ func _draw() -> void:
 	var turning := sin(PI * opening)
 	_unit = minf(size.x / 2.21, size.y / 1.72) * (1.0 - .14 * turning)
 	_depth_view = smoothstep(.02,.75,opening)
-	_anchor = size * Vector2(.50,lerpf(.53,.65,_depth_view)+.103*turning) - Vector2(lerpf(.50,0.0,opening) * _unit,0)
+	_anchor = size * Vector2(.50,lerpf(.53,.71,_depth_view)+.06*turning) - Vector2(lerpf(.50,0.0,opening) * _unit,0)
 	_deck_pitch = lerpf(1.0,.66,_depth_view)
 	var angle := lerpf(PI,OPEN_ANGLE,opening)
 	var rim := Vector3(-cos(angle),sin(angle),0)
@@ -102,49 +103,61 @@ func _draw() -> void:
 		return
 
 	_quad(left_foot+below,spine_foot+below,spine_foot,left_foot,CARD_EDGE)
-	_printed_quad(left_top,spine_top,spine_foot,left_foot,SKY,Color("d8e7f2"))
-	var lift := smoothstep(.53,1.0,opening)
-	_spread = lerpf(.28,1.0,smoothstep(.54,.93,opening))
-	if lift < .004:
-		return
+	_printed_quad(left_top,spine_top,spine_foot,left_foot,SKY,Color("c6dceb"))
+	_decal(rim, CLOUD_LEFT, .68, .26, .45)
+	_decal(rim, CLOUD_SMALL, .57, -.43, .27)
+	_decal(Vector3.RIGHT, CLOUD_RIGHT, .66, -.07, .46)
+	_decal(Vector3.RIGHT, NOTES_SIDE, .71, -.23, .17)
+	_decal(rim, NOTES_HIGH, .70, -.38, .17)
 
-	# The figure stage rises later than the small backdrop. The two side folds
-	# end on their respective leaves and carry its weight back to the crease.
-	var stage_lift := smoothstep(.56,.97,opening)
-	_bracket(-1.0,.39,.15,stage_lift,angle)
-	_bracket(1.0,.39,.15,stage_lift,angle)
-	_piece(CLOUD_SMALL, Vector2(.25,-.36), .41, .62, lift, false)
-	_piece(CLOUD_RIGHT, Vector2(.65,-.17), .49, .31, lift, true)
-	_piece(NOTES_HIGH, Vector2(.19,-.36), .28, .66, lift, false)
-	_piece(NOTES_SIDE, Vector2(.59,-.17), .26, .46, lift, false)
-	_piece(PERFORMERS, Vector2(-.17,.01), .64, .24, stage_lift, true)
-	_piece(CLOUD_LEFT, Vector2(-.54,.24), .62, .23, lift, true)
-	_piece(EARTH, Vector2(.06,.43), 1.53, .12, stage_lift, false)
+	# Two paper folds are glued to both leaves. Opening the spine pulls the
+	# feet apart, so the cut-outs follow the ridge instead of rising on a timer.
+	var back := _ridge(rim,.26,.40,-.13)
+	var front := _ridge(rim,.34,.39,.38)
+	var lift := smoothstep(.55,1.0,opening)
+	_draw_fold(rim,back,.26,.13)
+	_draw_fold(rim,front,.34,.16)
+	var face_angle := 1.27 * smoothstep(.50,1.0,opening)
+	var planet_rise := _cutout_rise(EARTH,1.38,face_angle)
+	# The performers' feet tuck behind the crest of the globe at every angle.
+	var join := front+planet_rise*.88-Vector3(.12*lift,0,.024)
+	_cutout(PERFORMERS,join,.49,face_angle,lift)
+	_cutout(EARTH,front,1.38,face_angle,lift)
 
-func _bracket(side: float, depth: float, height: float, lift: float, angle: float) -> void:
-	var leaf := Vector3(.52,0,depth+.13) if side>0 else Vector3(-cos(angle)*.52,sin(angle)*.52,depth+.13)
-	var rim := Vector3(side*.36*_spread,height*lift,depth)
-	var middle := leaf.lerp(rim,.54) + Vector3(0,-.036*lift,.02)
-	var width := Vector3(0,0,.105)
-	var surface := Vector3(0,-.017,0)
-	_quad(leaf-width+surface,leaf+width+surface,rim+width+surface,rim-width+surface,Color(.1,.24,.33,.14))
-	_quad(leaf-width,leaf+width,middle+width,middle-width,Color("5b92bd"))
-	_quad(middle-width,middle+width,rim+width,rim-width,Color("a6ccde"))
+func _ridge(leaf: Vector3, foot: float, arm: float, depth: float) -> Vector3:
+	var right := Vector3.RIGHT * foot
+	var left := leaf * foot
+	var half_span := left.distance_to(right) * .5
+	var height := sqrt(maxf(0.0, arm * arm - half_span * half_span))
+	return (left+right)*.5 + (leaf+Vector3.RIGHT).normalized()*height + Vector3(0,0,depth)
 
-func _piece(art: Texture2D, at: Vector2, width: float, rise: float, lift: float, show_brace: bool) -> void:
-	var span := Vector3(width*.5*_spread,0,0)
-	var pivot := Vector3(at.x*_spread, rise * lift + .025, at.y)
+func _draw_fold(leaf: Vector3, ridge: Vector3, anchor: float, half_depth: float) -> void:
+	var left := leaf*anchor + Vector3(0,0,ridge.z)
+	var right := Vector3.RIGHT*anchor + Vector3(0,0,ridge.z)
+	var end := Vector3(0,0,half_depth)
+	var drop := Vector3(0,-.02,.07)
+	_quad(Vector3(0,0,ridge.z)-end+drop,right-end+drop,right+end+drop,
+		Vector3(0,0,ridge.z)+end+drop,Color(.10,.27,.39,.28))
+	_quad(left-end,ridge-end,ridge+end,left+end,FOLD_SHADE)
+	_quad(ridge-end,right-end,right+end,ridge+end,FOLD_LIGHT)
+	var bent_edge := Vector3(0,-.013,0)
+	_quad(left+end,ridge+end,ridge+end+bent_edge,left+end+bent_edge,Color("47759a"))
+	_quad(ridge+end,right+end,right+end+bent_edge,ridge+end+bent_edge,Color("739eb4"))
+
+func _decal(axis: Vector3, art: Texture2D, horizontal: float, depth: float, width: float) -> void:
+	var center := axis*horizontal + Vector3(0,.006,depth)
+	var span := axis * width*.5
+	var height := Vector3(0,0,width*.5 * art.get_height()/art.get_width())
+	if axis.x < 0.0:span = -span
+	_printed_quad(center-span-height,center+span-height,center+span+height,center-span+height,art,Color.WHITE)
+
+func _cutout(art: Texture2D, base: Vector3, width: float, tilt: float, lift: float) -> void:
+	if lift <= 0.0:return
+	var yaw := lerpf(1.46,0.0,lift)
+	var span := Vector3(cos(yaw),0,sin(yaw))*width*.5
+	var rise := _cutout_rise(art,width,tilt)
+	_printed_quad(base-span+rise,base+span+rise,base+span,base-span,art,Color.WHITE)
+
+func _cutout_rise(art: Texture2D, width: float, tilt: float) -> Vector3:
 	var height := width * art.get_height() / art.get_width()
-	var face_angle := lift * 1.42
-	var edge := Vector3(0,height*sin(face_angle),-height*cos(face_angle))
-	if rise <= .13:
-		var foot := pivot + Vector3(0,-.013,0)
-		_quad(foot-span,foot+span,pivot+span,pivot-span,Color("9ca58f"))
-	if show_brace:
-		var tab := minf(width*.09,.063)
-		var fold := pivot + Vector3(0,-pivot.y*.43,-.075*lift)
-		var foot := Vector3(pivot.x,0,at.y-.11*lift)
-		var half_tab := Vector3(tab*_spread,0,0)
-		_quad(foot-half_tab,foot+half_tab,fold+half_tab,fold-half_tab,Color("4280aa"))
-		_quad(fold-half_tab,fold+half_tab,pivot+half_tab,pivot-half_tab,Color("67a6d1"))
-	_printed_quad(pivot-span+edge,pivot+span+edge,pivot+span,pivot-span,art,Color.WHITE)
+	return Vector3(0,height*sin(tilt),-height*cos(tilt))

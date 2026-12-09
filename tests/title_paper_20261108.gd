@@ -42,8 +42,8 @@ func run()->void:
 	await create_timer(.5).timeout
 	check(game.stage.get_node("UserCoverArt").texture==load("res://assets/authoring/opening_cover_20261204/cover_background_2x.png"),"approved opening background")
 	check(game.stage.has_node("AuthoredTitle"),"separate authored logo")
-	check(game.stage.get_node("ContinueShift").disabled,"no save disables Continue")
-	check(game.stage.get_node("ContinueShift").focus_mode==Control.FOCUS_NONE,"keyboard skips unavailable Continue")
+	check(not game.stage.get_node("ContinueShift").disabled,"the first envelope is available without a save")
+	check(game.stage.get_node("ContinueShift").focus_mode==Control.FOCUS_ALL,"keyboard can reach the chapter board")
 	check(game.sound.location_id=="title" and game.sound.ambience.playing,"cover ocean ambience playing")
 	check(game.sound.ambience.bus==game.sound.AMBIENT_BUS,"ocean follows ambience setting")
 	check(not game.sound.music.playing,"guitar waits for gameplay")
@@ -100,6 +100,7 @@ func run()->void:
 	check(game.sound.music.get_instance_id()==guitar_id and not game.sound.music.playing,"returning to title stops the guitar")
 	check(not game.stage.get_node("ContinueShift").disabled,"saved journey enables Continue")
 	await click(game.stage.get_node("ContinueShift"))
+	await click(game.modal.get_node("ChapterDay1"))
 	var travel_deadline:=Time.get_ticks_msec()+10000
 	while game.busy and Time.get_ticks_msec()<travel_deadline:await process_frame
 	check(game.view=="world" and game.core.state.location=="bus_stop","Continue restores saved location")
