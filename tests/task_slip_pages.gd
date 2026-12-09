@@ -98,7 +98,9 @@ func run()->void:
         await key(KEY_T)
         var sheet:=node("TaskSlip")
         if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
-        verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"day %d keeps the original geometry"%day)
+        var destination:=node("TasksToBag")
+        if destination==null:destination=node("TasksToMap")
+        verify(destination!=null and sheet.texture==artwork and sheet.get_global_rect()==page_bounds and destination.get_global_rect()==footer,"day %d keeps the original geometry"%day)
         verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
         await key(KEY_ESCAPE)
     print("TASK_PAGES ",locale," checks=",checks," failures=",errors)

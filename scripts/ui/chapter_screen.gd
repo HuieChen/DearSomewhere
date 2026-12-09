@@ -116,6 +116,7 @@ func _text_button(value: String, rect: Rect2, callback: Callable, font_size: int
 	node.add_theme_stylebox_override("focus", Paper.ink_focus(Color("fff0d72c")))
 	_content.add_child(node)
 	node.pressed.connect(callback)
+	preload("res://scripts/ui/navigation_mark.gd").caption(node,value)
 	return node
 
 
@@ -125,8 +126,8 @@ func _build_title() -> void:
 	_label(title_value, Rect2(91,213,630,140), 104 if title_value.length() <= 5 else 61)
 	_label(str(info.get("subtitle","SOLMERE POST")),Rect2(105,378,535,38),21,SOFT)
 	_label("把今天交给一封信",Rect2(104,447,547,56),27)
-	primary_button = _text_button("开始这一天  →",Rect2(104,594,420,64),func() -> void: primary_requested.emit(),27)
-	secondary_button = _text_button("继续工作  →",Rect2(105,681,420,60),func() -> void: secondary_requested.emit(),25,bool(info.get("can_continue",false)))
+	primary_button = _text_button("开始这一天  ▶",Rect2(104,594,420,64),func() -> void: primary_requested.emit(),27)
+	secondary_button = _text_button("继续工作  ▶",Rect2(105,681,420,60),func() -> void: secondary_requested.emit(),25,bool(info.get("can_continue",false)))
 	details_button = _text_button("制作 / 操作",Rect2(106,786,300,44),func() -> void: details_requested.emit(),18)
 	_label("SOLMERE  ·  SUMMER",Rect2(1084,827,370,34),16,SOFT)
 
@@ -150,7 +151,7 @@ func _build_ending() -> void:
 	story_view.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	story_view.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_content.add_child(story_view)
-	primary_button = _text_button("收好这一日  →", Rect2(992, 718, 427, 57), func() -> void: primary_requested.emit(), 25)
+	primary_button = _text_button("收好这一日  ▶", Rect2(992, 718, 427, 57), func() -> void: primary_requested.emit(), 25)
 	secondary_button = _text_button("再走一遍", Rect2(994, 791, 220, 46), func() -> void: secondary_requested.emit(), 19)
 	details_button = _text_button("今日足迹", Rect2(1263, 791, 225, 46), func() -> void: details_requested.emit(), 19)
 	_label("明天，小镇仍会有人等信。", Rect2(90, 816, 710, 44), 19, SOFT)
@@ -162,7 +163,7 @@ func _build_failure() -> void:
 	var cause: String = str(info.get("message", info.get("cause", "纸边的裂痕已经穿过了文字。你停下了手里的工具。")))
 	_label(cause, Rect2(946, 400, 531, 114), 24)
 	_label("工作记录还留在：" + str(info.get("checkpoint_label", "拆封前")), Rect2(946, 539, 527, 79), 19, SOFT)
-	primary_button = _text_button(str(info.get("primary_label", "从拆封前继续")) + "  →", Rect2(946, 657, 548, 62), func() -> void: primary_requested.emit(), 25)
+	primary_button = _text_button(str(info.get("primary_label", "从拆封前继续")) + "  ▶", Rect2(946, 657, 548, 62), func() -> void: primary_requested.emit(), 25)
 	secondary_button = _text_button("回到标题", Rect2(948, 756, 323, 49), func() -> void: secondary_requested.emit(), 20)
 	_label("这次的裂痕，不必成为最后一次处理。", Rect2(94, 786, 748, 48), 22, SOFT)
 

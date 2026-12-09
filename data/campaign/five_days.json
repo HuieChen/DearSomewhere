@@ -261,6 +261,16 @@
               "zh": "那它不太想签。\n不是不能签，是不太想。\n餐车那边有骨头。小块的就行。",
               "en": "Then he may not feel like signing. It's not that he can't. He just doesn't feel like it. The food truck has bones. A small one will do.",
               "speaker_en": "cici"
+            },
+            {
+              "speaker": "cici",
+              "zh": "晓六上回就坐在餐车边等。饭都递到手里了，她还在给菜单角上那支笔描边呢。",
+              "en": "Xiaoliu was sitting by the truck last time. Lunch in one hand, still tracing that little pen in the corner of the menu with the other.",
+              "mentions_mail": "offer",
+              "field_note": [
+                "cici 见过晓六在餐车的菜单角上画笔。",
+                "Cici saw Xiaoliu draw a pen in the corner of the food truck menu."
+              ]
             }
           ],
           "title_en": "cici"
@@ -413,6 +423,12 @@
               "zh": "连我的名字、住址都印得一字不差，这营销也太会唬人了。",
               "en": "They even got my name and address exactly right. Marketing really knows how to get your hopes up.",
               "speaker_en": "Xiaoliu"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "原来角上这支笔是印的啊。cici 说你等餐的时候也画过一支，我还特意摸了一下。",
+              "en": "So this pen in the corner is printed. Cici saw you draw one at lunch. I actually ran my thumb over it.",
+              "recalls_mail": "offer"
             },
             {
               "speaker": "周晓六",
@@ -656,6 +672,20 @@
               "speaker": "Xanni",
               "zh": "这张照片你拿着。她挑唱片时很有主意，跟别人吵起音乐来可不客气。",
               "en": "Keep this photo. She had very definite opinions when she chose a record, and she did not pull her punches in an argument about music."
+            },
+            {
+              "speaker": "Xanni",
+              "zh": "这张照片挪开，柜台倒空出一块。去年我就把 Theo 姑妈寄的生日信搁这儿，奶油黄的。今年他已经来问过两趟了。",
+              "en": "That leaves a space on the counter. Last year I kept Theo’s birthday letter from his aunt right there. Cream-yellow envelope. He’s been in twice looking for this year’s.",
+              "mentions_mail": "theo",
+              "field_note": [
+                "Xanni 替 Theo 收过姑妈寄的奶油黄信封。",
+                "Xanni once held a cream-yellow envelope from Theo’s aunt."
+              ],
+              "small_talk": [
+                "你要搁邮包就搁这头。那块我给 Theo 留着呢，去年他姑妈寄的奶油黄信封就是搁那儿的。",
+                "Set your bag down on this end. I’m saving that spot for Theo. That’s where I kept the cream-yellow envelope his aunt sent last year."
+              ]
             },
             {
               "speaker": "Xanni",
@@ -1136,6 +1166,20 @@
               "source_id": "c09_0397"
             },
             {
+              "speaker": "Arthur",
+              "zh": "不过我一学怪兽叫，它就肯松嘴。上回它正叼着个面包袋，扑通，掉我鞋上了。",
+              "en": "Mind you, if I do a monster roar, it opens its mouth. Last time a whole bag of crusts landed on my shoe.",
+              "mentions_mail": "music_home",
+              "field_note": [
+                "Arthur 学怪兽叫，小浣熊听得连面包袋都松了。",
+                "Arthur’s monster roar made Raccoon drop a bread bag."
+              ],
+              "small_talk": [
+                "哎，你鞋带。上回小浣熊叼走我的面包袋，我一学怪兽叫，它给我扔鞋上了。",
+                "Mind your shoelace. Raccoon ran off with my bread bag once. I did a monster roar and it dropped the thing right on my shoe."
+              ]
+            },
+            {
               "speaker": "小浣熊",
               "zh": "唧唧！",
               "en": "Chirp, chirp!",
@@ -1235,6 +1279,12 @@
               "speaker": "Theo",
               "zh": "生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。",
               "en": "My birthday was three days ago. My aunt sent it from North Shore last week. Pale yellow, maybe? She likes new envelopes that look old."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "Xanni 还记得去年那封的颜色。要是有两封都是黄的，我就再看北岸的邮戳。",
+              "en": "Xanni remembers that colour from last year. If there are two yellow ones, I can check for the North Shore postmark.",
+              "recalls_mail": "theo"
             },
             {
               "speaker": "Anne",
@@ -1428,6 +1478,20 @@
               "speaker": "咸鱼",
               "zh": "味道对上了。余下的我来，今天菜单上可以添这一项。",
               "en": "That's the taste. I'll take it from here. We can put this on the menu today."
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "哎，那杯茶先别搁糖。夏透明尝一口就知道我拿错杯子，上回又给我端回来了。",
+              "en": "Oh, leave the sugar out of that cup. Xia Touming took one sip last time, marched straight back and handed me the cup I’d mixed up.",
+              "mentions_mail": "anonymous",
+              "field_note": [
+                "咸鱼给夏透明倒茶，单留一杯不加糖。",
+                "Xianyu sets aside an unsweetened cup for Xia Touming."
+              ],
+              "small_talk": [
+                "要喝甜的拿这杯。那杯给夏透明的，上回我放了半勺，她一口就尝出来了。",
+                "Take this one if you like it sweet. That other cup’s for Xia Touming. She caught me putting half a spoonful in it last time."
+              ]
             },
             {
               "speaker": "咸鱼",
@@ -2060,6 +2124,16 @@
             },
             {
               "speaker": "宇星晴",
+              "zh": "望远镜往这边挪点吧。栏杆上缠布的那一截留给 Rae，她搁话筒用的。我们头一回录，回来一听，全是铁架子响。",
+              "en": "Shift the telescope this way a little. Leave the wrapped bit of railing for Rae’s mic. The first time we tried recording here, all we got was the stand rattling.",
+              "mentions_mail": "rae",
+              "field_note": [
+                "宇星晴说，Rae 用观景台栏杆上缠布的地方架话筒。",
+                "Yu Xingqing leaves the wrapped part of the lookout railing for Rae’s mic."
+              ]
+            },
+            {
+              "speaker": "宇星晴",
               "zh": "望远镜说的是我。这封我拿着，剩下的请继续核对。",
               "en": "The binoculars? That's me, all right. I'll take this one. Better check the others, too."
             },
@@ -2117,6 +2191,12 @@
               "speaker": "夏透明",
               "zh": "蓝布是我铺的。周三这张桌子背阴，擦完牌还能坐一会儿。",
               "en": "That blue cloth is mine. This table gets the shade on Wednesdays. I can sit a bit after I wipe the cards."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "上回在餐车，我差点往你那杯里放糖。幸好咸鱼叫住我了。",
+              "en": "I nearly put sugar in your cup at the truck. Good thing Xianyu stopped me.",
+              "recalls_mail": "anonymous"
             },
             {
               "speaker": "夏透明",
@@ -2709,6 +2789,20 @@
           "turns": [
             {
               "speaker": "咸鱼",
+              "zh": "我刚给 Arthur 端了碗汤，隔着老远就听见棋子落下去。往常那台收音机早把这点声盖过去了。",
+              "en": "I took Arthur some soup just now. Could hear the pieces clicking from way back here. Usually his little radio drowns that out.",
+              "mentions_mail": "radio",
+              "field_note": [
+                "咸鱼送汤时，棋摊上只有落子声。",
+                "When Xianyu took soup to the chess table, the only sound was the pieces."
+              ],
+              "small_talk": [
+                "今天端汤去棋摊，隔老远就听到落子的声音。往常 Arthur 的收音机一开，我连他喊我都听不清。",
+                "Took soup to the chess table today. I could hear the pieces from here. Most days I can barely hear Arthur calling over his radio."
+              ]
+            },
+            {
+              "speaker": "咸鱼",
               "zh": "给。Arthur 还在树底下呢，你叫他也读读。",
               "en": "Here you go. Arthur’s still under the tree. Take it over to him, will you?"
             }
@@ -2882,6 +2976,12 @@
               "zh": "那次演出后，我们还一起合照过，我可以给你看。",
               "en": "We took a photo together after that show. I can show you.",
               "source_id": "c24_0076"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "是用这截栏杆录的吗？上回来，宇星晴还叫我把望远镜挪开一点。",
+              "en": "Did you record it from this bit of railing? Yu Xingqing had me move the telescope over last time.",
+              "recalls_mail": "rae"
             },
             {
               "speaker": "Rae",
@@ -3106,6 +3206,12 @@
               "speaker": "Arthur",
               "zh": "修好了，店里已经寄回来了。你帮我看看西区 B 架，17 号。",
               "en": "The shop fixed it and sent it back. Could you look on shelf B in the west section? Number seventeen."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "难怪咸鱼端汤过去，只听见棋子响。这趟我给你捎回来。",
+              "en": "So that’s why Xianyu could hear the chess pieces from so far off. I’ll bring it round.",
+              "recalls_mail": "radio"
             }
           ],
           "title_en": "Arthur"
@@ -3369,6 +3475,16 @@
               "speaker": "cici",
               "zh": "收件签贴好了？好，我替南星记下寄件号。",
               "en": "Got the label on? Good. I’ll keep the posting number for Nanxing."
+            },
+            {
+              "speaker": "cici",
+              "zh": "这块废纸你猜是干什么的？晓六照着相框剪的。先拿它在盒子里试位置，省得骨头磕着玻璃。",
+              "en": "Guess what this scrap is for. Xiaoliu cut it to the size of the frame. We tried it in the box first so the bone wouldn’t knock against the glass.",
+              "mentions_mail": "cover_letter",
+              "field_note": [
+                "晓六剪了个纸样，替 cici 试摆相框的位置。",
+                "Xiaoliu cut a paper template to help Cici pack a framed photo."
+              ]
             }
           ],
           "title_en": "cici"
@@ -3403,6 +3519,12 @@
               "speaker": "宇星晴",
               "zh": "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
               "en": "Does it go da, da, DUM, then a monster bellows? That's the birthday card I sent Raccoon."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "怪不得 Arthur 学那一声，小浣熊连面包袋都顾不上了。",
+              "en": "No wonder Raccoon dropped that bread bag when Arthur did the roar.",
+              "recalls_mail": "music_home"
             },
             {
               "speaker": "宇星晴",
@@ -3498,6 +3620,12 @@
               "speaker": "周晓六",
               "zh": "我想投设计岗位。想让人看到我做过什么，不想全是「充满热情」。",
               "en": "I'm applying for a design job. I want them to see what I've made. I can't just fill a page with “I'm passionate.”"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "cici 给我看过你剪的纸样。你一讲相框是怎么装进盒子的，我就能想象你坐在那儿做设计的样子。",
+              "en": "Cici showed me your paper template. Tell me how you got that frame to fit and I can picture you at work.",
+              "recalls_mail": "cover_letter"
             },
             {
               "speaker": "周晓六",
@@ -3831,6 +3959,8 @@
         {
           "title": "Mossner 给的旧照片",
           "title_en": "Mossner’s old photograph",
+          "room_hint": "Mossner 给我的照片还在右边的书桌上。",
+          "room_hint_en": "The photo Mossner gave me is on the desk to the right.",
           "text": "这时候的外婆，我还不认识。照片先放在这里，明天再看。",
           "text_en": "I didn’t know her then. I’ll leave the photograph here and look again tomorrow.",
           "photo": "young_photo"
@@ -3838,6 +3968,8 @@
         {
           "title": "周四的本子",
           "title_en": "The Thursday note",
+          "room_hint": "右边墙上钉着一张写了「周四」的纸。",
+          "room_hint_en": "There’s a note marked “Thursday” pinned to the wall on the right.",
           "text": "「周四」……外婆，这后头写的什么呀？都糊了。",
           "text_en": "“Thursday”… What did you write after that, Grandma? It’s all smudged."
         }
@@ -3849,6 +3981,8 @@
         {
           "title": "夹在书下的照片",
           "title_en": "Photograph by the book",
+          "room_hint": "左边书下面露出了一个照片角。",
+          "room_hint_en": "A corner of a photo sticks out from under the book on the left.",
           "text": "第二晚，在邮局阁楼的旧书下面找到的照片。那时候，她也想过离开。",
           "text_en": "I found this beneath an old book in the post office attic on my second evening. She had thought about leaving, too.",
           "photo": "departure_photo"
@@ -3856,6 +3990,8 @@
         {
           "title": "划掉的日子",
           "title_en": "Crossed-out dates",
+          "room_hint": "右边墙上那张纸，有几个日期划掉了。",
+          "room_hint_en": "Some dates are crossed out on the paper on the right-hand wall.",
           "text": "这几个日子都划掉了。Arthur 今天说，周四他一般在棋摊。外婆，你那天是想去找他吗？",
           "text_en": "These dates are all crossed out. Arthur said he’s usually at the chess stall on Thursdays. Were you going to see him, Grandma?"
         }
@@ -3867,11 +4003,15 @@
         {
           "title": "叠好的信",
           "title_en": "Folded letters",
+          "room_hint": "书桌右侧还有几张折好的信纸。",
+          "room_hint_en": "There are folded letters on the right side of the desk.",
           "manuscript": "future_self"
         },
         {
           "title": "节目单",
           "title_en": "The programme",
+          "room_hint": "那张节目单还钉在右边的墙上。",
+          "room_hint_en": "The programme is still pinned to the wall on the right.",
           "text": "以前翻到这样的节目单，我总先找外婆的名字。今天翻到 Maya 那一行，我停了一会儿。",
           "text_en": "I used to look for Grandma’s name first on programmes like this. Today I stopped at the line with Maya’s name."
         }
@@ -3883,6 +4023,8 @@
         {
           "title": "Rae 的合照",
           "title_en": "The photo with Rae",
+          "room_hint": "Rae 的合照就放在书桌靠前的地方。",
+          "room_hint_en": "The photo with Rae is near the front of the writing desk.",
           "text": "照片里，Rae 和外婆站在一起。我看了她们一会儿，把照片翻回正面，留在桌上。",
           "text_en": "Rae and Grandma are standing together in the photo. I looked at them for a while, then set the photo face up on the desk.",
           "photo": "rae_photo"
@@ -3890,6 +4032,8 @@
         {
           "title": "留出的空位",
           "title_en": "A space on the desk",
+          "room_hint": "照片旁边，书桌上还空着一小块。",
+          "room_hint_en": "There’s a little space beside the photo on the writing desk.",
           "text": "我把照片往旁边挪，好给 Maya 的节目单留块地方。刚才在楼下，我还在替外婆想，她当时为什么要删那句话。想到一半，水烧开了。我给自己倒了一杯。",
           "text_en": "I moved the photo over to make room for Maya’s programme. Downstairs I’d been trying to think of a reason Grandma might have cut that line. The kettle boiled before I got very far. I poured myself a cup."
         }

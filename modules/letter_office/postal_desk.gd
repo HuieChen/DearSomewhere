@@ -144,6 +144,7 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 		theme_rules.apply_button_style(b,false)
 		theme_rules.apply_stationery_action(b,false)
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	theme_rules.NavigationMark.caption(b,b.text)
 	b.pressed.connect(action);parent.add_child(b);return b
 
 func surface_tools()->void:
@@ -303,10 +304,10 @@ func open_stock()->void:
 	show_kept_scraps()
 	if sheet.data.cuts.size()>6:
 		for direction in [-1,1]:
-			var flip:=button(modal,"‹" if direction<0 else "›",Rect2(537 if direction<0 else 745,595,35,36),sheet.turn_page.bind(direction),true)
+			var flip:=button(modal,"◀" if direction<0 else "▶",Rect2(537 if direction<0 else 745,595,35,36),sheet.turn_page.bind(direction),true)
 			flip.accessibility_name=t("翻素材页","Turn the printed page")
-	button(modal,"‹",Rect2(235,648,60,46),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
-	button(modal,"›",Rect2(729,648,60,46),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
+	button(modal,"◀",Rect2(235,648,60,46),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
+	button(modal,"▶",Rect2(729,648,60,46),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
 	button(modal,"×",Rect2(796,138,60,46),close_modal,true)
 	sheet.focus_mode=Control.FOCUS_ALL
 	sheet.accessibility_name=t("沿素材纸上的切线取纸","Cut a piece from the printed sheet")
@@ -414,7 +415,7 @@ func show_kept_scraps() -> void:
 		pick.add_child(sample)
 	if last_page>0:
 		for direction in [-1,1]:
-			var turn:=button(modal,"‹" if direction<0 else "›",Rect2(916 if direction<0 else 1044,490,54,42),func():drawer_page+=direction;open_stock(),true)
+			var turn:=button(modal,"◀" if direction<0 else "▶",Rect2(916 if direction<0 else 1044,490,54,42),func():drawer_page+=direction;open_stock(),true)
 			turn.disabled=drawer_page+direction<0 or drawer_page+direction>last_page
 			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
 
@@ -792,8 +793,8 @@ func open_requests(review:=false,boundary:=false)->void:
 	if action.is_valid():
 		var take:=button(leaf,caption,Rect2(210,448,355,54),action,true)
 		take.name="TakeLetter";take.grab_focus()
-	button(leaf,"‹",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
-	button(leaf,"›",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
+	button(leaf,"◀",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
+	button(leaf,"▶",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
 	audio.play("PAGE_TURN",.6)
 
 func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:

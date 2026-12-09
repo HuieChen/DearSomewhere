@@ -215,7 +215,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     notes.add_theme_font_size_override("font_size",20)
     if page_count>1:
         var nav:=Vector2(997,344)-region.position
-        var prev:=UI.ink_action(paper,"‹",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
+        var prev:=UI.ink_action(paper,"◀",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
         prev.name="PreviousTaskPage"
         prev.accessibility_name=host._tr("上一页","Previous page")
         prev.disabled=page_index==0
@@ -226,7 +226,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         count.name="TaskPageNumber"
         count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        var next:=UI.ink_action(paper,"›",Rect2(nav+Vector2(100,0),Vector2(45,42)),_show_page.bind(campaign,root,page_index+1))
+        var next:=UI.ink_action(paper,"▶",Rect2(nav+Vector2(100,0),Vector2(45,42)),_show_page.bind(campaign,root,page_index+1))
         next.name="NextTaskPage"
         next.accessibility_name=host._tr("下一页","Next page")
         next.disabled=page_index+1==page_count

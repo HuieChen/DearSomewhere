@@ -102,7 +102,7 @@ func turn_source(direction:int)->void:
 
 func _display_source()->void:
 	_source_label.text=_sources[_source_index]
-	_source_button.text="%s  %d / %d  ›" % [_source_title,_source_index+1,_sources.size()]
+	preload("res://scripts/ui/navigation_mark.gd").caption(_source_button,"%s  %d / %d  ▶" % [_source_title,_source_index+1,_sources.size()])
 	_source_button.accessibility_name=_source_button.tooltip_text+" · "+_source_button.text
 const HOVER_GAP_GRACE:=0.16
 var _press_amount:=0.0

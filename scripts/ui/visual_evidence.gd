@@ -254,7 +254,7 @@ func _draw_timetable() -> void:
 	_clock(Vector2(809,470),48,int(payload.get("minute",540)))
 	_text(Vector2(878,457),"现在  "+_time(int(payload.get("minute",540))),20)
 	_text(Vector2(878,490),"送达前  "+_time(int(payload.get("deadline",1080))),18,MUTED)
-	_text(Vector2(895,542),"改走步行 →",18,INK)
+	_text(Vector2(895,542),"改走步行 ▶",18,INK)
 	if walking_choice: draw_line(Vector2(895,548),Vector2(1022,548),CLAY,1.3,true)
 
 func _clock(at: Vector2, radius: float, minute: int) -> void:

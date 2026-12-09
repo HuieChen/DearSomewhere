@@ -77,6 +77,8 @@ func run():
 				view.get_texture().get_image().save_png(out+dest+".png")
 			print("VISIT ",day," ",dest," ",neighbour.name," ",neighbour.gap," at=",game.campaign.at(dest))
 			check((game.campaign.at(dest) or (dest=="post_office" and game._street_road.entry_ready)) and neighbour.gap>=270,"spacing "+dest)
+			if dest in game.SHOP_INTERIORS:
+				check(game._near_shop_front(dest),"day %d · use the door on arrival at %s"%[day,dest])
 	print("failures=",failures)
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 
