@@ -9,6 +9,7 @@ var face: Control
 var sheet: Control
 var lining: Polygon2D
 var flap: Polygon2D
+var flap_inside: Polygon2D
 var front: Polygon2D
 var bounds: Rect2
 var down_at: Vector2
@@ -40,7 +41,7 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     name = "DrawOutLetter"
     focus_mode = FOCUS_ALL
     english = en
-    face = Mail.place(self,envelope_role,pocket)
+    face = Mail.place(self,envelope_role,pocket,envelope_role=="rae_closed")
     var surface := face.get_child(0)
     var texture: Texture2D
     var region: Rect2
@@ -63,13 +64,25 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     lining.modulate = Color(.73,.67,.60)
     var tongue := PackedVector2Array([Vector2(.015,.02),Vector2(.985,.02),Vector2(.62,.50),Vector2(.60,.62),Vector2(.47,.64),Vector2(.40,.51)])
     flap = _piece(texture,region,tongue,tongue)
+    if envelope_role == "rae_closed":
+        lining.modulate = Color.WHITE
+        _inner_stock(lining, Color("c5aa90"))
+        flap_inside = _inner_stock(flap, Color("e2cbb3"))
     var paper_size := bounds.size*Vector2(.88,.85)
     if not sheet_role.is_empty():
         sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
         sheet.modulate=tint
     var lip := PackedVector2Array([Vector2(.015,.065),Vector2(.5,.23),Vector2(.985,.065),Vector2(.985,.98),Vector2(.015,.98)])
     var lip_uv := PackedVector2Array([Vector2(.03,.68),Vector2(.5,.72),Vector2(.97,.68),Vector2(.97,.97),Vector2(.03,.97)])
+    if envelope_role=="rae_closed":
+        lip[1]=Vector2(.5,.64)
+        lip_uv=lip
     front = _piece(texture,region,lip,lip_uv)
+    if envelope_role=="rae_closed":
+        var lower_ink:=face.find_child("RaeSignature",true,false).get_parent().duplicate() as Control
+        lower_ink.get_node("RaeDedication").free()
+        front.add_child(lower_ink)
+        lower_ink.position=Vector2.ZERO
     move_child(face,-1)
     opened = already_open
     _pose(1.0 if opened else 0.0)
@@ -108,6 +121,20 @@ func _piece(texture: Texture2D, region: Rect2, shape: PackedVector2Array, sampli
     add_child(piece)
     return piece
 
+func _inner_stock(piece: Polygon2D, tint: Color) -> Polygon2D:
+    var stock := Polygon2D.new()
+    stock.polygon = piece.polygon
+    stock.color = tint
+    stock.antialiased = true
+    piece.add_child(stock)
+    var fibre := Polygon2D.new()
+    fibre.polygon = stock.polygon
+    fibre.texture = Mail.Fibre.MASK
+    fibre.uv = stock.polygon
+    fibre.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+    stock.add_child(fibre)
+    return stock
+
 func _update_grip() -> void:
     mouse_default_cursor_shape = CURSOR_DRAG if opened else CURSOR_POINTING_HAND
     if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
@@ -125,6 +152,7 @@ func _has_point(point: Vector2) -> bool:
     if not is_instance_valid(sheet):return false
     # The pocket is in front of the insert. Only paper visible above its lip can be picked up.
     if Geometry2D.is_point_in_polygon(front.get_transform().affine_inverse()*point,front.polygon):return false
+    if not is_instance_valid(sheet):return false
     var surface := sheet.get_child(0)
     var on_sheet := sheet.get_transform().affine_inverse()*point
     if surface is Polygon2D and Geometry2D.is_point_in_polygon(on_sheet,surface.polygon):return true
@@ -148,6 +176,8 @@ func _pose(value: float) -> void:
     flap.visible = lining.visible
     front.visible = lining.visible
     flap.scale.y = cos(hinge*PI)*lerpf(1.0,.82,hinge)
+    if is_instance_valid(flap_inside):
+        flap_inside.visible = hinge >= .5
     flap.position.y = bounds.position.y + bounds.size.y * .03 * hinge
     flap.modulate = Color.WHITE.darkened(.12*sin(hinge*PI))
     if is_instance_valid(sheet):

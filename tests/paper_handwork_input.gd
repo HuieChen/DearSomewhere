@@ -23,7 +23,9 @@ func run()->void:
         var story:Dictionary=j.event(id)
         j.state.day=int(story.day)
         j.state.briefings[str(story.day)]=true
-        for dep in story.get("after",[]):j.state.events[dep].done=true
+        for dep in story.get("after",[]):
+            j.state.events[dep].step=j.event(dep).steps.size()
+            j.state.events[dep].done=true
         j.state.events[id].collected=true
         j.state.events[id].step=0
         j.state.selected=id
@@ -39,11 +41,37 @@ func run()->void:
         await settle(.4)
         var work=node("SealedAddressWork")
         if id=="mayor":
-            if not verify(work==null and node("EnvelopeDust")==null and node("EvidenceDesk")!=null,"legacy envelope opens directly on the inspection desk"):quit(1);return
-            verify(node("CivicAddress")!=null and paper.answer.seen.is_empty(),"address is visible before the postmark is recorded")
+            if not verify(work!=null and work.mode=="dust","partial historic address opens with the brush"):quit(1);return
+            var dim:float=work.dust_amount[0]
+            verify(is_equal_approx(dim,.4) and work.dust_amount[1]==0 and work.dust_amount.max()==1.0,"restore old brush coverage")
+            verify(paper.find_child("CivicAddress",true,false)==null and paper.answer.seen.is_empty(),"recipient hidden before cleaning")
+            var preview:=Control.new()
+            root.add_child(preview)
+            var face:Control=host.campaign.place_carried_exterior(preview,"mayor",Rect2(0,0,350,200))
+            verify(face.find_child("CivicAddress",true,false)==null,"the carried envelope also hides the address")
+            preview.queue_free()
+            await shot("partial-civic-address")
+            var frame:Transform2D=work.get_global_transform()
+            await sweep_address(work,frame,work.dust_at(0)-Vector2(28,0),work.dust_at(2))
+            verify(work.dust_amount[0]<dim and work.dust_amount.max()>0 and paper.find_child("CivicAddress",true,false)==null,"partial sweep keeps the name hidden")
+            verify(paper.checkpoint_for_quit() and j.load_journey(),"save the partial sweep and reload")
+            verify(is_equal_approx(float(j.work(id).answer.exterior.dust[0]),work.dust_amount[0]),"partial coverage survives reload")
+            await solve_address()
+            var address:=paper.find_child("CivicAddress",true,false) as Label
+            if not verify(address!=null and address.text==("Star South" if english else "南星") and paper.answer.seen.is_empty(),"reveal the localised recipient before examining the paw"):quit(1);return
+            var desk=paper.find_child("EvidenceDesk",true,false)
+            verify(desk.trace.focus_material.get_shader_parameter("fibre_mask")!=null,"paper keeps its fibres when switching from brush to loupe")
+            await shot("civic-after")
+            var clean_preview:=Control.new()
+            root.add_child(clean_preview)
+            var clean:Control=host.campaign.place_carried_exterior(clean_preview,"mayor",Rect2(0,0,350,200))
+            var carried:=clean.find_child("CivicAddress",true,false) as Label
+            verify(carried!=null and carried.text==address.text,"the cleaned name persists on the carried envelope")
+            clean_preview.queue_free()
             await inspect_detail()
             verify(0 in paper.answer.seen,"examining the postmark records the clue")
             await shot("civic-postmark")
+            n+=1
             continue
         if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
         var mode:String=work.mode
@@ -56,6 +84,7 @@ func run()->void:
             var cover:Control=host.campaign.place_carried_exterior(preview,"rae",Rect2(0,0,240,150))
             verify(cover.find_child("RaeSignature",true,false)==null,"the unexamined bag cannot reveal Jo")
             preview.free()
+            verify(work.has_node("RaeFoldedSheet") and node("ReturnRaeEnclosure")==null,"the folded private enclosure lies beside the damaged envelope")
             var torn=work.torn_mail
             verify(torn.original.find_child("RaeSignature",true,false).text=="Jo","the signature matches Grandma’s manuscript")
             verify(node("RaeRepairDialogue")==null,"Anne does not recognise the signature before the repair")
@@ -103,11 +132,39 @@ func run()->void:
             await shot("anne-wonders-who")
             await key(KEY_SPACE)
             await settle(.45)
-            verify(node("EvidenceDesk")!=null and paper.answer.get("signature_reflected",false),"back at the same sealed envelope")
+            var hand:=node("ReturnRaeEnclosure")
+            if not verify(hand!=null and paper.answer.get("signature_reflected",false) and node("EvidenceDesk")==null,"the folded enclosure is next after Anne’s reaction"):quit(1);return
+            await shot("folded-sheet")
+            var grip:Vector2=hand.from_piece.get_global_rect().get_center()
+            var mouth:Vector2=hand.to_piece.get_global_rect().get_center()
+            await slide_on_desk(grip,grip+Vector2(390,0))
+            verify(not paper.answer.get("enclosure_returned",false) and hand.from_piece.position.is_equal_approx(hand.base_position),"dropping away from the opening returns the sheet")
             host._close()
             await process_frame
             host.campaign._open_paper(story.steps[0])
-            verify(node("EvidenceDesk")!=null and node("RaeRepairDialogue")==null,"recognition does not repeat on reopening")
+            paper=host.modal
+            hand=node("ReturnRaeEnclosure")
+            if not verify(hand!=null and node("RaeRepairDialogue")==null,"return to the same folded sheet without repeating the repair or dialogue"):quit(1);return
+            if english:
+                hand.from_piece.grab_focus()
+                await key(KEY_ENTER)
+                await key(KEY_ENTER)
+            else:
+                await slide_on_desk(grip,mouth)
+                var limit:=Time.get_ticks_msec()+900
+                while is_instance_valid(hand) and Time.get_ticks_msec()<limit:
+                    var stock:Rect2=hand._insert_paper_bounds()
+                    var bottom:float=hand.from_piece.position.y+stock.end.y
+                    if hand.from_piece.z_index==0 and bottom>hand.envelope_mouth.y+stock.size.y*.22:
+                        await shot("sheet-entering")
+                        break
+                    await process_frame
+            await settle(1.6)
+            verify(node("EvidenceDesk")!=null and paper.answer.get("enclosure_returned",false),"the intact folded sheet is back inside before inspection")
+            host._close()
+            await process_frame
+            host.campaign._open_paper(story.steps[0])
+            verify(node("EvidenceDesk")!=null and node("ReturnRaeEnclosure")==null and node("RaeRepairDialogue")==null,"neither the enclosure nor the dialogue repeats on reopening")
         n+=1
     host._close()
     j.state.day=1

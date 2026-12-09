@@ -322,11 +322,11 @@ func click_talk_prompt() -> void:
 	if is_instance_valid(cue): await click_root_control(cue)
 
 func click_root_control(control: Control) -> void:
-	var point := root.get_final_transform() * (control.get_global_transform_with_canvas() * (control.size * .5))
+	var point := control.get_global_transform_with_canvas() * (control.size * .5)
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
 	motion.global_position = point
-	Input.parse_input_event(motion)
+	root.push_input(motion,true)
 	await process_frame
 	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -335,7 +335,7 @@ func click_root_control(control: Control) -> void:
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		root.push_input(event,true)
 		await process_frame
 	await create_timer(.24).timeout
 

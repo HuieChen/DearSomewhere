@@ -104,7 +104,7 @@ func run()->void:
     var clue:=node("MapLetterLead") as Label
     verify(host.modal.find_child("LetterPencilMark",true,false)==null,"before Anne chooses, no building is circled")
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
-    verify(not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
+    verify(not clue.text.contains("Star South") and not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
     verify(node("TurnMapTestimony")==null,"a first clue needs no paging control")
     if DisplayServer.get_name()!="headless":
         await settle(.35)

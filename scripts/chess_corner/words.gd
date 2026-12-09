@@ -6,7 +6,7 @@ const LINES:={
 	"bone_reply":["听说狗一天吃超过三根骨头，就会变笨。","I heard dogs get dumb if they have more than three bones in one day."],
 	"bone_invite":["啊，真的吗？那算了，我们直接下吧。","Wait, really? Never mind the bone. Let’s just play."],
 	"chef":["我今天真的不想上班了，还是过来玩会儿五子棋吧。安妮，来一盘？","I don’t feel like going to work today. I’m playing gomoku. You in, Anne?"],
-	"community":["我的棋艺比南星好多了。要不要跟我试试？咱俩切磋切磋。我要是赢了，你就给我买那个新出的小猫发卡。","I’m way better than Nanxing. Play me and see. If I win, you owe me that new kitten hair clip."],
+	"community":["我的棋艺比南星好多了。要不要跟我试试？咱俩切磋切磋。我要是赢了，你就给我买那个新出的小猫发卡。","I’m way better than Star South. Play me and see. If I win, you owe me that new kitten hair clip."],
 	"favorite":["好啊，就下五子棋。","Sure, let’s play gomoku."],
 	"yes":["好，我坐这边。","Sure. I’ll take this side."],
 	"no":["今天先不了，改天吧。","I’ll pass today. Another time?"],
