@@ -87,7 +87,7 @@
         ]
       },
       {
-        "material": "slip",
+        "material": "paw_stub",
         "header": [
           "社区中心　签收存根",
           "Community centre · Delivery stub"
@@ -97,8 +97,8 @@
           "07   Received by Nanxing\nMark: right forepaw"
         ],
         "note": [
-          "这里给爪印留了位置。",
-          "There’s a space on the receipt for a paw print."
+          "南星的名字旁边，印着一枚右前爪印。",
+          "Beside Nanxing’s name is the print of a right forepaw."
         ]
       }
     ]

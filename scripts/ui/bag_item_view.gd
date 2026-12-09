@@ -78,7 +78,7 @@ func configure(owner_node:Control,item:Dictionary):
 		sheet.configure(str(entry.label),str(entry.get("description","")),[],request_close)
 		return
 	var lining:=open_bag_surface(self)
-	var title:=UI.label(lining,str(entry.label),Rect2(421,337,476,43),26,UI.INK)
+	var title:=UI.label(lining,str(entry.label),Rect2(421,337,360,43),26,UI.INK)
 	title.name="InspectedItemTitle"
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	UI.contain_caption(title)
@@ -86,7 +86,7 @@ func configure(owner_node:Control,item:Dictionary):
 	close.name="CloseBagItem";close.accessibility_name=host._tr("收回物件","Put the item away")
 	match key:
 		"sealed_mail":
-			host._bag_place_entry_art(lining,entry,Rect2(426,386,472,220),false).name="InspectedMailExterior"
+			host._bag_place_entry_art(lining,entry,Rect2(426,414,472,192),false).name="InspectedMailExterior"
 		"bone":
 			preload("res://scripts/campaign/campaign_bone_trade.gd")._bone(lining,Rect2(457,408,334,155)).name="InspectedBone"
 			UI.label(lining,"× %d"%host.campaign.journey.bone_count(),Rect2(811,465,88,48),25,UI.INK).name="BoneQuantity"

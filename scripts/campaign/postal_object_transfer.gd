@@ -4,8 +4,10 @@ class Source extends Button:
     signal picked
     signal returned
     var station:Control
+    var grip:Vector2
 
     func _get_drag_data(at:Vector2)->Variant:
+        grip=at
         var preview:=Control.new()
         preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
         var face:=get_node("Face").duplicate(0) as Control
