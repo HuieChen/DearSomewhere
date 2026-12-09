@@ -103,6 +103,10 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
+        elif current.kind=="sound" and node("DroppedMusicCard")!=null:
+            if not await click("CampaignInteract"):return false
+            var deadline:=Time.get_ticks_msec()+10000
+            while not is_instance_valid(host.modal) and Time.get_ticks_msec()<deadline:await process_frame
         elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
     await wait_ready()
