@@ -15,6 +15,7 @@ var area: Control
 var stack: Control
 const MANUSCRIPTS = preload("res://data/campaign/attic_manuscripts.json")
 var manuscripts:Array=[]
+var paragraph_anchor:=0
 var sheet_index:=0
 var read_sheets:Array=[]
 var on_finished:Callable
@@ -83,8 +84,14 @@ func _update_frame_text()->void:
 func _preference_changed(key:String, value:Variant)->void:
     if key!="language" or not is_inside_tree():return
     english=str(value)=="en"
-    if manuscripts.is_empty():pages=original.get("pages_en",original.pages) if english else original.pages
-    page=clampi(page,0,pages.size()-1) if not pages.is_empty() else 0
+    if manuscripts.is_empty():
+        pages=original.get("pages_en",original.pages) if english else original.pages
+        page=clampi(page,0,pages.size()-1)
+    else:
+        paragraph_anchor=0
+        for prior:String in pages.slice(0,page):
+            paragraph_anchor+=prior.split("\n\n").size()
+        pages=[]
     _update_frame_text()
     if phase==Phase.READING:
         var focus=get_viewport().gui_get_focus_owner()
@@ -107,12 +114,14 @@ func _period()->int:
 
 func _prepare_manuscript(well:Rect2)->void:
     if manuscripts.is_empty() or not pages.is_empty():return
-    var measure:=UI.body(area,"",well.grow_individual(-36,-40,-36,-83),26)
-    preload("res://scripts/campaign/letter_ink.gd").set_writer(measure,letter_id,false)
-    measure.add_theme_constant_override("line_separation",2)
-    pages=_paginate(measure,MANUSCRIPTS.data[manuscripts[sheet_index]].zh)
-    area.remove_child(measure)
-    measure.free()
+    var role:String=original.get("pull_sheet","jo_sheet")
+    var source:Dictionary=MANUSCRIPTS.data[manuscripts[sheet_index]]
+    pages=preload("res://scripts/campaign/loose_letter_pages.gd").paginate_stock(area,source["en" if english else "zh"],letter_id,role,well,english)
+    page=0
+    var offset:=paragraph_anchor
+    while page+1<pages.size() and offset>=str(pages[page]).split("\n\n").size():
+        offset-=str(pages[page]).split("\n\n").size()
+        page+=1
 
 func _build() -> void:
     for child in area.get_children():
@@ -148,7 +157,7 @@ func _build() -> void:
         seal.opened.connect(_advance.bind(Phase.INSIDE))
         seal.grab_focus()
     elif phase in [Phase.INSIDE, Phase.FOLDED]:
-        _prepare_manuscript(Sheet.OPEN)
+        _prepare_manuscript(Rect2(486,44,628,812))
         var sheet := Sheet.new()
         sheet.name = "FirstLetterSheet"
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
@@ -170,12 +179,9 @@ func _build() -> void:
         stack=preload("res://scripts/campaign/loose_letter_pages.gd").new()
         stack.active_folio=&"KeptLetterPageCount"
         UI.place(stack,area,Rect2(0,0,1600,900))
-        stack.configure(pages,letter_id,role,english and manuscripts.is_empty(),page,&"KeptLetterDocument",well,_period())
+        stack.configure(pages,letter_id,role,english,page,&"KeptLetterDocument",well,_period())
         var paper:Rect2=stack.resting
         close_button.position=Vector2(paper.end.x+43,paper.position.y+6)
-        if not manuscripts.is_empty() and english:
-            for leaf:Control in stack.leaves:
-                UI.label(leaf,"Chinese original",Rect2(40,paper.size.y-50,160,30),16,UI.INK).mouse_filter=MOUSE_FILTER_IGNORE
         var footer:=Vector2(paper.get_center().x,paper.end.y-59)
         var previous:=UI.paper_action(area,"◀",Rect2(footer+Vector2(-110,0),Vector2(60,42)),_turn.bind(-1))
         previous.name="KeptLetterPrevious"
@@ -203,46 +209,13 @@ func _build() -> void:
             refresh.call(i)
             host.sound.play("sheet_turn",-3.0))
 
-# Measure on the very same RichTextLabel that draws the ink. Paragraphs are
-# indivisible here; even the longest supplied paragraph fits on a fresh leaf.
-func _paginate(document:RichTextLabel,paragraphs:Array)->Array:
-    var groups:Array[String]=[]
-    for item:String in paragraphs:
-        if item=="Jo" and not groups.is_empty():groups[-1]+="\n\n"+item
-        else:groups.append(item)
-    # Select complete paragraphs using this manuscript's actual font and paper.
-    var count:=groups.size()
-    var costs:=PackedFloat64Array()
-    costs.resize(count+1)
-    costs.fill(INF)
-    costs[count]=0
-    var ends:=PackedInt32Array()
-    ends.resize(count)
-    for start in range(count-1,-1,-1):
-        var words:=""
-        for end in range(start+1,count+1):
-            words+=("" if end==start+1 else "\n\n")+groups[end-1]
-            document.text=words
-            var height:=document.get_content_height()
-            if height>document.size.y-5 and end>start+1:break
-            var cost:=pow(height/document.size.y-.84,2)+costs[end]
-            if cost<costs[start]:
-                costs[start]=cost
-                ends[start]=end
-    var result:Array=[]
-    var start:=0
-    while start<count:
-        var end:=ends[start]
-        result.append("\n\n".join(groups.slice(start,end)))
-        start=end
-    return result
-
 func _finish_sheet()->void:
     if phase!=Phase.READING or page!=pages.size()-1:return
     if manuscripts[sheet_index] not in read_sheets:read_sheets.append(manuscripts[sheet_index])
     host.sound.play("letter_fold")
     if sheet_index+1<manuscripts.size():
         sheet_index+=1
+        paragraph_anchor=0
         page=0
         pages=[]
         _advance(Phase.FOLDED)

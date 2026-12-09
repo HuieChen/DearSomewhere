@@ -114,7 +114,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif compact_choice:
-        var height:float = 224+step.options.size()*75
+        var height:float = 224+step.options.size()*(105 if expected_token=="returned_mayor:2" else 75)
         bounds = Rect2(388,(900-height)*0.5,824,height)
     on_counter=at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
@@ -477,7 +477,7 @@ func _pages()->void:
     lens.tool_lifted.connect(func():sound.play("tool"))
     finish_button.disabled=seen.size()<pages.size()
 
-func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false)->Rect2:
+func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,original_war:=false)->Rect2:
     var pile:=LooseSheets.new()
     reading_stack=pile
     pile.name="LetterSheetStack"
@@ -507,7 +507,8 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false)
         if first_letter and next.disabled:_submit()
         else:pile.turn(1))
     pile.changed.connect(func(i:int):
-        if enclosure:manuscript_page=i
+        if original_war:facsimile_page=i
+        elif enclosure:manuscript_page=i
         else:
             var prior:=answer.duplicate(true)
             var seen:Array=answer.get("seen",[]).duplicate()
@@ -557,7 +558,17 @@ func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Bu
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
-    if facsimile_page >= 0:
+    if facsimile_page >= 0 and not english:
+        var well:=Rect2(-8,-168,780,804)
+        var full:Array[String]=[]
+        var start:=0
+        for end:int in step.full_zh_page_ends:
+            full.append("\n".join(step.full_zh_paragraphs.slice(start,end)))
+            start=end
+        facsimile_page=clampi(facsimile_page,0,full.size()-1)
+        object=_mount_pages(full,"war_sheet",facsimile_page,well,true,true)
+        turn_scan=reading_stack.turn
+    elif facsimile_page >= 0:
         var tray:=_new_page_leaf()
         var box:=READING_WELL.grow_individual(0,0,0,-54)
         var scans:Array[ScrollContainer]=[]
@@ -588,7 +599,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             for i in 7:
                 var sheet:=scans[i]
                 var depth:=i-index
-                sheet.position=box.position+(Vector2(depth*9,depth*4) if depth>=0 else Vector2(-95+depth*6,4))
+                sheet.position=box.position+(Vector2(depth*1.6,depth*.55) if depth>=0 else Vector2(-14+depth*1.1,2))
                 sheet.name="WarFacsimileScroll" if depth==0 else "StoredScroll"+str(i)
                 sheet.get_child(0).name="WarFacsimile" if depth==0 else "StoredScan"+str(i)
                 sheet.modulate=Color.WHITE.darkened(minf(.14,absf(depth)*.035))
@@ -604,14 +615,15 @@ func _war_reader(pages: Array, seen: Array) -> void:
             facsimile_page=next_index
             arrange.call(next_index)
             sound.play("sheet_turn",-3.0)
+        facsimile_page=clampi(facsimile_page,0,scans.size()-1)
         arrange.call(facsimile_page)
     else:
-        object=_mount_pages(pages,"war_sheet",page,READING_WELL)
+        object=_mount_pages(pages,"war_sheet",page,Rect2(-8,-145,780,740))
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
     lens.tool_lifted.connect(func():sound.play("tool"))
-    var label: String = controller.host._tr("看手写原件","Read the original") if facsimile_page < 0 else controller.host._tr("回到摘录","Back to excerpt")
+    var label: String = controller.host._tr("读整封信","Read the original") if facsimile_page < 0 else controller.host._tr("回到摘录","Back to excerpt")
     var toggle := _action(area,label,Rect2(802,296,276,44),_show_facsimile.bind(0 if facsimile_page<0 else -1))
     toggle.name="WarOriginalToggle"
     finish_button.disabled=seen.size()<pages.size()
@@ -1011,6 +1023,7 @@ func _choices()->void:
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
         var box:=Rect2(0,8+i*75,button_width,58)
+        if expected_token=="returned_mayor:2":box=Rect2(0,10+i*105,button_width,93)
         var button:=UI.ink_action(area,_localized(option,"label"),box,func():answer.choice=option.id;_submit())
         button.add_theme_font_size_override("font_size",23)
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -1109,6 +1122,9 @@ func _handle_first_sheet(handling:String)->void:
 
 func _sequence() -> void:
     var actions: Array = answer.get("actions", [])
+    if event_id=="cover_letter" and preview_cover:
+        _cover_draft(false)
+        return
     var count := actions.size()
     var total: int = step.actions.size()
     var last_letter := event_id == "somewhere"
@@ -1129,7 +1145,14 @@ func _sequence() -> void:
         # The closing and signature identify the same public letter on the unfolded sheet.
         var paragraphs:PackedStringArray = str(leaves.back()).split("\n\n",false)
         hand.public_signoff = "\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
+    if event_id=="returned_mayor":
+        var reply_id:String=controller.journey.state.flags.get("mayor_reply","")
+        for option:Dictionary in controller.journey.event(event_id).steps[2].options:
+            if option.id==reply_id:hand.public_signoff=_localized(option,"label")
     hand.configure(event_id,count,caption,_tr,sound)
+    if event_id=="cover_letter" and count==0:
+        var read_draft:=UI.paper_action(area,_tr("读确认稿","Read the approved draft"),Rect2(78,362,288,46),_toggle_cover)
+        read_draft.name="ReviewCoverLetter"
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
         if count == 0:
@@ -1626,7 +1649,91 @@ func _show_cooking_motion(action: int, selected: Array) -> void:
     motion.tween_property(utensil,"modulate:a",0.0,.09)
     motion.tween_callback(utensil.queue_free)
 
+var preview_cover:=false
+
+func _toggle_cover()->void:
+    preview_cover=not preview_cover
+    sound.play("sheet_turn",-3)
+    _build()
+
+func _cover_strikes(saved:Dictionary)->Array:
+    var marks:Array=saved.get("strikes",[])
+    if saved.get("authored_cover",false):return marks.duplicate()
+    var migrated:Array=[]
+    if 0 in marks:migrated.append(0)
+    if 3 in marks:migrated.append(1)
+    return migrated
+
+func _cover_draft(editing:bool)->void:
+    var form:Dictionary=controller.journey.event("cover_letter").steps[1]
+    var en:bool=controller.host.preferences.values.language=="en"
+    var body:Array=form.draft_en if en else form.draft
+    var clauses:Array=form.sentences_en if en else form.sentences
+    var saved:Dictionary=answer if editing else controller.journey.state.events.cover_letter.choices.get("1",{})
+    var marks:=_cover_strikes(saved)
+    if editing:
+        answer.strikes=marks
+        answer.authored_cover=true
+    title_label.hide()
+    var paper:=AuthoredMail.place_reading_sheet(area,"zhou_sheet",Rect2(-32,-141,940,731))
+    var scroll:=ScrollContainer.new()
+    scroll.name="DraftReadingArea"
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    UI.place(scroll,area,paper.grow_individual(-33,-35,-34,-52))
+    var column:=VBoxContainer.new()
+    column.add_theme_constant_override("separation",12)
+    column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    scroll.add_child(column)
+    for index in body.size():
+        if index!=2:
+            _cover_paragraph(column,body[index],en)
+        elif editing:
+            for j in clauses.size():
+                var stroke:=preload("res://scripts/campaign/manuscript_stroke.gd").new()
+                MailDesk.bare(stroke)
+                stroke.name="Sentence_"+str(j)
+                column.add_child(stroke)
+                stroke.marked=j in marks
+                stroke.accessibility_name=clauses[j]
+                stroke.accessibility_description=_tr("向右划去，向左恢复","Stroke right to cross out, left to restore")
+                var phrase:=str(clauses[j])
+                if j==0:phrase=phrase.trim_suffix("." if en else "。")+("," if en else "，")
+                elif en:phrase=phrase.substr(0,1).to_lower()+phrase.substr(1)
+                stroke.set_wrapped_ink(phrase,en,scroll.size.x-18)
+                stroke.revised.connect(func(mark:bool):
+                    var updated:Array=answer.strikes.duplicate()
+                    if mark and j not in updated:updated.append(j)
+                    if not mark:updated.erase(j)
+                    var previous:Array=answer.strikes
+                    answer.strikes=updated
+                    if _persist():
+                        stroke.marked=mark
+                        stroke.refresh_ink()
+                        sound.play("paper")
+                    else:answer.strikes=previous)
+        else:
+            if marks.is_empty():_cover_paragraph(column,body[index],en)
+            elif marks.size()==1:
+                var kept:String=clauses[1] if 0 in marks else clauses[0]
+                if 0 in marks:kept=kept.trim_prefix("But ") if en else kept.trim_prefix("但")
+                _cover_paragraph(column,kept,en)
+    if editing:
+        finish_button.text=_tr("保留现在的文字","Keep this draft")
+    else:
+        finish_button.hide()
+        UI.paper_action(area,_tr("放回桌上","Back to the desk"),Rect2(805,315,211,48),_toggle_cover)
+
+func _cover_paragraph(column:VBoxContainer,words:String,en:bool)->void:
+    var ink:=UI.body(column,words,Rect2(),24)
+    LetterInk.set_writer(ink,"cover_letter",en)
+    ink.fit_content=true
+    ink.scroll_active=false
+    ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
 func _strikes()->void:
+    if event_id=="cover_letter":
+        _cover_draft(true)
+        return
     var strikes:Array=answer.get("strikes",[])
     var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
     var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(10,-17,960,445),
@@ -1635,8 +1742,6 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     title_label.hide()
     var sentences:=_labels("sentences")
-    if event_id=="cover_letter":
-        UI.label(area,_tr("向右划去一句，向左划可恢复。","Stroke right across a line to cross it out. Stroke left to restore it."),Rect2(10,430,960,48),21,MailDesk.INK)
     LetterInk.margin_art(area,paper,event_id,0)
     var writer:String=LetterInk.AUTHORS[event_id]
     var font:Font=LetterInk.Hand.font_for(writer,controller.host.preferences.values.language=="en")

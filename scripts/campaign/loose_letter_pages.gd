@@ -18,6 +18,7 @@ var documents:Array[RichTextLabel]=[]
 var active_document:StringName
 
 const Ink=preload("res://scripts/campaign/letter_ink.gd")
+var thin_stack:=false
 var resting:=Rect2(REST,PAGE)
 var folios:Array[Label]=[]
 var active_folio:StringName=&"PageNumber"
@@ -25,6 +26,7 @@ var turn_motion:Tween
 
 func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
+    thin_stack=id=="war_letter"
     mouse_filter=MOUSE_FILTER_IGNORE
     var manuscript:=id in ["maya_truth","future_self"]
     var physical_role:="jo_sheet" if role.is_empty() else role
@@ -48,13 +50,14 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
         shadow.position+=Vector2(2.3,3.5)
         shadow.modulate=Color(.12,.075,.045,.18)
         var box:=bounds.grow_individual(-36,-40,-36,-83) if manuscript else bounds.grow_individual(-32,-35,-32,-69)
-        var words:=UI.body(leaf,str(pages[i]),box,25 if english else 26)
+        if thin_stack and not english:box=bounds.grow_individual(-24,-24,-22,-56)
+        var words:=UI.body(leaf,str(pages[i]),box,25 if english or thin_stack else 26)
         words.name="LetterText"
         words.mouse_filter=MOUSE_FILTER_IGNORE
         words.scroll_active=false
         words.add_theme_font_override("normal_font",Sheet.EN_HAND if english else Sheet.ZH_HAND)
         words.add_theme_color_override("default_color",Color("423a34"))
-        words.add_theme_constant_override("line_separation",2)
+        words.add_theme_constant_override("line_separation",1 if thin_stack else 2)
         if id in Ink.WRITERS:Ink.apply(words,leaf,bounds,id,str(pages[i]),english,i)
         else:Ink.set_writer(words,id,english)
         var mark:=Label.new()
@@ -86,6 +89,9 @@ func _arrange()->void:
         else:
             leaf.position=resting.position+Vector2(step,-step*.19)*depth
             leaf.rotation=deg_to_rad(minf(3.5,1.15*depth))
+        if thin_stack:
+            leaf.position=resting.position+(Vector2(1.6,.55)*depth if depth>=0 else Vector2(-14+depth*1.1,2))
+            leaf.rotation=0
         var shadow:=leaf.get_node("PaperShadow") as Control
         var face:=leaf.get_child(1) as Control
         shadow.position=face.position+Vector2(2.0,4.0 if depth==0 else 2.0)
@@ -176,3 +182,52 @@ func _notification(what:int)->void:
         held.position=at_rest
         held=null
         _arrange()
+
+
+static func paginate_stock(parent:Control, paragraphs:Array, id:String, role:String, well:Rect2, en:bool)->Array:
+    var specimen:=Control.new()
+    parent.add_child(specimen)
+    var paper:=Mail.place_reading_sheet(specimen,role,Rect2(Vector2.ZERO,well.size))
+    var manuscript:=id in ["maya_truth","future_self"]
+    var box:=paper.grow_individual(-36,-40,-36,-83) if manuscript else paper.grow_individual(-32,-35,-32,-69)
+    var measure:=UI.body(specimen,"",box,25 if en else 26)
+    measure.add_theme_font_override("normal_font",Sheet.EN_HAND if en else Sheet.ZH_HAND)
+    Ink.set_writer(measure,id,en)
+    measure.add_theme_constant_override("line_separation",2)
+    var result:=paginate(measure,paragraphs)
+    specimen.free()
+    return result
+
+# Measure on the very same RichTextLabel that draws the ink. Paragraphs are
+# indivisible here; even the longest supplied paragraph fits on a fresh leaf.
+static func paginate(document:RichTextLabel,paragraphs:Array)->Array:
+    var groups:Array[String]=[]
+    for item:String in paragraphs:
+        if item in ["Jo","7月26日","艾琳"] and not groups.is_empty():groups[-1]+="\n\n"+item
+        else:groups.append(item)
+    # Select complete paragraphs using this manuscript's actual font and paper.
+    var count:=groups.size()
+    var costs:=PackedFloat64Array()
+    costs.resize(count+1)
+    costs.fill(INF)
+    costs[count]=0
+    var ends:=PackedInt32Array()
+    ends.resize(count)
+    for start in range(count-1,-1,-1):
+        var words:=""
+        for end in range(start+1,count+1):
+            words+=("" if end==start+1 else "\n\n")+groups[end-1]
+            document.text=words
+            var height:=document.get_content_height()
+            if height>document.size.y-5 and end>start+1:break
+            var cost:=pow(height/document.size.y-.84,2)+costs[end]
+            if cost<costs[start]:
+                costs[start]=cost
+                ends[start]=end
+    var result:Array=[]
+    var start:=0
+    while start<count:
+        var end:=ends[start]
+        result.append("\n\n".join(groups.slice(start,end)))
+        start=end
+    return result

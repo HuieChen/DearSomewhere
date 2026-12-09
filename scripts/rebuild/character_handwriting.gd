@@ -24,7 +24,7 @@ const ALIASES={
 	"naonao":"闹闹","mingming":"冥冥","grocer":"冥冥","xiaoliu":"周晓六","zhou xiaoliu":"周晓六","zhou_xiaoliu":"周晓六",
 	"record_clerk":"Xanni","lookout":"Rae","bookseller":"Maya","resident":"Arthur","老爷爷":"Arthur","老先生":"Arthur",
 	"黄毛乐队男":"guitarist","吉他手":"guitarist","nanxing":"南星","mayor nanxing":"南星","南星镇长":"南星",
-	"raccoon":"小浣熊","gull":"海鸥","seagull":"海鸥","eileen":"艾琳","金帅":"Visible","child":"小孩","neighbor":"邻居","niangao":"年糕",
+	"raccoon":"小浣熊","gull":"海鸥","seagull":"海鸥","irene":"艾琳","eileen":"艾琳","金帅":"Visible","child":"小孩","neighbor":"邻居","niangao":"年糕",
 	"ruth_moran":"Ruth Moran","helena_voss":"Helena Voss","next_local_exceptions_clerk":"Community Clerk",
 	"elsie_moran":"Elsie Moran","mira_vale":"Mira Vale","june_arlen":"June Arlen","community_clerk":"Community Clerk","community center clerk":"Community Clerk","社区登记员":"Community Clerk","主管":"Supervisor"
 }

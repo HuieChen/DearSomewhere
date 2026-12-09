@@ -519,7 +519,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         _:
             var stock:=Mail.place(art,role,box)
             stock.modulate=paper_tint
-            if role=="thanks_sheet" and not public_signoff.is_empty():
+            if role in ["thanks_sheet","cici_sheet"] and not public_signoff.is_empty():
                 var page := Mail.stock_bounds(stock)
                 var ink:=Label.new()
                 ink.name="PublicLetterSignoff"

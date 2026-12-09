@@ -8,7 +8,27 @@ var progress:=0.0
 var moved:=false
 var start_x:=0.0
 
+var wrapped_ink:RichTextLabel
+var original_words:String
+
+func set_wrapped_ink(words:String,en:bool,width:float)->void:
+    original_words=words
+    var ui=preload("res://scripts/ui/paper_ui.gd")
+    wrapped_ink=ui.body(self,words,Rect2(6,2,width-12,60),24)
+    preload("res://scripts/campaign/letter_ink.gd").set_writer(wrapped_ink,"cover_letter",en)
+    wrapped_ink.bbcode_enabled=true
+    wrapped_ink.scroll_active=false
+    wrapped_ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    custom_minimum_size.y=wrapped_ink.get_content_height()+8
+    wrapped_ink.size.y=custom_minimum_size.y
+    refresh_ink()
+
+func refresh_ink()->void:
+    if wrapped_ink:wrapped_ink.text="[s]"+original_words+"[/s]" if marked else original_words
+    queue_redraw()
+
 func text_span()->Vector2:
+    if wrapped_ink:return Vector2(6,size.x-10)
     var font:=get_theme_font("font")
     var width:=minf(size.x-32,font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,get_theme_font_size("font_size")).x+12)
     return Vector2((size.x-width)*.5,(size.x+width)*.5)
@@ -51,6 +71,7 @@ func _finish()->void:
     revised.emit(not marked)
 
 func _draw()->void:
+    if wrapped_ink and not tracking:return
     var span:=text_span()
     var fraction:float=(1.0-progress if from_right else progress) if tracking else float(marked)
     if fraction<=0:return
