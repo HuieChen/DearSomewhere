@@ -53,7 +53,9 @@ func load_page()->void:
 	var ids:Array=Source.CASES[who].ids if Source.CASES.has(who) else ["receipt","train","mic","record","literature"]
 	for item:Dictionary in Source.objects():
 		if item.id in ids:stocks.append(item)
-	stocks.append_array(Source.library())
+	var catalogue := Source.library()
+	if who=="own":stocks = catalogue + stocks
+	else:stocks.append_array(catalogue)
 	for word in state.get("rewards",[]):
 		var saved_piece=Source.item("reply_"+str(word),t("回信里夹着的纸片","A scrap from a reply"),"","note")
 		saved_piece.cuts=[Source.region(word)]
@@ -65,9 +67,9 @@ func load_page()->void:
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Vector2(-109,123)
-	composer.scale=Vector2(1.0,.789)
-	composer.rotation=-.035
+	composer.position=Desk.LETTER_POSE.origin
+	composer.rotation=Desk.LETTER_POSE.get_rotation()
+	composer.scale=Desk.LETTER_POSE.get_scale()
 	if not draft().get("seated_coordinates",false):
 		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
 		var converted:Array=[]
@@ -89,10 +91,17 @@ func load_page()->void:
 		var old_table:=Transform2D(-.035,Vector2(.94,.74),0,Vector2(-93,192))
 		var remapped:Array=[]
 		for coord in draft().get("loose_tape",[]):
-			var desk_point:Vector2=composer.get_transform()*(old_table.affine_inverse()*Vector2(coord[0],coord[1]))
+			var desk_point:Vector2=Desk.OLD_LETTER_POSE*(old_table.affine_inverse()*Vector2(coord[0],coord[1]))
 			remapped.append([desk_point.x,desk_point.y])
 		draft().loose_tape=remapped
 		draft().larger_window_page=true
+	if not draft().get("single_surface_v1",false):
+		var moved_tape:Array=[]
+		for coord:Array in draft().get("loose_tape",[]):
+			var point:Vector2=Desk.LETTER_POSE*(Desk.OLD_LETTER_POSE.affine_inverse()*Vector2(coord[0],coord[1]))
+			moved_tape.append([point.x,point.y])
+		draft().loose_tape=moved_tape
+		draft().single_surface_v1=true
 	composer.custom_stock=int(draft().get("custom_stock",-1))
 	composer.install_studio(str(draft().get("studio_png","")))
 	composer.restore(draft().get("pieces",[]))
@@ -105,23 +114,16 @@ func load_page()->void:
 	surface_tools()
 
 func _draw()->void:
-	var cleared := is_instance_valid(packing) or (is_instance_valid(modal) and modal.name == "CuttingDesk")
+	var cleared := is_instance_valid(packing)
 	Desk.draw_surface(self,cleared)
-	if not cleared:
-		Desk.draw_rack(self)
-		draw_texture_rect(preload("res://modules/letter_office/paper_underlay.png"),Rect2(427,185,495,535),false)
-		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
-		var notes=Desk.LETTERS
-		Composer.Paper.paint(self,notes,0,true)
-		draw_polyline(PackedVector2Array([notes.position,notes.get_center()+Vector2(0,9),Vector2(notes.end.x,notes.position.y)]),Color("b8a68b"),2,true)
-		draw_string(FONT,notes.position+Vector2(17,78),t("代写来信","Letter Office") if active_letter()=="own" else Text.show(active_letter()) if Source.CASES.has(active_letter()) else t("海上回信","Sea letter"),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("5b4f42"))
-		Supplies.paint_envelope(self,Desk.OUTGOING,str(draft().get("envelope_stock","cream")))
-		var stack:=Desk.PAPER_STACK
-		for offset in [Vector2(3,5),Vector2(1,2),Vector2.ZERO]:
-			Composer.Paper.paint(self,Rect2(stack.position+offset,stack.size),1,true)
-		for id:String in Tools.AREAS:
-			if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
-			Tools.paint(self,id,Tools.AREAS[id])
+	if cleared:return
+	var cover := Desk.Bitmap.texture(Desk.ART+"open_folio.webp")
+	if cover:draw_texture_rect(cover,Desk.FOLIO,false)
+	for offset in [Vector2(4,8),Vector2(2,4),Vector2.ZERO]:
+		Supplies.paint_envelope(self,Rect2(Desk.OUTGOING.position+offset,Desk.OUTGOING.size),str(draft().get("envelope_stock","cream")))
+	for id:String in Tools.AREAS:
+		if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
+		Tools.paint(self,id,Tools.AREAS[id])
 
 func label(parent:Node,caption:String,r:Rect2,point:=20,color:=Color("473b31"))->Label:
 	var l:=Label.new()
@@ -151,58 +153,85 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 
 func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
-	ui=Control.new();ui.size=Vector2(1440,810);ui.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(ui)
+	ui=Control.new()
+	ui.size=Desk.SURFACE.size
+	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(ui)
 	if packing!=null:return
+
 	var printed:=CutSheet.new()
 	printed.name="PrintedStock"
-	printed.size=Vector2(555,506)
+	printed.size=Desk.SCRAPS.size
 	printed.position=Desk.SCRAPS.position
-	printed.scale=Desk.SCRAPS.size/printed.size
-	printed.rotation=-.024
-	printed.data=stocks[stock_index]
-	printed.removed=draft().get("cuts",{}).get(printed.data.id,[]).duplicate()
-	printed.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	printed.inline_folio=true
+	printed.scissors=true
+	printed.focus_mode=Control.FOCUS_ALL
 	ui.add_child(printed)
-	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
-	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("纸片抽屉","Paper drawer")
-	drawer.tooltip_text=t("打开抽屉 · 拖入纸片可收好","Open the drawer · Drop scraps here to keep them")
-	# Each compartment opens the contents painted in it.
-	var printed_edge:=button(ui,"",Desk.SLOT_FACES[0],open_stock,true)
-	printed_edge.name="ScrapSlot";printed_edge.accessibility_name=drawer.accessibility_name
-	var supply_edge:=button(ui,"",Desk.SLOT_FACES[1],open_stationery,true)
-	supply_edge.name="EnvelopeSlot";supply_edge.accessibility_name=t("取备用信封","Take a spare envelope")
-	var incoming_edge:=button(ui,"",Desk.SLOT_FACES[2],open_requests,true)
-	incoming_edge.name="IncomingSlot";incoming_edge.accessibility_name=t("取代写来信","Take an incoming request")
-	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
-	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
-	var machine=button(ui,"",Desk.MACHINE,open_typewriter,true)
-	machine.name="UseTypewriter";machine.accessibility_name=t("打字机","Typewriter")
+	printed.sound.connect(func(event):audio.play(event))
+	printed.cut.connect(func(region:Dictionary,index:int):take_cut(printed,region,index))
+	printed.gui_input.connect(_folio_key.bind(printed))
+	_show_stock(0)
+
+	var previous:=button(ui,"◀",Rect2(66,637,54,37),func():_turn_folio(-1))
+	previous.name="PreviousMaterial"
+	previous.accessibility_name=t("上一页素材","Previous material page")
+	var next:=button(ui,"▶",Rect2(520,637,54,37),func():_turn_folio(1))
+	next.name="NextMaterial"
+	next.accessibility_name=t("下一页素材","Next material page")
+	var random:=button(ui,t("随机换页","Random page"),Rect2(242,631,162,48),_random_material)
+	random.name="RandomMaterial"
+	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
+	stored.name="SavedScraps"
+	var requests:=button(ui,t("看代写来信","Read requests"),Desk.LETTERS,open_requests)
+	requests.name="ResidentLetters"
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
-		var hit=button(ui,"",Tools.AREAS[tool[0]].grow(8),tool[3],true)
-		hit.name=tool[1];hit.accessibility_name=tool[2]
-	var folio=preload("res://modules/letter_office/studio/desk_object.gd").new()
-	folio.kind="folio";folio.caption=t("纸片","Scraps");folio.font=FONT
-	folio.position=Desk.FOLIO.position;folio.size=Desk.FOLIO.size;folio.name="MaterialFolio"
-	folio.accessibility_name=t("翻开拼贴素材夹","Open the collage folio")
-	folio.pressed.connect(open_studio.bind(false));ui.add_child(folio)
-	var envelope:=button(ui,"",Desk.OUTGOING,open_stationery,true)
-	envelope.name="OutgoingEnvelope";envelope.accessibility_name=t("选择寄出的信封","Choose an outgoing envelope")
-	var pull:=button(ui,"",Desk.DRAWER_PULL,open_stationery,true)
-	pull.name="StationeryDrawer";pull.accessibility_name=t("拉开文具抽屉","Pull open the stationery drawer")
-	var paper_corner:=button(ui,"",Desk.PAPER_STACK,cycle_paper,true)
-	paper_corner.name="PaperCorner";paper_corner.accessibility_name=t("换信纸","Change paper")
-	status=Label.new()
-	status.visible=false
-	ui.add_child(status)
-	ui.accessibility_description=t("在信纸上拼贴，或使用桌上的打字机。","Arrange the letter or use the typewriter on the desk.")
+		var hit:=button(ui,"",Tools.AREAS[tool[0]],tool[3],true)
+		hit.name=tool[1]
+		hit.accessibility_name=tool[2]
+	var pull:=button(ui,t("换信纸 / 信封","Change paper / envelope"),Desk.DRAWER_PULL,open_stationery)
+	pull.name="StationeryDrawer"
+	status=label(ui,"",Rect2(720,125,668,35),20)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	ui.accessibility_description=t("从左侧素材夹剪下纸片，贴到中间的信纸上。","Cut from the folio and arrange the pieces on the letter.")
+
+func _show_stock(page:int)->void:
+	var printed:=ui.get_node_or_null("PrintedStock") as CutSheet
+	if printed==null or stocks.is_empty():return
+	printed.show_stock(stocks[stock_index],draft().get("cuts",{}).get(stocks[stock_index].id,[]),page)
+	printed.accessibility_name=t("素材夹 · 剪下素材","Material folio · Cut a piece")
+
+func _turn_folio(direction:int)->void:
+	var printed:=ui.get_node("PrintedStock") as CutSheet
+	var next_page:int=printed.page+direction
+	if next_page>=0 and next_page<printed.page_count():
+		printed.turn_page(direction)
+		return
+	stock_index=posmod(stock_index+direction,stocks.size())
+	_show_stock(0 if direction>0 else maxi(0,ceili(stocks[stock_index].cuts.size()/6.0)-1))
+	audio.play("PAGE_TURN")
+
+func _random_material()->void:
+	if stocks.size()<2:return
+	stock_index=posmod(stock_index+randi_range(1,stocks.size()-1),stocks.size())
+	_show_stock(randi_range(0,maxi(0,ceili(stocks[stock_index].cuts.size()/6.0)-1)))
+	audio.play("PAGE_TURN")
+
+func _folio_key(event:InputEvent,sheet:CutSheet)->void:
+	if not event is InputEventKey or not event.pressed or event.echo:return
+	match event.keycode:
+		KEY_ENTER,KEY_SPACE:
+			for index:int in sheet.visible_indices():
+				if index not in sheet.removed:
+					sheet.take_region(index)
+					break
+		KEY_LEFT,KEY_PAGEUP:_turn_folio(-1)
+		KEY_RIGHT,KEY_PAGEDOWN:_turn_folio(1)
+		_:return
+	get_viewport().set_input_as_handled()
 
 func open_stationery()->void:
 	if busy or is_instance_valid(modal):return
 	var drawer:=Supplies.new()
-	if DisplayServer.get_name()!="headless":
-		var surface:=get_viewport().get_texture().get_image()
-		if surface!=null and not surface.is_empty():drawer.tabletop=ImageTexture.create_from_image(surface)
-	ui.hide();composer.hide();tape_work.hide()
 	drawer.name="EnvelopeDrawer"
 	drawer.office=self
 	modal=drawer
@@ -211,21 +240,25 @@ func open_stationery()->void:
 
 func take_supply(kind:String)->void:
 	if not is_instance_valid(modal) or not modal is Supplies:return
-	if kind=="tools":
-		close_modal()
-		open_studio(true)
-		return
-	if kind not in ["cream","kraft"]:return
-	var previous:String=draft().get("envelope_stock","cream")
-	draft().envelope_stock=kind
+	var previous:=draft().duplicate(true)
+	var is_paper:bool=Supplies.PAPER_STYLES.has(kind)
+	if is_paper:
+		composer.custom_stock=-1
+		composer.paper_style=Supplies.PAPER_STYLES[kind]
+		composer.queue_redraw()
+	elif kind in ["cream","kraft"]:
+		draft().envelope_stock=kind
+	else:return
+	draft().erase("folding")
 	if not save_game():
-		draft().envelope_stock=previous
-		close_modal()
-		ui.get_node("StationeryDrawer").grab_focus()
-		return
-	audio.play("PAPER_PICK")
+		state.draft=previous
+		composer.custom_stock=int(previous.get("custom_stock",-1))
+		composer.paper_style=int(previous.get("paper_style",1))
+		composer.queue_redraw()
+	else:
+		audio.play("PAPER_PICK")
 	close_modal()
-	queue_redraw()
+	ui.get_node("StationeryDrawer").grab_focus()
 
 func open_studio(with_tools:bool)->void:
 	if busy or is_instance_valid(modal):return
@@ -272,67 +305,23 @@ func finish_studio_close(editor)->void:
 		close_modal()
 	busy=false
 
-func open_typewriter()->void:
-	if busy:return
-	close_modal()
-	ui.hide()
-	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
-	var machine=preload("res://modules/letter_office/typewriter.gd").new()
-	machine.office=self;modal.add_child(machine);machine.page_taken.connect(close_modal)
-	if composer.studio_texture or not composer.fragments.is_empty() or composer.custom_stock>=0:
-		var proof:=SubViewport.new()
-		proof.disable_3d=true
-		proof.size=Vector2i(Composer.PAGE.size)
-		proof.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-		machine.add_child(proof)
-		var copy=Composer.new();copy.position=-Composer.PAGE.position;copy.read_only=true
-		copy.custom_stock=composer.custom_stock;copy.paper_style=composer.paper_style
-		proof.add_child(copy);copy.restore(composer.serialize());copy.set_studio_texture(composer.studio_texture)
-		machine.paper_face=proof.get_texture()
-		machine.queue_redraw()
-
 func open_stock()->void:
-	close_modal()
-	ui.hide()
-	modal=Control.new();modal.size=Vector2(1440,810);add_child(modal)
-	modal.name="CuttingDesk"
-	composer.hide()
-	tape_work.hide()
-	queue_redraw()
-	var sheet=CutSheet.new()
-	sheet.position=Vector2(234,132);sheet.size=Vector2(555,506)
-	sheet.data=stocks[stock_index];sheet.scissors=true
-	sheet.removed=draft().get("cuts",{}).get(sheet.data.id,[]).duplicate()
-	sheet.sound.connect(func(event):audio.play(event))
-	sheet.cut.connect(func(region:Dictionary,index:int):take_cut(sheet,region,index))
-	modal.add_child(sheet)
+	if busy or is_instance_valid(modal) or is_instance_valid(packing):return
+	ui.get_node("PrintedStock").grab_focus()
+
+func open_saved_scraps()->void:
+	if busy or is_instance_valid(modal) or is_instance_valid(packing):return
+	modal=Control.new()
+	modal.name="SavedScrapPocket"
+	modal.size=Desk.SURFACE.size
+	add_child(modal)
 	show_kept_scraps()
-	if sheet.data.cuts.size()>6:
-		for direction in [-1,1]:
-			var flip:=button(modal,"◀" if direction<0 else "▶",Rect2(537 if direction<0 else 745,595,35,36),sheet.turn_page.bind(direction),true)
-			flip.accessibility_name=t("翻素材页","Turn the printed page")
-	button(modal,"◀",Rect2(235,648,60,46),func():stock_index=posmod(stock_index-1,stocks.size());open_stock(),true)
-	button(modal,"▶",Rect2(729,648,60,46),func():stock_index=posmod(stock_index+1,stocks.size());open_stock(),true)
-	button(modal,"×",Rect2(796,138,60,46),close_modal,true)
-	sheet.focus_mode=Control.FOCUS_ALL
-	sheet.accessibility_name=t("沿素材纸上的切线取纸","Cut a piece from the printed sheet")
-	sheet.grab_focus()
-	sheet.gui_input.connect(func(event):
-		if not event is InputEventKey or not event.pressed or event.echo:return
-		if event.keycode in [KEY_ENTER,KEY_SPACE]:
-			for index in sheet.visible_indices():
-				if not sheet.removed.has(index):
-					sheet.removed.append(index);take_cut(sheet,sheet.data.cuts[index],index);break
-		elif event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:sheet.turn_page(-1 if event.keycode==KEY_PAGEUP else 1)
-		elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
-			stock_index=posmod(stock_index+(-1 if event.keycode==KEY_LEFT else 1),stocks.size());open_stock()
-		else:return
-		get_viewport().set_input_as_handled())
+	button(modal,"×",Rect2(1209,290,40,38),close_modal)
 
 func _drop_on_drawer(part: Control) -> void:
 	if is_instance_valid(modal) or is_instance_valid(packing): return
 	var middle := to_local(part.get_global_transform() * (part.size * .5))
-	if Desk.SCRAPS.grow(8).has_point(middle): store_scrap(part)
+	if Rect2(70,693,116,33).has_point(middle):store_scrap(part)
 
 const SCRAP_TRAY := Rect2(842,290,362,192)
 const POCKET_SIZE := Vector2(171,86)
@@ -513,7 +502,7 @@ func take_cut(sheet,region:Dictionary,index:int)->void:
 	data.merge({"id":id+"_"+str(index),"source":id,"cut_index":index,"fragment":true})
 	var piece=composer.add_fragment(data,Composer.PAGE.position+Vector2(46,96+26*(composer.fragments.size()%10)))
 	composer.selected=piece
-	audio.play("PAPER_CUT");close_modal();save_game()
+	save_game()
 
 func return_cut()->void:
 	var part=composer.selected
@@ -531,6 +520,8 @@ func return_cut()->void:
 				last_piece=false;break
 		if last_piece:draft().get("cuts",{}).get(source,[]).erase(index)
 	composer.remove_selected()
+	var printed := ui.get_node_or_null("PrintedStock") as CutSheet
+	if printed:_show_stock(printed.page)
 	audio.play("PAPER_SLIDE")
 
 func _unhandled_key_input(event:InputEvent)->void:
@@ -559,7 +550,7 @@ func begin_packaging()->void:
 	if tape_work.anchored:
 		status.text=t("先用刻刀割断卷筒上的胶带。","Cut the tape free from the roll first.");return
 	if not Source.CASES.has(active_letter()) and composer.typed_body.strip_edges().is_empty() and composer.placed().is_empty() and not composer.studio_texture:
-		status.text=t("先在信纸上留一点字或纸片。","Type or place a scrap on the sheet first.");return
+		status.text=t("先在信纸上放一片素材。","Place a scrap on the sheet first.");return
 	if Source.CASES.has(active_letter()):
 		var commission:Dictionary=Source.CASES[active_letter()]
 		var verdict:=Source.validate(composer.placed(),commission.required,commission.avoided)
@@ -634,9 +625,7 @@ func close_modal()->void:
 		ui.show()
 		var printed=ui.get_node_or_null("PrintedStock")
 		if printed and not stocks.is_empty():
-			printed.data=stocks[stock_index]
-			printed.removed=draft().get("cuts",{}).get(printed.data.id,[]).duplicate()
-			printed.queue_redraw()
+			_show_stock(printed.page)
 	if is_instance_valid(composer):composer.show()
 	if is_instance_valid(tape_work):tape_work.show()
 
@@ -648,9 +637,7 @@ func step_back()->bool:
 		if editor:
 			close_studio(editor)
 			return true
-		var machine=modal.get_node_or_null("OfficeTypewriter")
-		if machine!=null:machine.cancel_sheet()
-		else:close_modal()
+		close_modal()
 		return true
 	if is_instance_valid(packing):
 		draft().folding=packing.snapshot();defer_save();cancel_packaging();return true

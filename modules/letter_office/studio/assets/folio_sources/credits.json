@@ -1,0 +1,27 @@
+{
+  "license": "The Met Open Access • CC0",
+  "policy": "https://www.metmuseum.org/policies/image-resources",
+  "images": {
+    "rococo.jpg": {
+      "title": "Stomacher",
+      "object": "2009.300.2210",
+      "source": "https://www.metmuseum.org/art/collection/search/157011"
+    },
+    "roman.jpg": {
+      "title": "Mosaic pavement fragment",
+      "object": "96.9.474",
+      "source": "https://www.metmuseum.org/art/collection/search/246470"
+    },
+    "lace.jpg": {
+      "title": "Bobbin lace border with scallops",
+      "object": "06.556",
+      "source": "https://www.metmuseum.org/art/collection/search/212776"
+    },
+    "floral.jpg": {
+      "title": "Floral Border Design",
+      "artist": "Freeman Gage Delamotte",
+      "object": "66.541.4",
+      "source": "https://www.metmuseum.org/art/collection/search/363553"
+    }
+  }
+}

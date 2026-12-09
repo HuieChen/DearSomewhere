@@ -51,7 +51,14 @@ static func fragment_dimensions(d:Dictionary) -> Vector2:
  var shown=preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(word)
  var text_width=CutStyle.font_for(d).get_string_size(shown,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x
  var dimensions=Vector2(clampf(text_width+16,36,340),43)
- if d.has("asset_path"):dimensions=Vector2(153,128) if d.kind=="photo" else Vector2(78,96)
+ if d.has("asset_path"):
+  if d.kind=="photo":dimensions=Vector2(153,128)
+  elif d.kind=="ornament":
+   var art:=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd").texture(d)
+   if art:
+    var native:=art.get_size()
+    dimensions=native*minf(164/native.x,101/native.y)
+  else:dimensions=Vector2(78,96)
  if d.get("kind","")=="tape":
   var ext:Array=d.get("extent",[128,34]);dimensions=Vector2(ext[0],ext[1])
  return dimensions

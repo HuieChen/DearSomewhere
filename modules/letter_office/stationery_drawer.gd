@@ -1,20 +1,18 @@
 extends Control
 
 const Desk=preload("res://modules/letter_office/desk_view.gd")
-const Tools=preload("res://modules/letter_office/desk_tools.gd")
-const APERTURE:=Rect2(174,248,1092,419)
-const CREAM:=Rect2(59,76,282,157)
-const KRAFT:=Rect2(402,76,282,157)
-const KIT:=Rect2(756,58,286,202)
-const TRAVEL:=316.0
+const Sheet=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
+const APERTURE:=Rect2(508,506,423,303)
+const TRAVEL:=203.0
+const PAPER_STYLES:={"ivory_sheet":1,"warm_sheet":3}
+const SUPPLIES:={
+	"cream":Rect2(30,53,166,84),
+	"kraft":Rect2(227,53,166,84),
+	"ivory_sheet":Rect2(58,161,106,82),
+	"warm_sheet":Rect2(255,161,106,82)
+}
 var office
-var tabletop: Texture2D
 var tray:Control
-var hand:Control
-var held:=""
-var pickup:=Vector2.ZERO
-var offset:=Vector2.ZERO
-var moving:=false
 var opening:=true
 var leaving:=false
 
@@ -31,59 +29,34 @@ func _ready()->void:
 	tray.position.y=-TRAVEL
 	aperture.add_child(tray)
 	tray.draw.connect(_paint_tray)
-	add_item("cream",CREAM,office.t("取暖白信封","Take the cream envelope"))
-	add_item("kraft",KRAFT,office.t("取牛皮信封","Take the kraft envelope"))
-	add_item("tools",KIT,office.t("取用裁贴工具","Use the collage tools"))
-	hand=Control.new()
-	hand.mouse_filter=MOUSE_FILTER_IGNORE
-	add_child(hand)
-	hand.draw.connect(_paint_held)
+	office.label(tray,office.t("信封","Envelopes"),Rect2(27,15,230,32),20,Color("534737"))
+	office.label(tray,office.t("信纸","Paper"),Rect2(27,135,230,28),18,Color("534737"))
+	var close:Button=office.button(tray,"×",Rect2(365,12,42,39),office.close_modal,true)
+	close.name="CloseStationery"
+	close.accessibility_name=office.t("合上抽屉","Close the drawer")
+	add_item("cream",office.t("暖白信封","Cream envelope"))
+	add_item("kraft",office.t("牛皮信封","Kraft envelope"))
+	add_item("ivory_sheet",office.t("暖白信纸","Ivory paper"))
+	add_item("warm_sheet",office.t("淡杏信纸","Warm paper"))
 	var slide:=create_tween()
-	slide.tween_property(tray,"position:y",0.0,.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	slide.tween_property(tray,"position:y",0.0,.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	slide.tween_callback(func():
 		opening=false
-		var stocked:="Supply_kraft" if office.draft().get("envelope_stock")=="kraft" else "Supply_cream"
-		tray.get_node(stocked).grab_focus())
+		var key:="Supply_kraft" if office.draft().get("envelope_stock")=="kraft" else "Supply_cream"
+		tray.get_node(key).grab_focus())
 
-func add_item(kind:String,bounds:Rect2,title:String)->void:
-	var item:Button=office.button(tray,"",bounds,func():
-		if not opening and not moving:take(kind),true)
+func add_item(kind:String,title:String)->void:
+	var item:Button=office.button(tray,"",SUPPLIES[kind],func():take(kind),true)
 	item.name="Supply_"+kind
-	item.accessibility_name=title
-	if kind!="tools":
-		item.gui_input.connect(_on_item.bind(kind,item))
-
-func _on_item(event:InputEvent,kind:String,item:Button)->void:
-	if opening or leaving or not event is InputEventMouse:return
-	var point:Vector2=item.get_global_transform()*event.position
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			held=kind;pickup=point;offset=event.position
-		elif held==kind:
-			if moving:
-				if point.distance_to(pickup)>20:take(kind)
-				item.accept_event()
-			clear_hand.call_deferred()
-	elif event is InputEventMouseMotion and held==kind and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
-		if point.distance_to(pickup)>8:moving=true
-		if moving:
-			hand.position=point-offset
-			hand.queue_redraw()
-			tray.queue_redraw()
+	item.accessibility_name=office.t("换用","Use")+" "+title
+	item.tooltip_text=title
 
 func take(kind:String)->void:
-	if leaving:return
+	if opening or leaving:return
 	leaving=true
 	var shut:=create_tween()
 	shut.tween_property(tray,"position:y",-TRAVEL,.16).set_trans(Tween.TRANS_SINE)
 	shut.tween_callback(func():office.take_supply.call_deferred(kind))
-
-func clear_hand()->void:
-	held="";moving=false
-	hand.queue_redraw();tray.queue_redraw()
-
-func _paint_held()->void:
-	if moving:paint_envelope(hand,Rect2(Vector2.ZERO,CREAM.size),held)
 
 static func paint_envelope(canvas:CanvasItem,r:Rect2,kind:String)->void:
 	var kraft:=kind=="kraft"
@@ -95,22 +68,16 @@ static func paint_envelope(canvas:CanvasItem,r:Rect2,kind:String)->void:
 	canvas.draw_rect(r,Color("c7a278") if kraft else Color("dedbcf"))
 	canvas.draw_colored_polygon(PackedVector2Array([bottom_left,left+r.size*Vector2(.5,.37),r.end]),Color("e1c298") if kraft else Color("edeadd"))
 	canvas.draw_colored_polygon(PackedVector2Array([left,right,tip]),Color("d9b586") if kraft else Color("e8e5d8"))
+	preload("res://scripts/ui/paper_fibre.gd").rect(canvas,r)
 	canvas.draw_polyline(PackedVector2Array([left,tip,right]),Color("a7784d") if kraft else Color("bdac90"),maxf(1,r.size.x*.005),true)
 
-func _draw()->void:
-	Desk.draw_surface(self,true)
-	if tabletop:
-		# The drawer slides out below the front edge of the same desktop.
-		var crop := Rect2(tabletop.get_size()*Vector2(0,.56),tabletop.get_size()*Vector2(1,.34))
-		draw_texture_rect_region(tabletop,Rect2(0,0,1440,APERTURE.position.y),crop)
-	draw_rect(Rect2(APERTURE.position, Vector2(APERTURE.size.x, 340)),Color("412d23"))
-
 func _paint_tray()->void:
-	tray.draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"supply_drawer.webp"),Rect2(0,0,1092,386),false)
-	for kind:String in ["cream","kraft"]:
-		var r:=CREAM if kind=="cream" else KRAFT
-		for delta in [Vector2(-5,7),Vector2(4,4),Vector2.ZERO]:
-			if delta==Vector2.ZERO and held==kind and moving:continue
-			paint_envelope(tray,Rect2(r.position+delta,r.size),kind)
-	Tools.paint(tray,"tape",Rect2(KIT.position+Vector2(19,20),Vector2(132,70)))
-	Tools.paint(tray,"knife",Rect2(KIT.position+Vector2(25,124),Vector2(232,35)))
+	var wood := Desk.Bitmap.texture(Desk.ART+"supply_drawer.webp")
+	tray.draw_texture_rect(wood,Rect2(Vector2.ZERO,APERTURE.size),false)
+	for kind:String in SUPPLIES:
+		var bounds:Rect2=SUPPLIES[kind]
+		if PAPER_STYLES.has(kind):
+			Sheet.paint(tray,Rect2(bounds.position+Vector2(3,4),bounds.size),PAPER_STYLES[kind],true)
+			Sheet.paint(tray,bounds,PAPER_STYLES[kind],true)
+		else:
+			paint_envelope(tray,bounds,kind)

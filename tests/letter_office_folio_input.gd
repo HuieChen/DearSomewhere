@@ -1,0 +1,124 @@
+
+extends SceneTree
+const Host=preload("res://modules/letter_office/workshop_host.gd")
+const Art=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
+const Desk=preload("res://modules/letter_office/desk_view.gd")
+var checks:=0
+var errors:Array[String]=[]
+var out:=""
+var host:Control
+
+func _initialize()->void:
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+	if out.is_empty() or not OS.get_user_data_dir().contains("letter-office-qa"):
+		quit(2)
+		return
+	run.call_deferred()
+
+func check(ok:bool,message:String)->void:
+	checks+=1
+	if not ok:
+		errors.append(message)
+		push_error(message)
+
+func click(at:Vector2)->void:
+	var point:=root.get_final_transform()*(at*(1600.0/1440.0))
+	var move:=InputEventMouseMotion.new()
+	move.position=point
+	move.global_position=point
+	Input.parse_input_event(move)
+	Input.flush_buffered_events()
+	await process_frame
+	for pressed:bool in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.position=point
+		event.global_position=point
+		event.pressed=pressed
+		event.button_mask=MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await process_frame
+
+func shot(name:String)->void:
+	if DisplayServer.get_name()=="headless":return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(name+".png"))
+
+func run()->void:
+	root.unfocusable=true
+	root.content_scale_size=Vector2i(1600,900)
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	for locale:String in ["zh","en"]:
+		root.size=Vector2i(1280,720) if locale=="zh" else Vector2i(1600,900)
+		for day:int in range(1,6):
+			host=Host.new()
+			root.add_child(host)
+			host.size=Vector2(1600,900)
+			host.open("seated",locale,day)
+			var desk:Node=host.desk
+			await create_timer(.24).timeout
+			var key:=locale+"-"+str(day)
+			check(desk.day==day and desk.find_child("UseTypewriter",true,false)==null,key+" no typewriter")
+			var folio:Control=desk.ui.get_node_or_null("PrintedStock")
+			if folio==null:quit(3);return
+			var paper:Rect2=desk.composer.get_transform()*desk.composer.PAGE
+			check(folio.size.x/1440.0>=1.0/3.0 and folio.get_rect().end.x<paper.position.x,key+" clear room between large folio and letter")
+			check(Desk.OUTGOING.position.x>paper.end.x,key+" envelope stays on the right")
+			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
+			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
+			check(desk.status.text.is_empty(),key+" glue instructions stay hidden before touching the tape")
+			if day==1:
+				await click(desk.ui.get_node("DeskTape").get_global_rect().get_center())
+				check(not desk.status.text.is_empty(),key+" touching the tape reveals its own hint")
+				desk.tape_work.cancel()
+				check(desk.status.text.is_empty(),key+" cancelling clears the tape hint")
+			check(desk.stocks.any(func(stock):return stock.id=="hometown") and desk.stocks.any(func(stock):return stock.id=="garden"),key+" both literature languages")
+			var id:String=folio.data.id
+			await click(folio.get_transform()*folio.region_rect(0).get_center())
+			check(folio.data.id==id and desk.modal==null and folio.is_visible_in_tree(),key+" the folio remains in place")
+			check(desk.composer.fragments.size()==1,key+" a cut reaches the letter")
+			await click(desk.ui.get_node("RandomMaterial").get_global_rect().get_center())
+			check(folio.data.id!=id and desk.modal==null,key+" random changes material in place")
+			if day==1 or day==5:
+				for name:String in ["current_town_views","museum_patterns"]:
+					desk.stock_index=desk.stocks.find_custom(func(stock):return stock.id==name)
+					check(desk.stock_index>=0,key+" "+name+" is available")
+					if desk.stock_index<0:continue
+					desk._show_stock(0)
+					check(folio.data.cuts.all(func(cut):return Art.texture(cut)!=null),key+" "+name+" loads")
+					await shot(key+"-"+name)
+				if day==1:
+					var ornament:Dictionary=folio.data.cuts[0]
+					await click(folio.get_transform()*folio.region_rect(0).get_center())
+					check(desk.composer.fragments.size()==2 and desk.composer.fragments[1].data.get("asset_path")==ornament.asset_path and desk.composer.fragments[1].artwork!=null,key+" a museum cutout reaches the letter")
+			var drawer:Button=desk.ui.get_node("StationeryDrawer")
+			await click(drawer.get_global_rect().get_center())
+			await create_timer(.30).timeout
+			check(desk.modal!=null and folio.is_visible_in_tree() and desk.composer.is_visible_in_tree(),key+" drawer leaves the desk visible")
+			if desk.modal:
+				var sheet:Button=desk.modal.find_child("Supply_warm_sheet",true,false)
+				if day==1 or day==5:await shot(key+"-drawer")
+				await click(sheet.get_global_rect().get_center())
+				await create_timer(.25).timeout
+				check(desk.modal==null and desk.composer.paper_style==3,key+" the chosen paper replaces the draft stock")
+				await click(drawer.get_global_rect().get_center())
+				await create_timer(.30).timeout
+				var envelope:Button=desk.modal.find_child("Supply_kraft",true,false)
+				await click(envelope.get_global_rect().get_center())
+				await create_timer(.25).timeout
+				check(desk.modal==null and desk.draft().envelope_stock=="kraft",key+" the chosen envelope replaces the desk stock")
+			check(desk.composer.fragments.size()==(2 if day==1 else 1),key+" replacing the supplies keeps the composition")
+			await shot(key)
+			host.queue_free()
+			await process_frame
+			await process_frame
+			if FileAccess.file_exists("user://postal_writing_desk.json"):
+				DirAccess.remove_absolute("user://postal_writing_desk.json")
+	var receipt:=FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE)
+	receipt.store_string(JSON.stringify({"checks":checks,"errors":errors}))
+	receipt.close()
+	print("LETTER_OFFICE_FOLIO ",checks," / ",errors.size())
+	quit(0 if errors.is_empty() else 1)
+

@@ -10,12 +10,12 @@ const ART := {
 }
 # Objects use the seated work surface coordinates.
 const AREAS := {
-	"beads": Rect2(982,505,94,39.66),
-	"spoon": Rect2(1060,540,148,44.86),
-	"candle": Rect2(1237,458,69,108.23),
-	"seal": Rect2(918,505,40,73.68),
-	"tape": Rect2(145,391,86,45.69),
-	"knife": Rect2(244,411,167,25.05)
+	"beads": Rect2(1056,355,119,50.23),
+	"spoon": Rect2(1183,348,197,59.71),
+	"candle": Rect2(1265,178,94,147.41),
+	"seal": Rect2(1104,188,67,123.42),
+	"tape": Rect2(1038,610,98,52.06),
+	"knife": Rect2(1172,675,185,27.75)
 }
 const WICK_SOURCE:=Vector2(58,66)
 const CANDLE_BODY:=Rect2(0,66,146,163)

@@ -3,17 +3,13 @@ extends RefCounted
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const ART := "res://modules/letter_office/"
 const SURFACE := Rect2(0, 0, 1440, 810)
-const MACHINE_SOURCE := Rect2(275, 212, 455, 352)
-const MACHINE := Rect2(907, 208, 386, 298.62)
-const SCRAPS := Rect2(165, 294, 187, 101)
-const LETTERS := Rect2(936, 600, 253, 117)
-
-const RACK := Rect2(252, 14, 836, 160)
-const SLOT_FACES := [Rect2(307, 63, 179, 69), Rect2(566, 63, 185, 69), Rect2(825, 63, 184, 69)]
-const FOLIO := Rect2(274, 471, 143, 207)
-const DRAWER_PULL := Rect2(650, 746, 141, 49)
-const PAPER_STACK := Rect2(126, 455, 112, 133)
-const OUTGOING := Rect2(86, 590, 173, 96.33)
+const SCRAPS := Rect2(40, 180, 555, 506)
+const FOLIO := Rect2(24, 161, 637, 566)
+const LETTERS := Rect2(1165, 604, 174, 43)
+const DRAWER_PULL := Rect2(600, 749, 240, 44)
+const OUTGOING := Rect2(1096, 434, 267, 143)
+const OLD_LETTER_POSE := Transform2D(-.035, Vector2(1,.789), 0, Vector2(-109,123))
+const LETTER_POSE := Transform2D(-.017, Vector2.ONE*.89, 0, Vector2(130,60))
 
 static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
 	if close_up:
@@ -31,16 +27,3 @@ static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
 		var target := Rect2(0,surface_y[i],SURFACE.size.x,surface_y[i+1]-surface_y[i])
 		canvas.draw_texture_rect_region(cabinet,target,source)
 
-static func draw_rack(canvas: CanvasItem) -> void:
-	canvas.draw_texture_rect(Bitmap.texture(ART + "sorting_rack.webp"), RACK, false)
-	for i in SLOT_FACES.size():
-		var face: Rect2 = SLOT_FACES[i]
-		var offset := Vector2(8, -6)
-		var corners := PackedVector2Array([face.position + offset, Vector2(face.end.x, face.position.y) + offset, face.end, Vector2(face.position.x, face.end.y)])
-		canvas.draw_colored_polygon(corners, [Color("e2c996"), Color("c49c71"), Color("c6d1cb")][i])
-		canvas.draw_line(corners[3] - Vector2(0, 4), corners[2] - Vector2(0, 4), Color("fff1cf"), 2, true)
-		if i == 2:
-			canvas.draw_polyline(PackedVector2Array([corners[0], face.get_center() + Vector2(0, 10), corners[1]]), Color("829086"), 2, true)
-
-static func machine_art() -> Texture2D:
-	return Bitmap.texture(ART + "seated_machine.webp")

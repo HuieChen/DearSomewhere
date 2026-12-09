@@ -8,6 +8,7 @@ var drawing:=false
 var tip:=Vector2.ZERO
 var at:=Vector2.ZERO
 var anchored:=false
+var tape_hint:=false
 var knife_angle:=-.55
 var sliced:=false
 var pinch:=Vector2.ZERO
@@ -36,10 +37,12 @@ func persist()->void:
 func start_strip()->void:
 	if anchored:return
 	holding="tape";drawing=true;at=roll_tip();path.clear()
+	tape_hint=true
 	set_hint("按住胶带末端，沿信纸拖出想要的形状。","Pull the tape across the letter. Curve it to make a loop.")
 	queue_redraw()
 
 func take_knife()->void:
+	clear_tape_hint()
 	office.queue_redraw()
 	holding="knife";sliced=false;at=Tools.AREAS.knife.get_center();tip=at
 	set_hint("用刀尖划过胶带。","Draw the blade across the tape.")
@@ -47,6 +50,11 @@ func take_knife()->void:
 
 func set_hint(zh:String,en:String)->void:
 	if is_instance_valid(office.status):office.status.text=office.t(zh,en)
+
+func clear_tape_hint()->void:
+	if not tape_hint:return
+	tape_hint=false
+	if is_instance_valid(office.status):office.status.text=""
 
 func push_point(p:Vector2)->void:
 	at=p
@@ -68,7 +76,7 @@ func mounted()->void:
 	office.composer.add_tape_path(points)
 	path.clear();anchored=false;persist()
 	office.audio.play("PAPER_CUT")
-	set_hint("胶带贴好了。","The tape is on the letter.")
+	clear_tape_hint()
 	queue_redraw()
 
 func distance_to_line(p:Vector2,a:Vector2,b:Vector2)->float:
@@ -100,8 +108,9 @@ func cut_print(a:Vector2,b:Vector2)->bool:
 	return false
 
 func cancel()->bool:
-	if holding.is_empty():return false
+	if holding.is_empty() and not tape_hint:return false
 	if holding=="tape":rest_strip()
+	clear_tape_hint()
 	holding="";drawing=false;queue_redraw()
 	return true
 
@@ -134,10 +143,11 @@ func _input(event:InputEvent)->void:
 		else:return
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed:
+			if not Tools.AREAS.tape.has_point(p) and not anchored:clear_tape_hint()
 			if holding=="knife":drawing=true;tip=p
 			elif anchored and distance_to_line(p,roll_tip(),path[0])<=12:
 				holding="tear";pinch=p;at=p
-			elif Tools.AREAS.tape.grow(7).has_point(p) and not anchored:start_strip()
+			elif Tools.AREAS.tape.has_point(p) and not anchored:start_strip()
 			elif Tools.AREAS.knife.grow(8).has_point(p):take_knife();tip=p;drawing=true
 			else:return
 		elif holding=="tape":push_point(p);rest_strip()

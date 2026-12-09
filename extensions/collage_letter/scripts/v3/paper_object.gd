@@ -8,6 +8,7 @@ enum State { FLAT, HOVERED, HELD, DRAGGING, SNAPPED, FIXED }
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Paper = preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const FONT = preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
+const FolioPicture=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
 const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
 var data:Dictionary={}
 var state=State.FLAT
@@ -25,7 +26,7 @@ var turn=0.0
 var artwork:Texture2D
 func setup(d:Dictionary,at:Vector2,dimensions:Vector2=Vector2(162,128)) -> void:
  data=d.duplicate(true);position=at;size=dimensions;pivot_offset=size/2
- if data.has("asset_path"):artwork=load(data.asset_path)
+ if data.has("asset_path"):artwork=FolioPicture.texture(data)
  source_ids=d.get("source_ids",[d.id]).duplicate()
  mouse_filter=Control.MOUSE_FILTER_STOP
 func _ready() -> void:
@@ -70,11 +71,13 @@ func _draw() -> void:
  if data.is_empty():return
  var r=Rect2(Vector2(0,-lift),size)
  if lift>0:draw_rect(Rect2(Vector2(4,6+lift),size),Color(0.22,0.15,0.1,0.16))
- if data.has("asset_path"):
+ if artwork:
   if data.kind=="photo":
-   Paper.paint(self,r,1,true);draw_texture_rect(artwork,Rect2(r.position+Vector2(7,7),r.size-Vector2(14,24)),false)
+   Paper.paint(self,r,1,true);draw_texture_rect(artwork,FolioPicture.fit(artwork,Rect2(r.position+Vector2(7,7),r.size-Vector2(14,24))),false)
   else:
-   draw_texture_rect(artwork,Rect2(r.position+Vector2(3,4+lift*0.3),r.size),false,Color(0.25,0.19,0.12,0.18));draw_texture_rect(artwork,r,false)
+   var art_box:=FolioPicture.fit(artwork,r)
+   draw_texture_rect(artwork,Rect2(art_box.position+Vector2(3,4+lift*.3),art_box.size),false,Color(.25,.19,.12,.18))
+   draw_texture_rect(artwork,art_box,false)
   draw_held_outline(r);return
  if data.get("kind","")=="tape":
   if data.has("path"):

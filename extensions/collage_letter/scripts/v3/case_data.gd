@@ -48,7 +48,8 @@ static func library() -> Array:
  ["thanks","邮局 · 心意小条","不擅长开口，也可以慢慢拼。",3,["谢谢你","记得","那一天","一点点","勇气","已经","很好了","还有","新的","可能","想念","。"]],
  ["common","连接词与标点","剪字、换顺序，用现成的纸片表达。",1,["我","你","我们","是","的","也","和","但","因为","所以","只是","可以","不必","了","在","再","把","给","。","，","？","！","……","一起","都"]]
  ]
- var result=[]
+ var result:=literary_library()
+ result.append_array(picture_library())
  for entry in entries:
   var d=item(entry[0],entry[1],entry[2],"printed","来自索尔米尔居民的日常印刷品。",entry[3])
   for i in entry[4].size():
@@ -59,6 +60,54 @@ static func library() -> Array:
    var cut=region(word,tags);cut.print_variant=(result.size()+i/3)%7;d.cuts.append(cut)
   result.append(d)
  return result
+static func literary_library()->Array:
+ var titles=[
+  ["hometown","故乡 · 鲁迅","My Old Home · Lu Xun","1921  ·  鲁迅","1921  ·  Lu Xun",["希望","他们","一起","生活","地上","走","的人","多了","也","成了","路","新的"],"https://zh.wikisource.org/zh-hans/故乡"],
+  ["rush_days","匆匆 · 朱自清","Rush · Zhu Ziqing","1922  ·  朱自清","1922  ·  Zhu Ziqing",["日子","过去","早上","太阳","我","手边","的时候","眼前","伸出手","看","又","回来"],"https://zh.wikisource.org/zh-hans/匆匆"],
+  ["garden","秘密花园 · 伯内特","The Secret Garden","1911  ·  弗朗西丝·伯内特","1911  ·  Frances Hodgson Burnett",["it","was","the key","a door","the garden","home","her hands","slowly","once","glad","I will","come"],"https://www.gutenberg.org/ebooks/17396"],
+  ["green_gables","绿山墙的安妮 · 蒙哥马利","Anne of Green Gables","1908  ·  露西·蒙哥马利","1908  ·  L. M. Montgomery",["one day","I think","time","here","morning","come back","letters","little","a friend","my","dreams","tomorrow"],"https://www.gutenberg.org/ebooks/45"],
+  ["wind_willows","柳林风声 · 格雷厄姆","The Wind in the Willows","1908  ·  肯尼思·格雷厄姆","1908  ·  Kenneth Grahame",["the river","water","on the way","light","garden","back","old","house","friend","with","and","return"],"https://www.gutenberg.org/ebooks/289"]
+ ]
+ var out:Array=[]
+ for entry in titles:
+  var page:=item(entry[0],entry[1],entry[3],"printed","",1+out.size()%4)
+  page.title_en=entry[2]
+  page.body_en=entry[4]
+  page.source_url=entry[6]
+  for word:String in entry[5]:
+   page.cuts.append(region(word))
+  out.append(page)
+ return out
+
+static func picture_library()->Array:
+ var photo:=item("current_town_views","镇上的照片","今日日景","printed","",1)
+ photo.title_en="Photographs of Solmere"
+ photo.body_en="Views from the town"
+ photo.cuts=[
+  image_scrap("邮局窗边","photo","res://assets/authoring/post_office_20261120/post_office_base_no_clock.png",[.06,.04,.47,.90]),
+  image_scrap("社区中心","photo","res://assets/authoring/streets_20261101/community_noon.png",[.32,.16,.25,.56]),
+  image_scrap("玛雅书店","photo","res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp",[.11,.12,.78,.74]),
+  image_scrap("唱片店","photo","res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp",[.11,.12,.78,.74]),
+  image_scrap("塔罗小屋","photo","res://assets/authoring/coastal_shop_interiors_20261206/tarot_shop.webp",[.11,.12,.78,.74]),
+  image_scrap("回家的街","photo","res://assets/authoring/streets_20261101/residential_morning.png",[.22,.20,.35,.62])
+ ]
+ var art:="res://modules/letter_office/studio/assets/folio_sources/"
+ var ornaments:=item("museum_patterns","织物与花边","馆藏纹样","printed","",2)
+ ornaments.title_en="Ornament and Lace"
+ ornaments.body_en="Museum prints and textile details"
+ ornaments.cuts=[
+  image_scrap("洛可可刺绣","ornament",art+"rococo.jpg",[.13,.17,.76,.29],"black"),
+  image_scrap("罗马马赛克","ornament",art+"roman.jpg",[.13,.26,.66,.27]),
+  image_scrap("扇形蕾丝","ornament",art+"lace.jpg",[.01,.29,.98,.44],"gray"),
+  image_scrap("手绘花边","ornament",art+"floral.jpg",[.03,.015,.94,.21]),
+  image_scrap("枝叶刺绣","ornament",art+"rococo.jpg",[.60,.20,.26,.23],"black"),
+  image_scrap("单枚蕾丝","ornament",art+"lace.jpg",[.29,.32,.42,.37],"gray")
+ ]
+ return [photo,ornaments]
+
+static func image_scrap(word:String,kind:String,path:String,crop:Array,matte:="")->Dictionary:
+ return {"word":word,"kind":kind,"asset_path":path,"asset_crop":crop,"asset_matte":matte,"tags":{}}
+
 static func validate(fragments:Array,required:Dictionary,avoided:Dictionary) -> Dictionary:
  var totals = {}; var seen = {};var phrases={}
  for fragment in fragments:
