@@ -80,6 +80,10 @@ func travel(place:String)->bool:
         if not await click("PostOfficeExit"):return false
         await wait_ready()
         if not verify(host.view=="world","painted door leads to the street"):return false
+    if is_instance_valid(node("LeaveShop")) and node("LeaveShop").is_visible_in_tree():
+        if not await click("LeaveShop"):return false
+        await wait_ready()
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE);await wait_ready()
     await key(KEY_M)
     if not await click("Map_"+place):return false
     await wait_ready()
@@ -110,6 +114,13 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
+        elif current.kind=="sound" and node("DroppedMusicCard")!=null:
+            var clue:String=host.campaign._task_summary()
+            if not verify(("folded card" in clue or "对折的卡片" in clue),"arrival note points to the folded card"):return false
+            if not await click("CampaignInteract"):return false
+            for frame in 200:
+                if is_instance_valid(host.modal):break
+                await process_frame
         elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
     await wait_ready()
