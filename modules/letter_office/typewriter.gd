@@ -4,10 +4,10 @@ signal page_taken
 const Slugs=preload("res://modules/letter_office/type_slugs.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 # Key centres are in the machine sprite coordinates.
-const KEY_CENTRES=[Vector2(381,347),Vector2(419,351),Vector2(457,354),Vector2(496,357),Vector2(536,360),Vector2(576,364),Vector2(615,366),
-	Vector2(365,369),Vector2(404,373),Vector2(442,377),Vector2(482,380),Vector2(523,384),Vector2(564,387),Vector2(605,390),
-	Vector2(365,394),Vector2(404,398),Vector2(442,401),Vector2(482,405),Vector2(523,408),Vector2(564,411),Vector2(605,414),
-	Vector2(351,418),Vector2(390,421),Vector2(431,424),Vector2(470,428),Vector2(511,431),Vector2(552,435),Vector2(596,439)]
+const KEY_CENTRES=[Vector2(375,351),Vector2(413,354),Vector2(453,357),Vector2(492,360),Vector2(533,364),Vector2(573,367),Vector2(613,370),
+	Vector2(358,374),Vector2(399,377),Vector2(439,380),Vector2(479,384),Vector2(521,387),Vector2(561,390),Vector2(603,394),
+	Vector2(359,399),Vector2(399,402),Vector2(438,405),Vector2(478,409),Vector2(521,412),Vector2(562,415),Vector2(603,419),
+	Vector2(345,423),Vector2(386,426),Vector2(427,429),Vector2(467,433),Vector2(509,436),Vector2(551,440),Vector2(593,443)]
 const KEYS="qwertyuiopasdfghjklzxc⇧vbnm↵"
 # Frame the entire machine and the loose sheet above the desk lip.
 const ART_TO_DESK := Transform2D(Vector2(1.25,0), Vector2(0,1.25), Vector2(110,-56))
