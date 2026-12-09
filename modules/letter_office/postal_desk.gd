@@ -197,8 +197,11 @@ func surface_tools()->void:
 
 func open_stationery()->void:
 	if busy or is_instance_valid(modal):return
-	ui.hide();composer.hide();tape_work.hide()
 	var drawer:=Supplies.new()
+	if DisplayServer.get_name()!="headless":
+		var surface:=get_viewport().get_texture().get_image()
+		if surface!=null and not surface.is_empty():drawer.tabletop=ImageTexture.create_from_image(surface)
+	ui.hide();composer.hide();tape_work.hide()
 	drawer.name="EnvelopeDrawer"
 	drawer.office=self
 	modal=drawer

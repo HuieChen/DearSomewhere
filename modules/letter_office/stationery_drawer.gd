@@ -2,12 +2,13 @@ extends Control
 
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
-const APERTURE:=Rect2(174,350,1092,419)
+const APERTURE:=Rect2(174,248,1092,419)
 const CREAM:=Rect2(59,76,282,157)
 const KRAFT:=Rect2(402,76,282,157)
 const KIT:=Rect2(756,58,286,202)
 const TRAVEL:=316.0
 var office
+var tabletop: Texture2D
 var tray:Control
 var hand:Control
 var held:=""
@@ -98,6 +99,10 @@ static func paint_envelope(canvas:CanvasItem,r:Rect2,kind:String)->void:
 
 func _draw()->void:
 	Desk.draw_surface(self,true)
+	if tabletop:
+		# The drawer slides out below the front edge of the same desktop.
+		var crop := Rect2(tabletop.get_size()*Vector2(0,.67),tabletop.get_size()*Vector2(1,.33))
+		draw_texture_rect_region(tabletop,Rect2(0,0,1440,APERTURE.position.y),crop)
 	draw_rect(Rect2(APERTURE.position, Vector2(APERTURE.size.x, 340)),Color("412d23"))
 
 func _paint_tray()->void:
