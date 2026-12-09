@@ -22,8 +22,14 @@ static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
 		return
 	var cabinet := Bitmap.texture(ART + "seated_rolltop.webp")
 	# The chair faces the cabinet. Crop both sides equally to keep its central pull aligned.
-	var crop := Rect2(cabinet.get_size()*Vector2(.07,0),cabinet.get_size()*Vector2(.86,1))
-	canvas.draw_texture_rect_region(cabinet,SURFACE,crop)
+	# The back shelf meets the three paper slots. The drawer pull stays on the front rail.
+	var pixel_size := cabinet.get_size()
+	var source_y := [0.0, .345, .875, 1.0]
+	var surface_y := [0.0, 174.0, 717.0, 810.0]
+	for i in 3:
+		var source := Rect2(Vector2(.07,source_y[i])*pixel_size,Vector2(.86,source_y[i+1]-source_y[i])*pixel_size)
+		var target := Rect2(0,surface_y[i],SURFACE.size.x,surface_y[i+1]-surface_y[i])
+		canvas.draw_texture_rect_region(cabinet,target,source)
 
 static func draw_rack(canvas: CanvasItem) -> void:
 	canvas.draw_texture_rect(Bitmap.texture(ART + "sorting_rack.webp"), RACK, false)
