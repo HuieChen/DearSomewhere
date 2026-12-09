@@ -303,19 +303,7 @@ func check_cold_entry() -> void:
 	var view = host.modal
 	if check_entry_view(view):
 		var door: Button = view.kitchen.truck_room.fridge_entry
-		var point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * (door.get_global_transform_with_canvas() * (door.size * .5))
-		var motion := InputEventMouseMotion.new()
-		motion.position = point
-		root.push_input(motion, true)
-		await process_frame
-		for down: bool in [true, false]:
-			var event := InputEventMouseButton.new()
-			event.position = point
-			event.button_index = MOUSE_BUTTON_LEFT
-			event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-			event.pressed = down
-			root.push_input(event, true)
-			await process_frame
+		await click_view_button(view, door)
 		await create_timer(.8).timeout
 		check(view.kitchen.truck_room.station == "fridge", "the painted fridge opens from its actual hot spot")
 		await capture_pan("cold-kitchen-entry")
@@ -350,6 +338,24 @@ func click_root_control(control: Control) -> void:
 		await process_frame
 	await create_timer(.24).timeout
 
+func click_view_button(view: Control, button: Control) -> void:
+	var center := button.get_global_transform_with_canvas() * (button.size * .5)
+	var point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * center
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	await process_frame
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		event.pressed = down
+		root.push_input(event, true)
+		await process_frame
+
 func click_exit(view:Control) -> void:
 	var leave:Button
 	for button:Button in view.kitchen.modal_body.find_children("*","Button",true,false):
@@ -360,10 +366,7 @@ func click_exit(view:Control) -> void:
 	# dispatching the release. Removing it here breaks unhandled input routing.
 	var mounted_during_release:=[false]
 	leave.pressed.connect(func():mounted_during_release[0]=view.is_inside_tree())
-	var point:=leave.get_global_rect().get_center()
-	await pointer(view,point,"move")
-	await pointer(view,point,"down")
-	await pointer(view,point,"up")
+	await click_view_button(view, leave)
 	check(mounted_during_release[0],"viewport stays mounted through mouse release dispatch")
 
 func pointer(view:Control,point:Vector2,kind:String):
