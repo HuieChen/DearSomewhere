@@ -6,7 +6,7 @@ const SURFACE := Rect2(0, 0, 1440, 810)
 const MACHINE_SOURCE := Rect2(275, 212, 455, 352)
 const MACHINE := Rect2(907, 208, 386, 298.62)
 const SCRAPS := Rect2(165, 294, 187, 101)
-const LETTERS := Rect2(936, 575, 253, 117)
+const LETTERS := Rect2(936, 600, 253, 117)
 
 const RACK := Rect2(252, 14, 836, 160)
 const SLOT_FACES := [Rect2(307, 63, 179, 69), Rect2(566, 63, 185, 69), Rect2(825, 63, 184, 69)]

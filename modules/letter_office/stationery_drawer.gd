@@ -101,7 +101,7 @@ func _draw()->void:
 	Desk.draw_surface(self,true)
 	if tabletop:
 		# The drawer slides out below the front edge of the same desktop.
-		var crop := Rect2(tabletop.get_size()*Vector2(0,.67),tabletop.get_size()*Vector2(1,.33))
+		var crop := Rect2(tabletop.get_size()*Vector2(0,.56),tabletop.get_size()*Vector2(1,.34))
 		draw_texture_rect_region(tabletop,Rect2(0,0,1440,APERTURE.position.y),crop)
 	draw_rect(Rect2(APERTURE.position, Vector2(APERTURE.size.x, 340)),Color("412d23"))
 

@@ -83,7 +83,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2(150,120)-dimensions*0.5-Vector2(12,12)*dimensions/Vector2(276,216),0,dimensions/Vector2(276,216))
 	if type in ["score","photo","art"]:
 		draw_set_transform(Vector2.ZERO)
-	var bounds:=Rect2(12,12,276,216)
 	var tint:=Color(sheet_data.get("color","#faf2df"))
 	if type=="photo":tint=Color("fff9eb")
 	var corners: Array=[Vector2(12,12),Vector2(288,12),Vector2(288,228),Vector2(12,228)]
@@ -98,7 +97,7 @@ func _draw() -> void:
 			if form==3 and side%2==1: point.x+=sin(step*PI/2)*3.3
 			paper_shape.append(point);coordinates.append((point-Vector2(12,12))/Vector2(276,216))
 	if type=="paper" and sheet_data.has("paper_style"):
-		preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,bounds,int(sheet_data.paper_style),false)
+		draw_polygon(paper_shape,PackedColorArray([Color.WHITE]),coordinates,art)
 		paper_pattern(str(sheet_data.pattern));return
 	draw_colored_polygon(paper_shape,tint)
 	draw_polygon(paper_shape,PackedColorArray([Color(tint,0.16 if type=="photo" else float(sheet_data.get("texture_strength",0.75)))]),coordinates,backing if backing else art)
