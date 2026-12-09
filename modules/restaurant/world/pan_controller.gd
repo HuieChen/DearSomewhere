@@ -47,6 +47,7 @@ var draining := false
 var outflow_ml_s := 0.0
 var _paused_velocity := Vector2.ZERO
 var _paused_spin := 0.0
+var _resting_on_support := false
 var recovering := false
 var _return_lifted := false
 var placing := false
@@ -73,6 +74,7 @@ func sink_offset() -> Vector2:
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
+	_resting_on_support = false
 	placing = false
 	active = false
 	recovering = true
@@ -148,6 +150,7 @@ func _build_rigid_pan() -> void:
 		rigid.add_child(seat)
 	# A dedicated counter support avoids the food's perspective-plane collision.
 	var support := StaticBody2D.new()
+	support.set_meta("pan_support",true)
 	support.collision_layer = 128
 	support.collision_mask = 64 | 256
 	var top := PIVOT.y + HOME.y + 3.5
@@ -291,6 +294,8 @@ func can_grab(p: Vector2) -> bool:
 	for tool in world.utensils:
 		if tool.can_pick(p): return false
 	var local: = local_point(p)
+	if world.backdrop_context.get("food_truck",false) and not preload("res://modules/restaurant/world/pan_geometry.gd").painted_at(local):
+		return false
 	# The handle artwork is behind loose food. Its generous grab rectangle must
 	# not intercept an opaque food pixel that the player can visibly pick up.
 	if Rect2(925, 561, 173, 35).has_point(local): return world._food_at(p) == null
@@ -299,6 +304,7 @@ func can_grab(p: Vector2) -> bool:
 	return rim.length() > 0.86 and rim.length() < 1.12 and world._food_at(p) == null
 
 func grab(p: Vector2) -> void:
+	_resting_on_support = false
 	if world.backdrop_context.get("food_truck",false):world.audio.play_effect("pan",.52)
 	recovering = false
 	placing = false
@@ -327,6 +333,9 @@ func move_pointer(p: Vector2) -> void:
 
 func move_to(destination: Variant) -> void:
 	# Explicit placement API for initialisation/fixtures, never pointer motion.
+	if _resting_on_support:
+		_resting_on_support = false
+		rigid.freeze = false
 	var desired: Vector2 = destination if destination is Vector2 else Vector2(float(destination), 0)
 	offset = desired.clamp(Vector2(-650,-520),Vector2(610,maxf(150,sink_offset().y)))
 	rigid.position = PIVOT + offset
@@ -373,7 +382,10 @@ func _physics_process(delta: float) -> void:
 			_paused_spin = rigid.angular_velocity
 			rigid.freeze = true
 		return
-	if rigid.freeze:
+	if _resting_on_support and world.flood_art.surface_y(rigid.position.x)<rigid.position.y+25.0:
+		_resting_on_support = false
+		rigid.freeze = false
+	if rigid.freeze and not _resting_on_support:
 		rigid.freeze = false
 		rigid.linear_velocity = _paused_velocity
 		rigid.angular_velocity = _paused_spin
@@ -413,6 +425,17 @@ func _physics_process(delta: float) -> void:
 	angle = rigid.rotation
 	var was_falling := falling
 	falling = not active and (rigid.linear_velocity.length() > 12.0 or offset.y < support_height(rigid.position.x) - 8.0)
+	# A level skillet bears on the grate or counter. Once its landing has
+	# finished it can resist a passing hand, but still supports all its contents.
+	if world.backdrop_context.get("food_truck",false) and not (_resting_on_support or active or placing or recovering or falling):
+		if absf(angle)<.09 and absf(rigid.angular_velocity)<.12 and world.flood_art.surface_y(rigid.position.x)>=rigid.position.y+25.0:
+			for other in rigid.get_colliding_bodies():
+				if other.has_meta("pan_support"):
+					_resting_on_support = true
+					rigid.linear_velocity = Vector2.ZERO
+					rigid.angular_velocity = 0.0
+					rigid.freeze = true
+					break
 	if was_falling and not falling: world.audio.play_effect("pan", clampf(_last_velocity.length()/180.0,0.2,1.0))
 	var acceleration := (rigid.linear_velocity - _last_velocity) / maxf(delta, 0.001)
 	_last_velocity = rigid.linear_velocity

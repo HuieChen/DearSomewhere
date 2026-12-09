@@ -18,12 +18,13 @@ var _screen: ColorRect
 var _smoke_ink: Node2D
 var _snapshot: BackBufferCopy
 var flame: Node2D
+var displayed_power := 0.0
 
 func lit() -> bool:
 	return world.cooking and wet_seconds <= 0.0 and not charred
 
 func flame_height() -> float:
-	return 7.0+19.0*world.burner_watts()/2600.0 if lit() else 0.0
+	return 3.0+31.0*displayed_power*displayed_power if lit() else 0.0
 
 func can_aim(point: Vector2) -> bool:
 	return AIM.has_point(point) and not world.pan.on_stove()
@@ -60,7 +61,11 @@ func _ready() -> void:
 	_smoke_ink.draw.connect(_draw_smoke)
 	_screen.hide()
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if not lit():
+		displayed_power = 0.0
+	elif world.simulation_running:
+		displayed_power = lerpf(displayed_power,world.burner_watts()/2600.0,1.0-exp(-dt*17.0))
 	flame.visible = lit() or (charred and smoke_age<1.1)
 	flame.queue_redraw()
 	_screen.visible = charred
@@ -142,16 +147,39 @@ func _draw_flame() -> void:
 	var flare := charred and smoke_age<1.1
 	if flare:height=46.0*sin(clampf(smoke_age/1.1,0,1)*PI)
 	if height<=0.0: return
-	var power: float = world.burner_watts()/2600.0
-	for i in 28:
-		var direction := Vector2.from_angle(TAU*float(i)/28.0)
-		var base := CENTER+direction*Vector2(43,8)
-		var wave := sin(world._time*8.0+i*2.3)
-		var tip: Vector2 = base+direction*Vector2(18,14)*power+Vector2(wave*1.7,-height*(.92+.08*wave))
-		var width := Vector2(2.4+2.8*power,0)
-		var shoulder := base.lerp(tip,.42)
-		flame.draw_colored_polygon(PackedVector2Array([base-width,shoulder-width*.76,tip,shoulder+width*.76,base+width]),Color("d89342") if flare else Color("508bca"))
-		flame.draw_colored_polygon(PackedVector2Array([base-width*.72,base.lerp(tip,.61),base+width*.72]),Color("f2d497") if flare else Color("a5e4dc"))
+	var power := 1.0 if flare else displayed_power
+	var t: float = world._time
+	# Across the rear arc first, then back along the near edge. The nearer
+	# ports overlap the roots behind them without filling the iron cap.
+	for i in 20:
+		var angle := PI+TAU*(i+.5)/20.0
+		var ray := Vector2.from_angle(angle)
+		var front := (ray.y+1.0)*.5
+		var base := CENTER+ray*Vector2(43.0,8.6)
+		var breath := .5*sin(8.3*t+angle*3.0)+.5*sin(12.7*t-i*1.91)
+		var spread := 5.0+27.0*power*power
+		var lift := height*(.83+.12*front+.12*breath)
+		var tip := base+ray*Vector2(spread,spread*.29)+Vector2(2.4*power*breath,-lift)
+		var bend := Vector2(ray.x*spread*.35+breath*power*1.8,2.0*power)
+		var half_width := (2.4+3.0*power)*lerpf(.76,1.0,front)
+		var outer := Color("ed9a51") if flare else Color("387fbe").lerp(Color("539bd0"),front)
+		var core := Color("ffdda0") if flare else Color("94e1df")
+		_draw_jet(base,tip,bend,half_width,outer)
+		_draw_jet(base,base.lerp(tip,.49),bend*.36,half_width*.62,core)
+
+func _draw_jet(base: Vector2, tip: Vector2, bend: Vector2, width: float, color: Color) -> void:
+	var axis := tip-base
+	if axis.length_squared()<1.0:return
+	var across := axis.normalized().orthogonal()*width
+	var points := PackedVector2Array()
+	for side in [1.0,-1.0]:
+		for j in 7:
+			var u := float(j if side>0 else 6-j)/7.0
+			var spine := base+axis*u+bend*(4.0*u*(1.0-u))
+			var radius := (1.0-u)*(.64+.68*sin(u*PI))
+			points.append(spine+across*radius*float(side))
+		if side>0:points.append(tip)
+	flame.draw_colored_polygon(points,color)
 
 func _draw_smoke() -> void:
 	# Broad two-tone puffs, no noisy particles, scene shake or cabinet distortion.
