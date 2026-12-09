@@ -1330,6 +1330,7 @@ func _world(arrival:String="") -> void:
 	if campaign.active():preload("res://scripts/campaign/heirloom_outings.gd").mount_street(self,road)
 	campaign.mount()
 	if not campaign.active():campaign.refresh_street_residents()
+	if not arrival.is_empty():preload("res://scripts/rebuild/street_arrival.gd").make_room(road)
 	if road.family=="residential":
 		var telescope:=preload("res://scripts/observatory/telescope_hotspot.gd").new()
 		telescope.name="LookoutTelescope";telescope.road=road;telescope.locale=preferences.values.language

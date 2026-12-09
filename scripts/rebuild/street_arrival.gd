@@ -24,6 +24,36 @@ static func place(road:Control,destination:String)->void:
  road.courier.target=road.courier.foot
  road._follow_courier(road.courier.foot)
 
+const PERSONAL_SPACE := 270.0
+const ARRIVAL_RADIUS := 210
+
+static func make_room(road:Control)->void:
+ var occupied:Array[float]=[]
+ for actor in road.world.get_children():
+  if not actor is Control or not actor.is_visible_in_tree() or not actor.has_meta("campaign_resident"):continue
+  if actor.has_method("set_daily_stop"):occupied.append(actor.foot.x)
+  elif actor is TextureRect:occupied.append(actor.get_rect().get_center().x)
+ if occupied.is_empty():return
+ var origin:Vector2=road.courier.foot
+ var best_x:=origin.x
+ var best_gap:=-1.0
+ # Stay near the selected landmark. Prefer the shortest adjustment that
+ # clears all visible neighbours, including a second figure on the other side.
+ for offset in range(0,ARRIVAL_RADIUS+1,10):
+  for side in [-1,1]:
+   var x:=clampf(origin.x+offset*int(side),road.courier.walk_bounds.position.x,road.courier.walk_bounds.end.x)
+   var gap:=PERSONAL_SPACE
+   for other in occupied:gap=minf(gap,absf(x-other))
+   if gap>best_gap:
+    best_gap=gap
+    best_x=x
+  if best_gap>=PERSONAL_SPACE:break
+ if is_equal_approx(origin.x,best_x):return
+ road.courier.foot=Vector2(best_x,origin.y)
+ road.courier.target=road.courier.foot
+ road.camera_director.frame_foot(best_x,road.world.size.x,true)
+ road.world.position.x=-road.camera_director.scroll
+
 static func checkpoint(road:Control)->Dictionary:
  if not is_instance_valid(road) or not is_instance_valid(road.courier):return {}
  return {"family":road.family,"x":road.courier.foot.x,"facing":road.courier._facing}

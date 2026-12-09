@@ -51,7 +51,7 @@ func run():
 		check(game.core.state.location==Routes[destination],destination+" saves correct semantic district")
 		check(game.sound.location_id==Routes[destination],destination+" selects matching audio district")
 		var expected:float=game._street_road.world.size.x*.376 if destination=="post_office" else (12100.0 if destination=="food_truck" else float(Arrival.SOURCE_X[destination])*1.5-180.0)
-		check(absf(game.walker.foot.x-expected)<.1,destination+" reaches its own painted landmark")
+		check(absf(game.walker.foot.x-expected)<=Arrival.ARRIVAL_RADIUS,destination+" reaches its own painted landmark")
 		check(game.core.state.minute==minute,destination+" has no invisible time penalty")
 		var saved:=Core.new();saved.save_path=game.core.save_path;root.add_child(saved)
 		check(saved.load_game() and saved.state.location==Routes[destination],destination+" reloads destination")
