@@ -203,7 +203,7 @@ func _run_route(locale:String)->void:
     await click("Choice_paw")
     verify(journey.token()=="mayor:5" and journey.bone_count()==1,"paw print continues to archive")
     verify(node("DeliveryReceipt")!=null and node("DeliveryCheck")!=null and not journey.state.events.mayor.done,"saved signature shows delivery feedback before filing completes")
-    verify(node("DeliveryRecipient").text.contains("Nanxing" if locale=="en" else "南星"),"receipt names the actual recipient")
+    verify(node("DeliveryRecipient").text.contains("Star South" if locale=="en" else "南星"),"receipt names the actual recipient")
     verify(node("DeliveredEnvelope").get_meta("authored_role")=="cici_closed","Nanxing receives the original pink envelope")
     verify(node("DeliveryHeading").text==("Delivered" if locale=="en" else "送达成功") and node("NanxingPawPrint")!=null,"the dedicated receipt shows the completed delivery and the actual paw print")
     verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty(),"signature and delivered status survive a fresh load")

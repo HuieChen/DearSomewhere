@@ -13,7 +13,7 @@ static func describe(campaign: Node, key: String) -> String:
         "briefing":
             return host._tr("和 Mossner 交接了今天的邮件", "Checked in with Mossner")
         "bone":
-            return host._tr("南星收下了骨头", "Nanxing took the bone")
+            return host._tr("南星收下了骨头", "Star South took the bone")
         "memory":
             return host._tr("听完了 Rae 的一段回忆", "Heard one of Rae’s memories")
         "step":

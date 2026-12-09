@@ -8,7 +8,7 @@ const FOOT:=Vector2(814,832)
 const PROFILES:={
 	"resident":["Arthur","Arthur",2,"cast/resident_portrait.png"],
 	"Naonao":["闹闹","Naonao",1,"figure/Naonao"],
-	"南星":["南星","Nanxing",0,"supplied/nanxing_smile"],
+	"南星":["南星","Star South",0,"supplied/nanxing_smile"],
 	"chef":["咸鱼","Xianyu",0,"chef_source.jpg"],
 	"community":["cici","cici",0,"cast/community_portrait.png"]
 }

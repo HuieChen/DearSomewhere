@@ -200,7 +200,9 @@ func _letter(id:String,index:int,total:int)->Button:
     else:
         if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
         var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h))
-        if id=="mayor":AuthoredMail.add_civic_address(paper)
+        if id=="mayor":
+            const Dust = preload("res://scripts/campaign/mail_dust.gd")
+            Dust.attach(paper,Dust.saved_coverage(controller.journey,id),english)
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))

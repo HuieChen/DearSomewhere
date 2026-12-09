@@ -90,7 +90,7 @@ func configure(owner_node:Control,item:Dictionary):
 		"bone":
 			preload("res://scripts/campaign/campaign_bone_trade.gd")._bone(lining,Rect2(457,408,334,155)).name="InspectedBone"
 			UI.label(lining,"× %d"%host.campaign.journey.bone_count(),Rect2(811,465,88,48),25,UI.INK).name="BoneQuantity"
-			var give:=UI.paper_action(lining,host._tr("找南星","Find Nanxing"),Rect2(548,686,216,46),_visit_nanxing)
+			var give:=UI.paper_action(lining,host._tr("找南星","Find Star South"),Rect2(548,686,216,46),_visit_nanxing)
 			give.name="FindNanxing"
 		"attic_key":loft_key(lining,Rect2(474,390,365,221))
 		"ingredients":

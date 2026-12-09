@@ -23,7 +23,9 @@ func run()->void:
         var story:Dictionary=j.event(id)
         j.state.day=int(story.day)
         j.state.briefings[str(story.day)]=true
-        for dep in story.get("after",[]):j.state.events[dep].done=true
+        for dep in story.get("after",[]):
+            j.state.events[dep].step=j.event(dep).steps.size()
+            j.state.events[dep].done=true
         j.state.events[id].collected=true
         j.state.events[id].step=0
         j.state.selected=id
@@ -39,11 +41,35 @@ func run()->void:
         await settle(.4)
         var work=node("SealedAddressWork")
         if id=="mayor":
-            if not verify(work==null and node("EnvelopeDust")==null and node("EvidenceDesk")!=null,"legacy envelope opens directly on the inspection desk"):quit(1);return
-            verify(node("CivicAddress")!=null and paper.answer.seen.is_empty(),"address is visible before the postmark is recorded")
+            if not verify(work!=null and work.mode=="dust","partial historic address opens with the brush"):quit(1);return
+            var dim:float=work.dust_amount[0]
+            verify(is_equal_approx(dim,.4) and work.dust_amount[1]==0 and work.dust_amount.max()==1.0,"restore old brush coverage")
+            verify(paper.find_child("CivicAddress",true,false)==null and paper.answer.seen.is_empty(),"recipient hidden before cleaning")
+            var preview:=Control.new()
+            root.add_child(preview)
+            var face:Control=host.campaign.place_carried_exterior(preview,"mayor",Rect2(0,0,350,200))
+            verify(face.find_child("CivicAddress",true,false)==null,"the carried envelope also hides the address")
+            preview.queue_free()
+            await shot("partial-civic-address")
+            var frame:Transform2D=work.get_global_transform()
+            await sweep_address(work,frame,work.dust_at(0)-Vector2(28,0),work.dust_at(2))
+            verify(work.dust_amount[0]<dim and work.dust_amount.max()>0 and paper.find_child("CivicAddress",true,false)==null,"partial sweep keeps the name hidden")
+            verify(paper.checkpoint_for_quit() and j.load_journey(),"save the partial sweep and reload")
+            verify(is_equal_approx(float(j.work(id).answer.exterior.dust[0]),work.dust_amount[0]),"partial coverage survives reload")
+            await solve_address()
+            var address:=paper.find_child("CivicAddress",true,false) as Label
+            if not verify(address!=null and address.text==("Star South" if english else "南星") and paper.answer.seen.is_empty(),"reveal the localised recipient before examining the paw"):quit(1);return
+            await shot("civic-after")
+            var clean_preview:=Control.new()
+            root.add_child(clean_preview)
+            var clean:Control=host.campaign.place_carried_exterior(clean_preview,"mayor",Rect2(0,0,350,200))
+            var carried:=clean.find_child("CivicAddress",true,false) as Label
+            verify(carried!=null and carried.text==address.text,"the cleaned name persists on the carried envelope")
+            clean_preview.queue_free()
             await inspect_detail()
             verify(0 in paper.answer.seen,"examining the postmark records the clue")
             await shot("civic-postmark")
+            n+=1
             continue
         if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
         var mode:String=work.mode
