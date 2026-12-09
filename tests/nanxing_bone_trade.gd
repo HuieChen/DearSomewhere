@@ -1,5 +1,6 @@
 extends "res://tests/five_day_playthrough.gd"
 
+const Solutions = preload("res://tests/five_day_state_smoke.gd")
 const Journey = preload("res://scripts/campaign/five_day_state.gd")
 const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 const DialogueArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
