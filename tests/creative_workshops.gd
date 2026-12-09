@@ -128,10 +128,10 @@ func shot(id:String) -> void:
 
 func finish() -> void:
 	print("WORKSHOP_RESULT ",JSON.stringify({"checks":checks,"errors":errors}))
-	if is_instance_valid(host):host.queue_free()
-	await process_frame
-	await process_frame
-	quit(0 if errors.is_empty() else 1)
+	if errors.is_empty() and is_instance_valid(host):
+		host._close_window_after_save.call_deferred()
+		return
+	quit(1)
 
 func run() -> void:
 	if not OS.get_user_data_dir().contains("workshop-qa"):
