@@ -97,6 +97,8 @@ func run()->void:
     for day in range(1,6):
         journey.state.day=day
         journey.state.selected=""
+        journey.state["briefings"]={}
+        journey.state.task_marks.erase(str(day))
         for event:Dictionary in journey.catalog.events:
             journey.state.events[event.id].done=int(event.day)<day
             journey.state.events[event.id].collected=false
@@ -119,6 +121,21 @@ func run()->void:
         verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and next_action!=null and next_action.get_global_rect()==footer,"day %d keeps the original geometry"%day)
         verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
         await key(KEY_ESCAPE)
+        var old_ink:=preview.text
+        var tick:=hud.get_node("TaskHudCompletionTick") as Control
+        if day==1:
+            verify(journey.submit("grandmother:0",{"heard":true},"post_office").is_empty(),"day 1 can save the handoff")
+        else:
+            journey.state.briefings[str(day)]=true
+            verify(journey.save_with_mark("briefing"),"day %d can save the morning briefing"%day)
+        verify(tick.visible and preview.text==old_ink,"day %d checks the old assignment first"%day)
+        await settle(1.15)
+        verify(not tick.visible and preview.text!=old_ink and not preview.text.is_empty(),"day %d shows the new assignment in the same slip"%day)
+        if day==1:
+            var anne_task:String=hud.get_meta("current_task")
+            verify(journey.collect_mail("offer",["offer"]),"another envelope can be collected first")
+            verify(tick.visible and host.campaign.task_hud_checks.front()!=anne_task,"collecting the flyer does not check off Anne’s letter")
+            await settle(1.15)
     for size in [Vector2i(960,540),Vector2i(1280,720),Vector2i(1920,1080)]:
         root.size=size
         await settle(.12)

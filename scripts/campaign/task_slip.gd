@@ -198,6 +198,7 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
         campaign.task_hud_checks.clear()
         campaign.task_hud_day=day
     campaign.task_hud_text=task
+    campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
     button.show_current(day)
 
 static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Control:

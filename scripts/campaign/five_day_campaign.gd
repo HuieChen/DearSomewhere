@@ -116,6 +116,7 @@ var journey:RefCounted=State.new()
 const TaskSlip = preload("res://scripts/campaign/task_slip.gd")
 var task_hud_day:=0
 var task_hud_text:=""
+var task_hud_mark:=""
 var task_hud_checks:Array[String]=[]
 var target:Button
 var music:AudioStreamPlayer
@@ -588,12 +589,21 @@ func at(place:String)->bool:
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
 
 func _task_hud_completed(key:String)->void:
-    var completed:=task_hud_text
-    # A side action can be confirmed while the current delivery is still due.
-    if completed.is_empty() or key=="bone" or key.begins_with("memory:"):
-        completed=TaskSlip.Marks.describe(self,key)
+    var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
     if not completed.is_empty():task_hud_checks.append(completed)
     _refresh_task_caption()
+
+func _task_hud_expected_mark()->String:
+    var token:String=journey.token()
+    if token in ["grandmother:0","grandmother:1"]:return "step:"+token
+    if not _morning_seen():return "briefing"
+    var id:String=journey.current_id()
+    if not id.is_empty():
+        return "pickup:"+id if _awaiting_pickup() else "step:"+token
+    if host.view=="postal_loft":
+        var next_object:int=journey.next_evening_object()
+        if next_object>=0:return "attic:%d:%d"%[int(journey.state.day),next_object]
+    return ""
 
 func _refresh_task_caption()->void:
     if not is_instance_valid(host.stage):return
@@ -1863,10 +1873,10 @@ func _task_summary()->String:
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
         return host._tr("捏住露出的绳头，绕下面的扣子逆时针转。","Hold the loose cord and unwind it counterclockwise around the lower button.")
     if not _morning_seen():
-        return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
+        return host._tr("找 Mossner 交班。","Meet Mossner.")
     if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
-        if journey.token()=="grandmother:1":return host._tr("柜台上有封信写着 Anne。","There’s a letter marked Anne on the counter.")
+        if journey.token()=="grandmother:1":return host._tr("拿 Anne 的信。","Take Anne’s letter.")
         if not at("post_office"):return map_letter_note()
         return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
     var id:String=journey.current_id()
