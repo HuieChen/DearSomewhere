@@ -62,6 +62,8 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":
         dust_amount=Dust.remaining(progress)
+        for i in Dust.PATCH_COUNT:
+            if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
         dust_layer=Dust.attach(original,dust_amount)
     if mode=="pieces":
         setup_fragments(original)

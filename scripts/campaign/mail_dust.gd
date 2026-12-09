@@ -11,9 +11,16 @@ var powder:ColorRect
 static func remaining(saved:Dictionary)->Array[float]:
     var cleaned: Array = saved.get("done",[])
     var amount: Array = saved.get("dust",[])
+    var old_wipes:=Marshalls.base64_to_raw(str(saved.get("wipes","")))
     var result: Array[float] = []
     for i in PATCH_COUNT:
-        result.append(0.0 if i in cleaned else clampf(float(amount[i]),0.0,1.0) if i<amount.size() else 1.0)
+        var value:=1.0
+        if i in cleaned:value=0.0
+        elif i<amount.size():value=clampf(float(amount[i]),0.0,1.0)
+        elif old_wipes.size()==260*128:
+            var sample:=Vector2i((patch(i)+Vector2(18,0))/3.0)
+            value=float(old_wipes[sample.y*260+sample.x])/255.0
+        result.append(value)
     return result
 
 static func patch(i:int)->Vector2:

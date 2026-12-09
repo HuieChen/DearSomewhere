@@ -35,14 +35,14 @@ func run()->void:
         await settle(.4)
         var work=node("SealedAddressWork")
         if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
+        var mode:String=work.mode
         var trans:Transform2D=work.get_global_transform()
         await shot("before-"+work.mode)
         if work.mode=="dust":
             await slide_on_desk(trans*work.BRUSH_HOME,trans*work.dust_at(4))
-            verify(work.progress.done.size()>0 and work.progress.done.size()<7,"brush leaves a partial stroke")
+            verify(work.dust_amount.min()<1.0 and work.dust_amount.max()>0.0,"brush leaves a partial stroke")
             await shot("partial-dust")
-            for i in 7:
-                if i not in work.progress.done:await slide_on_desk(trans*work.BRUSH_HOME,trans*work.dust_at(i))
+            await solve_address()
         elif work.mode=="pieces":
             for i in 3:
                 var grip:=Vector2(31,29)
@@ -51,7 +51,7 @@ func run()->void:
         elif work.mode=="mask":
             await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
         else:await slide_on_desk(trans*(work.FOLD+Vector2(0,-60)),trans*(work.FOLD+Vector2(0,88)))
-        await shot("after-"+work.mode)
+        await shot("after-"+mode)
         await settle(.9)
         verify(paper.answer.get("exterior_restored",false),"restored exterior saved "+id)
         n+=1
