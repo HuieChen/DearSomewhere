@@ -285,7 +285,7 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
     var words := UI.body(surface,record.ink[english_index],body_box,24)
     words.name = "DocumentInk"
     words.add_theme_constant_override("line_separation",3)
-    words.add_theme_font_override("normal_font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    words.add_theme_font_override("normal_font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     words.add_theme_color_override("default_color",INK)
     words.scroll_active = false
     words.mouse_filter = MOUSE_FILTER_IGNORE

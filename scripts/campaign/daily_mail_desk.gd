@@ -203,7 +203,7 @@ func _letter(id:String,index:int,total:int)->Button:
         if id=="mayor":AuthoredMail.add_civic_address(paper)
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
-            label.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+            label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     if small:
         btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw)
         face=btn.get_node("LetterFace")

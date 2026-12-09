@@ -1,8 +1,8 @@
 extends RefCounted
 ## Individual writing profiles, informed by NPC DESIGN V7 and user overrides.
 ## Font files remain original OFL bytes. Variation is applied only at rendering.
-const PEN=preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
-const FINE=preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Light.ttf")
+const PEN=preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
+const FINE=preload("res://assets/fonts/handwriting/wenkai_fine.tres")
 const ROUND=preload("res://assets/fonts/ZCOOLKuaiLe.ttf")
 const MARKER=preload("res://assets/fonts/handwriting/LXGWMarkerGothic-Regular.ttf")
 const LATIN=preload("res://assets/fonts/Caveat.ttf")

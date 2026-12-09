@@ -29,7 +29,7 @@ func mark_cover(words:Array)->void:
     outer_note.name="SenderInstruction"
     outer_note.mouse_filter=MOUSE_FILTER_IGNORE
     outer_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    outer_note.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    outer_note.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     _update_grip()
 
 func mark_sheet(writer:String)->void:

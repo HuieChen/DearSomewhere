@@ -16,7 +16,7 @@ const FRAME_PATHS := [
 const PAPER_TEXTURE_PATH := "res://assets/authoring/loading_20261114/paper_texture.png"
 const Paper := preload("res://scripts/ui/paper_ui.gd")
 const LOADING_LATIN := preload("res://assets/fonts/Caveat.ttf")
-const LOADING_CHINESE := preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
+const LOADING_CHINESE := preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
 static var frame_cache:Array[Texture2D] = []
 static var _pending_frames: Array[String] = []
 

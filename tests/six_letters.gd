@@ -93,12 +93,14 @@ func run()->void:
                 verify(cues.size()==cue_start+index,"one rustle per actual move "+tag)
                 if index==0 or id in ["solmere","food_application","last_letter"]:await shot(tag)
                 if index+1<pages.size():await click("PageNext" if key_name=="pages" else "EnclosureNext")
+            if pile.turn_motion and pile.turn_motion.is_running():await pile.turn_motion.finished
             var last_count:=cues.size()
             pile.turn(1)
             verify(cues.size()==last_count,"last edge makes no sound")
             if pages.size()>1:
                 pile.turn(-1)
                 verify(cues.size()==last_count+1 and "paper_" in cues[-1],"returning a sheet plays its recording")
+                if pile.turn_motion and pile.turn_motion.is_running():await pile.turn_motion.finished
                 pile.turn(1)
             if key_name=="letter_pages":
                 await click("EnclosureBack")
