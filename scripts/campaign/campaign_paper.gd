@@ -700,6 +700,7 @@ func _inspection() -> void:
     answer.seen = seen
     accessibility_name = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
     title_label.hide()
+    notice.text=""
     var exterior=preload("res://scripts/campaign/sealed_address_work.gd")
     if expected_token in exterior.KINDS and seen.is_empty() and not answer.get("exterior_restored",false):
         finish_button.hide()
@@ -835,6 +836,27 @@ func _inspection() -> void:
             elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
+    notice.position=Vector2(280,744)-surface.position
+    notice.size=Vector2(925,77)
+    notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    notice.add_theme_font_size_override("font_size",23)
+    notice.add_theme_color_override("font_color",Color("fff3d9"))
+    notice.add_theme_color_override("font_outline_color",Color("4b352d"))
+    notice.add_theme_constant_override("outline_size",4)
+    var read_detail:=func():
+        if not is_instance_valid(desk) or desk.get_parent()!=area:return
+        var observed:=page in seen if folio!="comparison" else not seen.is_empty()
+        if observed:
+            var fact:String=desk.finding
+            if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
+            notice.text=fact
+        elif not last_save_notice.is_empty():
+            notice.text=last_save_notice
+        else:
+            notice.text=""
+    read_detail.call()
+    desk.examined.connect(read_detail)
+    desk.spread_examined.connect(func(_index:int):read_detail.call())
 
 func _flip_returning_card()->void:
     var opened := not unfolded_music_card

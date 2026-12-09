@@ -718,6 +718,40 @@ func open_requests(review:=false,boundary:=false)->void:
 	var choices:=Source.CASES.keys()
 	choices.append("own")
 	choices.append("sea")
+	var pile:=Control.new()
+	pile.name="OfficeEnvelopes"
+	pile.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	modal.add_child(pile)
+	modal.move_child(pile,0)
+	var depth:=0
+	for i in choices.size():
+		if i==request_index:continue
+		var correspondent:=str(choices[i])
+		var sender:=Text.show(correspondent) if Source.CASES.has(correspondent) else (t("自己的信","My letter") if correspondent=="own" else t("海上来信","Sea mail"))
+		var slot:=Rect2(182+(depth%2)*15,146+depth*108,315,178)
+		var envelope:=button(pile,"",slot,turn_request.bind(i-request_index),true)
+		envelope.name="OfficeEnvelope_"+correspondent
+		envelope.pivot_offset=slot.size*.5
+		envelope.rotation=deg_to_rad([-5.0,2.0,-2.0,3.0][depth])
+		envelope.accessibility_name=sender
+		var paper:=preload("res://scripts/campaign/authored_mail.gd").place(envelope,"ordinary_closed",Rect2(Vector2.ZERO,slot.size))
+		var contact:=paper.duplicate() as Control
+		envelope.add_child(contact)
+		envelope.move_child(contact,0)
+		contact.position+=Vector2(2,5)
+		contact.modulate=Color(.21,.14,.08,.19)
+		var name_tag:=label(envelope,sender,Rect2(49,39,155,36),19)
+		name_tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var resting_y:=envelope.position.y
+		var lift_envelope:=func():
+			envelope.position.y=resting_y-5 if envelope.is_hovered() or envelope.has_focus() else resting_y
+		for event:Signal in [envelope.mouse_entered,envelope.mouse_exited,envelope.focus_entered,envelope.focus_exited]:
+			event.connect(lift_envelope)
+		depth+=1
+	leaf.mouse_filter=Control.MOUSE_FILTER_STOP
+	leaf.position+=Vector2(8,-5)
+	var settling:=leaf.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	settling.tween_property(leaf,"position",Vector2(400,133),.17)
 	var who:String=choices[request_index]
 	var subject:String
 	var message:String

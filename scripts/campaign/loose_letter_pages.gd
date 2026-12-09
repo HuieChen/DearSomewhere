@@ -76,7 +76,7 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
     _arrange()
 
 func _arrange()->void:
-    var step:=minf(17.0,63.0/maxi(1,leaves.size()-1))
+    var step:=minf(32.0,92.0/maxi(1,leaves.size()-1))
     for i in leaves.size():
         var leaf:=leaves[i]
         var depth:=i-current
@@ -84,8 +84,12 @@ func _arrange()->void:
             leaf.position=resting.position+Vector2(-resting.size.x*.34+(depth+1)*step,14+(depth+1)*3)
             leaf.rotation=deg_to_rad(-3.0+(depth+1)*.45)
         else:
-            leaf.position=resting.position+Vector2(step,step*.58)*depth
-            leaf.rotation=deg_to_rad(.65*depth)
+            leaf.position=resting.position+Vector2(step,-step*.19)*depth
+            leaf.rotation=deg_to_rad(minf(3.5,1.15*depth))
+        var shadow:=leaf.get_node("PaperShadow") as Control
+        var face:=leaf.get_child(1) as Control
+        shadow.position=face.position+Vector2(2.0,4.0 if depth==0 else 2.0)
+        shadow.modulate=Color(.14,.09,.06,.24 if depth==0 else .15)
         leaf.scale=Vector2.ONE
         leaf.modulate=Color.WHITE.darkened(minf(.11,.038*absf(depth)))
         leaf.mouse_filter=MOUSE_FILTER_STOP if i==current or i==current-1 else MOUSE_FILTER_IGNORE
