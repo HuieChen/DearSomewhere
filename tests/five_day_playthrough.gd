@@ -32,7 +32,17 @@ func click(id:String)->bool:
         await settle(.25)
         button=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
-    await click_at(button.get_global_rect().get_center());return true
+    var speaker_panel:=button.get_parent()
+    await click_at(button.get_global_rect().get_center())
+    if id=="OfferToResident":
+        var deadline:=Time.get_ticks_msec()+3000
+        while is_instance_valid(button) and button.is_inside_tree() and button.get_parent().get_meta("offering",false) and Time.get_ticks_msec()<deadline:
+            await process_frame
+    elif id=="AdvanceDialogue" and is_instance_valid(speaker_panel) and speaker_panel.get("_closing")==true:
+        var deadline:=Time.get_ticks_msec()+3000
+        while is_instance_valid(speaker_panel) and speaker_panel.is_inside_tree() and Time.get_ticks_msec()<deadline:
+            await process_frame
+    return true
 func key(code:Key)->void:
     var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=true;Input.parse_input_event(event)
     await process_frame
