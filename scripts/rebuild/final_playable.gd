@@ -939,14 +939,17 @@ func _install_shop_doors(road: Control) -> void:
 		door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
-		door.pressed.connect(func():
-			if not road.can_walk.call():return
-			if not campaign.can_enter_shop(place):
-				_show_closed_hours(place)
-			elif _shop_door_ready(place):
-				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
+		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
 	_refresh_shop_fronts()
+
+func _approach_shop_door(place: String) -> void:
+	if not _street_road.can_walk.call():return
+	if not campaign.can_enter_shop(place):
+		_show_closed_hours(place)
+	elif _shop_door_ready(place):
+		var x: float = _shop_fronts[place].x
+		walker.walk_to(Vector2(x,872),_enter_shop.bind(place))
 
 func _show_closed_hours(place:String)->void:
 	if busy or is_instance_valid(modal) or campaign.can_enter_shop(place):return
@@ -1001,6 +1004,12 @@ func _use_nearby_shop()->bool:
 			_enter_shop(place)
 			return true
 		if _shop_fronts[place].admission == "escorting":return true
+	# A crowded map arrival can put Anne just beyond the entrance.
+	# Walk the last few steps using the painted door's ordinary interaction.
+	for place: String in SHOP_INTERIORS:
+		if _shop_fronts.has(place) and campaign.at(place):
+			_approach_shop_door(place)
+			return true
 	return false
 
 func _shop_door_ready(place:String)->bool:
@@ -2849,6 +2858,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
+	# A quick selection joins this same courier job on arrival.
+	Walker.prepare_street(get_tree())
 
 func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
