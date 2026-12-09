@@ -1825,3 +1825,7 @@ Windows 独立包 `9587de7d` 复验。Anne 用获认可的 12 张整帧走路原
 ## 2026-12-09 · 作者信件来源与补稿清单
 
 逐项登记五天 31 个事件。对照 8 份用户原文件，阁楼四篇中文及十二页双语本子共 28 份语言记录、243 段文字匹配（只忽略空白），七张战争信英文原件逐张登记散列。战争信中文及外婆末信正文仍缺；第 8、9 章有短稿，第 20、22、23 章已有短原信但留有日期等空项，不能统称六封全无原稿。现用长文／译稿来源未确认，已纠正“六封原信”的误导标题并保留候选正文供比对；另记录食物申请错写南星、访谈与求职前后稿不足。未改运行时正文、原文件、存档或 Latest，未进行成品排版／原生验收。Studio 四项调用被旧上游清单阻挡，未绕过。[清单、原文位置及填写表](docs/narrative/AUTHOR_TEXT_INVENTORY_20261209.md)。
+
+## 2026-12-09 Five-day street travel and record-shop approach
+
+Runtime 2ca47fd2 passed Chinese 1355 and English 1378 five-day input checks, map 408 and street-sign rendering 16. The isolated Windows system-input check reached the storefront approach. See [daily routes, original artwork and native scope](docs/testing/TOWN_TRAVEL_AND_SHOP_DOORS_20261209.md).
