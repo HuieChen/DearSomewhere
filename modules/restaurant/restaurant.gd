@@ -17,6 +17,7 @@ const RecipeMethod = preload("res://modules/restaurant/domain/recipe_method.gd")
 const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const RecipeVignette = preload("res://modules/restaurant/ui/recipe_vignette.gd")
 const PaperInk = preload("res://modules/restaurant/ui/paper_ink.gd")
+const Fibre = preload("res://scripts/ui/paper_fibre.gd")
 const PaperPanel = preload("res://modules/restaurant/ui/paper_panel_style.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Talk = preload("res://scripts/rebuild/scene_dialogue.gd")
@@ -400,6 +401,7 @@ func _build_ui() -> void :
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal.add_child(shade)
 	modal_panel = PanelContainer.new()
+	Fibre.on_stock(modal_panel)
 	modal_panel.add_theme_stylebox_override("panel", PaperPanel.new())
 	modal.add_child(modal_panel)
 	modal_body = VBoxContainer.new()
@@ -1648,6 +1650,7 @@ func _build_recipe_guide() -> void:
 	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3
+	Fibre.on_stock(_guide_bar)
 	_guide_bar.add_theme_stylebox_override("panel", skin)
 	hud.add_child(_guide_bar)
 	var row := _row(_guide_bar)
@@ -2085,6 +2088,7 @@ func _show_letters() -> void:
 	for index in range(_letters.size() - 1, -1, -1):
 		var entry: Dictionary = _letters[index]
 		var paper := PanelContainer.new()
+		Fibre.on_stock(paper)
 		paper.add_theme_stylebox_override("panel", PaperPanel.new())
 		list.add_child(paper)
 		var body := VBoxContainer.new()

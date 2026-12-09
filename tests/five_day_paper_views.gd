@@ -1,0 +1,159 @@
+extends SceneTree
+
+const Host = preload("res://scripts/rebuild/final_playable.gd")
+var host
+var output := ""
+var day := 1
+var fixture := ""
+var checks := 0
+
+func _initialize() -> void:
+    for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):output=arg.trim_prefix("--qa-out=")
+        if arg.begins_with("--day="):day=int(arg.trim_prefix("--day="))
+        if arg.begins_with("--save-fixture="):fixture=arg.trim_prefix("--save-fixture=")
+    if output.is_empty() or not OS.get_user_data_dir().contains("letter-office-qa") or DisplayServer.get_name()=="headless":
+        quit(2)
+        return
+    run.call_deferred()
+
+func check(ok:bool, why:String)->bool:
+    checks+=1
+    if not ok:
+        push_error(why)
+        quit(1)
+    return ok
+
+func settle(seconds:=.4)->void:
+    await create_timer(seconds).timeout
+    await process_frame
+
+func click_at(position:Vector2)->void:
+    var at:=root.get_final_transform()*position
+    var move:=InputEventMouseMotion.new()
+    move.position=at
+    move.global_position=at
+    Input.parse_input_event(move)
+    await process_frame
+    for down in [true,false]:
+        var event:=InputEventMouseButton.new()
+        event.position=at
+        event.global_position=at
+        event.button_index=MOUSE_BUTTON_LEFT
+        event.pressed=down
+        Input.parse_input_event(event)
+        await process_frame
+
+func kitchen_pointer(control:Control, local_point:Vector2, action:String, pressed:bool) -> void:
+    var view = host.modal
+    var projection:Transform2D = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform()
+    var point := projection * control.get_global_transform_with_canvas() * local_point
+    var event:InputEventMouse
+    if action == "move":
+        event = InputEventMouseMotion.new()
+    else:
+        var button := InputEventMouseButton.new()
+        button.button_index = MOUSE_BUTTON_LEFT
+        button.pressed = pressed
+        event = button
+    event.position = point
+    event.global_position = point
+    event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+    root.push_input(event, true)
+    await process_frame
+
+func draw_on_recipe(canvas:Control) -> void:
+    var points := [Vector2(116,57),Vector2(123,47),Vector2(133,57),Vector2(142,62)]
+    await kitchen_pointer(canvas,points[0],"move",false)
+    await kitchen_pointer(canvas,points[0],"button",true)
+    for point in points.slice(1):
+        await kitchen_pointer(canvas,point,"move",true)
+    await kitchen_pointer(canvas,points.back(),"button",false)
+
+func photo(subject:String)->void:
+    await settle(.28)
+    await RenderingServer.frame_post_draw
+    var filename:=output.path_join("day-%d-%s.png"%[day,subject])
+    check(root.get_texture().get_image().save_png(filename)==OK,"capture "+filename)
+
+func run()->void:
+    root.size=Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1600,900)
+    root.unfocusable=true
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    var journey=host.campaign.journey
+    journey.path="user://campaign.json"
+    if not check(DirAccess.copy_absolute(fixture,ProjectSettings.globalize_path(journey.path))==OK and journey.load_journey() and journey.select_chapter(day),"restore day "+str(day)):return
+    host.preferences.values.language="zh"
+    host._post_office_room(0)
+    await settle(.6)
+    var map_button=host.find_child("OpenMap",true,false)
+    await click_at(map_button.get_global_rect().get_center())
+    await settle(.7)
+    if not check(host.modal!=null and host.modal.find_child("Map_post_office",true,false)!=null,"open map"):return
+    var sheet = host.modal.find_child("Map_post_office",true,false).get_parent()
+    if not check(sheet.material != null and sheet.material.get_shader_parameter("use_face_uv") == true,"grain anchored to the map"):return
+    await photo("map")
+    host._close()
+    await settle()
+    var rack=host.stage.get_node("PostOfficeInterior").postcard_rack
+    await photo("rack")
+    if not check(rack.cards.size()==9,"nine painted cards on the rack"):return
+    for i in rack.cards.size():
+        var record:Dictionary=rack.cards[i]
+        var spot:Vector2=Vector2(record.probe_source_point[0],record.probe_source_point[1])*.625
+        await click_at(spot)
+        await settle(.36)
+        if not check(host.modal!=null and host.modal.name=="PostcardInspection" and host.modal.card.id==record.id,"lift "+str(record.id)):return
+        var stock = rack.hotspots[i].get_node("VisiblePaper")
+        if not check(stock.material != null and not stock.visible,"lifted card leaves no grain on wood"):return
+        if i==(day-1)*2:await photo("postcard")
+        await click_at(host.modal.put_back.get_global_rect().get_center())
+        await settle(.30)
+        if not check(not is_instance_valid(host.modal) and rack.held_id.is_empty() and stock.visible,"return "+str(record.id)):return
+    # Check each day's actual opening hours before entering the kitchen.
+    host.core.state.minute=780
+    journey.state.minute=780
+    host.core.state.location="food_truck"
+    host._world("food_truck")
+    await settle(.8)
+    if not check(host.campaign.can_enter_shop("food_truck"),"truck is open"):return
+    host._begin_shop_escort("food_truck")
+    for tick in 400:
+        if host._shop_invited("food_truck"):break
+        await process_frame
+    if not check(host._shop_invited("food_truck"),"cook has admitted Anne"):return
+    host._open_food_truck_kitchen()
+    await settle(.7)
+    if not check(is_instance_valid(host.modal) and host.modal.name=="FoodTruckKitchen","enter truck"):return
+    var kitchen=host.modal.kitchen
+    var service:Control = kitchen.truck_room.open_service
+    if kitchen._modal_kind == "intro": kitchen._practise()
+    await settle()
+    await kitchen_pointer(service,service.size*.5,"move",false)
+    await kitchen_pointer(service,service.size*.5,"button",true)
+    await kitchen_pointer(service,service.size*.5,"button",false)
+    await settle()
+    if not check(kitchen.session.phase != "prep","open the serving window"):return
+    await settle(.6)
+    await photo("kitchen")
+    kitchen._show_order_paper()
+    if not check(kitchen._modal_kind=="order_paper" and kitchen.modal_panel.material != null,"open the guest order"):return
+    await photo("order")
+    kitchen._close_modal()
+    kitchen._show_cookbook()
+    if not check(kitchen._modal_kind=="cookbook","cookbook"):return
+    await photo("cookbook")
+    kitchen._new_diy_recipe()
+    await settle()
+    await draw_on_recipe(kitchen._recipe_canvas)
+    if not check(not kitchen._recipe_canvas.strokes.is_empty(),"pencil leaves ink on recipe stock"):return
+    await photo("recipe-sheet")
+    kitchen._close_modal()
+    kitchen._show_letters()
+    await photo("guest-notes")
+    print("FIVE_DAY_PAPER day=",day," checks=",checks)
+    host._close_window_after_save()
+

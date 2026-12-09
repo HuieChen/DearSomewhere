@@ -66,6 +66,7 @@ func _ready():
 	cards=data.get("cards",[])
 	patch=TextureRect.new();patch.name="LiftedCardBackground";patch.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	patch.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;patch.hide();add_child(patch)
+	var fibres:=preload("res://scripts/ui/paper_fibre.gd").finish(preload("res://scripts/ui/masked_paper_fibre.gdshader"))
 	for record:Dictionary in cards:
 		var box:Array=record.source_rect
 		var button:=CardHotspot.new()
@@ -74,6 +75,15 @@ func _ready():
 		add_child(button)
 		button.position=Vector2(box[0],box[1])*SOURCE_SCALE
 		button.size=Vector2(box[2],box[3])*SOURCE_SCALE
+		var stock:=TextureRect.new()
+		stock.name="VisiblePaper"
+		stock.texture=texture(button.mask_path)
+		stock.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		stock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		stock.material=fibres
+		stock.show_behind_parent=true
+		button.add_child(stock)
+		stock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		button.pressed.connect(func():
 			if held_id.is_empty() and (not allowed.is_valid() or allowed.call()):card_requested.emit(record,button.get_global_rect()))
 		hotspots.append(button)
@@ -84,6 +94,8 @@ func _process(_delta:float):
 
 func set_held(id:String):
 	held_id=id
+	for button in hotspots:
+		button.get_node("VisiblePaper").visible=button.name!=id
 	patch.hide()
 	if id.is_empty():return
 	for record:Dictionary in cards:
