@@ -60,6 +60,10 @@ func run() -> void:
     await settle(.55)
     verify(host.campaign.street_music_gain>far_gain*2.0,"the sound grows with proximity")
     verify(not host.campaign.interact_here(),"cannot pick up the card from out of reach")
+    host.campaign._show_next_step(journey.current_step())
+    await settle(.2)
+    verify(not is_instance_valid(host.modal),"a street follow-up waits for the real object")
+    verify(journey.validate(journey.current_step(),{"found":true})!="","the campaign rejects a pickup without the sound evidence")
     host.walker.foot.x=anchor-62
     await settle(.35)
     verify(is_instance_valid(node("DroppedMusicCard")),"the supplied cover is on the pavement")
@@ -73,12 +77,18 @@ func run() -> void:
         "pickup stops the street sound and the closed card waits for a hand")
     var mechanism:=node("Authored_music_folded")
     await click("MusicCardFold")
-    verify(street.unfolded_music_card and street.card_player.playing and not street.finish_button.disabled,
-        "player opens the held card and hears it")
+    verify(street.unfolded_music_card and street.card_player.playing and street.finish_button.disabled,
+        "opening the card doesn't collect it before the roar")
     verify(street.card_player.stream is AudioStreamWAV and is_equal_approx(street.card_player.stream.get_length(),8.0),
         "the card plays the recorded eight-second kaiju cue")
     await settle(.55)
     verify(street.card_player.get_playback_position()>.2,"the short cue advances in engine")
+    verify(street.finish_button.disabled,"a partial cue does not count")
+    await click("MusicCardFold")
+    verify(street.finish_button.disabled and not street.answer.has("card_listened"),"closing early leaves the sound unrecorded")
+    await click("MusicCardFold")
+    await settle(2.45)
+    verify(not street.finish_button.disabled and street.answer.get("card_listened",false),"the heard roar unlocks the pickup")
     verify(is_equal_approx(mechanism.opening,1.0),"first lift reaches its open pose")
     await shot("roadside-open")
     await click("MusicCardFold")
@@ -175,9 +185,17 @@ func run() -> void:
     await settle(.68)
     verify(node("Authored_music_open")!=null and claim.card_player.stream==host.campaign.MUSIC_CARD_TRACK and claim.card_player.playing,
         "day five manually unfolds the same card and plays the same sound")
-    await shot("day-five-card")
     await inspect_detail()
-    verify(0 in claim.answer.seen and not claim.finish_button.disabled,"day five records the monster cue after opening")
+    verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
+    await settle(2.45)
+    var audio_save: String=FileAccess.get_sha256(saved)
+    await click("CardMatch_roar_then_horns")
+    verify(claim.finish_button.disabled and not claim.answer.has("card_match") and FileAccess.get_sha256(saved)==audio_save,
+        "reversing the sounds leaves the match unresolved and the save untouched")
+    await click("CardMatch_horns_then_roar")
+    verify(claim.answer.get("card_match")=="horns_then_roar" and not claim.finish_button.disabled,
+        "the heard order matches what the sender described")
+    await shot("day-five-card")
     claim.request_close()
     await settle()
     journey.state.events.music_home.step=2
