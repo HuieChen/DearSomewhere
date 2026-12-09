@@ -10,7 +10,7 @@
   ],
   "chair_worktable": {
     "reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png (right room, orange chair and roll-top cabinet); modules/letter_office/seated_rolltop.webp (seated view). The brown writing board is used for focused handwork.",
-    "method": "Reference-guided ImageGen; individual desk, drawer, machine, tool and folio layers. The original room, correspondence, candle and open-pack art remain authored or upstream assets.",
+    "method": "ImageGen layers referenced to the authored post office. The cabinet uses the ochre trim and sage interior of the right room. The working surface and mechanical keys follow its foreground table and typewriter. The drawer, tool case, folios and individual implements are registered to their existing interaction bounds. The original room, correspondence, candle and open-pack art remain authored or upstream assets.",
     "layout_references": [
       "https://store.steampowered.com/app/2948560/",
       "https://www.wearesecretmode.com/news/dig-through-a-little-to-the-left-cupboards-drawers-right-now"
