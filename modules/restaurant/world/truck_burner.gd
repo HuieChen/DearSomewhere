@@ -38,7 +38,11 @@ func _ready() -> void:
 	flame = Node2D.new()
 	flame.name = "GasFlame"
 	add_child(flame)
-	flame.draw.connect(_draw_flame)
+	flame.position = CENTER
+	var gas := ShaderMaterial.new()
+	gas.shader = preload("res://modules/restaurant/world/gas_jets.gdshader")
+	flame.material = gas
+	flame.draw.connect(func(): flame.draw_rect(Rect2(-88,-65,176,83),Color.WHITE))
 	flame.visible = lit()
 	# Finish the scene composite first, then sample that exact rendered frame.
 	var layer := CanvasLayer.new()
@@ -67,7 +71,14 @@ func _process(dt: float) -> void:
 	elif world.simulation_running:
 		displayed_power = lerpf(displayed_power,world.burner_watts()/2600.0,1.0-exp(-dt*17.0))
 	flame.visible = lit() or (charred and smoke_age<1.1)
-	flame.queue_redraw()
+	if flame.visible:
+		var flare := charred and smoke_age<1.1
+		var height := 46.0*sin(clampf(smoke_age/1.1,0,1)*PI) if flare else flame_height()
+		var gas := flame.material as ShaderMaterial
+		gas.set_shader_parameter("power",1.0 if flare else displayed_power)
+		gas.set_shader_parameter("clock_seconds",world._time)
+		gas.set_shader_parameter("height_px",height)
+		gas.set_shader_parameter("flare",flare)
 	_screen.visible = charred
 	_snapshot.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT if charred else BackBufferCopy.COPY_MODE_DISABLED
 	_screen.material.set_shader_parameter("amount", minf(1.0,smoke_age*5.0) if charred else 0.0)
@@ -141,45 +152,6 @@ func clear_charcoal() -> void:
 	_previous.clear()
 	_screen.hide()
 	_snapshot.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
-
-func _draw_flame() -> void:
-	var height := flame_height()
-	var flare := charred and smoke_age<1.1
-	if flare:height=46.0*sin(clampf(smoke_age/1.1,0,1)*PI)
-	if height<=0.0: return
-	var power := 1.0 if flare else displayed_power
-	var t: float = world._time
-	# Across the rear arc first, then back along the near edge. The nearer
-	# ports overlap the roots behind them without filling the iron cap.
-	for i in 20:
-		var angle := PI+TAU*(i+.5)/20.0
-		var ray := Vector2.from_angle(angle)
-		var front := (ray.y+1.0)*.5
-		var base := CENTER+ray*Vector2(43.0,8.6)
-		var breath := .5*sin(8.3*t+angle*3.0)+.5*sin(12.7*t-i*1.91)
-		var spread := 5.0+27.0*power*power
-		var lift := height*(.83+.12*front+.12*breath)
-		var tip := base+ray*Vector2(spread,spread*.29)+Vector2(2.4*power*breath,-lift)
-		var bend := Vector2(ray.x*spread*.35+breath*power*1.8,2.0*power)
-		var half_width := (2.4+3.0*power)*lerpf(.76,1.0,front)
-		var outer := Color("ed9a51") if flare else Color("387fbe").lerp(Color("539bd0"),front)
-		var core := Color("ffdda0") if flare else Color("94e1df")
-		_draw_jet(base,tip,bend,half_width,outer)
-		_draw_jet(base,base.lerp(tip,.49),bend*.36,half_width*.62,core)
-
-func _draw_jet(base: Vector2, tip: Vector2, bend: Vector2, width: float, color: Color) -> void:
-	var axis := tip-base
-	if axis.length_squared()<1.0:return
-	var across := axis.normalized().orthogonal()*width
-	var points := PackedVector2Array()
-	for side in [1.0,-1.0]:
-		for j in 7:
-			var u := float(j if side>0 else 6-j)/7.0
-			var spine := base+axis*u+bend*(4.0*u*(1.0-u))
-			var radius := (1.0-u)*(.64+.68*sin(u*PI))
-			points.append(spine+across*radius*float(side))
-		if side>0:points.append(tip)
-	flame.draw_colored_polygon(points,color)
 
 func _draw_smoke() -> void:
 	# Broad two-tone puffs, no noisy particles, scene shake or cabinet distortion.

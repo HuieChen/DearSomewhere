@@ -435,6 +435,31 @@ func verify_rack_and_hob(view: Control, locale: String) -> void:
 	var lid = w.lid
 	var pan = w.pan
 	var knob: Control = game._stove_knob
+	var tool = w._spatula
+	var pan_start: Vector2 = pan.rigid.position
+	var spill_start: float = pan.runoff.floor_ml
+	var tool_motion := 0.0
+	var drift := 0.0
+	await press_control(view,game.truck_room.canvas.get_node("UtensilCup"))
+	check(tool.active,"the painted cup puts a spatula in the hand")
+	var tool_start: Vector2 = tool.rigid.position
+	for near_rim: Vector2 in [Vector2(934,585),Vector2(785,578),Vector2(927,576)]:
+		await pointer(view,pan.point(near_rim),"move")
+		for tick in 45:
+			await physics_frame
+			drift=maxf(drift,pan_start.distance_to(pan.rigid.position))
+			tool_motion=maxf(tool_motion,tool.rigid.position.distance_to(tool_start))
+	var cup: Vector2 = tool.cup_mouth().get_center()
+	await pointer(view,cup,"move")
+	await pointer(view,cup,"down")
+	await pointer(view,cup,"up")
+	var dock_deadline:=Time.get_ticks_msec()+3200
+	while not tool.docked and Time.get_ticks_msec()<dock_deadline:
+		await physics_frame
+		drift=maxf(drift,pan_start.distance_to(pan.rigid.position))
+	print("TRUCK_REACH ",locale," pan_px=",drift," tool_px=",tool_motion," docked=",tool.docked)
+	check(tool_motion>150 and tool.docked,"reach across the stove and return the same utensil")
+	check(drift<3.0 and pan.on_stove() and is_equal_approx(spill_start,pan.runoff.floor_ml),"crossing the rim and putting the spatula away leaves the pan and its surroundings in place")
 	check(lid.parked and lid._stand.z_index < lid.z_index and lid.z_index < lid._stand_lip.z_index and lid._stand_lip.z_index < pan.pan_back.z_index, "lid sits between the two sides of the rack, behind the skillet")
 	var range_rect: Rect2 = game.truck_room.canvas.get_node("GasRange").get_rect()
 	check(lid._stand.position.x - 59 >= range_rect.end.x, "the whole rack base rests beside the burner")
