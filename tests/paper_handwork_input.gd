@@ -14,6 +14,7 @@ func run()->void:
     j.path="user://qa/handwork.json"
     j.new_journey()
     j.state.intro_seen=true
+    j.state.briefings={}
     var n:=0
     for token:String in ["mayor:0","rae:0","cici_forward:0","returned_mayor:0"]:
         host._close()

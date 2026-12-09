@@ -230,7 +230,7 @@ func draw_fragment(i:int)->void:
     var points:=PackedVector2Array()
     for p in right:points.append(p+Vector2(94,0))
     for n in range(left.size()-1,-1,-1):points.append(left[n])
-    var loose:=i not in progress.done
+    var loose:bool=i not in progress.done
     var tilt:float=[-.105,.07,-.08][i] if loose and not grabbed else 0.0
     var shadow:=Vector2(3,5) if loose else Vector2(.8,1.1)
     if grabbed and selected==i:shadow=Vector2(5,8)
