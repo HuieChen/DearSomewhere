@@ -1,3 +1,7 @@
+## Map arrival spacing, 2026-12-09
+
+Packaged runtime 255200ef, PCK 36a97c86a7a2f384b1d48b9211590c3a061012557bd87b0b11de6ec03b0987c0. Chinese and English graphical runs entered the community center on days 1, 2, 3, 4 and 5. Each day Anne stood 270 logical pixels from Nanxing and remained inside the landmark. Other stops and within-day schedule variants were not exercised in this check.
+
 ## 2026-12-09 · Anne's closing photograph
 
 Windows package 6053be92, SHA-256 b266f53da7a81979849c3d2ffce136facc2c03191724586a32fa465a5a9f0fb9. The final line dissolves into the upstairs wall photograph before the full-bleed cover. The view uses the existing room, picture positions and the player's earned prints. No page-turn cue or duplicated filing snap. Verified the PCK in isolated Chinese and English profiles at 1280×720 and 960×540, 19 checks each, including held inputs, exact cover pixels, score continuity, tail fade, and resuming the finished save. The Windows executable opened and closed normally. A seven-second native clip records the transition and master audio bus. These tests entered the five days at individual checkpoints.
