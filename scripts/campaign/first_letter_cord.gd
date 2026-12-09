@@ -1,26 +1,35 @@
 extends RefCounted
-## The original thread pixels peel around the lower paper button.
-const PATCH := Rect2(720, 737, 334, 212)
-const PIVOT := Vector2(769,990)
-const ENTRY := -PI*.5+.61
-const EXIT := -PI*.5-.61+TAU
-const WOUND_ARC := EXIT - ENTRY
-# The winding must be outside the paper cap, not hidden under its 66px face.
-const RADIUS := 79.0
+## Pixel coordinates on Grandma's supplied 1500 x 1500 closed envelope.
+const PIVOT := Vector2(769,750)
+const LOWER_STUD := Vector2(769,990)
+const TAIL_START := Vector2(832,747)
+const TAIL_CONTROL := Vector2(941,760)
+const TAIL_END := Vector2(1046,824)
+const EXIT := -0.0475831 # Direction from the upper stud to the painted tail.
+const WOUND_ARC := TAU-1.22
+const ENTRY := EXIT-WOUND_ARC
+const RADIUS := 63.0
 
 static func contact(unwound:float)->Vector2:
-    return PIVOT+Vector2.from_angle(maxf(ENTRY,EXIT-unwound))*RADIUS
+    var angle:=clampf(unwound,0.0,WOUND_ARC)
+    var spoke:=TAIL_START-PIVOT
+    var rotated:=spoke.rotated(-angle)
+    return PIVOT+Vector2(rotated.x,rotated.y*.85)+Vector2(0,spoke.y*.15)
 
 static func rest_tip(unwound:float)->Vector2:
-    var angle:=maxf(ENTRY,EXIT-unwound)
-    return contact(unwound)+Vector2.from_angle(angle+PI*.5)*175.0
+    var contact_point:=contact(unwound)
+    var tip:=contact_point+(TAIL_END-TAIL_START).rotated(-unwound)
+    # A released end stays on the paper and outside the second paper face.
+    if ((tip-LOWER_STUD)/Vector2(85,78)).length_squared()<1.0:
+        tip.x=LOWER_STUD.x+85.0 if tip.x>=LOWER_STUD.x else LOWER_STUD.x-85.0
+    return tip.clamp(Vector2(236,585),Vector2(1264,1217))
 
 static func loose_path(tip:Vector2,unwound:float,slack:float=0.0,grip:Variant=null)->PackedVector2Array:
     var start:=contact(unwound)
     var held:Vector2=tip if grip==null else Vector2(grip)
-    var tangent:=Vector2.from_angle(maxf(ENTRY,EXIT-unwound)+PI*.5)
+    var tangent:=(TAIL_CONTROL-TAIL_START).normalized().rotated(-unwound)
     var reach:=start.distance_to(held)
-    var control:=start+tangent*minf(130.0,reach*.45)
+    var control:=start+tangent*minf(TAIL_CONTROL.distance_to(TAIL_START),reach*.55)
     control.y+=minf(25.0,reach*.12)*slack
     var points:=PackedVector2Array()
     if grip!=null and held.distance_to(tip)>1.0:
@@ -39,18 +48,14 @@ static func loose_path(tip:Vector2,unwound:float,slack:float=0.0,grip:Variant=nu
 static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,tip:Vector2,unwound:float,slip:float,opacity:float,released_slack:float,grip:Variant=null)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
-    # Restore narrow strips from the adjacent original paper, including the
-    # antialiasing outside the extracted cord mask. Source artwork stays intact.
-    _restore(canvas,paper,Vector2(737,797),Vector2(731,856),Vector2(737,949),Vector2(-24,0),tint)
-    _restore(canvas,paper,Vector2(800,794),Vector2(818,868),Vector2(804,949),Vector2(24,0),tint)
-    _restore(canvas,paper,Vector2(832,747),Vector2(941,760),Vector2(1046,824),Vector2(0,-24),tint)
-    var path:=PackedVector2Array()
-    var entry:=PIVOT+Vector2.from_angle(ENTRY)*RADIUS
-    _curve(path,Vector2(800,794),Vector2(818,873),entry,16)
-    var exit_angle:=maxf(ENTRY,EXIT-unwound)
-    for i in range(1,49):
-        path.append(PIVOT+Vector2.from_angle(lerpf(ENTRY,exit_angle,float(i)/48.0))*RADIUS)
-    path.append_array(loose_path(tip,unwound,released_slack,grip))
+    # While tied the supplied image is the complete drawing, including both
+    # straight strands and the free end emerging from the upper button.
+    if is_zero_approx(unwound) and tip.is_equal_approx(TAIL_END) and grip==null and is_zero_approx(slip):
+        return
+    # Only the free end lifts. The doubled cord between the studs stays seated
+    # beneath both paper faces until the flap opens.
+    _restore(canvas,paper,TAIL_START,TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
+    var path:=loose_path(tip,unwound,released_slack,grip)
     if slip>0:
         for i in path.size():path[i]+=Vector2(60,-100)*slip*float(i)/path.size()
         tint.a*=1.0-slip

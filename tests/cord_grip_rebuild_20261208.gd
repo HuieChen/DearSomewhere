@@ -38,7 +38,7 @@ func run()->void:
     wood.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(wood)
     for factor in [.7,1.0,1.25]:
         await fresh(factor)
-        check(Seal.Cord.RADIUS>70.0,"remaining loop clears the paper cap "+str(factor))
+        check(Seal.WINDING_CENTER.distance_to(Vector2(769,750))<1,"unwind at the upper stud where the supplied free end emerges "+str(factor))
         # Start with the grip a player can actually see, along the free strand.
         var grip:=free_grip()
         var tip:Vector2=seal.end_point
