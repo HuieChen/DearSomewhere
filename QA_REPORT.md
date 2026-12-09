@@ -1,3 +1,17 @@
+## 2026-12-09 · Paper on the desk and throughout the postal round
+
+Runtime c827d58384e0a80c3ca7ff6ac956eef221e4452a. The self-contained Windows build is DearSomewhere-Paper-c827d583. All 3,826 PCK entries were read and checked after packing. PCK SHA-256 dc17e08829acefe3695c1c7837cf3c7094a69c4e6c17c73718e8a45db596225c.
+
+| Day | New-save Chinese input route in Godot | Desk and task coverage | Retired dust interaction |
+| --- | --- | --- | --- |
+| 1 | Grandma's counter handoff, red flyer, mayor's letter, bedtime | Chair, rack, envelope stocks, typewriter, current and expanded task | Mid-brush save reloaded; address visible and paw clue still requires the loupe |
+| 2 | Returned civic envelope, comparison, evening photograph and bedtime | Same physical desk, paper drawer and daily task | Not used |
+| 3 | War manuscript, Cici's forwarding work, three dated letters and bedtime | Same physical desk, paper drawer and daily task | Not used |
+| 4 | Posted correspondence, radio parcel, pillow slip and bedtime | Same physical desk, paper drawer and daily task | Not used |
+| 5 | Gift, last letter, performance, personal final letter and ending cover | Same physical desk, paper drawer and daily task | Not used |
+
+On the final Windows PCK, a separate Chinese new save ran from the title to the ending in headless Godot through the normal player input paths. The harness restarted the engine at checkpoints and resumed that same journey from the chapter menu. It reached day 5 and persisted the ending. The last segment logged FIVE_DAY_INPUT checks=81 failures=0. Logs and the saved journey are in QA/five-checkpoints. The source run continued the same save through the chapter menu between mornings. The ending image and finished journey were saved. During the optional unsigned route the host exhausted committed memory. A new process opened that save in the packaged game and completed the last optional delivery, including a reload (16 checks). Independently, the Windows PCK passed 55 desk checks across the five dates and 116 full writing-chair checks, including the mixed cutting and folding audio. The prior package in the same release passed the bilingual task-slip and responsive checks (88 Chinese and 91 English) and the old exterior fixture (5 checks). The final package adds grain on the three rack faces; the QA gallery includes native captures of the sheet, finger fold, drawer and task page. Map and postcard materials and restaurant paper were inspected in source; separate screenshot checks on every day are pending.
+
 
 ## 2026-12-09 · Letter Office at the writing chair
 
