@@ -1,5 +1,7 @@
 # Dear Somewhere working rules
 
+2026-12-09 用户要求：信件正文必须采用用户填写的原文，AI 拟文、扩写或来源未确认的文字须等待用户稿替换，不能因为已经进入游戏就记为作者交稿。不要自行续写、润色或翻译缺稿来填空；已有用户短稿也不得为了篇幅扩写。中英文分别记录来源，保留私信阅读权限、空白信和玩家自己写的结尾。当前核对清单为 docs/narrative/AUTHOR_TEXT_INVENTORY_20261209.md；其中明确区分完整原文、原稿摘录、缺稿和待确认译稿。
+
 2026-12-08 用户要求：所有窗口按第 1–5 天的完整流程统一优化。一个操作、引导、界面或视听反馈在多天出现时，每个出现处都应遵循相同的规则。保留各天独有的剧情和玩法。验收时逐日注明实际检查过的场景、尚待检查的场景，以及该功能未出现的日子。
 
 2026-12-07 direct feedback: The first letter from Grandma is handed to Anne at the counter. After reading it, keep it in the striped envelope already painted on the upstairs desk. Take the pages out and handle them as separate sheets. Keep personal letters out of the delivery records. Show opening permission on the outside and keep private correspondence sealed according to the authored story choices.

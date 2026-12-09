@@ -7,6 +7,7 @@ func check(value:bool,label:String)->void:
     checks+=1
     if not value:failures.append(label);push_error(label)
 static func solve(step:Dictionary,variant:int=0)->Dictionary:
+    if step.has("card_match"):return {"seen":range(step.pages.size()),"card_listened":true,"card_match":step.card_match}
     if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
     if step.get("desk_work","")=="forward":return {"entry":2,"door":2,"actions":step.actions.duplicate()}
     match str(step.kind):
@@ -19,7 +20,7 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
         "sequence","order":return {"actions":step.actions.duplicate()}
         "strike":return {"strikes":[0] if variant%2 else []}
         "write":return {"recipient":"Somewhere","text":"我还没想好，但想先写一封信。"}
-        "sound":return {"found":true}
+        "sound":return {"found":true,"card_listened":true}
         "listen":return {"elapsed":step.seconds}
         "cook":return {"ingredients":step.correct.duplicate(),"actions":step.actions.duplicate()}
         "pack":

@@ -46,7 +46,7 @@ static func make_room(road:Control,entry_range:=Vector2(-INF,INF))->void:
  for offset in range(0,ARRIVAL_RADIUS+1,10):
   for side in [-1,1]:
    var x:=clampf(origin.x+offset*int(side),road.courier.walk_bounds.position.x,road.courier.walk_bounds.end.x)
-   if x<=entry_range.x or x>=entry_range.y:continue
+   if x<entry_range.x or x>entry_range.y:continue
    var gap:=PERSONAL_SPACE
    for other in occupied:gap=minf(gap,absf(x-other))
    if gap>best_gap:

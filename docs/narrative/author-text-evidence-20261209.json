@@ -1,0 +1,1062 @@
+{
+  "date": "2026-12-09",
+  "source_commit": "622bbe2f579558b55bd57fb111031080b5f154d6",
+  "scope": "five-day letter and manuscript provenance; not all UI/dialogue/recipe text",
+  "runtime_changed": false,
+  "latest_updated": false,
+  "original_files": [
+    {
+      "file": "2026-11/2 7 8 26.docx",
+      "bytes": 19767,
+      "sha256": "b3df619a4693255c52ecbd71f4fbcc27cf711dac592e375b0b16e398bd8b265e",
+      "paragraph_count": 664
+    },
+    {
+      "file": "2026-11/9，14，16.docx",
+      "bytes": 19762,
+      "sha256": "8faefa29d5caf734692f2c94712b4f8c6f588a6ae2ea93ec6e38cdf9d2481c91",
+      "paragraph_count": 252
+    },
+    {
+      "file": "2026-11/20、22、23.docx",
+      "bytes": 14645,
+      "sha256": "b003545c99848b345a54687eefd637d04863c6df0688f1dc998df0846b243590",
+      "paragraph_count": 67
+    },
+    {
+      "file": "2026-11/3.4.28.xlsx",
+      "bytes": 14823,
+      "sha256": "7436c6c27c8fd693eeb5fb528ece7334892f42be1700ed0b26c6a4e0d8583e1e"
+    },
+    {
+      "file": "2026-11/29_外婆给主角的最后一封信(1).xlsx",
+      "bytes": 11683,
+      "sha256": "8b3f95722140946c045536880ca85b740d086dc5e5b545b2ab53cfbe5dd8a83d"
+    },
+    {
+      "file": "2026-11/1_外婆的第一封信(2).xlsx",
+      "bytes": 11194,
+      "sha256": "d48149050640c6613ffaf010a6c6672c3c69221a044445a2339a3f37b88ec8e4"
+    },
+    {
+      "file": "2026-12/Dear_Somewhere_Attic_Letters_Codex_Brief.docx",
+      "bytes": 43819,
+      "sha256": "7977d25550d010d1c7c45160b18ab962e99b9140202523fd8e637c3ea92e1e04",
+      "paragraph_count": 157
+    },
+    {
+      "file": "2026-12/Dear_Somewhere_Journal_Art_and_Codex_Brief.docx",
+      "bytes": 56301,
+      "sha256": "b298368a9084b4b6ccd92f5f0dc479256c6db109aec267b1fdc365ebb807407e",
+      "paragraph_count": 281
+    }
+  ],
+  "exact_matching_rule": "Every source paragraph is present after whitespace removal only; no punctuation or wording normalization.",
+  "exact_matches": [
+    {
+      "file": "data/campaign/attic_manuscripts.json",
+      "id": "self_first",
+      "language": "zh",
+      "paragraphs": 17,
+      "matched": 17
+    },
+    {
+      "file": "data/campaign/attic_manuscripts.json",
+      "id": "self_second",
+      "language": "zh",
+      "paragraphs": 21,
+      "matched": 21
+    },
+    {
+      "file": "data/campaign/attic_manuscripts.json",
+      "id": "self_third",
+      "language": "zh",
+      "paragraphs": 33,
+      "matched": 33
+    },
+    {
+      "file": "data/campaign/attic_manuscripts.json",
+      "id": "maya",
+      "language": "zh",
+      "paragraphs": 24,
+      "matched": 24
+    },
+    {
+      "file": "data/campaign/grandma_journal/p01.json",
+      "language": "zh",
+      "paragraphs": 5,
+      "matched": 5
+    },
+    {
+      "file": "data/campaign/grandma_journal/p01.json",
+      "language": "en",
+      "paragraphs": 5,
+      "matched": 5
+    },
+    {
+      "file": "data/campaign/grandma_journal/p02.json",
+      "language": "zh",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p02.json",
+      "language": "en",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p03.json",
+      "language": "zh",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p03.json",
+      "language": "en",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p04.json",
+      "language": "zh",
+      "paragraphs": 5,
+      "matched": 5
+    },
+    {
+      "file": "data/campaign/grandma_journal/p04.json",
+      "language": "en",
+      "paragraphs": 5,
+      "matched": 5
+    },
+    {
+      "file": "data/campaign/grandma_journal/p05.json",
+      "language": "zh",
+      "paragraphs": 5,
+      "matched": 5
+    },
+    {
+      "file": "data/campaign/grandma_journal/p05.json",
+      "language": "en",
+      "paragraphs": 5,
+      "matched": 5
+    },
+    {
+      "file": "data/campaign/grandma_journal/p06.json",
+      "language": "zh",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p06.json",
+      "language": "en",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p07.json",
+      "language": "zh",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p07.json",
+      "language": "en",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p08.json",
+      "language": "zh",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p08.json",
+      "language": "en",
+      "paragraphs": 6,
+      "matched": 6
+    },
+    {
+      "file": "data/campaign/grandma_journal/p09.json",
+      "language": "zh",
+      "paragraphs": 7,
+      "matched": 7
+    },
+    {
+      "file": "data/campaign/grandma_journal/p09.json",
+      "language": "en",
+      "paragraphs": 7,
+      "matched": 7
+    },
+    {
+      "file": "data/campaign/grandma_journal/p10.json",
+      "language": "zh",
+      "paragraphs": 7,
+      "matched": 7
+    },
+    {
+      "file": "data/campaign/grandma_journal/p10.json",
+      "language": "en",
+      "paragraphs": 7,
+      "matched": 7
+    },
+    {
+      "file": "data/campaign/grandma_journal/p11.json",
+      "language": "zh",
+      "paragraphs": 7,
+      "matched": 7
+    },
+    {
+      "file": "data/campaign/grandma_journal/p11.json",
+      "language": "en",
+      "paragraphs": 7,
+      "matched": 7
+    },
+    {
+      "file": "data/campaign/grandma_journal/p12.json",
+      "language": "zh",
+      "paragraphs": 8,
+      "matched": 8
+    },
+    {
+      "file": "data/campaign/grandma_journal/p12.json",
+      "language": "en",
+      "paragraphs": 8,
+      "matched": 8
+    }
+  ],
+  "events": [
+    {
+      "day": 1,
+      "id": "grandmother",
+      "title": "外婆留给 Anne 的信",
+      "status": "prior_register_records_user_zh; direct_chat_body_not_reverified; en_unconfirmed",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "399407a9947d2f09fe9574d74f7213cecae5134feb2a799996183a60b82e02dd"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "304524ee66e05206465b13286db14198270722ec7b46b4fa93ab34cb57605046"
+        },
+        {
+          "step": 3,
+          "kind": "read",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "2ba961eedfd3e06804217780aa831e8f6051bc5943392f1aa53f4b4a83773807"
+        },
+        {
+          "step": 3,
+          "kind": "read",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "5af18cbf8b368968738bbc81fdee59b8b5eb78dd2830fde70407b594f5076817"
+        }
+      ]
+    },
+    {
+      "day": 1,
+      "id": "mayor",
+      "title": "镇长的签收",
+      "status": "authored_envelope; private_body_not_required",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "ee6ef3379d4ec003a981ed02b43089b3c798f0387f5762d90037d5e5a47b375c"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "1368c5c13b5bb481e26b91832e5328aa2b6a8f8a0d0497400a162522a95579b5"
+        },
+        {
+          "step": 2,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "573ef5182b51b683921269b660cc4864a4faca7c7d5f1baa2d6b08fd584fbda9"
+        },
+        {
+          "step": 2,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "f4e45409e8aff76d0a4251c553eba9e3e360dfc30597400e50f578f55814ba44"
+        }
+      ]
+    },
+    {
+      "day": 1,
+      "id": "offer",
+      "title": "恭喜你",
+      "status": "authored_advertisement_art; no_new_letter_body",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "de3a072175757c4f2c6039d10ed1ec47968e3dcc926098fbb0ae52cba4425445"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "26c220fcaadc73206181a0c2e99403b497be1710970b6c1199e2d4ba3f3f7a8b"
+        }
+      ]
+    },
+    {
+      "day": 1,
+      "id": "portfolio",
+      "title": "周晓六的求职材料",
+      "status": "packing_materials; not_day_five_cover_letter",
+      "current_text_fields": []
+    },
+    {
+      "day": 1,
+      "id": "xanni",
+      "title": "唱片店的合照",
+      "status": "photograph_and_dialogue_not_letter",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "823ac2e7bc1e261a476dfe8a4bb0036a730cdd75df8a56a7e833b731e3b18a63"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "1762c72dc5bfcec9c445804c8d44ccb1196f2a86a3d809fb82a87e44c858b553"
+        }
+      ]
+    },
+    {
+      "day": 1,
+      "id": "music_found",
+      "title": "回家路上的声音",
+      "status": "music_card; no_extra_long_body_identified",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "8451f8e91afed43801e618e49d6e963aea620edb729f468058879a64d72523e5"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "ee4ae360ad977e6bc1202ce4b408fa5660465d998a79410a6814e86c45b9a87c"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "id": "returned_mayor",
+      "title": "退回的镇长评估信",
+      "status": "author_dialogue_and_brief_only; full_visible_reply_missing",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "7fa7898fa2b3e30d969f3d1bd081227428d4f2b1d095d7fd866600a4f68eb934"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "e5a01905118f7d67631585f8a2e9b7f42fc1c6ddf261ffaef65bb4cd4b056727"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "id": "cat_letter",
+      "title": "猫爪封蜡",
+      "status": "author_short_excerpt_available; long_zh_en_unconfirmed",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "127d3a08fe1f014a3e3d9c095d636f2257b158c7a8cc2faed5653cfb236a6b75"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "b4213843921a1d2b3096cc515bd931e6efaa94cfc0163de4447a51419fc34f9b"
+        },
+        {
+          "step": 3,
+          "kind": "read",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "30994edbe168118709eb5bc55b1913174ec3bb193a6028f8d514d95571c75d01"
+        },
+        {
+          "step": 3,
+          "kind": "read",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "b1a1b5a7a9aec1a6e92eddc0ec174219632efeaecd7db1f476527dd330ce493d"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "id": "food_application",
+      "title": "动物们的食物申请",
+      "status": "author_short_request_available; long_zh_en_unconfirmed; wrong_addressee",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "754f77b736fe8b3fca3d9d2e74b495f79ea94de27482a50acd478433620de30e"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "3ac87622733129f53253d8d81ea2d8aed69797f3b5226eadb5e4daae54f25c29"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "letter_pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "73d11a3f05fc1f90ae9c9d3fe3e037ab1447f6df652a48bf16160101e2e02a3f"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "letter_pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "0760d346a3e4cf0242ff407cbe520cff369a8130ecfc5cb28e7829883eae4a70"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "id": "theo",
+      "title": "Theo 的生日卡",
+      "status": "recipient_opens_private_card; no_player_readable_body_required",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "736fac35047f5ffe6693c0e5177217356fff3bc84b5917890e5395122334a7be"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "9954b94f63b6ae24c6c76714bb95f1b91feeec942ec6f3d6328097ef17705f23"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "id": "recipe",
+      "title": "餐车的新配方",
+      "status": "recipe_not_personal_letter; full_recipe_provenance_not_audited",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "5871919b1985a6f50c5687b422684908459df62a74467684fcb88909b3b6d971"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "89e461f347cba120a69fe30b433664453a184d7382bd9b3e6efd5f64b4f5cbc2"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "id": "tarot_damage",
+      "title": "塔罗店的破损包裹",
+      "status": "damage_report_not_letter",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "e3f94312de28470f7e3e4ed8113c478040c45a331866a0a5e4ee940a949bf3f4"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "aaa7c4710e4bd2ec2bd6241deade2fdf105fbfdb9fd927c80ebb1f83287a99b1"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "id": "war_letter",
+      "title": "旧地址上的 Arthur",
+      "status": "seven_english_facsimiles_present; full_zh_missing; runtime_excerpts_not_full_original",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "1149334d9baa38f845a6f50293a5757e291929ec3be28e28aa313c7599c268ff"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "acdf4af293c0fa7dbe3db50af7b4c84ad5436fafa19c498d36b99a30bd2490ed"
+        },
+        {
+          "step": 1,
+          "kind": "read",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "10650b4cedecd336e037af22fde7beecf6d05715d67aba62389e439dceed9fb6"
+        },
+        {
+          "step": 1,
+          "kind": "read",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "8bb2d4703b6151fec64ce1eed7912ccfa52bd358fee32b31cf5c48289914bfb4"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "id": "cici_forward",
+      "title": "多次退回的信",
+      "status": "forwarding_labels; private_body_not_required",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "f79d2cd039fc8a814c263c8fb497036a4a64f12d4bbe6e4b0cc3dd7fe40b243a"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "485504854a275c7e96087e15691efad47e27387ce6a73ba681be5cf84350130d"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "id": "future_self",
+      "title": "外婆写给未来的自己",
+      "status": "three_zh_manuscripts_verified; three_en_missing",
+      "current_text_fields": []
+    },
+    {
+      "day": 3,
+      "id": "blank",
+      "title": "一封空白信",
+      "status": "blank_by_design",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "7ad276e04203d37f073f8dd6eb913a903ad3675f06ee6a527085cf07498facfb"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "fd5252eb73cea09583d1fa03e102c98f9216e75251158f77cd9b99b94180d95d"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "id": "maya_fracture",
+      "title": "Maya 的那份节目单",
+      "status": "interview_excerpts_unconfirmed; complete_before_after_missing",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "f3ae6071b02547969021adde93e5745fe46bcd9cd5d52223d9d392977916d43b"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "20cdf83e60292df674b396c7af4a43cbe24989f94ad5d0a80e0296740a8b872f"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "id": "anonymous",
+      "title": "没有署名的三封信",
+      "status": "three_authored_address_passages; private_body_not_required",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "f7c9b600ac24cc38d784d165c3c2c5475b814c6df9467291c4a5609e8ff2192d"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "e69e06ac739c940fbe357f59fb7461a88431b3f4c80643c46d3a4d82dbfc6323"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "id": "maya_truth",
+      "title": "没有被刊出的部分",
+      "status": "jo_maya_zh_verified_en_missing; interview_documents_separate_and_missing",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "fcaa4770585fee6492e4ea4e745d4137097bec9f1e8912f0986de88353d37b51"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "cec070d1ea1682c09545b20128db63fb4b9891b0de55061574ab0c451cb4d40e"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "id": "old_quarrel",
+      "title": "迟到二十年的争吵",
+      "status": "author_original_and_edit_example_exist; date_unfilled; runtime_long_zh_en_unconfirmed",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "dc98a9f42160f20416f96fe40742955ba50b84090ff2110b9d7b9f2641178c45"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "c556df971f13d1e9a170dd7271d3ce831564750670c2b387fe4ca0ef8c4a26cf"
+        },
+        {
+          "step": 5,
+          "kind": "strike",
+          "field": "letter_pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "375971fe339889c695219431d40c6a326d9b6d90918964bd49c6ee62dd8bbaa5"
+        },
+        {
+          "step": 5,
+          "kind": "strike",
+          "field": "letter_pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "6df41f1e496c7ab38905c528b20bc1277e3267d23af4a34e8544a36f0854dc2c"
+        },
+        {
+          "step": 5,
+          "kind": "strike",
+          "field": "sentences",
+          "entries": 3,
+          "sha256_utf8_compact_json": "377f5e5f75e9245bcfe25425919577e20a3d9db1a7b6ce69a46c9f195c0de6db"
+        },
+        {
+          "step": 5,
+          "kind": "strike",
+          "field": "sentences_en",
+          "entries": 3,
+          "sha256_utf8_compact_json": "f8e0c53b30b0fca1e30319d46d4e3626f7764b4d1e133ada982ca0a42d86cc73"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "id": "maya_private",
+      "title": "Maya 的私人信件",
+      "status": "sealed_private_letter; no_new_body_required",
+      "current_text_fields": []
+    },
+    {
+      "day": 4,
+      "id": "visible",
+      "title": "Visible 的申请",
+      "status": "author_short_letter_exists; place_date_unfilled; runtime_long_zh_en_unconfirmed",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "read",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "b396b52fac0b57d4d193b6d8cfeec0312dcbc7853a796e37be88dbc83d5c3c65"
+        },
+        {
+          "step": 0,
+          "kind": "read",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "f5037f7ad6ad4c918ace149dfd769a5d9cc16e2307c908953bb3f082ac539ebc"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "id": "solmere",
+      "title": "致 Solmere",
+      "status": "author_short_letter_exists; school_date_unfilled; runtime_long_zh_en_unconfirmed",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "2acbcb6a564399d732feb3f996e0810b870a60002c131d831221b37b0458a9a0"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "72e9402bc16922741c20c1a638d5bc3cff53b73362399a0ad1ce626a1559cc54"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "letter_pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "71aa042df8ef4a03d9b5c6e8627aa0d0f6e87908d22259976b77c9de2f5984ea"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "letter_pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "441f5453daa42206ac80b0b60fe708d4033bf37b8ac6f81e285f6bfa9da5587a"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "id": "rae",
+      "title": "外婆写给 Rae 的信",
+      "status": "recipient_opens_private_letter; no_new_player_body_required",
+      "current_text_fields": [
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 2,
+          "sha256_utf8_compact_json": "7443952c83b49f6e5557e382b7ddfae56f01d4132daa5bbfefdcabece350309e"
+        },
+        {
+          "step": 0,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 2,
+          "sha256_utf8_compact_json": "afcaa5faa66ecb77a64fb47aee1236f6c8ee05e9a3767c75d2bec6db15fc3317"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "id": "radio",
+      "title": "Arthur 的收音机",
+      "status": "parcel_not_letter",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "692e3e9dd5047722910de91d2b70360c611aec6f482e6bf537c3bb01433c48b0"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "9777f795721dd266609655d18eb82c6605dba9ea06c40f87769466e81d35ed75"
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "id": "dog_gift",
+      "title": "南星的礼盒",
+      "status": "author_dialogue_confirms_acceptance; full_visible_reply_would_need_author",
+      "current_text_fields": []
+    },
+    {
+      "day": 5,
+      "id": "music_home",
+      "title": "贺卡终于有了收件人",
+      "status": "same_music_card_as_day_one",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages",
+          "entries": 1,
+          "sha256_utf8_compact_json": "58cd3481aeb76622ebbf84aa02a8280a0f2a1a847261880a44d36bd9c7296bac"
+        },
+        {
+          "step": 1,
+          "kind": "inspect",
+          "field": "pages_en",
+          "entries": 1,
+          "sha256_utf8_compact_json": "e3a0038b05d5b72573b09ea4d603e6462562d8a8cf4d11bf8046bb50faf27433"
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "id": "cover_letter",
+      "title": "周晓六的求职信",
+      "status": "author_dialogue_and_one_example_exist; complete_before_after_missing",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "strike",
+          "field": "sentences",
+          "entries": 4,
+          "sha256_utf8_compact_json": "13b01be37fdc9915296d46beb1dc13947b489eb78a5f9c78c5875e8e3ce38443"
+        },
+        {
+          "step": 1,
+          "kind": "strike",
+          "field": "sentences_en",
+          "entries": 4,
+          "sha256_utf8_compact_json": "42faf0859eb4d8367d6322e9e2d3fe1fad00dbe488415358556ba43836aff0c8"
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "id": "last_letter",
+      "title": "外婆留到最后的信",
+      "status": "source_has_dialogue_only; full_body_missing; runtime_long_zh_en_unconfirmed",
+      "current_text_fields": [
+        {
+          "step": 1,
+          "kind": "read",
+          "field": "pages",
+          "entries": 3,
+          "sha256_utf8_compact_json": "24349a6d88abf93e2689db7ea2e2d63554a7cf50bc5843a1324a33bcc3bfbe7e"
+        },
+        {
+          "step": 1,
+          "kind": "read",
+          "field": "pages_en",
+          "entries": 3,
+          "sha256_utf8_compact_json": "5348748cd072c6ed00dae5c94453443cc5b71dc05d402c0418342099759fada8"
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "id": "performance",
+      "title": "Rae 留下的录音",
+      "status": "recording_not_letter",
+      "current_text_fields": []
+    },
+    {
+      "day": 5,
+      "id": "somewhere",
+      "title": "Dear Somewhere",
+      "status": "player_authored; no_fixed_ai_body",
+      "current_text_fields": []
+    }
+  ],
+  "war_facsimile_assets": [
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_1.png",
+      "bytes": 796484,
+      "sha256": "ec244e7ecaa85d095b34eb4d49a2178bc80e71086a725a2adf74f39cf7252d65"
+    },
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_2.png",
+      "bytes": 846639,
+      "sha256": "edb90ad59457e02546ddb6776bdaf5993247c131618efcacb743dad56ad5d1af"
+    },
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_3.png",
+      "bytes": 818098,
+      "sha256": "860dbcc91dd0ed1d063667460d4f177612438a1da4a5955cae20b65b9d8ac543"
+    },
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_4.png",
+      "bytes": 820889,
+      "sha256": "f4dd5c3711c6d46cc9ac5fe074634cc95c6c17bad6c8b0ffab0d8476fcb173c0"
+    },
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_5.png",
+      "bytes": 815018,
+      "sha256": "07d4150b75cf2364e32511a31992cfa33adf2f330625c60f927d3f444eec644c"
+    },
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_6.png",
+      "bytes": 782891,
+      "sha256": "7b8b78b1bc16c4542ff87d45877fea450c6a69b62904fabe34c8f2a4044d0daa"
+    },
+    {
+      "file": "assets/authoring/campaign_mail_20261204/war_facsimile_7.png",
+      "bytes": 662519,
+      "sha256": "adee2c6897af609558324b315fb9cb8e48dda63aec1c3ac994293d451d4d3c7c"
+    }
+  ],
+  "runtime_files": [
+    {
+      "file": "data/campaign/five_days.json",
+      "sha256_git_blob_bytes": "503c119ad0df449d099f47d2f6e9136ea7a5516f6735cff46032b8a8517ecdcc"
+    },
+    {
+      "file": "data/campaign/inspection_pages.json",
+      "sha256_git_blob_bytes": "f62903952fe8527f0294de4a8653aa21c62dad9fe501bed89299dd81211da209"
+    },
+    {
+      "file": "data/campaign/attic_manuscripts.json",
+      "sha256_git_blob_bytes": "b12b3758b49d6ce4112158abfd4507534dbbd425efcaa29d0aaafe3e9048c4ec"
+    },
+    {
+      "file": "data/dialogue/supplied_20261116.json",
+      "sha256_git_blob_bytes": "5e1be95d56d344f0144d02716d267317b1393336a84ed1c2a18f9352266a1c4b"
+    },
+    {
+      "file": "scripts/campaign/campaign_paper.gd",
+      "sha256_git_blob_bytes": "9285a76b67b02697577142f4f90d622bd93b9d52f574d63710af03c2816f1495"
+    },
+    {
+      "file": "scripts/campaign/authored_mail.gd",
+      "sha256_git_blob_bytes": "4e997a7f96491103803c6ea3d0be09341ce0ea1fa32874279a1ea4d6347271ea"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p01.json",
+      "sha256_git_blob_bytes": "f40746dac0510b95ca3016990341e6a90af01a42d2b881060447e834aa2a2c2a"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p02.json",
+      "sha256_git_blob_bytes": "28942e2a31329f2a11b67e6e402fa770ff300a43034b5ff09ccc53cf0bb67d55"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p03.json",
+      "sha256_git_blob_bytes": "3366b60611e62079d6c833e79de22cc248ab06a976951d5f78611552943c1598"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p04.json",
+      "sha256_git_blob_bytes": "eea0c250c52ad807fed6370f6236b47408d4fdec5780be48141ba9f10170f3d1"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p05.json",
+      "sha256_git_blob_bytes": "7f9440b4239d3e01188f6693adb633314049658626853321c41685957a775d6e"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p06.json",
+      "sha256_git_blob_bytes": "dd1a2cf95e62dbdf3704ea052dc3919c5c4d1db4e90a481c646f47bbb4f95679"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p07.json",
+      "sha256_git_blob_bytes": "2684c035871d8b8374f3ca0c0fa6766d3654e0c2de0857be602cebaa3946a3cf"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p08.json",
+      "sha256_git_blob_bytes": "5a649b7899847c234bda176609b10630104ad97bbf291e53cddd33e15189f429"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p09.json",
+      "sha256_git_blob_bytes": "0546c58b0c3cc2ecc61c0bb613585643096de5b0c3f305ec972af94adc423844"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p10.json",
+      "sha256_git_blob_bytes": "8fda7843da93906969b1f66292211fe7db6133604fb10a5dd7e2a2a968b78aa5"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p11.json",
+      "sha256_git_blob_bytes": "40035fcb409632573e8c9445395dcc68ee311e421d8b5277f90592bf2c618200"
+    },
+    {
+      "file": "data/campaign/grandma_journal/p12.json",
+      "sha256_git_blob_bytes": "f3a198a497eaed0a47de20bd37e0a723aadd19aa4be4553ccbc444d9d6de56bf"
+    }
+  ],
+  "studio": {
+    "status": "blocked",
+    "commands": [
+      "status",
+      "ready",
+      "dispatch",
+      "impact --path AGENTS.md"
+    ],
+    "message": "Upstream snapshot inventory changed"
+  },
+  "limitations": [
+    "Unknown authorship does not prove AI authorship; unconfirmed text is not author-supplied.",
+    "First Grandma letter relies on prior supplied-text register, not an exact chat-source match this turn.",
+    "English facsimiles were inventoried, not re-transcribed or translated.",
+    "No runtime manuscript replacement, native layout check or playable package update in this audit."
+  ]
+}

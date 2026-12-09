@@ -27,7 +27,7 @@ static func prepare_first_room(host:Node)->void:
 		if not is_instance_valid(host) or not host.is_inside_tree():return
 		if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):continue
 		var path:=ART+key+".png"
-		Bitmap.prepare_image(path)
+		Bitmap.prepare_image(path, key != "nameplate")
 		while not Bitmap.ready_to_upload(path):
 			if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):break
 			await tree.process_frame
@@ -82,24 +82,29 @@ static func artwork(id:String,padding:float=0.0)->Texture2D:
 	atlas.filter_clip=true
 	return atlas
 
+# Both original signs fit this tile. Alignment preserves the sampling grid
+# of the original mip levels at the sizes used for the paper signs.
+# Keep the full 1080 rows: its odd lower mip heights affect the tiniest signs.
+const SIGN_TILE := Rect2i(512,0,896,1080)
+static func _paper_sign(path:String,region:Rect2i)->AtlasTexture:
+	var original:=Bitmap.take_image(path,false)
+	if original==null or original.is_empty():return null
+	var tile:=original.get_region(SIGN_TILE)
+	original=null
+	Bitmap.prepare_mipmaps(tile)
+	var atlas:=AtlasTexture.new()
+	atlas.atlas=ImageTexture.create_from_image(tile)
+	atlas.region=Rect2(region.position-SIGN_TILE.position,region.size)
+	atlas.filter_clip=true
+	return atlas
+
 static func nameplate_texture()->Texture2D:
 	if _nameplate==null:
-		var pixels:=Bitmap.take_image(ART+"nameplate.png")
-		if pixels==null:return null
-		var atlas:=AtlasTexture.new()
-		atlas.atlas=ImageTexture.create_from_image(pixels)
-		atlas.region=Rect2(550,387,820,306)
-		atlas.filter_clip=true
-		_nameplate=atlas
+		_nameplate=_paper_sign(ART+"nameplate.png",Rect2i(550,387,820,306))
 	return _nameplate
 static func entry_nameplate_texture()->Texture2D:
 	if _entry_nameplate==null:
-		var pixels:=Image.new()
-		if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/authoring/quickbar_20261105/nameplate.png"))!=OK:return null
-		Bitmap.prepare_mipmaps(pixels)
-		var atlas:=AtlasTexture.new();atlas.atlas=ImageTexture.create_from_image(pixels)
-		atlas.region=Rect2(548,344,824,393);atlas.filter_clip=true
-		_entry_nameplate=atlas
+		_entry_nameplate=_paper_sign("res://assets/authoring/quickbar_20261105/nameplate.png",Rect2i(548,344,824,393))
 	return _entry_nameplate
 func _ready()->void:
 	name="AuthoredQuickbar"

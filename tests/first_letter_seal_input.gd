@@ -151,7 +151,7 @@ func run()->void:
     await key(KEY_ESCAPE)
     await host._save_to_title()
     await settle()
-    await click("ContinueShift")
+    await resume_from_cover()
     await wait_ready()
     host.campaign.open_current()
     await settle()

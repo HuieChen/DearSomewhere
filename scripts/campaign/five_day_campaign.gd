@@ -250,9 +250,14 @@ func _morning_handoff()->void:
         _:
             return
     if day==3:
+        turns.push_front({"speaker":"Mossner","zh":"先瞧瞧艾琳这封。地址早不用了，信封上还留着一行小字。","en":"Look at Eileen’s first. That address is long gone, but there’s still a line of writing on the envelope."})
         turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
         turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
         turns.append({"speaker":"Mossner","zh":"把纸角迎着光抬一抬。墨会掉，笔尖压下去的印子还在。","en":"Lift a corner towards the light. The ink can go, but the marks the pen pressed into the paper stay."})
+    elif day==4:
+        turns.append({"speaker":"Anne","zh":"我先去趟书店吧。昨天 Maya 把节目单收起来的时候，我还有句话没问出口。","en":"I’ll stop by the bookshop first. There was something I didn’t get to ask Maya before she put the programme away yesterday."})
+    elif day==5:
+        turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Nanxing’s reply."})
     _talk({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
 
 func _finish_briefing()->bool:
@@ -983,7 +988,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:
-        host.walker.walk_to(Vector2(_anchor(current.place),872),open_current)
+        host._close()
         return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
         host._enter_shop(str(current.place))
@@ -1297,8 +1302,19 @@ func map_letter_note()->String:
             return host._tr(str(last.zh),str(last.en))
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
+        "mayor:3":return host._tr("cici 说，餐车有小块骨头。南星还在值班台等。","Cici said the food truck has small bones. Nanxing is waiting at the duty desk.")
+        "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Nanxing still has a letter to sign for.")
+        "theo:3":return host._tr("把找着的生日信带回唱片店，留给 Theo 自己拆。","Take the birthday letter back to Theo at the record shop. He can open it himself.")
+        "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊对一对。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")
+        "recipe:2":return host._tr("菜买齐了。回餐车，咸鱼看火，我来切。","Got the vegetables. Back at the truck, Xianyu will mind the heat while I chop.")
+        "cici_forward:2":return host._tr("重投那天的门牌找到了。把信带去社区中心，给 cici 看一眼。","I found the door number for the day the letter went back out. Show it to Cici at the community centre.")
+        "radio:3":return host._tr("Arthur 的收音机取到了。他还在树下的棋摊。","I have Arthur’s radio. He’s at the chess table under the tree.")
+        "dog_gift:4":return host._tr("把寄件号带回社区中心，cici 要替南星记下来。","Take the tracking number to the community centre so Cici can write it down for Nanxing.")
+        "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Xiaoliu has read this draft. Take the copy she chose to the post office and send it.")
+        "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("在邮局用放大镜看看红色广告单的右下角，再把它收进邮袋。","At the post office, look at the lower right of the red flyer with the magnifier, then put it in your bag.")
         "portfolio:1":return host._tr("回邮局，把晓六的简历、作品集和附件装进同一个信封。","Back at the post office, fit Xiaoliu’s résumé, portfolio and attachment into one envelope.")
+        "maya_truth:1":return host._tr("Jo 的信读完了。Maya 说，回书店就把那两份稿子摊给我看。","I’ve read Jo’s letter. Maya said she’d lay out both copies when I came back to the bookshop.")
         "maya_truth:letter":
             return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")
         "somewhere:0":
@@ -1329,14 +1345,15 @@ func map_letter_note()->String:
     match journey.token():
         "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Xiaoliu at the Sea Steps flats and ask which pages she wants to send.")
         "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
-        "music_found:0":return host._tr("回邮局前，沿树下棋摊那条街走走。","Take the street past the chess corner on the way back.")
+        "music_found:0":
+            if at("chess_stall"):return host._tr("棋摊旁边，地上落着一张对折的卡片。","There’s a folded card on the ground beside the chess table.")
+            return host._tr("照片收好了。沿棋摊那条街走回邮局。","The photo is tucked away. Take the street past the chess table on the way back to the post office.")
         "theo:0":return host._tr("去唱片店看看今天有没有寄件。","Stop at the record shop for today’s outgoing mail.")
         "recipe:0":return host._tr("去餐车问问咸鱼。","Catch up with Xianyu at the food truck.")
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
         "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
         "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Start the round by checking on Nanxing at the community centre.")
-        "performance:0":return host._tr("走一趟海边的观景台。","Take the path to the seaside lookout.")
         "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Xiaoliu’s application at the residences.")
     return ""
 
@@ -1402,6 +1419,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.speaker_portraits=portraits.duplicate()
     for speaker:String in portraits:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
+    if journey.token()==FoodStash.TOKEN:
+        dialogue.speaker_portraits["小浣熊"]="chess_raccoon"
+        dialogue.speaker_portraits["Raccoon"]="chess_raccoon"
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
     if current.speaker=="小浣熊":portrait=""
@@ -1612,9 +1632,16 @@ func offer_last_photo(done:Callable=Callable())->void:
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()
     mount()
-    if not next.is_empty() and next.kind!="talk" and at(next.place):
-        if in_passage:open_current(true)
-        else:open_current.call_deferred()
+    # A street or shop visit leaves the next resident or object in the world.
+    # Mail spread on the same postal table can stay in Anne's hands.
+    if next.is_empty() or next.kind=="talk" or host.view!="post_office_room" or next.place!="post_office":return
+    var station:Control=host.stage
+    var token:String=journey.token()
+    var continue_on_table:=func():
+        if host.stage==station and journey.token()==token and not is_instance_valid(host.modal):
+            open_current(in_passage)
+    if in_passage:continue_on_table.call()
+    else:continue_on_table.call_deferred()
 
 func _satchel_action(current:Dictionary)->String:
     if not at(current.place):return host._tr("看地图","Open map")
@@ -1762,6 +1789,7 @@ func _task_summary()->String:
     if id.is_empty():
         return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
     var item:Dictionary=journey.event(id)
+    if journey.token()=="future_self:1":return host._tr("看过的纸，照原样收回信封。","Put the sheets back in the envelope the way they were.")
     if journey.current_step().get("place")=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
@@ -1774,6 +1802,8 @@ func _task_summary()->String:
     if at(place) and current.kind=="talk":
         if host.view=="world" and place in host.SHOP_INTERIORS:
             return host._tr("到了，去门口看看。","Here we are. Try the shop door.")
+        if journey.token() in ["cat_letter:5","cici_forward:2","theo:3","radio:3","dog_gift:4","performance:0"]:
+            return map_letter_note()
         return _satchel_action(current)
     var lead:=map_letter_note()
     if not lead.is_empty():return lead
@@ -1892,6 +1922,8 @@ func localized_error(message:String)->String:
         "味道还没对上，再看看菜摊记录，可以重新试做。":["味道不太对，再看一眼菜摊的配方。", "That tastes a little off. Check the recipe from the stall."],
         "这一份还没有完成。":["这一份还没有完成。", "This batch isn't finished yet."],
         "录音还在播放。":["录音还在播放。", "The recording is still playing."],
+        "先听到贺卡里的那声怪兽吼。":["先听到贺卡里的那声怪兽吼。","Listen until the monster roars."],
+        "声音没对上，再打开听一次。":["声音没对上，再打开听一次。","The sounds don't match. Fold it and listen again."],
         "划改位置无效。":["划改位置无效。", "That line can't be crossed out."],
         "写下一句话就好。":["写下一句话就好。", "Write at least one line."],
         "这张纸最多容纳两千字。":["这张纸最多容纳两千字。", "This sheet can hold up to 2,000 characters."],
@@ -1918,8 +1950,12 @@ func _build_loft()->void:
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
     host._change_scene(func():
+        var rejoining:bool=journey.chapter_available(int(journey.state.day)+1)
         if not journey.sleep():
             host._show_save_problem(localized_error(journey.last_error))
+            return
+        if rejoining:
+            resume()
             return
         host.core.state.minute=540
         host.core.state.location="post_office"

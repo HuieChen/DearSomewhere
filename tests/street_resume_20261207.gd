@@ -31,7 +31,7 @@ func run()->void:
         var minute:int=host.core.state.minute
         await shot(route[1]+"-before")
         await return_to_title()
-        await click("ContinueShift");await wait_ready()
+        await resume_from_cover();await wait_ready()
         var after:Vector2=host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO
         verify(host.view=="world" and host._street_road.family==family,route[1]+": same street")
         verify(before.distance_to(after)<1,route[1]+": same standing position")
@@ -52,7 +52,7 @@ func run()->void:
         if saved==null:journey.state.erase("street_checkpoint")
         else:journey.state.street_checkpoint=saved
         verify(journey.save(),"write compatibility fixture")
-        await click("ContinueShift");await wait_ready()
+        await resume_from_cover();await wait_ready()
         verify(host.view=="world" and host._street_road.family=="residential","legacy/damaged checkpoint keeps correct street")
         verify(absf(host.walker.foot.x-(Arrival.SOURCE_X.bus_stop*1.5-180))<1,"legacy/damaged checkpoint uses valid landmark")
     # A failed save cannot replace the previous successfully saved position.
@@ -67,14 +67,14 @@ func run()->void:
     journey.path=good_path
     await click("SheetAction_2");await wait_ready()
     verify(host.view=="title","same pause page retries save successfully")
-    await click("ContinueShift");await wait_ready()
+    await resume_from_cover();await wait_ready()
     # Indoor saves must never carry a previous outdoor checkpoint into a new day.
     host._post_office_room(1);await settle(.5)
     verify(host.campaign.persist() and not journey.state.has("street_checkpoint"),"entering workroom clears stale street checkpoint")
-    await return_to_title();await click("ContinueShift");await wait_ready()
+    await return_to_title();await resume_from_cover();await wait_ready()
     verify(host.view=="post_office_room" and host.post_office_room_index==1,"continue keeps the right-hand workroom")
     host.campaign._build_loft();await settle(.5)
-    await return_to_title();await click("ContinueShift");await wait_ready()
+    await return_to_title();await resume_from_cover();await wait_ready()
     verify(host.view=="postal_loft" and not journey.state.has("street_checkpoint"),"loft continue stays upstairs without an outdoor warp")
     var report:={"checks":checks,"failures":errors,"locale":host.preferences.values.language,"samples":samples}
     FileAccess.open(evidence.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))

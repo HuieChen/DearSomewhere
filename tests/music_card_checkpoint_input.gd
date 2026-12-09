@@ -1,6 +1,12 @@
 extends "res://tests/five_day_playthrough.gd"
 
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
+const VISITS := {
+    2: ["recipe", 1, "market"],
+    3: ["maya_fracture", 0, "bookstore"],
+    4: ["rae", 1, "lookout"],
+    5: ["performance", 1, "lookout"],
+}
 
 func click_at(point:Vector2)->void:
     var move:=InputEventMouseMotion.new()
@@ -29,6 +35,31 @@ func show_card(index:int) -> Control:
     paper.configure(host.campaign,journey.current_step())
     return paper
 
+func check_visit(day:int,event_id:String,index:int,place:String)->void:
+    host._close()
+    var journey=host.campaign.journey
+    journey.state.day=day
+    for need:String in journey.event(event_id).get("after",[]):journey.state.events[need].done=true
+    journey.state.events[event_id].done=false
+    journey.state.events[event_id].step=index
+    journey.state.selected=event_id
+    host.core.state.minute=740
+    if place in host.SHOP_INTERIORS:host._shop_room(place)
+    else:
+        host.core.state.location=host.campaign._district(place)
+        host._world(place)
+        host.walker.foot.x=host.campaign._anchor(place)
+    await settle(.5)
+    var step:Dictionary=journey.current_step()
+    if not verify(step.get("place")==place and host.campaign.at(place),"day %d at %s"%[day,place]):return
+    host.campaign._show_next_step(step)
+    await settle(.4)
+    if not verify(not is_instance_valid(host.modal),"day %d waits for input at %s"%[day,place]):return
+    if not await click("CampaignInteract"):return
+    verify(is_instance_valid(host.modal) and host.modal.get("expected_token")=="%s:%d"%[event_id,index],
+        "day %d opens the actual next task with input"%day)
+    await shot("day-%d-visit"%day)
+
 func run() -> void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -42,9 +73,21 @@ func run() -> void:
     var saved: String="user://qa/music-%d/campaign.json"%Time.get_ticks_usec()
     journey.path=saved
     verify(journey.new_journey(),"create isolated save")
+    host.core.new_game()
+    # Each unrelated street visit can run cold to keep its textures separate
+    # from the full, two-checkpoint card replay.
+    for arg:String in OS.get_cmdline_user_args():
+        if not arg.begins_with("--visit-day="):continue
+        var day := int(arg.trim_prefix("--visit-day="))
+        if not VISITS.has(day):
+            quit(2)
+            return
+        var visit: Array = VISITS[day]
+        await check_visit(day,visit[0],visit[1],visit[2])
+        await report("CAMPAIGN_VISIT day=%d " % day)
+        return
     journey.state.events.xanni.done=true
     journey.state.selected="music_found"
-    host.core.new_game()
     host.core.state.location="chess_stall"
     host._world("chess_stall")
     await settle(.35)
@@ -60,6 +103,10 @@ func run() -> void:
     await settle(.55)
     verify(host.campaign.street_music_gain>far_gain*2.0,"the sound grows with proximity")
     verify(not host.campaign.interact_here(),"cannot pick up the card from out of reach")
+    host.campaign._show_next_step(journey.current_step())
+    await settle(.2)
+    verify(not is_instance_valid(host.modal),"a street follow-up waits for the real object")
+    verify(journey.validate(journey.current_step(),{"found":true})!="","the campaign rejects a pickup without the sound evidence")
     host.walker.foot.x=anchor-62
     await settle(.35)
     verify(is_instance_valid(node("DroppedMusicCard")),"the supplied cover is on the pavement")
@@ -73,12 +120,18 @@ func run() -> void:
         "pickup stops the street sound and the closed card waits for a hand")
     var mechanism:=node("Authored_music_folded")
     await click("MusicCardFold")
-    verify(street.unfolded_music_card and street.card_player.playing and not street.finish_button.disabled,
-        "player opens the held card and hears it")
+    verify(street.unfolded_music_card and street.card_player.playing and street.finish_button.disabled,
+        "opening the card doesn't collect it before the roar")
     verify(street.card_player.stream is AudioStreamWAV and is_equal_approx(street.card_player.stream.get_length(),8.0),
         "the card plays the recorded eight-second kaiju cue")
     await settle(.55)
     verify(street.card_player.get_playback_position()>.2,"the short cue advances in engine")
+    verify(street.finish_button.disabled,"a partial cue does not count")
+    await click("MusicCardFold")
+    verify(street.finish_button.disabled and not street.answer.has("card_listened"),"closing early leaves the sound unrecorded")
+    await click("MusicCardFold")
+    await settle(2.45)
+    verify(not street.finish_button.disabled and street.answer.get("card_listened",false),"the heard roar unlocks the pickup")
     verify(is_equal_approx(mechanism.opening,1.0),"first lift reaches its open pose")
     await shot("roadside-open")
     await click("MusicCardFold")
@@ -175,9 +228,17 @@ func run() -> void:
     await settle(.68)
     verify(node("Authored_music_open")!=null and claim.card_player.stream==host.campaign.MUSIC_CARD_TRACK and claim.card_player.playing,
         "day five manually unfolds the same card and plays the same sound")
-    await shot("day-five-card")
     await inspect_detail()
-    verify(0 in claim.answer.seen and not claim.finish_button.disabled,"day five records the monster cue after opening")
+    verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
+    await settle(2.45)
+    var audio_save: String=FileAccess.get_sha256(saved)
+    await click("CardMatch_roar_then_horns")
+    verify(claim.finish_button.disabled and not claim.answer.has("card_match") and FileAccess.get_sha256(saved)==audio_save,
+        "reversing the sounds leaves the match unresolved and the save untouched")
+    await click("CardMatch_horns_then_roar")
+    verify(claim.answer.get("card_match")=="horns_then_roar" and not claim.finish_button.disabled,
+        "the heard order matches what the sender described")
+    await shot("day-five-card")
     claim.request_close()
     await settle()
     journey.state.events.music_home.step=2
@@ -193,7 +254,7 @@ func run() -> void:
     await click("PresentEnvelope")
     await click("OfferToResident")
     await settle(.35)
-    await click("TalkPrompt")
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
     verify(is_instance_valid(node("AdvanceDialogue")),"the recipient speaks only after the conversation cue")
     for turn in 20:
         if journey.token()!="music_home:2":break
@@ -207,8 +268,11 @@ func run() -> void:
     verify(host._collect_bag_entries().all(func(item:Dictionary):return item.id!="campaign:music_card"),
         "a delivered card no longer remains in the bag")
     await shot("day-five-receipt")
+    await report("MUSICAL_CARD ")
+
+func report(label: String) -> void:
     host.sound.shutdown()
     host.queue_free()
     await process_frame
-    print("MUSICAL_CARD checks=",checks," failures=",errors.size())
+    print(label,"checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)

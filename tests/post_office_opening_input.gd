@@ -69,6 +69,8 @@ func _run() -> void:
 			await _key(KEY_ESCAPE)
 			await _text("Save and title" if locale == "en" else "保存并回到封面")
 			await _named("ContinueShift")
+			await _named("LegacyJourney" if _node("LegacyJourney")!=null else "ChapterDay1")
+			await _wait(func():return host.view!="title" and not host.busy,"chapter resumes the saved interior")
 			_check(host.view == "post_office_room" and host.post_office_room_index == 0,"continue at postal location restores new interior")
 			_check(host.core.state.minute == minute,"continue preserves time")
 			host.queue_free()

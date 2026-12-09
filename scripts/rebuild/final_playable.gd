@@ -552,7 +552,7 @@ func _title() -> void:
 	logo_fade.parallel().tween_property(logo,"modulate:a",1.0,.85)
 	_title_action_pending=false
 	var start:=_cover_button("start","NewShift",Rect2(Vector2(425,1542)*logical_scale,Vector2(1832,495)*logical_scale),_tr("开始新旅程","Start"),_start)
-	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("章节","Chapter"),func():_change_scene(_resume),not core.has_save() and not campaign.journey.has_save())
+	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("章节","Chapter"),_chapter_select)
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	_refresh_cover_language()
@@ -593,7 +593,7 @@ func _focus_title_default()->void:
 	var focused:=get_viewport().gui_get_focus_owner()
 	if is_instance_valid(focused) and stage.is_ancestor_of(focused):return
 	var target:=stage.find_child("ContinueShift",true,false) as Button
-	if target==null or target.disabled:target=stage.find_child("NewShift",true,false) as Button
+	if target==null or not (core.has_save() or campaign.journey.has_save()):target=stage.find_child("NewShift",true,false) as Button
 	if target!=null:target.grab_focus()
 
 func _stage_plan(id:String) -> Dictionary:
@@ -606,6 +606,32 @@ func _stage_plan(id:String) -> Dictionary:
 		result.spawn=Vector2(380,823)
 		result.entrance=Vector2(810,818)
 	return result
+
+func _chapter_select()->void:
+	if busy or view!="title":return
+	var journey=campaign.journey
+	if journey.has_save():
+		if not journey.load_journey():
+			_show_save_problem(campaign.localized_error(journey.last_error))
+			return
+	else:
+		journey.state={}
+	var board:=preload("res://scripts/ui/chapter_envelopes.gd").new()
+	_close()
+	modal=board
+	UI.place(board,self,Rect2(0,0,1600,900))
+	board.configure(journey,preferences.values.language,core.has_save() and not journey.has_save())
+	board.paper_sound.connect(func(cue:String):sound.play(cue))
+	board.closed.connect(func():
+		_close(true)
+		stage.get_node("ContinueShift").grab_focus())
+	board.legacy_requested.connect(func():_change_scene(_resume))
+	board.chapter_requested.connect(func(day:int):
+		if not journey.select_chapter(day):
+			board.unlock_input()
+			_show_save_problem(campaign.localized_error(journey.last_error))
+			return
+		_change_scene(_resume))
 
 func _start() -> void:
 	if busy:return
@@ -913,14 +939,17 @@ func _install_shop_doors(road: Control) -> void:
 		door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var door_y := 526.0 if place=="food_truck" else 535.0
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
-		door.pressed.connect(func():
-			if not road.can_walk.call():return
-			if not campaign.can_enter_shop(place):
-				_show_closed_hours(place)
-			elif _shop_door_ready(place):
-				walker.walk_to(Vector2(x,872),_enter_shop.bind(place)))
+		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
 	_refresh_shop_fronts()
+
+func _approach_shop_door(place: String) -> void:
+	if not _street_road.can_walk.call():return
+	if not campaign.can_enter_shop(place):
+		_show_closed_hours(place)
+	elif _shop_door_ready(place):
+		var x: float = _shop_fronts[place].x
+		walker.walk_to(Vector2(x,872),_enter_shop.bind(place))
 
 func _show_closed_hours(place:String)->void:
 	if busy or is_instance_valid(modal) or campaign.can_enter_shop(place):return
@@ -944,12 +973,13 @@ func _refresh_shop_fronts()->void:
 
 func _near_shop_front(place: String) -> bool:
 	var reach:=_shop_entry_range(place)
-	return walker.foot.x>reach.x and walker.foot.x<reach.y
+	return walker.foot.x>=reach.x and walker.foot.x<=reach.y
 
 func _shop_entry_range(place:String)->Vector2:
 	var front: Dictionary = _shop_fronts[place]
-	var low := minf(front.x, front.arrival) - SHOP_DOOR_REACH
-	var high := maxf(front.x, front.arrival) + SHOP_DOOR_REACH
+	var arrival_reach:float=preload("res://scripts/rebuild/street_arrival.gd").ARRIVAL_RADIUS
+	var low := minf(front.x - SHOP_DOOR_REACH, front.arrival - arrival_reach)
+	var high := maxf(front.x + SHOP_DOOR_REACH, front.arrival + arrival_reach)
 	# The food-truck story speaks to the chef by the service hatch. The
 	# physical entry remains a separate interaction by the door.
 	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
@@ -978,6 +1008,12 @@ func _use_nearby_shop()->bool:
 			_enter_shop(place)
 			return true
 		if _shop_fronts[place].admission == "escorting":return true
+	# A crowded map arrival can put Anne just beyond the entrance.
+	# Walk the last few steps using the painted door's ordinary interaction.
+	for place: String in SHOP_INTERIORS:
+		if _shop_fronts.has(place) and campaign.at(place):
+			_approach_shop_door(place)
+			return true
 	return false
 
 func _shop_door_ready(place:String)->bool:
@@ -2800,6 +2836,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
+	# A quick selection joins this same courier job on arrival.
+	Walker.prepare_street(get_tree())
 
 func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
@@ -3149,9 +3187,14 @@ func _food_truck_offer()->void:
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
 	if not invited_after_service and (not _shop_invited("food_truck") or not campaign.can_enter_shop("food_truck")):return
+	# Defer the physical room and its textures until the player enters the truck.
+	var cooking := load("res://scripts/campaign/food_truck_cooking.gd") as GDScript
+	if cooking==null or not cooking.can_instantiate():
+		_sheet(_tr("餐车", "Food truck"),_tr("备菜间还没打开，等一下再试。", "The kitchen hasn’t opened. Try again in a moment."),[])
+		return
 	_close()
 	_hide_courier_for_closeup()
-	var kitchen_view:=preload("res://scripts/campaign/food_truck_cooking.gd").new()
+	var kitchen_view:Control=cooking.new()
 	kitchen_view.host=self
 	modal=kitchen_view
 	UI.place(kitchen_view,self,Rect2(0,0,1600,900))

@@ -701,6 +701,7 @@
           "kind": "sound",
           "place": "chess_stall",
           "title": "路边的音乐贺卡",
+          "card_cue_seconds": 2.25,
           "text": "棋摊那条街上，远远传来一声怪兽叫。",
           "gives": {
             "music_card": "路边捡到一张会响的贺卡，未写收件人。"
@@ -1096,8 +1097,32 @@
           "turns": [
             {
               "speaker": "Anne",
-              "zh": "找到了！一整袋面包边。它还在袋子上系了个结。",
-              "en": "Found it! A whole bag of crusts. It even tied a bow."
+              "zh": "找到了！一整袋面包边。这个结……是你系的？",
+              "en": "Found it! A whole bag of crusts. Did you tie that bow?"
+            },
+            {
+              "speaker": "小浣熊",
+              "zh": "唧！",
+              "en": "Chirp!",
+              "source_id": "c09_0392"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "又怎么啦？",
+              "en": "What is it this time?",
+              "source_id": "c09_0393"
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "它抢走……不是，它“申请”了我的面包边！",
+              "en": "It stole… sorry, it “applied for” my bread crusts!",
+              "source_id": "c09_0394"
+            },
+            {
+              "speaker": "Arthur",
+              "zh": "那你们得按流程驳回，不能追着他跑。",
+              "en": "Then turn down the application properly. You can’t just chase after him.",
+              "source_id": "c09_0395"
             },
             {
               "speaker": "Anne",
@@ -1109,6 +1134,17 @@
               "zh": "算认识吧。它只认两件事，吃的，还有我。",
               "en": "Sort of. There are two things it knows: food and me.",
               "source_id": "c09_0397"
+            },
+            {
+              "speaker": "小浣熊",
+              "zh": "唧唧！",
+              "en": "Chirp, chirp!",
+              "source_id": "c09_0398"
+            },
+            {
+              "speaker": "海鸥",
+              "zh": "嘎！嘎！",
+              "en": "Kraa! Kraa!"
             },
             {
               "speaker": "Anne",
@@ -3387,6 +3423,13 @@
           "title": "待认领的卡",
           "pages": [
             "开头三声过后，怪兽吼了一声。声音和宇星晴说的一样。"
+          ],
+          "card_cue_seconds": 2.25,
+          "card_match": "horns_then_roar",
+          "card_options": [
+            { "id": "roar_then_horns", "zh": "先吼一声，后面才响号角", "en": "A roar first, then the horns" },
+            { "id": "horns_then_roar", "zh": "三声号角，接着怪兽吼", "en": "Three horn blasts, then a roar" },
+            { "id": "horns_only", "zh": "只有三声号角", "en": "Three horn blasts on their own" }
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
