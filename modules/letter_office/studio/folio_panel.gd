@@ -12,7 +12,7 @@ var edge_color:=Color("85baa7")
 var postal_trim:=false
 func _draw() -> void:
 	if not material_book:preload("res://modules/letter_office/studio/stationery_box.gd").paint(self,Rect2(Vector2.ZERO,size),true)
-	elif open_amount>0.01:draw_fallback()
+	elif open_amount>0.01:draw_open_folio()
 	if is_instance_valid(cover):
 		cover.visible=open_amount<0.99;cover.scale.x=maxf(0.015,cos(open_amount*PI*0.5))
 	if preview_id>=0 and g:
@@ -36,14 +36,6 @@ func _draw() -> void:
 			draw_texture_rect(preload("res://modules/letter_office/gripped_knife.png"),Rect2(-1,-4,94,15),false)
 			draw_set_transform(Vector2.ZERO)
 
-func draw_fallback() -> void:
-	var board:=Rect2(Vector2.ZERO,size)
-	draw_rect(Rect2(Vector2(4,6),size),Color("503b303e"))
-	draw_rect(board,Color("697873"))
-	draw_rect(Rect2(9,8,size.x-17,size.y-14),Color("ac987a"))
-	draw_rect(Rect2(12,6,size.x-21,size.y-16),Color("d9c6a4"))
-	draw_rect(Rect2(14,4,size.x-25,size.y-18),Color("f0e4ca"))
-	draw_rect(Rect2(8,4,8,size.y-18),Color("b6a386"))
-	for y in [108,396]:
-		draw_line(Vector2(7,y),Vector2(18,y+2),Color("746c58"),3,true)
-		draw_line(Vector2(7,y-1),Vector2(18,y+1),Color("ddcfaa"),1.5,true)
+func draw_open_folio() -> void:
+	const Desk = preload("res://modules/letter_office/desk_view.gd")
+	draw_texture_rect(Desk.Bitmap.texture(Desk.ART + "open_folio.webp"), Rect2(Vector2.ZERO,size), false)

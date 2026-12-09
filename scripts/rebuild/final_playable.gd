@@ -1746,19 +1746,16 @@ func _post_office_room(index:int=0) -> void:
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
-	# The chair and the window-side writing ledge share one seated view.
+	# Sit in the painted chair to use the front writing table.
 	# The recessed pigeonholes have their own sorting action.
 	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
 	chair.set_script(WindowChairTarget)
-	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(533,550,483,27),"seated")
 	chair.visible=post_office_room_index==1
-	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
 	reference.visible=campaign.active() and post_office_room_index==0
 	desk.visible=campaign.active() and post_office_room_index==1
 	room.room_changed.connect(func(next_index:int):
 		chair.visible=next_index==1
-		ledge.visible=chair.visible
 		post_office_room_index=next_index
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0

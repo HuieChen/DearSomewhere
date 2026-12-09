@@ -3,20 +3,20 @@ extends Control
 signal page_taken
 const Slugs=preload("res://modules/letter_office/type_slugs.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
-# Key centres are in the original machine artwork coordinates.
-const KEY_CENTRES=[Vector2(379,339),Vector2(407,345),Vector2(444,350),Vector2(479,356),Vector2(516,362),Vector2(557,371),Vector2(599,381),
-	Vector2(357,353),Vector2(391,361),Vector2(425,367),Vector2(463,372),Vector2(497,379),Vector2(533,387),Vector2(573,393),
-	Vector2(372,375),Vector2(406,383),Vector2(443,391),Vector2(479,397),Vector2(513,403),Vector2(552,408),Vector2(586,416),
-	Vector2(358,392),Vector2(401,404),Vector2(432,410),Vector2(462,416),Vector2(492,422),Vector2(524,427),Vector2(566,436)]
+# Key centres are in the machine sprite coordinates.
+const KEY_CENTRES=[Vector2(381,347),Vector2(419,351),Vector2(457,354),Vector2(496,357),Vector2(536,360),Vector2(576,364),Vector2(615,366),
+	Vector2(365,369),Vector2(404,373),Vector2(442,377),Vector2(482,380),Vector2(523,384),Vector2(564,387),Vector2(605,390),
+	Vector2(365,394),Vector2(404,398),Vector2(442,401),Vector2(482,405),Vector2(523,408),Vector2(564,411),Vector2(605,414),
+	Vector2(351,418),Vector2(390,421),Vector2(431,424),Vector2(470,428),Vector2(511,431),Vector2(552,435),Vector2(596,439)]
 const KEYS="qwertyuiopasdfghjklzxc⇧vbnm↵"
 # Frame the entire machine and the loose sheet above the desk lip.
 const ART_TO_DESK := Transform2D(Vector2(1.25,0), Vector2(0,1.25), Vector2(110,-56))
 const SLOT=Rect2(355,191,362,120)
 const STOCK_ART := Rect2(18,356,181,199)
 const STOCK := Rect2(STOCK_ART.position+Vector2(47,40),Vector2(123,102))
-const PAPER_EDGE=Vector2(407,249)
+const PAPER_EDGE=Vector2(408,222)
 const PITCH=Vector2(9.4,14)
-const ANGLE=.17
+const ANGLE=.08
 var office
 var paper_face:Texture2D
 var letters:=""
@@ -85,7 +85,7 @@ func _draw()->void:
 	for i in KEYS.length():
 		var c:=KEYS[i]
 		var p:Vector2=KEY_CENTRES[i]
-		draw_set_transform_matrix(ART_TO_DESK * Transform2D(.18,p))
+		draw_set_transform_matrix(ART_TO_DESK * Transform2D(ANGLE,p))
 		var ink=Color("783e2e") if press_key==c else Color("55453c")
 		draw_string(office.FONT,Vector2(-9,3),c.to_upper() if shift else c,HORIZONTAL_ALIGNMENT_CENTER,18,10,ink)
 	draw_set_transform_matrix(ART_TO_DESK * Transform2D(.18,Vector2(671,376)))
@@ -119,7 +119,7 @@ func _gui_input(e:InputEvent)->void:
 				for i in KEYS.length():
 					var d:Vector2=(pointer-KEY_CENTRES[i])/Vector2(15,10)
 					if d.length()<=1.1:tap(KEYS[i]);accept_event();return
-				if Rect2(367,426,176,36).has_point(pointer):strike(" ");accept_event()
+				if Rect2(355,444,215,28).has_point(pointer):strike(" ");accept_event()
 		else:
 			var was:=held
 			if was=="out":update_pull()

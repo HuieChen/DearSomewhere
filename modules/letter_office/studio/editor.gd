@@ -116,7 +116,7 @@ func _ready()->void:
 	ready_done=true
 
 func _draw()->void:
-	var wood:=preload("res://scripts/rebuild/authored_bitmap.gd").texture(Desk.ART+"seated_window.webp")
+	var wood:=preload("res://scripts/rebuild/authored_bitmap.gd").texture(Desk.ART+"chair_table.webp")
 	draw_texture_rect_region(wood,Rect2(0,0,1600,900),Rect2(wood.get_size()*Vector2(.05,.28),wood.get_size()*Vector2(.90,.60)))
 
 func build_ui()->void:
