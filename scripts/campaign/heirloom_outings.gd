@@ -49,8 +49,10 @@ func spot(road,id:String,caption:String,bounds:Rect2,x:float,use:Callable)->void
     var hit:=Button.new()
     hit.name=id
     hit.accessibility_name=caption
+    hit.tooltip_text=caption
     hit.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(hit)
+    hit.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d684155")))
     hit.set_meta("owns_interaction_feedback",true)
     UI.place(hit,road.world,bounds)
     hit.pressed.connect(func():
@@ -187,9 +189,11 @@ static func record_sleeves(game)->void:
         var sleeve:=Button.new()
         sleeve.name="PlayKeepsakeRecord" if personal else "PlayOldRecording"
         sleeve.accessibility_name=label
+        sleeve.tooltip_text=label
         sleeve.mouse_default_cursor_shape=CURSOR_POINTING_HAND
         sleeve.set_meta("owns_interaction_feedback",true)
         preload("res://scripts/campaign/daily_mail_desk.gd").bare(sleeve)
+        sleeve.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d684155")))
         UI.place(sleeve,game.stage,bounds)
         sleeve.pressed.connect(play_record.bind(game,personal))
 

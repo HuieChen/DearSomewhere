@@ -368,12 +368,10 @@ func _rest() -> void:
     if controller.journey.can_sleep():
         controller._sleep()
     else:
-        var index:int=controller.journey.next_evening_object() if evening_complete else -1
-        var object:Dictionary=controller.journey.catalog.nights[int(controller.journey.state.day)-1].objects[index] if index>=0 else {}
         controller._talk({"speaker":"Anne","ambient":true,"turns":[{
             "speaker":"Anne",
-            "zh":object.get("room_hint","还有信没送完。"),
-            "en":object.get("room_hint_en","I still have mail to deliver.")
+            "zh":controller.evening_lead(false) if evening_complete else "还有信没送完。看看任务单上记的是哪一件。",
+            "en":controller.evening_lead(true) if evening_complete else "There’s mail left. Which piece did I put on my task slip?"
         }]},Callable(),true)
         controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
 
