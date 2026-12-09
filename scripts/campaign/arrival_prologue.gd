@@ -17,7 +17,7 @@ func configure(value:Control)->void:
     var paper:=UI.panel(self,Rect2(300,710,1000,120),Color("faf3e5"));paper.modulate.a=.94
     caption=UI.label(paper,host._tr("外婆去世后，Anne 回到了 Solmere。","After Grandma died, Anne came back to Solmere."),Rect2(40,20,910,72),29,Color("435b57"))
     var skip:=UI.button(self,host._tr("跳过","Skip"),Rect2(1390,45,130,50),finish);skip.name="PrologueSkip"
-    next=UI.button(self,host._tr("继续 →","Continue \u2192"),Rect2(1305,765,220,62),advance);next.name="PrologueNext"
+    next=UI.button(self,host._tr("继续 ▶","Continue ▶"),Rect2(1305,765,220,62),advance);next.name="PrologueNext"
     letter=UI.texture(self,"",Rect2(560,310,480,300));letter.texture=preload("res://scripts/campaign/campaign_art.gd").texture("envelope")
     letter.modulate.a=0.0;letter.pivot_offset=letter.size*.5
     turn=clampi(int(host.campaign.journey.state.get("intro_turn",0)),0,2)
@@ -26,7 +26,7 @@ func configure(value:Control)->void:
         caption.text=host._tr("她留下的邮局，还在每天开门。","The post office she left behind still opened every day.")
     if turn==2:
         caption.text=host._tr("Anne 还不知道会在这里待多久。","Anne didn't know how long she'd stay.")
-        next.text=host._tr("走进邮局 →","Enter the post office \u2192")
+        UI.NavigationMark.caption(next,host._tr("走进邮局 ▶","Enter the post office ▶"))
     save_notice=UI.label(self,"",Rect2(350,840,900,38),20,Color("435b57"))
     host.sound.set_location("post_office",540,false)
     if is_instance_valid(host.walker):host.walker.manual_enabled=false
@@ -51,7 +51,7 @@ func advance()->void:
             _fade_caption()
         2:
             caption.text=host._tr("Anne 还不知道会在这里待多久。","Anne didn't know how long she'd stay.")
-            next.text=host._tr("走进邮局 →","Enter the post office \u2192");_fade_caption()
+            UI.NavigationMark.caption(next,host._tr("走进邮局 ▶","Enter the post office ▶"));_fade_caption()
         _:finish()
 func request_close()->void:finish()
 func checkpoint_for_quit()->bool:

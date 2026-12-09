@@ -481,8 +481,8 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false)
     pile.configure(pages,event_id,role,controller.host.preferences.values.language=="en",index,&"CampaignDocument",well)
     var paper:=pile.resting
     var footer:=Vector2(paper.get_center().x,paper.end.y-53)
-    var prev:=_folio_arrow("‹",footer+Vector2(-94,0),-1,pile.turn.bind(-1))
-    var next:=_folio_arrow("›",footer+Vector2(41,0),1,pile.turn.bind(1))
+    var prev:=_folio_arrow("◀",footer+Vector2(-94,0),-1,pile.turn.bind(-1))
+    var next:=_folio_arrow("▶",footer+Vector2(41,0),1,pile.turn.bind(1))
     prev.name="EnclosurePrevious" if enclosure else "PagePrevious"
     next.name="EnclosureNext" if enclosure else "PageNext"
     prev.visible=pages.size()>1
@@ -574,9 +574,9 @@ func _war_reader(pages: Array, seen: Array) -> void:
             scroll.add_child(page_art)
             scans.append(scroll)
         var nav_y:=READING_WELL.end.y-52.0
-        var previous:=_action(area,"←",Rect2(248,nav_y,100,50),func():turn_scan.call(-1))
+        var previous:=_action(area,"◀",Rect2(248,nav_y,100,50),func():turn_scan.call(-1))
         previous.name="FacsimilePrevious"
-        var next:=_action(area,"→",Rect2(411,nav_y,100,50),func():turn_scan.call(1))
+        var next:=_action(area,"▶",Rect2(411,nav_y,100,50),func():turn_scan.call(1))
         next.name="FacsimileNext"
         var count:=_caption(area,"",Rect2(347,nav_y,64,50),21,MailDesk.INK,true)
         var arrange:=func(index:int):
@@ -811,7 +811,7 @@ func _inspection() -> void:
             Rect2(259,400,230,48),_flip_returning_card)
         action.name="DayFiveMusicCardFold"
     elif pages.size() > 1 and folio != "comparison":
-        var prev := _action(area, "←", Rect2(180,411,100,50),func():_page(-1))
+        var prev := _action(area, "◀", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
         if page > 0:
@@ -819,7 +819,7 @@ func _inspection() -> void:
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
         pagination.add_theme_color_override("font_color",MailDesk.INK)
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        var next := _action(area, "→", Rect2(450,411,100,50),func():_page(1))
+        var next := _action(area, "▶", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
         if not next.disabled:
@@ -878,7 +878,7 @@ func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:
     button.position.x = -5 if previous else 437
     button.size.x = 285
     button.add_theme_font_size_override("font_size",19)
-    button.text = "← "+caption if previous else caption+" →"
+    UI.NavigationMark.caption(button,"◀ "+caption if previous else caption+" ▶")
     button.accessibility_name = caption
     button.accessibility_description = _tr("在纸上滚动滚轮，或按上翻页键、下翻页键。","Scroll over the paper, or use Page Up / Page Down.")
 

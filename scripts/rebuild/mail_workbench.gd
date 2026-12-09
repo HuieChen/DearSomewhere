@@ -665,7 +665,7 @@ func _draw_envelope(face:String,physical_details:bool=true) -> void:
 	if physical_details and _snapshot.seal_condition in ["open","closed_unsealed"]:_paint_envelope_flap(rect)
 	if physical_details and _snapshot.operation_mode=="reseal" and _snapshot.paper_location=="inside":
 		var flap: Rect2=model.object_rect("flap")
-		_text("↓",flap.position+Vector2(10,24),40,24,INK)
+		_text("▼",flap.position+Vector2(10,24),40,24,INK)
 
 func envelope_text_layout(text:String,safe:Rect2,font_size:int) -> Dictionary:
 	return Imprint.layout(get_theme_font("font"),text,safe,font_size)
@@ -713,7 +713,7 @@ func _draw_paper() -> void:
 		var amount:float=_snapshot.fold_progress[index]
 		var fold:Rect2=model.object_rect("fold_"+str(index))
 		if amount<1.0:_draw_sprite("letter_paper",Rect2(rect.position+Vector2(12,25+index*70),Vector2(160*(1-amount),45)))
-		_text("→" if index==0 else "↓",fold.position+Vector2(4,7),70,18,INK)
+		_text("▶" if index==0 else "▼",fold.position+Vector2(4,7),70,18,INK)
 	if model.body_is_currently_visible() and not core.body_text(case_id).is_empty():
 		_text(core.body_text(case_id).left(80)+"…",rect.position+Vector2(16,18),170,11,INK)
 		if _snapshot.attachment_location!="none":Art.paint(self,"attachment_photo",model.object_rect("attachment"))

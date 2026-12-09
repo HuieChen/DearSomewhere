@@ -593,7 +593,7 @@ func mount()->void:
             host.stage.remove_child(old)
             old.queue_free()
         if journey.state.evidence.has("attic_key"):
-            var attic:=UI.paper_action(host.stage,host._tr("↑ 二楼","↑ Upstairs"),Rect2(1330,113,170,54),open_attic)
+            var attic:=UI.paper_action(host.stage,host._tr("▲ 二楼","▲ Upstairs"),Rect2(1330,113,170,54),open_attic)
             attic.name="AtticEntry";attic.z_index=3
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
@@ -759,7 +759,7 @@ func refresh_stage_language()->void:
         notice.get_node("Caption").text=title
         notice.accessibility_name=title
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
-    if attic!=null:attic.text=host._tr("↑ 二楼","↑ Upstairs")
+    if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
         if not step.is_empty():

@@ -67,20 +67,6 @@ class SceneArrow extends Button:
 		_idle_phase = fposmod(_idle_phase + delta * TAU / 3.2, TAU)
 		queue_redraw()
 
-	func _painted_triangle(ink:Color) -> void:
-		# Slightly rounded corners and a quiet edge keep the paper marker legible
-		# over both the sunny counter and the shadowed workroom.
-		var points := PackedVector2Array([
-			Vector2(-18,-20),Vector2(-16,-23),Vector2(-12,-23),
-			Vector2(21,-5),Vector2(24,-2),Vector2(24,2),
-			Vector2(21,5),Vector2(-12,23),Vector2(-16,22),Vector2(-18,19),
-		])
-		for index:int in points.size():
-			points[index].x *= direction
-		draw_colored_polygon(points,ink)
-		points.append(points[0])
-		draw_polyline(points,Color(0.37,0.29,0.20,0.55*ink.a),1.65,true)
-
 	func _draw() -> void:
 		var drift := sin(_idle_phase) * 1.2 * (1.0-_hover_amount) if not is_close else 0.0
 		var center := size * 0.5 + Vector2(float(direction)*(drift+3.5*_hover_amount),1.0*_press_amount)
@@ -91,7 +77,8 @@ class SceneArrow extends Button:
 			_stroke(PackedVector2Array([Vector2(-9,-9),Vector2(9,9)]),ink,4.4)
 			_stroke(PackedVector2Array([Vector2(9,-9),Vector2(-9,9)]),ink,4.4)
 		else:
-			_painted_triangle(ink)
+			var mark := "◀" if direction < 0 else "▶"
+			draw_texture_rect(preload("res://scripts/ui/navigation_mark.gd").texture(mark,56),Rect2(-28,-28,56,56),false,ink)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -2022,7 +2022,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var previous_id := ""
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
-		UI.paper_action(paper,"‹  "+_tr("返回背包","Back to bag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
+		UI.paper_action(paper,"◀  "+_tr("返回背包","Back to bag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
 		UI.paper_close(paper,Rect2(paper_size.x-101,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
 		var places:Array[String]=[""]
 		var place_labels:Dictionary={}
@@ -2501,7 +2501,7 @@ func _dialogue(id:String, line:String) -> void:
 	if not carried.is_empty():
 		choices.append({"id":"deliver","text":"交出手中的这封信"})
 	else: choices.append({"id":"bag","text":"从邮袋取出邮件"})
-	choices.append({"id":"leave","text":"结束交谈 →"})
+	choices.append({"id":"leave","text":"结束交谈 ▶"})
 	_conversation_person=id
 	dialogue.configure(core.known_person_label(id),line,choices,"CHAR_courier",str(PERSON_ART.get(id,"")))
 	dialogue.cue.connect(sound.play)
@@ -2608,10 +2608,10 @@ func _registry() -> void:
 		if not item.available:continue
 		UI.label(p,"第 %s 件"%id.right(2),Rect2(45,row,125,44),23)
 		if str(item.disposition).is_empty():
-			UI.button(p,"写下去向与原因 →",Rect2(211,row,690,44),func():_register_case(id)).name="Register_"+id
+			UI.button(p,"写下去向与原因 ▶",Rect2(211,row,690,44),func():_register_case(id)).name="Register_"+id
 		elif core.resolution_view(id).is_empty():
-			UI.button(p,"%s · 填写处理单 →"%DISPOSITION.get(item.disposition,"已有去向"),Rect2(211,row,690,44),func():_resolution(id)).name="Resolution_"+id
-		else:UI.button(p,"%s · 查看已盖单 →"%DISPOSITION.get(item.disposition,"已有去向"),Rect2(211,row,690,44),func():_read_resolution(id)).name="RecordedResolution_"+id
+			UI.button(p,"%s · 填写处理单 ▶"%DISPOSITION.get(item.disposition,"已有去向"),Rect2(211,row,690,44),func():_resolution(id)).name="Resolution_"+id
+		else:UI.button(p,"%s · 查看已盖单 ▶"%DISPOSITION.get(item.disposition,"已有去向"),Rect2(211,row,690,44),func():_read_resolution(id)).name="RecordedResolution_"+id
 		row+=74
 	var pending:Dictionary=core.state.world_flags.get("delegated_delivery",{})
 	if not pending.is_empty() and not pending.get("arrived",false):

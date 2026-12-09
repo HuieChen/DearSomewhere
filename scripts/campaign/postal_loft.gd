@@ -111,7 +111,7 @@ func configure(value: Node) -> void:
                 lift.chain().tween_callback(suitcase.queue_free)
             else:suitcase.queue_free())
 
-    var down := UI.paper_action(self, controller.host._tr("↓ 一楼", "↓ Downstairs"),
+    var down := UI.paper_action(self, controller.host._tr("▼ 一楼", "▼ Downstairs"),
             Rect2(1350, 811, 200, 52), func():
                 controller.host._change_scene(func():
                     controller.host._post_office_room(1)

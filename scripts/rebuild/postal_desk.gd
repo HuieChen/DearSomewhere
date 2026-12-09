@@ -207,5 +207,5 @@ func _draw() -> void:
 		Art.paint(self,"envelope_front",Rect2(letter_rect.position+Vector2(6,8),Vector2(390,219)),Color(0.03,0.05,0.04,0.18))
 		_paint_mail(waiting[0],Rect2(letter_rect.position,Vector2(390,219)))
 	var font:Font=get_theme_font("font")
-	draw_string(font,Vector2(35,813),"← 门外",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ede4ca"))
+	draw_string(font,Vector2(35,813),"◀ 门外",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ede4ca"))
 	draw_set_transform(Vector2.ZERO)

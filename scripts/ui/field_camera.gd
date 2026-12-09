@@ -235,7 +235,7 @@ func _build_review()->void:
 	_caption_editor.focus_exited.connect(_save_caption)
 	_caption_timer=Timer.new();_caption_timer.one_shot=true;_caption_timer.wait_time=.45;add_child(_caption_timer);_caption_timer.timeout.connect(_save_caption)
 	_caption_notice=_label("",Rect2(420,730,760,32),21,HORIZONTAL_ALIGNMENT_CENTER);_caption_notice.reparent(_review)
-	for item:Array in [["PreviousPhoto","‹",Rect2(228,340,90,100),-1],["NextPhoto","›",Rect2(1282,340,90,100),1]]:
+	for item:Array in [["PreviousPhoto","◀",Rect2(228,340,90,100),-1],["NextPhoto","▶",Rect2(1282,340,90,100),1]]:
 		var button:=_button(item[1],item[2],54);button.reparent(_review);button.name=item[0];button.pressed.connect(func():_step_review(int(item[3])))
 	_album_button=_button(_t("导出照片","Export photo"),Rect2(382,774,390,64),28);_album_button.reparent(_review);_album_button.name="SaveToAlbum";_album_button.disabled=true;_album_button.pressed.connect(export_current_photo)
 	_album_open=_button(_t("打开文件夹","Open folder"),Rect2(1176,730,240,36),21);_album_open.reparent(_review);_album_open.name="OpenAlbum";_album_open.hide()

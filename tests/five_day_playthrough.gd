@@ -32,6 +32,15 @@ func click(id:String)->bool:
         await settle(.25)
         button=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
+    var directions:Dictionary={"AtticEntry":"▲","LoftDownstairs":"▼","KeptLetterPrevious":"◀","KeptLetterNext":"▶"}
+    if directions.has(id):
+        var action:=button as Button
+        var mark:String=directions[id]
+        verify(action!=null and action.icon==preload("res://scripts/ui/navigation_mark.gd").texture(mark),"direction and active target agree: "+id)
+        var day:int=host.campaign.journey.state.day
+        if id=="AtticEntry" and not screenshot_events.has("stairs_"+str(day)):
+            screenshot_events["stairs_"+str(day)]=true
+            await shot("stairs_"+str(day))
     var speaker_panel:=button.get_parent()
     await click_at(button.get_global_rect().get_center())
     if id=="OfferToResident":
@@ -392,6 +401,8 @@ func run()->void:
                 await click_at(room.next_arrow.get_global_rect().get_center());await settle(.6)
             await click("AtticEntry");await wait_ready()
             var loft:=node("PostalSecondFloor")
+            var stairs:=node("LoftDownstairs") as Button
+            verify(stairs!=null and stairs.icon==preload("res://scripts/ui/navigation_mark.gd").texture("▼"),"downstairs triangle in the loft on day "+str(journey.state.day))
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
                 if i in journey.state.attic.get(str(int(journey.state.day)),[]):continue
                 var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[i]

@@ -217,7 +217,7 @@ func _rebuild() -> void:
 	if section != 3:
 		var has_art := Art.texture("handbook_open") != null
 		var previous_box := Rect2(105,692,160,104) if has_art else Rect2(135,731,88,48)
-		var previous := _button("PreviousPage", "" if has_art else "‹", previous_box, _flip.bind(-1), 32)
+		var previous := _button("PreviousPage", "◀", previous_box, _flip.bind(-1), 32)
 		previous.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		previous.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		previous.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
@@ -225,7 +225,7 @@ func _rebuild() -> void:
 		previous.visible = has_art or pages > 1
 		previous.mouse_default_cursor_shape = Control.CURSOR_ARROW if previous.disabled else Control.CURSOR_POINTING_HAND
 		var next_box := Rect2(1335,692,160,104) if has_art else Rect2(1377,731,88,48)
-		var next := _button("NextPage", "" if has_art else "›", next_box, _flip.bind(1), 32)
+		var next := _button("NextPage", "▶", next_box, _flip.bind(1), 32)
 		next.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		next.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 		next.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
@@ -372,7 +372,7 @@ func _draw_evidence() -> void:
 	_reading("EvidenceText", str(fact.text), Rect2(850,358,420,195), 24)
 	var publicness := str(fact.get("public_or_private", ""))
 	_label({"public": _t("公开资料", "Public record"), "voluntary": _t("当面答复", "Spoken in person"), "physical": _t("亲手查看的物件", "Examined object")}.get(publicness, _t("观察记录", "Observation")), Rect2(851,572,420,32), 18, MUTED)
-	_button("IncludeSource", "从草稿抽出这条来源" if selected_id in selected_sources else "把这条来源夹进推断页 →", Rect2(842,606,445,43), _toggle_source, 21)
+	_button("IncludeSource", "从草稿抽出这条来源" if selected_id in selected_sources else "把这条来源夹进推断页 ▶", Rect2(842,606,445,43), _toggle_source, 21)
 
 
 func _draw_letter() -> void:
@@ -569,7 +569,7 @@ func _ui_text(value: String) -> String:
 		"人物":"People", "见闻":"Sources", "信件":"Letters", "推断":"Draft", "随身记录":"Field notes",
 		"邮局":"Post office", "社区中心":"Community centre", "居民楼":"Sea Steps", "公交站":"Tram stop", "观景台":"Lookout", "棋摊":"Chess stall", "塔罗店":"Tarot shop", "地点未记录":"Place not recorded",
 		"市政通知":"Town notice", "旧瓷牌":"Old ceramic sign", "住户公示":"Resident notice", "Mira 门口":"Mira's door", "器材借还簿":"Equipment register", "站点时刻表":"Tram timetable", "本地邮件服务规则":"Postal regulations", "修复后的转寄标签":"Recovered forwarding label", "现行住户表":"Resident register", "志愿者收信登记":"Volunteer mail register", "旧件背面":"Old envelope back", "历年活动照片":"Community photograph", "现行志愿者公告":"Volunteer notice", "旧值台账簿":"Old desk ledger", "旧值班表":"Old duty roster", "正式处置规则":"Handling regulations",
-		"从草稿抽出这条来源":"Remove source from draft", "把这条来源夹进推断页 →":"Attach source to draft", "夹入的来源":"Attached sources", "收工归档 · 已确认":"Filed · verified", "来源核对记录。\n邮件去向仍保留在原回执上。":"Source verification record.\nOriginal receipts retain each delivery.", "HV 的署名 / 经手者":"HV signature / handler", "值台 / 岗位（照记录填写）":"Desk / assignment", "HV 是否为正式处置码":"Is HV an official code?", "写入暂定记录":"Record provisional finding"
+		"从草稿抽出这条来源":"Remove source from draft", "把这条来源夹进推断页 ▶":"Attach source to draft", "夹入的来源":"Attached sources", "收工归档 · 已确认":"Filed · verified", "来源核对记录。\n邮件去向仍保留在原回执上。":"Source verification record.\nOriginal receipts retain each delivery.", "HV 的署名 / 经手者":"HV signature / handler", "值台 / 岗位（照记录填写）":"Desk / assignment", "HV 是否为正式处置码":"Is HV an official code?", "写入暂定记录":"Record provisional finding"
 	}
 	return str(translations.get(value, value))
 
@@ -633,6 +633,7 @@ func _button(node_name: String, text: String, rect: Rect2, callback: Callable, f
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.pressed.connect(callback)
 	_place(button, rect)
+	Paper.NavigationMark.caption(button,_ui_text(text))
 	return button
 
 

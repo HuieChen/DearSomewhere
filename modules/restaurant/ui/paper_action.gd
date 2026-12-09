@@ -24,9 +24,6 @@ func _draw() -> void:
 			poly += PackedVector2Array([p])
 			poly = Transform2D(0, Vector2(0, 11)) * poly
 			draw_polyline(poly, ink, 2.5, true)
-	elif symbol == "arrow":
-		draw_line(p + Vector2(17, 0), p - Vector2(15, 0), ink, 3, true)
-		draw_polyline(PackedVector2Array([p + Vector2(-3, -11), p + Vector2(-15, 0), p + Vector2(-3, 11)]), ink, 3, true)
 	else:
 		draw_arc(p, 17, 0, TAU, 32, ink, 2, true)
 		draw_polyline(PackedVector2Array([p + Vector2(-8, 0), p + Vector2(-1, 7), p + Vector2(10, -7)]), ink, 3, true)
