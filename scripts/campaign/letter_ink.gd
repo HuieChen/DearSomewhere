@@ -37,7 +37,7 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
     var offset:Vector2i=SIZE_OFFSET[id]
     point_size+=roundi((offset.y if english else offset.x)*paper.size.y/740.0)
     body.add_theme_font_size_override("normal_font_size",point_size)
-    body.add_theme_constant_override("line_separation",0 if id=="visible" else 2)
+    body.add_theme_constant_override("line_separation",0 if id=="visible" else (1 if id=="old_quarrel" else 2))
     if id=="food_application":
         body.add_theme_font_override("italics_font",Hand.font_for("海鸥",english))
         body.add_theme_font_size_override("italics_font_size",point_size)
