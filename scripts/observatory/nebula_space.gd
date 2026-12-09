@@ -68,7 +68,12 @@ func build(entry:Dictionary)->void:
 		var rotation:=Basis.from_euler(Vector3(aim.y,-aim.x,0))
 		target_frame=Basis(rotation.x,rotation.y,-rotation.z)
 		dust_ink.set_shader_parameter("survey",texture)
-		var palette:Image=image.duplicate()
+		var aspect:=image.get_width()/float(image.get_height())
+		# Reuse a small level of the uploaded photograph for the palette and relief.
+		var level:=maxi(0,image.get_mipmap_count()-8)
+		var depth_image:=Image.create_from_data(maxi(1,image.get_width()>>level),maxi(1,image.get_height()>>level),true,image.get_format(),image.get_data().slice(image.get_mipmap_offset(level)))
+		image=null
+		var palette:Image=depth_image.duplicate()
 		palette.resize(8,8,Image.INTERPOLATE_LANCZOS)
 		var hue:=Color.BLACK
 		for y in 8:
@@ -81,12 +86,11 @@ func build(entry:Dictionary)->void:
 		_make_stars(i)
 		var sheet:=MeshInstance3D.new();var grid:=PlaneMesh.new()
 		grid.orientation=PlaneMesh.FACE_Z
-		var aspect:=image.get_width()/float(image.get_height())
 		grid.size=Vector2(181,181/aspect)
 		grid.subdivide_width=128;grid.subdivide_depth=128
 		var data:=grid.surface_get_arrays(0)
 		var points:PackedVector3Array=data[Mesh.ARRAY_VERTEX];var uvs:PackedVector2Array=data[Mesh.ARRAY_TEX_UV]
-		var depth_image:Image=image.duplicate();depth_image.resize(128,128,Image.INTERPOLATE_LANCZOS)
+		depth_image.resize(128,128,Image.INTERPOLATE_LANCZOS)
 		for vertex in points.size():
 			var uv:Vector2=uvs[vertex]
 			var c:Color=depth_image.get_pixel(clampi(int(uv.x*127),0,127),clampi(int(uv.y*127),0,127))

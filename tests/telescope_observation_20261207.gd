@@ -26,11 +26,11 @@ func run()->void:
 		verify(view.space.components[0].mesh.get_aabb().size.z>1,"has physical depth "+str(i))
 		var pixels:Image=await view.capture_image()
 		verify(pixels.get_size()==Vector2i(3840,2160),"native 4K "+str(i))
-		var thumb:=pixels.duplicate() as Image
-		thumb.resize(384,216,Image.INTERPOLATE_LANCZOS)
-		thumb.save_jpg(out.path_join("nebula-%s-front.jpg"%i),.92)
+		pixels.resize(384,216,Image.INTERPOLATE_LANCZOS)
+		pixels.save_jpg(out.path_join("nebula-%s-front.jpg"%i),.92)
 		view.pan(Vector2(PI/.003,0));await create_timer(.15).timeout
 		var back:Image=await view.capture_image()
+		back.resize(384,216,Image.INTERPOLATE_LANCZOS)
 		verify(pixels.get_data()!=back.get_data(),"half-turn reveals a different part of the sky "+str(i))
 		view.pan(Vector2(PI/.003,0));verify(absf(angle_difference(view.yaw,view.space.heading(i).x))<.001,"full circle returns without edge lock")
 		verify(view.photo_metadata().object==view.entries[i].id,"selected source retained in every direction "+str(i))

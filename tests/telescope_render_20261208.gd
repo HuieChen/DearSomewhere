@@ -16,6 +16,10 @@ func wheel(up:bool)->void:
 	event=event.duplicate();event.pressed=false;root.push_input(event)
 func settle()->void:
 	await process_frame;await process_frame;await RenderingServer.frame_post_draw
+func signature(picture:Image)->PackedByteArray:
+	picture.resize(480,270,Image.INTERPOLATE_BILINEAR)
+	return picture.get_data()
+
 func travel_key(code:Key,down:bool)->void:
 	var event:=InputEventKey.new()
 	event.physical_keycode=code;event.keycode=code;event.pressed=down
@@ -162,22 +166,26 @@ func run()->void:
 	view.reset_view();await settle()
 	var before:Image=await view.capture_image();await settle()
 	verify(before.get_size()==Vector2i(3840,2160),"initial native 4K capture")
+	var before_pixels:=signature(before)
 	await create_timer(.3).timeout
-	verify(before.get_data()!=view.render.get_texture().get_image().get_data(),"gas flows with a stationary lens")
+	verify(before_pixels!=signature(view.render.get_texture().get_image()),"gas flows with a stationary lens")
 	verify(view.station==0,"ambient motion leaves the photographer in place")
 	view.pan(Vector2(240,40));await settle()
 	var moved:Image=view.render.get_texture().get_image()
-	verify(before.get_data()!=moved.get_data(),"pan refreshes displayed sky without requiring shutter")
+	var moved_pixels:=signature(moved)
+	verify(before_pixels!=moved_pixels,"pan refreshes displayed sky without requiring shutter")
 	view.pan(Vector2(150,-20))
 	var shutter:Image=await view.capture_image()
 	verify(shutter.get_size()==Vector2i(3840,2160),"immediate shutter retains native 4K")
-	verify(shutter.get_data()!=moved.get_data(),"immediate shutter captures latest angle")
+	var shutter_pixels:=signature(shutter)
+	verify(shutter_pixels!=moved_pixels,"immediate shutter captures latest angle")
 	view.select_target(5);await settle()
-	verify(shutter.get_data()!=view.render.get_texture().get_image().get_data(),"target selection displays new image without shutter")
+	verify(shutter_pixels!=signature(view.render.get_texture().get_image()),"target selection displays new image without shutter")
 	view.render.size=Vector2i(320,180);await settle()
 	var resized:Image=await view.capture_image()
 	verify(resized.get_size()==Vector2i(3840,2160),"resize recovers native 4K")
 	verify(resized.get_pixel(1920,1080).get_luminance()>.01,"resize redraw does not leave blank frame")
+	var resized_pixels:=signature(resized)
 	var starting_position:Vector3=view.travel
 	var starting_fov:float=view.space.camera.fov
 	# Native input on this desktop has supplied a valid logical key together
@@ -186,7 +194,7 @@ func run()->void:
 	root.push_input(forward);await create_timer(.2).timeout
 	forward=forward.duplicate();forward.pressed=false;root.push_input(forward);await settle()
 	verify(view.travel.distance_to(starting_position)>.1,"logical W moves despite mismatched physical code")
-	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"forward travel redraws retained sky without shutter")
+	verify(resized_pixels!=signature(view.render.get_texture().get_image()),"forward travel redraws retained sky without shutter")
 	verify(is_equal_approx(view.space.camera.fov,starting_fov),"forward travel preserves optical zoom")
 	await create_timer(1.1).timeout
 	var released_position:Vector3=view.travel;await create_timer(.2).timeout
@@ -196,7 +204,7 @@ func run()->void:
 	verify(view.travel.distance_to(starting_position)<released_position.distance_to(starting_position),"logical S retraces the view direction")
 	view.hide_interface();await create_timer(4).timeout
 	view.pan(Vector2(150,0));await settle()
-	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"hidden interface still refreshes drag")
+	verify(resized_pixels!=signature(view.render.get_texture().get_image()),"hidden interface still refreshes drag")
 	view.restore_interface();view.toggle_explanation();await settle()
 	verify(is_instance_valid(view.explanation) and view.explanation.visible,"notes remain live over retained sky")
 	FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
