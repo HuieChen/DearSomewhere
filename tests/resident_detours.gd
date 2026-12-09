@@ -155,7 +155,22 @@ func stash_route()->void:
     if not await solve_food_stash(not english):return
     if not verify(node("ReadDialogue")!=null,"finding the bag opens Arthur’s authored conversation"):return
     await shot("found-food")
-    if not await finish_speech():return
+    var raccoon_lines:Array[String]=[]
+    var heard_gull:=false
+    for page in 55:
+        if node("ReadDialogue")==null:break
+        var speaker:Label=node("Speaker")
+        var spoken:RichTextLabel=node("SpokenLine")
+        if speaker.text==("Raccoon" if english else "小浣熊"):
+            var words:=spoken.get_parsed_text()
+            if not words in raccoon_lines:
+                raccoon_lines.append(words)
+                verify(node("chess_raccoon")!=null,"the raccoon appears while answering")
+                await shot("raccoon-answer-%d"%raccoon_lines.size())
+        if speaker.text==("Gull" if english else "海鸥"):heard_gull=true
+        await click(host.modal.advance_name)
+    verify(raccoon_lines==(["Chirp!","Chirp, chirp!"] if english else ["唧！","唧唧！"]),"Anne hears both of Raccoon's replies in order")
+    verify(heard_gull and node("ReadDialogue")==null,"the gull chimes in and Arthur finishes the conversation")
     verify(journey.load_journey() and journey.token()=="food_application:3","the food list now goes to Xianyu")
     verify(node("StashAtTree")==null,"cleared stash leaves the street")
     if not await travel("food_truck") or not await speak_here("food_application:3"):return

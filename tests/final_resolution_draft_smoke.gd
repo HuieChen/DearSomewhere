@@ -42,7 +42,12 @@ func _run()->void:
 	_check(not is_instance_valid(game.modal),"real close returns to the counter after saving")
 	await game._save_to_title();await process_frame
 	_check(game.view=="title","save and return to title succeeds with the retained draft")
-	await _click("ContinueShift");game._counter();game._resolution("case01");await process_frame
+	await _click("ContinueShift")
+	await create_timer(.3).timeout
+	await _click("LegacyJourney")
+	var deadline:=Time.get_ticks_msec()+12000
+	while (game.view=="title" or game.busy) and Time.get_ticks_msec()<deadline:await process_frame
+	game._counter();game._resolution("case01");await process_frame
 	_check(game.modal.export_draft().note.ends_with("已再次确认。"),"continue preserves last closed draft")
 	var good_bytes:=FileAccess.get_file_as_string(draft_path)
 	var unknown:='{"format":"solmere-resolution-drafts","version":999,"future":"keep me"}'

@@ -87,7 +87,7 @@ func run_locale(locale:String)->void:
         verify(is_instance_valid(host.walker) and host.walker.manual_enabled,"walking resumes after "+method)
     await host._save_to_title()
     await settle(.2)
-    await click("ContinueShift")
+    await resume_from_cover()
     await wait_ready()
     verify(journey.token()=="mayor:5" and node("DeliveryReceipt")==null,"Continue restores pending filing without replaying delivery")
     await key(KEY_B)

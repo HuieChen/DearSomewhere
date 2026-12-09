@@ -50,7 +50,7 @@ func run()->void:
     await key(KEY_B)
     verify(node("CampaignNext").text=="Talk to Mossner","the English mailbag action names the person in the field guide")
     host._close();await host._save_to_title();await settle()
-    await click("ContinueShift");await wait_ready()
+    await resume_from_cover();await wait_ready()
     verify(host.view=="post_office_room","continue restores the postal interior")
     verify(host.campaign.journey.state.intro_seen,"continue keeps the direct-arrival checkpoint")
     verify(not is_instance_valid(host.modal),"continue never restores an opening overlay")

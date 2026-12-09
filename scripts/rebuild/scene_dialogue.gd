@@ -174,9 +174,14 @@ func _sync_supplied_portrait()->void:
 		_right_portrait.queue_free()
 	_right_portrait=_image(key,bounds,true)
 	move_child(_right_portrait,index)
+	if key=="chess_raccoon":
+		var nod:=_right_portrait.create_tween().set_trans(Tween.TRANS_SINE)
+		nod.tween_property(_right_portrait,"position:y",bounds.position.y+10.0,.12)
+		nod.tween_property(_right_portrait,"position:y",bounds.position.y,.16)
 	_sync_scene_light()
 
 static func resident_bounds(key:String)->Rect2:
+	if key=="chess_raccoon":return Rect2(1100,276,366,295)
 	if key.begins_with("supplied/nanxing"):
 		return Rect2(1110,160,450,720)
 	if "community" in key:
@@ -195,7 +200,8 @@ func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
 		UI.place(portrait,self,rect)
 		return portrait
 	var image:=TextureRect.new()
-	image.name=key;image.texture=Art.texture(key)
+	image.name=key
+	image.texture=preload("res://assets/authoring/music_card_20261208/raccoon.webp") if key=="chess_raccoon" else Art.texture(key)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if keep else TextureRect.STRETCH_SCALE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
