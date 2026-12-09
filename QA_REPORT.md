@@ -1,3 +1,20 @@
+## 2026-12-09 · Map arrivals and errand handoff
+
+Packaged runtime 199ca140, PCK SHA-256 3057747dd0427e73c6770f4423d0ce51811776d44dfb1709722e90e4d251bab9. Used Godot mouse input on every destination for each campaign day, opening the map from the task slip when away from the active errand. Measured the closest visible resident including the visiting chess guest. The post office lands at its exterior door. Tested the daily checkpoint rounds, not every later appointment or uninterrupted story route.
+
+| Language | Day | Map stops visited | Minimum centre spacing (logical px) |
+|---|---:|---:|---:|
+| zh | 1 | 13 | 270 |
+| zh | 2 | 13 | 270 |
+| zh | 3 | 13 | 270 |
+| zh | 4 | 13 | 270 |
+| zh | 5 | 13 | 270 |
+| en | 1 | 13 | 270 |
+| en | 2 | 13 | 270 |
+| en | 3 | 13 | 270 |
+| en | 4 | 13 | 270 |
+| en | 5 | 13 | 270 |
+
 ## Map arrival spacing, 2026-12-09
 
 Packaged runtime 255200ef, PCK 36a97c86a7a2f384b1d48b9211590c3a061012557bd87b0b11de6ec03b0987c0. Chinese and English graphical runs entered the community center on days 1, 2, 3, 4 and 5. Each day Anne stood 270 logical pixels from Nanxing and remained inside the landmark. Other stops and within-day schedule variants were not exercised in this check.

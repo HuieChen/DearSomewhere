@@ -47,6 +47,7 @@ func refresh() -> void:
 	if is_instance_valid(figure):remove_child(figure);figure.queue_free()
 	figure=Cast.scene_figure(guest)
 	figure.name="ChessResident"
+	figure.add_to_group("street_arrival_figure")
 	# The guest stands uphill of Anne's walking line. Only the bubble is a
 	# foreground control when the two silhouettes overlap.
 	figure.z_as_relative=false
@@ -73,7 +74,7 @@ func guest_name() -> String:
 
 func approach() -> void:
 	if host.busy or is_instance_valid(host.modal):return
-	host.walker.walk_to(Vector2(FOOT.x-125,872),invite)
+	host.walker.walk_to(Vector2(FOOT.x-265,872),invite)
 
 func invite() -> void:
 	if host.busy or is_instance_valid(host.modal):return
