@@ -235,9 +235,10 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
                 viewer=PhotoView.show_photo(controller.host,id)
             else:
                 viewer=PhotoView.show_photo(controller.host,id,
-                    func():controller.host._close();controller._build_loft(),
+                    controller.host._close,
                     func():return controller.journey.inspect_attic(index,night))
             if not is_instance_valid(viewer):return
+            _follow_put_back(viewer,index,night)
             photo.hide()
             viewer.tree_exited.connect(func():
                 if not is_instance_valid(photo):return
@@ -257,13 +258,10 @@ func _process(delta: float) -> void:
     if controller==null or not evening_complete:return
     var candidate: RoomTarget
     if not is_instance_valid(controller.host.modal) and not lifting_photo and not controller.host.busy:
-        var day:=str(int(controller.journey.state.day))
-        var read:Array=controller.journey.state.attic.get(day,[])
-        for index:int in evening_items:
-            if index not in read:
-                candidate=evening_items[index]
-                break
-        if candidate==null and controller.journey.can_sleep():
+        var index:int=controller.journey.next_evening_object()
+        if index>=0:
+            candidate=evening_items.get(index)
+        else:
             candidate=get_node_or_null("CampaignSleep") as RoomTarget
     if candidate!=hinted_target:
         if is_instance_valid(hinted_target):hinted_target.hint=0.0
@@ -315,6 +313,7 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     root.controller=controller
     root.object_index=index
     root.night=night
+    _follow_put_back(root,index,night)
     root.name = "LoftObjectView"
     root.clip_contents = true
     var room := UI.texture(root,str(Art.get_binding("loft_background")),ROOM)
@@ -356,15 +355,25 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     close.accessibility_name=controller.host._tr("回到房间","Back to the room")
     controller.host.sound.play("paper")
 
+func _follow_put_back(viewer:Control,index:int,night:int)->void:
+    if evening_complete and night==int(controller.journey.state.day) and index>=0 and index not in controller.journey.state.attic.get(str(night),[]):
+        viewer.tree_exited.connect(_after_put_back.bind(index,night),CONNECT_ONE_SHOT|CONNECT_DEFERRED)
+
+func _after_put_back(index:int,night:int)->void:
+    if not is_inside_tree() or index not in controller.journey.state.attic.get(str(night),[]):return
+    controller._refresh_task_caption()
+    _focus_next_evening_item()
+
 func _rest() -> void:
     if controller.journey.can_sleep():
         controller._sleep()
     else:
-        var finished:bool=controller.journey.day_complete()
+        var index:int=controller.journey.next_evening_object() if evening_complete else -1
+        var object:Dictionary=controller.journey.catalog.nights[int(controller.journey.state.day)-1].objects[index] if index>=0 else {}
         controller._talk({"speaker":"Anne","ambient":true,"turns":[{
             "speaker":"Anne",
-            "zh":"先看看外婆的东西吧。" if finished else "还有信没送完。",
-            "en":"I’ll have a look at Grandma’s things first." if finished else "I still have mail to deliver."
+            "zh":object.get("room_hint","还有信没送完。"),
+            "en":object.get("room_hint_en","I still have mail to deliver.")
         }]},Callable(),true)
         controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
 
@@ -377,17 +386,11 @@ func _focus_next_evening_item()->void:
 func _apply_evening_focus()->void:
     if not is_inside_tree() or is_instance_valid(controller.host.modal):return
     if controller.journey.day_complete():
-        var day:int=controller.journey.state.day
-        var put_back:Array=controller.journey.state.attic.get(str(day),[])
-        for index in controller.journey.catalog.nights[day-1].objects.size():
-            if index not in put_back:
-                var object:Dictionary=controller.journey.catalog.nights[day-1].objects[index]
-                var name_in_room:="AtticSelfLetters" if object.has("manuscript") else "AtticObject_"+str(index)
-                var item:=get_node_or_null(name_in_room) as Button
-                if item!=null:
-                    item.focus_mode=Control.FOCUS_ALL
-                    item.grab_focus()
-                break
+        var index:int=controller.journey.next_evening_object()
+        var item:Button=evening_items.get(index) if index>=0 else get_node_or_null("CampaignSleep")
+        if item!=null:
+            item.focus_mode=Control.FOCUS_ALL
+            item.grab_focus()
     else:
         var down:=get_node("LoftDownstairs") as Button
         down.focus_mode=Control.FOCUS_ALL

@@ -406,8 +406,15 @@ func decide_last_photo(choice:String)->bool:
     if save():return true
     state=before;return false
 
+func next_evening_object()->int:
+    if not active() or int(state.day)>=5:return -1
+    var seen:Array=state.attic.get(str(state.day),[])
+    for index in catalog.nights[int(state.day)-1].objects.size():
+        if index not in seen:return index
+    return -1
+
 func can_sleep()->bool:
-    return active() and int(state.day)<5 and day_complete() and state.attic.get(str(state.day),[]).size()==catalog.nights[int(state.day)-1].objects.size()
+    return active() and int(state.day)<5 and day_complete() and next_evening_object()==-1
 
 func sleep()->bool:
     if not can_sleep():return false

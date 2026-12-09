@@ -1700,8 +1700,12 @@ func _task_summary()->String:
         return host._tr("末信已经寄出。","Your letter has been posted.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
         if host.view=="postal_loft":
-            return host._tr("去床边休息。","Turn in for the night.") if journey.can_sleep() else host._tr("看看阁楼里今晚的旧物。","Look through tonight’s keepsakes.")
+            var index:int=journey.next_evening_object()
+            if index<0:return host._tr("去床边休息。","Turn in for the night.")
+            var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[index]
+            return host._tr(object.room_hint,object.room_hint_en)
         if host.view=="post_office_room":
+            if host.post_office_room_index==0:return host._tr("先到右边的书桌。楼梯就在那一间。","Go right to the writing room. The stairs are in there.")
             return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
     if journey.token()=="maya_truth:letter":

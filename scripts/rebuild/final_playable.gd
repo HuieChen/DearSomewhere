@@ -908,6 +908,10 @@ func _refresh_shop_fronts()->void:
 			door.accessibility_description = closed + " · " + ShopHours.posted_hours(place)
 
 func _near_shop_front(place: String) -> bool:
+	var reach:=_shop_entry_range(place)
+	return walker.foot.x>reach.x and walker.foot.x<reach.y
+
+func _shop_entry_range(place:String)->Vector2:
 	var front: Dictionary = _shop_fronts[place]
 	var low := minf(front.x, front.arrival) - SHOP_DOOR_REACH
 	var high := maxf(front.x, front.arrival) + SHOP_DOOR_REACH
@@ -915,7 +919,7 @@ func _near_shop_front(place: String) -> bool:
 	# physical entry remains a separate interaction by the door.
 	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
 		low = float(front.x) - SHOP_DOOR_REACH
-	return walker.foot.x > low and walker.foot.x < high
+	return Vector2(low,high)
 
 func _use_chess_bubble()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(_street_road):return false
@@ -1330,7 +1334,9 @@ func _world(arrival:String="") -> void:
 	if campaign.active():preload("res://scripts/campaign/heirloom_outings.gd").mount_street(self,road)
 	campaign.mount()
 	if not campaign.active():campaign.refresh_street_residents()
-	if not arrival.is_empty():preload("res://scripts/rebuild/street_arrival.gd").make_room(road)
+	if not arrival.is_empty():
+		var reach:=_shop_entry_range(arrival) if arrival in SHOP_INTERIORS and _shop_fronts.has(arrival) else Vector2(-INF,INF)
+		preload("res://scripts/rebuild/street_arrival.gd").make_room(road,reach)
 	if road.family=="residential":
 		var telescope:=preload("res://scripts/observatory/telescope_hotspot.gd").new()
 		telescope.name="LookoutTelescope";telescope.road=road;telescope.locale=preferences.values.language

@@ -78,6 +78,9 @@ func travel(place:String)->bool:
 func enter_story_shop(place: String) -> bool:
     await key(KEY_E)
     await wait_ready()
+    if host.view!=place:
+        await shot("missed-shop-"+place)
+        print("SHOP_ENTRY ",place," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO," anchor=",host.campaign._anchor(place)," view=",host.view," surface=",host.modal.name if is_instance_valid(host.modal) else "none")
     return verify(host.view == place, "entered the open shop " + place)
 
 func open_current()->bool:
@@ -100,6 +103,11 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
+        elif host.view=="world" and current.kind=="sound":
+            if not await click("CampaignInteract"):return false
+            for frame in 200:
+                if is_instance_valid(host.modal):break
+                await process_frame
         elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
     await wait_ready()
@@ -116,8 +124,12 @@ func open_current()->bool:
         if not verify(host.modal.handoff_pending==0,"Mossner's last envelope comes to rest before pickup"):return false
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
         if not verify(letter!=null,"current letter on the counter"):return false
-        await click_at(letter.get_global_transform()*Vector2(69,120))
+        await click_at(letter.get_global_transform()*(letter.size*.5))
         await settle(.4)
+        if host.modal!=null and host.modal.name=="DailyMailDesk":
+            await shot("mail-still-on-counter-"+host.campaign.journey.current_id())
+            var hovered:=host.get_viewport().gui_get_hovered_control()
+            return verify(false,"pickup remains on the counter at "+str(letter.name)+"; pointer over "+str(hovered.get_path() if hovered else "nothing"))
     if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
         for line in 5:
             if node("Choice_mail")!=null:break
@@ -369,10 +381,17 @@ func run()->void:
                 var room:Node=host.stage.get_node("PostOfficeInterior")
                 await click_at(room.next_arrow.get_global_rect().get_center());await settle(.6)
             await click("AtticEntry");await wait_ready()
+            var loft:=node("PostalSecondFloor")
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
                 if i in journey.state.attic.get(str(int(journey.state.day)),[]):continue
+                var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[i]
+                verify(host.campaign._task_summary()==host._tr(object.room_hint,object.room_hint_en),"the task slip describes tonight's remaining object on night "+str(journey.state.day))
                 if not await click("AtticObject_"+str(i)):break
                 await click("SheetAction_0");await settle()
+                verify(node("PostalSecondFloor")==loft,"putting a keepsake back preserves the room")
+                var next:int=journey.next_evening_object()
+                var next_target:Control=loft.evening_items.get(next) if next>=0 else node("CampaignSleep")
+                verify(next_target!=null and next_target.has_focus(),"keyboard follows the saved keepsake on night "+str(journey.state.day))
             await shot("night_"+str(journey.state.day))
             var day:int=journey.state.day
             if day==4:

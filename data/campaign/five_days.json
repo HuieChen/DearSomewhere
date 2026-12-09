@@ -3788,6 +3788,8 @@
         {
           "title": "Mossner 给的旧照片",
           "title_en": "Mossner’s old photograph",
+          "room_hint": "Mossner 给我的照片还在右边的书桌上。",
+          "room_hint_en": "The photo Mossner gave me is on the desk to the right.",
           "text": "这时候的外婆，我还不认识。照片先放在这里，明天再看。",
           "text_en": "I didn’t know her then. I’ll leave the photograph here and look again tomorrow.",
           "photo": "young_photo"
@@ -3795,6 +3797,8 @@
         {
           "title": "周四的本子",
           "title_en": "The Thursday note",
+          "room_hint": "右边墙上钉着一张写了「周四」的纸。",
+          "room_hint_en": "There’s a note marked “Thursday” pinned to the wall on the right.",
           "text": "「周四」……外婆，这后头写的什么呀？都糊了。",
           "text_en": "“Thursday”… What did you write after that, Grandma? It’s all smudged."
         }
@@ -3806,6 +3810,8 @@
         {
           "title": "夹在书下的照片",
           "title_en": "Photograph by the book",
+          "room_hint": "左边书下面露出了一个照片角。",
+          "room_hint_en": "A corner of a photo sticks out from under the book on the left.",
           "text": "第二晚，在邮局阁楼的旧书下面找到的照片。那时候，她也想过离开。",
           "text_en": "I found this beneath an old book in the post office attic on my second evening. She had thought about leaving, too.",
           "photo": "departure_photo"
@@ -3813,6 +3819,8 @@
         {
           "title": "划掉的日子",
           "title_en": "Crossed-out dates",
+          "room_hint": "右边墙上那张纸，有几个日期划掉了。",
+          "room_hint_en": "Some dates are crossed out on the paper on the right-hand wall.",
           "text": "这几个日子都划掉了。Arthur 今天说，周四他一般在棋摊。外婆，你那天是想去找他吗？",
           "text_en": "These dates are all crossed out. Arthur said he’s usually at the chess stall on Thursdays. Were you going to see him, Grandma?"
         }
@@ -3824,11 +3832,15 @@
         {
           "title": "叠好的信",
           "title_en": "Folded letters",
+          "room_hint": "书桌右侧还有几张折好的信纸。",
+          "room_hint_en": "There are folded letters on the right side of the desk.",
           "manuscript": "future_self"
         },
         {
           "title": "节目单",
           "title_en": "The programme",
+          "room_hint": "那张节目单还钉在右边的墙上。",
+          "room_hint_en": "The programme is still pinned to the wall on the right.",
           "text": "以前翻到这样的节目单，我总先找外婆的名字。今天翻到 Maya 那一行，我停了一会儿。",
           "text_en": "I used to look for Grandma’s name first on programmes like this. Today I stopped at the line with Maya’s name."
         }
@@ -3840,6 +3852,8 @@
         {
           "title": "Rae 的合照",
           "title_en": "The photo with Rae",
+          "room_hint": "Rae 的合照就放在书桌靠前的地方。",
+          "room_hint_en": "The photo with Rae is near the front of the writing desk.",
           "text": "照片里，Rae 和外婆站在一起。我看了她们一会儿，把照片翻回正面，留在桌上。",
           "text_en": "Rae and Grandma are standing together in the photo. I looked at them for a while, then set the photo face up on the desk.",
           "photo": "rae_photo"
@@ -3847,6 +3861,8 @@
         {
           "title": "留出的空位",
           "title_en": "A space on the desk",
+          "room_hint": "照片旁边，书桌上还空着一小块。",
+          "room_hint_en": "There’s a little space beside the photo on the writing desk.",
           "text": "我把照片往旁边挪，好给 Maya 的节目单留块地方。刚才在楼下，我还在替外婆想，她当时为什么要删那句话。想到一半，水烧开了。我给自己倒了一杯。",
           "text_en": "I moved the photo over to make room for Maya’s programme. Downstairs I’d been trying to think of a reason Grandma might have cut that line. The kettle boiled before I got very far. I poured myself a cup."
         }
