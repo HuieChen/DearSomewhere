@@ -4,6 +4,7 @@ extends RefCounted
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
 const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
+const Fibre = preload("res://scripts/ui/paper_fibre.gd")
 static var paper_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const JO_PAPER_REGION := Rect2(317,93,880,1138)
@@ -249,6 +250,35 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
         ticket.scale=Vector2.ONE*fitted.x/520.0
         ticket.rotation=-.06
     return frame
+
+# The private enclosure stays folded with its blank reverse facing up.
+const RAE_ENVELOPE := Rect2(18,0,616,374)
+const RAE_ENCLOSURE := Rect2(37,390,305,135)
+static func place_rae_enclosure(parent:Control,box:Rect2)->Control:
+    var leaf:=Control.new()
+    leaf.name="RaeFoldedSheet"
+    leaf.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(leaf,parent,box)
+    leaf.draw.connect(func():
+        var w:=leaf.size.x
+        var h:=leaf.size.y
+        var top:=PackedVector2Array([Vector2(2,5),Vector2(w-7,0),Vector2(w-2,h-10),Vector2(6,h-5)])
+        var offset:=Transform2D(0,Vector2(3,6))
+        leaf.draw_colored_polygon(offset*top,Color("462f2552"))
+        leaf.draw_colored_polygon(Transform2D(0,Vector2(1,5))*top,Color("baaa8e"))
+        leaf.draw_colored_polygon(Transform2D(0,Vector2(0,3))*top,Color("eddec3"))
+        leaf.draw_colored_polygon(top,Color("f0e4ce"))
+        Fibre.polygon(leaf,top,PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),.62)
+        var edge:=PackedVector2Array([Vector2(w-4,h*.55),Vector2(w*.86,h*.60),Vector2(w*.19,h*.70),Vector2(5,h*.69)])
+        var panel:=PackedVector2Array([top[0],top[1]])+edge
+        leaf.draw_colored_polygon(Transform2D(0,Vector2(0,3))*panel,Color("866e5150"))
+        leaf.draw_colored_polygon(panel,Color("f7edda"))
+        var uv:=PackedVector2Array()
+        for point in panel:uv.append(point/leaf.size)
+        Fibre.polygon(leaf,panel,uv,.65)
+        leaf.draw_polyline(edge,Color("cab99e"),1.1,true)
+        leaf.draw_line(edge[0],edge[1],Color("fff7e1"),1.4,true))
+    return leaf
 
 static func _inscribe_rae(frame: Control) -> void:
     var bounds := stock_bounds(frame)

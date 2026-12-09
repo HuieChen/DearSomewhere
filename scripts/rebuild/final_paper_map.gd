@@ -305,12 +305,9 @@ func _draw()->void:
 		elif opacity>0:
 			var tip:Vector2=destination.get_rect().get_center()
 			var cap:=tip-Vector2(0,14.0-2.0*_press_amount)
-			var ink:=Color("524638")
-			var stock:=Color("fff0cf")
-			ink.a=opacity
-			stock.a=opacity
+			var ink:=Color(Color.WHITE,opacity)
 			draw_colored_polygon(PackedVector2Array([cap-Vector2(6,0),cap+Vector2(6,0),tip]),ink)
-			draw_circle(cap,8,ink.lerp(stock,.32),true,-1,true)
+			draw_circle(cap,8,ink,true,-1,true)
 	if is_instance_valid(_caption) and _caption_alpha>0.0:
 		var p:=_caption.position;var w:=_caption.size.x;var h:=_caption.size.y
 		var edge:=PackedVector2Array([p+Vector2(2,2),p+Vector2(w*.34,0),p+Vector2(w*.69,2),p+Vector2(w-1,1),p+Vector2(w,h*.51),p+Vector2(w-3,h-1),p+Vector2(w*.64,h+1),p+Vector2(w*.3,h-1),p+Vector2(0,h),p+Vector2(1,h*.47)])
