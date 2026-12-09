@@ -4,6 +4,7 @@ extends RefCounted
 # Shared paper-instrument palette. These colours are deliberately quieter than
 # the authored blue Settings page, so field tools read as the same hand-made
 # objects without competing with the scene artwork.
+const NavigationMark := preload("res://scripts/ui/navigation_mark.gd")
 const INK = Color("4f4a43")
 const PAPER = Color("fff1df")
 const TEAL = Color("5f847b")
@@ -243,6 +244,7 @@ static func apply_button_style(button:BaseButton, embedded:bool=false, primary:b
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state:String in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:button.add_theme_color_override(state,ACTION_INK)
 	if button is OptionButton:
+		button.add_theme_icon_override("arrow",NavigationMark.texture("▼",16))
 		button.add_theme_constant_override("modulate_arrow",1)
 		var menu:PopupMenu=button.get_popup()
 		menu.add_theme_font_override("font",ACTION_FONT)
@@ -257,6 +259,7 @@ static func button(parent: Node, text: String, rect: Rect2, callback: Callable, 
 	b.text = text
 	b.add_theme_font_size_override("font_size", 21)
 	apply_button_style(b,false,primary)
+	NavigationMark.caption(b,text)
 	if text=="×":
 		b.add_theme_font_size_override("font_size",32)
 		b.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS

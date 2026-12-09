@@ -264,7 +264,7 @@ func _desk() -> void:
 	_object("map","小镇地图",Rect2(379,772,190,103),_map)
 	_object("door","回到现场",Rect2(605,772,190,103),_location)
 	if game.first_four_handled() and not game.is_handled("case05"):
-		UI.button(screen,"看看托盘最下面那封信 →",Rect2(1024,812,490,50),_evening,true)
+		UI.button(screen,"看看托盘最下面那封信 ▶",Rect2(1024,812,490,50),_evening,true)
 	_objective()
 
 func _object(kind: String, caption: String, rect: Rect2, callback: Callable, parent: Control = null) -> Control:
@@ -366,7 +366,7 @@ func _preview_destination(id: String) -> void:
 			note="预计 %02d:%02d 抵达"%[int(option.arrive_minute)/60,int(option.arrive_minute)%60]
 			if int(option.get("wait_minutes",0))>0: note+="\n含候车 %d 分钟"%int(option.wait_minutes)
 		UI.label(map_sidebar,note,Rect2(8,y+44,302,69),19,UI.MUTED)
-		var departure=UI.button(map_sidebar,"步行出发 →" if travel_mode=="walk" else "搭乘 17 路 →",Rect2(8,y+115,302,47),func(): _depart(id,travel_mode),true)
+		var departure=UI.button(map_sidebar,"步行出发 ▶" if travel_mode=="walk" else "搭乘 17 路 ▶",Rect2(8,y+115,302,47),func(): _depart(id,travel_mode),true)
 		departure.disabled=not is_available
 		y+=205
 
@@ -651,7 +651,7 @@ func _talk(id: String, answer: String = "") -> void:
 		if used: b.add_theme_color_override("font_color",UI.MUTED)
 		i+=1
 	if id=="chenyuan" and not game.is_handled("case02") and "delegate_terms" in game.state.clues:
-		UI.button(p,"把急件郑重交给尘缘 →",Rect2(956,851,582,43),func(): selected="case02"; game.select_case(selected); _decision(),true)
+		UI.button(p,"把急件郑重交给尘缘 ▶",Rect2(956,851,582,43),func(): selected="case02"; game.select_case(selected); _decision(),true)
 
 func _tools() -> void:
 	var item: Dictionary = game.letter_data(selected)

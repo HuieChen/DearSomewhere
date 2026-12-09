@@ -306,9 +306,9 @@ func _render_choice_page() -> void:
 		button.pressed.connect(_choose.bind(str(choice.get("id",index))))
 		y+=heights[index]+CHOICE_GAP
 	if _choice_page>0:
-		_choice_nav(-1,"ChoicePagePrevious",("‹ Previous" if locale == "en" else "‹ 上一页") if choice_navigation_words else "‹",392)
+		_choice_nav(-1,"ChoicePagePrevious",("◀ Previous" if locale == "en" else "◀ 上一页") if choice_navigation_words else "◀",392)
 	if _choice_page+1<pages.size():
-		_choice_nav(1,"ChoicePageNext",("Next ›" if locale == "en" else "下一页 ›") if choice_navigation_words else "›",1084)
+		_choice_nav(1,"ChoicePageNext",("Next ▶" if locale == "en" else "下一页 ▶") if choice_navigation_words else "▶",1084)
 	_focus_paper()
 
 func _choice_nav(direction:int,node_name:String,label:String,x:float)->void:
@@ -464,6 +464,7 @@ static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	focused.set_corner_radius_all(9)
 	button.add_theme_stylebox_override("focus",focused)
 	UI.place(button,parent,rect)
+	UI.NavigationMark.caption(button,text)
 	return button
 func _advance() -> void:
 	if _closing or _showing_choices:return

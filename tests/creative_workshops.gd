@@ -195,7 +195,7 @@ func run() -> void:
 	var sheet=desk.modal.get_child(0)
 	for stock in desk.stocks.size():
 		if sheet.data.id=="receipt":break
-		var arrows=desk.modal.get_children().filter(func(x):return x is Button and x.text=="›")
+		var arrows=desk.modal.get_children().filter(func(x):return x is Button and x.get_meta("navigation_mark","")=="▶")
 		await click_at(arrows[-1].get_global_rect().get_center()*fit)
 		await wait_for()
 		sheet=desk.modal.get_child(0)

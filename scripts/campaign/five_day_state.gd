@@ -43,6 +43,7 @@ func save_with_mark(key: String) -> bool:
     return false
 
 var catalog:Dictionary = {}
+var mail_details:Dictionary = {}
 var state:Dictionary = {}
 var path := "user://final_v2/five_days.json"
 var last_error := ""
@@ -51,6 +52,38 @@ var recovered_backup := false
 func _init()->void:
     var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
     if parsed is Dictionary:catalog=parsed
+    for story:Dictionary in catalog.get("events",[]):
+        for step:Dictionary in story.steps:
+            for turn:Dictionary in step.get("turns",[]):
+                if turn.has("mentions_mail"):
+                    mail_details[turn.mentions_mail]={"day":story.day,"turn":turn}
+
+func heard_mail_detail(id:String)->bool:
+    return state.get("heard_town_news",{}).has("mail/"+id)
+
+func mail_small_talk(speaker:String)->String:
+    for id:String in mail_details:
+        var source:Dictionary=mail_details[id]
+        if int(source.day)!=int(state.day) or source.turn.speaker!=speaker:continue
+        if source.turn.has("small_talk") and not heard_mail_detail(id) and not state.events[id].done:return id
+    return ""
+
+func mail_turns(turns:Array,new_details:Array[String],casual_speaker:="")->Array:
+    var spoken:Array=[]
+    for turn:Dictionary in turns:
+        if turn.has("recalls_mail") and not heard_mail_detail(turn.recalls_mail):continue
+        if turn.has("mentions_mail"):
+            var id:String=turn.mentions_mail
+            if heard_mail_detail(id) or state.events[id].done:continue
+            new_details.append(id)
+        spoken.append(turn)
+    if not casual_speaker.is_empty():
+        var id:=mail_small_talk(casual_speaker)
+        if not id.is_empty():
+            var line:Array=mail_details[id].turn.small_talk
+            spoken.append({"speaker":casual_speaker,"zh":line[0],"en":line[1]})
+            new_details.append(id)
+    return spoken
 
 func active()->bool:return not state.is_empty()
 func _first_morning()->Dictionary:
@@ -303,6 +336,10 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         return last_error
     var progress:Dictionary=state.events[id]
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
+    if step.kind=="talk" and answer.has("heard_mail"):
+        var news:Dictionary=state.get("heard_town_news",{}).duplicate()
+        for detail:String in answer.heard_mail:news["mail/"+detail]=true
+        state.heard_town_news=news
     for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
@@ -444,8 +481,15 @@ func decide_last_photo(choice:String)->bool:
     if save():return true
     state=before;return false
 
+func next_evening_object()->int:
+    if not active() or int(state.day)>=5:return -1
+    var seen:Array=state.attic.get(str(state.day),[])
+    for index in catalog.nights[int(state.day)-1].objects.size():
+        if index not in seen:return index
+    return -1
+
 func can_sleep()->bool:
-    return active() and int(state.day)<5 and day_complete() and state.attic.get(str(state.day),[]).size()==catalog.nights[int(state.day)-1].objects.size()
+    return active() and int(state.day)<5 and day_complete() and next_evening_object()==-1
 
 func sleep()->bool:
     if not can_sleep():return false

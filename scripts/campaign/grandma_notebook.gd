@@ -107,8 +107,8 @@ func _configure(host: Control) -> void:
 	_binding.reading_ready.connect(_finish_opening)
 	_binding.material_sound.connect(func(cue: String): _host.sound.play(cue))
 	_close_button = _button("CloseGrandmaNotebook", "×", Rect2(1028, 70, 54, 54), _host._dismiss_modal.bind(true))
-	_previous = _button("JournalPrevious", "‹", Rect2(269, 730, 64, 48), _turn.bind(-1))
-	_next = _button("JournalNext", "›", Rect2(1274, 730, 64, 48), _turn.bind(1))
+	_previous = _button("JournalPrevious", "◀", Rect2(269, 730, 64, 48), _turn.bind(-1))
+	_next = _button("JournalNext", "▶", Rect2(1274, 730, 64, 48), _turn.bind(1))
 	for index in COUNTS.size():
 		var tab := _button("JournalDay%d" % (index + 1), str(index + 1), Rect2(1380, 211 + index * 69, 58, 36), _jump_day.bind(index))
 		tab.add_theme_font_size_override("font_size", 23)
@@ -292,6 +292,7 @@ func _button(id: String, caption: String, bounds: Rect2, action: Callable) -> Bu
 	button.add_theme_color_override("font_focus_color", INK)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	UI.NavigationMark.caption(button,caption,23)
 	return button
 
 func _refresh_navigation(before: int) -> void:

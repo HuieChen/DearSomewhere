@@ -94,6 +94,7 @@ func button(caption:String,action:Callable) -> Button:
 	node.add_theme_font_size_override("font_size",21)
 	Paper.apply_button_style(node,false)
 	Paper.apply_stationery_action(node,false)
+	Paper.NavigationMark.caption(node,node.text)
 	node.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	node.pressed.connect(action)
 	return node

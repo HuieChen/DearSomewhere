@@ -493,15 +493,17 @@ func _button(parent: Node, text: String, callback: Callable, min_width: float = 
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.pressed.connect(callback)
 	parent.add_child(button)
+	preload("res://scripts/ui/navigation_mark.gd").caption(button,button.text)
 	return button
 
 func _paper_action(parent: Node, title: String, callback: Callable, symbol: String = "book", width: float = 210) -> Button:
 	var button := PaperAction.new()
 	button.text = _word(title)
-	button.symbol = symbol
+	button.symbol = "" if symbol == "arrow" else symbol
 	button.custom_minimum_size = Vector2(width, 58)
 	button.pressed.connect(func(): world.audio.play_effect("paper"); callback.call())
 	parent.add_child(button)
+	preload("res://scripts/ui/navigation_mark.gd").caption(button,button.text)
 	return button
 
 func _paper_modal() -> void:
@@ -1117,7 +1119,7 @@ func _serve(status: Label = null) -> void:
 	var name_on_plate := _prepared_name(snapshot)
 	_label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
 	var actions := _row(modal_body)
-	_button(actions, "看看客人的反馈  →", _show_serve_feedback, 310)
+	_button(actions, "看看客人的反馈  ▶", _show_serve_feedback, 310)
 
 func _show_serve_problem(message: String, status: Label) -> void:
 	if is_instance_valid(status):
@@ -1544,10 +1546,10 @@ func _view_recipe(record: Dictionary) -> void :
 		var player_notes := _reading_line(notes, str(record.notes))
 		player_notes.text = str(record.notes)
 	var page_row := _row(modal_body)
-	var previous_page := _paper_action(page_row, "← 上一页", func(): _turn_recipe(-1), "arrow", 175)
+	var previous_page := _paper_action(page_row, "◀ 上一页", func(): _turn_recipe(-1), "arrow", 175)
 	previous_page.disabled = _recipe_page_index == 0
 	_label(page_row, "第 %d / %d 页" % [_recipe_page_index + 1, _recipe_pages.size()], Vector2.ZERO, 19, MUTED)
-	var next_page := _paper_action(page_row, "下一页 →", func(): _turn_recipe(1), "arrow", 175)
+	var next_page := _paper_action(page_row, "下一页 ▶", func(): _turn_recipe(1), "arrow", 175)
 	next_page.disabled = _recipe_page_index >= _recipe_pages.size() - 1
 
 	var row: = _row(modal_body)
@@ -1583,10 +1585,10 @@ func _view_drawing_recipe(record: Dictionary) -> void:
 		_paper_action(words,"照着做这道菜",func(): _start_recipe_guide(record),"check",240)
 	_paper_action(words,"翻到目录",_show_cookbook,"arrow",240)
 	var row := _row(modal_body)
-	var previous := _paper_action(row,"← 上一页",func(): _turn_recipe(-1),"arrow",175)
+	var previous := _paper_action(row,"◀ 上一页",func(): _turn_recipe(-1),"arrow",175)
 	previous.disabled=_recipe_page_index==0
 	_label(row,"第 %d / %d 页" % [_recipe_page_index+1,_recipe_pages.size()],Vector2.ZERO,19,MUTED)
-	var next := _paper_action(row,"下一页 →",func(): _turn_recipe(1),"arrow",175)
+	var next := _paper_action(row,"下一页 ▶",func(): _turn_recipe(1),"arrow",175)
 	next.disabled=_recipe_page_index>=_recipe_pages.size()-1
 
 func _text_in(parent: Node, words: String, font_size: int) -> void:

@@ -31,6 +31,15 @@ func click(id:String)->bool:
         await settle(.25)
         button=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
+    var directions:Dictionary={"AtticEntry":"▲","LoftDownstairs":"▼","KeptLetterPrevious":"◀","KeptLetterNext":"▶"}
+    if directions.has(id):
+        var action:=button as Button
+        var mark:String=directions[id]
+        verify(action!=null and action.icon==preload("res://scripts/ui/navigation_mark.gd").texture(mark),"direction and active target agree: "+id)
+        var day:int=host.campaign.journey.state.day
+        if id=="AtticEntry" and not screenshot_events.has("stairs_"+str(day)):
+            screenshot_events["stairs_"+str(day)]=true
+            await shot("stairs_"+str(day))
     var speaker_panel:=button.get_parent()
     await click_at(button.get_global_rect().get_center())
     if id=="OfferToResident":
@@ -56,6 +65,13 @@ func key(code:Key)->void:
     await process_frame
     event=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=false;Input.parse_input_event(event)
     await settle()
+func wait_for_card_cue(id:String)->void:
+    var action:=node(id) as Button
+    var deadline:=Time.get_ticks_msec()+12000
+    while is_instance_valid(action) and action.disabled and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(host.modal.answer.get("card_listened",false) and is_instance_valid(action) and not action.disabled,"the recorded opening unlocks "+id)
+
 func wait_ready()->void:
     var opening_active:=is_instance_valid(node("OpeningCinematic"))
     var limit:=Time.get_ticks_msec()+(55000 if opening_active else 35000)
@@ -66,6 +82,7 @@ func shot(label:String)->void:
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png(evidence+label+".png")
 func travel(place:String)->bool:
+    await wait_ready()
     if host.campaign.at(place):return true
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await wait_ready()
@@ -103,6 +120,9 @@ func enter_story_shop(place: String) -> bool:
     while host.view=="world" and is_instance_valid(host.walker) and host.walker.walking and Time.get_ticks_msec()<deadline:
         await process_frame
     await wait_ready()
+    if host.view!=place:
+        await shot("missed-shop-"+place)
+        print("SHOP_ENTRY ",place," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO," anchor=",host.campaign._anchor(place)," view=",host.view," surface=",host.modal.name if is_instance_valid(host.modal) else "none")
     return verify(host.view == place, "entered the open shop " + place)
 
 func open_current()->bool:
@@ -132,6 +152,11 @@ func open_current()->bool:
             for frame in 200:
                 if is_instance_valid(host.modal):break
                 await process_frame
+        elif current.get("speaker")=="Arthur" and current.place=="chess_stall" and node("StashBoard")==null and not host.campaign._needs_food_stash():
+            if not await click("ChessConversation"):return false
+            var approach_deadline:=Time.get_ticks_msec()+10000
+            while not is_instance_valid(host.modal) and Time.get_ticks_msec()<approach_deadline:
+                await process_frame
         elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
     await wait_ready()
@@ -148,8 +173,12 @@ func open_current()->bool:
         if not verify(host.modal.handoff_pending==0,"Mossner's last envelope comes to rest before pickup"):return false
         var letter:=host.modal.get_node_or_null("DeskLetter_"+host.campaign.journey.current_id()) as Control
         if not verify(letter!=null,"current letter on the counter"):return false
-        await click_at(letter.get_global_transform()*Vector2(69,120))
+        await click_at(letter.get_global_transform()*(letter.size*.5))
         await settle(.4)
+        if host.modal!=null and host.modal.name=="DailyMailDesk":
+            await shot("mail-still-on-counter-"+host.campaign.journey.current_id())
+            var hovered:=host.get_viewport().gui_get_hovered_control()
+            return verify(false,"pickup remains on the counter at "+str(letter.name)+"; pointer over "+str(hovered.get_path() if hovered else "nothing"))
     if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
         for line in 5:
             if node("Choice_mail")!=null:break
@@ -206,12 +235,6 @@ func answer_invitation(choice:String)->bool:
         if node("Choice_"+choice)!=null:return await click("Choice_"+choice)
         await click("AdvanceDialogue")
     return verify(false,"the resident waits for Anne’s reply")
-
-func wait_for_card_cue()->void:
-    var deadline:=Time.get_ticks_msec()+10000
-    while not host.modal.answer.get("card_listened",false) and Time.get_ticks_msec()<deadline:
-        await process_frame
-    verify(host.modal.answer.get("card_listened",false),"the recording reached the roar")
 
 func wait_for_sheet(stack:Control)->void:
     if not is_instance_valid(stack):return
@@ -416,10 +439,19 @@ func run()->void:
                 var room:Node=host.stage.get_node("PostOfficeInterior")
                 await click_at(room.next_arrow.get_global_rect().get_center());await settle(.6)
             await click("AtticEntry");await wait_ready()
+            var loft:=node("PostalSecondFloor")
+            var stairs:=node("LoftDownstairs") as Button
+            verify(stairs!=null and stairs.icon==preload("res://scripts/ui/navigation_mark.gd").texture("▼"),"downstairs triangle in the loft on day "+str(journey.state.day))
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
                 if i in journey.state.attic.get(str(int(journey.state.day)),[]):continue
+                var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[i]
+                verify(host.campaign._task_summary()==host._tr(object.room_hint,object.room_hint_en),"the task slip describes tonight's remaining object on night "+str(journey.state.day))
                 if not await click("AtticObject_"+str(i)):break
                 await click("SheetAction_0");await settle()
+                verify(node("PostalSecondFloor")==loft,"putting a keepsake back preserves the room")
+                var next:int=journey.next_evening_object()
+                var next_target:Control=loft.evening_items.get(next) if next>=0 else node("CampaignSleep")
+                verify(next_target!=null and next_target.has_focus(),"keyboard follows the saved keepsake on night "+str(journey.state.day))
             await shot("night_"+str(journey.state.day))
             var day:int=journey.state.day
             if day==4:
@@ -484,7 +516,7 @@ func run()->void:
             "read","inspect":
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await wait_for_card_cue()
+                    await wait_for_card_cue("CardMatch_horns_then_roar")
                     await click("CardMatch_horns_then_roar")
                 if current.get("folio","") == "comparison":
                     for index in 2:
@@ -634,7 +666,7 @@ func run()->void:
                 await click("CampaignFinish")
             "sound":
                 if not host.modal.unfolded_music_card:await click("MusicCardFold")
-                await wait_for_card_cue()
+                await wait_for_card_cue("CampaignFinish")
                 await click("CampaignFinish")
             "listen":
                 await click("ListenToggle")

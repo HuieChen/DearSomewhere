@@ -96,7 +96,7 @@ func _ready() -> void:
 		next_button.text = room.studio.word("暂停并使用当前帧")))
 	cover_sources.add_child(room.studio.button("从本地相册选封面", select_photo_cover))
 	cover_sources.hide()
-	next_button = room.studio.button("写好了，挑封面 →", advance)
+	next_button = room.studio.button("写好了，挑封面 ▶", advance)
 	next_button.position=Vector2(170,676); next_button.size=Vector2(350,46); add_child(next_button)
 	helper=room.studio.button("需要操作帮助？",func():
 		assisted=not assisted
