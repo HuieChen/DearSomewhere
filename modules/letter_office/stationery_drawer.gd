@@ -2,14 +2,14 @@ extends Control
 
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Sheet=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
-const APERTURE:=Rect2(508,506,423,303)
-const TRAVEL:=203.0
+const APERTURE:=Rect2(415,574,610,236)
+const TRAVEL:=175.0
 const PAPER_STYLES:={"ivory_sheet":1,"warm_sheet":3}
 const SUPPLIES:={
-	"cream":Rect2(30,53,166,84),
-	"kraft":Rect2(227,53,166,84),
-	"ivory_sheet":Rect2(58,161,106,82),
-	"warm_sheet":Rect2(255,161,106,82)
+	"cream":Rect2(48,59,111,59),
+	"kraft":Rect2(180,59,111,59),
+	"ivory_sheet":Rect2(330,52,92,73),
+	"warm_sheet":Rect2(467,52,92,73)
 }
 var office
 var tray:Control
@@ -29,9 +29,9 @@ func _ready()->void:
 	tray.position.y=-TRAVEL
 	aperture.add_child(tray)
 	tray.draw.connect(_paint_tray)
-	office.label(tray,office.t("信封","Envelopes"),Rect2(27,15,230,32),20,Color("534737"))
-	office.label(tray,office.t("信纸","Paper"),Rect2(27,135,230,28),18,Color("534737"))
-	var close:Button=office.button(tray,"×",Rect2(365,12,42,39),office.close_modal,true)
+	office.label(tray,office.t("信封","Envelopes"),Rect2(74,149,200,32),20,Color("f3ddaf"))
+	office.label(tray,office.t("信纸","Paper"),Rect2(425,149,128,32),20,Color("f3ddaf"))
+	var close:Button=office.button(tray,"×",Rect2(536,7,42,34),office.close_modal,true)
 	close.name="CloseStationery"
 	close.accessibility_name=office.t("合上抽屉","Close the drawer")
 	add_item("cream",office.t("暖白信封","Cream envelope"))
