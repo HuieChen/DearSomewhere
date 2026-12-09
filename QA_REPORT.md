@@ -1,3 +1,19 @@
+## 2026-12-09 · One save from New Game to the last letter
+
+On Windows, the Chinese graphical run of runtime `479f809e` opened New Game, watched the opening, slept through the four nights and reached the text-free cover. The same process then reopened its saved campaign and delivered the optional unsigned letters. It recorded 107 main-route steps, all 31 events complete in the final save, and 1,537 input checks with zero failed assertions. The runner knew the puzzle solutions. The visible task sheets, dialogue handoffs and screenshots were checked separately from the recorded event IDs. First-time human discovery, other story choices and listening quality remain unmeasured.
+
+| Day | Connected story and places checked | Actual map arrivals |
+| --- | --- | --- |
+| 1 | The counter and Grandma’s letter, Nanxing’s signature and the food truck bone, Xiaoliu’s portfolio, Xanni’s photo, the folded card beside the chess table, then the loft. | 13 of 13 |
+| 2 | Returned mail and the cat’s neighbour, Siri’s bread bag, Theo’s birthday post, market ingredients into the food truck kitchen, the damaged tarot parcel, then the departure photo. | 13 of 13 |
+| 3 | Eileen’s old letter, Cici’s door number, the future-self papers upstairs, the cloth envelope, and Maya putting away the old programme. | 13 of 13 |
+| 4 | Maya’s permission, Jo’s letter at the typewriter and both interview copies back in the bookshop. The old quarrel took the edit branch. The town letter passed from reader to reader, Rae met Anne and Arthur got his radio. | 13 of 13 |
+| 5 | Nanxing’s gift and posting number, the unclaimed musical card, Xiaoliu’s approved draft, Grandma’s last letter, Rae’s recording and Anne’s own outgoing letter. | 13 of 13 |
+
+On all five rounds the closest measured horizontal distance between Anne and a resident’s centre was 270 logical pixels. The test counted arriving at the post-office door separately from entering it. To include these checks in a full new-game run, pass `--qa-watch-opening --qa-visit-all-stops` to `tests/five_day_playthrough.gd` along with isolated output and save paths.
+
+The diagnostic playthrough exposed a shop door outside keyboard reach and local notes that still pointed players towards a place they had already reached. The fixes keep a crowded landing clear and let the player approach the painted door. The task paper recalls the clue in the preceding exchange. The market order, forwarded address, interview copies and next-day recording were checked against the preceding dialogue. A low-memory run also exposed redundant loading of the legacy courier atlas, now used only as a fallback.
+
 ## 2026-12-09 · Xiaoliu's application and the market stall
 
 Tested the Windows game data built from `e54e8fd9` with Godot 4.7.2 OpenGL. The Chinese 1600 × 900 and English 1280 × 720 runs of `tests/resident_mail_guidance.gd` each passed 36 checks using isolated saves. The package contains 3,588 verified entries. Its SHA-256 is `a2133030a2baf10898b0e45a1a6ef82292a7fe4fe3776dff55ae28aa4ba54cb5`.
