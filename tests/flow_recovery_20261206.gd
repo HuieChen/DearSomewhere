@@ -117,5 +117,5 @@ func run()->void:
 func save_and_continue()->void:
     await key(KEY_ESCAPE);await click("SheetAction_2");await wait_ready()
     verify(host.view=="title","save and title succeeds")
-    await click("ContinueShift");await wait_ready()
+    await resume_from_cover();await wait_ready()
     verify(host.view=="post_office_room","continue returns to the post office")

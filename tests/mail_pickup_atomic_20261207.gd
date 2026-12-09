@@ -65,7 +65,7 @@ func run()->void:
         journey.fail_on=0
         await key(KEY_ESCAPE)
         await key(KEY_ESCAPE);await click("SheetAction_2");await wait_ready()
-        await click("ContinueShift");await wait_ready()
+        await resume_from_cover();await wait_ready()
         verify(journey.token()=="grandmother:2","continue stays at the unopened personal letter")
         verify(node("DeskLetter_grandmother")==null and node("DeskLetter_mayor")!=null and node("DeskLetter_offer")!=null,"remaining two letters stay on the counter")
         await key(KEY_B)

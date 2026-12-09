@@ -1,5 +1,10 @@
 extends "res://tests/five_day_playthrough.gd"
 
+func arrive()->void:
+	var until:=Time.get_ticks_msec()+20000
+	while host.view=="title" and Time.get_ticks_msec()<until:await process_frame
+	await wait_ready()
+
 func run()->void:
 	var english:="--english" in OS.get_cmdline_user_args()
 	root.size=Vector2i(1024,768) if english else Vector2i(1280,720)
@@ -28,11 +33,12 @@ func run()->void:
 		verify(host.view=="title" and node("ChapterDay1")==null and not journey.has_save(),"cancel preserves empty slot")
 		await click("ContinueShift")
 		await click("ChapterDay1")
-		await wait_ready()
+		await arrive()
 		verify(host.view=="post_office_room" and journey.has_save() and int(journey.state.day)==1,"envelope one enters day one")
 		# Create each following morning through the production overnight transition.
 		# Only the already-completed errands and loft observations are fixture data.
 		for day in range(1,5):
+			journey.state.flags["chapter_stamp"]=day
 			for item:Dictionary in journey.catalog.events:
 				if int(item.day)==day:
 					journey.state.events[item.id].done=true
@@ -48,14 +54,17 @@ func run()->void:
 			await settle(.65)
 			await click("ContinueShift")
 			await settle(.35)
-			if not verify(node("ChapterDay%d"%day)!=null,"chapter menu reopens"):break
+			if not verify(node("ChapterDay%d"%day)!=null,"chapter menu reopens on day %d; scene=%s busy=%s modal=%s disk=%s"%[day,host.view,host.busy,host.modal,journey.last_error]):
+				await shot("unexpected-cover")
+				break
 			if day==4:await shot("chapters-unlocked")
 			if english:
 				node("ChapterDay%d"%day).grab_focus()
 				await key(KEY_ENTER)
 			else:await click("ChapterDay%d"%day)
-			await wait_ready()
+			await arrive()
 			verify(int(journey.state.day)==day and host.view!="title","opens saved day %d"%day)
+			if day<5:verify(int(journey.state.flags.get("chapter_stamp",0))==day,"restores the last progress of day %d"%day)
 			if day==1:
 				verify(not journey.state.flags.has("chapter_test"),"day one keeps its own progress")
 				await shot("day-one")
@@ -71,7 +80,7 @@ func run()->void:
 		await click("ContinueShift")
 		verify(not node("ChapterDay1").disabled and node("ChapterDay2").disabled and not node("ChapterDay5").disabled,"old day-five save exposes its actual day and first morning")
 		await click("ChapterDay1")
-		await wait_ready()
+		await arrive()
 		verify(journey.chapter_available(5) and int(journey.state.day)==1,"old journey survives opening day one")
 	print("CHAPTER_ENVELOPES checks=",checks," failures=",errors.size())
 	host.sound.shutdown()

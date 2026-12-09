@@ -56,7 +56,7 @@ func run()->void:
     await click_at(node("FirstLetterSheet").get_global_transform()*Vector2(518,135))
     await settle(.5)
     await click("PageNext");await key(KEY_ESCAPE)
-    await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
+    await host._save_to_title();await settle();await resume_from_cover();await wait_ready()
     host.campaign.open_current();await settle()
     if not verify(is_instance_valid(node("PagePrevious")) and host.modal.answer.get("page")==1,"read page restores through title and Continue"):
         quit(1);return
@@ -75,7 +75,7 @@ func run()->void:
     verify(host.view=="postal_loft","stairs lead to actual second-floor view")
     await click("CampaignSleep")
     verify(int(host.campaign.journey.state.day)==2,"cannot sleep past unfinished work")
-    await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
+    await host._save_to_title();await settle();await resume_from_cover();await wait_ready()
     verify(host.view=="postal_loft","Continue restores second floor")
     await click("LoftDownstairs");await wait_ready()
     verify(host.view=="post_office_room" and host.post_office_room_index==1,"stairs return to postal right room")
@@ -89,7 +89,7 @@ func run()->void:
     host._post_office_room(1);host.campaign.open_current();await settle()
     await click("Cutout_star")
     host.modal.editor.text="写到一半，明天再接着写。";host.modal.editor.text_changed.emit()
-    await key(KEY_ESCAPE);await host._save_to_title();await settle();await click("ContinueShift");await wait_ready()
+    await key(KEY_ESCAPE);await host._save_to_title();await settle();await resume_from_cover();await wait_ready()
     await key(KEY_B);await click("BagLettersTab")
     verify(host.modal.editor.text=="写到一半，明天再接着写。","unsent letter draft survives Continue")
     verify(host.modal.answer.get("cutout","") == "star" and node("LetterCutout") != null, "collage survives Continue")

@@ -63,7 +63,6 @@ func _first_morning()->Dictionary:
 func new_journey()->bool:
     var previous:=state
     state=_first_morning()
-    state["chapter_saves"]={"1":state.duplicate(true)}
     if save():return true
     state=previous
     return false
@@ -450,14 +449,12 @@ func sleep()->bool:
     if _valid_chapter(next_day):return select_chapter(next_day)
     var before:=state.duplicate(true)
     if not state.has("chapter_saves"):state["chapter_saves"]={}
-    if not state.chapter_saves.has(str(state.day)):
-        state.chapter_saves[str(state.day)]=_snapshot()
+    state.chapter_saves[str(state.day)]=_snapshot()
     state.day=int(state.day)+1;state.selected="";state.location="post_office";state.room=0;state["minute"]=540
     state["view"]="post_office_room"
     if state.get("exploration") is Dictionary:
         state.exploration["location"]="post_office"
         state.exploration["minute"]=540
-    state.chapter_saves[str(next_day)]=_snapshot()
     if save():return true
     state=before;return false
 

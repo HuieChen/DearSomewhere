@@ -20,7 +20,7 @@ func _run() -> void:
 		await process_frame
 		_check(_node("TitleArtwork")==null and _node("TitleGround")!=null,"plain title has no illustration")
 		_check(_node("GameTitle").text=="Dear Somewhere","game name is the cover")
-		_check(_node("ContinueShift").disabled,"empty save cannot pretend to continue")
+		_check(not _node("ContinueShift").disabled,"chapter board is available on a new journey")
 		await _shot("title_"+str(dimensions.x))
 		await _named("NewShift")
 		await _wait(func(): return not host.busy and host.view == "post_office_room","loading finishes at the postal interior")

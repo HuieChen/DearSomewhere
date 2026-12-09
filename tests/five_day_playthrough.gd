@@ -33,6 +33,14 @@ func click(id:String)->bool:
         button=node(id)
     if not verify(is_instance_valid(button) and button.is_visible_in_tree(),"visible control "+id):return false
     await click_at(button.get_global_rect().get_center());return true
+func resume_from_cover()->bool:
+    if not await click("ContinueShift"):return false
+    var day:=int(host.campaign.journey.state.get("day",1))
+    if not await click("ChapterDay%d"%day):return false
+    var until:=Time.get_ticks_msec()+12000
+    while host.view=="title" and Time.get_ticks_msec()<until:await process_frame
+    return verify(host.view!="title","chapter opens the saved location")
+
 func key(code:Key)->void:
     var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=true;Input.parse_input_event(event)
     await process_frame
@@ -274,7 +282,7 @@ func inspect_detail() -> void:
 func finish_unsigned_round() -> void:
     await key(KEY_ESCAPE)
     await wait_ready()
-    if not await click("ContinueShift"):return
+    if not await resume_from_cover():return
     var journey=host.campaign.journey
     await wait_ready()
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)

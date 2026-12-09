@@ -23,6 +23,12 @@ func click(button:Button)->void:
 		var event:=InputEventMouseButton.new();event.position=point;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=held
 		view.push_input(event,true);await process_frame
 	await create_timer(.3).timeout
+func resume_saved_shift()->void:
+	await click(game.stage.get_node("ContinueShift"))
+	var id:="LegacyJourney" if game.modal.has_node("LegacyJourney") else "ChapterDay%d"%int(game.campaign.journey.state.day)
+	await click(game.modal.get_node(id))
+	var until:=Time.get_ticks_msec()+12000
+	while (game.view=="title" or game.busy) and Time.get_ticks_msec()<until:await process_frame
 func key(code:Key)->void:
 	for held:bool in [true,false]:
 		var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=held
@@ -85,7 +91,7 @@ func run()->void:
 	await key(KEY_ESCAPE)
 	await click(game.modal.get_node("PaperSheet/SheetAction_2"))
 	check(game.view=="title" and game.core.has_save(),"successful save returns to title")
-	await click(game.stage.get_node("ContinueShift"))
+	await resume_saved_shift()
 	check(game.view=="post_office_room","Continue restores the saved scene")
 	for language:String in ["zh","en"]:
 		game.preferences.values.language=language
@@ -99,7 +105,7 @@ func run()->void:
 		check(game.view=="title" and not is_instance_valid(game.modal),language+" actual Settings button saves and returns to cover")
 		await click(game.stage.get_node("OpenSettings"))
 		check(not game.modal.has_node("SettingsReturnTitle") and game.modal.has_node("SettingsQuitGame"),"title Settings offers quit without redundant return")
-		await key(KEY_ESCAPE);await click(game.stage.get_node("ContinueShift"))
+		await key(KEY_ESCAPE);await resume_saved_shift()
 	await key(KEY_ESCAPE)
 	await RenderingServer.frame_post_draw
 	view.get_texture().get_image().save_png(out+"pause_exit.png")

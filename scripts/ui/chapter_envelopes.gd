@@ -129,7 +129,7 @@ func _day_label(day:int,locked:bool)->String:
 	return "Day %d"%day+(" · No save yet" if locked else "")
 
 func _restore_focus()->void:
-	if selected:return
+	if selected or not is_inside_tree():return
 	var focused:=get_viewport().gui_get_focus_owner()
 	for day:int in buttons:
 		if buttons[day]==focused:
