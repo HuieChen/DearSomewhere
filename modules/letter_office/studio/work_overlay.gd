@@ -26,8 +26,7 @@ func _draw() -> void:
 				else:draw_colored_polygon(patch,Color(1,.96,.82,.46*fade))
 		draw_set_transform(Vector2.ZERO)
 		if game.glue_drawing and piece.hit(game.glue_last):
-			draw_set_transform(game.glue_tip,-0.54)
-			draw_rect(Rect2(-6,-5,12,7),Color("f4ead3"))
-			draw_rect(Rect2(-8,-33,16,29),Color("7e947a"))
-			draw_rect(Rect2(-8,-13,16,5),Color("dbcea8"))
+			draw_set_transform(game.glue_tip,PI-0.54)
+			const Desk = preload("res://modules/letter_office/desk_view.gd")
+			draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"glue_stick.webp"),Rect2(-7,-1,14,39), false)
 			draw_set_transform(Vector2.ZERO)

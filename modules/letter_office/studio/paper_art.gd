@@ -7,6 +7,13 @@ var font: Font
 var asset_root := "res://modules/letter_office/studio/assets/open_pack/"
 var art: Texture2D
 var illustration: Texture2D
+const ISSUER_MARKS := {
+	"Coast Railway": "1f686", "Solmere Post": "1f4ee", "Corner Restaurant": "1f374",
+	"Hearth Bakery": "1f35e", "Town Cinema": "1f39e", "Old Street Laundry": "1f9fa",
+	"Solmere Library": "1f4da", "Harbour Ferry": "26f4", "Lane Florist": "1f337",
+	"Clock Workshop": "1f570", "Coastal Garden": "1f33f", "Sunday Market": "1f34e"
+}
+var issuer_mark: Texture2D
 var backing: Texture2D
 var photo_region:=Rect2()
 var paper_shape:=PackedVector2Array()
@@ -36,6 +43,10 @@ func _ready() -> void:
 			font=face
 		font_bank[font_key]=font
 	if sheet_data.has("illustration"): illustration=AssetTexture.get_texture(asset_root+sheet_data.illustration)
+	if sheet_data.kind=="ticket":
+		var mark := str(ISSUER_MARKS.get(sheet_data.get("brand_en",""),""))
+		if not mark.is_empty():
+			issuer_mark=AssetTexture.get_texture("res://modules/letter_office/studio/assets/issuer_marks/"+mark+".svg")
 	if sheet_data.kind in ["score","photo","art"]: backing=AssetTexture.get_texture(asset_root+"paper/Papier6.png")
 	queue_redraw()
 func text(value: String, at: Vector2, size: int = 18, width: float = 246, color: Color = Color("344c50")) -> void:
@@ -69,9 +80,9 @@ func _draw() -> void:
 		return
 	var form:=int(sheet_data.get("paper_form",0))
 	var dimensions: Vector2=[Vector2(276,216),Vector2(262,193),Vector2(220,216),Vector2(281,161),Vector2(245,200),Vector2(270,175),Vector2(234,213),Vector2(284,201),Vector2(258,208)][form%9]
-	draw_set_transform(Vector2(150,120)-dimensions*0.5,0,dimensions/Vector2(276,216))
 	draw_set_transform(Vector2(150,120)-dimensions*0.5-Vector2(12,12)*dimensions/Vector2(276,216),0,dimensions/Vector2(276,216))
-	var bounds:=Rect2(12,12,276,216)
+	if type in ["score","photo","art"]:
+		draw_set_transform(Vector2.ZERO)
 	var tint:=Color(sheet_data.get("color","#faf2df"))
 	if type=="photo":tint=Color("fff9eb")
 	var corners: Array=[Vector2(12,12),Vector2(288,12),Vector2(288,228),Vector2(12,228)]
@@ -86,7 +97,7 @@ func _draw() -> void:
 			if form==3 and side%2==1: point.x+=sin(step*PI/2)*3.3
 			paper_shape.append(point);coordinates.append((point-Vector2(12,12))/Vector2(276,216))
 	if type=="paper" and sheet_data.has("paper_style"):
-		preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,bounds,int(sheet_data.paper_style),false)
+		draw_polygon(paper_shape,PackedColorArray([Color.WHITE]),coordinates,art)
 		paper_pattern(str(sheet_data.pattern));return
 	draw_colored_polygon(paper_shape,tint)
 	draw_polygon(paper_shape,PackedColorArray([Color(tint,0.16 if type=="photo" else float(sheet_data.get("texture_strength",0.75)))]),coordinates,backing if backing else art)
@@ -102,8 +113,9 @@ func _draw() -> void:
 		"advert": advert()
 		"score":
 			var region: Array=sheet_data.get("scan_region",[0.06,0.08,0.88,0.8])
-			draw_texture_rect_region(art,Rect2(23,23,254,190),Rect2(Vector2(region[0],region[1])*art.get_size(),Vector2(region[2],minf(region[3],0.98-region[1]))*art.get_size()),Color("e8d6af"))
-			if backing: draw_texture_rect(backing,Rect2(23,23,254,190),false,Color(1,0.95,0.85,0.12))
+			var source := Rect2(Vector2(region[0],region[1])*art.get_size(),Vector2(region[2],minf(region[3],0.98-region[1]))*art.get_size())
+			var display := source.size*minf(254.0/source.size.x,190.0/source.size.y)
+			draw_texture_rect_region(art,Rect2(Vector2(150,120)-display*.5,display),source)
 		"ticket": ticket()
 		_: printed()
 func paper_pattern(pattern: String) -> void:
@@ -150,7 +162,7 @@ func advert() -> void:
 		lines(str(sheet_data.body),Vector2(105,104),15,164,4)
 		text(str(sheet_data.headline),Vector2(104,75),22,169,accent)
 		text(str(sheet_data.badge),Vector2(104,187),19,169,accent)
-		if illustration: draw_texture_rect(illustration,Rect2(32,88,55,55),false,Color("f4e2bb"))
+		if illustration: draw_texture_rect(illustration,Rect2(32,88,55,55),false)
 	text(str(sheet_data.footer),Vector2(27,218),10,246,accent)
 func printed() -> void:
 	if sheet_data.get("classic",false):
@@ -183,7 +195,10 @@ func ticket() -> void:
 	elif layout==6:
 		for y in range(72,196,19):draw_line(Vector2(25,y),Vector2(275,y),Color(accent,0.13),0.7)
 	text(str(sheet_data.headline),Vector2(28,60),19,242,accent)
-	fit_body(str(sheet_data.body),Vector2(28,84),13,243,109)
+	if issuer_mark:
+		draw_dashed_line(Vector2(220,75),Vector2(220,194),Color(accent,.45),1,4)
+		draw_texture_rect(issuer_mark,Rect2(229,104,40,40),false)
+	fit_body(str(sheet_data.body),Vector2(28,84),13,184 if issuer_mark else 243,109)
 	for x in range(24,278,9):draw_line(Vector2(x,200),Vector2(x+4,200),Color(accent,0.5),0.8)
 	text(str(sheet_data.get("footer","")),Vector2(27,216),9,183,accent)
 	if layout in [2,3]:

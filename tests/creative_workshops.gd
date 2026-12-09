@@ -42,6 +42,8 @@ func click_at(at:Vector2) -> void:
 	motion.position=point
 	motion.global_position=point
 	send_input(motion)
+	# Let the embedded viewport resolve the hovered control before pressing it.
+	await process_frame
 	for pressed:bool in [true,false]:
 		var e:=InputEventMouseButton.new()
 		e.position=point;e.global_position=point;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=pressed
@@ -166,6 +168,8 @@ func run() -> void:
 	for retired in [Vector2(1090,721),Vector2(1275,689)]:
 		await click_at(retired)
 		if not check(not is_instance_valid(host.modal),"the foreground writing tools are retired"):finish();return
+	await click_at(Vector2(774,561))
+	if not check(not is_instance_valid(host.modal),"the former window ledge leaves the player standing"):finish();return
 	await click_at(ledge.get_global_rect().get_center())
 	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","touch the roll-top cabinet to sit down"):finish();return
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
@@ -512,18 +516,25 @@ func exercise_stationery_days(journey:RefCounted) -> void:
 		if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","chair opens on day %d"%day):return
 		var desk=host.modal.desk
 		check(desk.day==day,"desk follows the actual round on day %d"%day)
+		var prefix := "day-%d" % day
+		await shot(prefix+"-chair")
+		for i in desk.Desk.SLOT_FACES.size():
+			var slot: Button=desk.ui.get_node(["ScrapSlot","EnvelopeSlot","IncomingSlot"][i])
+			check(slot.get_rect()==desk.Desk.SLOT_FACES[i],"painted slot matches its input on day %d"%day)
 		await click_at(desk.ui.get_node("StationeryDrawer").get_global_rect().get_center()*fit)
 		await wait_for(.35)
 		if not check(is_instance_valid(desk.modal) and desk.modal.name=="EnvelopeDrawer","front drawer opens on day %d"%day):return
+		await shot(prefix+"-drawer")
 		var kind:="kraft" if day%2==1 else "cream"
 		var supply=desk.modal.find_child("Supply_"+kind,true,false)
 		if not check(is_instance_valid(supply),"drawer contains selected stock on day %d"%day):return
 		await click_at(supply.get_global_rect().get_center()*fit)
 		check(desk.modal==null and desk.draft().get("envelope_stock")==kind,"selected envelope reaches the draft on day %d"%day)
 		await click_at(desk.ui.get_node("UseTypewriter").get_global_rect().get_center()*fit)
-		check(is_instance_valid(desk.find_child("OfficeTypewriter",true,false)),"typewriter opens on day %d"%day)
+		if not check(is_instance_valid(desk.find_child("OfficeTypewriter",true,false)),"typewriter opens on day %d"%day):return
 		await key(KEY_ESCAPE)
 		await wait_for()
+		if not check(is_instance_valid(host.modal) and desk.modal==null,"return from the machine to the desk on day %d"%day):return
 		await click_at(host.modal.exit_button.get_global_rect().get_center())
 		check(not is_instance_valid(host.modal),"stand up in the post office on day %d"%day)
 
