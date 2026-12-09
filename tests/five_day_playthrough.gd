@@ -333,7 +333,7 @@ func return_rae_enclosure()->void:
     var hand:=node("ReturnRaeEnclosure")
     if is_instance_valid(hand):
         await slide_on_desk(hand.from_piece.get_global_rect().get_center(),hand.to_piece.get_global_rect().get_center())
-        await settle(1.05)
+        await settle(1.6)
     verify(node("EvidenceDesk")!=null,"Anne reinspects the repaired envelope with the folded letter inside")
 
 func inspect_detail() -> void:

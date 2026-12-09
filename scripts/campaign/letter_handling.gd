@@ -121,8 +121,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
             target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
             if destination=="rae_closed":
-                envelope_mouth=Vector2(outline.get_center().x,outline.position.y+5)
-                target_rect=Rect2(envelope_mouth-Vector2(outline.size.x*.37,38),Vector2(outline.size.x*.74,78))
+                envelope_mouth=Vector2(outline.get_center().x,outline.position.y+outline.size.y*.64)
+                target_rect=Rect2(outline.position+outline.size*Vector2(.15,.09),outline.size*Vector2(.70,.57))
         if postage:
             target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
             if destination == "zhou_address":
@@ -217,16 +217,7 @@ func _insert_paper_bounds(settled := false) -> Rect2:
     return result
 
 func _draw_insert_cue() -> void:
-    if writer=="rae":
-        var half_width:=envelope_bounds.size.x*.38
-        var left:=envelope_mouth-Vector2(half_width,0)
-        var right:=envelope_mouth+Vector2(half_width,0)
-        var lift:=11.0 if held else 6.0
-        var opening:=PackedVector2Array([left,left.lerp(right,.20)-Vector2(0,lift*.8),envelope_mouth-Vector2(0,lift),left.lerp(right,.8)-Vector2(0,lift*.65),right])
-        insert_cue.draw_colored_polygon(opening,Color("72564b"))
-        insert_cue.draw_polyline(opening,Color("d4c1ab"),1.6,true)
-        return
-    if committing: return
+    if committing or writer=="rae":return
     var ink := Color("eed8ae")
     ink.a = .95 if held else .78
     var start := Vector2(453, INSERT_SHEET.get_center().y + 4)
@@ -366,7 +357,11 @@ func _place() -> void:
         motion.chain().tween_property(from_piece,"position",lip,.10)
         motion.chain().tween_callback(_contact)
         motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+6.0),.36 if writer=="rae" else .13)
-        if writer=="rae":motion.chain().tween_interval(.24)
+        if writer=="rae":
+            motion.chain().tween_callback(from_piece.hide)
+            motion.chain().tween_interval(.16)
+            motion.chain().tween_method(reusable_envelope._pose,1.0,0.0,.38)
+            motion.chain().tween_interval(.20)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
@@ -401,7 +396,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     if is_instance_valid(fold_clip):
         motion.tween_method(_pose_fold,hinge_amount,0.0,.14)
     if reusable_envelope:
-        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,0.0,.14)
+        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,.78 if writer=="rae" else 0.0,.14)
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
@@ -458,8 +453,6 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     match role:
         "rae_folded":
             Mail.place_rae_enclosure(art,box)
-        "rae_closed":
-            Mail.place(art,role,box,true)
         "folded":
             var visible_half := Vector2(box.size.x*.95,box.size.y*.74) if inserting else Vector2(box.size.x*.79,box.size.y*.63)
             var fold := Control.new()
@@ -523,10 +516,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var material := Mail.Fibre.finish(Mail.STATIONERY)
             material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
             envelope.get_child(0).material = material
-        "standard_envelope":
+        "standard_envelope","rae_closed":
             reusable_envelope = LetterPocket.new()
             UI.place(reusable_envelope,art,box)
-            reusable_envelope.configure("ordinary_closed","",false,false,Color.WHITE,box)
+            var signed_rae:=role=="rae_closed"
+            reusable_envelope.configure(role if signed_rae else "ordinary_closed","",false,signed_rae,Color.WHITE,box)
+            if signed_rae:reusable_envelope._pose(.78)
             reusable_envelope.mouse_filter = MOUSE_FILTER_IGNORE
             reusable_envelope.focus_mode = FOCUS_NONE
             reusable_envelope.show_period(envelope_period)

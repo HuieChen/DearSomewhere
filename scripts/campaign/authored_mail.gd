@@ -259,9 +259,15 @@ static func place_rae_enclosure(parent:Control,box:Rect2)->Control:
         leaf.draw_colored_polygon(Transform2D(0,Vector2(0,3))*top,Color("eddec3"))
         leaf.draw_colored_polygon(top,Color("f0e4ce"))
         Fibre.polygon(leaf,top,PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),.62)
-        var fold:=PackedVector2Array([Vector2(5,h*.66),Vector2(w*.56,h*.60),Vector2(w-4,h*.56)])
-        leaf.draw_polyline(fold,Color("c1b298a6"),1.6,true)
-        leaf.draw_polyline(Transform2D(0,Vector2(0,2))*fold,Color("fff6dfa6"),1.5,true))
+        var edge:=PackedVector2Array([Vector2(w-4,h*.55),Vector2(w*.86,h*.60),Vector2(w*.19,h*.70),Vector2(5,h*.69)])
+        var panel:=PackedVector2Array([top[0],top[1]])+edge
+        leaf.draw_colored_polygon(Transform2D(0,Vector2(0,3))*panel,Color("866e5150"))
+        leaf.draw_colored_polygon(panel,Color("f7edda"))
+        var uv:=PackedVector2Array()
+        for point in panel:uv.append(point/leaf.size)
+        Fibre.polygon(leaf,panel,uv,.65)
+        leaf.draw_polyline(edge,Color("cab99e"),1.1,true)
+        leaf.draw_line(edge[0],edge[1],Color("fff7e1"),1.4,true))
     return leaf
 
 static func _inscribe_rae(frame: Control) -> void:

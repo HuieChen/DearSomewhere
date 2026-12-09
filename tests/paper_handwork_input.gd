@@ -131,7 +131,7 @@ func run()->void:
                         await shot("sheet-entering")
                         break
                     await process_frame
-            await settle(1.05)
+            await settle(1.6)
             verify(node("EvidenceDesk")!=null and paper.answer.get("enclosure_returned",false),"the intact folded sheet is back inside before inspection")
             host._close()
             await process_frame
