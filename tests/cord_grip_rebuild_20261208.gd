@@ -8,17 +8,7 @@ func mouse(point:Vector2,down:bool)->void:
     await super.mouse(point,down)
 
 func visible_strand()->PackedVector2Array:
-    if seal.has_method("loose_grip_path"):return seal.loose_grip_path()
-    # Previous released build's drawn quadratic, for the unchanged before test.
-    var angle:float=maxf(Seal.Cord.ENTRY,Seal.Cord.EXIT-seal.unwound)
-    var start:Vector2=Seal.WINDING_CENTER+Vector2.from_angle(angle)*Seal.Cord.RADIUS
-    var control:Vector2=start+Vector2.from_angle(angle+PI*.5)*minf(130.0,start.distance_to(seal.end_point)*.45)
-    control=Vector2(840,792).lerp(control,smoothstep(0.0,.65,seal.unwound))
-    var points:=PackedVector2Array()
-    for i in 37:
-        var t:=i/36.0
-        points.append(start.lerp(control,t).lerp(control.lerp(seal.end_point,t),t))
-    return points
+    return seal.loose_grip_path()
 
 func free_grip()->Vector2:
     var path:=visible_strand()
@@ -47,13 +37,13 @@ func run()->void:
         check(seal.pulling,"free strand itself can be grabbed "+str(factor))
         await held_arc(tip,offset,2.7)
         check(absf(seal.unwound-2.7)<.01,"partial strand grip follows continuous pointer arc "+str(factor))
-        var hand:Vector2=seal.end_point-offset
+        var hand:=Seal.WINDING_CENTER+(grip-Seal.WINDING_CENTER).rotated(-2.7)
         var touching:=false
         for point:Vector2 in visible_strand():
             if point.distance_to(hand)<.01:touching=true
         check(touching,"the gripped fibre stays exactly under the pointer "+str(factor))
         var paid:float=seal.unwound
-        await mouse(seal.end_point-offset,false)
+        await mouse(hand,false)
         await create_timer(.45).timeout
         check(not seal.opening and is_equal_approx(paid,seal.unwound),"release keeps partial winding sealed "+str(factor))
         check(Seal.BODY.grow(-16).has_point(seal.end_point),"released tip remains on its own envelope "+str(factor))
@@ -64,12 +54,12 @@ func run()->void:
         check(seal.pulling,"partial loose strand can be regripped "+str(factor))
         await held_arc(tip,offset,Seal.UNWIND_ANGLE-paid-.08)
         check(not seal.armed,"last visible segment cannot be skipped "+str(factor))
-        await mouse(seal.end_point-offset,false);await create_timer(.45).timeout
+        await mouse(Seal.WINDING_CENTER+(grip-Seal.WINDING_CENTER).rotated(-(Seal.UNWIND_ANGLE-paid-.08)),false);await create_timer(.45).timeout
         check(not seal.opening,"almost finished release does not open "+str(factor))
         await mouse(seal.end_point,true)
         tip=seal.end_point
         await held_arc(tip,Vector2.ZERO,.081,8)
-        check(seal.armed and not seal.opening,"whole winding waits for release "+str(factor))
+        check(seal.armed and seal.opening,"second turn opens immediately "+str(factor))
         await mouse(seal.end_point,false);await create_timer(.6).timeout
         check(seal.flap==1.0,"full unwinding opens once "+str(factor))
 
@@ -83,7 +73,7 @@ func run()->void:
         root.add_child(obstruction);obstruction.position=screen(far)-Vector2(40,20);obstruction.size=Vector2(80,40)
         paid=seal.unwound
         await move(far)
-        check(seal.end_point.distance_to(far)<.1,"grip follows outside paper and across other controls "+str(factor))
+        check(seal.end_point.distance_to(Seal.WINDING_CENTER)<300.0,"outside pointer turns a fixed length of cord across other controls "+str(factor))
         await mouse(far,false);await create_timer(.45).timeout
         check(not seal.pulling and not seal.opening,"outside release always ends the grip without opening "+str(factor))
         check(is_equal_approx(paid,seal.unwound),"returning from long pull adds no turn "+str(factor))

@@ -1874,7 +1874,7 @@ func _task_summary()->String:
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住露出的纸边，抽出外婆的信。","Take the edge of the paper and draw out Grandma’s letter.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
-        return host._tr("捏住上扣右侧的绳头，逆时针绕开，再松手。","Hold the loose cord on the right of the upper button. Unwind counterclockwise, then let go.")
+        return host._tr("捏住上扣右侧的绳头，逆时针绕两圈。","Hold the loose cord to the right of the upper button. Unwind it counterclockwise twice.")
     if not _morning_seen():
         return host._tr("找 Mossner 交班。","Meet Mossner.")
     if journey.token()=="music_home:0":return map_letter_note()

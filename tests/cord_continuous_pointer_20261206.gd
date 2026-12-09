@@ -38,16 +38,16 @@ func run():
   # The pointer goes through the button and keeps moving. Never regenerate
   # the next user target from a potentially clamped game endpoint.
   await move(Seal.WINDING_CENTER)
-  check(seal.end_point.distance_to(Seal.WINDING_CENTER)<.1,"held tip follows pointer over the button "+str(scale_value))
+  check(seal.end_point.is_equal_approx(arrival),"the cord stays in place when the hand crosses the pivot "+str(scale_value))
   await move(opposite)
-  check(seal.end_point.distance_to(opposite)<.1,"held tip reaches the far side without regripping "+str(scale_value))
+  check(seal.end_point.is_equal_approx(arrival),"the cord does not jump to the far side "+str(scale_value))
   check(absf(seal.unwound-paid)<.01,"crossing preserves progress without granting a turn "+str(scale_value))
   var next:Vector2=Seal.WINDING_CENTER+(opposite-Seal.WINDING_CENTER).rotated(-.24)
   await move(next)
-  check(seal.end_point.distance_to(next)<.1,"same continuous drag immediately resumes "+str(scale_value))
+  check(seal.end_point.distance_to(arrival)>1,"the next valid turn moves the cord again "+str(scale_value))
   check(absf(seal.unwound-paid-.24)<.02,"continued pointer arc resumes exact progress "+str(scale_value))
   await trace(next,Seal.UNWIND_ANGLE-seal.unwound+.03)
-  check(seal.armed and not seal.opening,"full remaining winding arms once "+str(scale_value))
+  check(seal.armed and seal.opening,"both turns finished while held "+str(scale_value))
   await mouse(seal.end_point,false);await create_timer(.5).timeout
   check(seal.flap==1.0,"continuous drag opens the letter "+str(scale_value))
   seal.queue_free();await process_frame
@@ -62,7 +62,7 @@ func run():
    var target:=Seal.WINDING_CENTER+ray*reach
    check(Rect2(Vector2.ZERO,Vector2(root.size)).has_point(screen(target)),"upper-left reach remains inside the viewport")
    await move(target)
-   check(seal.end_point.distance_to(target)<.1,"upper-left loose end keeps following the hand at reach "+str(reach)+" scale "+str(scale_value))
+   check(seal.end_point.distance_to(Seal.WINDING_CENTER)<300.0,"fixed-length tail during long upper-left pull "+str(reach)+" scale "+str(scale_value))
    check(absf(seal.unwound-paid)<.01 and not seal.armed,"distance cannot finish the remaining winding")
   var resumed:=Seal.WINDING_CENTER+ray*240.0
   await move(resumed);await trace(resumed,Seal.UNWIND_ANGLE-paid+.03)

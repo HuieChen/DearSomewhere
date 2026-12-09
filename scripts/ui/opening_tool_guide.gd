@@ -6,7 +6,7 @@ const Bar := preload("res://scripts/rebuild/authored_quickbar.gd")
 const Loupe := preload("res://scripts/ui/inspection_loupe.gd")
 const LetterSeal := preload("res://scripts/campaign/first_letter_seal.gd")
 const STEPS := [
-    ["letter","信封","Envelope","这封是给你的。捏住绳头，往左，逆时针绕开上面的扣子，再松手。信角露出来就能抽了。","This one’s yours. Take the loose end left, counterclockwise around the upper button, then let go. Pull the letter out by its corner."],
+    ["letter","信封","Envelope","这封是给你的。捏住绳头，绕上扣逆时针转两圈。信角露出来就能抽了。","This one’s yours. Take the loose cord around the upper button twice, counterclockwise. Pull the letter out by its corner."],
     ["loupe","放大镜","Magnifier","地址上这几个小字，拿放大镜凑近看看。","See that tiny writing on the envelope? Hold the glass over it."],
     ["bag","邮袋","Mailbag","信放这儿。路上想再看一眼，从袋里拿出来就好。","I keep the letters in here. You can take one out for another look on the road."],
     ["map","地图","Map","想去哪儿，就在图上点那一处。记不清门牌，先到附近问问。","Pick a place on the map to go there. If you’re unsure of the address, ask someone nearby."],

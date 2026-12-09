@@ -12,14 +12,14 @@ func run()->void:
     for factor in [.7,1.0,1.25]:
         var prior:=opened
         await fresh(factor)
-        for degree in range(0,291):
+        for degree in range(0,721):
             seal.unwound=minf(deg_to_rad(float(degree)),seal.UNWIND_ANGLE)
-            seal.end_point=seal.Cord.rest_tip(seal.unwound)
+            seal.tail_bias=seal.Cord.resting_bias(seal.unwound,0.0)
             var here:Vector2=(seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size
             check(seal.BODY.has_point(seal.end_point) and seal._has_point(here),
                 "a released end can be gripped at %s degrees, scale %s" % [degree,factor])
         seal.unwound=0.0
-        seal.end_point=seal.STRING_END
+        seal.tail_bias=0.0
         if DisplayServer.get_name()!="headless":
             await compare_original(factor)
         for fixed_point:Vector2 in [UPPER,Vector2(769,990),Vector2(735,860)]:
@@ -36,17 +36,60 @@ func run()->void:
         var tip:Vector2=seal.end_point
         await mouse(tip,true)
         check(seal.pulling,"released end can be picked up again "+str(factor))
-        var remaining:float=seal.UNWIND_ANGLE-seal.unwound
-        await turn(tip,remaining+.14)
-        hand=UPPER+(tip-UPPER).rotated(-remaining-.14)
-        await move(UPPER+(hand-UPPER).rotated(.07))
-        check(seal.armed,"last winding is free before releasing "+str([factor,seal.pulling,seal.unwound,tip,hand]))
-        await mouse(UPPER+(hand-UPPER).rotated(.07),false)
-        await create_timer(.65).timeout
-        check(seal.flap==1 and opened==prior+1,"loosening the last wrap and releasing exposes the pages once "+str([factor,seal.flap,opened,prior]))
+        var until_first:float=TAU-seal.unwound
+        await turn(tip,until_first)
+        check(not seal.opening and absf(seal.unwound-TAU)<.01,"one complete revolution leaves exactly one turn")
+        await capture_stage("one-turn",factor)
+        var held:=UPPER+(tip-UPPER).rotated(-until_first)
+        await turn(held,TAU-.04)
+        check(not seal.opening and not seal.armed,"the visible last wrap stays latched until it is clear")
+        await turn(UPPER+(held-UPPER).rotated(-(TAU-.04)),.04)
+        check(seal.armed and seal.opening,"two full turns open without a third action")
+        await create_timer(.6).timeout
+        check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once")
+        await capture_stage("open",factor)
+    await fresh()
+    var original_length:=length_of(seal.Cord.fastening_path(0.0))
+    var original_tail:=length_of(seal.loose_grip_path())
+    for degree in range(721):
+        var angle:=deg_to_rad(float(degree))
+        check(absf(length_of(seal.Cord.fastening_path(angle))-original_length)<.4,"the same material moves from wound to free at degree "+str(degree))
+        check(absf(length_of(seal.Cord.loose_path(angle))-original_tail)<.02,"the painted tail stays its own length at degree "+str(degree))
+    await mouse(TAIL,true)
+    for radius:float in [400,900,2600,6000]:
+        await move(UPPER+(TAIL-UPPER).normalized()*radius)
+        check(seal.unwound<.001 and seal.end_point.distance_to(TAIL)<.02,"pulling far straight outward cannot stretch the thread")
+    await mouse(UPPER+(TAIL-UPPER).normalized()*6000,false)
+    if DisplayServer.get_name()!="headless":await check_lap_frames()
     print("AUTHORED_FASTENING checks=%d failures=%d"%[checks,errors.size()])
     if not out.is_empty():FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors},"  "))
     quit(0 if errors.is_empty() else 1)
+
+func length_of(path:PackedVector2Array)->float:
+    var total:=0.0
+    for i in range(1,path.size()):total+=path[i].distance_to(path[i-1])
+    return total
+
+func capture_stage(label:String,factor:float)->void:
+    if not out.is_empty() and factor==1 and DisplayServer.get_name()!="headless":
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out+"/"+label+".png")
+
+func check_lap_frames()->void:
+    await fresh()
+    var box:=Rect2i(Vector2i(screen(Vector2(695,667))),Vector2i(screen(Vector2(1110,1010))-screen(Vector2(695,667))))
+    var prior:Image
+    await mouse(TAIL,true)
+    for stage in 4:
+        if stage>0:await turn(UPPER+(TAIL-UPPER).rotated(-(stage-1)*PI),PI)
+        await RenderingServer.frame_post_draw
+        var frame:=root.get_texture().get_image().get_region(box)
+        if prior!=null:
+            check(frame.get_data()!=prior.get_data(),"rendered winding visibly changes every half turn")
+        if not out.is_empty():frame.save_png(out+"/winding-"+str(stage)+".png")
+        prior=frame
+    await turn(UPPER+(TAIL-UPPER).rotated(-3*PI),PI)
+    check(seal.opening,"the same rendered winding unlocks at the end of the second lap")
 
 func turn(hand:Vector2,amount:float)->void:
     for n in range(1,37):await move(UPPER+(hand-UPPER).rotated(-amount*n/36.0))

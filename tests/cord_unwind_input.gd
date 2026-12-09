@@ -56,7 +56,7 @@ func run()->void:
         await mouse(Seal.STRING_END,true)
         var straight:=Seal.STRING_END+Vector2(180,-80)
         await move(straight)
-        check(seal.end_point.distance_to(straight)<.1,"rope tip follows actual pointer "+str(factor))
+        check(seal.end_point.distance_to(Seal.WINDING_CENTER)<=Seal.STRING_END.distance_to(Seal.WINDING_CENTER)+1,"rope keeps its reach during a long pull "+str(factor))
         await mouse(straight,false)
         check(not seal.opening,"straight distance cannot release "+str(factor))
         await fresh(factor)
@@ -95,7 +95,7 @@ func run()->void:
         await mouse(seal.end_point,false)
         await mouse(seal.end_point,true)
         await arc(Seal.UNWIND_ANGLE-seal.unwound+.05,42)
-        check(seal.armed and not seal.opening,"correct loop waits for deliberate release "+str(factor))
+        check(seal.armed and seal.opening,"second completed turn opens while the button is still held "+str(factor))
         if factor==1.0:await shot("unwound")
         await mouse(seal.end_point,false)
         await create_timer(.6).timeout
@@ -157,8 +157,8 @@ func run()->void:
     var before:float=seal.unwound
     for i in 4:await key(KEY_RIGHT)
     check(seal.unwound<before,"keyboard reverse winds back")
-    for i in 20:await key(KEY_LEFT)
-    await key(KEY_ENTER);await create_timer(.6).timeout
+    for i in 44:await key(KEY_LEFT)
+    await create_timer(.6).timeout
     check(seal.flap==1.0 and opened==11,"keyboard follows the same complete winding")
     for factor in [.7,1.0,1.25]:
         await fresh(factor)
