@@ -23,10 +23,12 @@ func run()->void:
     var before:Dictionary=journey.state.events.duplicate(true)
     var day:int=journey.state.day
     await shot("lookout-entry")
+    var departure:Vector2=host.walker.foot
     await click("TelescopeLens");await settle(4)
     verify(node("TelescopeObservation")!=null,"click actual telescope walks over and opens view")
     if node("TelescopeObservation")==null:finish();return
     var here:Vector2=host.walker.foot
+    verify(here.distance_to(departure)>1 and host.walker._walk_keys.size()==12,"Anne crosses the lookout using her supplied walk on day %d"%journey.state.day)
     var facing:float=host.walker._facing
     var object:Control=host._observation
     verify(host.view=="observatory" and not is_instance_valid(host.modal),"full-screen scene leaves global tools usable")
@@ -92,7 +94,7 @@ func run()->void:
         verify(pixels.get_size()==Vector2i(3840,2160),"saved landscape photograph is native 4K")
         print("SAVED_PHOTO ",paths[0])
         var meta:Dictionary=preload("res://scripts/ui/field_camera.gd").photo_metadata(paths[0])
-        verify(meta.get("telescope",false) and meta.get("sources",[]).size()==20 and not str(meta.get("credit","")).is_empty(),"saved photo retains sources and reconstruction attribution")
+        verify(meta.get("telescope",false) and meta.get("sources",[]).size()==100 and not str(meta.get("credit","")).is_empty(),"saved photo retains sources and reconstruction attribution")
     await native_escape()
     if is_instance_valid(host.modal):await native_escape()
     verify(not is_instance_valid(host.modal) and host._observation==object,"camera closes to original telescope")

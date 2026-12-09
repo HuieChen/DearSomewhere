@@ -14,21 +14,22 @@ var dust_ink:ShaderMaterial
 var dust_screen:MeshInstance3D
 var starfield:MultiMeshInstance3D
 static var grain:ImageTexture3D
-const PASS_LENGTH:=88.0
+const FIELD_PERIOD:=512.0
 const RETREAT:=-18.0
 
 # World axes for the target's corridor. Unlike a camera-relative effect this
 # frame stays put when the observer turns to look across or behind it.
 func route_local(station:float)->Vector3:
 	var entrance:=smoothstep(0.0,14.0,station)
-	return Vector3(5.5*sin(station*.033)*entrance,2.8*sin(station*.057)*entrance,station)
+	var angle:=TAU*fposmod(station,FIELD_PERIOD)/FIELD_PERIOD
+	return Vector3(5.5*sin(3.0*angle)*entrance,2.8*sin(5.0*angle)*entrance,station)
 
 func route_position(station:float)->Vector3:
 	return target_frame*route_local(station)
 
 func closest_station(offset:Vector3)->float:
 	var local:=target_frame.inverse()*offset
-	return clampf(local.z,RETREAT,PASS_LENGTH)
+	return maxf(local.z,RETREAT)
 
 const MIN_FOV:=26.0
 const MAX_FOV:=85.0
@@ -63,8 +64,10 @@ func build(entry:Dictionary)->void:
 		var image:=Image.load_from_file("res://assets/observatory_20261207/"+str(entries[i].get("image",str(entries[i].id)+".jpg")))
 		image.generate_mipmaps()
 		var texture:=ImageTexture.create_from_image(image)
-		var rotation:=Basis.from_euler(Vector3(HEADINGS[i].y,-HEADINGS[i].x,0))
+		var aim:=heading(i)
+		var rotation:=Basis.from_euler(Vector3(aim.y,-aim.x,0))
 		target_frame=Basis(rotation.x,rotation.y,-rotation.z)
+		dust_ink.set_shader_parameter("survey",texture)
 		var palette:Image=image.duplicate()
 		palette.resize(8,8,Image.INTERPOLATE_LANCZOS)
 		var hue:=Color.BLACK
@@ -94,11 +97,15 @@ func build(entry:Dictionary)->void:
 		var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data);sheet.mesh=mesh
 		var material:=ShaderMaterial.new();material.shader=preload("res://scripts/observatory/nebula_depth.gdshader")
 		material.set_shader_parameter("source_image",texture);sheet.material_override=material
-		var anchor:=Node3D.new();anchor.rotation=Vector3(HEADINGS[i].y,-HEADINGS[i].x,0);model.add_child(anchor)
+		var anchor:=Node3D.new();anchor.rotation=Vector3(aim.y,-aim.x,0);model.add_child(anchor)
 		anchor.add_child(sheet);sheet.position.z=-184
 		components.append(sheet);vertices+=points.size()
 	bounds=AABB(Vector3(-180,-180,-180),Vector3(360,360,360))
-func heading(index:int)->Vector2:return HEADINGS[index]
+func heading(index:int)->Vector2:
+	if index<HEADINGS.size():return HEADINGS[index]
+	# Keep the saved headings of the original twenty. Distribute additional
+	# observation routes across the surrounding sphere.
+	return Vector2(wrapf(index*2.39996323,-PI,PI),asin(1.8*fposmod(index*.75487767,1.0)-.9))
 func _make_volume()->void:
 	if not grain:
 		var noise:=FastNoiseLite.new()
@@ -150,9 +157,9 @@ func _make_stars(index:int)->void:
 	var dot:=QuadMesh.new()
 	dot.size=Vector2.ONE
 	stars.mesh=dot
-	stars.instance_count=780
+	stars.instance_count=2100
 	for i in stars.instance_count:
-		var z:=random.randf_range(-10.0,122.0)
+		var z:=random.randf_range(0,FIELD_PERIOD)
 		var theta:=random.randf_range(0.0,TAU)
 		var radius:=random.randf_range(6.2,33.0)
 		var spot:=route_local(z)+Vector3(cos(theta)*radius,sin(theta)*radius*.82,0)
@@ -163,18 +170,33 @@ func _make_stars(index:int)->void:
 		stars.set_instance_color(i,tone)
 	var ink:=ShaderMaterial.new()
 	ink.shader=preload("res://scripts/observatory/passage_stars.gdshader")
+	ink.set_shader_parameter("route_axis",target_frame.z)
+	ink.set_shader_parameter("period",FIELD_PERIOD)
 	ink.render_priority=3
+	starfield.custom_aabb=AABB(Vector3.ONE*-640,Vector3.ONE*1280)
 	starfield.material_override=ink
 	starfield.multimesh=stars
 	starfield.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.add_child(starfield)
 
-func pose(yaw:float,pitch:float,zoom:float,travel:=Vector3.ZERO)->void:
-	camera.position=travel
+func flow(seconds:float)->void:
+	dust_ink.set_shader_parameter("flow_angle",TAU*fposmod(seconds,180.0)/180.0)
+	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
+	var local_eye:=route_local(station)
+	local_eye.z=wrapf(station,-128.0,FIELD_PERIOD-128.0)
+	camera.position=target_frame*local_eye+offset
+	var photo:=components[0]
+	photo.visible=station<172
+	if photo.visible:
+		photo.material_override.set_shader_parameter("approach_alpha",1.0-smoothstep(115,172,station))
+	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
+
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
 	camera.look_at(camera.position+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)),Vector3.UP)
 	var local:=target_frame.inverse()
-	dust_ink.set_shader_parameter("eye",local*travel)
+	dust_ink.set_shader_parameter("eye",local*camera.position)
 	dust_ink.set_shader_parameter("view_right",local*camera.basis.x)
 	dust_ink.set_shader_parameter("view_up",local*camera.basis.y)
 	dust_ink.set_shader_parameter("view_forward",local*(-camera.basis.z))

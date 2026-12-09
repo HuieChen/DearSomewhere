@@ -79,13 +79,31 @@ func check_depth()->void:
 	for i in 120:view._glide(1.0/60)
 	var cruising:float=absf(view.station_velocity)
 	for i in 430:view._glide(1.0/60)
-	verify(cruising>14 and absf(view.station_velocity)<cruising*.12 and view.station<=view.space.PASS_LENGTH,"slows before reaching the boundary")
+	verify(cruising>14 and view.station>140 and view.station_velocity>14,"keeps cruising beyond the former front limit")
+	for i in 1800:view._glide(1.0/60)
+	verify(view.station>630 and view.station_velocity>14,"passes a full floating-origin interval")
+	var deep:float=view.station
+	view._stop_travel();view._load_target()
+	verify(is_equal_approx(view.station,deep),"deep observation restores after reopening")
+	var deep_frame:Image=await view.capture_image()
+	deep_frame.resize(640,360,Image.INTERPOLATE_BILINEAR)
+	deep_frame.save_jpg(out.path_join("deep.jpg"),.94)
+	var seam:Array[Image]=[]
+	for z:float in [383.96,384.04,410.0]:
+		view.station=z;view.station_goal=z;view._camera()
+		var image:Image=await view.capture_image()
+		image.resize(320,180,Image.INTERPOLATE_BILINEAR)
+		seam.append(image)
+	var crossing:float=seam[0].compute_image_metrics(seam[1],false).mean
+	var onward:float=seam[1].compute_image_metrics(seam[2],false).mean
+	verify(crossing<onward*.25 and onward>.003,"origin shift is visually continuous and travel beyond it changes the clouds")
+	view.station=deep;view.station_goal=deep;view._camera()
 	travel_key(KEY_W,false)
 	for i in 60:view._glide(1.0/60)
-	var edge:float=view.travel.length()
+	var edge:float=view.station
 	travel_key(KEY_S,true);travel_key(KEY_S,false)
 	for i in 20:view._glide(1.0/60)
-	verify(view.travel.length()<edge-.2,"first back tap leaves the near limit")
+	verify(view.station<edge-.2,"first back tap leaves the near limit")
 	view.reset_view()
 	travel_key(KEY_W,true)
 	for i in 45:view._glide(1.0/60)
@@ -145,11 +163,8 @@ func run()->void:
 	var before:Image=await view.capture_image();await settle()
 	verify(before.get_size()==Vector2i(3840,2160),"initial native 4K capture")
 	await create_timer(.3).timeout
-	verify(before.get_data()==view.render.get_texture().get_image().get_data(),"stationary pixels retained unchanged")
-	# Probe the actual retained pixels, since UPDATE_ONCE's server-side reset is
-	# not reflected by SubViewport's stored property on every renderer.
-	view.space.camera.fov=35;await settle()
-	verify(before.get_data()==view.render.get_texture().get_image().get_data(),"idle scene waits for an explicit refresh")
+	verify(before.get_data()!=view.render.get_texture().get_image().get_data(),"gas flows with a stationary lens")
+	verify(view.station==0,"ambient motion leaves the photographer in place")
 	view.pan(Vector2(240,40));await settle()
 	var moved:Image=view.render.get_texture().get_image()
 	verify(before.get_data()!=moved.get_data(),"pan refreshes displayed sky without requiring shutter")

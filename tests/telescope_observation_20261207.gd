@@ -19,23 +19,25 @@ func run()->void:
 		return permit
 	root.add_child(view);view.size=Vector2(1600,900)
 	await create_timer(.3).timeout
-	verify(view.entries.size()==20,"twenty distinct image entries")
+	verify(view.entries.size()==100,"one hundred selectable observations")
 	for i in view.entries.size():
 		view.select_target(i);await create_timer(.2).timeout
 		verify(view.space.vertices>1000,"real mesh "+str(i))
 		verify(view.space.components[0].mesh.get_aabb().size.z>1,"has physical depth "+str(i))
 		var pixels:Image=await view.capture_image()
 		verify(pixels.get_size()==Vector2i(3840,2160),"native 4K "+str(i))
-		pixels.save_jpg(out.path_join("nebula-%s-front.jpg"%i),.92)
+		var thumb:=pixels.duplicate() as Image
+		thumb.resize(384,216,Image.INTERPOLATE_LANCZOS)
+		thumb.save_jpg(out.path_join("nebula-%s-front.jpg"%i),.92)
 		view.pan(Vector2(PI/.003,0));await create_timer(.15).timeout
-		var back:Image=await view.capture_image();back.save_jpg(out.path_join("nebula-%s-back.jpg"%i),.87)
+		var back:Image=await view.capture_image()
 		verify(pixels.get_data()!=back.get_data(),"half-turn reveals a different part of the sky "+str(i))
 		view.pan(Vector2(PI/.003,0));verify(absf(angle_difference(view.yaw,view.space.heading(i).x))<.001,"full circle returns without edge lock")
 		verify(view.photo_metadata().object==view.entries[i].id,"selected source retained in every direction "+str(i))
 		for language in ["zh","en"]:
 			view.refresh_language(language);view.toggle_explanation();await process_frame;await process_frame
 			var story:RichTextLabel=view.find_child("NebulaStory",true,false)
-			verify(story!=null and story.text.length()>70,"optional explanation "+str(i)+language)
+			verify(story!=null and str(view.entries[i]["fact_"+language]) in story.text and str(view.entries[i]["poem_"+language]) in story.text and not str(view.entries[i]["poem_"+language]).is_empty(),"optional explanation "+str(i)+language)
 			verify(story.get_content_height()<=story.size.y,"full explanation fits "+str(i)+language)
 			var provenance:RichTextLabel=view.find_child("NebulaProvenance",true,false)
 			verify(provenance.get_content_height()<=provenance.size.y,"complete credit fits "+str(i)+language)
@@ -55,8 +57,10 @@ func run()->void:
 				if maxf(c.r,maxf(c.g,c.b))>.04:lit+=1
 		verify(lit>3000,"continuous non-black panorama "+str(direction))
 	view.refresh_language("zh");view.toggle_selector()
-	verify(view.catalog_page==3,"last selected target opens fourth page")
-	view._catalog_turn(-3);verify(view.find_child("ChooseNebula_pillars",true,false)!=null,"first page remains accessible")
+	verify(view.catalog_page==19 and view.find_child("ChooseNebula_"+str(view.entries[99].id),true,false)!=null,"last page includes the hundredth observation")
+	var pages:OptionButton=view.find_child("StarChartPage",true,false)
+	verify(pages.item_count==20,"every range is directly selectable")
+	pages.item_selected.emit(0);verify(view.find_child("ChooseNebula_pillars",true,false)!=null,"first page remains accessible")
 	view._catalog_turn(3);verify(view.find_child("ChooseNebula_s106",true,false)!=null,"twentieth target has real button")
 	view._fold_selector();view.hide_interface()
 	verify(view.ui_hidden and not view.chrome.visible and view.restore_hint.visible,"hiding removes all local UI with temporary hint")
