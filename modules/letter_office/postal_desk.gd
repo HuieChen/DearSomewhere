@@ -324,9 +324,8 @@ func _refresh_scrap_pocket()->void:
 
 func _drop_on_drawer(part: Control) -> void:
 	if is_instance_valid(modal) or is_instance_valid(packing): return
-	var middle := to_local(part.get_global_transform() * (part.size * .5))
 	var pocket:=ui.get_node("SavedScraps") as Button
-	if pocket.get_rect().has_point(middle):store_scrap(part)
+	if pocket.get_rect().has_point(get_local_mouse_position()):store_scrap(part)
 
 const SCRAP_TRAY := Rect2(842,290,362,192)
 const POCKET_SIZE := Vector2(171,86)
@@ -505,7 +504,9 @@ func take_cut(sheet,region:Dictionary,index:int)->void:
 	draft().cuts[id]=sheet.removed.duplicate()
 	var data:=region.duplicate(true)
 	data.merge({"id":id+"_"+str(index),"source":id,"cut_index":index,"fragment":true})
-	var piece=composer.add_fragment(data,Composer.PAGE.position+Vector2(46,96+26*(composer.fragments.size()%10)))
+	var slot:int=composer.fragments.size()%8
+	var offset:=Vector2(46+175*(slot%2),96+94*floori(slot/2.0))
+	var piece=composer.add_fragment(data,Composer.PAGE.position+offset)
 	composer.selected=piece
 	save_game()
 

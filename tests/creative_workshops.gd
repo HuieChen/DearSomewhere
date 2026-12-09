@@ -290,6 +290,10 @@ func run() -> void:
 	await wait_for(.15)
 	check(desk.modal==null and desk.draft().get("envelope_stock")=="kraft","putting the drawer away keeps the selected stock")
 	await shot("02-outgoing-kraft")
+	var writing_stock=desk.ui.get_node("PrintedStock")
+	var material:Vector2=writing_stock.global_position+writing_stock.region_rect(0).get_center()
+	await click_at(material*fit)
+	check(not desk.composer.placed().is_empty(),"an actual paper clipping is on the personal letter")
 	await click_at(desk.ui.get_node("DeskSeal").get_global_rect().get_center()*fit)
 	await wait_for(.65)
 	if not check(is_instance_valid(desk.packing),"the desk stamp opens folding and sealing"):finish();return
