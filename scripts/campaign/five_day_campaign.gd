@@ -256,7 +256,7 @@ func _morning_handoff()->void:
         turns.append({"speaker":"Anne","zh":"我先去趟书店吧。昨天 Maya 把节目单收起来的时候，我还有句话没问出口。","en":"I’ll stop by the bookshop first. There was something I didn’t get to ask Maya before she put the programme away yesterday."})
     elif day==5:
         turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Nanxing’s reply."})
-    _talk({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
+    _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
 
 func _finish_briefing()->bool:
     var had_briefings:bool=journey.state.has("briefings")

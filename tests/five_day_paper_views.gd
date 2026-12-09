@@ -252,7 +252,7 @@ func exercise_morning(journey) -> void:
     await settle()
     if not check(host.modal!=null and host.modal.find_child("ReadDialogue",true,false)!=null,"start the day's actual conversation"):return
     await photo("briefing")
-    for page in range(18):
+    for page in range(48):
         if host.modal==null or host.modal.find_child("ReadDialogue",true,false)==null:break
         var advance := host.modal.find_child(host.modal.advance_name,true,false) as Control
         if not check(advance!=null,"advance authored dialogue"):return
