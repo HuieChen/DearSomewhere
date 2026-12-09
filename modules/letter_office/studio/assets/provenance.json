@@ -8,10 +8,34 @@
     "licenses/chinese-poetry-MIT.txt",
     "open_pack/licenses/"
   ],
-  "seated_window": {
-    "method": "ImageGen",
-    "reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png (right half)",
-    "role": "Close view from the orange chair in the authored postal workroom",
-    "file": "modules/letter_office/seated_window.webp"
+  "chair_worktable": {
+    "reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png (right room, orange chair and roll-top cabinet); modules/letter_office/seated_rolltop.webp (seated view). The brown writing board is used for focused handwork.",
+    "method": "Reference-guided ImageGen; individual desk, drawer, machine, tool and folio layers. The original room, correspondence, candle and open-pack art remain authored or upstream assets.",
+    "layout_references": [
+      "https://store.steampowered.com/app/2948560/",
+      "https://www.wearesecretmode.com/news/dig-through-a-little-to-the-left-cupboards-drawers-right-now"
+    ]
+  },
+  "issuer_marks": {
+    "authors": "Twitter, Inc. and other Twemoji contributors",
+    "license": "CC BY 4.0",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg",
+    "files": "issuer_marks/",
+    "license_file": "licenses/twemoji-graphics.txt",
+    "modifications": "None. Original SVG bytes reproduced on ticket stubs.",
+    "sha256": {
+      "1f686": "ad5020cc839c56ab258e3b4e5937015d64409bd7a9719ca2ae59a6c2dc2679b6",
+      "1f4ee": "da7dd040cdeca0fff89d9e71a9bde01400ac82f38580764fa5a5f1da7ab9f07b",
+      "1f374": "6ab679f6a3ad4a247e3f5f8bbd6c68b0a21654a1ea6d132f0dbf17a5cbee35f2",
+      "1f35e": "e4854fc34fa77c36e266eb9d7fe2b658d281d0adea7754a1994f238192a6269b",
+      "1f39e": "0b60541e169c852ec20813b5667d485a2ebe7a51a241d8884064cd59e05dbb23",
+      "1f9fa": "534ee9b69dbce7ecf92dd9c7cb4759af5188b4a9a2c695dfac933d86fccdea5e",
+      "1f4da": "64e045f1b9b28e511d03495cf793fcdf2cf9290de5f7a1ea5080182f99e3b73f",
+      "26f4": "48f848ef9d67b5749dbdc726480f9688f6e8d359ea3c14dac27488c7fa9892c6",
+      "1f337": "05254c2227ef2b6687508aa90bd06b4a789b771f3dad7ca702df5b9d9876fdae",
+      "1f570": "de024103ecad48dfb5e2395102dc11df21f7d400c23e33233d44e474c1775a35",
+      "1f33f": "14a06262e787c4bc68eb46cacee04ef8da65e8613f889d6f6e7ad7351d93a47f",
+      "1f34e": "b55a6ab3403f37e8404dab174ed26b5997f48a67df2ac317c442b86916343d3e"
+    }
   }
 }

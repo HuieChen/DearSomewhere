@@ -1,4 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
+const Solutions=preload("res://tests/five_day_state_smoke.gd")
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 
 func run()->void:

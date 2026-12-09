@@ -261,7 +261,7 @@ func read_attic_sheets()->void:
                 if not await click("KeptLetterNext"):return
                 await wait_for_sheet(reader.stack)
                 if not verify(reader.page==i+1,"the next physical sheet lands before reading "+id):return
-        if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id].zh),"complete original "+id):return
+        if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id]["en" if reader.english else "zh"]),"complete original "+id):return
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
         await settle(.25)
@@ -519,8 +519,8 @@ func run()->void:
             "read","inspect":
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await wait_for_card_cue("CardMatch_horns_then_roar")
-                    await click("CardMatch_horns_then_roar")
+                    await wait_for_card_cue("CardMatch_roars_with_pauses")
+                    await click("CardMatch_roars_with_pauses")
                 if current.get("folio","") == "comparison":
                     for index in 2:
                         await click("LoupeDock")

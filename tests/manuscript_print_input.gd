@@ -33,6 +33,11 @@ func run()->void:
             await settle(.45)
             for line:Button in paper.find_children("Sentence_*","Button",true,false):
                 var writer: String = "周晓六" if id=="cover_letter" else "闹闹"
+                if id=="cover_letter":
+                    var ink:RichTextLabel=line.wrapped_ink
+                    verify(ink.get_theme_font("normal_font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"cover letter retains Xiaoliu’s handwriting")
+                    verify(ink.get_content_height()<=ink.size.y,"editable clause fits its printed lines")
+                    continue
                 verify(line.get_theme_font("font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"the amended sentence stays in its author’s hand")
                 var width:=line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
                 verify(width<=line.size.x,"the full sentence fits on the paper")

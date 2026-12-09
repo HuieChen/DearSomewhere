@@ -60,7 +60,7 @@ func load_page()->void:
 		stocks.append(saved_piece)
 	stock_index=0
 	composer=Composer.new()
-	composer.name="LetterOnWindowDesk"
+	composer.name="LetterOnWritingDesk"
 	composer.typed_body=str(draft().get("typed_body",""))
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
@@ -108,6 +108,8 @@ func _draw()->void:
 	var cleared := is_instance_valid(packing) or (is_instance_valid(modal) and modal.name == "CuttingDesk")
 	Desk.draw_surface(self,cleared)
 	if not cleared:
+		Desk.draw_rack(self)
+		draw_texture_rect(preload("res://modules/letter_office/paper_underlay.png"),Rect2(427,185,495,535),false)
 		draw_texture_rect_region(Desk.machine_art(),Desk.MACHINE,Desk.MACHINE_SOURCE)
 		var notes=Desk.LETTERS
 		Composer.Paper.paint(self,notes,0,true)
@@ -164,12 +166,12 @@ func surface_tools()->void:
 	var drawer=button(ui,"",Desk.SCRAPS,open_stock,true)
 	drawer.name="PaperStockDrawer";drawer.accessibility_name=t("纸片抽屉","Paper drawer")
 	drawer.tooltip_text=t("打开抽屉 · 拖入纸片可收好","Open the drawer · Drop scraps here to keep them")
-	# The three exposed paper edges in the original pigeonholes are reachable too.
-	var printed_edge:=button(ui,"",Rect2(326,171,177,21),open_stock,true)
+	# Each compartment opens the contents painted in it.
+	var printed_edge:=button(ui,"",Desk.SLOT_FACES[0],open_stock,true)
 	printed_edge.name="ScrapSlot";printed_edge.accessibility_name=drawer.accessibility_name
-	var supply_edge:=button(ui,"",Rect2(646,172,152,21),open_stationery,true)
+	var supply_edge:=button(ui,"",Desk.SLOT_FACES[1],open_stationery,true)
 	supply_edge.name="EnvelopeSlot";supply_edge.accessibility_name=t("取备用信封","Take a spare envelope")
-	var incoming_edge:=button(ui,"",Rect2(936,172,164,21),open_requests,true)
+	var incoming_edge:=button(ui,"",Desk.SLOT_FACES[2],open_requests,true)
 	incoming_edge.name="IncomingSlot";incoming_edge.accessibility_name=t("取代写来信","Take an incoming request")
 	var requests=button(ui,"",Desk.LETTERS,open_requests,true)
 	requests.name="ResidentLetters";requests.accessibility_name=t("翻看代写来信","Read letters for the Letter Office")
@@ -196,8 +198,11 @@ func surface_tools()->void:
 
 func open_stationery()->void:
 	if busy or is_instance_valid(modal):return
-	ui.hide();composer.hide();tape_work.hide()
 	var drawer:=Supplies.new()
+	if DisplayServer.get_name()!="headless":
+		var surface:=get_viewport().get_texture().get_image()
+		if surface!=null and not surface.is_empty():drawer.tabletop=ImageTexture.create_from_image(surface)
+	ui.hide();composer.hide();tape_work.hide()
 	drawer.name="EnvelopeDrawer"
 	drawer.office=self
 	modal=drawer
@@ -382,16 +387,7 @@ func show_kept_scraps() -> void:
 	tray.size = SCRAP_TRAY.size
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.add_child(tray)
-	preload("res://scripts/campaign/gift_parcel.gd").packing_tray(tray)
-	# Match the little bevels on the painted front lip. The divisions remain
-	# visible when every scrap is on the letter.
-	for seam: Rect2 in [Rect2(178,7,5,178), Rect2(7,93,348,5)]:
-		var wood := ColorRect.new()
-		wood.position=seam.position
-		wood.size=seam.size
-		wood.color=Color("ac8253")
-		wood.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		tray.add_child(wood)
+	tray.draw.connect(func():tray.draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"scrap_tray.webp"),Rect2(Vector2.ZERO,tray.size),false))
 	for index in kept.size():
 		var record: Dictionary = kept[index]
 		var cell := int(record.cell)

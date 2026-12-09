@@ -25,6 +25,7 @@ const STORY_PAPER_SIZES:={
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const READING_WELL:=Rect2(-8,-78,780,610)
+const CARD_RECORDING_ID := "monster_battle_sounds"
 var on_counter:=false
 var kept_letter:=false
 var at_letter_desk:=false
@@ -89,6 +90,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    if step.has("card_cue_seconds") and answer.get("card_recording", "") != CARD_RECORDING_ID:
+        answer.erase("card_listened")
+        answer.erase("card_match")
     unfolded_music_card=bool(answer.get("unfolded",false))
     kept_letter=kept
     if kept:
@@ -555,8 +559,12 @@ func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
     if facsimile_page >= 0 and not english:
-        var well:=Rect2(-8,-145,780,740)
-        var full:=LooseSheets.paginate_stock(area,step.full_zh_paragraphs,event_id,"war_sheet",well,false)
+        var well:=Rect2(-8,-168,780,804)
+        var full:Array[String]=[]
+        var start:=0
+        for end:int in step.full_zh_page_ends:
+            full.append("\n".join(step.full_zh_paragraphs.slice(start,end)))
+            start=end
         facsimile_page=clampi(facsimile_page,0,full.size()-1)
         object=_mount_pages(full,"war_sheet",facsimile_page,well,true,true)
         turn_scan=reading_stack.turn
@@ -591,7 +599,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             for i in 7:
                 var sheet:=scans[i]
                 var depth:=i-index
-                sheet.position=box.position+(Vector2(depth*9,depth*4) if depth>=0 else Vector2(-95+depth*6,4))
+                sheet.position=box.position+(Vector2(depth*1.6,depth*.55) if depth>=0 else Vector2(-14+depth*1.1,2))
                 sheet.name="WarFacsimileScroll" if depth==0 else "StoredScroll"+str(i)
                 sheet.get_child(0).name="WarFacsimile" if depth==0 else "StoredScan"+str(i)
                 sheet.modulate=Color.WHITE.darkened(minf(.14,absf(depth)*.035))
@@ -702,9 +710,11 @@ func _process(_delta:float)->void:
     if card_player.get_playback_position()<float(step.card_cue_seconds):return
     if not last_save_notice.is_empty():return
     answer.card_listened=true
+    answer.card_recording=CARD_RECORDING_ID
     if step.kind=="sound":answer.found=true
     if not _persist():
         answer.erase("card_listened")
+        answer.erase("card_recording")
         if step.kind=="sound":answer.erase("found")
         return
     _refresh_card_evidence()
@@ -740,7 +750,7 @@ func _refresh_card_evidence()->void:
     if step.kind=="sound":
         finish_button.disabled=not listened
         if listened:
-            notice.text=_tr("噔、噔、咚。紧接着，一声怪兽吼。","Da, da, DUM. Then a monster roars.")
+            notice.text=_tr("怪兽吼了一声，歇了口气，又吼起来了。","The monster roars, takes a breath, then starts up again.")
         else:
             notice.text=_tr("听听卡里在响什么。","Listen to what's playing inside.")
     elif step.has("card_match"):

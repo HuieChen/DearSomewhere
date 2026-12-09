@@ -1,9 +1,12 @@
-Kaiju Card
-Original eight-second sound composition for Dear Somewhere. The horns, growls
-and beam sweeps were synthesized for the game. The three impact layers are
-adapted from Kenney, Impact Sounds 1.0, Creative Commons CC0 1.0.
-https://kenney.nl/assets/impact-sounds
-https://creativecommons.org/publicdomain/zero/1.0/
-Sources used: impactWood_medium_000.ogg, impactWood_medium_001.ogg,
-and impactMetal_light_003.ogg. Their existing in-game WAV transfers are
-recorded in assets/audio/foley/sample_manifest.json.
+Music card audio
+
+Monster Battle Sounds by PrettyLobster, published on OpenGameArt.org.
+Source page: https://opengameart.org/content/monster-battle-sounds
+Original file: https://opengameart.org/sites/default/files/monster_battle_sounds.mp3
+License: Creative Commons Attribution 3.0 Unported.
+https://creativecommons.org/licenses/by/3.0/
+
+kaiju_card.wav uses the first eight continuous seconds of the original MP3.
+The excerpt is decoded to 16-bit, 44.1 kHz stereo PCM with no added sounds or remix.
+Original MP3 SHA-256: 03454495aa309a5df271e1f8177b2a718dcb04bcfc1245eba57bee28585906d9
+Game WAV SHA-256: 2d58a4f5ea2a9cba5fc6f8515094302cb0b8f2903ddd798e89d5dbc560506f25

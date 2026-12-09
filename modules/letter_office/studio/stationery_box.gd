@@ -1,29 +1,18 @@
 extends RefCounted
-## Shared closed lid and open wooden tray; original flat painted geometry.
-static func paint(c:CanvasItem,r:Rect2,opened:bool) -> void:
-	var h:=r.size.y*360.0/r.size.x if opened else 220.0
-	c.draw_set_transform(r.position,0,r.size/Vector2(360,h))
-	var style:=StyleBoxFlat.new();style.bg_color=Color("8b6950");style.set_corner_radius_all(9);style.shadow_color=Color(0.20,0.15,0.10,0.25);style.shadow_size=7;style.shadow_offset=Vector2(4,9)
-	c.draw_style_box(style,Rect2(0,9,360,h-9))
-	c.draw_rect(Rect2(8,h-19,344,13),Color("634f3e"))
-	c.draw_style_box(preload("res://modules/letter_office/studio/journal_style.gd").rounded(Color("b18c63"),6),Rect2(5,3,350,h-20))
-	c.draw_rect(Rect2(15,15,330,h-45),Color("786247") if opened else Color("8c775b"))
-	c.draw_line(Vector2(17,17),Vector2(342,17),Color("d9bd8d"),3,true)
-	if opened:
-		c.draw_rect(Rect2(21,56,318,144),Color("c1ab87"))
-		for x in [100,181,262]:
-			c.draw_line(Vector2(x,59),Vector2(x,197),Color("806849"),4,true)
-			c.draw_line(Vector2(x+2,59),Vector2(x+2,197),Color("e1c79b"),2,true)
-		c.draw_line(Vector2(23,130),Vector2(337,130),Color("816a4c"),4,true)
-		c.draw_line(Vector2(23,132),Vector2(337,132),Color("e1c79b"),2,true)
-		if h>242:
-			c.draw_rect(Rect2(20,210,320,h-236),Color("e2d2af"))
-		c.draw_line(Vector2(18,203),Vector2(342,203),Color("795f44"),5,true)
-	else:
-		for y in [23,190]:c.draw_line(Vector2(23,y),Vector2(337,y),Color("cbb08b"),1.2,true)
-		c.draw_line(Vector2(180,31),Vector2(180,50),Color("d7bb8f"),1.2,true)
-		c.draw_arc(Vector2(180,39),9,0,TAU,26,Color("d7bb8f"),1.2,true)
-		c.draw_rect(Rect2(164,193,32,17),Color("b7a06c"))
-		c.draw_circle(Vector2(180,200),3,Color("6d664d"))
-	for x in [26,312]:c.draw_rect(Rect2(x,4,20,10),Color("b6a16e"))
-	c.draw_set_transform(Vector2.ZERO)
+
+const Desk = preload("res://modules/letter_office/desk_view.gd")
+
+static func paint(canvas:CanvasItem, rect:Rect2, opened:bool) -> void:
+	if not opened:
+		canvas.draw_texture_rect(Desk.Bitmap.texture(Desk.ART + "closed_kit.webp"), rect, false)
+		return
+	var box := Desk.Bitmap.texture(Desk.ART + "open_kit.webp")
+	var size := box.get_size()
+	var rows := Rect2(rect.position, Vector2(rect.size.x, minf(rect.size.y,214)))
+	# The shallow lid and two rows of wells follow the accessible tool controls.
+	canvas.draw_texture_rect_region(box,Rect2(rows.position,Vector2(rows.size.x,56)),Rect2(Vector2.ZERO,Vector2(size.x,size.y*.46)))
+	canvas.draw_texture_rect_region(box,Rect2(rows.position+Vector2(0,56),rows.size-Vector2(0,56)),Rect2(Vector2(0,size.y*.46),Vector2(size.x,size.y*.54)))
+	if rect.size.y > rows.size.y:
+		var extension := Rect2(rect.position+Vector2(0,rows.size.y),rect.size-Vector2(0,rows.size.y))
+		canvas.draw_rect(extension,Color("865834"))
+		canvas.draw_rect(extension.grow(-8),Color("ead7b5"))
