@@ -318,10 +318,15 @@ func open_saved_scraps()->void:
 	show_kept_scraps()
 	button(modal,"×",Rect2(1209,290,40,38),close_modal)
 
+func _refresh_scrap_pocket()->void:
+	close_modal()
+	open_saved_scraps()
+
 func _drop_on_drawer(part: Control) -> void:
 	if is_instance_valid(modal) or is_instance_valid(packing): return
 	var middle := to_local(part.get_global_transform() * (part.size * .5))
-	if Rect2(70,693,116,33).has_point(middle):store_scrap(part)
+	var pocket:=ui.get_node("SavedScraps") as Button
+	if pocket.get_rect().has_point(middle):store_scrap(part)
 
 const SCRAP_TRAY := Rect2(842,290,362,192)
 const POCKET_SIZE := Vector2(171,86)
@@ -348,7 +353,7 @@ func _move_kept(index: int, cell: int) -> void:
 	kept[index].cell=cell
 	save_game()
 	audio.play("PAPER_SLIDE")
-	open_stock()
+	_refresh_scrap_pocket()
 
 func store_scrap(part: Control) -> void:
 	if not is_instance_valid(part) or not composer.fragments.has(part): return
@@ -400,7 +405,7 @@ func show_kept_scraps() -> void:
 		pick.add_child(sample)
 	if last_page>0:
 		for direction in [-1,1]:
-			var turn:=button(modal,"◀" if direction<0 else "▶",Rect2(916 if direction<0 else 1044,490,54,42),func():drawer_page+=direction;open_stock(),true)
+			var turn:=button(modal,"◀" if direction<0 else "▶",Rect2(916 if direction<0 else 1044,490,54,42),func():drawer_page+=direction;_refresh_scrap_pocket(),true)
 			turn.disabled=drawer_page+direction<0 or drawer_page+direction>last_page
 			turn.accessibility_name=t("翻纸片抽屉","Turn the scrap drawer page")
 
