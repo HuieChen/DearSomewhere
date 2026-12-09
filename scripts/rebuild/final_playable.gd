@@ -3107,9 +3107,14 @@ func _food_truck_offer()->void:
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
 	if not invited_after_service and (not _shop_invited("food_truck") or not campaign.can_enter_shop("food_truck")):return
+	# Defer the physical room and its textures until the player enters the truck.
+	var cooking := load("res://scripts/campaign/food_truck_cooking.gd") as GDScript
+	if cooking==null or not cooking.can_instantiate():
+		_sheet(_tr("餐车", "Food truck"),_tr("备菜间还没打开，等一下再试。", "The kitchen hasn’t opened. Try again in a moment."),[])
+		return
 	_close()
 	_hide_courier_for_closeup()
-	var kitchen_view:=preload("res://scripts/campaign/food_truck_cooking.gd").new()
+	var kitchen_view:Control=cooking.new()
 	kitchen_view.host=self
 	modal=kitchen_view
 	UI.place(kitchen_view,self,Rect2(0,0,1600,900))

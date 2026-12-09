@@ -29,6 +29,30 @@ func show_card(index:int) -> Control:
     paper.configure(host.campaign,journey.current_step())
     return paper
 
+func check_visit(day:int,event_id:String,index:int,place:String)->void:
+    host._close()
+    var journey=host.campaign.journey
+    journey.state.day=day
+    for need:String in journey.event(event_id).get("after",[]):journey.state.events[need].done=true
+    journey.state.events[event_id].done=false
+    journey.state.events[event_id].step=index
+    journey.state.selected=event_id
+    host.core.state.minute=740
+    if place in host.SHOP_INTERIORS:host._shop_room(place)
+    else:
+        host._world(place)
+        host.walker.foot.x=host.campaign._anchor(place)
+    await settle(.5)
+    var step:Dictionary=journey.current_step()
+    if not verify(step.get("place")==place and host.campaign.at(place),"day %d at %s"%[day,place]):return
+    host.campaign._show_next_step(step)
+    await settle(.4)
+    if not verify(not is_instance_valid(host.modal),"day %d waits for input at %s"%[day,place]):return
+    if not await click("CampaignInteract"):return
+    verify(is_instance_valid(host.modal) and host.modal.get("expected_token")=="%s:%d"%[event_id,index],
+        "day %d opens the actual next task with input"%day)
+    await shot("day-%d-visit"%day)
+
 func run() -> void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -225,6 +249,10 @@ func run() -> void:
     verify(host._collect_bag_entries().all(func(item:Dictionary):return item.id!="campaign:music_card"),
         "a delivered card no longer remains in the bag")
     await shot("day-five-receipt")
+    await check_visit(2,"recipe",1,"market")
+    await check_visit(3,"maya_fracture",0,"bookstore")
+    await check_visit(4,"rae",1,"lookout")
+    await check_visit(5,"performance",1,"lookout")
     host.sound.shutdown()
     host.queue_free()
     await process_frame
