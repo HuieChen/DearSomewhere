@@ -141,10 +141,15 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             UI.place(backdrop,self,Rect2(0,0,1600,900))
             _hide_street_target()
         elif str(step.place)!="post_office":
-            var worktop := NinePatchRect.new()
+            var wood := AtlasTexture.new()
+            wood.atlas = MailDesk.COUNTER
+            var stock := wood.atlas.get_size()
+            wood.region = Rect2(0,stock.y*.25,stock.x,stock.y*.75)
+            var worktop := TextureRect.new()
             worktop.name="FieldWorkSurface"
-            worktop.texture = MailDesk.COUNTER
-            worktop.region_rect = Rect2(820,1160,240,100)
+            worktop.texture = wood
+            worktop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            worktop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
             UI.place(worktop,self,Rect2(0,192,1600,708))
         elif controller.host.view not in controller.host.SHOP_INTERIORS: MailDesk.counter(self)
@@ -333,7 +338,7 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
-    if area.has_node("SealedAddressWork") or is_instance_valid(repair_dialogue):return
+    if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
     if expected_token=="somewhere:0":return
     # Keep the same tool beside the mail while opening, reading or filing it.
@@ -795,8 +800,21 @@ func _inspection() -> void:
         return
     if step.has("repair_reaction") and answer.get("exterior_restored",false) and seen.is_empty() and not answer.get("signature_reflected",false):
         finish_button.hide()
-        AuthoredMail.place(area,"rae_closed",Rect2(18,0,616,374),true)
+        AuthoredMail.place(area,"rae_closed",AuthoredMail.RAE_ENVELOPE,true)
+        AuthoredMail.place_rae_enclosure(area,AuthoredMail.RAE_ENCLOSURE)
         _show_repair_reaction()
+        return
+    if expected_token=="rae:0" and seen.is_empty() and not answer.get("enclosure_returned",false):
+        finish_button.hide()
+        var hand:=LetterHandling.new()
+        hand.name="ReturnRaeEnclosure"
+        UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
+        hand.configure("rae",0,_tr("把折好的信纸放回信封","Return the folded letter"),_tr,sound)
+        hand.handled.connect(func():
+            answer.enclosure_returned=true
+            if not _persist():answer.erase("enclosure_returned")
+            _build.call_deferred(),CONNECT_ONE_SHOT)
+        hand.from_piece.grab_focus()
         return
     finish_button.show()
     var desk := Desk.new()

@@ -5,6 +5,7 @@ const Desk = preload("res://scripts/campaign/daily_mail_desk.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const LetterPocket = preload("res://scripts/campaign/letter_pull.gd")
 const WORK := {
+    "rae":[["rae_folded","rae_closed"]],
     "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
     "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
@@ -87,10 +88,13 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     postage = source == "stamp"
     crease = destination in ["fold","unfold"] or source == "flap"
     unfolding = destination == "unfold"
-    inserting = (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
+    inserting = event_id=="rae" or (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
         and destination in ["ordinary_closed","cat_closed","cici_open","thanks_open","zhou_open","collage_empty"])
     var source_rect := INSERT_SHEET if inserting else SOURCE
     var target_rect := INSERT_ENVELOPE if inserting else DEST
+    if event_id=="rae":
+        source_rect=Mail.RAE_ENCLOSURE
+        target_rect=Mail.RAE_ENVELOPE
     var receiver: Control
     if crease:
         var paper_rect := CENTRE
@@ -105,7 +109,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             target_rect = first_edge
     else:
         var receiver_role := destination
-        if inserting and destination not in ["cici_open","collage_empty"]:
+        if inserting and destination not in ["cici_open","collage_empty","rae_closed"]:
             receiver_role = "standard_envelope"
         receiver = _render(self, receiver_role, target_rect)
         if event_id=="future_self" and index==1:
@@ -116,6 +120,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             var lip := .20 if reusable_envelope else (.39 if destination == "collage_empty" else .41)
             envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
             target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
+            if destination=="rae_closed":
+                envelope_mouth=Vector2(outline.get_center().x,outline.position.y+5)
+                target_rect=Rect2(envelope_mouth-Vector2(outline.size.x*.37,38),Vector2(outline.size.x*.74,78))
         if postage:
             target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
             if destination == "zhou_address":
@@ -165,11 +172,7 @@ func _focus_art(button:Button, art:CanvasItem)->void:
 
 func _mail_outline(receiver: Control) -> Rect2:
     var mail := receiver.get_child(0) as Control
-    var shape := mail.get_child(0) as Polygon2D
-    var bounds := Rect2(shape.polygon[0], Vector2.ZERO)
-    for point: Vector2 in shape.polygon:
-        bounds = bounds.expand(point)
-    return receiver.get_transform() * mail.get_transform() * bounds
+    return receiver.get_transform() * mail.get_transform() * Mail.stock_bounds(mail)
 
 func _mount_envelope_face(receiver: Control) -> void:
     if reusable_envelope:
@@ -199,7 +202,9 @@ func _insert_paper_bounds(settled := false) -> Rect2:
         moving_art.rotation=0.0
     var stock := moving_art.get_child(0) as Control
     var result: Rect2
-    if stock.clip_contents:
+    if writer=="rae":
+        result=moving_art.get_transform()*Rect2(Vector2.ZERO,stock.size)
+    elif stock.clip_contents:
         # The folded sheet is the portion of the source stock inside this clip.
         var fold_art := stock.get_child(0) as Control
         var leaf := fold_art.get_child(0) as Control
@@ -212,6 +217,15 @@ func _insert_paper_bounds(settled := false) -> Rect2:
     return result
 
 func _draw_insert_cue() -> void:
+    if writer=="rae":
+        var half_width:=envelope_bounds.size.x*.38
+        var left:=envelope_mouth-Vector2(half_width,0)
+        var right:=envelope_mouth+Vector2(half_width,0)
+        var lift:=11.0 if held else 6.0
+        var opening:=PackedVector2Array([left,left.lerp(right,.20)-Vector2(0,lift*.8),envelope_mouth-Vector2(0,lift),left.lerp(right,.8)-Vector2(0,lift*.65),right])
+        insert_cue.draw_colored_polygon(opening,Color("72564b"))
+        insert_cue.draw_polyline(opening,Color("d4c1ab"),1.6,true)
+        return
     if committing: return
     var ink := Color("eed8ae")
     ink.a = .95 if held else .78
@@ -351,7 +365,8 @@ func _place() -> void:
         var lip := Vector2(above.x,envelope_mouth.y-paper.end.y)
         motion.chain().tween_property(from_piece,"position",lip,.10)
         motion.chain().tween_callback(_contact)
-        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+6.0),.13)
+        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+6.0),.36 if writer=="rae" else .13)
+        if writer=="rae":motion.chain().tween_interval(.24)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
@@ -441,6 +456,10 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var box := Rect2(Vector2.ZERO,frame.size)
     var mid := box.size*.5
     match role:
+        "rae_folded":
+            Mail.place_rae_enclosure(art,box)
+        "rae_closed":
+            Mail.place(art,role,box,true)
         "folded":
             var visible_half := Vector2(box.size.x*.95,box.size.y*.74) if inserting else Vector2(box.size.x*.79,box.size.y*.63)
             var fold := Control.new()

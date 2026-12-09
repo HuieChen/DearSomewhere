@@ -241,6 +241,29 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
         ticket.rotation=-.06
     return frame
 
+# The private enclosure stays folded with its blank reverse facing up.
+const RAE_ENVELOPE := Rect2(18,0,616,374)
+const RAE_ENCLOSURE := Rect2(37,390,305,135)
+static func place_rae_enclosure(parent:Control,box:Rect2)->Control:
+    var leaf:=Control.new()
+    leaf.name="RaeFoldedSheet"
+    leaf.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(leaf,parent,box)
+    leaf.draw.connect(func():
+        var w:=leaf.size.x
+        var h:=leaf.size.y
+        var top:=PackedVector2Array([Vector2(2,5),Vector2(w-7,0),Vector2(w-2,h-10),Vector2(6,h-5)])
+        var offset:=Transform2D(0,Vector2(3,6))
+        leaf.draw_colored_polygon(offset*top,Color("462f2552"))
+        leaf.draw_colored_polygon(Transform2D(0,Vector2(1,5))*top,Color("baaa8e"))
+        leaf.draw_colored_polygon(Transform2D(0,Vector2(0,3))*top,Color("eddec3"))
+        leaf.draw_colored_polygon(top,Color("f0e4ce"))
+        Fibre.polygon(leaf,top,PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),.62)
+        var fold:=PackedVector2Array([Vector2(5,h*.66),Vector2(w*.56,h*.60),Vector2(w-4,h*.56)])
+        leaf.draw_polyline(fold,Color("c1b298a6"),1.6,true)
+        leaf.draw_polyline(Transform2D(0,Vector2(0,2))*fold,Color("fff6dfa6"),1.5,true))
+    return leaf
+
 static func _inscribe_rae(frame: Control) -> void:
     var bounds := stock_bounds(frame)
     var ink := Control.new()

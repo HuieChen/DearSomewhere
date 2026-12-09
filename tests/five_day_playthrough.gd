@@ -304,7 +304,9 @@ func slide_on_desk(from:Vector2,to:Vector2)->void:
 
 func solve_address() -> void:
     var work=node("SealedAddressWork")
-    if not is_instance_valid(work):return
+    if not is_instance_valid(work):
+        if node("RaeRepairDialogue") or node("ReturnRaeEnclosure"):await return_rae_enclosure()
+        return
     var frame:Transform2D=work.get_global_transform()
     var mode:String=work.mode
     match mode:
@@ -320,13 +322,19 @@ func solve_address() -> void:
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)
     verify(node("SealedAddressWork")==null,"restored the sealed exterior by hand: "+mode)
-    if mode=="pieces":
-        await settle(.35)
-        for press in 8:
-            if node("RaeRepairDialogue")==null:break
-            await key(KEY_SPACE)
-            await settle(.2)
-        verify(node("EvidenceDesk")!=null,"Anne returns to the repaired envelope")
+    if mode=="pieces":await return_rae_enclosure()
+
+func return_rae_enclosure()->void:
+    await settle(.35)
+    for press in 8:
+        if node("RaeRepairDialogue")==null:break
+        await key(KEY_SPACE)
+        await settle(.2)
+    var hand:=node("ReturnRaeEnclosure")
+    if is_instance_valid(hand):
+        await slide_on_desk(hand.from_piece.get_global_rect().get_center(),hand.to_piece.get_global_rect().get_center())
+        await settle(1.05)
+    verify(node("EvidenceDesk")!=null,"Anne reinspects the repaired envelope with the folded letter inside")
 
 func inspect_detail() -> void:
     await solve_address()

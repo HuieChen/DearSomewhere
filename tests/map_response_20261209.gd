@@ -26,6 +26,14 @@ func key(code:Key,shift:=false)->void:
 	for down:bool in [true,false]:
 		var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=down;event.shift_pressed=shift
 		view.push_input(event,true);await process_frame
+func check_white_pin(target:Control,label:String)->void:
+	if DisplayServer.get_name()=="headless":return
+	await RenderingServer.frame_post_draw
+	var pixels:=view.get_texture().get_image()
+	for rise:float in [14.0,3.0]:
+		var point:=Vector2i(target.get_global_transform()*(target.size*.5-Vector2(0,rise)))
+		check(pixels.get_pixelv(point).is_equal_approx(Color.WHITE),label+" white pin at "+str(rise))
+
 func run()->void:
 	DirAccess.make_dir_recursive_absolute(out);root.unfocusable=true;Engine.max_fps=60
 	view=SubViewport.new();view.size=Vector2i(1600,900);view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;root.add_child(view);view.notify_mouse_entered()
@@ -46,6 +54,7 @@ func run()->void:
 			check(map._caption_target==target and map._caption.modulate.a>=.9,prefix+" name and pin visible in first input frame")
 			while (map._caption_target!=target or map._caption.modulate.a<.9) and Time.get_ticks_usec()-started<1500000:await process_frame
 			measurements.append({"locale":locale,"day":day,"first_hover_ms":(Time.get_ticks_usec()-started)/1000.0})
+			await check_white_pin(target,prefix+" hover")
 			var next:Button=map.get_node("Map_grocery")
 			at=next.get_global_rect().get_center()
 			await move(at)
@@ -84,6 +93,7 @@ func run()->void:
 			check(responsive._caption_target==community,"programmatic focus preserves pointer label "+locale+str(dimensions.x))
 			await key(KEY_TAB)
 			check(responsive._caption_target==responsive.get_node("Map_chess_stall") and responsive._caption.modulate.a==1.0,"Tab feedback is immediate "+locale+str(dimensions.x))
+			await check_white_pin(responsive.get_node("Map_chess_stall"),locale+" keyboard "+str(dimensions.x))
 			await move(at+Vector2(2,0))
 			check(responsive._caption_target==community and responsive._caption.modulate.a==1.0,"small pointer motion restores label after Tab "+locale+str(dimensions.x))
 			post.grab_focus();await key(KEY_TAB,true)

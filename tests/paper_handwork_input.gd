@@ -56,6 +56,7 @@ func run()->void:
             var cover:Control=host.campaign.place_carried_exterior(preview,"rae",Rect2(0,0,240,150))
             verify(cover.find_child("RaeSignature",true,false)==null,"the unexamined bag cannot reveal Jo")
             preview.free()
+            verify(work.has_node("RaeFoldedSheet") and node("ReturnRaeEnclosure")==null,"the folded private enclosure lies beside the damaged envelope")
             var torn=work.torn_mail
             verify(torn.original.find_child("RaeSignature",true,false).text=="Jo","the signature matches Grandma’s manuscript")
             verify(node("RaeRepairDialogue")==null,"Anne does not recognise the signature before the repair")
@@ -103,11 +104,39 @@ func run()->void:
             await shot("anne-wonders-who")
             await key(KEY_SPACE)
             await settle(.45)
-            verify(node("EvidenceDesk")!=null and paper.answer.get("signature_reflected",false),"back at the same sealed envelope")
+            var hand:=node("ReturnRaeEnclosure")
+            if not verify(hand!=null and paper.answer.get("signature_reflected",false) and node("EvidenceDesk")==null,"the folded enclosure is next after Anne’s reaction"):quit(1);return
+            await shot("folded-sheet")
+            var grip:Vector2=hand.from_piece.get_global_rect().get_center()
+            var mouth:Vector2=hand.to_piece.get_global_rect().get_center()
+            await slide_on_desk(grip,grip+Vector2(390,0))
+            verify(not paper.answer.get("enclosure_returned",false) and hand.from_piece.position.is_equal_approx(hand.base_position),"dropping away from the opening returns the sheet")
             host._close()
             await process_frame
             host.campaign._open_paper(story.steps[0])
-            verify(node("EvidenceDesk")!=null and node("RaeRepairDialogue")==null,"recognition does not repeat on reopening")
+            paper=host.modal
+            hand=node("ReturnRaeEnclosure")
+            if not verify(hand!=null and node("RaeRepairDialogue")==null,"return to the same folded sheet without repeating the repair or dialogue"):quit(1);return
+            if english:
+                hand.from_piece.grab_focus()
+                await key(KEY_ENTER)
+                await key(KEY_ENTER)
+            else:
+                await slide_on_desk(grip,mouth)
+                var limit:=Time.get_ticks_msec()+900
+                while is_instance_valid(hand) and Time.get_ticks_msec()<limit:
+                    var stock:Rect2=hand._insert_paper_bounds()
+                    var bottom:float=hand.from_piece.position.y+stock.end.y
+                    if hand.from_piece.z_index==0 and bottom>hand.envelope_mouth.y+stock.size.y*.22:
+                        await shot("sheet-entering")
+                        break
+                    await process_frame
+            await settle(1.05)
+            verify(node("EvidenceDesk")!=null and paper.answer.get("enclosure_returned",false),"the intact folded sheet is back inside before inspection")
+            host._close()
+            await process_frame
+            host.campaign._open_paper(story.steps[0])
+            verify(node("EvidenceDesk")!=null and node("ReturnRaeEnclosure")==null and node("RaeRepairDialogue")==null,"neither the enclosure nor the dialogue repeats on reopening")
         n+=1
     host._close()
     j.state.day=1
