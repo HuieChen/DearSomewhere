@@ -25,6 +25,7 @@ func run()->void:
                     if turn.get("mentions_mail","")==id:
                         mentions+=1
                         stage_event(story.id,i)
+                        for dep:String in story.get("after",[]):j.state.events[dep].step=j.event(dep).steps.size()
                         var details:Array[String]=[]
                         verify(j.mail_turns(step.turns,details).has(turn) and details==[id],"resident has a concrete observation for "+id)
                         verify(not j.heard_mail_detail(id),"opening a conversation does not record it")
@@ -48,7 +49,7 @@ func run()->void:
     j.state.intro_seen=true
     host._shop_room("record_store")
     await settle(.45)
-    host.campaign.intercept_actor("record_clerk",true)
+    host._supplied_conversation("record_clerk",true)
     await settle(.4)
     var talk:=node("CampaignConversation")
     if not verify(talk!=null,"ordinary conversation at the record counter"):quit(1);return

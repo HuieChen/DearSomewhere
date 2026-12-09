@@ -928,6 +928,9 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             {"speaker":ACTORS[id],"zh":greeting[0],"en":greeting[1]}
         ]},Callable(),from_dialogue_cue)
         return true
+    if active() and ACTORS.has(id) and not journey.mail_small_talk(ACTORS[id]).is_empty():
+        _talk({"speaker":ACTORS[id],"ambient":true,"casual":true,"turns":[]},Callable(),from_dialogue_cue)
+        return true
     return false
 
 func _habit_words(id:String)->Array:
