@@ -110,7 +110,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif compact_choice:
-        var height:float = 224+step.options.size()*75
+        var height:float = 224+step.options.size()*(105 if expected_token=="returned_mayor:2" else 75)
         bounds = Rect2(388,(900-height)*0.5,824,height)
     on_counter=at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
@@ -610,7 +610,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
         facsimile_page=clampi(facsimile_page,0,scans.size()-1)
         arrange.call(facsimile_page)
     else:
-        object=_mount_pages(pages,"war_sheet",page,READING_WELL)
+        object=_mount_pages(pages,"war_sheet",page,Rect2(-8,-145,780,740))
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)

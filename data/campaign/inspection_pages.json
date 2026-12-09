@@ -442,14 +442,14 @@
     "question": ["地址已经作废。寄件人在封面留下了什么许可？", "The address is out of date. What permission did the sender leave outside?"],
     "title": [
       "艾琳的旧信",
-      "Eileen’s old letter"
+      "Irene’s old letter"
     ],
     "pages": [
       {
         "material": "envelope",
         "header": [
           "寄件人　艾琳",
-          "From Eileen"
+          "From Irene"
         ],
         "ink": [
           "旧址停用　／　邮员可开封核实",

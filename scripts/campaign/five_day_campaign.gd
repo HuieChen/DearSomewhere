@@ -250,7 +250,7 @@ func _morning_handoff()->void:
         _:
             return
     if day==3:
-        turns.push_front({"speaker":"Mossner","zh":"先瞧瞧艾琳这封。地址早不用了，信封上还留着一行小字。","en":"Look at Eileen’s first. That address is long gone, but there’s still a line of writing on the envelope."})
+        turns.push_front({"speaker":"Mossner","zh":"先瞧瞧艾琳这封。地址早不用了，信封上还留着一行小字。","en":"Look at Irene’s first. That address is long gone, but there’s still a line of writing on the envelope."})
         turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
         turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
         turns.append({"speaker":"Mossner","zh":"把纸角迎着光抬一抬。墨会掉，笔尖压下去的印子还在。","en":"Lift a corner towards the light. The ink can go, but the marks the pen pressed into the paper stay."})
