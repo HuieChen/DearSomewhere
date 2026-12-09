@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/ui/paper_fibre.gdshaderinc"
 varying vec4 paper_tint;
 uniform vec4 paper_stock : source_color = vec4(0.0);
 uniform vec4 paper_dye : source_color = vec4(0.0);
@@ -25,5 +26,5 @@ void fragment() {
         ink -= vec3(wear, wear * 1.1, wear * 1.22) * paper_wear * (1.0 - wax);
         ink = mix(ink, wax_dye.rgb * (0.49 + grain * 1.15), wax * wax_dye.a);
     }
-    COLOR = vec4(ink, sampled_paper.a) * paper_tint;
+    COLOR = vec4(paper_fibres(ink, UV), sampled_paper.a) * paper_tint;
 }

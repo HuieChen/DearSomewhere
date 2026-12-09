@@ -338,7 +338,7 @@ func draw_flap(tip:Vector2,front:bool)->void:
 		var lift:=maxf(0.0,sin(flap*PI))
 		var shadow_tip:=tip+Vector2(2,6)*lift
 		g.draw_colored_polygon(PackedVector2Array([left,right,shadow_tip]),Color(.27,.21,.13,.18))
-	envelope_paper([left,right,tip],paper_ink("e8e5d8","d9b586") if front else paper_ink("e6e3d6","e4c799"))
+	envelope_paper([left,right,tip],paper_ink("e8e5d8","d9b586") if front else paper_ink("e6e3d6","e4c799"),true)
 	g.draw_polyline(PackedVector2Array([left,tip,right]),paper_ink("bdac90","a7784d"),1.4,true)
 
 static func pour_offset()->Vector2:
@@ -365,8 +365,13 @@ func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: b
 	if g.stage=="WAX_SEAL":g.draw_stamp(Vector2(892,466),g.NAMES.find(g.stamp),.72)
 	if Rect2(500,430,440,245).has_point(pool): wax_art()
 	g.draw_set_transform(Vector2.ZERO)
-func envelope_paper(vertices: Array, color: Color) -> void:
-	g.draw_colored_polygon(PackedVector2Array(vertices),color)
+func envelope_paper(vertices: Array, color: Color, flap_face:=false) -> void:
+	var points:=PackedVector2Array(vertices)
+	g.draw_colored_polygon(points,color)
+	var coords:=PackedVector2Array()
+	for point in points:coords.append((point-Vector2(500,430))/Vector2(440,245))
+	if flap_face:coords=PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2(.5,.60)])
+	preload("res://scripts/ui/paper_fibre.gd").polygon(g,points,coords)
 func draw() -> void:
 	if g.stage=="ENVELOPE": envelope(Vector2(720,545),1,true)
 	elif g.stage=="WAX_SEAL":

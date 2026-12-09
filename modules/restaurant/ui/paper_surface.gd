@@ -15,6 +15,7 @@ static func paint(item: CanvasItem, rect: Rect2, with_fold := true) -> void:
 	for point in points: uvs.append((point - rect.position) / rect.size)
 	item.draw_polygon(points, PackedColorArray([Color.WHITE if texture else Color("f4e7c9")]), uvs, texture)
 	item.draw_colored_polygon(points,Color("fff3dc",0.52))
+	preload("res://scripts/ui/paper_fibre.gd").polygon(item,points,uvs)
 	var border := points.duplicate()
 	border.append(points[0])
 	item.draw_polyline(border,Color("b9a884",0.45),1,true)

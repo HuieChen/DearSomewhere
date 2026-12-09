@@ -94,6 +94,7 @@ func _configure(host: Control) -> void:
 	_window.add_child(_inside)
 	_art = UI.texture(_inside, "", Rect2((Vector2(1600, 900) - art_size) * .5, art_size))
 	_art.texture = OPEN
+	preload("res://scripts/ui/paper_fibre.gd").on_stock(_art)
 	_art.name = "GrandmaNotebookArtwork"
 	_leaf = Control.new()
 	_leaf.name = "JournalLeafContent"

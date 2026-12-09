@@ -179,6 +179,7 @@ static func paint(c: Control) -> void:
 		grain.size.x = grain.size.y * note.size.aspect()
 		grain.position.x = UI.NOTEBOOK_GRAIN.get_center().x - grain.size.x * .5
 		c.draw_texture_rect_region(UI.NOTEBOOK_PAPER,note,grain,Color("fff6e5"))
+		preload("res://scripts/ui/paper_fibre.gd").rect(c,note)
 		c.draw_colored_polygon(PackedVector2Array([Vector2(390,358),Vector2(593,356),Vector2(596,384),Vector2(388,382)]),Color("c6b77f",.75))
 		words(c,Vector2(170,420),c.room.studio.t("留给这段声音的话","A note for this recording"),26)
 		return

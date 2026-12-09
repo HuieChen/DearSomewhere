@@ -61,6 +61,8 @@ func _printed_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, art: Texture2
 			_project(b.lerp(c, bottom)), _project(a.lerp(d, bottom))])
 		var uv := PackedVector2Array([Vector2(0,top), Vector2(1,top), Vector2(1,bottom), Vector2(0,bottom)])
 		draw_polygon(vertices, PackedColorArray([tone]), uv, art)
+		if art==SKY or art==COVER:
+			preload("res://scripts/ui/paper_fibre.gd").polygon(self,vertices,uv)
 
 func _draw() -> void:
 	if ground_pose:
@@ -73,6 +75,7 @@ func _draw() -> void:
 			shadow[i] += Vector2(0,2)
 		draw_colored_polygon(shadow,Color(.14,.10,.07,.48))
 		draw_polygon(points,PackedColorArray([Color.WHITE]),uv,COVER)
+		preload("res://scripts/ui/paper_fibre.gd").polygon(self,points,uv)
 		return
 
 	var turning := sin(PI * opening)

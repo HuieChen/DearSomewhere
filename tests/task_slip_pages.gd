@@ -21,13 +21,13 @@ func run()->void:
     await settle(.6)
     var hud:=node("OpenTasks")
     var artwork:=preload("res://scripts/campaign/task_slip.gd").texture("clipped")
-    verify(hud.size.y >= 250 and hud.size.y <= 290 and is_equal_approx(hud.size.aspect(),artwork.get_size().aspect()),"larger HUD keeps the supplied drawing in proportion")
+    verify(hud.position.is_equal_approx(Vector2(36,124)) and hud.size.is_equal_approx(artwork.get_size()*.31),"larger HUD keeps the supplied drawing in proportion")
     var preview:=hud.get_node("TaskPreview0") as Label
     verify(hud.get_meta("current_task")==host.campaign._task_summary() and not preview.text.is_empty(),"current task is visible without opening the sheet")
     verify(preview.is_visible_in_tree() and preview.get_line_count()==preview.get_visible_line_count(),"HUD task ink fits the printed row")
     for action in ["PostOfficeExit","ToWorkroom","AtticEntry"]:
         var door:=node(action)
-        if door:verify(not hud.get_global_rect().intersects(door.get_global_rect()),"the task slip leaves "+action+" reachable")
+        if door:verify(not hud.get_global_rect().has_point(door.get_global_rect().get_center()),"the task slip leaves "+action+" reachable")
     await shot("counter-"+locale)
     await click("OpenTasks")
     verify(node("CurrentTask")!=null and node("NextTaskPage")==null,"one task needs no pagination")

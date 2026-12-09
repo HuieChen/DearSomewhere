@@ -95,6 +95,7 @@ static func paint_envelope(canvas:CanvasItem,r:Rect2,kind:String)->void:
 	canvas.draw_rect(r,Color("c7a278") if kraft else Color("dedbcf"))
 	canvas.draw_colored_polygon(PackedVector2Array([bottom_left,left+r.size*Vector2(.5,.37),r.end]),Color("e1c298") if kraft else Color("edeadd"))
 	canvas.draw_colored_polygon(PackedVector2Array([left,right,tip]),Color("d9b586") if kraft else Color("e8e5d8"))
+	preload("res://scripts/ui/paper_fibre.gd").rect(canvas,r)
 	canvas.draw_polyline(PackedVector2Array([left,tip,right]),Color("a7784d") if kraft else Color("bdac90"),maxf(1,r.size.x*.005),true)
 
 func _draw()->void:

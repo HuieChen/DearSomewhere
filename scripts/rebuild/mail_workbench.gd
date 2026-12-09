@@ -637,6 +637,8 @@ func _draw_sprite(id:String,rect:Rect2,tint:Color=Color.WHITE,_shadow:bool=false
 				draw_line(rect.position,tip,Color("d7cbb4"),1.0,true)
 				draw_line(rect.position+Vector2(rect.size.x,0),tip,Color("d7cbb4"),1.0,true)
 
+	if key=="letter_paper":preload("res://scripts/ui/paper_fibre.gd").rect(self,rect.grow(-1))
+
 func _draw_envelope(face:String,physical_details:bool=true) -> void:
 	var rect: Rect2=model.object_rect("envelope")
 	_draw_sprite("envelope_front" if face=="front" else "envelope_back",rect,Color.WHITE,true)
@@ -705,6 +707,7 @@ func _draw_paper() -> void:
 		if material!=null:
 			var visible_fraction:float=clampf(visible_paper.size.x/248.0,0.0,1.0)
 			draw_texture_rect_region(material,visible_paper,Rect2(material.get_width()*(1.0-visible_fraction),0,material.get_width()*visible_fraction,material.get_height()))
+			preload("res://scripts/ui/paper_fibre.gd").rect(self,visible_paper,Rect2(1-visible_fraction,0,visible_fraction,1))
 		else:_draw_sprite("letter_paper",visible_paper)
 		return
 	_draw_sprite("letter_paper",rect)
@@ -746,11 +749,10 @@ func _draw_amendments() -> void:
 func _paper_patch(paper:Rect2, patch:Rect2) -> void:
 	# Erasing exposes this same generated paper, rather than cloning eight paper borders.
 	var material:Texture2D=Art.texture("letter_paper")
-	if material==null:
-		draw_rect(patch,PAPER)
-		return
-	var uv_scale:Vector2=material.get_size()/paper.size
-	draw_texture_rect_region(material,patch,Rect2((patch.position-paper.position)*uv_scale,patch.size*uv_scale))
+	var region:=Rect2((patch.position-paper.position)/paper.size,patch.size/paper.size)
+	if material==null:draw_rect(patch,PAPER)
+	else:draw_texture_rect_region(material,patch,Rect2(region.position*material.get_size(),region.size*material.get_size()))
+	preload("res://scripts/ui/paper_fibre.gd").rect(self,patch,region)
 
 func _paint_replacement_strip(rect:Rect2) -> void:
 	# Nine regions retain the generated ink edge width while its blank writing area expands.
@@ -766,6 +768,8 @@ func _paint_replacement_strip(rect:Rect2) -> void:
 	for row:int in range(3):
 		for column:int in range(3):
 			draw_texture_rect_region(material,Rect2(dx[column],dy[row],dx[column+1]-dx[column],dy[row+1]-dy[row]),Rect2(sx[column],sy[row],sx[column+1]-sx[column],sy[row+1]-sy[row]))
+
+	preload("res://scripts/ui/paper_fibre.gd").rect(self,rect.grow(-2))
 
 func _overlay_text(text:String,at:Vector2,width:float,font_size:int) -> void:
 	var paragraph:=TextParagraph.new();paragraph.width=width

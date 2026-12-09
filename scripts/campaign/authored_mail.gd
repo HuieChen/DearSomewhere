@@ -4,7 +4,9 @@ extends RefCounted
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.json")
 const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
+const Fibre = preload("res://scripts/ui/paper_fibre.gd")
 static var paper_material:ShaderMaterial
+static var illustration_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const JO_PAPER_REGION := Rect2(317,93,880,1138)
 const COMMON_SHEET := "thanks_sheet"
@@ -40,17 +42,17 @@ static func inspection(token: String, page: int, material: String) -> String:
         return "ordinary_closed"
     return role
 
-static func filter_paper(surface:CanvasItem)->void:
+static func filter_paper(surface:CanvasItem, is_stock:=true)->void:
     if paper_material==null:
-        paper_material=ShaderMaterial.new()
-        paper_material.shader=STATIONERY
+        paper_material=Fibre.finish(STATIONERY)
+        illustration_material=paper_material.duplicate()
+        illustration_material.set_shader_parameter("fibre_strength",0.0)
     surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-    surface.material=paper_material
+    surface.material=paper_material if is_stock else illustration_material
 
 static func period_finish(period: int, envelope: bool = false) -> ShaderMaterial:
     var age := clampi(period, 0, 2)
-    var finish := ShaderMaterial.new()
-    finish.shader = STATIONERY
+    var finish := Fibre.finish(STATIONERY)
     var stock := [Color("c49e63"), Color("d8b394"), Color("ead6b2")]
     var seal := [Color("6f2522"), Color("8d4b32"), Color("a45748")]
     var dye: Color = stock[age]
@@ -91,8 +93,7 @@ static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color
     return frame.get_transform()*bounds
 
 static func soften_sheet(frame:Control,bounds:Rect2)->void:
-    var finish:=ShaderMaterial.new()
-    finish.shader=preload("res://scripts/campaign/paper_surface.gdshader")
+    var finish:=Fibre.finish(preload("res://scripts/campaign/paper_surface.gdshader"))
     finish.set_shader_parameter("sheet_bounds",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
     frame.get_child(0).material=finish
 
@@ -104,7 +105,7 @@ static func add_civic_address(face:Control)->void:
     address.mouse_filter=Control.MOUSE_FILTER_IGNORE
     address.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     address.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    address.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    address.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("nanxing",true))
     address.add_theme_font_size_override("font_size",34)
     address.add_theme_color_override("font_color",Color("694d3d"))
     var scale_to_stock:=bounds.size/Vector2(616,374)

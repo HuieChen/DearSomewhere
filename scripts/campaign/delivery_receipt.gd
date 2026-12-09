@@ -133,8 +133,6 @@ static func _receipt_stock(parent: Control, dimensions: Vector2) -> void:
     stock.mouse_filter = MOUSE_FILTER_IGNORE
     var paper_stock := stock.get_node("PaperStock") as CanvasItem
     paper_stock.self_modulate = Color("fff9ef")
-    var grain := stock.get_node("PaperGrain") as CanvasItem
-    grain.self_modulate.a = .18
 
 static func paw_art(parent: Control, box: Rect2) -> TextureRect:
     var print_art := _cutout(parent, PAW, Rect2(150, 190, 500, 430), box)
