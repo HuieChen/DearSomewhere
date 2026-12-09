@@ -597,7 +597,7 @@ func run()->void:
                 if token=="cat_letter:2":chosen="outside" if "--qa-keep-sealed" in OS.get_cmdline_user_args() else "open"
                 if token=="old_quarrel:2":chosen=quarrel_choice
                 if token=="grandmother:2":
-                    verify(host.modal.title_label.is_visible_in_tree() and host.modal.title_label.text==host.campaign._task_summary() and ("cord" if language=="en" else "绳") in host.modal.title_label.text,"the first clue names the envelope cord")
+                    verify(host.modal.title_label.is_visible_in_tree() and host.modal.title_label.text==host.campaign._task_summary() and ("upper button" if language=="en" else "上扣") in host.modal.title_label.text,"the first clue points to the upper fastening")
                     await shot("grandma-cord")
                     var seal:=node("FirstLetterSeal")
                     await unwind_cord(seal)
