@@ -62,6 +62,13 @@ func kitchen_pointer(control:Control, local_point:Vector2, action:String, presse
     root.push_input(event, true)
     await process_frame
 
+func press_kitchen(control:Control) -> void:
+    var center := control.size * .5
+    await kitchen_pointer(control,center,"move",false)
+    await kitchen_pointer(control,center,"button",true)
+    await kitchen_pointer(control,center,"button",false)
+    await settle()
+
 func draw_on_recipe(canvas:Control) -> void:
     var points := [Vector2(116,57),Vector2(123,47),Vector2(133,57),Vector2(142,62)]
     await kitchen_pointer(canvas,points[0],"move",false)
@@ -132,17 +139,21 @@ func run()->void:
     var service:Control = kitchen.truck_room.open_service
     if kitchen._modal_kind == "intro": kitchen._practise()
     await settle()
-    await kitchen_pointer(service,service.size*.5,"move",false)
-    await kitchen_pointer(service,service.size*.5,"button",true)
-    await kitchen_pointer(service,service.size*.5,"button",false)
-    await settle()
+    await press_kitchen(service)
     if not check(kitchen.session.phase != "prep","open the serving window"):return
     await settle(.6)
     await photo("kitchen")
-    kitchen._show_order_paper()
-    if not check(kitchen._modal_kind=="order_paper" and kitchen.modal_panel.material != null,"open the guest order"):return
-    await photo("order")
+    var note = kitchen.truck_room.window_note
+    var initial_pages := ceili(float(note.body.get_line_count()) / note.page_lines)
+    for page in initial_pages:
+        await press_kitchen(note)
+    var guest:Dictionary = kitchen.session.current_customer
+    if not check(kitchen._modal_kind=="guest_talk" and guest.get("preferences_known",false),"read the hanging order and ask the guest"):return
     kitchen._close_modal()
+    await settle()
+    await press_kitchen(note)
+    if not check(note.body.lines_skipped>0 and not kitchen.modal.visible,"turn the guest's written order on the window"):return
+    await photo("order")
     kitchen._show_cookbook()
     if not check(kitchen._modal_kind=="cookbook","cookbook"):return
     await photo("cookbook")
