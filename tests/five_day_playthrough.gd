@@ -207,6 +207,12 @@ func answer_invitation(choice:String)->bool:
         await click("AdvanceDialogue")
     return verify(false,"the resident waits for Anne’s reply")
 
+func wait_for_card_cue()->void:
+    var deadline:=Time.get_ticks_msec()+10000
+    while not host.modal.answer.get("card_listened",false) and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(host.modal.answer.get("card_listened",false),"the recording reached the roar")
+
 func wait_for_sheet(stack:Control)->void:
     if not is_instance_valid(stack):return
     var turn:Tween=stack.get("turn_motion")
@@ -478,7 +484,7 @@ func run()->void:
             "read","inspect":
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await settle(2.45)
+                    await wait_for_card_cue()
                     await click("CardMatch_horns_then_roar")
                 if current.get("folio","") == "comparison":
                     for index in 2:
@@ -628,9 +634,15 @@ func run()->void:
                 await click("CampaignFinish")
             "sound":
                 if not host.modal.unfolded_music_card:await click("MusicCardFold")
-                await settle(2.45)
+                await wait_for_card_cue()
                 await click("CampaignFinish")
-            "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
+            "listen":
+                await click("ListenToggle")
+                await settle(float(current.seconds)+.4)
+                await click("CampaignFinish")
+                var fade_deadline:=Time.get_ticks_msec()+5000
+                while journey.token()==token and Time.get_ticks_msec()<fade_deadline:
+                    await process_frame
             "write":
                 await click("Cutout_leaf")
                 verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")

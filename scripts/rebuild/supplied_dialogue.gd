@@ -42,7 +42,7 @@ static func _page_limit(text: String, speaker: String, english: bool) -> int:
 	var paragraph := TextParagraph.new()
 	paragraph.width = 790
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-	paragraph.add_string(text.left(limit), Ink.font_for(speaker,english), int(Ink.profile(speaker)[1]))
+	paragraph.add_string(text.left(limit), Ink.dialogue_font_for(speaker,english), int(Ink.profile(speaker)[1]))
 	return paragraph.get_line_range(1).y if paragraph.get_line_count() > 2 else limit
 
 static func _page_break(text: String, limit: int) -> int:
