@@ -780,7 +780,25 @@ func _open_mossner_guide()->void:
 	if busy or is_instance_valid(modal) or not campaign.active() or campaign.journey.token()!="grandmother:0" or post_office_room_index!=0:return
 	campaign.open_current(false,true)
 
-func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, english_name:String="")->void:
+func resident_portrait(speaker:String, actor_id:String="")->Control:
+	var indoor:=stage.get_node_or_null("ShopResident") as Control
+	if is_instance_valid(indoor) and indoor.get_meta("speaker","")==speaker and indoor.is_visible_in_tree():return indoor
+	if view!="world" or not is_instance_valid(_street_road):return null
+	if actor_id.is_empty():
+		var known:Variant=campaign.ACTORS.find_key(speaker)
+		if known!=null:actor_id=str(known)
+	for child in _street_road.world.get_children():
+		if not child is Control or not child.is_visible_in_tree():continue
+		if child.get_meta("depicted_speaker","")==speaker:return child
+		if actor_id.is_empty() or child.get_meta("campaign_resident","")!=actor_id:continue
+		if child is TextureRect:return child
+		if child.get_script()==preload("res://scripts/rebuild/food_truck_resident.gd"):return child.portrait
+	return null
+
+func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, english_name:String="", actor_id:String="")->void:
+	var actor:=resident_portrait(speaker,actor_id)
+	if not is_instance_valid(actor) and not actor_id.is_empty() and is_instance_valid(actors):
+		actor=actors.get_node_or_null("Resident_"+actor_id) as Control
 	var root:=_overlay(false,0.0,true)
 	root.name="ResidentDialogueCue"
 	var bubble := _new_dialogue_bubble("")
@@ -789,8 +807,25 @@ func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, eng
 	var close := UI.paper_close(root,Rect2(position+Vector2(109,2),Vector2(32,32)),_dismiss_modal.bind(true))
 	root.set_meta("dialogue_cue_names",[speaker, english_name if not english_name.is_empty() else speaker])
 	close.name="DismissTalkPrompt"
+	if is_instance_valid(actor) or (view=="world" and is_instance_valid(walker)):
+		root.set_meta("cue_anchor",weakref(actor if is_instance_valid(actor) else walker))
+		root.set_meta("courier_fallback",not is_instance_valid(actor))
+		_position_resident_cue(root)
 	_refresh_dialogue_cue(root)
 	bubble.grab_focus.call_deferred()
+
+func _position_resident_cue(panel:Control)->void:
+	var actor:Control=panel.get_meta("cue_anchor").get_ref()
+	if not is_instance_valid(actor):return
+	var to_panel:=panel.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()
+	var anchor:=actor.size*Vector2(.72,.14)
+	if panel.get_meta("courier_fallback"):
+		anchor=walker.foot+Vector2(38,-walker.actor_height*.8)
+	var point:=to_panel*anchor
+	var cue:=panel.get_node("TalkPrompt") as Control
+	var close:=panel.get_node("DismissTalkPrompt") as Control
+	cue.position=Vector2(clampf(point.x,12,panel.size.x-cue.size.x-close.size.x-21),clampf(point.y-cue.size.y,12,panel.size.y-cue.size.y-12))
+	close.position=cue.position+Vector2(cue.size.x+5,2)
 
 func _refresh_dialogue_cue(panel:Control)->void:
 	var names:Array=panel.get_meta("dialogue_cue_names")
@@ -1046,6 +1081,7 @@ func _enter_shop(place:String)->void:
 		_change_scene(func():_shop_room(place);_save())
 
 func _process(_delta:float)->void:
+	if is_instance_valid(modal) and modal.has_meta("cue_anchor"):_position_resident_cue(modal)
 	if view=="world" and is_instance_valid(_street_road):
 		_refresh_shop_fronts()
 
@@ -2036,9 +2072,9 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var thumb:=StyleBoxFlat.new();thumb.bg_color=Color("a17d4d",.42 if state=="grabber" else .7)
 		thumb.set_corner_radius_all(3);thumb.content_margin_left=3;thumb.content_margin_right=3
 		rail.add_theme_stylebox_override(state,thumb)
-	UI.place(scroll,contents,Rect2(399,343,510,285))
+	UI.place(scroll,contents,Rect2(399,414,510,214))
 	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	center.custom_minimum_size=Vector2(0,285);scroll.add_child(center)
+	center.custom_minimum_size=Vector2(0,214);scroll.add_child(center)
 	var count:=_bag_entries.size()
 	var grid:=GridContainer.new();grid.name="BagItemSlots";grid.columns=mini(3,maxi(1,count))
 	grid.add_theme_constant_override("h_separation",14);grid.add_theme_constant_override("v_separation",14)
@@ -2441,7 +2477,7 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 func _talk(id:String, via_cue:=false) -> void:
 	if not via_cue:
 		var speaker:String=core.known_person_label(id)
-		offer_dialogue_cue(speaker,Vector2(1104,304),_talk.bind(id,true),"Unknown resident" if speaker=="尚未确认身份" else speaker)
+		offer_dialogue_cue(speaker,Vector2(1104,304),_talk.bind(id,true),"Unknown resident" if speaker=="尚未确认身份" else speaker,id)
 		return
 	var error:String=core.meet(id)
 	if not error.is_empty():_say(error);return
@@ -3046,7 +3082,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		var supplied=preload("res://scripts/rebuild/supplied_dialogue.gd")
 		var zh:Array=lines if preferences.values.language=="zh" else supplied.ambient_lines(actor_id,"zh")
 		var en:Array=lines if preferences.values.language=="en" else supplied.ambient_lines(actor_id,"en")
-		offer_dialogue_cue(str(zh[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true),str(en[0].speaker))
+		offer_dialogue_cue(str(zh[0].speaker),Vector2(1104,304),_supplied_conversation.bind(actor_id,true),str(en[0].speaker),actor_id)
 		return true
 	_close()
 	_hide_courier_for_closeup(true)

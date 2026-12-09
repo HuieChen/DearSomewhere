@@ -3,6 +3,7 @@ shader_type spatial;
 // are a presentation reconstruction, not scientific tomography.
 render_mode unshaded, cull_back, depth_draw_never, fog_disabled;
 uniform sampler2D source_image:source_color,filter_linear_mipmap,repeat_disable;
+uniform float approach_alpha = 1.0;
 varying vec2 photo_uv;
 void vertex(){photo_uv=UV;}
 void fragment(){
@@ -13,5 +14,5 @@ void fragment(){
  float rim=pow(pow(p.x,3.1)+pow(p.y,3.1),1.0/3.1);
  float edge=1.0-smoothstep(.54+.12*l,1.01,rim);
  ALBEDO=photo;
- ALPHA=edge*smoothstep(.012,.15,l);
+ ALPHA=approach_alpha*edge*smoothstep(.012,.15,l);
 }

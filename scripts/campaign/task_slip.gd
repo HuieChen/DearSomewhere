@@ -76,8 +76,10 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     var title:String=campaign.host._tr("任务单","Task slip")
     button.accessibility_name=title+" · T"
     button.tooltip_text=title+" (T)"
-    if campaign.active():button.tooltip_text+="\n"+campaign._task_summary()
-    (button.get_node("TaskCaption") as Label).text=title
+    (button.get_node("TaskCaption") as Label).text=title+" · T"
+    if campaign.active():
+        button.tooltip_text=campaign._task_summary()+" (T)"
+        button.accessibility_description=button.tooltip_text
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host
@@ -93,12 +95,25 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var rows:Array[String]=[campaign._task_summary()]
     var active_id:String = journey.current_id()
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
+    var investigation:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(journey.token(),{})
+    if not investigation.is_empty() and not campaign._awaiting_pickup():
+        rows.append(investigation.question[int(host.preferences.values.language=="en")])
+        mail_ids.append("")
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
         if item.id in campaign.State.PERSONAL_LETTERS:continue
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
             mail_ids.append(str(item.id))
+    if not active_id.is_empty() and active_id not in campaign.State.PERSONAL_LETTERS:
+        var facts:Array=campaign._observed_facts(active_id,host.preferences.values.language=="en")
+        if not facts.is_empty():
+            rows.append(host._tr("我看见的：","I noticed: ")+str(facts.back()))
+            mail_ids.append("")
+    var box_clue:String=preload("res://scripts/campaign/heirloom_words.gd").trail(journey,host.preferences.values.language=="en")
+    if not box_clue.is_empty():
+        rows.append(box_clue)
+        mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     var last_mark_row := -1
     if not marks.is_empty():

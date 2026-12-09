@@ -41,6 +41,8 @@ var press_seconds:=0.0
 var pointer_travel:=false
 var drag_span:=0.0
 var gliding:=false
+var flow_seconds:=0.0
+var since_flow_frame:=0.0
 var transition:TextureRect
 var fade:Tween
 var travel_hint:Label
@@ -102,9 +104,12 @@ func _load_target()->void:
 	var saved:Variant=orbit.get("travel",[])
 	if saved is Array and saved.size()==3 and saved.all(func(v):return (v is float or v is int) and is_finite(float(v))):
 		var previous:=Vector3(saved[0],saved[1],saved[2])
-		station=clampf(float(orbit.get("station",space.closest_station(previous))),Space.RETREAT,Space.PASS_LENGTH)
+		station=maxf(float(orbit.get("station",space.closest_station(previous))),Space.RETREAT)
 		if not is_finite(station):station=0.0
 		route_offset=previous-space.route_position(station)
+		var saved_offset:Variant=orbit.get("route_offset")
+		if saved_offset is Array and saved_offset.size()==3 and saved_offset.all(func(v):return (v is int or v is float) and is_finite(v)):
+			route_offset=Vector3(saved_offset[0],saved_offset[1],saved_offset[2])
 	station_goal=station
 	station_velocity=0.0
 	gliding=false
@@ -113,16 +118,15 @@ func _load_target()->void:
 
 func _camera()->void:
 	travel=space.route_position(station)+route_offset
-	var tangent:Vector3=(space.route_local(station+0.4)-space.route_local(station-0.4)).normalized()
-	var lean:=smoothstep(0,14,station)*(1.0-smoothstep(65,86,station))*.55
+	var local_station:=wrapf(station,Space.FIELD_PERIOD,Space.FIELD_PERIOD*2) if station>Space.FIELD_PERIOD*2 else station
+	var tangent:Vector3=(space.route_local(local_station+0.4)-space.route_local(local_station-0.4)).normalized()
+	var lean:=smoothstep(0,14,station)*.55
 	var local_gaze:=Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
 	var steer:=Basis(space.target_frame.y,-atan2(tangent.x,tangent.z)*lean)*Basis(space.target_frame.x,atan2(tangent.y,tangent.z)*lean)
 	var gaze:=steer*local_gaze
-	space.pose(atan2(gaze.x,-gaze.z),asin(clampf(gaze.y,-1,1)),distance,travel)
+	space.pose(atan2(gaze.x,-gaze.z),asin(clampf(gaze.y,-1,1)),distance,station,route_offset)
 	_request_render()
 func _request_render()->void:
-	# A still sky has no time-driven materials. Retain its full-resolution frame
-	# until the camera, target or capture changes, instead of redrawing it forever.
 	render.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _update_credit()->void:
 	if is_instance_valid(credit):
@@ -162,9 +166,11 @@ func _input(event:InputEvent)->void:
 		_advance_goal(.42 if forward_held else -.42)
 
 func _advance_goal(step:float)->void:
-	var limit:=Space.PASS_LENGTH if step>0 else Space.RETREAT
-	var remaining:=absf(limit-station_goal)
-	station_goal=move_toward(station_goal,limit,absf(step)*minf(1.0,remaining/EDGE_BRAKING_DISTANCE))
+	if step>=0:
+		station_goal+=step
+	else:
+		var remaining:=maxf(0,station_goal-Space.RETREAT)
+		station_goal=maxf(Space.RETREAT,station_goal+step*minf(1,remaining/EDGE_BRAKING_DISTANCE))
 	gliding=true
 
 func _glide(delta:float)->void:
@@ -234,14 +240,22 @@ func _process(delta:float)->void:
 		dragging=false
 		if is_instance_valid(selector):_fold_selector()
 		if is_instance_valid(explanation):_fold_explanation()
-	else:_glide(delta)
+	else:
+		_glide(delta)
+		if is_visible_in_tree() and not is_instance_valid(explanation) and not is_instance_valid(selector):
+			flow_seconds+=delta
+			since_flow_frame+=delta
+			if since_flow_frame>=1.0/24.0:
+				since_flow_frame=fmod(since_flow_frame,1.0/24.0)
+				space.flow(flow_seconds)
+				_request_render()
 	# Keep the simple 3D scene at native 4K during dragging as well as still capture.
 	if render.size!=Vector2i(3840,2160):
 		render.size=Vector2i(3840,2160);_request_render()
 func persist()->bool:
 	if not dirty:return true
 	state.selected=selected
-	state.orbits[str(entries[selected].id)]={"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station}
+	state.orbits[str(entries[selected].id)]={"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"route_offset":[route_offset.x,route_offset.y,route_offset.z]}
 	if save_state.is_valid() and not save_state.call(state.duplicate(true)):
 		status.text=t("观测还没存好，请再试一次。","Could not save this view. Please try again.");return false
 	dirty=false;status.text="";return true
@@ -278,8 +292,18 @@ func _show_catalog_page()->void:
 		b.name="ChooseNebula_"+str(row.id)
 		if i==selected:b.grab_focus()
 	var count:int=ceili(entries.size()/5.0)
-	var page:=UI.label(selector,"%d / %d"%[catalog_page+1,count],Rect2(248,502,125,42),24)
-	page.name="StarChartPage";page.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var page:=OptionButton.new()
+	page.name="StarChartPage"
+	page.flat=true
+	page.add_theme_font_override("font",UI.ACTION_FONT)
+	page.add_theme_font_size_override("font_size",23)
+	page.add_theme_color_override("font_color",Color("3e5f5a"))
+	page.get_popup().max_size.y=390
+	for index in count:
+		page.add_item("%d – %d"%[index*5+1,mini(index*5+5,entries.size())])
+	page.select(catalog_page)
+	page.item_selected.connect(func(index:int):_catalog_turn(index-catalog_page))
+	UI.place(page,selector,Rect2(190,500,244,52))
 	var prev:=UI.ink_action(selector,"‹",Rect2(34,502,80,48),_catalog_turn.bind(-1));prev.name="PreviousStarChart";prev.disabled=catalog_page==0
 	var next:=UI.ink_action(selector,"›",Rect2(420,502,80,48),_catalog_turn.bind(1));next.name="NextStarChart";next.disabled=catalog_page==count-1
 	UI.ink_action(selector,"×",Rect2(544,502,44,48),_fold_selector)
@@ -294,9 +318,15 @@ func toggle_explanation()->void:
 	explanation=Control.new();explanation.name="NebulaExplanation";UI.place(explanation,chrome,Rect2(720,140,820,650))
 	UI.paper_leaf(explanation,Rect2(0,0,820,650))
 	UI.label(explanation,str(entry["en" if locale=="en" else "zh"]),Rect2(36,26,690,54),28)
-	var content:=UI.body(explanation,t("观测笔记\n","Observation\n")+str(entry.get("fact_en" if locale=="en" else "fact_zh",""))+"\n\n"+t("仰望片刻\n","A moment under the sky\n")+str(entry.get("poem_en" if locale=="en" else "poem_zh","")),Rect2(36,92,748,338),23)
+	var column:=VBoxContainer.new()
+	UI.place(column,explanation,Rect2(36,92,748,482))
+	column.add_theme_constant_override("separation",12)
+	var content:=UI.body(column,t("观测笔记\n","Observation\n")+str(entry.get("fact_en" if locale=="en" else "fact_zh",""))+"\n\n"+t("仰望片刻\n","A moment under the sky\n")+str(entry.get("poem_en" if locale=="en" else "poem_zh","")),Rect2(0,0,748,338),23)
+	content.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	content.name="NebulaStory";content.add_theme_font_override("normal_font",UI.ACTION_FONT);content.add_theme_constant_override("line_separation",5)
-	var provenance:=UI.body(explanation,t("影像来源：","Image credit: ")+str(entry.credit)+"\n"+str(entry.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright。外围云气与纵深为艺术重建。","Sky: NASA/GSFC/SVS · Ernie Wright. Surrounding clouds and depth are artistic reconstructions."),Rect2(36,444,748,130),16)
+	var provenance:=UI.body(column,t("影像来源：","Image credit: ")+str(entry.credit)+"\n"+str(entry.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright。外围云气与纵深为艺术重建。","Sky: NASA/GSFC/SVS · Ernie Wright. Surrounding clouds and depth are artistic reconstructions."),Rect2(36,444,748,130),16)
+	provenance.fit_content=true
+	provenance.scroll_active=false
 	provenance.name="NebulaProvenance";provenance.add_theme_constant_override("line_separation",2)
 	provenance.add_theme_font_override("normal_font",UI.ACTION_FONT)
 	var link:=LinkButton.new();link.name="NebulaSourceLink";link.text=t("查看原始图源 ↗","Open original image ↗");link.uri=str(entry.source)

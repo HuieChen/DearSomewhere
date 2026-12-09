@@ -1,6 +1,6 @@
-# Dear Somewhere · 六封游戏原信
+# Dear Somewhere · 六封现用拟稿 待核对作者来源
 
-中文原稿与英文游戏文本
+2026-12-09 来源更正：以下保留的是现有游戏候选文本，不能据本文件标题认定为用户交稿。未核实的长文、扩写及英文译稿均须由用户稿替换或逐篇明确确认。第 8、9 章已有用户短稿，第 20、22、23 章已有用户原信，第 29 章尚缺正文。详见 [作者原文与待补文本清单](AUTHOR_TEXT_INVENTORY_20261209.md)。本次仅更正来源标记，未更换运行时正文。
 
 ## 第8章　猫爪投诉信
 
@@ -8,7 +8,7 @@
 
 **收信人**　豆包一家
 
-### 中文原信
+### 当前中文候选文本（作者来源未核实）
 
 豆包一家：
 
@@ -30,7 +30,7 @@
 
 年糕
 
-### English
+### English（作者来源未核实）
 
 Dear Doubao’s family,
 
@@ -60,9 +60,9 @@ Niangao
 
 **写信人**　小浣熊和海鸥（请人代笔）
 
-**收信人**　南星 Nanxing
+**收信人（现用拟稿有误）**　下文写为南星 Nanxing；用户章稿实际寄给餐车摊主咸鱼。正文留作旧稿比对，待按用户原稿替换。
 
-### 中文原信
+### 当前中文候选文本（作者来源未核实）
 
 南星：
 
@@ -88,7 +88,7 @@ Niangao
 
 小浣熊
 
-### English
+### English（作者来源未核实）
 
 Dear Nanxing,
 
@@ -123,7 +123,7 @@ Raccoon
 
 **收信人**　Xanni
 
-### 中文原信
+### 当前中文候选文本（作者来源未核实）
 
 Xanni：
 
@@ -149,7 +149,7 @@ Xanni：
 
 ……
 
-### English
+### English（作者来源未核实）
 
 Xanni,
 
@@ -189,7 +189,7 @@ I’ve wanted to ask you this for years. Why didn’t you come?
 
 **收信人**　Solmere社区音乐交流项目组
 
-### 中文原信
+### 当前中文候选文本（作者来源未核实）
 
 Solmere音乐交流活动的工作人员：
 
@@ -215,7 +215,7 @@ Solmere音乐交流活动的工作人员：
 
 金帅（Visible）
 
-### English
+### English（作者来源未核实）
 
 Hi everyone at the Solmere music exchange!
 
@@ -253,7 +253,7 @@ Jin Shuai (Visible)
 
 **收信人**　Solmere全镇居民
 
-### 中文原信
+### 当前中文候选文本（作者来源未核实）
 
 亲爱的Solmere居民们：
 
@@ -283,7 +283,7 @@ Jin Shuai (Visible)
 
 收到礼物的同学们
 
-### English
+### English（作者来源未核实）
 
 Dear everyone in Solmere,
 
@@ -323,7 +323,7 @@ From all the kids who got your presents
 
 **收信人**　Anne
 
-### 中文原信
+### 当前中文候选文本（作者来源未核实）
 
 亲爱的Anne：
 
@@ -359,7 +359,7 @@ From all the kids who got your presents
 
 外婆
 
-### English
+### English（作者来源未核实）
 
 Dear Anne,
 

@@ -58,8 +58,8 @@ const LETTER_REFERRALS := {
     "offer:1": {
         "Maya":["这张我没见过。你问问餐车老板？午饭那会儿，她能见到半个镇的人。","I haven’t seen that flyer. Ask at the food truck. Half the town comes by at lunch."],
         "咸鱼": [
-            "有个学生等三明治的时候也爱画。她吃完总往海阶居民楼那边走。",
-            "A student sketches while she waits for a sandwich. She always heads back towards the Sea Steps flats."
+            "这支笔？晓六画过一支这样的。她住海阶居民楼。你把广告单拿给她瞧瞧？",
+            "That pen? Xiaoliu drew one just like it while she waited for her sandwich. She lives at the Sea Steps flats. Why don’t you show her the flyer?"
         ]
     }
 }
@@ -68,7 +68,7 @@ const LETTER_REFERRALS := {
 const ROUND_LEADS := {
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "戳上写着「社区值班」。我去社区中心找值班的人认一认。","The stamp says “community duty.” I’ll try the desk at the community center."],
-    "offer:1": ["谁认得广告单上的笔？餐车那边人多。","Who might know the pen on the flyer? Try the food truck.",
+    "offer:1": ["把广告单带去餐车，给咸鱼看看右下角的笔。","Take the flyer to Xianyu at the food truck. Show her the pen in the bottom corner.",
         "先去餐车问问。等餐的人来来往往，也许有人见过这张单子。","I’ll take the flyer to the food truck. Someone in the lunch queue might have seen it."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
         "昨天那张回执也是爪印。我带退件回社区中心问问。","Yesterday’s receipt had a paw print too. I’ll take the returned letter back to the community center."],
@@ -642,6 +642,14 @@ func mount()->void:
         target.position=supplied_actor.position
         target.size=supplied_actor.size
         target.text=""
+        if current.get("speaker","")=="周晓六":
+            var caption:=UI.label(target,label,Rect2((target.size.x-192)*.5,-40,192,37),18,UI.ACTION_INK)
+            caption.name="ResidentActionCaption"
+            UI.contain_caption(caption)
+            caption.size=Vector2(192,37)
+            caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+            caption.add_theme_stylebox_override("normal",UI.label_stock(Color("efe4cb"),Vector2(6,2)))
     else:
         var icon:=TextureRect.new()
         icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
@@ -723,6 +731,7 @@ func _show_room_objects(index:int)->void:
     if letter!=null:letter.visible=index==1
 
 func _interaction_label(current:Dictionary)->String:
+    if journey.token()=="offer:1":return host._tr("出示广告单","Show the flyer")
     match journey.token():
         "food_application:2":
             if _needs_food_stash():return host._tr("查看树下的空薯条盒","Inspect the fry carton under the tree")
@@ -756,6 +765,8 @@ func refresh_stage_language()->void:
         if not step.is_empty():
             var label:=_interaction_label(step)
             target.accessibility_name=label
+            var caption:=target.get_node_or_null("ResidentActionCaption") as Label
+            if caption!=null:caption.text=label
             if not target.text.is_empty():target.text=label
 
 func _mount_supplied_actor()->void:
@@ -796,6 +807,7 @@ func _mount_supplied_actor()->void:
     elif arthur_at_chess: scene_id = "resident"
     elif visiting_xiaoliu: scene_id = "周晓六"
     supplied_actor = AuthoredCast.scene_figure(scene_id)
+    supplied_actor.set_meta("depicted_speaker","周晓六" if visiting_xiaoliu else speaker)
     supplied_actor.name = "SuppliedCampaignActor"
     supplied_actor.add_to_group("street_arrival_figure")
     var dims:Vector2=supplied_actor.texture.get_size()*height/supplied_actor.texture.get_height()
@@ -1065,18 +1077,12 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
-    var recipient_anchor:=Vector2(797,235)
-    var actor:Control = supplied_actor if other_person.is_empty() else null
-    var shopkeeper:=host.stage.get_node_or_null("ShopResident") as Control
-    if is_instance_valid(shopkeeper) and shopkeeper.is_visible_in_tree() and shopkeeper.get_meta("speaker","")==person:
-        actor=shopkeeper
-    if not is_instance_valid(actor) and host.view=="world":
-        for c:Control in host.stage.find_children("*","Control",true,false):
-            if c.is_visible_in_tree() and ACTORS.get(c.get_meta("campaign_resident",""),"")==person:
-                actor=c
-                break
+    var recipient_anchor:=Vector2(797,488)
+    var actor:Control=host.resident_portrait(person)
+    if not is_instance_valid(actor) and other_person.is_empty() and person in ["南星","小浣熊","镇长"] and is_instance_valid(supplied_actor):
+        actor=supplied_actor
     if is_instance_valid(actor):
-        var center:Vector2=root.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()*(actor.size*Vector2(.5,.37))
+        var center:Vector2=root.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()*(actor.size*Vector2(.52,.54))
         if Rect2(46,64,1508,762).has_point(center):recipient_anchor=center
     if is_instance_valid(target) and target.visible:
         host._closeup_hidden_residents.append(weakref(target))
@@ -1121,19 +1127,39 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     UI.place(recipient,root,receive_at)
     recipient.enable_receiving_mark()
     recipient.hide()
+    var is_flyer:bool=journey.current_id()=="offer"
+    var instruction:=UI.label(face,host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter"),Rect2(80,252,300,44),20,UI.ACTION_INK)
+    instruction.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    UI.contain_caption(instruction)
+    instruction.size=Vector2(300,44)
+    instruction.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
+    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(-27,102,230,39),19,UI.ACTION_INK)
+    destination_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    UI.contain_caption(destination_label)
+    destination_label.size=Vector2(230,39)
+    destination_label.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
+    face.pivot_offset=item_rect.size*.5
+    face.position.y=29.0
+    face.modulate.a=0.0
+    var arrive:=face.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    arrive.tween_property(face,"position:y",0.0,.22)
+    arrive.tween_property(face,"modulate:a",1.0,.22)
     var lift:=func():
         if recipient.visible:return
+        arrive.kill()
+        face.modulate.a=1.0
+        instruction.hide()
         recipient.show()
         host.sound.play("paper")
     item.focus_entered.connect(func():face.position.y=-5.0)
     item.focus_exited.connect(func():face.position.y=-10.0 if recipient.visible else 0.0)
     # The held original turns toward the resident when their hand has focus.
     var hand_tilt:float=signf(receive_at.get_center().x-item_rect.get_center().x)*.045
-    face.pivot_offset=item_rect.size*.5
     recipient.focus_entered.connect(func():face.rotation=hand_tilt)
     recipient.focus_exited.connect(func():face.rotation=0.0)
     item.picked.connect(lift)
     item.returned.connect(func():
+        instruction.show()
         recipient.hide()
         face.position.y=-5.0 if item.has_focus() else 0.0
         face.rotation=0.0)
@@ -1160,10 +1186,14 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if not journey.remember(journey.current_id(),"asked",person):
             host._show_save_problem(localized_error(journey.last_error));return
         root.set_meta("offering",true)
+        recipient.hide()
+        instruction.hide()
+        item.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        var time:=.30
         var handoff:=root.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-        handoff.tween_property(face,"position",receive_at.get_center()-item_rect.position-face.pivot_offset,.14)
-        handoff.tween_property(face,"scale",Vector2(.33,.33),.14)
-        handoff.tween_property(face,"rotation",hand_tilt,.14)
+        handoff.tween_property(face,"position",receive_at.get_center()-item_rect.position-face.pivot_offset,time)
+        handoff.tween_property(face,"scale",Vector2(.33,.33),time)
+        handoff.tween_property(face,"rotation",hand_tilt,time)
         await handoff.finished
         if host.modal!=root or journey.token()!=presented_token:return
         if not other_person.is_empty():
@@ -1179,12 +1209,16 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
                 face.position=Vector2.ZERO
                 face.scale=Vector2.ONE
                 face.rotation=0.0
+                item.mouse_filter=Control.MOUSE_FILTER_STOP
+                instruction.show()
                 host._show_save_problem(localized_error(error))
             else:
                 _start_conversation(journey.current_step())
         elif at(str(current.place)):_start_conversation(current)
     recipient.pressed.connect(offer)
-    recipient.received.connect(func(_source):offer.call_deferred())
+    recipient.received.connect(func(source):
+        face.position=item.get_local_mouse_position()-source.grip
+        offer.call_deferred())
     var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+12,item_rect.position.y-8,52,52),host._dismiss_modal.bind(true)))
     close.name="ClosePresentEnvelope"
     close.add_theme_font_size_override("font_size",30)
@@ -1263,6 +1297,8 @@ func map_letter_note()->String:
             return host._tr(str(last.zh),str(last.en))
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
+        "offer:0":return host._tr("在邮局用放大镜看看红色广告单的右下角，再把它收进邮袋。","At the post office, look at the lower right of the red flyer with the magnifier, then put it in your bag.")
+        "portfolio:1":return host._tr("回邮局，把晓六的简历、作品集和附件装进同一个信封。","Back at the post office, fit Xiaoliu’s résumé, portfolio and attachment into one envelope.")
         "maya_truth:letter":
             return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")
         "somewhere:0":
@@ -1291,7 +1327,7 @@ func map_letter_note()->String:
     if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
         return host._tr("带回邮局书桌 · %s","Back to the post office desk · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
-        "portfolio:0":return host._tr("周晓六还在整理作品集，问问他要寄什么。","Xiaoliu is still sorting his portfolio. Ask what he wants to send.")
+        "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Xiaoliu at the Sea Steps flats and ask which pages she wants to send.")
         "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
         "music_found:0":return host._tr("回邮局前，沿树下棋摊那条街走走。","Take the street past the chess corner on the way back.")
         "theo:0":return host._tr("去唱片店看看今天有没有寄件。","Stop at the record shop for today’s outgoing mail.")
@@ -1338,10 +1374,6 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dial
     var scene: Control = host.stage
     var expected: String = journey.token()
     var where := Vector2(1034,268) if host.view=="post_office_room" else Vector2(1104,304)
-    if host.view=="world" and is_instance_valid(target) and str(journey.current_step().get("speaker",""))==str(current.speaker):
-        var person := target.get_global_rect()
-        if person.get_center().x > 80 and person.get_center().x < 1520:
-            where = Vector2(clampf(person.end.x+8,150,1430),clampf(person.position.y-55,130,540))
     var begin := func():
         if host.stage==scene and journey.token()==expected:
             _start_conversation(current,after_conversation)
@@ -1695,12 +1727,22 @@ func _observed_facts(id:String, english:bool)->Array:
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
     return records
 
+func evening_lead(english:bool)->String:
+    var day:int=journey.state.day
+    var seen:Array=journey.state.attic.get(str(day),[])
+    var objects:Array=journey.catalog.nights[day-1].objects
+    for i in objects.size():
+        if i not in seen:
+            var object:Dictionary=objects[i]
+            return ("Look for %s." % object.title_en) if english else ("找一找「%s」。" % object.title)
+    return "Turn in for the night." if english else "去床边休息。"
+
 func _task_summary()->String:
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("末信已经寄出。","Your letter has been posted.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
         if host.view=="postal_loft":
-            return host._tr("去床边休息。","Turn in for the night.") if journey.can_sleep() else host._tr("看看阁楼里今晚的旧物。","Look through tonight’s keepsakes.")
+            return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
             return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")

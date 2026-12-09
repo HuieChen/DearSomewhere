@@ -16,6 +16,10 @@ func wheel(up:bool)->void:
 	event=event.duplicate();event.pressed=false;root.push_input(event)
 func settle()->void:
 	await process_frame;await process_frame;await RenderingServer.frame_post_draw
+func signature(picture:Image)->PackedByteArray:
+	picture.resize(480,270,Image.INTERPOLATE_BILINEAR)
+	return picture.get_data()
+
 func travel_key(code:Key,down:bool)->void:
 	var event:=InputEventKey.new()
 	event.physical_keycode=code;event.keycode=code;event.pressed=down
@@ -79,13 +83,31 @@ func check_depth()->void:
 	for i in 120:view._glide(1.0/60)
 	var cruising:float=absf(view.station_velocity)
 	for i in 430:view._glide(1.0/60)
-	verify(cruising>14 and absf(view.station_velocity)<cruising*.12 and view.station<=view.space.PASS_LENGTH,"slows before reaching the boundary")
+	verify(cruising>14 and view.station>140 and view.station_velocity>14,"keeps cruising beyond the former front limit")
+	for i in 1800:view._glide(1.0/60)
+	verify(view.station>630 and view.station_velocity>14,"passes a full floating-origin interval")
+	var deep:float=view.station
+	view._stop_travel();view._load_target()
+	verify(is_equal_approx(view.station,deep),"deep observation restores after reopening")
+	var deep_frame:Image=await view.capture_image()
+	deep_frame.resize(640,360,Image.INTERPOLATE_BILINEAR)
+	deep_frame.save_jpg(out.path_join("deep.jpg"),.94)
+	var seam:Array[Image]=[]
+	for z:float in [383.96,384.04,410.0]:
+		view.station=z;view.station_goal=z;view._camera()
+		var image:Image=await view.capture_image()
+		image.resize(320,180,Image.INTERPOLATE_BILINEAR)
+		seam.append(image)
+	var crossing:float=seam[0].compute_image_metrics(seam[1],false).mean
+	var onward:float=seam[1].compute_image_metrics(seam[2],false).mean
+	verify(crossing<onward*.25 and onward>.003,"origin shift is visually continuous and travel beyond it changes the clouds")
+	view.station=deep;view.station_goal=deep;view._camera()
 	travel_key(KEY_W,false)
 	for i in 60:view._glide(1.0/60)
-	var edge:float=view.travel.length()
+	var edge:float=view.station
 	travel_key(KEY_S,true);travel_key(KEY_S,false)
 	for i in 20:view._glide(1.0/60)
-	verify(view.travel.length()<edge-.2,"first back tap leaves the near limit")
+	verify(view.station<edge-.2,"first back tap leaves the near limit")
 	view.reset_view()
 	travel_key(KEY_W,true)
 	for i in 45:view._glide(1.0/60)
@@ -144,25 +166,26 @@ func run()->void:
 	view.reset_view();await settle()
 	var before:Image=await view.capture_image();await settle()
 	verify(before.get_size()==Vector2i(3840,2160),"initial native 4K capture")
+	var before_pixels:=signature(before)
 	await create_timer(.3).timeout
-	verify(before.get_data()==view.render.get_texture().get_image().get_data(),"stationary pixels retained unchanged")
-	# Probe the actual retained pixels, since UPDATE_ONCE's server-side reset is
-	# not reflected by SubViewport's stored property on every renderer.
-	view.space.camera.fov=35;await settle()
-	verify(before.get_data()==view.render.get_texture().get_image().get_data(),"idle scene waits for an explicit refresh")
+	verify(before_pixels!=signature(view.render.get_texture().get_image()),"gas flows with a stationary lens")
+	verify(view.station==0,"ambient motion leaves the photographer in place")
 	view.pan(Vector2(240,40));await settle()
 	var moved:Image=view.render.get_texture().get_image()
-	verify(before.get_data()!=moved.get_data(),"pan refreshes displayed sky without requiring shutter")
+	var moved_pixels:=signature(moved)
+	verify(before_pixels!=moved_pixels,"pan refreshes displayed sky without requiring shutter")
 	view.pan(Vector2(150,-20))
 	var shutter:Image=await view.capture_image()
 	verify(shutter.get_size()==Vector2i(3840,2160),"immediate shutter retains native 4K")
-	verify(shutter.get_data()!=moved.get_data(),"immediate shutter captures latest angle")
+	var shutter_pixels:=signature(shutter)
+	verify(shutter_pixels!=moved_pixels,"immediate shutter captures latest angle")
 	view.select_target(5);await settle()
-	verify(shutter.get_data()!=view.render.get_texture().get_image().get_data(),"target selection displays new image without shutter")
+	verify(shutter_pixels!=signature(view.render.get_texture().get_image()),"target selection displays new image without shutter")
 	view.render.size=Vector2i(320,180);await settle()
 	var resized:Image=await view.capture_image()
 	verify(resized.get_size()==Vector2i(3840,2160),"resize recovers native 4K")
 	verify(resized.get_pixel(1920,1080).get_luminance()>.01,"resize redraw does not leave blank frame")
+	var resized_pixels:=signature(resized)
 	var starting_position:Vector3=view.travel
 	var starting_fov:float=view.space.camera.fov
 	# Native input on this desktop has supplied a valid logical key together
@@ -171,7 +194,7 @@ func run()->void:
 	root.push_input(forward);await create_timer(.2).timeout
 	forward=forward.duplicate();forward.pressed=false;root.push_input(forward);await settle()
 	verify(view.travel.distance_to(starting_position)>.1,"logical W moves despite mismatched physical code")
-	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"forward travel redraws retained sky without shutter")
+	verify(resized_pixels!=signature(view.render.get_texture().get_image()),"forward travel redraws retained sky without shutter")
 	verify(is_equal_approx(view.space.camera.fov,starting_fov),"forward travel preserves optical zoom")
 	await create_timer(1.1).timeout
 	var released_position:Vector3=view.travel;await create_timer(.2).timeout
@@ -181,7 +204,7 @@ func run()->void:
 	verify(view.travel.distance_to(starting_position)<released_position.distance_to(starting_position),"logical S retraces the view direction")
 	view.hide_interface();await create_timer(4).timeout
 	view.pan(Vector2(150,0));await settle()
-	verify(resized.get_data()!=view.render.get_texture().get_image().get_data(),"hidden interface still refreshes drag")
+	verify(resized_pixels!=signature(view.render.get_texture().get_image()),"hidden interface still refreshes drag")
 	view.restore_interface();view.toggle_explanation();await settle()
 	verify(is_instance_valid(view.explanation) and view.explanation.visible,"notes remain live over retained sky")
 	FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
