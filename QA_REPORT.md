@@ -1,3 +1,17 @@
+## 2026-12-09 · Xiaoliu's application and the market stall
+
+Tested the Windows game data built from `e54e8fd9` with Godot 4.7.2 OpenGL. The Chinese 1600 × 900 and English 1280 × 720 runs of `tests/resident_mail_guidance.gd` each passed 36 checks using isolated saves. The package contains 3,588 verified entries. Its SHA-256 is `a2133030a2baf10898b0e45a1a6ef82292a7fe4fe3776dff55ae28aa4ba54cb5`.
+
+| Day | Scenes checked in both languages |
+| --- | --- |
+| 1 | The red flyer inspection, both states of Put away, Nanxing’s stamped counterfoil, Xiaoliu at the Sea Steps flats, the actual flyer handoff and reply, and fitting all three application documents into the envelope. Opened BEETMAN’s talk prompt beside her at the market. |
+| 2 | The cat-letter inspection control and BEETMAN’s market speech prompt. |
+| 3 | The wartime-letter inspection control and BEETMAN’s market speech prompt. |
+| 4 | The old-quarrel inspection control and BEETMAN’s market speech prompt. |
+| 5 | The music-card inspection control, BEETMAN’s market speech prompt, and crossing out and restoring a line in Xiaoliu’s draft. |
+
+The scheduled Xiaoliu application events occur on days 1 and 5. The shared checks used daily checkpoints. A complete uninterrupted story run is outstanding. A full graphical replay of the route hit the host memory limit. Replayed the same route with the headless input runner after synchronizing dialogue transitions. Chinese passed 175 checks and English passed 177, including both flyer witnesses, returning to the map, and keeping their accounts through a reload. The focused native runs exercised pickup, recipient confirmation and response directly. The Chinese run logged a GLES shader-cache initialization error during a low-disk interval. Both sets of captured frames opened successfully. The Windows package and bilingual screenshots are in `D:/CodexDeliveries/DearSomewhere-Xiaoliu-e54e8fd9`.
+
 ## 2026-12-09 · Map arrivals and errand handoff
 
 Packaged runtime 199ca140, PCK SHA-256 3057747dd0427e73c6770f4423d0ce51811776d44dfb1709722e90e4d251bab9. Used Godot mouse input on every destination for each campaign day, opening the map from the task slip when away from the active errand. Measured the closest visible resident including the visiting chess guest. The post office lands at its exterior door. Tested the daily checkpoint rounds, not every later appointment or uninterrupted story route.

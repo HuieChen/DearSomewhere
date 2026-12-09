@@ -13,6 +13,9 @@ void fragment() {
     float pad = texture(TEXTURE, vec2(390.0 / 900.0, 480.0 / 775.0)).r;
     float wax = texture(TEXTURE, vec2(390.0 / 900.0, 330.0 / 775.0)).r;
     float relief = (wax - texture(TEXTURE, UV).r) / max(wax - pad, 0.001);
-    COLOR = vec4(ink.rgb, ink.a * smoothstep(0.35, 0.93, relief)) * tint;
+    // Exclude the dark rim of the seal around the outside of the pads.
+    vec2 from_center = (UV * vec2(900.0, 775.0) - vec2(400.0, 405.0)) / vec2(250.0, 215.0);
+    float inside = 1.0 - smoothstep(0.98, 1.0, length(from_center));
+    COLOR = vec4(ink.rgb, ink.a * smoothstep(0.35, 0.93, relief) * inside) * tint;
 }
 

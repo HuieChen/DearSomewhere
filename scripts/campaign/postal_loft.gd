@@ -363,8 +363,8 @@ func _rest() -> void:
         var finished:bool=controller.journey.day_complete()
         controller._talk({"speaker":"Anne","ambient":true,"turns":[{
             "speaker":"Anne",
-            "zh":"先看看外婆的东西吧。" if finished else "还有信没送完。",
-            "en":"I’ll have a look at Grandma’s things first." if finished else "I still have mail to deliver."
+            "zh":controller.evening_lead(false) if finished else "还有信没送完。看看任务单上记的是哪一件。",
+            "en":controller.evening_lead(true) if finished else "There’s mail left. Which piece did I put on my task slip?"
         }]},Callable(),true)
         controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
 

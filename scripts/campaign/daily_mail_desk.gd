@@ -48,10 +48,11 @@ class DeskLetter extends Button:
         if picked_up:return
         if hover_motion: hover_motion.kill()
         var raised:=has_focus() or is_hovered()
-        var offset := 1.0 if button_pressed else (-5.0 if raised else 0.0)
+        var offset := -2.0 if button_pressed else (-8.0 if raised else 0.0)
         hover_motion=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
         hover_motion.tween_property(face,"position:y",offset,.12)
-        hover_motion.tween_property(shadow,"position",Vector2(3,7) if raised else Vector2(2,4),.12)
+        hover_motion.tween_property(shadow,"position",Vector2(4,9) if raised else Vector2(1,3),.12)
+        hover_motion.tween_property(shadow,"modulate:a",.21 if raised else .30,.12)
 
 static func counter(parent:Control)->void:
     var wood := TextureRect.new()
