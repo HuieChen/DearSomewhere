@@ -42,6 +42,15 @@ func click(id:String)->bool:
         while is_instance_valid(speaker_panel) and speaker_panel.is_inside_tree() and Time.get_ticks_msec()<deadline:
             await process_frame
     return true
+
+func resume_from_cover()->bool:
+    if not await click("ContinueShift"):return false
+    var day:=int(host.campaign.journey.state.get("day",1))
+    if not await click("ChapterDay%d"%day):return false
+    var until:=Time.get_ticks_msec()+12000
+    while host.view=="title" and Time.get_ticks_msec()<until:await process_frame
+    return verify(host.view!="title","chapter opens the saved location")
+
 func key(code:Key)->void:
     var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=true;Input.parse_input_event(event)
     await process_frame
@@ -297,7 +306,7 @@ func inspect_detail() -> void:
 func finish_unsigned_round() -> void:
     await key(KEY_ESCAPE)
     await wait_ready()
-    if not await click("ContinueShift"):return
+    if not await resume_from_cover():return
     var journey=host.campaign.journey
     await wait_ready()
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
@@ -465,7 +474,10 @@ func run()->void:
                     await settle(.3)
             "manuscript":await read_attic_sheets()
             "read","inspect":
-                if token=="music_home:1":await click("DayFiveMusicCardFold")
+                if token=="music_home:1":
+                    if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
+                    await settle(2.45)
+                    await click("CardMatch_horns_then_roar")
                 if current.get("folio","") == "comparison":
                     for index in 2:
                         await click("LoupeDock")
@@ -613,7 +625,8 @@ func run()->void:
                 verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
                 await click("CampaignFinish")
             "sound":
-                await click("MusicCardFold")
+                if not host.modal.unfolded_music_card:await click("MusicCardFold")
+                await settle(2.45)
                 await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":

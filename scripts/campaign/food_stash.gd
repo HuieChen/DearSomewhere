@@ -60,7 +60,7 @@ func configure(owner_campaign) -> void:
     key_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     key_hint.add_theme_color_override("font_outline_color",Color("494034"))
     key_hint.add_theme_constant_override("outline_size",4)
-    var names := ["Bread bag","Grey stone","Empty fry carton","Empty fry carton","Purple stone","Driftwood","Empty fry carton","Empty fry carton","Empty fry carton","Empty fry carton","Wood offcut"] if english else ["面包袋","青石","空薯条盒","空薯条盒","紫石","漂流木","空薯条盒","空薯条盒","空薯条盒","空薯条盒","短木板"]
+    var names := ["Bread bag","Grey stone","Empty fry carton","Empty fry carton","Purple stone","Driftwood","Empty fry carton","Empty fry carton","Empty fry carton","Empty fry carton","Cut log"] if english else ["面包袋","青石","空薯条盒","空薯条盒","紫石","漂流木","空薯条盒","空薯条盒","空薯条盒","空薯条盒","短原木"]
     for i in START.size():
         var b := Button.new()
         b.name = "StashPiece%d" % i
@@ -81,7 +81,7 @@ func configure(owner_campaign) -> void:
         art.stretch_mode = TextureRect.STRETCH_SCALE
         art.mouse_filter = Control.MOUSE_FILTER_IGNORE
         var margin := Vector2(9,8)
-        if i == 5:margin.x = 27
+        if i == 5:margin.x = 20
         UI.place(art,b,Rect2(margin,b.size-margin*2))
         if i in [3,7,9]:art.flip_h = true
         b.accessibility_name = names[i]
