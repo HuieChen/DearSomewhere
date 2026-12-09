@@ -113,6 +113,11 @@ const AMBIENT={
 }
 var host:Control
 var journey:RefCounted=State.new()
+const TaskSlip = preload("res://scripts/campaign/task_slip.gd")
+var task_hud_day:=0
+var task_hud_text:=""
+var task_hud_mark:=""
+var task_hud_checks:Array[String]=[]
 var target:Button
 var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
@@ -456,6 +461,7 @@ func sync_time()->void:
     host.core.state.minute=int(journey.state.get("minute",540))
 
 func begin_arrival()->void:
+    task_hud_checks.clear()
     if journey.state.get("intro_seen",false):
         host._post_office_room(int(journey.state.get("room",0)))
         return
@@ -474,6 +480,7 @@ func begin_arrival()->void:
 func setup(value:Control)->void:
     host=value
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
+    journey.task_marked.connect(_task_hud_completed)
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
     host.sound.add_child(music)
@@ -551,6 +558,7 @@ func persist()->bool:
 
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
+    task_hud_checks.clear()
     host.core.new_game()
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
@@ -582,9 +590,27 @@ func at(place:String)->bool:
     if host.view!="world" or not is_instance_valid(host._street_road) or not is_instance_valid(host.walker):return false
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
 
+func _task_hud_completed(key:String)->void:
+    var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
+    if not completed.is_empty():task_hud_checks.append(completed)
+    _refresh_task_caption()
+
+func _task_hud_expected_mark()->String:
+    var token:String=journey.token()
+    if token in ["grandmother:0","grandmother:1"]:return "step:"+token
+    if not _morning_seen():return "briefing"
+    var id:String=journey.current_id()
+    if not id.is_empty():
+        return "pickup:"+id if _awaiting_pickup() else "step:"+token
+    if host.view=="postal_loft":
+        var next_object:int=journey.next_evening_object()
+        if next_object>=0:return "attic:%d:%d"%[int(journey.state.day),next_object]
+    return ""
+
 func _refresh_task_caption()->void:
-    var button:=host.stage.find_child("OpenTasks",true,false) as TextureButton
-    if button!=null:preload("res://scripts/campaign/task_slip.gd").refresh(button,self)
+    if not is_instance_valid(host.stage):return
+    var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
+    if button!=null:TaskSlip.refresh(button,self)
 
 func mount()->void:
     if not active():return
@@ -1851,10 +1877,10 @@ func _task_summary()->String:
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
         return host._tr("捏住上扣右侧的绳头，逆时针绕开，再松手。","Hold the loose end to the right of the upper button. Unwind counterclockwise, then let go.")
     if not _morning_seen():
-        return host._tr("找 Mossner 交班。","Check in with Mossner at the counter.")
+        return host._tr("找 Mossner 交班。","Meet Mossner.")
     if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
-        if journey.token()=="grandmother:1":return host._tr("柜台上有封信写着 Anne。","There’s a letter marked Anne on the counter.")
+        if journey.token()=="grandmother:1":return host._tr("拿 Anne 的信。","Take Anne’s letter.")
         if not at("post_office"):return map_letter_note()
         return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
     var id:String=journey.current_id()
