@@ -3,6 +3,7 @@ const Host=preload("res://scripts/rebuild/final_playable.gd")
 var host:Control
 var failures:Array[String]=[]
 var checks:=0
+var left_button_down := false
 var out:=""
 func _initialize():
 	for arg:String in OS.get_cmdline_user_args():
@@ -340,21 +341,8 @@ func click_root_control(control: Control) -> void:
 
 func click_view_button(view: Control, button: Control) -> void:
 	var center := button.get_global_transform_with_canvas() * (button.size * .5)
-	var point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * center
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	motion.global_position = point
-	root.push_input(motion, true)
-	await process_frame
-	for down: bool in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.position = point
-		event.global_position = point
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-		event.pressed = down
-		root.push_input(event, true)
-		await process_frame
+	for gesture: String in ["move", "down", "up"]:
+		await pointer(view, center, gesture)
 
 func click_exit(view:Control) -> void:
 	var leave:Button
@@ -369,16 +357,23 @@ func click_exit(view:Control) -> void:
 	await click_view_button(view, leave)
 	check(mounted_during_release[0],"viewport stays mounted through mouse release dispatch")
 
-func pointer(view:Control,point:Vector2,kind:String):
-	# The kitchen is drawn at the real framebuffer size. Project authored
-	# coordinates through that viewport before crossing its outer container.
-	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*point
-	if kind=="move":
-		var e:=InputEventMouseMotion.new();e.position=screen;e.global_position=screen;e.button_mask=MOUSE_BUTTON_MASK_LEFT if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0
-		Input.parse_input_event(e)
+func pointer(view: Control, point: Vector2, kind: String) -> void:
+	# The embedded viewport projects to window-local coordinates. This also
+	# routes releases inside the game when the desktop has another window in front.
+	var window_point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * point
+	var event: InputEventMouse
+	if kind == "move":
+		event = InputEventMouseMotion.new()
 	else:
-		var e:=InputEventMouseButton.new();e.position=screen;e.global_position=screen;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=kind=="down";e.button_mask=MOUSE_BUTTON_MASK_LEFT if e.pressed else 0
-		Input.parse_input_event(e)
+		left_button_down = kind == "down"
+		var button := InputEventMouseButton.new()
+		button.button_index = MOUSE_BUTTON_LEFT
+		button.pressed = left_button_down
+		event = button
+	event.position = window_point
+	event.global_position = window_point
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if left_button_down else 0
+	root.push_input(event, true)
 	await process_frame
 
 func press_control(view:Control,control:Control,fraction:=Vector2(.5,.5)):
