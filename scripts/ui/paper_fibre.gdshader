@@ -8,5 +8,9 @@ void vertex() {
 }
 void fragment() {
     vec4 stock = texture(TEXTURE, UV);
-    COLOR = vec4(paper_fibres(stock.rgb, paper_position / vec2(560.0, 480.0)), stock.a) * tint;
+    vec3 paper = stock.rgb;
+    if (TEXTURE_PIXEL_SIZE.x < 1.0) {
+        paper = paper_fibres(paper, paper_position / vec2(560.0, 480.0));
+    }
+    COLOR = vec4(paper, stock.a) * tint;
 }

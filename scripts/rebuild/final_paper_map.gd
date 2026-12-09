@@ -169,6 +169,7 @@ func _update_caption()->void:
 	_layout_caption()
 
 func _ready()->void:
+	preload("res://scripts/ui/paper_fibre.gd").on_stock(self)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_caption=Label.new();_caption.name="MapDestinationCaption"
 	_caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
