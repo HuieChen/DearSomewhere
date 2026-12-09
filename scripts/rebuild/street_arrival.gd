@@ -25,7 +25,7 @@ static func place(road:Control,destination:String)->void:
  road._follow_courier(road.courier.foot)
 
 const PERSONAL_SPACE := 270.0
-const ARRIVAL_RADIUS := 210
+const ARRIVAL_RADIUS := 390
 
 static func make_room(road:Control)->void:
  var occupied:Array[float]=[]

@@ -1721,7 +1721,6 @@ func _task_summary()->String:
     if id.is_empty():
         return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
     var item:Dictionary=journey.event(id)
-    var progress:Dictionary=journey.state.events[id]
     if journey.current_step().get("place")=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
@@ -1731,12 +1730,15 @@ func _task_summary()->String:
         return round_question()
     var lead:=map_letter_note()
     if not lead.is_empty():return lead
-    if progress.get("collected", false) or int(progress.step)>0:
-        var current:Dictionary=journey.current_step()
-        if current.get("place")=="post_office" or int(progress.step)>0:
-            return host._tr(str(current.title),str(current.title_en))
-        return host._bag_mail_label(id,item)
-    return host._tr("到镇上走走，看看谁有信要交寄。","Make the rounds and see who has mail to send.")
+    var current:Dictionary=journey.current_step()
+    var place:=str(current.get("place",""))
+    if at(place):
+        return _satchel_action(current) if current.kind=="talk" else host._tr(str(current.title),str(current.title_en))
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(place,[])
+    if not names.is_empty() and not has_mail_to_present():
+        var stop:String=host._tr(names[0],names[1])
+        return host._tr("下一站，%s。","Next stop: %s.")%stop
+    return host._bag_mail_label(id,item)
 
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
