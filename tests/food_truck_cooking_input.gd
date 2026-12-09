@@ -31,6 +31,9 @@ func run():
 	host.core.state.minute=780
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
+	if "--entry-only" in OS.get_cmdline_user_args():
+		await check_cold_entry()
+		return
 	var state: Dictionary = host.campaign.journey.state.duplicate(true)
 	var ticks := Engine.physics_ticks_per_second
 	for locale: String in ["zh", "en"]:
@@ -281,6 +284,49 @@ func run():
 		host._close_window_after_save()
 	else:
 		quit(1)
+
+func check_cold_entry() -> void:
+	const KITCHEN_SCENE := "res://modules/restaurant/restaurant.tscn"
+	check(not ResourceLoader.has_cached(KITCHEN_SCENE), "title and town do not load the kitchen scene")
+	host._begin_shop_escort("food_truck")
+	await create_timer(1.7).timeout
+	check(host._shop_invited("food_truck"), "after the escort, the real door is ready")
+	host.walker.foot = Vector2(host._shop_fronts.food_truck.x, 872)
+	host._refresh_shop_fronts()
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_E
+		event.pressed = down
+		root.push_input(event)
+		await process_frame
+	await create_timer(.7).timeout
+	var view = host.modal
+	if check_entry_view(view):
+		var door: Button = view.kitchen.truck_room.fridge_entry
+		var point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * (door.get_global_transform_with_canvas() * (door.size * .5))
+		var motion := InputEventMouseMotion.new()
+		motion.position = point
+		root.push_input(motion, true)
+		await process_frame
+		for down: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.position = point
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+			event.pressed = down
+			root.push_input(event, true)
+			await process_frame
+		await create_timer(.8).timeout
+		check(view.kitchen.truck_room.station == "fridge", "the painted fridge opens from its actual hot spot")
+		await capture_pan("cold-kitchen-entry")
+	print("KITCHEN_ENTRY ", JSON.stringify({"checks":checks,"failures":failures}))
+	if failures.is_empty():host._close_window_after_save.call_deferred()
+	else:quit.call_deferred(1)
+
+func check_entry_view(view: Control) -> bool:
+	var mounted := is_instance_valid(view) and view.name == "FoodTruckKitchen"
+	check(mounted, "E loads and enters the working kitchen")
+	return mounted
 
 func click_talk_prompt() -> void:
 	var cue := host.modal.get_node_or_null("TalkPrompt") as TextureButton
