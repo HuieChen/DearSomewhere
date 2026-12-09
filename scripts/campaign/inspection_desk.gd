@@ -97,7 +97,7 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     mouse_filter = MOUSE_FILTER_IGNORE
     var titles := ["Original draft","In print"] if en else ["未刊出的原稿","刊出的文字"]
     for i in 2:
-        var paper := UI.paper_leaf(self, Rect2(12 + 376*i, -23, 360, 421),
+        var paper := UI.paper_leaf(self, Rect2(12 + 376*i, -56, 360, 481),
                 Color.WHITE if i == 0 else Color("f1e7d5"))
         var title := Label.new()
         title.name = "ComparisonHeading"
@@ -108,7 +108,7 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         title.add_theme_font_override("font",UI.ACTION_FONT)
         title.add_theme_color_override("font_color",INK)
         UI.place(title,paper,Rect2(29,24,302,50))
-        var ink := UI.body(paper,str(texts[i]),Rect2(25,83,310,314),23)
+        var ink := UI.body(paper,str(texts[i]),Rect2(22,69,316,390),23)
         ink.name = "ComparisonText"+str(i)
         ink.scroll_active = false
         var region := Rect2(paper.position + ink.position, ink.size)
