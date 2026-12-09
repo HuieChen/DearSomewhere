@@ -163,7 +163,35 @@ func run()->void:
     if not check(not kitchen._recipe_canvas.strokes.is_empty(),"pencil leaves ink on recipe stock"):return
     await photo("recipe-sheet")
     kitchen._close_modal()
+    # Prepare a two-ingredient order through the kitchen model so that this
+    # drawing and reading fixture can also exercise a populated guest archive.
+    for ingredient in ["carrot","potato"]:
+        if not check(kitchen.session.add_ingredient(ingredient),"prepare the guest review fixture"):return
+    var evaluation:Dictionary = kitchen.session.serve()
+    if not check(not evaluation.is_empty(),"the guest evaluates this order"):return
+    var review_index:int = kitchen._record_feedback(evaluation)
     kitchen._show_letters()
+    await settle()
+    var fields:Array = kitchen.modal_body.find_children("*","TextEdit",true,false)
+    if not check(fields.size()>0,"open the real guest reply sheet"):return
+    var reply:TextEdit = fields.front()
+    var rule := reply.get_theme_stylebox("normal") as StyleBoxFlat
+    if not check(rule != null and not rule.draw_center,"guest reply writes on the same textured sheet"):return
+    reply.grab_focus()
+    reply.insert_text_at_caret("谢谢你，下次见！")
+    var save:Button
+    for button:Button in kitchen.modal_body.find_children("*","Button",true,false):
+        if button.text == "保存这封回复":
+            save=button
+            break
+    if not check(is_instance_valid(save),"save action on the guest letter"):return
+    # The long review may extend past the scroll window before its reply is focused.
+    var scroll:ScrollContainer = kitchen.modal_body.find_children("*","ScrollContainer",true,false).front()
+    scroll.ensure_control_visible(save)
+    await settle()
+    await press_kitchen(save)
+    var archive = preload("res://modules/restaurant/storage/kitchen_archive.gd").read(kitchen._letters_path(),TYPE_ARRAY)
+    if not check(archive.value[review_index].reply==reply.text,"guest reply persists to the kitchen archive"):return
     await photo("guest-notes")
     print("FIVE_DAY_PAPER day=",day," checks=",checks)
     host._close_window_after_save()

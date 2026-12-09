@@ -1182,7 +1182,7 @@ func _show_serve_feedback() -> void:
 	var letter_index := _pending_serve_letter
 	_pending_serve_letter = -1
 	var reply_section := _reading_section(content, "给客人回一句")
-	var reply := TextEdit.new()
+	var reply := _reply_paper()
 	reply.placeholder_text = _word("写给这位客人的回复……")
 	reply.custom_minimum_size.y = 80
 	reply_section.add_child(reply)
@@ -2067,6 +2067,16 @@ func _record_feedback(result: Dictionary) -> int:
 	_persist_letters()
 	return _letters.size() - 1
 
+func _reply_paper() -> TextEdit:
+	var edit := TextEdit.new()
+	var rule := StyleBoxFlat.new()
+	rule.draw_center = false
+	rule.border_width_bottom = 1
+	rule.border_color = Color("a99777")
+	rule.set_content_margin_all(8)
+	edit.add_theme_stylebox_override("normal", rule)
+	return edit
+
 func _save_reply(index: int, words: String) -> void:
 	if index < 0 or index >= _letters.size(): return
 	_letters[index]["reply"] = words.strip_edges().left(600)
@@ -2100,7 +2110,7 @@ func _show_letters() -> void:
 		_reading_line(review, "“%s”" % _word(str(entry.feedback)), 21, CREAM)
 		_review_bullets(review, str(entry.detail))
 		_label(body, "我的回信", Vector2.ZERO, 21, ACCENT)
-		var edit := TextEdit.new()
+		var edit := _reply_paper()
 		edit.text = str(entry.get("reply", ""))
 		edit.placeholder_text = _word("写回复……")
 		edit.custom_minimum_size = Vector2(820, 55)
