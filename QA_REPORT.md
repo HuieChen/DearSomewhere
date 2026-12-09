@@ -1912,3 +1912,9 @@ Windows 试玩包的运行时为 `d523d39a1fceea61a3955773c6a594e95c3f18e6`，�
 ## 2026-12-09 · Postal handling and task guidance
 
 The standalone `45d07b82` Windows data passed the uninterrupted Chinese and English campaigns (1345 and 1368), the two flyer and witness replays (122 and 133), the object rendering and persistence checks (73), and the exterior handwork replay (23). Both task layout suites passed their assertions. One Chinese graphics shutdown reported resources in use, and an attempted rerun hit a host allocation failure. The full results, tested days, art provenance and package hash are in [Postal handling and player deductions](docs/testing/POSTAL_OBJECTS_20261209.md).
+
+## 2026-12-09 · 贺卡使用开放许可的现成音效
+
+贺卡改用 PrettyLobster 在 OpenGameArt 发布的《Monster Battle Sounds》。截取原音轨开头连续八秒并转为 WAV，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 随包署名。第一天寻声、五天邮袋重听和第五天听辨共用此文件。第五天按实际听到的断续吼声作答。旧档若只完成了旧音轨的部分核对，换轨后需要重新试听，已完成的投递记录保留。[素材原页](https://opengameart.org/content/monster-battle-sounds)
+
+Windows 试玩运行时为 `6728187d3f8fe15a9da395769172c95c2bac13d2`，PCK SHA-256 为 `6800e6faac19b454465d9f801de5c733b0541464c80e5f01cbc7d67de5ae6f02`，核对 3825 个条目。中英文在 960×540 Windows 图形窗口各通过 80 项专项，含提前合卡、错选、旧档再次试听、邮袋重听与归还。较大分辨率首轮截图因系统内存不足中止，专项最终回放关闭了截图采集。日志与署名随 `DearSomewhere-OpenCard-6728187d` 试玩包交付。
