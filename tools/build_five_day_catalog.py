@@ -46,7 +46,7 @@ add(1,'mayor','镇长的签收',[
     sequence('归档回执','展开回执','核对爪印','放入今日夹页',gives={'receipt':'第一日公函：已由南星本人爪印签收。'})
 ], '南星是镇长。回执上的签记是爪印。')
 add(1,'offer','Congratulations',[
-    inspect('post_office','一封 Offer','收件人：周晓六。地址：海阶居民楼。\n外封印着 Congratulations / Exclusive Offer。'),
+    inspect('post_office','一封 Offer','红色广告单的右下角印着一支笔。'),
     talk('residential','周晓六','是我的，谢谢。……哦，是软件打折。','先垫在桌脚下吧。作品集还差最后一页。你明天经过时也可以来看看。')
 ], '周晓六收到的是软件折扣信。她还在做作品集。')
 add(1,'portfolio','周晓六的求职材料',[

@@ -148,8 +148,8 @@
           "Record shop album · On the back"
         ],
         "ink": [
-          "她非要把那张唱片举起来。\n你看，旁边那位都笑歪了。",
-          "She insisted on holding up that record.\nLook at the person beside her, doubled over laughing."
+          "她非要把那张唱片举起来。\n你看，旁边那位都笑歪了。\n〔周四晚场〕",
+          "She insisted on holding up that record.\nLook at the person beside her, doubled over laughing.\n[Thursday, late show]"
         ],
         "note": [
           "外婆举着唱片，旁边的人笑得歪向一侧。",
@@ -442,14 +442,14 @@
     "question": ["地址已经作废。寄件人在封面留下了什么许可？", "The address is out of date. What permission did the sender leave outside?"],
     "title": [
       "艾琳的旧信",
-      "Eileen’s old letter"
+      "Irene’s old letter"
     ],
     "pages": [
       {
         "material": "envelope",
         "header": [
           "寄件人　艾琳",
-          "From Eileen"
+          "From Irene"
         ],
         "ink": [
           "旧址停用　／　邮员可开封核实",
@@ -520,7 +520,10 @@
     ]
   },
   "maya_fracture:0": {
-    "question": ["节目单和采访并排放，哪一处值得再问 Maya？", "Set the programme beside the interview. What would you ask Maya about?"],
+    "question": [
+      "节目单和采访并排放，哪一处值得再问 Maya？",
+      "Set the programme beside the interview. What would you ask Maya about?"
+    ],
     "title": [
       "演出留档",
       "The show archive"
@@ -533,8 +536,8 @@
           "Old programme"
         ],
         "ink": [
-          "演出人员　Maya",
-          "Performers · Maya"
+          "周四晚场　／　演出人员　Maya",
+          "Thursday, late show · Performers: Maya"
         ],
         "note": [
           "节目单上有 Maya 的名字。",
@@ -544,16 +547,16 @@
       {
         "material": "slip",
         "header": [
-          "原访谈　／　刊印本",
-          "Interview notes / Printed version"
+          "访谈原稿",
+          "Interview transcript"
         ],
         "ink": [
-          "「报酬一直没给，家里等着买药。」\n刊印：「她缺少勇气。」",
-          "“They hadn’t paid me. We needed medicine at home.”\nIn print: “She lacked courage.”"
+          "我当然想过离开，我连去巴黎的车票要多少钱都打听过了，可老板还欠着我两个月的工钱，家里又等着这笔钱买药。我现在走了，下个月怎么办？",
+          "Of course I’ve thought about leaving. I even found out what a train ticket to Paris would cost. But my boss still owes me two months’ pay, and my family’s counting on that money for medicine. If I leave now, what do we live on next month?"
         ],
         "note": [
-          "印出来的那句话，少了药钱的事。",
-          "The printed line leaves out the money for medicine."
+          "两个月的工钱还没拿到。",
+          "She was still owed two months’ pay."
         ]
       }
     ]
@@ -583,7 +586,10 @@
     ]
   },
   "maya_truth:1": {
-    "question": ["同一段话，原稿里哪几个字到了刊印本就找不到了？", "Compare the same passage twice. Which words disappeared in print?"],
+    "question": [
+      "同一段话，原稿里哪几个字到了刊印本就找不到了？",
+      "Compare the same passage twice. Which words disappeared in print?"
+    ],
     "title": [
       "两份访谈",
       "Two versions of the interview"
@@ -596,12 +602,12 @@
           "Interview transcript"
         ],
         "ink": [
-          "他们扣下了报酬。家里没有药了。",
-          "They withheld my pay. We were out of medicine at home."
+          "我当然想过离开，我连去巴黎的车票要多少钱都打听过了，可老板还欠着我两个月的工钱，家里又等着这笔钱买药。我现在走了，下个月怎么办？",
+          "Of course I’ve thought about leaving. I even found out what a train ticket to Paris would cost. But my boss still owes me two months’ pay, and my family’s counting on that money for medicine. If I leave now, what do we live on next month?"
         ],
         "note": [
-          "Maya 提过没拿到的工钱，还有家里的药。",
-          "Maya mentioned the pay she never got and the medicine they needed at home."
+          "原稿里提到了车票、工钱和药。",
+          "The transcript mentions a train fare, back pay and medicine."
         ]
       },
       {
@@ -611,12 +617,12 @@
           "Published interview"
         ],
         "ink": [
-          "「她缺少勇气。」",
-          "“She lacked courage.”"
+          "她曾经梦想去巴黎生活，却始终没有鼓起离开的勇气，在熟悉的生活与遥远的梦想之间，她最终选择了前者。",
+          "She once dreamed of a life in Paris but never found the courage to leave. Faced with a choice between the life she knew and a distant dream, she chose the former."
         ],
         "note": [
-          "登出来的只剩一句：「她缺少勇气。」",
-          "All they printed was “She lacked courage.”"
+          "刊印本说她没有鼓起离开的勇气。",
+          "In print, she “never found the courage to leave.”"
         ]
       }
     ]
@@ -679,31 +685,31 @@
       {
         "material": "slip",
         "header": [
-          "手记　／　演出索引",
-          "Notebook / Show index"
+          "外婆的手记 ／ 店里的索引",
+          "Grandma’s notebook / Shop index"
         ],
         "ink": [
-          "周四　________\n节目单与索引：同一演出期",
-          "Thursday  __________\nProgramme and index: same run of shows"
+          "周四，老地方。\n周四晚场　演出索引",
+          "Thursday, usual place.\nThursday, late show · Concert index"
         ],
         "note": [
-          "日期对上了，手记里还是没有名字。",
-          "The dates line up. There’s still no name in the notebook."
+          "Xanni 照片背面的章和 Maya 节目单上印的是同一场。",
+          "The stamp on Xanni’s photo matches the show on Maya’s programme."
         ]
       },
       {
         "material": "slip",
         "header": [
-          "谈话摘记",
-          "Notes from two conversations"
+          "唱片店的借听登记",
+          "Record shop listening register"
         ],
         "ink": [
-          "Theo：她听歌的习惯。\nRae：想把那场演出录下来。",
-          "Theo recalled her listening habits.\nRae wanted to keep a recording of the show."
+          "周四晚场　现场录音\n借听人　Rae",
+          "Thursday, late show · Live recording\nBorrower    Rae"
         ],
         "note": [
-          "Theo 记得她怎么听歌。Rae 提过那场演出的录音。",
-          "Theo remembered how she listened. Rae mentioned a recording of the show."
+          "Rae 借听过这一场的录音。",
+          "Rae came in to listen to this recording."
         ]
       }
     ]

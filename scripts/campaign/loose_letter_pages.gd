@@ -176,3 +176,52 @@ func _notification(what:int)->void:
         held.position=at_rest
         held=null
         _arrange()
+
+
+static func paginate_stock(parent:Control, paragraphs:Array, id:String, role:String, well:Rect2, en:bool)->Array:
+    var specimen:=Control.new()
+    parent.add_child(specimen)
+    var paper:=Mail.place_reading_sheet(specimen,role,Rect2(Vector2.ZERO,well.size))
+    var manuscript:=id in ["maya_truth","future_self"]
+    var box:=paper.grow_individual(-36,-40,-36,-83) if manuscript else paper.grow_individual(-32,-35,-32,-69)
+    var measure:=UI.body(specimen,"",box,25 if en else 26)
+    measure.add_theme_font_override("normal_font",Sheet.EN_HAND if en else Sheet.ZH_HAND)
+    Ink.set_writer(measure,id,en)
+    measure.add_theme_constant_override("line_separation",2)
+    var result:=paginate(measure,paragraphs)
+    specimen.free()
+    return result
+
+# Measure on the very same RichTextLabel that draws the ink. Paragraphs are
+# indivisible here; even the longest supplied paragraph fits on a fresh leaf.
+static func paginate(document:RichTextLabel,paragraphs:Array)->Array:
+    var groups:Array[String]=[]
+    for item:String in paragraphs:
+        if item in ["Jo","7月26日","艾琳"] and not groups.is_empty():groups[-1]+="\n\n"+item
+        else:groups.append(item)
+    # Select complete paragraphs using this manuscript's actual font and paper.
+    var count:=groups.size()
+    var costs:=PackedFloat64Array()
+    costs.resize(count+1)
+    costs.fill(INF)
+    costs[count]=0
+    var ends:=PackedInt32Array()
+    ends.resize(count)
+    for start in range(count-1,-1,-1):
+        var words:=""
+        for end in range(start+1,count+1):
+            words+=("" if end==start+1 else "\n\n")+groups[end-1]
+            document.text=words
+            var height:=document.get_content_height()
+            if height>document.size.y-5 and end>start+1:break
+            var cost:=pow(height/document.size.y-.84,2)+costs[end]
+            if cost<costs[start]:
+                costs[start]=cost
+                ends[start]=end
+    var result:Array=[]
+    var start:=0
+    while start<count:
+        var end:=ends[start]
+        result.append("\n\n".join(groups.slice(start,end)))
+        start=end
+    return result
