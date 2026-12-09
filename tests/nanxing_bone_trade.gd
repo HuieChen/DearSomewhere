@@ -13,6 +13,7 @@ func _seed(journey:RefCounted)->bool:
         var current:Dictionary = journey.current_step()
         if current.is_empty() or not journey.submit(journey.token(),Solutions.solve(current),current.place).is_empty():
             return false
+    journey.state.events.mayor.collected = true
     journey.state["intro_seen"] = true
     journey.state["view"] = "world"
     journey.state["location"] = "food_truck"
@@ -61,8 +62,7 @@ func _run_route(locale:String)->void:
     await wait_ready()
     if not verify(host.campaign.at("food_truck"),"start beside the truck"):
         return
-    await click("CampaignInteract")
-    await settle(.65)
+    if not await open_current():return
     if not verify(node("BuyBones")!=null,"truck hotspot opens purchase controls"):
         return
     verify(node("ItemQuantity").text=="× 1" and node("BoneDecrease").disabled,"starts at one")
