@@ -25,7 +25,7 @@ static func place(road:Control,destination:String)->void:
  road._follow_courier(road.courier.foot)
 
 const PERSONAL_SPACE := 270.0
-const ARRIVAL_RADIUS := 210
+const ARRIVAL_RADIUS := 390
 
 static func make_room(road:Control)->void:
  var occupied:Array[float]=[]
@@ -33,6 +33,10 @@ static func make_room(road:Control)->void:
   if not actor is Control or not actor.is_visible_in_tree() or not actor.has_meta("campaign_resident"):continue
   if actor.has_method("set_daily_stop"):occupied.append(actor.foot.x)
   elif actor is TextureRect:occupied.append(actor.get_rect().get_center().x)
+ for figure in road.get_tree().get_nodes_in_group("street_arrival_figure"):
+  if road.world.is_ancestor_of(figure) and figure.is_visible_in_tree():
+   var center:Vector2=figure.get_global_transform()*(figure.size*.5)
+   occupied.append((road.world.get_global_transform().affine_inverse()*center).x)
  if occupied.is_empty():return
  var origin:Vector2=road.courier.foot
  var best_x:=origin.x

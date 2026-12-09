@@ -76,6 +76,7 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     var title:String=campaign.host._tr("任务单","Task slip")
     button.accessibility_name=title+" · T"
     button.tooltip_text=title+" (T)"
+    if campaign.active():button.tooltip_text+="\n"+campaign._task_summary()
     (button.get_node("TaskCaption") as Label).text=title
 
 static func open(campaign:Node)->void:
@@ -185,8 +186,15 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
     close.add_theme_font_size_override("font_size", 26)
-    var bag:=UI.paper_action(paper,host._tr("邮袋","Mailbag"),Rect2(Vector2(884,735)-region.position,Vector2(152,42)),campaign.satchel)
-    bag.name="TasksToBag"
+    var current:Dictionary=journey.current_step()
+    var away:bool=not current.is_empty() and not campaign.at(str(current.place))
+    var next_action:Callable=campaign.satchel
+    var caption_text:String=host._tr("邮袋","Mailbag")
+    if away and host.view!="postal_loft":
+        caption_text=host._tr("摊开地图","Open map")
+        next_action=host._map.bind(campaign.show_tasks,false)
+    var bag:=UI.paper_action(paper,caption_text,Rect2(Vector2(884,735)-region.position,Vector2(152,42)),next_action)
+    bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
     var notes:=UI.paper_action(paper,host._tr("手记","Field notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.add_theme_font_size_override("font_size",20)
