@@ -643,7 +643,7 @@ func mount()->void:
         target.size=supplied_actor.size
         target.text=""
         if current.get("speaker","")=="周晓六":
-            var caption:=UI.label(target,label,Rect2((target.size.x-192)*.5,-36,192,37),18,DailyDesk.INK)
+            var caption:=UI.label(target,label,Rect2((target.size.x-192)*.5,-40,192,37),18,UI.ACTION_INK)
             caption.name="ResidentActionCaption"
             UI.contain_caption(caption)
             caption.size=Vector2(192,37)
@@ -1128,12 +1128,12 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.enable_receiving_mark()
     recipient.hide()
     var is_flyer:bool=journey.current_id()=="offer"
-    var instruction:=UI.label(face,host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter"),Rect2(80,252,300,44),20,DailyDesk.INK)
+    var instruction:=UI.label(face,host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter"),Rect2(80,252,300,44),20,UI.ACTION_INK)
     instruction.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     UI.contain_caption(instruction)
     instruction.size=Vector2(300,44)
     instruction.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
-    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(-27,102,230,39),19,DailyDesk.INK)
+    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(-27,102,230,39),19,UI.ACTION_INK)
     destination_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     UI.contain_caption(destination_label)
     destination_label.size=Vector2(230,39)

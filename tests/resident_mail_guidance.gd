@@ -66,20 +66,25 @@ func run()->void:
     verify(node("PackingHint")!=null and pack.finish_button.disabled,"packing begins with a visible direction")
     await shot("xiaoliu-packing")
     host._close()
+    host.core.state.location="community_center"
+    host._world("market")
+    await settle(.4)
     for day in range(1,6):
         j.state.day=day
-        host.core.state.location="community_center"
-        host._world("market")
-        await settle(.38)
-        var actor:Control=host.resident_portrait("冥冥","grocer")
+        j.state.minute=738
+        host.campaign.refresh_street_residents()
+        var actor:Control=host.resident_portrait("BEETMAN","BEETMAN")
         if not verify(is_instance_valid(actor),"day %d market portrait exists"%day):continue
         var x:float=actor.position.x+actor.size.x*.5
         host.walker.foot.x=x+90
         await settle(.35)
-        host.offer_dialogue_cue("冥冥",Vector2(1104,304),func():pass,"Mingming","grocer")
+        host._supplied_conversation("BEETMAN")
         await settle()
         var point:Vector2=actor.get_global_transform_with_canvas()*(actor.size*Vector2(.72,.14))
         var cue:=node("TalkPrompt")
+        if not verify(is_instance_valid(cue),"day %d opens the market resident's talk prompt"%day):
+            host._close()
+            continue
         var tip:=cue.get_global_transform_with_canvas()*Vector2(0,cue.size.y)
         verify(tip.distance_to(point)<20,"day %d market speech follows the portrait"%day)
         if day==1:await shot("market-speech")
