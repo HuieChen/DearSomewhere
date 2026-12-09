@@ -26,7 +26,7 @@ func run() -> void:
         journey.state.intro_seen = true
         host._post_office_room(0)
         await settle(.35)
-        verify(node("DailyMailDesk") == null and node("DeskLetter_grandmother") == null, "arriving does not claim mail or open the desk")
+        verify(node("DailyMailDesk") == null and node("DeskLetter_grandmother") != null and not journey.state.events.grandmother.get("collected",false), "morning mail rests unclaimed on the counter before the briefing")
         await click("TalkToOpeningMossner")
         for line in 30:
             if node("ReadDialogue") == null:
