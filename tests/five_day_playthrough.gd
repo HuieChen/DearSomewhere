@@ -148,7 +148,10 @@ func open_current()->bool:
         if not await solve_food_stash():return false
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
-        await click("OfferToResident")
+        if not await click("OfferToResident"):return false
+        for frame in 120:
+            if node("ShowCarriedLetter")==null:break
+            await process_frame
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     if node("ResidentInvitation")!=null:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
