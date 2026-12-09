@@ -322,6 +322,7 @@ func resident_cue(id:String)->String:
     if has_mail_to_present() and LETTER_REFERRALS.get(journey.token(),{}).has(speaker) and speaker not in journey.work(journey.current_id()).get("heard_referrals",[]):return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
+    if not journey.mail_small_talk(speaker).is_empty():return "news"
     var turns:=_resident_after_work(id)
     var key:=""
     if not turns.is_empty():key=_news_key(id,str(turns[0].zh))
@@ -874,7 +875,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             _present_letter(current,person)
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
-        _talk({"speaker":"Arthur","lines":[],"ambient":true,"turns":[
+        _talk({"speaker":"Arthur","lines":[],"ambient":true,"casual":true,"turns":[
             {"speaker":"Arthur","zh":"棋摊还要开。今天还没人输给我。","en":"I still have to open the chess stall. Nobody’s lost to me yet today."}
         ]},Callable(),from_dialogue_cue)
         return true
@@ -915,15 +916,15 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if active():
         var turns := _resident_after_work(id)
         if not turns.is_empty():
-            _talk({"speaker":ACTORS[id],"ambient":true,"news_key":_news_key(id,str(turns[0].zh)),"turns":turns},Callable(),from_dialogue_cue)
+            _talk({"speaker":ACTORS[id],"ambient":true,"casual":true,"news_key":_news_key(id,str(turns[0].zh)),"turns":turns},Callable(),from_dialogue_cue)
             return true
     var habit:=_habit_words(id)
     if not habit.is_empty():
-        _talk({"speaker":ACTORS[id],"ambient":true,"news_key":_news_key(id,str(habit[0])),"turns":[{"speaker":ACTORS[id],"zh":habit[0],"en":habit[1]}]},Callable(),from_dialogue_cue)
+        _talk({"speaker":ACTORS[id],"ambient":true,"casual":true,"news_key":_news_key(id,str(habit[0])),"turns":[{"speaker":ACTORS[id],"zh":habit[0],"en":habit[1]}]},Callable(),from_dialogue_cue)
         return true
     if AMBIENT.has(id):
         var greeting:Array=AMBIENT[id]
-        _talk({"speaker":ACTORS[id],"ambient":true,"turns":[
+        _talk({"speaker":ACTORS[id],"ambient":true,"casual":true,"turns":[
             {"speaker":ACTORS[id],"zh":greeting[0],"en":greeting[1]}
         ]},Callable(),from_dialogue_cue)
         return true
@@ -1405,6 +1406,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
+    var new_details:Array[String]=[]
+    if active():
+        turns=journey.mail_turns(turns,new_details,str(current.speaker) if current.get("casual",false) else "")
     var pages:Dictionary={"zh":_dialogue_pages(turns,"zh"),"en":_dialogue_pages(turns,"en")}
     var dialogue:=Dialogue.new()
     dialogue.name="CampaignConversation"
@@ -1487,10 +1491,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     dialogue.finish()
                     return
                 error=journey.last_error
-            elif current.has("news_key") and not journey.state.get("heard_town_news",{}).has(current.news_key):
+            elif current.get("ambient",false) and (not new_details.is_empty() or (current.has("news_key") and not journey.state.get("heard_town_news",{}).has(current.news_key))):
                 var previous:Dictionary=journey.state.get("heard_town_news",{})
                 var heard_news:=previous.duplicate()
-                heard_news[current.news_key]=true
+                if current.has("news_key"):heard_news[current.news_key]=true
+                for id:String in new_details:heard_news["mail/"+id]=true
                 journey.state.heard_town_news=heard_news
                 if journey.save():
                     refresh_conversation_cues()
@@ -1504,7 +1509,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 error=journey.last_error
             elif current.get("ambient",false):dialogue.finish();return
             else:
-                error=complete(expected,{"heard":true},str(current.place))
+                var answer:={"heard":true}
+                if not new_details.is_empty():answer["heard_mail"]=new_details
+                error=complete(expected,answer,str(current.place))
                 if error.is_empty():return
             # Advancing locks the dialogue until its owner supplies another
             # page. A rejected save is not a completed turn: keep this page
@@ -1752,6 +1759,8 @@ func _observed_facts(id:String, english:bool)->Array:
             else:
                 var entry_text:String=record.get("field_note",record.note)[int(english)]
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
+    if journey.heard_mail_detail(id) and journey.mail_details.has(id):
+        records.append(journey.mail_details[id].turn.field_note[int(english)])
     return records
 
 func evening_lead(english:bool)->String:

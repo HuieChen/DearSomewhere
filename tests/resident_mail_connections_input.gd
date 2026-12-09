@@ -1,0 +1,79 @@
+extends "res://tests/resident_mail_guidance.gd"
+
+func run()->void:
+    en="--english" in OS.get_cmdline_user_args()
+    root.size=Vector2i(1280,720) if en else Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
+    root.unfocusable=true
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.preferences.values.language="en" if en else "zh"
+    host.preferences.values.text_speed="instant"
+    var j=host.campaign.journey
+    j.path="user://qa/town-mail-%d/campaign.json"%Time.get_ticks_usec()
+    var ids:Array=j.mail_details.keys()
+    verify(ids.size()==7,"seven linked letters")
+    for id:String in ids:
+        j.new_journey()
+        var mentions:=0
+        var recalls:=0
+        for story:Dictionary in j.catalog.events:
+            for i in story.steps.size():
+                var step:Dictionary=story.steps[i]
+                for turn:Dictionary in step.get("turns",[]):
+                    if turn.get("mentions_mail","")==id:
+                        mentions+=1
+                        stage_event(story.id,i)
+                        var details:Array[String]=[]
+                        verify(j.mail_turns(step.turns,details).has(turn) and details==[id],"resident has a concrete observation for "+id)
+                        verify(not j.heard_mail_detail(id),"opening a conversation does not record it")
+                        var absent:Array[String]=[]
+                        for later:Dictionary in j.event(id).steps:
+                            for answer:Dictionary in later.get("turns",[]):
+                                if answer.get("recalls_mail","")==id:
+                                    verify(not j.mail_turns(later.turns,absent).has(answer),"Anne cannot recall unheard words "+id)
+                        for needed:String in step.get("requires",[]):j.state.evidence[needed]="fixture"
+                        if story.id=="food_application" and i==2:j.remember(story.id,"stash_recovered",true)
+                        var err:String=j.submit(j.token(),{"heard":true,"heard_mail":details},step.place)
+                        verify(err.is_empty() and j.load_journey() and j.heard_mail_detail(id),"conversation and recollection survive the same save "+id)
+                        verify(turn.field_note[int(en)] in host.campaign._observed_facts(id,en),"attributed fact follows the right piece of mail "+id)
+                    if turn.get("recalls_mail","")==id:
+                        recalls+=1
+                        var details:Array[String]=[]
+                        verify(j.mail_turns(step.turns,details).has(turn),"heard detail returns in the later conversation "+id)
+        verify(mentions==1 and recalls==1,"one first-hand source and one later exchange "+id)
+    j.new_journey()
+    stage_event("grandmother",1)
+    j.state.intro_seen=true
+    host._shop_room("record_store")
+    await settle(.45)
+    host.campaign.intercept_actor("record_clerk",true)
+    await settle(.4)
+    var talk:=node("CampaignConversation")
+    if not verify(talk!=null,"ordinary conversation at the record counter"):quit(1);return
+    var found:=false
+    for page in 12:
+        if not is_instance_valid(talk):break
+        var words:String=talk._spoken.get_parsed_text()
+        if "Theo" in words:
+            found=true
+            await shot("xanni-tells-anne")
+        await key(KEY_SPACE)
+    verify(found and j.heard_mail_detail("theo"),"a casual chat also records Theo's envelope")
+    verify(j.mail_small_talk("Xanni").is_empty(),"asking again does not replay the aside")
+    stage_event("theo",0)
+    host.campaign._start_conversation(j.current_step())
+    await settle(.4)
+    talk=node("CampaignConversation")
+    var remembered:=false
+    for page in 15:
+        if not is_instance_valid(talk):break
+        if "Xanni" in talk._spoken.get_parsed_text():
+            remembered=true
+            await shot("anne-remembers-at-theo")
+            break
+        await key(KEY_SPACE)
+    verify(remembered,"Anne connects Xanni's remark to Theo's actual mail")
+    print("TOWN_MAIL ",checks," failures=",errors)
+    quit(0 if errors.is_empty() else 1)
