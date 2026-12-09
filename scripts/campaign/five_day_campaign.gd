@@ -797,6 +797,7 @@ func _mount_supplied_actor()->void:
     elif visiting_xiaoliu: scene_id = "周晓六"
     supplied_actor = AuthoredCast.scene_figure(scene_id)
     supplied_actor.name = "SuppliedCampaignActor"
+    supplied_actor.add_to_group("street_arrival_figure")
     var dims:Vector2=supplied_actor.texture.get_size()*height/supplied_actor.texture.get_height()
     UI.place(supplied_actor,host._street_road.world,Rect2(Vector2(_anchor(place)-240.0-dims.x*.5,850-height),dims))
     supplied_actor.modulate=host.walker.modulate
@@ -1728,7 +1729,6 @@ func _task_summary()->String:
     if id.is_empty():
         return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
     var item:Dictionary=journey.event(id)
-    var progress:Dictionary=journey.state.events[id]
     if journey.current_step().get("place")=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
@@ -1736,14 +1736,21 @@ func _task_summary()->String:
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
             return map_letter_note()
         return round_question()
+    var current:Dictionary=journey.current_step()
+    var place:=str(current.get("place",""))
+    if at(place) and current.kind=="talk":
+        if host.view=="world" and place in host.SHOP_INTERIORS:
+            return host._tr("到了，去门口看看。","Here we are. Try the shop door.")
+        return _satchel_action(current)
     var lead:=map_letter_note()
     if not lead.is_empty():return lead
-    if progress.get("collected", false) or int(progress.step)>0:
-        var current:Dictionary=journey.current_step()
-        if current.get("place")=="post_office" or int(progress.step)>0:
-            return host._tr(str(current.title),str(current.title_en))
-        return host._bag_mail_label(id,item)
-    return host._tr("到镇上走走，看看谁有信要交寄。","Make the rounds and see who has mail to send.")
+    if at(place):
+        return _satchel_action(current) if current.kind=="talk" else host._tr(str(current.title),str(current.title_en))
+    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(place,[])
+    if not names.is_empty() and not has_mail_to_present():
+        var stop:String=host._tr(names[0],names[1])
+        return host._tr("下一站，%s。","Next stop: %s.")%stop
+    return host._bag_mail_label(id,item)
 
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
