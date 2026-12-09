@@ -1142,7 +1142,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(50,160,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        outside.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+        outside.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
         outside.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
     recipient.name="OfferToResident"

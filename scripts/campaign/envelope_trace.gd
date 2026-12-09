@@ -2,7 +2,7 @@ extends Control
 ## Postal marks are drawn in the envelope's own coordinates. The glass only changes ink legibility.
 signal prepared
 signal paper_moved
-const HAND = preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
+const HAND = preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
 const PAW = preload("res://assets/ui/inspection/paw_seal.png")
 const PAW_INK = preload("res://scripts/campaign/paw_imprint.gdshader")
 const RED := Color("995a58")
