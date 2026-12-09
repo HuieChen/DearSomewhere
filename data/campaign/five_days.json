@@ -1231,6 +1231,11 @@
             },
             {
               "speaker": "Arthur",
+              "zh": "你别看它吃得乖。昨天不知道在哪儿看了怪兽片，就躲在我椅背后学它叫，吓得我撒了一地棋子。",
+              "en": "He looks innocent enough when he’s eating. Yesterday he came up behind my chair and did a roar from some monster film. I dropped half the chessmen."
+            },
+            {
+              "speaker": "Arthur",
               "zh": "把清单交给咸鱼吧。",
               "en": "Take the list to Xianyu."
             },
@@ -1921,6 +1926,11 @@
               "speaker": "cici",
               "zh": "嗯，这回对了。谢谢你跑一趟。",
               "en": "Yep, that’s me. Thanks for bringing it round."
+            },
+            {
+              "speaker": "cici",
+              "zh": "现在排练也在这儿了。你进门要是听见琴响，往里喊一声就行。",
+              "en": "We rehearse here now, too. If you come in and hear us playing, just give us a shout."
             }
           ],
           "title_en": "cici"
@@ -3608,9 +3618,21 @@
           "card_cue_seconds": 2.25,
           "card_match": "horns_then_roar",
           "card_options": [
-            { "id": "roar_then_horns", "zh": "先吼一声，后面才响号角", "en": "A roar first, then the horns" },
-            { "id": "horns_then_roar", "zh": "三声号角，接着怪兽吼", "en": "Three horn blasts, then a roar" },
-            { "id": "horns_only", "zh": "只有三声号角", "en": "Three horn blasts on their own" }
+            {
+              "id": "roar_then_horns",
+              "zh": "先吼一声，后面才响号角",
+              "en": "A roar first, then the horns"
+            },
+            {
+              "id": "horns_then_roar",
+              "zh": "三声号角，接着怪兽吼",
+              "en": "Three horn blasts, then a roar"
+            },
+            {
+              "id": "horns_only",
+              "zh": "只有三声号角",
+              "en": "Three horn blasts on their own"
+            }
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
