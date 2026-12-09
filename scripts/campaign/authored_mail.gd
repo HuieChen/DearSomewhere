@@ -96,6 +96,21 @@ static func soften_sheet(frame:Control,bounds:Rect2)->void:
     finish.set_shader_parameter("sheet_bounds",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
     frame.get_child(0).material=finish
 
+static func add_civic_address(face:Control)->void:
+    var bounds:=stock_bounds(face)
+    var address:=Label.new()
+    address.name="CivicAddress"
+    address.text="NANXING"
+    address.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    address.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    address.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    address.add_theme_font_override("font",preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"))
+    address.add_theme_font_size_override("font_size",34)
+    address.add_theme_color_override("font_color",Color("694d3d"))
+    var scale_to_stock:=bounds.size/Vector2(616,374)
+    UI.place(address,face,Rect2(bounds.position+Vector2(150,143)*scale_to_stock,Vector2(320,66)))
+    address.scale=scale_to_stock
+
 static func stock_bounds(frame:Control)->Rect2:
     var size_to_fit:=frame.size
     var art:=frame.get_child(0)

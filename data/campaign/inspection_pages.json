@@ -39,7 +39,7 @@
     ]
   },
   "mayor:0": {
-    "question": ["地址落灰了。圆戳上还能读到什么？", "The address is dusty. What can you read on the stamp?"],
+    "question": ["信封上的圆戳有什么标记？", "What mark can you see on the round stamp?"],
     "title": [
       "需签收的公函",
       "A signature requested"

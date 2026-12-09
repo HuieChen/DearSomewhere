@@ -493,8 +493,7 @@ func carried_observations(id:String)->Array:
 func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var role:=AuthoredMail.sealed_for(id)
     var face:=AuthoredMail.place(parent,role,box)
-    var dust:=preload("res://scripts/campaign/mail_dust.gd")
-    dust.attach(face,dust.saved_coverage(journey,id))
+    if id=="mayor":AuthoredMail.add_civic_address(face)
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)

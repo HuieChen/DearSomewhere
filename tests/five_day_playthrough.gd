@@ -308,12 +308,6 @@ func solve_address() -> void:
     var frame:Transform2D=work.get_global_transform()
     var mode:String=work.mode
     match mode:
-        "dust":
-            for pass_index in 4:
-                if not is_instance_valid(work) or work.finished:break
-                var start:Vector2=work.dust_at(0)-Vector2(35,0)
-                var end:Vector2=work.dust_at(6)+Vector2(35,0)
-                await sweep_address(work,frame,start,end)
         "letters":
             for i in 3:await click_at(frame*work.glyph_at(i))
             await click("TurnAddressTicket")
@@ -326,28 +320,6 @@ func solve_address() -> void:
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)
     verify(node("SealedAddressWork")==null,"restored the sealed exterior by hand: "+mode)
-
-func sweep_address(work:Control,frame:Transform2D,start:Vector2,end:Vector2)->void:
-    if not is_instance_valid(work) or work.finished:return
-    var window:=root.get_final_transform()*frame
-    var origin:Vector2=window*work.BRUSH_HOME
-    var down:=InputEventMouseButton.new()
-    down.position=origin;down.global_position=origin;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
-    var hover:=InputEventMouseMotion.new()
-    hover.position=origin;hover.global_position=origin
-    Input.parse_input_event(hover)
-    await process_frame
-    Input.parse_input_event(down)
-    await process_frame
-    for point:Vector2 in [start,start.lerp(end,.25),start.lerp(end,.5),start.lerp(end,.75),end]:
-        var motion:=InputEventMouseMotion.new()
-        motion.position=window*point;motion.global_position=motion.position;motion.button_mask=MOUSE_BUTTON_MASK_LEFT
-        Input.parse_input_event(motion)
-        await process_frame
-    var up:=InputEventMouseButton.new()
-    up.position=window*end;up.global_position=up.position;up.button_index=MOUSE_BUTTON_LEFT
-    Input.parse_input_event(up)
-    await settle()
 
 func inspect_detail() -> void:
     await solve_address()
@@ -504,7 +476,13 @@ func run()->void:
         if token=="music_home:0":
             var coast:String=host.campaign.map_letter_note()
             verify(("lookout" if language=="en" else "观景台") in coast and coast==host.campaign._task_summary(),"the unclaimed card starts with the visit to the lookout")
+        if token=="mayor:0":
+            var old_answer:Dictionary=journey.work("mayor").get("answer",{}).duplicate(true)
+            old_answer.exterior={"dust":[0.4,0.0],"done":[1]}
+            if not verify(journey.remember("mayor","answer",old_answer) and journey.load_journey() and journey.token()==token,"resume partial historic mayor exterior from disk"):break
         if not await open_current():break
+        if token=="mayor:0":
+            if not verify(node("SealedAddressWork")==null and node("CivicAddress")!=null and node("EvidenceDesk")!=null and host.modal.answer.get("seen",[]).is_empty(),"address visible before inspecting the saved sealed letter"):break
         if token=="somewhere:0":
             verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
             await shot("last-writing-table")

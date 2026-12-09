@@ -26,6 +26,9 @@ func run()->void:
         j.state.events[id].collected=true
         j.state.events[id].step=0
         j.state.selected=id
+        if id=="mayor":
+            # A save closed mid-brush must resume at the still-unexamined postmark.
+            verify(j.remember(id,"answer",{"exterior":{"dust":[0.4,0.0],"done":[1]},"seen":[]}),"save old partial exterior")
         host._post_office_room(1)
         var paper=preload("res://scripts/campaign/campaign_paper.gd").new()
         host.modal=paper
@@ -34,16 +37,18 @@ func run()->void:
         paper.configure(host.campaign,story.steps[0])
         await settle(.4)
         var work=node("SealedAddressWork")
+        if id=="mayor":
+            if not verify(work==null and node("EnvelopeDust")==null and node("EvidenceDesk")!=null,"legacy envelope opens directly on the inspection desk"):quit(1);return
+            verify(node("CivicAddress")!=null and paper.answer.seen.is_empty(),"address is visible before the postmark is recorded")
+            await inspect_detail()
+            verify(0 in paper.answer.seen,"examining the postmark records the clue")
+            await shot("civic-postmark")
+            continue
         if not verify(work!=null and not work.cue.visible and not paper.title_label.visible,"instruction-free exterior "+id):quit(1);return
         var mode:String=work.mode
         var trans:Transform2D=work.get_global_transform()
         await shot("before-"+work.mode)
-        if work.mode=="dust":
-            await slide_on_desk(trans*work.BRUSH_HOME,trans*work.dust_at(4))
-            verify(work.dust_amount.min()<1.0 and work.dust_amount.max()>0.0,"brush leaves a partial stroke")
-            await shot("partial-dust")
-            await solve_address()
-        elif work.mode=="pieces":
+        if work.mode=="pieces":
             verify(work.torn_mail.original.find_child("RaeDedication",true,false).text=="To my darling","dedication uses ordinary sentence case")
             verify(work.torn_mail.original.find_child("RaeDate",true,false).text=="Thursday","weekday keeps its initial capital")
             await slide_on_desk(trans*work.pieces[0],trans*work.piece_target(1))
