@@ -261,7 +261,7 @@ func read_attic_sheets()->void:
                 if not await click("KeptLetterNext"):return
                 await wait_for_sheet(reader.stack)
                 if not verify(reader.page==i+1,"the next physical sheet lands before reading "+id):return
-        if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id].zh),"complete original "+id):return
+        if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id]["en" if reader.english else "zh"]),"complete original "+id):return
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
         await settle(.25)
