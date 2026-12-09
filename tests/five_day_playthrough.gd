@@ -65,6 +65,13 @@ func key(code:Key)->void:
     await process_frame
     event=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=false;Input.parse_input_event(event)
     await settle()
+func wait_for_card_cue(id:String)->void:
+    var action:=node(id) as Button
+    var deadline:=Time.get_ticks_msec()+12000
+    while is_instance_valid(action) and action.disabled and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(is_instance_valid(action) and not action.disabled,"the recorded opening unlocks "+id)
+
 func wait_ready()->void:
     var opening_active:=is_instance_valid(node("OpeningCinematic"))
     var limit:=Time.get_ticks_msec()+(55000 if opening_active else 35000)
@@ -498,7 +505,7 @@ func run()->void:
             "read","inspect":
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await settle(2.45)
+                    await wait_for_card_cue("CardMatch_horns_then_roar")
                     await click("CardMatch_horns_then_roar")
                 if current.get("folio","") == "comparison":
                     for index in 2:
@@ -648,7 +655,7 @@ func run()->void:
                 await click("CampaignFinish")
             "sound":
                 if not host.modal.unfolded_music_card:await click("MusicCardFold")
-                await settle(2.45)
+                await wait_for_card_cue("CampaignFinish")
                 await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
