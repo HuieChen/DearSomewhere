@@ -55,7 +55,7 @@ static func mount(bar:Control,campaign:Node)->void:
         var mask:=BitMap.new()
         mask.create_from_image_alpha(art.get_image(),.45)
         button.texture_click_mask=mask
-    UI.place(button,bar,Rect2(Vector2(1254,181),art.get_size()*HUD_SCALE))
+    UI.place(button,bar,Rect2(Vector2(428,24),art.get_size()*HUD_SCALE))
     var row:=Rect2((Vector2(770,337)-REGIONS.clipped.position)*HUD_SCALE,Vector2(338,48)*HUD_SCALE)
     var caption:=UI.label(button,"",row,HUD_INK,Color("604838"))
     caption.name="TaskCaption"
