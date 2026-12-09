@@ -195,6 +195,7 @@ func cat_route()->void:
     if not await show_carried_letter() or not await finish_speech():return
     await map_says("海阶居民楼","seaside residences")
     if not await travel("residential") or not await speak_here("cat_letter:1"):return
+    if not await open_current():return
     if not await click("Choice_outside"):return
     verify(journey.token()=="cat_letter:5" and not journey.state.events.cat_letter.choices.has("3"),"keep the letter sealed")
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
@@ -204,8 +205,11 @@ func cat_route()->void:
 
 func card_route()->void:
     await start_route("anonymous",1,3)
+    verify(journey.remember("anonymous","heard_referrals",["咸鱼"]),"restore an old visit before the cook could recognise the envelope")
+    verify(host.campaign.map_letter_notes().size()==1 and host.campaign.map_letter_note()==host.campaign.round_question(),"an old generic reply gives no new directions")
     if not await travel("food_truck") or not await approach("chef"):return
     if not await show_carried_letter() or not await finish_speech():return
+    verify(journey.load_journey(),"reload the cook’s directions")
     await map_says("观景台","lookout")
     if not await travel("lookout") or not await speak_here("anonymous:1"):return
     if not await travel("food_truck") or not await speak_here("anonymous:2"):return
