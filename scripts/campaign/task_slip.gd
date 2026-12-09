@@ -63,6 +63,12 @@ static func mount(bar:Control,campaign:Node)->void:
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
+    var lead:=UI.label(button,"",Rect2(15,75,107,57),15,Color("503c2f"))
+    lead.name="TaskLead"
+    lead.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    lead.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    lead.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    lead.mouse_filter=Control.MOUSE_FILTER_IGNORE
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
         var active := button.has_focus() or button.is_hovered()
@@ -76,8 +82,11 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     var title:String=campaign.host._tr("任务单","Task slip")
     button.accessibility_name=title+" · T"
     button.tooltip_text=title+" (T)"
-    if campaign.active():button.tooltip_text+="\n"+campaign._task_summary()
-    (button.get_node("TaskCaption") as Label).text=title
+    (button.get_node("TaskCaption") as Label).text=title+" · T"
+    (button.get_node("TaskLead") as Label).text=campaign.task_landmark() if campaign.active() else ""
+    if campaign.active():
+        button.tooltip_text=campaign._task_summary()+" (T)"
+        button.accessibility_description=button.tooltip_text
 
 static func open(campaign:Node)->void:
     var host:Control=campaign.host
@@ -99,6 +108,15 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         if item.id!=journey.current_id() and progress.get("collected",false) and not progress.done:
             rows.append(host._bag_mail_label(str(item.id),item))
             mail_ids.append(str(item.id))
+    if not active_id.is_empty() and active_id not in campaign.State.PERSONAL_LETTERS:
+        var facts:Array=campaign._observed_facts(active_id,host.preferences.values.language=="en")
+        if not facts.is_empty():
+            rows.append(host._tr("我看见的：","I noticed: ")+str(facts.back()))
+            mail_ids.append("")
+    var box_clue:String=preload("res://scripts/campaign/heirloom_words.gd").trail(journey,host.preferences.values.language=="en")
+    if not box_clue.is_empty():
+        rows.append(box_clue)
+        mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     var last_mark_row := -1
     if not marks.is_empty():

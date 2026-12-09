@@ -128,7 +128,7 @@ func render(focus_index:=-1)->void:
         wheel.accessibility_name=tr2("第 %d 个首字母","Initial %d")%(i+1)+" "+wheel.text
     var latch:=UI.paper_action(desk,tr2("拨开锁扣","Slide the latch"),Rect2(237,548,316,53),try_latch)
     latch.name="KeepsakeLatch"
-    message=UI.label(desk,tr2("锁上依次排着磁条的首字母。外婆说，她要寄往「某处」。","The lock shows the strips’ initials. Grandma addressed it to “somewhere.”"),Rect2(68,630,633,84),22,INK)
+    message=UI.label(desk,tr2("锁扣上的刻字只剩「…HERE」。拖动右侧磁条，看看左边的字窗跟着怎样变。","Only “…HERE” is legible on the latch. Move a strip on the right and watch the initials on the left."),Rect2(68,626,664,104),22,INK)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(message)
     var heading:=UI.label(desk,tr2("收集的磁条","Magnetic strips")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
@@ -150,12 +150,7 @@ func render(focus_index:=-1)->void:
         row.add_theme_font_size_override("font_size",26)
         UI.place(row,desk,Rect2(789,108+i*60,424,49))
         if i==focus_index:row.grab_focus()
-    var next:=""
-    for word:String in Words.WORDS:
-        if word not in state.words:
-            var index:=Words.WORDS.find(word)
-            next=tr2("第%d天 · ","Day %d · ")%Words.DAYS[index]+Words.HINTS[index][int(host.preferences.values.language=="en")]
-            break
+    var next:String=Words.trail(host.campaign.journey,host.preferences.values.language=="en") if state.words.size()<9 else ""
     var guide:=UI.label(desk,next if not next.is_empty() else tr2("拖动磁条换序。","Drag the strips into order."),Rect2(780,113+state.order.size()*60,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(guide)
@@ -182,10 +177,14 @@ func exterior()->void:
         at_lock=true
         host.sound.play("paper",-7.0)
         render())
+    var tag:=UI.paper_action(page,tr2("翻看行李签","Turn luggage tag"),Rect2(962,375,245,55),func():
+        message.text=tr2("行李签上写着「寄往 SOME…」。后半截磨掉了。锁扣上还有字。","The tag reads “To SOME…”. The rest has rubbed away. There’s lettering on the latch, too.")
+        host.sound.play("flip"))
+    tag.name="ReadCaseTag"
     var close:=UI.paper_close(page,Rect2(1415,80,52,52),close_view)
     close.name="CloseHeirloom"
     close.add_theme_color_override("font_color",Color("fff2d6"))
-    message=UI.label(page,tr2("查看箱顶的密码锁","Examine the lock on top"),Rect2(420,699,760,63),27,Color("fff2d6"))
+    message=UI.label(page,tr2("箱顶有一把锁，提手旁系着旧行李签。","There’s a lock on top and a worn luggage tag by the handle."),Rect2(336,697,928,104),25,Color("fff2d6"))
     message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(message)
@@ -217,7 +216,7 @@ func move_strip(a:int,b:int)->void:
 
 func try_latch()->void:
     if state.words.size()!=9 or Words.initials(state)!=Words.PASSWORD:
-        message.text=tr2("还有磁条散落在镇上。","There are still magnetic strips out in town.") if state.words.size()<9 else tr2("锁舌顶住了。再读一遍这九个首字母。","The latch catches. Read the nine initials again.")
+        message.text=tr2("还有空着的字窗。看看右边的线索。","Some windows are empty. Check the lead beside the strips.") if state.words.size()<9 else tr2("锁舌顶住了。把箱签上的开头、锁扣上的结尾和九个字窗对一对。","The latch catches. Compare the start on the tag and the ending on the latch with the nine windows.")
         var latch:Control=page.find_child("KeepsakeLatch",true,false)
         var x:=latch.position.x
         var tween:=latch.create_tween()

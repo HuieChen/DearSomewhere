@@ -699,7 +699,17 @@ func _inspection() -> void:
     var seen: Array = answer.get("seen", [])
     answer.seen = seen
     accessibility_name = _localized(step,"title") if step.has("folio") else entry.title[1 if english else 0]
-    title_label.hide()
+    title_label.text=entry.question[int(english)]
+    title_label.position=Vector2(280,133)-surface.position
+    title_label.size=Vector2(1070,62)
+    title_label.add_theme_font_size_override("font_size",25)
+    title_label.add_theme_color_override("font_color",Color("fff3d9"))
+    title_label.add_theme_color_override("font_outline_color",Color("4b352d"))
+    title_label.add_theme_constant_override("outline_size",4)
+    title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    title_label.mouse_filter=MOUSE_FILTER_IGNORE
+    title_label.z_index=1
+    title_label.show()
     var exterior=preload("res://scripts/campaign/sealed_address_work.gd")
     if expected_token in exterior.KINDS and seen.is_empty() and not answer.get("exterior_restored",false):
         finish_button.hide()
