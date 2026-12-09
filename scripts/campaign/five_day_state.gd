@@ -346,6 +346,10 @@ func validate(step:Dictionary,answer:Dictionary)->String:
     if step.has("desk_work"):
         if not preload("res://scripts/campaign/postal_reconciliation_rules.gd").discrepancy(step.desk_work,answer).is_empty():
             return "记录还对不上，再看看信封上的信息。"
+    if step.has("card_cue_seconds") and answer.get("card_listened")!=true:
+        return "先听到贺卡里的那声怪兽吼。"
+    if step.has("card_match") and answer.get("card_match")!=step.card_match:
+        return "声音没对上，再打开听一次。"
     match str(step.kind):
         "read","inspect":
             var seen:Array=answer.get("seen",[]).map(func(value:Variant):return int(value))

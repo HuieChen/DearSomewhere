@@ -988,7 +988,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if current.is_empty():satchel();return
     if not at(str(current.place)):satchel();return
     if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:
-        host.walker.walk_to(Vector2(_anchor(current.place),872),open_current)
+        host._close()
         return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
         host._enter_shop(str(current.place))
@@ -1632,9 +1632,16 @@ func offer_last_photo(done:Callable=Callable())->void:
 func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
     if not in_passage:host._close()
     mount()
-    if not next.is_empty() and next.kind!="talk" and at(next.place):
-        if in_passage:open_current(true)
-        else:open_current.call_deferred()
+    # A street or shop visit leaves the next resident or object in the world.
+    # Mail spread on the same postal table can stay in Anne's hands.
+    if next.is_empty() or next.kind=="talk" or host.view!="post_office_room" or next.place!="post_office":return
+    var station:Control=host.stage
+    var token:String=journey.token()
+    var continue_on_table:=func():
+        if host.stage==station and journey.token()==token and not is_instance_valid(host.modal):
+            open_current(in_passage)
+    if in_passage:continue_on_table.call()
+    else:continue_on_table.call_deferred()
 
 func _satchel_action(current:Dictionary)->String:
     if not at(current.place):return host._tr("看地图","Open map")
@@ -1917,6 +1924,8 @@ func localized_error(message:String)->String:
         "味道还没对上，再看看菜摊记录，可以重新试做。":["味道不太对，再看一眼菜摊的配方。", "That tastes a little off. Check the recipe from the stall."],
         "这一份还没有完成。":["这一份还没有完成。", "This batch isn't finished yet."],
         "录音还在播放。":["录音还在播放。", "The recording is still playing."],
+        "先听到贺卡里的那声怪兽吼。":["先听到贺卡里的那声怪兽吼。","Listen until the monster roars."],
+        "声音没对上，再打开听一次。":["声音没对上，再打开听一次。","The sounds don't match. Fold it and listen again."],
         "划改位置无效。":["划改位置无效。", "That line can't be crossed out."],
         "写下一句话就好。":["写下一句话就好。", "Write at least one line."],
         "这张纸最多容纳两千字。":["这张纸最多容纳两千字。", "This sheet can hold up to 2,000 characters."],

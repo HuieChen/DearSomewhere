@@ -82,6 +82,7 @@ var last_save_notice := ""
 var manuscript_page := -1
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
+var card_choices:Array[Button]=[]
 var animate_card_turn := false
 
 func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
@@ -656,21 +657,17 @@ func _music_card() -> void:
     update_label.call()
     button.pressed.connect(func():
         var was_open := unfolded_music_card
-        var had_opened := bool(answer.get("found",false))
         answer.unfolded = not was_open
-        answer.found = had_opened or not was_open
         if not _persist():
             answer.unfolded = was_open
-            answer.found = had_opened
             return
         unfolded_music_card = not was_open
         sound.play("letter_fold")
         card.set_open(unfolded_music_card,true)
         update_label.call()
         _update_card_tune()
-        finish_button.disabled = not bool(answer.found))
-    finish_button.disabled = not bool(answer.get("found",false))
-    notice.text = ""
+        _refresh_card_evidence())
+    _refresh_card_evidence()
     finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
     if card_player == null:_update_card_tune()
 
@@ -683,12 +680,67 @@ func _update_card_tune() -> void:
         card_player.bus="SolmereAmbience"
         card_player.volume_db=-13.0
         add_child(card_player)
+        if step.has("card_cue_seconds"):set_process(true)
     if unfolded_music_card:
         if not card_player.playing:
             card_player.play()
             sound.focus_story_recording(card_player)
     else:
         card_player.stop()
+
+func _process(_delta:float)->void:
+    if locked or not step.has("card_cue_seconds") or answer.get("card_listened",false):return
+    if not is_instance_valid(card_player) or not card_player.playing or not unfolded_music_card:return
+    if card_player.get_playback_position()<float(step.card_cue_seconds):return
+    if not last_save_notice.is_empty():return
+    answer.card_listened=true
+    if step.kind=="sound":answer.found=true
+    if not _persist():
+        answer.erase("card_listened")
+        if step.kind=="sound":answer.erase("found")
+        return
+    _refresh_card_evidence()
+
+func _card_match_actions()->void:
+    card_choices.clear()
+    for i in step.card_options.size():
+        var option:Dictionary=step.card_options[i]
+        var claim:=_action(area,str(option.en if controller.host.preferences.values.language=="en" else option.zh),
+            Rect2(711,236.0+i*51.0,330,46),_choose_card_match.bind(str(option.id)))
+        claim.name="CardMatch_"+str(option.id)
+        claim.add_theme_font_size_override("font_size",20)
+        claim.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        claim.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        card_choices.append(claim)
+
+func _choose_card_match(claim:String)->void:
+    if not answer.get("card_listened",false):return
+    if claim!=step.card_match:
+        notice.text=controller.localized_error("声音没对上，再打开听一次。")
+        return
+    var before:Variant=answer.get("card_match")
+    answer.card_match=claim
+    if not _persist():
+        if before==null:answer.erase("card_match")
+        else:answer.card_match=before
+        return
+    sound.play("paper")
+    _refresh_card_evidence()
+
+func _refresh_card_evidence()->void:
+    var listened:bool=answer.get("card_listened",false)==true
+    if step.kind=="sound":
+        finish_button.disabled=not listened
+        if listened:
+            notice.text=_tr("噔、噔、咚。紧接着，一声怪兽吼。","Da, da, DUM. Then a monster roars.")
+        else:
+            notice.text=_tr("听听卡里在响什么。","Listen to what's playing inside.")
+    elif step.has("card_match"):
+        var matched:bool=answer.get("card_match")==step.card_match
+        for claim:Button in card_choices:claim.disabled=not listened or matched
+        finish_button.disabled=not (0 in answer.get("seen",[]) and listened and matched)
+        notice.text=_tr("声音对上了。","The sounds match.") if matched else (_tr("哪一句和卡里的声音对得上？","Which line matches the card?") if listened else _tr("听完开头，再对声音。","Listen to the opening first."))
+    if not last_save_notice.is_empty():notice.text=last_save_notice
 
 func _inspection() -> void:
     var english: bool = controller.host.preferences.values.language == "en"
@@ -799,7 +851,8 @@ func _inspection() -> void:
         sound.play("paper")
         if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
             preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe")
-        finish_button.disabled = seen.size() < pages.size())
+        if step.has("card_match"):_refresh_card_evidence()
+        else:finish_button.disabled = seen.size() < pages.size())
     var folding_card := expected_token=="music_found:1"
     if folding_card:
         var folded := page==1
@@ -857,6 +910,10 @@ func _inspection() -> void:
     read_detail.call()
     desk.examined.connect(read_detail)
     desk.spread_examined.connect(func(_index:int):read_detail.call())
+    if step.has("card_match"):
+        _card_match_actions()
+        _refresh_card_evidence()
+        if page in seen and answer.get("card_match","")!=step.card_match:read_detail.call()
 
 func _flip_returning_card()->void:
     var opened := not unfolded_music_card
