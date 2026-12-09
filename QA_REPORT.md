@@ -1867,3 +1867,7 @@ Windows 试玩包的运行时为 `d523d39a1fceea61a3955773c6a594e95c3f18e6`，�
 - 第一天检查空档点「1」进入邮局，以及返回已记录的第一天。第二、三、四天逐天打开对应信封，读取各自保存的进度。第五天离开巴士站切回第一天，再读第五天，仍在原来的巴士站。测试通过正式过夜逻辑建档，日间已办事务由测试预置。另验单槽旧档保留原有第五天、可从第一天开场。全程使用隔离存档。
 - 第二天的棋摊从真实交互入口打开。检查拖动碰撞、重摆、从正下方取出面包袋，再按原稿顺序看小浣熊「唧！」、Arthur 与咸鱼的回应、小浣熊点头「唧唧！」及海鸥应声，随后去餐车交清单。第一、三、四、五天没有这段棋摊寻食事件。棋盘实拍核对面包斜切纹、空薯条盒凹口、断枝与原木年轮。
 - Windows 包运行时提交为 617b4bb64673e2b485fe8e85469c74d025ec11b7，PCK SHA-256 为 d1ed5c2a550a3b7e31ad15a58355aa66c783a4080d42b57834ca578740d3014e，校验 3876 个条目。直接启动交付的 EXE 退出码为 0。棋摊中文 110/0、英文 87/0；章节中文 50/0、英文 45/0。英文旧档测试先前在封面动效结束前取按钮，中途一次截图又遇到系统内存不足；改为等待真实控件并独立复跑后通过。实机截图及日志随本版存放在 QA 下。
+
+## 2026-12-09 · Postal handling and task guidance
+
+The standalone `45d07b82` Windows data passed the uninterrupted Chinese and English campaigns (1345 and 1368), the two flyer and witness replays (122 and 133), the object rendering and persistence checks (73), and the exterior handwork replay (23). Both task layout suites passed their assertions. One Chinese graphics shutdown reported resources in use, and an attempted rerun hit a host allocation failure. The full results, tested days, art provenance and package hash are in [Postal handling and player deductions](docs/testing/POSTAL_OBJECTS_20261209.md).
