@@ -217,6 +217,8 @@ func _paper(record: Dictionary) -> void:
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
     elif kind == "paw_stub":
         var title := UI.label(sheet,record.header[int(english)],Rect2(59,39,620,54),27,Color("405c56"))
+        UI.contain_caption(title)
+        title.size=Vector2(620,54)
         title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         for y:float in [105.0,294.0]:
             var rule:=ColorRect.new()
