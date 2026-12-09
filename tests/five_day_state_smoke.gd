@@ -57,8 +57,10 @@ func run()->void:
         while not state.state.finished and loops<160:
             loops+=1
             if state.day_complete():
+                check(int(state.state.minute)==1200,"completed rounds leave town in the night phase")
                 for i in state.catalog.nights[int(state.state.day)-1].objects.size():check(state.inspect_attic(i),"record attic object")
                 check(state.sleep(),"advance only from bed")
+                check(int(state.state.minute)==540,"the next morning resets the narrative clock")
                 continue
             var current:Dictionary=state.current_step()
             check(not current.is_empty(),"reachable next step")
@@ -66,6 +68,10 @@ func run()->void:
             var expected:String=state.token()
             var answer:=solve(current,variant)
             var before:Dictionary=state.state.duplicate(true)
+            if expected in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
+                answer["extracted"]=true
+            if expected.begins_with("rae:") or expected.begins_with("maya_private:"):
+                check(not state.may_extract(expected),"private correspondence grants no extraction")
             check(not state.submit(expected,answer,"wrong-place").is_empty(),"wrong place blocked")
             check(state.state==before,"wrong place retains progress")
             if current.kind=="pack":
@@ -105,6 +111,9 @@ func run()->void:
             var result:String=resumed.submit(expected,answer,current.place)
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
+            check(int(resumed.state.minute)>=int(before.minute),"the sky advances with story progress "+expected)
+            if answer.get("extracted",false):
+                check(resumed.work(resumed.current_id()).get("answer",{}).get("extracted",false),"physical extraction remains exposed at the next step")
             if expected in State.DELIVERY_MILESTONES:
                 check(not resumed.delivery_record(expected).is_empty(),"committed recipient acknowledgement records delivery "+expected)
             check(not resumed.submit(expected,answer,current.place).is_empty(),"double completion blocked")
