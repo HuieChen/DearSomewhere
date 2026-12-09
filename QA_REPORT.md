@@ -4,11 +4,11 @@ The Windows playtest build from `dba9d8c8` uses the conversation stationery’s 
 
 | Day | Scenes checked from a fresh save |
 | --- | --- |
-| 1 | Opening and first counter letter, paper handling, both postal rooms, record-shop entry and the upstairs and downstairs controls. |
-| 2 | Resident deliveries, letter inspection, the folded card, both stair directions and the departure photograph. |
-| 3 | Delivery papers, return to the postal workroom, upstairs passage and the night’s two keepsakes. |
+| 1 | Opening and first counter letter, paper handling, both postal rooms, record-shop entry, the folded music card and the upstairs and downstairs controls. |
+| 2 | The cat letter, the bread puzzle, the food truck, both stair directions and the departure photograph. |
+| 3 | Delivery papers, the three upstairs manuscripts (two, three and four pages), return to the postal workroom and the night’s two keepsakes. |
 | 4 | Resident handoffs, workroom and loft, both stair controls, keepsakes and the pillow slip. |
-| 5 | Upstairs manuscript pages, return to the desk, the music card, Anne’s own letter and the ending. There is no fifth-night bedtime. |
+| 5 | The upstairs control, return to the desk, the music card, Anne’s own letter and the ending. There is no fifth-night bedtime. |
 
 The source game completed a Chinese OpenGL window replay with 1,383 routed-input assertions. The exact Windows PCK completed both fresh-save input replays, Chinese 1,386 and English 1,364, with zero failed assertions. Four settings dropdowns passed 24 open, close and rotation checks across both languages in the packaged OpenGL window. The two-room passage passed 48 checks at 1280×720, 1920×1080 and 2560×1440. Optional workshop screens were updated at their shared controls. They did not each receive a separate five-day visual replay.
 
