@@ -99,6 +99,9 @@ func travel(place:String)->bool:
     return verify(host.campaign.at(place),"map arrives at "+place)
 func enter_story_shop(place: String) -> bool:
     await key(KEY_E)
+    var deadline := Time.get_ticks_msec() + 10000
+    while host.view=="world" and is_instance_valid(host.walker) and host.walker.walking and Time.get_ticks_msec()<deadline:
+        await process_frame
     await wait_ready()
     return verify(host.view == place, "entered the open shop " + place)
 
