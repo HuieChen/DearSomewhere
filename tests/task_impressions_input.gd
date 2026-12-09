@@ -61,12 +61,14 @@ func run() -> void:
     check(host.find_child("TaskImpressions",true,false)==null,"arrival does not add a second task card")
     check(is_instance_valid(host.find_child("OpenTasks",true,false)),"the authored task slip stays available")
     await shot("01-arrival")
-    var hud:=host.find_child("OpenTasks",true,false)
+    var hud:=host.find_child("OpenTasks",true,false) as TextureButton
     var original_text:String=hud.get_node("TaskPreview0").text
+    if not english:
+        check(hud.get_node("TaskPreview1").text.is_empty(),"short Chinese assignment stays in one box")
     var confirmed:=[]
     journey.task_marked.connect(func(_key:String):
         var tick:Control=hud.get_node("TaskHudCompletionTick")
-        confirmed.append(tick.visible and hud.get_node("TaskPreview0").text==original_text))
+        confirmed.append(tick.visible and hud.get_node("TaskPreview0").text==original_text),CONNECT_ONE_SHOT)
     var speaker:=host.find_child("TalkToOpeningMossner",true,false) as Control
     check(is_instance_valid(speaker),"opening speaker on the post office counter")
     if speaker!=null:
@@ -80,6 +82,10 @@ func run() -> void:
     check(journey.token()=="grandmother:1","input completes the conversation")
     check(confirmed==[true],"the just-finished HUD item is checked before being replaced")
     check(host.find_child("TaskImpressionPaper",true,false)==null,"Mossner's completed handoff does not add a paper overlay")
+    if is_instance_valid(host.modal):
+        await wait(1.12)
+        check(hud.get_node("TaskHudCompletionTick").visible,"the check waits while the desk close-up covers the slip")
+        await key(KEY_ESCAPE)
     await shot("02-after-handoff")
     await wait(1.12)
     check(not hud.get_node("TaskHudCompletionTick").visible and hud.get_node("TaskPreview0").text!=original_text,"the next task replaces the checked item without opening the sheet")
@@ -96,6 +102,7 @@ func run() -> void:
     journey.path=saved_path+"/blocked/save.json"
     check(not journey.collect_mail("grandmother",["grandmother"]),"failed pickup write returns failure")
     check(journey.state.task_marks["1"]==marks and journey.token()=="grandmother:1","failed save awards nothing")
+    check(not hud.get_node("TaskHudCompletionTick").visible,"failed save never checks the HUD item")
     journey.path=saved_path
     check(journey.collect_mail("grandmother",["grandmother"]),"retry commits real addressed pickup")
     check(journey.state.task_marks["1"].size()==2,"atomic pickup earns exactly one mark")

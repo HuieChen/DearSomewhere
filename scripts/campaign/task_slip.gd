@@ -13,6 +13,7 @@ const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
 const HUD_SCALE := .372
 const HUD_INK := 17
+const HUD_PREFERRED_MIN_INK := 14
 const HUD_MIN_INK := 12
 const HUD_HEADING := 18
 const HUD_ROW_HEIGHT := 68.0
@@ -35,6 +36,7 @@ class TaskPreview extends TextureButton:
         if day!=current_day:
             if transition:transition.kill()
             transition=null
+            set_process(false)
             day=current_day
         if transition:return
         if campaign.task_hud_checks.is_empty():
@@ -51,7 +53,19 @@ class TaskPreview extends TextureButton:
         transition.tween_method(_ink_opacity,0.0,1.0,.20)
         transition.finished.connect(func():
             transition=null
+            set_process(false)
             show_current(day))
+        set_process(true)
+        _process(0.0)
+
+    func _process(_delta:float)->void:
+        if not transition:return
+        # A close-up can cover the slip immediately after the save.
+        var can_see_slip:=is_visible_in_tree() and not is_instance_valid(campaign.host.modal)
+        if can_see_slip and not transition.is_running():
+            transition.play()
+        elif not can_see_slip and transition.is_running():
+            transition.pause()
 
     func _ink_opacity(opacity:float)->void:
         for label:Label in rows:label.modulate.a=opacity
@@ -61,18 +75,26 @@ class TaskPreview extends TextureButton:
         tick.visible=checked
         _ink_opacity(1.0)
         var sample:=rows[0]
-        var lines_per_row:=1
         var points:=HUD_INK
+        var fewest_lines:=0
         var layout:=TextParagraph.new()
         layout.width=sample.size.x-2.0
         layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
-        while true:
-            sample.add_theme_font_size_override("font_size",points)
-            lines_per_row=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
-            layout.clear()
-            layout.add_string(task,UI.ACTION_FONT,points,campaign.host.preferences.values.language)
-            if layout.get_line_count()<=rows.size()*lines_per_row or points==HUD_MIN_INK:break
-            points-=1
+        for candidate in range(HUD_INK,HUD_MIN_INK-1,-1):
+            sample.add_theme_font_size_override("font_size",candidate)
+            var available_lines:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
+            _shape(layout,task,candidate)
+            var count:=layout.get_line_count()
+            if count<=rows.size()*available_lines and (fewest_lines==0 or count<fewest_lines):
+                points=candidate
+                fewest_lines=count
+            if count<=1 or (candidate<=HUD_PREFERRED_MIN_INK and fewest_lines>0):
+                break
+            if candidate==HUD_MIN_INK and fewest_lines==0:
+                points=candidate
+        _shape(layout,task,points)
+        sample.add_theme_font_size_override("font_size",points)
+        var lines_per_row:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
         var capacity:=rows.size()*lines_per_row
         for i in rows.size():
             var label:=rows[i]
@@ -88,6 +110,10 @@ class TaskPreview extends TextureButton:
                     line+="…"
                 lines.append(line)
             label.text="\n".join(lines)
+
+    func _shape(layout:TextParagraph,task:String,points:int)->void:
+        layout.clear()
+        layout.add_string(task,UI.ACTION_FONT,points,campaign.host.preferences.values.language)
 
 static func texture(kind:String)->Texture2D:
     if stock.has(kind):return stock[kind]
@@ -120,6 +146,7 @@ static func mount(bar:Control,campaign:Node)->void:
     var button:=TaskPreview.new()
     button.name="OpenTasks"
     button.campaign=campaign
+    button.set_process(false)
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var art:=texture("clipped")
     button.texture_normal=art
