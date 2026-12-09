@@ -2983,12 +2983,22 @@
     {
       "id": "rae",
       "day": 4,
-      "title": "外婆写给 Rae 的信",
+      "title": "撕破的花纹信封",
       "steps": [
         {
           "kind": "inspect",
           "place": "post_office",
           "title": "核对周四的约定",
+          "repair_reaction": [
+            {
+              "zh": "Jo……这个 J 我认得。是外婆写的？",
+              "en": "Jo… I know that J. Grandma wrote this?"
+            },
+            {
+              "zh": "「亲爱的」……她是写给外公的吗？可他们俩都离婚了呀。",
+              "en": "“To my darling”… Did she mean Grandpa? But they got divorced."
+            }
+          ],
           "pages": [
             "手记里只记了星期四。Xanni 的演出索引和 Maya 留下的节目单，都印着「周四晚场」。",
             "旧节目录音的借听登记上，有 Rae 的签名。"
@@ -3308,7 +3318,7 @@
         "solmere"
       ],
       "minute": 1050,
-      "title_en": "Grandma's letter to Rae",
+      "title_en": "The torn floral envelope",
       "memory_en": "Rae opened Grandma's letter herself. She gave me the photo and said she'd bring the recording tomorrow."
     },
     {
