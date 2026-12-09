@@ -96,6 +96,22 @@ func run():
 	var before_fuel:float=burner.fuel_mass_kg
 	var hot:=await pour_oil()
 	check(not burner.charred,"pressing pour grants no achievement before the oil arrives")
+	var deadline := Time.get_ticks_msec() + 3000
+	while not burner.charred and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	var toast := game.hud.get_node_or_null("CharredTruckAchievement") as Control
+	var named_title: Label
+	if is_instance_valid(toast):
+		for label: Label in toast.find_children("*", "Label", false, false):
+			if label.text == ("Charcoal-grilled Truck" if "--english" in OS.get_cmdline_user_args() else "碳烤餐车"):
+				named_title = label
+	check(is_instance_valid(named_title) and named_title.is_visible_in_tree() and game.achievements.has_charred_truck(), "saved achievement presents its localized name on the live HUD")
+	if is_instance_valid(named_title) and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var visible_rect: Rect2 = named_title.get_global_rect()
+		check(root.get_visible_rect().encloses(visible_rect) and visible_rect.has_area(), "the achievement title fits on the captured frame")
+		root.get_texture().get_image().save_png(folder.path_join("achievement-unlock.png"))
+		print("ACHIEVEMENT_FRAME ", named_title.text)
 	await wait_s(.8)
 	check(burner.charred and burner.smoke>0,"oil actually reaching the lit ring chars and smokes the truck")
 	check(is_equal_approx(burner.fuel_mass_kg-before_fuel,.00273),"burner fuel retains the exact mass of the 3 ml oil portion")
