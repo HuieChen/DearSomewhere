@@ -1778,3 +1778,7 @@ Windows 验证包 `DearSomewhere-PostalRound-9c50542d`，PCK SHA-256 `a81d262ab8
 ## Kitchen material and interaction release — 2026-12-09
 
 Runtime `7c42d12f`, standalone PCK `77a23e12e6f132becf2df8bc692572113062613c3feaf8150d17544d391c870a`: all 34 exact-package gates pass (2,997 assertions including source identity/explicit verbose repeats), no SCRIPT ERROR or ERROR in final gate logs. Five campaign days each pass 91, two-language kitchen replay 396, recipe language/layout 681, actual ingredient-to-resident engine meal 44 and failed-save/audio retirement 62. Actual native full meal remains precisely scoped to 4c686c53; final-source native UI and official EXE language/continuation/exit are separate verified results. Subjective headphone listening, novice comfort and successful OS corner-handle dragging remain unverified; native wheel scaling/Undo and exact engine handle input passed. Full evidence, limitations and supplied-art provenance: [KITCHEN_RELEASE_20261209.md](docs/testing/KITCHEN_RELEASE_20261209.md). Latest remains with the unified release owner.
+
+## 2026-12-09 · 地图悬停即时反馈
+
+移入建筑后即显示名称和标记，取消原先的悬停/静止等待；小幅连续移动和按住鼠标不再推迟或清空名称。保留空隙退隐、取消点选、键盘导航、原图和原热区。完整基础 PCK 加单份地图脚本的对照：旧版 72 项中 42 项失败，修复后 72/0；OpenGL 双语五天地图入口、13 地点和三尺寸 384/0，另补键鼠切换及同尺寸矩阵 396/0。图形十次首次悬停九次约 16–17 ms，一次 42.7 ms；旧版约 429–456 ms。不是五日完整通关验收。额外旧跨街区 GPU 夹具因分配失败中止；实际系统鼠标复核遇捕获错窗及用户输入，仍待验。三个 Latest 本窗未更新。[证据、逐日范围及未通过项](docs/testing/MAP_HOVER_RESPONSE_20261209.md)。

@@ -82,9 +82,6 @@ var _last_pointer_position:=Vector2.INF
 var _caption:Label
 var _caption_alpha:=0.0
 var _caption_target:Button
-var _pending_caption:Button
-var _hover_dwell:=0.0
-var _pointer_still:=0.0
 var _sources:Array[String]=[]
 var _source_index:=0
 var _source_label:Label
@@ -107,8 +104,6 @@ func _display_source()->void:
 	_source_label.text=_sources[_source_index]
 	_source_button.text="%s  %d / %d  ›" % [_source_title,_source_index+1,_sources.size()]
 	_source_button.accessibility_name=_source_button.tooltip_text+" · "+_source_button.text
-const HOVER_DWELL:=0.26
-const EXIT_GRACE:=0.30
 const HOVER_GAP_GRACE:=0.16
 var _press_amount:=0.0
 var _pointer_in_gap:=false
@@ -137,12 +132,33 @@ func _sync_pointer_hover(viewport_point:Vector2)->void:
 		return
 	_pointer_in_gap=false
 	_pointer_gap_elapsed=0.0
-	if resolved==_hovered_destination:return
+	if resolved==_hovered_destination:
+		if not _keyboard_navigation:_show_destination(resolved)
+		return
 	_hovered_destination=resolved
 	_last_pointer_position=viewport_point
-	_pointer_still=0.0
 	_keyboard_navigation=false
+	_show_destination(resolved)
+
+func _show_destination(destination:Button)->void:
+	# Names and pins are input feedback, not tooltips. Resolve them in the same
+	# event as the pointer/focus change; movement must not keep resetting a dwell.
+	_caption_target=destination
+	_caption_alpha=1.0 if is_instance_valid(destination) else 0.0
+	_update_caption()
 	queue_redraw()
+
+func _update_caption()->void:
+	if not is_instance_valid(_caption):return
+	if is_instance_valid(_caption_target):
+		var destination:=str(_caption_target.name).trim_prefix("Map_")
+		var names:Array=DESTINATION_NAMES.get(destination,[destination,destination])
+		var host:=_host()
+		_caption.text=host._tr(names[0],names[1]) if host!=null else str(names[0])
+	# The post office already has a permanent printed label.
+	if is_instance_valid(_caption_target) and _caption_target.name==&"Map_post_office":_caption_alpha=0.0
+	_caption.modulate.a=_caption_alpha
+	_layout_caption()
 
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -177,7 +193,7 @@ func _focus_destination()->void:
 			child.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 			child.mouse_entered.connect(func():_sync_pointer_hover(get_viewport().get_mouse_position()))
 			child.mouse_exited.connect(func():_sync_pointer_hover(get_viewport().get_mouse_position()))
-			child.button_down.connect(func():_pressed_destination=child;queue_redraw())
+			child.button_down.connect(func():_pressed_destination=child;_show_destination(child))
 			child.button_up.connect(func():_pressed_destination=null;queue_redraw())
 			if first==null:first=child
 			if str(child.name)==preferred:_focused_destination=child
@@ -189,6 +205,7 @@ func _host()->Node:
 	return node
 func _map_focus_changed(control:Control)->void:
 	_focused_destination=control if control is Button and control.get_parent()==self and str(control.name).begins_with("Map_") else null
+	if _keyboard_navigation:_show_destination(_focused_destination)
 	queue_redraw()
 
 func _hotspot_at(viewport_point:Vector2)->Button:
@@ -222,15 +239,15 @@ func _input(event:InputEvent)->void:
 	# actual navigation event replaces the pointer's current target.
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_TAB,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
 		_keyboard_navigation=true
-		queue_redraw()
+		_show_destination(_focused_destination)
 	elif event is InputEventMouseMotion:
 		# Keep the hover reference while keyboard navigation is active: movement
 		# within that same building must restore it without another mouse_entered.
 		if event.position!=_last_pointer_position:
-			if _last_pointer_position.distance_to(event.position)>4.0:_pointer_still=0.0
 			_last_pointer_position=event.position
 			_sync_pointer_hover(event.position)
 			_keyboard_navigation=false
+			if is_instance_valid(_hovered_destination):_show_destination(_hovered_destination)
 			queue_redraw()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		_keyboard_navigation=false
@@ -242,7 +259,6 @@ func _input(event:InputEvent)->void:
 		queue_redraw()
 func _process(delta:float)->void:
 	_hub_phase=fmod(_hub_phase+delta,TAU)
-	_pointer_still+=delta
 	if _pointer_in_gap and is_instance_valid(_hovered_destination):
 		_pointer_gap_elapsed+=delta
 		if _pointer_gap_elapsed>=HOVER_GAP_GRACE:
@@ -250,26 +266,13 @@ func _process(delta:float)->void:
 			_pointer_in_gap=false
 			queue_redraw()
 	var selected:Button=_pressed_destination if is_instance_valid(_pressed_destination) else (_focused_destination if _keyboard_navigation else _hovered_destination)
-	var immediate:=_keyboard_navigation or is_instance_valid(_pressed_destination)
-	if selected!=_pending_caption:
-		_pending_caption=selected;_hover_dwell=0.0
-	else:_hover_dwell+=delta
-	var ready:=immediate or (_hover_dwell>=(HOVER_DWELL if is_instance_valid(selected) else EXIT_GRACE) and (not is_instance_valid(selected) or _pointer_still>=.10))
-	# Keep the old label anchored through flyovers; relocate only while invisible.
-	if ready and selected!=_caption_target:
-		_caption_alpha=move_toward(_caption_alpha,0.0,delta/.10)
-		if _caption_alpha<=0.0 or immediate:_caption_target=selected;_caption_alpha=0.0
-	else:_caption_alpha=move_toward(_caption_alpha,1.0 if is_instance_valid(_caption_target) else 0.0,delta/FADE_SECONDS)
+	if is_instance_valid(selected):
+		if selected!=_caption_target:_show_destination(selected)
+	else:
+		_caption_alpha=move_toward(_caption_alpha,0.0,delta/FADE_SECONDS)
+		if _caption_alpha<=0.0:_caption_target=null
 	_press_amount=move_toward(_press_amount,1.0 if is_instance_valid(_pressed_destination) else 0.0,delta/.08)
-	if is_instance_valid(_caption_target):
-		var destination:=str(_caption_target.name).trim_prefix("Map_")
-		var names:Array=DESTINATION_NAMES.get(destination,[destination,destination])
-		var host:=_host()
-		_caption.text=host._tr(names[0],names[1]) if host!=null else str(names[0])
-	# The postal name is already permanently printed beside its envelope marker.
-	if is_instance_valid(_caption_target) and _caption_target.name==&"Map_post_office":_caption_alpha=0.0
-	_caption.modulate.a=_caption_alpha
-	_layout_caption();queue_redraw()
+	_update_caption();queue_redraw()
 
 func _draw()->void:
 	var art:=map_texture()
