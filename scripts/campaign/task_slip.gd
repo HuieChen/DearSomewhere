@@ -64,11 +64,12 @@ static func mount(bar:Control,campaign:Node)->void:
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
     for i in ROW_CHECK_Y.size():
-        var box:=Rect2(795,ROW_CHECK_Y[i]-47,330,94)
+        var box:=Rect2(795,ROW_CHECK_Y[i]-54,330,108)
         var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),16,Color("604838"))
         line.name="TaskPreview%d"%i
         line.mouse_filter=Control.MOUSE_FILTER_IGNORE
         line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        line.autowrap_mode=TextServer.AUTOWRAP_OFF
         line.add_theme_font_override("font",UI.ACTION_FONT)
         line.add_theme_constant_override("line_spacing",0)
         line.clip_text=true
@@ -96,10 +97,12 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
     var points:=16
     var language:String=campaign.host.preferences.values.language
+    var sample:=button.get_node("TaskPreview0") as Label
     while true:
+        sample.add_theme_font_size_override("font_size",points)
         layout.clear()
         layout.add_string(task,UI.ACTION_FONT,points,language)
-        if layout.get_line_count()<=6 or points==14:break
+        if (layout.get_line_count()<=6 and sample.get_line_height()*2<=sample.size.y) or points==14:break
         points-=1
     for i in ROW_CHECK_Y.size():
         var label:=button.get_node("TaskPreview%d"%i) as Label
