@@ -1,6 +1,6 @@
 extends Control
 signal changed
-signal fragment_released(piece)
+signal fragment_released(piece,release_at:Vector2)
 signal picked
 const Piece=preload("res://extensions/collage_letter/scripts/v3/paper_object.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
@@ -70,7 +70,7 @@ func add_fragment(d:Dictionary,at:Vector2=Vector2(545,355)):
  p.picked.connect(func(paper):selected=paper;picked.emit())
  p.changed.connect(func(_p):changed.emit())
  p.examined.connect(func(paper):selected=paper)
- p.dropped.connect(func(piece):fragment_released.emit(piece);changed.emit())
+ p.dropped.connect(func(piece,release_at:Vector2):fragment_released.emit(piece,release_at);changed.emit())
  add_child(p);fragments.append(p);changed.emit();return p
 func placed() -> Array:
  var result=[]

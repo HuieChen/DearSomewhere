@@ -322,10 +322,10 @@ func _refresh_scrap_pocket()->void:
 	close_modal()
 	open_saved_scraps()
 
-func _drop_on_drawer(part: Control) -> void:
+func _drop_on_drawer(part: Control,release_at:Vector2) -> void:
 	if is_instance_valid(modal) or is_instance_valid(packing): return
 	var pocket:=ui.get_node("SavedScraps") as Button
-	if pocket.get_rect().has_point(get_local_mouse_position()):store_scrap(part)
+	if pocket.get_global_rect().has_point(release_at):store_scrap(part)
 
 const SCRAP_TRAY := Rect2(842,290,362,192)
 const POCKET_SIZE := Vector2(171,86)

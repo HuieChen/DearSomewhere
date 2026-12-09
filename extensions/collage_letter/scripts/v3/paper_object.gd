@@ -1,7 +1,7 @@
 extends Control
 ## A single physical paper surface, shared by clues and all composer modes.
 signal picked(paper)
-signal dropped(paper)
+signal dropped(paper,release_at:Vector2)
 signal examined(paper)
 signal changed(paper)
 enum State { FLAT, HOVERED, HELD, DRAGGING, SNAPPED, FIXED }
@@ -60,7 +60,7 @@ func _input(e:InputEvent) -> void:
   state=State.FLAT;resizing=false
   var tw=create_tween();tw.tween_property(self,"lift",0.0,0.12);tw.parallel().tween_method(func(_v):queue_redraw(),0.0,1.0,0.12)
   position.x=clampf(position.x,-size.x*0.25,1400-size.x*0.35);position.y=clampf(position.y,133,790-size.y*0.3)
-  dropped.emit(self);changed.emit(self);queue_redraw();get_viewport().set_input_as_handled()
+  dropped.emit(self,e.position);changed.emit(self);queue_redraw();get_viewport().set_input_as_handled()
 func flip() -> void:
  if turn>0:return
  turn=1;var tw=create_tween();var original=scale.x
