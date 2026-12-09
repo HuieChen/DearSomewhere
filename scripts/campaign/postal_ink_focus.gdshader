@@ -1,6 +1,5 @@
 shader_type canvas_item;
 render_mode unshaded;
-#include "res://scripts/ui/paper_fibre.gdshaderinc"
 
 uniform vec2 marking;
 uniform float clarity = 0.0;
@@ -24,6 +23,6 @@ void fragment() {
         / max(a.a+b.a+c.a+d.a+centre.a*2.0,0.001);
     float around_ink = 1.0 - smoothstep(53.0,116.0,distance(page_position,marking));
     vec3 ink = mix(centre.rgb,dye,around_ink*(1.0-clarity)*0.65);
-    COLOR = vec4(paper_fibres(ink, UV),centre.a)*tint;
+    COLOR = vec4(ink,centre.a)*tint;
 }
 

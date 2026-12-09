@@ -175,7 +175,8 @@ func _pose(value: float) -> void:
     lining.visible = not face.visible
     flap.visible = lining.visible
     front.visible = lining.visible
-    flap.scale.y = cos(hinge*PI)*lerpf(1.0,.82,hinge)
+    var open_height := .40 if is_instance_valid(flap_inside) else .82
+    flap.scale.y = cos(hinge*PI)*lerpf(1.0,open_height,hinge)
     if is_instance_valid(flap_inside):
         flap_inside.visible = hinge >= .5
     flap.position.y = bounds.position.y + bounds.size.y * .03 * hinge

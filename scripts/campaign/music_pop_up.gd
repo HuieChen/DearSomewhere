@@ -61,8 +61,6 @@ func _printed_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, art: Texture2
 			_project(b.lerp(c, bottom)), _project(a.lerp(d, bottom))])
 		var uv := PackedVector2Array([Vector2(0,top), Vector2(1,top), Vector2(1,bottom), Vector2(0,bottom)])
 		draw_polygon(vertices, PackedColorArray([tone]), uv, art)
-		if art==SKY or art==COVER:
-			preload("res://scripts/ui/paper_fibre.gd").polygon(self,vertices,uv)
 
 # The back leaf stays on the street. Only the free edge reacts to a hand.
 var edge_lift := 0.0:
@@ -121,7 +119,6 @@ func _draw_ground() -> void:
 	draw_colored_polygon(PackedVector2Array([front[2],back[2],back[3],front[3]]),CARD_EDGE)
 	var uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 	draw_polygon(front,PackedColorArray([Color("f7f0e1")]),uv,COVER)
-	preload("res://scripts/ui/paper_fibre.gd").polygon(self,front,uv)
 
 func _draw() -> void:
 	if ground_pose:

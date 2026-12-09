@@ -31,7 +31,6 @@ const LABELS := {
 var controller:Node
 var small:=false
 var lifting:=false
-var handoff_pending:=0
 
 class DeskLetter extends Button:
     var face:Control
@@ -77,7 +76,7 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
     return button
 
-func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail_delivered:bool=true)->void:
+func configure(owner_node:Node,room_view:bool=false)->void:
     controller=owner_node
     small=room_view
     mouse_filter=MOUSE_FILTER_IGNORE if small else MOUSE_FILTER_STOP
@@ -91,34 +90,14 @@ func configure(owner_node:Node,room_view:bool=false,from_mossner:bool=false,mail
     var day:int=controller.journey.state.day
     var pending:Array=[]
     var batch:Array=BATCHES[day-1]
-    for id:String in (batch if mail_delivered else []):
+    for id:String in batch:
         var state:Dictionary=controller.journey.state.events[id]
         if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
             pending.append(id)
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
-    # Let Mossner's handover settle before a new activation can pick a letter.
-    # A quick second Enter from the final dialogue page must not collect the
-    # first envelope merely because keyboard focus moved to the new surface.
-    # Mossner sets Anne's personal letter down last. Only its own paper moves;
-    # the other envelopes remain available after the handover.
-    if from_mossner and day == 1 and "grandmother" in pending:
-        pending.erase("grandmother")
-        pending.append("grandmother")
-    handoff_pending=pending.size() if from_mossner else 0
-    for i in pending.size():
-        var letter:=_letter(pending[i],batch.find(pending[i]),batch.size())
-        if from_mossner:
-            var rest:=letter.position
-            letter.position+=Vector2(-26,-118-i*9)
-            var deal:=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-            deal.tween_property(letter,"position",rest,.31).set_delay(.16*i if day==1 else .055*i)
-            deal.finished.connect(func():
-                handoff_pending=maxi(0,handoff_pending-1)
-                if handoff_pending==0:
-                    invite(str(controller.journey.current_id())))
-            letter.set_meta("arrival_tween",deal)
-    if from_mossner and not pending.is_empty():controller.host.sound.play("paper")
+    for id:String in pending:
+        _letter(id,batch.find(id),batch.size())
     if small:
         var tool:=DeskLetter.new()
         tool.name="CounterMagnifier"
@@ -225,15 +204,16 @@ func _letter(id:String,index:int,total:int)->Button:
     btn.button_down.connect(btn.rest_pose)
     btn.button_up.connect(btn.rest_pose)
     btn.pressed.connect(func():
-        if lifting or controller.host.busy or handoff_pending>0:return
+        if lifting or controller.host.busy:return
         if small:
             if not is_instance_valid(controller.host.modal):controller.approach_sorting_counter(id)
+            return
+        if not controller._morning_seen():
+            controller.open_desk()
             return
         lifting=true
         btn.picked_up=true
         if btn.hover_motion:btn.hover_motion.kill()
-        if btn.has_meta("arrival_tween"):
-            (btn.get_meta("arrival_tween") as Tween).kill()
         btn.z_index=1
         var lift:=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
         lift.tween_property(btn,"position:y",btn.position.y-22.0,.16)

@@ -335,7 +335,8 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         UI.place(trace,sheet,Rect2(art_box.position+image_bounds.position,image_bounds.size))
         var already_tilted:bool=bool(record.get("prepared",false)) or (found and not record.has("trace_notes"))
         trace.configure(kind,already_tilted,art,english)
-        trace.focus_material = AuthoredMail.Fibre.finish(preload("res://scripts/campaign/postal_ink_focus.gdshader"))
+        trace.focus_material = ShaderMaterial.new()
+        trace.focus_material.shader = preload("res://scripts/campaign/postal_ink_focus.gdshader")
         trace.focus_material.set_shader_parameter("marking",image_bounds.position+trace.centre)
         surface.material = trace.focus_material
         mark = Rect2(OBJECT.position+trace.position+trace.centre-Vector2(38,28),Vector2(76,56))
@@ -405,7 +406,7 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     else:
         image.texture = texture
     image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    AuthoredMail.filter_paper(image,region.has_area())
+    AuthoredMail.filter_paper(image)
     image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if fit else TextureRect.STRETCH_SCALE
     image.texture_filter = TEXTURE_FILTER_LINEAR
     image.mouse_filter = MOUSE_FILTER_IGNORE

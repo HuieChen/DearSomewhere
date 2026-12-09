@@ -58,7 +58,8 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     if progress.get("mask") is Array:mask_at=Vector2(progress.mask[0],progress.mask[1])
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
-    var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Mail.RAE_ENVELOPE,mode=="pieces")
+    var placement := Mail.RAE_ENVELOPE if mode == "pieces" else Rect2(18,0,616,374)
+    var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),placement,mode=="pieces")
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":
         dust_amount=Dust.remaining(progress)

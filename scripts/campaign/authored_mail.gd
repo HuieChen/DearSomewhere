@@ -6,7 +6,6 @@ const CATALOG = preload("res://assets/authoring/campaign_mail_20261204/catalog.j
 const STATIONERY = preload("res://scripts/campaign/stationery.gdshader")
 const Fibre = preload("res://scripts/ui/paper_fibre.gd")
 static var paper_material:ShaderMaterial
-static var illustration_material:ShaderMaterial
 const ROOT = "res://assets/authoring/campaign_mail_20261204/"
 const JO_PAPER_REGION := Rect2(317,93,880,1138)
 const COMMON_SHEET := "thanks_sheet"
@@ -42,24 +41,22 @@ static func inspection(token: String, page: int, material: String) -> String:
         return "ordinary_closed"
     return role
 
-static func filter_paper(surface:CanvasItem, is_stock:=true)->void:
+static func filter_paper(surface:CanvasItem)->void:
     if paper_material==null:
-        paper_material=Fibre.finish(STATIONERY)
-        illustration_material=paper_material.duplicate()
-        illustration_material.set_shader_parameter("fibre_strength",0.0)
+        paper_material=ShaderMaterial.new()
+        paper_material.shader=STATIONERY
     surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-    surface.material=paper_material if is_stock else illustration_material
+    surface.material=paper_material
 
 static func period_finish(period: int, envelope: bool = false) -> ShaderMaterial:
     var age := clampi(period, 0, 2)
-    var finish := Fibre.finish(STATIONERY)
+    var finish := ShaderMaterial.new()
+    finish.shader = STATIONERY
     var stock := [Color("c49e63"), Color("d8b394"), Color("ead6b2")]
     var seal := [Color("6f2522"), Color("8d4b32"), Color("a45748")]
     var dye: Color = stock[age]
     dye.a = .64 if envelope else .30
     finish.set_shader_parameter("paper_dye", dye)
-    finish.set_shader_parameter("paper_wear", [1.12,.62,.22][age])
-    finish.set_shader_parameter("wear_seed", float(age) * 23.0)
     if envelope:
         var wax: Color = seal[age]
         wax.a = .7
@@ -93,7 +90,8 @@ static func place_reading_sheet(parent:Control,role:String,box:Rect2,tint:=Color
     return frame.get_transform()*bounds
 
 static func soften_sheet(frame:Control,bounds:Rect2)->void:
-    var finish:=Fibre.finish(preload("res://scripts/campaign/paper_surface.gdshader"))
+    var finish:=ShaderMaterial.new()
+    finish.shader=preload("res://scripts/campaign/paper_surface.gdshader")
     finish.set_shader_parameter("sheet_bounds",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
     frame.get_child(0).material=finish
 
@@ -173,7 +171,10 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
         filter_paper(sheet_art)
         return sheet
     var entry: Dictionary = CATALOG.data[role]
-    var source := load(ROOT + str(entry.get("cutout",entry.file))) as Texture2D
+    # The printed POST card is a straight cut from the opaque scan. Its
+    # registered quad already describes the edge, so it needs no alpha matte.
+    var clean_card := role == "zhou_ad"
+    var source := load(ROOT + str(entry.file if clean_card else entry.get("cutout",entry.file))) as Texture2D
     var frame := Control.new()
     frame.name = "Authored_" + role
     frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -224,10 +225,19 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
             vertices.append(padding + (point - source_area.position) * ratio)
     var shape := Polygon2D.new()
     shape.polygon = vertices
+    if clean_card:
+        var centre := source_area.get_center()
+        for i in pixels.size():
+            pixels[i] = pixels[i].move_toward(centre, 2.0)
     shape.uv = pixels
     shape.texture = source
     shape.antialiased = true
     filter_paper(shape)
+    if clean_card:
+        var trimmed := paper_material.duplicate() as ShaderMaterial
+        var fitted := dimensions * ratio
+        trimmed.set_shader_parameter("print_trim", Vector4(padding.x,padding.y,fitted.x,fitted.y))
+        shape.material = trimmed
     if entry.has("cutout"):
         shape.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     frame.add_child(shape)
@@ -242,8 +252,8 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
     return frame
 
 # The private enclosure stays folded with its blank reverse facing up.
-const RAE_ENVELOPE := Rect2(18,0,616,374)
-const RAE_ENCLOSURE := Rect2(37,390,305,135)
+const RAE_ENVELOPE := Rect2(66,18,616,374)
+const RAE_ENCLOSURE := Rect2(85,408,305,135)
 static func place_rae_enclosure(parent:Control,box:Rect2)->Control:
     var leaf:=Control.new()
     leaf.name="RaeFoldedSheet"

@@ -35,18 +35,17 @@ func run()->void:
     await key(KEY_ESCAPE)
     await wait_ready()
     if not verify(node("TalkToOpeningMossner")!=null and not is_instance_valid(host.modal),"fresh arrival waits for Anne to approach Mossner"):quit(1);return
-    var held:=node("MossnerHoldingLetter")
-    verify(held.get_node("OutsideAddress").text=="Anne","the address is already on the envelope in Mossner’s hand")
+    var letter_on_wood := node("CounterMailPile").get_node("DeskLetter_grandmother") as Control
+    verify(node("MossnerHoldingLetter")==null and letter_on_wood.find_child("OutsideAddress",true,false).text=="Anne","Mossner is empty-handed and Anne’s named envelope is already on the counter")
     await shot("arrival")
-    await hover_on(held)
-    verify(not held.has_node("InteractionLight"),"the held letter has no hover lamp")
+    await hover_on(letter_on_wood)
+    verify(not letter_on_wood.has_node("InteractionLight"),"the table letter has no hover lamp")
     await shot("arrival-hover")
     await click("CounterMagnifier")
     verify(node("InspectionLoupe")!=null and j.token()=="grandmother:0","the glass can be explored before the conversation")
     await click("DeskClose")
-    if english:await click("MossnerHoldingLetter")
-    else:await click("TalkToOpeningMossner")
-    if not verify(node("ReadDialogue")!=null,"clicking the actual person or the held letter starts the original conversation"):quit(1);return
+    await click("OpeningMossnerBubble" if english else "TalkToOpeningMossner")
+    if not verify(node("ReadDialogue")!=null,"clicking the actual person or speech bubble starts the original conversation"):quit(1);return
     await key(KEY_ESCAPE)
     verify(j.token()=="grandmother:0" and not j.state.events.grandmother.get("collected",false),"interrupted speech leaves the handover available")
     await key(KEY_E)
@@ -59,7 +58,7 @@ func run()->void:
     await settle(.65)
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
-    verify(letter.has_node("LetterFace/HoldForCollection") and not node("MossnerHoldingLetter").visible,"the named envelope moves from hand to wood")
+    verify(letter.has_node("LetterFace/HoldForCollection") and node("MossnerHoldingLetter")==null,"the same named envelope is accessible on the desk after speaking")
     verify(host.modal.find_child("InteractionLight",true,false)==null,"the mail on the counter has no lamps")
     await shot("handover")
     await hover_on(letter)

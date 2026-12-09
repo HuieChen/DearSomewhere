@@ -60,7 +60,7 @@ func run()->void:
             var address:=paper.find_child("CivicAddress",true,false) as Label
             if not verify(address!=null and address.text==("Star South" if english else "南星") and paper.answer.seen.is_empty(),"reveal the localised recipient before examining the paw"):quit(1);return
             var desk=paper.find_child("EvidenceDesk",true,false)
-            verify(desk.trace.focus_material.get_shader_parameter("fibre_mask")!=null,"paper keeps its fibres when switching from brush to loupe")
+            verify(desk.trace.focus_material != null and desk.trace.focus_material.shader != null,"the loupe uses the inspection shader on the cleaned paper")
             await shot("civic-after")
             var clean_preview:=Control.new()
             root.add_child(clean_preview)

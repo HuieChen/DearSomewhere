@@ -55,7 +55,13 @@ func run()->void:
     var personal := pile.get_node("DeskLetter_grandmother") as Button
     verify(personal.scale==Vector2.ONE and personal.get_node("LetterFace/AnneEnvelopeArt").stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"close tabletop keeps the personal envelope's original proportions")
     if not evidence.is_empty():await shot("stack")
-    verify(pile.get_node("DeskLetter_mayor").find_child("Authored_cici_closed",true,false)!=null,"Nanxing’s pink envelope is on the first morning counter")
+    var pink := pile.get_node("DeskLetter_mayor/LetterFace/Authored_cici_closed") as Control
+    var pink_surface := pink.get_child(0) as CanvasItem
+    var pink_shader := (pink_surface.material as ShaderMaterial).shader
+    verify(not pink_shader.get_shader_uniform_list().any(func(entry):return entry.name=="fibre_mask"),"the pink original has no added paper grain")
+    var post := pile.get_node("DeskLetter_offer/LetterFace/Authored_zhou_ad").get_child(0) as Polygon2D
+    var printed_edge:Vector4=(post.material as ShaderMaterial).get_shader_parameter("print_trim")
+    verify(post.texture.resource_path.ends_with("/zhou_ad.jpg") and post.polygon.size()==4 and printed_edge.z>0,"the original printed POST card uses a smooth continuous edge")
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)
     if not verify(j.state.events.offer.collected and j.token()=="grandmother:1","picking a later envelope puts it in the bag without skipping the current delivery"):quit(1);return

@@ -98,7 +98,6 @@ func _draw() -> void:
 			paper_shape.append(point);coordinates.append((point-Vector2(12,12))/Vector2(276,216))
 	if type=="paper" and sheet_data.has("paper_style"):
 		draw_polygon(paper_shape,PackedColorArray([Color.WHITE]),coordinates,art)
-		preload("res://scripts/ui/paper_fibre.gd").polygon(self,paper_shape,coordinates)
 		paper_pattern(str(sheet_data.pattern));return
 	draw_colored_polygon(paper_shape,tint)
 	draw_polygon(paper_shape,PackedColorArray([Color(tint,0.16 if type=="photo" else float(sheet_data.get("texture_strength",0.75)))]),coordinates,backing if backing else art)
