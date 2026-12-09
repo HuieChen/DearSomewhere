@@ -252,8 +252,8 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
     return frame
 
 # The private enclosure stays folded with its blank reverse facing up.
-const RAE_ENVELOPE := Rect2(18,0,616,374)
-const RAE_ENCLOSURE := Rect2(37,390,305,135)
+const RAE_ENVELOPE := Rect2(66,18,616,374)
+const RAE_ENCLOSURE := Rect2(85,408,305,135)
 static func place_rae_enclosure(parent:Control,box:Rect2)->Control:
     var leaf:=Control.new()
     leaf.name="RaeFoldedSheet"
