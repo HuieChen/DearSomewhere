@@ -12,6 +12,14 @@ func run()->void:
     for factor in [.7,1.0,1.25]:
         var prior:=opened
         await fresh(factor)
+        for degree in range(0,291):
+            seal.unwound=minf(deg_to_rad(float(degree)),seal.UNWIND_ANGLE)
+            seal.end_point=seal.Cord.rest_tip(seal.unwound)
+            var here:Vector2=(seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size
+            check(seal.BODY.has_point(seal.end_point) and seal._has_point(here),
+                "a released end can be gripped at %s degrees, scale %s" % [degree,factor])
+        seal.unwound=0.0
+        seal.end_point=seal.STRING_END
         if DisplayServer.get_name()!="headless":
             await compare_original(factor)
         for fixed_point:Vector2 in [UPPER,Vector2(769,990),Vector2(735,860)]:
