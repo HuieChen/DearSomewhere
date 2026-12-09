@@ -7,14 +7,16 @@ var day := 1
 var fixture := ""
 var language := "zh"
 var checks := 0
+var morning_only := false
 
 func _initialize() -> void:
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--qa-out="):output=arg.trim_prefix("--qa-out=")
+        if arg.begins_with("--qa-language="):language=arg.trim_prefix("--qa-language=")
         if arg.begins_with("--day="):day=int(arg.trim_prefix("--day="))
+        if arg=="--morning-only":morning_only=true
         if arg.begins_with("--save-fixture="):fixture=arg.trim_prefix("--save-fixture=")
-        if arg=="--english":language="en"
-    if output.is_empty() or not OS.get_user_data_dir().contains("letter-office-qa") or DisplayServer.get_name()=="headless":
+    if language not in ["zh", "en"] or output.is_empty() or not OS.get_user_data_dir().contains("letter-office-qa") or DisplayServer.get_name()=="headless":
         quit(2)
         return
     run.call_deferred()
@@ -96,6 +98,9 @@ func run()->void:
     journey.path="user://campaign.json"
     if not check(DirAccess.copy_absolute(fixture,ProjectSettings.globalize_path(journey.path))==OK and journey.load_journey() and journey.select_chapter(day),"restore day "+str(day)):return
     host.preferences.values.language=language
+    if morning_only:
+        await exercise_morning(journey)
+        return
     host._post_office_room(0)
     await settle(.6)
     var task_button = host.find_child("OpenTasks",true,false)
@@ -196,10 +201,11 @@ func run()->void:
     var rule := reply.get_theme_stylebox("normal") as StyleBoxFlat
     if not check(rule != null and not rule.draw_center,"guest reply writes on the same sheet"):return
     reply.grab_focus()
-    reply.insert_text_at_caret("谢谢你，下次见！")
+    var message := "Thank you. See you next time!" if language == "en" else "谢谢你，下次见！"
+    reply.insert_text_at_caret(message)
     var save:Button
     for button:Button in kitchen.modal_body.find_children("*","Button",true,false):
-        if button.text == kitchen._word("保存这封回复"):
+        if button.text == ("Save this reply" if language == "en" else "保存这封回复"):
             save=button
             break
     if not check(is_instance_valid(save),"save action on the guest letter"):return
@@ -209,8 +215,58 @@ func run()->void:
     await settle()
     await press_kitchen(save)
     var archive = preload("res://modules/restaurant/storage/kitchen_archive.gd").read(kitchen._letters_path(),TYPE_ARRAY)
-    if not check(archive.value[review_index].reply==reply.text,"guest reply persists to the kitchen archive"):return
+    if not check(archive.value[review_index].reply==message and reply.text==message,"guest reply persists to the kitchen archive"):return
     await photo("guest-notes")
     print("FIVE_DAY_PAPER day=",day," checks=",checks)
     host._close_window_after_save()
 
+
+func exercise_morning(journey) -> void:
+    const Desk = preload("res://scripts/campaign/daily_mail_desk.gd")
+    var ids:Array = Desk.BATCHES[day-1]
+    if day==1:
+        if not check(journey.new_journey(),"start from a fresh first morning"):return
+    var briefings:Dictionary=journey.state.get("briefings",{})
+    briefings.erase(str(day))
+    journey.state.briefings=briefings
+    journey.state.intro_seen=true
+    for id:String in ids:
+        var progress:Dictionary=journey.state.events[id]
+        progress.step=0
+        progress.collected=false
+        progress.done=false
+    host.preferences.values.text_speed="instant"
+    host._post_office_room(0)
+    await settle(.55)
+    var pile = host.stage.get_node("CounterMailPile")
+    if not check(host.find_child("OpeningMossner",true,false)!=null and host.find_child("MossnerHoldingLetter",true,false)==null,"Mossner reaches the counter empty-handed"):return
+    var positions:Dictionary={}
+    for id:String in ids:
+        var letter = pile.get_node_or_null("DeskLetter_"+id)
+        if not check(letter!=null and letter.is_visible_in_tree(),"the morning mail is on the table: "+id):return
+        positions[id]=letter.position
+    await photo("morning")
+    var bubble := host.find_child("OpeningMossnerBubble",true,false) as TextureButton
+    if not check(bubble!=null and bubble.is_visible_in_tree() and not is_instance_valid(host.modal),"Mossner’s conversation is available in the room"):return
+    await click_at(bubble.get_global_rect().get_center())
+    await settle()
+    if not check(host.modal!=null and host.modal.find_child("ReadDialogue",true,false)!=null,"start the day's actual conversation"):return
+    await photo("briefing")
+    for page in range(18):
+        if host.modal==null or host.modal.find_child("ReadDialogue",true,false)==null:break
+        var advance := host.modal.find_child(host.modal.advance_name,true,false) as Control
+        if not check(advance!=null,"advance authored dialogue"):return
+        await click_at(advance.get_global_rect().get_center())
+        await settle(.15)
+    if not check(host.campaign._morning_seen() and host.modal!=null and host.modal.name=="DailyMailDesk","finish the briefing and approach the same table"):return
+    for id:String in ids:
+        var letter = host.modal.get_node_or_null("DeskLetter_"+id)
+        if not check(letter!=null and not letter.has_meta("arrival_tween") and not journey.state.events[id].collected,"letter rests on the table through the handoff: "+id):return
+    await photo("counter-mail")
+    host._close()
+    await settle(.3)
+    if not check(not bubble.is_visible_in_tree(),"the daily conversation retires after being heard"):return
+    for id:String in ids:
+        if not check(host.stage.get_node("CounterMailPile/DeskLetter_"+id).position==positions[id],"table placements stay stable: "+id):return
+    print("DAILY_MOSSNER day=",day," checks=",checks)
+    host._close_window_after_save()
