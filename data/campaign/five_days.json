@@ -377,11 +377,11 @@
           "place": "post_office",
           "title": "一封喜讯",
           "pages": [
-            "收件人：周晓六。地址：海阶居民楼。\n外封印着“恭喜你”和“专属优惠”。"
+            "红色广告单的右下角印着一支笔。"
           ],
           "title_en": "A job offer",
           "pages_en": [
-            "To Zhou Xiaoliu, Sea Steps Apartments. The envelope says “Congratulations” and “Exclusive Offer.”"
+            "There’s a pen printed in the lower right corner of the red flyer."
           ]
         },
         {
@@ -521,6 +521,11 @@
               "speaker": "周晓六",
               "zh": "行。各放各的，边角别露出来。合得上就贴邮票吧。",
               "en": "Sure. Lay everything flat, nothing on top of anything else. If all the corners fit, it’s ready for a stamp."
+            },
+            {
+              "speaker": "周晓六",
+              "zh": "这张花被单我留了原稿。楼上阿姨说我把她晾歪了的那一角也画进去了。",
+              "en": "I kept the original with the flowered sheet. The lady upstairs spotted that I’d even drawn the corner she pegged up crooked."
             }
           ],
           "title_en": "Xiaoliu"
@@ -672,6 +677,16 @@
               "speaker": "Xanni",
               "zh": "这张照片你拿着。她挑唱片时很有主意，跟别人吵起音乐来可不客气。",
               "en": "Keep this photo. She had very definite opinions when she chose a record, and she did not pull her punches in an argument about music."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "背面这个「周四晚场」，也是外婆写的？",
+              "en": "Did Grandma write “Thursday, late show” on the back?"
+            },
+            {
+              "speaker": "Xanni",
+              "zh": "我的字。我那时候连唱片都舍不得写，就往照片背面盖店里的索引章。Maya 还笑我，说节目单上明明印着呢。",
+              "en": "That’s mine. I couldn’t bear to mark a record, so I stamped the photo for the shop index. Maya laughed. The date was right there on her programme."
             },
             {
               "speaker": "Xanni",
@@ -1204,8 +1219,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "周四……是什么特别的日子吗？外婆手记里也写过“周四棋摊，老地方”",
-              "en": "Thursdays… Is there something special about Thursdays? Grandma wrote ‘Thursday, chess stall, same place’ in her notebook.",
+              "zh": "又是周四。外婆也在手记里提过棋摊。你们常在这儿碰见吗？",
+              "en": "Thursday again. Grandma mentioned the chess table in her notebook. Did you two ever meet here?",
               "source_id": "c09_0401"
             },
             {
@@ -1355,6 +1370,11 @@
               "source_id": "c10_0141"
             },
             {
+              "speaker": "Anne",
+              "zh": "照片里你笑成这样。跟我外婆说什么呢？",
+              "en": "Look at that grin. What were you and Grandma talking about?"
+            },
+            {
               "speaker": "Theo",
               "zh": "她吵完会请我喝一杯。然后继续说我错。\n她这个人，不太让人赢。",
               "en": "After we'd argued, she'd buy me a drink. Then she'd tell me I was still wrong. She didn't let you win much.",
@@ -1364,6 +1384,16 @@
               "speaker": "Theo",
               "zh": "你外婆坚持那首歌该慢一点，我总嫌慢。可我们还会一起听。照片背面有当时的日期。",
               "en": "Your grandmother always wanted that song a little slower. I thought it dragged. We still listened to it together. The date's on the back of the photo."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "最后你们到底照谁的弹了？",
+              "en": "So whose tempo did you play it at?"
+            },
+            {
+              "speaker": "Theo",
+              "zh": "问 Rae 去，她准能敲给你听。我弹那么长一段吉他，她听完只顾在膝盖上打你外婆的鼓点。",
+              "en": "Ask Rae. She could tap it out for you. I played this whole guitar solo, and afterwards there she was, tapping your grandma’s part on her knees."
             }
           ],
           "title_en": "Theo",
@@ -2053,6 +2083,16 @@
           ],
           "turns": [
             {
+              "speaker": "Anne",
+              "zh": "这张借听单也是节目单里的？",
+              "en": "Was this listening slip tucked in the programme too?"
+            },
+            {
+              "speaker": "Maya",
+              "zh": "嗯，Rae 托我问 Xanni 能不能再听一次。那晚演了两场，我怕找错，就把单子夹在晚场那一页了。",
+              "en": "Yes. Rae asked me to check with Xanni about hearing it again. There were two shows that night. I tucked it into the late programme so I’d ask for the right one."
+            },
+            {
               "speaker": "Maya",
               "zh": "折角那张是我的。刊出来以后，我又找了好几遍，买药那句真的没了。",
               "en": "The one with the folded corner is mine. After it came out, I went through it a few times. The bit about the medicine was gone."
@@ -2142,6 +2182,16 @@
               "zh": "说得也是哈。",
               "en": "Fair enough.",
               "source_id": "c16_0462"
+            },
+            {
+              "speaker": "宇星晴",
+              "zh": "Rae，你东西掉了。是不是你拿来录风声的那台？",
+              "en": "Rae, you dropped something. Is it the one you record the wind with?"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "哎，是电池盖！上回就掉在这条缝里。谢谢啊，差点又得拿胶带粘。",
+              "en": "Oh, the battery cover! It fell down that same crack last time. Thanks. You’ve saved me another bit of tape."
             }
           ],
           "title_en": "Yu Xingqing",
@@ -2169,6 +2219,11 @@
               "speaker": "咸鱼",
               "zh": "……连我放哪一层都知道，确实是给我的信，那我收下啦",
               "en": "…They even know which shelf I use. It really is for me. I’ll take it, then!"
+            },
+            {
+              "speaker": "咸鱼",
+              "zh": "蓝布我也见过。上回夏透明在这儿吃饭，还顺手拿它把桌上的牌包好了，连一张都没落下。",
+              "en": "I’ve seen that blue cloth, too. Last time Xia Touming ate here, she wrapped the whole deck up in it. Didn’t leave a single card on the table."
             }
           ],
           "title_en": "Xianyu",
@@ -2740,6 +2795,11 @@
               "speaker": "Anne",
               "zh": "我带去唱片店给 Xanni 看一眼吧。",
               "en": "I’ll take it by the record shop and show Xanni."
+            },
+            {
+              "speaker": "cici",
+              "zh": "对了，邻镇寄来的信要是到了，替南星留着啊。它这两天一听见你邮袋响就往门口跑。",
+              "en": "Oh, keep an eye out for a letter from the next town for Nanxing, will you? The minute he hears your bag jingle, he’s at the door."
             }
           ],
           "title_en": "cici"
@@ -2866,8 +2926,8 @@
           "place": "post_office",
           "title": "核对周四的约定",
           "pages": [
-            "外婆的本子写着「周四」。唱片店的索引指向同一场演出，Maya 的节目单上也是周四晚场。",
-            "我记得 Rae 说过，想把那晚的声音留下来。信封先别拆，拿给她看看。"
+            "手记里只记了星期四。Xanni 的演出索引和 Maya 留下的节目单，都印着「周四晚场」。",
+            "旧节目录音的借听登记上，有 Rae 的签名。"
           ],
           "requires": [
             "notebook",
@@ -2875,8 +2935,8 @@
             "theo_photo"
           ],
           "pages_en": [
-            "Grandma wrote ‘Thursday’ in her notebook. The record-shop index points to the same show, and Maya’s programme says Thursday evening.",
-            "I remember Rae saying she wanted to keep a recording of that night. I’ll take her the envelope, still sealed."
+            "The notebook only says Thursday. Xanni’s index and the programme Maya kept both say “Thursday, late show.”",
+            "Rae signed the listening register for a recording of that show."
           ],
           "title_en": "Which Thursday?",
           "finish": "把这些记下来",
@@ -2917,12 +2977,6 @@
             "recording_promised": "Rae 会在第五日交出演出录音。"
           },
           "turns": [
-            {
-              "speaker": "Anne",
-              "zh": "外婆周四的记录，演出索引和旧节目单上都有她的痕迹……还有那个黄发男生提供的线索……我想就是Rae没错。",
-              "en": "Thursday in Grandma’s notebook. Her name in the show index, and on the old programme. And what that blond boy told me… I think it really is Rae.",
-              "source_id": "c24_0047"
-            },
             {
               "speaker": "Anne",
               "zh": "这封信是你的吗？",
@@ -2970,6 +3024,11 @@
               "speaker": "Anne",
               "zh": "我一直以为只有我家那张桌子这样。",
               "en": "I thought that only happened at our table."
+            },
+            {
+              "speaker": "Rae",
+              "zh": "我们在一起过，Anne。她有一只杯子还在我那儿呢。",
+              "en": "We were together, Anne. I still have her mug at my place."
             },
             {
               "speaker": "Rae",
@@ -3835,6 +3894,16 @@
               "speaker": "Rae",
               "zh": "我带来了。你贴着栏杆听，风小一点。",
               "en": "I brought it. Come over by the railing. The wind’s quieter there."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "电池盖还在吧？",
+              "en": "Did the battery cover stay on?"
+            },
+            {
+              "speaker": "Rae",
+              "zh": "贴牢了。你听你的，我自己按着。",
+              "en": "Taped it down. Go on, listen. I’ll hold it."
             },
             {
               "speaker": "Anne",

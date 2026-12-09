@@ -646,7 +646,8 @@ func mount()->void:
     var label:String=_interaction_label(current)
     target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
-        host.walker.walk_to(Vector2(_anchor(place),872),open_current))
+        var on_arrival := open_current.bind(false,true) if current.get("speaker","")=="周晓六" else open_current
+        host.walker.walk_to(Vector2(_anchor(place),872),on_arrival))
     target.name="CampaignInteract";target.z_index=3
     DailyDesk.bare(target)
     target.accessibility_name=label
@@ -656,13 +657,7 @@ func mount()->void:
         target.size=supplied_actor.size
         target.text=""
         if current.get("speaker","")=="周晓六":
-            var caption:=UI.label(target,label,Rect2((target.size.x-192)*.5,-40,192,37),18,UI.ACTION_INK)
-            caption.name="ResidentActionCaption"
-            UI.contain_caption(caption)
-            caption.size=Vector2(192,37)
-            caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-            caption.add_theme_stylebox_override("normal",UI.label_stock(Color("efe4cb"),Vector2(6,2)))
+            _add_xiaoliu_bubble(target)
     else:
         var icon:=TextureRect.new()
         icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
@@ -773,24 +768,30 @@ func refresh_stage_language()->void:
         notice.accessibility_name=title
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
+    if is_instance_valid(supplied_actor):
+        var hit:BaseButton=supplied_actor.get_node_or_null("XiaoliuAtWork")
+        if hit==null:hit=target
+        if is_instance_valid(hit) and hit.has_node("XiaoliuConversation"):
+            hit.get_node("XiaoliuConversation").accessibility_name=host._tr("和周晓六说话","Talk to Xiaoliu")
+            if hit.name=="XiaoliuAtWork":hit.accessibility_name=host._tr("周晓六","Xiaoliu")
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
             var label:=_interaction_label(step)
             target.accessibility_name=label
-            var caption:=target.get_node_or_null("ResidentActionCaption") as Label
-            if caption!=null:caption.text=label
             if not target.text.is_empty():target.text=label
 
 func _mount_supplied_actor()->void:
     var current:Dictionary=journey.current_step()
     var evening: bool = int(journey.state.day)==5 and journey.state.events.last_letter.done
-    if current.is_empty() and not evening:return
     var speaker:String=str(current.get("speaker",""))
     var key:String=str(SuppliedCast.CHIBIS.get(speaker,""))
     var place:String=str(current.get("place",""))
     var family: String=host._street_road.family
-    var visiting_xiaoliu := evening and family=="residential" and key.is_empty()
+    var drawing_today := int(journey.state.day)==1
+    var visiting_xiaoliu := family=="residential" and (
+        (drawing_today and (place!="residential" or speaker!="周晓六")) or (evening and key.is_empty()))
+    if current.is_empty() and not visiting_xiaoliu:return
     if visiting_xiaoliu:
         key="zhou_chibi"
         place="residential"
@@ -834,12 +835,25 @@ func _mount_supplied_actor()->void:
         talk.accessibility_name=host._tr("周晓六","Xiaoliu")
         talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
+        _add_xiaoliu_bubble(talk)
         talk.pressed.connect(func():
             if host.busy or is_instance_valid(host.modal):return
             host.walker.walk_to(Vector2(_anchor("residential")-105,872),func():
-                _talk({"speaker":"周晓六","ambient":true,"turns":[
+                var turns := [
                     {"speaker":"周晓六","zh":"帮我按一下这张，好吗？风一吹，刚排好的又乱了。","en":"Would you hold this one down? I just got them in order and the wind’s caught them again."},
-                    {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]})))
+                    {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]
+                if drawing_today:
+                    turns = [
+                        {"speaker":"Anne","zh":"咦，你画的是楼上那床花被单？","en":"Oh, is that the flowered sheet up there?"},
+                        {"speaker":"周晓六","zh":"对呀。刚画好一朵，风一吹，花又跑到背面去了。","en":"Yeah. Every time I get a flower down, the wind flips it over."}]
+                _start_conversation({"speaker":"周晓六","ambient":true,"turns":turns})))
+
+func _add_xiaoliu_bubble(hit:Button)->void:
+    var cue:TextureButton=host._new_dialogue_bubble(host._tr("和周晓六说话","Talk to Xiaoliu"))
+    cue.name="XiaoliuConversation"
+    UI.place(cue,hit,Rect2(hit.size.x*.62,-40,104,69))
+    cue.scale=Vector2(.72,.72)
+    cue.pressed.connect(hit.pressed.emit)
 
 func interact_here()->bool:
     if not active() or opening or host.busy or is_instance_valid(host.modal):return false

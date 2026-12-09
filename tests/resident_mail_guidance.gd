@@ -102,7 +102,8 @@ func run()->void:
     host.core.state.location="residential"
     host._world("residential")
     await settle(.55)
-    verify(node("ResidentActionCaption")!=null,"Xiaoliu's flyer action is visible")
+    verify(node("ResidentActionCaption")==null and node("XiaoliuConversation")!=null,"only a speech bubble appears above Xiaoliu")
+    verify(node("CampaignInteract").accessibility_name==("Show the flyer" if en else "出示广告单"),"the delivery action remains available to assistive input")
     await shot("xiaoliu-at-home")
     host.campaign.open_current()
     await settle(.3)

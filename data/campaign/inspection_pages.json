@@ -148,8 +148,8 @@
           "Record shop album · On the back"
         ],
         "ink": [
-          "她非要把那张唱片举起来。\n你看，旁边那位都笑歪了。",
-          "She insisted on holding up that record.\nLook at the person beside her, doubled over laughing."
+          "她非要把那张唱片举起来。\n你看，旁边那位都笑歪了。\n〔周四晚场〕",
+          "She insisted on holding up that record.\nLook at the person beside her, doubled over laughing.\n[Thursday, late show]"
         ],
         "note": [
           "外婆举着唱片，旁边的人笑得歪向一侧。",
@@ -533,8 +533,8 @@
           "Old programme"
         ],
         "ink": [
-          "演出人员　Maya",
-          "Performers · Maya"
+          "周四晚场　／　演出人员　Maya",
+          "Thursday, late show · Performers: Maya"
         ],
         "note": [
           "节目单上有 Maya 的名字。",
@@ -679,31 +679,31 @@
       {
         "material": "slip",
         "header": [
-          "手记　／　演出索引",
-          "Notebook / Show index"
+          "外婆的手记 ／ 店里的索引",
+          "Grandma’s notebook / Shop index"
         ],
         "ink": [
-          "周四　________\n节目单与索引：同一演出期",
-          "Thursday  __________\nProgramme and index: same run of shows"
+          "周四，老地方。\n周四晚场　演出索引",
+          "Thursday, usual place.\nThursday, late show · Concert index"
         ],
         "note": [
-          "日期对上了，手记里还是没有名字。",
-          "The dates line up. There’s still no name in the notebook."
+          "Xanni 照片背面的章和 Maya 节目单上印的是同一场。",
+          "The stamp on Xanni’s photo matches the show on Maya’s programme."
         ]
       },
       {
         "material": "slip",
         "header": [
-          "谈话摘记",
-          "Notes from two conversations"
+          "唱片店的借听登记",
+          "Record shop listening register"
         ],
         "ink": [
-          "Theo：她听歌的习惯。\nRae：想把那场演出录下来。",
-          "Theo recalled her listening habits.\nRae wanted to keep a recording of the show."
+          "周四晚场　现场录音\n借听人　Rae",
+          "Thursday, late show · Live recording\nBorrower    Rae"
         ],
         "note": [
-          "Theo 记得她怎么听歌。Rae 提过那场演出的录音。",
-          "Theo remembered how she listened. Rae mentioned a recording of the show."
+          "Rae 借听过这一场的录音。",
+          "Rae came in to listen to this recording."
         ]
       }
     ]
