@@ -1,3 +1,21 @@
+## 2026-12-09 · Direction triangles across the five-day journey
+
+The Windows playtest build from `dba9d8c8` uses the conversation stationery’s filled triangle for the stair controls, page turns, room passages and settings selectors. The icon rotates independently of the caption font. Chinese and English use the same shape. The recipe book’s next-page button now points to the right once.
+
+| Day | Scenes checked from a fresh save |
+| --- | --- |
+| 1 | Opening and first counter letter, paper handling, both postal rooms, record-shop entry and the upstairs and downstairs controls. |
+| 2 | Resident deliveries, letter inspection, the folded card, both stair directions and the departure photograph. |
+| 3 | Delivery papers, return to the postal workroom, upstairs passage and the night’s two keepsakes. |
+| 4 | Resident handoffs, workroom and loft, both stair controls, keepsakes and the pillow slip. |
+| 5 | Upstairs manuscript pages, return to the desk, the music card, Anne’s own letter and the ending. There is no fifth-night bedtime. |
+
+The source game completed a Chinese OpenGL window replay with 1,383 routed-input assertions. The exact Windows PCK completed both fresh-save input replays, Chinese 1,386 and English 1,364, with zero failed assertions. Four settings dropdowns passed 24 open, close and rotation checks across both languages in the packaged OpenGL window. The two-room passage passed 48 checks at 1280×720, 1920×1080 and 2560×1440. Optional workshop screens were updated at their shared controls. They did not each receive a separate five-day visual replay.
+
+The SHA-256 of the tested PCK is `4a910578c76e329eeaced708edf20e5fdc84a7a0973a6a79c10f3d0ef7ccf8a3`. The packer verified 3,904 entries. The release verifier passed 498 content checks, 26 walking-contour checks and the executable GPU boot. A separate visible launch of the release player exited with code zero. The numbered local package is `DearSomewhere-Triangles-dba9d8c8`.
+
+One packaged Chinese GPU replay was interrupted by host allocation failures during day four. The complete five-day Chinese visual replay used the source game. The successful package campaign replays used the headless display. Godot still reports seven objects retained at shutdown. The first English package replay stopped on the bread puzzle. The repeat completed the keyboard route on the same PCK.
+
 ## 2026-12-09 · Food truck stove and counter
 
 All five daily kitchen entries passed the native handling and heat checks (95 per day). The parked pan moved 52.49 px on the old reach and 0 px on the same reach after the correction. The Windows template and its packaged burner shader passed the focused rerun. The full testing notes include the bilingual settlement retry results and downloadable build location. [Handling, fire and daily evidence](docs/testing/TRUCK_HEARTH_AND_HANDLING_20261209.md)
