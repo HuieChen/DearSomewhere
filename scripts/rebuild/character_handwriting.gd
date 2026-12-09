@@ -3,9 +3,6 @@ extends RefCounted
 ## Font files remain original OFL bytes. Variation is applied only at rendering.
 const PEN=preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
 const FINE=preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Light.ttf")
-const LOOSE=preload("res://assets/fonts/handwriting/LongCang-Regular.ttf")
-const BRUSH=preload("res://assets/fonts/handwriting/MaShanZheng-Regular.ttf")
-const ROCK=preload("res://assets/fonts/handwriting/ZhiMangXing-Regular.ttf")
 const ROUND=preload("res://assets/fonts/ZCOOLKuaiLe.ttf")
 const MARKER=preload("res://assets/fonts/handwriting/LXGWMarkerGothic-Regular.ttf")
 const LATIN=preload("res://assets/fonts/Caveat.ttf")
@@ -16,7 +13,6 @@ const KALAM=preload("res://assets/fonts/handwriting/latin/Kalam-Light.ttf")
 const ITIM=preload("res://assets/fonts/handwriting/latin/Itim-Regular.ttf")
 const PATRICK=preload("res://assets/fonts/handwriting/latin/PatrickHand-Regular.ttf")
 const HANDLEE=preload("res://assets/fonts/handwriting/latin/Handlee-Regular.ttf")
-const SCRIPT=preload("res://assets/fonts/handwriting/latin/BadScript-Regular.ttf")
 const GRANDMA_FILE="res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf"
 static var grandma_face:FontFile
 const ALIASES={
@@ -39,35 +35,35 @@ const PROFILES={
 	"cici":[ROUND,28,"664b57",1.035,-.015,1,.12,.012,.05,9,ITIM],
 	"Mossner":[FINE,28,"44483f",.985,.025,1,.012,.002,0,9,KALAM],
 	"Maya":[PEN,28,"303e44",1.0,.012,0,.025,.005,.04,9,KALAM],
-	"Rae":[FINE,28,"344748",.93,.068,0,.035,.006,0,9,SCRIPT],
-	"guitarist":[ROCK,29,"413e42",1.045,.058,1,.11,.016,.10,9,LATIN],
-	"Arthur":[BRUSH,28,"54483f",1.015,-.025,1,.055,.009,0,10,KALAM],
-	"Xanni":[LOOSE,29,"4e444c",1.045,.062,0,.08,.01,0,9,LATIN],
+	"Rae":[PEN,29,"334446",.985,.023,1,.02,.003,.5,10,HANDLEE],
+	"guitarist":[MARKER,29,"403c40",1.035,.032,1,.055,.005,.35,10,PATRICK],
+	"Arthur":[PEN,29,"493e35",1.015,-.012,1,.04,.004,.36,10,ITIM],
+	"Xanni":[PEN,30,"3c3540",1.025,.014,1,.03,.003,.35,10,PATRICK],
 	"尘缘":[FINE,27,"454950",.96,-.018,0,.025,.004,0,9,HANDLEE],
 	"冥冥":[MARKER,27,"514b54",.97,-.025,1,.055,.007,0,10,PATRICK],
-	"周晓六":[LOOSE,28,"514c47",.93,-.038,0,.09,.01,0,9,PATRICK],
+	"周晓六":[MARKER,29,"443f3b",.995,-.018,1,.035,.004,.35,10,PATRICK],
 	"BEETMAN":[MARKER,29,"444b40",1.08,-.008,1,.065,.012,.17,9,ITIM],
-	"夏透明":[FINE,28,"4b4652",1.04,-.004,2,.018,.003,0,10,SCRIPT],
+	"夏透明":[PEN,28,"423e47",1.025,-.004,1,.018,.003,.5,10,HANDLEE],
 	"宇星晴":[PEN,27,"434d57",.94,.055,2,.035,.005,0,9,HANDLEE],
-	"咸鱼":[BRUSH,29,"55473e",1.07,.043,0,.08,.012,.09,9,PATRICK],
-	"闹闹":[LOOSE,29,"604c43",.99,.095,0,.09,.012,.05,9,LATIN],
+	"咸鱼":[MARKER,29,"4b4036",1.04,.018,1,.05,.005,.38,10,PATRICK],
+	"闹闹":[SOFT,29,"514137",1.015,.025,1,.04,.005,.35,10,ITIM],
 	"Theo":[MARKER,27,"404b42",.945,.006,0,.028,.004,.03,9,KALAM],
 	"Siri":[SOFT,28,"51465a",.99,.037,1,.045,.007,0,9,ITIM],
 	"南星":[ROUND,30,"614b38",1.09,.018,0,.10,.016,.18,10,PATRICK],
 	"小浣熊":[ROUND,29,"514734",1.015,0,0,.08,.01,.17,9,PATRICK],
-	"海鸥":[LOOSE,28,"365971",.96,.10,1,.11,.012,0,9,HANDLEE],
+	"海鸥":[SOFT,28,"345367",1.02,.018,1,.045,.005,.36,10,HANDLEE],
 	"小孩":[MARKER,28,"50485b",1.02,.055,0,.09,.012,0,9,HANDLEE],
 	"年糕":[SOFT,28,"5a485a",1.06,-.035,1,.07,.009,.06,9,ITIM],
-	"Visible":[LOOSE,29,"384a77",1.025,.07,0,.065,.009,0,9,PATRICK],
+	"Visible":[PEN,29,"38476b",1.005,.018,1,.03,.003,.35,10,PATRICK],
 	"同学们":[MARKER,28,"334d63",.985,-.012,0,.055,.008,.02,9,ITIM],
 	"邻居":[PEN,28,"50483f",1.035,-.03,0,.04,.006,.02,9,PATRICK],
-	"艾琳":[FINE,28,"514b43",.975,.045,0,.03,.003,0,9,SCRIPT],
+	"艾琳":[PEN,28,"4c403a",.995,.015,1,.02,.003,.5,10,HANDLEE],
 	"外婆":[PEN,28,"51443d",1,0,0,0,0,0,9,LATIN],
 	"Ruth Moran":[SOFT,27,"575047",1.03,-.05,1,.05,.006,0,9,HANDLEE],
-	"Leonie":[LOOSE,28,"534853",1.02,.08,1,.05,.008,0,9,SCRIPT],
+	"Leonie":[PEN,28,"49404b",1.018,.021,1,.03,.003,.35,10,ITIM],
 	"Helena Voss":[FINE,27,"41494a",.91,.016,1,.02,.005,0,9,KALAM],
 	"Elsie Moran":[PEN,28,"64574a",1.035,.03,1,.04,.006,0,9,KALAM],
-	"Mira Vale":[FINE,28,"484a53",.96,.052,1,.04,.006,0,9,SCRIPT],
+	"Mira Vale":[PEN,28,"41434d",.99,.017,1,.02,.003,.5,10,HANDLEE],
 	"June Arlen":[SOFT,28,"4e5551",1.06,.03,0,.05,.006,0,9,HANDLEE],
 	"Supervisor":[PEN,28,"454a43",1.01,-.021,1,.018,.003,.03,9,PATRICK],
 	"Community Clerk":[MARKER,28,"514c48",.955,0,1,.025,.002,0,9,PATRICK]
@@ -119,8 +115,8 @@ static func dialogue_font_for(speaker:String,english:=false)->FontVariation:
 	var face:=font.base_font
 	var stroke:=0.35
 	if face==FINE or face==KALAM:stroke=0.65
-	elif face==SCRIPT or face==HANDLEE or face==LOOSE:stroke=0.5
-	elif face==BRUSH or face==ROCK or face==ROUND:stroke=0.15
+	elif face==HANDLEE:stroke=0.5
+	elif face==ROUND:stroke=0.15
 	font.variation_embolden=maxf(font.variation_embolden,stroke)
 	_dialogue_fonts[key]=font
 	return font

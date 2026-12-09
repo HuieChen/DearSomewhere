@@ -16,7 +16,7 @@ func run():
 	root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	DirAccess.make_dir_recursive_absolute(out)
 	var names:Array=Writing.PROFILES.keys()
-	var descriptions:={"Anne":"圆润轻快 · 小幅起伏","cici":"活泼便签 · 字距更松","Maya":"钢笔书写 · 工整收笔","Rae":"纤细修长 · 利落时尚","guitarist":"随性行草 · 摇滚笔势","Arthur":"复古笔意 · 轻微不齐","Mossner":"温和整齐 · 邮务书写","Xanni":"松弛连笔 · 音乐节奏","尘缘":"收敛小字 · 认真克制","冥冥":"细笔手账 · 略有迟疑","周晓六":"松散速记 · 低精力感","BEETMAN":"宽稳硬笔 · 偶尔跳脱","夏透明":"细字疏行 · 安静倾听","宇星晴":"清瘦留白 · 温和安静","咸鱼":"厚实快写 · 热情直接","闹闹":"斜势连笔 · 夜间随性","Theo":"紧凑清晰 · 条理分明"}
+	var descriptions:={"Anne":"圆润轻快 · 小幅起伏","cici":"活泼便签 · 字距更松","Maya":"钢笔书写 · 工整收笔","Rae":"纤细修长 · 利落时尚","guitarist":"随性硬笔 · 略宽字面","Arthur":"复古笔意 · 轻微不齐","Mossner":"温和整齐 · 邮务书写","Xanni":"清楚的楷书 · 宽松字距","尘缘":"收敛小字 · 认真克制","冥冥":"细笔手账 · 略有迟疑","周晓六":"轻快硬笔 · 略松字距","BEETMAN":"宽稳硬笔 · 偶尔跳脱","夏透明":"细字疏行 · 安静倾听","宇星晴":"清瘦留白 · 温和安静","咸鱼":"厚实快写 · 热情直接","闹闹":"圆笔微斜 · 夜间随性","Theo":"紧凑清晰 · 条理分明"}
 	var batches:=ceili(names.size()/6.0)
 	for batch:int in batches:
 		var sheet:=Control.new();root.add_child(sheet);sheet.size=Vector2(1600,900)
