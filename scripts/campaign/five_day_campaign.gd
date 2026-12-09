@@ -1878,7 +1878,7 @@ func _build_loft()->void:
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
     host._change_scene(func():
-        var rejoining:=journey.chapter_available(int(journey.state.day)+1)
+        var rejoining:bool=journey.chapter_available(int(journey.state.day)+1)
         if not journey.sleep():
             host._show_save_problem(localized_error(journey.last_error))
             return
