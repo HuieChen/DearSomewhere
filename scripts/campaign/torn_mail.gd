@@ -2,8 +2,8 @@ extends Node2D
 ## All four faces share the same five tear paths in the original stationery's coordinates.
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const PAPER_SIZE := Vector2(600,380)
-const GRIPS := [Vector2(520,89),Vector2(477,266),Vector2(280,337)]
-const RESTING := [Vector2(877,108),Vector2(745,320),Vector2(491,451)]
+const GRIPS := [Vector2(431,16),Vector2(477,266),Vector2(280,337)]
+const RESTING := [Vector2(704,32),Vector2(845,382),Vector2(491,451)]
 const ANGLES := [.17,-.19,.075]
 var targets: Array[Vector2] = []
 var scraps: Array[Node2D] = []
@@ -15,16 +15,16 @@ func configure(stock: Control) -> void:
     var bounds := Mail.stock_bounds(stock)
     position = stock.position + bounds.position
     scale = bounds.size / PAPER_SIZE
-    var a := Vector2(438,0)
-    var b := Vector2(451,118)
+    var a := Vector2(237,0)
+    var b := Vector2(267,117)
     var c := Vector2(304,263)
     var d := Vector2(151,380)
-    var e := Vector2(600,202)
+    var e := Vector2(600,145)
     var f := Vector2(400,380)
-    var ab := tear([a,Vector2(423,24),Vector2(432,34),Vector2(424,52),Vector2(450,72),Vector2(444,93),b],1)
-    var bc := tear([b,Vector2(427,137),Vector2(408,135),Vector2(402,152),Vector2(376,156),Vector2(352,184),Vector2(363,196),Vector2(339,205),Vector2(332,233),Vector2(309,239),c],2)
+    var ab := tear([a,Vector2(228,20),Vector2(242,34),Vector2(231,49),Vector2(245,68),Vector2(239,82),Vector2(258,89),Vector2(252,103),b],1)
+    var bc := tear([b,Vector2(288,131),Vector2(279,145),Vector2(301,152),Vector2(297,166),Vector2(323,180),Vector2(314,196),Vector2(332,207),Vector2(320,229),Vector2(324,239),c],2)
     var cd := tear([c,Vector2(287,277),Vector2(266,274),Vector2(252,303),Vector2(220,312),Vector2(215,333),Vector2(195,342),Vector2(185,338),d],3)
-    var be := tear([b,Vector2(481,127),Vector2(489,148),Vector2(507,142),Vector2(520,165),Vector2(547,160),Vector2(565,184),e],4)
+    var be := tear([b,Vector2(289,106),Vector2(293,92),Vector2(310,94),Vector2(321,68),Vector2(338,57),Vector2(335,47),Vector2(359,31),Vector2(371,39),Vector2(399,23),Vector2(414,32),Vector2(441,28),Vector2(458,45),Vector2(479,43),Vector2(505,68),Vector2(529,65),Vector2(554,97),Vector2(568,96),e],4)
     var cf := tear([c,Vector2(315,286),Vector2(344,292),Vector2(339,313),Vector2(362,333),Vector2(374,331),Vector2(383,358),f],5)
     var contours := [
         PackedVector2Array([Vector2.ZERO]) + ab + rest(bc) + rest(cd) + PackedVector2Array([Vector2(0,380)]),

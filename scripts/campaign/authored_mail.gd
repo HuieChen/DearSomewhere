@@ -151,7 +151,7 @@ static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, pe
     parent.add_child(drawing)
     return drawing
 
-static func place(parent: Control, role: String, box: Rect2) -> Control:
+static func place(parent: Control, role: String, box: Rect2, show_rae_ink := false) -> Control:
     if role in ["music_open","music_folded"]:
         return place_music_card(parent,role=="music_open",box)
     if role=="jo_sheet":
@@ -193,7 +193,7 @@ static func place(parent: Control, role: String, box: Rect2) -> Control:
         art.texture = crop
         filter_paper(art)
         UI.place(art, frame, Rect2(Vector2.ZERO, box.size))
-        if role == "rae_closed":
+        if role == "rae_closed" and show_rae_ink:
             _inscribe_rae(frame)
         return frame
 
@@ -259,3 +259,9 @@ static func _inscribe_rae(frame: Control) -> void:
     date.rotation = -.054
     date.mouse_filter = Control.MOUSE_FILTER_IGNORE
     date.add_theme_font_override("font",pen)
+    var signature := UI.label(ink,"Jo",Rect2(314,307,116,62),51,Color("61403e"))
+    signature.name = "RaeSignature"
+    signature.rotation = -.052
+    signature.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    signature.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    signature.add_theme_font_override("font",pen)

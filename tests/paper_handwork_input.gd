@@ -10,6 +10,7 @@ func run()->void:
     root.add_child(host)
     host.size=Vector2(1600,900)
     host.preferences.values.language="en" if english else "zh"
+    host.preferences.values.text_speed="instant"
     var j=host.campaign.journey
     j.path="user://qa/handwork.json"
     j.new_journey()
@@ -51,18 +52,62 @@ func run()->void:
         if work.mode=="pieces":
             verify(work.torn_mail.original.find_child("RaeDedication",true,false).text=="To my darling","dedication uses ordinary sentence case")
             verify(work.torn_mail.original.find_child("RaeDate",true,false).text=="Thursday","weekday keeps its initial capital")
+            var preview:=Control.new()
+            var cover:Control=host.campaign.place_carried_exterior(preview,"rae",Rect2(0,0,240,150))
+            verify(cover.find_child("RaeSignature",true,false)==null,"the unexamined bag cannot reveal Jo")
+            preview.free()
+            var torn=work.torn_mail
+            verify(torn.original.find_child("RaeSignature",true,false).text=="Jo","the signature matches Grandma’s manuscript")
+            verify(node("RaeRepairDialogue")==null,"Anne does not recognise the signature before the repair")
+            await verify_clipped_ink(torn.get_child(0),"RaeDedication")
+            await verify_clipped_ink(torn.scraps[0],"RaeDedication")
+            await verify_clipped_ink(torn.scraps[1],"RaeDedication")
+            await verify_clipped_ink(torn.scraps[1],"RaeSignature")
+            await verify_clipped_ink(torn.scraps[2],"RaeSignature")
             await slide_on_desk(trans*work.pieces[0],trans*work.piece_target(1))
             verify(work.progress.done.is_empty(),"a differently shaped edge does not fit")
-            for i in work.pieces.size():
+            for i in [0,2,1]:
                 await slide_on_desk(trans*work.pieces[i],trans*work.piece_target(i))
                 verify(i in work.progress.done,"torn piece seats at its physical edge "+str(i))
-                if i==1:await shot("partial-pieces")
+                if i==2:
+                    await shot("partial-pieces")
+                    verify(node("RaeRepairDialogue")==null,"two joined pieces still leave the name incomplete")
+                    host._close()
+                    await process_frame
+                    host.campaign._open_paper(story.steps[0])
+                    paper=host.modal
+                    work=node("SealedAddressWork")
+                    trans=work.get_global_transform()
+                    verify(work.progress.done==[0,2],"partially matched lettering survives reopening")
         elif work.mode=="mask":
             await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
         else:await slide_on_desk(trans*(work.FOLD+Vector2(0,-60)),trans*(work.FOLD+Vector2(0,88)))
         await shot("after-"+mode)
         await settle(.9)
         verify(paper.answer.get("exterior_restored",false),"restored exterior saved "+id)
+        if mode=="pieces":
+            var preview:=Control.new()
+            var cover:Control=host.campaign.place_carried_exterior(preview,"rae",Rect2(0,0,240,150))
+            verify(cover.find_child("RaeSignature",true,false)!=null,"the restored bag envelope keeps Jo’s signature")
+            preview.free()
+            var dialogue:=node("RaeRepairDialogue")
+            if not verify(dialogue!=null,"the repaired signature opens Anne’s normal dialogue"):quit(1);return
+            await settle(.45)
+            var copy:Array=story.steps[0].repair_reaction
+            var locale:String=host.preferences.values.language
+            verify(dialogue._spoken.get_parsed_text()==copy[0][locale],"Anne recognises Jo")
+            await shot("anne-recognises-jo")
+            await key(KEY_SPACE)
+            await settle(.3)
+            verify(dialogue._spoken.get_parsed_text()==copy[1][locale],"Anne wonders about darling after the divorce")
+            await shot("anne-wonders-who")
+            await key(KEY_SPACE)
+            await settle(.45)
+            verify(node("EvidenceDesk")!=null and paper.answer.get("signature_reflected",false),"back at the same sealed envelope")
+            host._close()
+            await process_frame
+            host.campaign._open_paper(story.steps[0])
+            verify(node("EvidenceDesk")!=null and node("RaeRepairDialogue")==null,"recognition does not repeat on reopening")
         n+=1
     host._close()
     j.state.day=1
@@ -107,3 +152,20 @@ func run()->void:
         host._close_window_after_save()
     else:
         quit(1)
+
+func verify_clipped_ink(part:Node,inscription:String)->void:
+    if DisplayServer.get_name()=="headless":return
+    var label:=part.find_child(inscription,true,false) as Label
+    await RenderingServer.frame_post_draw
+    var with_ink:=root.get_texture().get_image()
+    var crop:=Rect2i(root.get_final_transform()*label.get_global_rect()).intersection(Rect2i(Vector2i.ZERO,with_ink.get_size()))
+    label.hide()
+    await RenderingServer.frame_post_draw
+    var without_ink:=root.get_texture().get_image()
+    label.show()
+    var strokes:=0
+    for row in range(crop.position.y,crop.end.y,2):
+        for col in range(crop.position.x,crop.end.x,2):
+            if without_ink.get_pixel(col,row).get_luminance()-with_ink.get_pixel(col,row).get_luminance()>.12:
+                strokes+=1
+    verify(strokes>=5,inscription+" carries visible ink on fragment "+str(part.get_index()))

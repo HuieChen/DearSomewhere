@@ -30,6 +30,8 @@ var on_counter:=false
 var kept_letter:=false
 var at_letter_desk:=false
 var controller:Node
+const RepairDialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
+var repair_dialogue:RepairDialogue
 var sound:Node
 var step:Dictionary
 var answer:Dictionary={}
@@ -296,6 +298,10 @@ func _selected_labels(key:String,selected:Array)->String:
     return " → ".join(shown)
 
 func refresh_language()->void:
+    if is_instance_valid(repair_dialogue):
+        repair_dialogue.locale=controller.host.preferences.values.language
+        repair_dialogue.refresh_language.call()
+        return
     if locked:return
     drag_item=""
     title_label.text=_localized(step,"title")
@@ -327,7 +333,7 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
-    if area.has_node("SealedAddressWork"):return
+    if area.has_node("SealedAddressWork") or is_instance_valid(repair_dialogue):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
     if expected_token=="somewhere:0":return
     # Keep the same tool beside the mail while opening, reading or filing it.
@@ -779,12 +785,18 @@ func _inspection() -> void:
         work.configure(expected_token,answer.get("exterior",{}),english)
         work.checkpoint.connect(func(saved:Dictionary):
             answer.exterior=saved
+            if work.mode=="pieces" and work.finished:answer.exterior_restored=true
             _persist())
         work.restored.connect(func():
             answer.exterior_restored=true
             if not _persist():answer.erase("exterior_restored")
             else:sound.play("paper")
             _build.call_deferred())
+        return
+    if step.has("repair_reaction") and answer.get("exterior_restored",false) and seen.is_empty() and not answer.get("signature_reflected",false):
+        finish_button.hide()
+        AuthoredMail.place(area,"rae_closed",Rect2(18,0,616,374),true)
+        _show_repair_reaction()
         return
     finish_button.show()
     var desk := Desk.new()
@@ -1018,7 +1030,7 @@ func _choices()->void:
     var with_envelope := expected_token in ["rae:1", "blank:1"]
     if with_envelope:
         var role := AuthoredMail.sealed_for(event_id)
-        AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12))
+        AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12),event_id=="rae")
     var button_width := 443.0 if with_envelope else area.size.x
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
@@ -1412,6 +1424,7 @@ func _piece_input(input: InputEvent, id: String) -> void:
         pieces[id].accept_event()
 
 func _input(input: InputEvent) -> void:
+    if is_instance_valid(repair_dialogue):return
     if turn_scan.is_valid() and (input.is_action_pressed("ui_left") or input.is_action_pressed("ui_right")):
         turn_scan.call(-1 if input.is_action_pressed("ui_left") else 1)
         get_viewport().set_input_as_handled()
@@ -1936,6 +1949,32 @@ func _listening()->void:
         _tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),_tr("吉他演奏","Guitar recording"))
     answer.kept=true
     finish_button.text=controller.host._tr("收进本子","Keep the recording")
+
+func _show_repair_reaction()->void:
+    var dialogue:=RepairDialogue.new()
+    repair_dialogue=dialogue
+    dialogue.name="RaeRepairDialogue"
+    dialogue.authored_text_enabled=true
+    dialogue.locale=controller.host.preferences.values.language
+    var lines:Array=step.repair_reaction
+    var index:={"page":0}
+    UI.place(dialogue,self,Rect2(0,0,1600,900))
+    dialogue.configure("Anne",lines[0][dialogue.locale],[],"courier_source.jpg")
+    dialogue.set_text_rate(controller.host.preferences.text_rate())
+    dialogue.cue.connect(sound.play)
+    dialogue.refresh_language=func():dialogue.set_line_immediately("Anne",lines[index.page][dialogue.locale])
+    dialogue.advanced.connect(func():
+        if index.page+1==lines.size():
+            dialogue.finish()
+        else:
+            index.page+=1
+            dialogue.set_line("Anne",lines[index.page][dialogue.locale]))
+    dialogue.closed.connect(func():
+        answer.signature_reflected=true
+        if not _persist():answer.erase("signature_reflected")
+        repair_dialogue=null
+        dialogue.queue_free()
+        _build.call_deferred())
 
 func _persist()->bool:
     var success:bool=controller.journey.remember(event_id,"answer",answer)

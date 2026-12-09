@@ -50,7 +50,7 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     if progress.get("mask") is Array:mask_at=Vector2(progress.mask[0],progress.mask[1])
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
-    var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Rect2(18,0,616,374))
+    var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),Rect2(18,0,616,374),mode=="pieces")
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="pieces":
         torn_mail=TornMail.new()
@@ -264,6 +264,7 @@ func complete()->void:
     cue.text=["BUS STOP","CICI","DUTY DESK","THURSDAY"][["letters","mask","flap","pieces"].find(mode)]
     cue.add_theme_font_size_override("font_size",30)
     queue_ink()
+    if mode=="pieces":save_progress()
     # Leave the aligned holes and joined lettering visible before recording the clue.
     get_tree().create_timer(.75).timeout.connect(func():
         if is_inside_tree():restored.emit(),CONNECT_ONE_SHOT)

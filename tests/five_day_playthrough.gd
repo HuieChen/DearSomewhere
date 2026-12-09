@@ -320,6 +320,13 @@ func solve_address() -> void:
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)
     verify(node("SealedAddressWork")==null,"restored the sealed exterior by hand: "+mode)
+    if mode=="pieces":
+        await settle(.35)
+        for press in 8:
+            if node("RaeRepairDialogue")==null:break
+            await key(KEY_SPACE)
+            await settle(.2)
+        verify(node("EvidenceDesk")!=null,"Anne returns to the repaired envelope")
 
 func inspect_detail() -> void:
     await solve_address()

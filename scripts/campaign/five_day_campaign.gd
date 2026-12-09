@@ -490,9 +490,15 @@ func carried_observations(id:String)->Array:
     if not has_mail_to_present(id):return []
     return _observed_facts(id,host.preferences.values.language=="en")
 
+func _show_rae_ink(id:String)->bool:
+    if id!="rae":return false
+    var event:Dictionary=journey.state.events.rae
+    var repair:Dictionary=event.work.get("0",{}).get("answer",{})
+    return int(event.step)>0 or repair.get("exterior_restored",false) or not repair.get("seen",[]).is_empty()
+
 func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var role:=AuthoredMail.sealed_for(id)
-    var face:=AuthoredMail.place(parent,role,box)
+    var face:=AuthoredMail.place(parent,role,box,_show_rae_ink(id))
     if id=="mayor":AuthoredMail.add_civic_address(face)
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
@@ -1770,7 +1776,7 @@ func _bag_letters(bag:Control)->void:
             var mail:=UI.texture(letter,"",Rect2(0,0,155,78));mail.texture=cut;mail.mouse_filter=Control.MOUSE_FILTER_IGNORE
         else:
             var role:=AuthoredMail.sealed_for(id)
-            AuthoredMail.place(letter,role,Rect2(0,0,155,78))
+            AuthoredMail.place(letter,role,Rect2(0,0,155,78),_show_rae_ink(id))
             if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
         letter.pressed.connect(func():
             if not journey.select(id):
