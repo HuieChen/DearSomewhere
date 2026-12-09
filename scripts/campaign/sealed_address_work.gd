@@ -4,13 +4,14 @@ signal checkpoint(progress:Dictionary)
 signal restored
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
+const TornMail=preload("res://scripts/campaign/torn_mail.gd")
 const KINDS={"mayor:0":"dust","blank:0":"letters","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
 const CUES={
     "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
     "letters":["顺着车票两面的路线，记下写得特别大的字母。","Follow the route on both faces of the ticket. Pick out the large letters."],
     "mask":["把孔纸的两个套准点对在信封的小圆点上。","Match the two registration dots on the pierced paper to the envelope."],
     "flap":["沿旧折线把翻到背面的外角折回来。","Fold the bent outer corner back along its crease."],
-    "pieces":["把日期签的三片断边拼回信封。","Fit the three torn edges of the date label back on the envelope."]
+    "pieces":["顺着断边和花纹，把三块信封纸拼回去。","Match the torn edges and floral print to mend the envelope."]
 }
 const INK:=Color("4a423b")
 const PAPER:=Color("f4e3bd")
@@ -30,7 +31,7 @@ var brush:=BRUSH_HOME
 var mask_at:=MASK_HOME
 var fold:=0.0
 var folded_ink:Control
-var pieces:Array[Vector2]=[Vector2(647,54),Vector2(640,173),Vector2(656,289)]
+var pieces:Array[Vector2]=[]
 var offset:=Vector2.ZERO
 var mask_image:ImageTexture
 var finished:=false
@@ -38,8 +39,7 @@ var cue:Label
 var dust_mask:Image
 var dust_texture:ImageTexture
 var using_keyboard:=false
-var strip_origin:=Vector2.ZERO
-var fragments:Array[Node2D]=[]
+var torn_mail:TornMail
 
 
 func configure(token:String,saved:Dictionary,english:bool)->void:
@@ -59,7 +59,10 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":setup_dust(original)
     if mode=="pieces":
-        setup_fragments(original)
+        torn_mail=TornMail.new()
+        add_child(torn_mail)
+        torn_mail.configure(original)
+        pieces.assign(TornMail.RESTING)
         for i in 3:
             if i in progress.done:pieces[i]=piece_target(i)
         place_fragments()
@@ -87,11 +90,11 @@ func home()->Vector2:
         "letters":return glyph_at(int(progress.letters)%3)
         "mask":return mask_at+PLATE*.5
         "flap":return FOLD+Vector2(0,-66+fold*132)
-        _:return pieces[selected]+Vector2(48,33)
+        _:return pieces[selected]
 
 func dust_at(i:int)->Vector2:return Vector2(190+i*47,175+sin(i*1.9)*6)
 func glyph_at(i:int)->Vector2:return Vector2(215+i*93,181)
-func piece_target(i:int)->Vector2:return strip_origin+Vector2(i*94,0)
+func piece_target(i:int)->Vector2:return torn_mail.targets[i]
 func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
 
 func make_mask()->void:
@@ -208,48 +211,9 @@ func wipe_dust(a:Vector2,b:Vector2)->void:
             var prev:=dust_mask.get_pixel(x,y).r
             if edge<prev:dust_mask.set_pixel(x,y,Color(edge,edge,edge))
 
-func torn_finish(part:int,origin:Vector2,shadow:=false)->ShaderMaterial:
-    var finish:=ShaderMaterial.new()
-    finish.shader=preload("res://scripts/campaign/torn_envelope.gdshader")
-    finish.set_shader_parameter("part",part)
-    finish.set_shader_parameter("strip_in_art",origin)
-    finish.set_shader_parameter("shadow",shadow)
-    return finish
-
-func setup_fragments(original:Control)->void:
-    var art:=original.get_child(0) as CanvasItem
-    var cut:=Mail.stock_bounds(original).end-Vector2(282,66)
-    strip_origin=original.position+cut
-    art.material=torn_finish(-1,cut)
-    for index in 3:
-        var scrap:=Node2D.new()
-        scrap.name="TornCorner"+str(index)
-        add_child(scrap)
-        fragments.append(scrap)
-        for shadow:bool in [true,false]:
-            var stock=art.duplicate()
-            scrap.add_child(stock)
-            stock.position=original.position-piece_target(index)
-            if shadow:stock.position+=Vector2(2,3)
-            stock.material=torn_finish(index,cut,shadow)
-        var clip:=Control.new()
-        clip.clip_contents=true
-        clip.mouse_filter=MOUSE_FILTER_IGNORE
-        scrap.add_child(clip)
-        clip.position=Vector2(0,12)
-        clip.size=Vector2(94,42)
-        var date:=UI.label(clip,"THURSDAY",Rect2(6-94*index,0,270,42),32,Color("77564d"))
-        date.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        date.mouse_filter=MOUSE_FILTER_IGNORE
-
 func place_fragments()->void:
-    for i in fragments.size():
-        var piece:=fragments[i]
-        piece.position=pieces[i]
-        var in_place:bool=i in progress.done
-        piece.rotation=0.0 if in_place or (grabbed and selected==i) else [-.12,.08,-.06][i]
-        piece.z_index=2 if grabbed and selected==i else 0
-        piece.get_child(0).visible=not in_place
+    for i in pieces.size():
+        torn_mail.move_scrap(i,pieces[i],i in progress.done,grabbed and selected==i)
 
 func turn()->void:
     progress.back=not progress.back
@@ -276,7 +240,7 @@ func _gui_input(event:InputEvent)->void:
         using_keyboard=true
         var dir:Vector2={KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}.get(event.keycode,Vector2.ZERO)
         if dir!=Vector2.ZERO:
-            move_to((pointer+dir*(3 if event.shift_pressed else 16)).clamp(Vector2.ZERO,Vector2(765,375)))
+            move_to((pointer+dir*(3 if event.shift_pressed else 16)).clamp(Vector2.ZERO,size if mode=="pieces" else Vector2(765,375)))
         elif event.keycode in [KEY_SPACE,KEY_ENTER]:
             if grabbed:drop()
             else:take(pointer)
@@ -300,10 +264,11 @@ func take(pos:Vector2)->void:
             offset=mask_at-pos
         "flap":grabbed=Rect2(FOLD-Vector2(135,101),Vector2(270,202)).has_point(pos)
         "pieces":
-            for i in 3:
-                if i not in progress.done and Rect2(pieces[i],Vector2(102,66)).has_point(pos):
+            for i in range(pieces.size()-1,-1,-1):
+                if i not in progress.done and torn_mail.holds_point(i,pos):
                     selected=i
-                    offset=pieces[i]-pos
+                    var grip:=torn_mail.scraps[i].to_local(get_global_transform()*pos)
+                    offset=-grip*torn_mail.scale
                     grabbed=true
                     break
 
@@ -347,7 +312,7 @@ func drop()->void:
                 pieces[selected]=piece_target(selected)
                 progress.done.append(selected)
                 if progress.done.size()==3:complete()
-            else:pieces[selected]=[Vector2(647,54),Vector2(640,173),Vector2(656,289)][selected]
+            else:pieces[selected]=TornMail.RESTING[selected]
     if not finished:save_progress()
     queue_ink()
 

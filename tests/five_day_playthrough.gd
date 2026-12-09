@@ -70,7 +70,7 @@ func wait_for_card_cue(id:String)->void:
     var deadline:=Time.get_ticks_msec()+12000
     while is_instance_valid(action) and action.disabled and Time.get_ticks_msec()<deadline:
         await process_frame
-    verify(is_instance_valid(action) and not action.disabled,"the recorded opening unlocks "+id)
+    verify(host.modal.answer.get("card_listened",false) and is_instance_valid(action) and not action.disabled,"the recorded opening unlocks "+id)
 
 func wait_ready()->void:
     var opening_active:=is_instance_valid(node("OpeningCinematic"))
@@ -314,8 +314,7 @@ func solve_address() -> void:
             await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
         "flap":await slide_on_desk(frame*(work.FOLD+Vector2(0,-65)),frame*(work.FOLD+Vector2(0,88)))
         "pieces":
-            var grip:=Vector2(31,29)
-            for i in 3:await slide_on_desk(frame*(work.pieces[i]+grip),frame*(work.piece_target(i)+grip))
+            for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)
     verify(node("SealedAddressWork")==null,"restored the sealed exterior by hand: "+mode)
 
@@ -415,10 +414,16 @@ func run()->void:
     # legacy branch so archived fixtures with the old prologue remain readable.
     if node("PrologueSkip")!=null:
         await click("PrologueSkip");await wait_ready()
+    var toured:Array[int]=[]
+    var check_map:bool="--qa-visit-all-stops" in OS.get_cmdline_user_args()
     var rounds:=0
     while not host.campaign.journey.state.finished and rounds<155 and errors.is_empty():
         rounds+=1
         var journey=host.campaign.journey
+        var day_now:int=journey.state.day
+        if check_map and day_now not in toured and (journey.day_complete() or journey.token()=="somewhere:0"):
+            if not await walk_round(day_now):break
+            toured.append(day_now)
         if journey.day_complete():
             if journey.current_id().is_empty():
                 verify(host.campaign.map_letter_note()==host.campaign._task_summary() and not host.campaign.map_letter_note().is_empty(),"the return route follows tonight’s actual room on day "+str(journey.state.day))
@@ -657,7 +662,13 @@ func run()->void:
                 if not host.modal.unfolded_music_card:await click("MusicCardFold")
                 await wait_for_card_cue("CampaignFinish")
                 await click("CampaignFinish")
-            "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
+            "listen":
+                await click("ListenToggle")
+                await settle(float(current.seconds)+.4)
+                await click("CampaignFinish")
+                var fade_deadline:=Time.get_ticks_msec()+5000
+                while journey.token()==token and Time.get_ticks_msec()<fade_deadline:
+                    await process_frame
             "write":
                 await click("Cutout_leaf")
                 verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
@@ -714,3 +725,22 @@ func unwind_cord(seal:Control)->void:
     up.position=root.get_final_transform()*point;up.global_position=up.position
     up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await process_frame
+
+func walk_round(day:int)->bool:
+    if not await travel("post_office"):return false
+    if host.view=="post_office_room":
+        if host.post_office_room_index==1:
+            await click("ToCounter");await wait_ready()
+        await click("PostOfficeExit");await wait_ready()
+    for entry in host.PaperMap.hotspot_entries():
+        var dest:String=entry[0]
+        await key(KEY_M)
+        var pin:=node("Map_"+dest)
+        if not verify(is_instance_valid(pin),"map stop "+dest):return false
+        await click_at(pin.get_global_rect().position+Vector2(9,10) if dest=="statue" else pin.get_global_rect().get_center())
+        await wait_ready()
+        if not verify(host.view=="world" and not is_instance_valid(host.modal),"street arrival "+dest):return false
+        var neighbour:=preload("res://tests/five_day_map_arrivals.gd").nearest_resident(host)
+        print("STREET ",day," ",dest," ",neighbour.name," gap=",neighbour.gap)
+        if not verify((host.campaign.at(dest) or (dest=="post_office" and host._street_road.entry_ready)) and neighbour.gap>=270.0,"arrival distance "+dest):return false
+    return true
