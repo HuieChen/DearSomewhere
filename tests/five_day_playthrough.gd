@@ -1,7 +1,6 @@
 extends SceneTree
 ## Production host, routed mouse/key events, isolated saves. Not OS/human acceptance.
 const Host=preload("res://scripts/rebuild/final_playable.gd")
-const Solutions=preload("res://tests/five_day_state_smoke.gd")
 var host:Control
 var checks:=0
 var errors:Array[String]=[]
@@ -353,7 +352,8 @@ func run()->void:
     host.preferences.path=evidence+"qa/"+stamp+"/preferences.json"
     host.preferences.values.text_speed="instant"
     host.preferences.set_value("language",language)
-    await settle(.3)
+    host._title()
+    await settle(.5)
     if not await click("NewShift"):quit(1);return
     var opening_deadline:=Time.get_ticks_msec()+10000
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
@@ -525,11 +525,16 @@ func run()->void:
                     await click("Choice_"+chosen)
                     if token in ["theo:2","radio:2"]:await click("PickupBag")
             "sequence":
-                for index in current.actions.size() + (1 if token == "somewhere:1" else 0):
+                var first_action:int=host.modal.answer.get("actions",[]).size()
+                for index in range(first_action,current.actions.size() + (1 if token == "somewhere:1" else 0)):
+                    var previous_hand:=node("LetterHandling")
                     await click("SequenceTarget")
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
                     await click("SequenceAction")
                     await click("SequenceTarget")
+                    for frame in 160:
+                        if not is_instance_valid(previous_hand) or not previous_hand.is_inside_tree():break
+                        await process_frame
                     if token=="solmere:6" and index==0:
                         var signoff:=node("PublicLetterSignoff") as Label
                         verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")
