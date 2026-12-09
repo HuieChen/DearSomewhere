@@ -40,12 +40,12 @@ func style(b: Button, active: bool=false) -> void:
 	for state in ["normal","hover","pressed","focus"]:
 		var skin:=StyleBoxFlat.new();skin.bg_color=Color("b8a384",.48) if active or state in ["hover","pressed","focus"] else Color.TRANSPARENT;skin.set_corner_radius_all(4);skin.set_content_margin_all(5);b.add_theme_stylebox_override(state,skin)
 func button(text: String, rect: Rect2, action: Callable, active: bool=false, parent: Control=self) -> Button:
-	var b:=Tool.new();b.text=t(text);b.position=rect.position;b.size=rect.size;style(b,active);b.clip_text=true;b.pressed.connect(action);parent.add_child(b);b.size=rect.size;return b
+	var b:=Tool.new();b.text=t(text);b.position=rect.position;b.size=rect.size;style(b,active);preload("res://scripts/ui/navigation_mark.gd").caption(b,b.text,15);b.clip_text=true;b.pressed.connect(action);parent.add_child(b);b.size=rect.size;return b
 func label(text: String, rect: Rect2, font_size: int=16, parent: Control=self) -> Label:
 	var l:=Label.new();l.text=t(text);l.position=rect.position;l.size=rect.size;l.clip_text=true;l.mouse_filter=Control.MOUSE_FILTER_IGNORE;l.add_theme_font_override("font",g.font);l.add_theme_font_size_override("font_size",font_size);l.add_theme_color_override("font_color",Color("4c5d4e"));parent.add_child(l);return l
 func build_shelf() -> void:
 	label("素材夹",Rect2(24,20,260,31),22,shelf)
-	button("‹",Rect2(303,19,39,34),func():toggle("shelf"),false,shelf)
+	button("◀",Rect2(303,19,39,34),func():toggle("shelf"),false,shelf)
 	var groups: Array=["字母","文字","票据","乐谱","纸张","广告","画作","照片","图案"]
 	for i in groups.size():
 		var group: String=groups[i]
@@ -64,9 +64,9 @@ func build_shelf() -> void:
 		button("拿取整张",Rect2(23,439,150,32),func():g.take_material_whole(preview_id,g.LETTER.get_center()),false,shelf)
 		button("返回素材夹",Rect2(182,439,160,32),func():g.source_preview_id=-1;g.build_ui(),false,shelf)
 		var preview_ids: Array=group_material_ids()
-		var previous:=button("‹",Rect2(25,478,47,30),func():turn_preview(-1),false,shelf);previous.name="PreviewPrevious";previous.disabled=preview_ids.size()<2
+		var previous:=button("◀",Rect2(25,478,47,30),func():turn_preview(-1),false,shelf);previous.name="PreviewPrevious";previous.disabled=preview_ids.size()<2
 		var counter:=label("%d / %d" % [preview_ids.find(preview_id)+1,preview_ids.size()],Rect2(88,480,192,27),15,shelf);counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		var next:=button("›",Rect2(294,478,47,30),func():turn_preview(1),false,shelf);next.name="PreviewNext";next.disabled=preview_ids.size()<2
+		var next:=button("▶",Rect2(294,478,47,30),func():turn_preview(1),false,shelf);next.name="PreviewNext";next.disabled=preview_ids.size()<2
 		return
 	var ids: Array=group_material_ids()
 	var per_page:=page_size()
@@ -81,10 +81,10 @@ func build_shelf() -> void:
 		for state in ["normal","hover","pressed","focus"]:card.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		shelf.add_child(card)
 		var caption:=label(g.materials[id].title,Rect2(card.position+Vector2(0,card.size.y+2),Vector2(card.size.x,22)),12,shelf);caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var prev:=button("‹",Rect2(25,456,47,34),func():turn_book_page(-1),false,shelf);prev.name="BookPrevious";prev.disabled=pages<2
+	var prev:=button("◀",Rect2(25,456,47,34),func():turn_book_page(-1),false,shelf);prev.name="BookPrevious";prev.disabled=pages<2
 	var counter:=label("%d / %d" % [g.drawer_page+1,pages],Rect2(88,460,192,27),15,shelf)
 	counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var next:=button("›",Rect2(294,456,47,34),func():turn_book_page(1),false,shelf);next.name="BookNext";next.disabled=pages<2
+	var next:=button("▶",Rect2(294,456,47,34),func():turn_book_page(1),false,shelf);next.name="BookNext";next.disabled=pages<2
 func page_size() -> int:
 	return 1 if g.drawer_group in ["文字","乐谱"] else (2 if g.drawer_group in ["票据","广告"] else 4)
 func group_material_ids() -> Array:
@@ -127,7 +127,7 @@ func change_book_group(group: String) -> void:
 func build_kit() -> void:
 	var title:=label("文具盒",Rect2(25,13,250,33),22,kit)
 	title.add_theme_color_override("font_color",Color("f4e6c9"))
-	var close:=button("›",Rect2(303,12,37,34),func():toggle("tools"),false,kit)
+	var close:=button("▶",Rect2(303,12,37,34),func():toggle("tools"),false,kit)
 	close.add_theme_color_override("font_color",Color("f4e6c9"))
 	var ids: Array=["move","rect","free","tape","pen","brush","glue","stock"]
 	var names: Array=["移动","方框裁剪","自由裁剪","胶带","涂鸦笔","水粉笔","胶棒","信纸"]

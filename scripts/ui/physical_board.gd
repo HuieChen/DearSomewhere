@@ -306,7 +306,7 @@ func _draw_open() -> void:
 			draw_line(_moving + Vector2(-118, 40 + row * 23), _moving + Vector2(90 - row * 7, 40 + row * 23), LINE, 2.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(247, 350), Vector2(584, 442), Vector2(921, 350), Vector2(921, 517), Vector2(247, 517)]), Color("#efe4cd"))
 		draw_polyline(PackedVector2Array([Vector2(247, 350), Vector2(584, 442), Vector2(921, 350)]), LINE, 1.5, true)
-		_text(Vector2(444, 559), "↑  内页需要亲手取出", 18, MUTED)
+		_text(Vector2(444, 559), "▲  内页需要亲手取出", 18, MUTED)
 
 
 func _draw_tool(rect: Rect2, tool_id: String, name_text: String, description: String) -> void:
@@ -344,7 +344,7 @@ func _draw_restore() -> void:
 					draw_arc(STAMP_TARGET, 50, -PI / 2, -PI / 2 + TAU * minf(_stamp_hold / 0.55, 1.0), 30, TEAL, 3.0)
 	if stage < 3:
 		_text(Vector2(65, 517), "材料托盘", 19, MUTED)
-	_text(Vector2(600, 552), "折痕对齐  →  纸边复位  →  修复带与印记", 17, MUTED)
+	_text(Vector2(600, 552), "折痕对齐  ▶  纸边复位  ▶  修复带与印记", 17, MUTED)
 
 
 func _draw_restore_page(at: Vector2, settled: bool) -> void:

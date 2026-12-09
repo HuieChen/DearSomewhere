@@ -177,10 +177,10 @@ func _build() -> void:
             for leaf:Control in stack.leaves:
                 UI.label(leaf,"Chinese original",Rect2(40,paper.size.y-50,160,30),16,UI.INK).mouse_filter=MOUSE_FILTER_IGNORE
         var footer:=Vector2(paper.get_center().x,paper.end.y-59)
-        var previous:=UI.paper_action(area,"‹",Rect2(footer+Vector2(-110,0),Vector2(60,42)),_turn.bind(-1))
+        var previous:=UI.paper_action(area,"◀",Rect2(footer+Vector2(-110,0),Vector2(60,42)),_turn.bind(-1))
         previous.name="KeptLetterPrevious"
         previous.accessibility_name=host._tr("上一页","Previous page")
-        var next:=UI.paper_action(area,"›",Rect2(footer+Vector2(50,0),Vector2(60,42)),_turn.bind(1))
+        var next:=UI.paper_action(area,"▶",Rect2(footer+Vector2(50,0),Vector2(60,42)),_turn.bind(1))
         next.name="KeptLetterNext"
         next.accessibility_name=host._tr("下一页","Next page")
         for arrow in [previous,next]:

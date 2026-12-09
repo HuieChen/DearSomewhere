@@ -14,7 +14,7 @@ func _hook(source:Signal,callback:Callable)->void:
 	source.connect(callback)
 	_connections.append([source,callback])
 
-func bind_button(button:Button,arrow:Label=null)->void:
+func bind_button(button:Button,arrow:TextureRect=null)->void:
 	var id:=button.get_instance_id()
 	if _buttons.has(id):return
 	var style:StyleBoxFlat
@@ -42,7 +42,13 @@ func bind_button(button:Button,arrow:Label=null)->void:
 func set_expanded(button:Button,expanded:bool)->void:
 	if not is_instance_valid(button):return
 	var id:=button.get_instance_id()
-	if _buttons.has(id):_buttons[id].expanded=expanded
+	if not _buttons.has(id):return
+	var data:Dictionary=_buttons[id]
+	data.expanded=expanded
+	if data.arrow!=null:
+		var arrow:=data.arrow.get_ref() as TextureRect
+		if is_instance_valid(arrow):
+			arrow.texture=preload("res://scripts/ui/navigation_mark.gd").texture("▲" if expanded else "▼",14)
 
 func bind_slider(slider:HSlider,value_label:Label)->void:
 	var id:=slider.get_instance_id()
@@ -95,10 +101,6 @@ func _process(delta:float)->void:
 			data.last_color=color
 			for state:String in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 				button.add_theme_color_override(state,color)
-		if data.arrow!=null:
-			var arrow:=data.arrow.get_ref() as Label
-			if is_instance_valid(arrow):
-				arrow.text="▲" if data.expanded else "▼"
 	for id:int in _sliders.keys():
 		var data:Dictionary=_sliders[id]
 		var slider:=data.control.get_ref() as HSlider

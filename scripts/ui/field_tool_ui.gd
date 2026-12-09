@@ -24,6 +24,7 @@ static func button(parent:Node,text:String,rect:Rect2,font_size:int=20)->Button:
 	Paper.apply_stationery_action(value,false)
 	value.add_theme_font_size_override("font_size",font_size)
 	Paper.place(value,parent,rect)
+	Paper.NavigationMark.caption(value,text,clampi(font_size,16,32))
 	value.pivot_offset=rect.size*.5
 	value.add_child(preload("res://scripts/ui/button_press_feedback.gd").new())
 	value.mouse_entered.connect(func():Paper._play_sound(value,"title_hover"))

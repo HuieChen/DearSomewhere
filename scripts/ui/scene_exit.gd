@@ -26,7 +26,8 @@ func _draw() -> void:
 	var outline := body.duplicate()
 	outline.append(body[0])
 	draw_polyline(outline,Color("61766b"),1.6,true)
-	var arrow: String = "←" if leftward else "→"
+	var arrow: String = "◀" if leftward else "▶"
 	var x: float = 17 if leftward else 9
 	draw_string(get_theme_font("font"),Vector2(x,33),destination,HORIZONTAL_ALIGNMENT_LEFT,size.x-34,19,Color("345951"))
-	draw_string(get_theme_font("font"),Vector2(x,58),"%s  步行 %d 分钟" % [arrow,minutes],HORIZONTAL_ALIGNMENT_LEFT,size.x-34,15,Color("647a6d"))
+	draw_texture(preload("res://scripts/ui/navigation_mark.gd").texture(arrow,15),Vector2(x,45),Color("647a6d"))
+	draw_string(get_theme_font("font"),Vector2(x+19,58),"步行 %d 分钟" % minutes,HORIZONTAL_ALIGNMENT_LEFT,size.x-53,15,Color("647a6d"))

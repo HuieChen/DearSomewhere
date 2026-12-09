@@ -27,7 +27,7 @@ static func place(road:Control,destination:String)->void:
 const PERSONAL_SPACE := 270.0
 const ARRIVAL_RADIUS := 390
 
-static func make_room(road:Control)->void:
+static func make_room(road:Control,entry_range:=Vector2(-INF,INF))->void:
  var occupied:Array[float]=[]
  for actor in road.world.get_children():
   if not actor is Control or not actor.is_visible_in_tree() or not actor.has_meta("campaign_resident"):continue
@@ -46,6 +46,7 @@ static func make_room(road:Control)->void:
  for offset in range(0,ARRIVAL_RADIUS+1,10):
   for side in [-1,1]:
    var x:=clampf(origin.x+offset*int(side),road.courier.walk_bounds.position.x,road.courier.walk_bounds.end.x)
+   if x<entry_range.x or x>entry_range.y:continue
    var gap:=PERSONAL_SPACE
    for other in occupied:gap=minf(gap,absf(x-other))
    if gap>best_gap:
