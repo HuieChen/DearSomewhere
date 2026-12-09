@@ -555,8 +555,12 @@ func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
     if facsimile_page >= 0 and not english:
-        var well:=Rect2(-8,-145,780,740)
-        var full:=LooseSheets.paginate_stock(area,step.full_zh_paragraphs,event_id,"war_sheet",well,false)
+        var well:=Rect2(-8,-168,780,804)
+        var full:Array[String]=[]
+        var start:=0
+        for end:int in step.full_zh_page_ends:
+            full.append("\n".join(step.full_zh_paragraphs.slice(start,end)))
+            start=end
         facsimile_page=clampi(facsimile_page,0,full.size()-1)
         object=_mount_pages(full,"war_sheet",facsimile_page,well,true,true)
         turn_scan=reading_stack.turn
@@ -591,7 +595,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             for i in 7:
                 var sheet:=scans[i]
                 var depth:=i-index
-                sheet.position=box.position+(Vector2(depth*9,depth*4) if depth>=0 else Vector2(-95+depth*6,4))
+                sheet.position=box.position+(Vector2(depth*1.6,depth*.55) if depth>=0 else Vector2(-14+depth*1.1,2))
                 sheet.name="WarFacsimileScroll" if depth==0 else "StoredScroll"+str(i)
                 sheet.get_child(0).name="WarFacsimile" if depth==0 else "StoredScan"+str(i)
                 sheet.modulate=Color.WHITE.darkened(minf(.14,absf(depth)*.035))
