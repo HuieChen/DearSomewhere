@@ -9,9 +9,9 @@ const BODY := Rect2(210, 551, 1080, 700)
 const CLOSED_IMAGE := Rect2(165, 490, 1170, 850)
 const OPEN_IMAGE := Rect2(190, 267, 1115, 1040)
 const MOUTH_Y := 730.0
-const BUTTON := Vector2(769, 750)
-const STRING_END := Vector2(1044, 820)
-const WINDING_CENTER := Vector2(769, 990)
+const LOWER_BUTTON := Cord.LOWER_STUD
+const STRING_END := Cord.TAIL_END
+const WINDING_CENTER := Cord.PIVOT
 const UNWIND_ANGLE := Cord.WOUND_ARC
 # Motion across the button does not unwind it. This is a progress guard, not a
 # collider: the held free end must keep following the pointer over the cap.
@@ -66,26 +66,24 @@ var released_slack:=0.0:
 var keyboard_grip:=false
 
 func _ready()->void:
-    preload("res://scripts/campaign/authored_mail.gd").filter_paper(self)
+    texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
     mouse_default_cursor_shape=CURSOR_DRAG
     set_process(false)
 
 func _has_point(point:Vector2)->bool:
     if opening:return false
     var pixel:=BODY.position+point/size*BODY.size
-    # Hit the visible free strand, including its last 120px, not an invisible
-    # endpoint-only dot. Leave the attached winding and paper caps alone.
+    # Ignore the fastened cord and the opaque paper faces. Any visible fibre
+    # of the free end has the same grip, even at small window sizes.
+    if ((pixel-WINDING_CENTER)/Vector2(65,58)).length_squared()<=1.0:return false
+    if ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
     var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
-    var tolerance:=maxf(18.0,12.0/maxf(scale_factor,.1))
+    var tolerance:=maxf(18.0,13.0/maxf(scale_factor,.1))
     if pixel.distance_to(end_point)<=tolerance:return true
     var path:=loose_grip_path()
-    var reach:=0.0
-    for i in range(path.size()-1,0,-1):
-        var a:Vector2=path[i]
-        var b:Vector2=path[i-1]
-        reach+=a.distance_to(b)
-        if reach>120.0:break
-        if Geometry2D.get_closest_point_to_segment(pixel,a,b).distance_to(pixel)<=tolerance:return true
+    for i in range(1,path.size()):
+        var nearest:=Geometry2D.get_closest_point_to_segment(pixel,path[i-1],path[i])
+        if nearest.distance_squared_to(pixel)<=tolerance*tolerance:return true
     return false
 
 func loose_grip_path()->PackedVector2Array:
@@ -161,7 +159,7 @@ func _move_end(point:Vector2)->void:
     # completed winding and updating the tip to the actual hand position.
     # Otherwise a held pointer on the far side leaves the tip stuck forever at
     # the first near-side contact and subsequent motion cannot resume.
-    if closest.length()>=MIN_GRIP_RADIUS:
+    if not armed and closest.length()>=MIN_GRIP_RADIUS:
         unwound=clampf(unwound+next.angle_to(previous),0.0,UNWIND_ANGLE)
     end_point=point
     if end_point.distance_to(grip_origin)>2.0:moved_grip=true
@@ -221,10 +219,11 @@ func _draw()->void:
     var opacity:=1.0-smoothstep(.04,.86,flap)
     draw_set_transform(-BODY.position*ratio,0.0,ratio)
     draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
-    if cord_art:
+    var tied:=is_zero_approx(unwound) and end_point.is_equal_approx(STRING_END) and is_zero_approx(slip)
+    if cord_art and not tied:
         Cord.draw_on(self,cord_art,art,end_point,unwound,slip,opacity,released_slack,end_point-grab_offset if pulling else null)
-        _button_face(BUTTON,Vector2(65,58),opacity)
-        _button_face(WINDING_CENTER,Vector2(66,59),opacity)
+        _button_face(WINDING_CENTER,Vector2(65,58),opacity)
+        _button_face(LOWER_BUTTON,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)
 
 
