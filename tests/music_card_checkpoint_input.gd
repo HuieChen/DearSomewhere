@@ -111,7 +111,38 @@ func run() -> void:
     await settle(.35)
     verify(is_instance_valid(node("DroppedMusicCard")),"the supplied cover is on the pavement")
     await shot("ground-before-pickup")
-    await click("CampaignInteract")
+    var ground:=node("DroppedMusicCard")
+    var button:=node("CampaignInteract") as Button
+    button.grab_focus()
+    await settle(.18)
+    verify(ground.edge_lift>.95,"keyboard focus lifts the free paper edge")
+    button.release_focus()
+    host.walker.foot.x=anchor-212
+    await settle(.35)
+    button=node("CampaignInteract") as Button
+    var point:=button.get_global_rect().get_center()
+    var move:=InputEventMouseMotion.new()
+    move.position=point
+    root.push_input(move,true)
+    await settle(.20)
+    verify(ground.edge_lift>.95,"hover exposes the paper edge")
+    await shot("ground-hover")
+    var press:=InputEventMouseButton.new()
+    press.position=point
+    press.button_index=MOUSE_BUTTON_LEFT
+    press.button_mask=MOUSE_BUTTON_MASK_LEFT
+    press.pressed=true
+    root.push_input(press,true)
+    await settle(.18)
+    verify(ground.edge_lift<.05 and not ground.lifting,"press lays the paper edge flat")
+    press.pressed=false
+    press.button_mask=0
+    root.push_input(press,true)
+    await process_frame
+    verify(not is_instance_valid(host.modal),"a distant click starts the approach")
+    var deadline:=Time.get_ticks_msec()+5000
+    while not is_instance_valid(host.modal) and Time.get_ticks_msec()<deadline:await process_frame
+    verify(absf(host.walker.foot.x-anchor)>20.0 and absf(host.walker.foot.x-anchor)<102.0,"Anne stops beside the paper")
     var street:Control=host.modal
     if not verify(is_instance_valid(street) and node("MusicCardFold")!=null,"clicking the ground card opens the held card"):
         quit(1)
@@ -143,7 +174,12 @@ func run() -> void:
     await shot("roadside-folded")
     street.request_close()
     await settle()
-    street=show_card(0)
+    verify(is_instance_valid(node("DroppedMusicCard")) and node("DroppedMusicCard").is_visible_in_tree(),"cancel restores the card on the street")
+    await key(KEY_E)
+    street=host.modal
+    if not verify(is_instance_valid(street) and node("MusicCardFold")!=null,"E picks up the restored card"):
+        quit(1)
+        return
     verify(node("Authored_music_folded")!=null and not street.card_player.playing,"street revisit restores folded artwork and silence")
     await click("CampaignFinish")
     verify(int(journey.state.events.music_found.step)==1 and journey.state.evidence.has("music_card"),
@@ -215,8 +251,9 @@ func run() -> void:
     journey.state.events.dog_gift.done=true
     journey.state.selected="music_home"
     var event:Dictionary=journey.event("music_home")
-    verify(event.steps[0].turns.any(func(turn:Dictionary)->bool:
-        return turn.zh.contains("海鸥") and turn.en.contains("Gull")),
+    var sender:Dictionary=event.steps[0]
+    verify(sender.turns.any(func(turn:Dictionary)->bool:
+        return turn.speaker==sender.speaker and turn.zh.contains("海鸥") and turn.en.contains("Gull")),
         "the sender explains who dropped the card")
     journey.state.events.music_home.step=1
     verify(journey.remember("music_home", "answer", {"card_listened":true,"card_match":"horns_then_roar"}),

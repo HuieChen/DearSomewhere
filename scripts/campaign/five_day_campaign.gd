@@ -668,22 +668,43 @@ func mount()->void:
 
 func _mount_dropped_card(place: String) -> void:
     var x:=_anchor(place)
-    target=UI.button(host._street_road.world,"",Rect2(x-50,826,100,48),func():
-        if host.busy or is_instance_valid(host.modal):return
-        if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:
-            open_current()
-        else:
-            host.walker.walk_to(Vector2(x,872),open_current))
+    target=DailyDesk.bare(Button.new())
+    target.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     target.name="CampaignInteract"
     target.z_index=2
     target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     target.accessibility_name=_interaction_label(journey.current_step())
-    DailyDesk.bare(target)
+    UI.place(target,host._street_road.world,Rect2(x-51,826,102,48))
     var card:=MusicPopUp.new()
     card.name="DroppedMusicCard"
     card.ground_pose=true
     card.modulate=host.walker.modulate
-    UI.place(card,target,Rect2(12,2,76,43))
+    UI.place(card,target,Rect2(4,0,94,46))
+    var button:=target
+    var feel:=func():
+        card.feel_edge(0.0 if button.button_pressed else (1.0 if button.is_hovered() or button.has_focus() else 0.0))
+    for changed:Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_up]:
+        changed.connect(feel)
+    button.button_down.connect(card.feel_edge.bind(0.0))
+    var pick:=_lift_ground_card.bind(card,x)
+    button.pressed.connect(func():
+        if host.busy or is_instance_valid(host.modal) or card.lifting:return
+        if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:pick.call()
+        else:host.walker.walk_to(Vector2(x-42 if host.walker.foot.x<x else x+42,872),pick))
+
+func _lift_ground_card(card:MusicPopUp,x:float)->void:
+    if not is_instance_valid(card) or not card.is_inside_tree() or card.get_parent()!=target:return
+    if card.lifting or host.busy or is_instance_valid(host.modal):return
+    host.sound.play("letter_lift")
+    card.lift_from_ground(func():
+        if host.view!="world" or host.busy or is_instance_valid(host.modal) or absf(host.walker.foot.x-x)>=CARD_PICKUP_DISTANCE:
+            card.settle_on_ground()
+            return
+        open_current()
+        if is_instance_valid(host.modal):
+            card.hide()
+            host.modal.tree_exited.connect(card.settle_on_ground,CONNECT_ONE_SHOT)
+        else:card.settle_on_ground())
 
 func _needs_food_stash()->bool:
     return journey.token()==FoodStash.TOKEN and not journey.work(FoodStash.EVENT).get("stash_recovered",false)
@@ -875,7 +896,13 @@ func interact_here()->bool:
             return true
     var current:Dictionary=journey.current_step()
     if current.is_empty() or not at(str(current.place)):return false
-    if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:return false
+    if current.kind=="sound":
+        var x:=_anchor(current.place)
+        if absf(host.walker.foot.x-x)>=CARD_PICKUP_DISTANCE or not is_instance_valid(target):return false
+        var card:=target.get_node_or_null("DroppedMusicCard") as MusicPopUp
+        if card==null:return false
+        _lift_ground_card(card,x)
+        return true
     open_current()
     return true
 
