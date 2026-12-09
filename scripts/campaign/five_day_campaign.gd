@@ -113,6 +113,10 @@ const AMBIENT={
 }
 var host:Control
 var journey:RefCounted=State.new()
+const TaskSlip = preload("res://scripts/campaign/task_slip.gd")
+var task_hud_day:=0
+var task_hud_text:=""
+var task_hud_checks:Array[String]=[]
 var target:Button
 var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
@@ -456,6 +460,7 @@ func sync_time()->void:
     host.core.state.minute=int(journey.state.get("minute",540))
 
 func begin_arrival()->void:
+    task_hud_checks.clear()
     if journey.state.get("intro_seen",false):
         host._post_office_room(int(journey.state.get("room",0)))
         return
@@ -474,6 +479,7 @@ func begin_arrival()->void:
 func setup(value:Control)->void:
     host=value
     journey.path=host.core.save_path.get_basename()+"_five_days.json"
+    journey.task_marked.connect(_task_hud_completed)
     music=AudioStreamPlayer.new()
     music.bus="SolmereAmbience"
     host.sound.add_child(music)
@@ -549,6 +555,7 @@ func persist()->bool:
 
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
+    task_hud_checks.clear()
     host.core.new_game()
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
@@ -580,9 +587,18 @@ func at(place:String)->bool:
     if host.view!="world" or not is_instance_valid(host._street_road) or not is_instance_valid(host.walker):return false
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
 
+func _task_hud_completed(key:String)->void:
+    var completed:=task_hud_text
+    # A side action can be confirmed while the current delivery is still due.
+    if completed.is_empty() or key=="bone" or key.begins_with("memory:"):
+        completed=TaskSlip.Marks.describe(self,key)
+    if not completed.is_empty():task_hud_checks.append(completed)
+    _refresh_task_caption()
+
 func _refresh_task_caption()->void:
-    var button:=host.stage.find_child("OpenTasks",true,false) as TextureButton
-    if button!=null:preload("res://scripts/campaign/task_slip.gd").refresh(button,self)
+    if not is_instance_valid(host.stage):return
+    var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
+    if button!=null:TaskSlip.refresh(button,self)
 
 func mount()->void:
     if not active():return

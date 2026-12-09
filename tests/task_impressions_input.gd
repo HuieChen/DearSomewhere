@@ -61,6 +61,12 @@ func run() -> void:
     check(host.find_child("TaskImpressions",true,false)==null,"arrival does not add a second task card")
     check(is_instance_valid(host.find_child("OpenTasks",true,false)),"the authored task slip stays available")
     await shot("01-arrival")
+    var hud:=host.find_child("OpenTasks",true,false)
+    var original_text:String=hud.get_node("TaskPreview0").text
+    var confirmed:=[]
+    journey.task_marked.connect(func(_key:String):
+        var tick:Control=hud.get_node("TaskHudCompletionTick")
+        confirmed.append(tick.visible and hud.get_node("TaskPreview0").text==original_text))
     var speaker:=host.find_child("TalkToOpeningMossner",true,false) as Control
     check(is_instance_valid(speaker),"opening speaker on the post office counter")
     if speaker!=null:
@@ -72,8 +78,12 @@ func run() -> void:
             else:await key(KEY_SPACE)
             await wait(.18)
     check(journey.token()=="grandmother:1","input completes the conversation")
+    check(confirmed==[true],"the just-finished HUD item is checked before being replaced")
     check(host.find_child("TaskImpressionPaper",true,false)==null,"Mossner's completed handoff does not add a paper overlay")
     await shot("02-after-handoff")
+    await wait(1.12)
+    check(not hud.get_node("TaskHudCompletionTick").visible and hud.get_node("TaskPreview0").text!=original_text,"the next task replaces the checked item without opening the sheet")
+    await shot("02b-next-task")
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await key(KEY_T)
     var first_mark:=host.find_child("LastTaskMark",true,false) as Label
