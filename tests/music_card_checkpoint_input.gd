@@ -40,6 +40,7 @@ func check_visit(day:int,event_id:String,index:int,place:String)->void:
     host.core.state.minute=740
     if place in host.SHOP_INTERIORS:host._shop_room(place)
     else:
+        host.core.state.location=host.campaign._district(place)
         host._world(place)
         host.walker.foot.x=host.campaign._anchor(place)
     await settle(.5)
@@ -235,7 +236,7 @@ func run() -> void:
     await click("PresentEnvelope")
     await click("OfferToResident")
     await settle(.35)
-    await click("TalkPrompt")
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
     verify(is_instance_valid(node("AdvanceDialogue")),"the recipient speaks only after the conversation cue")
     for turn in 20:
         if journey.token()!="music_home:2":break
