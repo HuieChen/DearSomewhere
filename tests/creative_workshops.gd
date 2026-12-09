@@ -42,6 +42,8 @@ func click_at(at:Vector2) -> void:
 	motion.position=point
 	motion.global_position=point
 	send_input(motion)
+	# Let the embedded viewport resolve the hovered control before pressing it.
+	await process_frame
 	for pressed:bool in [true,false]:
 		var e:=InputEventMouseButton.new()
 		e.position=point;e.global_position=point;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=pressed
@@ -525,9 +527,10 @@ func exercise_stationery_days(journey:RefCounted) -> void:
 		await click_at(supply.get_global_rect().get_center()*fit)
 		check(desk.modal==null and desk.draft().get("envelope_stock")==kind,"selected envelope reaches the draft on day %d"%day)
 		await click_at(desk.ui.get_node("UseTypewriter").get_global_rect().get_center()*fit)
-		check(is_instance_valid(desk.find_child("OfficeTypewriter",true,false)),"typewriter opens on day %d"%day)
+		if not check(is_instance_valid(desk.find_child("OfficeTypewriter",true,false)),"typewriter opens on day %d"%day):return
 		await key(KEY_ESCAPE)
 		await wait_for()
+		if not check(is_instance_valid(host.modal) and desk.modal==null,"return from the machine to the desk on day %d"%day):return
 		await click_at(host.modal.exit_button.get_global_rect().get_center())
 		check(not is_instance_valid(host.modal),"stand up in the post office on day %d"%day)
 
