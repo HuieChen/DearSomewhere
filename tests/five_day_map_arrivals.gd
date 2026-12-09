@@ -71,29 +71,33 @@ func run():
 				print("MISSED ",day," ",dest)
 				quit(1)
 				return
-			var x:float=game.walker.foot.x
-			var gap:=INF
-			var nearest:=""
-			for actor in game._street_road.world.get_children():
-				if not actor is Control or not actor.is_visible_in_tree() or not actor.has_meta("campaign_resident"):continue
-				var ax:float
-				if actor.has_method("set_daily_stop"):ax=actor.foot.x
-				elif actor is TextureRect:ax=actor.get_rect().get_center().x
-				else:continue
-				if absf(ax-x)<gap:
-					gap=absf(ax-x)
-					nearest=actor.name
-			for figure in get_nodes_in_group("street_arrival_figure"):
-				if not game._street_road.world.is_ancestor_of(figure) or not figure.is_visible_in_tree():continue
-				var ax:float=(game._street_road.world.get_global_transform().affine_inverse()*(figure.get_global_transform()*(figure.size*.5))).x
-				if absf(ax-x)<gap:
-					gap=absf(ax-x)
-					nearest=figure.name
+			var neighbour:=nearest_resident(game)
 			if day==3 and dest in ["record_store","chess_stall","community_center"]:
 				await RenderingServer.frame_post_draw
 				view.get_texture().get_image().save_png(out+dest+".png")
-			print("VISIT ",day," ",dest," ",nearest," ",gap," at=",game.campaign.at(dest))
-			check((game.campaign.at(dest) or (dest=="post_office" and game._street_road.entry_ready)) and gap>=270,"spacing "+dest)
+			print("VISIT ",day," ",dest," ",neighbour.name," ",neighbour.gap," at=",game.campaign.at(dest))
+			check((game.campaign.at(dest) or (dest=="post_office" and game._street_road.entry_ready)) and neighbour.gap>=270,"spacing "+dest)
 	print("failures=",failures)
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 
+
+static func nearest_resident(game:Control)->Dictionary:
+	var x:float=game.walker.foot.x
+	var gap:=INF
+	var nearest:=""
+	for actor in game._street_road.world.get_children():
+		if not actor is Control or not actor.is_visible_in_tree() or not actor.has_meta("campaign_resident"):continue
+		var ax:float
+		if actor.has_method("set_daily_stop"):ax=actor.foot.x
+		elif actor is TextureRect:ax=actor.get_rect().get_center().x
+		else:continue
+		if absf(ax-x)<gap:
+			gap=absf(ax-x)
+			nearest=actor.name
+	for figure in game.get_tree().get_nodes_in_group("street_arrival_figure"):
+		if not game._street_road.world.is_ancestor_of(figure) or not figure.is_visible_in_tree():continue
+		var ax:float=(game._street_road.world.get_global_transform().affine_inverse()*(figure.get_global_transform()*(figure.size*.5))).x
+		if absf(ax-x)<gap:
+			gap=absf(ax-x)
+			nearest=figure.name
+	return {"name":nearest,"gap":gap}
