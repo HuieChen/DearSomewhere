@@ -215,6 +215,24 @@ func _paper(record: Dictionary) -> void:
     elif kind == "string":
         # Button and string on the user's closed envelope; no new seal overlaid.
         mark = Rect2(OBJECT.position + Vector2(323,105), Vector2(136,104))
+    elif kind == "paw_stub":
+        var title := UI.label(sheet,record.header[int(english)],Rect2(59,39,620,54),27,Color("405c56"))
+        UI.contain_caption(title)
+        title.size=Vector2(620,54)
+        title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        for y:float in [105.0,294.0]:
+            var rule:=ColorRect.new()
+            rule.color=Color("bba993")
+            rule.mouse_filter=MOUSE_FILTER_IGNORE
+            UI.place(rule,sheet,Rect2(59,y,603,2))
+        var words:=UI.body(sheet,record.ink[int(english)],Rect2(59,146,380,125),26)
+        words.name="DocumentInk"
+        words.mouse_filter=MOUSE_FILTER_IGNORE
+        words.scroll_active=false
+        var print_box:=Rect2(482,134,141,120)
+        var paw:=preload("res://scripts/campaign/delivery_receipt.gd").paw_art(sheet,print_box)
+        paw.name="ForepawSignature"
+        mark=Rect2(OBJECT.position+print_box.position-Vector2(11,16),print_box.size+Vector2(22,24))
     else:
         var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,40 if kind=="programme" else 52,580,74 if kind=="programme" else 64), 24 if kind=="programme" else 20, Color("71675c"))
         heading.vertical_alignment = VERTICAL_ALIGNMENT_TOP

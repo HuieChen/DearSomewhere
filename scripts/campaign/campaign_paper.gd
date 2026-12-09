@@ -174,6 +174,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         finish_label=controller.host._tr("放进发信格","Post the letter")
     finish_button=_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
+    if str(step.kind)=="inspect":
+        UI.apply_button_style(finish_button,false,true)
     finish_button.add_theme_font_size_override("font_size",26)
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     if at_letter_desk:
@@ -194,7 +196,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             finish_button.position=area.position+Vector2(805,440)
             finish_button.size=Vector2(220,58)
             finish_button.pivot_offset=finish_button.size*.5
-            finish_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+            finish_button.alignment=HORIZONTAL_ALIGNMENT_CENTER
             close.position.y=finish_button.position.y
         if at_letter_desk:
             title_label.position=Vector2(307,10)
@@ -1120,6 +1122,9 @@ func _packing()->void:
     title_label.size = Vector2(surface.size.x-170,54)
     title_label.position = Vector2(49,27)
     if not answer.has("positions"):answer.positions={}
+    var pack_hint:=UI.label(area,"",Rect2(0,-6,860,60),21,MailDesk.INK)
+    pack_hint.name="PackingHint"
+    pack_hint.text=_tr("把三份材料放进信封，摆不下的可以旋转。","Fit all three documents inside the envelope. Rotate a piece if it won’t fit.") if expected_token=="portfolio:1" else _tr("把物件摆进盒里，摆不下的可以旋转。","Fit the items inside the box. Rotate a piece if it won’t fit.")
     if expected_token=="portfolio:1":
         answer.packing_columns=step.columns
         # The edge stays visible around the insertion area of the actual envelope.
@@ -1209,6 +1214,11 @@ func _packing()->void:
         _build())
     reset.name="PackReset"
     finish_button.text=_tr("装好了","Done packing")
+    var packed:=0
+    for item:Dictionary in step.items:
+        if int(answer.positions.get(item.id,[-1])[0])>=0:packed+=1
+    finish_button.disabled=packed<step.items.size()
+    if not finish_button.disabled:pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")
 
 func _preview_placement(cell: Vector2i) -> void:
     if selected_item.is_empty():return
@@ -1364,6 +1374,8 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             var attempted:Vector2=piece.position if not piece.position.is_equal_approx(piece.get_meta("resting_position")) else grid_origin+Vector2(pos[0],pos[1])*cell_size
             # A sheet that catches the lip settles back at its last valid place.
             _build()
+            var hint:=area.get_node_or_null("PackingHint") as Label
+            if hint!=null:hint.text=_tr("这里放不下。换个空位，或先旋转手里的物件。","It won’t fit here. Try a clear space or rotate the piece.")
             var returned:Control=pieces[selected_item]
             var rest:=returned.position
             returned.position=rest+rest.direction_to(attempted)*minf(24.0,rest.distance_to(attempted))
@@ -1534,6 +1546,8 @@ func _strikes()->void:
     var line_spacing:=minf(101.0,(paper.size.y-80)/float(step.sentences.size()))
     title_label.hide()
     var sentences:=_labels("sentences")
+    if event_id=="cover_letter":
+        UI.label(area,_tr("向右划去一句，向左划可恢复。","Stroke right across a line to cross it out. Stroke left to restore it."),Rect2(10,430,960,48),21,MailDesk.INK)
     LetterInk.margin_art(area,paper,event_id,0)
     var writer:String=LetterInk.AUTHORS[event_id]
     var font:Font=LetterInk.Hand.font_for(writer,controller.host.preferences.values.language=="en")
