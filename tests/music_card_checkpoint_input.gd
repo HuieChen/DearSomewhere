@@ -123,7 +123,7 @@ func run() -> void:
     verify(street.unfolded_music_card and street.card_player.playing and street.finish_button.disabled,
         "opening the card doesn't collect it before the roar")
     verify(street.card_player.stream is AudioStreamWAV and is_equal_approx(street.card_player.stream.get_length(),8.0),
-        "the card plays the recorded eight-second kaiju cue")
+        "the card plays the eight-second Monster Battle Sounds excerpt")
     await settle(.55)
     verify(street.card_player.get_playback_position()>.2,"the short cue advances in engine")
     verify(street.finish_button.disabled,"a partial cue does not count")
@@ -215,15 +215,20 @@ func run() -> void:
     journey.state.events.dog_gift.done=true
     journey.state.selected="music_home"
     var event:Dictionary=journey.event("music_home")
-    verify(event.steps[0].turns[1].zh.contains("海鸥") and event.steps[0].turns[1].en.contains("Gull"),
+    verify(event.steps[0].turns.any(func(turn:Dictionary)->bool:
+        return turn.zh.contains("海鸥") and turn.en.contains("Gull")),
         "the sender explains who dropped the card")
     journey.state.events.music_home.step=1
+    verify(journey.remember("music_home", "answer", {"card_listened":true,"card_match":"horns_then_roar"}),
+        "set up a pending match from the previous recording")
     var claim:=Paper.new()
     host.modal=claim
     host.add_child(claim)
     claim.size=Vector2(1600,900)
     claim.configure(host.campaign,journey.current_step())
     verify(node("Authored_music_folded")!=null and not claim.card_player.playing,"day five starts with the same closed card")
+    verify(not claim.answer.has("card_listened") and not claim.answer.has("card_match"),
+        "an unfinished match from the previous recording requires listening again")
     await click("DayFiveMusicCardFold")
     await settle(.68)
     verify(node("Authored_music_open")!=null and claim.card_player.stream==host.campaign.MUSIC_CARD_TRACK and claim.card_player.playing,
@@ -232,12 +237,12 @@ func run() -> void:
     verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
     await settle(2.45)
     var audio_save: String=FileAccess.get_sha256(saved)
-    await click("CardMatch_roar_then_horns")
+    await click("CardMatch_single_roar")
     verify(claim.finish_button.disabled and not claim.answer.has("card_match") and FileAccess.get_sha256(saved)==audio_save,
-        "reversing the sounds leaves the match unresolved and the save untouched")
-    await click("CardMatch_horns_then_roar")
-    verify(claim.answer.get("card_match")=="horns_then_roar" and not claim.finish_button.disabled,
-        "the heard order matches what the sender described")
+        "choosing a single roar leaves the match unresolved and the save untouched")
+    await click("CardMatch_roars_with_pauses")
+    verify(claim.answer.get("card_match")=="roars_with_pauses" and not claim.finish_button.disabled,
+        "the separate roars match what the sender described")
     await shot("day-five-card")
     claim.request_close()
     await settle()

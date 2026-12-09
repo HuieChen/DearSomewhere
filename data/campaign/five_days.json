@@ -746,12 +746,12 @@
           "place": "post_office",
           "title": "暂存贺卡",
           "pages": [
-            "合页里夹着一块发声片。翻开是怪兽吼和轰隆声，合起来就安静了。",
+            "合页里夹着一块发声片。翻开就传出一阵阵怪兽吼，合起来就安静了。",
             "封面没写名字。先放在待认领格，等有人来找。"
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
-            "A sound chip sits inside the fold. The card opens on a monster's roar and a crash. Shut it and the sound stops.",
+            "A sound chip sits inside the fold. Open the card and a monster roars in bursts. Shut it and the sound stops.",
             "There's no name on the cover. Leave it in the unclaimed tray until someone comes looking."
           ]
         },
@@ -3507,7 +3507,7 @@
           "title": "宇星晴",
           "speaker": "宇星晴",
           "lines": [
-            "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
+            "是不是吼一声，歇一下，又接着吼？那是我寄给小浣熊的生日贺卡。",
             "海鸥帮我捎过去的。飞过棋摊时它没叼稳，卡就掉到长椅边了。",
             "那声吼我可忘不了。我回邮局听一遍，再把卡带去棋摊。"
           ],
@@ -3517,8 +3517,8 @@
           "turns": [
             {
               "speaker": "宇星晴",
-              "zh": "你说开头是不是「噔、噔、咚」，然后怪兽吼了一嗓子？那是我寄给小浣熊的生日贺卡。",
-              "en": "Does it go da, da, DUM, then a monster bellows? That's the birthday card I sent Raccoon."
+              "zh": "是不是吼一声，歇一下，又接着吼？那是我寄给小浣熊的生日贺卡。",
+              "en": "Does the monster roar, pause, and then start all over again? That's the birthday card I sent Raccoon."
             },
             {
               "speaker": "Anne",
@@ -3544,18 +3544,18 @@
           "place": "post_office",
           "title": "待认领的卡",
           "pages": [
-            "开头三声过后，怪兽吼了一声。声音和宇星晴说的一样。"
+            "怪兽吼一阵，停一下，又接着吼。声音和宇星晴说的一样。"
           ],
           "card_cue_seconds": 2.25,
-          "card_match": "horns_then_roar",
+          "card_match": "roars_with_pauses",
           "card_options": [
-            { "id": "roar_then_horns", "zh": "先吼一声，后面才响号角", "en": "A roar first, then the horns" },
-            { "id": "horns_then_roar", "zh": "三声号角，接着怪兽吼", "en": "Three horn blasts, then a roar" },
-            { "id": "horns_only", "zh": "只有三声号角", "en": "Three horn blasts on their own" }
+            { "id": "single_roar", "zh": "怪兽只吼了一长声", "en": "One long roar" },
+            { "id": "roars_with_pauses", "zh": "怪兽吼一声，停一下，又吼", "en": "Roars with pauses between them" },
+            { "id": "roar_then_bells", "zh": "怪兽吼完，接着响铃", "en": "A roar, then bells" }
           ],
           "title_en": "The unclaimed card",
           "pages_en": [
-            "Three notes, then a monster's roar. It sounds just like the card Yu Xingqing described."
+            "The monster roars, pauses, and starts up again. It sounds just like the card Yu Xingqing described."
           ]
         },
         {
@@ -3564,7 +3564,7 @@
           "title": "小浣熊",
           "speaker": "小浣熊",
           "lines": [
-            "噢！怪兽打到第三声才出场，这就是我的。宇星晴知道我爱看这个。",
+            "噢！就是这只吼一声还得歇口气的怪兽。这张是我的！宇星晴知道我爱看这个。",
             "我在长椅边捡的。海鸥路过棋摊的时候没叼稳。",
             "还好是怪兽在喊。我刚才喊它好多声，它可一声都没听见。"
           ],
@@ -3574,8 +3574,8 @@
           "turns": [
             {
               "speaker": "小浣熊",
-              "zh": "噢！怪兽打到第三声才出场，这就是我的。宇星晴知道我爱看这个。",
-              "en": "Oh! The monster comes in after the third note. That's mine. Yu Xingqing knows I love these films."
+              "zh": "噢！就是这只吼一声还得歇口气的怪兽。这张是我的！宇星晴知道我爱看这个。",
+              "en": "Oh! It's the monster that has to catch its breath after every roar. That's my card! Yu Xingqing knows I love these films."
             },
             {
               "speaker": "Anne",

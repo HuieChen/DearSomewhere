@@ -25,6 +25,7 @@ const STORY_PAPER_SIZES:={
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const READING_WELL:=Rect2(-8,-78,780,610)
+const CARD_RECORDING_ID := "monster_battle_sounds"
 var on_counter:=false
 var kept_letter:=false
 var at_letter_desk:=false
@@ -89,6 +90,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     controller=owner_node;sound=controller.host.sound;step=data
     event_id=controller.journey.current_id();expected_token=controller.journey.token()
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
+    if step.has("card_cue_seconds") and answer.get("card_recording", "") != CARD_RECORDING_ID:
+        answer.erase("card_listened")
+        answer.erase("card_match")
     unfolded_music_card=bool(answer.get("unfolded",false))
     kept_letter=kept
     if kept:
@@ -694,9 +698,11 @@ func _process(_delta:float)->void:
     if card_player.get_playback_position()<float(step.card_cue_seconds):return
     if not last_save_notice.is_empty():return
     answer.card_listened=true
+    answer.card_recording=CARD_RECORDING_ID
     if step.kind=="sound":answer.found=true
     if not _persist():
         answer.erase("card_listened")
+        answer.erase("card_recording")
         if step.kind=="sound":answer.erase("found")
         return
     _refresh_card_evidence()
@@ -732,7 +738,7 @@ func _refresh_card_evidence()->void:
     if step.kind=="sound":
         finish_button.disabled=not listened
         if listened:
-            notice.text=_tr("噔、噔、咚。紧接着，一声怪兽吼。","Da, da, DUM. Then a monster roars.")
+            notice.text=_tr("怪兽吼了一声，歇了口气，又吼起来了。","The monster roars, takes a breath, then starts up again.")
         else:
             notice.text=_tr("听听卡里在响什么。","Listen to what's playing inside.")
     elif step.has("card_match"):

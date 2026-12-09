@@ -541,8 +541,8 @@ func run()->void:
             "read","inspect":
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await wait_for_card_cue("CardMatch_horns_then_roar")
-                    await click("CardMatch_horns_then_roar")
+                    await wait_for_card_cue("CardMatch_roars_with_pauses")
+                    await click("CardMatch_roars_with_pauses")
                 if current.get("folio","") == "comparison":
                     for index in 2:
                         await click("LoupeDock")
