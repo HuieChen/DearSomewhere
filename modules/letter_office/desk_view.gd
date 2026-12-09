@@ -38,6 +38,8 @@ static func draw_rack(canvas: CanvasItem) -> void:
 		var offset := Vector2(8, -6)
 		var corners := PackedVector2Array([face.position + offset, Vector2(face.end.x, face.position.y) + offset, face.end, Vector2(face.position.x, face.end.y)])
 		canvas.draw_colored_polygon(corners, [Color("e2c996"), Color("c49c71"), Color("c6d1cb")][i])
+		var uv:=PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
+		preload("res://scripts/ui/paper_fibre.gd").polygon(canvas,corners,uv)
 		canvas.draw_line(corners[3] - Vector2(0, 4), corners[2] - Vector2(0, 4), Color("fff1cf"), 2, true)
 		if i == 2:
 			canvas.draw_polyline(PackedVector2Array([corners[0], face.get_center() + Vector2(0, 10), corners[1]]), Color("829086"), 2, true)
