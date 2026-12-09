@@ -201,19 +201,20 @@ func _ready() -> void:
 	_walk_time=_idle_time
 	# Warm the source's complete ordered cycle before the first visible step.
 	# Drawing never decodes a new bitmap while the actor is already moving.
-	_poses["CHAR_courier"]=PhysicalArt.texture("CHAR_courier")
 	var idle_texture:=_prepared_texture("res://assets/authoring/cast_20261105/courier_idle.png")
 	if idle_texture!=null:
 		_poses["CHAR_courier"]=idle_texture
 		_frame_geometry["CHAR_courier"]={"reference_height_px":idle_texture.get_height(),"foot_anchor_px":[idle_texture.get_width()*0.52,idle_texture.get_height()]}
-	for key:String in _walk_keys:
-		_poses[key]=PhysicalArt.texture(key)
+	else:
+		_poses["CHAR_courier"]=PhysicalArt.texture("CHAR_courier")
 	for index in range(_walk_keys.size()):
 		var texture:=_prepared_texture("res://assets/authoring/courier_20261030/clean_edges/walk_%d.png"%index)
+		var key:String=_walk_keys[index]
 		if texture!=null:
-			var key:String=_walk_keys[index]
 			_poses[key]=texture
 			_frame_geometry[key]={"reference_height_px":texture.get_height(),"foot_anchor_px":[texture.get_width()*0.5,texture.get_height()]}
+		else:
+			_poses[key]=PhysicalArt.texture(key)
 	# Register cutouts by the cap instead of their changing silhouette width.
 	# Undo independent crop-height normalization; preserve authored relative
 	# proportions and pose order without repainting the source pixels.
