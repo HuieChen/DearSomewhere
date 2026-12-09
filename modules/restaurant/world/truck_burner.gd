@@ -18,12 +18,13 @@ var _screen: ColorRect
 var _smoke_ink: Node2D
 var _snapshot: BackBufferCopy
 var flame: Node2D
+var displayed_power := 0.0
 
 func lit() -> bool:
 	return world.cooking and wet_seconds <= 0.0 and not charred
 
 func flame_height() -> float:
-	return 7.0+19.0*world.burner_watts()/2600.0 if lit() else 0.0
+	return 3.0+31.0*displayed_power*displayed_power if lit() else 0.0
 
 func can_aim(point: Vector2) -> bool:
 	return AIM.has_point(point) and not world.pan.on_stove()
@@ -37,7 +38,11 @@ func _ready() -> void:
 	flame = Node2D.new()
 	flame.name = "GasFlame"
 	add_child(flame)
-	flame.draw.connect(_draw_flame)
+	flame.position = CENTER
+	var gas := ShaderMaterial.new()
+	gas.shader = preload("res://modules/restaurant/world/gas_jets.gdshader")
+	flame.material = gas
+	flame.draw.connect(func(): flame.draw_rect(Rect2(-88,-65,176,83),Color.WHITE))
 	flame.visible = lit()
 	# Finish the scene composite first, then sample that exact rendered frame.
 	var layer := CanvasLayer.new()
@@ -60,9 +65,20 @@ func _ready() -> void:
 	_smoke_ink.draw.connect(_draw_smoke)
 	_screen.hide()
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if not lit():
+		displayed_power = 0.0
+	elif world.simulation_running:
+		displayed_power = lerpf(displayed_power,world.burner_watts()/2600.0,1.0-exp(-dt*17.0))
 	flame.visible = lit() or (charred and smoke_age<1.1)
-	flame.queue_redraw()
+	if flame.visible:
+		var flare := charred and smoke_age<1.1
+		var height := 46.0*sin(clampf(smoke_age/1.1,0,1)*PI) if flare else flame_height()
+		var gas := flame.material as ShaderMaterial
+		gas.set_shader_parameter("power",1.0 if flare else displayed_power)
+		gas.set_shader_parameter("clock_seconds",world._time)
+		gas.set_shader_parameter("height_px",height)
+		gas.set_shader_parameter("flare",flare)
 	_screen.visible = charred
 	_snapshot.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT if charred else BackBufferCopy.COPY_MODE_DISABLED
 	_screen.material.set_shader_parameter("amount", minf(1.0,smoke_age*5.0) if charred else 0.0)
@@ -136,22 +152,6 @@ func clear_charcoal() -> void:
 	_previous.clear()
 	_screen.hide()
 	_snapshot.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
-
-func _draw_flame() -> void:
-	var height := flame_height()
-	var flare := charred and smoke_age<1.1
-	if flare:height=46.0*sin(clampf(smoke_age/1.1,0,1)*PI)
-	if height<=0.0: return
-	var power: float = world.burner_watts()/2600.0
-	for i in 28:
-		var direction := Vector2.from_angle(TAU*float(i)/28.0)
-		var base := CENTER+direction*Vector2(43,8)
-		var wave := sin(world._time*8.0+i*2.3)
-		var tip: Vector2 = base+direction*Vector2(18,14)*power+Vector2(wave*1.7,-height*(.92+.08*wave))
-		var width := Vector2(2.4+2.8*power,0)
-		var shoulder := base.lerp(tip,.42)
-		flame.draw_colored_polygon(PackedVector2Array([base-width,shoulder-width*.76,tip,shoulder+width*.76,base+width]),Color("d89342") if flare else Color("508bca"))
-		flame.draw_colored_polygon(PackedVector2Array([base-width*.72,base.lerp(tip,.61),base+width*.72]),Color("f2d497") if flare else Color("a5e4dc"))
 
 func _draw_smoke() -> void:
 	# Broad two-tone puffs, no noisy particles, scene shake or cabinet distortion.

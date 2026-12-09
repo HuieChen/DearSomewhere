@@ -1,3 +1,7 @@
+## 2026-12-09 · Food truck stove and counter
+
+All five daily kitchen entries passed the native handling and heat checks (95 per day). The parked pan moved 52.49 px on the old reach and 0 px on the same reach after the correction. The Windows template and its packaged burner shader passed the focused rerun. The full testing notes include the bilingual settlement retry results and downloadable build location. [Handling, fire and daily evidence](docs/testing/TRUCK_HEARTH_AND_HANDLING_20261209.md)
+
 ## 2026-12-09 · One save from New Game to the last letter
 
 On Windows, the Chinese graphical run of runtime `479f809e` opened New Game, watched the opening, slept through the four nights and reached the text-free cover. The same process then reopened its saved campaign and delivered the optional unsigned letters. It recorded 107 main-route steps, all 31 events complete in the final save, and 1,537 input checks with zero failed assertions. The runner knew the puzzle solutions. The visible task sheets, dialogue handoffs and screenshots were checked separately from the recorded event IDs. First-time human discovery, other story choices and listening quality remain unmeasured.

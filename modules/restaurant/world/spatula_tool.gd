@@ -107,6 +107,11 @@ func _ready() -> void :
 		handle.shape.size = Vector2(art.size.x * .65, art.size.y * .14)
 		handle.position = art.position + art.size * Vector2(.665,.50)
 	rigid.add_child(handle)
+	if world.backdrop_context.get("food_truck",false):
+		# Held tools pass above the ones lying on the counter. The blade and
+		# spoon bowl keep their normal contacts with food, pan and work surface.
+		for other in world.utensils:
+			rigid.add_collision_exception_with(other.rigid)
 	queue_redraw()
 
 func _build_spoon_bowl() -> void :
