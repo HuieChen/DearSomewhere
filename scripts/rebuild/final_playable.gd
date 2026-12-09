@@ -2758,6 +2758,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
+	# A quick selection joins this same courier job on arrival.
+	Walker.prepare_street(get_tree())
 
 func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
