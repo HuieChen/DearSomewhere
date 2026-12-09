@@ -1,5 +1,6 @@
 extends "res://tests/five_day_playthrough.gd"
 
+const Solutions = preload("res://tests/five_day_state_smoke.gd")
 const Journey = preload("res://scripts/campaign/five_day_state.gd")
 const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 const DialogueArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
@@ -12,6 +13,7 @@ func _seed(journey:RefCounted)->bool:
         var current:Dictionary = journey.current_step()
         if current.is_empty() or not journey.submit(journey.token(),Solutions.solve(current),current.place).is_empty():
             return false
+    journey.state.events.mayor.collected = true
     journey.state["intro_seen"] = true
     journey.state["view"] = "world"
     journey.state["location"] = "food_truck"
@@ -60,8 +62,7 @@ func _run_route(locale:String)->void:
     await wait_ready()
     if not verify(host.campaign.at("food_truck"),"start beside the truck"):
         return
-    await click("CampaignInteract")
-    await settle(.65)
+    if not await open_current():return
     if not verify(node("BuyBones")!=null,"truck hotspot opens purchase controls"):
         return
     verify(node("ItemQuantity").text=="× 1" and node("BoneDecrease").disabled,"starts at one")
@@ -203,7 +204,7 @@ func _run_route(locale:String)->void:
     await click("Choice_paw")
     verify(journey.token()=="mayor:5" and journey.bone_count()==1,"paw print continues to archive")
     verify(node("DeliveryReceipt")!=null and node("DeliveryCheck")!=null and not journey.state.events.mayor.done,"saved signature shows delivery feedback before filing completes")
-    verify(node("DeliveryRecipient").text.contains("Nanxing" if locale=="en" else "南星"),"receipt names the actual recipient")
+    verify(node("DeliveryRecipient").text.contains("Star South" if locale=="en" else "南星"),"receipt names the actual recipient")
     verify(node("DeliveredEnvelope").get_meta("authored_role")=="cici_closed","Nanxing receives the original pink envelope")
     verify(node("DeliveryHeading").text==("Delivered" if locale=="en" else "送达成功") and node("NanxingPawPrint")!=null,"the dedicated receipt shows the completed delivery and the actual paw print")
     verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty(),"signature and delivered status survive a fresh load")

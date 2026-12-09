@@ -145,7 +145,7 @@ func run() -> void:
                 if story.id=="offer":
                     verify(trace==null and node("ObservationNote")==null and node("DocumentInk")==null,"the original flyer has no added drawing, caption or transcription")
                 if is_instance_valid(trace) and trace.kind in ["civic","fur"]:
-                    for person in ["周晓六","晓六","南星","Xiaoliu","Nanxing"]:
+                    for person in ["周晓六","晓六","南星","Xiaoliu","Star South","Nanxing"]:
                         verify(not (paper.accessibility_name+desk.finding).contains(person),"the evidence identifies a mark, not the addressee")
                 if capture:
                     await shot(tag+"-after")

@@ -95,15 +95,15 @@ static func soften_sheet(frame:Control,bounds:Rect2)->void:
     finish.set_shader_parameter("sheet_bounds",Vector4(bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y))
     frame.get_child(0).material=finish
 
-static func add_civic_address(face:Control)->void:
+static func add_civic_address(face:Control,english:bool)->void:
     var bounds:=stock_bounds(face)
     var address:=Label.new()
     address.name="CivicAddress"
-    address.text="NANXING"
+    address.text="Star South" if english else "南星"
     address.mouse_filter=Control.MOUSE_FILTER_IGNORE
     address.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     address.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    address.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("nanxing",true))
+    address.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("南星",english))
     address.add_theme_font_size_override("font_size",34)
     address.add_theme_color_override("font_color",Color("694d3d"))
     var scale_to_stock:=bounds.size/Vector2(616,374)

@@ -58,7 +58,7 @@ func run()->void:
     var pink := pile.get_node("DeskLetter_mayor/LetterFace/Authored_cici_closed") as Control
     var pink_surface := pink.get_child(0) as CanvasItem
     var pink_shader := (pink_surface.material as ShaderMaterial).shader
-    verify(pink.has_node("CivicAddress") and not pink_shader.get_shader_uniform_list().any(func(entry):return entry.name=="fibre_mask"),"the supplied pink envelope keeps its original face and address")
+    verify(not pink_shader.get_shader_uniform_list().any(func(entry):return entry.name=="fibre_mask"),"the pink original has no added paper grain")
     var post := pile.get_node("DeskLetter_offer/LetterFace/Authored_zhou_ad").get_child(0) as Polygon2D
     var printed_edge:Vector4=(post.material as ShaderMaterial).get_shader_parameter("print_trim")
     verify(post.texture.resource_path.ends_with("/zhou_ad.jpg") and post.polygon.size()==4 and printed_edge.z>0,"the original printed POST card uses a smooth continuous edge")

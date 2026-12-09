@@ -260,7 +260,7 @@ func _morning_handoff()->void:
     elif day==4:
         turns.append({"speaker":"Anne","zh":"我先去趟书店吧。昨天 Maya 把节目单收起来的时候，我还有句话没问出口。","en":"I’ll stop by the bookshop first. There was something I didn’t get to ask Maya before she put the programme away yesterday."})
     elif day==5:
-        turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Nanxing’s reply."})
+        turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Star South’s reply."})
     _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
 
 func _finish_briefing()->bool:
@@ -503,7 +503,9 @@ func _show_rae_ink(id:String)->bool:
 func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var role:=AuthoredMail.sealed_for(id)
     var face:=AuthoredMail.place(parent,role,box,_show_rae_ink(id))
-    if id=="mayor":AuthoredMail.add_civic_address(face)
+    if id=="mayor":
+        const Dust = preload("res://scripts/campaign/mail_dust.gd")
+        Dust.attach(face,Dust.saved_coverage(journey,id),host.preferences.values.language=="en")
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
@@ -803,7 +805,7 @@ func _interaction_label(current:Dictionary)->String:
         "performance:1":return host._tr("听录音","Recording")
     if current.kind=="sound":return host._tr("拾起贺卡","Pick up the card")
     if current.kind=="purchase":return host._tr("买骨头","Buy bones")
-    if current.get("handoff_item","")=="bone":return host._tr("南星","Nanxing")
+    if current.get("handoff_item","")=="bone":return host._tr("南星","Star South")
     if current.kind=="talk":
         if has_mail_to_present():return host._tr("出示信件","Show the letter")
         var who:String=current.speaker
@@ -1021,9 +1023,9 @@ func _habit_words(id:String)->Array:
     match id:
         "community":
             if int(journey.state.day)==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
-                return ["给中心买点橘子。南星鼻子可灵了，我得把袋口系好。","I’m getting oranges for the center. Nanxing can sniff these out. I’d better tie the bag shut."]
+                return ["给中心买点橘子。南星鼻子可灵了，我得把袋口系好。","I’m getting oranges for the center. Star South can sniff these out. I’d better tie the bag shut."]
             if journey.state.events.mayor.done:
-                return ["昨天那枚小爪印，我晾了好一会儿才敢夹进本子里。你看，这一角可一点都没蹭花。","I let that little paw print dry before I tucked it into my book. Look, this corner didn’t smudge at all."] if int(journey.state.day)==2 else ["这张我先夹起来。南星一看见纸就想往上按爪子，可勤快了。","Let me put this one away. Nanxing sees a sheet of paper and he’s ready to stamp it. Such a diligent little clerk."]
+                return ["昨天那枚小爪印，我晾了好一会儿才敢夹进本子里。你看，这一角可一点都没蹭花。","I let that little paw print dry before I tucked it into my book. Look, this corner didn’t smudge at all."] if int(journey.state.day)==2 else ["这张我先夹起来。南星一看见纸就想往上按爪子，可勤快了。","Let me put this one away. Star South sees a sheet of paper and he’s ready to stamp it. Such a diligent little clerk."]
         "bookseller":
             if host.view=="bookstore":return ["梯子旁边的书刚收回来，书脊还潮着。你先翻架上那本吧。","The books by the ladder just came in. The spines are still damp. Try the one on the shelf."]
         "TarotGuest":
@@ -1388,14 +1390,14 @@ func map_letter_note()->String:
             return host._tr(str(last.zh),str(last.en))
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
-        "mayor:3":return host._tr("cici 说，餐车有小块骨头。南星还在值班台等。","Cici said the food truck has small bones. Nanxing is waiting at the duty desk.")
-        "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Nanxing still has a letter to sign for.")
+        "mayor:3":return host._tr("cici 说，餐车有小块骨头。南星还在值班台等。","Cici said the food truck has small bones. Star South is waiting at the duty desk.")
+        "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:3":return host._tr("把找着的生日信带回唱片店，留给 Theo 自己拆。","Take the birthday letter back to Theo at the record shop. He can open it himself.")
         "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊对一对。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")
         "recipe:2":return host._tr("菜买齐了。回餐车，咸鱼看火，我来切。","Got the vegetables. Back at the truck, Xianyu will mind the heat while I chop.")
         "cici_forward:2":return host._tr("重投那天的门牌找到了。把信带去社区中心，给 cici 看一眼。","I found the door number for the day the letter went back out. Show it to Cici at the community centre.")
         "radio:3":return host._tr("Arthur 的收音机取到了。他还在树下的棋摊。","I have Arthur’s radio. He’s at the chess table under the tree.")
-        "dog_gift:4":return host._tr("把寄件号带回社区中心，cici 要替南星记下来。","Take the tracking number to the community centre so Cici can write it down for Nanxing.")
+        "dog_gift:4":return host._tr("把寄件号带回社区中心，cici 要替南星记下来。","Take the tracking number to the community centre so Cici can write it down for Star South.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Xiaoliu has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("在邮局用放大镜看看红色广告单的右下角，再把它收进邮袋。","At the post office, look at the lower right of the red flyer with the magnifier, then put it in your bag.")
@@ -1439,7 +1441,7 @@ func map_letter_note()->String:
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
         "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
-        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Start the round by checking on Nanxing at the community centre.")
+        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Start the round by checking on Star South at the community centre.")
         "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Xiaoliu’s application at the residences.")
     return ""
 
@@ -1737,7 +1739,7 @@ func _show_next_step(next:Dictionary,in_passage:bool=false)->void:
 func _satchel_action(current:Dictionary)->String:
     if not at(current.place):return host._tr("看地图","Open map")
     if current.get("handoff_item","")=="bone" and not journey.bone_given():
-        return host._tr("把骨头交给南星","Give Nanxing a bone")
+        return host._tr("把骨头交给南星","Give Star South a bone")
     match str(current.kind):
         "talk":
             var who := str(current.speaker)
@@ -1801,7 +1803,9 @@ func _bag_letters(bag:Control)->void:
             var mail:=UI.texture(letter,"",Rect2(0,0,155,78));mail.texture=cut;mail.mouse_filter=Control.MOUSE_FILTER_IGNORE
         else:
             var role:=AuthoredMail.sealed_for(id)
-            AuthoredMail.place(letter,role,Rect2(0,0,155,78),_show_rae_ink(id))
+            if id=="mayor":
+                place_carried_exterior(letter,id,Rect2(0,0,155,78))
+            else:AuthoredMail.place(letter,role,Rect2(0,0,155,78),_show_rae_ink(id))
             if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
         letter.pressed.connect(func():
             if not journey.select(id):
@@ -2001,7 +2005,7 @@ func localized_error(message:String)->String:
         "这一步已经变化，请重新查看。":["这一步已经变化，请重新查看。", "This step has changed. Take another look."],
         "先到信件所指的地点，再完成这一步。":["先到信件所指的地点，再完成这一步。", "Go to the location on the letter first."],
         "还有记录尚未核对，可以在本子里查看。":["还有一条没核对，翻翻本子。", "There’s still a detail to check in your notes."],
-        "先把骨头交给南星。":["先把骨头交给南星。", "Give Nanxing the bone first."],
+        "先把骨头交给南星。":["先把骨头交给南星。", "Give Star South the bone first."],
         "还有一页没有看过。":["还有一页没有看过。", "There is still a page to read."],
         "先听完这段交谈。":["先听完这段交谈。", "Hear the conversation through first."],
         "请选择一个处理方向。":["请选择一个处理方向。", "Choose how to handle this item."],

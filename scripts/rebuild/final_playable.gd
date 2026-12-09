@@ -2174,7 +2174,7 @@ func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
 
 const GrandmaPhotos = preload("res://scripts/campaign/grandma_photos.gd")
 const BAG_NOTE_TITLES := {
-	"notebook":["外婆的本子","Grandma’s notebook"], "mayor_identity":["南星的爪印","Nanxing’s paw print"],
+	"notebook":["外婆的本子","Grandma’s notebook"], "mayor_identity":["南星的爪印","Star South’s paw print"],
 	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的合照","Xanni’s photograph"],
 	"music_card":["音乐贺卡","Musical card"], "attic_key":["阁楼钥匙","Loft key"],
 	"arthur_thursday":["星期四的棋摊","The Thursday chess table"], "theo_photo":["Theo 的照片","Theo’s photograph"],
@@ -2214,8 +2214,8 @@ func _collect_bag_entries()->Array[Dictionary]:
 		if campaign.journey.state.flags.get("last_letter_place","")=="bag":
 			entries.append({"kind":"kept_letter","id":"last_letter","label":_tr("外婆的最后一封信","Grandma’s last letter")})
 		if bone_count>0:
-			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Nanxing × %d")%bone_count,
-				"description":_tr("在餐车买的，给南星留着。","I picked this up at the food truck for Nanxing.")})
+			entries.append({"kind":"bone","id":"bone","label":_tr("给南星的骨头 × %d","Bone for Star South × %d")%bone_count,
+				"description":_tr("在餐车买的，给南星留着。","I picked this up at the food truck for Star South.")})
 		var english_notes:Dictionary={}
 		if preferences.values.language=="en":
 			for event:Dictionary in campaign.journey.catalog.events:

@@ -199,7 +199,7 @@
           ],
           "title_en": "Official letter",
           "pages_en": [
-            "To Mayor Nanxing, Community Center. A signed receipt is required."
+            "To Mayor Star South, Community Center. A signed receipt is required."
           ]
         },
         {
@@ -215,13 +215,13 @@
             {
               "speaker": "cici",
               "zh": "事务一般由我处理。不过这封的收件人是南星。",
-              "en": "I handle most of the day-to-day work. But this letter is for Nanxing.",
+              "en": "I handle most of the day-to-day work. But this letter is for Star South.",
               "speaker_en": "cici"
             },
             {
               "speaker": "Anne",
               "zh": "南星……是人名？",
-              "en": "Nanxing... that's a person's name?"
+              "en": "Star South... that's a person's name?"
             },
             {
               "speaker": "cici",
@@ -237,7 +237,7 @@
             {
               "speaker": "cici",
               "zh": "它就是南星。\n镇务办公点的正式负责人。\n你别看它这样，章盖得比我稳。",
-              "en": "That's Nanxing. He's officially in charge here. He may not look it, but he's steadier with a stamp than I am.",
+              "en": "That's Star South. He's officially in charge here. He may not look it, but he's steadier with a stamp than I am.",
               "speaker_en": "cici"
             },
             {
@@ -288,11 +288,11 @@
           },
           "title_en": "The front desk",
           "pages_en": [
-            "Mayor's photo: a golden retriever wearing a tag that reads “Nanxing.”",
-            "Delivery stub: Nanxing. Signature: right front paw print."
+            "Mayor's photo: a golden retriever wearing a tag that reads “Star South.”",
+            "Delivery stub: Star South. Signature: right front paw print."
           ],
           "gives_en": {
-            "mayor_identity": "Nanxing is a golden retriever. cici runs community business. Nanxing signs with his paw."
+            "mayor_identity": "Star South is a golden retriever. cici runs community business. Star South signs with his paw."
           }
         },
         {
@@ -306,7 +306,7 @@
           },
           "title_en": "Buy a bone",
           "gives_en": {
-            "bone": "A bone for Nanxing from the food truck."
+            "bone": "A bone for Star South from the food truck."
           }
         },
         {
@@ -326,7 +326,7 @@
             {
               "id": "paw",
               "label": "让南星留下爪印",
-              "label_en": "Let Nanxing sign with his paw"
+              "label_en": "Let Star South sign with his paw"
             }
           ],
           "correct": "paw",
@@ -355,7 +355,7 @@
             "receipt": "第一日公函：已由南星本人爪印签收。"
           },
           "gives_en": {
-            "receipt": "Day one: Nanxing signed for the official letter with his paw."
+            "receipt": "Day one: Star South signed for the official letter with his paw."
           }
         }
       ],
@@ -365,7 +365,7 @@
       ],
       "minute": 600,
       "title_en": "The mayor's receipt",
-      "memory_en": "Nanxing is the mayor. The signature on his receipt is a paw print."
+      "memory_en": "Star South is the mayor. The signature on his receipt is a paw print."
     },
     {
       "id": "offer",
@@ -834,7 +834,7 @@
           ],
           "title_en": "Returned mail",
           "pages_en": [
-            "The same letter is back. It still bears Nanxing's paw print, but the recipient's name has been blacked out.",
+            "The same letter is back. It still bears Star South's paw print, but the recipient's name has been blacked out.",
             "Yesterday's receipt shows he signed for it himself. This can't be marked unclaimed."
           ]
         },
@@ -862,7 +862,7 @@
             {
               "speaker": "cici",
               "zh": "南星，你是不想参加这个，还是不想再收到这种安排？",
-              "en": "Nanxing, is it the event you dislike, or being told what your life ought to look like?",
+              "en": "Star South, is it the event you dislike, or being told what your life ought to look like?",
               "speaker_en": "cici"
             },
             {
@@ -890,7 +890,7 @@
             }
           ],
           "flag": "mayor_reply",
-          "title_en": "Reply for Nanxing"
+          "title_en": "Reply for Star South"
         },
         {
           "kind": "sequence",
@@ -1101,7 +1101,7 @@
             "海鸥也有话要说。\n\n我也要！不过我不要坚果，我要鱼！最好是新鲜的鱼，还有面包。面包不能太少，上次那点根本不够吃。\n\n好了，我已经替它说完了。\n\n总之，以后我们的食物就交给你安排了。记得准备两份，我的那份要多一点，毕竟我是老大。\n\n还有，千万不要把我们的食物分给其他动物。我会知道的。\n\n小浣熊"
           ],
           "letter_pages_en": [
-            "Dear Nanxing,\n\nWe’ve got a problem for you. There hasn’t been enough food to go around lately.\n\nRaccoon here. I think you should see to this first. I spend ages looking for food every day and sometimes there’s nothing worth eating.\n\nWe’d like regular meals. Nuts, fruit and little dried fish for me. Every day, mind. No good feeding us today if there’s nothing for us tomorrow.",
+            "Dear Star South,\n\nWe’ve got a problem for you. There hasn’t been enough food to go around lately.\n\nRaccoon here. I think you should see to this first. I spend ages looking for food every day and sometimes there’s nothing worth eating.\n\nWe’d like regular meals. Nuts, fruit and little dried fish for me. Every day, mind. No good feeding us today if there’s nothing for us tomorrow.",
             "The gull wants a word.\n\nMe too! Not the nuts. Fish for me! Fresh if you’ve got it. And bread. More than last time, please. That was nowhere near enough.\n\nRight, that’s the gull done.\n\nWe’ll leave it to you, then. Two helpings. Mine should be a bit bigger since I’m in charge.\n\nAnd don’t give any of ours to the other animals. I’ll know.\n\nRaccoon"
           ]
         },
@@ -1267,7 +1267,7 @@
             {
               "speaker": "咸鱼",
               "zh": "给南星的？我替你捎给他。让我瞧瞧……上回面包给少了，海鸥还记着呢。",
-              "en": "For Nanxing? I’ll pass it on. Let’s see… The gull still remembers how little bread it got last time."
+              "en": "For Star South? I’ll pass it on. Let’s see… The gull still remembers how little bread it got last time."
             }
           ],
           "title_en": "Xianyu"
@@ -2863,7 +2863,7 @@
             {
               "speaker": "cici",
               "zh": "对了，邻镇寄来的信要是到了，替南星留着啊。它这两天一听见你邮袋响就往门口跑。",
-              "en": "Oh, keep an eye out for a letter from the next town for Nanxing, will you? The minute he hears your bag jingle, he’s at the door."
+              "en": "Oh, keep an eye out for a letter from the next town for Star South, will you? The minute he hears your bag jingle, he’s at the door."
             }
           ],
           "title_en": "cici"
@@ -3519,12 +3519,12 @@
             {
               "speaker": "cici",
               "zh": "邻镇回信了，狗也能报名。南星想给那边的一位朋友寄点东西。",
-              "en": "The town next door wrote back. Dogs can enter. Nanxing wants to send a few things to a friend over there."
+              "en": "The town next door wrote back. Dogs can enter. Star South wants to send a few things to a friend over there."
             },
             {
               "speaker": "cici",
               "zh": "两张合照我都喜欢，你替南星挑一张吧。放在玩具旁边，别叫骨头把照片压弯了。",
-              "en": "I like both pictures. Pick one for Nanxing, would you? Slip it beside the toy, where the bone won’t bend it."
+              "en": "I like both pictures. Pick one for Star South, would you? Slip it beside the toy, where the bone won’t bend it."
             }
           ],
           "title_en": "cici"
@@ -3577,7 +3577,7 @@
               "label_en": "Frame"
             }
           ],
-          "title_en": "A parcel for Nanxing’s friend"
+          "title_en": "A parcel for Star South’s friend"
         },
         {
           "kind": "sequence",
@@ -3607,7 +3607,7 @@
             {
               "speaker": "cici",
               "zh": "收件签贴好了？好，我替南星记下寄件号。",
-              "en": "Got the label on? Good. I’ll keep the posting number for Nanxing."
+              "en": "Got the label on? Good. I’ll keep the posting number for Star South."
             },
             {
               "speaker": "cici",
@@ -3626,8 +3626,8 @@
       "memory": "南星寄给邻镇朋友的礼盒已经封好交寄。",
       "after": [],
       "minute": 540,
-      "title_en": "Nanxing's gift",
-      "memory_en": "Nanxing’s gift for a friend in the next town has been posted."
+      "title_en": "Star South's gift",
+      "memory_en": "Star South’s gift for a friend in the next town has been posted."
     },
     {
       "id": "music_home",

@@ -22,6 +22,7 @@ void fragment() {
     vec3 dye = (a.rgb*a.a + b.rgb*b.a + c.rgb*c.a + d.rgb*d.a + centre.rgb*centre.a*2.0)
         / max(a.a+b.a+c.a+d.a+centre.a*2.0,0.001);
     float around_ink = 1.0 - smoothstep(53.0,116.0,distance(page_position,marking));
-    COLOR = vec4(mix(centre.rgb,dye,around_ink*(1.0-clarity)*0.65),centre.a)*tint;
+    vec3 ink = mix(centre.rgb,dye,around_ink*(1.0-clarity)*0.65);
+    COLOR = vec4(ink,centre.a)*tint;
 }
 

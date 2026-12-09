@@ -1062,11 +1062,11 @@ func _choices()->void:
 
 func _signature_choices()->void:
     title_label.text = _tr("投递回执","Delivery receipt")
-    AuthoredMail.place(area,AuthoredMail.sealed_for(event_id),Rect2(8,5,245,135))
+    controller.place_carried_exterior(area,event_id,Rect2(8,5,245,135))
     _caption(area,_tr("请谁签收？","Who’s signing?"),Rect2(281,-12,390,33),20,Color("705b50"))
     for i in step.options.size():
         var option:Dictionary = step.options[i]
-        var caption := _tr("请 cici 代签","Ask cici to sign") if option.id=="cici" else _tr("请南星按爪印","Offer Nanxing the slip")
+        var caption := _tr("请 cici 代签","Ask cici to sign") if option.id=="cici" else _tr("请南星按爪印","Offer Star South the slip")
         var button := preload("res://scripts/rebuild/scene_dialogue.gd").paper_button(area,caption,Rect2(278,24+68*i,391,53))
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         button.name = "Choice_"+str(option.id)
@@ -2007,6 +2007,8 @@ func _persist()->bool:
 
 func checkpoint_for_quit()->bool:
     if kept_letter:return true
+    var work:=find_child("SealedAddressWork",true,false)
+    if is_instance_valid(work) and work.mode=="dust":answer.exterior=work.progress.duplicate(true)
     return _persist()
 func request_close()->void:
     if locked:return

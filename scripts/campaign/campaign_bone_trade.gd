@@ -91,7 +91,7 @@ func _purchase_controls()->void:
     decrease.accessibility_name = _tr("减少一根","One fewer bone")
     increase.accessibility_name = _tr("增加一根","One more bone")
     _change_quantity(0)
-    _dialogue(_tr("咸鱼","Xianyu"),_tr("给南星的？小骨头就行。你要几根？","For Nanxing? A small bone will do. How many would you like?"))
+    _dialogue(_tr("咸鱼","Xianyu"),_tr("给南星的？小骨头就行。你要几根？","For Star South? A small bone will do. How many would you like?"))
     var buy := _paper_action(_tr("买下","Buy"),_confirm)
     buy.name = "BuyBones"
     buy.grab_focus()
@@ -109,9 +109,9 @@ func _handoff_controls()->void:
         bone_in_slot.mouse_filter = MOUSE_FILTER_STOP
         bone_in_slot.mouse_default_cursor_shape = CURSOR_DRAG
         bone_in_slot.gui_input.connect(_handle_bone)
-        bone_in_slot.accessibility_name = _tr("把骨头递给南星","Offer the bone to Nanxing")
-    _dialogue(_tr("安妮","Anne"),_tr("南星，你闻见啦？来，给你。","You smelled it, didn’t you, Nanxing? Here you go."))
-    var give := _paper_action(_tr("交给南星","Give to Nanxing"),_confirm)
+        bone_in_slot.accessibility_name = _tr("把骨头递给南星","Offer the bone to Star South")
+    _dialogue(_tr("安妮","Anne"),_tr("南星，你闻见啦？来，给你。","You smelled it, didn’t you, Star South? Here you go."))
+    var give := _paper_action(_tr("交给南星","Give to Star South"),_confirm)
     give.name = "GiveBone"
     give.disabled = campaign.journey.bone_count()<1
     if give.disabled:
@@ -179,7 +179,7 @@ func _bone_given_controls()->void:
     accepted.name = "SubmittedBone"
     accepted.pivot_offset = accepted.size*.5
     accepted.rotation = -.12
-    _dialogue(_tr("安妮","Anne"),_tr("慢点吃，回执我来拿。","Easy, Nanxing. I’ll get the receipt."))
+    _dialogue(_tr("安妮","Anne"),_tr("慢点吃，回执我来拿。","Easy, Star South. I’ll get the receipt."))
     var next := _paper_action(_tr("摊开回执","Unfold receipt"),campaign.open_current)
     next.name = "BoneHandoffContinue"
     next.accessibility_name = _tr("已交给南星，继续签收","Bone given. Continue to the receipt.")
