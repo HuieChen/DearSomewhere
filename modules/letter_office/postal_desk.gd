@@ -840,3 +840,7 @@ func turn_sea()->void:
 	state.sea_index=(sea_index()+1)%Letters.sea_letters.size()
 	defer_save()
 	open_requests()
+
+func shutdown_audio_for_quit() -> void:
+	if is_instance_valid(audio):
+		await audio.shutdown_for_quit()

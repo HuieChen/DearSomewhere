@@ -103,4 +103,7 @@ func run()->void:
         verify(str(desk.active_letter())!="Theo" and desk.request_index==1,"turning to Theo reads the request without accepting it")
         await shot("office-theo")
     print("HANDWORK ",n," exteriors, ",checks," checks, failures=",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        host._close_window_after_save()
+    else:
+        quit(1)

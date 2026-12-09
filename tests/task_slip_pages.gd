@@ -122,8 +122,8 @@ func run()->void:
     host.preferences.values.language=other
     host.campaign._refresh_task_caption()
     verify(hud.get_meta("current_task")==host.campaign._task_summary(),"HUD switches to the selected language immediately")
-    host.queue_free()
-    await process_frame
-    await process_frame
     print("TASK_PAGES ",locale," checks=",checks," failures=",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        host._close_window_after_save()
+    else:
+        quit(1)
