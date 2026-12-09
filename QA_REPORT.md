@@ -1,3 +1,19 @@
+## 2026-12-09 · One save from New Game to the last letter
+
+On Windows, the Chinese graphical run of runtime `479f809e` opened New Game, watched the opening, slept through the four nights and reached the text-free cover. The same process then reopened its saved campaign and delivered the optional unsigned letters. It recorded 107 main-route steps, all 31 events complete in the final save, and 1,537 input checks with zero failed assertions. The runner knew the puzzle solutions. The visible task sheets, dialogue handoffs and screenshots were checked separately from the recorded event IDs. First-time human discovery, other story choices and listening quality remain unmeasured.
+
+| Day | Connected story and places checked | Actual map arrivals |
+| --- | --- | --- |
+| 1 | The counter and Grandma’s letter, Nanxing’s signature and the food truck bone, Xiaoliu’s portfolio, Xanni’s photo, the folded card beside the chess table, then the loft. | 13 of 13 |
+| 2 | Returned mail and the cat’s neighbour, Siri’s bread bag, Theo’s birthday post, market ingredients into the food truck kitchen, the damaged tarot parcel, then the departure photo. | 13 of 13 |
+| 3 | Eileen’s old letter, Cici’s door number, the future-self papers upstairs, the cloth envelope, and Maya putting away the old programme. | 13 of 13 |
+| 4 | Maya’s permission, Jo’s letter at the typewriter and both interview copies back in the bookshop. The old quarrel took the edit branch. The town letter passed from reader to reader, Rae met Anne and Arthur got his radio. | 13 of 13 |
+| 5 | Nanxing’s gift and posting number, the unclaimed musical card, Xiaoliu’s approved draft, Grandma’s last letter, Rae’s recording and Anne’s own outgoing letter. | 13 of 13 |
+
+On all five rounds the closest measured horizontal distance between Anne and a resident’s centre was 270 logical pixels. The test counted arriving at the post-office door separately from entering it. To include these checks in a full new-game run, pass `--qa-watch-opening --qa-visit-all-stops` to `tests/five_day_playthrough.gd` along with isolated output and save paths.
+
+The diagnostic playthrough exposed a shop door outside keyboard reach and local notes that still pointed players towards a place they had already reached. The fixes keep a crowded landing clear and let the player approach the painted door. The task paper recalls the clue in the preceding exchange. The market order, forwarded address, interview copies and next-day recording were checked against the preceding dialogue. A low-memory run also exposed redundant loading of the legacy courier atlas, now used only as a fallback.
+
 ## 2026-12-09 · Xiaoliu's application and the market stall
 
 Tested the Windows game data built from `e54e8fd9` with Godot 4.7.2 OpenGL. The Chinese 1600 × 900 and English 1280 × 720 runs of `tests/resident_mail_guidance.gd` each passed 36 checks using isolated saves. The package contains 3,588 verified entries. Its SHA-256 is `a2133030a2baf10898b0e45a1a6ef82292a7fe4fe3776dff55ae28aa4ba54cb5`.
@@ -1845,3 +1861,9 @@ Windows 试玩包的运行时为 `d523d39a1fceea61a3955773c6a594e95c3f18e6`，�
 
 中文与英文实际渲染的贺卡回放分别 78/0，逐日场景另外各 20/0，餐车入口 5/0。五日状态回放 3648/0，其中故意构造保存失败的四条目录错误属于恢复测试。较早候选的连续图形回放遇到系统内存不足，分场景隔离后才完成上述验证；早期餐车全流程回放也有失败，餐车专项结果仅覆盖进门和冰箱。整段五日真人通关与耳机听感待验。试玩、截图和日志位于 `D:/CodexDeliveries/DearSomewhere-Gameplay-d523d39a`。
 
+## 2026-12-09 · 信封章节、棋摊华容道与小浣熊
+
+- 章节画面采用作者提供的「章节选择.png」，仓库原图与来稿的 SHA-256 一致。暖色、选中蜡印和开启动效在游戏中渲染。中文 1280 × 720 与英文 1024 × 768 窗口分别测试指针选章、键盘选章和 Esc 返回。
+- 第一天检查空档点「1」进入邮局，以及返回已记录的第一天。第二、三、四天逐天打开对应信封，读取各自保存的进度。第五天离开巴士站切回第一天，再读第五天，仍在原来的巴士站。测试通过正式过夜逻辑建档，日间已办事务由测试预置。另验单槽旧档保留原有第五天、可从第一天开场。全程使用隔离存档。
+- 第二天的棋摊从真实交互入口打开。检查拖动碰撞、重摆、从正下方取出面包袋，再按原稿顺序看小浣熊「唧！」、Arthur 与咸鱼的回应、小浣熊点头「唧唧！」及海鸥应声，随后去餐车交清单。第一、三、四、五天没有这段棋摊寻食事件。棋盘实拍核对面包斜切纹、空薯条盒凹口、断枝与原木年轮。
+- Windows 包运行时提交为 617b4bb64673e2b485fe8e85469c74d025ec11b7，PCK SHA-256 为 d1ed5c2a550a3b7e31ad15a58355aa66c783a4080d42b57834ca578740d3014e，校验 3876 个条目。直接启动交付的 EXE 退出码为 0。棋摊中文 110/0、英文 87/0；章节中文 50/0、英文 45/0。英文旧档测试先前在封面动效结束前取按钮，中途一次截图又遇到系统内存不足；改为等待真实控件并独立复跑后通过。实机截图及日志随本版存放在 QA 下。

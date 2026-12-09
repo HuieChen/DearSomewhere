@@ -662,7 +662,13 @@ func run()->void:
                 if not host.modal.unfolded_music_card:await click("MusicCardFold")
                 await wait_for_card_audio()
                 await click("CampaignFinish")
-            "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
+            "listen":
+                await click("ListenToggle")
+                await settle(float(current.seconds)+.4)
+                await click("CampaignFinish")
+                var fade_deadline:=Time.get_ticks_msec()+5000
+                while journey.token()==token and Time.get_ticks_msec()<fade_deadline:
+                    await process_frame
             "write":
                 await click("Cutout_leaf")
                 verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
