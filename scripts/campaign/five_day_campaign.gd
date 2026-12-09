@@ -1402,6 +1402,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.speaker_portraits=portraits.duplicate()
     for speaker:String in portraits:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
+    if journey.token()==FoodStash.TOKEN:
+        dialogue.speaker_portraits["小浣熊"]="chess_raccoon"
+        dialogue.speaker_portraits["Raccoon"]="chess_raccoon"
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
     if current.speaker=="小浣熊":portrait=""
