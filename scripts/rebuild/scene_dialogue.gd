@@ -266,7 +266,7 @@ func _render_choice_page() -> void:
 		_cover_advance_arrow()
 
 
-	var font:=Handwriting.font_for("Anne",locale=="en")
+	var font:=Handwriting.dialogue_font_for("Anne",locale=="en")
 	var ink_start := _paper_point(Vector2(317, 220))
 	var ink_end := _paper_point(Vector2(2307, 600))
 	var ink := Rect2(ink_start, ink_end - ink_start)

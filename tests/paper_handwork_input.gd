@@ -44,9 +44,13 @@ func run()->void:
             await shot("partial-dust")
             await solve_address()
         elif work.mode=="pieces":
-            for i in 3:
-                var grip:=Vector2(31,29)
-                await slide_on_desk(trans*(work.pieces[i]+grip),trans*(work.piece_target(i)+grip))
+            verify(work.torn_mail.original.find_child("RaeDedication",true,false).text=="To my darling","dedication uses ordinary sentence case")
+            verify(work.torn_mail.original.find_child("RaeDate",true,false).text=="Thursday","weekday keeps its initial capital")
+            await slide_on_desk(trans*work.pieces[0],trans*work.piece_target(1))
+            verify(work.progress.done.is_empty(),"a differently shaped edge does not fit")
+            for i in work.pieces.size():
+                await slide_on_desk(trans*work.pieces[i],trans*work.piece_target(i))
+                verify(i in work.progress.done,"torn piece seats at its physical edge "+str(i))
                 if i==1:await shot("partial-pieces")
         elif work.mode=="mask":
             await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
