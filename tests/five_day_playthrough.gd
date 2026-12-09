@@ -16,6 +16,13 @@ func verify(value:bool,label:String)->bool:
     return value
 func node(id:String)->Control:return root.find_child(id,true,false) as Control
 func settle(seconds:float=.25)->void:await create_timer(seconds).timeout
+func wait_for_card_audio()->void:
+    # Dummy audio still uses elapsed playback time when the engine runs at a
+    # fixed frame step. A SceneTree timer alone can finish before the cue.
+    var deadline:=Time.get_ticks_msec()+10000
+    while is_instance_valid(host.modal) and not host.modal.answer.get("card_listened",false) and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(is_instance_valid(host.modal) and host.modal.answer.get("card_listened",false),"the card plays through its required audible cue")
 func click_at(point:Vector2)->void:
     var window_point:Vector2=root.get_final_transform()*point
     var move:=InputEventMouseMotion.new();move.position=window_point;move.global_position=window_point;Input.parse_input_event(move)
@@ -495,7 +502,7 @@ func run()->void:
             "read","inspect":
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await settle(2.45)
+                    await wait_for_card_audio()
                     await click("CardMatch_horns_then_roar")
                 if current.get("folio","") == "comparison":
                     for index in 2:
@@ -645,7 +652,7 @@ func run()->void:
                 await click("CampaignFinish")
             "sound":
                 if not host.modal.unfolded_music_card:await click("MusicCardFold")
-                await settle(2.45)
+                await wait_for_card_audio()
                 await click("CampaignFinish")
             "listen":await click("ListenToggle");await settle(float(current.seconds)+.4);await click("CampaignFinish")
             "write":
