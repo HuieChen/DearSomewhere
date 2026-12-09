@@ -77,4 +77,7 @@ func run()->void:
         await key(KEY_SPACE)
     verify(remembered,"Anne connects Xanni's remark to Theo's actual mail")
     print("TOWN_MAIL ",checks," failures=",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        host._close_window_after_save()
+    else:
+        quit(1)
