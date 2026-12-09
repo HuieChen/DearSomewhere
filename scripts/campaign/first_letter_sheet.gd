@@ -27,6 +27,56 @@ var completing := false
 var origin := Vector2.ZERO
 var max_travel := 0.0
 var motion: Tween
+var ink_view:SubViewport
+var ink_ready:=false
+var queued_open:=false
+
+func write_page(text:String,english:bool,writer:String="grandmother")->void:
+    if phase!=Phase.FOLDED:return
+    if RenderingServer.frame_post_draw.is_connected(_ink_rendered):
+        RenderingServer.frame_post_draw.disconnect(_ink_rendered)
+    if is_instance_valid(ink_view):
+        remove_child(ink_view)
+        ink_view.queue_free()
+    ink_ready=false
+    ink_view=SubViewport.new()
+    ink_view.name="WrittenFoldSurface"
+    ink_view.size=Vector2i(OPEN.size*2)
+    ink_view.transparent_bg=true
+    ink_view.disable_3d=true
+    ink_view.gui_disable_input=true
+    ink_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+    add_child(ink_view)
+    var plane:=Control.new()
+    plane.scale=Vector2.ONE*2
+    ink_view.add_child(plane)
+    var paper_bounds:=Rect2(Vector2.ZERO,OPEN.size)
+    var inset:=paper_bounds.grow_individual(-36,-40,-36,-83) if writer in ["maya_truth","future_self"] else paper_bounds.grow_individual(-32,-35,-32,-69)
+    var words:=preload("res://scripts/ui/paper_ui.gd").body(plane,text,inset,25 if english else 26)
+    words.name="WrittenLetterInk"
+    words.visible_characters=-1
+    words.scroll_active=false
+    words.selection_enabled=false
+    words.add_theme_font_override("normal_font",EN_HAND if english else ZH_HAND)
+    words.add_theme_color_override("default_color",Color("423a34"))
+    words.add_theme_constant_override("line_separation",2)
+    preload("res://scripts/campaign/letter_ink.gd").set_writer(words,writer,english)
+    if DisplayServer.get_name()=="headless":
+        ink_ready=true
+    else:
+        RenderingServer.frame_post_draw.connect(_ink_rendered,CONNECT_ONE_SHOT)
+
+func _ink_rendered()->void:
+    ink_ready=true
+    queue_redraw()
+    if queued_open:
+        queued_open=false
+        advance()
+
+func _draw_ink(rect:Rect2,half:int,shade:=Color.WHITE)->void:
+    if not ink_ready or not is_instance_valid(ink_view):return
+    var source:=Rect2(Vector2(0,OPEN.size.y*half),Vector2(OPEN.size.x*2,OPEN.size.y))
+    draw_texture_rect_region(ink_view.get_texture(),rect,source,shade)
 
 func configure(next_phase: Phase, leaves:=1) -> void:
     leaf_count=clampi(leaves,1,5)
@@ -95,6 +145,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _track(point: Vector2) -> void:
     max_travel = maxf(max_travel, point.distance_to(origin))
+    if is_instance_valid(ink_view) and not ink_ready:return
     var dy := point.y - origin.y
     _pose(clampf(-dy / 140.0 if phase == Phase.INSIDE else dy / 155.0, 0.0, 1.0))
 
@@ -114,6 +165,9 @@ func _return_to_rest() -> void:
 
 func advance() -> void:
     if completing or phase == Phase.READING:
+        return
+    if is_instance_valid(ink_view) and not ink_ready:
+        queued_open=true
         return
     completing = true
     dragging = false
@@ -148,7 +202,9 @@ func _draw() -> void:
     var half_height := lerpf(FOLDED.size.y, OPEN.size.y * .5, t)
     var hinge := lerpf(FOLDED.end.y, OPEN.get_center().y, t)
     var x := (size.x - width) * .5
-    draw_texture_rect_region(paper, Rect2(x, hinge - half_height, width, half_height), FRONT)
+    var upper:=Rect2(x, hinge - half_height, width, half_height)
+    draw_texture_rect_region(paper, upper, FRONT)
+    _draw_ink(upper,0)
     var tip := hinge - half_height * cos(PI * t)
     var panel := Rect2(x, minf(tip, hinge), width, absf(tip - hinge))
     if panel.size.y < .1:
@@ -158,6 +214,7 @@ func _draw() -> void:
     else:
         var shade := lerpf(.83, 1.0, smoothstep(.5, 1.0, t))
         draw_texture_rect_region(paper, panel, BACK, Color(shade, shade, shade))
+        _draw_ink(panel,1,Color(shade,shade,shade))
 
 func _draw_folded_face(rect: Rect2, sample: Rect2) -> void:
     draw_set_transform(Vector2(0, rect.end.y), 0.0, Vector2(1, -1))

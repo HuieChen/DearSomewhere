@@ -3,6 +3,7 @@ const Host=preload("res://scripts/rebuild/final_playable.gd")
 var host:Control
 var failures:Array[String]=[]
 var checks:=0
+var left_button_down := false
 var out:=""
 func _initialize():
 	for arg:String in OS.get_cmdline_user_args():
@@ -303,19 +304,7 @@ func check_cold_entry() -> void:
 	var view = host.modal
 	if check_entry_view(view):
 		var door: Button = view.kitchen.truck_room.fridge_entry
-		var point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * (door.get_global_transform_with_canvas() * (door.size * .5))
-		var motion := InputEventMouseMotion.new()
-		motion.position = point
-		root.push_input(motion, true)
-		await process_frame
-		for down: bool in [true, false]:
-			var event := InputEventMouseButton.new()
-			event.position = point
-			event.button_index = MOUSE_BUTTON_LEFT
-			event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-			event.pressed = down
-			root.push_input(event, true)
-			await process_frame
+		await click_view_button(view, door)
 		await create_timer(.8).timeout
 		check(view.kitchen.truck_room.station == "fridge", "the painted fridge opens from its actual hot spot")
 		await capture_pan("cold-kitchen-entry")
@@ -350,6 +339,11 @@ func click_root_control(control: Control) -> void:
 		await process_frame
 	await create_timer(.24).timeout
 
+func click_view_button(view: Control, button: Control) -> void:
+	var center := button.get_global_transform_with_canvas() * (button.size * .5)
+	for gesture: String in ["move", "down", "up"]:
+		await pointer(view, center, gesture)
+
 func click_exit(view:Control) -> void:
 	var leave:Button
 	for button:Button in view.kitchen.modal_body.find_children("*","Button",true,false):
@@ -360,22 +354,26 @@ func click_exit(view:Control) -> void:
 	# dispatching the release. Removing it here breaks unhandled input routing.
 	var mounted_during_release:=[false]
 	leave.pressed.connect(func():mounted_during_release[0]=view.is_inside_tree())
-	var point:=leave.get_global_rect().get_center()
-	await pointer(view,point,"move")
-	await pointer(view,point,"down")
-	await pointer(view,point,"up")
+	await click_view_button(view, leave)
 	check(mounted_during_release[0],"viewport stays mounted through mouse release dispatch")
 
-func pointer(view:Control,point:Vector2,kind:String):
-	# The kitchen is drawn at the real framebuffer size. Project authored
-	# coordinates through that viewport before crossing its outer container.
-	var screen:Vector2=root.get_final_transform()*view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*point
-	if kind=="move":
-		var e:=InputEventMouseMotion.new();e.position=screen;e.global_position=screen;e.button_mask=MOUSE_BUTTON_MASK_LEFT if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0
-		Input.parse_input_event(e)
+func pointer(view: Control, point: Vector2, kind: String) -> void:
+	# The embedded viewport projects to window-local coordinates. This also
+	# routes releases inside the game when the desktop has another window in front.
+	var window_point: Vector2 = view.container.get_global_transform_with_canvas() * view.viewport.get_final_transform() * point
+	var event: InputEventMouse
+	if kind == "move":
+		event = InputEventMouseMotion.new()
 	else:
-		var e:=InputEventMouseButton.new();e.position=screen;e.global_position=screen;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=kind=="down";e.button_mask=MOUSE_BUTTON_MASK_LEFT if e.pressed else 0
-		Input.parse_input_event(e)
+		left_button_down = kind == "down"
+		var button := InputEventMouseButton.new()
+		button.button_index = MOUSE_BUTTON_LEFT
+		button.pressed = left_button_down
+		event = button
+	event.position = window_point
+	event.global_position = window_point
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if left_button_down else 0
+	root.push_input(event, true)
 	await process_frame
 
 func press_control(view:Control,control:Control,fraction:=Vector2(.5,.5)):
@@ -481,6 +479,31 @@ func verify_rack_and_hob(view: Control, locale: String) -> void:
 	var lid = w.lid
 	var pan = w.pan
 	var knob: Control = game._stove_knob
+	var tool = w._spatula
+	var pan_start: Vector2 = pan.rigid.position
+	var spill_start: float = pan.runoff.floor_ml
+	var tool_motion := 0.0
+	var drift := 0.0
+	await press_control(view,game.truck_room.canvas.get_node("UtensilCup"))
+	check(tool.active,"the painted cup puts a spatula in the hand")
+	var tool_start: Vector2 = tool.rigid.position
+	for near_rim: Vector2 in [Vector2(934,585),Vector2(785,578),Vector2(927,576)]:
+		await pointer(view,pan.point(near_rim),"move")
+		for tick in 45:
+			await physics_frame
+			drift=maxf(drift,pan_start.distance_to(pan.rigid.position))
+			tool_motion=maxf(tool_motion,tool.rigid.position.distance_to(tool_start))
+	var cup: Vector2 = tool.cup_mouth().get_center()
+	await pointer(view,cup,"move")
+	await pointer(view,cup,"down")
+	await pointer(view,cup,"up")
+	var dock_deadline:=Time.get_ticks_msec()+3200
+	while not tool.docked and Time.get_ticks_msec()<dock_deadline:
+		await physics_frame
+		drift=maxf(drift,pan_start.distance_to(pan.rigid.position))
+	print("TRUCK_REACH ",locale," pan_px=",drift," tool_px=",tool_motion," docked=",tool.docked)
+	check(tool_motion>150 and tool.docked,"reach across the stove and return the same utensil")
+	check(drift<3.0 and pan.on_stove() and is_equal_approx(spill_start,pan.runoff.floor_ml),"crossing the rim and putting the spatula away leaves the pan and its surroundings in place")
 	check(lid.parked and lid._stand.z_index < lid.z_index and lid.z_index < lid._stand_lip.z_index and lid._stand_lip.z_index < pan.pan_back.z_index, "lid sits between the two sides of the rack, behind the skillet")
 	var range_rect: Rect2 = game.truck_room.canvas.get_node("GasRange").get_rect()
 	check(lid._stand.position.x - 59 >= range_rect.end.x, "the whole rack base rests beside the burner")

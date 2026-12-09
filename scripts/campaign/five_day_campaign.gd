@@ -68,7 +68,7 @@ const LETTER_REFERRALS := {
 const ROUND_LEADS := {
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "戳上写着「社区值班」。我去社区中心找值班的人认一认。","The stamp says “community duty.” I’ll try the desk at the community center."],
-    "offer:1": ["把广告单带去餐车，给咸鱼看看右下角的笔。","Take the flyer to Xianyu at the food truck. Show her the pen in the bottom corner.",
+    "offer:1": ["广告单右下角画了支笔。镇上谁认得？","There’s a pen drawn in the bottom corner. Who might recognise it?",
         "先去餐车问问。等餐的人来来往往，也许有人见过这张单子。","I’ll take the flyer to the food truck. Someone in the lunch queue might have seen it."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
         "昨天那张回执也是爪印。我带退件回社区中心问问。","Yesterday’s receipt had a paw print too. I’ll take the returned letter back to the community center."],
@@ -317,9 +317,14 @@ func resident_cue(id:String)->String:
     if not active():return ""
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
+    if has_mail_to_present() and not speaker.is_empty():
+        # An unresolved address should never put a delivery marker over the
+        # answer. Witnesses and the receiving resident offer the same cue.
+        var heard:Array=journey.work(journey.current_id()).get("heard_referrals",[])
+        if current.get("speaker","")==speaker or (_recognizes_letter(journey.token(),speaker) and speaker not in heard):
+            return "news"
     if speaker!="" and current.get("speaker","")==speaker:return "delivery"
     if (id=="chef" and current.get("kind")=="purchase") or (id=="bookseller" and current.get("place")=="bookstore"):return "delivery"
-    if has_mail_to_present() and LETTER_REFERRALS.get(journey.token(),{}).has(speaker) and speaker not in journey.work(journey.current_id()).get("heard_referrals",[]):return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
     if not journey.mail_small_talk(speaker).is_empty():return "news"
@@ -488,6 +493,8 @@ func carried_observations(id:String)->Array:
 func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var role:=AuthoredMail.sealed_for(id)
     var face:=AuthoredMail.place(parent,role,box)
+    var dust:=preload("res://scripts/campaign/mail_dust.gd")
+    dust.attach(face,dust.saved_coverage(journey,id))
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
@@ -870,8 +877,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         if journey.token()=="visible:1" and id=="community" and at("community_center"):
             open_current()
             return true
-        var has_local_reply:bool=LETTER_REFERRALS.get(journey.token(),{}).has(person) or (journey.token()=="blank:1" and id=="chef")
-        if person != str(current.get("speaker","")) and person not in heard and (heard.is_empty() or has_local_reply) and not (id=="lookout" and journey.token()=="rae:1"):
+        if person != str(current.get("speaker","")) and person not in heard and not (id=="lookout" and journey.token()=="rae:1"):
             _present_letter(current,person)
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
@@ -1207,9 +1213,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if host.modal!=root or journey.token()!=presented_token:return
         if not other_person.is_empty():
             var words := _referral_words(presented_token,person)
-            var voice := _referral_voice(presented_token,person)
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
-                "turns":[{"speaker":voice,"zh":words[0],"en":words[1]}]}
+                "turns":[{"speaker":person,"zh":words[0],"en":words[1]}]}
             _start_conversation(reply)
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"food_truck")
@@ -1233,9 +1238,13 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=host._tr("收回信封","Put the envelope away")
 
-func _referral_voice(token:String,person:String)->String:
-    if LETTER_REFERRALS.get(token,{}).has(person) or (token=="blank:1" and person=="咸鱼"):return person
-    return "Anne"
+func _recognizes_letter(token:String,person:String)->bool:
+    return LETTER_REFERRALS.get(token,{}).has(person) or (token=="blank:1" and person=="咸鱼")
+
+func _last_informed_witness(token:String,heard:Array)->String:
+    for i in range(heard.size()-1,-1,-1):
+        if _recognizes_letter(token,str(heard[i])):return str(heard[i])
+    return ""
 
 func _referral_words(token:String,person:String)->Array:
     if token=="blank:1" and person=="咸鱼":
@@ -1245,7 +1254,7 @@ func _referral_words(token:String,person:String)->Array:
         return ["环镇线的票呀。周三有个熟客总是下车就往我这儿走。","The town loop. One of my regulars comes straight here from that stop on Wednesdays."]
     var local:Array=LETTER_REFERRALS.get(token,{}).get(person,[])
     if not local.is_empty():return local
-    return ROUND_LEADS.get(token,["","","我再翻翻随信记下的东西。","I’ll check what I wrote down about the envelope."]).slice(2)
+    return ["这个我没见过。信封能再给我看一下吗？……还是认不出来。","I haven’t seen that one. Let me look again. … No, I don’t recognise it."]
 
 func round_question()->String:
     var token:String=journey.token()
@@ -1253,7 +1262,8 @@ func round_question()->String:
     var en:int=int(host.preferences.values.language=="en")
     if token=="anonymous:3" and journey.current_step().place=="community_center" and journey.work("anonymous").get("read_shop_note",false):
         return WEDNESDAY_NOTICE[en]
-    if not heard.is_empty():return _referral_words(token,heard.back())[en]
+    var informed:=_last_informed_witness(token,heard)
+    if not informed.is_empty():return _referral_words(token,informed)[en]
     if token=="blank:1":
         var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
         if 0 not in inspection.get("trace_marks",[0,1]):
@@ -1281,7 +1291,7 @@ func map_letter_notes()->Array[String]:
         for i in range(heard.size()-1,-1,-1):
             var person:String=heard[i]
             var words:Array=_referral_words(token,person)
-            var line:=_map_quote(_referral_voice(token,person),host._tr(words[0],words[1]))
+            var line:=_map_quote(person,host._tr(words[0],words[1]))
             if line not in notes:notes.append(line)
     return notes
 
@@ -1292,8 +1302,8 @@ func map_letter_note()->String:
         if journey.token()=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
             return host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % words
         var heard:Array=work.get("heard_referrals",[])
-        if not heard.is_empty():
-            return _map_quote(_referral_voice(journey.token(),heard.back()),words)
+        var informed:=_last_informed_witness(journey.token(),heard)
+        if not informed.is_empty():return _map_quote(informed,words)
         return words
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
@@ -1866,8 +1876,7 @@ func show_mail_records(scroll_position:=0.0)->void:
             testimonies.append(host._tr("塔罗店桌上的便条","Note on the tarot shop table")+"\n"+WEDNESDAY_NOTICE[int(english)])
         for person:String in saved.get("heard_referrals",[]):
             var words := _referral_words(token,person)
-            var voice := _referral_voice(token,person)
-            testimonies.append("%s\n%s" %[EN_SPEAKERS.get(voice,voice) if english else voice,words[int(english)]])
+            testimonies.append("%s\n%s" %[EN_SPEAKERS.get(person,person) if english else person,words[int(english)]])
         if token==journey.token():
             testimonies.reverse()
             current_notes=testimonies + current_notes

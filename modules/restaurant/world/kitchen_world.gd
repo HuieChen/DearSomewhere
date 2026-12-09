@@ -1510,6 +1510,20 @@ func _set_hand_support(body: RigidBody2D, carried: bool) -> void:
 		if support is StaticBody2D and support.get_meta("counter_support", false):
 			if carried: body.add_collision_exception_with(support)
 			else: body.remove_collision_exception_with(support)
+	if not backdrop_context.get("food_truck",false): return
+	if not carried:
+		for other in body.get_collision_exceptions():
+			if is_instance_valid(other) and other is RigidBody2D:
+				body.remove_collision_exception_with(other)
+		return
+	# A lifted ingredient travels above the prepared board and serving plate.
+	# Restore the contacts on release so landing, spooning and frying still work.
+	for other in _foods.get_children():
+		if other != body and (other.get_meta("on_board",false) or other.get_meta("plated",false)):
+			body.add_collision_exception_with(other)
+	for tool in utensils:
+		if not tool.docked and not tool.active and tool.kind != "spoon":
+			body.add_collision_exception_with(tool.rigid)
 
 func pan_rect() -> Rect2:
 	return pan.transform_pan() * Rect2(704, 551, 222, 103)

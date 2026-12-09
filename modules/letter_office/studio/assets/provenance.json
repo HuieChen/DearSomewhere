@@ -9,7 +9,7 @@
     "open_pack/licenses/"
   ],
   "chair_worktable": {
-    "reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png (right room, foreground table and brown machine)",
+    "reference": "assets/authoring/post_office_20261120/post_office_base_no_clock.png (right room, orange chair and roll-top cabinet); modules/letter_office/seated_rolltop.webp (seated view). The brown writing board is used for focused handwork.",
     "method": "Reference-guided ImageGen; individual desk, drawer, machine, tool and folio layers. The original room, correspondence, candle and open-pack art remain authored or upstream assets.",
     "layout_references": [
       "https://store.steampowered.com/app/2948560/",

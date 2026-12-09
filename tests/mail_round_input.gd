@@ -75,8 +75,16 @@ func run()->void:
     verify(host.modal.answer.seen==[0],"magnifying the outside records its lettering")
     await click("CampaignFinish")
     verify(j.token()=="offer:1" and j.state.events.grandmother.done,"only the letter Anne handled advances")
+    await key(KEY_M)
+    await click("MapHunch")
+    await click("Map_bookstore")
+    verify(node("MapHunch")!=null and host.view=="post_office_room" and j.work("offer").get("hypothesis","")=="bookstore","marking a hunch keeps the map and does not travel")
+    await click("MapHunch")
+    await click("Map_food_truck")
+    verify(node("Map_bookstore").accessibility_description=="" and node("Map_food_truck").accessibility_description!="","revising marks one spot on the open map")
+    await key(KEY_ESCAPE)
     if not await travel("food_truck"):quit(1);return
-    verify(host.modal==null and j.work("offer").get("hypothesis","")=="food_truck","travel records a hunch without starting speech")
+    verify(host.modal==null and j.work("offer").get("hypothesis","")=="food_truck","a visit does not start speech or replace the written hunch")
     var chef := node("Resident_chef").get_node("TalkToChef") as Button
     var chef_bubble := node("Resident_chef").get_node("ChefCatBubble") as TextureButton
     await click_at(chef.get_global_rect().get_center())
@@ -121,7 +129,7 @@ func run()->void:
     await key(KEY_T)
     await click("OpenMailRecords")
     var notes := node("CampaignJournalText") as RichTextLabel
-    var phrase := "She always heads back towards the Sea Steps flats." if english else "她吃完总往海阶居民楼那边走。"
+    var phrase:String=host.campaign.LETTER_REFERRALS["offer:1"]["咸鱼"][int(english)]
     verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
     var stamp_text:="On the map I marked" if english else "我在地图上圈了"
     verify(notes.text.count(phrase)==1 and notes.text.find(phrase)<notes.text.find(stamp_text),"the current witness comes before the hunch and is written only once")
@@ -129,8 +137,10 @@ func run()->void:
     verify(record_page!=null and notes!=null and record_page.get_global_rect().encloses(notes.get_global_rect()) and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the map mark, reply and printed observation stay readable on the records page")
     verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
     if not evidence.is_empty():await shot("heard-referral")
-    await click("BackToTasks");await click("TasksToBag")
-    verify(host.modal.name=="CampaignSatchel" and j.token()=="offer:1","returning to the bag keeps the current letter")
+    await click("BackToTasks")
+    verify(node("TasksToMap")!=null,"the task slip offers a map when away from the active handoff")
+    await key(KEY_B)
+    verify(host.modal.name in ["MailBag","CampaignSatchel"] and j.token()=="offer:1","returning to the bag keeps the current letter")
     var before_map:=FileAccess.get_file_as_bytes(j.path)
     await click("BagLettersTab")
     verify(node("MapInspection")!=null,"the held red flyer unfolds the map")
@@ -156,8 +166,11 @@ func run()->void:
         await key(KEY_ESCAPE)
     if not verify(not is_instance_valid(host.modal),"the chef's reply can be closed back to the street"):quit(1);return
     if not await travel("residential"):quit(1);return
-    verify(j.work("offer").get("hypothesis","")=="residential" and host.modal==null,"Anne can revise her hunch")
+    verify(j.work("offer").get("hypothesis","")=="food_truck" and host.modal==null,"investigating a different street does not overwrite the hunch")
     await key(KEY_M)
+    await click("MapHunch")
+    await click("Map_residential")
+    verify(j.work("offer").get("hypothesis","")=="residential","Anne can revise her hunch deliberately")
     verify(node("Map_residential").accessibility_description!="" and node("Map_food_truck").accessibility_description=="","revising the destination moves the single pencil mark")
     await key(KEY_ESCAPE)
     await key(KEY_E);await settle()
@@ -184,8 +197,8 @@ func run()->void:
         await key(KEY_ENTER)
     else:
         await slide_on_desk(held_at,hand_target.get_center())
-    verify(node("TalkPrompt")!=null and j.token()=="offer:1","physically offering the item waits for the resident to speak")
-    await click("TalkPrompt")
+    await settle(.20) # Allow the receiving animation to hand control to the resident.
+    verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
         await click(host.modal.advance_name)

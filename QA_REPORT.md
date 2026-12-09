@@ -1,3 +1,25 @@
+## 2026-12-09 · Direction triangles across the five-day journey
+
+The Windows playtest build from `dba9d8c8` uses the conversation stationery’s filled triangle for the stair controls, page turns, room passages and settings selectors. The icon rotates independently of the caption font. Chinese and English use the same shape. The recipe book’s next-page button now points to the right once.
+
+| Day | Scenes checked from a fresh save |
+| --- | --- |
+| 1 | Opening and first counter letter, paper handling, both postal rooms, record-shop entry, the folded music card and the upstairs and downstairs controls. |
+| 2 | The cat letter, the bread puzzle, the food truck, both stair directions and the departure photograph. |
+| 3 | Delivery papers, the three upstairs manuscripts (two, three and four pages), return to the postal workroom and the night’s two keepsakes. |
+| 4 | Resident handoffs, workroom and loft, both stair controls, keepsakes and the pillow slip. |
+| 5 | The upstairs control, return to the desk, the music card, Anne’s own letter and the ending. There is no fifth-night bedtime. |
+
+The source game completed a Chinese OpenGL window replay with 1,383 routed-input assertions. The exact Windows PCK completed both fresh-save input replays, Chinese 1,386 and English 1,364, with zero failed assertions. Four settings dropdowns passed 24 open, close and rotation checks across both languages in the packaged OpenGL window. The two-room passage passed 48 checks at 1280×720, 1920×1080 and 2560×1440. Optional workshop screens were updated at their shared controls. They did not each receive a separate five-day visual replay.
+
+The SHA-256 of the tested PCK is `4a910578c76e329eeaced708edf20e5fdc84a7a0973a6a79c10f3d0ef7ccf8a3`. The packer verified 3,904 entries. The release verifier passed 498 content checks, 26 walking-contour checks and the executable GPU boot. A separate visible launch of the release player exited with code zero. The numbered local package is `DearSomewhere-Triangles-dba9d8c8`.
+
+One packaged Chinese GPU replay was interrupted by host allocation failures during day four. The complete five-day Chinese visual replay used the source game. The successful package campaign replays used the headless display. Godot still reports seven objects retained at shutdown. The first English package replay stopped on the bread puzzle. The repeat completed the keyboard route on the same PCK.
+
+## 2026-12-09 · Food truck stove and counter
+
+All five daily kitchen entries passed the native handling and heat checks (95 per day). The parked pan moved 52.49 px on the old reach and 0 px on the same reach after the correction. The Windows template and its packaged burner shader passed the focused rerun. The full testing notes include the bilingual settlement retry results and downloadable build location. [Handling, fire and daily evidence](docs/testing/TRUCK_HEARTH_AND_HANDLING_20261209.md)
+
 ## 2026-12-09 · One save from New Game to the last letter
 
 On Windows, the Chinese graphical run of runtime `479f809e` opened New Game, watched the opening, slept through the four nights and reached the text-free cover. The same process then reopened its saved campaign and delivered the optional unsigned letters. It recorded 107 main-route steps, all 31 events complete in the final save, and 1,537 input checks with zero failed assertions. The runner knew the puzzle solutions. The visible task sheets, dialogue handoffs and screenshots were checked separately from the recorded event IDs. First-time human discovery, other story choices and listening quality remain unmeasured.
@@ -1871,3 +1893,7 @@ Windows 试玩包的运行时为 `d523d39a1fceea61a3955773c6a594e95c3f18e6`，�
 - 第一天检查空档点「1」进入邮局，以及返回已记录的第一天。第二、三、四天逐天打开对应信封，读取各自保存的进度。第五天离开巴士站切回第一天，再读第五天，仍在原来的巴士站。测试通过正式过夜逻辑建档，日间已办事务由测试预置。另验单槽旧档保留原有第五天、可从第一天开场。全程使用隔离存档。
 - 第二天的棋摊从真实交互入口打开。检查拖动碰撞、重摆、从正下方取出面包袋，再按原稿顺序看小浣熊「唧！」、Arthur 与咸鱼的回应、小浣熊点头「唧唧！」及海鸥应声，随后去餐车交清单。第一、三、四、五天没有这段棋摊寻食事件。棋盘实拍核对面包斜切纹、空薯条盒凹口、断枝与原木年轮。
 - Windows 包运行时提交为 617b4bb64673e2b485fe8e85469c74d025ec11b7，PCK SHA-256 为 d1ed5c2a550a3b7e31ad15a58355aa66c783a4080d42b57834ca578740d3014e，校验 3876 个条目。直接启动交付的 EXE 退出码为 0。棋摊中文 110/0、英文 87/0；章节中文 50/0、英文 45/0。英文旧档测试先前在封面动效结束前取按钮，中途一次截图又遇到系统内存不足；改为等待真实控件并独立复跑后通过。实机截图及日志随本版存放在 QA 下。
+
+## 2026-12-09 · Postal handling and task guidance
+
+The standalone `45d07b82` Windows data passed the uninterrupted Chinese and English campaigns (1345 and 1368), the two flyer and witness replays (122 and 133), the object rendering and persistence checks (73), and the exterior handwork replay (23). Both task layout suites passed their assertions. One Chinese graphics shutdown reported resources in use, and an attempted rerun hit a host allocation failure. The full results, tested days, art provenance and package hash are in [Postal handling and player deductions](docs/testing/POSTAL_OBJECTS_20261209.md).

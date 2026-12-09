@@ -11,16 +11,19 @@ const LETTERS := Rect2(936, 600, 253, 117)
 const RACK := Rect2(252, 14, 836, 160)
 const SLOT_FACES := [Rect2(307, 63, 179, 69), Rect2(566, 63, 185, 69), Rect2(825, 63, 184, 69)]
 const FOLIO := Rect2(274, 471, 143, 207)
-const DRAWER_PULL := Rect2(180, 748, 124, 50)
+const DRAWER_PULL := Rect2(650, 746, 141, 49)
 const PAPER_STACK := Rect2(126, 455, 112, 133)
 const OUTGOING := Rect2(86, 590, 173, 96.33)
 
 static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
-	var wood := Bitmap.texture(ART + "chair_table.webp")
 	if close_up:
+		var wood := Bitmap.texture(ART + "chair_table.webp")
 		canvas.draw_texture_rect_region(wood, SURFACE, Rect2(wood.get_size() * .08, wood.get_size() * .80))
-	else:
-		canvas.draw_texture_rect(wood, SURFACE, false)
+		return
+	var cabinet := Bitmap.texture(ART + "seated_rolltop.webp")
+	# The chair faces the cabinet. Crop both sides equally to keep its central pull aligned.
+	var crop := Rect2(cabinet.get_size()*Vector2(.07,0),cabinet.get_size()*Vector2(.86,1))
+	canvas.draw_texture_rect_region(cabinet,SURFACE,crop)
 
 static func draw_rack(canvas: CanvasItem) -> void:
 	canvas.draw_texture_rect(Bitmap.texture(ART + "sorting_rack.webp"), RACK, false)

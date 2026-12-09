@@ -231,7 +231,7 @@ static func _inscribe_rae(frame: Control) -> void:
     ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(ink, frame, Rect2(bounds.position, Vector2(600,380)))
     ink.scale = bounds.size / ink.size
-    var pen := preload("res://assets/fonts/Caveat.ttf")
+    var pen := preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆",true)
     var dedication := UI.label(ink,"To my darling",Rect2(141,27,318,79),57,Color("61403e"))
     dedication.name = "RaeDedication"
     dedication.rotation = -.042

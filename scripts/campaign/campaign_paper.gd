@@ -1084,6 +1084,10 @@ func _handle_first_sheet(handling:String)->void:
     UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
     sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED,controller.journey.event("grandmother").steps[3].pages.size())
+    var english:bool=controller.host.preferences.values.language=="en"
+    var letter:Dictionary=controller.journey.event("grandmother").steps[3]
+    var written:Array=letter.get("pages_en",letter.pages) if english else letter.pages
+    sheet.write_page(str(written[0]),english)
     sheet.cue.connect(sound.play)
     if inside:
         sheet.finished.connect(_save_handling.bind("folded"))
@@ -1833,7 +1837,11 @@ func _persist()->bool:
         last_save_notice=""
     return success
 
-func checkpoint_for_quit()->bool:return kept_letter or _persist()
+func checkpoint_for_quit()->bool:
+    if kept_letter:return true
+    var work:=find_child("SealedAddressWork",true,false)
+    if is_instance_valid(work) and work.mode=="dust":answer.exterior=work.progress.duplicate(true)
+    return _persist()
 func request_close()->void:
     if locked:return
     if not checkpoint_for_quit():return

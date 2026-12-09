@@ -97,12 +97,22 @@ func _preference_changed(key:String, value:Variant)->void:
     if object is Seal:object.accessibility_name=host._tr("解开信绳","Unwind the envelope cord")
     elif object is Sheet:
         object.accessibility_name=host._tr("抽出信纸","Draw out the letter") if phase==Phase.INSIDE else host._tr("展开信纸","Unfold the letter")
+        if not pages.is_empty():object.write_page(str(pages[0]),english and manuscripts.is_empty(),letter_id)
     else:object.set_language(english)
 
 func _period()->int:
     if letter_id=="future_self" and not manuscripts.is_empty():
         return maxi(0,["self_first","self_second","self_third"].find(manuscripts[sheet_index]))
     return sheet_index
+
+func _prepare_manuscript(well:Rect2)->void:
+    if manuscripts.is_empty() or not pages.is_empty():return
+    var measure:=UI.body(area,"",well.grow_individual(-36,-40,-36,-83),26)
+    preload("res://scripts/campaign/letter_ink.gd").set_writer(measure,letter_id,false)
+    measure.add_theme_constant_override("line_separation",2)
+    pages=_paginate(measure,MANUSCRIPTS.data[manuscripts[sheet_index]].zh)
+    area.remove_child(measure)
+    measure.free()
 
 func _build() -> void:
     for child in area.get_children():
@@ -138,11 +148,13 @@ func _build() -> void:
         seal.opened.connect(_advance.bind(Phase.INSIDE))
         seal.grab_focus()
     elif phase in [Phase.INSIDE, Phase.FOLDED]:
+        _prepare_manuscript(Sheet.OPEN)
         var sheet := Sheet.new()
         sheet.name = "FirstLetterSheet"
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
         if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,_period())
         sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED,pages.size())
+        if not pages.is_empty():sheet.write_page(str(pages[0]),english and manuscripts.is_empty(),letter_id)
         if letter_id=="future_self":sheet.material=Mail.period_finish(_period())
         sheet.focus_mode = FOCUS_ALL
         sheet.accessibility_name = host._tr("抽出信纸", "Draw out the letter") if phase == Phase.INSIDE else host._tr("展开信纸", "Unfold the letter")
@@ -154,13 +166,7 @@ func _build() -> void:
         area.position=Vector2.ZERO
         var well:=Rect2(486,44,628,812)
         var role:String=original.get("pull_sheet","jo_sheet")
-        if not manuscripts.is_empty() and pages.is_empty():
-            var measure:=UI.body(area,"",well.grow_individual(-36,-40,-36,-83),26)
-            preload("res://scripts/campaign/letter_ink.gd").set_writer(measure,letter_id,false)
-            measure.add_theme_constant_override("line_separation",2)
-            pages=_paginate(measure,MANUSCRIPTS.data[manuscripts[sheet_index]].zh)
-            area.remove_child(measure)
-            measure.free()
+        _prepare_manuscript(well)
         stack=preload("res://scripts/campaign/loose_letter_pages.gd").new()
         stack.active_folio=&"KeptLetterPageCount"
         UI.place(stack,area,Rect2(0,0,1600,900))

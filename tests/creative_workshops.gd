@@ -163,12 +163,16 @@ func run() -> void:
 	var ledge=host.stage.find_child("WindowWritingDesk",true,false)
 	var sorting=host.stage.find_child("OpenPostalDesk",true,false)
 	var fit:=1600.0/1440.0
-	if not check(target!=null and ledge==null and sorting!=null,"chair opens the office and mail sorting stays at the window"):finish();return
+	if not check(target!=null and ledge!=null and sorting!=null,"chair, roll-top cabinet and mail tray exist"):finish();return
+	check(not sorting.get_global_rect().intersects(ledge.get_global_rect()),"mail slots and roll-top cabinet remain separate")
 	for retired in [Vector2(1090,721),Vector2(1275,689)]:
 		await click_at(retired)
 		if not check(not is_instance_valid(host.modal),"the foreground writing tools are retired"):finish();return
 	await click_at(Vector2(774,561))
-	if not check(not is_instance_valid(host.modal),"window ledge leaves the player standing"):finish();return
+	if not check(not is_instance_valid(host.modal),"the former window ledge leaves the player standing"):finish();return
+	await click_at(ledge.get_global_rect().get_center())
+	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","touch the roll-top cabinet to sit down"):finish();return
+	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	await click_at(Vector2(426,635))
 	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","the painted chair opens the same desk"):finish();return
 	var desk=host.modal.desk
