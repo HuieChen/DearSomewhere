@@ -555,7 +555,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
     if facsimile_page >= 0 and not english:
-        var well:=Rect2(-8,-145,780,740)
+        var well:=Rect2(-8,-168,780,804)
         var full:Array[String]=[]
         var start:=0
         for end:int in step.full_zh_page_ends:
