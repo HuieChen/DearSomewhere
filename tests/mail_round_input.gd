@@ -60,7 +60,8 @@ func run()->void:
     var pink_shader := (pink_surface.material as ShaderMaterial).shader
     verify(pink.has_node("CivicAddress") and not pink_shader.get_shader_uniform_list().any(func(entry):return entry.name=="fibre_mask"),"the supplied pink envelope keeps its original face and address")
     var post := pile.get_node("DeskLetter_offer/LetterFace/Authored_zhou_ad").get_child(0) as Polygon2D
-    verify(post.texture.resource_path.ends_with("/zhou_ad.jpg") and post.polygon.size()==4 and post.antialiased,"the original printed POST card has a clean continuous edge")
+    var printed_edge:Vector4=(post.material as ShaderMaterial).get_shader_parameter("print_trim")
+    verify(post.texture.resource_path.ends_with("/zhou_ad.jpg") and post.polygon.size()==4 and printed_edge.z>0,"the original printed POST card uses a smooth continuous edge")
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)
     if not verify(j.state.events.offer.collected and j.token()=="grandmother:1","picking a later envelope puts it in the bag without skipping the current delivery"):quit(1);return

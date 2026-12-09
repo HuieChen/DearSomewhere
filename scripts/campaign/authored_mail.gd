@@ -232,6 +232,11 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
     shape.texture = source
     shape.antialiased = true
     filter_paper(shape)
+    if clean_card:
+        var trimmed := paper_material.duplicate() as ShaderMaterial
+        var fitted := dimensions * ratio
+        trimmed.set_shader_parameter("print_trim", Vector4(padding.x,padding.y,fitted.x,fitted.y))
+        shape.material = trimmed
     if entry.has("cutout"):
         shape.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     frame.add_child(shape)
