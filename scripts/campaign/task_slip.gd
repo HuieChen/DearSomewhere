@@ -76,6 +76,7 @@ static func refresh(button:TextureButton,campaign:Node)->void:
     var title:String=campaign.host._tr("任务单","Task slip")
     button.accessibility_name=title+" · T"
     button.tooltip_text=title+" (T)"
+    if campaign.active():button.tooltip_text+="\n"+campaign._task_summary()
     (button.get_node("TaskCaption") as Label).text=title
 
 static func open(campaign:Node)->void:

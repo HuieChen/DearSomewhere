@@ -797,6 +797,7 @@ func _mount_supplied_actor()->void:
     elif visiting_xiaoliu: scene_id = "周晓六"
     supplied_actor = AuthoredCast.scene_figure(scene_id)
     supplied_actor.name = "SuppliedCampaignActor"
+    supplied_actor.add_to_group("street_arrival_figure")
     var dims:Vector2=supplied_actor.texture.get_size()*height/supplied_actor.texture.get_height()
     UI.place(supplied_actor,host._street_road.world,Rect2(Vector2(_anchor(place)-240.0-dims.x*.5,850-height),dims))
     supplied_actor.modulate=host.walker.modulate
@@ -1728,10 +1729,14 @@ func _task_summary()->String:
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
             return map_letter_note()
         return round_question()
-    var lead:=map_letter_note()
-    if not lead.is_empty():return lead
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
+    if at(place) and current.kind=="talk":
+        if host.view=="world" and place in host.SHOP_INTERIORS:
+            return host._tr("到了，去门口看看。","Here we are. Try the shop door.")
+        return _satchel_action(current)
+    var lead:=map_letter_note()
+    if not lead.is_empty():return lead
     if at(place):
         return _satchel_action(current) if current.kind=="talk" else host._tr(str(current.title),str(current.title_en))
     var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(place,[])
