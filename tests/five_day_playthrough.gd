@@ -1,7 +1,6 @@
 extends SceneTree
 ## Production host, routed mouse/key events, isolated saves. Not OS/human acceptance.
 const Host=preload("res://scripts/rebuild/final_playable.gd")
-const Solutions=preload("res://tests/five_day_state_smoke.gd")
 var host:Control
 var checks:=0
 var errors:Array[String]=[]
@@ -80,6 +79,10 @@ func travel(place:String)->bool:
         if not await click("PostOfficeExit"):return false
         await wait_ready()
         if not verify(host.view=="world","painted door leads to the street"):return false
+    if is_instance_valid(node("LeaveShop")) and node("LeaveShop").is_visible_in_tree():
+        if not await click("LeaveShop"):return false
+        await wait_ready()
+    if is_instance_valid(host.modal):await key(KEY_ESCAPE);await wait_ready()
     await key(KEY_M)
     if not await click("Map_"+place):return false
     await wait_ready()
@@ -110,6 +113,13 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("OpenPostalDesk"):return false
+        elif current.kind=="sound" and node("DroppedMusicCard")!=null:
+            var clue:String=host.campaign._task_summary()
+            if not verify(("folded card" in clue or "对折的卡片" in clue),"arrival note points to the folded card"):return false
+            if not await click("CampaignInteract"):return false
+            for frame in 200:
+                if is_instance_valid(host.modal):break
+                await process_frame
         elif host.view not in host.SHOP_INTERIORS:
             await key(KEY_E)
     await wait_ready()
@@ -137,7 +147,10 @@ func open_current()->bool:
         if not await solve_food_stash():return false
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
-        await click("OfferToResident")
+        if not await click("OfferToResident"):return false
+        for frame in 120:
+            if node("ShowCarriedLetter")==null:break
+            await process_frame
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     if node("ResidentInvitation")!=null:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
@@ -339,7 +352,8 @@ func run()->void:
     host.preferences.path=evidence+"qa/"+stamp+"/preferences.json"
     host.preferences.values.text_speed="instant"
     host.preferences.set_value("language",language)
-    await settle(.3)
+    host._title()
+    await settle(.5)
     if not await click("NewShift"):quit(1);return
     var opening_deadline:=Time.get_ticks_msec()+10000
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
@@ -514,11 +528,16 @@ func run()->void:
                     await click("Choice_"+chosen)
                     if token in ["theo:2","radio:2"]:await click("PickupBag")
             "sequence":
-                for index in current.actions.size() + (1 if token == "somewhere:1" else 0):
+                var first_action:int=host.modal.answer.get("actions",[]).size()
+                for index in range(first_action,current.actions.size() + (1 if token == "somewhere:1" else 0)):
+                    var previous_hand:=node("LetterHandling")
                     await click("SequenceTarget")
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
                     await click("SequenceAction")
                     await click("SequenceTarget")
+                    for frame in 160:
+                        if not is_instance_valid(previous_hand) or not previous_hand.is_inside_tree():break
+                        await process_frame
                     if token=="solmere:6" and index==0:
                         var signoff:=node("PublicLetterSignoff") as Label
                         verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")

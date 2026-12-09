@@ -944,13 +944,14 @@ func _refresh_shop_fronts()->void:
 
 func _near_shop_front(place: String) -> bool:
 	var front: Dictionary = _shop_fronts[place]
-	var low := minf(front.x, front.arrival) - SHOP_DOOR_REACH
-	var high := maxf(front.x, front.arrival) + SHOP_DOOR_REACH
+	var arrival_reach:float=preload("res://scripts/rebuild/street_arrival.gd").ARRIVAL_RADIUS
+	var low := minf(front.x - SHOP_DOOR_REACH, front.arrival - arrival_reach)
+	var high := maxf(front.x + SHOP_DOOR_REACH, front.arrival + arrival_reach)
 	# The food-truck story speaks to the chef by the service hatch. The
 	# physical entry remains a separate interaction by the door.
 	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
 		low = float(front.x) - SHOP_DOOR_REACH
-	return walker.foot.x > low and walker.foot.x < high
+	return walker.foot.x >= low and walker.foot.x <= high
 
 func _use_chess_bubble()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(_street_road):return false
