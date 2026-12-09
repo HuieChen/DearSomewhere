@@ -65,6 +65,15 @@ func run()->void:
     await settle()
     verify(node("PackingHint")!=null and pack.finish_button.disabled,"packing begins with a visible direction")
     await shot("xiaoliu-packing")
+    var slim:bool=pack.step.columns==5
+    var cells:Dictionary={"cv":Vector2(0,0),"portfolio":Vector2(2,0),"attachments":Vector2(0,3) if slim else Vector2(5,0)}
+    for id:String in cells:
+        await click("Pack_"+id)
+        if id=="attachments" and slim:await click("PackRotate")
+        var board:=node("PackingBox")
+        var cell_center:Vector2=(cells[id]+Vector2(.5,.5))*pack.cell_size
+        await click_at(board.get_global_transform()*cell_center)
+    verify(not pack.finish_button.disabled,"placing all three documents enables the finish action")
     host._close()
     host.core.state.location="community_center"
     host._world("market")
@@ -107,6 +116,11 @@ func run()->void:
     var draft=paper_at("cover_letter",1)
     await settle()
     verify(draft.area.find_child("Sentence_0",true,false)!=null,"day five opens Xiaoliu's manuscript")
+    node("Sentence_0").grab_focus()
+    await key(KEY_ENTER)
+    verify(0 in draft.answer.get("strikes",[]),"Xiaoliu's draft accepts a revision")
+    await key(KEY_ENTER)
+    verify(0 not in draft.answer.get("strikes",[]),"the player can restore the line")
     await shot("xiaoliu-revision")
     print("RESIDENT_GUIDANCE ",checks," checks / ",errors.size()," failures")
     quit(0 if errors.is_empty() else 1)
