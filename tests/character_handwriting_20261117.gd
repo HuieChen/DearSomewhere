@@ -35,7 +35,7 @@ func run():
 			await process_frame
 			check(body.get_parsed_text()==sample,"literal text retained: "+speaker)
 			check(body.get_content_height()<=body.size.y,"specimen fits: "+speaker)
-			check(body.get_theme_font("normal_font")==Writing.font_for(speaker),"speaker font selected: "+speaker)
+			check(body.get_theme_font("normal_font")==Writing.dialogue_font_for(speaker),"speaker font selected: "+speaker)
 		await create_timer(.4).timeout;await RenderingServer.frame_post_draw
 		var first:=root.get_texture().get_image()
 		first.save_png(out+"/handwriting-"+str(batch+1)+".png")
@@ -66,8 +66,8 @@ func run():
 			dialogue.configure(speaker,quote,[],"courier_source.jpg","supplied/mossner_portrait" if speaker=="Mossner" else "cast/community_portrait.png")
 			await create_timer(.5).timeout
 			var spoken:RichTextLabel=dialogue.get_node("SpokenLine")
-			check(spoken.get_theme_font("normal_font")==Writing.font_for(speaker,language=="en"),"dialogue writer "+speaker+language)
-			check(dialogue._speaker_label.get_theme_font("font")==Writing.font_for(speaker,true),"Latin signature keeps the same pen "+speaker+language)
+			check(spoken.get_theme_font("normal_font")==Writing.dialogue_font_for(speaker,language=="en"),"dialogue writer "+speaker+language)
+			check(dialogue._speaker_label.get_theme_font("font")==Writing.dialogue_font_for(speaker,true),"Latin signature keeps the same pen "+speaker+language)
 			check(spoken.get_parsed_text()==quote and spoken.get_content_height()<=spoken.size.y,"spoken line fits "+speaker+language)
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out+"/dialogue-"+speaker+"-"+language+".png")
@@ -82,7 +82,7 @@ func run():
 		check(dialogue.get_node("SpokenLine").get_content_height()<=dialogue.get_node("SpokenLine").size.y,"notebook text fits: "+speaker)
 		await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out+"/notebook-"+speaker+".png")
 		dialogue.set_line("Anne","我把它记下来了。");await create_timer(.25).timeout
-		check(dialogue.get_node("SpokenLine").get_theme_font("normal_font")==Writing.font_for("Anne"),"font changes with speaker: "+speaker)
+		check(dialogue.get_node("SpokenLine").get_theme_font("normal_font")==Writing.dialogue_font_for("Anne"),"font changes with speaker: "+speaker)
 		dialogue.queue_free();await process_frame
 	FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
 	quit(0 if failures.is_empty() else 1)
