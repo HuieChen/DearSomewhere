@@ -197,6 +197,7 @@ func run()->void:
         await key(KEY_ENTER)
     else:
         await slide_on_desk(held_at,hand_target.get_center())
+    await settle(.20) # Allow the receiving animation to hand control to the resident.
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
     for page in 64:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
