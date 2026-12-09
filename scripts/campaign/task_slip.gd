@@ -186,7 +186,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
     close.add_theme_font_size_override("font_size", 26)
     var current:Dictionary=journey.current_step()
-    var away:=not current.is_empty() and not campaign.at(str(current.place))
+    var away:bool=not current.is_empty() and not campaign.at(str(current.place))
     var next_action:Callable=campaign.satchel
     var caption_text:String=host._tr("邮袋","Mailbag")
     if away and host.view!="postal_loft":
