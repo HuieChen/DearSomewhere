@@ -53,7 +53,6 @@ static func mount(bar:Control,campaign:Node)->void:
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var art:=texture("clipped")
     button.texture_normal=art
-    preload("res://scripts/ui/paper_fibre.gd").on_stock(button)
     button.ignore_texture_size=true
     button.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
     button.texture_click_mask=clipped_mask
@@ -176,7 +175,6 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     root.add_child(paper)
     paper.texture=texture("clipped")
-    preload("res://scripts/ui/paper_fibre.gd").on_stock(paper)
     paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     paper.position=region.position+Vector2(800,456)-FRONT.get_center()

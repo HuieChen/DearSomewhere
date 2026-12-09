@@ -1,8 +1,12 @@
 # Latest user feedback — authoritative order
 
+2026-12-09 用户明确晨间交接：Mossner 空手在柜台接待。当天信件直接摆在桌面上。第 1–5 天每早都能从 Mossner 的对话气泡听当天的交代。
+
+2026-12-09 用户明确范围：额外纸纤维只加在项目生成或程序绘制的纸面上。用户直接导入的地图、任务单、信封、贺卡、笔记本及其他原画使用原图，自带纹理和笔迹保留。修整红色 POST 卡的裁切边时保留原画和印刷内容。
+
 2026-12-09 用户确认的书信事务所工作台（第 1–5 天共用）：移除桌面打字机、入口和打字流程。左侧素材夹占桌面约三分之一至二分之一，原地翻阅、裁剪和随机换页，放大文字和图案；中间放信纸，右上放蜡烛、火漆和印章，右侧中下部放当前信封。把「替换」放在前方抽屉上，里面放备用信纸和信封；点击胶带后才显示胶带提示。素材夹采用项目画风、当前场景照片、常用字为主的近现代中外文学和拼贴装饰。来源为「100备用 ui」的布局原话与后续三张截图。所有涉及工作台的窗口共用此布局；收到更新先核对用户最新原话和图，更新共享说明并同步相关负责人，再基于同一实现改动。
 
-2026-12-09 direct feedback: Give the writing desk and all paper a common visible fibre. Keep the grain attached to the sheet when it folds or slips into its envelope. Use the supplied artwork, paper colours, original ink and stamps. The clipped task HUD belongs below the map at (36,124); enlarge its two dimensions 24% from the approved screenshot. Remove brushing dust from mail throughout the five days. A partly brushed old civic envelope opens on its visible address; the paw postmark still requires inspection.
+2026-12-09 direct feedback: Give generated paper at the writing desk a common visible fibre. Keep the grain attached to the sheet when it folds or slips into its envelope. Use the supplied artwork, paper colours, original ink and stamps. The clipped task HUD belongs below the map at (36,124); enlarge its two dimensions 24% from the approved screenshot. Remove brushing dust from mail throughout the five days. A partly brushed old civic envelope opens on its visible address; the paw postmark still requires inspection.
 
 2026-12-06 direct character correction: Use Q-version artwork for the people in ordinary scenes and the matching regular-proportion portraits when conversations open. BEETMAN owns the canned-food stall at the market. Xianyu runs the food truck. Nanxing uses the supplied non-dialogue Q-version at the community center, including the gift and returned-letter encounters.
 

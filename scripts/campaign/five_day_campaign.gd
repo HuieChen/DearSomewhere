@@ -122,7 +122,6 @@ const CARD_PICKUP_DISTANCE := 102.0
 const CARD_HEARING_DISTANCE := 1120.0
 var street_music_gain := 0.0
 var opening:=false
-var hand_over_batch:=false
 var supplied_actor:TextureRect
 
 func has_mail_to_present(id:String="")->bool:
@@ -146,7 +145,7 @@ func _morning_seen()->bool:
 func open_desk()->void:
     if not at("post_office"):return
     if not _morning_seen():
-        if int(journey.state.day)==1:open_current()
+        if int(journey.state.day)==1:open_current(false,true)
         else:_morning_handoff()
         return
     var current:Dictionary=journey.current_step()
@@ -183,14 +182,13 @@ func _show_pile(take_loupe:=false,approached_letter:="")->void:
     host.modal=desk
     UI.place(desk,host,Rect2(0,0,1600,900))
     DailyDesk.counter(desk)
-    desk.configure(self,false,hand_over_batch,_morning_seen())
+    desk.configure(self)
     var tool:=Paper.Desk.new()
     UI.place(tool,desk,Rect2(Vector2.ZERO,desk.size))
     tool.configure_reader(host.preferences.values.language=="en",DailyDesk.MAIL_SURFACE,DailyDesk.LOUPE_REST)
     tool.tool_lifted.connect(func():host.sound.play("tool"))
     if take_loupe:tool.take_from_tray()
     elif not approached_letter.is_empty():desk.invite.call_deferred(approached_letter)
-    hand_over_batch=false
 
 func pick_desk_letter(id:String)->void:
     if not at("post_office") or (host.busy and not opening):return
@@ -270,7 +268,6 @@ func _finish_briefing()->bool:
         if had_briefings:journey.state.briefings=previous
         else:journey.state.erase("briefings")
         return false
-    hand_over_batch=true
     host._clear_save_problem()
     mount()
     _show_pile()
@@ -605,7 +602,7 @@ func mount()->void:
         var pile:=DailyDesk.new();pile.name="CounterMailPile"
         UI.place(pile,host.stage,Rect2(0,0,1600,900))
         pile.z_index=2
-        pile.configure(self,true,false,_morning_seen())
+        pile.configure(self,true)
         var old:Node=host.stage.get_node_or_null("AtticEntry")
         if old!=null:
             host.stage.remove_child(old)
@@ -617,6 +614,7 @@ func mount()->void:
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
             interior.room_changed.connect(_show_room_objects)
         _mount_maya_letter()
+        host._mount_morning_mossner()
         _show_room_objects(host.post_office_room_index)
         return
     var current:Dictionary=journey.current_step()
@@ -754,9 +752,11 @@ func _mount_maya_letter()->void:
     address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
 
 func _show_room_objects(index:int)->void:
-    for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner","MossnerHoldingLetter"]:
-        var opening_item:=host.stage.find_child(item_name,true,false) as Control
-        if opening_item!=null:opening_item.visible=index==0 and journey.token()=="grandmother:0"
+    var mossner:=host.stage.find_child("OpeningMossnerLayer",true,false) as Control
+    if mossner!=null:mossner.visible=index==0
+    for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
+        var cue:=host.stage.find_child(item_name,true,false) as Control
+        if cue!=null:cue.visible=index==0 and not _morning_seen()
     var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
     var attic:=host.stage.get_node_or_null("AtticEntry") as Control
     if pile!=null:pile.visible=index==0
@@ -1619,7 +1619,6 @@ func _after_committed_step(expected:String)->void:
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS
     if not quiet_story and expected!="grandmother:2":
         host.sound.play("paper")
-    if expected=="grandmother:0":hand_over_batch=true
     sync_time()
     host._save()
     var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}

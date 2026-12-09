@@ -40,10 +40,13 @@ static func paint(node: CanvasItem, rect: Rect2, style: int, shadow: bool=true) 
 		node.draw_colored_polygon(thickness,Color("b9ac90"))
 
 	node.draw_colored_polygon(poly,Color(0.99,0.96,0.88,0.42 if style==6 else 1.0))
-	node.draw_polygon(poly,PackedColorArray([Color(1,1,1,0.15 if style==6 else (0.63 if style>=9 and style<=20 else 0.77))]),coords,texture(style))
+	var scan:=texture(style)
+	if scan:
+		node.draw_polygon(poly,PackedColorArray([Color(1,1,1,0.15 if style==6 else (0.63 if style>=9 and style<=20 else 0.77))]),coords,scan)
+	else:
+		preload("res://scripts/ui/paper_fibre.gd").polygon(node,poly,coords,.28 if style==6 else .82)
 	# An opaque warm wash keeps the photographic scan quiet in the illustrated world.
 	if style==0:node.draw_colored_polygon(poly,Color(1.0,0.95,0.80,0.30))
-	preload("res://scripts/ui/paper_fibre.gd").polygon(node,poly,coords,.28 if style==6 else .82)
 	decoration(node,rect,style)
 	var edge:=poly.duplicate();edge.append(edge[0])
 	node.draw_polyline(edge,Color(1,0.97,0.86,0.64),0.9,true)

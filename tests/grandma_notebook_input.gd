@@ -22,7 +22,7 @@ func check_page(page: int, locale: String) -> void:
 	verify(current_id() == id and int(data.day) <= int(host.campaign.journey.state.day), "only the requested unlocked entry is mounted: " + id)
 	verify(node("GrandmaNotebookTitle") == null, "the diary starts with its body, without a page heading: " + id)
 	var sheet := node("GrandmaNotebookArtwork") as TextureRect
-	verify(sheet.texture == Notebook.DAY_PAPERS[int(data.day) - 1], "correct authored paper for " + id)
+	verify(sheet.texture == Notebook.DAY_PAPERS[int(data.day) - 1] and sheet.material == null, "uncoated authored paper for " + id)
 	var art := node("JournalCollage") as TextureRect
 	var accent := node("JournalAccent") as TextureRect
 	verify(art != null and art.texture != null, "the feature clipping renders in " + id)

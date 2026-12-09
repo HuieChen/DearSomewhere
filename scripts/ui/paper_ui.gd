@@ -60,7 +60,6 @@ static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatch
 	var stock:=NinePatchRect.new()
 	stock.name="PaintedStock"
 	stock.texture=LABEL_PAPER
-	preload("res://scripts/ui/paper_fibre.gd").on_stock(stock)
 	stock.region_rect=LABEL_REGION
 	for side:Side in [SIDE_TOP,SIDE_LEFT,SIDE_BOTTOM,SIDE_RIGHT]:
 		stock.set_patch_margin(side,46)
@@ -84,7 +83,6 @@ static func stationery(parent:Node,rect:Rect2)->Control:
 	paper.name = "PaperStock"
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.texture = LABEL_PAPER
-	preload("res://scripts/ui/paper_fibre.gd").on_stock(paper)
 	paper.region_rect = LABEL_REGION
 	for edge:Side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 		paper.set_patch_margin(edge,46)

@@ -41,7 +41,6 @@ static func sheet(node:CanvasItem,rect:Rect2,style:int,shadow:=true)->void:
 	var outer := rect.grow(half_edge)
 	var inset := (inner.position - rect.position) / rect.size * sample.size
 	node.draw_texture_rect_region(scan, inner, Rect2(sample.position + inset, sample.size - 2.0 * inset))
-	Fibre.rect(node,inner)
 	var inside := _corners(inner)
 	var outside := _corners(outer)
 	var colors := PackedColorArray([Color.WHITE, Color.WHITE, Color(1,1,1,0), Color(1,1,1,0)])

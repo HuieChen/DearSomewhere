@@ -1,5 +1,4 @@
 shader_type canvas_item;
-#include "res://scripts/ui/paper_fibre.gdshaderinc"
 
 uniform vec4 sheet_bounds;
 varying vec2 sheet_pos;
@@ -21,5 +20,5 @@ void fragment() {
     float fibre = 0.7 + 0.42 * sin(along * 0.22 + sin(along * 0.031)) + 0.24 * sin(along * 0.83);
     float feather = smoothstep(0.0, 1.35, min(edge.x, edge.y) - fibre);
     vec3 paper = mix(stock.rgb, neighbours.rgb, 0.26 * neighbours.a);
-    COLOR = vec4(paper_fibres(paper, UV), mix(stock.a, neighbours.a, 0.28) * feather) * ink_tint;
+    COLOR = vec4(paper, mix(stock.a, neighbours.a, 0.28) * feather) * ink_tint;
 }

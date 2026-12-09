@@ -179,11 +179,6 @@ func _ready()->void:
 	cleared.uv=uv
 	cleared.material=window.material
 	canvas.add_child(cleared)
-	var paper:=Control.new()
-	paper.name="WindowPaperSurface"
-	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(paper)
-	paper.draw.connect(func():preload("res://modules/restaurant/ui/paper_surface.gd").window_fibres(paper,Rect2(1100,177,201,245)))
 	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 197, 159, 208), 5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
 	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))

@@ -406,7 +406,7 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     else:
         image.texture = texture
     image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    AuthoredMail.filter_paper(image,region.has_area())
+    AuthoredMail.filter_paper(image)
     image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if fit else TextureRect.STRETCH_SCALE
     image.texture_filter = TEXTURE_FILTER_LINEAR
     image.mouse_filter = MOUSE_FILTER_IGNORE

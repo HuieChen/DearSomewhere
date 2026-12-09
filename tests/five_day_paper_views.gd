@@ -5,6 +5,7 @@ var host
 var output := ""
 var day := 1
 var fixture := ""
+var language := "zh"
 var checks := 0
 
 func _initialize() -> void:
@@ -12,6 +13,7 @@ func _initialize() -> void:
         if arg.begins_with("--qa-out="):output=arg.trim_prefix("--qa-out=")
         if arg.begins_with("--day="):day=int(arg.trim_prefix("--day="))
         if arg.begins_with("--save-fixture="):fixture=arg.trim_prefix("--save-fixture=")
+        if arg=="--english":language="en"
     if output.is_empty() or not OS.get_user_data_dir().contains("letter-office-qa") or DisplayServer.get_name()=="headless":
         quit(2)
         return
@@ -93,15 +95,27 @@ func run()->void:
     var journey=host.campaign.journey
     journey.path="user://campaign.json"
     if not check(DirAccess.copy_absolute(fixture,ProjectSettings.globalize_path(journey.path))==OK and journey.load_journey() and journey.select_chapter(day),"restore day "+str(day)):return
-    host.preferences.values.language="zh"
+    host.preferences.values.language=language
     host._post_office_room(0)
     await settle(.6)
+    var task_button = host.find_child("OpenTasks",true,false)
+    var task_art := preload("res://scripts/campaign/task_slip.gd").texture("clipped")
+    if not check(task_button != null and task_button.texture_normal == task_art and task_button.material == null,"task HUD shows the supplied red-clipped paper without a surface effect"):return
+    await photo("task-hud")
+    await click_at(task_button.get_global_rect().get_center())
+    await settle()
+    var task_sheet = host.modal.find_child("TaskSlip",true,false) if host.modal else null
+    if not check(task_sheet != null and task_sheet.texture == task_art and task_sheet.material == null,"expanded task sheet also shows the supplied paper"):return
+    await photo("tasks")
+    host._close()
+    await settle()
     var map_button=host.find_child("OpenMap",true,false)
     await click_at(map_button.get_global_rect().get_center())
     await settle(.7)
     if not check(host.modal!=null and host.modal.find_child("Map_post_office",true,false)!=null,"open map"):return
     var sheet = host.modal.find_child("Map_post_office",true,false).get_parent()
-    if not check(sheet.material != null and sheet.material.get_shader_parameter("use_face_uv") == true,"grain anchored to the map"):return
+    var atlas := preload("res://scripts/rebuild/final_paper_map.gd").map_texture() as AtlasTexture
+    if not check(sheet.material == null and atlas != null and atlas.region == sheet.SOURCE_REGION,"draw the exact supplied map crop without a surface effect"):return
     await photo("map")
     host._close()
     await settle()
@@ -114,12 +128,15 @@ func run()->void:
         await click_at(spot)
         await settle(.36)
         if not check(host.modal!=null and host.modal.name=="PostcardInspection" and host.modal.card.id==record.id,"lift "+str(record.id)):return
-        var stock = rack.hotspots[i].get_node("VisiblePaper")
-        if not check(stock.material != null and not stock.visible,"lifted card leaves no grain on wood"):return
+        var original := host.modal.card_image as TextureRect
+        var optics := original.material as ShaderMaterial
+        var uniforms := optics.shader.get_shader_uniform_list()
+        if not check(not rack.hotspots[i].has_node("VisiblePaper") and rack.patch.visible,"lifted card reveals the original wood patch"):return
+        if not check(original.texture == host.modal.face and not uniforms.any(func(item):return item.name=="fibre_mask"),"the close-up has only alpha and sampling correction"):return
         if i==(day-1)*2:await photo("postcard")
         await click_at(host.modal.put_back.get_global_rect().get_center())
         await settle(.30)
-        if not check(not is_instance_valid(host.modal) and rack.held_id.is_empty() and stock.visible,"return "+str(record.id)):return
+        if not check(not is_instance_valid(host.modal) and rack.held_id.is_empty() and not rack.patch.visible,"return "+str(record.id)):return
     # Check each day's actual opening hours before entering the kitchen.
     host.core.state.minute=780
     journey.state.minute=780
@@ -142,6 +159,7 @@ func run()->void:
     await press_kitchen(service)
     if not check(kitchen.session.phase != "prep","open the serving window"):return
     await settle(.6)
+    if not check(not kitchen.truck_room.canvas.has_node("WindowPaperSurface"),"truck window keeps its supplied artwork"):return
     await photo("kitchen")
     var note = kitchen.truck_room.window_note
     var initial_pages := ceili(float(note.body.get_line_count()) / note.page_lines)
@@ -176,12 +194,12 @@ func run()->void:
     if not check(fields.size()>0,"open the real guest reply sheet"):return
     var reply:TextEdit = fields.front()
     var rule := reply.get_theme_stylebox("normal") as StyleBoxFlat
-    if not check(rule != null and not rule.draw_center,"guest reply writes on the same textured sheet"):return
+    if not check(rule != null and not rule.draw_center,"guest reply writes on the same sheet"):return
     reply.grab_focus()
     reply.insert_text_at_caret("谢谢你，下次见！")
     var save:Button
     for button:Button in kitchen.modal_body.find_children("*","Button",true,false):
-        if button.text == "保存这封回复":
+        if button.text == kitchen._word("保存这封回复"):
             save=button
             break
     if not check(is_instance_valid(save),"save action on the guest letter"):return

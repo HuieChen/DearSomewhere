@@ -692,8 +692,8 @@ func _finish_opening(opening:Control)->void:
 	_briefing_pending=false
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
-func _mount_opening_mossner()->void:
-	if not campaign.active() or campaign.journey.token()!="grandmother:0" or not campaign.journey.state.get("intro_seen",false):return
+func _mount_morning_mossner()->void:
+	if not campaign.active() or campaign._morning_seen() or not campaign.journey.state.get("intro_seen",false):return
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	if not is_instance_valid(room) or not is_instance_valid(room.canvas):return
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
@@ -777,34 +777,11 @@ func _mount_opening_mossner()->void:
 	var scene_scale:=Vector2(1600,900)/PostOfficeInterior.DESIGN
 	UI.place(body,stage,Rect2(actor_position*scene_scale,crop.get_size()*actor_scale*scene_scale))
 	body.pressed.connect(_open_mossner_guide)
-	var held:=TextureButton.new()
-	held.name="MossnerHoldingLetter"
-	var paper:=AtlasTexture.new()
-	paper.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
-	paper.region=preload("res://scripts/campaign/first_letter_seal.gd").BODY
-	held.texture_normal=paper
-	held.ignore_texture_size=true
-	held.stretch_mode=TextureButton.STRETCH_SCALE
-	held.focus_mode=Control.FOCUS_NONE
-	held.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	held.rotation=-.13
-	var hand:=actor_position+Vector2(100,473)*actor_scale
-	UI.place(held,stage,Rect2(hand*scene_scale,Vector2(119,77)*scene_scale))
-	BagFirstSeal.add_address(held,Rect2(Vector2.ZERO,held.size),preferences.values.language=="en")
-	held.pressed.connect(_open_mossner_guide)
-	body.visible=room.room_index==0
-	held.visible=body.visible
-	actor_layer.visible=room.room_index==0
-	bubble.visible=actor_layer.visible
-	room.room_changed.connect(func(index:int):
-		actor_layer.visible=index==0
-		bubble.visible=index==0 and campaign.journey.token()=="grandmother:0"
-		body.visible=bubble.visible
-		held.visible=bubble.visible)
+	campaign._show_room_objects(room.room_index)
 
 func _open_mossner_guide()->void:
-	if busy or is_instance_valid(modal) or not campaign.active() or campaign.journey.token()!="grandmother:0" or post_office_room_index!=0:return
-	campaign.open_current(false,true)
+	if busy or is_instance_valid(modal) or not campaign.active() or campaign._morning_seen() or post_office_room_index!=0:return
+	campaign.open_desk()
 
 func resident_portrait(speaker:String, actor_id:String="")->Control:
 	var indoor:=stage.get_node_or_null("ShopResident") as Control
@@ -1772,7 +1749,6 @@ func _post_office_room(index:int=0) -> void:
 	_hud("post_office",false)
 	_footer()
 	campaign.mount()
-	_mount_opening_mossner()
 
 class RollTopWritingTarget extends Button:
 	func _has_point(point:Vector2)->bool:

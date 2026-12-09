@@ -28,16 +28,6 @@ static func paint(item: CanvasItem, rect: Rect2, with_fold := true) -> void:
 		for point in fold: fold_uv.append((point - rect.position) / rect.size)
 		Fibre.polygon(item,fold,fold_uv)
 
-## Front leaf of the supplied hanging pad, below its ribbons and above the curled back leaf.
-static func window_fibres(canvas: CanvasItem, bounds: Rect2) -> void:
-	var uv:=PackedVector2Array([
-		Vector2(.119,.01),Vector2(.925,.01),Vector2(.983,.06),Vector2(.995,.53),
-		Vector2(.983,.977),Vector2(.954,.995),Vector2(.48,.992),Vector2(.043,.975),
-		Vector2(.008,.958),Vector2(.052,.80),Vector2(.084,.55),Vector2(.109,.26)])
-	var points:=PackedVector2Array()
-	for point in uv:points.append(bounds.position+point*bounds.size)
-	Fibre.polygon(canvas,points,uv)
-
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(queue_redraw)
