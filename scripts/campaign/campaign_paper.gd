@@ -845,6 +845,34 @@ func _inspection() -> void:
             elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
+    notice.position=Vector2(280,744)-surface.position
+    notice.size=Vector2(925,77)
+    notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    notice.add_theme_font_size_override("font_size",23)
+    notice.add_theme_color_override("font_color",Color("fff3d9"))
+    notice.add_theme_color_override("font_outline_color",Color("4b352d"))
+    notice.add_theme_constant_override("outline_size",4)
+    var read_detail:=func():
+        if not is_instance_valid(desk) or desk.get_parent()!=area:return
+        var observed:=page in seen if folio!="comparison" else not seen.is_empty()
+        if observed:
+            var fact:String=desk.finding
+            if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
+            notice.text=fact
+            if seen.size()<pages.size():
+                notice.text+="  "+_tr("再和另一份对一对。","Compare it with the other source.")
+        elif not last_save_notice.is_empty():
+            notice.text=last_save_notice
+        elif folio=="comparison":
+            notice.text=_tr("拿起放大镜，先在一份原文的句子上停一停，再读另一份。","Lift the magnifier. Hold it over a passage, then read the other version.")
+        elif expected_token=="music_home:1" and not unfolded_music_card:
+            notice.text=_tr("先打开贺卡听一听。","Open the card and listen first.")
+        else:
+            var lead:Array=pages[page].get("hint",["在纸面细节上停一停。","Hold it still over a detail."])
+            notice.text=_tr("拿起放大镜。","Lift the magnifier. ")+str(lead[int(english)])
+    read_detail.call()
+    desk.examined.connect(read_detail)
+    desk.spread_examined.connect(func(_index:int):read_detail.call())
 
 func _flip_returning_card()->void:
     var opened := not unfolded_music_card

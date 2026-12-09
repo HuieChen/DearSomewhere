@@ -107,7 +107,7 @@
     ]
   },
   "offer:0": {
-    "question": ["收件人没写全。谁可能认得纸上的笔迹？", "The name is incomplete. Who might recognise the handwriting?"],
+    "question": ["如果只把纸上的图案给人看，谁可能认得这张广告单？", "Who might recognise this flyer from the drawing on it?"],
     "title": [
       "一张红色广告单",
       "A red flyer"
@@ -135,7 +135,7 @@
     ]
   },
   "xanni:1": {
-    "question": ["翻到照片背面。谁和外婆一起留过影？", "Turn the photo over. Who was there with Grandma?"],
+    "question": ["读读照片背注。拍照那一刻，什么把旁边的人逗笑了？", "Read the note on the back. What was Grandma doing when the person beside her laughed?"],
     "title": [
       "唱片柜边的合照",
       "A photo from the record counter"
