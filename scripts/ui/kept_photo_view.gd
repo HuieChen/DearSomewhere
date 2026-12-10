@@ -47,6 +47,7 @@ static func place_on_surface(parent: Control, id: String, corners: PackedVector2
 static func _surface_material(id: String) -> ShaderMaterial:
     var material := ShaderMaterial.new()
     material.shader = Treatment
+    material.set_shader_parameter("edge_wear_only",bool(Photos.info(id).get("edge_wear_only",false)))
     material.set_shader_parameter("age", float(Photos.info(id).get("age",0.0)))
     material.set_shader_parameter("paper_seed",float(id.hash()%1024)/137.0)
     return material

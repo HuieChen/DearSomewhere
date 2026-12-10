@@ -3,14 +3,15 @@
   "date": "2026-12-06",
   "roles": {
     "xanni_photo": {
-      "provider": "User-supplied hand drawing",
+      "provider": "User-supplied final colour painting",
       "file": "xanni_photo.png",
-      "sha256": "5f12863fbd258b4d022245cb3b787da77b726d2b9a1ee0912e713d347174d19a",
+      "sha256": "14af06e66deb70cd7fd3881c002f55dfbd2a7b9ee021612d57c281e20c5a82c7",
       "sources": {
         "sources/17801.pdf": "fb8682981f92ee65a4e764535ff2a6b6a2b8ca91c445a110b89d481022731b1f",
         "sources/17801.procreate": "55356cf647d82614c78d16f0cff685180799a6a11d3b9c5ef420c4184aeaacec"
       },
-      "conversion": "Rendered the single authored PDF page at 144 dpi on white. No redraw, recoloring or generative processing."
+      "conversion": "Original PNG bytes, unchanged. The existing 17801 sources are preliminary pencil drawings. Runtime wear is confined to the edge of the print.",
+      "source_name": "30331_1796915377.png"
     },
     "rae_photo": {
       "file": "rae_photo.png",
@@ -28,5 +29,5 @@
     }
   },
   "preserved_originals": true,
-  "notes": "Xanni uses the supplied 17801 drawing. The earlier Theo and Rae illustrations are unchanged."
+  "notes": "Xanni uses the supplied final colour photograph. The earlier Theo and Rae illustrations are unchanged."
 }

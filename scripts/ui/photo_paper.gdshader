@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 uniform float age : hint_range(0.0,1.0) = 0.0;
+uniform bool edge_wear_only = false;
 uniform bool reverse = false;
 uniform float paper_seed = 0.0;
 varying vec4 canvas_tint;
@@ -55,6 +56,10 @@ void fragment() {
     treated += vec3(0.11,0.102,0.078)*folds*old;
     treated = mix(treated,paper+vec3(0.065),scuff*old*0.48);
     treated += (fibre-0.5)*0.022*age;
+    if (edge_wear_only && !reverse) {
+        float rim = (1.0-smoothstep(.003,.026,edge))*smoothstep(.94,.99,luma);
+        treated = mix(source.rgb,treated-vec3(.035,.045,.052)*(0.4+0.6*cloud),rim);
+    }
     float worn_edge = mottling(sheet*vec2(165.0,143.0)+paper_seed)*0.0024*old;
     float alpha = smoothstep(worn_edge,worn_edge+0.0008,edge);
     float source_alpha = texture(TEXTURE,sheet).a;

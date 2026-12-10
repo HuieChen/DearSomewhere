@@ -103,7 +103,8 @@
     "note_en": "With Xanni. On the back is the shop’s little stamp: Thursday, late show.",
     "era": "在小镇的日子",
     "era_en": "Her days in town",
-    "age": 0.0,
+    "edge_wear_only": true,
+    "age": 0.16,
     "event": "xanni",
     "step": 1
   }
