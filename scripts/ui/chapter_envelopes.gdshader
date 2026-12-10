@@ -6,6 +6,7 @@ uniform vec2 wax_center = vec2(316.0, 448.0);
 uniform float lift = 0.0;
 uniform bool localize_ink = false;
 uniform vec3 ink_poses[5];
+uniform sampler2D paper_source : filter_linear;
 const vec2 sheet_size = vec2(1920.0, 1080.0);
 const vec2 seals[5] = {vec2(316.,448.),vec2(600.,760.),vec2(977.,422.),vec2(1386.,749.),vec2(1585.,432.)};
 const vec3 luminance = vec3(.299, .587, .114);
@@ -27,7 +28,7 @@ bool is_paper(vec3 color) {
 	return distance(color, paper_shadow + shade * along) < .013;
 }
 
-vec3 paper_under_ink(sampler2D art, vec2 uv, vec3 painted) {
+vec3 paper_under_ink(vec2 uv, vec3 painted) {
 	for (int i = 0; i < 5; i++) {
 		vec3 pose = ink_poses[i];
 		vec2 shift = uv * sheet_size - pose.xy;
@@ -46,7 +47,7 @@ vec3 paper_under_ink(sampler2D art, vec2 uv, vec3 painted) {
 			vec3 samples = vec3(0.);
 			float count = 0.0;
 			for (int direction = 0; direction < 8; direction++) {
-				vec3 neighbour = texture(art, uv + radius * tap_directions[direction] / sheet_size).rgb;
+				vec3 neighbour = texture(paper_source, uv + radius * tap_directions[direction] / sheet_size).rgb;
 				if (is_paper(neighbour)) {
 					samples += neighbour;
 					count += 1.0;
@@ -67,7 +68,7 @@ void fragment() {
 	vec2 painted_uv = UV + influence * lift * (vec2(0.0, 2.5) - delta * 0.048) / sheet_size;
 	vec4 paper = texture(TEXTURE, painted_uv);
 	if (localize_ink) {
-		paper.rgb = paper_under_ink(TEXTURE, painted_uv, paper.rgb);
+		paper.rgb = paper_under_ink(painted_uv, paper.rgb);
 	}
 	// Rose in the timber and gentle peach in the paper, while keeping the painted shadows.
 	float light = dot(paper.rgb, luminance);

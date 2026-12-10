@@ -153,6 +153,7 @@ func _localize_flap_ink(art: TextureRect, board_scale: Vector2) -> void:
 		ink.rotation = angle
 		art.add_child(ink)
 	surface.set_shader_parameter("ink_poses", poses)
+	surface.set_shader_parameter("paper_source", art.texture)
 	surface.set_shader_parameter("localize_ink", true)
 
 func _day_label(day:int,locked:bool)->String:
