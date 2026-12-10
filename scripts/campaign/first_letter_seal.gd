@@ -186,7 +186,7 @@ func _draw()->void:
     draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
     var tied:=is_zero_approx(unwound) and is_zero_approx(tail_bias)
     if cord_art and not tied:
-        Cord.draw_on(self,cord_art,art,unwound,loose_grip_path(),slip,opacity)
+        Cord.draw_on(self,cord_art,art,loose_grip_path(),slip,opacity)
         _button_face(WINDING_CENTER,Vector2(62,58),opacity)
         _button_face(LOWER_BUTTON,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)

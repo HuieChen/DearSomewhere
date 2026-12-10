@@ -93,18 +93,31 @@ func capture_stage(label:String,factor:float)->void:
 func check_lap_frames()->void:
     await fresh()
     var box:=Rect2i(Vector2i(screen(Vector2(695,667))),Vector2i(screen(Vector2(1110,1010))-screen(Vector2(695,667))))
+    var crown:=Rect2i(Vector2i(screen(Vector2(756,681))),Vector2i(screen(Vector2(828,726))-screen(Vector2(756,681))))
     var prior:Image
+    var stock_ink:=0
     await mouse(TAIL,true)
     for stage in 4:
         if stage>0:await turn(UPPER+(TAIL-UPPER).rotated(-(stage-1)*PI),PI)
         await RenderingServer.frame_post_draw
-        var frame:=root.get_texture().get_image().get_region(box)
+        var image:=root.get_texture().get_image()
+        var frame:=image.get_region(box)
+        if stage==0:stock_ink=dark_pixels(image,crown)
+        if stage==2:
+            check(dark_pixels(image,crown)<=stock_ink+1,"one turn leaves no dark rim above the upper fastening")
         if prior!=null:
             check(frame.get_data()!=prior.get_data(),"rendered winding visibly changes every half turn")
         if not out.is_empty():frame.save_png(out+"/winding-"+str(stage)+".png")
         prior=frame
     await turn(UPPER+(TAIL-UPPER).rotated(-3*PI),PI)
     check(seal.opening,"the same rendered winding unlocks at the end of the second lap")
+
+func dark_pixels(image:Image,box:Rect2i)->int:
+    var count:=0
+    for y in range(box.position.y,box.end.y):
+        for x in range(box.position.x,box.end.x):
+            if image.get_pixel(x,y).r<.39:count+=1
+    return count
 
 func turn(hand:Vector2,amount:float)->void:
     for n in range(1,37):await move(UPPER+(hand-UPPER).rotated(-amount*n/36.0))

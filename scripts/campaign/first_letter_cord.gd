@@ -96,12 +96,14 @@ static func fastening_path(unwound:float,free:PackedVector2Array)->PackedVector2
     path.append_array(free)
     return path
 
-static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,unwound:float,free:PackedVector2Array,slip:float,opacity:float)->void:
+static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,free:PackedVector2Array,slip:float,opacity:float)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
     _restore(canvas,paper,TAIL_START-Vector2(4,1),TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
     tint.a*=1.0-slip
-    _ribbon(canvas,atlas,fastening_path(unwound,free),tint)
+    # The remaining cord length sits underneath the solid paper cap. The
+    # stock art already shows both fixed strands between the fastenings.
+    _ribbon(canvas,atlas,free,tint)
 
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
