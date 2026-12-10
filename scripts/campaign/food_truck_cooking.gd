@@ -60,9 +60,11 @@ func _ready() -> void:
 	viewport.gui_disable_input = false
 	kitchen = Kitchen.instantiate()
 	kitchen.name = "RecoveredPhysicalKitchen"
+	var campaign=host.get("campaign")
 	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0,
 		"repository_path":storage_folder+"/cookbook.json", "letters_path":storage_folder+"/letters.json",
 		"food_truck":true, "host_handles_escape":true, "locale":host.preferences.values.language,
+		"campaign_day":int(campaign.journey.state.day) if is_instance_valid(campaign) else 1,
 		"minute":int(host.core.state.minute), "audio_bus":"SolmereFoley"}
 	kitchen.configure(entry)
 	kitchen.shift_completed.connect(func(value: Dictionary):result = value.duplicate(true))
@@ -134,7 +136,7 @@ func checkpoint_for_quit() -> bool:
 	if not kitchen._result_emitted:kitchen._settle(false)
 	var error := _save_receipt()
 	if not error.is_empty():
-		host.core.last_save_error = host._tr("餐车账目写入失败，厨房保持打开。", "The kitchen ledger could not be saved.")
+		host.core.last_save_error = host._tr("这一餐还没存上，厨房保持打开。", "This meal could not be saved. The kitchen is still open.")
 		return false
 	return true
 
@@ -147,7 +149,7 @@ func _leave() -> void:
 		kitchen._exit_emitted = false
 		# The shift has already ended. Leave the same tally and exit button
 		# available, without offering to resume a closed kitchen.
-		kitchen._show_settlement_save_problem(host._tr("账还没存上。再点一次「收起围裙」试试。", "The ledger hasn't saved yet. Try Return to the truck again."))
+		kitchen._show_settlement_save_problem(host._tr("今天的记录还没存上。再点一次「收起围裙」试试。", "Today's record hasn't saved yet. Try Leave the kitchen again."))
 		return
 	# The signal may originate inside SubViewportContainer's GUI dispatch.
 	# Keep its viewport mounted until the release/unhandled-input pass ends.

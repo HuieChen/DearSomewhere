@@ -108,10 +108,10 @@ func _test_capacity_and_repeated_ingredients() -> void:
 	_expect(not session.add_ingredient("missing_id"), "unknown ingredient rejected")
 	var one: Dictionary = _score(["bread"], 0.0, "regular", ["comfort", "grain"])
 	var six: Dictionary = _score(["bread", "bread", "bread", "bread", "bread", "bread"], 0.0, "regular", ["comfort", "grain"])
-	_expect(int(one["score"]) == int(six["score"]) and float(one["meal_fee"]) == float(six["meal_fee"]), "duplicate ingredients cannot multiply preference payment")
+	_expect(int(one["score"]) == int(six["score"]), "duplicate ingredients cannot multiply preference score")
 	session.start_shift()
 	session.clear_dish()
-	_expect(session.serve().is_empty() and session.revenue == 0.0, "empty plates cannot collect money")
+	_expect(session.serve().is_empty() and session.served == 0, "empty plates cannot count as a meal")
 
 func _test_schedule_and_posters() -> void:
 	var session = _fresh()
@@ -199,15 +199,13 @@ func _test_settlement() -> void:
 	session.add_ingredient("bread")
 	var served: Dictionary = session.serve()
 	var settlement: Dictionary = session.end_shift()
-	var first_revenue: float = session.revenue
-	_expect(float(served["payment"]) == first_revenue, "served payment recorded in revenue")
-	_expect(is_equal_approx(float(settlement["share"]), snappedf(first_revenue * 0.30, 0.01)), "settlement pays 30 percent of revenue")
-	settlement["share"] = 99999.0
-	_expect(float(session.end_shift()["share"]) < 99999.0, "settlement snapshot protects authoritative result")
-	_expect(not session.add_ingredient("bread") and session.serve().is_empty(), "closed session cannot cook or earn again")
+	_expect(not served.has("payment") and not settlement.has("revenue") and not settlement.has("share"), "meals have no financial outcome")
+	settlement["served"] = 99999
+	_expect(int(session.end_shift()["served"]) == 1, "settlement snapshot protects authoritative result")
+	_expect(not session.add_ingredient("bread") and session.serve().is_empty(), "closed session cannot serve twice")
 	session.tick(300.0)
 	session.start_shift()
-	_expect(session.phase == "closed" and session.revenue == first_revenue and session.served == 1, "closed session stays settled after further ticks or starts")
+	_expect(session.phase == "closed" and session.served == 1, "closed session stays settled after further ticks or starts")
 	var timed = _fresh()
 	timed.duration = 10.0
 	timed.start_shift()

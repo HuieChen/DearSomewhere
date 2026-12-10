@@ -1444,14 +1444,14 @@
             "胡萝卜：橙色的根。\n蘑菇：顶着一把小伞。\n西葫芦：细长的绿皮瓜。\n土豆：浅褐色的块茎。\n洋葱：剥开是一层一层的。"
           ],
           "gives": {
-            "ingredients": "配方上写的是胡萝卜、蘑菇和西葫芦。"
+            "ingredients": "菜摊有胡萝卜、蘑菇、西葫芦、土豆和洋葱。"
           },
           "title_en": "What's at the market today",
           "pages_en": [
             "Carrot: an orange root.\nMushroom: a little cap.\nZucchini: a long green squash.\nPotato: a pale brown tuber.\nOnion: layers under the skin."
           ],
           "gives_en": {
-            "ingredients": "The recipe calls for carrot, mushroom and zucchini."
+            "ingredients": "The stall has carrots, mushrooms, courgettes, potatoes and onions."
           }
         },
         {
@@ -2345,7 +2345,7 @@
           "speaker": "Maya",
           "lines": [
             "昨天收得太急。那次访谈，我这里还留着两份。",
-            "Jo 后来给我写的那封信，在邮局的书桌上，挨着打字机。你可以拆。看完回来，我把两份稿子摊给你。"
+            "Jo 后来给我写的那封信，在邮局右边工作间的书桌上。你可以拆。看完回来，我把两份稿子摊给你。"
           ],
           "turns": [
             {
@@ -2355,8 +2355,8 @@
             },
             {
               "speaker": "Maya",
-              "zh": "Jo 后来给我写的那封信，在邮局的书桌上，挨着打字机。你可以拆。看完回来，我把两份稿子摊给你。",
-              "en": "The letter Jo wrote me afterwards is on the writing desk at the post office, by the typewriter. You can open it. Come back when you’ve read it and I’ll show you both copies."
+              "zh": "Jo 后来给我写的那封信，在邮局右边工作间的书桌上。你可以拆。看完回来，我把两份稿子摊给你。",
+              "en": "The letter Jo wrote me afterwards is on the desk in the right-hand room at the post office. You can open it. Come back when you’ve read it and I’ll show you both copies."
             }
           ],
           "title_en": "Maya",

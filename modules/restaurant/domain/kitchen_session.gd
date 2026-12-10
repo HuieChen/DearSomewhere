@@ -19,12 +19,10 @@ var dish: Array = []
 var elapsed: float = 0.0
 var duration: float = 720.0
 var phase: String = "prep"
-var revenue: float = 0.0
 var served: int = 0
 var missed: int = 0
 var current_customer: Dictionary = {}
 var customer_wait: float = 0.0
-var player_share: float = 0.3
 var poster_bonus: bool = false
 var heating: bool = false
 var heat_contact: bool = true
@@ -37,7 +35,6 @@ const HEAT_RATES: = {"low": 0.55, "medium": 1.0, "high": 1.65}
 var heat_level: = "medium"
 var last_notice: String = "先认识食材，再开始今天的营业。"
 
-var payment_rng: = RandomNumberGenerator.new()
 var _catalog: Dictionary = {}
 var _queue: Array = []
 var _visited: Dictionary = {}
@@ -50,7 +47,6 @@ var _talk_turn: = 0
 var _custom_customer_profiles := false
 
 func setup() -> void :
-	payment_rng.randomize()
 	ingredients = _read_array(INGREDIENT_PATH)
 	customers = _read_array(CUSTOMER_PATH)
 	_custom_customer_profiles = false
@@ -63,7 +59,6 @@ func setup() -> void :
 	presentation.clear()
 	elapsed = 0.0
 	phase = "prep"
-	revenue = 0.0
 	served = 0
 	missed = 0
 	current_customer = {}
@@ -309,7 +304,7 @@ func plate() -> Dictionary:
 
 func serve() -> Dictionary:
 	if phase != "service":
-		last_notice = "开始营业后才可以给客人出餐。" if phase == "prep" else "班次结束，不能继续收款。"
+		last_notice = "开始营业后才可以给客人出餐。" if phase == "prep" else "已经收班了。"
 		return {}
 	if current_customer.is_empty():
 		last_notice = "现在还没有客人，稍等一会儿。"
@@ -319,15 +314,9 @@ func serve() -> Dictionary:
 		return {}
 	var snapshot: Dictionary = plate()
 	var evaluation: Dictionary = _evaluate(snapshot, current_customer)
-	var payment: float = float(evaluation["payment"])
-	revenue = snappedf(revenue + payment, 0.01)
 	served += 1
 	var result: Dictionary = {
 		"score": evaluation["score"],
-		"payment": payment,
-		"meal_fee": evaluation.get("meal_fee", 0),
-		"tip": evaluation.get("tip", 0),
-		"compensation": evaluation.get("compensation", 0),
 		"feedback": evaluation["feedback"],
 		"detail": evaluation.get("detail", ""),
 		"reaction": evaluation.get("reaction", ""),
@@ -343,7 +332,7 @@ func serve() -> Dictionary:
 		"dish": snapshot
 	}
 	served_meals.append(result.duplicate(true))
-	last_notice = "%s：%s  本单 ¥%.2f" % [str(result["customer"]), str(result["feedback"]), payment]
+	last_notice = "%s：%s" % [str(result["customer"]), str(result["feedback"])]
 	dish = []
 	garnishes.clear()
 	presentation.clear()
@@ -367,6 +356,12 @@ func talk() -> String:
 		last_notice = "现在没有客人可以聊天。"
 		return last_notice
 	current_customer["preferences_known"] = true
+	if current_customer.has("brief_kind"):
+		var words := preload("res://modules/restaurant/domain/guest_requests.gd").conversation(current_customer, _talk_turn)
+		_talk_turn += 1
+		current_customer["last_chat"] = words
+		last_notice = "%s：%s" % [str(current_customer.get("name", "")), words]
+		return last_notice
 	var name: = str(current_customer.get("name", "客人"))
 	var today: = str(current_customer.get("today_story", current_customer.get("quote", "今天由你来决定吃什么吧。")))
 	var past: = str(current_customer.get("past_story", "以前路过这里时，我总会记住厨房里飘出来的味道。"))
@@ -414,15 +409,13 @@ func end_shift() -> Dictionary:
 	phase = "closed"
 	heating = false
 	_settlement = {
-		"revenue": revenue,
-		"share": snappedf(revenue * player_share, 0.01),
 		"served": served,
 		"missed": missed,
 		"elapsed_seconds": elapsed,
 		"duration_seconds": duration,
 		"meals": served_meals.duplicate(true)
 	}
-	last_notice = "收工！本班次营业额 ¥%.2f，你获得 30%% 分成 ¥%.2f。" % [revenue, float(_settlement["share"])]
+	last_notice = "收班了，今天招待了 %d 位客人。" % served
 	return _settlement.duplicate(true)
 
 func apply_poster(tags: Array) -> void :
@@ -472,8 +465,13 @@ func _arrive() -> void :
 	_talk_turn = 0
 	var seed: int = absi(str(current_customer.get("id", "guest")).hash())
 	current_customer["mood_before"] = clampi(int(current_customer.get("mood_base", 48)) + seed % 17 - 8, 15, 88)
-	if not _menu_recipes.is_empty():
+	if not _menu_recipes.is_empty() and str(current_customer.get("brief_kind", "recipe")) == "recipe":
 		current_customer["ordered_recipe"] = _menu_recipes[seed % _menu_recipes.size()].duplicate(true)
+	elif current_customer.get("brief_kind", "") == "recipe":
+		# There cannot be a remembered house dish before Anne has saved one.
+		current_customer.brief_kind = "free"
+		current_customer.quote = "What would you have today? Make me one too." if current_customer.get("brief_en",false) else "今天你想吃什么？给我也做一份。"
+		current_customer.today_story = current_customer.quote
 	_visited[str(current_customer.get("id", ""))] = true
 
 
@@ -531,12 +529,19 @@ func _evaluate(snapshot: Dictionary, customer: Dictionary) -> Dictionary:
 	if str(customer.get("cut_preference", "")) == "whole":
 		score += 6.0 if int(snapshot["cut_count"]) == 0 else -6.0
 	var recipe_match: = -1.0
+	# An open request is not a disguised ingredient checklist. Cooked food can
+	# succeed in many forms; personality is expressed in the guest's response.
+	if customer.has("brief_kind"):
+		score = 30.0 + quality * 60.0
+		if int(snapshot["raw_count"]) > 0: score -= minf(30.0, float(snapshot["raw_count"]) * 12.0)
+		if bool(snapshot["burnt"]): score -= 22.0
 	if customer.has("ordered_recipe"):
 		recipe_match = _recipe_match(snapshot, customer.ordered_recipe)
 		score += lerpf(-18.0, 14.0, recipe_match)
 	var final_score: int = clampi(roundi(score), 0, 100)
-	var charges: = payment_for_score(final_score, customer)
 	var review: Dictionary = preload("res://modules/restaurant/domain/customer_review.gd").compose(snapshot, customer, _catalog, final_score)
+	if customer.has("brief_kind"):
+		preload("res://modules/restaurant/domain/guest_requests.gd").review(snapshot, customer, _catalog, review)
 	review["score"] = final_score
 	var mood_before: = int(customer.get("mood_before", 50))
 	var requested_mood_delta: = clampi(roundi((final_score - 50) * 0.42), -24, 24)
@@ -547,7 +552,6 @@ func _evaluate(snapshot: Dictionary, customer: Dictionary) -> Dictionary:
 	review["mood_after"] = mood_after
 	review["recipe_match"] = recipe_match
 	review["ordered_recipe_title"] = str(customer.get("ordered_recipe", {}).get("title", ""))
-	review.merge(charges)
 	return review
 
 func _recipe_match(snapshot: Dictionary, recipe: Dictionary) -> float:
@@ -637,18 +641,3 @@ func add_garnish(id: String, ml: float) -> float:
 	existing.liquid_state.composition_ml[id] = float(existing.amount_ml)
 	return accepted
 
-func payment_for_score(score: int, customer: Dictionary) -> Dictionary:
-	var bounded: = clampi(score, 0, 100)
-	var budget: = maxf(0, float(customer.get("base_payment", 36)))
-	var meal: = 0.0
-	var tip: = 0.0
-	var compensation: = 0.0
-	if bounded < 20:
-		compensation = maxf(1, snappedf(budget * (20 - bounded) / 40.0, 0.01))
-	else:
-		meal = snappedf(budget * bounded / 100.0, 0.01)
-		if bounded > 80:
-			var low: = clampf(float(customer.get("tip_min", 0.05)), 0, 1)
-			var high: = clampf(float(customer.get("tip_max", 0.18)), low, 1)
-			tip = snappedf(budget * payment_rng.randf_range(low, high), 0.01)
-	return {"meal_fee": meal, "tip": tip, "compensation": compensation, "payment": snappedf(meal + tip - compensation, 0.01)}

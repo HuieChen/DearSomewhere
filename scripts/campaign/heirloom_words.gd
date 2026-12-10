@@ -97,6 +97,6 @@ static func initials(data:Dictionary) -> String:
 
 static func unlock(journey) -> bool:
     var data:=read(journey)
-    if data.words.size()!=9 or initials(data)!=PASSWORD:return false
+    if int(journey.state.day)<5 or data.words.size()!=9 or initials(data)!=PASSWORD:return false
     data.open=true
     return write(journey,data)

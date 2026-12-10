@@ -41,7 +41,7 @@ func _initialize() -> void:
 	model.current_customer = model.customers[0].duplicate(true)
 	var receipt: Dictionary = model.serve()
 	_expect(receipt.has("reaction") and receipt.has("detail") and receipt.has("role"), "serve result carries personality fields across module boundary")
-	_expect(receipt.payment > 0 and model.dish.is_empty(), "feedback preserves settlement and serving semantics")
+	_expect(not receipt.has("payment") and model.dish.is_empty(), "feedback records the meal without charging money")
 	var repo = preload("res://modules/restaurant/storage/recipe_repository.gd").new("user://water_save_%s/book.json" % Crypto.new().generate_random_bytes(16).hex_encode())
 	var water_dish := {"ingredients":[{"id":"bread","heat":8}], "water_ml":720.0}
 	_expect(repo.save_recipe({"title":"面包汤", "author":"测试", "dish":water_dish}), "actual water quantity saves with the recipe")

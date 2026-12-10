@@ -39,7 +39,6 @@ var modal: Control
 var modal_panel: PanelContainer
 var modal_body: VBoxContainer
 var clock_label: Label
-var money_label: Label
 var instruction_bar: Panel
 var footer_caption := ""
 var hint_label: Label
@@ -112,7 +111,7 @@ func _ready() -> void :
 	session_id = "%s-%s" % [Time.get_ticks_usec(), randi()]
 	session.setup()
 	if bool(context.get("food_truck",false)) and not context.has("npc_profiles"):
-		session.customers = preload("res://modules/restaurant/domain/truck_guests.gd").profiles(session.customers)
+		session.customers = preload("res://modules/restaurant/domain/truck_guests.gd").profiles(session.customers, int(context.get("campaign_day", 1)), str(context.get("locale", "zh")) == "en")
 	if str(context.get("locale","zh"))=="en":
 		for ingredient:Dictionary in session.ingredients:
 			ingredient.name=str(ingredient.id).replace("_"," ").capitalize()
@@ -312,7 +311,6 @@ func _build_ui() -> void :
 	storage_display.browse_requested.connect(_show_pantry)
 	world.storage_return_handler = _return_to_storage
 	clock_label = _label(hud, "准备营业", Vector2(366, 36), 20, Color("fff0b8"))
-	money_label = _label(hud, "¥ 0.00", Vector2(1230, 34), 20, Color("f7d96f"))
 	var settings: = _dock_button(hud, "暂停 / 帮助", _show_pause, 130)
 	settings.position = Vector2(203, 22) if context.get("food_truck", false) else Vector2(1440, 28)
 	if context.get("food_truck", false):
@@ -326,10 +324,8 @@ func _build_ui() -> void :
 		figures.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		figures.add_theme_constant_override("separation",24)
 		shift_note.add_child(figures)
-		for label: Label in [clock_label,money_label]:
-			label.reparent(figures,false)
-			label.add_theme_color_override("font_color", DARK)
-		money_label.hide()
+		clock_label.reparent(figures,false)
+		clock_label.add_theme_color_override("font_color", DARK)
 		settings.add_theme_color_override("font_color", DARK)
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	_recipe_stand.locale = str(context.get("locale","zh"))
@@ -689,7 +685,7 @@ func _show_pause() -> void :
 	_button(modal_body, "操作说明", _show_help)
 	var sound := _button(modal_body, "声音：关" if world.audio.muted else "声音：开", func(): world.audio.muted = not world.audio.muted; _show_pause())
 	sound.tooltip_text = "厨房里的声音"
-	_button(modal_body, "提前收班并结算" if session.phase == "service" else "收起围裙", _settle if session.phase == "service" else _request_exit)
+	_button(modal_body, "提前收班" if session.phase == "service" else "收起围裙", _settle if session.phase == "service" else _request_exit)
 
 func _show_notes() -> void:
 	_open_modal("notes", "厨房手记", 620)
@@ -856,10 +852,9 @@ func _update_hud() -> void :
 	clock_label.text = "备菜" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
 	if str(context.get("locale","zh"))=="en":
 		clock_label.text="Prep" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
-	money_label.text = "¥ %.2f" % session.revenue
-	if context.get("food_truck",false): money_label.visible = session.phase!="prep" or session.revenue>0.0
 	var npc: Dictionary = session.current_customer
-	var preference := _word(_preference_text(npc)) + "\n" + _word(str(npc.get("habit", "")))
+	var preference := _word(_preference_text(npc))
+	if not npc.has("brief_kind"): preference += "\n" + _word(str(npc.get("habit", "")))
 	if is_instance_valid(truck_room):
 		_order_paper.update_window_note(npc, preference)
 		truck_room.window_note.update_window_note(npc, preference)
@@ -909,6 +904,8 @@ func _change_heat(level: String) -> void :
 	_update_hud()
 
 func _preference_text(npc: Dictionary) -> String:
+	if npc.has("brief_kind"):
+		return preload("res://modules/restaurant/domain/guest_requests.gd").conversation(npc, 1)
 	var tags: = {"fresh": "清爽", "vegetable": "蔬菜", "protein": "蛋白质", "comfort": "家常", "spicy": "辣味", "sweet": "甜味", "odd": "怪味", "seafood": "海鲜", "dairy": "奶香", "umami": "鲜味", "rich": "浓郁", "sour": "酸味", "herbal": "草本", "bold": "浓烈", "fruit": "水果", "grain": "主食"}
 	if context.get("locale", "zh") == "en":
 		return "Likes: %s\nAvoids: %s" % [", ".join(npc.get("likes", [])), ", ".join(npc.get("dislikes", []))]
@@ -1183,28 +1180,22 @@ func _show_serve_feedback() -> void:
 	feedback_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	feedback_title.add_theme_constant_override("separation", 8)
 	feedback_head.add_child(feedback_title)
-	_reading_line(feedback_title, _word("%s的评价：%d 分") % [_word(str(result.get("customer", "客人"))), result.get("score", 0)], 25, ACCENT)
-	_reading_line(feedback_title, str(result.get("role", "食客")), 17)
-	_reading_line(feedback_title, str(result.get("reaction", "")), 18)
+	_reading_line(feedback_title, _word(str(result.get("customer", "客人"))), 25, ACCENT)
 	var taste := _reading_section(content, "这一餐的感受")
 	_spoken_leaf(taste, _word(str(result.get("customer", "客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
 	_review_bullets(taste, str(result.get("detail", "")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
-		_reading_bullets(taste, [_word("点单：《%s》，与菜谱实材匹配 %d%%。") % [result.ordered_recipe_title, roundi(maxf(0.0, float(result.get("recipe_match", 0.0))) * 100.0)]])
+		_reading_bullets(taste, [("Asked for: %s" if context.get("locale", "zh") == "en" else "想吃的是：%s") % result.ordered_recipe_title])
 	var mood := _reading_section(content, "餐前与餐后")
 	var mood_row := _row(mood)
 	var before_icon := MoodIcon.new()
 	before_icon.mood = float(result.get("mood_before", 50))
 	mood_row.add_child(before_icon)
-	_label(mood_row, _word("餐前 %d") % result.get("mood_before", 50), Vector2.ZERO, 18)
+	_label(mood_row, "Before" if context.get("locale", "zh") == "en" else "餐前", Vector2.ZERO, 18)
 	var after_icon := MoodIcon.new()
 	after_icon.mood = float(result.get("mood_after", 50))
 	mood_row.add_child(after_icon)
-	_label(mood_row, _word("餐后 %d，变化 %+d") % [result.get("mood_after", 50), result.get("mood_delta", 0)], Vector2.ZERO, 18, ACCENT)
-	var bill := _reading_section(content, "本单账目")
-	_reading_bullets(bill, [
-		_word("餐费 ¥%.2f，小费 ¥%.2f，赔偿 ¥%.2f。") % [result.get("meal_fee", 0), result.get("tip", 0), result.get("compensation", 0)],
-		_word("本单净收入 ¥%.2f；本班合计 ¥%.2f。") % [result.get("payment", 0), session.revenue]])
+	_label(mood_row, "After" if context.get("locale", "zh") == "en" else "餐后", Vector2.ZERO, 18, ACCENT)
 	var letter_index := _pending_serve_letter
 	_pending_serve_letter = -1
 	var reply_section := _reading_section(content, "给客人回一句")
@@ -1809,9 +1800,7 @@ func _settle(show_result: bool = true) -> void :
 	_open_modal("result", "收班了", 790)
 	_paper_modal()
 	modal_panel.position.y = 188
-	var income:=_reading_section(modal_body,"今日账目")
-	_ledger_row(income,"营业收入","¥ %.2f"%result.get("revenue",0.0))
-	_ledger_row(income,"主厨分成（30%）","¥ %.2f"%result.get("share",0.0))
+	var income:=_reading_section(modal_body,"Today's guests" if context.get("locale", "zh") == "en" else "今天来吃饭的人")
 	_reading_line(income,"成功招待 %d 位客人。"%result.get("served",0),19)
 	if int(result.get("missed",0))>0:
 		_reading_line(income,"离开 %d 位客人。"%result.get("missed",0),19)
@@ -1821,7 +1810,7 @@ func _settle(show_result: bool = true) -> void :
 	var actions := _row(modal_body)
 	actions.alignment=BoxContainer.ALIGNMENT_CENTER
 	var leave := _button(actions,"收起围裙",_request_exit,292)
-	leave.tooltip_text = "收好账目，离开厨房。"
+	leave.tooltip_text = "Leave the kitchen." if context.get("locale", "zh") == "en" else "收起围裙，离开厨房。"
 	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,292)
 	for button:Button in [leave,journal]:
 		button.alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2163,7 +2152,7 @@ func _show_letters() -> void:
 		var body := VBoxContainer.new()
 		paper.add_child(body)
 		body.add_theme_constant_override("separation", 16)
-		_reading_line(body, _word("%s的评价：%d 分") % [_word(str(entry.customer)), entry.score], 21, ACCENT)
+		_reading_line(body, _word(str(entry.customer)), 21, ACCENT)
 		_reading_line(body, str(entry.get("time", "")), 16)
 		var review := _reading_section(body, "客人的话")
 		_reading_line(review, "“%s”" % _word(str(entry.feedback)), 21, CREAM)

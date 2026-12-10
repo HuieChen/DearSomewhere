@@ -376,23 +376,23 @@
       {
         "material": "slip",
         "display_goods": [
-          {"role": "beet", "label": ["甜菜\n甜根", "Beet\nSweet root"]},
-          {"role": "lemon", "label": ["柠檬\n酸汁", "Lemon\nTart juice"]},
-          {"role": "basil", "label": ["罗勒\n香草", "Basil\nHerb"]},
-          {"role": "salt", "label": ["盐", "Salt"]},
-          {"role": "bread", "label": ["面包", "Bread"]}
+          {"role": "carrot", "label": ["胡萝卜", "Carrot"]},
+          {"role": "mushroom", "label": ["蘑菇", "Mushroom"]},
+          {"role": "zucchini", "label": ["西葫芦", "Courgette"]},
+          {"role": "potato", "label": ["土豆", "Potato"]},
+          {"role": "onion", "label": ["洋葱", "Onion"]}
         ],
         "header": [
           "今日供应",
           "Today at the stall"
         ],
         "ink": [
-          "甜菜 · 甜根　　柠檬 · 酸汁\n罗勒 · 香草　　盐　　面包",
-          "Beet · sweet root       Lemon · tart juice\nBasil · herb       Salt       Bread"
+          "胡萝卜　蘑菇　西葫芦　土豆　洋葱",
+          "Carrot · mushroom · courgette · potato · onion"
         ],
         "note": [
-          "甜菜是甜的，柠檬是酸的。还有罗勒。",
-          "Beets for sweetness, lemon for the sour bite. And basil."
+          "摊上有胡萝卜、蘑菇、西葫芦、土豆和洋葱。",
+          "The stall has carrots, mushrooms, courgettes, potatoes and onions."
         ]
       }
     ]

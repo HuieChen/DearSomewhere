@@ -35,8 +35,11 @@ func run()->void:
     j.path=saved_path
     await click("LoftKeepsakeCase")
     await settle(.5)
+    verify(node("KeepsakeCase")!=null,"touching the real case opens it in place")
+    await key(KEY_ESCAPE)
+    await settle(.3)
     entry=node("OpenHeirloom")
-    verify(Words.collected(j) and entry.is_visible_in_tree() and node("LoftKeepsakeCase")==null,"taking the case leaves one toolbar entry")
+    verify(Words.collected(j) and entry.is_visible_in_tree() and node("LoftKeepsakeCase")!=null,"the case remains in the loft with a toolbar shortcut")
     verify(entry.position.x<node("OpenSettings").position.x and entry.size==node("OpenCamera").size,"the outlined suitcase shares the tool row")
     var resumed=preload("res://scripts/campaign/five_day_state.gd").new()
     resumed.path=j.path
@@ -77,6 +80,19 @@ func run()->void:
             await key(KEY_ESCAPE)
         else:verify(Words.earn(host.campaign,Words.WORDS[i]),"saved "+str(Words.WORDS[i]))
     host.campaign.remove_meta("arriving_word_slips")
+    await settle(.3)
+    var ledger:=node("EarnedWords")
+    verify(ledger!=null and ledger.is_visible_in_tree(),"earned words remain beneath the task slip")
+    verify(ledger.position.y>=node("OpenTasks").get_rect().end.y,"word list does not cover the task slip")
+    verify(ledger.find_children("EarnedWord*","Label",true,false).size()==9,"one visible entry for each earned word")
+    for word:String in Words.WORDS:
+        verify(node("EarnedWord"+word).text==word,"word can be read after its arrival "+word)
+    host.campaign.open_attic()
+    await wait_ready()
+    verify(node("LoftKeepsakeCase")!=null,"collected case is still present when revisiting the loft")
+    await click("LoftKeepsakeCase")
+    if not verify(node("KeepsakeCase")!=null,"old acquired case still opens from the room"):quit(1);return
+    await key(KEY_ESCAPE)
     await click("OpenHeirloom")
     await click("LookAtKeepsakeLock")
     await shot("nine-before")

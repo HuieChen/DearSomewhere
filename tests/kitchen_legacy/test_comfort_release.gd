@@ -19,19 +19,12 @@ func run() -> void:
 	var s=game.session
 	expect(s.customer_wait==120,"waiting budget is exactly 120 seconds")
 	expect(game.hint_label.position.y>=900 and game.toast_label.position.y>=900,"instructions are outside the room canvas")
-	for score in [0,19,20,80,81,100]:
-		var bill: Dictionary=s.payment_for_score(score,{"base_payment":50,"tip_min":0.1,"tip_max":0.3})
-		expect(bill.payment<0 if score<20 else bill.payment>=0,"signed fee boundary %d"%score)
-		expect(bill.tip>0 if score>80 else bill.tip==0,"tip boundary %d"%score)
-		expect(is_equal_approx(bill.payment,bill.meal_fee+bill.tip-bill.compensation),"bill balances %d"%score)
 	var snap={"ingredients":[{"id":"bread","heat":18,"cut":false}],"quality":0.18,"weirdness":0.0,"tags":["grain","comfort"],"raw_count":0,"cut_count":0,"burnt":true}
 	var regular: Dictionary=s._evaluate(snap,s.customers[0])
 	var charred: Dictionary=s._evaluate(snap,s.customers[1])
 	expect(charred.score>regular.score+30,"char lover meaningfully prefers browned food")
 	expect(charred.feedback!=regular.feedback,"individual reviews reflect different preferences")
-	var tips: Dictionary={}
-	for i in range(24): tips[s.payment_for_score(95,{"base_payment":50,"tip_min":0.1,"tip_max":0.3}).tip]=true
-	expect(tips.size()>1,"excellent service receives varying tips")
+	expect(not regular.has("payment") and not charred.has("payment"),"tastes have no price or tip")
 	var w=game.world
 	expect(game.storage_display.find_child("MysteryStock", true, false) == null, "removed mystery box has no visible hotspot")
 	var odd_slot = game.storage_display.find_child("Ingredient_sock", true, false)

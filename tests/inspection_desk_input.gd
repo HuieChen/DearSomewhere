@@ -73,6 +73,11 @@ func run() -> void:
                 var dock := node("LoupeDock")
                 if not verify(dock != null, "loupe on "+str(story.id)): break
                 var desk = dock.get_parent()
+                if story.id=="recipe":
+                    for ingredient:String in Paper.KitchenPiece.STOCK:
+                        var item=desk.find_child("StallItem_"+ingredient,true,false)
+                        verify(item!=null and item.role==ingredient and item.FoodArt.food(ingredient)!=null,"market shows an ingredient available at the cooking counter: "+ingredient)
+                    verify(desk.find_children("StallItem_*","Control",true,false).size()==5,"three clue ingredients and two alternatives are visible")
                 if story.id=="offer":
                     var face:=desk.find_child("EvidenceObject",true,false) as Polygon2D
                     if not verify(face!=null and face.texture==preload("res://assets/authoring/campaign_mail_20261204/zhou_ad.jpg"),"the printed flyer uses the supplied opaque scan"):break

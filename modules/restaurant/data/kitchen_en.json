@@ -401,5 +401,6 @@
   "%02d  %s": "%02d  %s",
   "约 %d ml": "About %d ml",
   "约 %d g": "About %d g",
-  "瓶口对准锅内，持续按住出料，达到用量后松开。": "Aim the bottle into the pan. Hold to pour, then release at the recipe quantity."
+  "瓶口对准锅内，持续按住出料，达到用量后松开。": "Aim the bottle into the pan. Hold to pour, then release at the recipe quantity.",
+  "收班了，今天招待了 %d 位客人。": "All done. %d guests ate here today."
 }

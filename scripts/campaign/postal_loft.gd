@@ -75,41 +75,27 @@ func configure(value: Node) -> void:
     preload("res://scripts/rebuild/room_light.gd").attach(background,"postal_loft",int(controller.host.core.state.minute))
     background.mouse_filter = MOUSE_FILTER_IGNORE
 
-    if not KeepsakeWords.collected(controller.journey):
-        var suitcase:=TextureButton.new()
-        suitcase.name="LoftKeepsakeCase"
-        suitcase.texture_normal=preload("res://assets/authoring/heirloom/suitcase.png")
-        suitcase.ignore_texture_size=true
-        suitcase.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-        suitcase.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-        suitcase.tooltip_text=controller.host._tr("收起外婆的遗物箱","Pick up Grandma’s suitcase")
-        suitcase.accessibility_name=suitcase.tooltip_text
-        UI.place(suitcase,self,Rect2(1302,567,149,148))
-        suitcase.pressed.connect(func():
-            if suitcase.disabled:return
+    # The actual case stays beside the desk even after it has been discovered.
+    # The toolbar is a shortcut, not a replacement for the object in the room.
+    var suitcase:=TextureButton.new()
+    suitcase.name="LoftKeepsakeCase"
+    suitcase.texture_normal=preload("res://assets/authoring/heirloom/suitcase.png")
+    suitcase.ignore_texture_size=true
+    suitcase.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+    suitcase.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    suitcase.tooltip_text=controller.host._tr("外婆的遗物箱","Grandma’s keepsake box")
+    suitcase.accessibility_name=suitcase.tooltip_text
+    UI.place(suitcase,self,Rect2(1302,567,149,148))
+    suitcase.pressed.connect(func():
+        if not KeepsakeWords.collected(controller.journey):
             var saved:=KeepsakeWords.read(controller.journey)
             saved.collected=true
             if not KeepsakeWords.write(controller.journey,saved):
                 controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
                 return
-            suitcase.disabled=true
-            suitcase.mouse_filter=MOUSE_FILTER_IGNORE
-            controller.host.sound.play("paper")
-            var bar:Control=controller.host.stage.get_node_or_null("AuthoredQuickbar")
-            if is_instance_valid(bar):
-                var icon:Control=bar.buttons.heirloom
-                icon.visible=true
-                bar._link_focus()
-                icon.grab_focus()
-                suitcase.pivot_offset=suitcase.size*.5
-                suitcase.z_index=4
-                var target:=get_global_transform().affine_inverse()*(icon.get_global_transform()*Vector2(icon.size.x*.5,34))
-                var lift:=suitcase.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-                lift.tween_property(suitcase,"position",target-suitcase.pivot_offset,.34)
-                lift.tween_property(suitcase,"scale",Vector2.ONE*(59.0/suitcase.size.y),.34)
-                lift.tween_property(suitcase,"modulate:a",0.0,.12).set_delay(.22)
-                lift.chain().tween_callback(suitcase.queue_free)
-            else:suitcase.queue_free())
+            controller.host._clear_save_problem()
+        controller.host.sound.play("paper")
+        preload("res://scripts/campaign/heirloom_box.gd").show_box(controller.host))
 
     var down := UI.paper_action(self, controller.host._tr("▼ 一楼", "▼ Downstairs"),
             Rect2(1350, 811, 200, 52), func():

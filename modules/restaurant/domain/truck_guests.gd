@@ -14,7 +14,7 @@ const CHIBIS := {"beetman":"BEETMAN","xanni":"record_clerk","chenyuan":"FoodTruc
 	"maya":"bookseller","mingming":"grocer","zhou_xiaoliu":"周晓六",
 	"xia_touming":"TarotGuest","yuxingqing":"宇星晴","naonao":"Naonao","wu_wu":"community"}
 
-static func profiles(source: Array) -> Array:
+static func profiles(source: Array, day := 1, english := false) -> Array:
 	var result: Array = []
 	for item: Dictionary in source:
 		var id := str(item.get("id",""))
@@ -22,6 +22,7 @@ static func profiles(source: Array) -> Array:
 		if id == "shi_yongqi" or not PORTRAITS.has(id): continue
 		var guest: Dictionary = item.duplicate(true)
 		if id == "wu_wu": guest.name = "cici"
+		preload("res://modules/restaurant/domain/guest_requests.gd").apply(guest, day, english)
 		result.append(guest)
 	return result
 

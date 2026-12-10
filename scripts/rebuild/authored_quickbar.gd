@@ -14,6 +14,8 @@ var _has_notebook:=false
 var available:Callable
 var locale:="zh"
 var _last_locale:=""
+var word_ledger:Control
+var shown_words:Array=[]
 static var _nameplate:Texture2D
 static var _entry_nameplate:Texture2D
 static var _icon_textures:Dictionary={}
@@ -139,6 +141,11 @@ func add_heirloom(controller:Node)->void:
 	add_child(button)
 	buttons.heirloom=button
 	button.pressed.connect(func():_activate("heirloom"))
+	word_ledger=Control.new()
+	word_ledger.name="EarnedWords"
+	word_ledger.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(word_ledger)
+	_refresh_word_ledger()
 	_localize()
 
 func _layout()->void:
@@ -173,9 +180,35 @@ func _localize()->void:
 	book.queue_redraw()
 	_layout()
 	_link_focus()
+	_refresh_word_ledger(true)
+
+func _refresh_word_ledger(force:=false)->void:
+	if not is_instance_valid(word_ledger) or not is_instance_valid(keepsakes):return
+	var earned:Array=preload("res://scripts/campaign/heirloom_words.gd").read(keepsakes.journey).words
+	if not force and earned==shown_words:return
+	shown_words=earned.duplicate()
+	for old in word_ledger.get_children():
+		word_ledger.remove_child(old)
+		old.queue_free()
+	word_ledger.visible=not earned.is_empty()
+	var tasks:=get_node_or_null("OpenTasks") as Control
+	word_ledger.position=Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
+	word_ledger.size=Vector2(196,32+earned.size()*28)
+	var ui=preload("res://scripts/ui/paper_ui.gd")
+	var heading=ui.label(word_ledger,("Found words" if locale=="en" else "拾到的词")+"  %d/9"%earned.size(),Rect2(4,0,190,27),17,Color("fff2d6"))
+	heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	heading.add_theme_color_override("font_shadow_color",Color("493c32"))
+	heading.add_theme_constant_override("shadow_offset_y",1)
+	for i in earned.size():
+		var row=ui.label(word_ledger,str(earned[i]),Rect2(0,30+i*28,178,25),19,Color("544439"))
+		row.name="EarnedWord"+str(earned[i])
+		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		row.add_theme_stylebox_override("normal",ui.label_stock(Color("efe0c4"),Vector2(6,1)))
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
 	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
+		_refresh_word_ledger()
 		var carried:bool=preload("res://scripts/campaign/heirloom_words.gd").collected(keepsakes.journey)
 		if buttons.heirloom.visible!=carried:
 			buttons.heirloom.visible=carried
@@ -192,31 +225,15 @@ func _process(_delta:float)->void:
 	if obtained!=_has_notebook or locale!=_last_locale:
 		_has_notebook=obtained
 		_localize()
-func tuck_word(word:String,box:Control)->void:
-	var slip:=Label.new()
-	slip.text=word
-	slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	slip.add_theme_font_size_override("font_size",14)
-	slip.add_theme_color_override("font_color",Color("544439"))
-	slip.name="ArrivingSlip"
-	var paper:=TextureRect.new()
-	paper.texture=preload("res://scripts/campaign/task_slip.gd").texture("rows")
-	paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	paper.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	paper.show_behind_parent=true
-	slip.add_child(paper)
-	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	slip.size=Vector2(70,22)
-	slip.position=Vector2((box.size.x-slip.size.x)*.5,-8)
-	slip.rotation=-.08
-	box.add_child(slip)
-	box.move_child(slip,0)
-	var motion:=slip.create_tween()
-	motion.tween_interval(.7)
-	motion.tween_property(slip,"position:y",31.0,.38).set_trans(Tween.TRANS_SINE)
-	motion.tween_callback(slip.queue_free)
+func tuck_word(word:String,_box:Control)->void:
+	# The earned word remains below the task slip after its arrival, including
+	# after Continue. It is not silently hidden inside the suitcase icon.
+	_refresh_word_ledger()
+	var earned:=word_ledger.get_node_or_null("EarnedWord"+word) if is_instance_valid(word_ledger) else null
+	if is_instance_valid(earned):
+		earned.modulate.a=0.0
+		earned.create_tween().tween_property(earned,"modulate:a",1.0,.35)
+	return
 
 func preference_changed(key:String,value:Variant)->void:
 	if key=="language":locale=str(value)

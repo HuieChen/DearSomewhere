@@ -68,7 +68,7 @@ func _run() -> void:
 		var result: Dictionary = settlements[0]
 		_expect(str(result.get("player_id", "")) == "integration_player", "settlement preserves host player id")
 		_expect(not str(result.get("session_id", "")).is_empty(), "settlement supplies idempotency session id")
-		_expect(is_equal_approx(float(result.get("share", -1.0)), snappedf(float(result.get("revenue", 0.0)) * 0.30, 0.01)), "scene pays agreed thirty percent share")
+		_expect(not result.has("share") and not result.has("revenue"), "scene ends the meal without a money ledger")
 	game._settle(false)
 	game._request_exit()
 	await process_frame

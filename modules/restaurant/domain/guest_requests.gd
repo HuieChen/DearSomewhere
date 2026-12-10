@@ -1,0 +1,114 @@
+extends RefCounted
+## New cooking dialogue, not authored correspondence. No single recipe solves a brief.
+const REQUESTS := {
+	"beetman": [
+		["surprise", "来点怪的。我摊上那些罐头都吃腻了。", "Something odd. I'm bored of every tin on my stall."],
+		["surprise", "挑两样你觉得不该放一块儿的。我尝尝。", "Pick two things you wouldn't put together. I'll try it."],
+		["surprise", "先别说放了什么，我猜。", "Don't tell me what's in it. Let me guess."]],
+	"mossner": [
+		["free", "今天你想吃什么？给我也做一份。", "What would you have today? Make me one too."],
+		["comfort", "信还没分完。我坐一会儿，吃口热的。", "Still more letters to sort. I'll sit here for something warm."],
+		["recipe", "上回你写进菜谱的那道，还做吗？", "Do you still make that dish you put in your recipe book?"]],
+	"xanni": [
+		["surprise", "唱片听了一整天，换你给我一点新东西。", "I've had records on all day. Your turn to show me something new."],
+		["free", "你随便做。我把这首听完。", "Make whatever you like. I'll finish this track."],
+		["contrast", "想吃一口一个样的。别全拌匀。", "I'd like each bite to be different. Don't mix it all together."]],
+	"chenyuan": [
+		["comfort", "饿了。软一点的，拿勺子就能吃最好。", "I'm hungry. Something soft I can eat with a spoon would be nice."],
+		["free", "今天不想选。你替我选吧。", "I don't feel like choosing today. You pick."],
+		["comfort", "锅里要是有热的，给我盛一点。", "If there's something warm in the pan, I'll have some."]],
+	"maya": [
+		["free", "书看到一半，饭倒忘了。你手边有什么？", "Halfway through a book. Forgot about lunch. What have you got?"],
+		["fresh", "刚才那杯茶太浓了，想吃点清爽的。", "That last tea was too strong. Something fresh, please."],
+		["contrast", "一盘里能有两种不一样的味道吗？", "Could I have two different tastes on one plate?"]],
+	"mingming": [
+		["palette", "你看我今天这身，能做成一盘菜吗？", "Could you turn what I'm wearing into a plate of food?"],
+		["free", "你摆得好看一点，我想画下来。", "Arrange it nicely? I'd like to draw it."],
+		["fresh", "想吃点带甜味的，不用特地做甜品。", "Something a little sweet. It doesn't have to be a dessert."]],
+	"zhou_xiaoliu": [
+		["palette", "今天不画画了。借你的盘子配个色？", "No painting today. Could we try some colours on your plate?"],
+		["contrast", "切得不一样也挺好，别为了整齐全切碎了。", "Different shapes are fine. No need to chop everything to match."],
+		["free", "你想做什么就做什么。我坐这儿看看。", "Cook whatever you fancy. I'll sit here and watch."]],
+	"xia_touming": [
+		["surprise", "今天不抽牌，你帮我挑。猜猜我会不会喜欢。", "No cards today. You choose. See if you can guess what I'd like."],
+		["free", "这次不问结果了。等端上来再看。", "I won't ask how this turns out. I'll see when it arrives."],
+		["contrast", "看着一样，吃起来不一样。能试试吗？", "Could two things look alike but taste different? Want to try?"]],
+	"yuxingqing": [
+		["palette", "摆一小片夜空给我看看？不用像。", "Could you put a bit of night sky on a plate? Doesn't have to be exact."],
+		["comfort", "山上风大。来点热的就行。", "It's windy up the hill. Something warm will do."],
+		["free", "我坐窗边。你慢慢做。", "I'll sit by the window. Take your time."]],
+	"naonao": [
+		["contrast", "能摆得让我一口一口挑着吃吗？", "Could you arrange it so I can pick my way round the plate?"],
+		["surprise", "给我一个没吃过的组合。", "Give me a combination I haven't tried."],
+		["free", "刚才输了一局。吃什么这事，听你的。", "Lost that last game. I'll leave lunch up to you."]],
+	"wu_wu": [
+		["fresh", "刚走了一大圈。想吃点清爽的。", "We've been on a long walk. Something fresh would be good."],
+		["free", "这是给我吃的，狗已经吃过了。你看着做。", "This one's for me. The dog's already eaten. You choose."],
+		["comfort", "回去还得走一段，吃点热的再走。", "Still a walk home. Something warm before I go."]]
+}
+
+static func apply(guest: Dictionary, day: int, english: bool) -> void:
+	var options: Array = REQUESTS.get(str(guest.get("id", "")), [])
+	if options.is_empty(): return
+	var request: Array = options[posmod(day - 1, options.size())]
+	guest["brief_kind"] = request[0]
+	guest["brief_en"] = english
+	guest["quote"] = request[2 if english else 1]
+	# These are the request, not an invitation to expose hidden ingredient scores.
+	guest["today_story"] = guest.quote
+	guest.erase("ordered_recipe")
+	if guest.id == "beetman":
+		guest.kind = "adventurous"
+		guest.likes_burnt = false
+		guest.cut_preference = ""
+		guest.review_voice = "deadpan"
+
+static func conversation(guest: Dictionary, turn: int) -> String:
+	if turn % 2 == 0: return str(guest.quote)
+	var en: bool = guest.get("brief_en", false)
+	var kind := str(guest.get("brief_kind", "free"))
+	if kind == "recipe" and guest.has("ordered_recipe"):
+		return ("The one called ‘%s’. You can change it." if en else "就是《%s》那道。换个做法也行。") % guest.ordered_recipe.get("title", "")
+	var lines := {
+		"surprise": ["不必照菜谱。反正我真会吃一口。", "No need for a recipe. I really will try a bite."],
+		"palette": ["颜色、形状都行，我想看看你怎么摆。", "Colours, shapes—I'd like to see how you arrange it."],
+		"contrast": ["分开放就好，我自己挑着吃。", "Keep them separate. I'll pick what to try."],
+		"comfort": ["不着急，你把里面做熟。", "No hurry. Give it time to cook through."],
+		"fresh": ["调料别全盖上去，留点食材的味道。", "Go easy on the sauce. Leave me something to taste."],
+		"free": ["不用再问我了，端来我尝。", "No need to ask me again. Bring it over and I'll try it."]}
+	return lines.get(kind, lines.free)[1 if en else 0]
+
+static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary) -> void:
+	var en: bool = guest.get("brief_en", false)
+	# React to the food that is there, without a lecture or a hidden shopping list.
+	var physical := str(result.get("reason", ""))
+	if physical in ["raw", "burnt", "seasoning"]:
+		var lines := {
+			"raw":["里面还生着，这一口我先不吃了。","It's still raw inside. I'll leave this bite."],
+			"burnt":["这口有点苦，底下焦了。","That bite's bitter. It's burnt underneath."],
+			"seasoning":["调料太多了，我尝不出原来的味道。","Too much seasoning. I can't taste what's underneath."]}
+		result.feedback = lines[physical][int(en)]
+		result.detail = ""
+		return
+	var ids: Dictionary = {}
+	var colours: Dictionary = {}
+	for item: Dictionary in snapshot.get("ingredients", []):
+		var id := str(item.get("id", ""))
+		var definition: Dictionary = catalog.get(id, {})
+		if definition.is_empty() or definition.get("category", "") == "seasoning": continue
+		ids[id] = true
+		var colour := Color(str(definition.get("color", "cccccc")))
+		colours[roundi(colour.h * 8.0)] = true
+	var kind := str(guest.get("brief_kind", "free"))
+	var words: Array
+	if kind == "surprise":
+		words = ["这两样居然能放一起。再给我一口。", "Those two actually go together. Let me try another bite."] if ids.size() >= 2 else ["这回先吃原味的？也行。下次再试两样。", "Just one this time? All right. Try two next time."]
+	elif kind == "palette":
+		words = ["这几个颜色放一起挺好看，先别收盘子。", "Those colours work together. Leave the plate here a moment."] if colours.size() >= 2 else ["只用了一个色调啊。我看看你摆的形状。", "Just one colour? Let me look at the shapes you've made."]
+	elif kind == "contrast":
+		words = ["我先尝这边，再尝那边。嗯，确实不一样。", "This side first, then that side. Yes, they're different."] if ids.size() >= 2 else ["这一盘味道很统一。那我不用挑了。", "One taste all the way through. Saves me choosing."]
+	else:
+		words = ["嗯，再给我留一口。", "Mm. Leave me another bite."] if float(snapshot.get("quality", 0)) >= .65 else ["能吃。下次火候再试试，我还来。", "It's all right. Try the heat a little differently next time. I'll be back."]
+	result.feedback = words[1 if en else 0]
+	result.detail = ""
+	result.reason = "guest_request"
