@@ -47,7 +47,9 @@ static func valid_layout(value:Variant) -> bool:
 func configure(owner_campaign) -> void:
     campaign = owner_campaign
     var previous:Variant = campaign.journey.work(EVENT).get("stash_layout",[])
-    if valid_layout(previous):positions = previous.duplicate()
+    if valid_layout(previous):
+        for index in positions.size():
+            positions[index] = int(previous[index])
     var host = campaign.host
     var english:bool = host.preferences.values.language == "en"
     var title := UI.label(self,host._tr("树下的面包边","The hidden bread bag"),Rect2(520,64,560,52),32,Color("554436"))
