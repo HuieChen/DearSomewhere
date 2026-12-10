@@ -18,7 +18,7 @@ const SHADOW := Color(0.24,0.27,0.22,0.13)
 func _ready() -> void:
 	flat = true
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	tooltip_text = caption
+	accessibility_name = caption
 	for state: String in ["normal","hover","pressed","focus","disabled"]:
 		add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	mouse_entered.connect(queue_redraw)

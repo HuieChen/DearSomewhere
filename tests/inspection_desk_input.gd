@@ -49,7 +49,10 @@ func run() -> void:
             paper.size = Vector2(1600,900)
             paper.configure(host.campaign, journey.current_step())
             await settle(.3)
-            if journey.token()=="music_home:1":await click("DayFiveMusicCardFold")
+            if journey.token()=="music_home:1":
+                if not paper.unfolded_music_card:await click("DayFiveMusicCardFold")
+                await wait_for_card_cue("CardMatch_roars_with_pauses")
+                await click("CardMatch_roars_with_pauses")
             if node("DrawOutLetter")!=null:await extract_sheet()
             await solve_address()
             var counter := paper.find_child("PostalCounter", true, false) as TextureRect
@@ -72,7 +75,7 @@ func run() -> void:
                 var desk = dock.get_parent()
                 if story.id=="offer":
                     var face:=desk.find_child("EvidenceObject",true,false) as Polygon2D
-                    if not verify(face!=null and face.texture.resource_path.ends_with("cutouts/zhou_ad.png"),"the flyer uses the cutout of the supplied artwork"):break
+                    if not verify(face!=null and face.texture==preload("res://assets/authoring/campaign_mail_20261204/zhou_ad.jpg"),"the printed flyer uses the supplied opaque scan"):break
                     var bounds:=Rect2(face.polygon[0],Vector2.ZERO)
                     for vertex in face.polygon:bounds=bounds.expand(vertex)
                     var pencil:=face.to_global(bounds.position+bounds.size*Vector2(.79,.60))

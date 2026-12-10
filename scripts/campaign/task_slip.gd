@@ -188,7 +188,7 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     var task:String=campaign._task_summary() if campaign.active() else ""
     button.accessibility_name=title+" · T"
     if not task.is_empty():button.accessibility_name+=" · "+task
-    button.tooltip_text=title+" (T)" if task.is_empty() else title+" (T)\n"+task
+    button.tooltip_text=""
     button.accessibility_description=task
     button.set_meta("current_task",task)
     var heading:=button.get_node("TaskCaption") as Label

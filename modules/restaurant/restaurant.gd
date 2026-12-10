@@ -41,6 +41,7 @@ var modal_body: VBoxContainer
 var clock_label: Label
 var money_label: Label
 var instruction_bar: Panel
+var footer_caption := ""
 var hint_label: Label
 var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
@@ -315,8 +316,20 @@ func _build_ui() -> void :
 	var settings: = _dock_button(hud, "暂停 / 帮助", _show_pause, 130)
 	settings.position = Vector2(203, 22) if context.get("food_truck", false) else Vector2(1440, 28)
 	if context.get("food_truck", false):
-		money_label.position.x = 645
-		for label: Label in [money_label, clock_label]: label.add_theme_color_override("font_color", DARK)
+		var shift_note:=PanelContainer.new()
+		shift_note.name="ShiftNote"
+		shift_note.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		shift_note.position=Vector2(366,22)
+		shift_note.add_theme_stylebox_override("panel",UI.label_stock(Color("efe1c7"),Vector2(15,5)))
+		hud.add_child(shift_note)
+		var figures:=HBoxContainer.new()
+		figures.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		figures.add_theme_constant_override("separation",24)
+		shift_note.add_child(figures)
+		for label: Label in [clock_label,money_label]:
+			label.reparent(figures,false)
+			label.add_theme_color_override("font_color", DARK)
+		money_label.hide()
 		settings.add_theme_color_override("font_color", DARK)
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	_recipe_stand.locale = str(context.get("locale","zh"))
@@ -749,6 +762,13 @@ func _sync_footer() -> void:
 	_guide_bar.visible = available and not toast_label.visible and recipe_guide.active and session.phase != "closed"
 	hint_label.visible = available and not toast_label.visible and not _guide_bar.visible and not hint_label.text.is_empty()
 	instruction_bar.visible = toast_label.visible or hint_label.visible
+	if instruction_bar.visible:
+		var active:=toast_label if toast_label.visible else hint_label
+		if active.text!=footer_caption:
+			footer_caption=active.text
+			var width:=active.get_theme_font("font").get_string_size(footer_caption,HORIZONTAL_ALIGNMENT_LEFT,-1,active.get_theme_font_size("font_size")).x
+			instruction_bar.size.x=clampf(ceilf(width)+48,108,active.size.x+36)
+			instruction_bar.position.x=active.position.x+(active.size.x-instruction_bar.size.x)*.5
 
 func _notify(message: String) -> void :
 	if is_instance_valid(toast_label):
@@ -837,6 +857,7 @@ func _update_hud() -> void :
 	if str(context.get("locale","zh"))=="en":
 		clock_label.text="Prep" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
 	money_label.text = "¥ %.2f" % session.revenue
+	if context.get("food_truck",false): money_label.visible = session.phase!="prep" or session.revenue>0.0
 	var npc: Dictionary = session.current_customer
 	var preference := _word(_preference_text(npc)) + "\n" + _word(str(npc.get("habit", "")))
 	if is_instance_valid(truck_room):
@@ -1652,6 +1673,9 @@ func _build_recipe_guide() -> void:
 	_guide_bar.name = "RecipeGuideFooter"
 	_guide_bar.position = Vector2(0, 900)
 	_guide_bar.size = Vector2(1600, 46)
+	if context.get("food_truck",false):
+		_guide_bar.position = Vector2(200,900)
+		_guide_bar.size = Vector2(1170,46)
 	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3
@@ -2199,6 +2223,14 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	var button: = _button(parent, text, callback, width)
 	button.custom_minimum_size.y = 34
 	button.add_theme_font_size_override("font_size", 18)
+	if context.get("food_truck", false):
+		UI.apply_button_style(button)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.accessibility_name = button.text
+		var margin := button.get_theme_stylebox("normal").get_minimum_size().x
+		var caption_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+		button.custom_minimum_size.x = maxf(width,ceilf(caption_width + margin))
+		return button
 	for state in ["normal", "hover", "pressed"]:
 		var box: = StyleBoxFlat.new()
 		box.bg_color = Color.TRANSPARENT if state=="normal" else Color("fff0d75e" if state=="hover" else "ecd8b28a")
@@ -2209,19 +2241,10 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	# turn Ingredients/Recipes/Notebook into almost identical clipped labels.
 	var ink_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 	button.custom_minimum_size.x=maxf(width,ceilf(ink_width)+16.0)
-	if context.get("food_truck", false):
-		UI.apply_button_style(button)
-		button.accessibility_name = button.text
-		var margin := button.get_theme_stylebox("normal").get_minimum_size().x
-		var caption_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
-		button.custom_minimum_size.x = maxf(width,ceilf(caption_width + margin))
-		return button
 	button.tooltip_text=button.text
-	var on_painted_wood:bool=context.get("food_truck",false) and (parent==hud or hud.is_ancestor_of(parent))
-	var ink:=DARK if on_painted_wood else Color("fff4da")
-	if not on_painted_wood:
-		button.add_theme_color_override("font_outline_color",Color("3e2f28"))
-		button.add_theme_constant_override("outline_size",3)
+	var ink:=Color("fff4da")
+	button.add_theme_color_override("font_outline_color",Color("3e2f28"))
+	button.add_theme_constant_override("outline_size",3)
 	for state:String in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		button.add_theme_color_override(state,ink)
 	return button

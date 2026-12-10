@@ -72,6 +72,8 @@ func _ready() -> void:
 		if kitchen.session.phase == "service":kitchen._settle()
 		else:kitchen._request_exit())
 	close.name = "CloseCooking"
+	UI.apply_button_style(close)
+	close.accessibility_name = host._tr("收起围裙","Leave the kitchen")
 	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
 
 	get_viewport().size_changed.connect(_fit)
@@ -97,6 +99,8 @@ func _fit() -> void:
 	container.size=Vector2(backing)
 	container.scale=logical_size/Vector2(backing)
 	container.position=(size-logical_size)*.5
+	var close:=get_node_or_null("CloseCooking") as Button
+	if close: close.position=container.position+Vector2(logical_size.x-close.size.x-12,12)
 
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.

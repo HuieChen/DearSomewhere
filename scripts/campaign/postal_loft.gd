@@ -237,20 +237,31 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
                 viewer=PhotoView.show_photo(controller.host,id,
                     controller.host._close,
                     func():return controller.journey.inspect_attic(index,night))
-            if not is_instance_valid(viewer):return
+            if not is_instance_valid(viewer):
+                photo.position=rest
+                photo.z_index=0
+                return
             _follow_put_back(viewer,index,night)
             photo.hide()
             viewer.tree_exited.connect(func():
                 if not is_instance_valid(photo):return
+                photo.set_meta("resting_after_view",true)
                 photo.position=rest;photo.scale=Vector2.ONE;photo.z_index=0;photo.show(),CONNECT_ONE_SHOT)),photo)
     button.set_meta("owns_interaction_feedback",true)
     button.tooltip_text = ""
     button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     var settle_photo := func():
-        if not lifting_photo:
+        if not lifting_photo and not photo.has_meta("resting_after_view"):
             photo.position = rest-Vector2(0,5) if button.has_focus() or button.is_hovered() else rest
-    for event: Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited]:
-        event.connect(settle_photo)
+    var leave_photo := func():
+        if photo.has_meta("resting_after_view"):
+            photo.remove_meta("resting_after_view")
+        else:
+            settle_photo.call()
+    button.mouse_entered.connect(settle_photo)
+    button.focus_entered.connect(settle_photo)
+    button.mouse_exited.connect(leave_photo)
+    button.focus_exited.connect(leave_photo)
     if index >= 0 and night == int(controller.journey.state.day):
         evening_items[index]=button
 

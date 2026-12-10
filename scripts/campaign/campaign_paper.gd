@@ -1658,8 +1658,11 @@ func _cooking() -> void:
             return ingredient, Callable(), Callable())
         if not chosen or count >= 2:
             var label := _caption(item,label_text,Rect2(-12,rect.size.y-9,rect.size.x+24,32),18,KitchenPiece.COUNTER_INK,true)
-            label.add_theme_color_override("font_outline_color",Color("f1d9ae"))
-            label.add_theme_constant_override("outline_size",2)
+            label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(4,2)))
+            var show_name:=func(): label.visible=item.is_hovered() or item.has_focus()
+            for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
+                event.connect(show_name)
+            show_name.call()
     if count < step.actions.size():
         var bounds: Array[Rect2] = [Rect2(339,278,153,94),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],func():
@@ -1679,8 +1682,8 @@ func _cooking() -> void:
         if count == 0:_kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
         if count == 2:_kitchen_art(tool,"spoon",Rect2(Vector2.ZERO,tool.size))
         var label := _caption(tool,str(_labels("actions")[count]),Rect2(-18,tool.size.y-5,tool.size.x+36,34),20,KitchenPiece.COUNTER_INK,true)
-        label.add_theme_color_override("font_outline_color",Color("f1d9ae"))
-        label.add_theme_constant_override("outline_size",2)
+        label.visible=not tool.disabled
+        label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(6,2)))
     var reset := _action(area,_tr("重新备菜","Prep again"),Rect2(22,430,180,49),func():
         var previous := answer.duplicate(true)
         answer.actions=[]

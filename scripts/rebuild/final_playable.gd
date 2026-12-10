@@ -2371,10 +2371,10 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	if _bag_note_label.text==_bag_title_label.text:_bag_note_label.text=""
 	_bag_note_label.visible=not _bag_note_label.text.is_empty()
 	var slot:Button=_bag_slots[index]
-	slot.tooltip_text=_bag_title_label.text
-	if _bag_note_label.visible:
-		slot.tooltip_text+="\n"+_bag_note_label.text
 	for item:Button in _bag_slots:
+		var item_index:=int(item.get_meta("bag_index",-1))
+		if item_index>=0 and item_index<_bag_entries.size():
+			item.tooltip_text="" if item==slot else str(_bag_entries[item_index].get("label",""))
 		var icon:=item.find_child("SelectedItemArtwork",false,false)
 		if icon!=null:icon.name="ItemIcon"
 	slot.get_node("ItemIcon").name="SelectedItemArtwork"
