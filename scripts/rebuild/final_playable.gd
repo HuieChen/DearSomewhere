@@ -372,11 +372,13 @@ func _tool_shortcut(code:Key)->bool:
 		if fold_map or (in_bag and action=="bag") or (modal.name=="CampaignTasks" and action=="tasks"):
 			_dismiss_modal(true)
 			return true
-		if in_bag and action=="map":
+		if in_bag and (action=="map" or (action=="book" and campaign.active())):
 			var held_id:=""
 			if not _bag_photos_visible and _bag_selected_index>=0 and _bag_selected_index<_bag_entries.size():
 				held_id=str(_bag_entries[_bag_selected_index].get("id",""))
-			_map(_bag.bind(held_id,false,campaign.active()))
+			var return_to_bag := _bag.bind(held_id,false,campaign.active())
+			if action=="map":_map(return_to_bag)
+			else:preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,return_to_bag)
 			return true
 		_close()
 	_remember_tool_opener(action)
@@ -2034,7 +2036,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	if busy:return
 	if campaign.active() and not _bag_photos_visible and not campaign_mode:_bag(focus_letter,feedback,true);return
 	if not focus_letter.is_empty():_bag_photos_visible=false
-	var rebuilding_bag:=is_instance_valid(modal) and modal.name=="MailBag"
+	var rebuilding_bag:=is_instance_valid(modal) and modal.name in ["MailBag","CampaignSatchel"]
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
 	if _bag_photos_visible:
@@ -2043,9 +2045,9 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var rows:=maxi(1,ceili(float(photos.size())/4.0))
 		var height:=300.0 if photos.is_empty() else minf(660,220+rows*188)
 		var paper_size:=Vector2(width,height)
-		var paper_rect:=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
-		var paper:=UI.paper_leaf(root,paper_rect)
+		var paper:=UI.paper_leaf(root,Rect2(Vector2.ZERO,paper_size))
 		paper.name="BagPhotoGallery"
+		preload("res://scripts/ui/bag_item_view.gd").center_surface(paper,Rect2(Vector2.ZERO,paper_size))
 		var heading:=UI.label(paper,_tr("照片","Photos"),Rect2(48,30,720,54),32)
 		heading.add_theme_font_override("font",UI.ACTION_FONT)
 		var previous_id := ""
@@ -2110,7 +2112,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var named_campaign_recording:=false
 	for index:int in count:
 		var slot:=preload("res://scripts/ui/bag_object_item.gd").new();slot.name="BagSlot_%02d"%index
-		slot.custom_minimum_size=Vector2(300,242) if count==1 else (Vector2(220,220) if count==2 else Vector2(151,132))
+		slot.custom_minimum_size=Vector2(300,214) if count==1 else (Vector2(220,214) if count==2 else Vector2(151,132))
 		slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		slot.focus_mode=Control.FOCUS_ALL;slot.flat=true
 		var entry:Dictionary=_bag_entries[index] if index<_bag_entries.size() else {}
@@ -2389,7 +2391,7 @@ func _bag_open_selected()->void:
 	if _bag_selected_index<0 or _bag_selected_index>=_bag_entries.size():return
 	var entry:Dictionary=_bag_entries[_bag_selected_index]
 	match str(entry.get("kind","")):
-		"kept_letter":preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(self,str(entry.id))
+		"kept_letter":preload("res://scripts/campaign/kept_letter_viewer.gd").show_grandma(self,str(entry.id),_bag.bind(str(entry.id),false,true))
 		"letter":
 			carried=str(entry.id);_refresh_selected_letter();_workbench(str(entry.id),BAG_PREVIEW)
 		"photo":_bag_photo_album(str(entry.path))
@@ -2398,7 +2400,8 @@ func _bag_open_selected()->void:
 			if str(entry.id)=="campaign:performance":
 				campaign.replay_recording()
 				modal.set_meta("on_dismiss",_bag.bind(str(entry.id),false,true))
-			elif str(entry.id)=="campaign:notebook":preload("res://scripts/campaign/grandma_notebook.gd").show_book(self)
+			elif str(entry.id)=="campaign:notebook":
+				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,_bag.bind(str(entry.id),false,true))
 			elif str(entry.id).begins_with("campaign:"):_bag_inspect_item(entry)
 			else:_observe(str(entry.id))
 		"bone":_bag_inspect_item(entry)

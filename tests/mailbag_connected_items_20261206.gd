@@ -1,5 +1,6 @@
 extends SceneTree
 const Host=preload("res://scripts/rebuild/final_playable.gd")
+const Bag=preload("res://scripts/ui/bag_item_view.gd")
 const Recorder=preload("res://scripts/ui/field_recorder.gd")
 var host:Control
 var checks:=0
@@ -43,7 +44,9 @@ func run():
 			if not is_instance_valid(host.modal):check(false,"activation left no surface: "+id);continue
 			if id=="campaign:notebook":
 				check(host.modal.name=="GrandmaNotebook",locale+" original clasp notebook")
-				host._close();continue
+				await key(KEY_ESCAPE);await settle()
+				check(is_instance_valid(host.modal) and host.modal.name=="CampaignSatchel" and str(host._bag_entries[host._bag_selected_index].id)==id,locale+" reselects the notebook in the bag")
+				continue
 			if str(evidence)=="performance":
 				check(host.modal.name=="SavedRaeRecording",locale+" opens Rae's own recording")
 			else:
@@ -77,9 +80,10 @@ func run():
 			check(is_instance_valid(host.modal) and host.modal.name=="CampaignSatchel" and str(host._bag_entries[host._bag_selected_index].id)==id,locale+" returns to original item")
 		for width:int in [1280,1920,2560]:
 			root.size=Vector2i(width,width*9/16);host._bag("campaign:rae_photo",false,true);await settle()
-			check(host.modal.find_child("BagContents",true,false).scale.x>1,"bag is larger at "+str(width))
-			var bag_rect:Rect2=host.modal.find_child("OpenedBackpackArtwork",true,false).get_global_rect()
-			check(absf(bag_rect.get_center().x-800)<2 and bag_rect.size.x>820,"bag is centered and measurably enlarged")
+			var contents := host.modal.find_child("BagContents",true,false) as Control
+			var bag_rect:Rect2=contents.get_global_transform()*Bag.BAG_VISIBLE_ART
+			check(bag_rect.get_center().distance_to(Vector2(800,450))<2 and bag_rect.size.x>=800,"the bag artwork is centered on both axes")
+			check(Rect2(0,0,1600,900).grow(-20).encloses(bag_rect),"the whole bag including the feather stays within the window")
 			check(Rect2(0,0,1600,900).encloses(host.modal.find_child("CloseBag",true,false).get_global_rect()),"close stays onscreen")
 			if DisplayServer.get_name()!="headless":
 				await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out.path_join(locale+"_"+str(width)+".png"))
