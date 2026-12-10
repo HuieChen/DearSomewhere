@@ -129,6 +129,7 @@ var task_hud_checks:Array[String]=[]
 var target:Button
 var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
+const MUSIC_CARD_BOOST_DB := 2.0
 const MusicPopUp := preload("res://scripts/campaign/music_pop_up.gd")
 const RACCOON_ART := preload("res://assets/authoring/music_card_20261208/raccoon.webp")
 const CARD_PICKUP_DISTANCE := 102.0
@@ -1544,7 +1545,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         var card_sound:=AudioStreamPlayer.new()
         card_sound.stream=MUSIC_CARD_TRACK
         card_sound.bus=music.bus
-        card_sound.volume_db=-13.0
+        card_sound.volume_db=-13.0+MUSIC_CARD_BOOST_DB
         dialogue.add_child(card_sound)
         card_sound.play()
         host.sound.focus_story_recording(card_sound)
@@ -2123,5 +2124,5 @@ func _process(delta:float)->void:
     if street_music_gain<.001:
         if music.playing:music.stop()
         return
-    music.volume_db=linear_to_db(street_music_gain)
+    music.volume_db=linear_to_db(street_music_gain)+MUSIC_CARD_BOOST_DB
     if not music.playing:music.play()

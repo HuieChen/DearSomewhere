@@ -1,6 +1,9 @@
 extends "res://tests/five_day_playthrough.gd"
 
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
+var mix_capture:AudioEffectCapture
+var mix_peak:=0.0
+var mix_frames:=0
 const VISITS := {
     2: ["recipe", 1, "market"],
     3: ["maya_fracture", 0, "bookstore"],
@@ -68,6 +71,10 @@ func run() -> void:
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
+    if OS.get_cmdline_user_args().has("--check-mix-peak"):
+        mix_capture=AudioEffectCapture.new()
+        AudioServer.add_bus_effect(0,mix_capture)
+        process_frame.connect(measure_mix_peak)
     host.preferences.values.language="en" if OS.get_environment("CARD_TEST_LANG")=="en" else "zh"
     var journey=host.campaign.journey
     var saved: String="user://qa/music-%d/campaign.json"%Time.get_ticks_usec()
@@ -99,6 +106,7 @@ func run() -> void:
     await settle(.45)
     var far_gain:float=host.campaign.street_music_gain
     verify(far_gain>0.0 and host.campaign.music.playing,"audible kaiju cue at a distance")
+    verify(is_equal_approx(host.campaign.music.volume_db,linear_to_db(far_gain)+2.0),"street cue is two decibels louder without changing rolloff")
     host.walker.foot.x=anchor+196
     await settle(.55)
     verify(host.campaign.street_music_gain>far_gain*2.0,"the sound grows with proximity")
@@ -213,6 +221,7 @@ func run() -> void:
     await settle()
     paper=show_card(1)
     verify(paper.page==1 and not paper.card_player.playing and node("Authored_music_folded")!=null,"return to the last examined side")
+    verify(is_equal_approx(paper.card_player.volume_db,-11.0),"counter card playback gains two decibels")
     paper.request_close()
     await settle()
     var current_token:String=journey.token()
@@ -244,6 +253,7 @@ func run() -> void:
         await click("KeptCardFold")
         var bag_view:Control=host.modal
         verify(is_instance_valid(bag_view) and bag_view._music.playing and bag_view._music.stream==host.campaign.MUSIC_CARD_TRACK,"same bag card on day %d"%day)
+        verify(is_equal_approx(bag_view._music.volume_db,-16.0),"bag replay gains two decibels on day %d"%day)
         await key(KEY_ESCAPE)
         verify(host.modal.name=="CampaignSatchel","day %d returns to the bag"%day)
     host._close()
@@ -270,6 +280,7 @@ func run() -> void:
     await settle(.68)
     verify(node("Authored_music_open")!=null and claim.card_player.stream==host.campaign.MUSIC_CARD_TRACK and claim.card_player.playing,
         "day five manually unfolds the same card and plays the same sound")
+    verify(is_equal_approx(claim.card_player.volume_db,-11.0),"final sound comparison uses the same gain as the counter")
     await inspect_detail()
     verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
     await settle(2.45)
@@ -298,6 +309,9 @@ func run() -> void:
     await settle(.35)
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     verify(is_instance_valid(node("AdvanceDialogue")),"the recipient speaks only after the conversation cue")
+    var replay:Array=host.modal.find_children("*","AudioStreamPlayer",true,false).filter(
+        func(player:AudioStreamPlayer)->bool:return player.stream==host.campaign.MUSIC_CARD_TRACK)
+    verify(replay.size()==1 and is_equal_approx(replay[0].volume_db,-11.0),"the raccoon's playback uses the same increased gain")
     for turn in 20:
         if journey.token()!="music_home:2":break
         await key(KEY_SPACE)
@@ -312,7 +326,17 @@ func run() -> void:
     await shot("day-five-receipt")
     await report("MUSICAL_CARD ")
 
+func measure_mix_peak()->void:
+    var frames:=mix_capture.get_frames_available()
+    if frames==0:return
+    for sample:Vector2 in mix_capture.get_buffer(frames):
+        mix_peak=maxf(mix_peak,maxf(absf(sample.x),absf(sample.y)))
+    mix_frames+=frames
+
 func report(label: String) -> void:
+    if mix_capture!=null:
+        verify(mix_frames>0 and mix_peak>0.0 and mix_peak<1.0,"captured Master mix has audio and no clipped samples")
+        print("CARD_MASTER_PEAK ",linear_to_db(mix_peak)," dBFS, frames=",mix_frames)
     host.sound.shutdown()
     host.queue_free()
     await process_frame
