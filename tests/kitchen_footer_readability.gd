@@ -24,6 +24,9 @@ func run() -> void:
 		var close := view.get_node("CloseCooking") as Button
 		var truck_rect := Rect2(view.container.position,view.container.size * view.container.scale)
 		check(close.is_visible_in_tree() and truck_rect.encloses(close.get_rect()),"the kitchen close button stays within the truck")
+		var cross_width := close.get_theme_font("font").get_string_size(close.text,HORIZONTAL_ALIGNMENT_LEFT,-1,close.get_theme_font_size("font_size")).x
+		var ink_space := close.size.x - close.get_theme_stylebox("normal").get_minimum_size().x
+		check(ink_space >= cross_width,"the whole close mark fits between the paper margins")
 		check(close.size.x < 90 and close.size.y < 90,"the close tab stays compact")
 		var dock:HBoxContainer = game.hud.get_node("KitchenActionDock")
 		var previous := Rect2()
