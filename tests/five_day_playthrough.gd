@@ -152,7 +152,9 @@ func open_current()->bool:
             for frame in 200:
                 if is_instance_valid(host.modal):break
                 await process_frame
-        elif current.get("speaker")=="Arthur" and current.place=="chess_stall" and node("StashBoard")==null and not host.campaign._needs_food_stash():
+        elif current.place=="chess_stall" and host.campaign._needs_food_stash():
+            if not await open_stash_carton():return false
+        elif current.get("speaker")=="Arthur" and current.place=="chess_stall":
             if not await click("ChessConversation"):return false
             var approach_deadline:=Time.get_ticks_msec()+10000
             while not is_instance_valid(host.modal) and Time.get_ticks_msec()<approach_deadline:
@@ -181,7 +183,7 @@ func open_current()->bool:
             if not await click("AdvanceDialogue"):return false
         if not await click("Choice_mail"):return false
     if node("StashBoard")!=null:
-        if not await solve_food_stash():return false
+        if not await solve_food_stash(host.preferences.values.language=="zh"):return false
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
         if not await click("OfferToResident"):return false
@@ -201,12 +203,18 @@ func open_current()->bool:
         else:await extract_sheet()
     return true
 
-# A legal route from the supplied opening. Send real key events to focused pieces.
-func solve_food_stash(drag_all:=false)->bool:
+func open_stash_carton()->bool:
+    if not await click("StashAtTree"):return false
+    var until:=Time.get_ticks_msec()+10000
+    while node("StashBoard")==null and Time.get_ticks_msec()<until:await process_frame
+    return verify(node("StashBoard")!=null,"walking to the dropped carton opens the stash")
+
+# Each action starts at the moved piece's current cell.
+func solve_food_stash(drag_all:=false,from_move:=0)->bool:
     var route := ["6L","6U","7LL","0D","2D","2R","1R","6UU","7UU","0L","2DD","3DD",
         "4L","5UU","2R","2U","10U","9RR","8RR","0D","3LL","2LL","10U","8U","8R","0R","0D"]
     var directions := {"L":KEY_LEFT,"R":KEY_RIGHT,"U":KEY_UP,"D":KEY_DOWN}
-    for action:String in route:
+    for action:String in route.slice(from_move):
         var id := int(action)
         var piece:=node("StashPiece%d"%id)
         if not verify(is_instance_valid(piece),"food stash piece %d"%id):return false
