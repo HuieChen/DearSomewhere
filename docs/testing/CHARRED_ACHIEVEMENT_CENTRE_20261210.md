@@ -18,3 +18,5 @@
 本次独立 Windows 包以已验证的 84334246a927cd88068832c761294a2a59a92605 包为基础，仅替换本改动的餐车脚本与烧焦着色器，替换资源的字节与提交 101e558f3998f2eeea037907a471c9c34ac8ba7a 一致。PCK SHA-256 为 ff5e50393038502c693e339b30b4dbc28cca8ba66310bd405e002aaedb5b5aa0。最终全游戏整合包及三处 Latest 由统一发布窗口处理。
 
 Windows 包、中文和英文成就首帧位于 D:/Solmere-Deliveries/DearSomewhere-CharredAchievement-101e558f。
+
+导出的 DearSomewhere.exe 启动后未执行外部 --script QA 参数，独立脚本在 100 秒截止时被终止，未产生可计入的 EXE 测试结果。上述 39 项检查来自 Godot 4.7.2 原生窗口以 --main-pack 加载同一 PCK。最终整合包的 EXE 正常入口仍待统一发布窗口验收。
