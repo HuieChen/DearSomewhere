@@ -2065,3 +2065,10 @@ Windows 独立试玩包对应 `a19ee7c7fd5075dbb574890fc5f50ef557afc90e`，PCK S
 ## 2026-12-10 · Player film rehearsal, camera and lookout
 
 The two routed-input film rehearsals passed in Chinese and English against the verified `aa1262ba` data. Each saved and reopened a captioned community street photo plus three 4K sky photographs. A fresh load retained the selected nebula and all three observing positions. See [the route and evidence record](docs/testing/PLAYER_FILM_OPTICS_20261210.md) for the exact package, locales, viewport sizes and additional checks still pending.
+
+## 2026-12-10 · 第二天食物申请录像复核
+
+- 独立 Windows 包 `a68b77a1` 直接启动退出码 0，核验 PCK 3848 个条目，SHA-256 为 `80a8aeb835b0829ed9b49f43dd36ebe1af8b819502cd874ca98e7f4bddc82668`。本地验收包位于 `D:/CodexDeliveries/QA-FoodApplication-Return-1209`。
+- 从已办完前置任务的第二天隔离存档起步，以正常输入从邮局柜台拿申请、抽信纸、观察菜单角，与集市 Siri 说话，点击棋摊地上的薯条盒。检查非法拖动、重摆、Esc 和 × 中断。挪一格后离开去集市，经「保存并回到封面」和信封「2」读档，回棋摊确认全部棋子的位置并从第 2 步接着解。取出面包袋后核对小浣熊两句、海鸥应声及餐车交清单。食物申请中文鼠标 136/0，英文键盘主解法及鼠标恢复 116/0。
+- 章节中文 50/0，英文 45/0。第 1 天核对信封进邮局与已有存档，第 2–4 天逐个读取本日记录，第 5 天检查巴士站进度往返。寻食只出现于第 2 天，第 1、3、4、5 天无此段。最初检查只关闭棋盘，下次改用真正的跨地点存读档。临时系统盘空间和内存不足影响一次冷启动及章节回放，改用 D 盘隔离资料位置、串行重试后通过。对白画面已核对，声音听感留给统一包复验。
+- [第二天录像步骤和棋盘 27 步](docs/testing/DAY_TWO_FOOD_APPLICATION_RECORDING.md) 已链接进五天流程。正式录像等待统一最终包。

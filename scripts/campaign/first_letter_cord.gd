@@ -8,6 +8,7 @@ const TAIL_END := Vector2(1046,824)
 const WOUND_ARC := 2.0 * TAU
 const RADIUS := 63.071388 # Distance between the painted upper stud and its exit.
 const INNER_RADIUS := 59.0
+const TAIL_STEPS := 96
 
 static func wound_angle(turn:int,unwound:float)->float:
     return TAU-clampf(unwound-turn*TAU,0.0,TAU)
@@ -39,32 +40,38 @@ static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
     var start:=contact(unwound)
     var control:=start+(TAIL_CONTROL-TAIL_START).rotated(bias-unwound)
     var points:=PackedVector2Array()
-    _curve(points,start,control,tip_at(unwound,bias),36)
+    var tip:=tip_at(unwound,bias)
+    _curve(points,start,control,tip,TAIL_STEPS)
+    var paid_out:float=(TAU-wound_angle(0,unwound))*RADIUS+(TAU-wound_angle(1,unwound))*INNER_RADIUS
+    if paid_out<=.001:return points
+    # Lay the released material in one open sweep along the same strand. The
+    # tip keeps its shape and stays at the same reachable position.
+    # A side offset cannot form a loop because distance along the tail's axis
+    # always increases. Its slope starts and ends at zero at the two joins.
+    var sideways:Vector2=(tip-start).normalized().orthogonal()
+    var profile:=PackedFloat32Array()
+    var curved_fraction:=lerpf(.50,.88,smoothstep(110.0,410.0,paid_out))
+    for i in points.size():
+        var phase:=minf(float(i)/(TAIL_STEPS*curved_fraction),1.0)*PI
+        profile.append(sin(phase)*sin(phase))
+    var length:=_length_at(points,profile,sideways,0.0)+paid_out
+    var low:=0.0
+    var high:=length
+    for iteration in 16:
+        var middle:=(low+high)*.5
+        if _length_at(points,profile,sideways,middle)<length:low=middle
+        else:high=middle
+    for i in points.size():points[i]+=sideways*profile[i]*(low+high)*.5
     return points
 
-static func _released_bight(turn:int,length:float)->PackedVector2Array:
-    # The newly freed material lies back on the paper. Divide the smooth,
-    # closed curve by its measured length before feeding cord into it.
-    var bottom:=Vector2(78,130) if turn==0 else Vector2(22,151)
-    var side:=Vector2(48,-10) if turn==0 else Vector2(43,4)
-    var shape:=PackedVector2Array()
-    for i in 33:
-        var t:=i/16.0
-        if i<=16:
-            shape.append(Vector2.ZERO.bezier_interpolate(side,bottom+side*.75,bottom,t))
-        else:
-            shape.append(bottom.bezier_interpolate(bottom-side*.75,-side*.45,Vector2.ZERO,t-1.0))
-    var perimeter:=0.0
-    for i in range(1,shape.size()):perimeter+=shape[i-1].distance_to(shape[i])
-    for i in shape.size():shape[i]=TAIL_START+shape[i]*(length/perimeter)
-    return shape
+static func _length_at(points:PackedVector2Array,profile:PackedFloat32Array,sideways:Vector2,amplitude:float)->float:
+    var total:=0.0
+    for i in range(1,points.size()):
+        total+=(points[i]-points[i-1]+sideways*(profile[i]-profile[i-1])*amplitude).length()
+    return total
 
 static func fastening_path(unwound:float,bias:float=0.0)->PackedVector2Array:
     var path:=PackedVector2Array()
-    for turn in 2:
-        var radius:=RADIUS if turn==0 else INNER_RADIUS
-        var paid_out:=(TAU-wound_angle(turn,unwound))*radius
-        if paid_out>.001:path.append_array(_released_bight(turn,paid_out))
     # Both wraps meet under the paper button. The outer one pays out first.
     for turn:int in [1,0]:
         var angle:=wound_angle(turn,unwound)
@@ -78,9 +85,11 @@ static func fastening_path(unwound:float,bias:float=0.0)->PackedVector2Array:
 static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,unwound:float,bias:float,slip:float,opacity:float)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
-    _restore(canvas,paper,TAIL_START,TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
+    _restore(canvas,paper,TAIL_START-Vector2(4,1),TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
     tint.a*=1.0-slip
-    _ribbon(canvas,atlas,fastening_path(unwound,bias),tint)
+    # The remaining turns are under the top paper disc. The original closed
+    # drawing supplies both discs and the fixed connection between them.
+    _ribbon(canvas,atlas,loose_path(unwound,bias),tint)
 
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:

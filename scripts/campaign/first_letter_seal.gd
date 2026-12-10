@@ -123,7 +123,8 @@ func _track(point:Vector2)->void:
 
 func _turn(angle:float)->void:
     var next:=clampf(unwound+angle,0.0,UNWIND_ANGLE)
-    if absf(next-UNWIND_ANGLE)<.00001:next=UNWIND_ANGLE
+    # Equivalent pointer arcs can differ by a fraction of a screen pixel.
+    if UNWIND_ANGLE-next<.001:next=UNWIND_ANGLE
     if next==unwound:return
     unwound=next
     if not rubbed:
@@ -180,7 +181,9 @@ func _draw()->void:
     var tied:=is_zero_approx(unwound) and is_zero_approx(tail_bias)
     if cord_art and not tied:
         Cord.draw_on(self,cord_art,art,unwound,tail_bias,slip,opacity)
-        _button_face(WINDING_CENTER,Vector2(65,58),opacity)
+        # The old tail starts at x=832. Sample only inside the painted disc
+        # so that tail pixels cannot be pasted back over the cleaned paper.
+        _button_face(WINDING_CENTER,Vector2(62,58),opacity)
         _button_face(LOWER_BUTTON,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)
 
