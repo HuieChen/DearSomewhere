@@ -44,7 +44,7 @@ func run()->void:
         await turn(held,TAU-.04)
         check(not seal.opening and not seal.armed,"the visible last wrap stays latched until it is clear")
         await turn(UPPER+(held-UPPER).rotated(-(TAU-.04)),.04)
-        check(seal.armed and seal.opening,"two full turns open without a third action")
+        check(seal.armed and seal.opening,"two full turns open without a third action at scale %s, paid %s"%[factor,seal.unwound])
         await create_timer(.6).timeout
         check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once")
         await capture_stage("open",factor)
@@ -54,12 +54,33 @@ func run()->void:
     for degree in range(721):
         var angle:=deg_to_rad(float(degree))
         check(absf(length_of(seal.Cord.fastening_path(angle))-original_length)<.4,"the same material moves from wound to free at degree "+str(degree))
-        check(absf(length_of(seal.Cord.loose_path(angle))-original_tail)<.02,"the painted tail stays its own length at degree "+str(degree))
+        var free:PackedVector2Array=seal.Cord.loose_path(angle)
+        var paid_out:float=minf(angle,TAU)*seal.Cord.RADIUS+maxf(angle-TAU,0.0)*seal.Cord.INNER_RADIUS
+        check(absf(length_of(free)-original_tail-paid_out)<.08,"real paid-out material joins the free end at degree "+str(degree))
+        var axis:Vector2=(free[-1]-free[0]).normalized()
+        var single_strand:=true
+        for i in range(1,free.size()):
+            if (free[i]-free[i-1]).dot(axis)<=0.0:single_strand=false;break
+        check(single_strand,"released strand has no closed lobe at degree "+str(degree))
     await mouse(TAIL,true)
     for radius:float in [400,900,2600,6000]:
         await move(UPPER+(TAIL-UPPER).normalized()*radius)
         check(seal.unwound<.001 and seal.end_point.distance_to(TAIL)<.02,"pulling far straight outward cannot stretch the thread")
     await mouse(UPPER+(TAIL-UPPER).normalized()*6000,false)
+    await fresh()
+    await mouse(TAIL,true)
+    await turn(TAIL,PI*.75)
+    var held_ray:Vector2=(TAIL-UPPER).rotated(-PI*.75).normalized()
+    var paid:float=seal.unwound
+    var actual_end:Vector2=seal.end_point
+    var actual_path:PackedVector2Array=seal.loose_grip_path()
+    check(paid>2.0 and not seal.opening,"partially unwound before pulling outwards")
+    for radius:float in [400,900,2600,6000]:
+        await move(UPPER+held_ray*radius)
+        check(absf(seal.unwound-paid)<.001 and seal.end_point.distance_to(actual_end)<.03,"straight pull cannot feed more cord halfway through")
+        check(absf(length_of(seal.loose_grip_path())-length_of(actual_path))<.03,"pulling the loose section cannot stretch the visible strand")
+    await mouse(UPPER+held_ray*6000,false)
+    check(not seal.opening and not seal.pulling,"letting go after a straight pull leaves the envelope closed")
     if DisplayServer.get_name()!="headless":await check_lap_frames()
     print("AUTHORED_FASTENING checks=%d failures=%d"%[checks,errors.size()])
     if not out.is_empty():FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors},"  "))
