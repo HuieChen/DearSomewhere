@@ -102,7 +102,7 @@ func configure(owner_node:Control,item:Dictionary):
 		"xanni_photo","theo_photo","rae_photo":photo(lining,key,Rect2(457,384,400,245))
 		"music_card":
 			_card_area=Control.new();UI.place(_card_area,lining,Rect2(453,382,415,258))
-			_music=AudioStreamPlayer.new();_music.stream=host.campaign.music.stream;_music.bus=host.campaign.music.bus;_music.volume_db=-18;add_child(_music)
+			_music=AudioStreamPlayer.new();_music.stream=host.campaign.music.stream;_music.bus=host.campaign.music.bus;_music.volume_db=-18.0+host.campaign.MUSIC_CARD_BOOST_DB;add_child(_music)
 			_draw_card()
 		"performance":
 			host._bag_place_entry_art(lining,entry,Rect2(531,384,252,165),false)
