@@ -588,13 +588,19 @@ func _activate_title_action(button:CoverPaperButton,action:Callable)->void:
 		action.call()
 	_title_action_pending=false
 
-func _focus_title_default()->void:
+func _focus_title_default(preferred: String = "")->void:
 	if view!="title" or is_instance_valid(modal) or not is_instance_valid(stage):return
+	if not preferred.is_empty():
+		var button := stage.get_node_or_null(preferred) as Button
+		if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled and button.focus_mode != Control.FOCUS_NONE:
+			button.grab_focus()
+			return
 	var focused:=get_viewport().gui_get_focus_owner()
 	if is_instance_valid(focused) and stage.is_ancestor_of(focused):return
 	var target:=stage.find_child("ContinueShift",true,false) as Button
 	if target==null or not (core.has_save() or campaign.journey.has_save()):target=stage.find_child("NewShift",true,false) as Button
-	if target!=null:target.grab_focus()
+	if is_instance_valid(target) and target.is_visible_in_tree() and not target.disabled and target.focus_mode != Control.FOCUS_NONE:
+		target.grab_focus()
 
 func _stage_plan(id:String) -> Dictionary:
 	# Image-relative placements are refined against each accepted full-scene asset.
@@ -624,7 +630,8 @@ func _chapter_select()->void:
 	board.paper_sound.connect(func(cue:String):sound.play(cue))
 	board.closed.connect(func():
 		_close(true)
-		stage.get_node("ContinueShift").grab_focus())
+		# Restore the opening button after the modal's input dispatch returns.
+		_focus_title_default.call_deferred("ContinueShift"))
 	board.legacy_requested.connect(func():_change_scene(_resume))
 	board.chapter_requested.connect(func(day:int):
 		if not journey.select_chapter(day):
