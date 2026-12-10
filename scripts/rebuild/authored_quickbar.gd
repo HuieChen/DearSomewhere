@@ -193,20 +193,24 @@ func _refresh_word_ledger(force:=false)->void:
 	word_ledger.visible=not earned.is_empty()
 	var tasks:=get_node_or_null("OpenTasks") as Control
 	word_ledger.position=Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
-	word_ledger.size=Vector2(196,32+earned.size()*28)
+	word_ledger.size=Vector2(196,32+earned.size()*32)
 	var ui=preload("res://scripts/ui/paper_ui.gd")
 	var heading=ui.label(word_ledger,("Found words" if locale=="en" else "拾到的词")+"  %d/9"%earned.size(),Rect2(4,0,190,27),17,Color("fff2d6"))
 	heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	heading.add_theme_color_override("font_shadow_color",Color("493c32"))
 	heading.add_theme_constant_override("shadow_offset_y",1)
 	for i in earned.size():
-		ui.paper_leaf(word_ledger,Rect2(0,30+i*28,178,25),Color("efe0c4"))
-		var row=ui.label(word_ledger,str(earned[i]),Rect2(0,30+i*28,178,25),19,Color("544439"))
+		ui.paper_leaf(word_ledger,Rect2(0,30+i*32,178,30),Color("efe0c4"))
+		var row:=Label.new()
 		row.name="EarnedWord"+str(earned[i])
+		row.text=str(earned[i])
+		row.add_theme_font_size_override("font_size",19)
+		row.add_theme_color_override("font_color",Color("544439"))
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		row.autowrap_mode=TextServer.AUTOWRAP_OFF
 		row.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		row.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		ui.place(row,word_ledger,Rect2(0,30+i*32,178,30))
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
 	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
