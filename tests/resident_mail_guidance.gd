@@ -64,16 +64,64 @@ func run()->void:
     var pack=paper_at("portfolio",1)
     await settle()
     verify(node("PackingHint")!=null and pack.finish_button.disabled,"packing begins with a visible direction")
+    var pocket_back:=node("PackingBox")
+    var pocket_lip:=node("BoxFrontWall")
+    verify(pocket_back!=null and pocket_lip!=null and pocket_lip.mouse_filter==Control.MOUSE_FILTER_IGNORE,
+        "the carton has a floor and a non-blocking front wall")
+    for role:String in ["cv","portfolio","attachments","process_template","contact_slip"]:
+        var sheet:=node("Pack_"+role)
+        verify(sheet.has_node("ApplicationDocument") and sheet.scale.is_equal_approx(Vector2.ONE),
+            role+" uses its own full-sized paperwork")
     await shot("xiaoliu-packing")
+    var cv:=node("Pack_cv")
+    var start:=root.get_final_transform()*cv.get_global_rect().get_center()
+    var first_cell:=root.get_final_transform()*(node("PackingBox").get_global_transform()*(cv.size*.5))
+    var down:=InputEventMouseButton.new()
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.button_mask=MOUSE_BUTTON_MASK_LEFT
+    down.pressed=true
+    down.position=start
+    down.global_position=start
+    Input.parse_input_event(down)
+    await process_frame
+    var carry:=InputEventMouseMotion.new()
+    carry.button_mask=MOUSE_BUTTON_MASK_LEFT
+    carry.position=first_cell
+    carry.global_position=first_cell
+    carry.relative=first_cell-start
+    Input.parse_input_event(carry)
+    await settle(.1)
+    verify(cv.z_index>pocket_lip.z_index,"held paperwork passes over the carton lip")
+    var up:=down.duplicate() as InputEventMouseButton
+    up.button_mask=0
+    up.pressed=false
+    up.position=first_cell
+    up.global_position=first_cell
+    Input.parse_input_event(up)
+    await settle(.30)
+    verify(pack.answer.positions.get("cv",[])==[0,0,false],"mouse drag sets the résumé in its actual first slot")
+    await click("Pack_portfolio")
+    var blocked_cell:Vector2=node("PackingBox").get_global_transform()*(Vector2.ONE*(pack.cell_size*.5))
+    await click_at(blocked_cell)
+    verify(not pack.answer.positions.has("portfolio") and pack.answer.positions.get("cv",[])==[0,0,false],
+        "the folder bounces back from the occupied slot")
     var slim:bool=pack.step.columns==5
     var cells:Dictionary={"cv":Vector2(0,0),"portfolio":Vector2(2,0),"attachments":Vector2(0,3) if slim else Vector2(5,0),"process_template":Vector2(2,3) if slim else Vector2(0,3),"contact_slip":Vector2(4,3) if slim else Vector2(2,3)}
     for id:String in cells:
-        await click("Pack_"+id)
-        if id=="attachments" and slim:await click("PackRotate")
-        var board:=node("PackingBox")
-        var cell_center:Vector2=(cells[id]+Vector2(.5,.5))*pack.cell_size
-        await click_at(board.get_global_transform()*cell_center)
+        if id!="cv":
+            await click("Pack_"+id)
+            if id=="attachments" and slim:await click("PackRotate")
+            var board:=node("PackingBox")
+            var cell_center:Vector2=(cells[id]+Vector2(.5,.5))*pack.cell_size
+            await click_at(board.get_global_transform()*cell_center)
+        var stored:=node("Pack_"+id)
+        verify(stored.z_index>node("PackingBox").z_index and stored.z_index<node("BoxFrontWall").z_index,
+            id+" settles inside the box")
     verify(not pack.finish_button.disabled,"placing all five materials enables the finish action")
+    if slim:
+        verify(is_equal_approx(node("Pack_attachments").get_node("ApplicationDocument").rotation,PI*.5),
+            "rotating the attachment turns its paper and printed heading")
+    await shot("xiaoliu-packed")
     host._close()
     host.core.state.location="community_center"
     host._world("market")

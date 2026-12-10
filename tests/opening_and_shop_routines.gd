@@ -126,6 +126,12 @@ func run()->void:
         await key(KEY_E)
         await wait_ready()
         if not verify(host.view==shop and node("ShopConversation")!=null and node("ShopResident").get_meta("scene_cast_id")==id,"enter and meet the correct keeper in "+shop):quit(1);return
+        if shop=="record_store":
+            var furniture:=host.stage.get_node("CounterForeground") as Polygon2D
+            verify(Geometry2D.is_point_in_polygon(Vector2(1090,628),furniture.polygon),"the record-shop desk still covers the keeper's waist")
+            verify(not Geometry2D.is_point_in_polygon(Vector2(1153,791),furniture.polygon),"the opening under the desk leaves the keeper's shoes visible")
+            verify(Geometry2D.is_point_in_polygon(Vector2(996,797),furniture.polygon),"the solid table leg still passes in front")
+            await shot("record-shop-shoes")
         if shop=="bookstore":
             var room_art:=node("AuthoredShopInterior") as TextureRect
             verify(room_art.texture.get_size()==Vector2(2560,1440) and node("ShopResident") is TextureRect and node("TalkToMaya") is Button,"the supplied full-resolution counter hosts Maya")

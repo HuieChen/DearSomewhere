@@ -49,11 +49,11 @@ func run()->void:
         check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once at scale %s. paid %s, held %s" % [factor,seal.unwound,seal.pulling])
         await capture_stage("open",factor)
     await fresh()
-    var original_length:=length_of(seal.Cord.fastening_path(0.0,seal.Cord.loose_path(0.0)))
     for degree in range(721):
         var angle:=deg_to_rad(float(degree))
         var free:PackedVector2Array=seal.Cord.loose_path(angle)
-        check(absf(length_of(seal.Cord.fastening_path(angle,free))-original_length)<.4,"the same material moves from wound to free at degree "+str(degree))
+        var span:=free[0].distance_to(free[-1])
+        check(length_of(free)<span*1.13 and is_simple(free),"one clear shallow curve at degree "+str(degree))
         check(free[0].is_equal_approx(seal.Cord.contact(angle)) and free[-1].is_equal_approx(seal.Cord.tip_at(angle)),"the visible loose line is continuous at degree "+str(degree))
         check(free[-1].y<910.0,"the free end cannot protrude beside the lower stud at degree "+str(degree))
     await mouse(TAIL,true)
@@ -84,6 +84,13 @@ func length_of(path:PackedVector2Array)->float:
     var total:=0.0
     for i in range(1,path.size()):total+=path[i].distance_to(path[i-1])
     return total
+
+func is_simple(path:PackedVector2Array)->bool:
+    for i in range(path.size()-1):
+        for j in range(i+2,path.size()-1):
+            if Geometry2D.segment_intersects_segment(path[i],path[i+1],path[j],path[j+1])!=null:
+                return false
+    return true
 
 func capture_stage(label:String,factor:float)->void:
     if not out.is_empty() and factor==1 and DisplayServer.get_name()!="headless":

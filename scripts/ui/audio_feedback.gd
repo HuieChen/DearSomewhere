@@ -129,6 +129,9 @@ func _ready() -> void:
 	emotional_music.bus = MUSIC_BUS
 	emotional_music.volume_db = -80
 	add_child(emotional_music)
+	emotional_music.finished.connect(func():
+		if _closing_score_active():emotional_music.play()
+	)
 	music = AudioStreamPlayer.new()
 	music.bus = MUSIC_BUS
 	music.pitch_scale = TOWN_SCORE_RATE
@@ -202,12 +205,16 @@ func play_emotional(owner: Node) -> void:
 		emotional_music.volume_db = -80
 		emotional_music.play()
 
+func _closing_score_active()->bool:
+	var room:=_emotional_owner.get_ref() as Node if _emotional_owner else null
+	return is_instance_valid(room) and room.is_inside_tree() and room.get_meta("closing_score",false) and not _shutdown_complete
+
 func _mix_emotional(delta: float, listening: bool) -> float:
 	if not emotional_music.playing:return 0.0
 	var owner := _emotional_owner.get_ref() as Node if _emotional_owner else null
-	var active := is_instance_valid(owner) and owner.is_inside_tree() and not owner.is_queued_for_deletion() and not _opening_active
+	var active:bool = is_instance_valid(owner) and not owner.get_meta("closing_finished",false) and owner.is_inside_tree() and not owner.is_queued_for_deletion() and not _opening_active
 	_emotional_mix = move_toward(_emotional_mix, 1.0 if active else 0.0, delta / (1.8 if active else 2.4))
-	var remaining := emotional_music.stream.get_length() - emotional_music.get_playback_position()
+	var remaining := 4.0 if _closing_score_active() else emotional_music.stream.get_length() - emotional_music.get_playback_position()
 	var weight := smoothstep(0.0, 1.0, _emotional_mix) * smoothstep(0.0, 3.0, remaining)
 	var duck := 0.0 if recorder_focus or recorder_playback else (0.06 if listening else 1.0)
 	_emotional_duck = lerpf(_emotional_duck, duck, 1.0 - exp(-delta * 7.0))

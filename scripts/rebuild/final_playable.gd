@@ -491,38 +491,7 @@ func _close_last_shift() -> void:
 	outgoing.sound = null
 	await outgoing.cover(false)
 	_ending_still()
-	var cover := stage.get_node("UserCoverArt") as TextureRect
-	var room := Control.new()
-	room.name = "ClosingLoft"
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(room, stage, Rect2(0, 0, 1600, 900))
-	var loft := preload("res://scripts/campaign/postal_loft.gd")
-	var background := UI.texture(room, str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background")), loft.ROOM)
-	RoomLight.attach(background, "postal_loft", int(core.state.minute))
-	var prints := preload("res://scripts/ui/kept_photo_view.gd")
-	for photo_id: String in loft.PHOTO_PLANES:
-		if campaign.journey.state.evidence.has(photo_id):
-			prints.place_on_surface(room, photo_id, PackedVector2Array(loft.PHOTO_PLANES[photo_id]))
-	# Both compositions lead the eye to Anne and Grandma on the right.
-	var frame := Rect2(PackedVector2Array(loft.PHOTO_PLANES.childhood_photo)[0], Vector2.ZERO)
-	for point: Vector2 in loft.PHOTO_PLANES.childhood_photo:frame = frame.expand(point)
-	room.pivot_offset = frame.get_center()
-	room.scale = Vector2.ONE * 2.9
-	room.position = Vector2(1006, 337) - room.pivot_offset
-	cover.move_to_front()
-	cover.modulate.a = 0.0
-	outgoing.move_to_front()
-	var approach := room.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	approach.tween_property(room, "scale", Vector2.ONE * 3.55, 3.6)
-	approach.tween_property(room, "position", Vector2(1100, 300) - room.pivot_offset, 3.6)
-	await outgoing.uncover(false, 0.0, 0.72)
-	outgoing.queue_free()
-	var shore := cover.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	shore.tween_interval(1.55)
-	shore.tween_property(cover, "modulate:a", 1.0, 1.45)
-	await shore.finished
-	stage.remove_child(room)
-	room.queue_free()
+	await preload("res://scripts/campaign/closing_memories.gd").play(self,outgoing)
 	busy = false
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
@@ -532,6 +501,7 @@ func _ending_still() -> void:
 	_place_cover_art()
 	sound.set_location("ending_still", 1080, true)
 	sound.play_emotional(stage)
+	stage.set_meta("closing_score",true)
 
 func _title() -> void:
 	_tarot_session.clear()
@@ -1265,7 +1235,14 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 	var extent:=portrait.texture.get_size()*height/portrait.texture.get_height()
 	UI.place(portrait,stage,Rect2(foot-Vector2(extent.x*.5,extent.y),extent))
 	if place=="record_store":
-		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
+		# Trace the solid furniture. The opening between the painted legs is floor.
+		cover = PackedVector2Array([
+			Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),
+			Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),
+			Vector2(1200,311),Vector2(1280,311),Vector2(1280,733),Vector2(1084,731),
+			Vector2(1084,900),Vector2(1051,900),Vector2(1051,731),Vector2(1013,730),
+			Vector2(1013,900),Vector2(983,900),Vector2(983,681),Vector2(935,681),
+		])
 	elif place=="tarot_shop":
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	elif place=="bookstore":
@@ -1564,7 +1541,13 @@ func _camera()->void:
 	PaperPresentation.fade_in(camera)
 	camera.closed.connect(_close)
 	camera.actor_visibility_changed.connect(func(visible:bool):if is_instance_valid(walker):walker.visible=visible)
-	camera.photo_saved.connect(func(_path:String):_bag_photos_visible=true)
+	camera.photo_saved.connect(func(path:String):
+		_bag_photos_visible=true
+		if campaign.active():
+			var recent:Array=campaign.journey.state.get("closing_photos",[]).duplicate()
+			recent.append(path.get_file())
+			campaign.journey.state.closing_photos=recent.slice(-24)
+	)
 	camera.cue.connect(func(kind:String):sound.play(kind))
 	sound.play("paper")
 	_camera_hidden_ui.clear()
