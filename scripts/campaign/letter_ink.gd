@@ -36,6 +36,7 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
     var point_size:=roundi(paper.size.y*(25.0 if english else 26.0)/812.0)
     var offset:Vector2i=SIZE_OFFSET[id]
     point_size+=roundi((offset.y if english else offset.x)*paper.size.y/740.0)
+    if id=="last_letter" and english and index==2:point_size-=1
     body.add_theme_font_size_override("normal_font_size",point_size)
     body.add_theme_constant_override("line_separation",0 if id=="visible" else (1 if id=="old_quarrel" else 2))
     if id=="food_application":

@@ -293,7 +293,8 @@ func _tr(zh:String,en:String)->String:
     return controller.host._tr(zh,en)
 
 func _labels(key:String)->Array:
-    return step.get(key+"_en",step[key]) if controller.host.preferences.values.language=="en" else step[key]
+    var language:String=controller.host.preferences.values.language
+    return step.get(key+"_"+language,step[key])
 
 func _selected_labels(key:String,selected:Array)->String:
     var labels:=_labels(key)
@@ -1319,16 +1320,13 @@ func _packing()->void:
     if not answer.has("positions"):answer.positions={}
     var pack_hint:=UI.label(area,"",Rect2(0,-6,860,60),21,MailDesk.INK)
     pack_hint.name="PackingHint"
-    pack_hint.text=_tr("把三份材料放进信封，摆不下的可以旋转。","Fit all three documents inside the envelope. Rotate a piece if it won’t fit.") if expected_token=="portfolio:1" else _tr("把物件摆进盒里，摆不下的可以旋转。","Fit the items inside the box. Rotate a piece if it won’t fit.")
-    if expected_token=="portfolio:1":
-        answer.packing_columns=step.columns
-        # The edge stays visible around the insertion area of the actual envelope.
-        var envelope_size := Vector2(step.columns,step.rows)*cell_size
-        AuthoredMail.place(area,"zhou_open",Rect2(grid_origin-Vector2(38,63),envelope_size+Vector2(76,103)))
+    pack_hint.text=_tr("把物件平放进盒子。摆不下的可以旋转。","Lay the items flat in the box. Rotate a piece if it won’t fit.")
+    if expected_token=="portfolio:1":answer.packing_columns=step.columns
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     grid.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-    if expected_token!="portfolio:1":
-        preload("res://scripts/campaign/gift_parcel.gd").packing_tray(grid)
+    var box_art:=preload("res://scripts/campaign/gift_parcel.gd")
+    box_art.packing_tray(grid,true)
+    box_art.packing_front(grid)
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
     grid.accessibility_name=_tr("箱底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
@@ -1378,7 +1376,7 @@ func _packing()->void:
         var item:Dictionary=step.items[i]
         var pos:Array=answer.positions.get(item.id,[-1,-1,false])
         var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
-        var tray := [Vector2(0,65), Vector2(185,65), Vector2(0,260)]
+        var tray := [Vector2(0,65), Vector2(185,65), Vector2(0,260), Vector2(113,260), Vector2(284,260)]
         var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else tray[i]
         var footprint := dimensions * cell_size - Vector2.ONE * 6
         var shown_size := footprint * 0.83 if int(pos[0]) < 0 else footprint
@@ -1462,9 +1460,39 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
         var caption := _caption(art,where,Rect2(dimensions*.10,dimensions*.8),16,Color("614e40"),true)
         caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         caption.rotation=-.025
+    elif id=="portfolio":
+        art=UI.paper_leaf(piece,box.grow(-3),Color("bb895d"))
+        UI.paper_leaf(art,Rect2(dimensions*Vector2(.10,.12),dimensions*Vector2(.76,.79)),Color("e9d6ae"))
+        UI.paper_leaf(art,Rect2(dimensions*Vector2(.07,.10),dimensions*Vector2(.74,.82)),Color("b88857"))
+        var tag:=UI.paper_leaf(art,Rect2(dimensions*Vector2(.16,.22),dimensions*Vector2(.55,.22)),Color("f0deb7"))
+        _caption(tag,_tr("作品集","Portfolio"),Rect2(Vector2(5,1),tag.size-Vector2(10,2)),16,MailDesk.INK).mouse_filter=MOUSE_FILTER_IGNORE
+    elif id=="process_template":
+        art=Control.new()
+        UI.place(art,piece,box)
+        var carton:=preload("res://scripts/campaign/gift_parcel.gd")
+        var w:=dimensions.x
+        var h:=dimensions.y
+        var outline:=PackedVector2Array([Vector2(4,h*.32),Vector2(w*.27,h*.32),Vector2(w*.27,5),Vector2(w*.70,5),Vector2(w*.70,h*.24),Vector2(w-5,h*.24),Vector2(w-5,h*.78),Vector2(w*.66,h*.78),Vector2(w*.66,h-4),Vector2(w*.23,h-4),Vector2(w*.23,h*.77),Vector2(4,h*.77)])
+        var texture_points:=PackedVector2Array()
+        for point:Vector2 in outline:
+            var top:Vector2=carton.TOP[0].lerp(carton.TOP[1],point.x/w)
+            var bottom:Vector2=carton.TOP[3].lerp(carton.TOP[2],point.x/w)
+            texture_points.append(top.lerp(bottom,point.y/h))
+        carton.painted_face(art,outline,texture_points)
+        for x:float in [.27,.68]:
+            var fold_line:=Line2D.new()
+            fold_line.points=PackedVector2Array([Vector2(w*x,h*.31),Vector2(w*x,h*.79)])
+            fold_line.width=1.0
+            fold_line.default_color=Color("8f6e49")
+            art.add_child(fold_line)
+    elif id=="contact_slip":
+        art=UI.paper_leaf(piece,box.grow(-5),Color("dfc793"))
+        _caption(art,_tr("晓六","Xiaoliu"),Rect2(Vector2(4,7),art.size-Vector2(8,10)),15,MailDesk.INK,true).mouse_filter=MOUSE_FILTER_IGNORE
     else:
-        var role: String = {"cv":"cici_sheet","portfolio":"zhou_open","attachments":"zhou_note"}[id]
+        var role: String = "zhou_sheet" if id=="cv" else "zhou_note"
         art = AuthoredMail.place(piece,role,box)
+        if id=="cv":
+            _caption(art,_tr("周晓六","Xiaoliu"),Rect2(dimensions*Vector2(.15,.22),dimensions*Vector2(.69,.26)),17,MailDesk.INK,true).mouse_filter=MOUSE_FILTER_IGNORE
     art.mouse_filter=MOUSE_FILTER_IGNORE
     if id in ["cv","attachments"]:
         for i: int in 3:

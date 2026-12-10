@@ -669,7 +669,7 @@ func run()->void:
                 await click("CampaignFinish")
             "pack":
                 var slim_envelope: bool=token=="portfolio:1" and current.columns==5
-                var positions:Dictionary={"cv":[0,0],"portfolio":[2,0],"attachments":[0,3] if slim_envelope else [5,0],"bone":[0,0],"toy":[3,0],"frame":[0,1]}
+                var positions:Dictionary={"cv":[0,0],"portfolio":[2,0],"attachments":[0,3] if slim_envelope else [5,0],"process_template":[2,3] if slim_envelope else [0,3],"contact_slip":[4,3] if slim_envelope else [2,3],"bone":[0,0],"toy":[3,0],"frame":[0,1]}
                 var spacing: float=host.modal.cell_size*host.modal.area.scale.x
                 for item:Dictionary in current.items:
                     if slim_envelope and item.id=="attachments":

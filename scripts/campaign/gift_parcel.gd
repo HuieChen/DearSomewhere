@@ -40,14 +40,30 @@ static func swatch(parent:Control,rect:Rect2,pixels:PackedVector2Array)->void:
     var at:=rect.position
     painted_face(parent,[at,at+Vector2(rect.size.x,0),rect.end,at+Vector2(0,rect.size.y)],pixels)
 
-static func packing_tray(parent:Control)->void:
+static func packing_tray(parent:Control,open_lid:=false)->void:
     var w:=parent.size.x
     var h:=parent.size.y
+    if open_lid:
+        painted_face(parent,[Vector2(0,0),Vector2(w,0),Vector2(w-17,-37),Vector2(17,-37)],FRONT)
+        painted_face(parent,[Vector2(8,-4),Vector2(w-8,-4),Vector2(w-19,-30),Vector2(19,-30)],TOP)
     swatch(parent,Rect2(Vector2.ZERO,parent.size),TOP)
     painted_face(parent,[Vector2.ZERO,Vector2(w,0),Vector2(w-7,8),Vector2(7,8)],FRONT)
     painted_face(parent,[Vector2(w,0),Vector2(w,h),Vector2(w-7,h-7),Vector2(w-7,8)],SIDE)
     painted_face(parent,[Vector2(0,h),Vector2(w,h),Vector2(w-7,h-7),Vector2(7,h-7)],FRONT)
     painted_face(parent,[Vector2.ZERO,Vector2(7,8),Vector2(7,h-7),Vector2(0,h)],SIDE)
+
+# A separate foreground lip hides the contents at the front of the box.
+# Picking an object up lifts it back over this edge.
+static func packing_front(parent:Control)->void:
+    var w:=parent.size.x
+    var h:=parent.size.y
+    var rim:=Control.new()
+    rim.name="BoxFrontWall"
+    rim.mouse_filter=MOUSE_FILTER_IGNORE
+    rim.z_index=3
+    parent.add_child(rim)
+    painted_face(rim,[Vector2(0,h-3),Vector2(w,h-3),Vector2(w,h+14),Vector2(0,h+14)],FRONT)
+    painted_face(rim,[Vector2(w-3,1),Vector2(w,0),Vector2(w,h+14),Vector2(w-3,h-3)],SIDE)
 
 func _face(points:PackedVector2Array,pixels:PackedVector2Array)->void:
     var uv := PackedVector2Array()

@@ -66,14 +66,14 @@ func run()->void:
     verify(node("PackingHint")!=null and pack.finish_button.disabled,"packing begins with a visible direction")
     await shot("xiaoliu-packing")
     var slim:bool=pack.step.columns==5
-    var cells:Dictionary={"cv":Vector2(0,0),"portfolio":Vector2(2,0),"attachments":Vector2(0,3) if slim else Vector2(5,0)}
+    var cells:Dictionary={"cv":Vector2(0,0),"portfolio":Vector2(2,0),"attachments":Vector2(0,3) if slim else Vector2(5,0),"process_template":Vector2(2,3) if slim else Vector2(0,3),"contact_slip":Vector2(4,3) if slim else Vector2(2,3)}
     for id:String in cells:
         await click("Pack_"+id)
         if id=="attachments" and slim:await click("PackRotate")
         var board:=node("PackingBox")
         var cell_center:Vector2=(cells[id]+Vector2(.5,.5))*pack.cell_size
         await click_at(board.get_global_transform()*cell_center)
-    verify(not pack.finish_button.disabled,"placing all three documents enables the finish action")
+    verify(not pack.finish_button.disabled,"placing all five materials enables the finish action")
     host._close()
     host.core.state.location="community_center"
     host._world("market")

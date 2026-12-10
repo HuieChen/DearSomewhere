@@ -341,8 +341,8 @@ func _input(event:InputEvent)->void:
 		if event.physical_keycode!=KEY_E and event.keycode!=KEY_E:return
 		if view=="observatory":return
 		var telescope:=stage.find_child("LookoutTelescope",true,false) if is_instance_valid(stage) else null
-		if is_instance_valid(telescope) and not busy and not is_instance_valid(modal) and telescope.near():
-			telescope.approach();get_viewport().set_input_as_handled();return
+		if is_instance_valid(telescope) and not busy and not is_instance_valid(modal) and telescope.try_shortcut():
+			get_viewport().set_input_as_handled();return
 		if _use_nearby_shop() or _use_chess_bubble() or (is_instance_valid(campaign) and campaign.interact_here()):
 			get_viewport().set_input_as_handled()
 

@@ -7,7 +7,7 @@ const LetterPocket = preload("res://scripts/campaign/letter_pull.gd")
 const WORK := {
     "rae":[["rae_folded","rae_closed"]],
     "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
-    "portfolio":[["zhou_sheet","fold"],["folded","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
+    "portfolio":[["portfolio_folder","fold"],["folded","application_box"],["lid","parcel"],["stamp","application_parcel"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
     "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
     "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","ordinary_closed"]],
@@ -15,8 +15,8 @@ const WORK := {
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
     "dog_gift":[["lid","parcel"],["band","parcel"],["tag","parcel"]],
-    "cover_letter":[["zhou_sheet","zhou_open"],["zhou_note","zhou_open"],["flap","zhou_address"],["stamp","zhou_address"]],
-    "somewhere":[["personal_sheet","fold"],["folded","collage_empty"],["flap","collage_open"],["pencil","collage_closed"],["collage_closed","outbox"]]
+    "cover_letter":[["zhou_sheet","application_box"],["zhou_note","application_box"],["lid","parcel"],["stamp","application_parcel"]],
+    "somewhere":[["personal_sheet","fold"],["folded","collage_empty"],["flap","collage_empty"],["pencil","collage_closed"],["collage_closed","outbox"]]
 }
 const SOURCE := Rect2(70, 72, 335, 260)
 const DEST := Rect2(454, 44, 520, 311)
@@ -54,6 +54,8 @@ var placement_cue := "letter_settle"
 var hinge_amount := 0.0
 var postage := false
 var inserting := false
+var boxing := false
+var fold_line := 0.0
 var envelope_mouth := Vector2.ZERO
 var envelope_bounds := Rect2()
 var envelope_face: Control
@@ -90,6 +92,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     unfolding = destination == "unfold"
     inserting = event_id=="rae" or (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
         and destination in ["ordinary_closed","cat_closed","cici_open","thanks_open","zhou_open","collage_empty"])
+    boxing = destination=="application_box"
     var source_rect := INSERT_SHEET if inserting else SOURCE
     var target_rect := INSERT_ENVELOPE if inserting else DEST
     if event_id=="rae":
@@ -101,8 +104,12 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         if source in ["folded","flap"]:
             paper_rect = Rect2(196,12,644,373)
         fold_art = _render(self, source if source != "flap" else destination, paper_rect)
-        source_rect = Rect2(paper_rect.position, Vector2(paper_rect.size.x, paper_rect.size.y * .47))
-        target_rect = Rect2(paper_rect.position + Vector2(0,paper_rect.size.y * .53), Vector2(paper_rect.size.x, paper_rect.size.y * .47))
+        fold_line = paper_rect.size.y*.5
+        if source=="flap" and destination=="collage_empty":
+            var outline:=_mail_outline(fold_art)
+            fold_line=outline.position.y-paper_rect.position.y+outline.size.y*.39
+        source_rect = Rect2(paper_rect.position, Vector2(paper_rect.size.x, fold_line))
+        target_rect = Rect2(paper_rect.position + Vector2(0,fold_line), Vector2(paper_rect.size.x, paper_rect.size.y-fold_line))
         if unfolding:
             var first_edge := source_rect
             source_rect = target_rect
@@ -112,6 +119,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         if inserting and destination not in ["cici_open","collage_empty","rae_closed"]:
             receiver_role = "standard_envelope"
         receiver = _render(self, receiver_role, target_rect)
+        if boxing:
+            envelope_bounds=Rect2(target_rect.position+Vector2(49,74),target_rect.size-Vector2(98,146))
+            target_rect=envelope_bounds
         if event_id=="future_self" and index==1:
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
         if inserting:
@@ -125,6 +135,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
                 target_rect=Rect2(outline.position+outline.size*Vector2(.15,.09),outline.size*Vector2(.70,.57))
         if postage:
             target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
+            if destination=="application_parcel":
+                target_rect=Rect2(DEST.position+DEST.size*Vector2(.57,.25),Vector2(106,79))
             if destination == "zhou_address":
                 # Reuse the paper immediately below the original stamp for
                 # the unstamped state. Put the original stamp back at its
@@ -134,7 +146,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
                 target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
-    if inserting: from_piece.z_index = 1 # Outside paper is in front of the whole envelope.
+    if inserting or boxing: from_piece.z_index = 1 # The piece is lifted over the lip.
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
     if inserting:
@@ -143,6 +155,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         var paper_fit := minf(1.0,envelope_bounds.size.x*.94/paper.size.x)
         moving_art.scale *= paper_fit
         _mount_envelope_face(receiver)
+    if boxing:
+        moving_art.scale*=minf(1.0,minf(envelope_bounds.size.x/moving_art.size.x,envelope_bounds.size.y/moving_art.size.y))
+        GiftCarton.packing_front(receiver.get_node("ApplicationBoxFloor"))
     if crease:
         _focus_art(from_piece,fold_art)
         _focus_art(to_piece,fold_art)
@@ -255,6 +270,7 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
 
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
+    if destination in ["application_box","parcel"] or source=="lid": return "letter_wood"
     if source == "stamp": return "letter_postage"
     if source == "flap": return "letter_seal"
     if destination in ["fold","unfold"]: return "letter_fold"
@@ -283,24 +299,25 @@ func _prepare_fold() -> void:
     if is_instance_valid(fold_clip): return
     # Keep the receiving half on the wood. Only the lifted half hinges at the crease.
     var original := fold_art.get_rect()
-    var half := original.size.y * .5
-    var lift_y := half if unfolding else 0.0
-    var fixed_y := 0.0 if unfolding else half
+    var lift_y := fold_line if unfolding else 0.0
+    var fixed_y := 0.0 if unfolding else fold_line
+    var lift_height:=original.size.y-fold_line if unfolding else fold_line
+    var fixed_height:=fold_line if unfolding else original.size.y-fold_line
     var lifted := fold_art.duplicate() as Control
     lifted.name = "LiftedStock"
     var stationary := Control.new()
     stationary.name = "FixedStock"
     stationary.clip_contents = true
     stationary.mouse_filter = MOUSE_FILTER_IGNORE
-    UI.place(stationary,self,Rect2(original.position+Vector2(0,fixed_y),Vector2(original.size.x,half)))
+    UI.place(stationary,self,Rect2(original.position+Vector2(0,fixed_y),Vector2(original.size.x,fixed_height)))
     fold_art.reparent(stationary,false)
     fold_art.position = Vector2(0,-fixed_y)
     fold_clip = Control.new()
     fold_clip.name = "FoldHinge"
     fold_clip.clip_contents = true
     fold_clip.mouse_filter = MOUSE_FILTER_IGNORE
-    UI.place(fold_clip,self,Rect2(original.position+Vector2(0,lift_y),Vector2(original.size.x,half)))
-    fold_clip.pivot_offset = Vector2(original.size.x*.5,0 if unfolding else half)
+    UI.place(fold_clip,self,Rect2(original.position+Vector2(0,lift_y),Vector2(original.size.x,lift_height)))
+    fold_clip.pivot_offset = Vector2(original.size.x*.5,0 if unfolding else lift_height)
     UI.place(lifted,fold_clip,Rect2(0,-lift_y,original.size.x,original.size.y))
 
 func _pose_fold(amount: float) -> void:
@@ -362,6 +379,13 @@ func _place() -> void:
             motion.chain().tween_interval(.16)
             motion.chain().tween_method(reusable_envelope._pose,1.0,0.0,.38)
             motion.chain().tween_interval(.20)
+    elif boxing:
+        var target:=envelope_bounds.get_center()-moving_art.size*moving_art.scale*.5
+        if writer=="cover_letter" and packing_step==1:target.y+=34
+        motion.tween_property(from_piece,"position",target,.28)
+        motion.tween_property(moving_art,"rotation",0.0,.20)
+        motion.tween_property(moving_art,"position",Vector2.ZERO,.20)
+        motion.chain().tween_callback(func():from_piece.z_index=0)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         motion.tween_property(from_piece,"position",target,.16)
@@ -388,7 +412,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     held = false
     tracking = false
     moving = false
-    if inserting: from_piece.z_index=1
+    if inserting or boxing: from_piece.z_index=1
     set_process_input(false)
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -451,6 +475,19 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var box := Rect2(Vector2.ZERO,frame.size)
     var mid := box.size*.5
     match role:
+        "application_box":
+            var floor:=Control.new()
+            floor.name="ApplicationBoxFloor"
+            floor.mouse_filter=MOUSE_FILTER_IGNORE
+            UI.place(floor,art,Rect2(49,74,box.size.x-98,box.size.y-146))
+            GiftCarton.packing_tray(floor,true)
+            if writer=="cover_letter" and packing_step==1:
+                Mail.place(floor,"zhou_sheet",Rect2(floor.size*.10,floor.size*Vector2(.64,.77)))
+        "application_parcel":
+            GiftCarton.place(art,box,2)
+        "portfolio_folder":
+            var folder:=UI.paper_leaf(art,box.grow(-12),Color("bb895d"))
+            UI.paper_leaf(folder,Rect2(folder.size*Vector2(.12,.13),folder.size*Vector2(.74,.74)),Color("e8d4af"))
         "rae_folded":
             Mail.place_rae_enclosure(art,box)
         "folded":
@@ -478,7 +515,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
-            GiftCarton.place(art,box,packing_step,role=="lid")
+            GiftCarton.place(art,box,packing_step if writer=="dog_gift" else 0,role=="lid")
         "outbox":
             var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)

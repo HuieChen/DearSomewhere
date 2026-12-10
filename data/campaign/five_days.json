@@ -498,13 +498,13 @@
           "title": "周晓六",
           "speaker": "周晓六",
           "lines": [
-            "这些要寄出去。简历别折到名字，附件放在文件夹旁边就行。"
+            "这些要寄出去。简历别折到名字，附件和纸样放在文件夹旁边就行。"
           ],
           "turns": [
             {
               "speaker": "周晓六",
-              "zh": "这些要寄出去。简历别折到名字，附件放在文件夹旁边就行。",
-              "en": "These are ready to go. Just don't fold the résumé through my name. The attachments can go beside the folder."
+              "zh": "这些要寄出去。简历别折到名字，附件和纸样放在文件夹旁边就行。",
+              "en": "These are ready to go. Just don't fold the résumé through my name. The attachments and paper template can go beside the folder."
             },
             {
               "speaker": "Anne",
@@ -513,8 +513,8 @@
             },
             {
               "speaker": "周晓六",
-              "zh": "行。各放各的，边角别露出来。合得上就贴邮票吧。",
-              "en": "Sure. Lay everything flat, nothing on top of anything else. If all the corners fit, it’s ready for a stamp."
+              "zh": "行。平放进盒子，边角别露出来。盒盖合得上就贴邮票吧。",
+              "en": "Sure. Lay everything flat in the box. If the lid closes over every corner, it’s ready for a stamp."
             },
             {
               "speaker": "周晓六",
@@ -527,7 +527,7 @@
         {
           "kind": "pack",
           "place": "post_office",
-          "title": "求职信封",
+          "title": "求职材料盒",
           "columns": 5,
           "rows": 4,
           "items": [
@@ -551,9 +551,23 @@
               "w": 1,
               "h": 2,
               "label_en": "Attachments"
+            },
+            {
+              "id": "process_template",
+              "label": "纸样",
+              "w": 2,
+              "h": 1,
+              "label_en": "Paper template"
+            },
+            {
+              "id": "contact_slip",
+              "label": "联系卡",
+              "w": 1,
+              "h": 1,
+              "label_en": "Contact card"
             }
           ],
-          "title_en": "Application envelope"
+          "title_en": "Application box"
         },
         {
           "kind": "sequence",
@@ -565,11 +579,17 @@
             "封口",
             "贴邮票"
           ],
+          "actions_zh": [
+            "合上文件夹",
+            "放进材料盒",
+            "合上盒盖",
+            "贴邮票"
+          ],
           "title_en": "Mail the application",
           "actions_en": [
             "Close the folder",
-            "Slip it into the envelope",
-            "Seal it",
+            "Place it in the application box",
+            "Close the lid",
             "Add a stamp"
           ]
         }
@@ -3517,8 +3537,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "两张合照我都喜欢，你替南星挑一张吧。放在玩具旁边，别叫骨头把照片压弯了。",
-              "en": "I like both pictures. Pick one for Star South, would you? Slip it beside the toy, where the bone won’t bend it."
+              "zh": "两张合照我都喜欢，你替南星挑一张吧。放进礼盒，挨着玩具，别叫骨头把照片压弯了。",
+              "en": "I like both pictures. Pick one for Star South, would you? Put it in the gift box beside the toy, where the bone won’t bend it."
             }
           ],
           "title_en": "cici"
@@ -3836,11 +3856,17 @@
             "封口",
             "贴邮票"
           ],
+          "actions_zh": [
+            "把确认稿放进盒子",
+            "附上作品索引",
+            "合上盒盖",
+            "贴邮票"
+          ],
           "title_en": "Mail the approved draft",
           "actions_en": [
-            "Insert the approved draft",
+            "Place the approved draft in the box",
             "Add the portfolio index",
-            "Seal it",
+            "Close the lid",
             "Add a stamp"
           ]
         }
@@ -3900,12 +3926,12 @@
           "pages": [
             "亲爱的Anne：\n\n如果你读到这封信，说明你已经走到了这里。\n\n我不知道你现在是什么样子。也许你已经在这个小镇认识了不少人，也许你还是不太习惯这里的生活。不过，我希望你至少有几天是过得轻松的。\n\n我以前总觉得，人生应该有一个明确的方向。年轻的时候想做很多事情，后来又觉得有些事情必须完成，还有一些事情不能放弃。等到年纪大了，才发现自己花了太多时间担心还没有发生的事。\n\n我有时候也会害怕。",
             "害怕时间不够，害怕有些话来不及说，害怕还有很多地方没有去过，还有很多想做的事情没有做完。\n\n不过，最近我认识了一些很有意思的人。我们会一起吃饭，聊天，偶尔也会为了很小的事情争论半天。生活好像又变得热闹起来了。\n\n我想告诉你的是，你不用急着成为一个什么样的人。\n\n如果现在还不知道自己喜欢什么，也没有关系。可以先去看看海，认识一些新朋友，去没去过的地方，或者什么也不做，只是好好睡一觉。\n\n人生有很多事情没有标准答案。我花了很长时间才慢慢明白这一点。",
-            "我也不希望你因为我的故事，就觉得自己应该做出什么选择。\n\n你有自己的生活。\n\n如果有一天，你找到了一个让自己觉得自在的地方，那就在那里多待一会儿吧。不必急着离开，也不必急着给它取一个名字。\n\n至于我，你不需要把我记得那么完整。\n\n记住那些让你开心的事情就好了。\n\n爱你的，\n\n外婆"
+            "我也不希望你因为我的故事，就觉得自己应该做出什么选择。\n\n你有自己的生活。\n\n如果有一天，你找到了一个让自己觉得自在的地方，那就在那里多待一会儿吧。不必急着离开，也不必急着给它取一个名字。你不必去想你没有走过的那条路上有多么鲜花盛放，只要用鼻子去感受空气的流动，就能看到最美的颜色。\n\n至于我，你不需要把我记得那么完整。\n\n记住那些让你开心的事情就好了。\n\n爱你的，\n\n外婆"
           ],
           "pages_en": [
             "Dear Anne,\n\nSo you’ve made it this far.\n\nI wonder how you’re getting on. Do you know many people in town yet? It may still feel strange there. I hope you’ve had a few easy days, anyway.\n\nWhen I was young I thought I ought to know where I was going. I had so many things I wanted to do. Then there were things I had to finish, things I couldn’t bring myself to give up. Looking back, I wish I’d spent less time worrying about what might happen.\n\nI do still get scared.",
             "I worry I’ll run out of time. There’s so much I haven’t done, places I haven’t been. And there are things I’d hate to leave unsaid.\n\nI’ve met some lovely people lately. We eat together and talk. You’d be surprised how long we can keep an argument going over some little thing. I’d forgotten how nice it was to have company.\n\nAnne, you’ve got time to work out who you want to be.\n\nIt’s all right if you don’t know what you like yet. You could go down to the sea, meet somebody new, go somewhere you’ve never been. Or just have a good long sleep.\n\nIt took me years to realize how often there’s more than one right answer.",
-            "Just because I’ve told you about my life, I hope you don’t feel you have to go one way or another.\n\nYou have a life of your own, love.\n\nIf you find a place where you feel at home, stay a while. There’s no hurry to leave. You don’t have to decide what to call it yet, either.\n\nAnd Anne, you don’t have to remember every last thing about me.\n\nThe bits that made you happy will do.\n\nAll my love,\n\nGrandma"
+            "Just because I’ve told you about my life, I hope you don’t feel you have to go one way or another.\n\nYou have a life of your own, love.\n\nIf you find a place where you feel at home, stay a while. There’s no hurry to leave. You don’t have to decide what to call it yet, either. You don’t have to wonder how beautifully the flowers bloomed along the road you never took. Feel the air move as you breathe, and you’ll see the most beautiful colors.\n\nAnd Anne, you don’t have to remember every last thing about me.\n\nThe bits that made you happy will do.\n\nAll my love,\n\nGrandma"
           ],
           "title_en": "For Anne",
           "finish": "把信纸折回去",
