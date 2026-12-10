@@ -1,35 +1,78 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// Masks follow the painted fixtures and panes in the source textures.
-uniform vec4 pane_a;
-uniform vec4 pane_b;
-uniform vec4 pane_c;
+// Select the authored pigments, never a rectangle over the painting.
+uniform bool postal_windows = false;
+uniform bool loft_windows = false;
 uniform vec4 bulb_a;
 uniform vec4 bulb_b;
-uniform vec4 star_fixture;
 uniform vec4 room_tint : source_color = vec4(1.0);
 uniform vec4 sky_tint : source_color = vec4(1.0);
 uniform float lamps : hint_range(0, 1);
 uniform float painted_bulb : hint_range(0, 1);
 
-float pane(vec2 p, vec4 bounds) {
-    vec2 edge = min(p-bounds.xy, bounds.zw-p);
-    return smoothstep(0.0, 0.004, min(edge.x,edge.y));
+// Soft locality prevents matching the same colours elsewhere in the room.
+// The falloff crosses opaque wood or plaster, not the edge of the glass.
+float nearby(vec2 p, vec2 center, vec2 radius) {
+    return 1.0 - smoothstep(0.69, 1.0, length((p - center) / radius));
 }
+
+// A rounded falloff inside the surrounding wood keeps similarly coloured
+// mail and wall panels outside the glass treatment. Ink defines the edge.
+float glazing(vec2 p, vec2 center, vec2 radius) {
+    vec2 d = (p-center)/radius;
+    d *= d;
+    return 1.0-smoothstep(1.02,1.72,dot(d,d));
+}
+
+float postal_sky(vec2 p, vec3 ink) {
+    // The two rooms share a single 5120 x 1440 atlas. The entrance has
+    // green muntins, the desk has a striped awning, a chair and stationery.
+    float haze = smoothstep(.48,.57,ink.g);
+    float counter = glazing(p,vec2(.2635,.333),vec2(.102,.207));
+    float trim = smoothstep(.023,.048,ink.g-ink.b) * smoothstep(.035,.085,ink.b-ink.r);
+    counter *= (1.0-trim) * smoothstep(.49,.56,ink.g) * smoothstep(.475,.59,ink.b);
+    counter *= smoothstep(-.17,-.11,ink.b-ink.r);
+    float door = glazing(p,vec2(.0795,.357),vec2(.049,.138));
+    door *= smoothstep(.475,.515,ink.b) * smoothstep(.45,.53,ink.g);
+    // The workroom sky extends up beside the awning. Keep the painted
+    // brass supports, burnt sienna chair and ivory book stack in warm light.
+    float desk = glazing(p, vec2(.738,.411), vec2(.128,.247));
+    float horizon = smoothstep(.496,.586,ink.b) * smoothstep(-.089,-.028,ink.g-ink.r);
+    float books = nearby(p,vec2(.701,.57),vec2(.042,.054)) *
+                  smoothstep(.765,.82,ink.g) * smoothstep(.025,.051,ink.g-ink.r);
+    desk *= horizon * haze * (1.0-books);
+    return max(counter,max(door,desk));
+}
+
+float loft_sky(vec2 p, vec3 ink) {
+    // The window is unprinted white behind the dreamcatcher and desk lamp.
+    float white = smoothstep(.51,.97,min(ink.r,min(ink.g,ink.b)));
+    float glass = nearby(p,vec2(.513,.127),vec2(.112,.184)) * white;
+    glass *= 1.0-smoothstep(.018,.105,ink.r-ink.b);
+    float skylight = nearby(p,vec2(.092,.015),vec2(.095,.121)) *
+                     smoothstep(.075,.145,ink.b-ink.r);
+    return max(glass,skylight);
+}
+
 float ellipse(vec2 p, vec4 bulb, float spread) {
     vec2 radius = max(bulb.zw*spread,vec2(0.0001));
     return 1.0-smoothstep(0.65,1.0,length((p-bulb.xy)/radius));
 }
 void fragment() {
     vec3 ink = COLOR.rgb;
-    float glass = max(pane(UV,pane_c),max(pane(UV,pane_a),pane(UV,pane_b)));
+    float glass = 0.0;
+    if (postal_windows) { glass = postal_sky(UV,ink); }
+    if (loft_windows) { glass = loft_sky(UV,ink); }
     float source = max(ellipse(UV,bulb_a,1.0),ellipse(UV,bulb_b,1.0));
     float pool = max(ellipse(UV,bulb_a,5.5),ellipse(UV,bulb_b,5.5));
-    vec3 lit = mix(ink*room_tint.rgb,ink*sky_tint.rgb,glass);
+    // Distant light lifts toward the horizon, including on the blank loft sky.
+    float height = loft_windows ? smoothstep(.03,.22,UV.y) : smoothstep(.15,.58,UV.y);
+    vec3 sky = mix(sky_tint.rgb,room_tint.rgb,height*.26);
+    vec3 lit = ink * mix(room_tint.rgb,sky,glass);
     // Reuse the star's painted silhouette. Its saturated yellow pigment
     // separates the blades from the beige wall and the mirror below.
-    float star_area = pane(UV,star_fixture);
+    float star_area = loft_windows ? nearby(UV,vec2(.730,.139),vec2(.117,.179)) : 0.0;
     float yellow_paint = smoothstep(0.32,0.53,ink.g-ink.b) *
                          smoothstep(0.67,0.83,ink.r);
     float star = star_area * yellow_paint;

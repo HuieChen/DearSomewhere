@@ -1850,7 +1850,7 @@ func _show_charred_truck_achievement() -> void:
 	if is_instance_valid(_achievement_toast):
 		_achievement_toast.queue_free()
 
-	# The charred-truck shader owns the room colour. Keep the achievement paper
+	# The charred-truck shader owns the room colour. Keep the achievement note
 	# in front of the smoke and let stove and tool input pass through it.
 	var overlay := CanvasLayer.new()
 	overlay.name = "CharredTruckAchievement"
@@ -1859,26 +1859,51 @@ func _show_charred_truck_achievement() -> void:
 
 	var paper := PanelContainer.new()
 	paper.name = "AchievementPaper"
-	paper.size = Vector2(790, 250)
+	paper.size = Vector2(900 if context.get("locale", "zh") == "en" else 790, 230)
 	paper.position = Vector2(800, 473) - paper.size * .5
+	paper.pivot_offset = paper.size * .5
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paper.add_theme_stylebox_override("panel", PaperPanel.new())
+	var stock := PaperPanel.new()
+	stock.modulate_color = Color("e9c78e")
+	paper.add_theme_stylebox_override("panel", stock)
 	overlay.add_child(paper)
 
-	var body := VBoxContainer.new()
-	body.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_theme_constant_override("separation", 12)
+	var body := Control.new()
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.add_child(body)
 
-	var heading := _label(body, "成就解锁", Vector2.ZERO, 25, MUTED)
-	var title := _label(body, "碳烤餐车", Vector2.ZERO, 62, DARK)
+	var grain := TextureRect.new()
+	grain.name = "AchievementGrain"
+	grain.texture = preload("res://modules/restaurant/assets/paper/ivory_fibers.png")
+	grain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	grain.stretch_mode = TextureRect.STRETCH_SCALE
+	grain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grain.modulate.a = 0.20
+	grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(grain)
+
+	var tag := PanelContainer.new()
+	tag.name = "AchievementTab"
+	tag.position = Vector2(12, 2)
+	tag.size = Vector2(300 if context.get("locale", "zh") == "en" else 214, 44)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_stylebox_override("panel", UI.label_stock(Color("d7aa69"), Vector2(19, 6)))
+	body.add_child(tag)
+	var heading := _label(tag, "成就解锁", Vector2.ZERO, 24, Color("69472c"))
+	var title := _label(body, "碳烤餐车", Vector2(0, 54), 62, Color("493b2c"))
+	title.size = Vector2(paper.size.x - 68, 102)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	for line: Label in [heading, title]:
 		line.add_theme_font_override("font", PaperInk.font())
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	_achievement_toast = overlay
-	PaperPresentation.fade_in(paper)
+	world.audio.play_effect("paper", .55)
+	paper.modulate.a = 0.0
+	paper.scale = Vector2(.96, .96)
+	var arrival := paper.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	arrival.tween_property(paper, "modulate:a", 1.0, .22)
+	arrival.tween_property(paper, "scale", Vector2.ONE, .22)
 	var hold := overlay.create_tween()
 	hold.tween_interval(4.36)
 	hold.tween_callback(PaperPresentation.leave.bind(paper, overlay.queue_free))

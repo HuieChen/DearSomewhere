@@ -111,6 +111,8 @@ func run():
 		var stock := paper.get_theme_stylebox("panel") as StyleBoxTexture
 		var kitchen_paper := preload("res://modules/restaurant/ui/paper_panel_style.gd").new()
 		check(stock != null and stock.texture == kitchen_paper.texture, "achievement uses the kitchen's painted paper")
+		check(stock != null and stock.modulate_color.r > stock.modulate_color.g and stock.modulate_color.g > stock.modulate_color.b, "achievement paper keeps the toasted ochre palette")
+		check(paper.find_child("AchievementTab", true, false) != null and paper.find_child("AchievementGrain", true, false) != null, "achievement reuses the kitchen's paper label and fibre")
 		check(named_title.get_theme_font("font") == preload("res://modules/restaurant/ui/paper_ink.gd").font() and named_title.get_theme_font_size("font_size") >= 60, "large title uses the kitchen's handwriting")
 		check(toast.get_child_count() == 1 and paper.mouse_filter == Control.MOUSE_FILTER_IGNORE, "paper leaves the room visible and passes input")
 		if DisplayServer.get_name() != "headless":
@@ -121,7 +123,7 @@ func run():
 				var paper_rect := paper.get_global_rect()
 				var ink_width := named_title.get_theme_font("font").get_string_size(named_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, named_title.get_theme_font_size("font_size")).x
 				check(root.get_visible_rect().encloses(paper_rect) and paper_rect.get_center().distance_to(Vector2(800,473)) < 2.0, "paper is centred and fully visible at " + str(viewport))
-				check(paper_rect.encloses(named_title.get_global_rect()) and ink_width < named_title.size.x, "localized title fits on the paper at " + str(viewport))
+				check(paper_rect.encloses(named_title.get_global_rect()) and ink_width + 60.0 < named_title.size.x, "localized title has breathing room on the paper at " + str(viewport))
 				print("ACHIEVEMENT_FRAME ", named_title.text, " requested=", viewport, " captured=", frame.get_size())
 	await wait_s(.8)
 	check(burner.charred and burner.smoke>0,"oil actually reaching the lit ring chars and smokes the truck")

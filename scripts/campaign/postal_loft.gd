@@ -342,6 +342,9 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     object.accessibility_name=title+" · "+put_back
     object.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     preload("res://scripts/campaign/daily_mail_desk.gd").bare(object)
+    # Keep the put-back target focusable without painting its hit box over the room.
+    object.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+    object.set_meta("feedback_light",Rect2(Vector2.ZERO,bounds.size*zoom+Vector2(36,36)))
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
     object.pressed.connect(root.request_close)
     object.grab_focus()
