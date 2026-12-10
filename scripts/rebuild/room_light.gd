@@ -3,15 +3,16 @@ extends RefCounted
 const Atmosphere=preload("res://scripts/rebuild/street_atmosphere.gd")
 const PAINT=preload("res://scripts/rebuild/room_light.gdshader")
 const ROOM_COLORS=[Color("fff9f0"),Color.WHITE,Color("f4d4b7"),Color("abb0bf")]
+# The harbor, hat and curved curtains share a single painting. Grade it as a whole.
+const TAROT_COLORS=[Color("fff9f0"),Color.WHITE,Color("f4d4b7"),Color("848da9")]
 const SKY_COLORS=[Color("d5e1ff"),Color.WHITE,Color("ffae83"),Color("39446d")]
 const PANES={
     "post_office":[Vector4(.17,.156,.353,.508),Vector4(.036,.23,.121,.468),Vector4(.632,.305,.84,.600)],
-    "tarot_shop":[Vector4(.337,.092,.593,.543)],
     "postal_loft":[Vector4(.44,.033,.586,.215)]
 }
 const BULBS={
     "bookstore":[Vector4(.501,.163,.024,.043),Vector4(.079,.565,.026,.012)],
-    "tarot_shop":[Vector4(.677,.69,.012,.022)],
+    "tarot_shop":[Vector4(.673,.648,.009,.020)],
     "postal_loft":[Vector4(.561,.186,.021,.018)],
     "record_store":[Vector4(.79,-.045,.065,.095)],
     "post_office":[Vector4(.288,-.036,.047,.079),Vector4(.716,-.035,.045,.074)],
@@ -29,6 +30,7 @@ static func color_at(minute:float,colors:Array)->Color:
 static func attach(node:CanvasItem,room:String,minute:int)->void:
     var mat:=ShaderMaterial.new()
     mat.shader=PAINT
+    node.set_meta("room_palette",TAROT_COLORS if room=="tarot_shop" else ROOM_COLORS)
     var panes:Array=PANES.get(room,[])
     var lamps:Array=BULBS.get(room,[])
     for i in panes.size():mat.set_shader_parameter(["pane_a","pane_b","pane_c"][i],panes[i])
@@ -49,7 +51,7 @@ static func set_minute(node:CanvasItem,minute:int,animate:bool)->void:
     var apply:=func(value:float):
         node.set_meta("light_minute",value)
         var mat:=node.material as ShaderMaterial
-        mat.set_shader_parameter("room_tint",color_at(value,ROOM_COLORS))
+        mat.set_shader_parameter("room_tint",color_at(value,node.get_meta("room_palette",ROOM_COLORS)))
         mat.set_shader_parameter("sky_tint",color_at(value,SKY_COLORS))
         mat.set_shader_parameter("lamps",lamp_level(value))
     if animate and node.is_inside_tree():

@@ -106,15 +106,23 @@ func run():
 			if label.text == ("Charcoal-grilled Truck" if "--english" in OS.get_cmdline_user_args() else "碳烤餐车"):
 				named_title = label
 	check(is_instance_valid(named_title) and named_title.is_visible_in_tree() and game.achievements.has_charred_truck(), "saved achievement presents its localized name over the truck")
-	if is_instance_valid(named_title) and DisplayServer.get_name() != "headless":
-		await wait_s(.48)
-		await RenderingServer.frame_post_draw
-		var visible_rect: Rect2 = named_title.get_global_rect()
+	if is_instance_valid(named_title):
 		var paper := toast.get_node_or_null("AchievementPaper") as PanelContainer
-		print("ACHIEVEMENT_BOUNDS ",visible_rect," paper=",paper.get_global_rect() if paper else Rect2()," font=",named_title.get_theme_font_size("font_size"))
-		check(is_instance_valid(paper) and root.get_visible_rect().encloses(paper.get_global_rect()) and paper.get_global_rect().get_center().distance_to(Vector2(800,473))<25 and named_title.get_theme_font_size("font_size")>=60, "the framed achievement is large and centred in the captured frame")
-		root.get_texture().get_image().save_png(folder.path_join("achievement-unlock.png"))
-		print("ACHIEVEMENT_FRAME ", named_title.text)
+		var stock := paper.get_theme_stylebox("panel") as StyleBoxTexture
+		var kitchen_paper := preload("res://modules/restaurant/ui/paper_panel_style.gd").new()
+		check(stock != null and stock.texture == kitchen_paper.texture, "achievement uses the kitchen's painted paper")
+		check(named_title.get_theme_font("font") == preload("res://modules/restaurant/ui/paper_ink.gd").font() and named_title.get_theme_font_size("font_size") >= 60, "large title uses the kitchen's handwriting")
+		check(toast.get_child_count() == 1 and paper.mouse_filter == Control.MOUSE_FILTER_IGNORE, "paper leaves the room visible and passes input")
+		if DisplayServer.get_name() != "headless":
+			await wait_s(.28)
+			for viewport: Vector2i in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080)]:
+				root.size = viewport
+				var frame := await snap("achievement-%dx%d" % [viewport.x, viewport.y])
+				var paper_rect := paper.get_global_rect()
+				var ink_width := named_title.get_theme_font("font").get_string_size(named_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, named_title.get_theme_font_size("font_size")).x
+				check(root.get_visible_rect().encloses(paper_rect) and paper_rect.get_center().distance_to(Vector2(800,473)) < 2.0, "paper is centred and fully visible at " + str(viewport))
+				check(paper_rect.encloses(named_title.get_global_rect()) and ink_width < named_title.size.x, "localized title fits on the paper at " + str(viewport))
+				print("ACHIEVEMENT_FRAME ", named_title.text, " requested=", viewport, " captured=", frame.get_size())
 	await wait_s(.8)
 	check(burner.charred and burner.smoke>0,"oil actually reaching the lit ring chars and smokes the truck")
 	check(is_equal_approx(burner.fuel_mass_kg-before_fuel,.00273),"burner fuel retains the exact mass of the 3 ml oil portion")
@@ -159,6 +167,10 @@ func run():
 	check(failed.unlock_charred_truck()==-1 and failed.pending and not failed.has_charred_truck(),"blocked save keeps achievement pending and reports no false success")
 	DirAccess.remove_absolute(failed.path+".tmp")
 	check(failed.unlock_charred_truck()==1 and not failed.pending,"the same pending achievement saves on retry")
+	var paper_deadline := Time.get_ticks_msec() + 5400
+	while is_instance_valid(toast) and Time.get_ticks_msec() < paper_deadline:
+		await process_frame
+	check(not is_instance_valid(toast), "paper fades out and leaves the kitchen")
 	reopened=null
 	failed=null
 	world.audio.shutdown()
