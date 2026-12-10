@@ -114,6 +114,7 @@ func run()->void:
             var board:=node("PackingBox")
             var cell_center:Vector2=(cells[id]+Vector2(.5,.5))*pack.cell_size
             await click_at(board.get_global_transform()*cell_center)
+        verify(pack.answer.positions.get(id,[-1])[0]==int(cells[id].x),id+" is in its own selected slot")
         var stored:=node("Pack_"+id)
         verify(stored.z_index>node("PackingBox").z_index and stored.z_index<node("BoxFrontWall").z_index,
             id+" settles inside the box")

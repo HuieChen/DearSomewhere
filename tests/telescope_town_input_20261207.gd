@@ -112,6 +112,22 @@ func run()->void:
     await key(KEY_E);await settle(.4)
     verify(host._observation.selected==4,"selected nebula survives reload")
     await key(KEY_ESCAPE);await settle(.4)
+    var hotspot:=node("LookoutTelescope")
+    var walker=host.walker
+    walker.foot.x=hotspot.FOOT.x-315.0
+    await settle(.5)
+    var start:Vector2=walker.foot
+    var hover:=InputEventMouseMotion.new()
+    hover.position=root.get_final_transform()*hotspot.hit.get_global_rect().get_center()
+    hover.global_position=hover.position
+    root.push_input(hover,true)
+    await process_frame
+    await process_frame
+    verify(not hotspot.near() and hotspot.hint.is_visible_in_tree(),"E prompt is available while still away from the lens")
+    await key(KEY_E)
+    verify(host.view=="observatory" and walker.foot.distance_to(start)<1.0,"one E opens directly from the visible prompt")
+    await key(KEY_ESCAPE);await settle(.4)
+    verify(host.view=="world" and host.walker.foot.distance_to(start)<1.0,"direct entry returns to the same street spot")
     finish()
 func native_escape()->void:
     # Observed Windows input: the logical Escape is correct while the

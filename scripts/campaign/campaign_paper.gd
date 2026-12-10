@@ -1492,6 +1492,7 @@ func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotate
             UI.paper_leaf(leaf,Rect2(Vector2.ZERO,extent-Vector2(5,7)),Color("f4eddb"))
         "process_template":
             var art:=Control.new()
+            art.mouse_filter=MOUSE_FILTER_IGNORE
             UI.place(art,leaf,Rect2(Vector2.ZERO,extent))
             var carton:=preload("res://scripts/campaign/gift_parcel.gd")
             var w:=extent.x

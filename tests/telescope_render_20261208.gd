@@ -4,7 +4,10 @@ var view:Control
 var checks:=0
 var failures:Array=[]
 var out:=OS.get_environment("TELESCOPE_QA")
-func _initialize()->void:call_deferred("run")
+func _initialize()->void:
+	for arg:String in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
+	call_deferred("run")
 func verify(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failures.append(label);print("FAIL ",label)
@@ -50,7 +53,7 @@ func check_depth()->void:
 	verify(is_equal_approx(view.space.camera.fov,fov),"depth travel retains lens field of view")
 	await create_timer(.10).timeout
 	var coast:float=view.space.camera.position.distance_to(near_position)
-	verify(coast>0 and coast<3.2,"release glides a short distance")
+	verify(coast>0 and coast<3.2,"release glides a short distance: "+str(coast))
 	await create_timer(1.1).timeout
 	near_position=view.space.camera.position
 	await create_timer(.16).timeout
@@ -127,6 +130,27 @@ func check_depth()->void:
 	verify(samples[0].distance_to(samples[2])<.02,"same one-second hold at 30 and 120 fps reaches the same point")
 	view.reset_view();view.set_process(true)
 
+func check_science_structure()->void:
+	for i in 3:
+		view.select_target(i)
+		view.station=85.0
+		view.station_goal=view.station
+		view._camera()
+		var shape:Node3D=view.space.structure
+		verify(is_instance_valid(shape) and not shape.visible and view.space.components[0].visible,"survey stays clear before the depth transition")
+		view.station=195.0
+		view.station_goal=view.station
+		view._camera()
+		verify(shape.visible and not view.space.components[0].visible,"enter a connected target-specific structure")
+		verify(shape.get_child_count()==(3 if i==2 else 1),"scientific mesh or one continuous relief")
+		verify(not str(view.photo_metadata().get("structure_source","")).is_empty(),"photograph records the science source")
+		var frame:Image=await view.capture_image()
+		frame.resize(960,540,Image.INTERPOLATE_BILINEAR)
+		frame.save_jpg(out.path_join("structure-"+str(i)+".jpg"),.95)
+	view.select_target(0)
+	view.reset_view()
+	await settle()
+
 func run()->void:
 	root.unfocusable=true;root.size=Vector2i(1600,900);root.position=Vector2i(-15000,-15000)
 	if "--visible-depth-review" in OS.get_cmdline_user_args():
@@ -136,6 +160,7 @@ func run()->void:
 	view=Viewer.new();view.save_state=func(_d:Dictionary):return true
 	root.add_child(view);view.size=Vector2(1600,900);await settle()
 	await check_depth()
+	await check_science_structure()
 	view.set_process(false)
 	var lens:float=view.distance
 	wheel(true)

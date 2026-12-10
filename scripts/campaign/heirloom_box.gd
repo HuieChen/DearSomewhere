@@ -300,7 +300,10 @@ func contents(desk:Control)->void:
             host.sound.play("paper")
             render()
         else:host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error)))
-    UI.label(desk,tr2("唱片已装好，可以带去唱片店。","Record packed for the record shop.") if state.disc else tr2("四封信，一张唱片。","Four letters and a record."),Rect2(248,633,845,49),25,INK)
+    var invitation:=tr2("去找 Xanni 听听吧。","Let’s go listen with Xanni.")
+    if state.disc:invitation=tr2("唱片收好了。去找 Xanni 听听吧。","The record’s in my bag. Let’s go listen with Xanni.")
+    var hint:=UI.label(desk,invitation,Rect2(248,633,1010,49),25,INK)
+    hint.name="HeirloomRecordHint"
 
 func read_letter(i:int)->void:
     var game=host

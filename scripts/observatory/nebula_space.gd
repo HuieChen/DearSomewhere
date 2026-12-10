@@ -13,9 +13,19 @@ var dust_view:SubViewport
 var dust_ink:ShaderMaterial
 var dust_screen:MeshInstance3D
 var starfield:MultiMeshInstance3D
+var structure:Node3D
+var structure_materials:Array[ShaderMaterial]=[]
+var structure_source:= ""
 static var grain:ImageTexture3D
 const FIELD_PERIOD:=512.0
 const RETREAT:=-18.0
+const STRUCTURE_START:=126.0
+const INTERIOR_START:=168.0
+const SCATTER=preload("res://scripts/observatory/cloud_scatter.gdshader")
+const SCIENCE_MODELS:={
+	"pillars": ["https://science.nasa.gov/3d-resources/pillars-of-creation/",Color("bc8372"),83.0],
+	"crab": ["https://www.si.edu/object/dpo_3d_200117",Color("88bcea"),99.0],
+}
 
 # World axes for the target's corridor. Unlike a camera-relative effect this
 # frame stays put when the observer turns to look across or behind it.
@@ -57,7 +67,8 @@ func build(entry:Dictionary)->void:
 	if loaded_id==str(entry.id):return
 	loaded_id=str(entry.id)
 	if is_instance_valid(model):remove_child(model);model.queue_free()
-	components.clear();vertices=0;model=Node3D.new();add_child(model)
+	components.clear();structure_materials.clear();structure_source="";structure=null
+	vertices=0;model=Node3D.new();add_child(model)
 	var entries=preload("res://scripts/observatory/telescope_catalog.gd").entries()
 	for i in entries.size():
 		if entries[i].id!=entry.id:continue
@@ -104,7 +115,115 @@ func build(entry:Dictionary)->void:
 		var anchor:=Node3D.new();anchor.rotation=Vector3(aim.y,-aim.x,0);model.add_child(anchor)
 		anchor.add_child(sheet);sheet.position.z=-184
 		components.append(sheet);vertices+=points.size()
+		if loaded_id in SCIENCE_MODELS:
+			_build_science_model(texture)
+		elif loaded_id=="eta_carinae":
+			_build_cliffs(texture,depth_image)
 	bounds=AABB(Vector3(-180,-180,-180),Vector3(360,360,360))
+func _build_science_model(texture:Texture2D)->void:
+	var definition:Array=SCIENCE_MODELS[loaded_id]
+	var source_path:="res://assets/observatory_20261207/"+loaded_id+"_science_mesh.json"
+	var dataset:Variant=JSON.parse_string(FileAccess.get_file_as_string(source_path))
+	if not dataset is Dictionary:return
+	structure_source=definition[0]
+	structure=Node3D.new()
+	structure.name="SurveyStructure"
+	structure.transform=Transform3D(target_frame,target_frame*Vector3(0,0,204))
+	model.add_child(structure)
+	var span:float=definition[2]
+	for part:Dictionary in dataset.parts:
+		var cloud_data:=Marshalls.base64_to_raw(part.vertices).to_float32_array()
+		var points:=PackedVector3Array()
+		var normals:=PackedVector3Array()
+		for i in range(0,cloud_data.size(),6):
+			points.append(Vector3(cloud_data[i],cloud_data[i+1],cloud_data[i+2])*span)
+			normals.append(Vector3(cloud_data[i+3],cloud_data[i+4],cloud_data[i+5]))
+		var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=points
+		arrays[Mesh.ARRAY_NORMAL]=normals
+		arrays[Mesh.ARRAY_INDEX]=Marshalls.base64_to_raw(part.triangles).to_int32_array()
+		var mesh:=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		var surface:=MeshInstance3D.new()
+		surface.name=str(part.name).validate_node_name()
+		surface.mesh=mesh
+		surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var paint:=ShaderMaterial.new()
+		paint.shader=SCATTER
+		var tone:Color=definition[1]
+		if loaded_id=="crab" and str(part.name).begins_with("Jet"):tone=Color("b9d9ff")
+		paint.set_shader_parameter("pigment",Vector3(tone.r,tone.g,tone.b))
+		paint.set_shader_parameter("grain",grain)
+		paint.set_shader_parameter("survey",texture)
+		paint.set_shader_parameter("extent",span)
+		paint.render_priority=1
+		paint.set_shader_parameter("gain",0.0)
+		surface.material_override=paint
+		structure.add_child(surface)
+		structure_materials.append(paint)
+
+func _build_cliffs(texture:Texture2D,relief:Image)->void:
+	# One continuous erosion front follows the warm/cool boundary of the
+	# original Gum 31 image. Depth is a visual interpretation of the Webb
+	# image and STScI's published flythrough, not a measured 3D dataset.
+	structure_source="https://svs.gsfc.nasa.gov/31348/"
+	structure=Node3D.new()
+	structure.name="ContinuousCosmicCliffs"
+	structure.transform=Transform3D(target_frame,target_frame*Vector3(0,0,157))
+	model.add_child(structure)
+	var crest:=PackedFloat32Array()
+	for x in 128:
+		var edge:=.49
+		for y in range(20,113):
+			var pigment:=relief.get_pixel(x,y)
+			var below:=relief.get_pixel(x,y+6)
+			if (pigment.r-pigment.b)+(below.r-below.b)>.23 and below.r>.34:
+				edge=float(y)/127.0
+				break
+		crest.append(edge)
+	var terrain:Image=relief.duplicate()
+	terrain.resize(32,32,Image.INTERPOLATE_LANCZOS)
+	var grid:=PlaneMesh.new()
+	grid.size=Vector2.ONE
+	grid.subdivide_width=126
+	grid.subdivide_depth=78
+	var data:=grid.surface_get_arrays(0)
+	var uvs:PackedVector2Array=data[Mesh.ARRAY_TEX_UV]
+	var points:=PackedVector3Array()
+	for i in uvs.size():
+		var p:=uvs[i]
+		var x:=roundi(p.x*127)
+		var edge:=0.0
+		for dx in range(-10,11):
+			edge+=crest[clampi(x+dx,0,127)]*float(11-absi(dx))/121.0
+		var uv:=Vector2(p.x,lerpf(edge,.995,p.y))
+		var position:=uv*31.0
+		var lower:=Vector2i(position.floor())
+		var upper:=Vector2i(position.ceil())
+		var fraction:=position-Vector2(lower)
+		var ink:Color=terrain.get_pixelv(lower).lerp(terrain.get_pixel(upper.x,lower.y),fraction.x).lerp(
+			terrain.get_pixel(lower.x,upper.y).lerp(terrain.get_pixelv(upper),fraction.x),fraction.y)
+		var flank:=7.0*pow(absf(2.0*p.x-1.0),1.5)
+		var elevation:float=(.53-edge)*46.0+(ink.get_luminance()-.35)*24.0+flank-14.0
+		points.append(Vector3((p.x-.5)*116.0,elevation,p.y*117.0))
+		uvs[i]=uv
+	data[Mesh.ARRAY_VERTEX]=points
+	data[Mesh.ARRAY_TEX_UV]=uvs
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	var surface:=MeshInstance3D.new()
+	surface.name="CliffSurface"
+	surface.mesh=mesh
+	surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint:=ShaderMaterial.new()
+	paint.shader=preload("res://scripts/observatory/nebula_depth.gdshader")
+	paint.set_shader_parameter("source_image",texture)
+	paint.set_shader_parameter("crest_surface",true)
+	paint.render_priority=1
+	surface.material_override=paint
+	structure.add_child(surface)
+	structure_materials.append(paint)
+
 func heading(index:int)->Vector2:
 	if index<HEADINGS.size():return HEADINGS[index]
 	# Keep the saved headings of the original twenty. Distribute additional
@@ -192,9 +311,17 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 	local_eye.z=wrapf(station,-128.0,FIELD_PERIOD-128.0)
 	camera.position=target_frame*local_eye+offset
 	var photo:=components[0]
-	photo.visible=station<172
+	var reveal:=smoothstep(STRUCTURE_START,INTERIOR_START,station)
+	photo.visible=reveal<1.0
 	if photo.visible:
-		photo.material_override.set_shader_parameter("approach_alpha",1.0-smoothstep(115,172,station))
+		photo.material_override.set_shader_parameter("approach_alpha",1.0-reveal)
+	if structure:
+		structure.visible=reveal>0.0 and station<360.0
+		for paint:ShaderMaterial in structure_materials:
+			paint.set_shader_parameter("gain" if loaded_id in SCIENCE_MODELS else "approach_alpha",reveal)
+	# Atmosphere is secondary to the real survey and, where available, its
+	# reconstructed structure. Never obscure the approach with the old tunnel.
+	dust_screen.material_override.set_shader_parameter("veil",lerpf(.055,.20,reveal))
 	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
 
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)

@@ -164,6 +164,10 @@ func run()->void:
         await settle(.35)
     await click("BoxRecord")
     verify(Words.read(j).disc,"lift and pack the record")
+    var hint:=node("HeirloomRecordHint") as Label
+    verify(hint!=null and hint.visible and "Xanni" in hint.text,"the unlocked box reminds the player who can play the record")
+    var xanni_lines:Array=j.event("xanni").steps[0].turns
+    verify(xanni_lines.any(func(turn:Dictionary):return turn.speaker=="Xanni" and "有唱机" in turn.zh and "play it here" in turn.en),"Xanni offers the record player during the earlier conversation")
     await key(KEY_ESCAPE)
     host.core.state.minute=1200
     verify(host.campaign.can_enter_shop("record_store"),"Xanni opens for the inherited record after closing time")

@@ -121,7 +121,11 @@ func _camera()->void:
 	var local_station:=wrapf(station,Space.FIELD_PERIOD,Space.FIELD_PERIOD*2) if station>Space.FIELD_PERIOD*2 else station
 	var tangent:Vector3=(space.route_local(local_station+0.4)-space.route_local(local_station-0.4)).normalized()
 	var lean:=smoothstep(0,14,station)*.55
-	var local_gaze:=Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
+	# The cliff route bends down into the same continuous ridge. Manual
+	# pitch still changes the angle on either side of that bend.
+	var tilt:=.28*smoothstep(151.0,182.0,station)*(1.0-smoothstep(232.0,282.0,station)) if space.loaded_id=="eta_carinae" else 0.0
+	var local_pitch:=clampf(pitch-tilt,-1.48,1.48)
+	var local_gaze:=Vector3(sin(yaw)*cos(local_pitch),sin(local_pitch),-cos(yaw)*cos(local_pitch))
 	var steer:=Basis(space.target_frame.y,-atan2(tangent.x,tangent.z)*lean)*Basis(space.target_frame.x,atan2(tangent.y,tangent.z)*lean)
 	var gaze:=steer*local_gaze
 	space.pose(atan2(gaze.x,-gaze.z),asin(clampf(gaze.y,-1,1)),distance,station,route_offset)
@@ -399,7 +403,7 @@ func refresh_language(language:String)->void:
 	if is_instance_valid(explanation):_fold_explanation()
 func photo_metadata()->Dictionary:
 	var e:Dictionary=entries[selected]
-	return {"sources":entries.duplicate(true),"source":e.source,"credit":e.credit,"license":e.license,"background_source":"https://svs.gsfc.nasa.gov/3895/","background_credit":"NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright","treatment":"Photo-derived three-dimensional cloud surfaces in a continuous 360-degree sky. Surrounding clouds, reconstructed depth and enlarged apparent size are artistic, not measured tomography or true astronomical coordinates. Source photographs are unchanged.","telescope":true,"object":e.id,"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"render_size":[render.size.x,render.size.y]}
+	return {"sources":entries.duplicate(true),"source":e.source,"credit":e.credit,"license":e.license,"background_source":"https://svs.gsfc.nasa.gov/3895/","background_credit":"NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright","treatment":"Unaltered survey photographs in a continuous sky with selected published scientific models. Render scale, travel paths, cloud lighting and areas without a published mesh are artistic reconstructions.","structure_source":space.structure_source,"telescope":true,"object":e.id,"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"render_size":[render.size.x,render.size.y]}
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
