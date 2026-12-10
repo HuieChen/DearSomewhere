@@ -180,17 +180,19 @@ func _process(_delta:float)->void:
 		if buttons.heirloom.visible!=carried:
 			buttons.heirloom.visible=carried
 			_link_focus()
-	if visible and is_instance_valid(keepsakes) and buttons.has("heirloom") and buttons.heirloom.visible and keepsakes.has_meta("arriving_word_slips") and not buttons.heirloom.has_node("ArrivingSlip"):
+	var word_destination:Control=buttons.get("heirloom")
+	if is_instance_valid(word_destination) and not word_destination.visible:
+		word_destination=get_node_or_null("OpenTasks")
+	if visible and is_instance_valid(keepsakes) and is_instance_valid(word_destination) and keepsakes.has_meta("arriving_word_slips") and not word_destination.has_node("ArrivingSlip"):
 		var waiting:Array=keepsakes.get_meta("arriving_word_slips")
 		var word:String=waiting.pop_front()
 		if waiting.is_empty():keepsakes.remove_meta("arriving_word_slips")
-		tuck_word(word)
+		tuck_word(word,word_destination)
 	var obtained:bool=carries_notebook.is_valid() and carries_notebook.call()
 	if obtained!=_has_notebook or locale!=_last_locale:
 		_has_notebook=obtained
 		_localize()
-func tuck_word(word:String)->void:
-	var box:Control=buttons.heirloom
+func tuck_word(word:String,box:Control)->void:
 	var slip:=Label.new()
 	slip.text=word
 	slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -207,7 +209,7 @@ func tuck_word(word:String)->void:
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	slip.size=Vector2(70,22)
-	slip.position=Vector2(5,-8)
+	slip.position=Vector2((box.size.x-slip.size.x)*.5,-8)
 	slip.rotation=-.08
 	box.add_child(slip)
 	box.move_child(slip,0)

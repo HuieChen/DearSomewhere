@@ -34,10 +34,15 @@ func run()->void:
 	if verify(node("ChapterDay1")!=null,"cover opens the supplied board"):
 		for day in range(1,6):
 			verify(node("ChapterDay%d"%day).disabled==(day!=1),"fresh chapter availability %d"%day)
+			var ink := node("ChapterFlapInk%d"%day) as Label
+			verify(ink==null if english else ink!=null and ink.text=="章节" and ink.is_visible_in_tree(),
+				"chapter flap uses the selected locale %d"%day)
 		await shot("chapters-first")
 		await key(KEY_ESCAPE)
 		verify(host.view=="title" and node("ChapterDay1")==null and not journey.has_save(),"cancel preserves empty slot")
-		await click("ContinueShift")
+		verify(root.gui_get_focus_owner()==node("ContinueShift"),"Esc restores keyboard focus to Chapter")
+		await key(KEY_ENTER)
+		await wait_for_board()
 		await click("ChapterDay1")
 		await arrive()
 		verify(host.view=="post_office_room" and journey.has_save() and int(journey.state.day)==1,"envelope one enters day one")
@@ -81,6 +86,7 @@ func run()->void:
 		await click("ContinueShift")
 		await click("CloseChapters")
 		verify(node("ChapterDay1")==null and host.view=="title","close returns to cover")
+		verify(root.gui_get_focus_owner()==node("ContinueShift"),"close button restores keyboard focus to Chapter")
 		journey.state.erase("chapter_saves")
 		journey.save()
 		await click("ContinueShift")

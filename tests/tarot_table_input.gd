@@ -164,7 +164,14 @@ func book_and_portrait() -> void:
 	await answer("book")
 	await create_timer(.32).timeout
 	check(host.modal.get_meta("occasion","")=="answer_book","Anne can ask about the book")
-	check(node("OfferedAnswerBook")!=null and node("OfferedAnswerBook").cover_only,"the same bound volume appears on the conversation paper")
+	for turn in 8:
+		if node("Choice_accept")!=null:break
+		await key(KEY_SPACE)
+		await create_timer(.17).timeout
+	var offered:=node("OfferedAnswerBook")
+	check(offered!=null and offered.cover_only and offered.get_child_count()==0,"the painted book appears beside the choices without an interactive overlay")
+	var accept:=node("Choice_accept") as Button
+	check(accept!=null and accept.get_theme_color("font_focus_color")==Color("9a4d24") and accept.get_theme_color("font_hover_color")==Color("9a4d24") and accept.get_theme_color("font_pressed_color")==Color("9a4d24"),"dialogue highlights use orange-brown across input states")
 	await snap("book-dialogue")
 	await answer("accept")
 	await create_timer(.25).timeout

@@ -184,6 +184,10 @@ func exterior()->void:
     var close:=UI.paper_close(page,Rect2(1415,80,52,52),close_view)
     close.name="CloseHeirloom"
     close.add_theme_color_override("font_color",Color("fff2d6"))
+    var slips:=UI.label(page,tr2("收集的磁条","Magnetic strips")+"  %d / %d"%[state.words.size(),Words.WORDS.size()],Rect2(590,100,420,46),24,INK)
+    slips.name="KeepsakeStripCount"
+    slips.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    scene_text(slips)
     message=UI.label(page,tr2("箱顶有一把锁，提手旁系着旧行李签。","There’s a lock on top and a worn luggage tag by the handle."),Rect2(336,697,928,104),25,Color("fff2d6"))
     message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART

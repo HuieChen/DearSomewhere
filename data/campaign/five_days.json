@@ -28,7 +28,6 @@
             "也有人故意不写吗？",
             "有吧。有些话当面说不出口，写下来，往邮筒里一塞，心里能好受点。你真替他找着了人，他没准还要说，哎，别给。",
             "那我带上这两封，照着信封去问问。",
-            "行。要是想让你拆开看，寄信的人会在信封上留话。你外婆这封，先拆了吧。",
             "收件人是我没错，让我看看……",
             "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。"
           ],
@@ -102,11 +101,6 @@
               "speaker": "Anne",
               "zh": "那我带上这两封，照着信封去问问。",
               "en": "I’ll take those two, then. I can show people the envelopes."
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "行。要是想让你拆开看，寄信的人会在信封上留话。你外婆这封，先拆了吧。",
-              "en": "Go ahead. If the sender wants you to open one, they’ll say so on the envelope. Why don’t you open yours first?"
             },
             {
               "speaker": "Anne",
@@ -1646,11 +1640,11 @@
           "place": "post_office",
           "title": "年代久远的信",
           "pages": [
-            "寄件人：艾琳。收件人姓名旁附着旧职务，地址已经停用。外封附注：邮员可开封核实转交身份。"
+            "寄件人：艾琳。收件人姓名旁附着旧职务，地址已经停用。"
           ],
           "title_en": "The old letter",
           "pages_en": [
-            "From Irene. An old job title sits beside the recipient's name, and the address is no longer in use. The envelope authorizes postal staff to open it to confirm who it's for."
+            "From Irene. An old job title sits beside the recipient's name, and the address is no longer in use."
           ]
         },
         {

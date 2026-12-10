@@ -87,6 +87,16 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     opened = already_open
     _pose(1.0 if opened else 0.0)
     _update_grip()
+    mouse_entered.connect(_preview_edge.bind(true))
+    mouse_exited.connect(_preview_edge.bind(false))
+    focus_entered.connect(_preview_edge.bind(true))
+    focus_exited.connect(_preview_edge.bind(false))
+
+func _preview_edge(near:bool)->void:
+    if opened or dragging or finishing or not is_instance_valid(sheet):return
+    if motion:motion.kill()
+    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_method(_pose,fold_position,.037 if near else 0.0,.15)
 
 func show_period(period: int) -> void:
     var finish := Mail.period_finish(period, true)
@@ -139,6 +149,7 @@ func grip() -> Vector2:
 
 func _has_point(point: Vector2) -> bool:
     if not opened:return bounds.has_point(point)
+    if not is_instance_valid(sheet):return false
     # The pocket is in front of the insert. Only paper visible above its lip can be picked up.
     if Geometry2D.is_point_in_polygon(front.get_transform().affine_inverse()*point,front.polygon):return false
     if not is_instance_valid(sheet):return false

@@ -9,6 +9,11 @@ const ART = preload("res://assets/authoring/chapter_select/envelopes.png")
 const GRADE = preload("res://scripts/ui/chapter_envelopes.gdshader")
 const SIZE := Vector2(1920,1080)
 const SEALS := [Vector2(316,448),Vector2(600,760),Vector2(977,422),Vector2(1386,749),Vector2(1585,432)]
+# The original lettering's centre and angle on each painted flap.
+const INK_POSES := [
+	Vector3(294, 371, -15), Vector3(611, 677, 8), Vector3(975, 333, 4),
+	Vector3(1375, 672, -8), Vector3(1602, 355, 15),
+]
 # Traced in the painting's coordinates. The two lower envelopes sit on top.
 const OUTLINES := [
 	[Vector2(25,324),Vector2(491,185),Vector2(509,193),Vector2(602,530),Vector2(585,552),Vector2(147,683),Vector2(128,679)],
@@ -44,6 +49,8 @@ func configure(journey,locale:String,legacy:bool)->void:
 	add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var scale_to_board:Vector2=size/SIZE
+	if locale == "zh":
+		_localize_flap_ink(art, scale_to_board)
 	var open_days:=PackedFloat32Array()
 	for day in range(1,6):
 		open_days.append(1.0 if journey.chapter_available(day) else 0.0)
@@ -123,6 +130,30 @@ func configure(journey,locale:String,legacy:bool)->void:
 	modulate.a=0
 	create_tween().tween_property(self,"modulate:a",1.0,.22)
 	buttons[int(journey.state.get("day",1))].grab_focus()
+
+func _localize_flap_ink(art: TextureRect, board_scale: Vector2) -> void:
+	var font := load("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf") as Font
+	var poses := PackedVector3Array()
+	for index in INK_POSES.size():
+		var pose: Vector3 = INK_POSES[index]
+		var angle := deg_to_rad(pose.z)
+		poses.append(Vector3(pose.x, pose.y, angle))
+		var ink := Label.new()
+		ink.name = "ChapterFlapInk%d" % (index + 1)
+		ink.text = "章节"
+		ink.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ink.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ink.add_theme_font_override("font", font)
+		ink.add_theme_font_size_override("font_size", roundi(44.0 * board_scale.y))
+		ink.add_theme_color_override("font_color", Color("6c5537"))
+		ink.size = Vector2(154, 55) * board_scale
+		ink.pivot_offset = ink.size * 0.5
+		ink.position = Vector2(pose.x, pose.y) * board_scale - ink.pivot_offset
+		ink.rotation = angle
+		art.add_child(ink)
+	surface.set_shader_parameter("ink_poses", poses)
+	surface.set_shader_parameter("localize_ink", true)
 
 func _day_label(day:int,locked:bool)->String:
 	if language=="zh":return "第 %d 天"%day+(" · 尚无存档" if locked else "")

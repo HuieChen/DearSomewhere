@@ -139,7 +139,8 @@ func run()->void:
                 await click("KeptLetterNext")
                 await settle(.4)
         if i<3:
-            verify(reader._period()==i and "\n\n".join(read_pages)=="\n\n".join(reader.MANUSCRIPTS.data[reader.manuscripts[0]].zh),"age and full original match "+str(i))
+            var authored:Array=reader.MANUSCRIPTS.data[reader.manuscripts[0]]["en" if en else "zh"]
+            verify(reader._period()==i and "\n\n".join(read_pages)=="\n\n".join(authored),"age and full original match "+str(i))
         else:verify(read_pages.size()==reader.pages.size() and read_pages.size()>0,"Anne’s final letter read")
         await click("KeptLetterClose")
         await settle(.35)
