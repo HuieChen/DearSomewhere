@@ -12,7 +12,7 @@ const PANES={
 const BULBS={
     "bookstore":[Vector4(.501,.163,.024,.043),Vector4(.079,.565,.026,.012)],
     "tarot_shop":[Vector4(.677,.69,.012,.022)],
-    "postal_loft":[Vector4(.561,.186,.021,.018),Vector4(.734,.113,.032,.057)],
+    "postal_loft":[Vector4(.561,.186,.021,.018)],
     "record_store":[Vector4(.79,-.045,.065,.095)],
     "post_office":[Vector4(.288,-.036,.047,.079),Vector4(.716,-.035,.045,.074)],
     "food_truck":[Vector4(.55,-.06,.09,.14)]
@@ -34,6 +34,8 @@ static func attach(node:CanvasItem,room:String,minute:int)->void:
     for i in panes.size():mat.set_shader_parameter(["pane_a","pane_b","pane_c"][i],panes[i])
     for i in lamps.size():mat.set_shader_parameter("bulb_a" if i==0 else "bulb_b",lamps[i])
     mat.set_shader_parameter("painted_bulb",1.0 if room in ["bookstore","postal_loft","tarot_shop"] else 0.0)
+    if room=="postal_loft":
+        mat.set_shader_parameter("star_fixture",Vector4(.657,.034,.801,.244))
     node.material=mat
     node.add_to_group("town_room_light")
     set_minute(node,minute,false)

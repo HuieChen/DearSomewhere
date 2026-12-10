@@ -33,7 +33,6 @@ var turning_leaf: Control
 var guide: Label
 var close_cover: Button
 var table: Texture2D
-var grain: Texture2D
 var coast: Texture2D
 var sheet_atlas: SubViewport
 var vertices := PackedVector2Array()
@@ -56,7 +55,6 @@ func words(zh: String, en: String) -> String:
 	return en if locale == "en" else zh
 
 func _ready() -> void:
-	grain = Bitmap.texture("res://assets/authoring/loading_20261114/paper_texture.png")
 	coast = Bitmap.texture("res://assets/authoring/coastal_shop_interiors_20261206/tarot_shop.webp")
 	if cover_only:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -337,60 +335,39 @@ func _draw_star(canvas: CanvasItem, pos: Vector2, radius: float, color: Color) -
 		points.append(pos+Vector2.UP.rotated(i*PI/4.0)*radius*(1.0 if i%2==0 else .24))
 	canvas.draw_colored_polygon(points,color)
 
-func _print(canvas: CanvasItem, pos: Vector2, ink: Color) -> void:
-	canvas.draw_arc(pos,77,PI,TAU,40,ink,2,true)
-	canvas.draw_line(pos+Vector2(-77,0),pos+Vector2(-77,68),ink,2,true)
-	canvas.draw_line(pos+Vector2(77,0),pos+Vector2(77,68),ink,2,true)
-	canvas.draw_line(pos+Vector2(-77,68),pos+Vector2(77,68),ink,2,true)
-	for row in 4:
-		var wave := PackedVector2Array()
-		for x in range(-74,75,4):
-			var y := 20 + row*11 + sin(x*.037+row*.7)*3
-			wave.append(pos+Vector2(x,y))
-		canvas.draw_polyline(wave,ink,1.5,true)
-	_draw_star(canvas,pos+Vector2(-12,-25),18,ink)
-	_draw_star(canvas,pos+Vector2(34,-5),6,ink)
-	_draw_star(canvas,pos+Vector2(-45,0),4,ink)
+# The closed prop samples the plum book painted beside the shop candle.
+func _shop_book(rect: Rect2) -> void:
+	var pixels := PackedVector2Array([
+		Vector2(1766,1055),Vector2(1919,1000),Vector2(2164,1070),
+		Vector2(2156,1120),Vector2(2166,1127),Vector2(1992,1200),
+		Vector2(1775,1112),Vector2(1766,1099)
+	])
+	var shape := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for point in pixels:
+		shape.append(rect.position+(point-Vector2(1766,1000))/Vector2(400,200)*rect.size)
+		uv.append(point/Vector2(2528,1685))
+	draw_polygon(shape,PackedColorArray([Color.WHITE]),uv,coast)
 
 func _binding(canvas: CanvasItem, rect: Rect2) -> void:
-	canvas.draw_rect(rect,LINEN)
-	canvas.draw_texture_rect(grain,rect.grow(-3),false,Color(.61,.44,.54,.23))
-	var hinge := rect.position+Vector2(25,0)
-	canvas.draw_rect(Rect2(hinge,Vector2(8,rect.size.y)),Color("#513949"))
-	canvas.draw_line(hinge+Vector2(10,4),hinge+Vector2(10,rect.size.y-4),Color("#a17d82"),2,true)
-	for fraction in [.15,.5,.85]:
-		var band := rect.position+Vector2(1,rect.size.y*fraction)
-		canvas.draw_line(band,band+Vector2(22,0),Color("#ba9290"),4,true)
-	var trim := rect.grow(-32)
-	trim.position.x += 16
-	trim.size.x -= 16
-	canvas.draw_rect(trim,GOLD.darkened(.12),false,2,true)
-	var center := rect.get_center()+Vector2(9,-46)
-	var arch := PackedVector2Array()
-	for i in 41:
-		var a := PI+PI*i/40.0
-		arch.append(center+Vector2(cos(a)*113,sin(a)*113))
-	arch.append(center+Vector2(113,71))
-	arch.append(center+Vector2(-113,71))
-	var uv := PackedVector2Array()
-	for point in arch:
-		var rel := (point-center+Vector2(113,113))/Vector2(226,184)
-		uv.append((Vector2(279,104)+rel*Vector2(167,131))/Vector2(780,520))
+	var corners := PackedVector2Array([
+		rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)
+	])
 	if coast:
-		canvas.draw_polygon(arch,PackedColorArray([Color("#ffeddb")]),uv,coast)
-	arch.append(arch[0])
-	canvas.draw_polyline(arch,GOLD,4,true)
-	var title_line := center+Vector2(0,143)
-	canvas.draw_string(UI.ACTION_FONT,title_line-Vector2(217,0),words("答案之书","Book of Answers"),HORIZONTAL_ALIGNMENT_CENTER,434,43,GOLD)
-	canvas.draw_line(title_line+Vector2(-39,29),title_line+Vector2(-10,29),GOLD,1.5,true)
-	canvas.draw_line(title_line+Vector2(10,29),title_line+Vector2(39,29),GOLD,1.5,true)
-	_draw_star(canvas,title_line+Vector2(0,29),6,GOLD)
+		var uv := PackedVector2Array([Vector2(1912,1020),Vector2(2113,1077),Vector2(1998,1124),Vector2(1826,1063)])
+		for i in uv.size():uv[i]/=Vector2(2528,1685)
+		canvas.draw_polygon(corners,PackedColorArray([Color.WHITE]),uv,coast)
+	else:
+		canvas.draw_rect(rect,LINEN)
+	canvas.draw_rect(Rect2(rect.position,Vector2(21,rect.size.y)),Color("#554054"))
+	for portion in [.17,.83]:
+		canvas.draw_line(rect.position+Vector2(0,rect.size.y*portion),rect.position+Vector2(21,rect.size.y*portion),GOLD,4,true)
+	var title_line := rect.get_center()+Vector2(12,5)
+	canvas.draw_string(UI.ACTION_FONT,title_line-Vector2(217,0),words("答案之书","Book of Answers"),HORIZONTAL_ALIGNMENT_CENTER,434,39,Color("#f2dcb7"))
 
 func _draw() -> void:
 	if cover_only:
-		var fit := minf(size.x/(BOARD.size.x+22),size.y/(BOARD.size.y+35))
-		draw_set_transform(-BOARD.position*fit,0,Vector2.ONE*fit)
-		_closed_art()
+		if coast:_shop_book(Rect2(Vector2.ZERO,size))
 		return
 	if table == null: return
 	draw_texture_rect(table,Rect2(0,0,1600,900),false)
@@ -430,14 +407,11 @@ func _open_art() -> void:
 		_round_box(Rect2(800,140+i,532+i*(18.0-thickness)/12.0,561),c,8)
 	_round_box(Rect2(268,134,534,564),Color("#ecdbbc"),9)
 	_round_box(Rect2(800,134,532,564),PAPER,9)
-	draw_texture_rect(grain,Rect2(275,140,523,552),false,Color(.91,.83,.73,.45))
-	draw_texture_rect(grain,Rect2(802,140,523,552),false,Color(1,.98,.91,.43))
 	for i in 26:
 		var alpha := .19 * pow(1.0-i/26.0,2)
 		draw_rect(Rect2(800+i,137,1,556),Color(.30,.20,.16,alpha))
 		draw_rect(Rect2(799-i,137,1,556),Color(.30,.20,.16,alpha*.8))
 	draw_line(Vector2(800,136),Vector2(800,696),Color("#ae957a"),1.5,true)
-	_print(self,Vector2(533,403),Color("#9c795e"))
 	_star(Vector2(1066,259),8,Color("#b39167"))
 	var n := maxi(0,target if opening or drag_side>0 else page)+1
 	_center(str(n),Vector2(1066,652),21,Color("#8e7665"))
@@ -491,13 +465,10 @@ func _prepare_sheet(ink_page: int) -> void:
 
 func _draw_sheet_faces() -> void:
 	sheet_print.draw_rect(Rect2(0,0,532,564),Color("#ecdbbc"))
-	sheet_print.draw_texture_rect(grain,Rect2(7,6,523,552),false,Color(.91,.83,.73,.45))
-	_print(sheet_print,Vector2(265,269),Color("#9c795e"))
 	if opening:
 		_binding(sheet_print,Rect2(532,0,532,564))
 		return
 	sheet_print.draw_rect(Rect2(532,0,532,564),PAPER)
-	sheet_print.draw_texture_rect(grain,Rect2(534,6,523,552),false,Color(1,.98,.91,.43))
 	_draw_star(sheet_print,Vector2(798,125),8,Color("#b39167"))
 	var ink_page := page if drag_side > 0 else target
 	sheet_print.draw_string(UI.ACTION_FONT,Vector2(543,518),str(ink_page+1),HORIZONTAL_ALIGNMENT_CENTER,510,21,Color("#8e7665"))
