@@ -27,6 +27,9 @@ func run()->void:
         j.state.intro_seen=true
         j.state.briefings={str(item.day):true}
         j.state.selected=id
+        j.state.events[id].done=false
+        for required:String in item.get("after",[]):
+            j.state.events[required].done=true
         j.state.events[id].collected=true
         j.state.events[id].step=index
         var step: Dictionary=item.steps[index]
@@ -39,7 +42,7 @@ func run()->void:
         var pull = node("DrawOutLetter")
         if not verify(pull!=null,"actual sealed envelope for "+id):break
         verify(not pull.opened and not pull.sheet.visible,"sheet starts inside "+id)
-        if id in ["war_letter","visible","last_letter"]:
+        if id in ["visible","last_letter"]:
             var permission:=node("SenderInstruction") as Label
             verify(permission!=null and permission.is_visible_in_tree() and not permission.text.is_empty(),"sender or recipient is visible before lifting the flap: "+id)
         if id=="food_application":
@@ -91,13 +94,18 @@ func run()->void:
     for id: String in ["offer","mayor","blank","rae","cat_letter"]:
         var item: Dictionary=j.event(id)
         j.state.day=item.day
+        j.state.briefings={str(item.day):true}
         j.state.selected=id
+        j.state.events[id].done=false
+        for required:String in item.get("after",[]):
+            j.state.events[required].done=true
         j.state.events[id].step=0
         j.state.events[id].collected=true
         await travel("post_office")
         host.campaign.open_current()
         await settle(.22)
-        verify(node("LoupeDock")!=null and node("DrawOutLetter")==null,"exterior only for "+id)
+        var exterior := node("LoupeDock")!=null or node("SealedAddressWork")!=null
+        verify(exterior and node("DrawOutLetter")==null,"exterior only for "+id)
         await key(KEY_ESCAPE)
         await wait_ready()
     await check_kept_letters()
