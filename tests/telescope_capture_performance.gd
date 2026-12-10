@@ -79,6 +79,11 @@ func run() -> void:
 		telescope.forward_held = false
 		await settle(0.25)
 		verify(telescope.station > 0.5, target + " can travel forward")
+		if "--deep-survey" in OS.get_cmdline_user_args():
+			telescope.station=184.0
+			telescope.station_goal=telescope.station
+			telescope._camera()
+			await settle(.25)
 		await key(KEY_C)
 		var camera: Control = host.modal
 		if not verify(is_instance_valid(camera) and camera.has_method("take_photo"), target + " field camera opens"):
