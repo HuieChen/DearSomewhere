@@ -93,7 +93,9 @@ func run()->void:
             var pages:Array=original.get("pages_en",original.pages) if english else original.pages
             verify(doc.text==str(pages[index]),"original page text preserved "+str(resolution)+" page "+str(index))
             verify(doc.get_content_height()<=doc.size.y,"all text fits without scrolling "+str(resolution)+" page "+str(index))
-            if index==0:await key(KEY_RIGHT)
+            if index==0:
+                await key(KEY_RIGHT)
+                await settle(.34)
             elif resolution==Vector2i(1280,720):await capture("reading-back")
         await key(KEY_LEFT)
     await click("KeptLetterClose");await settle(.3)
