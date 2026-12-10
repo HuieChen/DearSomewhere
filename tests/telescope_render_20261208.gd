@@ -137,12 +137,15 @@ func check_science_structure()->void:
 		view.station_goal=view.station
 		view._camera()
 		var shape:Node3D=view.space.structure
-		verify(is_instance_valid(shape) and not shape.visible and view.space.components[0].visible,"survey stays clear before the depth transition")
+		verify(view.space.components[0].visible and view.space.dust_ink.get_shader_parameter("measured_gain")==0.0,"survey stays clear before the depth transition")
 		view.station=195.0
 		view.station_goal=view.station
 		view._camera()
-		verify(shape.visible and not view.space.components[0].visible,"enter a connected target-specific structure")
-		verify(shape.get_child_count()==(3 if i==2 else 1),"scientific mesh or one continuous relief")
+		verify(not view.space.components[0].visible,"enter a connected target-specific structure")
+		if i==1:
+			verify(shape!=null and shape.visible and shape.get_child_count()==1,"one continuous cliff relief")
+		else:
+			verify(view.space.scientific_density is Texture3D and view.space.dust_ink.get_shader_parameter("measured_gain")>0.95,"published structure rendered as connected dust volume")
 		verify(not str(view.photo_metadata().get("structure_source","")).is_empty(),"photograph records the science source")
 		var frame:Image=await view.capture_image()
 		frame.resize(960,540,Image.INTERPOLATE_BILINEAR)

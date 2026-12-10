@@ -15,13 +15,14 @@ var dust_screen:MeshInstance3D
 var starfield:MultiMeshInstance3D
 var structure:Node3D
 var structure_materials:Array[ShaderMaterial]=[]
-var structure_source:= ""
+var structure_source:=""
+var scientific_density:ImageTexture3D
 static var grain:ImageTexture3D
 const FIELD_PERIOD:=512.0
 const RETREAT:=-18.0
 const STRUCTURE_START:=126.0
 const INTERIOR_START:=168.0
-const SCATTER=preload("res://scripts/observatory/cloud_scatter.gdshader")
+const SCIENCE_CENTER:=Vector3(0,0,204)
 const SCIENCE_MODELS:={
 	"pillars": ["https://science.nasa.gov/3d-resources/pillars-of-creation/",Color("bc8372"),83.0],
 	"crab": ["https://www.si.edu/object/dpo_3d_200117",Color("88bcea"),99.0],
@@ -32,7 +33,11 @@ const SCIENCE_MODELS:={
 func route_local(station:float)->Vector3:
 	var entrance:=smoothstep(0.0,14.0,station)
 	var angle:=TAU*fposmod(station,FIELD_PERIOD)/FIELD_PERIOD
-	return Vector3(5.5*sin(3.0*angle)*entrance,2.8*sin(5.0*angle)*entrance,station)
+	var position:=Vector3(5.5*sin(3.0*angle)*entrance,2.8*sin(5.0*angle)*entrance,station)
+	var bank:=smoothstep(127.0,197.0,station)*(1.0-smoothstep(240.0,329.0,station))
+	if loaded_id=="pillars":position.x+=12.0*bank
+	if loaded_id=="crab":position+=Vector3(-9,12,0)*bank
+	return position
 
 func route_position(station:float)->Vector3:
 	return target_frame*route_local(station)
@@ -67,7 +72,8 @@ func build(entry:Dictionary)->void:
 	if loaded_id==str(entry.id):return
 	loaded_id=str(entry.id)
 	if is_instance_valid(model):remove_child(model);model.queue_free()
-	components.clear();structure_materials.clear();structure_source="";structure=null
+	components.clear();structure_materials.clear();structure_source="";structure=null;scientific_density=null
+	dust_ink.set_shader_parameter("measured_density",null)
 	vertices=0;model=Node3D.new();add_child(model)
 	var entries=preload("res://scripts/observatory/telescope_catalog.gd").entries()
 	for i in entries.size():
@@ -106,7 +112,7 @@ func build(entry:Dictionary)->void:
 			var uv:Vector2=uvs[vertex]
 			var c:Color=depth_image.get_pixel(clampi(int(uv.x*127),0,127),clampi(int(uv.y*127),0,127))
 			var l:float=c.r*.2126+c.g*.7152+c.b*.0722
-			var depth:float=(l-.35)*12+sin(uv.x*5.1)*cos(uv.y*4.7)*3
+			var depth:float=(l-.35)*2.1+sin(uv.x*5.1)*cos(uv.y*4.7)*1.15
 			points[vertex]=Vector3(points[vertex].x*(184-depth)/184,points[vertex].y*(184-depth)/184,depth)
 		data[Mesh.ARRAY_VERTEX]=points
 		var mesh:=ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data);sheet.mesh=mesh
@@ -116,51 +122,32 @@ func build(entry:Dictionary)->void:
 		anchor.add_child(sheet);sheet.position.z=-184
 		components.append(sheet);vertices+=points.size()
 		if loaded_id in SCIENCE_MODELS:
-			_build_science_model(texture)
+			_build_science_volume()
 		elif loaded_id=="eta_carinae":
 			_build_cliffs(texture,depth_image)
 	bounds=AABB(Vector3(-180,-180,-180),Vector3(360,360,360))
-func _build_science_model(texture:Texture2D)->void:
+func _build_science_volume()->void:
 	var definition:Array=SCIENCE_MODELS[loaded_id]
-	var source_path:="res://assets/observatory_20261207/"+loaded_id+"_science_mesh.json"
-	var dataset:Variant=JSON.parse_string(FileAccess.get_file_as_string(source_path))
+	var path:="res://assets/observatory_20261207/"+loaded_id+"_science_volume.json"
+	var dataset:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not dataset is Dictionary:return
+	var side:int=dataset.size
+	var stride:=side*side
+	var raw:=Marshalls.base64_to_raw(dataset.density).decompress(stride*side,FileAccess.COMPRESSION_DEFLATE)
+	if raw.size()!=stride*side:return
+	var slices:Array[Image]=[]
+	for z in side:
+		slices.append(Image.create_from_data(side,side,false,Image.FORMAT_R8,raw.slice(z*stride,(z+1)*stride)))
+	scientific_density=ImageTexture3D.new()
+	if scientific_density.create(Image.FORMAT_R8,side,side,side,false,slices)!=OK:
+		scientific_density=null
+		return
 	structure_source=definition[0]
-	structure=Node3D.new()
-	structure.name="SurveyStructure"
-	structure.transform=Transform3D(target_frame,target_frame*Vector3(0,0,204))
-	model.add_child(structure)
-	var span:float=definition[2]
-	for part:Dictionary in dataset.parts:
-		var cloud_data:=Marshalls.base64_to_raw(part.vertices).to_float32_array()
-		var points:=PackedVector3Array()
-		var normals:=PackedVector3Array()
-		for i in range(0,cloud_data.size(),6):
-			points.append(Vector3(cloud_data[i],cloud_data[i+1],cloud_data[i+2])*span)
-			normals.append(Vector3(cloud_data[i+3],cloud_data[i+4],cloud_data[i+5]))
-		var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX]=points
-		arrays[Mesh.ARRAY_NORMAL]=normals
-		arrays[Mesh.ARRAY_INDEX]=Marshalls.base64_to_raw(part.triangles).to_int32_array()
-		var mesh:=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-		var surface:=MeshInstance3D.new()
-		surface.name=str(part.name).validate_node_name()
-		surface.mesh=mesh
-		surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var paint:=ShaderMaterial.new()
-		paint.shader=SCATTER
-		var tone:Color=definition[1]
-		if loaded_id=="crab" and str(part.name).begins_with("Jet"):tone=Color("b9d9ff")
-		paint.set_shader_parameter("pigment",Vector3(tone.r,tone.g,tone.b))
-		paint.set_shader_parameter("grain",grain)
-		paint.set_shader_parameter("survey",texture)
-		paint.set_shader_parameter("extent",span)
-		paint.render_priority=1
-		paint.set_shader_parameter("gain",0.0)
-		surface.material_override=paint
-		structure.add_child(surface)
-		structure_materials.append(paint)
+	var tone:Color=definition[1]
+	dust_ink.set_shader_parameter("measured_density",scientific_density)
+	dust_ink.set_shader_parameter("volume_center",SCIENCE_CENTER)
+	dust_ink.set_shader_parameter("volume_width",float(definition[2])*float(dataset.axis_length))
+	dust_ink.set_shader_parameter("volume_pigment",Vector3(tone.r,tone.g,tone.b))
 
 func _build_cliffs(texture:Texture2D,relief:Image)->void:
 	# One continuous erosion front follows the warm/cool boundary of the
@@ -241,7 +228,7 @@ func _make_volume()->void:
 		grain.create(slices[0].get_format(),64,64,64,false,slices)
 	dust_view=SubViewport.new()
 	dust_view.name="DustRadiance"
-	dust_view.size=Vector2i(768,432)
+	dust_view.size=Vector2i(960,540)
 	dust_view.disable_3d=true
 	dust_view.transparent_bg=true
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -318,10 +305,12 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 	if structure:
 		structure.visible=reveal>0.0 and station<360.0
 		for paint:ShaderMaterial in structure_materials:
-			paint.set_shader_parameter("gain" if loaded_id in SCIENCE_MODELS else "approach_alpha",reveal)
+			paint.set_shader_parameter("approach_alpha",reveal)
 	# Atmosphere is secondary to the real survey and, where available, its
 	# reconstructed structure. Never obscure the approach with the old tunnel.
-	dust_screen.material_override.set_shader_parameter("veil",lerpf(.055,.20,reveal))
+	var measured:=scientific_density!=null and reveal>0.0 and station<360.0
+	dust_ink.set_shader_parameter("measured_gain",reveal if measured else 0.0)
+	dust_screen.material_override.set_shader_parameter("veil",1.0 if measured else lerpf(.055,.20,reveal))
 	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
 
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
