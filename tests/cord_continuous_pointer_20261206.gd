@@ -34,7 +34,7 @@ func run():
   await trace(Seal.STRING_END,1.6)
   var paid:float=seal.unwound
   var arrival:Vector2=seal.end_point
-  var opposite:Vector2=Seal.WINDING_CENTER-(arrival-Seal.WINDING_CENTER)
+  var opposite:Vector2=Seal.WINDING_CENTER-seal.previous_hand
   # The pointer goes through the button and keeps moving. Never regenerate
   # the next user target from a potentially clamped game endpoint.
   await move(Seal.WINDING_CENTER)
@@ -57,12 +57,13 @@ func run():
   seal=Seal.new();root.add_child(seal);seal.position=Vector2(210,410);seal.size=Vector2(628,407)*scale_value;seal.focus_mode=Control.FOCUS_ALL;seal.opened.connect(func():opened+=1);await process_frame
   await mouse(Seal.STRING_END,true);await trace(Seal.STRING_END,2.25)
   var paid:float=seal.unwound
-  var ray:Vector2=(seal.end_point-Seal.WINDING_CENTER).normalized()
+  var before_pull:Vector2=seal.end_point
+  var ray:Vector2=seal.previous_hand.normalized()
   for reach:float in [640.0,720.0,760.0]:
    var target:=Seal.WINDING_CENTER+ray*reach
    check(Rect2(Vector2.ZERO,Vector2(root.size)).has_point(screen(target)),"upper-left reach remains inside the viewport")
    await move(target)
-   check(seal.end_point.distance_to(Seal.WINDING_CENTER)<300.0,"fixed-length tail during long upper-left pull "+str(reach)+" scale "+str(scale_value))
+   check(seal.end_point.distance_to(before_pull)<.02,"fixed-length tail during long upper-left pull "+str(reach)+" scale "+str(scale_value))
    check(absf(seal.unwound-paid)<.01 and not seal.armed,"distance cannot finish the remaining winding")
   var resumed:=Seal.WINDING_CENTER+ray*240.0
   await move(resumed);await trace(resumed,Seal.UNWIND_ANGLE-paid+.03)

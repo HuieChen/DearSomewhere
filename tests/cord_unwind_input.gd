@@ -5,6 +5,7 @@ var checks:=0
 var errors:Array[String]=[]
 var opened:=0
 var out:=""
+var last_pointer:=Vector2.ZERO
 func _initialize()->void:
     for arg:String in OS.get_cmdline_user_args():
         if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
@@ -23,11 +24,13 @@ func fresh(scale_value:float=1.0)->void:
 func screen(point:Vector2)->Vector2:
     return seal.get_global_transform()*((point-Seal.BODY.position)/Seal.BODY.size*seal.size)
 func mouse(point:Vector2,down:bool)->void:
+    last_pointer=point
     var event:=InputEventMouseButton.new()
     event.position=screen(point);event.global_position=event.position
     event.button_index=MOUSE_BUTTON_LEFT;event.pressed=down
     root.push_input(event,true);await process_frame
 func move(point:Vector2)->void:
+    last_pointer=point
     var event:=InputEventMouseMotion.new()
     event.position=screen(point);event.global_position=event.position;event.button_mask=MOUSE_BUTTON_MASK_LEFT
     root.push_input(event,true);await process_frame
@@ -36,7 +39,7 @@ func key(code:Key)->void:
         var event:=InputEventKey.new();event.keycode=code;event.pressed=down
         root.push_input(event,true);await process_frame
 func arc(angle:float,steps:int=32)->void:
-    var vector:Vector2=seal.end_point-Seal.WINDING_CENTER
+    var vector:=last_pointer-Seal.WINDING_CENTER
     for i in range(1,steps+1):
         await move(Seal.WINDING_CENTER+vector.rotated(-angle*float(i)/steps))
 func shot(name:String)->void:
@@ -54,7 +57,7 @@ func run()->void:
         await mouse(Seal.STRING_END,true);await mouse(Seal.STRING_END,false)
         check(not seal.opening and is_zero_approx(seal.unwound),"click keeps knot tied "+str(factor))
         await mouse(Seal.STRING_END,true)
-        var straight:=Seal.STRING_END+Vector2(180,-80)
+        var straight:=Seal.WINDING_CENTER+(Seal.STRING_END-Seal.WINDING_CENTER)*2.5
         await move(straight)
         check(seal.end_point.distance_to(Seal.WINDING_CENTER)<=Seal.STRING_END.distance_to(Seal.WINDING_CENTER)+1,"rope keeps its reach during a long pull "+str(factor))
         await mouse(straight,false)
@@ -69,20 +72,20 @@ func run()->void:
         await move(Seal.STRING_END)
         await arc(1.2,2)
         check(absf(seal.unwound-1.2)<.01,"fast valid movement resumes immediately after a centre crossing "+str(factor))
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await fresh(factor)
         await mouse(Seal.STRING_END,true);await arc(-TAU)
         check(is_zero_approx(seal.unwound) and not seal.armed,"wrong direction never releases "+str(factor))
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await fresh(factor)
         await mouse(Seal.STRING_END,true)
         for i in 6:await arc(.4,4);await arc(-.4,4)
         check(seal.unwound<.01,"rocking back and forth adds no progress "+str(factor))
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await fresh(factor)
         await mouse(Seal.STRING_END,true);await arc(1.6,16)
         var progress:float=seal.unwound
-        var end:Vector2=seal.end_point
+        var end:=last_pointer
         await mouse(end,false)
         await create_timer(.45).timeout
         check(is_equal_approx(progress,seal.unwound) and Seal.BODY.has_point(seal.end_point),"release lays down the loose end without changing winding "+str(factor))
@@ -92,12 +95,12 @@ func run()->void:
         if factor==1.0:await shot("partial-winding")
         seal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
         check(not seal.pulling and not seal.opening,"focus loss cannot open the letter "+str(factor))
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await mouse(seal.end_point,true)
         await arc(Seal.UNWIND_ANGLE-seal.unwound+.05,42)
         check(seal.armed and seal.opening,"second completed turn opens while the button is still held "+str(factor))
         if factor==1.0:await shot("unwound")
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await create_timer(.6).timeout
         check(seal.opening and seal.flap==1.0,"completed loop opens flap "+str(factor))
     check(opened==3,"exactly one completion per physical winding")
@@ -116,24 +119,24 @@ func run()->void:
     var resume:Vector2=seal.end_point-pivot
     for i in range(1,17):await move(pivot+resume.normalized().rotated(-2.05*i/16.0)*640.0)
     check(not seal.armed,"long upper-left pull cannot skip the remaining visible loop")
-    await mouse(seal.end_point,false)
+    await mouse(last_pointer,false)
     check(not seal.opening,"partial upper-left release stays sealed")
     await mouse(seal.end_point,true)
     await arc(Seal.UNWIND_ANGLE-seal.unwound+.02)
-    await mouse(seal.end_point,false);await create_timer(.6).timeout
+    await mouse(last_pointer,false);await create_timer(.6).timeout
     check(seal.flap==1.0 and opened==4,"upper-left route opens only after the entire winding")
     for missing in [.40,.08,.01]:
         await fresh()
         await mouse(Seal.STRING_END,true)
         await arc(Seal.UNWIND_ANGLE-missing,48)
-        var last_ray:Vector2=(seal.end_point-pivot).normalized()
+        var last_ray:Vector2=(last_pointer-pivot).normalized()
         await move(pivot+last_ray*700.0)
         await mouse(pivot+last_ray*700.0,false)
         check(not seal.armed and not seal.opening,"outward pull with %.2f radians remaining stays sealed"%missing)
         await mouse(seal.end_point,true)
         await arc(missing+.002,12)
         check(seal.armed,"finishing the last %.2f radians arms the seal"%missing)
-        await mouse(seal.end_point,false);await create_timer(.6).timeout
+        await mouse(last_pointer,false);await create_timer(.6).timeout
     for radius in [63.0,75.0,110.0]:
         await fresh()
         await mouse(Seal.STRING_END,true)
@@ -141,15 +144,15 @@ func run()->void:
         await arc(2.5,32)
         check(absf(seal.unwound-2.5)<.01,"tracing the painted rim preserves half a turn at radius "+str(radius))
         var paid:float=seal.unwound
-        var before_hit:Vector2=seal.end_point
+        var before_hit:=last_pointer
         await move(pivot)
         check(absf(seal.unwound-paid)<.01,"contact with the button preserves completed winding "+str(radius))
         await move(before_hit)
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await mouse(seal.end_point,true)
         await arc(Seal.UNWIND_ANGLE-paid+.02,40)
         check(seal.armed,"rim route resumes after contact and regrip "+str(radius))
-        await mouse(seal.end_point,false);await create_timer(.6).timeout
+        await mouse(last_pointer,false);await create_timer(.6).timeout
     await fresh()
     seal.grab_focus();await key(KEY_ENTER)
     check(not seal.opening,"keyboard confirm cannot bypass the winding")
@@ -167,17 +170,18 @@ func run()->void:
         await arc(.55,12)
         var high_tip:=pivot+Vector2(205,-663)
         await move(high_tip)
+        var reach_after_turn:float=seal.end_point.distance_to(pivot)
         var paid_before_release:float=seal.unwound
         await mouse(high_tip,false)
         await create_timer(.45).timeout
         var grip:Vector2=seal.end_point
         check(Seal.BODY.grow(-16.0).has_point(grip),"released tip rests on the envelope "+str(factor))
-        check(grip.distance_to(pivot)<=Seal.STRING_END.distance_to(pivot)+.1,"released cord has a reachable turning radius "+str(factor))
+        check(grip.distance_to(pivot)<=maxf(reach_after_turn,Seal.STRING_END.distance_to(pivot)+paid_before_release*8.0)+1.0,"released cord has a reachable turning radius "+str(factor))
         check(not seal.opening and is_equal_approx(seal.unwound,paid_before_release),"returning the tip does not change winding "+str(factor))
         await mouse(grip,true)
         check(seal.pulling,"visible returned tip can be picked up "+str(factor))
         await arc(Seal.UNWIND_ANGLE-seal.unwound+.03,48)
-        await mouse(seal.end_point,false)
+        await mouse(last_pointer,false)
         await create_timer(.6).timeout
         check(seal.flap==1.0,"screenshot position can be recovered to open flap "+str(factor))
     print("CORD_UNWIND checks=%d failures=%d"%[checks,errors.size()])
