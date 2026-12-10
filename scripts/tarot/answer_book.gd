@@ -34,6 +34,7 @@ var guide: Label
 var close_cover: Button
 var table: Texture2D
 var coast: Texture2D
+var cover: Texture2D
 var sheet_atlas: SubViewport
 var vertices := PackedVector2Array()
 var texcoords := PackedVector2Array()
@@ -55,8 +56,9 @@ func words(zh: String, en: String) -> String:
 	return en if locale == "en" else zh
 
 func _ready() -> void:
-	coast = Bitmap.texture("res://assets/authoring/coastal_shop_interiors_20261206/tarot_shop.webp")
+	cover = Bitmap.texture("res://assets/authoring/tarot_table/answer_book_cover.png")
 	if cover_only:
+		coast = Bitmap.texture("res://assets/authoring/coastal_shop_interiors_20261206/tarot_shop.webp")
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_process_input(false)
 		return
@@ -348,20 +350,17 @@ func _shop_book(rect: Rect2) -> void:
 		shape.append(rect.position+(point-Vector2(1766,1000))/Vector2(400,200)*rect.size)
 		uv.append(point/Vector2(2528,1685))
 	draw_polygon(shape,PackedColorArray([Color.WHITE]),uv,coast)
+	if cover:
+		var face := PackedVector2Array()
+		for point:Vector2 in [pixels[0],pixels[1],pixels[2],Vector2(1986,1143)]:
+			face.append(rect.position+(point-Vector2(1766,1000))/Vector2(400,200)*rect.size)
+		draw_polygon(face,PackedColorArray([Color.WHITE]),PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),cover)
 
 func _binding(canvas: CanvasItem, rect: Rect2) -> void:
-	var corners := PackedVector2Array([
-		rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)
-	])
-	if coast:
-		var uv := PackedVector2Array([Vector2(1912,1020),Vector2(2113,1077),Vector2(1998,1124),Vector2(1826,1063)])
-		for i in uv.size():uv[i]/=Vector2(2528,1685)
-		canvas.draw_polygon(corners,PackedColorArray([Color.WHITE]),uv,coast)
+	if cover:
+		canvas.draw_texture_rect(cover,rect,false)
 	else:
 		canvas.draw_rect(rect,LINEN)
-	canvas.draw_rect(Rect2(rect.position,Vector2(21,rect.size.y)),Color("#554054"))
-	for portion in [.17,.83]:
-		canvas.draw_line(rect.position+Vector2(0,rect.size.y*portion),rect.position+Vector2(21,rect.size.y*portion),GOLD,4,true)
 	var title_line := rect.get_center()+Vector2(12,5)
 	canvas.draw_string(UI.ACTION_FONT,title_line-Vector2(217,0),words("答案之书","Book of Answers"),HORIZONTAL_ALIGNMENT_CENTER,434,39,Color("#f2dcb7"))
 
