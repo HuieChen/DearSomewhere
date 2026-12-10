@@ -26,7 +26,8 @@ var effect:ColorRect
 var material:ShaderMaterial
 var panel:PanelContainer
 var toggle:Button
-var values:Dictionary={"exposure":0.0,"warmth":0.0,"tint":0.0,"saturation":1.0,"contrast":1.0,"fade":0.0,"grain":0.0,"vignette":0.0,"aperture":8.0}
+const NEUTRAL_CONTROLS:Dictionary={"exposure":0.0,"warmth":0.0,"tint":0.0,"saturation":1.0,"contrast":1.0,"fade":0.0,"grain":0.0,"vignette":0.0,"aperture":8.0}
+var values:Dictionary=NEUTRAL_CONTROLS.duplicate()
 var sliders:Dictionary={}
 var recipe:=0
 var picker:OptionButton
@@ -116,6 +117,7 @@ func set_review(active:bool):
   scene_copy.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
  toggle.visible=not active
 func render(pixels:Image)->Image:
+ if values==NEUTRAL_CONTROLS:return pixels
  var viewport=SubViewport.new();viewport.disable_3d=true;viewport.size=pixels.get_size();viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;owner.add_child(viewport)
  var picture=TextureRect.new();picture.texture=ImageTexture.create_from_image(pixels);picture.size=Vector2(pixels.get_size());picture.material=material.duplicate();picture.material.set_shader_parameter("live",false);viewport.add_child(picture)
  await owner.get_tree().process_frame

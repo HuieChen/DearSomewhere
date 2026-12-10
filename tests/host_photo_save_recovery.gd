@@ -53,7 +53,8 @@ func run():
 	camera.shutter.pressed.emit()
 	game.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	game.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-	for frame: int in 12: await process_frame
+	await camera.wait_for_pending_save()
+	await process_frame
 	check(not game._window_close_pending, "failed exposure keeps the game window open")
 	check(is_instance_valid(game.get_node_or_null("SaveFailureNotice")), "window explains why unsaved exposure remains open")
 	check(saved.is_empty() and calls == 1, "failed window close does not replace or publish the exposure")

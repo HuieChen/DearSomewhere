@@ -32,6 +32,7 @@ var _composition_buttons:Array[Button]=[]
 var capture_busy:=false
 var _capture_pending_save:=false
 var _pending_capture:Dictionary={}
+var _photo_write_task:=-1
 var _close_after_capture:=false
 var gallery_paths:Array[String]=[]
 var last_photo_path:=""
@@ -74,6 +75,49 @@ var _favorite:Button
 var _actor_button:Button
 var include_actor:=true
 func _init()->void:set_meta("owns_interaction_feedback",true)
+
+# This job owns only CPU images and file paths. Scene nodes, textures and
+# signals stay on the main thread; completion is joined before reading results.
+class PhotoWrite extends RefCounted:
+	var path := ""
+	var original_path := ""
+	var preview: Image
+
+	func save(pixels: Image, original: Image, directory: String, stem: String, square: bool) -> void:
+		if DirAccess.make_dir_recursive_absolute(directory) != OK or not DirAccess.dir_exists_absolute(directory):
+			return
+		var candidate := directory.path_join(stem + ".png")
+		var suffix := 0
+		while FileAccess.file_exists(candidate) or FileAccess.file_exists(candidate + ".tmp"):
+			suffix += 1
+			candidate = directory.path_join(stem + "_" + str(suffix) + ".png")
+		var printed := pixels
+		if square:
+			var side := mini(pixels.get_width(), roundi(pixels.get_height() * 852.0 / 900.0))
+			printed = pixels.get_region(Rect2i((pixels.get_width() - side) / 2, (pixels.get_height() - side) / 2, side, side))
+		if not write_png(printed, candidate):
+			return
+		path = candidate
+		var original_dir := directory.path_join("originals")
+		if DirAccess.make_dir_recursive_absolute(original_dir) == OK:
+			var backup := original_dir.path_join(candidate.get_file())
+			# A neutral landscape print is the original exposure. Reuse its
+			# lossless PNG, avoiding a second encode of the same 4K image.
+			if write_png(original, backup, candidate if printed == original else ""):
+				original_path = backup
+		preview = printed.duplicate()
+		var scale := minf(1.0, 768.0 / maxi(preview.get_width(), preview.get_height()))
+		if scale < 1.0:
+			preview.resize(maxi(1, roundi(preview.get_width() * scale)), maxi(1, roundi(preview.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
+
+	func write_png(pixels: Image, destination: String, copy_source := "") -> bool:
+		var temporary := destination + ".tmp"
+		var written := pixels.save_png(temporary) if copy_source.is_empty() else DirAccess.copy_absolute(copy_source, temporary)
+		if written == OK and DirAccess.rename_absolute(temporary, destination) == OK:
+			return true
+		if FileAccess.file_exists(temporary):
+			DirAccess.remove_absolute(temporary)
+		return false
 
 class ArtButton extends Button:
 	var art:Texture2D
@@ -184,7 +228,8 @@ func _ready()->void:
 			_actor_button.text=_t("人物：显示","Character: on") if include_actor else _t("人物：隐藏","Character: off")
 			actor_visibility_changed.emit(include_actor))
 	var close:=_button("×",ToolUI.CLOSE,30);close.name="CloseCamera";close.tooltip_text=_t("关闭相机","Close camera");close.pressed.connect(_request_close)
-	_build_review();_refresh_count();_refresh_thumbnail()
+	_build_review();_refresh_count()
+	if not gallery_only:_refresh_thumbnail()
 	_favorite=_button(_t("收藏","Favorite"),Rect2(650,22,300,48),24)
 	_favorite.name="FavoritePhoto";_favorite.reparent(_review)
 	_favorite.pressed.connect(_toggle_favorite)
@@ -194,6 +239,13 @@ func _ready()->void:
 		if not gallery_paths.is_empty():_show_review(gallery_paths.find(initial_photo_path) if initial_photo_path in gallery_paths else gallery_paths.size()-1)
 		else:_set_review_active(true);_caption_editor.hide();_review_paper.hide();_caption_notice.text=_t("还没有照片","No photos yet")
 	else:shutter.grab_focus()
+
+func _exit_tree()->void:
+	# The normal close path waits asynchronously. A forced scene teardown
+	# still has to reap the task and let the accepted file write finish.
+	if _photo_write_task>=0:
+		WorkerThreadPool.wait_for_task_completion(_photo_write_task)
+		_photo_write_task=-1
 
 func _place(node:Control,parent:Node,rect:Rect2)->void:
 	parent.add_child(node);node.position=rect.position;node.size=rect.size
@@ -338,32 +390,29 @@ func export_current_photo()->String:
 
 func _refresh_count()->void:
 	count_label.text=_t("照片 ","Photos ")+str(gallery_paths.size())
-func _refresh_thumbnail()->void:
+func _refresh_thumbnail(preview:Texture2D=null)->void:
 	_thumbnail_index=gallery_paths.size()-1
 	thumbnail.disabled=gallery_paths.is_empty()
 	if gallery_paths.is_empty():thumbnail.hide();return
-	# A damaged newest capture must not hide access to earlier good prints.
-	# The clickable miniature and its target always refer to the same image.
-	var pixels:Image
-	for index:int in range(gallery_paths.size()-1,-1,-1):
-		var candidate:=Image.new()
-		if candidate.load(gallery_paths[index])==OK and not candidate.is_empty():
-			pixels=candidate;_thumbnail_index=index;break
+	if preview==null:
+		# On opening an existing album, keep damaged newest files from
+		# hiding the last readable print.
+		for index:int in range(gallery_paths.size()-1,-1,-1):
+			var pixels:=Image.new()
+			if pixels.load(gallery_paths[index])==OK and not pixels.is_empty():
+				var scale:=minf(1.0,256.0/maxi(pixels.get_width(),pixels.get_height()))
+				if scale<1.0:pixels.resize(maxi(1,roundi(pixels.get_width()*scale)),maxi(1,roundi(pixels.get_height()*scale)),Image.INTERPOLATE_LANCZOS)
+				preview=ImageTexture.create_from_image(pixels);_thumbnail_index=index;break
 	thumbnail.show()
 	var paper:=thumbnail.get_node_or_null("ThumbnailPrint") as PhotoPaper
 	if paper==null:paper=PhotoPaper.new();paper.name="ThumbnailPrint";paper.mouse_filter=Control.MOUSE_FILTER_IGNORE;_place(paper,thumbnail,Rect2(4,0,112,77))
-	if pixels==null:
-		# Keep a neutral paper entry and the error/recovery controls reachable.
+	if preview==null:
 		paper.image=null;paper.position=Vector2(4,0);paper.size=Vector2(112,77);paper.queue_redraw()
 		thumbnail.tooltip_text=_t("照片暂时无法打开 · 查看照片","Photos unavailable · View photos")
 		return
 	thumbnail.tooltip_text=_t("查看照片","View photos")
-	# The thumbnail occupies roughly 100 screen pixels. Keep the original PNG
-	# and full-size review intact without allocating a full capture on the GPU here.
-	var preview_scale:=minf(1.0,256.0/maxi(pixels.get_width(),pixels.get_height()))
-	if preview_scale<1.0:pixels.resize(maxi(1,roundi(pixels.get_width()*preview_scale)),maxi(1,roundi(pixels.get_height()*preview_scale)),Image.INTERPOLATE_LANCZOS)
-	paper.image=ImageTexture.create_from_image(pixels);paper.queue_redraw()
-	if pixels.get_width()<=pixels.get_height()*1.1:paper.position=Vector2(32,0);paper.size=Vector2(56,77)
+	paper.image=preview;paper.queue_redraw()
+	if preview.get_width()<=preview.get_height()*1.1:paper.position=Vector2(32,0);paper.size=Vector2(56,77)
 	else:paper.position=Vector2(4,0);paper.size=Vector2(112,77)
 func _show_review(index:int)->void:
 	if capture_busy or _album_busy or gallery_paths.is_empty():return
@@ -431,7 +480,7 @@ func take_photo()->void:
 	capture_busy=true;_capture_pending_save=true;shutter.disabled=true
 	_stop_pan()
 	if not _pending_capture.is_empty():
-		_save_pending_photo()
+		await _save_pending_photo()
 		return
 	# Sound follows the accepted shutter, not disk-write completion.
 	cue.emit("camera")
@@ -446,53 +495,57 @@ func take_photo()->void:
 	if not is_inside_tree() or _closing:return
 	show()
 	if pixels==null or pixels.is_empty():_capture_failed(_t("没有拍到，再试一次","Could not capture. Try again."));return
-	var original:Image=pixels.duplicate()
+	# Acknowledge the exposure as soon as the HUD-free frame is available.
+	# The tactile print still comes out once the file is published.
+	_flash.modulate.a=0.22
+	create_tween().tween_property(_flash,"modulate:a",0.0,0.18)
+	var original:Image=pixels
 	# Freeze the recipe beside the material snapshot, before its render yields.
 	var settings:Dictionary=lab.metadata().duplicate(true) if lab!=null else {}
 	var attribution:Dictionary=capture_metadata_provider.call() if capture_metadata_provider.is_valid() else {}
 	var captured_location:=location_caption
 	var captured_format:=instant_format
 	if lab!=null:pixels=await lab.render(pixels)
-	if captured_format:
-		var side:=mini(pixels.get_width(),roundi(pixels.get_height()*852.0/900.0))
-		pixels=pixels.get_region(Rect2i((pixels.get_width()-side)/2,(pixels.get_height()-side)/2,side,side))
+	if pixels==null or pixels.is_empty():
+		_capture_failed(_t("没有拍到，再试一次","Could not capture. Try again."))
+		return
 	var stamp:=Time.get_datetime_string_from_system().replace(":","").replace("-","").replace("T","_")
 	var stem:="DearSomewhere_"+stamp+"_"+str(Time.get_ticks_msec())
-	_pending_capture={"pixels":pixels,"original":original,"camera":settings,"location":captured_location,"stem":stem,"attribution":attribution}
-	_save_pending_photo()
+	_pending_capture={"pixels":pixels,"original":original,"camera":settings,"location":captured_location,"stem":stem,"attribution":attribution,"square":captured_format}
+	await _save_pending_photo()
 
-func _save_pending_photo()->bool:
-	var retry_message:=_t("照片未保存，按快门重试保存","Photo not saved. Press shutter to retry saving.")
-	var directory_error:=DirAccess.make_dir_recursive_absolute(save_directory)
-	if directory_error!=OK or not DirAccess.dir_exists_absolute(save_directory):
-		_capture_failed(retry_message);return false
-	var pixels:Image=_pending_capture.pixels
-	var original:Image=_pending_capture.original
-	var stem:String=_pending_capture.stem
-	var path:=save_directory.path_join(stem+".png")
-	var suffix:=0
-	while FileAccess.file_exists(path):suffix+=1;path=save_directory.path_join(stem+"_"+str(suffix)+".png")
-	# Only a complete PNG enters the album; interrupted writes stay invisible.
-	var temporary:=path+".tmp"
-	if pixels.save_png(temporary)!=OK or DirAccess.rename_absolute(temporary,path)!=OK:
-		if FileAccess.file_exists(temporary):DirAccess.remove_absolute(temporary)
-		_capture_failed(retry_message);return false
-	var original_dir:=save_directory.path_join("originals")
-	var original_path:=original_dir.path_join(path.get_file())
-	var original_saved:bool=DirAccess.make_dir_recursive_absolute(original_dir)==OK and original.save_png(original_path)==OK
-	var metadata:Dictionary={"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"location_id":Metadata.location_id(str(_pending_capture.location)),"original":original_path if original_saved else "","camera":_pending_capture.camera}
+func _save_pending_photo()->void:
+	_status(_t("正在保存…","Saving…"),true)
+	var job:=PhotoWrite.new()
+	var directory:=save_directory
+	var task:=WorkerThreadPool.add_task(job.save.bind(_pending_capture.pixels,_pending_capture.original,ProjectSettings.globalize_path(directory),_pending_capture.stem,_pending_capture.square))
+	_photo_write_task=task
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+		if _photo_write_task!=task:return
+	WorkerThreadPool.wait_for_task_completion(task)
+	_photo_write_task=-1
+	if job.path.is_empty():
+		_capture_failed(_t("照片未保存，按快门重试保存","Photo not saved. Press shutter to retry saving."))
+		return
+	# Keep the same relative paths in saves even though the worker uses
+	# absolute paths for filesystem operations.
+	var path:=directory.path_join(job.path.get_file())
+	var original_saved:=not job.original_path.is_empty()
+	var backup:=""
+	if original_saved:backup=directory.path_join("originals").path_join(job.original_path.get_file())
+	var metadata:Dictionary={"version":2,"caption":"","favorite":false,"location":_pending_capture.location,"location_id":Metadata.location_id(str(_pending_capture.location)),"original":backup,"camera":_pending_capture.camera}
 	metadata.merge(_pending_capture.get("attribution",{}),false)
 	var metadata_saved:=Metadata.write(path+".json",metadata)
 	_pending_capture.clear()
 	shutter.tooltip_text=_t("拍照 · C","Take photo · C")
-
-	last_photo_path=path;gallery_paths.append(path);_refresh_count();_refresh_thumbnail();photo_saved.emit(path)
-	_finish_capture_save()
-	if _closing or not is_inside_tree():return true
+	var preview:=ImageTexture.create_from_image(job.preview)
+	last_photo_path=path;gallery_paths.append(path);_refresh_count();_refresh_thumbnail(preview);photo_saved.emit(path)
 	capture_busy=false;shutter.disabled=false
-	_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (_t("已保存","Saved") if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))
-	_develop(ImageTexture.create_from_image(pixels))
-	return true
+	if not _close_after_capture:
+		_status(_t("照片已保存；附加信息未保存","Photo saved; details not saved") if not metadata_saved else (_t("已保存","Saved") if original_saved else _t("照片已保存；原片备份失败","Photo saved; original backup failed")))
+		_develop(preview)
+	_finish_capture_save()
 
 func _capture_failed(message:String)->void:
 	capture_busy=false;shutter.disabled=false;shutter.grab_focus()
@@ -500,12 +553,13 @@ func _capture_failed(message:String)->void:
 	_status(message,not _pending_capture.is_empty())
 	_finish_capture_save()
 func _finish_capture_save()->void:
-	# An accepted shutter needs two rendered frames before its raw PNG exists.
-	# Back/quit waits for those frames, not for the decorative print animation.
-	_capture_pending_save=false;pending_save_finished.emit()
+	# Back/quit waits for the accepted exposure to reach disk, independently
+	# of the print animation.
+	_capture_pending_save=false
 	if _close_after_capture:
 		_close_after_capture=false
-		if _pending_capture.is_empty():capture_busy=false;_request_close()
+		if _pending_capture.is_empty():_request_close()
+	pending_save_finished.emit()
 func _develop(texture:Texture2D)->void:
 	if _animation and _animation.is_valid():_animation.kill()
 	var square:=texture.get_width()<=texture.get_height()*1.1
@@ -514,11 +568,9 @@ func _develop(texture:Texture2D)->void:
 	_print_paper.size=Vector2(140,192) if square else Vector2(280,192)
 	_print_paper.position=Vector2(70 if square else 0,-192)
 	_print_paper.image=texture;_print_paper.reveal=0.0
-	_flash.modulate.a=0.22
 	# Preserve the original slot, paper size and developing rhythm in both formats.
 	# A single owned tween can be replaced by the next shot or cancelled on close.
 	_animation=create_tween().set_parallel(true)
-	_animation.tween_property(_flash,"modulate:a",0.0,0.18)
 	_animation.tween_property(_print_paper,"position:y",20.0,1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_animation.tween_property(_print_paper,"reveal",1.0,1.1).set_delay(0.3)
 	_animation.chain().tween_interval(0.30)
@@ -564,7 +616,9 @@ func _request_close()->void:
 	if _album_busy:_close_after_album=true;return
 	if not _pending_capture.is_empty():
 		capture_busy=true;_capture_pending_save=true;shutter.disabled=true
-		if not _save_pending_photo() or _closing:return
+		_close_after_capture=true
+		_save_pending_photo()
+		return
 	if not _save_caption():return
 	_closing=true
 	if _animation and _animation.is_valid():_animation.kill()

@@ -31,6 +31,8 @@ func run():
 			await camera.take_photo()
 			var captured:=Image.load_from_file(camera.last_photo_path)
 			check((captured.get_width()==captured.get_height())==instant,"capture matches frame")
+			camera.thumbnail.pressed.emit()
+			check(camera._review.visible,"saved print opens from its thumbnail")
 			check((camera._review_paper.size.x<camera._review_paper.size.y)==instant,"paper orientation matches capture")
 			camera._caption_editor.text="海风 / Sea breeze";var exported:String=await camera.export_current_photo()
 			var print_image:=Image.load_from_file(exported)

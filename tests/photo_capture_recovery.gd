@@ -79,6 +79,7 @@ func run():
 		camera._toggle_format()
 		check(DirAccess.rename_absolute(directory, directory + ".blocker") == OK, locale + " restore writable destination")
 		await key(KEY_C)
+		await camera.wait_for_pending_save()
 		check(state.calls == 1, locale + " retry preserves the original exposure")
 		check(state.shutters == 1, locale + " retry does not play a second shutter")
 		check(state.saved == 1 and camera.gallery_paths.size() == 1, locale + " retry publishes exactly one print")
@@ -107,11 +108,12 @@ func run():
 			return image(Color.GREEN)
 		queued.take_photo()
 		queued._request_close()
-		for frame: int in 4: await process_frame
+		await queued.wait_for_pending_save()
 		check(closes.count == 0, locale + " close during failed capture does not discard exposure")
 		check(not queued.checkpoint_for_quit(), locale + " queued close still protects failed exposure")
 		check(DirAccess.rename_absolute(queued_directory, queued_directory + ".blocker") == OK, locale + " restore queued capture destination")
 		queued._request_close()
+		await queued.wait_for_pending_save()
 		check(closes.count == 1 and queued.gallery_paths.size() == 1, locale + " close retries save before leaving")
 		queued.queue_free()
 		await process_frame
