@@ -18,6 +18,7 @@ const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const RecipeVignette = preload("res://modules/restaurant/ui/recipe_vignette.gd")
 const PaperInk = preload("res://modules/restaurant/ui/paper_ink.gd")
 const PaperPanel = preload("res://modules/restaurant/ui/paper_panel_style.gd")
+const PaperPresentation = preload("res://scripts/ui/paper_presentation.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Talk = preload("res://scripts/rebuild/scene_dialogue.gd")
 const CREAM: = UI.INK
@@ -1841,57 +1842,47 @@ func _persist_achievements(unlock := false) -> bool:
 	if saved<0:
 		_notify("成就还没存上。退出时会再试一次。")
 		return false
-	if saved==1:
-		if is_instance_valid(_achievement_toast): _achievement_toast.queue_free()
-		# The achievement happens over the whole truck, after the charcoal
-		# treatment. Give the authored paper its own layer and a clear centre.
-		var overlay := CanvasLayer.new()
-		overlay.name = "CharredTruckAchievement"
-		overlay.layer = 5
-		add_child(overlay)
-		var dim := ColorRect.new()
-		dim.color = Color(0.22, 0.14, 0.05, 0.24)
-		dim.size = Vector2(1600,946)
-		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		overlay.add_child(dim)
-		var paper := PanelContainer.new()
-		paper.name = "AchievementPaper"
-		paper.position = Vector2(430,342)
-		paper.size = Vector2(740,262)
-		paper.pivot_offset = paper.size * .5
-		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var achievement_stock := StyleBoxFlat.new()
-		achievement_stock.bg_color = Color("f1e1bb")
-		achievement_stock.border_color = Color("8d5b2c")
-		achievement_stock.set_border_width_all(4)
-		achievement_stock.set_corner_radius_all(5)
-		achievement_stock.set_content_margin_all(34)
-		achievement_stock.shadow_color = Color(0.17,0.10,0.04,0.32)
-		achievement_stock.shadow_size = 14
-		paper.add_theme_stylebox_override("panel",achievement_stock)
-		overlay.add_child(paper)
-		var body := VBoxContainer.new()
-		body.alignment = BoxContainer.ALIGNMENT_CENTER
-		body.add_theme_constant_override("separation",15)
-		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		paper.add_child(body)
-		var heading := _label(body,"成就解锁",Vector2.ZERO,27,Color("8d5b23"))
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var title := _label(body,"碳烤餐车",Vector2.ZERO,62,DARK)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_achievement_toast = overlay
-		paper.scale = Vector2(.88,.88)
-		paper.modulate.a = 0.0
-		var tween := overlay.create_tween()
-		tween.set_parallel(true)
-		tween.tween_property(paper,"scale",Vector2.ONE,.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tween.tween_property(paper,"modulate:a",1.0,.22)
-		tween.set_parallel(false)
-		tween.tween_interval(4.2)
-		tween.tween_property(paper,"modulate:a",0.0,.42)
-		tween.parallel().tween_property(dim,"modulate:a",0.0,.42)
-		tween.tween_callback(overlay.queue_free)
+	if saved == 1:
+		_show_charred_truck_achievement()
 	return true
+
+func _show_charred_truck_achievement() -> void:
+	if is_instance_valid(_achievement_toast):
+		_achievement_toast.queue_free()
+
+	# The charred-truck shader owns the room colour. Keep the achievement paper
+	# in front of the smoke and let stove and tool input pass through it.
+	var overlay := CanvasLayer.new()
+	overlay.name = "CharredTruckAchievement"
+	overlay.layer = 5
+	add_child(overlay)
+
+	var paper := PanelContainer.new()
+	paper.name = "AchievementPaper"
+	paper.size = Vector2(790, 250)
+	paper.position = Vector2(800, 473) - paper.size * .5
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_theme_stylebox_override("panel", PaperPanel.new())
+	overlay.add_child(paper)
+
+	var body := VBoxContainer.new()
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation", 12)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_child(body)
+
+	var heading := _label(body, "成就解锁", Vector2.ZERO, 25, MUTED)
+	var title := _label(body, "碳烤餐车", Vector2.ZERO, 62, DARK)
+	for line: Label in [heading, title]:
+		line.add_theme_font_override("font", PaperInk.font())
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_achievement_toast = overlay
+	PaperPresentation.fade_in(paper)
+	var hold := overlay.create_tween()
+	hold.tween_interval(4.36)
+	hold.tween_callback(PaperPresentation.leave.bind(paper, overlay.queue_free))
+
 
 func _plating_changed() -> void :
 	_plating_revision += 1
