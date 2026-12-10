@@ -13,6 +13,7 @@ var print_art: TextureRect
 var area: Control
 var flipped := false
 var _turning := false
+var _turn_motion: Tween
 var _closing := false
 var _actions: Control
 
@@ -71,7 +72,9 @@ func configure(game: Control, id: String, done: Callable, commit: Callable = Cal
     host.sound.play("paper",-6.0)
 
 func _build_photo() -> void:
-    for child: Node in area.get_children(): area.remove_child(child);child.queue_free()
+    if is_instance_valid(print_art):
+        area.remove_child(print_art)
+        print_art.queue_free()
     print_art=place(area,photo_id,Rect2(240,54,1120,704))
     (print_art.material as ShaderMaterial).set_shader_parameter("reverse",flipped)
     var rect:=print_art.get_rect()
@@ -94,8 +97,16 @@ func _build_photo() -> void:
         note.text="[hand]"+words.replace("[","[lb]")+"[/hand]"
         note.rotation=-.009
         note.mouse_filter=MOUSE_FILTER_IGNORE
+    print_art.pivot_offset=print_art.size*.5
+    var turn_caption:String=host._tr("翻回正面","Front") if flipped else host._tr("翻看背面","Turn over")
+    if is_instance_valid(_actions):
+        var turn_button:=_actions.get_node("PhotoTurn") as Button
+        turn_button.text=turn_caption
+        turn_button.accessibility_name=turn_caption
+        area.move_child(_actions,-1)
+        return
     _actions=Control.new();_actions.mouse_filter=MOUSE_FILTER_IGNORE;UI.place(_actions,area,Rect2(0,0,1600,900))
-    var turn:=UI.paper_action(_actions,host._tr("翻回正面","Front") if flipped else host._tr("翻看背面","Turn over"),Rect2(552,787,230,52),_flip)
+    var turn:=UI.paper_action(_actions,turn_caption,Rect2(552,787,230,52),_flip)
     turn.name="PhotoTurn"
     var put:=UI.paper_action(_actions,host._tr("放回照片","Put it away"),Rect2(810,787,238,52),_accept)
     put.name="SheetAction_0"
@@ -104,13 +115,14 @@ func _flip() -> void:
     if _turning or _closing:return
     _turning=true
     host.sound.play("paper",-8.0)
-    var tween:=create_tween()
-    tween.tween_property(print_art,"modulate:a",.25,.08)
-    tween.tween_callback(func():flipped=not flipped;_build_photo())
-    tween.tween_interval(.08)
-    tween.tween_callback(func():
-        _turning=false
-        _actions.get_node("PhotoTurn").grab_focus())
+    _turn_motion=create_tween().set_trans(Tween.TRANS_SINE)
+    _turn_motion.tween_property(print_art,"scale:x",.035,.11).set_ease(Tween.EASE_IN)
+    _turn_motion.tween_callback(func():
+        flipped=not flipped
+        _build_photo()
+        print_art.scale.x=.035)
+    _turn_motion.tween_method(func(width:float):print_art.scale.x=width,.035,1.0,.13).set_ease(Tween.EASE_OUT)
+    _turn_motion.tween_callback(func():_turning=false)
 
 func _accept() -> void:
     if _closing or _turning:return
@@ -121,6 +133,7 @@ func _accept() -> void:
 func request_close() -> void:
     if _closing:return
     _closing=true
+    if _turn_motion: _turn_motion.kill()
     host.sound.play("paper",-6.0)
     if on_put_back.is_valid():on_put_back.call_deferred()
     else:host._close.call_deferred()

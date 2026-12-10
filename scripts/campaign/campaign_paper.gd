@@ -937,24 +937,38 @@ func _inspection() -> void:
             elif not finish_button.disabled:_submit())
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
-    notice.position=Vector2(280,744)-surface.position
-    notice.size=Vector2(925,77)
+    notice.position=Vector2(306,745)-surface.position
+    notice.size=Vector2(854,72)
     notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    notice.add_theme_font_size_override("font_size",23)
-    notice.add_theme_color_override("font_color",Color("fff3d9"))
-    notice.add_theme_color_override("font_outline_color",Color("4b352d"))
-    notice.add_theme_constant_override("outline_size",4)
+    notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    notice.add_theme_font_size_override("font_size",22)
+    notice.add_theme_color_override("font_color",MailDesk.INK)
+    if not notice.has_node("FindingPaper"):
+        var paper:=Panel.new()
+        paper.name="FindingPaper"
+        paper.mouse_filter=MOUSE_FILTER_IGNORE
+        paper.show_behind_parent=true
+        notice.add_child(paper)
+        paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        paper.offset_left=-18
+        paper.offset_right=18
+        paper.add_theme_stylebox_override("panel",UI.label_stock(Color("eee0c7"),Vector2(12,5)))
+        paper.hide()
+        notice.draw.connect(func():paper.visible=not notice.text.strip_edges().is_empty())
     var read_detail:=func():
         if not is_instance_valid(desk) or desk.get_parent()!=area:return
+        if not last_save_notice.is_empty():
+            notice.text=last_save_notice
+            return
+        if expected_token=="music_home:1" and not unfolded_music_card and desk.found and page not in seen:
+            notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
+            return
         var observed:=page in seen if folio!="comparison" else not seen.is_empty()
-        if observed:
+        notice.text=""
+        if observed and not is_instance_valid(desk.ledger_margin):
             var fact:String=desk.finding
             if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
             notice.text=fact
-        elif not last_save_notice.is_empty():
-            notice.text=last_save_notice
-        else:
-            notice.text=""
     read_detail.call()
     desk.examined.connect(read_detail)
     desk.spread_examined.connect(func(_index:int):read_detail.call())

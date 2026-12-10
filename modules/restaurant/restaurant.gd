@@ -40,6 +40,7 @@ var modal_panel: PanelContainer
 var modal_body: VBoxContainer
 var clock_label: Label
 var money_label: Label
+var instruction_bar: Panel
 var hint_label: Label
 var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
@@ -203,10 +204,9 @@ func _process(delta: float) -> void :
 	if _hud_elapsed >= 0.05:
 		_update_hud()
 		_hud_elapsed = 0.0
-	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0
 	if toast_time > 0:
-		toast_time -= delta
-		toast_label.visible = toast_time > 0
+		toast_time = maxf(0.0, toast_time - delta)
+	_sync_footer()
 	if session.last_notice != last_model_notice:
 		last_model_notice = session.last_notice
 		if session.phase == "service":
@@ -296,13 +296,14 @@ func _build_ui() -> void :
 		theme.set_color("font_color", field, CREAM)
 		theme.set_color("font_placeholder_color", field, MUTED)
 	hud.theme = theme
-	var footer:=Panel.new()
-	footer.name = "DedicatedInstructionBar"
-	footer.position = Vector2(176, 901)
-	footer.size = Vector2(1248, 43)
-	footer.add_theme_stylebox_override("panel",UI.label_stock(Color("ead7b7"),Vector2(26,6)))
-	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(footer)
+	instruction_bar = Panel.new()
+	instruction_bar.name = "DedicatedInstructionBar"
+	instruction_bar.position = Vector2(176, 901)
+	instruction_bar.size = Vector2(1248, 43)
+	instruction_bar.add_theme_stylebox_override("panel",UI.label_stock(Color("ead7b7"),Vector2(26,6)))
+	instruction_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	instruction_bar.hide()
+	hud.add_child(instruction_bar)
 	storage_display = StorageDisplay.new()
 	hud.add_child(storage_display)
 	storage_display.setup(session.active_ingredients())
@@ -741,12 +742,19 @@ func _focus(title: String, hint: String) -> void :
 	hint_label.text = _word(title) if not title.is_empty() else ""
 	hint_label.accessibility_description = _word(hint) if not hint.is_empty() else ""
 
+func _sync_footer() -> void:
+	if not is_instance_valid(_guide_bar) or not is_instance_valid(modal): return
+	var available := not modal.visible
+	toast_label.visible = available and toast_time > 0 and not toast_label.text.is_empty()
+	_guide_bar.visible = available and not toast_label.visible and recipe_guide.active and session.phase != "closed"
+	hint_label.visible = available and not toast_label.visible and not _guide_bar.visible and not hint_label.text.is_empty()
+	instruction_bar.visible = toast_label.visible or hint_label.visible
+
 func _notify(message: String) -> void :
 	if is_instance_valid(toast_label):
 		toast_label.text = _word(message)
-		toast_label.visible = true
 		toast_time = 4.2
-		if is_instance_valid(hint_label): hint_label.hide()
+		_sync_footer()
 
 func _interact(action: String, payload: String = "") -> void :
 	if modal.visible:
@@ -878,7 +886,6 @@ func _change_heat(level: String) -> void :
 	world.set_cooking(session.heating)
 	_notify(session.last_notice)
 	_update_hud()
-	if is_instance_valid(hint_label): hint_label.visible = toast_time <= 0
 
 func _preference_text(npc: Dictionary) -> String:
 	var tags: = {"fresh": "清爽", "vegetable": "蔬菜", "protein": "蛋白质", "comfort": "家常", "spicy": "辣味", "sweet": "甜味", "odd": "怪味", "seafood": "海鲜", "dairy": "奶香", "umami": "鲜味", "rich": "浓郁", "sour": "酸味", "herbal": "草本", "bold": "浓烈", "fruit": "水果", "grain": "主食"}
@@ -1693,7 +1700,7 @@ func _recipe_snapshot() -> Dictionary:
 
 func _update_recipe_guide() -> void:
 	if not is_instance_valid(_guide_bar): return
-	_guide_bar.visible = recipe_guide.active and session.phase != "closed" and not modal.visible
+	_sync_footer()
 	if not recipe_guide.active: return
 	recipe_guide.update(_recipe_snapshot())
 	if recipe_guide.index >= recipe_guide.sequence.size():
@@ -2202,6 +2209,13 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	# turn Ingredients/Recipes/Notebook into almost identical clipped labels.
 	var ink_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 	button.custom_minimum_size.x=maxf(width,ceilf(ink_width)+16.0)
+	if context.get("food_truck", false):
+		UI.apply_button_style(button)
+		button.accessibility_name = button.text
+		var margin := button.get_theme_stylebox("normal").get_minimum_size().x
+		var caption_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+		button.custom_minimum_size.x = maxf(width,ceilf(caption_width + margin))
+		return button
 	button.tooltip_text=button.text
 	var on_painted_wood:bool=context.get("food_truck",false) and (parent==hud or hud.is_ancestor_of(parent))
 	var ink:=DARK if on_painted_wood else Color("fff4da")
