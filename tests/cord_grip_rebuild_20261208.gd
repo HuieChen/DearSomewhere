@@ -38,10 +38,9 @@ func run()->void:
         await held_arc(tip,offset,2.7)
         check(absf(seal.unwound-2.7)<.01,"partial strand grip follows continuous pointer arc "+str(factor))
         var hand:=Seal.WINDING_CENTER+(grip-Seal.WINDING_CENTER).rotated(-2.7)
-        var touching:=false
-        for point:Vector2 in visible_strand():
-            if point.distance_to(hand)<.01:touching=true
-        check(touching,"the gripped fibre stays exactly under the pointer "+str(factor))
+        var loose:=visible_strand()
+        check(loose[0].is_equal_approx(Seal.Cord.contact(seal.unwound)) and loose[-1].is_equal_approx(seal.end_point),
+            "the paid-out cord remains one strand from the button to its tip "+str(factor))
         var paid:float=seal.unwound
         await mouse(hand,false)
         await create_timer(.45).timeout
@@ -66,14 +65,15 @@ func run()->void:
         await fresh(factor)
         await mouse(Seal.STRING_END,true)
         await held_arc(Seal.STRING_END,Vector2.ZERO,1.4)
-        var ray:Vector2=(seal.end_point-Seal.WINDING_CENTER).normalized()
+        var ray:Vector2=seal.previous_hand.normalized()
         var far:=Seal.WINDING_CENTER+ray*850.0
         # An unrelated control at the destination must not consume held events.
         var obstruction:=Button.new();obstruction.text="other UI"
         root.add_child(obstruction);obstruction.position=screen(far)-Vector2(40,20);obstruction.size=Vector2(80,40)
         paid=seal.unwound
+        var before_pull:Vector2=seal.end_point
         await move(far)
-        check(seal.end_point.distance_to(Seal.WINDING_CENTER)<300.0,"outside pointer turns a fixed length of cord across other controls "+str(factor))
+        check(seal.end_point.distance_to(before_pull)<.02,"radial pull over another control cannot extend the cord "+str(factor))
         await mouse(far,false);await create_timer(.45).timeout
         check(not seal.pulling and not seal.opening,"outside release always ends the grip without opening "+str(factor))
         check(is_equal_approx(paid,seal.unwound),"returning from long pull adds no turn "+str(factor))

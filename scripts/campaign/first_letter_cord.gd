@@ -8,6 +8,8 @@ const TAIL_END := Vector2(1046,824)
 const WOUND_ARC := 2.0 * TAU
 const RADIUS := 63.071388 # Distance between the painted upper stud and its exit.
 const INNER_RADIUS := 59.0
+const TAIL_LENGTH := 229.20621
+const SAMPLES := 96
 
 static func wound_angle(turn:int,unwound:float)->float:
     return TAU-clampf(unwound-turn*TAU,0.0,TAU)
@@ -22,7 +24,24 @@ static func contact(unwound:float)->Vector2:
     return _on_rim(RADIUS if turn==0 else INNER_RADIUS,wound_angle(turn,unwound))
 
 static func tip_at(unwound:float,bias:float=0.0)->Vector2:
-    return contact(unwound)+(TAIL_END-TAIL_START).rotated(bias-unwound)
+    var tail:=_tail_vector(unwound,bias)
+    return _on_paper(contact(unwound)+tail)
+
+static func _paid_out(unwound:float)->float:
+    return minf(unwound,TAU)*RADIUS+maxf(unwound-TAU,0.0)*INNER_RADIUS
+
+static func _tail_vector(unwound:float,bias:float)->Vector2:
+    var original:=TAIL_END-TAIL_START
+    return original.rotated(bias-unwound)*(1.0+_paid_out(unwound)*.115/original.length())
+
+static func _on_paper(point:Vector2)->Vector2:
+    # The loose end folds onto the paper before it can cut across the second
+    # fastener. Ease into that limit so the tip never jumps to its far side.
+    var lower:=maxf(0.0,point.y-864.0)
+    point.y-=lower*lower/(lower+40.0)
+    var upper:=maxf(0.0,590.0-point.y)
+    point.y+=upper*upper/(upper+39.0)
+    return point
 
 static func resting_bias(unwound:float,current:float)->float:
     # Rotate the unchanged tail just far enough to park it clear of the caps
@@ -35,36 +54,38 @@ static func resting_bias(unwound:float,current:float)->float:
                 return angle
     return current
 
-static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
+static func _loose_curve(unwound:float,bias:float,slack:float)->PackedVector2Array:
     var start:=contact(unwound)
     var control:=start+(TAIL_CONTROL-TAIL_START).rotated(bias-unwound)
+    var tip:=start+_tail_vector(unwound,bias)
+    var across:=(tip-start).normalized().orthogonal()
     var points:=PackedVector2Array()
-    _curve(points,start,control,tip_at(unwound,bias),36)
+    for i in range(SAMPLES+1):
+        var t:=float(i)/SAMPLES
+        var span:=maxf(0.0,(t-.14)/.86)
+        var bend:=sin(TAU*1.65*span)*pow(sin(PI*span),1.4)*slack
+        points.append(_on_paper(start.lerp(control,t).lerp(control.lerp(tip,t),t)+across*bend))
     return points
 
-static func _released_bight(turn:int,length:float)->PackedVector2Array:
-    # The newly freed material lies back on the paper. Divide the smooth,
-    # closed curve by its measured length before feeding cord into it.
-    var bottom:=Vector2(78,130) if turn==0 else Vector2(22,151)
-    var side:=Vector2(48,-10) if turn==0 else Vector2(43,4)
-    var shape:=PackedVector2Array()
-    for i in 33:
-        var t:=i/16.0
-        if i<=16:
-            shape.append(Vector2.ZERO.bezier_interpolate(side,bottom+side*.75,bottom,t))
-        else:
-            shape.append(bottom.bezier_interpolate(bottom-side*.75,-side*.45,Vector2.ZERO,t-1.0))
-    var perimeter:=0.0
-    for i in range(1,shape.size()):perimeter+=shape[i-1].distance_to(shape[i])
-    for i in shape.size():shape[i]=TAIL_START+shape[i]*(length/perimeter)
-    return shape
+static func _length(path:PackedVector2Array)->float:
+    var total:=0.0
+    for i in range(1,path.size()):total+=path[i-1].distance_to(path[i])
+    return total
 
-static func fastening_path(unwound:float,bias:float=0.0)->PackedVector2Array:
+static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
+    var length:=TAIL_LENGTH+_paid_out(unwound)
+    var low:=0.0
+    var high:=370.0
+    for sample in 16:
+        var amplitude:=(low+high)*.5
+        if _length(_loose_curve(unwound,bias,amplitude))<length:
+            low=amplitude
+        else:
+            high=amplitude
+    return _loose_curve(unwound,bias,(low+high)*.5)
+
+static func fastening_path(unwound:float,free:PackedVector2Array)->PackedVector2Array:
     var path:=PackedVector2Array()
-    for turn in 2:
-        var radius:=RADIUS if turn==0 else INNER_RADIUS
-        var paid_out:=(TAU-wound_angle(turn,unwound))*radius
-        if paid_out>.001:path.append_array(_released_bight(turn,paid_out))
     # Both wraps meet under the paper button. The outer one pays out first.
     for turn:int in [1,0]:
         var angle:=wound_angle(turn,unwound)
@@ -72,15 +93,15 @@ static func fastening_path(unwound:float,bias:float=0.0)->PackedVector2Array:
         var steps:=maxi(1,ceili(angle*12.0))
         for i in range(steps+1):
             path.append(_on_rim(RADIUS if turn==0 else INNER_RADIUS,angle*i/steps))
-    path.append_array(loose_path(unwound,bias))
+    path.append_array(free)
     return path
 
-static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,unwound:float,bias:float,slip:float,opacity:float)->void:
+static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,unwound:float,free:PackedVector2Array,slip:float,opacity:float)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
     _restore(canvas,paper,TAIL_START,TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
     tint.a*=1.0-slip
-    _ribbon(canvas,atlas,fastening_path(unwound,bias),tint)
+    _ribbon(canvas,atlas,fastening_path(unwound,free),tint)
 
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
@@ -95,11 +116,6 @@ static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector
             points.append(point)
             uvs.append((point+offset)/paper.get_size())
     canvas.draw_polygon(points,PackedColorArray([tint]),uvs,paper)
-
-static func _curve(path:PackedVector2Array,a:Vector2,b:Vector2,c:Vector2,count:int)->void:
-    for i in range(count+1):
-        var t:=float(i)/count
-        path.append(a.lerp(b,t).lerp(b.lerp(c,t),t))
 
 static func _ribbon(canvas:Control,atlas:Texture2D,path:PackedVector2Array,tint:Color)->void:
     var mesh:=ribbon_mesh(path,atlas.get_size())

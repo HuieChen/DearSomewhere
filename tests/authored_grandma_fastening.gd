@@ -49,12 +49,13 @@ func run()->void:
         check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once")
         await capture_stage("open",factor)
     await fresh()
-    var original_length:=length_of(seal.Cord.fastening_path(0.0))
-    var original_tail:=length_of(seal.loose_grip_path())
+    var original_length:=length_of(seal.Cord.fastening_path(0.0,seal.Cord.loose_path(0.0)))
     for degree in range(721):
         var angle:=deg_to_rad(float(degree))
-        check(absf(length_of(seal.Cord.fastening_path(angle))-original_length)<.4,"the same material moves from wound to free at degree "+str(degree))
-        check(absf(length_of(seal.Cord.loose_path(angle))-original_tail)<.02,"the painted tail stays its own length at degree "+str(degree))
+        var free:PackedVector2Array=seal.Cord.loose_path(angle)
+        check(absf(length_of(seal.Cord.fastening_path(angle,free))-original_length)<.4,"the same material moves from wound to free at degree "+str(degree))
+        check(free[0].is_equal_approx(seal.Cord.contact(angle)) and free[-1].is_equal_approx(seal.Cord.tip_at(angle)),"the visible loose line is continuous at degree "+str(degree))
+        check(free[-1].y<910.0,"the free end cannot protrude beside the lower stud at degree "+str(degree))
     await mouse(TAIL,true)
     for radius:float in [400,900,2600,6000]:
         await move(UPPER+(TAIL-UPPER).normalized()*radius)
