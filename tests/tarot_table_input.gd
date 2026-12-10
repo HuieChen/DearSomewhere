@@ -127,6 +127,7 @@ func check_keeper_portrait(context:String)->void:
 		return
 	var drawn := portrait.texture.get_image()
 	var expected := Image.load_from_file(source)
+	expected.fix_alpha_edges()
 	drawn.clear_mipmaps()
 	check(drawn.get_size()==expected.get_size() and drawn.get_data()==expected.get_data(),context+": visible portrait pixels come from the original")
 	check(portrait.is_visible_in_tree() and portrait.get_global_rect().intersects(host.get_global_rect()),context+": portrait is on screen")
@@ -330,16 +331,16 @@ func shuffled_packs(engine) -> bool:
 	return seen.size()==128 and both.size()==2
 
 func whole_pack_reads(table)->bool:
-	var engine=table.reading_engine
-	for first in range(0,78,3):
-		for orientation in ["upright","reversed"]:
-			var spread:Array=[]
-			for id in range(first,first+3):
-				spread.append({"id":str(id),"orientation":orientation})
-			var result:Dictionary=engine.generate("友情",spread)
-			if not result.valid or result.segments.size()<6:return false
-			if table.Words.reading(result,engine).size()<6:return false
-	return true
+	var texts := {}
+	for id in 78:
+		for reversed in [false,true]:
+			for language in ["zh","en"]:
+				var title:String=table.reading_engine.cards[str(id)].name_cn if language=="zh" else table.reading_engine.source[str(id)].name
+				var page:String=table.Words.daily_page(id%3,id,title,reversed,language)
+				var line:=page.get_slice("\n",1)
+				if not page.contains(title) or line.is_empty() or texts.has(line):return false
+				texts[line]=true
+	return texts.size()==312
 
 func pick_exposed_card()->void:
 	while host.modal.busy:await process_frame
@@ -397,21 +398,23 @@ func run()->void:
 	await book_and_portrait()
 	check(host.stage.get_node("TarotDeck").disabled,"waits for Xia Touming's invitation")
 	await show_table()
-	check(host.modal.session.phase=="question" and node("YourQuestion")!=null,"the table opens directly on the question")
 	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
-	check(node("TarotAnnePortrait")!=null and node("TarotReaderPortrait")==null,"Anne appears while asking her question")
-	var note:=node("QuestionPaper").get_global_rect()
-	for id in ["YourQuestion","Reversals","Shuffle"]:
-		check(note.encloses(node(id).get_global_rect()),id+" fits on the question paper")
-	check(whole_pack_reads(host.modal),"all 78 cards have upright and reversed readings in both languages")
-	await snap("question")
-	check(node("Shuffle").disabled,"blank question waits for writing")
+	check(host.modal.session.phase=="ready" and node("YourQuestion")==null and not node("Shuffle").disabled,"daily fortune opens ready to shuffle")
+	var invitation:Label=host.modal.prompt
+	check(invitation.get_theme_font("font").get_string_size(invitation.text,HORIZONTAL_ALIGNMENT_LEFT,-1,invitation.get_theme_font_size("font_size")).x<=invitation.size.x,"the full invitation fits without ellipsis")
+	var note:=node("FortunePaper").get_global_rect()
+	for id in ["FortuneTitle","Reversals","Shuffle"]:
+		check(note.encloses(node(id).get_global_rect()),id+" fits on the fortune paper")
+	check(whole_pack_reads(host.modal),"78 upright and reversed cards each have distinct bilingual readings")
+	await snap("daily-fortune")
+	await key(KEY_ESCAPE)
+	await show_table()
+	check(host.modal.session.phase=="ready","returning before a deal still offers today's fortune")
 	check(shuffled_packs(host.modal.reading_engine),"128 independent full packs have unique orders and respect upright-only mode")
 	await click(node("Reversals"))
 	check(not host.modal.session.reversals,"upright-only remains available")
 	await click(node("Reversals"))
 	check(host.modal.session.reversals,"the next deal allows reversed cards")
-	var input:=node("YourQuestion") as LineEdit
 	var heard:Array=[]
 	var capture:=AudioEffectCapture.new()
 	capture.buffer_length=1.0
@@ -419,17 +422,15 @@ func run()->void:
 	AudioServer.add_bus_effect(foley_bus,capture)
 	host.sound.cue_played.connect(func(kind,file):
 		if kind.begins_with("tarot_"):heard.append([kind,file]))
-	await click(input)
-	input.insert_text_at_caret("怎样和朋友相处？" if locale=="zh" else "How can I listen to my friend?")
-	await key(KEY_ENTER)
+	await click(node("Shuffle"))
 	await create_timer(.85).timeout
 	var peak:=0.0
 	for frame:Vector2 in capture.get_buffer(capture.get_frames_available()):
 		peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
 	check(peak>.001,"shuffle reaches the foley mixer")
 	AudioServer.remove_bus_effect(foley_bus,AudioServer.get_bus_effect_count(foley_bus)-1)
-	check(host.modal.session.phase=="drawing","question Enter deals")
-	if host.modal.session.phase!="drawing":print("Question state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
+	check(host.modal.session.phase=="drawing","shuffle deals without a question")
+	if host.modal.session.phase!="drawing":print("Deal state: ",host.modal.session," focus: ",root.gui_get_focus_owner());quit(5);return
 	while host.modal.busy:await process_frame
 	check(host.modal.reading_engine.cards.size()==78 and host.modal.session.deck.size()==78,"the fan contains the complete pack")
 	check(heard.filter(func(c):return c[0]=="tarot_shuffle").size()==3 and heard.any(func(c):return c[0]=="tarot_deal"),"three cuts and the fan played the original samples")
@@ -495,13 +496,16 @@ func run()->void:
 	await key(KEY_ENTER)
 	while host.modal.busy:await process_frame
 	check(heard.any(func(c):return c[0]=="tarot_slide" and str(c[1]).begins_with("tarot/slide-tight-")) and heard.any(func(c):return c[0]=="tarot_place" and str(c[1]).begins_with("tarot/place-tight-")),"contact and turnover use the original recordings")
-	check(host.modal.session.phase=="result" and host.modal.pages.size()>=6,"original engine produces a full three-card reading")
+	check(host.modal.session.phase=="result" and host.modal.pages.size()==3,"each drawn card has its own reading")
 	var order:Array=host.modal.session.order
 	for i in range(3):
 		var face=node("Face"+str(i))
 		check(face.face_index==int(order[i]) and face.caption==host.modal._name_for(order[i]),"visible print matches the drawn card "+str(i))
+		var rev:bool=host.modal.session.orient[order[i]]=="reversed"
+		var expected:String=host.modal.Words.daily_page(i,int(order[i]),face.caption,rev,locale)
+		check(face.reversed==rev and host.modal.pages[i]==expected,"the text matches the print, position and orientation "+str(i))
 	await click(node("Face2"))
-	check(host.modal.session.page==4,"selecting the last print opens its interpretation")
+	check(host.modal.session.page==2,"selecting the last print opens its interpretation")
 	await snap("reading")
 	check(node("TarotReaderPortrait")==null and node("ReadingText")!=null,"the reading appears on the paper with the cloth visible at the right")
 	while node("ContinueReading")!=null:await click(node("ContinueReading"))
@@ -511,13 +515,13 @@ func run()->void:
 	var last:Control=node("Face2")
 	var spread_width:=first.position.distance_to(last.position)
 	await click(node("Gather"))
-	check(host.modal.session.phase=="question" and host.modal.session.question.is_empty() and host.modal.session.order.is_empty(),"gathering starts a clean reading")
+	check(host.modal.session.phase=="ready" and not host.modal.session.has("question") and host.modal.session.order.is_empty(),"gathering starts a clean reading")
 	await create_timer(.15).timeout
 	if is_instance_valid(first) and is_instance_valid(last):
 		check(first.position.distance_to(last.position)<spread_width,"printed cards slide into one stack")
 		await snap("gather")
 	while host.modal.busy:await process_frame
-	check(node("YourQuestion")!=null and gather_cues==["tarot_slide","tarot_settle"],"the pack settles once before the next question")
+	check(node("FortuneTitle")!=null and gather_cues==["tarot_slide","tarot_settle"],"the pack settles once before the next daily reading")
 	await click(node("CloseTable"))
 	check(not is_instance_valid(host.modal),"visible close returns to the room")
 	host.campaign.journey.state.events.tarot_damage.done=true
@@ -535,7 +539,7 @@ func run()->void:
 	await click(host.stage.get_node("ShopConversation"))
 	await answer("accept")
 	await create_timer(.32).timeout
-	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the saved return invitation opens the same reading")
+	check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("FortuneTitle")!=null,"the saved return invitation opens the same reading")
 	await key(KEY_ESCAPE)
 	# Resume the authored damaged-parcel conversation in an isolated day-two save.
 	var state:Dictionary=host.campaign.journey.state

@@ -26,7 +26,7 @@ func run()->void:
     elif "--other-rounds" in OS.get_cmdline_user_args():
         await remaining_rounds()
     else:
-        await food_route()
+        await stash_route()
         await cat_route()
         await card_route()
     print("RESIDENT_DETOURS ",checks," checks / ",errors.size()," failures")
@@ -35,7 +35,7 @@ func run()->void:
     await process_frame
     quit(0 if errors.is_empty() else 1)
 
-func start_route(id:String,step:int,day:int)->void:
+func start_route(id:String,step:int,day:int,at_counter:=false)->void:
     host._close()
     host.core.new_game()
     journey.new_journey()
@@ -49,11 +49,11 @@ func start_route(id:String,step:int,day:int)->void:
         journey.state.events[dep].done=true
         journey.state.events[dep].step=journey.event(dep).steps.size()
     var progress:Dictionary=journey.state.events[id]
-    progress.collected=true
+    progress.collected=not at_counter
     progress.step=step
     for prior:Dictionary in journey.event(id).steps.slice(0,step):
         journey.state.evidence.merge(prior.get("gives",{}))
-    progress.choices["0"]={"seen":[0]}
+    if step>0:progress.choices["0"]={"seen":[0]}
     journey.save()
     host.core.state.location="post_office"
     host._post_office_room(0)
@@ -112,20 +112,32 @@ func speak_here(token:String)->bool:
     return await finish_speech()
 
 func stash_route()->void:
-    await start_route("food_application",1,2)
-    host.core.state.location="community_center"
-    host._world("market")
+    await start_route("food_application",0,2,true)
+    var letter:=node("DeskLetter_food_application")
+    if not verify(is_instance_valid(letter),"the food application is on the second-day counter"):return
+    await click_at(letter.get_global_transform()*(letter.size*.5))
+    var until:=Time.get_ticks_msec()+10000
+    while node("DailyMailDesk")==null and Time.get_ticks_msec()<until:await process_frame
+    if not verify(is_instance_valid(node("DailyMailDesk")),"the physical counter opens"):return
+    letter=host.modal.get_node("DeskLetter_food_application")
+    await click_at(letter.get_global_transform()*(letter.size*.5))
     await wait_ready()
+    if not verify(journey.state.events.food_application.collected and node("DrawOutLetter")!=null,"pick up and open the animals' actual request"):return
+    await extract_sheet()
+    await shot("request-sheet")
+    if node("PageNext")!=null and node("PageNext").visible:
+        await click("PageNext")
+        await settle(.5)
+    await inspect_detail()
+    if not await click("CampaignFinish"):return
+    if not verify(journey.token()=="food_application:1","observing the menu clue saves the market step"):return
+    if not await travel("market"):return
     if not await speak_here("food_application:1"):return
     if not verify(journey.token()=="food_application:2","Siri leads Anne from the market to the chess stall"):return
     if not await travel("chess_stall"):return
     await shot("chess-tree")
-    if not await click("StashAtTree"):return
-    for i in 65:
-        if node("StashBoard")!=null:break
-        await settle(.1)
+    if not await open_stash_carton():return
     var board=node("StashBoard")
-    if not verify(board!=null,"carton at the tree opens the stash"):return
     await shot("stash-start")
     var bag:=node("StashPiece0")
     var bag_pos:=bag.position
@@ -136,23 +148,33 @@ func stash_route()->void:
     center=carton.get_global_rect().get_center()
     await slide_on_desk(center,center+Vector2.LEFT*board.CELL)
     verify(board.positions[6]==12,"carton slides into the left vacancy")
-    await click("StashClose")
-    await settle(.4)
-    verify(journey.load_journey() and journey.token()=="food_application:2","close and reload keeps the story step")
-    host.campaign.open_current()
-    board=node("StashBoard")
-    if not verify(board!=null and board.positions[6]==12,"saved board reopens after leaving"):return
     await click("StashReset")
     verify(board.positions==board.START,"reset restores the reference layout")
     await key(KEY_ESCAPE)
-    await settle(.4)
     verify(node("StashBoard")==null,"Escape leaves the search")
-    if not await click("StashAtTree"):return
-    for frame in 65:
-        if node("StashBoard")!=null:break
-        await settle(.1)
-    if not verify(node("StashBoard")!=null,"the carton reopens from the street"):return
-    if not await solve_food_stash(not english):return
+    if not await open_stash_carton():return
+    board=node("StashBoard")
+    center=node("StashPiece6").get_global_rect().get_center()
+    await slide_on_desk(center,center+Vector2.LEFT*board.CELL)
+    var saved_layout:Array=board.positions.duplicate()
+    await click("StashClose")
+    await settle(.4)
+    verify(journey.load_journey() and journey.token()=="food_application:2","close and reload keeps the story step")
+    if not await travel("market"):return
+    if not verify(not host.campaign.at("chess_stall"),"Anne left the chess corner"):return
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    if not await click("SheetAction_2"):return
+    await wait_ready()
+    if not await resume_from_cover():return
+    await wait_ready()
+    if not verify(host.campaign.at("market"),"chapter two restores the stop where Anne left"):return
+    if not await travel("chess_stall") or not await open_stash_carton():return
+    board=node("StashBoard")
+    if not verify(saved_layout[6]==12 and board.positions==saved_layout,
+        "all pieces survive travelling away and resuming chapter two, saved %s, reopened %s"%[saved_layout,board.positions]):return
+    await shot("stash-restored")
+    if not await solve_food_stash(not english,1):return
     if not verify(node("ReadDialogue")!=null,"finding the bag opens Arthur’s authored conversation"):return
     await shot("found-food")
     var raccoon_lines:Array[String]=[]
@@ -176,25 +198,13 @@ func stash_route()->void:
     if not await travel("food_truck") or not await speak_here("food_application:3"):return
     verify(journey.state.events.food_application.done,"Xianyu receives the list")
 
-func food_route()->void:
-    await start_route("food_application",1,2)
-    if not await travel("food_truck") or not await approach("chef"):return
-    if not await show_carried_letter() or not await finish_speech():return
-    await map_says("集市","market")
-    if not await travel("market") or not await speak_here("food_application:1"):return
-    await map_says("树下棋摊","chess corner","siri-runs-ahead")
-    if not await travel("chess_stall") or not await speak_here("food_application:2"):return
-    verify(journey.load_journey() and journey.token()=="food_application:3","Arthur’s directions survive restart")
-    await map_says("餐车","food truck")
-    if not await travel("food_truck") or not await speak_here("food_application:3"):return
-    verify(journey.state.events.food_application.done,"Siri, Arthur and the chef all finish their turns")
-
 func cat_route()->void:
     await start_route("cat_letter",1,2)
     if not await travel("grocery") or not await approach("grocer"):return
     if not await show_carried_letter() or not await finish_speech():return
     await map_says("海阶居民楼","seaside residences")
     if not await travel("residential") or not await speak_here("cat_letter:1"):return
+    if not await open_current():return
     if not await click("Choice_outside"):return
     verify(journey.token()=="cat_letter:5" and not journey.state.events.cat_letter.choices.has("3"),"keep the letter sealed")
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
@@ -204,8 +214,11 @@ func cat_route()->void:
 
 func card_route()->void:
     await start_route("anonymous",1,3)
+    verify(journey.remember("anonymous","heard_referrals",["咸鱼"]),"restore an old visit before the cook could recognise the envelope")
+    verify(host.campaign.map_letter_notes().size()==1 and host.campaign.map_letter_note()==host.campaign.round_question(),"an old generic reply gives no new directions")
     if not await travel("food_truck") or not await approach("chef"):return
     if not await show_carried_letter() or not await finish_speech():return
+    verify(journey.load_journey(),"reload the cook’s directions")
     await map_says("观景台","lookout")
     if not await travel("lookout") or not await speak_here("anonymous:1"):return
     if not await travel("food_truck") or not await speak_here("anonymous:2"):return

@@ -61,6 +61,20 @@ func run()->void:
         await move(UPPER+(TAIL-UPPER).normalized()*radius)
         check(seal.unwound<.001 and seal.end_point.distance_to(TAIL)<.02,"pulling far straight outward cannot stretch the thread")
     await mouse(UPPER+(TAIL-UPPER).normalized()*6000,false)
+    await fresh()
+    await mouse(TAIL,true)
+    await turn(TAIL,PI*.75)
+    var held_ray:Vector2=(TAIL-UPPER).rotated(-PI*.75).normalized()
+    var paid:float=seal.unwound
+    var actual_end:Vector2=seal.end_point
+    var actual_length:=length_of(seal.loose_grip_path())
+    check(paid>2.0 and not seal.opening,"partially unwound before pulling outwards")
+    for radius:float in [400,900,2600,6000]:
+        await move(UPPER+held_ray*radius)
+        check(absf(seal.unwound-paid)<.001 and seal.end_point.distance_to(actual_end)<.03,"straight pull cannot feed more cord halfway through")
+        check(absf(length_of(seal.loose_grip_path())-actual_length)<.03,"pulling the loose section cannot stretch the visible strand")
+    await mouse(UPPER+held_ray*6000,false)
+    check(not seal.opening and not seal.pulling,"letting go after a straight pull leaves the envelope closed")
     if DisplayServer.get_name()!="headless":await check_lap_frames()
     print("AUTHORED_FASTENING checks=%d failures=%d"%[checks,errors.size()])
     if not out.is_empty():FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors},"  "))

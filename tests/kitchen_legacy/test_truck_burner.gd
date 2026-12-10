@@ -99,17 +99,20 @@ func run():
 	var deadline := Time.get_ticks_msec() + 3000
 	while not burner.charred and Time.get_ticks_msec() < deadline:
 		await physics_frame
-	var toast := game.hud.get_node_or_null("CharredTruckAchievement") as Control
+	var toast := game.get_node_or_null("CharredTruckAchievement") as CanvasLayer
 	var named_title: Label
 	if is_instance_valid(toast):
-		for label: Label in toast.find_children("*", "Label", false, false):
+		for label: Label in toast.find_children("*", "Label", true, false):
 			if label.text == ("Charcoal-grilled Truck" if "--english" in OS.get_cmdline_user_args() else "碳烤餐车"):
 				named_title = label
-	check(is_instance_valid(named_title) and named_title.is_visible_in_tree() and game.achievements.has_charred_truck(), "saved achievement presents its localized name on the live HUD")
+	check(is_instance_valid(named_title) and named_title.is_visible_in_tree() and game.achievements.has_charred_truck(), "saved achievement presents its localized name over the truck")
 	if is_instance_valid(named_title) and DisplayServer.get_name() != "headless":
+		await wait_s(.48)
 		await RenderingServer.frame_post_draw
 		var visible_rect: Rect2 = named_title.get_global_rect()
-		check(root.get_visible_rect().encloses(visible_rect) and visible_rect.has_area(), "the achievement title fits on the captured frame")
+		var paper := toast.get_node_or_null("AchievementPaper") as PanelContainer
+		print("ACHIEVEMENT_BOUNDS ",visible_rect," paper=",paper.get_global_rect() if paper else Rect2()," font=",named_title.get_theme_font_size("font_size"))
+		check(is_instance_valid(paper) and root.get_visible_rect().encloses(paper.get_global_rect()) and paper.get_global_rect().get_center().distance_to(Vector2(800,473))<25 and named_title.get_theme_font_size("font_size")>=60, "the framed achievement is large and centred in the captured frame")
 		root.get_texture().get_image().save_png(folder.path_join("achievement-unlock.png"))
 		print("ACHIEVEMENT_FRAME ", named_title.text)
 	await wait_s(.8)
@@ -132,14 +135,14 @@ func run():
 		for uv:Vector2 in [Vector2(.08,.30),Vector2(.53,.34),Vector2(.95,.44),Vector2(.42,.60)]:
 			var c:=monochrome.get_pixelv(Vector2i(uv*Vector2(monochrome.get_size())))
 			chroma=maxf(chroma,maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b)))
-		check(chroma<.016,"the actual charred truck frame is black and white, chroma="+str(chroma))
+		check(chroma>.06,"the charred truck keeps a toasted ochre colour, chroma="+str(chroma))
 		var hand_chroma:=0.0
 		var scale:=Vector2(monochrome.get_size())/Vector2(1600,946)
 		for y in range(int(360*scale.y),int(500*scale.y),2):
 			for x in range(int(780*scale.x),int(920*scale.x),2):
 				var c:=monochrome.get_pixel(x,y)
 				hand_chroma=maxf(hand_chroma,maxf(c.r,maxf(c.g,c.b))-minf(c.r,minf(c.g,c.b)))
-		check(world._held_foreground.visible and hand_chroma<.016,"the actual held oil proxy follows the same black-and-white treatment, chroma="+str(hand_chroma))
+		check(world._held_foreground.visible and hand_chroma>.06,"the held oil proxy takes the same toasted ochre treatment, chroma="+str(hand_chroma))
 		world.process_mode=Node.PROCESS_MODE_INHERIT
 		game._return_to_storage(held,true)
 	game._interact("trash")

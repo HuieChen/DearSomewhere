@@ -16,7 +16,7 @@ const LINES:={
 	"go":["来盘围棋？","How about Go?"],
 	"gomoku":["五子棋怎么样？","Fancy a game of gomoku?"],
 	"tarot":["你来得巧，我刚洗好牌。坐会儿？","Good timing. I just shuffled. Got a minute?"],
-	"tarot_yes":["好啊，我坐这儿？","Sure. Can I sit here?"],
+	"tarot_yes":["我想看看今天的运势。","I’d like my fortune for today."],
 
 
 

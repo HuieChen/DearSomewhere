@@ -170,7 +170,7 @@ static func tarot_invite(game) -> void:
 	var d:=new_dialogue(game,"TarotInvitation")
 	game._hide_shop_speaker(d)
 	var response:Array=[]
-	var continuing:bool=not game._tarot_session.is_empty()
+	var continuing:bool=game._tarot_session.get("phase", "ready") in ["drawing", "turning", "result"]
 	for id:String in ["yes","later"]:
 		var pair:Array=Words.LINES.tarot_resume if id=="yes" and continuing else Words.LINES["tarot_"+id]
 		response.append({"id":id,"text":game._tr(pair[0],pair[1])})
