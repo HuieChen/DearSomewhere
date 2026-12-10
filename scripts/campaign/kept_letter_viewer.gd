@@ -22,7 +22,7 @@ var on_finished:Callable
 var english := false
 var close_button: Button
 
-static func show_grandma(game: Control, id := "grandmother") -> void:
+static func show_grandma(game: Control, id := "grandmother", on_dismiss := Callable()) -> void:
     # Ownership is earned by reading this letter, not by selecting a future task.
     if id == "grandmother":
         if game.view!="postal_loft" or not game.campaign.journey.state.evidence.has("notebook"):return
@@ -33,6 +33,7 @@ static func show_grandma(game: Control, id := "grandmother") -> void:
         return
     var overlay: Control = game._overlay(true, .39)
     overlay.name = "KeptLetterViewer"
+    if on_dismiss.is_valid():overlay.set_meta("on_dismiss",on_dismiss)
     game.sound.play_emotional(overlay)
     if game.view=="postal_loft":
         var desk_focus:=Vector2(1062,371) if id=="grandmother" else Vector2(974,367)

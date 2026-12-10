@@ -1,5 +1,6 @@
 extends SceneTree
 const Host=preload("res://scripts/rebuild/final_playable.gd")
+const Bag=preload("res://scripts/ui/bag_item_view.gd")
 var game:Control
 var checks:=0
 var failures:Array[String]=[]
@@ -16,6 +17,83 @@ func key(code:Key):
 	for pressed:bool in [true,false]:
 		var event:=InputEventKey.new();event.keycode=code;event.pressed=pressed;root.push_input(event,true)
 		await process_frame
+func click(control:Control)->void:
+	var point := control.get_global_transform_with_canvas() * (control.size * .5)
+	var move := InputEventMouseMotion.new()
+	move.position = point
+	move.global_position = point
+	root.push_input(move,true)
+	await process_frame
+	for down: bool in [true,false]:
+		var press := InputEventMouseButton.new()
+		press.position = point
+		press.global_position = point
+		press.pressed = down
+		press.button_index = MOUSE_BUTTON_LEFT
+		root.push_input(press,true)
+		await process_frame
+
+func verify_center(node_name:String,label:String)->void:
+	var art := game.modal.find_child(node_name,true,false) as Control if is_instance_valid(game.modal) else null
+	check(art!=null,label+" opens the expected surface")
+	if art==null:return
+	var bounds:=Rect2(Vector2.ZERO,art.size)
+	if node_name=="OpenedBackpackArtwork":
+		bounds=Rect2(Bag.BAG_VISIBLE_ART.position-Bag.BAG_ART.position,Bag.BAG_VISIBLE_ART.size)
+	var drawn := art.get_global_transform_with_canvas() * bounds
+	var view := root.get_visible_rect()
+	check(drawn.get_center().distance_to(view.get_center())<2,label+" center matches the rendered viewport")
+	check(view.grow(-18).encloses(drawn),label+" keeps the entire surface inside the viewport")
+
+func verify_daily_routes()->void:
+	var journey = game.campaign.journey
+	journey.state.evidence["notebook"]="Grandma’s notebook"
+	for locale: String in ["zh","en"]:
+		game.preferences.values.language=locale
+		for day:int in range(1,6):
+			journey.state.day=day
+			game._post_office_room(day%2)
+			root.size=Vector2i(1280,720) if day%2==1 else Vector2i(1440,900)
+			var label := "%s day %d" % [locale,day]
+			await create_timer(.38).timeout
+			if day%2==1:await click(game.stage.find_child("OpenBag",true,false))
+			else:await key(KEY_B)
+			await create_timer(.23).timeout
+			verify_center("OpenedBackpackArtwork",label+" from "+("HUD" if day%2==1 else "B"))
+			root.size = Vector2i(1560,760)
+			await process_frame
+			verify_center("OpenedBackpackArtwork",label+" after resize")
+			await key(KEY_M)
+			await create_timer(.23).timeout
+			await key(KEY_B)
+			await create_timer(.30).timeout
+			verify_center("OpenedBackpackArtwork",label+" after returning from the map")
+			if day==1 or day==5:
+				await key(KEY_J)
+				await create_timer(.24).timeout
+				check(is_instance_valid(game.modal) and game.modal.name=="GrandmaNotebook",label+" opens the carried notebook")
+				await key(KEY_ESCAPE)
+				await create_timer(.28).timeout
+				verify_center("OpenedBackpackArtwork",label+" after putting away the notebook")
+			if DisplayServer.get_name()!="headless" and day in [1,5]:
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(out.path_join("%s_day_%d.png"%[locale,day]))
+			if is_instance_valid(game.modal):
+				var close:=game.modal.find_child("CloseBag",true,false) as Control
+				if close:await click(close)
+			await create_timer(.26).timeout
+			check(not is_instance_valid(game.modal),label+" closes by pointer and can be opened again")
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
+	root.content_scale_size=Vector2i(1920,1080)
+	game.scale=Vector2(1.2,1.2)
+	await key(KEY_B)
+	await create_timer(.3).timeout
+	verify_center("OpenedBackpackArtwork","fixed-resolution viewport")
+	await key(KEY_ESCAPE)
+	await create_timer(.3).timeout
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.content_scale_size=Vector2i(1600,900)
+	game.scale=Vector2.ONE
 func run():
 	root.unfocusable=true;root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	game=Host.new();game.allow_display_changes=false;root.add_child(game);game.size=Vector2(1600,900)
@@ -31,6 +109,7 @@ func run():
 			var bag:Control=game.modal.find_child("OpenedBackpackArtwork",true,false)
 			var selected:Control=game._bag_slots[game._bag_selected_index]
 			var art:Control=game.modal.find_child("SelectedItemArtwork",true,false)
+			check(game.modal.find_child("BagItemScroll",true,false).scroll_vertical==0,locale+" the single item does not need scrolling")
 			check(bag.get_global_rect().encloses(selected.get_global_rect()),locale+" item stays inside bag "+str(width))
 			check(art.get_global_rect().size.x>=200.0,locale+" keepsake keeps its readable design size "+str(width))
 			check(game.modal.find_children("SelectedItemArtwork","Control",true,false).size()==1,locale+" only one selected object is drawn")
@@ -40,6 +119,8 @@ func run():
 			root.get_texture().get_image().save_png(out.path_join(locale+"_single_"+str(width)+".png"))
 			await key(KEY_ESCAPE);await create_timer(.25).timeout
 			check(not is_instance_valid(game.modal),locale+" Escape returns to scene")
+	await verify_daily_routes()
+	game.campaign.journey.state.day=1
 	# Day-end directions live in the task sheet, including when the satchel is empty.
 	var journey=game.campaign.journey
 	for entry:Dictionary in journey.catalog.events:
@@ -96,6 +177,19 @@ func run():
 	await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out.path_join("many_scrolled.png"))
 	await key(KEY_ENTER);await create_timer(.3).timeout
 	check(game.modal.get("gallery_only")==true,"one Enter opens the focused physical photo")
+	var photo_id:String=game._bag_entries[22].id
+	await key(KEY_ESCAPE)
+	await create_timer(.35).timeout
+	verify_center("OpenedBackpackArtwork","return from a camera photo")
+	check(game._bag_entries[game._bag_selected_index].id==photo_id,"return keeps the selected photo")
+	game._close()
+	game._bag_photos_visible=true
+	game._bag()
+	await create_timer(.30).timeout
+	verify_center("BagPhotoGallery","photo gallery")
+	await click(game.modal.find_child("BackToBag",true,false))
+	await create_timer(.28).timeout
+	verify_center("OpenedBackpackArtwork","return from the photo gallery")
 	game.sound.shutdown();await create_timer(.6).timeout;game.queue_free();await process_frame;await process_frame
 	FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"  "))
 	print("BAG_OBJECT_LAYOUT ",checks," checks / ",failures.size()," failures")

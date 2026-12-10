@@ -56,12 +56,13 @@ var _count := 0
 var _turn_motion: Tween
 var _turn_layer: Control
 
-static func show_book(host: Control) -> void:
+static func show_book(host: Control, on_dismiss := Callable()) -> void:
 	var journey = host.campaign.journey
 	if not journey.active() or not journey.state.evidence.has("notebook"):
 		return
 	var root: Control = host._overlay(true, .39)
 	root.name = "GrandmaNotebook"
+	if on_dismiss.is_valid():root.set_meta("on_dismiss",on_dismiss)
 	var reader = (load("res://scripts/campaign/grandma_notebook.gd") as GDScript).new()
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))

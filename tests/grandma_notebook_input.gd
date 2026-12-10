@@ -169,7 +169,7 @@ func run() -> void:
 	var state_before := JSON.stringify(journey.state)
 	await key(KEY_ESCAPE)
 	await settle(.35)
-	verify(not is_instance_valid(host.modal), "Escape returns to the playable scene")
+	verify(is_instance_valid(host.modal) and host.modal.name=="CampaignSatchel", "Escape returns to the bag the journal came from")
 	verify(JSON.stringify(journey.state) == state_before, "reading and closing do not change the campaign")
 	journey.state.clear()
 	verify(journey.load_journey() and int(journey.state.day) == 5, "saved unlock day survives reloading from disk")

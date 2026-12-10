@@ -20,10 +20,30 @@ var _recording:Control
 const KEY_ART=preload("res://assets/illustrated_objects_20261206/attic_key.png")
 const Kitchen=preload("res://scripts/campaign/kitchen_piece.gd")
 
+const BAG_ART := Rect2(277,-47,783,824)
+# The feather shader pulls the top of the painted silhouette down towards its clasp.
+# These local bounds include the visible feather and exclude the transparent margin above it.
+const BAG_VISIBLE_ART := Rect2(277,70,783,707)
+const VIEW_INSET := 24.0
+
+static func center_surface(surface: Control, bounds: Rect2, maximum_scale := 1.0) -> void:
+	var layer := surface.get_parent() as Control
+	var viewport := layer.get_viewport()
+	var layout := func():
+		var visible := layer.get_global_transform_with_canvas().affine_inverse() * viewport.get_visible_rect()
+		var room := visible.grow(-VIEW_INSET)
+		var fitted := minf(maximum_scale,minf(room.size.x/bounds.size.x,room.size.y/bounds.size.y))
+		surface.scale = Vector2.ONE*fitted
+		surface.position = room.get_center()-bounds.get_center()*fitted
+	layout.call()
+	viewport.size_changed.connect(layout)
+	surface.tree_exiting.connect(func():
+		if is_instance_valid(viewport) and viewport.size_changed.is_connected(layout):viewport.size_changed.disconnect(layout),CONNECT_ONE_SHOT)
+
 static func open_bag_surface(parent:Control)->Control:
 	var contents:=Control.new();contents.name="BagContents";contents.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	parent.add_child(contents);contents.size=Vector2(1600,900);contents.scale=Vector2.ONE*1.12
-	contents.position=Vector2(800,450)-Vector2(668,452)*1.12
+	parent.add_child(contents);contents.size=Vector2(1600,900)
+	center_surface(contents,BAG_VISIBLE_ART,1.08)
 	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
 	bag.texture=load("res://assets/authoring/backpack_20261205/mailbag_clear.png") as Texture2D
 	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -31,7 +51,7 @@ static func open_bag_surface(parent:Control)->Control:
 	var feathers:=ShaderMaterial.new();feathers.shader=preload("res://scripts/ui/backpack_feathers.gdshader")
 	feathers.set_shader_parameter("clasp",Vector2(.74,.49));feathers.set_shader_parameter("feather_boundary",.46)
 	bag.material=feathers
-	UI.place(bag,contents,Rect2(277,-47,783,824))
+	UI.place(bag,contents,BAG_ART)
 	return contents
 
 static func loft_key(parent:Control,bounds:Rect2)->Control:
