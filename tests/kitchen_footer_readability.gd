@@ -21,6 +21,10 @@ func run() -> void:
 		await process_frame
 		await process_frame
 		view._fit()
+		var close := view.get_node("CloseCooking") as Button
+		var truck_rect := Rect2(view.container.position,view.container.size * view.container.scale)
+		check(close.is_visible_in_tree() and truck_rect.encloses(close.get_rect()),"the kitchen close button stays within the truck")
+		check(close.size.x < 90 and close.size.y < 90,"the close tab stays compact")
 		var dock:HBoxContainer = game.hud.get_node("KitchenActionDock")
 		var previous := Rect2()
 		for button:Button in dock.get_children():
@@ -57,4 +61,3 @@ func run() -> void:
 	for failure in failures: push_error(failure)
 	print("KITCHEN_FOOTER ",locale," checks=",checks," failures=",failures.size())
 	quit(0 if failures.is_empty() else 1)
-

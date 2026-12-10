@@ -10,7 +10,6 @@ static var _handdrawn: Dictionary = {}
 static var _team_jpeg: Dictionary = {}
 static var _supplementary: Dictionary = {}
 static var _outlines: Dictionary = {}
-static var _authored_pixels: Dictionary = {}
 static var _hit_pixels: Dictionary = {}
 const MYSTERY := ["baseball_bat","computer_mouse","slipper","sock","perfume","doll","lipstick","rubber_duck","rock"]
 # Physical silhouettes share a common 30 cm skillet reference. The body
@@ -33,14 +32,16 @@ static func _prepared_texture(id: String) -> Texture2D:
 	var entry: Dictionary = _prepared[id]
 	var texture: Texture2D = load(entry.path)
 	if texture == null: return null
-	var pixels := texture.get_image()
-	if pixels.is_compressed(): pixels.decompress()
-	_authored_pixels[id] = pixels
-	pixels.generate_mipmaps()
-	var result := ImageTexture.create_from_image(pixels)
-	_cache[key] = result
 	var b: Array = entry.support
 	_support_rects[id] = Rect2(b[0],b[1],b[2],b[3])
+	var pixels := texture.get_image()
+	var result := texture
+	if pixels != null and not pixels.is_empty():
+		if pixels.is_compressed(): pixels.decompress()
+		if pixels.generate_mipmaps() == OK:
+			var filtered := ImageTexture.create_from_image(pixels)
+			if filtered != null: result = filtered
+	_cache[key] = result
 	return result
 
 static func support_rect(id: String) -> Rect2:
@@ -131,7 +132,6 @@ static func handdrawn_food(id: String) -> Texture2D:
 	# Original file and interior brushwork stay intact. The user's later edge
 	# cleanup permission only affects the display copy's narrow matte fringe.
 	var region := pixels.get_region(Rect2i(b[0], b[1], b[2], b[3]))
-	_authored_pixels[id] = region.duplicate()
 	_clean_outline_fringe(region)
 	_bleed_matte_edge(region)
 	region.generate_mipmaps()
