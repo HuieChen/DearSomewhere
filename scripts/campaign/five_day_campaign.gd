@@ -465,10 +465,10 @@ func sync_time()->void:
     if not active():return
     host.core.state.minute=int(journey.state.get("minute",540))
 
-func begin_arrival()->void:
+func begin_arrival(spread_arrival:bool=false)->void:
     task_hud_checks.clear()
     if journey.state.get("intro_seen",false):
-        host._post_office_room(int(journey.state.get("room",0)))
+        await host._post_office_room(int(journey.state.get("room",0)),spread_arrival)
         return
     # The first playable moment is the supplied post-office interior. Keep the
     # checkpoint fields for older saves, but do not route a new player through
@@ -476,7 +476,9 @@ func begin_arrival()->void:
     journey.state["intro_seen"]=true
     journey.state["intro_turn"]=2
     host.core.state.location="post_office"
-    host._post_office_room()
+    await host._post_office_room(0,spread_arrival)
+    if spread_arrival:
+        await get_tree().process_frame
     if not persist():
         journey.state["intro_seen"]=false
         host._show_save_problem(localized_error(journey.last_error))
@@ -617,7 +619,7 @@ func _refresh_task_caption()->void:
     var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
     if button!=null:TaskSlip.refresh(button,self)
 
-func mount()->void:
+func mount(spread_arrival:bool=false)->void:
     if not active():return
     _refresh_task_caption()
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
@@ -638,7 +640,7 @@ func mount()->void:
         var pile:=DailyDesk.new();pile.name="CounterMailPile"
         UI.place(pile,host.stage,Rect2(0,0,1600,900))
         pile.z_index=2
-        pile.configure(self,true)
+        await pile.configure(self,true,spread_arrival)
         var old:Node=host.stage.get_node_or_null("AtticEntry")
         if old!=null:
             host.stage.remove_child(old)

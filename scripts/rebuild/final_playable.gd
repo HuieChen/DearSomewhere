@@ -685,9 +685,8 @@ func _fresh() -> void:
 	fade.hide()
 	_opening_passage=fade
 	UI.place(opening,self,Rect2(0,0,1600,900))
-	opening.loading_covered.connect(campaign.begin_arrival, CONNECT_ONE_SHOT)
 	opening.completed.connect(_finish_opening.bind(opening), CONNECT_ONE_SHOT)
-	await opening.start_sequence(fade)
+	await opening.start_sequence(fade, campaign.begin_arrival.bind(true))
 
 func _finish_opening(opening:Control)->void:
 	Walker.queue_walk()
@@ -1698,7 +1697,7 @@ func _objective() -> String:
 		return "首封已有去向。Desk B 现在有两封新邮件，回柜台取出，再安排这趟邮路。"
 	return "读清信封，再到现场核对。地图可预览耗时；阅读与交谈不会推动时钟。"
 
-func _post_office_room(index:int=0) -> void:
+func _post_office_room(index:int=0, spread_arrival:bool=false) -> void:
 	core.state.location="post_office"
 	_new_stage("post_office_room")
 	post_office_room_index=clampi(index,0,1)
@@ -1753,9 +1752,13 @@ func _post_office_room(index:int=0) -> void:
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0
 		desk.visible=campaign.active() and next_index==1)
+	if spread_arrival:
+		await get_tree().process_frame
 	_hud("post_office",false)
 	_footer()
-	campaign.mount()
+	if spread_arrival:
+		await get_tree().process_frame
+	await campaign.mount(spread_arrival)
 
 class RollTopWritingTarget extends Button:
 	func _has_point(point:Vector2)->bool:

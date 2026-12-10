@@ -76,7 +76,7 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
     return button
 
-func configure(owner_node:Node,room_view:bool=false)->void:
+func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->void:
     controller=owner_node
     small=room_view
     mouse_filter=MOUSE_FILTER_IGNORE if small else MOUSE_FILTER_STOP
@@ -97,7 +97,12 @@ func configure(owner_node:Node,room_view:bool=false)->void:
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
     for id:String in pending:
+        if spread_arrival:
+            # Render the loading sheet between each envelope's texture bake.
+            await get_tree().process_frame
         _letter(id,batch.find(id),batch.size())
+    if spread_arrival:
+        await get_tree().process_frame
     if small:
         var tool:=DeskLetter.new()
         tool.name="CounterMagnifier"

@@ -1,6 +1,5 @@
 extends Control
 ## Bilingual opening-film presentation, using the user's supplied video and scroll.
-signal loading_covered
 signal completed
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -171,12 +170,12 @@ func _input(event:InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func start_sequence(handoff_cover:Control=null) -> void:
+func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callable()) -> void:
 	_handoff_cover=handoff_cover
 	if is_instance_valid(feedback):feedback.set_opening_active(true)
 	if _video.stream == null:
 		push_error("The supplied opening video could not be loaded.")
-		await _reveal_and_finish()
+		await _reveal_and_finish(prepare_arrival)
 		return
 	_video.play()
 	_music.play()
@@ -185,7 +184,7 @@ func start_sequence(handoff_cover:Control=null) -> void:
 	while _video.stream_position <= 0.0 and _video.is_playing() and not _skip_requested and Time.get_ticks_msec() < first_frame_deadline:
 		await get_tree().process_frame
 	if _skip_requested:
-		await _reveal_and_finish()
+		await _reveal_and_finish(prepare_arrival)
 		return
 	var entrance := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	entrance.tween_property(self, "modulate:a", 1.0, 0.66)
@@ -211,7 +210,7 @@ func start_sequence(handoff_cover:Control=null) -> void:
 		await _read_at_desk(lines[LAST_SCENE])
 	if is_instance_valid(_skip_button):
 		_skip_button.hide()
-	await _reveal_and_finish()
+	await _reveal_and_finish(prepare_arrival)
 
 
 func _process(_delta: float) -> void:
@@ -357,7 +356,7 @@ func _request_skip() -> void:
 	_skip_requested = true
 
 
-func _reveal_and_finish() -> void:
+func _reveal_and_finish(prepare_arrival: Callable) -> void:
 	if _revealed:return
 	_revealed = true
 	_skip_button.hide()
@@ -372,11 +371,13 @@ func _reveal_and_finish() -> void:
 		await _handoff_cover.cover(true, -5.0, 0.88 if _closing_title else 0.68)
 	# Change rooms under opaque paper so the first postal frame includes Mossner.
 	hide()
-	loading_covered.emit()
-	if is_instance_valid(_handoff_cover):
-		_handoff_cover.set_progress(1.0)
 	_video.stop()
 	_music.stop()
+	if prepare_arrival.is_valid():
+		await get_tree().process_frame
+		await prepare_arrival.call()
+	if is_instance_valid(_handoff_cover):
+		_handoff_cover.set_progress(1.0)
 	if is_instance_valid(feedback):feedback.set_opening_active(false)
 	if is_instance_valid(_handoff_cover):
 		await _handoff_cover.uncover(true, -5.0, 0.72)
