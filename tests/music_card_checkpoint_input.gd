@@ -309,7 +309,7 @@ func run() -> void:
     await settle(.35)
     if node("TalkPrompt")!=null:await click("TalkPrompt")
     verify(is_instance_valid(node("AdvanceDialogue")),"the recipient speaks only after the conversation cue")
-    var replay:=host.modal.find_children("*","AudioStreamPlayer",true,false).filter(
+    var replay:Array=host.modal.find_children("*","AudioStreamPlayer",true,false).filter(
         func(player:AudioStreamPlayer)->bool:return player.stream==host.campaign.MUSIC_CARD_TRACK)
     verify(replay.size()==1 and is_equal_approx(replay[0].volume_db,-11.0),"the raccoon's playback uses the same increased gain")
     for turn in 20:
