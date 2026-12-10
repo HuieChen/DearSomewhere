@@ -19,7 +19,7 @@ const ENVELOPE_SIZES := {
 const ENVELOPES = {
     "offer:0": "zhou_ad", "cat_letter:0": "cat_closed",
     "food_application:0": "food_closed", "war_letter:0": "war_closed",
-    "cici_forward:0": ["cici_closed", "cici_open"],
+    "cici_forward:0": "ordinary_closed",
     "rae:0": "rae_closed", "blank:0": "cloth_closed",
     "music_found:1": ["music_open", "music_folded"], "music_home:1": "music_open"
 }

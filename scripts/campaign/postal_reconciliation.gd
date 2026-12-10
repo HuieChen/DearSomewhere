@@ -75,7 +75,7 @@ func _forward() -> void:
     var peeled := bool(draft.get("peeled",false))
     var entry := int(draft.get("entry",-1))
     var door := int(draft.get("door",-1))
-    Mail.place(self,"cici_closed",Rect2(-16,62,550,330))
+    Mail.place(self,"ordinary_closed",Rect2(-16,62,550,330))
     var under := sheet(self,Rect2(60,182,323,134),Color("e2cbbd"),true)
     under.rotation = .026
     ink(under,tr2("地址欠详   /   门牌后补","Number missing   /   Number added"),Rect2(10,95,310,30),17)

@@ -577,6 +577,12 @@ func run()->void:
                         if index > 0:
                             await click("PageNext")
                             if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
+                        if token=="war_letter:1":
+                            verify(current.pages.size()==7 and host.modal.page==index,"Irene original sheet "+str(index+1))
+                            verify(host.modal.finish_button.disabled==(index<6),"read all seven sheets before filing")
+                            var words:=node("CampaignDocument") as RichTextLabel
+                            if words:verify(words.get_content_height()<=words.size.y,"full letter fits page "+str(index+1))
+                            await shot("irene-"+str(index+1))
                         if kind == "inspect": await inspect_detail()
                         if token=="returned_mayor:0" and index==0:
                             var recorded:Array=host.modal.answer.get("seen",[]).duplicate()

@@ -456,6 +456,10 @@ func _restore_letter_layout(pages:Array)->void:
 
 func _pages()->void:
     var pages:Array=_labels("pages")
+    if expected_token=="war_letter:1" and not answer.get("seven_sheet_layout",false):
+        answer.page=0
+        answer.seen=[]
+        answer.seven_sheet_layout=true
     _restore_letter_layout(pages)
     if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
         # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
@@ -570,17 +574,11 @@ func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Bu
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
-    if facsimile_page >= 0 and not english:
-        var well:=Rect2(-8,-168,780,804)
-        var full:Array[String]=[]
-        var start:=0
-        for end:int in step.full_zh_page_ends:
-            full.append("\n".join(step.full_zh_paragraphs.slice(start,end)))
-            start=end
-        facsimile_page=clampi(facsimile_page,0,full.size()-1)
-        object=_mount_pages(full,"war_sheet",facsimile_page,well,true,true)
+    facsimile_page=page
+    if not english:
+        object=_mount_pages(pages,"war_sheet",page,Rect2(-8,-168,780,804))
         turn_scan=reading_stack.turn
-    elif facsimile_page >= 0:
+    else:
         var tray:=_new_page_leaf()
         var box:=READING_WELL.grow_individual(0,0,0,-54)
         var scans:Array[ScrollContainer]=[]
@@ -603,9 +601,9 @@ func _war_reader(pages: Array, seen: Array) -> void:
             scans.append(scroll)
         var nav_y:=READING_WELL.end.y-52.0
         var previous:=_action(area,"◀",Rect2(248,nav_y,100,50),func():turn_scan.call(-1))
-        previous.name="FacsimilePrevious"
+        previous.name="PagePrevious"
         var next:=_action(area,"▶",Rect2(411,nav_y,100,50),func():turn_scan.call(1))
-        next.name="FacsimileNext"
+        next.name="PageNext"
         var count:=_caption(area,"",Rect2(347,nav_y,64,50),21,MailDesk.INK,true)
         var arrange:=func(index:int):
             for i in 7:
@@ -624,29 +622,26 @@ func _war_reader(pages: Array, seen: Array) -> void:
         turn_scan=func(direction:int):
             var next_index:=clampi(facsimile_page+direction,0,6)
             if next_index==facsimile_page:return
+            var prior:=answer.duplicate(true)
+            var read_pages:Array=answer.get("seen",[]).duplicate()
+            if next_index not in read_pages:read_pages.append(next_index)
+            answer.seen=read_pages
+            answer.page=next_index
+            if not kept_letter and not _persist():
+                answer=prior
+                return
+            page=next_index
+            finish_button.disabled=read_pages.size()<pages.size()
             facsimile_page=next_index
             arrange.call(next_index)
             sound.play("sheet_turn",-3.0)
         facsimile_page=clampi(facsimile_page,0,scans.size()-1)
         arrange.call(facsimile_page)
-    else:
-        object=_mount_pages(pages,"war_sheet",page,Rect2(-8,-145,780,740))
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
     lens.tool_lifted.connect(func():sound.play("tool"))
-    var label: String = controller.host._tr("读整封信","Read the original") if facsimile_page < 0 else controller.host._tr("回到摘录","Back to excerpt")
-    var toggle := _action(area,label,Rect2(802,296,276,44),_show_facsimile.bind(0 if facsimile_page<0 else -1))
-    toggle.name="WarOriginalToggle"
     finish_button.disabled=seen.size()<pages.size()
-
-func _show_facsimile(index: int) -> void:
-    if turning_page:return
-    var direction := 1.0 if index > facsimile_page else -1.0
-    facsimile_page = index
-    sound.play("flip")
-    _build()
-    _ease_in_leaf(Vector2(19.0*direction,2),true)
 
 func _layout_roadside_card(close: Button) -> void:
     accessibility_name = title_label.text

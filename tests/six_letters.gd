@@ -128,17 +128,16 @@ func run()->void:
             verify(node("DogImpression")!=null,"mayor's paw printed on its signed paper")
             await shot("mayor-dog")
         else:
-            await click("WarOriginalToggle")
             await settle(.35)
             var active_scan:=node("WarFacsimileScroll")
             if verify(active_scan!=null,"authored English scan is open"):
                 var tray:=active_scan.get_parent()
                 verify(tray.get_child_count()==7,"all seven original sheets on the desk")
                 var before:=cues.size()
-                for i in range(1,7):await click("FacsimileNext")
+                for i in range(1,7):await click("PageNext")
                 verify(cues.size()==before+6 and paper.facsimile_page==6,"turning to seventh original plays six rustles")
                 verify(active_scan.get_parent()==tray and not active_scan.is_queued_for_deletion(),"first scan still in the same pile")
-                await click("FacsimilePrevious")
+                await click("PagePrevious")
                 verify(paper.facsimile_page==5 and cues.size()==before+7,"turning back an original")
         host._close()
         await process_frame

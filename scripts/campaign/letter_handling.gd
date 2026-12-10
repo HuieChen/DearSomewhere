@@ -11,7 +11,7 @@ const WORK := {
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
     "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
     "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","ordinary_closed"]],
-    "old_quarrel":[["cici_sheet","fold"],["folded","cici_open"],["flap","cici_closed"]],
+    "old_quarrel":[["cici_sheet","fold"],["folded","ordinary_closed"],["flap","ordinary_closed"]],
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
     "dog_gift":[["lid","parcel"],["band","parcel"],["tag","parcel"]],
