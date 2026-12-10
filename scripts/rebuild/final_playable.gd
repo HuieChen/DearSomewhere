@@ -1235,7 +1235,14 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 	var extent:=portrait.texture.get_size()*height/portrait.texture.get_height()
 	UI.place(portrait,stage,Rect2(foot-Vector2(extent.x*.5,extent.y),extent))
 	if place=="record_store":
-		cover = PackedVector2Array([Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),Vector2(1200,311),Vector2(1280,311),Vector2(1280,900),Vector2(935,900)])
+		# Trace the solid furniture. The opening between the painted legs is floor.
+		cover = PackedVector2Array([
+			Vector2(935,650),Vector2(1035,594),Vector2(1034,567),Vector2(1058,553),
+			Vector2(1112,552),Vector2(1121,563),Vector2(1122,582),Vector2(1200,582),
+			Vector2(1200,311),Vector2(1280,311),Vector2(1280,733),Vector2(1084,731),
+			Vector2(1084,900),Vector2(1051,900),Vector2(1051,731),Vector2(1013,730),
+			Vector2(1013,900),Vector2(983,900),Vector2(983,681),Vector2(935,681),
+		])
 	elif place=="tarot_shop":
 		cover = PackedVector2Array([Vector2(619,642),Vector2(698,641),Vector2(848,641),Vector2(987,640),Vector2(1058,694),Vector2(1058,900),Vector2(595,900)])
 	elif place=="bookstore":

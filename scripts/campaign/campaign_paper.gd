@@ -55,6 +55,35 @@ var packing_guide: PackingGuide
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
 
+class ApplicationPocket extends Control:
+    const Fibre = preload("res://scripts/ui/paper_fibre.gd")
+    var front := false
+
+    func _draw() -> void:
+        var w := size.x
+        var h := size.y
+        if front:
+            _stock(PackedVector2Array([
+                Vector2(0,55),Vector2(12,h-22),Vector2(w*.48,h-16),
+                Vector2(w-12,h-22),Vector2(w,55),Vector2(w,h-4),
+                Vector2(w-6,h),Vector2(6,h),Vector2(0,h-4)
+            ]),Color("d7b582"))
+        else:
+            _stock(PackedVector2Array([
+                Vector2(0,57),Vector2(38,5),Vector2(w-37,5),
+                Vector2(w,57),Vector2(w,h),Vector2(0,h)
+            ]),Color("dfbd87"))
+            _stock(PackedVector2Array([
+                Vector2(8,57),Vector2(w-8,57),Vector2(w-8,h-8),Vector2(8,h-8)
+            ]),Color("ebd0a5"))
+            draw_line(Vector2(3,57),Vector2(w-3,57),Color("a78459"),2.0,true)
+
+    func _stock(points:PackedVector2Array,color:Color) -> void:
+        draw_colored_polygon(points,color)
+        var uv:=PackedVector2Array()
+        for point in points:uv.append(point/size)
+        Fibre.polygon(self,points,uv,.42)
+
 class PackingGuide extends Control:
     var blocked: Array[Rect2] = []
 
@@ -1320,18 +1349,25 @@ func _packing()->void:
     var pack_hint:=UI.label(area,"",Rect2(0,-6,860,60),21,MailDesk.INK)
     pack_hint.name="PackingHint"
     pack_hint.text=_tr("把三份材料放进信封，摆不下的可以旋转。","Fit all three documents inside the envelope. Rotate a piece if it won’t fit.") if expected_token=="portfolio:1" else _tr("把物件摆进盒里，摆不下的可以旋转。","Fit the items inside the box. Rotate a piece if it won’t fit.")
-    if expected_token=="portfolio:1":
+    var application := expected_token=="portfolio:1"
+    if application:
         answer.packing_columns=step.columns
-        # The edge stays visible around the insertion area of the actual envelope.
         var envelope_size := Vector2(step.columns,step.rows)*cell_size
-        AuthoredMail.place(area,"zhou_open",Rect2(grid_origin-Vector2(38,63),envelope_size+Vector2(76,103)))
+        var pocket_bounds:=Rect2(grid_origin-Vector2(12,57),envelope_size+Vector2(24,68))
+        for front:bool in [false,true]:
+            var layer:=ApplicationPocket.new()
+            layer.name="ApplicationEnvelopeLip" if front else "ApplicationEnvelopeBack"
+            layer.front=front
+            layer.z_index=3 if front else 0
+            layer.mouse_filter=MOUSE_FILTER_IGNORE
+            UI.place(layer,area,pocket_bounds)
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     grid.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-    if expected_token!="portfolio:1":
+    if not application:
         preload("res://scripts/campaign/gift_parcel.gd").packing_tray(grid)
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
-    grid.accessibility_name=_tr("箱底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
+    grid.accessibility_name=_tr("信封内，用方向键移动，回车放下","Inside the envelope. Use the arrows to move and Enter to place.") if application else _tr("箱底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
     packing_guide = PackingGuide.new()
     packing_guide.name = "PackingFootprint"
     packing_guide.mouse_filter = MOUSE_FILTER_IGNORE
@@ -1378,17 +1414,20 @@ func _packing()->void:
         var item:Dictionary=step.items[i]
         var pos:Array=answer.positions.get(item.id,[-1,-1,false])
         var dimensions:=Vector2(item.h,item.w) if bool(pos[2]) else Vector2(item.w,item.h)
-        var tray := [Vector2(0,65), Vector2(185,65), Vector2(0,260)]
+        var tray := [Vector2(0,65), Vector2(153,65), Vector2(0,292)] if application else [Vector2(0,65), Vector2(185,65), Vector2(0,260)]
         var at:Vector2=grid_origin+Vector2(pos[0],pos[1])*cell_size if int(pos[0])>=0 else tray[i]
         var footprint := dimensions * cell_size - Vector2.ONE * 6
-        var shown_size := footprint * 0.83 if int(pos[0]) < 0 else footprint
+        var shown_size := footprint * 0.83 if not application and int(pos[0]) < 0 else footprint
         var piece:=_action(area,"",Rect2(at,shown_size),func():
             _select_piece(item.id)
             if keyboard_packing:grid.grab_focus())
         piece.accessibility_name = _localized(item,"label")
         for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
             piece.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-        _piece_art(piece,item.id,footprint)
+        if application:
+            _application_document(piece,item,footprint,bool(pos[2]))
+        else:
+            _piece_art(piece,item.id,footprint)
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -1462,16 +1501,30 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
         var caption := _caption(art,where,Rect2(dimensions*.10,dimensions*.8),16,Color("614e40"),true)
         caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         caption.rotation=-.025
-    else:
-        var role: String = {"cv":"cici_sheet","portfolio":"zhou_open","attachments":"zhou_note"}[id]
-        art = AuthoredMail.place(piece,role,box)
     art.mouse_filter=MOUSE_FILTER_IGNORE
-    if id in ["cv","attachments"]:
-        for i: int in 3:
-            var rule:=ColorRect.new()
-            rule.color=Color("987f60")
-            rule.mouse_filter=MOUSE_FILTER_IGNORE
-            UI.place(rule,art,Rect2(dimensions*Vector2(.36,.42+i*.08),Vector2(dimensions.x*.28,1.7)))
+
+func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotated:bool) -> void:
+    var extent:=Vector2(footprint.y,footprint.x) if rotated else footprint
+    var leaf:=Control.new()
+    leaf.name="ApplicationDocument"
+    leaf.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(leaf,piece,Rect2(Vector2(footprint.x,0) if rotated else Vector2.ZERO,extent))
+    leaf.rotation=PI*.5 if rotated else 0.0
+    match str(item.id):
+        "cv":
+            UI.paper_leaf(leaf,Rect2(Vector2.ZERO,extent),Color("f5ebd9"))
+        "portfolio":
+            UI.paper_leaf(leaf,Rect2(Vector2(0,9),extent-Vector2(0,9)),Color("d4aa73"))
+            UI.paper_leaf(leaf,Rect2(12,0,extent.x*.39,24),Color("d4aa73"))
+        "attachments":
+            UI.paper_leaf(leaf,Rect2(Vector2(4,5),extent-Vector2(4,5)),Color("d4c9b7"))
+            UI.paper_leaf(leaf,Rect2(Vector2.ZERO,extent-Vector2(5,7)),Color("f4eddb"))
+    var slim:bool=item.id=="attachments"
+    var ink_bounds:=Rect2((extent.x-22)*.5,extent.y-6,extent.y-12,22) if slim else Rect2(6,20,extent.x-12,34)
+    var heading:=UI.label(leaf,_localized(item,"label"),ink_bounds,16 if slim else 19,Color("574432"))
+    if slim:heading.rotation=-PI*.5
+    UI.contain_caption(heading)
+    heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func _select_piece(id: String) -> void:
     selected_item = id
