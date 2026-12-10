@@ -44,9 +44,9 @@ func run()->void:
         await turn(held,TAU-.04)
         check(not seal.opening and not seal.armed,"the visible last wrap stays latched until it is clear")
         await turn(UPPER+(held-UPPER).rotated(-(TAU-.04)),.04)
-        check(seal.armed and seal.opening,"two full turns open without a third action")
+        check(seal.armed and seal.opening,"two full turns open at scale %s. paid %s, held %s" % [factor,seal.unwound,seal.pulling])
         await create_timer(.6).timeout
-        check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once")
+        check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once at scale %s. paid %s, held %s" % [factor,seal.unwound,seal.pulling])
         await capture_stage("open",factor)
     await fresh()
     var original_length:=length_of(seal.Cord.fastening_path(0.0,seal.Cord.loose_path(0.0)))
