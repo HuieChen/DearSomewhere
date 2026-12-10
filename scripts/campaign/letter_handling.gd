@@ -235,17 +235,11 @@ func _draw_insert_cue() -> void:
     if committing or writer=="rae":return
     var ink := Color("eed8ae")
     ink.a = .95 if held else .78
-    var start := Vector2(453, INSERT_SHEET.get_center().y + 4)
-    var end := start + Vector2(30, -13)
-    var shaft := Curve2D.new()
-    if held:
-        end = envelope_mouth - Vector2(0, 8)
-        start = end + Vector2(-40, -26)
-        shaft.add_point(start, Vector2.ZERO, Vector2(24, -5))
-        shaft.add_point(end, Vector2(-10, -13))
-    else:
-        shaft.add_point(start, Vector2.ZERO, Vector2(18, 2))
-        shaft.add_point(end, Vector2(-14, 5))
+    var end:=envelope_mouth-Vector2(0,8)
+    var start:=end+Vector2(-40,-26)
+    var shaft:=Curve2D.new()
+    shaft.add_point(start,Vector2.ZERO,Vector2(24,-5))
+    shaft.add_point(end,Vector2(-10,-13))
     insert_cue.draw_polyline(shaft.tessellate(5, 2.0), ink, 2.6, true)
     var direction := -shaft.get_point_in(1).normalized()
     var across := Vector2(-direction.y, direction.x)

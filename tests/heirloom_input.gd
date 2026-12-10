@@ -199,4 +199,7 @@ func run()->void:
         await solve_address()
         verify(paper.answer.get("exterior_restored",false) and node("LoupeDock")!=null,"address saved, ordinary inspection accessible "+token)
     print("HEIRLOOM checks=",checks," failures=",errors.size()," ",errors)
-    quit(1 if not errors.is_empty() else 0)
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)

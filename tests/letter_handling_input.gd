@@ -124,10 +124,45 @@ func run() -> void:
     await key(KEY_RIGHT)
     await key(KEY_ENTER)
     verify(paper.answer.positions.get("cv",[])==[1,0,false],"a keyboard-only player can place the first item")
+    await check_personal_sheet(state)
     print("LETTER_HANDLING ",checks," checks / ",errors.size()," failures")
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
+
+func check_personal_sheet(state) -> void:
+    host._close()
+    state.state.day=5
+    state.state.selected="somewhere"
+    var progress:Dictionary=state.state.events.somewhere
+    progress.collected=true
+    progress.step=1
+    progress.choices["0"]={"text":"Dear Somewhere","recipient":"外婆"}
+    var paper:=_desk()
+    await settle()
+    verify(node("Authored_thanks_sheet")!=null,"Anne starts with the one paper she wrote on")
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await settle(.3)
+    var folding:=node("LetterHandling")
+    if not verify(folding!=null and folding.inserting,"folded personal paper moves to the envelope"):return
+    verify(folding.find_children("Authored_thanks_sheet","Control",true,false).size()==1,"only the carried sheet is drawn during insertion")
+    verify(folding.find_child("Authored_collage_open",true,false)==null,"the pocket uses the empty art without the extra paper")
+    await shot("anne-single-sheet-before-insert")
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await settle(.55)
+    folding=node("LetterHandling")
+    if not verify(folding!=null and folding.crease and paper.answer.actions.size()==2,"seal stage follows the single insert"):return
+    verify(folding.find_child("Authored_collage_open",true,false)==null and folding.find_child("Authored_collage_empty",true,false)!=null,"no extra facsimile pages appear before sealing")
+    var flap_y:float=folding.fold_line
+    await click("SequenceAction")
+    verify(folding.fold_clip!=null and is_equal_approx(folding.fold_clip.pivot_offset.y,flap_y),"the envelope bends at its actual mouth")
+    await shot("anne-envelope-hinge")
+    await click("SequenceTarget")
+    await settle(.30)
+    verify(paper.answer.actions.size()==3,"the same paper remains sealed")
 
 func _desk() -> Control:
     var journey=host.campaign.journey
