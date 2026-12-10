@@ -36,7 +36,7 @@ func leave_shift() -> bool:
 				if not await action("收起围裙"):
 					return false
 			"pause":
-				var caption := "提前收班并结算" if kitchen.session.phase == "service" else "收起围裙"
+				var caption := "提前收班" if kitchen.session.phase == "service" else "收起围裙"
 				if not await action(caption):
 					return false
 			_:
@@ -62,10 +62,10 @@ func enter() -> bool:
 				return false
 			var bubble: Control = chef.get_node("ChefCatBubble")
 			if not bubble.is_visible_in_tree():
-				'await click(chef.get_node("TalkToChef"))
+				await click(chef.get_node("TalkToChef"))
 				var approach_until := Time.get_ticks_msec() + 9000
 				while not bubble.is_visible_in_tree() and Time.get_ticks_msec() < approach_until:
-					await wait_s(.12)'
+					await wait_s(.12)
 			if not verify(bubble.is_visible_in_tree(), "chef's conversation bubble is available"):
 				return false
 			await click(bubble)
