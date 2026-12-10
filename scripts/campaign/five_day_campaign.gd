@@ -31,6 +31,12 @@ const LETTER_REFERRALS := {
     "cat_letter:1": {
         "冥冥":["粘在蜡上的？我家菜筐里可没这颜色的毛。海阶居民楼那几个孩子，哪只猫都认得。","Caught in the wax? The fur in my vegetable crates is a different colour. The kids at the seaside residences know every cat."]
     },
+    "anonymous:1": {
+        "咸鱼":["看云？我傍晚去观景台吹风，常见有人在那儿架望远镜。","Clouds? I often see someone setting up a telescope when I go up to the lookout in the evening."]
+    },
+    "anonymous:2": {
+        "冥冥":["我去餐车收菜筐，咸鱼总要叮嘱我一句，别碰翻柜台底下那盒饭。","When I pick up my crates at the food truck, Xianyu always tells me to mind the box of food under the counter."]
+    },
     "anonymous:3": {
         "cici":["周三她在我们社区中心铺蓝布，平时在塔罗店。我值班还得绕开那张桌子。","On Wednesdays she lays it out here at the community center. Other days she’s at the tarot shop. I have to squeeze past her table on duty."]
     },
@@ -97,6 +103,8 @@ const ROUND_LEADS := {
     "music_home:2": ["小浣熊这会儿在哪儿？","Where's Raccoon right now?",
         "把贺卡带到树下棋摊，交给小浣熊。","Bring the card to Raccoon at the chess corner."]
 }
+# Earlier saves can contain a generic answer from these witnesses, before they had directions.
+const NEW_ANONYMOUS_WITNESSES := {"anonymous:1":"咸鱼","anonymous:2":"冥冥"}
 const WEDNESDAY_NOTICE := ["周三下午去社区中心摆桌。牌盒我带走了。","On Wednesday afternoons I set up at the community center. I’ve taken the box of cards with me."]
 
 const AMBIENT={
@@ -322,7 +330,7 @@ func resident_cue(id:String)->String:
     if has_mail_to_present() and not speaker.is_empty():
         # An unresolved address should never put a delivery marker over the
         # answer. Witnesses and the receiving resident offer the same cue.
-        var heard:Array=journey.work(journey.current_id()).get("heard_referrals",[])
+        var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         if current.get("speaker","")==speaker or (_recognizes_letter(journey.token(),speaker) and speaker not in heard):
             return "news"
     if speaker!="" and current.get("speaker","")==speaker:return "delivery"
@@ -947,7 +955,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             open_current()
             return true
         var person: String = ACTORS[id]
-        var heard: Array = journey.work(journey.current_id()).get("heard_referrals",[])
+        var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
         if journey.token()=="visible:1" and id=="community" and at("community_center"):
             open_current()
             return true
@@ -1315,6 +1323,12 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
 func _recognizes_letter(token:String,person:String)->bool:
     return LETTER_REFERRALS.get(token,{}).has(person) or (token=="blank:1" and person=="咸鱼")
 
+func _heard_referrals(token:String,saved:Dictionary)->Array:
+    if saved.has("heard_directions"):return saved.heard_directions.duplicate()
+    var heard:Array=saved.get("heard_referrals",[]).duplicate()
+    if NEW_ANONYMOUS_WITNESSES.has(token):heard.erase(NEW_ANONYMOUS_WITNESSES[token])
+    return heard
+
 func _last_informed_witness(token:String,heard:Array)->String:
     for i in range(heard.size()-1,-1,-1):
         if _recognizes_letter(token,str(heard[i])):return str(heard[i])
@@ -1332,7 +1346,7 @@ func _referral_words(token:String,person:String)->Array:
 
 func round_question()->String:
     var token:String=journey.token()
-    var heard:Array=journey.work(journey.current_id()).get("heard_referrals",[])
+    var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
     var en:int=int(host.preferences.values.language=="en")
     if token=="anonymous:3" and journey.current_step().place=="community_center" and journey.work("anonymous").get("read_shop_note",false):
         return WEDNESDAY_NOTICE[en]
@@ -1361,7 +1375,7 @@ func map_letter_notes()->Array[String]:
     var current:=map_letter_note()
     if not current.is_empty():notes.append(current)
     if has_mail_to_present():
-        var heard:Array=journey.work(journey.current_id()).get("heard_referrals",[])
+        var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         for i in range(heard.size()-1,-1,-1):
             var person:String=heard[i]
             var words:Array=_referral_words(token,person)
@@ -1375,7 +1389,7 @@ func map_letter_note()->String:
         var work:Dictionary=journey.work(journey.current_id())
         if journey.token()=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
             return host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % words
-        var heard:Array=work.get("heard_referrals",[])
+        var heard:Array=_heard_referrals(journey.token(),work)
         var informed:=_last_informed_witness(journey.token(),heard)
         if not informed.is_empty():return _map_quote(informed,words)
         return words
@@ -1567,12 +1581,13 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     dialogue.finish()
                     return
                 var id: String = journey.current_id()
-                var heard: Array = journey.work(id).get("heard_referrals",[])
+                var heard: Array = _heard_referrals(journey.token(),journey.work(id))
                 if current.speaker in heard:
                     dialogue.finish()
                     return
                 heard.append(current.speaker)
-                if journey.remember(id,"heard_referrals",heard):
+                var key := "heard_directions" if NEW_ANONYMOUS_WITNESSES.has(current.referral_token) else "heard_referrals"
+                if journey.remember(id,key,heard):
                     _refresh_task_caption()
                     refresh_conversation_cues()
                     dialogue.finish()
@@ -1893,7 +1908,7 @@ func _task_summary()->String:
     if journey.current_step().get("place")=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
-        var heard:Array=journey.work(id).get("heard_referrals",[])
+        var heard:Array=_heard_referrals(journey.token(),journey.work(id))
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
             return map_letter_note()
         return round_question()
@@ -1952,7 +1967,7 @@ func show_mail_records(scroll_position:=0.0)->void:
         var testimonies:Array[String]=[]
         if token=="anonymous:3" and saved.get("read_shop_note",false):
             testimonies.append(host._tr("塔罗店桌上的便条","Note on the tarot shop table")+"\n"+WEDNESDAY_NOTICE[int(english)])
-        for person:String in saved.get("heard_referrals",[]):
+        for person:String in _heard_referrals(token,saved):
             var words := _referral_words(token,person)
             testimonies.append("%s\n%s" %[EN_SPEAKERS.get(person,person) if english else person,words[int(english)]])
         if token==journey.token():

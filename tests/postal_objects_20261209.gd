@@ -28,13 +28,11 @@ func run()->void:
     table.size=Vector2(root.size)
     root.add_child(table)
     var progress:=2.1
-    var held:=Cord.contact(progress)+Vector2(28,100)
-    var tip:=held+Vector2(160,112)
-    var line:=Cord.loose_path(tip,progress,0.0,held)
-    check(line[36].is_equal_approx(held) and line[-1].is_equal_approx(tip),"held strand and tip remain at their exact positions")
-    check((line[36]-line[35]).normalized().dot((line[38]-line[37]).normalized())>.98,"cord leaves the grip without a hard bend")
+    var line:=Cord.loose_path(progress)
+    check(line[0].is_equal_approx(Cord.contact(progress)) and line[-1].is_equal_approx(Cord.tip_at(progress)),"authored tail is attached to the visible rim")
+    check((line[16]-line[15]).normalized().dot((line[17]-line[16]).normalized())>.98,"cord bends smoothly")
     var mesh:=Cord.ribbon_mesh(line,Vector2(700,100))
-    check(mesh.vertices.size()/2<line.size(),"the duplicated grip does not create a strip")
+    check(mesh.vertices.size()/2==line.size(),"one strip follows each visible section of the cord")
     for index in range(0,mesh.vertices.size(),2):
         check(is_equal_approx(mesh.vertices[index].distance_to(mesh.vertices[index+1]),20.0),"cord never widens into a spike")
     for english in [false,true]:

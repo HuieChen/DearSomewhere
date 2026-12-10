@@ -58,7 +58,7 @@ func run()->void:
     await shot("cord-guidance")
     await gesture(fastener,true)
     await move_held(fastener+Vector2(55,0))
-    verify(seal.end_point.distance_to(seal.STRING_END)>50 and not seal.armed,"cord end follows the hand without a distance unlock")
+    verify(seal.end_point.distance_to(seal.WINDING_CENTER)<=seal.STRING_END.distance_to(seal.WINDING_CENTER)+1 and not seal.armed,"pulling farther cannot stretch or unlock the actual cord")
     await gesture(fastener+Vector2(55,0),false)
     await key(KEY_ESCAPE)
     host.campaign.open_current();await settle()
@@ -69,8 +69,7 @@ func run()->void:
         seal.grab_focus()
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
-        for i in 20:await key(KEY_LEFT)
-        await key(KEY_ENTER)
+        for i in 48:await key(KEY_LEFT)
     else:
         await unwind_cord(seal)
     await settle(.65)
