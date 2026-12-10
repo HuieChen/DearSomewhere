@@ -2141,3 +2141,8 @@ The two routed-input film rehearsals passed in Chinese and English against the v
 ## 2026-12-10 · 塔罗店夜色
 
 在旧包重现深蓝矩形。Windows 专项包 `b50c7403` 改用原画整体调色并校准烛光，七次独立启动共 39 项检查通过。第二天最后一件退件与第四天翻书、今日运势均走完中英文路线。第一天验休店，第三天验空店，第五天验回访。详见[五日实机核对](docs/testing/TAROT_ROOM_LIGHT_20261210.md)。
+
+
+## 2026-12-10 · 五天夜景与原灯光
+
+Windows 专项包 `64e3e18b` 已复查邮局、阁楼、三家店、餐车及四条街区。修正窗景遮色和阁楼放回焦点。中英文 10 次独立启动、918 项检查通过，留存 420 张实机截图。含打烊后的材质检查，未作连续通关。[逐日路线、范围与取样](docs/testing/TOWN_NIGHT_20261210.md)。
