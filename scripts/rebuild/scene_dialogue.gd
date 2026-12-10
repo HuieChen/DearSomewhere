@@ -12,7 +12,7 @@ const Cast=preload("res://scripts/rebuild/authored_cast.gd")
 const Handwriting=preload("res://scripts/rebuild/character_handwriting.gd")
 const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
 const WORDS := Color("493c30")
-const ACCENT := Color("217b87")
+const ACCENT := Color("9a4d24")
 const CHOICES_PER_PAGE := 4
 const CHOICE_GAP := 3.0
 const CHOICE_INSET := 12.0
@@ -457,6 +457,8 @@ static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	button.add_theme_color_override("font_color",WORDS)
 	button.add_theme_color_override("font_hover_color",ACCENT)
 	button.add_theme_color_override("font_focus_color",ACCENT)
+	button.add_theme_color_override("font_pressed_color",ACCENT)
+	button.add_theme_color_override("font_hover_pressed_color",ACCENT)
 	for state in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	# The authored advance arrow has no text, so font color cannot show focus.
 	var focused:=StyleBoxFlat.new()

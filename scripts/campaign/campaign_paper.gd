@@ -106,7 +106,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     if step.has("desk_work"):
         answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
-    var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2"
+    var handled_envelope:=expected_token in ["cat_letter:2","old_quarrel:2"]
+    var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2" and not handled_envelope
     var roadside_card: bool = step.kind == "sound"
     var bounds := Rect2(230,90,1140,720)
     at_letter_desk=expected_token in ["grandmother:1","grandmother:2","grandmother:3"]
@@ -118,7 +119,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     elif compact_choice:
         var height:float = 224+step.options.size()*(105 if expected_token=="returned_mayor:2" else 75)
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -133,7 +134,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             UI.place(shelving,self,Rect2(0,0,1600,900))
         elif step.kind=="cook":
             KitchenPiece.place_counter(self,int(controller.host.core.state.minute))
-        elif str(step.place)=="postal_loft" or (str(step.place)!="post_office" and str(step.kind) in ["inspect","read","order","sort"]):
+        elif str(step.place)=="postal_loft" or (str(step.place)!="post_office" and (handled_envelope or str(step.kind) in ["inspect","read","order","sort"])):
             var backdrop:=ColorRect.new()
             backdrop.name="FieldInspectionShade"
             backdrop.color=Color(.075,.10,.12,.54)
@@ -362,8 +363,7 @@ func _build_contents()->void:
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
             pull.mark_sheet(event_id)
-            if event_id=="war_letter":pull.mark_cover(["请开封核实转交身份","Please open to verify the recipient"])
-            elif event_id=="visible":pull.mark_cover(["申请资料可供核实","Application enclosed for review"])
+            if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             pull.unsealed.connect(func():
                 answer.flap_open=true
@@ -1045,6 +1045,9 @@ func _choices()->void:
     if expected_token=="mayor:4":
         _signature_choices()
         return
+    if expected_token in ["cat_letter:2","old_quarrel:2"]:
+        _handled_envelope_choice()
+        return
     var with_envelope := expected_token in ["rae:1", "blank:1"]
     if with_envelope:
         var role := AuthoredMail.sealed_for(event_id)
@@ -1059,6 +1062,41 @@ func _choices()->void:
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         button.name="Choice_"+str(option.id)
+
+func _handled_envelope_choice()->void:
+    title_label.hide()
+    var cat:=event_id=="cat_letter"
+    var sheet_index:=3 if cat else 5
+    var next_step:Dictionary=controller.journey.event(event_id).steps[sheet_index]
+    var pocket:=Rect2(190,130,620,320) if cat else Rect2(388,130,620,320)
+    var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
+    UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
+    pull.configure(AuthoredMail.sealed_for(event_id),next_step.pull_sheet,
+        controller.host.preferences.values.language=="en",answer.get("flap_open",false),
+        AuthoredMail.letter_tint(event_id),pocket)
+    pull.unsealed.connect(func():
+        answer.flap_open=true
+        if _persist():sound.play("letter_fold")
+        else:
+            answer.erase("flap_open")
+            _build())
+    pull.rustled.connect(func():sound.play("paper"))
+    pull.extracted.connect(func():
+        answer.choice="open" if cat else "edit"
+        answer.extracted=true
+        _submit()
+        if not locked:
+            answer.erase("choice")
+            answer.erase("extracted")
+            _build())
+    if not cat:
+        for i in 3:
+            var option:Dictionary=step.options[i]
+            var button:=_action(area,_localized(option,"label"),Rect2(18,108+i*82,337,63),func():
+                answer.choice=option.id
+                _submit())
+            button.name="Choice_"+str(option.id)
+    pull.grab_focus()
 
 func _signature_choices()->void:
     title_label.text = _tr("投递回执","Delivery receipt")
@@ -1095,6 +1133,7 @@ func _first_envelope()->void:
     if handling in ["inside","folded"]:
         _handle_first_sheet(handling)
         return
+    title_label.hide()
     var seal:=preload("res://scripts/campaign/first_letter_seal.gd").new()
     seal.name="FirstLetterSeal"
     UI.place(seal,area,FirstSheet.ENVELOPE)

@@ -1,5 +1,6 @@
 extends "res://tests/five_day_playthrough.gd"
 ## Isolated checkpoint fixtures for close/resume, time-of-day, floor topology and chess.
+const Solutions=preload("res://tests/five_day_state_smoke.gd")
 func seed_until(event_id:String)->void:
     host._close()
     var journey=host.campaign.journey
@@ -13,6 +14,8 @@ func seed_until(event_id:String)->void:
         var current:Dictionary=journey.current_step()
         if current.get("handoff_item","")=="bone":
             if not verify(journey.give_bone(journey.token(),current.place),"fixture bone handoff"):return
+        if journey.token()=="food_application:2":
+            if not verify(journey.remember("food_application","stash_recovered",true),"fixture recovers the food stash"):return
         var error:String=journey.submit(journey.token(),Solutions.solve(current),current.place)
         if not verify(error.is_empty(),"fixture checkpoint "+journey.token()):break
     host.campaign.sync_time()
@@ -25,20 +28,23 @@ func run()->void:
     host.core.save_path="user://qa/five-day-experience/"+stamp+"/legacy.json"
     host.campaign.journey.path="user://qa/five-day-experience/"+stamp+"/campaign.json"
     host.preferences.path="user://qa/five-day-experience/"+stamp+"/preferences.json"
-    await settle()
-    await click("NewShift")
-    if node("SkipOpening")!=null:await click("SkipOpening")
+    host.preferences.values.text_speed="instant"
+    host.core.new_game()
+    if not verify(host.campaign.journey.new_journey(),"create isolated journey"):quit(1);return
+    host.campaign.begin_arrival()
+    await settle(.6)
+    await click("TalkToOpeningMossner")
     await wait_ready()
-    if node("OpeningMossnerBubble") != null: await click("OpeningMossnerBubble")
-    if not verify(host.view=="post_office_room" and node("ReadDialogue")!=null,"new shift reaches the postal conversation"):
+    if not verify(host.view=="post_office_room" and node("AdvanceDialogue")!=null,"clicking Mossner starts the postal conversation"):
         quit(1);return
     var token: String = host.campaign.journey.token()
     await key(KEY_ESCAPE)
     verify(host.campaign.journey.token()==token,"closing conversation does not deliver mail")
-    await host.campaign.open_current()
-    for turn in 16:
-        if node("CampaignConversation")==null:break
-        await key(KEY_SPACE)
+    await click("TalkToOpeningMossner")
+    for turn in 60:
+        if host.campaign.journey.token()!="grandmother:0":break
+        if node("AdvanceDialogue")!=null:await click("AdvanceDialogue")
+        else:await key(KEY_SPACE)
     if not is_instance_valid(host.modal) or host.modal.name!="DailyMailDesk":host.campaign.open_desk()
     await settle(.4)
     if not verify(is_instance_valid(host.modal) and host.modal.has_node("DeskLetter_grandmother"),"personal letter rests on the counter"):
@@ -61,8 +67,21 @@ func run()->void:
     if not verify(is_instance_valid(node("PagePrevious")) and host.modal.answer.get("page")==1,"read page restores through title and Continue"):
         quit(1);return
     await key(KEY_ESCAPE)
-    seed_until("music_found")
+    seed_until("grandmother")
     host.core.state.location="chess_stall";host._world("chess_stall");await settle(.5)
+    var road=host._street_road
+    verify(absf(road.display_minute-540.0)<1,"the same street starts in the morning")
+    await shot("story_morning")
+    seed_until("offer")
+    host._save()
+    await settle(.65)
+    verify(road.display_minute>540.0 and road.display_minute<float(host.core.state.minute),"post-delivery light blends on the same street")
+    await settle(.95)
+    verify(absf(road.display_minute-720.0)<1,"postal progress brings the noon sky")
+    await shot("story_noon")
+    seed_until("music_found")
+    host._save()
+    await settle(1.6)
     verify(int(host.core.state.minute)>=1185,"first music investigation is at night")
     verify(absf(host._street_road.display_minute-float(host.core.state.minute))<1,"street uses narrative night clock")
     await shot("first_evening_street")

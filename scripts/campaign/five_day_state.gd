@@ -153,16 +153,22 @@ const STEP_MINUTES := {
 }
 
 func progress_minute()->int:
+    var next_minute:=1200
+    var reached:=540
+    var found_pending:=false
     for item:Dictionary in catalog.events:
         if int(item.day)!=int(state.day) or item.get("optional",false):continue
         var progress:Dictionary=state.events[item.id]
-        if progress.done:continue
         var minute:=int(item.minute)
         var stops:Dictionary=STEP_MINUTES.get(item.id,{})
         for step:int in stops:
             if int(progress.step)>=step:minute=maxi(minute,int(stops[step]))
-        return minute
-    return 1200
+        if progress.done or int(progress.step)>0:
+            reached=maxi(reached,minute)
+        if not progress.done and not found_pending:
+            next_minute=minute
+            found_pending=true
+    return maxi(reached,next_minute)
 
 func current_id()->String:
     if not active():return ""
@@ -348,6 +354,10 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         var next:Dictionary=item.steps[int(progress.step)]
         if not next.has("when") or state.flags.get(str(next.when.key),null)==next.when.value:break
         progress.step=int(progress.step)+1
+    # A sheet drawn out by hand stays out when the reading surface replaces
+    # the envelope. The route and the exposed sheet share one save.
+    if expected_token in ["cat_letter:2","old_quarrel:2"] and answer.get("extracted",false):
+        progress.work[str(int(progress.step))]={"answer":{"extracted":true,"flap_open":true}}
     if int(progress.step)>=item.steps.size():
         progress.done=true
         if id=="future_self":

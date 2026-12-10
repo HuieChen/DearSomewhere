@@ -606,10 +606,9 @@ func run()->void:
                     await click("BoneHandoffContinue")
                     await wait_ready()
                 var chosen:String=current.get("correct",current.options[0].id)
-                if token=="cat_letter:2":chosen="outside" if "--qa-keep-sealed" in OS.get_cmdline_user_args() else "open"
                 if token=="old_quarrel:2":chosen=quarrel_choice
                 if token=="grandmother:2":
-                    verify(host.modal.title_label.is_visible_in_tree() and host.modal.title_label.text==host.campaign._task_summary() and ("upper button" if language=="en" else "上扣") in host.modal.title_label.text,"the first clue points to the upper fastening")
+                    verify(not host.modal.title_label.is_visible_in_tree(),"the cord presents its own grip without a caption")
                     await shot("grandma-cord")
                     var seal:=node("FirstLetterSeal")
                     await unwind_cord(seal)
@@ -629,6 +628,9 @@ func run()->void:
                     await click("CampaignFinish")
                 elif token=="blank:1":
                     verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
+                elif token=="cat_letter:2" or (token=="old_quarrel:2" and chosen=="edit"):
+                    verify(node("Choice_open")==null and node("Choice_edit")==null and node("Choice_outside")==null,"opening comes from the flap")
+                    await extract_sheet()
                 else:
                     await click("Choice_"+chosen)
                     if token in ["theo:2","radio:2"]:await click("PickupBag")
