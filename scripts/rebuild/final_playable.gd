@@ -491,38 +491,7 @@ func _close_last_shift() -> void:
 	outgoing.sound = null
 	await outgoing.cover(false)
 	_ending_still()
-	var cover := stage.get_node("UserCoverArt") as TextureRect
-	var room := Control.new()
-	room.name = "ClosingLoft"
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(room, stage, Rect2(0, 0, 1600, 900))
-	var loft := preload("res://scripts/campaign/postal_loft.gd")
-	var background := UI.texture(room, str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background")), loft.ROOM)
-	RoomLight.attach(background, "postal_loft", int(core.state.minute))
-	var prints := preload("res://scripts/ui/kept_photo_view.gd")
-	for photo_id: String in loft.PHOTO_PLANES:
-		if campaign.journey.state.evidence.has(photo_id):
-			prints.place_on_surface(room, photo_id, PackedVector2Array(loft.PHOTO_PLANES[photo_id]))
-	# Both compositions lead the eye to Anne and Grandma on the right.
-	var frame := Rect2(PackedVector2Array(loft.PHOTO_PLANES.childhood_photo)[0], Vector2.ZERO)
-	for point: Vector2 in loft.PHOTO_PLANES.childhood_photo:frame = frame.expand(point)
-	room.pivot_offset = frame.get_center()
-	room.scale = Vector2.ONE * 2.9
-	room.position = Vector2(1006, 337) - room.pivot_offset
-	cover.move_to_front()
-	cover.modulate.a = 0.0
-	outgoing.move_to_front()
-	var approach := room.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	approach.tween_property(room, "scale", Vector2.ONE * 3.55, 3.6)
-	approach.tween_property(room, "position", Vector2(1100, 300) - room.pivot_offset, 3.6)
-	await outgoing.uncover(false, 0.0, 0.72)
-	outgoing.queue_free()
-	var shore := cover.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	shore.tween_interval(1.55)
-	shore.tween_property(cover, "modulate:a", 1.0, 1.45)
-	await shore.finished
-	stage.remove_child(room)
-	room.queue_free()
+	await preload("res://scripts/campaign/closing_memories.gd").play(self,outgoing)
 	busy = false
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
@@ -532,6 +501,7 @@ func _ending_still() -> void:
 	_place_cover_art()
 	sound.set_location("ending_still", 1080, true)
 	sound.play_emotional(stage)
+	stage.set_meta("closing_score",true)
 
 func _title() -> void:
 	_tarot_session.clear()
@@ -1564,7 +1534,13 @@ func _camera()->void:
 	PaperPresentation.fade_in(camera)
 	camera.closed.connect(_close)
 	camera.actor_visibility_changed.connect(func(visible:bool):if is_instance_valid(walker):walker.visible=visible)
-	camera.photo_saved.connect(func(_path:String):_bag_photos_visible=true)
+	camera.photo_saved.connect(func(path:String):
+		_bag_photos_visible=true
+		if campaign.active():
+			var recent:Array=campaign.journey.state.get("closing_photos",[]).duplicate()
+			recent.append(path.get_file())
+			campaign.journey.state.closing_photos=recent.slice(-24)
+	)
 	camera.cue.connect(func(kind:String):sound.play(kind))
 	sound.play("paper")
 	_camera_hidden_ui.clear()

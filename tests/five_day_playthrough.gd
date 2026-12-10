@@ -74,7 +74,7 @@ func wait_for_card_cue(id:String)->void:
 
 func wait_ready()->void:
     var opening_active:=is_instance_valid(node("OpeningCinematic"))
-    var limit:=Time.get_ticks_msec()+(55000 if opening_active else 35000)
+    var limit:=Time.get_ticks_msec()+(55000 if opening_active or host.view=="ending_still" or host.campaign.journey.state.get("finished",false) else 35000)
     while (host.busy or host.campaign.opening) and Time.get_ticks_msec()<limit:await process_frame
     await settle(.4)
 func shot(label:String)->void:
@@ -753,7 +753,7 @@ func run()->void:
         verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
     await wait_ready()
-    verify(host.view=="ending_still" and host.stage.get_child_count()==1 and host.stage.has_node("UserCoverArt"),"ending holds only the authored cover")
+    verify(host.view=="ending_still" and host.stage.get_child_count()==1 and host.stage.has_node("ClosingBlack") and host.stage.get_meta("closing_finished",false),"the studio credit fades to black without menu controls")
     await shot("ending")
     if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
     verify(not FileAccess.file_exists(host.core.save_path),"campaign did not overwrite legacy exploration save")
