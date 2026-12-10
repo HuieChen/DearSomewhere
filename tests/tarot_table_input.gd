@@ -400,6 +400,8 @@ func run()->void:
 	await show_table()
 	if not is_instance_valid(host.modal) or host.modal.name!="TarotTable":quit(6);return
 	check(host.modal.session.phase=="ready" and node("YourQuestion")==null and not node("Shuffle").disabled,"daily fortune opens ready to shuffle")
+	var invitation:Label=host.modal.prompt
+	check(invitation.get_theme_font("font").get_string_size(invitation.text,HORIZONTAL_ALIGNMENT_LEFT,-1,invitation.get_theme_font_size("font_size")).x<=invitation.size.x,"the full invitation fits without ellipsis")
 	var note:=node("FortunePaper").get_global_rect()
 	for id in ["FortuneTitle","Reversals","Shuffle"]:
 		check(note.encloses(node(id).get_global_rect()),id+" fits on the fortune paper")

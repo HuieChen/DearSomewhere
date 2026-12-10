@@ -201,7 +201,7 @@ func _daily_fortune()->void:
 	UI.paper_leaf(layer,Rect2(356,225,888,440)).name="FortunePaper"
 	var heading:=_message(words("今日运势","Today's Fortune"),Rect2(451,278,700,72),34,INK)
 	heading.name="FortuneTitle"
-	prompt=_message(words("洗洗牌，看看今天有什么值得留意的。","Give the cards a shuffle. Let’s see what to look out for today."),Rect2(418,368,764,96),25,INK)
+	prompt=_message(words("洗洗牌，看看今天有什么值得留意的。","Shuffle the cards. Let’s see what today brings."),Rect2(418,368,764,96),25,INK)
 	var reverse:=CheckBox.new()
 	reverse.name="Reversals"
 	reverse.text=words("加入逆位牌","Include reversed cards")
