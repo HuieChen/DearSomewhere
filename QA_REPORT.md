@@ -2057,3 +2057,7 @@ Windows 独立试玩包对应 `a19ee7c7fd5075dbb574890fc5f50ef557afc90e`，PCK S
 在 `DearSomewhere-OpenCard-6728187d` 从独立新档开始回放。中文到第四天后从原存档副本的章节入口继续，剩余 505 项检查通过。英文首轮到第三天阁楼，旧测试误用中文核对英文手稿。使用主分支已有的按语言核对方式后，从第三天原存档副本继续，剩余 773 项检查通过。两个最终存档均保存结局、第一天拾卡，以及第五天听辨正确后归还。英文回放有一次居民立绘因系统内存分配失败而未加载，流程检查继续。以上是加载相同游戏数据的分段输入回放。
 
 另以 `DearSomewhere-GroundCard-Final` 的 Windows 图形窗口完成中英文各 86 项贺卡专项，覆盖第一天寻声、纸边抬起、靠近拾卡，第二至第四天从邮袋重听，第五天听辨、退回重听及交还。运行时 `4a6c4770753f745e7e5a1f10c3e00735201334fd`，PCK SHA-256 为 `def6e86f3eedd603161114db4f7ae633bfea7b64d44ead223782b819caee2fcc`。包内《Monster Battle Sounds》截段、引擎导入音频与署名的 SHA-256 都与上一版逐项一致。
+
+## 2026-12-10 · Player film rehearsal, camera and lookout
+
+The two routed-input film rehearsals passed in Chinese and English against the verified `aa1262ba` data. Each saved and reopened a captioned community street photo plus three 4K sky photographs. A fresh load retained the selected nebula and all three observing positions. See [the route and evidence record](docs/testing/PLAYER_FILM_OPTICS_20261210.md) for the exact package, locales, viewport sizes and additional checks still pending.
