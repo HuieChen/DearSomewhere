@@ -356,6 +356,7 @@ func run() -> void:
 	await shot("04-wax-in-spoon")
 	await wait_for(2.4)
 	if not check(w.phase=="POUR","wax is liquid before the pour"):finish();return
+	await shot("04-molten-wax")
 	var pouring_position:Vector2=w.SEAM-w.pour_offset()
 	await drag_at(w.spoon*fit,pouring_position*fit);await wait_for(.28)
 	check(w.phase=="POURING" and w.pour_good,"wax falls from the lip onto the closed seam")

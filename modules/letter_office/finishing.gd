@@ -28,7 +28,7 @@ const SPOON_OPENING:=[Vector2(8,33),Vector2(14,26),Vector2(26,20),Vector2(42,17)
 	Vector2(89,41),Vector2(76,47),Vector2(60,50),Vector2(49,51),
 	Vector2(33,49),Vector2(20,45),Vector2(11,40)]
 const SPOON_LIP:=(Vector2(9,34)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
-const BEAD_PILE:=Vector2(310,566)
+const BEAD_PILE:=Vector2(254,566)
 const STAMP_REST:=Vector2(1160,490)
 const DIE_HALF:=Vector2(31,24)
 const MATCH_REST:=Vector2(425,640)

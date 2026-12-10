@@ -59,6 +59,19 @@ func run():
 			await key(KEY_ESCAPE)
 			check(page.get_node_or_null("SettingsDropdown")==null and root.gui_get_focus_owner()==page.controls[id],locale+" Escape restores selector "+id)
 			check(page.controls.master.focus_mode==Control.FOCUS_ALL,locale+" background controls reenabled")
+		var quit_button:Button=page.controls.SettingsQuitGame
+		var paper:=quit_button.get_theme_stylebox("normal") as StyleBoxTexture
+		check(paper!=null and paper.modulate_color==page.SESSION_PAPER,locale+" session action uses the pale paper")
+		quit_button.grab_focus()
+		await settle()
+		await shot(locale+"_quit_focus")
+		await key(KEY_ENTER)
+		await settle()
+		check(is_instance_valid(game.modal) and game.modal.has_meta("quit_confirmation"),locale+" settings quit opens confirmation")
+		await key(KEY_ESCAPE)
+		await settle()
+		page=game.modal
+		check(is_instance_valid(page) and root.gui_get_focus_owner()==page.get_node_or_null("SettingsQuitGame"),locale+" cancel returns focus to Quit game")
 		# A keyboard volume adjustment must still work and reach disk after closing.
 		page.controls.music.grab_focus();var volume:float=game.preferences.values.music
 		await key(KEY_LEFT)
