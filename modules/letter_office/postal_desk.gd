@@ -118,7 +118,9 @@ func _draw()->void:
 	Desk.draw_surface(self,cleared)
 	if cleared:return
 	var cover := Desk.Bitmap.texture(Desk.ART+"open_folio.webp")
-	if cover:draw_texture_rect(cover,Desk.FOLIO,false)
+	if cover:
+		var footprint := Rect2(Desk.folio_point(Desk.FOLIO.position), Desk.FOLIO.size * Desk.FOLIO_SCALE)
+		draw_texture_rect(cover, footprint, false)
 	for offset in [Vector2(4,8),Vector2(2,4),Vector2.ZERO]:
 		Supplies.paint_envelope(self,Rect2(Desk.OUTGOING.position+offset,Desk.OUTGOING.size),str(draft().get("envelope_stock","cream")))
 	for id:String in Tools.AREAS:
@@ -182,6 +184,9 @@ func surface_tools()->void:
 	random.name="RandomMaterial"
 	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
 	stored.name="SavedScraps"
+	for control: Control in [printed, previous, next, random, stored]:
+		control.position = Desk.folio_point(control.position)
+		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
 	var requests:=button(ui,t("看代写来信","Read requests"),Desk.LETTERS,open_requests)
 	requests.name="ResidentLetters"
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:

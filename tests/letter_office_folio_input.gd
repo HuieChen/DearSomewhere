@@ -64,7 +64,8 @@ func run()->void:
 			var folio:Control=desk.ui.get_node_or_null("PrintedStock")
 			if folio==null:quit(3);return
 			var paper:Rect2=desk.composer.get_transform()*desk.composer.PAGE
-			check(folio.size.x/1440.0>=1.0/3.0 and folio.get_rect().end.x<paper.position.x,key+" clear room between large folio and letter")
+			var folio_bounds := folio.get_transform() * Rect2(Vector2.ZERO, folio.size)
+			check(is_equal_approx(folio_bounds.size.x,Desk.SCRAPS.size.x*0.96) and folio_bounds.size.x/1440.0>=1.0/3.0 and folio_bounds.end.x<paper.position.x,key+" slightly smaller folio leaves room around the letter")
 			check(Desk.OUTGOING.position.x>paper.end.x,key+" envelope stays on the right")
 			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
 			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
@@ -79,6 +80,10 @@ func run()->void:
 			await click(folio.get_transform()*folio.region_rect(0).get_center())
 			check(folio.data.id==id and desk.modal==null and folio.is_visible_in_tree(),key+" the folio remains in place")
 			check(desk.composer.fragments.size()==1,key+" a cut reaches the letter")
+			await click(desk.ui.get_node("NextMaterial").get_global_rect().get_center())
+			check(folio.data.id!=id or folio.page>0,key+" next turns the scaled folio")
+			await click(desk.ui.get_node("PreviousMaterial").get_global_rect().get_center())
+			check(folio.data.id==id and folio.page==0,key+" previous returns to the same cut page")
 			await click(desk.ui.get_node("RandomMaterial").get_global_rect().get_center())
 			check(folio.data.id!=id and desk.modal==null,key+" random changes material in place")
 			if day==1 or day==5:
