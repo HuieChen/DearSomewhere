@@ -705,7 +705,7 @@ func _update_card_tune() -> void:
         card_player.name="MusicCardRecording"
         card_player.stream=controller.MUSIC_CARD_TRACK
         card_player.bus="SolmereAmbience"
-        card_player.volume_db=-13.0
+        card_player.volume_db=-13.0+controller.MUSIC_CARD_BOOST_DB
         add_child(card_player)
         if step.has("card_cue_seconds"):set_process(true)
     if unfolded_music_card:
