@@ -21,7 +21,13 @@ const SPOON_SIZE:Vector2=Tools.AREAS.spoon.size*KIT_ZOOM
 const SEAL_SIZE:Vector2=Tools.AREAS.seal.size*KIT_ZOOM
 const BEADS_SIZE:Vector2=Tools.AREAS.beads.size*KIT_ZOOM
 const SPOON_BOWL:=Vector2(.205,.64)
-const SPOON_LIP:=Vector2(-.192,.039)*SPOON_SIZE
+# Coordinates in the authored spoon sprite. The grip stays at its existing anchor.
+const SPOON_SOURCE:=Vector2(320,97)
+const SPOON_OPENING:=[Vector2(8,33),Vector2(14,26),Vector2(26,20),Vector2(42,17),
+	Vector2(58,17),Vector2(74,21),Vector2(87,27),Vector2(93,34),
+	Vector2(89,41),Vector2(76,47),Vector2(60,50),Vector2(49,51),
+	Vector2(33,49),Vector2(20,45),Vector2(11,40)]
+const SPOON_LIP:=(Vector2(9,34)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
 const BEAD_PILE:=Vector2(310,566)
 const STAMP_REST:=Vector2(1160,490)
 const DIE_HALF:=Vector2(31,24)
@@ -117,7 +123,7 @@ func input(p: Vector2, down: bool) -> void:
 	pointer=p;previous=p
 	if g.stage=="ENVELOPE":
 		if down:
-			if not inserted and Rect2(letter_pos-HALF_PAPER,HALF_PAPER*2).has_point(p):
+			if not inserted and Rect2(letter_pos-HALF_PAPER,HALF_PAPER*2).has_point(p) and (not in_pocket or p.y<MOUTH_Y):
 				returning_sheet=false
 				drag="letter";grip=p-letter_pos;g.audio.play("PAPER_PICK")
 			elif inserted and touches_flap(p):
@@ -354,7 +360,8 @@ func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: b
 	if tip.y<=MOUTH_Y:draw_flap(tip,false)
 	g.draw_rect(Rect2(510,431,420,213),paper_ink("e3cfa8","d3ad79") if flap>=0.95 else paper_ink("ae9879","90724f"))
 	if show_letter and (in_pocket or inserted):g.folded_sheet(letter_pos, HALF_PAPER,true)
-	# Front pocket occludes the letter continuously as it crosses the opening.
+	# Fold seams sit on a continuous front face so the insert cannot show through them.
+	envelope_paper([Vector2(500,MOUTH_Y),Vector2(940,MOUTH_Y),Vector2(940,675),Vector2(500,675)],paper_ink("dedbcf","c7a278"))
 	envelope_paper([Vector2(500,430),Vector2(748,525),Vector2(500,675)],paper_ink("dedbcf","c7a278"))
 	envelope_paper([Vector2(940,430),Vector2(692,525),Vector2(940,675)],paper_ink("dedbcf","c7a278"))
 	envelope_paper([Vector2(500,675),Vector2(720,500),Vector2(940,675)],paper_ink("edeadd","e1c298"))
@@ -400,12 +407,30 @@ func draw() -> void:
 				g.draw_line(lip.lerp(pool,last_drop),lip.lerp(pool,first_drop),Color("ad5442"),2+flow*4,true)
 		g.draw_set_transform(spoon,tilt,Vector2.ONE)
 		Tools.paint(g,"spoon",Rect2(-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE))
-		if pellets:
-			var liquid:=heat*(1.0-smoothstep(.14,.73,pour))
-			if liquid>.01:ellipse(Vector2(-8*smoothstep(.0,.67,pour),-2),Vector2(.151,.235)*SPOON_SIZE*sqrt(liquid),Color("a65343"))
-			if heat<.98:
-				for n in 6:bead(Vector2((n%3-1)*15,(n/3)*9-6),.8*(1-heat),n)
+		if pellets:draw_spoon_wax()
 		g.draw_set_transform(Vector2.ZERO)
 		if drag=="pellets":
 			for n in 5: bead(pointer+Vector2((n%3-1)*13,(n/3)*11),0.8,n)
 		stamp_art(stamp)
+
+
+func spoon_point(pixel:Vector2)->Vector2:
+	return (pixel/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
+
+func draw_spoon_wax()->void:
+	var liquid:=heat*(1.0-smoothstep(.14,.73,pour))
+	if liquid>.01:
+		var opening:=PackedVector2Array()
+		for point:Vector2 in SPOON_OPENING:opening.append(spoon_point(point))
+		var pool_points:=PackedVector2Array()
+		var center:=Vector2(50-11*smoothstep(.0,.67,pour),41)
+		var radii:=Vector2(36,12)*sqrt(liquid)
+		for index in 36:
+			var edge:=center+Vector2.from_angle(TAU*index/36)*radii
+			pool_points.append(spoon_point(edge))
+		for region:PackedVector2Array in Geometry2D.intersect_polygons(pool_points,opening):
+			g.draw_colored_polygon(region,Color("a65343"))
+	if heat<.98:
+		for index in 6:
+			var pixel:=Vector2(35+15*(index%3),34+9*floori(index/3.0))
+			bead(spoon_point(pixel),.57*(1.0-heat),index)

@@ -17,6 +17,9 @@ const WaterState=preload("res://scripts/ui/settings_water_state.gd")
 const Feedback=preload("res://scripts/ui/settings_feedback.gd")
 const NumberFont=preload("res://assets/fonts/DearRounded.tres")
 const MENU_RADIUS:=10
+const SESSION_PAPER:=Color("fffbf3")
+const SESSION_HOVER:=Color("fff4dc")
+const SESSION_PRESSED:=Color("f2e7ce")
 const COMPANION_HOME:Array[Vector2]=[Vector2(145,65),Vector2(1406,685)]
 const COMPANION_RADII:Array[Vector2]=[Vector2(230,340),Vector2(190,260)]
 var preferences:Node
@@ -186,8 +189,19 @@ func _build() -> void:
 
 func _session_action(id:String,label:String,rect:Rect2,action:Callable)->void:
 	var button:=Button.new();button.name=id;button.text=label
-	button.add_theme_font_override("font",_font);button.add_theme_font_size_override("font_size",28 if preferences.values.language=="zh" else 23)
 	UI.apply_button_style(button)
+	button.add_theme_font_override("font",_font)
+	button.add_theme_font_size_override("font_size",28 if preferences.values.language=="zh" else 23)
+	for state:String in ["normal","hover","pressed","hover_pressed"]:
+		var paper:=SESSION_PAPER
+		if state=="hover":paper=SESSION_HOVER
+		elif state in ["pressed","hover_pressed"]:paper=SESSION_PRESSED
+		button.add_theme_stylebox_override(state,UI.label_stock(paper,UI.ACTION_INSET))
+	for state:String in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(state,Feedback.INK)
+	var focus:=UI.style(Color.TRANSPARENT,Feedback.INK,8)
+	focus.set_border_width_all(2)
+	button.add_theme_stylebox_override("focus",focus)
 	button.set_meta("light_surface",true)
 	UI.place(button,self,rect);controls[id]=button;_feedback.bind_button(button)
 	button.pressed.connect(func():
