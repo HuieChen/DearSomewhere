@@ -2071,3 +2071,7 @@ Windows 独立试玩包对应 `a19ee7c7fd5075dbb574890fc5f50ef557afc90e`，PCK S
 
 整合包运行时 `a31b20fff457433032218854e9a62598c0b4f768`，PCK SHA-256 `207cee138b7eb78965c6e2a37b6c402ed9db2f2ad401f47d4b26fd8e4a56a1bb`。同包通过 4,123 项五日状态检查和 210 项图形窗口体验检查。首轮图形长跑在第五天用尽帧预算，改用该次输入生成的续档，验证正式寄出与结局画面。结局后的匿名支线通过状态测试。部分磁条逐个通过独立图形窗口用例，另用箱子专项验证完整排序、开锁、读信和遗物唱片。耳机听感待验。
 
+
+## 2026-12-10 · Player film rehearsal, camera and lookout
+
+The two routed-input film rehearsals passed in Chinese and English against the verified `aa1262ba` data. Each saved and reopened a captioned community street photo plus three 4K sky photographs. A fresh load retained the selected nebula and all three observing positions. See [the route and evidence record](docs/testing/PLAYER_FILM_OPTICS_20261210.md) for the exact package, locales, viewport sizes and additional checks still pending.

@@ -20,7 +20,6 @@ var layer:Control
 var fan:Array[Button]=[]
 var laid:Array[Button]=[]
 var prompt:Label
-var draft:LineEdit
 var busy:=false
 var quitting:=false
 var pages:Array=[]
@@ -52,12 +51,15 @@ func _ready()->void:
 	var exit:=UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	exit.name="CloseTable"
 	exit.accessibility_name=words("离开牌桌","Leave the table")
-	if session.is_empty():_reset()
+	if session.is_empty():
+		_reset()
+	if session.get("phase") == "question": session.phase = "ready"
+	session.erase("question")
+	if session.phase == "result": session.page = clampi(session.page, 0, SPREAD_SIZE - 1)
 	_render()
 
 func request_close()->void:
 	if quitting:return
-	if session.phase=="question" and is_instance_valid(draft):session.question=draft.text
 	quitting=true
 	closed.emit()
 
@@ -147,7 +149,7 @@ func _return_to_fan()->void:
 
 func _reset()->void:
 	session.clear()
-	session.merge({"phase":"question","question":"","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":true,"revealed":[]})
+	session.merge({"phase":"ready","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":true,"revealed":[]})
 	pages.clear()
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
@@ -170,7 +172,7 @@ func _render()->void:
 	fan.clear()
 	laid.clear()
 	match session.phase:
-		"question":_question()
+		"ready":_daily_fortune()
 		"drawing":_draw_layout()
 		"turning":_turn_layout()
 		"result":_result()
@@ -195,26 +197,11 @@ func _card(id:String,rect:Rect2,action:Callable,object_name:String,label:String)
 func _name_for(id:String)->String:
 	return reading_engine.cards[id].name_cn if locale=="zh" else reading_engine.source[id].name
 
-func _question()->void:
-	var key := "courier_source.jpg"
-	var portrait := Art.portrait(key)
-	portrait.material=null
-	Art.crop_to_hips(portrait,key)
-	portrait.name="TarotAnnePortrait"
-	portrait.set_meta("speaker","Anne")
-	UI.place(portrait,layer,Rect2(108,269,230,344))
-	UI.paper_leaf(layer,Rect2(356,225,888,440)).name="QuestionPaper"
-	var heading:=_message(words("我想问……","I’d like to ask…"),Rect2(451,278,700,72),33,INK)
-	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	draft=LineEdit.new()
-	draft.name="YourQuestion"
-	draft.max_length=160
-	draft.add_theme_font_override("font",UI.ACTION_FONT)
-	draft.add_theme_font_size_override("font_size",25)
-	draft.placeholder_text=words("写下此刻放在心上的一件事……","Write down something on your mind…")
-	draft.text=session.question
-	draft.accessibility_name=words("你的问题","Your question")
-	UI.place(draft,layer,Rect2(449,390,702,68))
+func _daily_fortune()->void:
+	UI.paper_leaf(layer,Rect2(356,225,888,440)).name="FortunePaper"
+	var heading:=_message(words("今日运势","Today's Fortune"),Rect2(451,278,700,72),34,INK)
+	heading.name="FortuneTitle"
+	prompt=_message(words("洗洗牌，看看今天有什么值得留意的。","Give the cards a shuffle. Let’s see what to look out for today."),Rect2(418,368,764,96),25,INK)
 	var reverse:=CheckBox.new()
 	reverse.name="Reversals"
 	reverse.text=words("加入逆位牌","Include reversed cards")
@@ -224,23 +211,15 @@ func _question()->void:
 	reverse.button_pressed=session.reversals
 	UI.place(reverse,layer,Rect2(451,500,299,60))
 	reverse.toggled.connect(func(on:bool):session.reversals=on)
-	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(891,502,255,62),_submit_question,true)
+	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(891,502,255,62),_begin_draw,true)
 	deal.name="Shuffle"
-	deal.disabled=draft.text.strip_edges().is_empty()
-	draft.text_changed.connect(func(value:String):session.question=value;deal.disabled=value.strip_edges().is_empty())
-	draft.text_submitted.connect(func(_value:String):_submit_question())
-	draft.grab_focus()
-
-func _submit_question()->void:
-	if session.phase!="question":return
-	session.question=draft.text.strip_edges()
-	if session.question.is_empty():return
-	_begin_draw()
+	deal.grab_focus()
 
 func _begin_draw()->void:
+	if busy or session.phase != "ready": return
 	var pack: Dictionary = reading_engine.shuffle_pack(session.reversals)
 	if pack.is_empty():
-		draft.placeholder_text = words("请再洗一次牌。","Please shuffle again.")
+		prompt.text = words("请再洗一次牌。","Please shuffle again.")
 		push_warning("System randomness unavailable for the tarot deck.")
 		return
 	session.merge(pack,true)
@@ -395,13 +374,11 @@ func _turn(index:int)->void:
 	_render()
 
 func _compose()->Array:
-	var spread:Array=[]
-	for id:String in session.order:
-		spread.append({"id":id,"orientation":session.orient[id]})
-	var category:=Words.english_context(session.question) if locale=="en" else "AUTO"
-	var snapshot:Dictionary=reading_engine.generate(session.question,spread,category,int(session.get("language_seed",0)))
-	if locale=="en":return Words.reading(snapshot,reading_engine)
-	return snapshot.segments.map(func(item):return item.text)
+	var result:Array=[]
+	for slot in session.order.size():
+		var id:String=session.order[slot]
+		result.append(Words.daily_page(slot,int(id),_name_for(id),session.orient[id]=="reversed",locale))
+	return result
 
 func _result()->void:
 	if pages.is_empty():pages=_compose()
@@ -447,8 +424,7 @@ func _page(delta:int)->void:
 
 func _reread_card(index:int)->void:
 	if busy or session.phase!="result":return
-	var card_pages:Array=[1,2,4]
-	session.page=card_pages[index]
+	session.page=index
 	_render()
 
 func _gather()->void:

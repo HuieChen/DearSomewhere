@@ -1,46 +1,89 @@
 extends RefCounted
 
-# English readings keep the semantic choices and card positions of the original engine.
-const THEMES := {
-	"开始":"beginnings", "行动":"action", "能力":"skill", "观察":"attention", "照料":"care",
-	"结构":"structure", "学习":"learning", "连接":"connection", "选择":"choice", "坚持":"persistence",
-	"温和":"gentleness", "内省":"reflection", "变化":"change", "公平":"fairness", "停顿":"a pause",
-	"结束":"an ending", "平衡":"balance", "束缚":"attachment", "冲击":"upheaval", "希望":"hope",
-	"不确定":"uncertainty", "清晰":"clarity", "喜悦":"joy", "认可":"recognition", "回顾":"looking back",
-	"完成":"completion", "分歧":"disagreement", "负担":"a burden", "疲惫":"fatigue", "失落":"loss",
-	"回忆":"memory", "合作":"cooperation", "资源":"resources", "安全":"safety", "分享":"sharing",
-	"练习":"practice", "独立":"independence", "释放":"letting go", "错位":"misalignment",
-	"过度":"excess", "迟滞":"delay"
-}
-const CONTEXTS := {
-	"PERCEPTION":["impression","think of me"], "LOVE":["love","romance","partner"], "FRIENDSHIP":["friend"],
-	"FAMILY":["family","parent","mother","father"], "CREATION":["artwork","create","writing","design"],
-	"CAREER":["work","job","career"], "STUDY":["study","exam","school"], "MONEY":["money","income"],
-	"BELONGING":["belong","lonely"], "CONFLICT":["fight","argument"], "CHANGE":["change","moving"],
-	"CHOICE":["choose","choice","decide"], "FUTURE":["future","next year"], "SELF":["myself","confidence"],
-	"RELATIONSHIP":["relationship","communicate"]
-}
-static func english_context(question:String)->String:
-	var words := question.to_lower()
-	for key:String in CONTEXTS:
-		for phrase:String in CONTEXTS[key]:
-			if words.contains(phrase):return key
-	return "AUTO"
+# Indexed by the same Smith card IDs as cards_source.json. Each pair is zh, en.
+const DAILY := [
+	[["今天可以走条没走过的小路。给意外留一点时间。","Take a street you have never walked. Leave a little time for what you find."], ["出门前摸摸口袋。你可能还差一样要紧的小东西。","Check your pockets before you set off. One small essential may still be on the table."]],
+	[["手边的东西已经够了。把第一个念头做出来看看。","What you need is within reach. See what your first idea looks like in your hands."], ["答应帮忙之前，先试试自己手里的工具。","Try the tools in your hands before promising what you can make."]],
+	[["今天听到一半的话，留一半给自己琢磨。","Give a half-told story a little quiet. You may hear more in it later."], ["周围的声音太多了。找个安静地方，听听自己的意思。","There are a lot of voices around you. Find a quiet spot to hear your own."]],
+	[["照看一下窗台上新长的叶子。今天的小事很吃这一份耐心。","Tend the new leaf on the sill. Little things could use that kind of patience today."], ["你替大家都留了位置。自己的午饭也记得留一份。","You have made room for everyone. Set aside some lunch for yourself as well."]],
+	[["先定一个碰头的时间。大家知道什么时候来，事情就好办了。","Fix a time to meet. Things get simpler when everyone knows when to show up."], ["规矩要是把人卡住了，今天可以通融一次。","If a rule has someone stuck, there may be room for an exception today."]],
+	[["碰到生疏的活，问问那个做过很多遍的人。","If a job is new to you, ask the person who has done it a hundred times."], ["老办法用着别扭，就问问它当初是为了解决什么。","If the old way feels awkward, ask what it was meant to solve."]],
+	[["有件事值得两个人一起定。把你的偏好说给对方听。","One decision deserves two voices. Tell the other person what you would like."], ["要是心里还没点头，今天先别替两个人答应。","If part of you is still unsure, hold off on answering for both of you."]],
+	[["今天挑一处最想去的地方，朝那里走。","Pick the place you most want to reach today and head that way."], ["两件急事拉着你往不同方向走。先停下来认认路。","Two urgent things are pulling you different ways. Stop long enough to get your bearings."]],
+	[["碰上脾气急的人，放轻声音也能把话说清楚。","A quiet voice can carry your point, even when someone else is impatient."], ["一直忍着也会累。找个信得过的人，说说哪件事最费劲。","Keeping a brave face takes effort. Tell someone you trust which part feels hard."]],
+	[["留一点独处的工夫。走回去的路上，也许就想明白了。","Leave yourself some solitude. Something may come clear on the walk back."], ["想了很久还在原地打转，可以敲敲熟人的门。","If a thought keeps going in circles, knock on a familiar door."]],
+	[["今天的安排可能换个次序。空出来的那一段值得留意。","Your plans may change order. Notice what opens up in between."], ["要是又遇上同一个麻烦，试着改掉其中一个小步骤。","If a familiar snag comes round again, change one small step this time."]],
+	[["把两边的话都听完，再决定该怎么分。","Hear both sides before you decide what a fair share looks like."], ["有个细节可能漏记了。下结论以前，再核对一遍。","A detail may have gone unrecorded. Check it before you settle the matter."]],
+	[["卡住的事先搁一会儿。换到桌子的另一边看看。","Leave the stuck piece alone for a while. Look at it from the other side of the table."], ["等得太久了的话，今天可以问一句进展。","If you have waited a good while, today is a fair time to ask how things stand."]],
+	[["今天适合给做完的事收个尾，把桌面腾出来。","Give a finished task its proper ending today. Clear a space on the desk."], ["有样旧东西还舍不得收。挑一件真正想留下的吧。","Something old is hard to put away. Choose the one part you really want to keep."]],
+	[["两边各挪一点，时间也许就凑得上。","Move each arrangement a little and the times may work for everyone."], ["今天的分量有点失衡。给挤得最满的那一项减一点。","Something is getting more than its share today. Take a little off the fullest plate."]],
+	[["留意哪件小事总把你拽回去。你可以晚一点再伸手。","Notice what keeps tugging at your sleeve. You can let it wait before reaching for it."], ["今天有机会松开一个旧习惯，从少做一次开始。","There is room to loosen an old habit. Start by skipping it just once."]],
+	[["计划忽然变了，先确认手头还有什么可以用。","If a plan comes apart, take stock of what is still usable."], ["有处摇晃的地方你早就留意到了。趁现在把它扶稳。","You have noticed that wobble before. Steady it while you have the chance."]],
+	[["给惦记了很久的小愿望浇一点水。今天做一点就好。","Give a long-held wish a little water. A small start will do today."], ["愿望看起来很远，找件今天就能完成的小事陪它走一段。","If a hope feels distant, give it one small, finishable task for company."]],
+	[["消息还不清楚。等光线好一点，再去辨认。","The news is still hazy. Give the details a little more light."], ["疑团散开了一点。把已经弄清楚的那部分记下来。","Some of the fog has lifted. Write down the part you can see clearly now."]],
+	[["有件高兴的事值得当面说。把它带给下一个见到的人吧。","There is good news worth sharing in person. Take it to the next person you see."], ["小小的高兴也算数，今天可以悄悄享受一会儿。","A small pleasure counts. Let yourself enjoy it quietly for a while."]],
+	[["一件旧事也许值得再回应一次。这回你有了新的话想说。","An old matter may deserve another reply. You have something new to say this time."], ["那句自责已经说了好几遍。今天换一句具体的改法。","You have given yourself that same scolding before. Try naming one thing you can change."]],
+	[["一路做到这里，给自己留一点庆祝的时间。","You have brought something full circle. Give yourself a moment to celebrate."], ["收尾还差一小处。回头看看有没有忘记道谢的人。","There is one loose end. Think back to anyone you still wanted to thank."]],
+	[["刚冒出来的点子值得落第一笔。","That fresh spark is worth a first mark on paper."], ["还没找到感觉的话，先把要用的材料摆好。","If the spark is slow to catch, lay out your materials first."]],
+	[["手里有两条路，先看看各自会经过什么地方。","Two routes are open. See what each would take you past."], ["想得很远，却迟迟没出门。先选最近的一站。","You have looked a long way ahead. Pick the nearest stop to get moving."]],
+	[["送出去的消息需要走一程。等回音的时候，可以准备下一件事。","Word takes time to travel. Get the next thing ready while you wait for a reply."], ["迟来的回信可能打乱安排。给今天留一个空档。","A late reply may shift your plans. Leave an opening in the day."]],
+	[["遇到熟人时多坐一会儿。小小的团聚值得停下脚步。","Stay a little longer when you meet familiar faces. A small reunion is worth the pause."], ["约不到所有人也没关系。先和能来的人碰个面。","If everyone cannot make it, meet the ones who can."]],
+	[["各有各的主意，今天让每个人先试一小段。","Everyone has an idea. Give each person a small turn to try theirs."], ["争到最后有点偏题了。把最初要解决的事再说一遍。","The argument may have wandered. Say what you set out to solve again."]],
+	[["有人看见了你花的力气。听到夸奖时，安心收下。","Someone has noticed your effort. Let a kind word reach you."], ["哪怕今天没人提起，你也知道哪一步走得漂亮。","Even if nobody mentions it today, you know which step you handled well."]],
+	[["守住你认真挑过的主意，把理由好好说出来。","Stand by the idea you chose with care. Give your reasons a hearing."], ["每一处都守着会很累。挑出真正值得坚持的一处。","It is tiring to defend every inch. Choose the ground that matters most."]],
+	[["几封消息也许会挨着来。趁事情顺畅，把该说的话送出去。","Messages may arrive in quick succession. While things are moving, send your word along."], ["发出去以前，再看一眼收件人的名字。赶快容易看岔。","Read the recipient's name once more before sending. Haste can blur the letters."]],
+	[["你已经坚持了一段。给自己找个能靠一靠的地方。","You have held your ground for a while. Find something solid to lean on."], ["一直戒备很费力。让信得过的人替你看一会儿。","Keeping watch takes effort. Let someone you trust take a turn."]],
+	[["一趟拿不完，可以分两次走。今天不必独自扛完。","Make two trips if the load is heavy. You can share the carrying today."], ["放下一件原本就该别人接手的活。","Put down one job that was meant for someone else to carry."]],
+	[["对新鲜事的那点好奇，够你去敲第一扇门了。","A little curiosity is enough to knock on the first door."], ["新主意很多，挑一个写下来就够了。","Of all those bright ideas, pick one to put on paper."]],
+	[["想动手时就先做一小截，趁这股劲还在。","Try a short stretch of the work while that burst of energy is with you."], ["急着赶下一站，容易错过眼前的人。停一下再动身。","Rushing for the next stop could take you past someone here. Pause before you go."]],
+	[["你的热心能让生人自在些。招呼一句吧。","Your warmth can put a stranger at ease. Say hello."], ["一直照应场面也会累。今天把招呼客人的活分出去一点。","Keeping everyone at ease takes work. Share the welcoming today."]],
+	[["你看得见方向。带人出发前，也说清第一步怎么走。","You can see the direction. Before leading anyone out, explain the first step."], ["把步子放慢一些，给同行的人跟上的时间。","Ease your pace and give your companions time to catch up."]],
+	[["一句真心的问候，也许就够开启今天的交谈。","A sincere greeting may be all it takes to start today's conversation."], ["把心里挤了很久的一句话，先写给自己。","Write down the words you have been holding in, just for yourself."]],
+	[["今天有人愿意和你对半分。先问问对方想要哪一半。","Someone may be glad to share today. Ask which half they would like."], ["两个人好像没听到同一句话。把各自听见的说一遍。","You may have heard the same words differently. Compare what each of you heard."]],
+	[["替朋友留把椅子，今天适合凑在一桌。","Save a chair for a friend. It is a good day to gather at one table."], ["人多时容易冷落谁。看看桌边还有谁没开口。","In a crowd someone can get overlooked. See who has yet to speak."]],
+	[["先抬头看一眼。旁边有人递过来的东西，你可能还没留意。","Look up for a moment. You may have missed what someone is holding out to you."], ["上次推开的邀请，今天也许愿意再听听。","An invitation you waved away might sound different today."]],
+	[["有些失落值得难过一会儿。回身时，看看谁还陪着你。","Give a disappointment its moment. When you turn around, see who is still with you."], ["今天可以把目光移回还在的东西上。","Today you may feel ready to look again at what remains."]],
+	[["熟悉的气味也许会带回一段旧日子。讲给身边的人听吧。","A familiar scent may bring back an old day. Share the memory with someone nearby."], ["老地方也有了新样子。今天看看它现在的模样。","Even an old haunt changes. Take a look at it as it is today."]],
+	[["看花眼的时候，挑一件能亲手试一试的。","When the choices blur together, pick one you can try with your hands."], ["心里已有了偏爱。今天可以把多余的选项收起来。","One choice has caught your affection. You can put the extras away today."]],
+	[["一件事要是已经走到头，可以起身去看看别处。","If something has run its course, you can get up and look elsewhere."], ["舍不得走的话，问问自己还想在这里等什么。","If leaving feels difficult, ask what you are still waiting for here."]],
+	[["今天允许自己好好享受一件盼到的小事。","Enjoy one small thing you have been looking forward to today."], ["得到了还觉得少点什么，留意真正让你满足的那一刻。","If getting your wish feels oddly thin, notice when you actually feel content."]],
+	[["普通的一顿饭，有熟悉的人在就很圆满。","An ordinary meal can feel complete with familiar people at the table."], ["大家期待的相聚也许不一样。先问问他们想怎么过。","People may picture the gathering differently. Ask how they would like to spend it."]],
+	[["有点笨拙的好意也值得接住。听听对方没说完的那句。","Even an awkward kindness is worth receiving. Hear the rest of the sentence."], ["心里起了波纹，先找个词把那种感觉说清楚。","Something has stirred a feeling. Find a word for it before answering."]],
+	[["想邀请谁，就亲自把话带到。","If you want someone's company, carry the invitation to them yourself."], ["话说得很动人，记得也约下一个能做到的时间。","Lovely words deserve a time you can actually keep."]],
+	[["有人需要的是你听完这段话。慢一点接话。","Someone may need you to hear the whole story. Take your time answering."], ["别人的情绪在心里待久了，也给自己的感受留个位子。","After holding someone else's feelings, leave some room for your own."]],
+	[["碰上意见不合时，你可以安稳地把人听完。","If opinions clash, you can give each person a calm hearing."], ["面上平静也可以开口说难处。挑一个信得过的人吧。","You can look calm and still name a difficulty. Choose someone you trust."]],
+	[["一句清楚的话能划开今天的混乱。先说最要紧的。","One clear sentence can cut through today's muddle. Say the important part first."], ["措辞要是含糊，把那句话写短一点再读。","If the wording is blurry, shorten the sentence and read it again."]],
+	[["两边都拿不定主意时，找出你还缺的那条消息。","If both choices leave you unsure, find the one missing fact."], ["拖了好久的二选一，今天先排除你肯定不想要的那个。","For a choice you have put off, start by ruling out what you know you do not want."]],
+	[["一句话可能有点刺耳。等刺痛过去再回话。","A remark may sting. Let the first hurt pass before you reply."], ["有件伤心事终于说得出口。找个安静的时候讲吧。","An old hurt may finally have words. Choose a quiet moment to speak."]],
+	[["留一段没有差事的时间，让脑子歇一歇。","Keep a stretch of time free of errands and give your mind a rest."], ["休息够了的话，用一件轻省的事重新开头。","If you feel rested, ease back in with a light task."]],
+	[["争到最后一句也许并不痛快。看看谁被落在了后面。","Having the last word may feel hollow. Notice who has been left behind."], ["上次的不愉快，可以从一句具体的道歉开始收拾。","One specific apology can begin to mend the last disagreement."]],
+	[["把还挂心的东西带上，安静地往下一站走。","Take what still matters to you and make a quiet crossing to the next stop."], ["准备走的时候又被旧事绊住，就把它单独记下来。","If an old matter catches at you as you leave, make a separate note of it."]],
+	[["今天办事可以讲策略。先想好哪一步需要知会别人。","Be deliberate about today's work. Decide which step someone else needs to know about."], ["漏说的一句，趁现在补上比较轻松。","A missing part of the story will be easier to add now."]],
+	[["觉得路被堵住时，试试看身边最近的那扇门。","If the way looks blocked, try the nearest door."], ["有一条原来看不到的路露出来了。先迈一小步。","A path you could not see has appeared. Try one small step."]],
+	[["挂念的事情太多，就写下一件明早能处理的。","If worries crowd in, write down one thing you can deal with in the morning."], ["把反复想的那件事说给别人听，也许能轻一点。","Telling someone the thought that keeps returning may lighten it a little."]],
+	[["难熬的一段终于走到了尽头。今天可以把它放下。","A hard stretch has reached its end. You can lay it down for today."], ["收拾残局不用一次做完。先把眼前的一小块理好。","You need not clear the whole aftermath at once. Tidy the little patch in front of you."]],
+	[["听到新消息时，问一句它是从哪里来的。","When news reaches you, ask where it came from."], ["话传了几手容易走样，等本人说了再转述。","News changes hands and shape. Hear it firsthand before passing it on."]],
+	[["脑子里已经有一句直截了当的话。挑对时机说出来。","You have a direct point to make. Pick your moment to say it."], ["话快要冲出口时，先等对方把最后一句说完。","When words are about to rush out, let the other person finish their sentence."]],
+	[["今天可以把界限说得清楚些。语气平和也管用。","Be clear about a boundary today. A level voice will carry it."], ["话说得太利了，可以换个温和些的说法。","If your words have a sharp edge, try saying the same thing more gently."]],
+	[["碰上棘手的决定，先把已知的事实排开。","Lay out what you know before making a difficult call."], ["判断别人的事以前，留出听解释的时间。","Make time to hear an explanation before judging someone else's decision."]],
+	[["手边有个看得见摸得着的机会，先接住再细看。","A tangible opportunity may be within reach. Pick it up and take a closer look."], ["看起来划算的东西，也值得算一算实际要花的工夫。","Even a promising offer is worth weighing against the work it takes."]],
+	[["两桩事可以轮着来。给每一桩各留一段时间。","Two tasks can take turns. Give each a stretch of its own."], ["手头同时转的事太多，今天先放下一样。","There are too many things in the air. Set one down today."]],
+	[["找个手艺不同的人一起做，你们正好能补上彼此的空缺。","Work beside someone with a different skill. You may fill each other's gaps."], ["合力做的活出了岔子，重新分一下各自负责的部分。","If a shared job goes awry, sort out who is handling each part."]],
+	[["把重要的东西收好，也给手上留一点余地。","Keep something precious safe and leave your hands a little freedom."], ["有一样囤了很久的东西，今天也许用得上。","Something you have kept tucked away may be ready to use today."]],
+	[["觉得被落在外面的时候，看看哪扇窗还亮着。","If you feel left outside, look for a window with a light still on."], ["有人把门开了一点。需要帮忙时可以走近些。","Someone has left the door ajar. Step closer if you could use a hand."]],
+	[["你有余力的时候，问问对方真正缺什么。","When you have something to spare, ask what the other person actually needs."], ["一边总在付出的话，今天换个人搭把手。","If one person always gives, let someone else lend a hand today."]],
+	[["做了一阵子的事到了可以看进展的时候。留点时间细看。","Something you have tended is ready for a look. Take time to notice its progress."], ["等了很久没见动静，检查一下力气花在了哪里。","If a long wait has brought little change, look at where your effort is going."]],
+	[["同一个动作再练一遍，手上会记得更牢。","Repeat a familiar movement once more. Your hands will remember it better."], ["越改越乱时，把作品放远一点看看。","If each correction leaves a muddle, step back and look at the whole piece."]],
+	[["亲手做好的东西，今天可以留一点给自己享用。","Keep a little of what you have made for your own enjoyment today."], ["照顾好外面的排场以后，也看看自己过得舒不舒服。","Once everything looks presentable, check whether you feel at home in it."]],
+	[["家里传下来的小习惯，也许正好能帮到今天的人。","A small habit handed down at home may help someone today."], ["老规矩让谁为难了，就一起商量一个新做法。","If a family custom is hard on someone, work out a new way together."]],
+	[["把想学的手艺拿到手上，今天先学最基础的一步。","Get your hands on the craft you want to learn. Start with its simplest step today."], ["材料买齐了就先试一下，别让计划一直留在纸上。","Once the materials are there, try them. Let the plan leave the page."]],
+	[["按自己的步子把每一件交代清楚，今天这样就很好。","Attend to each small promise at your own pace. That is a good day's work."], ["固定的顺序走腻了，挑一小段换个走法。","If the routine has worn thin, change one little stretch of the route."]],
+	[["让人坐得舒服，有时只用挪一把椅子、递一杯水。","Sometimes moving a chair and passing a glass of water is all it takes to welcome someone."], ["替别人备好东西时，也看看自己手里还剩多少。","As you set things aside for others, see how much is left in your hands."]],
+	[["今天适合把积攒的经验拿出来，让后来的人少绕一段路。","Put your gathered experience to use today. Spare the next person a detour."], ["凡事都想自己把关会太累。挑件小事放心交给别人。","Keeping an eye on everything takes its toll. Trust someone else with one small job."]],
+]
+const POSITIONS := [["今天的底色", "The tone of the day"], ["值得留意", "What to notice"], ["不妨一试", "Something to try"]]
 
-static func reading(snapshot:Dictionary, engine)->Array:
-	var result:Array=[]
-	var subject:String = str(snapshot.question)
-	result.append("Let’s keep your question here with us. “%s” We’ll look at what you brought to the table, where you are now, and a direction you might explore." % subject)
-	for i in range(3):
-		var selected:Dictionary=snapshot.selected[i]
-		var card:Dictionary=engine.source[selected.id]
-		var terms:Array=selected.primary
-		var position:String=["What you bring","Where you stand","A possible direction"][i]
-		var direction: String = "reversed" if selected.orientation=="reversed" else "upright"
-		result.append("%s · %s, %s. I see %s here, alongside %s. %s" % [position,card.name,direction,THEMES[terms[0].tag],THEMES[terms[1].tag],["Where has that shown up before?","Which part feels familiar today?","What small step would let you try that out?"][i]])
-		if i>0:
-			var edge:Dictionary=snapshot.graph[i-1]
-			var relation:String={"REINFORCEMENT":"The two cards return to a shared concern.","CONTRADICTION":"These cards pull in different directions.","INTERNALIZATION":"The second card turns the first one's question inward.","RESOLUTION":"The next card leaves room to loosen something.","ESCALATION":"What was manageable on the first card may feel heavier here."}.get(edge.kind,"The emphasis changes as we move between these cards.")
-			result.append("%s Think of %s beside %s." % [relation,engine.source[snapshot.selected[i-1].id].name,card.name])
-	result.append("Looking back at “%s”, I keep coming back to %s. Where could you give that a little room this week?" % [subject,THEMES[snapshot.dominant_theme]])
-	return result
+static func daily_page(slot: int, id: int, card_name: String, reversed: bool, locale: String) -> String:
+	var language := int(locale == "en")
+	var direction := ["逆位", "reversed"] if reversed else ["正位", "upright"]
+	return "%s · %s (%s)\n%s" % [POSITIONS[slot][language], card_name, direction[language], DAILY[id][int(reversed)][language]]
