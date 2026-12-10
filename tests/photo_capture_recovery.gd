@@ -128,6 +128,17 @@ func run():
 		filtered.lab = null
 		filtered.queue_free()
 		await process_frame
+		var instant = make_camera(locale, output.path_join(locale + "_instant"))
+		instant._toggle_format()
+		instant.capture_provider = func(): return image(Color.BLUE)
+		await instant.take_photo()
+		var print_pixels := Image.load_from_file(instant.last_photo_path)
+		var backup_pixels := Image.load_from_file(str(Camera.photo_metadata(instant.last_photo_path).get("original", "")))
+		check(print_pixels != null and print_pixels.get_size() == Vector2i(34, 34), locale + " instant format crops the centered square")
+		check(backup_pixels != null and backup_pixels.get_size() == Vector2i(64, 36), locale + " instant backup keeps full landscape exposure")
+		check(instant._print_paper.size.x < instant._print_paper.size.y, locale + " instant format uses upright ejection paper")
+		instant.queue_free()
+		await process_frame
 	FileAccess.open(output.path_join("receipt.json"), FileAccess.WRITE).store_string(JSON.stringify({"checks": checks, "failures": failures}, "  "))
 	print("PHOTO_CAPTURE_RECOVERY ", checks, " checks / ", failures.size(), " failures")
 	quit(0 if failures.is_empty() else 1)
