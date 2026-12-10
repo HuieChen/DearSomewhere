@@ -200,11 +200,13 @@ func _refresh_word_ledger(force:=false)->void:
 	heading.add_theme_color_override("font_shadow_color",Color("493c32"))
 	heading.add_theme_constant_override("shadow_offset_y",1)
 	for i in earned.size():
+		ui.paper_leaf(word_ledger,Rect2(0,30+i*28,178,25),Color("efe0c4"))
 		var row=ui.label(word_ledger,str(earned[i]),Rect2(0,30+i*28,178,25),19,Color("544439"))
 		row.name="EarnedWord"+str(earned[i])
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.autowrap_mode=TextServer.AUTOWRAP_OFF
 		row.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		row.add_theme_stylebox_override("normal",ui.label_stock(Color("efe0c4"),Vector2(6,1)))
+		row.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
 	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
