@@ -127,6 +127,7 @@ func check_keeper_portrait(context:String)->void:
 		return
 	var drawn := portrait.texture.get_image()
 	var expected := Image.load_from_file(source)
+	expected.fix_alpha_edges()
 	drawn.clear_mipmaps()
 	check(drawn.get_size()==expected.get_size() and drawn.get_data()==expected.get_data(),context+": visible portrait pixels come from the original")
 	check(portrait.is_visible_in_tree() and portrait.get_global_rect().intersects(host.get_global_rect()),context+": portrait is on screen")
