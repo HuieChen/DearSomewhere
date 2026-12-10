@@ -748,6 +748,8 @@ func run()->void:
         if node("LastPhotoInvitation")!=null:
             await click("LastPhotoOfferContinue");await click("Choice_keep")
         if node("KeptPhotoViewer")!=null:
+            if token.begins_with("xanni:"):
+                await shot("xanni-supplied-print")
             await click("SheetAction_0")
             await settle()
         if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
