@@ -47,6 +47,7 @@ var hint_label: Label
 var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
+var _stove_caption: Label
 var _order_paper: Control
 var _guest_note: Control
 var customer_label: Label
@@ -365,6 +366,12 @@ func _build_ui() -> void :
 		_stove_knob.english = context.get("locale", "zh") == "en"
 		_stove_knob.heat_selected.connect(_change_heat)
 		hud.add_child(_stove_knob)
+		_stove_caption = UI.label(hud, "", Rect2(1124,853,214,44), 26, DARK)
+		_stove_caption.name = "StoveSetting"
+		_stove_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_stove_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_stove_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stove_caption.add_theme_stylebox_override("normal", UI.label_stock(Color("f5e8ce"), Vector2(9, 4)))
 	else:
 		var fire_row: = HBoxContainer.new()
 		fire_row.name = "StoveHeatControls"
@@ -399,7 +406,7 @@ func _build_ui() -> void :
 		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(caption)
 		if context.get("food_truck",false):
-			caption.add_theme_font_size_override("font_size",23)
+			caption.add_theme_font_size_override("font_size",26)
 			caption.position.x=240
 			caption.size.x=1110
 	_build_recipe_guide()
@@ -705,6 +712,7 @@ func _start_shift(first_guest: Dictionary = {}) -> void :
 		_notify("来客了。")
 	else:
 		toast_time = 0.0
+		last_model_notice = session.last_notice
 		if is_instance_valid(truck_room):truck_room.fridge_entry.nudge()
 		_update_hud()
 		_sync_footer()
@@ -888,10 +896,10 @@ func _first_dish_step() -> String:
 		return _word("把食材放到砧板上，再拿刀切。")
 	if not session.dish.is_empty():
 		if session.current_customer.get("brief_kind") == "fresh":
-			return _word("能生吃的菜可直接摆盘，少放酱。")
+			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
 		if not session.heating:
 			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
-		return _word("等食材熟了，关火，点右边的餐盘。")
+		return _word("等食材熟了，关火，点左边的餐盘。")
 	for food: Node2D in world._foods.get_children():
 		if not food.is_queued_for_deletion() and world.cutting_board.rect().has_point(food.position):
 			return _word("把切好的菜带进锅，或再拿一种。") if food.get_meta("cut",false) else _word("握住刀柄压切，松手就放下。")
@@ -921,6 +929,8 @@ func _update_hud() -> void :
 	var active_heat: String = session.heat_level if session.heating else "off"
 	if is_instance_valid(_stove_knob):
 		_stove_knob.sync_heat(active_heat, world.reactions.pan_c, session.phase != "closed")
+		var setting: String = {"off": "炉火已关", "low": "小火", "medium": "中火", "high": "大火"}[active_heat]
+		_stove_caption.text = _word(setting)
 	else:
 		for level in _fire_buttons:
 			_fire_buttons[level].set_pressed_no_signal(level == active_heat)
@@ -2338,7 +2348,9 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	button.add_theme_font_size_override("font_size", 18)
 	if context.get("food_truck", false):
 		UI.apply_button_style(button)
-		button.add_theme_font_size_override("font_size",23)
+		button.add_theme_font_size_override("font_size",26)
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(state, DARK)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.accessibility_name = button.text
 		var margin := button.get_theme_stylebox("normal").get_minimum_size().x
