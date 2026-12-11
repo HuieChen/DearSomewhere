@@ -22,6 +22,7 @@ var ui:Control
 var status:Label
 var state:Dictionary={"draft":{},"sent":[]}
 var stocks:Array=[]
+var postmarks:Array=[]
 var stock_index:=0
 var drawer_page := 0
 var lifted_scrap: Control
@@ -47,14 +48,45 @@ func t(zh:String,en:String)->String:return en if Text.locale=="en" else zh
 
 func draft()->Dictionary:return state.draft
 
+# Only public souvenirs, never the text or scans of someone else's mail.
+# Add in delivery order so a saved cut keeps its index when another day opens.
+func _round_sheet()->Dictionary:
+	var sheet:=Source.item("on_my_round",t("沿路收来的小东西","Along my route"),"","printed","",2)
+	sheet.cuts.append(Source.region(t("见字如面","With love")))
+	for token:String in postmarks:
+		match token:
+			"mayor:4":
+				sheet.body=t("南星签的名，右前爪。","Signed by Star South, right front paw.")
+				sheet.cuts.append(Source.image_scrap(t("南星的爪印","A paw print"),"ornament","res://assets/ui/inspection/paw_seal.png",[0,0,1,1]))
+			"theo:3":
+				sheet.body=t("送生日卡那天，唱片店。","The record shop on the day of the birthday card.")
+				sheet.cuts.append(Source.image_scrap(t("唱片店","Record shop"),"photo","res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp",[.11,.12,.78,.74]))
+			"blank:2":
+				sheet.body=t("餐车边的柠檬水，一壶分两杯。","One jug of lemonade, two glasses at the truck.")
+				sheet.cuts.append(Source.image_scrap(t("柠檬","Lemon"),"ornament","res://modules/restaurant/assets/prepared_food/lemon.png",[0,0,1,1]))
+			"radio:3":
+				sheet.body=t("树下的棋摊又听得见报时了。","The radio chimes at the chess table again.")
+				sheet.cuts.append(Source.image_scrap(t("收音机","Radio"),"ornament","res://assets/authoring/arthur_radio_20261211/radio.png",[0,0,1,1]))
+			"music_home:2":
+				sheet.body=t("今天，树底下的小怪兽收到信了。","The little monster under the tree got mail today.")
+				sheet.cuts.append(Source.image_scrap(t("小浣熊","Raccoon"),"ornament","res://assets/authoring/music_card_20261208/raccoon.webp",[0,0,1,1]))
+	return sheet
+
 func load_page()->void:
+	# JSON reopens numeric indices as floats. Keep hit tests and return_cut()
+	# on the same integer slots, including when a shelved draft is restored.
+	var used:Dictionary=draft().get("cuts",{})
+	for source:String in used:
+		used[source]=used[source].map(func(index):return int(index))
 	stocks.clear()
 	var who:=active_letter()
 	var ids:Array=Source.CASES[who].ids if Source.CASES.has(who) else ["receipt","train","mic","record","literature"]
 	for item:Dictionary in Source.objects():
 		if item.id in ids:stocks.append(item)
 	var catalogue := Source.library()
-	if who=="own":stocks = catalogue + stocks
+	if who=="own":
+		stocks = catalogue + stocks
+		if not postmarks.is_empty():stocks.push_front(_round_sheet())
 	else:stocks.append_array(catalogue)
 	for word in state.get("rewards",[]):
 		var saved_piece=Source.item("reply_"+str(word),t("回信里夹着的纸片","A scrap from a reply"),"","note")

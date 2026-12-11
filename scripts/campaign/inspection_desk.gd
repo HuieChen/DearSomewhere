@@ -36,6 +36,12 @@ var lens: Control
 var dock: LoupeButton
 var transcription:RichTextLabel
 var tool_directions := ""
+var loupe_hint:Tween
+var lifted_once:=false
+var lift_preview:=0.0:
+    set(value):
+        lift_preview=value
+        queue_redraw()
 var mark := Rect2()
 var finding := ""
 var found := false
@@ -174,6 +180,11 @@ func _add_tool() -> void:
     tool_directions=dock.accessibility_description
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
+    dock.mouse_entered.connect(_invite_loupe)
+    dock.focus_entered.connect(_invite_loupe)
+    loupe_hint=create_tween()
+    loupe_hint.tween_interval(1.65)
+    loupe_hint.tween_callback(_invite_loupe)
     dock.focus_entered.connect(func():dock.self_modulate=Color(1.12,1.12,1.12))
     dock.focus_exited.connect(func():dock.self_modulate=Color.WHITE)
     lens = Loupe.new()
@@ -587,6 +598,27 @@ func _draw() -> void:
     var frame:=tex.get_size()*minf(tray_rect.size.x/tex.get_width(),tray_rect.size.y/tex.get_height())
     draw_texture_rect(tex,Rect2(tray_rect.get_center()-frame*.5+Vector2(3,5),frame),false,Color(.12,.07,.03,.42))
 
+    if lift_preview>.001:
+        # An ink gesture beside the handle shows how to carry the glass.
+        # Its direction depends only on the paper area, never on an unobserved mark.
+        var from:=tray_rect.position+tray_rect.size*Vector2(.42,.89)
+        var direction:=(inspect_rect.get_center()-from).normalized()
+        var travel:=clampf(tray_rect.size.x*.25,28.0,54.0)
+        var tip:=from+direction*travel*lift_preview
+        var tail:=tip-direction*8.0
+        var ink:=Color("fff0cf")
+        ink.a=lift_preview
+        draw_line(from,tip,ink,2.5,true)
+        draw_polyline(PackedVector2Array([tail+direction.orthogonal()*5.0,tip,tail-direction.orthogonal()*5.0]),ink,2.5,true)
+
+func _invite_loupe()->void:
+    if lifted_once or not is_instance_valid(lens) or lens.visible:return
+    if loupe_hint:loupe_hint.kill()
+    loupe_hint=create_tween().set_trans(Tween.TRANS_SINE)
+    loupe_hint.tween_property(self,"lift_preview",1.0,.32)
+    loupe_hint.tween_interval(.65)
+    loupe_hint.tween_property(self,"lift_preview",0.0,.28)
+
 func _dock_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         var centre:=tray_rect.position+tray_rect.size*Loupe.CENTER
@@ -607,6 +639,9 @@ func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2) -> void:
+    lifted_once=true
+    if loupe_hint:loupe_hint.kill()
+    lift_preview=0.0
     if pencilling:
         pencilling=false
         _pencil_state()

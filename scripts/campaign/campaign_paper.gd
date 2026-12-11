@@ -991,7 +991,7 @@ func _inspection() -> void:
     notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     notice.add_theme_font_size_override("font_size",22)
-    notice.add_theme_color_override("font_color",MailDesk.INK)
+    notice.add_theme_color_override("font_color",UI.INK)
     if not notice.has_node("FindingPaper"):
         var paper:=Panel.new()
         paper.name="FindingPaper"
@@ -1257,7 +1257,7 @@ func _first_envelope()->void:
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
     seal.grab_focus()
-    var tip:=_tr("捏住绳头，沿上扣逆时针绕两圈。","Hold the free end of the cord. Make two counterclockwise turns around the upper button.")
+    var tip:=_tr("捏住绳头，沿上扣朝同一个方向绕两圈。","Hold the loose end. Circle the upper button twice in either direction.")
     seal.accessibility_name=tip+" "+_tr("用左方向键也能绕松这两圈。","You can also unwind both turns with the Left arrow.")
 
 func _save_handling(next:String)->void:

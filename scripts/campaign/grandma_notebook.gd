@@ -55,8 +55,15 @@ var _page := 0
 var _count := 0
 var _turn_motion: Tween
 var _turn_layer: Control
+var _letter_token := ""
+var _excerpt: Dictionary = {}
 
-static func show_book(host: Control, on_dismiss := Callable()) -> void:
+static func entry_at(index:int)->Dictionary:
+	var file := "res://data/campaign/grandma_journal/p%02d.json" % (index + 1)
+	return JSON.parse_string(FileAccess.get_file_as_string(file))
+
+
+static func show_book(host: Control, on_dismiss := Callable(), compare := false) -> void:
 	var journey = host.campaign.journey
 	if not journey.active() or not journey.state.evidence.has("notebook"):
 		return
@@ -67,11 +74,15 @@ static func show_book(host: Control, on_dismiss := Callable()) -> void:
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
 	UI.reading_scale(reader,1.10,.93)
-	reader._configure(host)
+	reader._configure(host,compare)
 	host.sound.play("paper", -6.0)
 
-func _configure(host: Control) -> void:
+func _configure(host: Control, compare:bool) -> void:
 	_host = host
+	if host.campaign.can_excerpt():
+		_letter_token = host.campaign.journey.token()
+		_excerpt = host.campaign.current_excerpt()
+		_page = int(_excerpt.get("page",0))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var art_size := Vector2(1200.0, 1200.0 * OPEN.get_height() / OPEN.get_width())
 	var stock := StyleBoxFlat.new()
@@ -106,7 +117,8 @@ func _configure(host: Control) -> void:
 	_binding.lift_changed.connect(_show_lift)
 	_binding.reading_ready.connect(_finish_opening)
 	_binding.material_sound.connect(func(cue: String): _host.sound.play(cue))
-	_close_button = _button("CloseGrandmaNotebook", "×", Rect2(1028, 70, 54, 54), _host._dismiss_modal.bind(true))
+	_close_button = UI.tool_close(self,Vector2(1050,66),_host._dismiss_modal.bind(true))
+	_close_button.name = "CloseGrandmaNotebook"
 	_previous = _button("JournalPrevious", "◀", Rect2(269, 730, 64, 48), _turn.bind(-1))
 	_next = _button("JournalNext", "▶", Rect2(1274, 730, 64, 48), _turn.bind(1))
 	for index in COUNTS.size():
@@ -119,6 +131,8 @@ func _configure(host: Control) -> void:
 	_render_page()
 	_host.preferences.changed.connect(_preference_changed)
 	_set_navigation_visible(false)
+	if compare and not _excerpt.is_empty() and _binding.state == Binding.State.LOOSE:
+		_binding._commit()
 
 func _set_navigation_visible(value: bool) -> void:
 	_previous.visible = value
@@ -178,7 +192,7 @@ func _finish_opening() -> void:
 	_inside.position = Vector2.ZERO
 	_window.modulate = Color.WHITE
 	_window.show()
-	_close_button.position = Vector2(1333, 77)
+	_close_button.position = Vector2(1356, 62)
 	_set_navigation_visible(true)
 	if not _next.disabled:
 		_next.grab_focus()
@@ -337,8 +351,7 @@ func _render_page() -> void:
 	for child in _leaf.get_children():
 		_leaf.remove_child(child)
 		child.queue_free()
-	var file := "res://data/campaign/grandma_journal/p%02d.json" % (_page + 1)
-	var entry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	var entry := entry_at(_page)
 	_art.texture = DAY_PAPERS[int(entry.day) - 1]
 	_leaf.set_meta("entry_id", entry.id)
 	var locale: String = _host.preferences.values.language
@@ -380,6 +393,7 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 			if _page == 9 and i == 0: inset += 14
 			var block := UI.body(_leaf, str(runs[k]), Rect2(area.position.x + inset, 0, area.size.x - inset, 1), 28)
 			block.name = ("JournalParagraph%02d" % i) + ("" if k == 0 else "Continued")
+			block.set_meta("paragraph",i)
 			block.set_meta("emphasis", (_page == 9 and i == 0) or (_page == 6 and i == 4) or (runs.size() > 1 and k == 0))
 			block.add_theme_font_override("normal_font", hand)
 			block.add_theme_color_override("default_color", Color("f3e7cf") if _page == 5 and side == 1 else INK)
@@ -427,7 +441,49 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 				y += group_gap
 		if j < blocks.size():
 			blocks[j].position.y = y
+			if not _letter_token.is_empty(): _place_excerpt_target(blocks[j])
 			y += blocks[j].size.y + gap
+
+# Keep the writing intact. The little margin stroke stays on the exact
+# paragraph copied into Anne's notes, including a split first paragraph.
+func _place_excerpt_target(block:RichTextLabel)->void:
+	var target:=Button.new()
+	target.name = "Copy" + str(block.name)
+	target.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	target.set_meta("owns_interaction_feedback",true)
+	target.set_meta("paragraph",block.get_meta("paragraph"))
+	target.focus_mode = FOCUS_ALL
+	target.flat = true
+	for state:String in ["normal","hover","pressed","hover_pressed","focus"]:
+		var style:=StyleBoxFlat.new()
+		style.bg_color = Color.TRANSPARENT
+		if state!="normal":
+			style.border_width_left=5
+			style.border_color=UI.ACTION_INK
+		target.add_theme_stylebox_override(state,style)
+	UI.place(target,_leaf,Rect2(block.position-Vector2(10,0),block.size+Vector2(10,0)))
+	var mark:=ColorRect.new()
+	mark.name="ExcerptMark"
+	mark.mouse_filter=MOUSE_FILTER_IGNORE
+	mark.color=UI.CORAL
+	UI.place(mark,target,Rect2(0,2,5,block.size.y-4))
+	target.pressed.connect(_copy_passage.bind(int(block.get_meta("paragraph"))))
+	target.set_meta("passage_text",block.text)
+	_update_target(target)
+
+func _update_target(target:Button)->void:
+	var selected:bool=_excerpt.get("page",-1)==_page and _excerpt.get("paragraph",-1)==target.get_meta("paragraph")
+	target.get_node("ExcerptMark").visible=selected
+	target.tooltip_text=_host._tr("取下摘录","Remove excerpt") if selected else _host._tr("摘到随信手记","Copy to field notes")
+	target.accessibility_name=target.tooltip_text+" · "+str(target.get_meta("passage_text"))
+
+func _copy_passage(paragraph:int)->void:
+	if not _reading or is_instance_valid(_turn_layer) or _host._modal_dismissing_id!=0:return
+	if not _host.campaign.toggle_excerpt(_letter_token,_page,paragraph):return
+	_excerpt=_host.campaign.current_excerpt()
+	for child in _leaf.get_children():
+		if child is Button and child.has_meta("paragraph"):_update_target(child)
+	_host.sound.play("paper",-6.0)
 
 func _place_clipping(area: Rect2, y: float, height: float, align: float) -> void:
 	if _page == 1:
