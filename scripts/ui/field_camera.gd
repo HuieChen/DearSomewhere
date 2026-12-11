@@ -278,7 +278,7 @@ func _build_review()->void:
 	_review=Control.new();_review.name="PhotoReview";_review.mouse_filter=Control.MOUSE_FILTER_STOP;_place(_review,canvas,Rect2(Vector2.ZERO,DESIGN));_review.hide()
 	var shade:=ColorRect.new();shade.color=Color(0.08,0.12,0.10,0.72);shade.mouse_filter=Control.MOUSE_FILTER_IGNORE;_place(shade,_review,Rect2(Vector2.ZERO,DESIGN))
 	_review_paper=PhotoPaper.new();_review_paper.name="DevelopedPhoto";_review_paper.mouse_filter=Control.MOUSE_FILTER_IGNORE;_place(_review_paper,_review,Rect2(348,100,904,620))
-	_caption_editor=TextEdit.new();_caption_editor.name="PhotoCaption";_caption_editor.placeholder_text=_t("在这里写点什么…","Write a little note…");_caption_editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	_caption_editor=TextEdit.new();_caption_editor.name="PhotoCaption";_caption_editor.placeholder_text=_t("给照片写个注脚…","Add a caption…");_caption_editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
 	_caption_editor.add_theme_font_override("font",FONT);_caption_editor.add_theme_font_size_override("font_size",25)
 	for state:String in ["normal","focus","read_only"]:_caption_editor.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	_caption_editor.add_theme_color_override("font_color",Color("665240"));_caption_editor.add_theme_color_override("font_placeholder_color",Color(0.4,0.32,0.25,0.42));_caption_editor.add_theme_color_override("caret_color",Color("665240"));_caption_editor.add_theme_color_override("selection_color",Color(0.66,0.58,0.44,0.24))
@@ -293,7 +293,7 @@ func _build_review()->void:
 	_album_open=_button(_t("打开文件夹","Open folder"),Rect2(1176,730,240,36),21);_album_open.reparent(_review);_album_open.name="OpenAlbum";_album_open.hide()
 	_album_open.pressed.connect(func():
 		if not last_album_path.is_empty() and OS.shell_open(ProjectSettings.globalize_path(last_album_path).get_base_dir())!=OK:_caption_notice.text=_t("相册无法打开，请在图片目录查看","Open Pictures / Dear Somewhere to find your photo."))
-	var back:=_button(_t("返回背包","Back to bag") if gallery_only else _t("继续拍摄","Back to camera"),Rect2(828,774,390,64),28);back.reparent(_review);back.name="BackToCamera";back.pressed.connect(_leave_review)
+	var back:=_button(_t("回到邮袋","Mailbag") if gallery_only else _t("继续拍摄","Back to camera"),Rect2(828,774,390,64),28);back.reparent(_review);back.name="BackToCamera";back.pressed.connect(_leave_review)
 	# The same one-click X stays above the review overlay.
 	canvas.move_child(canvas.get_node("CloseCamera"),canvas.get_child_count()-1)
 func _load_gallery()->void:

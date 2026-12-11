@@ -90,7 +90,7 @@ func _ready()->void:
 		else:record_button.draw_circle(Vector2(44,44),16,UI.ACTION_PAPER))
 	record_hint=ToolUI.label(_page,"R",RECORD_HINT,18,HORIZONTAL_ALIGNMENT_CENTER)
 	play_button=button(t("P  回听","P  Play"),ToolUI.FIRST_ACTION,toggle_playback);play_button.name="PlaybackToggle"
-	library_button=button(t("录音列表","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
+	library_button=button(t("录音","Recordings"),ToolUI.SECOND_ACTION,_toggle_library);library_button.name="RecordingLibrary"
 	var close:=button("×",ToolUI.CLOSE,request_close);close.name="CloseRecorder";close.add_theme_font_size_override("font_size",30);close.tooltip_text=t("关闭录音机","Close recorder")
 	visual_hint=CheckButton.new();visual_hint.text=t("方向提示 · H","Direction hints · H");visual_hint.add_theme_font_override("font",FONT);visual_hint.add_theme_font_size_override("font_size",18);visual_hint.add_theme_color_override("font_color",UI.ACTION_INK)
 	for state:String in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
@@ -250,7 +250,7 @@ func _set_library_visible(visible:bool)->bool:
 	_release_movement()
 	library.get_parent().visible=visible
 	if visible:preload("res://scripts/ui/paper_presentation.gd").fade_in(library.get_parent())
-	library_button.text=t("收起列表","Hide list") if visible else t("录音列表","Recordings")
+	library_button.text=t("收起列表","Hide list") if visible else t("录音","Recordings")
 	if is_instance_valid(road) and is_instance_valid(road.courier):
 		road.courier.manual_enabled=not visible
 	if visible:library.grab_focus()
@@ -293,7 +293,7 @@ func _persist_pending()->bool:
 	return metadata_saved
 func _persist_metadata()->bool:
 	if _pending_metadata_path.is_empty():return true
-	if not Metadata.write(_pending_metadata_path+".json",_pending_metadata):status.text=t("录音已保存；信息待重试","Audio saved; retry details");return false
+	if not Metadata.write(_pending_metadata_path+".json",_pending_metadata):status.text=t("录音存好了，重试保存备注","Audio saved. Retry notes.");return false
 	_pending_metadata.clear();_pending_metadata_path="";status.text=t("已保存","Saved");return true
 func _refresh_library()->void:
 	paths.clear();library.clear()
@@ -328,12 +328,12 @@ func toggle_playback()->void:
 	if _replay_cache.get("key","")==_replay_key:
 		playback.stream=_replay_cache.stream;_begin_replay(float(_replay_cache.gain));return
 	_replay_preparing=true
-	status.text=t("正在准备回听…","Preparing playback…");play_button.text=t("P  取消","P  Cancel")
+	status.text=t("准备回放…","Getting ready…");play_button.text=t("P  取消","P  Cancel")
 	_replay_job=preload("res://scripts/ui/replay_preparation.gd").new()
 	get_tree().root.add_child(_replay_job)
 	_replay_job.completed.connect(_replay_prepared.bind(_replay_job,_replay_key))
 	if _replay_job.start(path)!=OK:
-		stop_playback();status.text=t("无法准备回听，请重试","Unable to prepare playback; retry")
+		stop_playback();status.text=t("没能播放，再试一次","Can’t play it. Try again.")
 func _replay_prepared(result:Dictionary,job:Node,key:String)->void:
 	if not _replay_preparing or job!=_replay_job or _closing:return
 	_replay_job=null;_replay_preparing=false

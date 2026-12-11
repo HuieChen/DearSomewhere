@@ -150,6 +150,37 @@ static func draw_check(canvas:Control,center:Vector2,factor:float=1.0)->void:
 	var stroke:=PackedVector2Array([center+Vector2(-6.5,0)*factor,center+Vector2(-2,4.5)*factor,center+Vector2(6.5,-4.5)*factor])
 	canvas.draw_polyline(stroke,Color("396557"),maxf(1.25,2.7*factor),true)
 
+# The scrollbar is the source of truth for wheel, keyboard and paper arrows.
+# Leave a line in common so the reader can pick up where they stopped.
+static func page_edges(parent:Control,body:RichTextLabel,box:Rect2,english:bool)->void:
+	var bar:=body.get_v_scroll_bar()
+	var extent:=Vector2(56,box.size.y)
+	var arrows:Array[Button]=[]
+	for direction in [-1,1]:
+		var pos:=box.position if direction<0 else Vector2(box.end.x-extent.x,box.position.y)
+		var turn:=paper_action(parent,"▲" if direction<0 else "▼",Rect2(pos,extent),func():
+			bar.value+=direction*maxf(1,bar.page-body.get_theme_font_size("normal_font_size")*1.6))
+		turn.name="NotesUp" if direction<0 else "NotesDown"
+		turn.accessibility_name=(["往上翻","Scroll up"] if direction<0 else ["往下翻","Scroll down"])[int(english)]
+		arrows.append(turn)
+	var refresh:=func():
+		var last:=bar.max_value-bar.page
+		for arrow in arrows:arrow.visible=last>1.0
+		arrows[0].disabled=bar.value<=.5
+		arrows[1].disabled=bar.value>=last-.5
+	bar.changed.connect(refresh)
+	bar.value_changed.connect(func(_value:float):refresh.call())
+	refresh.call()
+
+static func fit_action(action:Button,preferred:int,minimum:int=18)->void:
+	var available:=action.size.x-action.get_theme_stylebox("normal").get_minimum_size().x-4.0
+	if action.icon:available-=action.icon.get_width()+action.get_theme_constant("h_separation")
+	var font:=action.get_theme_font("font")
+	var points:=preferred
+	while points>minimum and font.get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>available:
+		points-=1
+	action.add_theme_font_size_override("font_size",points)
+
 static func paper_heading(parent:Node,text:String,rect:Rect2,points:int=28)->Label:
 	var title:=label(parent,"",rect,points,Color("604838"))
 	title.add_theme_font_override("font",ACTION_FONT)
