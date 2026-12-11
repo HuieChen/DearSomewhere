@@ -1,0 +1,203 @@
+{
+  "source": "676ed03f2c8e0d972739e1fa0a10bcb393a73762",
+  "pck": "566e9541715e770e9e29b6c5ed29c3f94994516128ce5fe983a36b14d2d36fe3",
+  "files": 3991,
+  "story": {
+    "zh": 1479,
+    "en": 1503
+  },
+  "tray_attempt": "first accelerated Chinese attempt observed sheet before fully resting; original unchanged assertions passed at normal simulation timing",
+  "kitchen": 406,
+  "doors": [
+    5,
+    5,
+    5,
+    5,
+    5
+  ],
+  "cut_tomato": 41,
+  "spatula_tests": {
+    "flip-60": [
+      "BLADE hz=60 completed=100 checks=209 failures=[]"
+    ],
+    "flip-120": [
+      "BLADE hz=120 completed=100 checks=209 failures=[]"
+    ],
+    "pause": [
+      "BLADE hz=120 completed=0 checks=9 failures=[]"
+    ],
+    "rack": [
+      "SPATULA_CYCLES {\"completed\":100,\"elapsed_seconds\":8.497029,\"failures\":[],\"physics_hz\":60,\"target\":100}"
+    ],
+    "thermal_reactions": [
+      "PASS: thermal reactions, 20 checks"
+    ],
+    "egg_cracking": [
+      "PASS: egg cracking (19 checks)"
+    ],
+    "reaction_kitchen": [
+      "PASS: reaction kitchen, 32 checks"
+    ],
+    "spatula": [
+      "PASS: spatula input and physics, 34 checks"
+    ],
+    "pan_lid": [
+      "PASS: pan lid and burning, 23 checks"
+    ],
+    "recorded_audio": [
+      "PASS: recorded audio, 208 checks"
+    ],
+    "kitchen_interactions": [
+      "PASS: kitchen interactions, 43 checks"
+    ]
+  },
+  "service": {
+    "dock-zh": 21,
+    "page-en": 22,
+    "dock-anyway-en": 11,
+    "page-anyway-zh": 10
+  },
+  "windowed_egg": {
+    "[1024, 768]": 14,
+    "[1920, 1080]": 14,
+    "[1280, 720]": 14,
+    "[2560, 1080]": 14
+  },
+  "window_mouse": {
+    "pid": 10700,
+    "hwnd": 9182564,
+    "visible": true,
+    "client": [
+      1280,
+      720
+    ],
+    "messages": 24,
+    "source": "676ed03f2c8e0d972739e1fa0a10bcb393a73762",
+    "code": 0,
+    "result": {
+      "count": 1,
+      "face": 1,
+      "id": 177855268898,
+      "ok": true,
+      "returned_to_pan": true,
+      "saw_physical_rotation": true,
+      "seconds": 4.364,
+      "tool_was_active": true
+    },
+    "identical_body": true
+  },
+  "real_time_predecessor": {
+    "package": "e76c3abbe8fb8f3e8e4c3fec77258a47a396dd65",
+    "pck_sha256": "85b38372bf514b41f093ec89f8053d957327e7d2afd696137857efe476a56200",
+    "fixture_sha256": "475182ad07aa348f204690583903d86273036e36fedca702f94eab6c4cb1915c",
+    "seed": 12122026,
+    "checks": 21769,
+    "failed": 0,
+    "wall_s": 2028.056695,
+    "service_s": 1809.05780533334,
+    "visits": 30,
+    "actions": 1020,
+    "counts": {
+      "fridge": 108,
+      "high": 134,
+      "knife": 110,
+      "low": 124,
+      "medium": 125,
+      "off": 143,
+      "pause": 134,
+      "spatula": 142
+    },
+    "nodes": {
+      "min": 112,
+      "max": 112,
+      "last": 112,
+      "mean": 112.0
+    },
+    "orphan_nodes": {
+      "min": 0.0,
+      "max": 0.0,
+      "last": 0.0,
+      "mean": 0.0
+    },
+    "static_after_warmup": {
+      "min": 1425503251,
+      "max": 1448300080,
+      "last": 1448300080,
+      "mean": 1427812489.2692308
+    },
+    "retired_refs": 1830,
+    "receipts": 30,
+    "guest_notes": 1,
+    "meals": 1,
+    "ingredient": "carrot",
+    "cooked": 1.0,
+    "burnt": false,
+    "customer": "chenyuan",
+    "fixture_starts_at_counter": true,
+    "shutter_tested": false,
+    "display": "headless",
+    "physics_hz": 120,
+    "engine_max_fps": 30,
+    "warning_types": {
+      "Loaded resource as image file, this will not work on export": 72,
+      "Nodes with non-equal opposite anchors will have their size overridden after _ready(). ": 1
+    }
+  },
+  "final_endurance": {
+    "package": "676ed03f2c8e0d972739e1fa0a10bcb393a73762",
+    "pck_sha256": "566e9541715e770e9e29b6c5ed29c3f94994516128ce5fe983a36b14d2d36fe3",
+    "fixture_sha256": "475182ad07aa348f204690583903d86273036e36fedca702f94eab6c4cb1915c",
+    "seed": 12122026,
+    "checks": 20437,
+    "failed": 0,
+    "wall_s": 474.80862,
+    "service_s": 1807.93333333337,
+    "visits": 30,
+    "actions": 1020,
+    "counts": {
+      "fridge": 108,
+      "high": 134,
+      "knife": 110,
+      "low": 124,
+      "medium": 125,
+      "off": 143,
+      "pause": 134,
+      "spatula": 142
+    },
+    "nodes": {
+      "min": 112,
+      "max": 112,
+      "last": 112,
+      "mean": 112.0
+    },
+    "orphan_nodes": {
+      "min": 0.0,
+      "max": 0.0,
+      "last": 0.0,
+      "mean": 0.0
+    },
+    "static_after_warmup": {
+      "min": 1425085144,
+      "max": 1447888755,
+      "last": 1447888755,
+      "mean": 1427451695.5769231
+    },
+    "retired_refs": 1830,
+    "receipts": 30,
+    "guest_notes": 1,
+    "meals": 1,
+    "ingredient": "carrot",
+    "cooked": 1.0,
+    "burnt": false,
+    "customer": "chenyuan",
+    "fixture_starts_at_counter": true,
+    "shutter_tested": false,
+    "display": "headless",
+    "physics_hz": 120,
+    "engine_fixed_fps": 15,
+    "warning_types": {
+      "Loaded resource as image file, this will not work on export": 73,
+      "Nodes with non-equal opposite anchors will have their size overridden after _ready(). ": 1
+    }
+  }
+}
