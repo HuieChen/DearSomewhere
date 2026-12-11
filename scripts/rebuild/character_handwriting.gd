@@ -127,12 +127,15 @@ static func is_latin_line(text:String)->bool:
 		if ch>=0x3400 and ch<=0x9fff:return false
 	return true
 
+static func dialogue_points(speaker:String)->int:
+	return int(profile(speaker)[1])+2
+
 static func apply(body:RichTextLabel,name_label:Label,speaker:String,text:String,locale:="")->void:
 	var p:=profile(speaker)
 	var english:=locale=="en" if not locale.is_empty() else is_latin_line(text)
 	var font:=dialogue_font_for(speaker,english)
 	body.add_theme_font_override("normal_font",font)
-	body.add_theme_font_size_override("normal_font_size",int(p[1]))
+	body.add_theme_font_size_override("normal_font_size",dialogue_points(speaker))
 	body.add_theme_color_override("default_color",Color(str(p[2])))
 	body.add_theme_constant_override("line_separation",int(p[9]))
 	body.text=""

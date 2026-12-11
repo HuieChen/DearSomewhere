@@ -299,6 +299,8 @@ func can_grab(p: Vector2) -> bool:
 	# The handle artwork is behind loose food. Its generous grab rectangle must
 	# not intercept an opaque food pixel that the player can visibly pick up.
 	if Rect2(925, 561, 173, 35).has_point(local): return world._food_at(p) == null
+	# Stirring or picking up food along the rim must leave the truck pan on its support.
+	if world.backdrop_context.get("food_truck",false):return false
 	var geometry := preload("res://modules/restaurant/world/pan_geometry.gd")
 	var rim: = (local - geometry.CENTER) / geometry.RADIUS
 	return rim.length() > 0.86 and rim.length() < 1.12 and world._food_at(p) == null
@@ -339,6 +341,8 @@ func move_to(destination: Variant) -> void:
 	var desired: Vector2 = destination if destination is Vector2 else Vector2(float(destination), 0)
 	offset = desired.clamp(Vector2(-650,-520),Vector2(610,maxf(150,sink_offset().y)))
 	rigid.position = PIVOT + offset
+	rigid.linear_velocity=Vector2.ZERO
+	rigid.angular_velocity=0.0
 	rigid.rotation = angle
 	rigid.reset_physics_interpolation()
 	_sync_pose()
@@ -371,7 +375,12 @@ func release_pan(assist_placement := true) -> void:
 	if placing and world.backdrop_context.get("food_truck",false) and absf(intended.x-(PIVOT.x+sink_offset().x))<70:
 		grip.target = world.to_global(PIVOT+sink_offset()+arm)
 	_placing_time = 0.0
-	if not placing: grip.release()
+	if not placing:
+		grip.release()
+		if world.backdrop_context.get("food_truck",false):
+			# Keep a deliberate toss, without carrying a fast hand flick off the worktop.
+			rigid.linear_velocity=rigid.linear_velocity.limit_length(440.0)
+			rigid.angular_velocity=clampf(rigid.angular_velocity,-2.0,2.0)
 	falling = rigid.linear_velocity.length() > 8 or offset.y < support_height(rigid.position.x) - 8
 	world.held_changed.emit("")
 

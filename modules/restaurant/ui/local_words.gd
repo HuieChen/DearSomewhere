@@ -11,6 +11,8 @@ const EN := {
 	"提住盖钮，移到锅口轻放 · Q 收回架子": "Lift the knob and lower the lid onto the pan · Q to return it to the rack",
 	"轻移承托食物；滚轮倾勺。用完放回筒口。": "Slide under the food · Wheel to tip the spoon · Return it to the cup",
 	"拖动翻拌，松手放下。用完放回筒口。": "Drag to stir, release to set down, or return it to the cup.",
+	"锅柄": "Pan handle",
+	"握住锅柄移动，松手放下。": "Hold the handle to move the pan. Release to set it down.",
 	"慢慢放回筒里。": "Sliding back into the cup.",
 	"放在这里了。": "Set down.",
 	"放好了。": "Back in the cup.",

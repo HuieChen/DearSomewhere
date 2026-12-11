@@ -16,7 +16,7 @@ func _initialize():
    var sample:="The letter arrived this morning. I will keep it safe." if english else "今天的信已经送到了。我会替你保管好，等你回来。"
    var p:=TextParagraph.new()
    p.width=790
-   p.add_string(sample,face,int(Ink.profile(speaker)[1]))
+   p.add_string(sample,face,Ink.dialogue_points(speaker))
    assert(p.get_size().y<150)
    count+=1
  for alias:String in Ink.ALIASES:

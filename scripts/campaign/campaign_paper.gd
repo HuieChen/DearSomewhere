@@ -340,6 +340,15 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
+    # Later paper and loupe controls occupy the whole desk, including its margins.
+    var back:=surface.get_node_or_null("CampaignClose") as Button
+    if is_instance_valid(back):
+        surface.move_child(back,-1)
+        if at_letter_desk:
+            back.position=Vector2(1458,754)-surface.position
+            back.size=Vector2(86,74)
+            UI.apply_button_style(back)
+            back.add_theme_font_size_override("font_size",48)
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
     if expected_token=="somewhere:0":return

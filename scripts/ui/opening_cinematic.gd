@@ -68,6 +68,8 @@ var _reading_at_desk := false
 var _closing_title := false
 var _backdrop: ColorRect
 var _video: VideoStreamPlayer
+var _reading_music: AudioStreamPlayer
+var _reading_fade: Tween
 var _music: AudioStreamPlayer
 var _skip_button: Button
 var _handoff_cover: Control
@@ -98,6 +100,16 @@ func _ready() -> void:
 	_music.bus = "SolmereMusic"
 	_music.volume_linear = 0.0
 	add_child(_music)
+	_reading_music=AudioStreamPlayer.new()
+	_reading_music.name="OpeningReadingMusic"
+	var bed:=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
+	if bed!=null:
+		bed.loop_mode=AudioStreamWAV.LOOP_FORWARD
+		bed.loop_end=roundi(bed.get_length()*bed.mix_rate)
+		_reading_music.stream=bed
+	_reading_music.bus=_music.bus
+	_reading_music.volume_linear=0.0
+	add_child(_reading_music)
 	_loft_scene = TextureRect.new()
 	_loft_scene.name = "LoftMemoryScene"
 	_loft_scene.texture = preload("res://assets/authoring/opening_cover_20261205/loft_bedroom.png") as Texture2D
@@ -178,6 +190,7 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 		await _reveal_and_finish(prepare_arrival)
 		return
 	_video.play()
+	_music.finished.connect(_start_reading_music,CONNECT_ONE_SHOT)
 	_music.play()
 	# The live cover remains visible until the decoder advances.
 	var first_frame_deadline := Time.get_ticks_msec() + 1000
@@ -218,6 +231,7 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(_music) and _music.playing and not _revealed:
 		var beat := _music.get_playback_position() + AudioServer.get_time_since_last_mix()
 		var left := _music.stream.get_length() - beat
+		if left<=2.6:_start_reading_music()
 		_music.volume_linear = SCORE_GAIN * smoothstep(0.0, SCORE_ATTACK, beat) * smoothstep(0.0, SCORE_RELEASE, left)
 	if not is_instance_valid(_video) or _closing_title:
 		return
@@ -240,6 +254,12 @@ func _process(_delta: float) -> void:
 	if _reading_at_desk and (position_seconds >= DESK_HOLD_FROM or not _video.is_playing()):
 		_desk_hold.show()
 
+
+func _start_reading_music()->void:
+	if _revealed or _skip_requested or _reading_music.playing or not _reading_music.stream:return
+	_reading_music.play()
+	_reading_fade=create_tween()
+	_reading_fade.tween_property(_reading_music,"volume_linear",0.40,1.65).set_trans(Tween.TRANS_SINE)
 
 func _show_loft_interlude(pages: Array) -> void:
 	_video.paused = true
@@ -360,6 +380,9 @@ func _reveal_and_finish(prepare_arrival: Callable) -> void:
 	if _revealed:return
 	_revealed = true
 	_skip_button.hide()
+	if _reading_music.playing:
+		if _reading_fade:_reading_fade.kill()
+		create_tween().tween_property(_reading_music,"volume_linear",0.0,.55).set_trans(Tween.TRANS_SINE)
 	if _music.playing:
 		create_tween().tween_property(_music, "volume_linear", 0.0, .55).set_trans(Tween.TRANS_SINE)
 	if is_instance_valid(_handoff_cover):
@@ -373,6 +396,7 @@ func _reveal_and_finish(prepare_arrival: Callable) -> void:
 	hide()
 	_video.stop()
 	_music.stop()
+	_reading_music.stop()
 	if prepare_arrival.is_valid():
 		await get_tree().process_frame
 		await prepare_arrival.call()

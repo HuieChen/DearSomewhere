@@ -1407,7 +1407,7 @@ func map_letter_note()->String:
             return host._tr(str(last.zh),str(last.en))
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
-        "mayor:3":return host._tr("cici 说，餐车有小块骨头。南星还在值班台等。","Cici said the food truck has small bones. Star South is waiting at the duty desk.")
+        "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")
         "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:3":return host._tr("把找着的生日信带回唱片店，留给 Theo 自己拆。","Take the birthday letter back to Theo at the record shop. He can open it himself.")
         "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊对一对。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")

@@ -46,6 +46,8 @@ func run()->void:
     host.sound.cue_played.connect(func(kind:String,sample:String):
         if kind=="paper":paper_samples.append(sample))
     var sound_peaks:Dictionary={"film":-200.0,"loft":-200.0,"resumed":-200.0,"paper":-200.0}
+    var reading_peak:=-200.0
+    var late_reading_samples:=0
     var mixed_guitar:=false
     var backwards:=false
     var last_score_position:=0.0
@@ -130,6 +132,10 @@ func run()->void:
                 sound_peaks[phase]=maxf(sound_peaks[phase],AudioServer.get_bus_peak_volume_left_db(music_bus,0))
                 sound_peaks.paper=maxf(sound_peaks.paper,AudioServer.get_bus_peak_volume_left_db(paper_bus,0))
                 if film.visible and host.sound.music.playing:mixed_guitar=true
+                var bed:=film.get_node_or_null("OpeningReadingMusic") as AudioStreamPlayer
+                if not music.playing and last_score_position>1.0 and film.visible and bed and bed.playing and bed.volume_linear>.1:
+                    late_reading_samples+=1
+                    reading_peak=maxf(reading_peak,AudioServer.get_bus_peak_volume_left_db(music_bus,0))
                 source_score_length=music.stream.get_length()
                 if music.playing:
                     var score_position:=music.get_playback_position()
@@ -162,6 +168,7 @@ func run()->void:
     verify(movie_seen and loft_seen and resumed,"film and supplied score start, loft appears, then the movie resumes")
     verify(not mixed_guitar and host.sound.music.playing,"only the supplied cue owns the opening and the guitar starts in the post office")
     verify(not backwards and source_score_length>19.0 and last_score_position>=source_score_length-.35,"the score runs to its own ending independently of page holds")
+    verify(late_reading_samples>=5 and reading_peak>-65.0,"music remains audible beyond the one-shot cue during later reading pages: %d samples, %.1f dB"%[late_reading_samples,reading_peak])
     verify(sound_peaks.film>-90 and (english or sound_peaks.loft>-90),"original score reaches its bus during the film")
     verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
     verify(story_seen.size()==13,"all thirteen scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
@@ -250,7 +257,7 @@ func run()->void:
     else:verify(false,"first letter remains selectable")
     print("OPENING_TO_MAILBAG checks=%d failures=%d"%[checks,errors.size()])
     var result := FileAccess.open(evidence+"receipt.json",FileAccess.WRITE)
-    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"loft_score_first":loft_first,"loft_score_last":loft_last,"loft_ms":loft_ms,"sunset_ms":sunset_ms}))
+    if result!=null:result.store_string(JSON.stringify({"checks":checks,"failures":errors,"late_reading_samples":late_reading_samples,"late_reading_peak_db":reading_peak,"audio_bus_peak_db":sound_peaks,"paper_cues":paper_samples.size(),"loft_score_first":loft_first,"loft_score_last":loft_last,"loft_ms":loft_ms,"sunset_ms":sunset_ms}))
     host.sound.shutdown()
     var audio_deadline := Time.get_ticks_msec() + 1000
     while host.sound.has_pending_playbacks() and Time.get_ticks_msec() < audio_deadline:

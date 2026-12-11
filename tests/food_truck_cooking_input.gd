@@ -482,6 +482,11 @@ func verify_rack_and_hob(view: Control, locale: String) -> void:
 	var tool = w._spatula
 	var pan_start: Vector2 = pan.rigid.position
 	var spill_start: float = pan.runoff.floor_ml
+	var bare_rim:Vector2=pan.point(Vector2(809,546))
+	await pointer(view,bare_rim,"down")
+	await pointer(view,bare_rim+Vector2(4,0),"move")
+	check(not pan.active and pan.on_stove(),"pressing the rim does not lift the truck pan")
+	await pointer(view,bare_rim,"up")
 	var tool_motion := 0.0
 	var drift := 0.0
 	await press_control(view,game.truck_room.canvas.get_node("UtensilCup"))
@@ -582,6 +587,19 @@ func verify_rack_and_hob(view: Control, locale: String) -> void:
 	until=Time.get_ticks_msec()+4000
 	while not pan.on_stove() and Time.get_ticks_msec()<until: await physics_frame
 	check(pan.on_stove(),"the pan returns to the same working burner")
+	if "--qa-fast-release" in OS.get_cmdline_user_args():
+		var grip:Vector2=pan.point(Vector2(1000,581))
+		await pointer(view,grip,"down")
+		check(pan.active,"painted handle accepts the fast lift")
+		var end:=Vector2(420,275)
+		await pointer(view,end,"move")
+		await physics_frame
+		await pointer(view,end,"up")
+		var visible_pan:=true
+		for frame in 85:
+			await physics_frame
+			visible_pan=visible_pan and Rect2(0,0,1440,900).has_point(pan.rigid.position)
+		check(not pan.active and visible_pan,"fast upward release leaves the pan in the visible kitchen")
 
 func pick_painted_ingredient(view:Control,id:String,fraction:Vector2):
 	var room=view.kitchen.truck_room

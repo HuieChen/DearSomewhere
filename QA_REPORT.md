@@ -2146,3 +2146,7 @@ The two routed-input film rehearsals passed in Chinese and English against the v
 ## 2026-12-10 · 五天夜景与原灯光
 
 Windows 专项包 `64e3e18b` 已复查邮局、阁楼、三家店、餐车及四条街区。修正窗景遮色和阁楼放回焦点。中英文 10 次独立启动、918 项检查通过，留存 420 张实机截图。含打烊后的材质检查，未作连续通关。[逐日路线、范围与取样](docs/testing/TOWN_NIGHT_20261210.md)。
+
+## 2026-12-11 试玩反馈
+
+[开场、首信、窗口、地图与餐车的源码复核记录](docs/testing/PLAYTEST_POST_OFFICE_AND_TRUCK_20261211.md)。中文与英文五日主线通过，本轮未打包。

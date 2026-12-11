@@ -204,17 +204,20 @@ func _apply_display_preferences() -> void:
 	if not allow_display_changes or DisplayServer.get_name()=="headless":return
 	var window:=get_window();var mode:String=preferences.values.display_mode
 	var native_mode:=Window.MODE_FULLSCREEN if mode=="fullscreen" else Window.MODE_WINDOWED
-	if window.mode!=native_mode:window.mode=native_mode
+	var keep_maximized:bool=mode=="windowed" and preferences.values.resolution=="auto" and window.mode==Window.MODE_MAXIMIZED
+	if not keep_maximized and window.mode!=native_mode:window.mode=native_mode
 	if window.borderless!=(mode=="borderless"):window.borderless=mode=="borderless"
 	var resolution:String=preferences.values.resolution
 	if resolution=="auto":
 		if window.content_scale_mode!=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:window.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		if window.content_scale_size!=Vector2i(1600,900):window.content_scale_size=Vector2i(1600,900)
 		scale=Vector2.ONE
-		if mode!="fullscreen":
-			var area:=DisplayServer.screen_get_usable_rect(window.current_screen).size
-			var width:=mini(1280,maxi(960,area.x-40));var client:=Vector2i(width,int(width*9.0/16.0))
-			if window.size!=client:window.size=client
+		if mode=="windowed" and not keep_maximized:
+			window.mode=Window.MODE_MAXIMIZED
+		elif mode=="borderless":
+			var area:=DisplayServer.screen_get_usable_rect(window.current_screen)
+			window.position=area.position
+			window.size=area.size
 	else:
 		var parts:=resolution.split("x");var pixels:=Vector2i(int(parts[0]),int(parts[1]))
 		# Fixed authored canvas into a real 2D render viewport, including fullscreen.
@@ -316,6 +319,12 @@ func _update_preference_save_notice()->void:
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func _input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo and is_instance_valid(preferences):
+		if not event.ctrl_pressed and not event.meta_pressed and not event.shift_pressed and ((not event.alt_pressed and event.keycode==KEY_F11) or (event.alt_pressed and event.keycode==KEY_ENTER)):
+			preferences.set_value("display_mode","windowed" if get_window().mode==Window.MODE_FULLSCREEN else "fullscreen")
+			preferences.save_settings()
+			get_viewport().set_input_as_handled()
+			return
 	if view=="ending_still":
 		if not busy and event.is_action_pressed("ui_cancel"):
 			_change_scene(_title)
@@ -398,10 +407,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if is_instance_valid(postal_room) and postal_room.transitioning:
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode==KEY_F11:
-			preferences.set_value("display_mode","windowed" if get_window().mode==Window.MODE_FULLSCREEN else "fullscreen")
-			preferences.save_settings()
-		elif event.keycode==KEY_ESCAPE and not busy:
+		if event.keycode==KEY_ESCAPE and not busy:
 			if is_instance_valid(modal):
 				if modal.has_method("request_close"): modal.request_close()
 				elif modal.has_method("close_safely"): modal.close_safely()
@@ -902,6 +908,9 @@ func _approach_shop_door(place: String) -> void:
 	if not _street_road.can_walk.call():return
 	if not campaign.can_enter_shop(place):
 		_show_closed_hours(place)
+	elif place=="food_truck" and _bone_order_due():
+		if campaign.at(place):campaign.open_current()
+		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_bone_order)
 	elif _shop_door_ready(place):
 		var x: float = _shop_fronts[place].x
 		walker.walk_to(Vector2(x,872),_enter_shop.bind(place))
@@ -918,7 +927,7 @@ func _refresh_shop_fronts()->void:
 		var open:bool=campaign.can_enter_shop(place)
 		var door: Button = front.door
 		var available := not busy and not is_instance_valid(modal)
-		door.disabled = not available or (open and not _shop_door_ready(place))
+		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _bone_order_due()))
 		if open:
 			door.accessibility_description = _tr("E 进店", "E Enter")
 		else:
@@ -955,6 +964,9 @@ func _use_chess_bubble()->bool:
 func _use_nearby_shop()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(walker):return false
 	for place:String in _shop_fronts:
+		if place=="food_truck" and _bone_order_due() and (campaign.at(place) or _near_shop_front(place)):
+			_approach_shop_door(place)
+			return true
 		if not _near_shop_front(place):continue
 		if not campaign.can_enter_shop(place):
 			_show_closed_hours(place)
@@ -1059,6 +1071,9 @@ func _offer_shop_entry(place: String) -> void:
 		else: dialogue.finish())
 
 func _enter_shop(place:String)->void:
+	if place=="food_truck" and view=="world" and _bone_order_due():
+		_approach_shop_door(place)
+		return
 	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
 	if place=="food_truck":
 		if campaign.active() and campaign.journey.token()=="recipe:2":campaign.open_current()
@@ -1453,6 +1468,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.locale=preferences.values.language
 	if campaign.active():bar.carries_notebook=func():return campaign.journey.state.evidence.has("notebook")
 	bar.available=func():return not busy and not is_instance_valid(modal) and (not is_instance_valid(_observation) or not _observation.ui_hidden)
+	bar.visible=bar.available.call()
 	stage.add_child(bar)
 	bar.cue.connect(sound.play)
 	preferences.changed.connect(bar.preference_changed)
@@ -3068,6 +3084,10 @@ func _failure() -> void:
 # It does not award invented case evidence or overwrite campaign progress.
 func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	if index==0 and offer_cooking:
+		if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
+			if is_instance_valid(modal) and modal.name=="ResidentDialogueCue":_close()
+			_approach_shop_door("food_truck")
+			return
 		if campaign.active() and campaign.journey.token()=="recipe:2" and campaign.at("food_truck"):
 			campaign.open_current(false,via_cue)
 			return
@@ -3159,7 +3179,16 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
+func _bone_order_due()->bool:
+	return campaign.active() and campaign.journey.token()=="mayor:3"
+
+func _serve_bone_order()->void:
+	if not busy and _bone_order_due() and campaign.at("food_truck"):campaign.open_current()
+
 func _food_truck_offer()->void:
+	if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
+		_approach_shop_door("food_truck")
+		return
 	_close()
 	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()

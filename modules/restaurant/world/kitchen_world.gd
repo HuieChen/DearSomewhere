@@ -414,7 +414,10 @@ func _process(delta: float) -> void :
 	_mouse_velocity = (mouse - _last_mouse) / maxf(delta, 0.001)
 	_last_mouse = mouse
 	if controls_enabled:
-		var next := _station_at(to_local(mouse))
+		var local_hand:=to_local(mouse)
+		var next := _station_at(local_hand)
+		if backdrop_context.get("food_truck",false) and not is_instance_valid(_held) and not _knife_held and not has_active_utensil() and Rect2(925,561,173,35).has_point(pan.local_point(local_hand)) and pan.can_grab(local_hand):
+			next="pan_handle"
 		if next != _focus:
 			_focus = next
 			if is_instance_valid(_spatula) and has_active_utensil():
@@ -422,6 +425,8 @@ func _process(delta: float) -> void :
 					if utensil.active:
 						focus_changed.emit(utensil.title, "轻移承托，滚轮倾勺。用完放回筒口。" if utensil.kind == "spoon" else "拖动翻拌，松手放下。用完放回筒口。")
 						break
+			elif next=="pan_handle":
+				focus_changed.emit("锅柄","握住锅柄移动，松手放下。")
 			elif _knife_held:
 				focus_changed.emit("主厨刀", "顺箭头划完整刀线；R 转刀 90°，滚轮微调角度，松手放刀")
 			elif _held_is_sauce_bottle():
