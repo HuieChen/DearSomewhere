@@ -48,6 +48,7 @@ var drag_item:=""
 var drag_origin:=Vector2.ZERO
 var keyboard_cell := Vector2i.ZERO
 var keyboard_packing := false
+var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
 var pieces:Dictionary={}
@@ -1463,7 +1464,8 @@ func _packing()->void:
     packing_guide.z_index = 5
     grid.add_child(packing_guide)
     packing_guide.hide()
-    grid.focus_entered.connect(func():_preview_placement(keyboard_cell))
+    grid.focus_entered.connect(func():
+        if keyboard_packing:_preview_placement(keyboard_cell))
     grid.focus_exited.connect(packing_guide.hide)
     grid.mouse_exited.connect(func():
         if not keyboard_packing and not moving_piece:packing_guide.hide())
@@ -1482,8 +1484,9 @@ func _packing()->void:
                 _place_piece(keyboard_cell)
         elif event is InputEventMouseMotion and not selected_item.is_empty():
             keyboard_packing=false
-            _preview_placement(Vector2i((event.position/cell_size).floor()))
-        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not selected_item.is_empty():
+            if pointer_placement:_preview_placement(Vector2i((event.position/cell_size).floor()))
+            else:packing_guide.hide()
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and pointer_placement and not selected_item.is_empty():
             keyboard_packing=false
             grid.accept_event()
             _place_piece(Vector2i((event.position / cell_size).floor()))
@@ -1736,6 +1739,7 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
 func _select_piece(id: String) -> void:
     if locked:return
     selected_item = id
+    pointer_placement = not keyboard_packing
     var rotate:=area.get_node_or_null("PackRotate") as Button
     if rotate:rotate.disabled=false
     for key: String in pieces:
@@ -1766,6 +1770,7 @@ func _cancel_packing_drag() -> void:
     var piece: Control = pieces.get(drag_item)
     drag_item = ""
     moving_piece = false
+    pointer_placement = false
     if not is_instance_valid(piece):return
     piece.position = piece.get_meta("resting_position")
     piece.scale = piece.get_meta("resting_scale")
@@ -1856,6 +1861,7 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             answer.positions[selected_item] = pos
             notice.text = ""
             if _persist():
+                if not on_tray:pointer_placement=false
                 var old:Array = previous.get(selected_item,[-1,-1,false])
                 if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
                     sound.play("letter_wood" if selected_item=="frame" else "snap")
