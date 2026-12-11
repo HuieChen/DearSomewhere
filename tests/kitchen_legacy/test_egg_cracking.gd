@@ -60,7 +60,7 @@ func _run() -> void:
 	world.pan.active = false
 	world.pan.angle = PI
 	_check(not world._egg_tap_target(world.pan.point(Vector2(809,546))), "an upside-down pan cannot receive egg contents")
-	game.queue_free()
+	if not await preload("res://tests/kitchen_legacy/truck_test_teardown.gd").retire(game,self): failures.append("sound device still holds a kitchen voice")
 	await process_frame
 	# Let the mixer thread release active playback streams before this test quits.
 	await create_timer(0.15).timeout

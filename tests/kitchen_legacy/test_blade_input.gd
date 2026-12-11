@@ -71,7 +71,8 @@ func snap(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
 	frame.save_png(out.path_join(label+".png"))
-	var at: Vector2 = root.get_final_transform()*piece.global_position
+	# The readback excludes window letterboxing; native input coordinates include it.
+	var at: Vector2 = piece.get_global_transform_with_canvas().origin * Vector2(frame.get_size()) / root.get_visible_rect().size
 	var crop := Rect2i(Vector2i(at)-Vector2i(190,115),Vector2i(380,230)).intersection(Rect2i(Vector2i.ZERO,frame.get_size()))
 	frame.get_region(crop).save_png(out.path_join(label+"-detail.png"))
 	print("FRAME ",label," ",frame.get_size()," food=",piece.position," visible=",piece.get_node("FoodArt").is_visible_in_tree()," face=",face()," scale=",piece.get_node("FoodArt").scale," proxy=",world.get_node("FloatingTools").copies.has(piece.get_node("FoodArt").get_instance_id()))
