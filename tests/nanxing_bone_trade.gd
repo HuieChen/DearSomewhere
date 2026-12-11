@@ -206,7 +206,7 @@ func _run_route(locale:String)->void:
     verify(node("DeliveryReceipt")!=null and node("DeliveryCheck")!=null and not journey.state.events.mayor.done,"saved signature shows delivery feedback before filing completes")
     verify(node("DeliveryRecipient").text.contains("Star South" if locale=="en" else "南星"),"receipt names the actual recipient")
     verify(node("DeliveredEnvelope").get_meta("authored_role")=="cici_closed","Nanxing receives the original pink envelope")
-    verify(node("DeliveryHeading").text==("Delivered" if locale=="en" else "送达成功") and node("NanxingPawPrint")!=null,"the dedicated receipt shows the completed delivery and the actual paw print")
+    verify(node("DeliveryHeading").text==("Delivered" if locale=="en" else "已签收") and node("NanxingPawPrint")!=null,"the dedicated receipt shows the completed delivery and the actual paw print")
     verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty(),"signature and delivered status survive a fresh load")
     verify(not journey.submit("mayor:4",{"choice":"paw"},"community_center").is_empty(),"rapid duplicate signature cannot advance or issue a second receipt")
     await settle(.25)

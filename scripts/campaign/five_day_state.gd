@@ -135,6 +135,30 @@ func event(id:String)->Dictionary:
         if str(entry.id)==id:return entry
     return {}
 
+# These are Anne’s printed notes. Resolve them from the committed choice so an
+# older save and a language change describe the same journey, without rewriting it.
+func journal_note(id:String,english:bool,fallback:String="")->String:
+    var item:=event(id)
+    var flags:Dictionary=state.get("flags",{})
+    var line:Array=[]
+    match id:
+        "returned_mayor":
+            match flags.get("mayor_reply",""):
+                "ask":line=["替南星问了一句，狗也能报名吗？","I asked if dogs could sign up too."]
+                "decline":line=["替南星谢过了好意，又问了问邻镇还有什么活动。","I sent Star South’s thanks and asked what else was on in the next town."]
+        "cat_letter":
+            match flags.get("cat_open",""):
+                "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
+                "open":line=["我拆了年糕的信，又把它封了回去。豆包家说，它三点钟是去找布球的。","I opened Niangao’s letter and sealed it again. Doubao’s family say the three o’clock visits are about a cloth ball."]
+        "old_quarrel":
+            match flags.get("quarrel_route",""):
+                "edit":line=["Xanni 一眼就看见了我划的线。她问我，谁划的？","Xanni spotted my pen marks straight away. She asked who’d crossed out the words."]
+                "hold":line=["那封信在邮局搁了一阵，还是交给了 Xanni。她说她们早就和好了。","I kept the letter at the post office for a while. When I gave it to Xanni, she said they’d made up ages ago."]
+                "contact":line=["闹闹说，给她吧。我把信送到唱片店，Xanni 说她们早就和好了。","Naonao told me to go ahead. At the record shop, Xanni said they’d made up ages ago."]
+                "intact":line=["我把原封没动的信交给了 Xanni。她还挺想知道闹闹写了什么。","I gave Xanni the letter unopened. She was curious what Naonao had written."]
+    if not line.is_empty():return line[int(english)]
+    return str(item.get("memory_en" if english else "memory",fallback))
+
 func available(id:String)->bool:
     var item:=event(id)
     if not active() or item.is_empty() or int(item.day)>int(state.day):return false
@@ -366,7 +390,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         if id=="future_self":
             if not state.attic.has("3"):state.attic["3"]=[]
             if 0 not in state.attic["3"]:state.attic["3"].append(0)
-        state.journal.append({"id":id,"day":state.day,"title":item.title,"text":item.get("memory",item.title)})
+        state.journal.append({"id":id,"day":state.day,"title":item.title,"text":journal_note(id,false,item.title)})
         state.selected=""
         if id=="somewhere":state.finished=true
     state.minute=progress_minute()

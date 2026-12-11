@@ -33,7 +33,7 @@ func configure(value: Control, record: Dictionary) -> void:
     paper.name = "DeliveryReceiptPaper"
     UI.place(paper, self, CARD)
     _receipt_stock(paper, CARD.size)
-    var title := _ink(_tr("送达成功", "Delivered"), Rect2(115, 20, 493, 56), 39, INK)
+    var title := UI.paper_heading(paper,_tr("已签收", "Delivered"), Rect2(115, 20, 493, 56), 34)
     title.name = "DeliveryHeading"
 
     var event := str(record.token).get_slice(":", 0)
@@ -176,22 +176,9 @@ func _ink(words: String, box: Rect2, point_size: int, color: Color, lines:int=1)
     return label
 
 func _action(words: String, box: Rect2, primary := false) -> Button:
-    var button := UI.button(paper, words, box, _acknowledge)
-    var blank := StyleBoxEmpty.new()
-    for state in ["normal", "pressed", "hover", "hover_pressed"]:
-        button.add_theme_stylebox_override(state, blank)
     if primary:
-        button.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e8d5"),UI.ACTION_INSET))
-        button.add_theme_stylebox_override("hover",UI.label_stock(Color("f7efdf"),UI.ACTION_INSET))
-        button.add_theme_stylebox_override("pressed",UI.label_stock(Color("eaddc5"),UI.ACTION_INSET))
-        button.add_theme_stylebox_override("focus",UI.label_stock(Color("ebdbc0"),UI.ACTION_INSET))
-    else:
-        button.add_theme_stylebox_override("focus", UI.ink_focus())
-    button.add_theme_font_override("font", _font())
-    button.add_theme_font_size_override("font_size", 26 if primary else 32)
-    for state in ["font_color", "font_focus_color", "font_hover_color", "font_hover_pressed_color", "font_pressed_color"]:
-        button.add_theme_color_override(state, INK if state == "font_color" else RED)
-    return button
+        return UI.paper_action(paper,words,box,_acknowledge,true)
+    return UI.ink_action(paper,words,box,_acknowledge)
 
 func _font() -> Font:
     return Sheet.EN_HAND if host.preferences.values.language == "en" else Sheet.ZH_HAND

@@ -2053,8 +2053,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var paper:=UI.paper_leaf(root,Rect2(Vector2.ZERO,paper_size))
 		paper.name="BagPhotoGallery"
 		preload("res://scripts/ui/bag_item_view.gd").center_surface(paper,Rect2(Vector2.ZERO,paper_size))
-		var heading:=UI.label(paper,_tr("照片","Photos"),Rect2(48,30,720,54),32)
-		heading.add_theme_font_override("font",UI.ACTION_FONT)
+		UI.paper_heading(paper,_tr("照片","Photos"),Rect2(48,30,720,54))
 		var previous_id := ""
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
@@ -2466,7 +2465,7 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	if photos.is_empty():
 		var empty:=Label.new()
 		empty.name="EmptyPhotoPocket"
-		empty.text=_tr("没有符合条件的照片","No matching photos") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet")
+		empty.text=_tr("这里没找到照片","No photos here") if _photo_favorites_only or not _photo_place_filter.is_empty() else _tr("还没有照片","No photos yet")
 		empty.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		empty.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		empty.add_theme_font_size_override("font_size",26)
@@ -2813,12 +2812,12 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	var hunch_button:Button
 	if investigating:
 		var hunch_caption:=func()->String:
-			return _tr("记下猜测","Mark a hunch") if campaign.current_hunch().is_empty() else _tr("改猜测","Revise hunch")
+			return _tr("圈个地方","Circle a place") if campaign.current_hunch().is_empty() else _tr("换个地方","Move the circle")
 		hunch_button=UI.paper_action(root,hunch_caption.call(),Rect2(72,728,320,62),func():
 			var selecting:bool=not root.get_meta("pinning_hunch",false)
 			root.set_meta("pinning_hunch",selecting)
 			var pin:=root.get_node("MapHunch") as Button
-			pin.text=_tr("标在哪里？","Where on the map?") if selecting else hunch_caption.call())
+			pin.text=_tr("圈在哪儿？","Where on the map?") if selecting else hunch_caption.call())
 		hunch_button.name="MapHunch"
 		hunch_button.add_theme_font_size_override("font_size",25)
 	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
@@ -2836,7 +2835,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 				if campaign.journey.current_id()!=held_id or not campaign.remember_map_guess(destination):return
 				map.mark_letter_destination(destination)
 				root.set_meta("pinning_hunch",false)
-				hunch_button.text=_tr("改猜测","Revise hunch")
+				hunch_button.text=_tr("换个地方","Move the circle")
 				sound.play("paper")
 				return
 			_visit_map_destination(destination))
@@ -2854,6 +2853,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 		if field_notes.size()>1:note_bounds=Rect2(100,810,1145,82)
 		var thought:=UI.label(root,"",note_bounds,27,Color("fff2d8"))
 		thought.name="MapLetterLead"
+		thought.add_theme_font_override("font",UI.ACTION_FONT)
+		thought.add_theme_font_size_override("font_size",24)
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		thought.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -2864,7 +2865,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 		if field_notes.size()>1:
 			var turn:=UI.paper_action(root,"",Rect2(1260,827,225,54),map.turn_source.bind(1))
 			turn.name="TurnMapTestimony"
-			turn.tooltip_text=_tr("翻看听过的口信（Page Up / Page Down）","Browse the accounts you heard (Page Up / Page Down)")
+			turn.tooltip_text=_tr("翻看口信（Page Up / Page Down）","Read earlier messages (Page Up / Page Down)")
 			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
