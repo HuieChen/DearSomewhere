@@ -1476,12 +1476,7 @@ func _packing()->void:
         if int(answer.positions.get(item.id,[-1])[0])>=0:packed+=1
     finish_button.disabled=packed<step.items.size()
     if expected_token=="dog_gift:2":
-        var note := Reconciliation.sheet(area,Rect2(17,3,928,54),Color("efdbbe"),true)
-        area.move_child(note,pack_hint.get_index())
-        pack_hint.position=Vector2(35,4)
-        pack_hint.size=Vector2(876,49)
         pack_hint.text=_tr("骨头避开相框。用箱壁和胶球撑住它。","Keep the bone clear. Brace the frame with a wall and the ball.")
-        pack_hint.add_theme_font_size_override("font_size",20)
         if not finish_button.disabled:finish_button.text=_tr("试晃后封箱","Test and close")
     elif not finish_button.disabled:
         pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")

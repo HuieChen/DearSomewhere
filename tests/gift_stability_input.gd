@@ -66,6 +66,11 @@ func application() -> void:
     await put("process_template",Vector2(4,3))
     verify(host.modal.answer.positions.attachments==[2,3,true],"the turned papers fit in the narrow strip")
     verify(is_equal_approx(node("Pack_attachments").get_node("ApplicationDocument").rotation,PI*.5),"the print rotates with the paper")
+    var move := InputEventMouseMotion.new()
+    move.position = root.get_final_transform() * Vector2(534, 698)
+    move.global_position = move.position
+    Input.parse_input_event(move)
+    await settle(.1)
     await shot("application-packed")
     await click("CampaignFinish")
     verify(j.token()=="portfolio:2","the application advances to sealing")
