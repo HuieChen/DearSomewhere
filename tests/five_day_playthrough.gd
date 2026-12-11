@@ -6,6 +6,13 @@ var checks:=0
 var errors:Array[String]=[]
 var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
 var screenshot_events:Dictionary={}
+var follow_print:bool="--qa-letter-photo" in OS.get_cmdline_user_args()
+
+func check_print(where:String,expected:String)->void:
+    var print_on_desk:=node("BesideLetter")
+    verify(is_instance_valid(print_on_desk) and print_on_desk.photo_id==expected,"photograph beside the paper at "+where)
+    print("BESIDE_PAPER ",where," ",print_on_desk.photo_id if is_instance_valid(print_on_desk) else "missing")
+
 func _initialize()->void:
     for arg:String in OS.get_cmdline_user_args():
         if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=")+"/"
@@ -254,6 +261,7 @@ func read_attic_sheets()->void:
         await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
         await settle(.4)
         if not verify(node("KeptLetterDocument")!=null,"ink revealed after unfolding "+id):return
+        if follow_print and id.begins_with("self_"):check_print(id,"departure_photo")
         var joined:=PackedStringArray()
         var total:int=reader.pages.size()
         for i in total:
@@ -497,11 +505,17 @@ func run()->void:
                 var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[i]
                 verify(host.campaign._task_summary()==host._tr(object.room_hint,object.room_hint_en),"the task slip describes tonight's remaining object on night "+str(journey.state.day))
                 if not await click("AtticObject_"+str(i)):break
+                if follow_print and object.get("photo","")=="departure_photo":
+                    await settle(.45)
+                    await click("PhotoTurn");await settle(.3);await click("KeepBesideLetter")
+                    await shot("window-print-clip")
                 await click("SheetAction_0");await settle()
                 verify(node("PostalSecondFloor")==loft,"putting a keepsake back preserves the room")
                 var next:int=journey.next_evening_object()
                 var next_target:Control=loft.evening_items.get(next) if next>=0 else node("CampaignSleep")
                 verify(next_target!=null and next_target.has_focus(),"keyboard follows the saved keepsake on night "+str(journey.state.day))
+            if follow_print and int(journey.state.day)>=2:
+                verify(journey.state.flags.get("writing_photo","")=="departure_photo","the saved choice survives night "+str(journey.state.day))
             await shot("night_"+str(journey.state.day))
             var day:int=journey.state.day
             if day==4:
@@ -531,6 +545,10 @@ func run()->void:
             var coast:String=host.campaign.map_letter_note()
             verify(("lookout" if language=="en" else "观景台") in coast and coast==host.campaign._task_summary(),"the unclaimed card starts with the visit to the lookout")
         if not await open_current():break
+        if follow_print:
+            if token=="grandmother:3":check_print(token,"childhood_photo")
+            if token in ["somewhere:0","somewhere:1"]:check_print(token,"departure_photo")
+            if token=="war_letter:1":verify(node("BesideLetter")==null,"private photographs stay away from other people's letters")
         if token=="somewhere:0":
             verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
             await shot("last-writing-table")
@@ -577,6 +595,9 @@ func run()->void:
                     await settle(.3)
             "manuscript":await read_attic_sheets()
             "read","inspect":
+                if follow_print and token=="last_letter:1":
+                    check_print(token,"departure_photo")
+                    await shot("letter-to-anne")
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
                     await wait_for_card_cue("CardMatch_roars_with_pauses")
@@ -662,6 +683,9 @@ func run()->void:
             "sequence":
                 var first_action:int=host.modal.answer.get("actions",[]).size()
                 for index in range(first_action,current.actions.size() + (1 if token == "somewhere:1" else 0)):
+                    if follow_print and token=="somewhere:1":
+                        check_print("envelope "+str(index),"departure_photo")
+                        if index==1:await shot("slip-into-envelope")
                     var previous_hand:=node("LetterHandling")
                     await click("SequenceTarget")
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
