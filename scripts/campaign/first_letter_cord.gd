@@ -53,8 +53,17 @@ static func resting_bias(unwound:float,current:float)->float:
     return current
 
 static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
-    var start:=contact(unwound)
-    var tip:=tip_at(unwound,bias)
+    return _curve(contact(unwound),tip_at(unwound,bias))
+
+static func laid_down(lifted:PackedVector2Array)->PackedVector2Array:
+    # Keep a reachable end where the player left it. Only tuck it back when
+    # it would rest on the cap, outside the sheet, or across the lower stud.
+    var ray:=lifted[-1]-PIVOT
+    var tip:=PIVOT+ray.normalized()*maxf(ray.length(),106.0)
+    tip.y=clampf(tip.y,575.0,904.0)
+    return _curve(lifted[0],tip)
+
+static func _curve(start:Vector2,tip:Vector2)->PackedVector2Array:
     var chord:=tip-start
     var control:=start+chord*.47-chord.orthogonal()*.108
     var points:=PackedVector2Array()
@@ -65,6 +74,24 @@ static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
         points.append(start.lerp(control,t).lerp(control.lerp(tip,t),t))
     return points
 
+static func held_path(original:PackedVector2Array,grip_index:int,target:Vector2,limit:float)->PackedVector2Array:
+    # The paper only constrains a resting end. Rotate the exit on the stud
+    # and fit the lifted section to the finger without curling it back on itself.
+    var grip:=original[grip_index]-PIVOT
+    var turn:=grip.angle_to(target)
+    var held:=PIVOT+target.normalized()*clampf(target.length(),minf(RADIUS+6.0,limit),limit)
+    var start:=PIVOT+(original[0]-PIVOT).rotated(turn)
+    var span:=original[grip_index]-original[0]
+    var angle:=span.angle_to(held-start)
+    var ratio:=held.distance_to(start)/maxf(span.length(),.001)
+    var path:=PackedVector2Array()
+    for i in grip_index:
+        path.append(start+(original[i]-original[0]).rotated(angle)*ratio)
+    # Grabbing the middle must not shorten the remaining free tip.
+    for i in range(grip_index,original.size()):
+        path.append(held+(original[i]-original[grip_index]).rotated(turn))
+    return path
+
 static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,free:PackedVector2Array,slip:float,opacity:float)->void:
     if not atlas or opacity<=0.0:return
     var tint:=Color(1,1,1,opacity)
@@ -72,7 +99,12 @@ static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,free:PackedVe
     tint.a*=1.0-slip
     # The remaining cord length sits underneath the solid paper cap. The
     # stock art already shows both fixed strands between the fastenings.
-    _ribbon(canvas,atlas,free,tint)
+    if free.is_empty():return
+    var painted:=free.duplicate()
+    # The cap is narrower vertically than the winding radius. Start the ink
+    # behind the cap so its edge always meets the strand as the exit rotates.
+    painted.insert(0,PIVOT+(free[0]-PIVOT).normalized()*48.0)
+    _ribbon(canvas,atlas,painted,tint)
 
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
