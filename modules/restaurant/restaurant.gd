@@ -631,18 +631,22 @@ func _ask_guest() -> void:
 		return
 	last_model_notice = session.last_notice
 	_update_hud()
-	_open_modal("guest_talk", "", 1030)
+	var npc: Dictionary = session.current_customer
+	var conversation := _open_guest_dialogue("guest_talk", str(npc.id), str(npc.name), str(npc.last_chat))
+	conversation.advanced.connect(conversation.finish)
+
+func _open_guest_dialogue(kind: String, guest_id: String, speaker: String, line: String, choices: Array = []) -> Talk:
+	_open_modal(kind, "", 1030)
 	modal_panel.hide()
 	var conversation := Talk.new()
 	conversation.name = "GuestConversation"
 	conversation.locale = str(context.get("locale", "zh"))
 	conversation.authored_text_enabled = true
 	UI.place(conversation, modal, Rect2(0, 24, 1600, 900))
-	var npc: Dictionary = session.current_customer
-	conversation.configure(_word(str(npc.name)), _word(str(npc.last_chat)),[],"courier_source.jpg",preload("res://modules/restaurant/domain/truck_guests.gd").portrait(str(npc.get("id",""))))
-	conversation.advanced.connect(conversation.finish)
+	conversation.configure(_word(speaker), _word(line), choices, "courier_source.jpg", preload("res://modules/restaurant/domain/truck_guests.gd").portrait(guest_id))
 	conversation.closed.connect(_close_modal)
 	conversation.cue.connect(func(_kind: String): world.audio.play_effect("paper", .45))
+	return conversation
 
 func _clear_guest_conversation() -> void:
 	var conversation := modal.get_node_or_null("GuestConversation")
@@ -1234,6 +1238,16 @@ func _show_serve_feedback() -> void:
 	_pending_serve_result.clear()
 	world.clear_food()
 	_food_by_physics.clear()
+	if result.get("first_dish", false):
+		_pending_serve_letter = -1
+		var conversation := _open_guest_dialogue("feedback", str(result.customer_id), str(result.customer), str(result.feedback), [
+			{"id": "next", "text": _word("继续招待下一位")},
+			{"id": "recipe", "text": _word("把这道菜写入菜谱")},
+		])
+		conversation.chosen.connect(func(action: String):
+			if action == "recipe": _show_recipe_editor()
+			else: conversation.finish())
+		return
 	_open_modal("feedback", "这一口，客人怎么说", 1000)
 	_paper_modal()
 	var content := _reading_scroll(550)
@@ -1248,12 +1262,6 @@ func _show_serve_feedback() -> void:
 	_reading_line(feedback_title, _word(str(result.get("customer", "客人"))), 25, ACCENT)
 	var taste := _reading_section(content, "这一餐的感受")
 	_spoken_leaf(taste, _word(str(result.get("customer", "客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
-	if result.get("first_dish",false):
-		_pending_serve_letter = -1
-		var first_actions := _row(modal_body)
-		_button(first_actions, "继续招待下一位", _close_modal, 280)
-		_button(first_actions, "把这道菜写入菜谱", _show_recipe_editor, 320)
-		return
 	_review_bullets(taste, str(result.get("detail", "")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
 		_reading_bullets(taste, [("Asked for: %s" if context.get("locale", "zh") == "en" else "想吃的是：%s") % result.ordered_recipe_title])
