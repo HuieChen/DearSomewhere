@@ -590,7 +590,8 @@ func _war_reader(pages: Array, seen: Array) -> void:
         turn_scan=reading_stack.turn
     else:
         var tray:=_new_page_leaf()
-        var box:=READING_WELL.grow_individual(0,0,0,-54)
+        var print_size:=Vector2(698,1037)
+        var box:=Rect2(READING_WELL.position+Vector2(30,0),Vector2(print_size.x+24,READING_WELL.size.y-54))
         var scans:Array[ScrollContainer]=[]
         for i in 7:
             var scroll:=ScrollContainer.new()
@@ -605,7 +606,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             AuthoredMail.filter_paper(page_art)
             page_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             page_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            page_art.custom_minimum_size=Vector2(698,1037)
+            page_art.custom_minimum_size=print_size
             page_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
             scroll.add_child(page_art)
             scans.append(scroll)
