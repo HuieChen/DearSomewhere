@@ -236,13 +236,8 @@ func carry_to_plate() -> void:
 	await snap("05-plate")
 
 func finish() -> void:
+	if not await preload("res://tests/kitchen_legacy/truck_test_teardown.gd").retire(kitchen,self): failures.append("sound device still holds a kitchen voice")
 	var report := {"turns":turns,"hz":hz,"target":target,"checks":checks,"failures":failures,"shots":stats,"faces_c":temperatures}
 	FileAccess.open(out.path_join("blade.json"),FileAccess.WRITE).store_string(JSON.stringify(report))
 	print("BLADE hz=%d completed=%d checks=%d failures=%s" % [hz,turns,checks,failures])
-	world.audio.muted = true
-	world.audio.shutdown()
-	await create_timer(.25).timeout
-	kitchen.queue_free()
-	await process_frame
-	await create_timer(.25).timeout
 	quit(0 if failures.is_empty() else 1)

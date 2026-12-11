@@ -32,3 +32,10 @@
 | [Assemble with Care](https://store.steampowered.com/app/1202900/Assemble_with_Care/)、[TOEM](https://store.steampowered.com/app/1307580/TOEM/)、[Strange Horticulture](https://store.steampowered.com/app/1574580/Strange_Horticulture/) | 场景对象有自己的近看方式。 | 继续使用现有纸面样式、相机和可退回的摆盘台。 |
 
 这些条目记录作用和取舍。其余参考的操作前后截图、实际音效、分秒及异常路径仍待逐项试。保留项目已有的彩色手绘餐车，素材来源沿用工程清单。
+
+## 锅铲与出餐的取舍
+
+[Cooking Simulator 开发者的锅铲演示入口](https://store.steampowered.com/news/posts/?appids=641320&enddate=1562769375)把锅铲翻面单列为一项操作。[开发者后续更新](https://store.steampowered.com/news/posts/?appids=641320&enddate=1687364281&feed=steam_community_announcements)说明他们后来给翻面加了辅助键。这两处提供的是操作和可用性的依据，未对视频做逐帧测量。餐车沿用手绘锅具和原来的鼠标操作。滑到食物下面后，快速上挑让它翻面，慢慢端走则能保持原面朝上。区别要在食物落回锅里或落进盘里时看得见。
+
+[Little Chef 的官方演示](https://store.steampowered.com/app/3376500/Little_Chef_Cozy_Cooking/)显示玩家把牛奶、香蕉和鸡蛋投入同一口锅。结合前面的网页试玩，餐车遇到少一道工序时应当留下原物。没熟的菜可以带回锅边，已经改变的熟度、两面的焦色与摆盘去向都随同一块食材保留。顾客是否收到这道菜，以玩家最后的交付为准。本轮未取用上述游戏的美术、声音或台词。
+

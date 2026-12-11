@@ -33,6 +33,11 @@ var grip = preload("res://modules/restaurant/world/physical_grip.gd").new()
 var _bowl_captured: Dictionary = {}
 var _spoon_velocity: = Vector2.ZERO
 var _residue: = {"volume_ml": 0.0, "composition_ml": {}, "mixedness": 0.0, "layered": false, "colour_model": "weighted_srgb_visual_approximation"}
+const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
+const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+const TURN_PATH := TruckArt.DIRECTORY + "spatula_turn.webp"
+const FACE_PATH := TruckArt.DIRECTORY + "spatula.webp"
+static var _metal_pick: Image
 var _pick_image: Image
 var stir_feedback := 0.0
 func cup_mouth()->Rect2:
@@ -55,8 +60,11 @@ func can_pick(point: Vector2) -> bool:
 	var exposed := Rect2(-44,-22,69,44) if docked else artwork
 	if not exposed.has_point(local) or not artwork.has_point(local): return false
 	if _pick_image == null:
-		_pick_image = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind]).get_image()
-		if _pick_image.is_compressed(): _pick_image.decompress()
+		if kind == "black" and world.backdrop_context.get("food_truck", false):
+			_pick_image = _metal_pick_pixels()
+		else:
+			_pick_image = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind]).get_image()
+			if _pick_image.is_compressed(): _pick_image.decompress()
 	# Small slots in the spatula head are not separate interaction targets.
 	# A four-pixel tolerance bridges them without selecting the hidden handle
 	# or the empty rectangular corners of the artwork.
@@ -114,7 +122,28 @@ func _ready() -> void :
 		# spoon bowl keep their normal contacts with food, pan and work surface.
 		for other in world.utensils:
 			rigid.add_collision_exception_with(other.rigid)
+		if kind == "black":
+			# The room can paint while the worker prepares the two small original images.
+			if _metal_pick == null: Bitmap.prepare_image(FACE_PATH, false)
+			if not Bitmap.textures.has(TURN_PATH): Bitmap.prepare_image(TURN_PATH)
+			RenderingServer.frame_post_draw.connect(_prepare_metal_art, CONNECT_ONE_SHOT)
 	queue_redraw()
+
+static func _metal_pick_pixels() -> Image:
+	# Top-level alpha is exactly the painted face. Keep a CPU copy for hit tests
+	# so the first press never has to read the displayed texture back from the GPU.
+	if _metal_pick == null: _metal_pick = Bitmap.take_image(FACE_PATH, false)
+	return _metal_pick
+
+static func _metal_turn_texture() -> Texture2D:
+	if not Bitmap.textures.has(TURN_PATH):
+		var image := Bitmap.take_image(TURN_PATH)
+		Bitmap.textures[TURN_PATH] = ImageTexture.create_from_image(image)
+	return Bitmap.textures[TURN_PATH]
+
+func _prepare_metal_art() -> void:
+	_pick_image = _metal_pick_pixels()
+	_metal_turn_texture()
 
 func _build_spoon_bowl() -> void :
 
@@ -153,7 +182,7 @@ func paint(target: Node2D) -> void :
 	if kind=="black" and world.backdrop_context.get("food_truck",false) and active:
 		var turn:=maxf(stir_feedback,clampf(absf(angle_difference(rotation,cooking_angle()))/.9,0,1))
 		if turn>.30:
-			tex=preload("res://modules/restaurant/assets/truck_art.gd").texture("spatula_turn")
+			tex=_metal_turn_texture()
 			var h:=lerpf(bounds.size.y,bounds.size.y*.52,turn)
 			bounds.position.y+=(bounds.size.y-h)*.5
 			bounds.size.y=h
