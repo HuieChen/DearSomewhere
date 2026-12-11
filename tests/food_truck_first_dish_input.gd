@@ -111,6 +111,10 @@ func run() -> void:
 
 	if not await plate_dish(view):finish();return
 	check(game._serve_action.visible,"plating the actual food restores the serving shortcut")
+	if not await hit_action(view,"完成摆盘，回厨房"):finish();return
+	await press_control(view,game._serve_action)
+	check(game._modal_kind=="plating" and game.session.served==0,
+		"the serving shortcut reopens the real plate without handing it over")
 	await capture_pan("plating")
 	if not await hit_action(view,"拍照并交给顾客"):finish();return
 	await create_timer(.85).timeout
@@ -165,6 +169,8 @@ func run() -> void:
 func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if board:
 		await pick_first_stock(view,id,grip)
+	elif id == "mushroom":
+		if not await pick_small_stock(view,id): return false
 	else:
 		await pick_painted_ingredient(view,id,grip)
 	var world = view.kitchen.world
@@ -201,7 +207,35 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	await create_timer(.1).timeout
 	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the ingredient name is visible while pointing at the original cutout")
 	await capture_pan("fridge")
+	for control: Control in [room.stock_entry,room.stock_name,room.back]:
+		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
+			"storage footer text is larger and stays above the bottom edge")
 	await press_control(view,slot,grip)
+
+func pick_small_stock(view: Control, id: String) -> bool:
+	var room = view.kitchen.truck_room
+	await press_control(view,room.fridge_entry)
+	var slot: Control = room.buttons[id]
+	var transform := slot.get_global_transform_with_canvas()
+	var pickup := Vector2.INF
+	for y in range(2, int(slot.size.y)-2):
+		for x in range(2, int(slot.size.x)-2):
+			var point := Vector2(x,y)
+			if not slot.hits_ink(point) and slot._has_point(point) and room._storage_slot_at(room.fridge,transform*point)==slot:
+				pickup = transform * point
+				break
+		if pickup.is_finite(): break
+	check(pickup.is_finite(),"the small mushroom has a reachable margin beyond its painted outline")
+	if not pickup.is_finite(): return false
+	await pointer(view,pickup,"move")
+	await create_timer(.08).timeout
+	check(room.stock_name.text==slot.accessibility_name and room.stock_name.is_visible_in_tree() and slot.moving_art.modulate.r>1.0,
+		"hovering near the mushroom immediately marks it as available to pick up")
+	await capture_pan("small-stock-hover")
+	await pointer(view,pickup,"down")
+	await pointer(view,pickup,"up")
+	await create_timer(.5).timeout
+	return true
 
 func chop_and_transfer(view: Control) -> bool:
 	var w = view.kitchen.world

@@ -950,7 +950,7 @@ func _update_hud() -> void :
 		heat_guide.present(feedback)
 
 func _update_first_dish_actions() -> void:
-	var guided := session.first_dish_pending or (session.phase == "prep" and not _first_orders.is_empty())
+	var guided: bool = session.first_dish_pending or (session.phase == "prep" and not _first_orders.is_empty())
 	if not guided:
 		_recipe_action.show()
 		_serve_action.show()
@@ -2367,13 +2367,13 @@ func _hotspot(node_name: String, rect: Rect2, tip: String, callback: Callable) -
 	button.pressed.connect(callback)
 	hud.add_child(button)
 
-func _dock_button(parent: Node, text: String, callback: Callable, width: float) -> Button:
+func _dock_button(parent: Node, text: String, callback: Callable, width: float, truck_font_size := 26) -> Button:
 	var button: = _button(parent, text, callback, width)
 	button.custom_minimum_size.y = 34
 	button.add_theme_font_size_override("font_size", 18)
 	if context.get("food_truck", false):
 		UI.apply_button_style(button)
-		button.add_theme_font_size_override("font_size",26)
+		button.add_theme_font_size_override("font_size",truck_font_size)
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			button.add_theme_color_override(state, DARK)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
