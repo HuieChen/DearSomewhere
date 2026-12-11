@@ -4,13 +4,19 @@ extends "res://tests/five_day_playthrough.gd"
 const Journey=preload("res://scripts/campaign/five_day_state.gd")
 
 func handle(count:int)->bool:
+    var work:=node("LetterHandling")
     await click("SequenceAction")
+    if not verify(work.held and not work.tracking,"paper is held before operation "+str(count)):return false
     await click("SequenceTarget")
-    await settle(.68)
+    for frame in 150:
+        if not is_instance_valid(work) or not work.is_inside_tree():break
+        await process_frame
+    await settle(.15)
     return verify(is_instance_valid(host.modal) and host.modal.answer.get("actions",[]).size()==count,"hand operation %d"%count)
 
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
+    root.unfocusable=true
     root.mode=Window.MODE_WINDOWED
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
