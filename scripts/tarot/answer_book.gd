@@ -84,7 +84,7 @@ func _ready() -> void:
 	guide = UI.label(self,"",Rect2(200,750,1200,60),23,Color("#f4dfb9"))
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	close_cover = UI.paper_action(self,words("合上书","Close cover"),Rect2(700,812,200,50),_shut)
+	close_cover = UI.paper_action(self,words("合上书","Close book"),Rect2(700,812,200,50),_shut)
 	close_cover.name = "CloseCover"
 	var leave := UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	leave.name = "PutBookDown"
@@ -98,10 +98,10 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		answer.text = str(entries[page][1 if locale == "en" else 0])
-	guide.text = words("沿书口滑动，松手翻开。","Slide along the edge. Let go to open.")
+	guide.text = words("沿书边拖动，松手翻开。","Slide along the edge. Let go to open.")
 	guide.visible = page < 0 and not opening
 	accessibility_name = words("答案之书","Book of Answers")
-	var controls := words("拖书口选页，拖页角单翻。左右键单翻，翻页键跳二十页。","Slide along the edge to pick a page. Drag a corner or use the arrows for one page. Page Up and Page Down skip twenty.")
+	var controls := words("沿书边拖动选页。拖页角或按左右键翻一页，按翻页键跳二十页。","Slide along the edge to pick a page. Drag a corner or use the arrows for one page. Page Up and Page Down skip twenty.")
 	accessibility_description = (answer.text + " " + controls) if page >= 0 else guide.text + " " + words("方向键选页，回车翻开。","Choose with the arrows and press Enter to open.")
 	queue_redraw()
 	turning_leaf.queue_redraw()

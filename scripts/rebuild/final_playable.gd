@@ -109,7 +109,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--final-save="): core.save_path=arg.trim_prefix("--final-save=")
 	add_child(core)
-	core.save_failed.connect(func(message:String): _show_save_problem(_tr("进度暂时无法保存，当前场景会保留。请稍后重试。","Progress could not be saved. This scene will stay open; please try again."),message))
+	core.save_failed.connect(func(message:String): _show_save_problem(_tr("没能保存进度。先留在这里，稍后再试。","Couldn’t save your progress. You can stay here and try again."),message))
 	sound=Sound.new()
 	sound.settings_path="user://final_v2/audio_settings.cfg"
 	add_child(sound)
@@ -276,10 +276,10 @@ func _prepare_quit() -> bool:
 	if is_instance_valid(_observation) and not _observation.checkpoint_for_quit():return false
 	if is_instance_valid(modal) and modal.has_method("checkpoint_for_quit"):
 		if not modal.checkpoint_for_quit():
-			_show_save_problem(_tr("物件的当前状态还没保存成功，窗口暂时保留。","This item's state has not been saved. The window will stay open."),core.last_save_error)
+			_show_save_problem(_tr("手上的改动没存下来，游戏会先开着。","Couldn’t save your changes. The game will stay open."),core.last_save_error)
 			return false
 	elif not core.state.active_operation.is_empty():
-		_show_save_problem(_tr("请先收好正在操作的纸件，再关闭游戏。","Please put away the paper you are handling before closing."))
+		_show_save_problem(_tr("先把手里的纸收好，再退出。","Put the paper away before you quit."))
 		return false
 	if campaign.active():
 		if campaign.persist():return true
@@ -287,7 +287,7 @@ func _prepare_quit() -> bool:
 		return false
 	if not _save_resolution_drafts():return false
 	if not core.save_game():
-		_show_save_problem(_tr("进度还没有保存成功，窗口暂时保留。","Progress has not been saved. The window will stay open."),core.last_save_error)
+		_show_save_problem(_tr("进度没存下来，游戏会先开着。","Couldn’t save your progress. The game will stay open."),core.last_save_error)
 		return false
 	return true
 
@@ -621,7 +621,7 @@ func _chapter_select()->void:
 func _start() -> void:
 	if busy:return
 	if campaign.journey.has_save():
-		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("当前五日旅程会另存为备份，然后从第一天开始。","The current five-day journey will be backed up before starting again."),[[_tr("开始新旅程","Start over"),func():await _fresh()]],true)
+		_sheet(_tr("开始新旅程？","Start a new journey?"),_tr("会先备份这次的进度，再从第一天开始。","We’ll back up your save before you start again on Day 1."),[[_tr("开始新旅程","Start over"),func():await _fresh()]],true)
 		return
 	await _fresh()
 
@@ -1176,7 +1176,9 @@ func _shop_room(place: String) -> void:
 	if place=="record_store" and campaign.shop_open(place):
 		_record_turntable()
 	var exit_x:=1350 if place=="record_store" else 42
-	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
+	var street_label:=_tr("回到街上","Leave shop")
+	var exit_label:=street_label+" ▶" if place=="record_store" else "◀ "+street_label
+	var exit_door:=UI.paper_action(stage,exit_label,Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
@@ -2056,7 +2058,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var previous_id := ""
 		if _bag_selected_index >= 0 and _bag_selected_index < _bag_entries.size():
 			previous_id = str(_bag_entries[_bag_selected_index].get("id", ""))
-		UI.paper_action(paper,"◀  "+_tr("返回背包","Back to bag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
+		UI.paper_action(paper,"◀  "+_tr("回到邮袋","Mailbag"),Rect2(48,92,206,46),func():_bag_photos_visible=false;_bag(previous_id,false,campaign.active())).name="BackToBag"
 		UI.paper_close(paper,Rect2(paper_size.x-101,26,54,54),_dismiss_modal.bind(true)).name="CloseBag"
 		var places:Array[String]=[""]
 		var place_labels:Dictionary={}
@@ -2724,7 +2726,7 @@ func _save_resolution_drafts(capture_open:bool=true) -> bool:
 		if id in core.CASE_IDS and core.resolution_view(id).is_empty():_resolution_drafts[id]=draft
 	var error:String=DraftStore.write(core.save_path+".drafts-v1.json",_resolution_drafts)
 	if not error.is_empty():
-		_show_save_problem(_tr("记录还没有保存成功，当前场景会保留。请稍后重试。","Your notes have not been saved. This scene will stay open; please try again."),error)
+		_show_save_problem(_tr("手记没存下来。先留在这里，稍后再试。","Couldn’t save your notes. You can stay here and try again."),error)
 		return false
 	return true
 
@@ -3038,8 +3040,8 @@ func _request_quit()->void:
 	root.cancel_requested.connect(cancel)
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new();root.add_child(paper)
 	paper.configure(_tr("退出游戏？","Quit game?"),
-		"" if from_title else _tr("当前进度会保存，下次可以继续旅程。","Your progress will be saved so you can continue next time."),
-		[[_tr("继续游玩","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel,true,from_title)
+		"" if from_title else _tr("退出前会自动保存，下次从这里继续。","We’ll save your place before you quit."),
+		[[_tr("继续游戏","Keep playing"),cancel],[_tr("退出游戏","Quit game") if from_title else _tr("保存并退出游戏","Save and quit"),_close_window_after_save]],cancel,true,from_title)
 	if from_title:_wire_cover_paper(paper)
 	sound.play("paper")
 
@@ -3066,10 +3068,10 @@ func _pause(return_from_settings:bool=false) -> void:
 func _build_pause_sheet(root:Control,focus_on_open:bool)->Control:
 	var paper:=preload("res://scripts/ui/paper_sheet.gd").new()
 	root.add_child(paper)
-	paper.configure(_tr("暂歇一会儿","Pause"),"",[
-		[_tr("回到场景","Resume"),_dismiss_modal],
+	paper.configure(_tr("歇一会儿","Pause"),"",[
+		[_tr("继续游戏","Resume"),_dismiss_modal],
 		[_tr("设置","Settings"),_settings_page],
-		[_tr("保存并回到封面","Save and title"),_save_to_title],
+		[_tr("保存并回封面","Save & return to title"),_save_to_title],
 		[_tr("退出游戏","Quit game"),_request_quit]
 	],_dismiss_modal.bind(true),focus_on_open)
 	return paper

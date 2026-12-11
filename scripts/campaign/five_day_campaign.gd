@@ -1457,7 +1457,7 @@ func map_letter_note()->String:
         if not at("post_office"):return host._tr("回邮局柜台，取今天余下的邮件。","Pick up the remaining mail at the post office counter.")
         return ""
     if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
-        return host._tr("带回邮局书桌 · %s","Back to the post office desk · %s") % host._tr(str(current.title),str(current.title_en))
+        return host._tr("带回邮局书桌 · %s","Post office desk · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
         "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Xiaoliu at the Sea Steps flats and ask which pages she wants to send.")
         "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
@@ -1803,11 +1803,11 @@ func _satchel_action(current:Dictionary)->String:
         "talk":
             var who := str(current.speaker)
             if who=="Anne":return host._tr("在柜台边待一会儿","Stay a moment")
-            return host._tr("找 %s 说话" % who,"Talk to %s" % EN_SPEAKERS.get(who,who))
+            return host._tr("和%s聊聊" % who,"Talk to %s" % EN_SPEAKERS.get(who,who))
         "inspect":return host._tr("拿起来看","Take a closer look")
         "read":return host._tr("展开信纸","Read the letter")
         "sort", "order":return host._tr("摊开核对","Lay it out")
-        "choice":return host._tr("想想怎么处理","Decide what to do")
+        "choice":return host._tr("拿个主意","Decide")
         "sequence":return host._tr("放到手边","Set it on the table")
         "pack":return host._tr("装进去","Pack it up")
         "strike":return host._tr("摊开原稿","Open the draft")
@@ -1929,7 +1929,7 @@ func _postal_conclusion(id:String,choices:Dictionary) -> String:
                 return host._tr("Arthur 的收音机调好了，是棋摊常放的那首。","Arthur’s radio is set to the tune he plays at the chess table.")
         "dog_gift":
             var packing:Dictionary=choices.get("2",{})
-            if not packing.is_empty() and State.gift_test(journey.event(id).steps[2].items,packing.get("positions",{})).is_empty():
+            if not packing.get("positions",{}).is_empty():
                 var garden:bool=journey.state.flags.get("dog_photo","garden")=="garden"
                 return host._tr("胶球抵着相框。框里是院子的那张合照。","The ball braces the frame. Inside it is the photograph from the garden.") if garden else host._tr("胶球抵着相框。框里是书桌旁的那张合照。","The ball braces the frame. Inside it is the photograph beside the desk.")
     return ""
@@ -1943,19 +1943,19 @@ func evening_lead(english:bool)->String:
 
 func _task_summary()->String:
     if journey.state.get("finished",false) and journey.current_id().is_empty():
-        return host._tr("末信已经寄出。","Your letter has been posted.")
+        return host._tr("最后一封信寄出去了。","Your letter has been posted.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
-            if host.post_office_room_index==0:return host._tr("先到右边的书桌。楼梯就在那一间。","Go right to the writing room. The stairs are in there.")
+            if host.post_office_room_index==0:return host._tr("楼梯在右边那间，书桌旁。","The stairs are by the desk in the room to the right.")
             return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
-        return host._tr("回邮局，上楼过夜。","Head back to the post office for the night.")
+        return host._tr("回邮局，上楼歇歇。","Head back to the post office for the night.")
     if journey.token()=="maya_truth:letter":
         return host._tr("去邮局书桌看 Jo 的信。","Read Jo’s letter on the post office writing desk.")
     if journey.token()=="grandmother:2":
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
-            "inside":return host._tr("捏住露出的纸边，抽出外婆的信。","Take the edge of the paper and draw out Grandma’s letter.")
+            "inside":return host._tr("捏住纸边，抽出外婆的信。","Pull Grandma’s letter out by the edge.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
         return host._tr("看看外婆的信封。","Look at Grandma’s envelope.")
     if not _morning_seen():
@@ -1964,12 +1964,12 @@ func _task_summary()->String:
     if _awaiting_pickup():
         if journey.token()=="grandmother:1":return host._tr("拿 Anne 的信。","Take Anne’s letter.")
         if not at("post_office"):return map_letter_note()
-        return host._tr("收取柜台上的邮件。","Collect the mail from the counter.")
+        return host._tr("拿上柜台的信。","Pick up the mail at the counter.")
     var id:String=journey.current_id()
     if id.is_empty():
-        return host._tr("回邮局结束今天的班次。","Return to the post office to end the shift.")
+        return host._tr("回邮局交班。","Head back to the post office to clock out.")
     var item:Dictionary=journey.event(id)
-    if journey.token()=="future_self:1":return host._tr("看过的纸，照原样收回信封。","Put the sheets back in the envelope the way they were.")
+    if journey.token()=="future_self:1":return host._tr("照原样把信纸装回去。","Put the pages back in the same order.")
     if journey.current_step().get("place")=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
@@ -1981,7 +1981,7 @@ func _task_summary()->String:
     var place:=str(current.get("place",""))
     if at(place) and current.kind=="talk":
         if host.view=="world" and place in host.SHOP_INTERIORS:
-            return host._tr("到了，去门口看看。","Here we are. Try the shop door.")
+            return host._tr("去店门口看看。","Try the shop door.")
         if journey.token() in ["cat_letter:5","cici_forward:2","theo:3","radio:3","dog_gift:4","performance:0"]:
             return map_letter_note()
         return _satchel_action(current)
@@ -2003,7 +2003,7 @@ func show_mail_records(scroll_position:=0.0)->void:
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
     UI.reading_scale(paper,1.24)
-    UI.label(paper,host._tr("Anne 的随信手记","Anne’s field notes"),Rect2(65,41,449,47),29,UI.INK).name="MailRecordsHeading"
+    UI.paper_heading(paper,host._tr("随信手记","Field notes"),Rect2(65,41,449,47)).name="MailRecordsHeading"
     UI.ink_action(paper,"×",Rect2(530,34,48,48),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var text:=""
     for completed:String in State.DELIVERY_MILESTONES:
@@ -2016,7 +2016,7 @@ func show_mail_records(scroll_position:=0.0)->void:
         var item:Dictionary=journey.event(str(entry.get("id","")))
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
         var note:String=str(item.get("memory_en","")) if english else str(entry.text)
-        text+=host._tr("第 %d 日 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
+        text+=host._tr("第 %d 天 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
     var translated:Dictionary={}
     if english:
         for item:Dictionary in journey.catalog.events:
@@ -2062,9 +2062,10 @@ func show_mail_records(scroll_position:=0.0)->void:
         var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))
         if not record.is_empty():text+="\n"+record+"\n"
     if text.is_empty():
-        text=host._tr("今天还没记下什么。","Nothing written here yet.")
+        text=host._tr("这页还是空的。","This page is still blank.")
     var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),28)
     body.name="CampaignJournalText"
+    body.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
@@ -2078,7 +2079,7 @@ func show_mail_records(scroll_position:=0.0)->void:
         map_key.keycode=KEY_M
         open_map.shortcut=Shortcut.new()
         open_map.shortcut.events=[map_key]
-    var tasks:=UI.paper_action(paper,host._tr("回到任务单","Back to tasks"),Rect2(390,550,165,46),show_tasks)
+    var tasks:=UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(390,550,165,46),show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
@@ -2086,26 +2087,27 @@ func localized_error(message:String)->String:
     if message.is_empty():return ""
     var statuses:Dictionary={
         "面包袋还在棋摊下。":["面包袋还在棋摊下。","The bread bag is still under the chess stall."],
-        "这一步已经变化，请重新查看。":["这一步已经变化，请重新查看。", "This step has changed. Take another look."],
-        "先到信件所指的地点，再完成这一步。":["先到信件所指的地点，再完成这一步。", "Go to the location on the letter first."],
+        "这一步已经变化，请重新查看。":["事情有了变化，再看一眼。", "Something’s changed. Take another look."],
+        "先到信件所指的地点，再完成这一步。":["先去信上写的地方。", "Head to the address on the letter first."],
         "还有记录尚未核对，可以在本子里查看。":["还有一条没核对，翻翻本子。", "There’s still a detail to check in your notes."],
         "先把骨头交给南星。":["先把骨头交给南星。", "Give Star South the bone first."],
         "还有一页没有看过。":["还有一页没有看过。", "There is still a page to read."],
-        "先听完这段交谈。":["先听完这段交谈。", "Hear the conversation through first."],
-        "请选择一个处理方向。":["请选择一个处理方向。", "Choose how to handle this item."],
+        "先听完这段交谈。":["等他们把话说完。", "Let them finish first."],
+        "请选择一个处理方向。":["这件事，你打算怎么办？", "What would you like to do?"],
         "记录还对不上，再看看信封上的信息。":["和信封上写的对不上，再看一眼。", "That doesn’t match the envelope. Take another look."],
         "还有物件没有装好。":["还有东西在盒子外面。", "There’s still something outside the box."],
-        "摆放位置无效。":["摆放位置无效。", "That position won't work."],
+        "摆放位置无效。":["这里放不下，挪个地方试试。", "It won’t fit here. Try another spot."],
         "物件要完整放进箱内。":["露出盒边了，往里挪一点。", "It’s sticking out. Move it a little farther in."],
+        "内衬占了这个位置。":["碰到纸板内衬了。", "It catches on the cardboard lining."],
         "物件重叠了，挪开一点再封装。":["两件东西压在一起了，挪开一点。", "Those two are on top of each other. Slide one over."],
-        "按物件当前状态继续操作。":["这一步尚未完成", "Step incomplete"],
+        "按物件当前状态继续操作。":["还差一步，再看一眼手里的东西。", "Take another look at what you’re holding."],
         "味道还没对上，再看看菜摊记录，可以重新试做。":["味道不太对，再看一眼菜摊的配方。", "That tastes a little off. Check the recipe from the stall."],
         "这一份还没有完成。":["这一份还没有完成。", "This batch isn't finished yet."],
         "录音还在播放。":["录音还在播放。", "The recording is still playing."],
         "先听到贺卡里的那声怪兽吼。":["先听到贺卡里的那声怪兽吼。","Listen until the monster roars."],
         "声音没对上，再打开听一次。":["声音没对上，再打开听一次。","The sounds don't match. Fold it and listen again."],
-        "划改位置无效。":["划改位置无效。", "That line can't be crossed out."],
-        "写下一句话就好。":["写下一句话就好。", "Write at least one line."],
+        "划改位置无效。":["这行得留着。", "Keep this line."],
+        "写下一句话就好。":["写一句就好。", "One line is enough."],
         "这张纸最多容纳两千字。":["这张纸最多容纳两千字。", "This sheet can hold up to 2,000 characters."],
         "先写上收件人。":["先写上收件人。", "Add a recipient first."],
         "走近声音的来源，再拿起贺卡。":["再走近一点就能拿到贺卡了。", "A little closer and you can reach the card."],

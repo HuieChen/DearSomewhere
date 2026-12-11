@@ -75,7 +75,7 @@ func run()->void:
     await shot("xiaoliu-packing")
     var cv:=node("Pack_cv")
     var start:=root.get_final_transform()*cv.get_global_rect().get_center()
-    var first_cell:=root.get_final_transform()*(node("PackingBox").get_global_transform()*(cv.size*.5))
+    var first_cell:=root.get_final_transform()*(node("PackingBox").get_global_transform()*(Vector2(pack.cell_size,0)+cv.size*.5))
     var down:=InputEventMouseButton.new()
     down.button_index=MOUSE_BUTTON_LEFT
     down.button_mask=MOUSE_BUTTON_MASK_LEFT
@@ -99,18 +99,17 @@ func run()->void:
     up.global_position=first_cell
     Input.parse_input_event(up)
     await settle(.30)
-    verify(pack.answer.positions.get("cv",[])==[0,0,false],"mouse drag sets the résumé in its actual first slot")
+    verify(pack.answer.positions.get("cv",[])==[1,0,false],"mouse drag sets the résumé beside the lining")
     await click("Pack_portfolio")
     var blocked_cell:Vector2=node("PackingBox").get_global_transform()*(Vector2.ONE*(pack.cell_size*.5))
     await click_at(blocked_cell)
-    verify(not pack.answer.positions.has("portfolio") and pack.answer.positions.get("cv",[])==[0,0,false],
-        "the folder bounces back from the occupied slot")
-    var slim:bool=pack.step.columns==5
-    var cells:Dictionary={"cv":Vector2(0,0),"portfolio":Vector2(2,0),"attachments":Vector2(0,3) if slim else Vector2(5,0),"process_template":Vector2(2,3) if slim else Vector2(0,3),"contact_slip":Vector2(4,3) if slim else Vector2(2,3)}
+    verify(not pack.answer.positions.has("portfolio") and pack.answer.positions.get("cv",[])==[1,0,false],
+        "the folder bounces back from the lining")
+    var cells := {"cv":Vector2(1,0), "portfolio":Vector2(3,0), "attachments":Vector2(2,3), "process_template":Vector2(4,3), "contact_slip":Vector2(0,0)}
     for id:String in cells:
         if id!="cv":
             await click("Pack_"+id)
-            if id=="attachments" and slim:await click("PackRotate")
+            if id=="attachments":await click("PackRotate")
             var board:=node("PackingBox")
             var cell_center:Vector2=(cells[id]+Vector2(.5,.5))*pack.cell_size
             await click_at(board.get_global_transform()*cell_center)
@@ -119,9 +118,8 @@ func run()->void:
         verify(stored.z_index>node("PackingBox").z_index and stored.z_index<node("BoxFrontWall").z_index,
             id+" settles inside the box")
     verify(not pack.finish_button.disabled,"placing all five materials enables the finish action")
-    if slim:
-        verify(is_equal_approx(node("Pack_attachments").get_node("ApplicationDocument").rotation,PI*.5),
-            "rotating the attachment turns its paper and printed heading")
+    verify(is_equal_approx(node("Pack_attachments").get_node("ApplicationDocument").rotation,PI*.5),
+        "rotating the attachment turns its paper and printed heading")
     await shot("xiaoliu-packed")
     host._close()
     host.core.state.location="community_center"

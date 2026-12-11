@@ -52,6 +52,19 @@ static func packing_tray(parent:Control,open_lid:=false)->void:
     painted_face(parent,[Vector2(0,h),Vector2(w,h),Vector2(w-7,h-7),Vector2(7,h-7)],FRONT)
     painted_face(parent,[Vector2.ZERO,Vector2(7,8),Vector2(7,h-7),Vector2(0,h)],SIDE)
 
+static func packing_insert(parent: Control, rect: Rect2) -> void:
+    # Use the same painted cardboard as the walls, with a visible folded edge.
+    var face := Rect2(rect.position + Vector2(2, 2), rect.size - Vector2(4, 4))
+    swatch(parent, face, SIDE)
+    var top := Rect2(face.position, face.size - Vector2(5, 8))
+    swatch(parent, top, FRONT)
+    var fold := Line2D.new()
+    fold.width = 2.0
+    fold.default_color = Color("f0d5a2", 0.56)
+    fold.points = PackedVector2Array([top.position + Vector2(2, 2), Vector2(top.end.x - 2, top.position.y + 2)])
+    parent.add_child(fold)
+
+
 # A separate foreground lip hides the contents at the front of the box.
 # Picking an object up lifts it back over this edge.
 static func packing_front(parent:Control)->void:
