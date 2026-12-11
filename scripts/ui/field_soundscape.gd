@@ -6,7 +6,7 @@ const SHOP_VOICES := {
 	"bookstore":[["book_pages","paper_unfold.wav",false,-23.0,470.0,1.0]],
 	"record_store":[["record_sleeve","paper_slide.wav",false,-23.0,460.0,.7],["record_needle","res://assets/audio/snap.wav",false,-30.0,340.0,3.8]],
 	"tarot_shop":[["tarot_cards","tarot/shuffle-stroke.wav",false,-24.0,440.0,1.3]],
-	"food_truck":[["food_truck",KITCHEN+"simmer_sauce_01.wav",true,-14.0,650.0,0.0],["truck_pan",KITCHEN+"lid_tick_01.wav",false,-25.0,470.0,2.0]],
+	"food_truck":[["food_truck",KITCHEN+"simmer_sauce_02.wav",true,-17.0,650.0,0.0],["truck_pan",KITCHEN+"lid_tick_01.wav",false,-25.0,470.0,2.0]],
 }
 const Sea := preload("res://scripts/ui/street_sea_recording.gd")
 var road:Control
