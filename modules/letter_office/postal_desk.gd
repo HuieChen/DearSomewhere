@@ -1,5 +1,5 @@
 extends Node2D
-signal keepsake_action(word:String)
+signal keepsake_action(word:String, source:String)
 
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Composer=preload("res://extensions/collage_letter/scripts/v3/composer.gd")
@@ -620,7 +620,7 @@ func on_sent(mark:String)->void:
 		if key!="own":state.shelved["own"]=state.draft
 		state.sent.pop_back();state.active_letter=key;state.draft=old_draft;cancel_packaging()
 		status.text=t("封好的信仍在桌上，请再试一次。","Your letter is still on the desk. Please try again.");return
-	keepsake_action.emit("Make")
+	keepsake_action.emit("Make","sealed_letter")
 	cancel_packaging()
 	remove_child(composer);composer.queue_free()
 	load_page()
@@ -691,7 +691,7 @@ func switch_letter(key:String,shared:Dictionary={})->void:
 	if not shared.is_empty() and not draft().has("shared_word"):
 		draft().shared_word=shared.word
 		composer.add_fragment(shared,Composer.PAGE.position+Vector2(42,85))
-	if save_game() and not shared.is_empty():keepsake_action.emit("Exchange")
+	if save_game() and not shared.is_empty():keepsake_action.emit("Exchange","sea_scrap")
 	queue_redraw()
 
 func filed(who:String)->Dictionary:
@@ -821,7 +821,7 @@ func keep_reward(word:String)->void:
 	state.rewards.append(word)
 	if not write_state():
 		state.rewards.erase(word);return
-	keepsake_action.emit("Exchange")
+	keepsake_action.emit("Exchange","reply_scrap")
 	var piece=Source.item("reply_"+word,t("回信里夹着的纸片","A scrap from a reply"),"","note")
 	piece.cuts=[Source.region(word)]
 	stocks.append(piece)

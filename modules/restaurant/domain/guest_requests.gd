@@ -78,15 +78,66 @@ static func conversation(guest: Dictionary, turn: int) -> String:
 		"free": ["不用再问我了，端来我尝。", "No need to ask me again. Bring it over and I'll try it."]}
 	return lines.get(kind, lines.free)[1 if en else 0]
 
-static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary) -> void:
+## Look at the finished plate: two groups of bites, or sauce that reaches
+## food on only one side. The middle is shared so a tight pile doesn't qualify.
+static func plate_contrast(snapshot: Dictionary, catalog: Dictionary) -> String:
+	var placed: Array[Dictionary] = []
+	for item: Dictionary in snapshot.get("ingredients", []):
+		var id := str(item.get("id", ""))
+		var food: Dictionary = catalog.get(id, {})
+		var position: Array = item.get("plate_position", [])
+		if position.size() == 2 and not food.is_empty() and str(food.get("dispense_mode", "")).is_empty() and food.get("category", "") != "seasoning":
+			placed.append({"id": id, "position": Vector2(float(position[0]), float(position[1]))})
+	if placed.size() < 2:
+		return ""
+
+	var sauce_points := PackedVector2Array()
+	for stroke: Dictionary in snapshot.get("presentation", {}).get("strokes", []):
+		if float(stroke.get("amount_ml", 0.0)) < 0.75:
+			continue
+		for point: Array in stroke.get("points", []):
+			sauce_points.append(Vector2(float(point[0]), float(point[1])))
+
+	# Either orientation can separate two flavours. A bowl of broth shares
+	# the seasoning between bites, so a dish with broth uses only the food layout.
+	var separated_ingredients := false
+	for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+		var flavours := [{}, {}]
+		var dressed := [false, false]
+		var shared_middle := false
+		for bite in placed:
+			var distance: float = bite.position.dot(axis)
+			if absf(distance) < 0.18:
+				shared_middle = true
+				continue
+			var side := int(distance > 0.0)
+			flavours[side][bite.id] = true
+			for point in sauce_points:
+				if bite.position.distance_squared_to(point) <= 0.24 * 0.24:
+					dressed[side] = true
+					break
+		if shared_middle or flavours[0].is_empty() or flavours[1].is_empty():
+			continue
+		if float(snapshot.get("water_ml", 0.0)) <= 0.001 and dressed[0] != dressed[1]:
+			return "sauce"
+		if flavours[0] != flavours[1]:
+			separated_ingredients = true
+	return "ingredients" if separated_ingredients else ""
+
+static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary, contrast := "") -> void:
 	var en: bool = guest.get("brief_en", false)
 	# React to the food that is there, without a lecture or a hidden shopping list.
 	var physical := str(result.get("reason", ""))
+	if bool(snapshot.get("burnt", false)):
+		physical = "burnt"
+	elif int(snapshot.get("raw_count", 0)) > 0:
+		physical = "raw"
 	if physical in ["raw", "burnt", "seasoning"]:
 		var lines := {
 			"raw":["里面还生着，这一口我先不吃了。","It's still raw inside. I'll leave this bite."],
 			"burnt":["这口有点苦，底下焦了。","That bite's bitter. It's burnt underneath."],
 			"seasoning":["调料太多了，我尝不出原来的味道。","Too much seasoning. I can't taste what's underneath."]}
+		result.reason = physical
 		result.feedback = lines[physical][int(en)]
 		result.detail = ""
 		return
@@ -106,7 +157,13 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	elif kind == "palette":
 		words = ["这几个颜色放一起挺好看，先别收盘子。", "Those colours work together. Leave the plate here a moment."] if colours.size() >= 2 else ["只用了一个色调啊。我看看你摆的形状。", "Just one colour? Let me look at the shapes you've made."]
 	elif kind == "contrast":
-		words = ["我先尝这边，再尝那边。嗯，确实不一样。", "This side first, then that side. Yes, they're different."] if ids.size() >= 2 else ["这一盘味道很统一。那我不用挑了。", "One taste all the way through. Saves me choosing."]
+		match contrast:
+			"sauce":
+				words = ["这口沾点酱，那口吃原味。我还想比一比。", "Sauce on this bite, plain on that one. Let me try them again."]
+			"ingredients":
+				words = ["我先尝这边，再尝那边。嗯，确实不一样。", "This side first, then that side. Yes, they're different."]
+			_:
+				words = ["我这一勺什么都舀到了。下次留一边让我单独尝尝。", "I got a bit of everything in one bite. Leave me a side to taste on its own next time."]
 	else:
 		words = ["嗯，再给我留一口。", "Mm. Leave me another bite."] if float(snapshot.get("quality", 0)) >= .65 else ["能吃。下次火候再试试，我还来。", "It's all right. Try the heat a little differently next time. I'll be back."]
 	result.feedback = words[1 if en else 0]

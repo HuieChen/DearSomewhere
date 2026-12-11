@@ -126,6 +126,10 @@ func run()->void:
         up.pressed=false
         Input.parse_input_event(up)
         await wait_for_word("Exhale",1)
+    var expected:Dictionary={"Wander":["walk",1],"Eat":["ticket",1],"Hear":["old_disc",2],"Sit":["bench",4],"Exhale":["tide",5]}
+    for word:String in expected:
+        var note:Dictionary=Words.read(j).get("origins",{}).get(word,{})
+        verify(note.get("source")==expected[word][0] and note.get("day")==expected[word][1],"first completed action and actual day recorded for "+word)
     print("OUTINGS checks=",checks," failures=",errors.size()," ",errors)
     if errors.is_empty():
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)

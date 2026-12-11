@@ -904,7 +904,7 @@ func _inspection() -> void:
             return
         sound.play("paper")
         if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
-            preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe")
+            preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe","tarot_carton" if expected_token=="tarot_damage:0" else "show_program")
         if step.has("card_match"):_refresh_card_evidence()
         else:finish_button.disabled = seen.size() < pages.size())
     var folding_card := expected_token=="music_found:1"

@@ -15,6 +15,32 @@ const HINTS := [
     ["海边的浅水里有一圈涟漪。在那里停下，跟潮水一起呼吸。","Look for the shallows at the shore. Stop there and breathe with the tide."]
 ]
 const PASSWORD := "SOMEWHERE"
+# Only a completed action supplies a provenance. Old slips keep their original blank back.
+const SOURCES := {
+    "walk":["Wander","镇上的邮路","The town mail route"],
+    "ticket":["Eat","餐车的三明治票根","Sandwich ticket from the food truck"],
+    "old_disc":["Hear","唱片店的旧录音","Old recording at the record shop"],
+    "case_mark":["Observe","阁楼箱角的柠檬贴纸","Lemon sticker on the suitcase"],
+    "tarot_carton":["Observe","塔罗店凹进去的箱角","Dented corner of the tarot parcel"],
+    "show_program":["Observe","手记与周四的节目单","The notebook and Thursday’s program"],
+    "sealed_letter":["Make","在邮局封好的信","Letter sealed at the post office"],
+    "pressed_record":["Make","在唱片店压制的唱片","Record pressed at the shop"],
+    "sea_scrap":["Exchange","海上来信里取下的纸片","Paper scrap from a sea letter"],
+    "reply_scrap":["Exchange","居民回信里夹着的纸片","Paper scrap tucked into a reply"],
+    "bench":["Sit","观景台的长椅","Bench at the lookout"],
+    "pillow":["Rest","阁楼枕下的纸条","Slip from under the loft pillow"],
+    "tide":["Exhale","海岸浅滩的潮水","Tide in the coastal shallows"]
+}
+
+static func back_of(data:Dictionary,word:String,english:bool)->PackedStringArray:
+    var notes:Variant=data.get("origins",{})
+    var entry:Variant=notes.get(word) if notes is Dictionary else null
+    if entry is Dictionary:
+        var id:Variant=entry.get("source")
+        var day:Variant=entry.get("day")
+        if id is String and SOURCES.has(id) and SOURCES[id][0]==word and (day is int or day is float) and day==int(day) and day>=1 and day<=5:
+            return PackedStringArray([("Day %d" if english else "第 %d 天")%int(day),SOURCES[id][2 if english else 1]])
+    return PackedStringArray(["","No mark on the back" if english else "背面没有留下印记"])
 
 # Start with today's outing. Missed strips are still available on later days.
 static func trail(journey, english:bool)->String:
@@ -60,7 +86,7 @@ static func write(journey, data:Dictionary) -> bool:
     else:journey.state.heirloom=previous
     return false
 
-static func earn(controller, word:String) -> bool:
+static func earn(controller, word:String, source:String="") -> bool:
     if not controller.active() or word not in WORDS:return false
     var j=controller.journey
     var data:=read(j)
@@ -69,6 +95,9 @@ static func earn(controller, word:String) -> bool:
     if word=="Eat":data.erase("lunch_waiting")
     data.words.append(word)
     data.order.append(word)
+    if SOURCES.has(source) and SOURCES[source][0]==word:
+        if not data.get("origins") is Dictionary:data.origins={}
+        data.origins[word]={"source":source,"day":int(j.state.day)}
     if not write(j,data):
         controller.host._show_save_problem(controller.localized_error(j.last_error))
         return false
