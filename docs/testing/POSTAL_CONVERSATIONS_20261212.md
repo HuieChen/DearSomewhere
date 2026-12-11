@@ -20,4 +20,4 @@
 - 中文 960×540 五次交班分别要推进 3、1、1、2、2 次，英文 3、1、2、3、3 次。测量含读完当前句后前往下一句或领取，不含首次点 Mossner。两语验证了离开后重试、读档及交班重读；英文以正常时钟的 121 项为准。固定帧率下曾有一次过早点击发生在入场过渡中，未将该次列为通过。
 - 从真实签收后的存档复访。两语各 100 项通过。第二至第五天能接续已贴的草稿；当天没遇见居民也能继续办事。第四天打烊后回访 Xanni 的路线延至第五天；不会让她临时开店。另有中英随信手记、地图对读、23 个验信工作位及五天柜台的回归。手记和地图的截图从邮局或街道进入。
 - 证据目录是 `D:/Codex-build-cache/DearSomewhere-Playtest-Fixes/` 中的 `player-talk-five_day_playthrough-{zh,en}`、`talk-live-five_day_playthrough-en`、`small-merged-letter-office-qa-round_souvenirs_input-{zh,en}`、`clockcounter-en` 和 `ready2-counter_conversation_input-zh`。窗口测试用模拟输入，没有新玩家的主观评分。
-- 实测后整合了餐车窗口的提交。核对了重叠的主场景变更只涉及餐车进门与点单；上述五日实跑在该次整合前。没有更新导出、源码压缩包、Latest 或录像。
+- 实测后整合了餐车窗口的进门与点单修改，以及开场窗口在 opening_cinematic.gd 的后续改动。上述五日实跑在这两次整合前，未拿它充作最终实包的复验。没有更新导出、源码压缩包、Latest 或录像。
