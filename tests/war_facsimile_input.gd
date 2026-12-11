@@ -72,7 +72,7 @@ func run() -> void:
         verify(visible_scrollbars(first) == 1, "exactly one scroll bar on opening at %d" % width)
         var scan := first.get_child(0) as TextureRect
         var bounds := scan.get_global_rect()
-        var print_width := minf(bounds.size.x, bounds.size.y * scan.texture.get_aspect_ratio())
+        var print_width := minf(bounds.size.x, bounds.size.y * float(scan.texture.get_width()) / scan.texture.get_height())
         var rail_gap := first.get_v_scroll_bar().get_global_rect().position.x - (bounds.get_center().x + print_width * .5)
         verify(rail_gap >= 0.0 and rail_gap <= 20.0, "the scroll bar sits next to the actual inked sheet at %d" % width)
         verify(host.modal.finish_button.disabled, "the letter starts unread at %d" % width)
