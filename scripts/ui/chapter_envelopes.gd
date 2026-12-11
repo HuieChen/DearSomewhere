@@ -5,6 +5,7 @@ signal legacy_requested
 signal closed
 signal paper_sound(cue:String)
 
+const UI = preload("res://scripts/ui/paper_ui.gd")
 const ART = preload("res://assets/authoring/chapter_select/envelopes.png")
 const GRADE = preload("res://scripts/ui/chapter_envelopes.gdshader")
 const SIZE := Vector2(1920,1080)
@@ -83,40 +84,27 @@ func configure(journey,locale:String,legacy:bool)->void:
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	caption.position=Vector2(510,838)
 	caption.size=Vector2(580,45)
+	caption.add_theme_font_override("font",UI.ACTION_FONT)
 	caption.add_theme_font_size_override("font_size",22)
 	caption.add_theme_color_override("font_color",Color("fff2d9"))
 	caption.add_theme_constant_override("outline_size",3)
 	caption.add_theme_color_override("font_outline_color",Color("513b32"))
 	add_child(caption)
-	var close:=Button.new()
+	var close:=UI.paper_action(self,"×",Rect2(1500,26,62,56),request_close)
 	close.name="CloseChapters"
 	close.text="×"
 	close.accessibility_name="返回封面" if locale=="zh" else "Back to title"
 	close.tooltip_text=close.accessibility_name
-	close.flat=true
-	close.position=Vector2(1524,12)
-	close.size=Vector2(62,60)
-	close.add_theme_font_size_override("font_size",38)
-	for color_name in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		close.add_theme_color_override(color_name,Color("694333"))
-	close.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	add_child(close)
-	close.pressed.connect(request_close)
 	var order:Array[Control]=[]
 	for day in range(1,6):
 		if not buttons[day].disabled:order.append(buttons[day])
 	if legacy:
-		var old:=Button.new()
-		old.name="LegacyJourney"
-		old.text="继续旧旅程" if locale=="zh" else "Continue earlier journey"
-		old.position=Vector2(25,832)
-		old.size=Vector2(210,48)
-		add_child(old)
-		order.append(old)
-		old.pressed.connect(func():
+		var old:=UI.paper_action(self,"继续旧旅程" if locale=="zh" else "Earlier save",Rect2(25,822,225,50),func():
 			if not selected:
 				selected=true
 				legacy_requested.emit())
+		old.name="LegacyJourney"
+		order.append(old)
 	order.append(close)
 	for i in order.size():
 		var next:=order[i].get_path_to(order[(i+1)%order.size()])
@@ -157,8 +145,8 @@ func _localize_flap_ink(art: TextureRect, board_scale: Vector2) -> void:
 	surface.set_shader_parameter("localize_ink", true)
 
 func _day_label(day:int,locked:bool)->String:
-	if language=="zh":return "第 %d 天"%day+(" · 尚无存档" if locked else "")
-	return "Day %d"%day+(" · No save yet" if locked else "")
+	if language=="zh":return "第 %d 天"%day+(" · 还没到这一天" if locked else "")
+	return "Day %d"%day+(" · Not reached yet" if locked else "")
 
 func _restore_focus()->void:
 	if selected or not is_inside_tree():return

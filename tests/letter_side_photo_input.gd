@@ -16,6 +16,7 @@ func desk(id:String,index:int,day:int)->void:
 
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
+    root.unfocusable=true
     root.mode=Window.MODE_WINDOWED
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -78,6 +79,7 @@ func run()->void:
     viewer=Print.show_photo(host,"last_photo",Callable(),pending)
     await settle(.3)
     await click("PhotoTurn");await settle(.2);await click("KeepBesideLetter")
+    verify(viewer._pin_changed and viewer._clip.visible,"clip is actually on Rae's print before the failed save")
     var disk_path:String=j.path
     j.path=disk_path.path_join("blocked.json")
     await click("SheetAction_0")

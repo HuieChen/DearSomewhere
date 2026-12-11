@@ -96,11 +96,13 @@ func run_locale(locale:String)->void:
     await key(KEY_ESCAPE)
     if await open_current():
         for i in 3:
+            var hand:=node("LetterHandling")
             await click("SequenceAction")
-            if node("SequenceTarget")!=null:
-                await click("SequenceTarget")
-        if node("CampaignFinish")!=null:
-            await click("CampaignFinish")
+            await click("SequenceTarget")
+            for frame in 160:
+                if not is_instance_valid(hand) or not hand.is_inside_tree():break
+                await process_frame
+        await wait_ready()
         verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file the signed receipt after a real title/Continue round trip")
         verify(cues.size()==1 and node("DeliveryReceipt")==null,"filing after restart does not repeat delivery feedback")
     host.sound.shutdown()

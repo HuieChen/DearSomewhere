@@ -353,13 +353,13 @@
           }
         }
       ],
-      "memory": "南星是镇长。回执上的签记是爪印。",
+      "memory": "镇长伸出右前爪，往回执上一按。原来这样也算签名。",
       "after": [
         "grandmother"
       ],
       "minute": 600,
       "title_en": "The mayor's receipt",
-      "memory_en": "Star South is the mayor. The signature on his receipt is a paw print."
+      "memory_en": "The mayor put his right paw on the slip. So that counts as a signature."
     },
     {
       "id": "offer",
@@ -479,13 +479,13 @@
           "title_en": "Xiaoliu"
         }
       ],
-      "memory": "周晓六收到的是软件折扣信。她还在做作品集。",
+      "memory": "晓六的作品集还没做完。今天这封红艳艳的信，拆开是张打折广告。",
       "after": [
         "mayor"
       ],
       "minute": 720,
       "title_en": "Congratulations",
-      "memory_en": "Xiaoliu got a software discount. She's still working on her portfolio."
+      "memory_en": "Xiaoliu’s still working on her portfolio. That bright red letter turned out to be a discount offer."
     },
     {
       "id": "portfolio",
@@ -589,13 +589,13 @@
           ]
         }
       ],
-      "memory": "材料已经装好。封装的方法不只有一种。",
+      "memory": "晓六画的花被单，连晾歪的那角都在。我把画平放进了盒子。",
       "after": [
         "offer"
       ],
       "minute": 840,
       "title_en": "Xiaoliu's application",
-      "memory_en": "The application is packed. There's more than one way to fit everything in."
+      "memory_en": "Xiaoliu even drew the crooked corner of the quilt on the line. I packed her work flat."
     },
     {
       "id": "xanni",
@@ -743,13 +743,13 @@
           }
         }
       ],
-      "memory": "Xanni 认识的外婆，和我记忆里的不完全一样。",
+      "memory": "Xanni 挪开照片，指给我看去年搁信的地方。她还记得信封是奶油黄。",
       "after": [
         "portfolio"
       ],
       "minute": 975,
       "title_en": "The record shop photo",
-      "memory_en": "The grandmother Xanni knew was a little different from the one I remember."
+      "memory_en": "Xanni moved the photo to show me where she put last year’s letter. She even remembered the colour. Butter yellow."
     },
     {
       "id": "music_found",
@@ -822,13 +822,13 @@
           }
         }
       ],
-      "memory": "贺卡留在待认领格。楼上的房间可以住了。",
+      "memory": "贺卡放在待认领格了。Mossner 给我的照片里，外婆看着跟我差不多大。",
       "after": [
         "xanni"
       ],
       "minute": 1185,
       "title_en": "A sound on the way home",
-      "memory_en": "The card is in the unclaimed tray. The room upstairs is ready."
+      "memory_en": "The card’s in the unclaimed tray. In the photo Mossner gave me, Grandma looks about my age."
     },
     {
       "id": "returned_mayor",
@@ -923,11 +923,11 @@
           ]
         }
       ],
-      "memory": "退信也是表达意愿。我们问了活动是否欢迎狗。",
+      "memory": "昨天那封公函又回来了。今天替南星寄了回信。",
       "after": [],
       "minute": 540,
       "title_en": "The mayor's returned letter",
-      "memory_en": "Sending a letter back can be an answer in itself. We asked whether dogs could come."
+      "memory_en": "Yesterday’s official letter came back. I posted a reply for Star South."
     },
     {
       "id": "cat_letter",
@@ -1085,13 +1085,13 @@
           "title_en": "Neighbour"
         }
       ],
-      "memory": "孩子替年糕写的投诉信送到了隔壁豆包家。",
+      "memory": "年糕的信送到隔壁了。豆包家说，下午三点它是去找布球的。",
       "after": [
         "returned_mayor"
       ],
       "minute": 630,
       "title_en": "The paw-print seal",
-      "memory_en": "The child wrote on Niangao’s behalf. Doubao’s family received the complaint."
+      "memory_en": "Niangao’s letter went next door. Doubao’s family say the three o’clock visits are about a cloth ball."
     },
     {
       "id": "food_application",
@@ -1287,13 +1287,13 @@
           "title_en": "Xianyu"
         }
       ],
-      "memory": "食物申请交给餐车。周四的约定还不能凭 Arthur 猜定。",
+      "memory": "Siri 领我去了棋摊。申请交给咸鱼了，他说海鸥还记着上回面包给少了。",
       "after": [
         "cat_letter"
       ],
       "minute": 720,
       "title_en": "The animals' request for food",
-      "memory_en": "The food truck has the request. Arthur is at the chess stall on Thursdays, but that doesn't settle who Grandma meant to meet."
+      "memory_en": "Siri led me to the chess table. Xianyu took the request. Apparently the gulls still remember being short a piece of bread."
     },
     {
       "id": "theo",
@@ -1421,13 +1421,13 @@
           }
         }
       ],
-      "memory": "Theo 找到了生日卡。他和外婆的喜好并不总一致。",
+      "memory": "生日卡交给 Theo 了。他说 Rae 听他弹完吉他，敲的却是外婆的鼓点。",
       "after": [
         "food_application"
       ],
       "minute": 825,
       "title_en": "Theo's birthday card",
-      "memory_en": "Theo got his card. He and Grandma didn't always like the same things."
+      "memory_en": "Theo has his birthday card. He said Rae listened to his whole guitar part, then tapped out Grandma’s drumbeat."
     },
     {
       "id": "recipe",
@@ -1557,13 +1557,13 @@
           }
         }
       ],
-      "memory": "菜摊的食材和 BEETMAN 的配方对上了。试做成功。",
+      "memory": "我切菜，咸鱼看火。他说外婆做三明治，最后总要再挤点柠檬。",
       "after": [
         "theo"
       ],
       "minute": 930,
       "title_en": "A new dish at the food truck",
-      "memory_en": "The market ingredients matched BEETMAN's recipe. The first batch worked."
+      "memory_en": "I chopped while Xianyu watched the stove. He says Grandma always gave her sandwiches an extra squeeze of lemon."
     },
     {
       "id": "tarot_damage",
@@ -1642,13 +1642,13 @@
           "title_en": "Xia Touming"
         }
       ],
-      "memory": "破损登记写的是实际看到的损坏。",
+      "memory": "外箱压凹了，牌盒也折了角。我跟夏透明数了一遍，少一张。",
       "after": [
         "recipe"
       ],
       "minute": 1020,
       "title_en": "The damaged parcel",
-      "memory_en": "The report records the damage we actually saw."
+      "memory_en": "A dent in the parcel and a bent corner on the deck box. Xia Touming and I counted the cards. One short."
     },
     {
       "id": "war_letter",
@@ -1932,11 +1932,11 @@
           "title_en": "Arthur"
         }
       ],
-      "memory": "信送到了 Arthur 手里。外婆周四约见的人另有其人。",
+      "memory": "信交给 Arthur 了。周四跟外婆见面的，还得再问问。",
       "after": [],
       "minute": 540,
       "title_en": "A letter for Arthur at an old address",
-      "memory_en": "The letter reached Arthur. Grandma's Thursday meeting was with someone else."
+      "memory_en": "Arthur has the letter. I still don’t know who met Grandma on Thursdays."
     },
     {
       "id": "cici_forward",
@@ -2009,13 +2009,13 @@
           "title_en": "cici"
         }
       ],
-      "memory": "转递件按时间理顺，最新地址露在外侧。",
+      "memory": "同一个凭号，前后换过门牌。还好信封上有寄出的日子。",
       "after": [
         "war_letter"
       ],
       "minute": 660,
       "title_en": "A letter returned more than once",
-      "memory_en": "The forwarding labels are in order, with the current address on top."
+      "memory_en": "One reference number, two addresses. Good thing the posting date was still on the envelope."
     },
     {
       "id": "future_self",
@@ -2125,13 +2125,13 @@
           "title_en": "Chenyuan"
         }
       ],
-      "memory": "空白不是漏写。那是尘缘和朋友之间的约定。",
+      "memory": "尘缘收下了那张白纸。原来没什么可写的时候，他们也照样寄信。",
       "after": [
         "future_self"
       ],
       "minute": 900,
       "title_en": "A blank letter",
-      "memory_en": "The empty page was part of an agreement between Chenyuan and a friend."
+      "memory_en": "Chenyuan took the blank page. They send letters even when there’s nothing to say."
     },
     {
       "id": "maya_fracture",
@@ -2205,13 +2205,13 @@
           }
         }
       ],
-      "memory": "旧节目单上有 Maya 的名字。她留下了刊出前的那一页。",
+      "memory": "旧节目单上印着 Maya 的名字。她手里还留着刊出前的那一页。",
       "after": [
         "blank"
       ],
       "minute": 1050,
       "title_en": "Maya's old programme",
-      "memory_en": "Maya still has the paragraph the published interview left out."
+      "memory_en": "Maya’s name was on the old programme. She still has the page as it was before it went to print."
     },
     {
       "id": "anonymous",
@@ -2349,14 +2349,14 @@
           ]
         }
       ],
-      "memory": "三封按日常习惯寻人的信都送到了。",
+      "memory": "三封信都送到了。最后一封，夏透明一听说茶里不放糖就认了。",
       "after": [
         "maya_fracture"
       ],
       "optional": true,
       "minute": 900,
       "title_en": "Three unsigned letters",
-      "memory_en": "All three letters found the people they described."
+      "memory_en": "All three delivered. Xia Touming knew the last one was hers as soon as I mentioned tea without sugar."
     },
     {
       "id": "maya_truth",
@@ -2641,13 +2641,13 @@
           "title_en": "Xanni"
         }
       ],
-      "memory": "旧争吵的信送到了。是否改动，留在信上，也留在收信人的反应里。",
+      "memory": "信交给 Xanni 了。她说她们早就和好了。",
       "after": [
         "maya_truth"
       ],
       "minute": 660,
       "title_en": "An argument twenty years late",
-      "memory_en": "The letter reached Xanni. What happened along the way shows in the letter and in how she took it."
+      "memory_en": "Xanni took the letter. She said they made up ages ago."
     },
     {
       "id": "maya_private",
@@ -2727,13 +2727,13 @@
           "finish_en": "Post the letter"
         }
       ],
-      "memory": "我替 Maya 寄了信。她把地址写在外面。",
+      "memory": "Maya 写好了地址。我照着旧折痕收好信纸，封上信封。",
       "after": [
         "old_quarrel"
       ],
       "minute": 750,
       "title_en": "Maya's private letter",
-      "memory_en": "Maya's letter is on its way. She'd already written the address."
+      "memory_en": "Maya wrote the address. I followed the old folds and sealed the envelope."
     },
     {
       "id": "visible",
@@ -2811,13 +2811,13 @@
           "title_en": "cici"
         }
       ],
-      "memory": "Visible 的申请交到了社区音乐交流项目。",
+      "memory": "cici 收下 Visible 的报名表了。音乐交流组会照表上的地址回信。",
       "after": [
         "maya_private"
       ],
       "minute": 840,
       "title_en": "Visible's request",
-      "memory_en": "Visible's request reached the community music exchange."
+      "memory_en": "Cici took Visible’s application. The music group will write to the address on the form."
     },
     {
       "id": "solmere",
@@ -2991,13 +2991,13 @@
           ]
         }
       ],
-      "memory": "《致 Solmere》在镇上传阅，最后留在邮局的公开栏。",
+      "memory": "《致 Solmere》在镇上转了一圈。现在，谁都能在邮局的公开栏上读到它。",
       "after": [
         "visible"
       ],
       "minute": 930,
       "title_en": "To Solmere",
-      "memory_en": "The letter went round the town and ended up on the post office noticeboard."
+      "memory_en": "After a trip round town, the letter to Solmere is up on the post office noticeboard."
     },
     {
       "id": "rae",
@@ -3332,13 +3332,13 @@
           }
         ]
       ],
-      "memory": "Rae 收下了写给她的信，也留了一张合照给我。",
+      "memory": "Rae 一眼就认出了外婆的字。信留给她自己拆。",
       "after": [
         "solmere"
       ],
       "minute": 1050,
       "title_en": "The torn floral envelope",
-      "memory_en": "Rae opened Grandma's letter herself. She gave me the photo and said she'd bring the recording tomorrow."
+      "memory_en": "Rae knew Grandma’s handwriting at once. I left the letter for her to open."
     },
     {
       "id": "radio",
@@ -3513,13 +3513,13 @@
           }
         }
       ],
-      "memory": "收音机回到棋摊。架位和号码一起才能找到包裹。",
+      "memory": "Arthur 的收音机回到棋摊了。取件时，架号和包裹号得一起看。",
       "after": [
         "rae"
       ],
       "minute": 1185,
       "title_en": "Arthur's radio",
-      "memory_en": "The radio is back at the chess stall. The shelf and the number mattered."
+      "memory_en": "Arthur’s radio is back at the chess table. I needed both the shelf and parcel numbers to find it."
     },
     {
       "id": "dog_gift",
@@ -3643,11 +3643,11 @@
           "title_en": "cici"
         }
       ],
-      "memory": "南星寄给邻镇朋友的礼盒已经封好交寄。",
+      "memory": "礼盒寄走了。cici 替南星记下了寄件号。",
       "after": [],
       "minute": 540,
       "title_en": "Star South's gift",
-      "memory_en": "Star South’s gift for a friend in the next town has been posted."
+      "memory_en": "The present’s on its way. Cici wrote down the tracking number for Star South."
     },
     {
       "id": "music_home",
@@ -3759,13 +3759,13 @@
           }
         }
       ],
-      "memory": "第一晚听见的那声怪兽吼，原来是小浣熊的生日贺卡。",
+      "memory": "第一晚那声怪兽吼，今天又听见了。是小浣熊朋友寄来的生日贺卡。",
       "after": [
         "dog_gift"
       ],
       "minute": 660,
       "title_en": "The musical card finds its owner",
-      "memory_en": "The roar I heard on the first evening came from Raccoon's birthday card."
+      "memory_en": "I heard that monster from my first night again. It came from a birthday card a friend sent Raccoon."
     },
     {
       "id": "cover_letter",
@@ -3877,13 +3877,13 @@
           ]
         }
       ],
-      "memory": "求职信由周晓六确认后寄出。不是替她决定要成为什么样的人。",
+      "memory": "晓六要我把划掉的字留着。寄出前，她把求职信又读了一遍。",
       "after": [
         "music_home"
       ],
       "minute": 780,
       "title_en": "Xiaoliu's cover letter",
-      "memory_en": "Xiaoliu read and approved the letter before it went out. It's up to her what comes next."
+      "memory_en": "Xiaoliu wanted to see the words under the crossings-out. She read the letter once more before I posted it."
     },
     {
       "id": "last_letter",
@@ -4065,13 +4065,13 @@
           }
         }
       ],
-      "memory": "Rae 给了我那晚的录音。拷贝收在本子里。",
+      "memory": "Rae 给了我一份那晚的录音。我把它收进本子里了。",
       "after": [
         "last_letter"
       ],
       "minute": 1050,
       "title_en": "Rae's recording",
-      "memory_en": "Rae brought the recording to the lookout. I listened by the railing."
+      "memory_en": "Rae gave me a copy of that night’s recording. I tucked it into my notebook."
     },
     {
       "id": "somewhere",

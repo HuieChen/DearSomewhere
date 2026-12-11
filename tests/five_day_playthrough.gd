@@ -8,6 +8,34 @@ var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
 var screenshot_events:Dictionary={}
 var follow_print:bool="--qa-letter-photo" in OS.get_cmdline_user_args()
 
+func revise_before_sealing()->bool:
+    var j=host.campaign.journey
+    var edge:=node("UnsealedPaperEdge")
+    if not verify(edge!=null,"a corner of my letter remains above the pocket"):return false
+    var start:=edge.get_global_transform_with_canvas()*(edge.size*.5)
+    var draft:Dictionary=j.state.events.somewhere.choices["0"].duplicate(true)
+    await slide_on_desk(start,start+Vector2(0,-110))
+    await settle(.5)
+    var edit:=node("LetterText") as TextEdit
+    if not verify(edit!=null and edit.has_focus() and edit.text==draft.text,"lift the letter back out before sealing"):return false
+    verify(host.modal.answer.get("cutout","")=="leaf" and host.modal.answer.recipient==draft.recipient,"the recipient and leaf return with my words")
+    await key(KEY_END)
+    var key_down:=InputEventKey.new()
+    key_down.pressed=true;key_down.unicode=33
+    Input.parse_input_event(key_down)
+    await process_frame
+    await click("CampaignFinish")
+    await settle(.55)
+    if not verify(j.token()=="somewhere:1" and j.state.events.somewhere.choices["0"].text==str(draft.text)+"!","last keystroke travels with the revised letter"):return false
+    for i in 2:
+        await click("SequenceAction")
+        await click("SequenceTarget")
+        await settle(.65)
+        if not verify(host.modal.answer.get("actions",[]).size()==i+1,"fold and insert the revised page"):return false
+    verify(j.state.task_marks["5"].count("step:somewhere:0")==1,"a revision earns no duplicate mark")
+    print("REVISED_BEFORE_SEAL ",j.token()," ",j.state.events.somewhere.choices["0"].cutout)
+    return true
+
 func check_print(where:String,expected:String)->void:
     var print_on_desk:=node("BesideLetter")
     verify(is_instance_valid(print_on_desk) and print_on_desk.photo_id==expected,"photograph beside the paper at "+where)
@@ -683,6 +711,8 @@ func run()->void:
             "sequence":
                 var first_action:int=host.modal.answer.get("actions",[]).size()
                 for index in range(first_action,current.actions.size() + (1 if token == "somewhere:1" else 0)):
+                    if token=="somewhere:1" and index==2 and "--qa-revise-letter" in OS.get_cmdline_user_args():
+                        if not await revise_before_sealing():break
                     if follow_print and token=="somewhere:1":
                         check_print("envelope "+str(index),"departure_photo")
                         if index==1:await shot("slip-into-envelope")

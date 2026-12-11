@@ -48,6 +48,7 @@ var drag_item:=""
 var drag_origin:=Vector2.ZERO
 var keyboard_cell := Vector2i.ZERO
 var keyboard_packing := false
+var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
 var pieces:Dictionary={}
@@ -168,7 +169,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         else:
             surface=UI.stationery(self,bounds)
     surface.name="CampaignStationery"
-    title_label=UI.label(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52),30,Color("435b57"))
+    title_label=UI.paper_heading(surface,_localized(step,"title"),Rect2(49,32,bounds.size.x-152,52))
     title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     title_label.max_lines_visible=2
     title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -184,6 +185,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     UI.place(area,surface,Rect2(52,106,bounds.size.x-104,minf(490.0,bounds.size.y-218)))
     notice=UI.label(surface,"",Rect2(52,bounds.size.y-106,bounds.size.x-104,46),24,Color("a34c48"))
     notice.name="CampaignNotice"
+    notice.add_theme_font_override("font",UI.ACTION_FONT)
+    notice.add_theme_font_size_override("font_size",21)
+    notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     var finish_label:=_localized(step,"finish",_tr("收好","Put away"))
     if expected_token=="somewhere:1":
         finish_label=controller.host._tr("放进发信格","Post the letter")
@@ -191,7 +195,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     finish_button.name="CampaignFinish"
     if str(step.kind)=="inspect":
         UI.apply_button_style(finish_button,false,true)
-    finish_button.add_theme_font_size_override("font_size",26)
+    UI.fit_action(finish_button,23)
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     if at_letter_desk:
         title_label.text=controller.host._tr("外婆的信","Grandma’s letter")
@@ -312,6 +316,7 @@ func refresh_language()->void:
         repair_dialogue.refresh_language.call()
         return
     if locked:return
+    _remember_writing_position()
     drag_item=""
     title_label.text=_localized(step,"title")
     if expected_token=="blank:0":
@@ -342,8 +347,11 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
+    if finish_button.visible and not finish_button.text.is_empty():UI.fit_action(finish_button,23)
     # Only Anne's own correspondence shares the photograph. Never put a
     # private print among a customer's papers, or on an unopened envelope.
+    if has_node("BesideLetter") and expected_token=="somewhere:0":
+        $BesideLetter.editor=editor
     if not has_node("BesideLetter"):
         if expected_token=="somewhere:0":
             DeskPhoto.put_down(self,controller.host,editor)
@@ -441,7 +449,7 @@ func _read_enclosure()->void:
     finish_button.hide()
     title_label.hide()
     _mount_pages(pages,step.pull_sheet,manuscript_page,Rect2(-8,-145,780,740),true)
-    var back:=UI.paper_action(area,_tr("放回信纸","Put the pages back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
+    var back:=UI.paper_action(area,_tr("放回信纸","Put back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
     back.name="EnclosureBack"
 
 
@@ -684,8 +692,8 @@ func _layout_roadside_card(close: Button) -> void:
     MailDesk.bare(close)
     close.position=Vector2(846,63)
     close.accessibility_name = _tr("放下贺卡", "Set the card down")
-    UI.apply_stationery_action(finish_button, false)
-    finish_button.position = Vector2(430, 608)
+    UI.apply_stationery_action(finish_button, true)
+    finish_button.position = Vector2(430, 624)
 
 func _music_card() -> void:
     var button := MailDesk.bare(Button.new())
@@ -698,6 +706,7 @@ func _music_card() -> void:
         card.opening=0.0
         card.set_open(true,true)
     var caption := _caption(area,"",Rect2(228,465,680,38),27,MailDesk.INK,true)
+    caption.add_theme_font_override("font",UI.ACTION_FONT)
     caption.add_theme_color_override("font_outline_color",Color("302828"))
     caption.add_theme_constant_override("outline_size",4)
     var update_label := func():
@@ -718,6 +727,7 @@ func _music_card() -> void:
         _refresh_card_evidence())
     _refresh_card_evidence()
     finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
+    UI.fit_action(finish_button,23)
     if card_player == null:_update_card_tune()
 
 func _update_card_tune() -> void:
@@ -782,10 +792,11 @@ func _refresh_card_evidence()->void:
     var listened:bool=answer.get("card_listened",false)==true
     if step.kind=="sound":
         finish_button.disabled=not listened
+        finish_button.visible=listened
         if listened:
             notice.text=_tr("怪兽吼了一声，歇了口气，又吼起来了。","The monster roars, takes a breath, then starts up again.")
         else:
-            notice.text=_tr("听听卡里在响什么。","Listen to what's playing inside.")
+            notice.text=""
     elif step.has("card_match"):
         var matched:bool=answer.get("card_match")==step.card_match
         for claim:Button in card_choices:claim.disabled=not listened or matched
@@ -1032,8 +1043,8 @@ func _return_work() -> void:
 func _check_return_disposition() -> bool:
     var issue := Reconciliation.Rules.return_discrepancy(answer)
     match issue:
-        "compare":notice.text=_tr("把来件和昨日签收簿对上。","Match the returned letter against yesterday’s register.")
-        "choose":notice.text=_tr("选一张能说明退件经过的归档签。","Choose a docket that accounts for what happened.")
+        "compare":notice.text=_tr("翻翻昨天的签收簿，找找这封信。","Find this letter in yesterday’s register.")
+        "choose":notice.text=_tr("这封信怎么退回来的？挑张归档签。","Why did it come back? Pick a filing slip.")
         "unclaimed":notice.text=_tr("07 号有爪印，已经签收过。","No. 07 has a paw signature.")
         "mailroom":notice.text=_tr("代签的是 08 号。07 号留的是爪印。","The mailroom signed for No. 08. No. 07 has a paw print.")
     return issue.is_empty()
@@ -1136,7 +1147,7 @@ func _choices()->void:
         var box:=Rect2(0,8+i*75,button_width,58)
         if expected_token=="returned_mayor:2":box=Rect2(0,10+i*105,button_width,93)
         var button:=UI.ink_action(area,_localized(option,"label"),box,func():answer.choice=option.id;_submit())
-        button.add_theme_font_size_override("font_size",23)
+        button.add_theme_font_size_override("font_size",22)
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         button.name="Choice_"+str(option.id)
@@ -1179,10 +1190,10 @@ func _handled_envelope_choice()->void:
 func _signature_choices()->void:
     title_label.text = _tr("投递回执","Delivery receipt")
     controller.place_carried_exterior(area,event_id,Rect2(8,5,245,135))
-    _caption(area,_tr("请谁签收？","Who’s signing?"),Rect2(281,-12,390,33),20,Color("705b50"))
+    _caption(area,_tr("谁来签收？","Who’ll sign?"),Rect2(281,-12,390,33),20,Color("705b50"))
     for i in step.options.size():
         var option:Dictionary = step.options[i]
-        var caption := _tr("请 cici 代签","Ask cici to sign") if option.id=="cici" else _tr("请南星按爪印","Offer Star South the slip")
+        var caption := _tr("请 cici 代签","Ask cici to sign") if option.id=="cici" else _tr("让南星按爪印","Star South’s paw print")
         var button := preload("res://scripts/rebuild/scene_dialogue.gd").paper_button(area,caption,Rect2(278,24+68*i,391,53))
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         button.name = "Choice_"+str(option.id)
@@ -1304,24 +1315,16 @@ func _sequence() -> void:
         hand.packed_contents = _packed_carton
     hand.configure(event_id,count,caption,_tr,sound)
     if event_id=="cover_letter" and count==0:
-        var read_draft:=UI.paper_action(area,_tr("读确认稿","Read the approved draft"),Rect2(78,362,288,46),_toggle_cover)
+        var read_draft:=UI.paper_action(area,_tr("读定稿","Read final draft"),Rect2(78,362,288,46),_toggle_cover)
         read_draft.name="ReviewCoverLetter"
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
-        if count == 0:
-            var paper: Control = hand.fold_art
-            var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(paper.size*Vector2(.36,.08),paper.size*Vector2(.28,.65)),22)
-            excerpt.mouse_filter = MOUSE_FILTER_IGNORE
-            excerpt.scroll_active = false
-            excerpt.selection_enabled=false
-            excerpt.focus_mode=FOCUS_NONE
-            excerpt.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-            excerpt.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-            excerpt.add_theme_font_override("normal_font",_anne_hand())
-            excerpt.add_theme_color_override("default_color",Color("534739"))
-            excerpt.add_theme_constant_override("line_separation",3)
-            var cutout := str(draft.get("cutout",""))
-            if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(paper.size*Vector2(.54,.69),Vector2(48,53)),cutout)
+        if count < 3:
+            var proof:=preload("res://scripts/campaign/letter_proof.gd").new()
+            proof.name="OwnLetterProof"
+            UI.place(proof,area,Rect2(Vector2.ZERO,area.size))
+            proof.configure(self,hand,draft,count)
+            notice.position.y=622
         elif count == 3 or count == total:
             var form: Dictionary = controller.journey.event("somewhere").steps[0]
             var i: int = form.recipients.find(str(draft.get("recipient","")))
@@ -1329,7 +1332,7 @@ func _sequence() -> void:
                 if count == total:
                     _caption(hand.moving_art,_recipient_label(form,i),Rect2(56,108,200,32),18,Color("583b28"),true)
                 else:
-                    var ink := _caption(hand,_recipient_label(form,i),Rect2(hand.DEST.position+Vector2(81,108),Vector2(200,32)),18,Color("583b28"),true)
+                    var ink := _caption(hand,_recipient_label(form,i),Rect2(hand.to_piece.position+Vector2(81,108),Vector2(200,32)),18,Color("583b28"),true)
                     ink.name="AddressInInk"
                     ink.visible_ratio=0
                     hand.writing_contact=ink
@@ -1349,6 +1352,16 @@ func _sequence() -> void:
             answer.actions = actions
         _build())
     if count > 0: hand.from_piece.grab_focus()
+
+func revise_letter(hand:LetterHandling)->void:
+    if locked or hand.committing or hand.tracking or controller.host.modal!=self:return
+    if not controller.journey.revise_unsealed_letter():
+        notice.text=controller.localized_error(controller.journey.last_error)
+        notice.add_theme_color_override("font_color",Color("fff0dd"))
+        return
+    locked=true
+    sound.play("letter_return")
+    controller._show_next_step(controller.journey.current_step())
 
 func _reconciliation() -> void:
     var job: String = step.desk_work
@@ -1375,7 +1388,7 @@ func _reconciliation() -> void:
         _build()
         var target := area.find_child(focus_name,true,false) as Control
         if had_focus and target:target.grab_focus())
-    finish_button.text = _tr("贴上转寄签","Attach forwarding label") if job=="forward" else _tr("登记缺件","File shortage")
+    finish_button.text = _tr("贴上转寄签","Stick on label") if job=="forward" else _tr("记下缺的牌","Note missing card")
     if job=="forward":
         finish_button.disabled = not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
     else:
@@ -1385,15 +1398,15 @@ func _check_work() -> bool:
     var job: String = step.desk_work
     var reason := Reconciliation.Rules.discrepancy(job,answer)
     match reason:
-        "unread_stub":notice.text=_tr("退件签背面还没看过","The back of the return label is still unread")
-        "other_route":notice.text=_tr("两条记录的凭号不同","The entries use different references")
-        "date_pair":notice.text=_tr("第二条须是同号的下一次变更","The second entry must be the next change for that reference")
-        "stub":notice.text=_tr("凭号不符","Reference mismatch")
-        "early":notice.text=_tr("该地址尚未生效","Address not yet in effect")
-        "expired":notice.text=_tr("该地址已过期","Address out of date")
-        "door":notice.text=_tr("入口不符","Entrance mismatch")
-        "sort":notice.text=_tr("花色或点数不符","Suit or rank mismatch")
-        "gap":notice.text=_tr("缺件位置未核实","Missing slot unconfirmed")
+        "unread_stub":notice.text=_tr("退件签背面还没看。","Turn the return label over.")
+        "other_route":notice.text=_tr("这两行的凭号不一样。","Those two reference numbers differ.")
+        "date_pair":notice.text=_tr("再找找这个凭号下一次变更的日子。","Find the very next change for this number.")
+        "stub":notice.text=_tr("凭号对不上，再看看退件签。","Check the number on the return label.")
+        "early":notice.text=_tr("寄信那天，还没换到这个地址。","They hadn’t moved here when the letter was posted.")
+        "expired":notice.text=_tr("寄信那天，已经换过地址了。","They’d already moved by the posting date.")
+        "door":notice.text=_tr("这扇门和登记簿上写的对不上。","That door doesn’t match the register.")
+        "sort":notice.text=_tr("再看看花色和点数。","Check the suit and the number again.")
+        "gap":notice.text=_tr("哪一格空着？再数一遍。","Count again. Which space is empty?")
     if not reason.is_empty():return false
     if job=="forward":answer.actions=step.actions.duplicate()
     else:answer.choice="box"
@@ -1465,7 +1478,8 @@ func _packing()->void:
     packing_guide.z_index = 5
     grid.add_child(packing_guide)
     packing_guide.hide()
-    grid.focus_entered.connect(func():_preview_placement(keyboard_cell))
+    grid.focus_entered.connect(func():
+        if keyboard_packing:_preview_placement(keyboard_cell))
     grid.focus_exited.connect(packing_guide.hide)
     grid.mouse_exited.connect(func():
         if not keyboard_packing and not moving_piece:packing_guide.hide())
@@ -1484,8 +1498,9 @@ func _packing()->void:
                 _place_piece(keyboard_cell)
         elif event is InputEventMouseMotion and not selected_item.is_empty():
             keyboard_packing=false
-            _preview_placement(Vector2i((event.position/cell_size).floor()))
-        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not selected_item.is_empty():
+            if pointer_placement:_preview_placement(Vector2i((event.position/cell_size).floor()))
+            else:packing_guide.hide()
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and pointer_placement and not selected_item.is_empty():
             keyboard_packing=false
             grid.accept_event()
             _place_piece(Vector2i((event.position / cell_size).floor()))
@@ -1529,7 +1544,7 @@ func _packing()->void:
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
     var rotate:=_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
     rotate.disabled=selected_item.is_empty()
-    var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():
+    var reset:=_action(area,_tr("全部取出","Unpack"),Rect2(620,412,210,54),func():
         if locked:return
         var previous: Dictionary = answer.positions
         answer.positions={}
@@ -1546,7 +1561,7 @@ func _packing()->void:
         pack_hint.text=_tr("骨头避开相框。用箱壁和胶球撑住它。","Keep the bone clear. Brace the frame with a wall and the ball.")
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:
-        pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")
+        pack_hint.text=_tr("没有一角露在外面了。","All the corners are tucked in.")
 
 func _shake_gift_box() -> bool:
     var issue := State.gift_test(step,answer.get("positions",{}))
@@ -1738,6 +1753,7 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
 func _select_piece(id: String) -> void:
     if locked:return
     selected_item = id
+    pointer_placement = not keyboard_packing
     var rotate:=area.get_node_or_null("PackRotate") as Button
     if rotate:rotate.disabled=false
     for key: String in pieces:
@@ -1768,6 +1784,7 @@ func _cancel_packing_drag() -> void:
     var piece: Control = pieces.get(drag_item)
     drag_item = ""
     moving_piece = false
+    pointer_placement = false
     if not is_instance_valid(piece):return
     piece.position = piece.get_meta("resting_position")
     piece.scale = piece.get_meta("resting_scale")
@@ -1858,6 +1875,7 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             answer.positions[selected_item] = pos
             notice.text = ""
             if _persist():
+                if not on_tray:pointer_placement=false
                 var old:Array = previous.get(selected_item,[-1,-1,false])
                 if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
                     sound.play("letter_wood" if selected_item=="frame" else "snap")
@@ -2103,7 +2121,7 @@ func _cover_draft(editing:bool)->void:
                 if 0 in marks:kept=kept.trim_prefix("But ") if en else kept.trim_prefix("但")
                 _cover_paragraph(column,kept,en)
     if editing:
-        finish_button.text=_tr("保留现在的文字","Keep this draft")
+        finish_button.text=_tr("就用这一稿","Keep this draft")
     else:
         finish_button.hide()
         UI.paper_action(area,_tr("放回桌上","Back to the desk"),Rect2(805,315,211,48),_toggle_cover)
@@ -2163,7 +2181,7 @@ func _strikes()->void:
             else:answer.strikes=previous
             button.queue_redraw())
 
-    finish_button.text=_tr("保留现在的文字","Keep this draft")
+    finish_button.text=_tr("就用这一稿","Keep this draft")
 
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
@@ -2184,7 +2202,7 @@ func _draw_cutout(parent: Control, rect: Rect2, id: String) -> TextureRect:
     return image
 
 func _letter_cutouts(sidebar: Control, width: float) -> void:
-    _caption(sidebar,_tr("贴一张剪纸","Add a paper cutout"),Rect2(18,300,width-36,36),20,MailDesk.INK)
+    _caption(sidebar,_tr("贴张剪纸","Add a cutout"),Rect2(18,300,width-36,36),20,MailDesk.INK)
     var chosen := str(answer.get("cutout", ""))
     var x := 18
     for id: String in LETTER_CUTOUTS:
@@ -2196,6 +2214,9 @@ func _letter_cutouts(sidebar: Control, width: float) -> void:
                 _show_draft_status(true)
                 sound.play("flip"),chosen == id)
         button.name = "Cutout_" + id
+        button.gui_input.connect(func(event:InputEvent):
+            if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+                editor.grab_focus.call_deferred())
         button.accessibility_name = _tr(name_pair[1],name_pair[2])
         button.accessibility_description = _tr("揭下","Lift off") if chosen == id else ""
         _draw_cutout(button,Rect2(8,4,66,58),id).name = "CutoutSample"
@@ -2270,7 +2291,7 @@ func _writing()->void:
     stationery.content_margin_bottom=24
     editor.add_theme_stylebox_override("normal",stationery)
     editor.add_theme_stylebox_override("focus",stationery)
-    editor.placeholder_text=controller.host._tr("写一句也好。","A line or two will do.")
+    editor.placeholder_text=controller.host._tr("写给……","Dear…")
     editor.text=str(answer.get("text",""))
     UI.place(editor,area,letter_bounds)
     draft_save=Timer.new()
@@ -2368,10 +2389,14 @@ func _show_repair_reaction()->void:
         dialogue.queue_free()
         _build.call_deferred())
 
-func _persist()->bool:
+func _remember_writing_position()->void:
     if expected_token=="somewhere:0" and is_instance_valid(editor):
+        answer.text=editor.text
         answer.caret_line=editor.get_caret_line()
         answer.caret_column=editor.get_caret_column()
+
+func _persist()->bool:
+    _remember_writing_position()
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
         if expected_token=="somewhere:0":_stop_draft_fade()
@@ -2407,11 +2432,12 @@ func _submit()->void:
         await _steady_gift_box()
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()
+    _remember_writing_position()
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
         if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
-            notice.text=controller.host._tr("签收还没有保存，请再试一次。","The acknowledgement wasn't saved. Please try again.")
+            notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:
             notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)
         locked = false
