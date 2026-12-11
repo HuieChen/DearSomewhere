@@ -39,10 +39,27 @@ func configure(game: Control, id: String, writing: TextEdit) -> void:
     paper.rotation = -.085
     _layout()
     if is_instance_valid(editor) and prints.size()>1:
-        var prev := _target("PreviousDeskPhoto","◀",Rect2(62,201,60,46),_choose.bind(-1))
-        var next := _target("NextDeskPhoto","▶",Rect2(138,201,60,46),_choose.bind(1))
-        prev.accessibility_name=host._tr("上一张照片","Previous photograph")
-        next.accessibility_name=host._tr("下一张照片","Next photograph")
+        _target("PreviousDeskPhoto","◀",Rect2(62,201,60,46),_choose.bind(-1))
+        _target("NextDeskPhoto","▶",Rect2(138,201,60,46),_choose.bind(1))
+    _localize_arrows()
+    host.preferences.changed.connect(_preference_changed)
+
+func _localize_arrows()->void:
+    if has_node("PreviousDeskPhoto"):
+        $PreviousDeskPhoto.accessibility_name=host._tr("上一张照片","Previous photograph")
+        $NextDeskPhoto.accessibility_name=host._tr("下一张照片","Next photograph")
+
+func _preference_changed(key:String,_value:Variant)->void:
+    if key!="language" or not is_inside_tree():return
+    _localize_arrows()
+    _inscription()
+    _describe_side()
+
+func _inscription()->void:
+    var en:bool=host.preferences.values.language=="en"
+    note.add_theme_font_override("font",Hand.EN_HAND if en else Hand.ZH_HAND)
+    note.text=Photos.text(photo_id,"note",en)
+    note.size=paper.size-Vector2(32,30)
 
 func _target(id:String,glyph:String,bounds:Rect2,action:Callable)->Button:
     var button := Desk.bare(Button.new())
@@ -92,13 +109,11 @@ func _layout()->void:
     var ink_size:=paper.size-Vector2(32,30)
     note=UI.label(paper,"",Rect2(Vector2(16,15),ink_size),19,Color("5b4937"))
     note.name="DeskPhotoNote"
-    note.add_theme_font_override("font",Hand.EN_HAND if host.preferences.values.language=="en" else Hand.ZH_HAND)
     note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     note.mouse_filter=MOUSE_FILTER_IGNORE
-    note.text=Photos.text(photo_id,"note",host.preferences.values.language=="en")
-    note.size=ink_size
+    _inscription()
     _show_side()
 
 func _show_side()->void:
@@ -108,6 +123,9 @@ func _show_side()->void:
         paper.remove_child(clip)
         clip.queue_free()
     clip=View.paper_clip(paper,flipped,.57)
+    _describe_side()
+
+func _describe_side()->void:
     paper.accessibility_name=note.text if flipped else Photos.text(photo_id,"title",host.preferences.values.language=="en")
     paper.accessibility_description=host._tr("翻回正面","Turn face up") if flipped else host._tr("翻看背面","Turn over")
 
