@@ -1,6 +1,7 @@
 extends Control
 ## The physical inspection page is shared by every five-day observation.
 signal spread_examined(index: int)
+signal pencil_changed
 signal examined
 signal tool_lifted
 signal trace_prepared
@@ -50,6 +51,7 @@ var other_rows: Array[Dictionary] = []
 var reference: Array = []
 var showing_reference := false
 var reference_paper: Control
+var comparison_tab:Button
 var steady_origin := Vector2.ZERO
 const STEADY_TIME := .42
 var steady_target := -1
@@ -57,6 +59,14 @@ var steady_reported := false
 var steady_seconds := 0.0
 var last_comparison := ""
 var ledger_margin: Label
+var ledger_hits:Array[Button]=[]
+var crossed_rows:Array=[]
+var pencil_tag:Button
+var pencilling:=false
+var search_regions:Array[Rect2]=[]
+var read_spots:Array=[]
+var tool_tag:Button
+var pencil_marks:Control
 
 func configure(record: Dictionary, observed: bool, en: bool) -> void:
     english = en
@@ -64,6 +74,7 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     finding = record.note[1 if en else 0]
     mouse_filter = MOUSE_FILTER_IGNORE
     reference = record.get("reference", [])
+    crossed_rows=_row_indices(record.get("pencil_rows",[]),record.get("rows",[]).size())
     _paper(record)
     if record.has("trace_notes"):
         var ticket:=find_child("LoopBusTicket",true,false) as Control
@@ -75,21 +86,23 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     _add_tool()
     inspecting_evidence=true
     if not reference.is_empty():
-        reference_paper = UI.paper_leaf(self,Rect2(-252,59,254,229))
+        reference_paper = UI.paper_leaf(self,Rect2(-252,47,254,348))
         reference_paper.name = "OpenReferenceSlip"
         var slip_title := UI.label(reference_paper, reference[int(en)], Rect2(21,19,213,46),20,INK)
         slip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        var slip_ink := UI.body(reference_paper,reference[3 if en else 2],Rect2(21,66,213,143),20)
+        var slip_ink := UI.body(reference_paper,reference[3 if en else 2],Rect2(18,65,218,269),22)
+        slip_ink.name="ClaimText"
         slip_ink.add_theme_font_override("normal_font",Trace.HAND)
         reference_paper.hide()
-        var tab := UI.button(self, reference[1 if en else 0], Rect2(805,405,277,35),func():
+        comparison_tab = UI.paper_action(self, reference[1 if en else 0], Rect2(),func():
             showing_reference = not showing_reference
             reference_paper.visible = showing_reference
             handling_sound.emit("flip"))
-        MailDesk.bare(tab)
-        tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
-        tab.name = "ComparisonSlip"
-        tab.accessibility_name = "Compare with the register" if en else "与登记簿核对"
+        UI.fit_action(comparison_tab,22)
+        comparison_tab.name = "ComparisonSlip"
+        comparison_tab.accessibility_name = "Compare with the register" if en else "与登记簿核对"
+    read_spots=_row_indices(record.get("trace_marks",[]),spread.size())
+    _mount_search()
     _refresh_note()
 
 func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -> void:
@@ -118,6 +131,8 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     if not seen.is_empty():
         found = true
         finding = spread[clampi(int(seen.back()),0,1)].note
+    read_spots=_row_indices(seen,spread.size())
+    _mount_search()
     _refresh_note()
 
 func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=TRAY)->void:
@@ -136,6 +151,7 @@ func align_to_counter(counter:Control) -> void:
     dock.position=tray_rect.position
     dock.size=tray_rect.size
     lens.size=tray_rect.size
+    if is_instance_valid(tool_tag):_position_tool_tag()
     move_rect=inspect_rect.merge(tray_rect)
     queue_redraw()
 
@@ -154,7 +170,7 @@ func _add_tool() -> void:
     dock.focus_mode = FOCUS_ALL
     dock.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     dock.accessibility_name = "Magnifier" if english else "放大镜"
-    dock.accessibility_description = "Enter to lift, arrow keys to move, Enter to examine." if english else "回车拿起，方向键移动，回车观察。"
+    dock.accessibility_description = "L to take or return the lens. Arrow keys to move, Enter to examine." if english else "L 拿起或放回。方向键移动，回车观察。"
     tool_directions=dock.accessibility_description
     UI.place(dock, self, tray_rect)
     dock.gui_input.connect(_dock_input)
@@ -165,6 +181,132 @@ func _add_tool() -> void:
     lens.visible = false
     UI.place(lens, self, Rect2(Vector2.ZERO, tray_rect.size))
     set_process_input(false)
+
+# JSON numbers can reload as floats. Normalise saved row indices before toggling.
+static func _row_indices(saved:Variant,count:int)->Array[int]:
+    var indices:Array[int]=[]
+    if saved is Array:
+        for value:Variant in saved:
+            if (value is int or value is float) and int(value)==value:
+                var index:=int(value)
+                if index>=0 and index<count and index not in indices:indices.append(index)
+    return indices
+
+func _mount_search()->void:
+    if spread.is_empty():
+        if mark.has_area():search_regions.append(mark)
+    else:
+        for part:Dictionary in spread:search_regions.append(part.rect)
+    for row:Dictionary in other_rows:search_regions.append(row.rect)
+    if not spread.is_empty():
+        pencil_marks=Control.new()
+        pencil_marks.name="ReadPassages"
+        pencil_marks.mouse_filter=MOUSE_FILTER_IGNORE
+        add_child(pencil_marks)
+        move_child(pencil_marks,lens.get_index())
+        pencil_marks.draw.connect(func():
+            for index:Variant in read_spots:
+                if int(index)<0 or int(index)>=spread.size():continue
+                var rect:Rect2=spread[int(index)].rect
+                var end:=rect.end-Vector2(3,2)
+                pencil_marks.draw_line(end-Vector2(22,0),end,Color("426756"),3,true))
+    # Use the same ink rectangles for a mouse, a fingertip and the glass.
+    # Place these below the real paper controls so a flap or register entry
+    # still handles its own click.
+    for region in search_regions:
+        var area:=region.grow(12.0).intersection(inspect_rect)
+        if not area.has_area():continue
+        var touch:=Button.new()
+        touch.name="InspectPrintedDetail"
+        MailDesk.bare(touch)
+        touch.focus_mode=FOCUS_NONE
+        touch.mouse_default_cursor_shape=CURSOR_HELP
+        touch.accessibility_name="Examine this print" if english else "细看这处笔迹"
+        UI.place(touch,self,area)
+        move_child(touch,0)
+        touch.gui_input.connect(func(event:InputEvent):
+            if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not lens.visible and not pencilling:
+                var local_point:Vector2=touch.position+event.position
+                read_print_at(local_point)
+                pointer_down=false
+                touch.accept_event())
+        var light:=func(active:bool):
+            if is_instance_valid(dock) and not lens.visible:
+                dock.self_modulate=Color(1.14,1.10,1.03) if active else Color.WHITE
+        touch.mouse_entered.connect(light.bind(true))
+        touch.mouse_exited.connect(light.bind(false))
+    tool_tag=UI.paper_action(self,"",Rect2(),_toggle_tool)
+    tool_tag.name="MagnifierRestTag"
+    UI.fit_action(tool_tag,22)
+    if not ledger_hits.is_empty():
+        pencil_tag=UI.paper_action(self,"",Rect2(),_toggle_pencil)
+        pencil_tag.name="LedgerPencil"
+        UI.fit_action(pencil_tag,22)
+        _pencil_state()
+    _position_tool_tag()
+    _update_tool_tag()
+    tool_tag.accessibility_description="Move the lens. Pause over a detail to read it." if english else "移动镜片，在笔迹或痕迹上停一下。"
+    dock.mouse_entered.connect(func():dock.self_modulate=Color(1.12,1.10,1.02))
+    dock.mouse_exited.connect(func():dock.self_modulate=Color.WHITE)
+
+func _position_tool_tag()->void:
+    # The tab stays on the wood immediately under the resting tool.
+    tool_tag.position=tray_rect.position+Vector2(0,tray_rect.size.y+3)
+    tool_tag.size=Vector2(tray_rect.size.x,42)
+    if is_instance_valid(pencil_tag):
+        pencil_tag.size=tool_tag.size
+        pencil_tag.position=tool_tag.position+Vector2(0,49)
+    if is_instance_valid(comparison_tab):
+        comparison_tab.size=tool_tag.size
+        comparison_tab.position=tool_tag.position+Vector2(0,98 if is_instance_valid(pencil_tag) else 49)
+
+func _update_tool_tag()->void:
+    if not is_instance_valid(tool_tag):return
+    if lens.visible:tool_tag.text="Put back  ·  L" if english else "放回镜子  ·  L"
+    else:tool_tag.text="Use lens  ·  L" if english else "拿放大镜  ·  L"
+
+func _toggle_pencil()->void:
+    _return_lens()
+    pencilling=not pencilling
+    set_process_input(pencilling)
+    _pencil_state()
+    if pencilling:ledger_hits.front().grab_focus()
+    else:pencil_tag.grab_focus()
+
+func _pencil_state()->void:
+    pencil_tag.text=("Put pencil back" if english else "放回铅笔") if pencilling else ("Mark a row" if english else "铅笔排除")
+    pencil_tag.accessibility_description="Mark or unmark a possible match." if english else "点一行做排除记号，再点一次擦除。"
+    for i in ledger_hits.size():
+        var hit:=ledger_hits[i]
+        hit.mouse_filter=MOUSE_FILTER_STOP if pencilling else MOUSE_FILTER_IGNORE
+        hit.focus_mode=FOCUS_ALL if pencilling else FOCUS_NONE
+        hit.queue_redraw()
+
+func _toggle_tool()->void:
+    if pencilling:
+        pencilling=false
+        _pencil_state()
+    if lens.visible:_return_lens()
+    else:read_print_at(inspect_rect.get_center())
+    _update_tool_tag()
+
+func _unhandled_key_input(event:InputEvent)->void:
+    if not is_instance_valid(dock) or not is_visible_in_tree():return
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_L:
+        _toggle_tool()
+        get_viewport().set_input_as_handled()
+
+func _nearby_ink(point:Vector2)->void:
+    var closest:=Vector2.ZERO
+    var reach:=minf(lens.size.x,lens.size.y)*.60
+    var distance:=reach
+    if inspect_rect.grow(10).has_point(point):
+        for region:Rect2 in search_regions:
+            var direction:=point.clamp(region.position,region.end)-point
+            if direction.length()<distance:
+                closest=direction
+                distance=direction.length()
+    lens.set_search_feedback(closest.normalized(),0.0 if closest.is_zero_approx() else 1.0-distance/reach)
 
 func _paper(record: Dictionary) -> void:
     var sheet := Control.new()
@@ -360,17 +502,17 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
 func _ledger(sheet: Control, record: Dictionary) -> void:
     # Keep the player's reading beside the register, below the last printed row.
     var inset := 298 if record.get("direct_lookup", false) else 55
-    ledger_margin = UI.label(sheet, "", Rect2(inset, 294, 713-inset, 65), 19, INK)
+    ledger_margin = UI.label(sheet, "", Rect2(inset, 294, 713-inset, 68), 22, INK)
     ledger_margin.name = "LedgerMargin"
     ledger_margin.add_theme_font_override("font", Trace.HAND)
     ledger_margin.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     for index in record.rows.size():
         var row: Array = record.rows[index]
-        var box := Rect2(55, 113 + index * 64, 620, 54)
+        var box := Rect2(55, 106 + index * 64, 620, 59)
         var lookup: bool = record.get("direct_lookup", false)
         if lookup:
-            box = Rect2(298,106 + index * 65,409,55)
-        var line := UI.label(sheet, row[1 if english else 0], box, 18 if lookup else 20, INK)
+            box = Rect2(298,100 + index * 65,409,60)
+        var line := UI.label(sheet, row[1 if english else 0], box, 22 if lookup else 24, INK)
         if lookup:
             line.add_theme_font_override("font", Trace.HAND)
         line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -383,6 +525,24 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
             entry.mouse_default_cursor_shape = CURSOR_POINTING_HAND
             UI.place(entry, sheet, Rect2(hit.position - OBJECT.position, hit.size))
             entry.pressed.connect(_observe_at.bind(hit.get_center()))
+        var pencil_hit:=Button.new()
+        pencil_hit.name="PencilRow%d"%index
+        pencil_hit.accessibility_name=line.text
+        pencil_hit.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        MailDesk.bare(pencil_hit)
+        UI.place(pencil_hit,sheet,box)
+        ledger_hits.append(pencil_hit)
+        # Keep the characters legible. Pencil crosses only the printed row number.
+        pencil_hit.draw.connect(func():
+            if index in crossed_rows:
+                var y:=minf(15,pencil_hit.size.y*.35)
+                pencil_hit.draw_line(Vector2(0,y+4),Vector2(21,y-2),Color("684f45"),2.5,true))
+        pencil_hit.pressed.connect(func():
+            if not pencilling:return
+            if index in crossed_rows:crossed_rows.erase(index)
+            else:crossed_rows.append(index)
+            pencil_hit.queue_redraw()
+            pencil_changed.emit())
         if index == int(record.match):
             mark = hit
         else:
@@ -446,6 +606,9 @@ func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2) -> void:
+    if pencilling:
+        pencilling=false
+        _pencil_state()
     grip_offset=Vector2.ZERO
     carrying = true
     left_tray=false
@@ -456,6 +619,7 @@ func _carry(point: Vector2) -> void:
     steady_reported = false
     lens.set_reading_progress(-1.0)
     lens.show()
+    _update_tool_tag()
     dock.modulate.a = 0.0
     queue_redraw()
     _move_lens(point)
@@ -473,6 +637,7 @@ func rest_loupe(point:Vector2)->void:
 
 func _move_lens(point: Vector2) -> void:
     lens.position = point - lens.size * Loupe.CENTER
+    if inspecting_evidence:_nearby_ink(point)
     if trace != null: trace.sight(mark.grow(14).has_point(point))
     if carrying and inspecting_evidence and steady_origin.distance_to(point)>7.0:
         steady_origin = point
@@ -505,7 +670,7 @@ func _process(delta:float)->void:
     if detail<0 or steady_reported:return
     steady_seconds += delta
     if steady_seconds < STEADY_TIME:
-        if steady_seconds>.06:lens.set_reading_progress(steady_seconds/STEADY_TIME)
+        lens.set_reading_progress(steady_seconds/STEADY_TIME)
         return
     steady_reported=true
     lens.set_reading_progress(-1.0)
@@ -530,6 +695,10 @@ func _observe_at(point: Vector2) -> void:
             last_comparison = ""
             found = true
             finding = spread[index].note
+            if index not in read_spots:
+                read_spots.append(index)
+                if is_instance_valid(pencil_marks):pencil_marks.queue_redraw()
+                lens.confirm_reading()
             _refresh_note()
             spread_examined.emit(index)
             return
@@ -549,6 +718,7 @@ func _observe_at(point: Vector2) -> void:
             _refresh_note()
             return
         found = true
+        lens.confirm_reading()
         _refresh_note()
         examined.emit()
 
@@ -558,6 +728,8 @@ func _return_lens() -> void:
     pointer_down = false
     lens.set_reading_progress(-1.0)
     lens.hide()
+    lens.set_search_feedback(Vector2.ZERO,0.0)
+    _update_tool_tag()
     if trace != null: trace.sight(false)
     dock.modulate.a = 1
     queue_redraw()
@@ -565,11 +737,18 @@ func _return_lens() -> void:
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_instance_valid(lens):
+        if pencilling:
+            pencilling=false
+            _pencil_state()
         _return_lens()
 
 func _input(event: InputEvent) -> void:
-    if not is_visible_in_tree() or not is_instance_valid(lens) or not lens.visible:
+    if not is_visible_in_tree() or not is_instance_valid(lens):return
+    if pencilling and event.is_action_pressed("ui_cancel",false):
+        _toggle_pencil()
+        get_viewport().set_input_as_handled()
         return
+    if not lens.visible:return
     # Recording a finding can replace this desk during the input callback.
     var viewport := get_viewport()
     if event.is_action_pressed("ui_cancel",false):
@@ -580,6 +759,7 @@ func _input(event: InputEvent) -> void:
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
+    if is_instance_valid(tool_tag) and tool_tag.get_rect().has_point(point) and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:return
     var optical_point:=point+grip_offset
     if event is InputEventMouseMotion and carrying:
         if not tray_rect.has_point(point):left_tray=true

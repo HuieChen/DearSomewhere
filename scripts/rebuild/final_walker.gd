@@ -17,6 +17,8 @@ const MAX_PREPARED_TEXTURES := 23
 # travels ~193 source pixels per pose at a reference height of 1830 pixels.
 const WALK_STRIDE_PER_HEIGHT := 0.42
 const WALK_POSES_PER_STRIDE := 4
+const START_TURN_SECONDS := 0.10
+const RETURN_TURN_SECONDS := 0.24
 static var _prepared_textures: Dictionary = {}
 static var _registration: Dictionary = {}
 static func _runtime_registration() -> Dictionary:
@@ -523,9 +525,12 @@ func _process(delta: float) -> void:
 		# the turn, then incorrectly spend that entire frame moving as well.
 		_update_idle_transition(step)
 		if not _turn_keys.is_empty() and _turn_position>0.001:
-			# Finish facing the destination before taking the first step. Moving
-			# through the standing turn used to slide the whole figure sideways.
-			velocity=Vector2.ZERO
+			# Keep the painted turn planted. An already reached object can answer
+			# on this frame without waiting for a standing animation to finish.
+			if walking and foot.distance_squared_to(target)<=1.0:
+				_reach_target()
+			else:
+				velocity=Vector2.ZERO
 		elif _manual_active:
 			_advance_manual(manual,step)
 		elif walking:
@@ -562,7 +567,7 @@ func _update_idle_transition(delta:float)->void:
 		_settle_time=0.0
 		_was_in_motion=true
 		if not _turn_keys.is_empty():
-			_turn_position = move_toward(_turn_position, 0.0, delta / 0.24)
+			_turn_position = move_toward(_turn_position, 0.0, delta / START_TURN_SECONDS)
 			_pose_mix = 1.0 - _turn_position
 		else:
 			_pose_mix=move_toward(_pose_mix,1.0,delta/0.22)
@@ -575,7 +580,7 @@ func _update_idle_transition(delta:float)->void:
 	if not _turn_keys.is_empty():
 		if _settle_time >= 0.10:
 			_walk_time = _idle_time
-			_turn_position = move_toward(_turn_position, 1.0, delta / 0.24)
+			_turn_position = move_toward(_turn_position, 1.0, delta / RETURN_TURN_SECONDS)
 		_pose_mix = 1.0-_turn_position
 		return
 	# Finish the gait on the existing planted-foot source pose before turning.
@@ -603,7 +608,7 @@ func _advance_manual(direction: Vector2, delta: float) -> void:
 	var fast := _fast_held or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_SHIFT)
 	_shift_blend = move_toward(_shift_blend, 1.0 if fast else 0.0, delta / 0.20)
 	var desired: Vector2 = direction * max_speed * lerpf(1.0, 1.35, smoothstep(0.0, 1.0, _shift_blend))
-	velocity = velocity.move_toward(desired, (acceleration if not direction.is_zero_approx() else deceleration) * delta)
+	_steer_velocity(desired, delta)
 	var previous: Vector2 = foot
 	var proposed: Vector2 = foot + velocity * delta
 	foot = _bounded(proposed)
@@ -623,6 +628,15 @@ func _advance_manual(direction: Vector2, delta: float) -> void:
 		_manual_active = false
 
 
+func _steer_velocity(desired: Vector2, delta: float) -> void:
+	var rate: float = deceleration if desired.length_squared() < velocity.length_squared() else acceleration
+	# A fresh opposite command brakes first, with the same rule for keys and
+	# clicks. Ordinary starts, releases and the supplied stride keep their pace.
+	if velocity.dot(desired) < 0.0:
+		rate = deceleration * 2.0
+	velocity = velocity.move_toward(desired, rate * delta)
+
+
 func _advance(delta: float) -> void:
 	var difference: Vector2 = target - foot
 	var distance: float = difference.length()
@@ -632,10 +646,11 @@ func _advance(delta: float) -> void:
 	var direction: Vector2 = difference / distance
 	# Approach gently in the last few pixels; the previous square-root-only
 	# brake still travelled about66px/s before snapping to a stationary pose.
-	var desired_speed: float = minf(max_speed, minf(sqrt(2.0 * deceleration * distance), distance * 8.0))
+	var desired_speed: float = minf(max_speed, minf(sqrt(2.0 * deceleration * distance), 8.0 + (distance - 1.0) * 18.0))
 	var desired_velocity: Vector2 = direction * desired_speed
-	var rate: float = deceleration if desired_speed < velocity.length() else acceleration
-	velocity = velocity.move_toward(desired_velocity, rate * delta)
+	_steer_velocity(desired_velocity, delta)
+	if velocity.dot(difference) > 0.0:
+		velocity = velocity.limit_length(desired_speed)
 	var motion: Vector2 = velocity * delta
 	if motion.dot(difference) >= difference.length_squared():
 		_reach_target()

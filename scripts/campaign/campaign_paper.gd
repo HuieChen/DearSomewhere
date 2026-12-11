@@ -539,6 +539,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
     next.visible=pages.size()>1
     var corner:=MailDesk.bare(Button.new())
     corner.name="LetterCorner"
+    pile.page_actions.assign([prev,next,corner])
     corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(corner,area,Rect2(paper.end-Vector2(65,65),Vector2(65,65)))
     var first_letter:=expected_token=="grandmother:3"
@@ -549,6 +550,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
         corner.accessibility_name=_tr("把信收好","Put the letter away") if next.disabled else _tr("翻到下一页","Turn to the next page")
     sync.call(index)
     corner.pressed.connect(func():
+        if pile.turn_motion and pile.turn_motion.is_running():return
         if first_letter and next.disabled:_submit()
         else:pile.turn(1))
     pile.changed.connect(func(i:int):
@@ -915,6 +917,20 @@ func _inspection() -> void:
                 record.ink = [sections[1],sections[1]]
             else:
                 record.ink = [printed[page],printed[page]]
+        if record.has("rows"):
+            var saved_rows:Dictionary=answer.get("pencil_rows",{})
+            record.pencil_rows=saved_rows.get(str(page),[])
+            desk.pencil_changed.connect(func():
+                var prior:Dictionary=answer.get("pencil_rows",{}).duplicate(true)
+                var marked:Dictionary=prior.duplicate(true)
+                if desk.crossed_rows.is_empty():marked.erase(str(page))
+                else:marked[str(page)]=desk.crossed_rows.duplicate()
+                answer.pencil_rows=marked
+                if not _persist():
+                    answer.pencil_rows=prior
+                    desk.crossed_rows=Desk._row_indices(prior.get(str(page),[]),desk.ledger_hits.size())
+                    desk._pencil_state()
+                else:sound.play("paper",-6.0))
         desk.configure(record, page in seen, english)
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():

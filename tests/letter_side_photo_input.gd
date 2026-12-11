@@ -38,6 +38,12 @@ func run()->void:
     await click("TurnDeskPhoto")
     await settle(.18)
     verify(node("DeskPhotoNote").visible and node("DeskPhotoNote").text==Photos.text("childhood_photo","note",en),"first print turns without losing the text")
+    var on_desk=node("BesideLetter")
+    for other in [not en,en]:
+        host.preferences.set_value("language","en" if other else "zh")
+        await settle(.1)
+        var expected:=Photos.text("childhood_photo","note",other)
+        verify(node("BesideLetter")==on_desk and on_desk.flipped and node("DeskPhotoNote").text==expected and node("TurnDeskPhoto").accessibility_name==expected,"turned print and accessible label follow the selected language")
     await click("PageNext")
     verify(node("BesideLetter").flipped and host.modal.page==1,"turning the page leaves the print where it was")
     host._close()

@@ -25,7 +25,7 @@ func run()->void:
     var room_tool:=node("CounterMagnifier")
     if not verify(room_tool!=null and room_tool.is_visible_in_tree(),"glass is on the wood before the first conversation"):
         quit(1);return
-    verify(node("DeskLetter_grandmother")==null,"the handoff has not happened")
+    verify(int(j.state.events.grandmother.step)==0 and not j.state.events.grandmother.get("collected",false),"the mail on the counter has not been handed over")
     verify(room_tool.get_theme_stylebox("focus") is StyleBoxEmpty,"focused magnifier has no underline or backing")
     room_tool.grab_focus()
     await settle(.05)
@@ -36,7 +36,7 @@ func run()->void:
     if DisplayServer.get_name()!="headless":await shot("before-handoff")
     await click("CounterMagnifier")
     var glass:=node("InspectionLoupe")
-    if not verify(glass!=null and glass.visible and node("DeskLetter_offer")==null,"lift the glass from an empty desk without receiving a letter"):
+    if not verify(glass!=null and glass.visible and not j.state.events.offer.get("collected",false),"lift the glass before briefing without receiving a letter"):
         quit(1);return
     var place:=node("LoupeDock")
     var rest:=place.get_global_rect()
@@ -92,7 +92,7 @@ func check_parked_loupe(place: Control) -> void:
     var desk = place.get_parent()
     var glass: Control = desk.lens
     var rim_center: Vector2 = glass.size * glass.CENTER
-    var edge: Vector2 = Vector2(desk.inspect_rect.get_center().x, desk.inspect_rect.end.y - 28)
+    var edge: Vector2 = Vector2(desk.inspect_rect.position.x + 148, desk.inspect_rect.end.y - 28)
     var to_scene: Transform2D = desk.get_global_transform()
     await slide_on_desk(to_scene * (desk.tray_rect.position + rim_center), to_scene * edge)
     verify(glass.visible and not desk.carrying, "glass rests at the lower edge of the inspection surface")
