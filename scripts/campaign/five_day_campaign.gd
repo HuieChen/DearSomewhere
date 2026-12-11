@@ -1683,6 +1683,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
+    var question:Array=current.get("optional_question",[])
+    var extra:Array=[]
+    if not question.is_empty():
+        extra=turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))
+        turns=turns.filter(func(turn:Dictionary):return turn.get("round_line",false))
     var new_details:Array[String]=[]
     if active():
         turns=journey.mail_turns(turns,new_details,str(current.speaker) if current.get("casual",false) else "")
@@ -1724,6 +1729,37 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         host.sound.focus_story_recording(card_sound)
     dialogue.set_meta("campaign_page",0)
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0}
+    var ask:Button
+    if not extra.is_empty():
+        # The existing advance arrow always continues the delivery. Asking is
+        # an optional line of conversation and never acknowledges the letter.
+        ask=UI.tool_action(dialogue,"",Rect2(350,838,363,48),func():
+            var button:Button=dialogue.get_node("AskResident")
+            if dialogue._locked or dialogue._closing or button.disabled:return
+            button.disabled=true
+            button.hide()
+            for language:String in ["zh","en"]:
+                pages[language]=_dialogue_pages(extra,language)
+            var first_extra:Dictionary=pages[dialogue.locale][0]
+            cursor.group=first_extra.group
+            cursor.part=first_extra.part
+            dialogue.set_meta("campaign_page",0)
+            dialogue.set_line(first_extra.speaker,first_extra.text)
+            dialogue.get_node(dialogue.advance_name).grab_focus())
+        ask.name="AskResident"
+        ask.hide()
+    var update_question:=func(index:int):
+        if not is_instance_valid(ask) or ask.disabled:return
+        ask.text=question[int(dialogue.locale=="en")]
+        ask.visible=index==pages[dialogue.locale].size()-1
+        if ask.visible:
+            var next_button:Button=dialogue.get_node(dialogue.advance_name)
+            var back_button:Button=dialogue.get_node("CloseDialogue")
+            next_button.focus_next=next_button.get_path_to(ask)
+            ask.focus_previous=ask.get_path_to(next_button)
+            ask.focus_next=ask.get_path_to(back_button)
+            back_button.focus_previous=back_button.get_path_to(ask)
+    update_question.call(0)
     dialogue.refresh_language=func():
         var localized:Array=pages[dialogue.locale]
         var index:int=0
@@ -1732,6 +1768,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 index=i
                 if localized[i].part>=cursor.part:break
         cursor.language=dialogue.locale
+        update_question.call(index)
         dialogue.set_meta("campaign_page",index)
         dialogue.set_line_immediately(localized[index].speaker,localized[index].text)
     var expected:=""
@@ -1799,6 +1836,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             host._show_save_problem(localized_error(error))
             return
         var next:Dictionary=localized[index]
+        update_question.call(index)
         cursor.group=next.group
         cursor.part=next.part
         dialogue.set_meta("campaign_page",index)
