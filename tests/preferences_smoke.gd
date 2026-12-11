@@ -28,6 +28,22 @@ func _initialize()->void:
 	var good_hash:=FileAccess.get_sha256(model.path)
 	_check(not broken.save_settings() and not broken.last_error.is_empty(),"failed write remains explicit and dirty")
 	_check(FileAccess.get_sha256(model.path)==good_hash and model.values==before,"write failure preserves good original")
+	var primary:=ProjectSettings.globalize_path(model.path)
+	_check(DirAccess.rename_absolute(primary,primary+".bak")==OK,"fixture interrupts the atomic replacement after the old file is backed up")
+	var interrupted:=FileAccess.open(model.path+".tmp",FileAccess.WRITE)
+	interrupted.store_string("{unfinished")
+	interrupted.close()
+	var recovered:=Preferences.new()
+	recovered.path=model.path
+	root.add_child(recovered)
+	_check(recovered.load_settings() and recovered.values==before,"restart uses the last committed preferences after an interrupted replacement")
+	_check(not FileAccess.file_exists(model.path) and FileAccess.get_sha256(model.path+".bak")==good_hash,
+		"loading does not rewrite the previous settings or promote a partial file")
+	recovered.set_value("music",0.41)
+	_check(recovered.save_settings() and reload.load_settings() and reload.values.music==0.41,
+		"the next successful setting change restores the normal primary file")
+	_check(FileAccess.get_sha256(model.path+".bak")==good_hash,"the committed backup remains readable after recovery")
+	recovered.queue_free()
 	model.queue_free();reload.queue_free();broken.queue_free()
 	print("PREFERENCES: ",checks," checks / ",failed.size()," failures")
 	quit(0 if failed.is_empty() else 1)

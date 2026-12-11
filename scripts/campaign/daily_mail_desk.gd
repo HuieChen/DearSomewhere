@@ -31,6 +31,7 @@ const LABELS := {
 var controller:Node
 var small:=false
 var lifting:=false
+var _keyboard_pickup_available_at:=0
 
 class DeskLetter extends Button:
     var face:Control
@@ -132,6 +133,14 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     close.name="DeskClose"
     close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
+    # Let a newly mounted pile acquire focus without reusing a quick repeat
+    # of the key that confirmed the preceding dialogue or opened the desk.
+    _keyboard_pickup_available_at=Time.get_ticks_msec()+180
+
+func _input(event:InputEvent)->void:
+    if not small and is_visible_in_tree() and event.is_action_pressed("ui_accept",true):
+        if event.is_echo() or Time.get_ticks_msec()<_keyboard_pickup_available_at:
+            get_viewport().set_input_as_handled()
 
 func _letter(id:String,index:int,total:int)->Button:
     var btn:=DeskLetter.new()

@@ -9,7 +9,7 @@ func check(value:bool,label:String)->void:
 static func solve(step:Dictionary,variant:int=0)->Dictionary:
     if step.has("card_match"):return {"seen":range(step.pages.size()),"card_listened":true,"card_match":step.card_match}
     if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
-    if step.get("desk_work","")=="forward":return {"entry":2,"door":2,"actions":step.actions.duplicate()}
+    if step.get("desk_work","")=="forward":return {"entry":2,"boundary":3,"door":2,"stub_seen":true,"actions":step.actions.duplicate()}
     match str(step.kind):
         "talk":return {"heard":true}
         "purchase":return {"quantity":2}
@@ -24,28 +24,12 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
         "listen":return {"elapsed":step.seconds}
         "cook":return {"ingredients":step.correct.duplicate(),"actions":step.actions.duplicate()}
         "pack":
-            var positions:Dictionary={}
-            var occupied:Array=[]
-            for item:Dictionary in step.items:
-                var placed:=false
-                for y in int(step.rows):
-                    if placed:break
-                    for x in int(step.columns):
-                        for turned in [false, true]:
-                            var width := int(item.h if turned else item.w)
-                            var height := int(item.w if turned else item.h)
-                            if x+width>int(step.columns) or y+height>int(step.rows):continue
-                            var cells:Array=[]
-                            for dy in height:
-                                for dx in width:
-                                    cells.append(Vector2i(x+dx,y+dy))
-                            if cells.any(func(cell: Vector2i) -> bool: return cell in occupied):continue
-                            positions[item.id]=[x,y,turned]
-                            occupied.append_array(cells)
-                            placed=true
-                            break
-                        if placed:break
-            return {"positions":positions,"packing_columns":step.columns}
+            var positions: Dictionary
+            if step.items[0].id == "cv":
+                positions = {"cv":[1,0,false], "portfolio":[3,0,false], "attachments":[2,3,true], "process_template":[4,3,false], "contact_slip":[0,0,false]}
+            else:
+                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
+            return {"positions":positions}
     return {}
 func run()->void:
     var stamp:=str(Time.get_ticks_usec())
@@ -67,6 +51,7 @@ func run()->void:
             if current.is_empty():break
             var expected:String=state.token()
             var answer:=solve(current,variant)
+            if expected=="returned_mayor:0":answer.return_disposition="signed_return"
             var before:Dictionary=state.state.duplicate(true)
             if expected in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
                 answer["extracted"]=true
@@ -80,12 +65,23 @@ func run()->void:
                 for item:Dictionary in current.items:overlap[item.id]=[0,0,false]
                 check(not state.validate(current,{"positions":overlap}).is_empty(),"overlapping contents rejected")
                 if expected=="portfolio:1":
-                    check(current.columns==5,"new application uses the slim envelope")
-                    check(bool(answer.positions.attachments[2]),"attachments fit horizontally in the remaining row")
-                    var legacy := {"positions":{"cv":[0,0,false],"portfolio":[2,0,false],"attachments":[5,0,false]}}
-                    check(state.remember("portfolio","answer",legacy),"load a previous wide application")
-                    var previous_envelope:Dictionary=state.current_step()
-                    check(previous_envelope.columns==6 and state.validate(previous_envelope,legacy).is_empty(),"older packing progress still fits")
+                    var legacy := {"packing_columns":5, "positions":{"cv":[0,0,false], "portfolio":[2,0,false], "attachments":[0,3,true]}}
+                    check(state.remember("portfolio","answer",legacy),"load an application from the old box")
+                    var current_box: Dictionary = state.current_step()
+                    var recovered := State.recover_packing(current_box, legacy.positions)
+                    check(current_box.columns==6 and recovered.portfolio==[2,0,false],"preserve a legal placement from the old box")
+                    check(recovered.cv==[-1,-1,false] and recovered.attachments==[-1,-1,true],"recover pieces blocked by the lining with their orientation")
+                    var alternate: Dictionary = answer.positions.duplicate(true)
+                    alternate.attachments = [4,3,true]
+                    alternate.process_template = [2,3,false]
+                    check(state.validate(current_box,{"positions":alternate}).is_empty(),"either small strip can be placed first")
+                elif expected=="dog_gift:2":
+                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false]}
+                    check(state.validate(current,{"positions":loose}).is_empty(),"a loose frame can still fit")
+                    check(State.gift_test(current,loose)=="pivot","a ball without a crosswise wall leaves the frame free to turn")
+                    check(not state.submit(expected,{"positions":loose},current.place).is_empty(),"submitting directly cannot bypass the shake test")
+                    var alternate := {"bone":[5,0,true], "toy":[3,1,false], "frame":[1,1,true]}
+                    check(state.validate(current,{"positions":alternate}).is_empty() and State.gift_test(current,alternate).is_empty(),"a different box orientation also protects the gift")
             if current.kind=="sort":
                 for option:Dictionary in current.options:
                     if option.id!=current.correct:check(not state.validate(current,{"choice":option.id}).is_empty(),"wrong inference recoverable")
@@ -96,7 +92,7 @@ func run()->void:
             # JSON restores number arrays as floats; validate resumed strike/pack data.
             answer=resumed.work(resumed.current_id()).answer
             if expected=="portfolio:1":
-                check(resumed.current_step().columns==5,"new paper dimensions survive loading")
+                check(resumed.current_step().columns==6,"the lined box dimensions survive loading")
             if current.get("handoff_item","")=="bone":
                 check(not resumed.submit(expected,answer,current.place).is_empty(),"paw print requires the handoff")
                 check(resumed.bone_count()==2,"purchased quantity survives reload")

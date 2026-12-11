@@ -160,5 +160,7 @@ func run()->void:
     host._close()
     var receipt:=FileAccess.open(evidence+"resident-round.json",FileAccess.WRITE)
     receipt.store_string(JSON.stringify({"checks":checks,"failures":errors}))
+    receipt.close()
     print("RESIDENT_ROUND ",checks," / ",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():host._close_window_after_save()
+    else:quit(1)

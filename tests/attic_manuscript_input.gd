@@ -155,6 +155,8 @@ func verify_legacy_letters(saved:RefCounted)->void:
 func solve_current()->void:
     var j=host.campaign.journey
     var step:Dictionary=j.current_step()
+    if j.token()=="food_application:2" and not j.work("food_application").get("stash_recovered",false):
+        if not verify(j.remember("food_application","stash_recovered",true),"prepare Arthur’s recovered bread bag"):return
     if step.get("handoff_item","")=="bone" and not j.bone_given():j.give_bone(j.token(),step.place)
     var error:String=j.submit(j.token(),Solutions.solve(step),step.place)
     verify(error.is_empty(),"prepare prior event "+error)

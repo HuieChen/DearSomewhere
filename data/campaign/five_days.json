@@ -528,8 +528,9 @@
           "kind": "pack",
           "place": "post_office",
           "title": "求职材料盒",
-          "columns": 5,
+          "columns": 6,
           "rows": 4,
+          "packing_inserts": [[0, 3, 2, 1], [0, 1, 1, 2]],
           "items": [
             {
               "id": "cv",
@@ -3578,6 +3579,7 @@
           "title": "南星寄给邻镇朋友的礼盒",
           "columns": 6,
           "rows": 4,
+          "packing_inserts": [[0, 0, 4, 1], [0, 1, 1, 2], [4, 3, 2, 1]],
           "items": [
             {
               "id": "bone",

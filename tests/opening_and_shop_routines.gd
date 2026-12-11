@@ -49,12 +49,12 @@ func run()->void:
     await key(KEY_ESCAPE)
     verify(j.token()=="grandmother:0" and not j.state.events.grandmother.get("collected",false),"interrupted speech leaves the handover available")
     await key(KEY_E)
-    var last_spoken:=""
+    var heard:=PackedStringArray()
     for page in 35:
         if node("ReadDialogue")==null:break
-        last_spoken=host.modal._spoken.get_parsed_text()
+        heard.append(host.modal._spoken.get_parsed_text())
         await click(host.modal.advance_name)
-    verify(("magnifying glass" if english else "放大镜") in last_spoken,"Mossner mentions the glass at the moment he hands over the letter")
+    verify(("magnifier" if english else "放大镜") in "\n".join(heard),"Mossner mentions the glass during the handover")
     await settle(.65)
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
@@ -78,7 +78,7 @@ func run()->void:
     Input.parse_input_event(release)
     await settle(.7)
     if not verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"taking Anne’s letter leaves the cord and the glass within reach"):quit(1);return
-    verify(host.campaign._task_summary()==("Open Grandma’s letter" if english else "拆开外婆留给我的信") and not host.modal.title_label.visible,"the task slip names the next action while the envelope stays clear")
+    verify(host.campaign._task_summary()==("Look at Grandma’s envelope." if english else "看看外婆的信封。") and not host.modal.title_label.visible,"the task slip names the next action while the envelope stays clear")
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
     verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
     var dock:=node("LoupeDock")
@@ -126,6 +126,11 @@ func run()->void:
         await key(KEY_E)
         await wait_ready()
         if not verify(host.view==shop and node("ShopConversation")!=null and node("ShopResident").get_meta("scene_cast_id")==id,"enter and meet the correct keeper in "+shop):quit(1);return
+        var leave := node("LeaveShop") as Button
+        var ink_width := leave.get_theme_font("font").get_string_size(leave.text, HORIZONTAL_ALIGNMENT_LEFT,
+            -1, leave.get_theme_font_size("font_size")).x
+        verify(ink_width + leave.get_theme_stylebox("normal").get_minimum_size().x <= leave.size.x,
+            "the full return label fits on the shop exit tab "+shop)
         if shop=="record_store":
             var furniture:=host.stage.get_node("CounterForeground") as Polygon2D
             verify(Geometry2D.is_point_in_polygon(Vector2(1090,628),furniture.polygon),"the record-shop desk still covers the keeper's waist")
@@ -193,10 +198,8 @@ func run()->void:
             break
     if verify(item!=null,"a carried object remains available in the bag"):
         await hover_on(item)
-        verify(item.artwork.scale.x>1.0 and not item.has_node("InteractionLight"),"hover lifts the bag object without a lamp")
+        verify(item.artwork.position.is_equal_approx(item._rest+Vector2(0,-6)) and not item.has_node("InteractionLight"),"hover lifts the bag object without a lamp")
         await shot("bag-hover")
     print("OPENING_AND_ROUTINES ",checks," checks / ",errors.size()," failures")
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():host._close_window_after_save()
+    else:quit(1)

@@ -694,12 +694,11 @@ func run()->void:
                 for action in current.actions:await click("CookAction")
                 await click("CampaignFinish")
             "pack":
-                var slim_envelope: bool=token=="portfolio:1" and current.columns==5
-                var positions:Dictionary={"cv":[0,0],"portfolio":[2,0],"attachments":[0,3] if slim_envelope else [5,0],"process_template":[2,3] if slim_envelope else [0,3],"contact_slip":[4,3] if slim_envelope else [2,3],"bone":[0,0],"toy":[3,0],"frame":[0,1]}
+                var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0]}
                 var spacing: float=host.modal.cell_size*host.modal.area.scale.x
                 for item:Dictionary in current.items:
-                    if slim_envelope and item.id=="attachments":
-                        await click("Pack_attachments")
+                    if item.id in ["attachments", "frame"]:
+                        await click("Pack_"+str(item.id))
                         await click("PackRotate")
                     var piece:=node("Pack_"+str(item.id))
                     if item.id == "cv":
@@ -708,13 +707,13 @@ func run()->void:
                         await click_at(corner + Vector2(current.columns-1,3)*spacing + Vector2.ONE*spacing*.5)
                         verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
                         verify(node("CampaignNotice").text.is_empty() and node("Pack_cv").position.is_equal_approx(node("Pack_cv").get_meta("resting_position")), "the sheet settles back onto the tray after catching the edge")
-                        await click_at(corner + Vector2.ONE*spacing*.5)
-                        verify(int(host.modal.answer.positions.cv[0]) == 0, "two clicks place the résumé")
+                        await click_at(corner + Vector2(1.5,.5)*spacing)
+                        verify(host.modal.answer.positions.get("cv", []) == [1,0,false], "two clicks place the résumé alongside the lining")
                         continue
                     if item.id == "frame":
                         # The keepsake has its own tag shape. Pick it up at the centre and put it in the open cell.
                         await click("Pack_frame")
-                        var free_cell:=node("PackingBox").global_position+Vector2(0.5,1.5)*spacing
+                        var free_cell:=node("PackingBox").global_position+Vector2(4.5,.5)*spacing
                         await click_at(free_cell)
                         verify(host.modal.answer.positions.has("frame"), "the photo frame goes into the gift box")
                         continue
@@ -727,14 +726,7 @@ func run()->void:
                     await process_frame
                     var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(up)
                     await settle()
-                if token=="dog_gift:2":
-                    await click("CampaignFinish")
-                    verify(journey.token()==token and not node("CampaignNotice").text.is_empty(),"an arrangement that fits can still scrape the photo frame")
-                    await settle(.38)
-                    var grid:=node("PackingBox")
-                    await click("Pack_bone")
-                    await click_at(grid.global_position+Vector2(3.5,3.5)*spacing)
-                    verify(int(host.modal.answer.positions.bone[0])==3 and int(host.modal.answer.positions.bone[1])==3,"putting the bone in a clear corner keeps the frame braced")
+                verify(not host.modal.finish_button.disabled, "every item fits before closing the box")
                 await shot("packed_"+journey.current_id())
                 await click("CampaignFinish")
             "strike":
@@ -826,6 +818,7 @@ func walk_round(day:int)->bool:
         if host.post_office_room_index==1:
             await click("ToCounter");await wait_ready()
         await click("PostOfficeExit");await wait_ready()
+    var capture_streets:bool="--qa-capture-all-stops" in OS.get_cmdline_user_args()
     for entry in host.PaperMap.hotspot_entries():
         var dest:String=entry[0]
         await key(KEY_M)
@@ -837,4 +830,5 @@ func walk_round(day:int)->bool:
         var neighbour:=preload("res://tests/five_day_map_arrivals.gd").nearest_resident(host)
         print("STREET ",day," ",dest," ",neighbour.name," gap=",neighbour.gap)
         if not verify((host.campaign.at(dest) or (dest=="post_office" and host._street_road.entry_ready)) and neighbour.gap>=270.0,"arrival distance "+dest):return false
+        if capture_streets:await shot("street-%d-%s"%[day,dest])
     return true

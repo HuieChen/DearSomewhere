@@ -1176,7 +1176,7 @@ func _shop_room(place: String) -> void:
 	if place=="record_store" and campaign.shop_open(place):
 		_record_turntable()
 	var exit_x:=1350 if place=="record_store" else 42
-	var exit_door:=UI.paper_action(stage,_tr("回到街上","Back to the street"),Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
+	var exit_door:=UI.paper_action(stage,_tr("回到街上","Leave shop"),Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)

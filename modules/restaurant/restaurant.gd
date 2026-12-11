@@ -17,6 +17,7 @@ const RecipeMethod = preload("res://modules/restaurant/domain/recipe_method.gd")
 const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const RecipeVignette = preload("res://modules/restaurant/ui/recipe_vignette.gd")
 const PaperInk = preload("res://modules/restaurant/ui/paper_ink.gd")
+const GuestRequests = preload("res://modules/restaurant/domain/guest_requests.gd")
 const PaperPanel = preload("res://modules/restaurant/ui/paper_panel_style.gd")
 const PaperPresentation = preload("res://scripts/ui/paper_presentation.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -908,7 +909,7 @@ func _change_heat(level: String) -> void :
 
 func _preference_text(npc: Dictionary) -> String:
 	if npc.has("brief_kind"):
-		return preload("res://modules/restaurant/domain/guest_requests.gd").conversation(npc, 1)
+		return GuestRequests.conversation(npc, 1)
 	var tags: = {"fresh": "清爽", "vegetable": "蔬菜", "protein": "蛋白质", "comfort": "家常", "spicy": "辣味", "sweet": "甜味", "odd": "怪味", "seafood": "海鲜", "dairy": "奶香", "umami": "鲜味", "rich": "浓郁", "sour": "酸味", "herbal": "草本", "bold": "浓烈", "fruit": "水果", "grain": "主食"}
 	if context.get("locale", "zh") == "en":
 		return "Likes: %s\nAvoids: %s" % [", ".join(npc.get("likes", [])), ", ".join(npc.get("dislikes", []))]
@@ -1943,7 +1944,11 @@ func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	world.plate.queue_redraw()
 	_plating_canvas.queue_redraw()
 	_plating_canvas.changed.emit()
-	_plating_canvas.status.emit(_word("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。") % [amount, previous + amount])
+	var notice := _word("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。") % [amount, previous + amount]
+	if session.current_customer.get("brief_kind", "") == "comfort":
+		var warm := float(session.presentation["broth_c"]) >= GuestRequests.WARM_C
+		notice += " " + _word("碗里的汤还是热的。" if warm else "碗里的汤摸着有些凉。")
+	_plating_canvas.status.emit(notice)
 	return amount
 
 func _return_broth_to_pan() -> float:
@@ -2073,7 +2078,7 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
 	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
-	var request_hint := "让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。" if session.current_customer.get("brief_kind", "") == "contrast" else ""
+	var request_hint := GuestRequests.plating_hint(session.current_customer)
 	var status_label := _label(modal_body, request_hint, Vector2.ZERO, 19, MUTED)
 	status_label.custom_minimum_size.y = 32
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())

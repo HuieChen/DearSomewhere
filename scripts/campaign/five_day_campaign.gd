@@ -1457,7 +1457,7 @@ func map_letter_note()->String:
         if not at("post_office"):return host._tr("回邮局柜台，取今天余下的邮件。","Pick up the remaining mail at the post office counter.")
         return ""
     if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
-        return host._tr("带回邮局书桌 · %s","Back to the post office desk · %s") % host._tr(str(current.title),str(current.title_en))
+        return host._tr("带回邮局书桌 · %s","Post office desk · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
         "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Xiaoliu at the Sea Steps flats and ask which pages she wants to send.")
         "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
@@ -1929,7 +1929,7 @@ func _postal_conclusion(id:String,choices:Dictionary) -> String:
                 return host._tr("Arthur 的收音机调好了，是棋摊常放的那首。","Arthur’s radio is set to the tune he plays at the chess table.")
         "dog_gift":
             var packing:Dictionary=choices.get("2",{})
-            if not packing.is_empty() and State.gift_test(journey.event(id).steps[2].items,packing.get("positions",{})).is_empty():
+            if not packing.get("positions",{}).is_empty():
                 var garden:bool=journey.state.flags.get("dog_photo","garden")=="garden"
                 return host._tr("胶球抵着相框。框里是院子的那张合照。","The ball braces the frame. Inside it is the photograph from the garden.") if garden else host._tr("胶球抵着相框。框里是书桌旁的那张合照。","The ball braces the frame. Inside it is the photograph beside the desk.")
     return ""
@@ -2097,6 +2097,7 @@ func localized_error(message:String)->String:
         "还有物件没有装好。":["还有东西在盒子外面。", "There’s still something outside the box."],
         "摆放位置无效。":["摆放位置无效。", "That position won't work."],
         "物件要完整放进箱内。":["露出盒边了，往里挪一点。", "It’s sticking out. Move it a little farther in."],
+        "内衬占了这个位置。":["碰到纸板内衬了。", "It catches on the cardboard lining."],
         "物件重叠了，挪开一点再封装。":["两件东西压在一起了，挪开一点。", "Those two are on top of each other. Slide one over."],
         "按物件当前状态继续操作。":["这一步尚未完成", "Step incomplete"],
         "味道还没对上，再看看菜摊记录，可以重新试做。":["味道不太对，再看一眼菜摊的配方。", "That tastes a little off. Check the recipe from the stall."],
