@@ -525,6 +525,11 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
     var offset:=(box.size-native_size*ratio)*.5
+    if id=="cici_forward":
+        var routing:Dictionary=journey.state.events[id].choices.get("1",{})
+        if not routing.is_empty():
+            const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd")
+            Reconciliation.carry_forwarding_label(face,offset,native_size,ratio,routing,host.preferences.values.language=="en")
     if id=="anonymous":
         var address:Array=journey.current_step(id).get("outside",[])
         if address.size()==2:

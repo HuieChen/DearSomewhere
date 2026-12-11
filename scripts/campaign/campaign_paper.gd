@@ -350,6 +350,7 @@ func _build()->void:
             UI.apply_button_style(back)
             back.add_theme_font_size_override("font_size",48)
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
+    if step.get("desk_work","")=="forward":return
     if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
     if expected_token=="somewhere:0":return
     # Keep the same tool beside the mail while opening, reading or filing it.
@@ -1287,6 +1288,14 @@ func _reconciliation() -> void:
     board.name = "Reconciliation"
     UI.place(board,area,Rect2(Vector2.ZERO,area.size))
     board.configure(job,answer,controller.host.preferences.values.language=="en")
+    if job=="forward":
+        title_label.hide()
+        board.forwarding_docket(_localized(step,"title"))
+        board.forwarding_label_applied.connect(_submit)
+        notice.position = area.position + Vector2(45,440)*area.scale
+        notice.size = Vector2(550,33)
+        notice.add_theme_font_size_override("font_size",19)
+        notice.add_theme_color_override("font_color",Reconciliation.PENCIL)
     board.revised.connect(func(changes: Dictionary, cue: String, focus_name: String):
         var previous := answer.duplicate(true)
         var had_focus := get_viewport().gui_get_focus_owner() != null
@@ -1299,12 +1308,18 @@ func _reconciliation() -> void:
         var target := area.find_child(focus_name,true,false) as Control
         if had_focus and target:target.grab_focus())
     finish_button.text = _tr("贴上转寄签","Attach forwarding label") if job=="forward" else _tr("登记缺件","File shortage")
-    finish_button.disabled = (int(answer.get("entry",-1))<0 or int(answer.get("door",-1))<0) if job=="forward" else int(answer.get("gap",-1))<0
+    if job=="forward":
+        finish_button.disabled = not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
+    else:
+        finish_button.disabled = int(answer.get("gap",-1))<0
 
 func _check_work() -> bool:
     var job: String = step.desk_work
     var reason := Reconciliation.Rules.discrepancy(job,answer)
     match reason:
+        "unread_stub":notice.text=_tr("退件签背面还没看过","The back of the return label is still unread")
+        "other_route":notice.text=_tr("两条记录的凭号不同","The entries use different references")
+        "date_pair":notice.text=_tr("第二条须是同号的下一次变更","The second entry must be the next change for that reference")
         "stub":notice.text=_tr("凭号不符","Reference mismatch")
         "early":notice.text=_tr("该地址尚未生效","Address not yet in effect")
         "expired":notice.text=_tr("该地址已过期","Address out of date")
