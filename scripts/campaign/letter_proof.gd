@@ -91,11 +91,12 @@ func _leave_edge(words:String)->void:
     var width:=outline.size.x*.80
     # Follow the slightly tilted mouth in the authored collage envelope.
     mouth_y=hand.fold_art.position.y+hand.fold_line-outline.size.y*.012-width*.010
-    edge=Control.new()
+    edge=ColorRect.new()
     edge.name="UnsealedPaperEdge"
     edge.accessibility_name=words
     edge.mouse_default_cursor_shape=CURSOR_DRAG
-    edge.clip_contents=true
+    # Control clipping uses the screen axes and leaves a sliver over the lip.
+    edge.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
     UI.place(edge,self,Rect2(outline.get_center().x-width*.5,mouth_y-EXPOSED,width,EXPOSED))
     var sheet:=Mail.place(edge,Mail.COMMON_SHEET,Rect2(0,0,width,width*1.30))
     sheet.position-=Mail.stock_bounds(sheet).position
