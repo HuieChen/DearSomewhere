@@ -101,7 +101,10 @@ func run()->void:
     editor.insert_text_at_caret("I remember the window." if en else "我还记得那扇窗。")
     message=editor.text
     await click("CampaignFinish");await settle(.55)
-    verify(node("ProofNext")==null and node("OwnLetterInk").text==message,"short letters take no extra step")
+    var short_page:=node("OwnLetterInk") as Label
+    if not verify(short_page!=null and node("ProofNext")==null and short_page.text==message,"short letters take no extra step"):
+        await shot("short-letter-interrupted")
+        quit(1);return
     await shot("one-page")
     if not await handle(1):quit(1);return
     await shot("folded")
