@@ -79,6 +79,14 @@ var location_id: String = "title"
 var indoors: bool = false
 var minute: int = 540
 var _quiet: bool = false
+# The host assigns its modal before the paper or kitchen is configured.
+# Read its final name and visibility when mixing, without retaining the scene.
+var _surface: WeakRef
+const FOCUS_SURFACES := [
+	&"DailyMailDesk", &"CampaignPaper", &"ArthurRadioTuner", &"FoodTruckKitchen",
+	&"KeptLetterViewer", &"AtticLetterViewer", &"GrandmaNotebook", &"CreativeWorkshop",
+	&"KeptPhotoViewer"
+]
 var recorder_focus:=false
 var _story_recording: WeakRef
 var _opening_active := false
@@ -293,7 +301,10 @@ func set_volumes(music_level: float, effects_level: float, ambient_level: float 
 	for pair: Array in [[MUSIC_BUS, _music_volume], [SFX_BUS, _sfx_volume], [AMBIENT_BUS, _ambience_volume]]:
 		var index: int = AudioServer.get_bus_index(pair[0])
 		if index >= 0:
-			AudioServer.set_bus_volume_db(index, linear_to_db(maxf(float(pair[1]), 0.0001)))
+			# A change to a different slider must not bring the street back at
+			# full level for one audio mix while a field recording is playing.
+			var gain := float(pair[1]) * (_playback_duck if pair[0] == AMBIENT_BUS else 1.0)
+			AudioServer.set_bus_volume_db(index, linear_to_db(maxf(gain, 0.0001)))
 			AudioServer.set_bus_mute(index, muted or float(pair[1]) <= 0.0)
 
 
@@ -372,6 +383,17 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 
 func quiet_case(enabled: bool) -> void:
 	_quiet = enabled
+
+
+func focus_surface(surface: Control) -> void:
+	_surface = weakref(surface) if is_instance_valid(surface) else null
+
+
+func _working_at_table() -> bool:
+	if _opening_active or location_id in ["title", "ending_still"]:return false
+	var surface := _surface.get_ref() as Control if _surface else null
+	return is_instance_valid(surface) and not surface.is_queued_for_deletion() \
+		and surface.is_visible_in_tree() and surface.name in FOCUS_SURFACES
 
 
 func toggle() -> void:
@@ -584,6 +606,13 @@ func _process(delta: float) -> void:
 	if _shutdown_complete:return
 	var recording := (_story_recording.get_ref() as AudioStreamPlayer) if _story_recording else null
 	var story_listening := is_instance_valid(recording) and recording.is_inside_tree() and recording.playing and not recording.stream_paused
+	var focused := _working_at_table()
+	# The greeting card and the room share the ambience slider. Lower only
+	# the background sources while the card is open, never its own output.
+	if story_listening:
+		story_listening = _ambience_volume > 0.0 if recording.bus == AMBIENT_BUS else _music_volume > 0.0
+	var card_playing := story_listening and recording.bus == AMBIENT_BUS
+	var bed_level := .5 if card_playing else (.71 if focused else 1.0)
 	_elapsed += delta
 	for file: String in _beds:
 		var current: float = float(_bed_gains[file])
@@ -593,6 +622,8 @@ func _process(delta: float) -> void:
 			elif file=="sea_bed.ogg":destination*=lerpf(.70,1.0,_weather_swell)
 		if _opening_active:
 			destination=db_to_linear(-28.0) if file=="sea_bed.ogg" else 0.0
+		else:
+			destination *= bed_level
 		# Roughly two seconds of perceptual, click-free crossfade.
 		if recorder_focus and positional_field:destination*=.28
 		var fade_rate := 5.0 if location_id == "title" else 1.6
@@ -601,16 +632,17 @@ func _process(delta: float) -> void:
 		(_beds[file] as AudioStreamPlayer).volume_db = linear_to_db(maxf(current, 0.0001))
 	if is_instance_valid(leaf_player):
 		var leaf_gain:=db_to_linear(-32.0)*_weather_foliage*lerpf(.10,1.0,_weather_wind) if not indoors and location_id!="title" else 0.0
+		leaf_gain *= bed_level
 		if recorder_focus:leaf_gain*=.16
 		var now:=db_to_linear(leaf_player.volume_db)
 		leaf_player.volume_db=linear_to_db(maxf(.0001,lerpf(now,leaf_gain,1.0-exp(-delta*4.0))))
-	var target_music: float = db_to_linear(-18.0 if _quiet else -12.0)
+	var target_music: float = db_to_linear(-18.0 if _quiet or focused else -12.0)
 	target_music *= 1.0 - _mix_emotional(delta, story_listening)
 	if _opening_active or location_id in ["title", "ending_still"]:target_music=0.0
 	if story_listening:target_music*=0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
-	var ambient_focus := .05 if recorder_playback else (.50 if story_listening else 1.0)
+	var ambient_focus := .05 if recorder_playback else (.50 if story_listening and not card_playing else 1.0)
 	_playback_duck=lerpf(_playback_duck,ambient_focus,1.0-exp(-delta*(6.0 if story_listening or recorder_playback else 3.5)))
 	if ambient_index>=0:AudioServer.set_bus_volume_db(ambient_index,linear_to_db(maxf(.0001,_ambience_volume*_playback_duck)))
 	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus else lerpf(_music_gain, target_music, 1.0 - exp(-delta * (8.0 if story_listening else 1.3)))
@@ -631,7 +663,7 @@ func _process(delta: float) -> void:
 		_detail_after = _rng.randf_range(16.0, 30.0) * (1.4 if minute >= 1020 else 1.0)
 		# Streets already own spatial birds, chess and tram voices. A second
 		# non-spatial copy competes with them and ignores the recorder's aim.
-		if muted or indoors or _quiet or _settings_feedback_mode or _opening_active or positional_field:return
+		if muted or indoors or _quiet or focused or _settings_feedback_mode or _opening_active or positional_field:return
 		if location_id == "bus_stop" and _rng.randf() < 0.55:
 			_spawn("tram_ambient", "tram_pass.wav", -29.0, AMBIENT_BUS, _rng.randf_range(0.96, 1.02))
 		elif location_id == "chess_stall" and _rng.randf() < 0.35:

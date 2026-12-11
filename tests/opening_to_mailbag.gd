@@ -21,6 +21,12 @@ func run()->void:
     host.preferences.values.language="en" if english else "zh"
     host.preferences.values.text_speed="instant"
     await settle(.9)
+    var capture_mix:AudioEffectRecord
+    if DisplayServer.get_name()!="headless" and "--qa-record-opening-mix" in OS.get_cmdline_user_args():
+        capture_mix=AudioEffectRecord.new()
+        capture_mix.format=AudioStreamWAV.FORMAT_16_BITS
+        AudioServer.add_bus_effect(0,capture_mix)
+        capture_mix.set_recording_active(true)
     if not await click("NewShift"):
         quit(1)
         return
@@ -159,6 +165,12 @@ func run()->void:
             elif loft_seen and not resumed and not video.paused and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
+    if capture_mix:
+        capture_mix.set_recording_active(false)
+        var recording:=capture_mix.get_recording()
+        verify(recording!=null and recording.get_length()>20 and recording.save_to_wav(evidence+"opening-mix.wav")==OK,"actual master mix saved from Start through arrival")
+        for index in range(AudioServer.get_bus_effect_count(0)-1,-1,-1):
+            if AudioServer.get_bus_effect(0,index)==capture_mix:AudioServer.remove_bus_effect(0,index)
     verify(title_blend, "the first film frames dissolve over the live cover")
     verify(film_to_paper and paper_to_room and not early_swap, "the loading paper fully covers the film-to-counter swap and input stays guarded")
     verify(loft_ms >= (13500 if english else 7000) and loft_ms < (20000 if english else 11500), "both loft pages receive their localized reading time: %d ms" % loft_ms)

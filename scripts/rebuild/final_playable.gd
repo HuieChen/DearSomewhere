@@ -42,6 +42,7 @@ var walker: Control
 var modal: Control:
 	set(value):
 		modal=value
+		if is_instance_valid(sound):sound.focus_surface(value)
 		if is_instance_valid(modal):
 			modal.z_index=maxi(100,modal.z_index)
 var status: Label
