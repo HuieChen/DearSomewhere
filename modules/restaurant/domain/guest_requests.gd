@@ -1,4 +1,7 @@
 extends RefCounted
+
+const WARM_C := 45.0
+const SOUP_TASTE_ML := 70.0
 ## New cooking dialogue, not authored correspondence. No single recipe solves a brief.
 const REQUESTS := {
 	"beetman": [
@@ -24,7 +27,7 @@ const REQUESTS := {
 	"mingming": [
 		["palette", "你看我今天这身，能做成一盘菜吗？", "Could you turn what I'm wearing into a plate of food?"],
 		["free", "你摆得好看一点，我想画下来。", "Arrange it nicely? I'd like to draw it."],
-		["fresh", "想吃点带甜味的，不用特地做甜品。", "Something a little sweet. It doesn't have to be a dessert."]],
+		["sweet", "想吃点带甜味的，不用特地做甜品。", "Something a little sweet. It doesn't have to be a dessert."]],
 	"zhou_xiaoliu": [
 		["palette", "今天不画画了。借你的盘子配个色？", "No painting today. Could we try some colours on your plate?"],
 		["contrast", "切得不一样也挺好，别为了整齐全切碎了。", "Different shapes are fine. No need to chop everything to match."],
@@ -73,8 +76,9 @@ static func conversation(guest: Dictionary, turn: int) -> String:
 		"surprise": ["不必照菜谱。反正我真会吃一口。", "No need for a recipe. I really will try a bite."],
 		"palette": ["颜色、形状都行，我想看看你怎么摆。", "Colours, shapes—I'd like to see how you arrange it."],
 		"contrast": ["分开放就好，我自己挑着吃。", "Keep them separate. I'll pick what to try."],
-		"comfort": ["不着急，你把里面做熟。", "No hurry. Give it time to cook through."],
+		"comfort": ["不着急，做熟了趁热端来。有热汤也好。", "Take your time. Bring it while it is still warm. Soup would be nice too."],
 		"fresh": ["调料别全盖上去，留点食材的味道。", "Go easy on the sauce. Leave me something to taste."],
+		"sweet": ["有自然的甜味就够了，酱少一点。", "Something naturally sweet will do. Go easy on the sauce."],
 		"free": ["不用再问我了，端来我尝。", "No need to ask me again. Bring it over and I'll try it."]}
 	return lines.get(kind, lines.free)[1 if en else 0]
 
@@ -124,7 +128,16 @@ static func plate_contrast(snapshot: Dictionary, catalog: Dictionary) -> String:
 			separated_ingredients = true
 	return "ingredients" if separated_ingredients else ""
 
-static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary, contrast := "") -> void:
+static func plating_hint(guest: Dictionary) -> String:
+	match guest.get("brief_kind", ""):
+		"contrast": return "让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。"
+		"comfort": return "趁热端上。想做汤的话，等锅里的汤热了再用汤碗盛。"
+		"fresh": return "让清鲜的食材做主味，少加一点调料。"
+		"sweet": return "用本身带甜味的食材，酱汁少一点。"
+	return ""
+
+## Returns whether the plate met a request with a gameplay bonus.
+static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary) -> bool:
 	var en: bool = guest.get("brief_en", false)
 	# React to the food that is there, without a lecture or a hidden shopping list.
 	var physical := str(result.get("reason", ""))
@@ -140,23 +153,60 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		result.reason = physical
 		result.feedback = lines[physical][int(en)]
 		result.detail = ""
-		return
+		return false
 	var ids: Dictionary = {}
 	var colours: Dictionary = {}
+	var food_mass := 0.0
+	var fresh_mass := 0.0
+	var sweet_mass := 0.0
+	var mass_temperature := 0.0
 	for item: Dictionary in snapshot.get("ingredients", []):
 		var id := str(item.get("id", ""))
 		var definition: Dictionary = catalog.get(id, {})
-		if definition.is_empty() or definition.get("category", "") == "seasoning": continue
+		if definition.is_empty() or definition.get("category", "") == "seasoning" or not str(definition.get("dispense_mode", "")).is_empty():
+			continue
+		var mass := maxf(0.0, float(item.get("mass_kg", 0.15)))
+		var tags: Array = definition.get("tags", [])
+		food_mass += mass
+		if "fresh" in tags:
+			fresh_mass += mass
+		if "sweet" in tags:
+			sweet_mass += mass
+		mass_temperature += mass * float(item.get("thermal", {}).get("core_c", 22.0))
 		ids[id] = true
 		var colour := Color(str(definition.get("color", "cccccc")))
 		colours[roundi(colour.h * 8.0)] = true
 	var kind := str(guest.get("brief_kind", "free"))
+	var matched := false
 	var words: Array
 	if kind == "surprise":
 		words = ["这两样居然能放一起。再给我一口。", "Those two actually go together. Let me try another bite."] if ids.size() >= 2 else ["这回先吃原味的？也行。下次再试两样。", "Just one this time? All right. Try two next time."]
 	elif kind == "palette":
 		words = ["这几个颜色放一起挺好看，先别收盘子。", "Those colours work together. Leave the plate here a moment."] if colours.size() >= 2 else ["只用了一个色调啊。我看看你摆的形状。", "Just one colour? Let me look at the shapes you've made."]
+	elif kind == "comfort":
+		var broth := float(snapshot.get("water_ml", 0.0))
+		var broth_temperature := float(snapshot.get("presentation", {}).get("broth_c", 22.0))
+		if broth >= SOUP_TASTE_ML and broth_temperature >= WARM_C:
+			matched = true
+			words = ["这一勺热汤喝下去，手也暖回来了。", "That warm spoonful even warmed my hands."]
+		elif broth < SOUP_TASTE_ML and food_mass > 0.0 and mass_temperature / food_mass >= WARM_C:
+			matched = true
+			words = ["端来的时候还热乎。先给我来一口。", "Still warm when it got here. Let me have a bite."]
+		else:
+			words = ["我还是想吃口热的。下次锅里热了再端。", "I was hoping for something warm. Bring it over hot next time."]
+	elif kind in ["fresh", "sweet"]:
+		var sweet := kind == "sweet"
+		var main_flavour_mass := sweet_mass if sweet else fresh_mass
+		if food_mass > 0.0 and float(result.get("seasoning_ml", 0.0)) > maxf(4.0, food_mass * 55.0):
+			words = ["酱味先到了。下次少一点，让我尝尝食材。", "The sauce came through first. Use a little less so I can taste the food."]
+		elif food_mass > 0.0 and main_flavour_mass >= food_mass * 0.4:
+			matched = true
+			words = ["甜味是从食材里出来的。刚刚好。", "The sweetness comes from the food itself. Just right."] if sweet else ["有一点清鲜味，还尝得出来是食材本身。", "Bright and light. I can still taste the food itself."]
+		else:
+			words = ["我本来想找一点自然的甜味。", "I was looking for a little natural sweetness."] if sweet else ["挺实在的一口。我下次想吃清爽一点。", "A hearty bite. Next time I'd like something a little lighter."]
 	elif kind == "contrast":
+		var contrast := plate_contrast(snapshot, catalog)
+		matched = not contrast.is_empty()
 		match contrast:
 			"sauce":
 				words = ["这口沾点酱，那口吃原味。我还想比一比。", "Sauce on this bite, plain on that one. Let me try them again."]
@@ -169,3 +219,4 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	result.feedback = words[1 if en else 0]
 	result.detail = ""
 	result.reason = "guest_request"
+	return matched

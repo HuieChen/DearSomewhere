@@ -91,7 +91,7 @@ static func compose(snapshot: Dictionary, customer: Dictionary, catalog: Diction
 	var reaction: = "满意地点点头" if score >= 75 else ("放慢了筷子" if score >= 45 else "把筷子轻轻放下")
 	if kind == "adventurous": reaction = "眼睛一下亮了" if score >= 75 else ("歪着头又尝了一口" if score >= 45 else "笑容停了一拍")
 	elif kind == "gourmet": reaction = "细细咀嚼，点了点头" if score >= 75 else ("皱眉回味了一下" if score >= 45 else "夹起一口，又放回盘里")
-	return {"feedback": str(voice.get(reason, voice.plain)), "detail": "\n".join(details), "reaction": reaction, "role": str(customer.get("role", voice.role)), "reason": reason}
+	return {"feedback": str(voice.get(reason, voice.plain)), "detail": "\n".join(details), "reaction": reaction, "role": str(customer.get("role", voice.role)), "reason": reason, "seasoning_ml": seasoning_volume_ml}
 
 static func _names(values: Array[String]) -> String:
 	return "、".join(values.slice(0, 2)) if not values.is_empty() else "这道菜"

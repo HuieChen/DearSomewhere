@@ -54,6 +54,7 @@ func _initialize()->void:
 		verify(model.current_customer.brief_kind=="free" and not model.current_customer.has("ordered_recipe"),"no remembered recipe before the player has written one")
 	for english: bool in [false, true]:
 		check_plated_contrast(model, english)
+		check_temperature_and_seasoning(model, english)
 	print("GUEST_REQUESTS checks=",checks," failures=",errors.size()," ",errors)
 	quit(0 if errors.is_empty() else 1)
 
@@ -91,3 +92,38 @@ func check_plated_contrast(model, english: bool) -> void:
 	model.dish[1].heat = 9.0
 	model.dish[1].thermal = {"cooked": 0.5, "char": [0.0, 0.0]}
 	verify(model._evaluate(model.plate(), guest).reason == "raw", "a clever arrangement never hides an undercooked bite")
+
+func check_temperature_and_seasoning(model, english: bool) -> void:
+	model.setup()
+	var guest := {"brief_kind": "comfort", "brief_en": english}
+	model.dish = [{"id": "tomato", "heat": 8.0, "mass_kg": 0.2}]
+	var cooled: Dictionary = model._evaluate(model.plate(), guest)
+	model.presentation = {"broth_ml": 100.0, "broth_c": 22.0}
+	verify(model._evaluate(model.plate(), guest).score == cooled.score, "cold water in the bowl gives no warmth bonus")
+	model.presentation.broth_c = 65.0
+	var soup: Dictionary = model._evaluate(model.plate(), guest)
+	verify(soup.score == cooled.score + 8 and soup.feedback != cooled.feedback, "enough warm broth changes the response")
+	model.presentation.clear()
+	model.dish[0].thermal = {"core_c": 61.0, "cooked": 1.0, "char": [0.0, 0.0]}
+	var warm_plate: Dictionary = model._evaluate(model.plate(), guest)
+	verify(warm_plate.score == soup.score and warm_plate.feedback != soup.feedback, "a hot dry plate also satisfies the request")
+	model.dish.append({"id": "tomato", "heat": 8.0, "mass_kg": 1.0})
+	verify(model._evaluate(model.plate(), guest).score == cooled.score, "one small warm piece does not warm a mostly cold plate")
+
+	guest.brief_kind = "fresh"
+	model.dish = [{"id": "cucumber", "heat": 0.0, "mass_kg": 0.2}]
+	var light: Dictionary = model._evaluate(model.plate(), guest)
+	model.garnishes = [{"id": "ketchup", "amount_ml": 18.0}]
+	var dressed: Dictionary = model._evaluate(model.plate(), guest)
+	verify(dressed.score == light.score - 8 and dressed.feedback != light.feedback, "a bigger drizzle changes the fresh-food review")
+	model.garnishes[0].amount_ml = 4.0
+	verify(model._evaluate(model.plate(), guest).score == light.score, "a small flourish keeps a fresh dish light")
+	model.garnishes.clear()
+	model.dish.append({"id": "cheese", "heat": 0.0, "mass_kg": 0.6})
+	verify(model._evaluate(model.plate(), guest).score == light.score - 8, "a garnish amount of cucumber does not dominate a rich plate")
+	guest.brief_kind = "sweet"
+	model.dish = [{"id": "carrot", "heat": 0.0, "mass_kg": 0.2}]
+	var naturally_sweet: Dictionary = model._evaluate(model.plate(), guest)
+	model.dish = [{"id": "tomato", "heat": 0.0, "mass_kg": 0.2}]
+	model.garnishes = [{"id": "ketchup", "amount_ml": 4.0}]
+	verify(naturally_sweet.score == model._evaluate(model.plate(), guest).score + 8, "a sweet sauce does not replace naturally sweet food")
