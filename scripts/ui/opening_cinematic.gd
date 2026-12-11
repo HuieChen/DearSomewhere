@@ -4,33 +4,31 @@ signal completed
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const INK_WIDTH := 1090.0 # Leave both rolled ends and the crease clear at 1600 x 900.
+const OPENING_QUOTE := {"zh": "等你来。", "en": "I’ll be waiting for you."}
 const EN_LINES: Array = [
-	["In Solmere, every street ended at the sea\nand I knew most of the faces I passed.", "There was a bookstore on the corner that smelled of rain and old paper,\nand I read the first pages of books I never bought."],
-	["One by one, the lights went out until all I could hear was the sea.\nI walked home and that was the day done."],
+	["The corner bookshop smelled of rain and old paper.\nI’d read the first page and put the book back."],
+	["In Solmere, every street led to the sea.\nWhen the lights went out, I walked home by its sound."],
 	["Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.", "I'd read a while, look at the water,\nread again, and the afternoon just went."],
-	["Up on the hill, we stood at the railing\nwith the wind in our hair. Neither of us sat.", "She pointed past the water and said she'd get there someday\nwhile the sun took forever going down."],
-	["When it got dark, we just stood there.\nNobody said go, so we listened to the sea."],
-	["I still see myself at that desk,\npen scratching, envelopes pushed aside.", "I'd tuck in a flower if I had one or fold a corner if I didn't.\nI wrote to a lot of people without thinking much about it."],
-	["Years later, with my hands on the wood of that post office desk,\nI almost remembered something.", "I tried the window, the counter, the chair by the door.\nI put the paper down and picked it up again, but nothing came.", "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."]
+	["On the hill we stood at the railing, hair in our eyes.", "“I’ll get there someday,” she said,\npointing out past the water."],
+	["It got dark before either of us said a word.\nI can still hear the sea."],
+	["I used to tuck a flower into my letters.\nIf I had none, I’d fold a corner instead."],
+	["Years later, my hand on the post office desk,\nI couldn’t think how to start a letter.", "The window, the counter, the chair by the door.\nI picked up the paper and put it down again.", "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."]
 ]
 const ZH_LINES: Array = [
-	["在索尔梅尔，每条街的尽头都是海，\n路上的人我大多叫得出名字。", "街角有间书店，有雨和旧纸的气味，\n我只读那些没买走的书的第一页。"],
-	["灯一盏一盏灭掉，最后只剩海的声音。\n我走回家，一天就这么过去了。"],
+	["街角书店里有股雨和旧纸的气味。\n我总把书翻到第一页，读完就放回去。"],
+	["索尔梅尔的街走到底都是海。\n灯一熄，我就听着海声往家走。"],
 	["有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。", "我读一会儿，看看海，再读一会儿，下午就这么过去了。"],
-	["山坡上，我和她站在栏杆边，风吹着头发，谁也没坐。", "她指着海那边，说总有一天要去，太阳迟迟不落。"],
-	["天黑了，我们就那么站着，谁也没说走。\n海在响，我们听着。"],
-	["我还能看见自己坐在那张书桌前，\n信封推到一边，笔沙沙地写。", "手边有花就夹一朵，没有就折个纸角。\n我给很多人写过信，从没多想。"],
-	["多年后，我站在那张邮局桌前，\n手搁在木头上，差点想起什么。", "窗边、柜台、门旁的椅子，我都试过了。\n信纸放下又拿起，还是想不起来。", "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"]
+	["山坡上，我们站在栏杆边，风把头发吹进眼睛里。", "她朝海那边一指，\n“总有一天，我要去那儿。”"],
+	["天都黑了，谁也没说走。\n那阵海声，我现在还记得。"],
+	["从前写信，手边有花就夹一朵。\n没有，就给人家折个纸角。"],
+	["多年后，手搁在邮局那张桌子上，\n我却连信的第一行都写不出来。", "窗边、柜台、门边的椅子。\n纸拿起来，又放下。", "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"]
 ]
-# Seconds on the authored 30 fps film, excluding the inserted loft memory.
-# Hold the actual right-hand writing room just before the original wipe.
+# Source seconds. Keep the brush strokes and fades at their authored cadence.
 const RIGHT_ROOM_HOLD := 13.74
 const COUNTER_REVEALED := 14.60
-# Each pair marks a quiet frame for extra reading time, and the next original cut.
-const FILM_CUES := [
-	[Vector2(0.70, 1.60), Vector2(2.77, 3.72)], [Vector2(4.97, 5.50)], [],
-	[Vector2(6.67, 6.87), Vector2(7.48, 7.92)], [Vector2(10.57, 11.33)],
-	[Vector2(12.33, 12.54), Vector2(13.37, RIGHT_ROOM_HOLD)]
+const SOURCE_SHOTS := [
+	Vector2(0.0, 3.25), Vector2(3.72, 5.39), Vector2.ZERO,
+	Vector2(6.07, 7.74), Vector2(8.78, 10.95), Vector2(11.87, 12.83)
 ]
 const LAST_SCENE := 6
 const DESK_HOLD_FROM := 17.0
@@ -58,6 +56,11 @@ const SCORE_ATTACK := 0.50
 const SCORE_RELEASE := 1.40
 var _skip_requested := false
 var _revealed := false
+var _envelope: TextureRect
+var _opening_insert: Tween
+var _scene_cut: Tween
+var _source_limit := -1.0
+var _shot_rate := 1.0
 var _roll: TextureRect
 var _copy: Label
 var _loft_scene: TextureRect
@@ -132,6 +135,17 @@ func _ready() -> void:
 	_desk_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_desk_hold.hide()
 	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
+	# The recipient and the knot are the very same ones Anne finds at the counter.
+	_envelope = TextureRect.new()
+	_envelope.name = "LetterHeldForAnne"
+	_envelope.texture = preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
+	_envelope.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_envelope.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_envelope.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(_envelope, self, Rect2(-500, -1550, 1500, 1500))
+	_envelope.scale = Vector2.ONE * 2.18
+	var seal_script = preload("res://scripts/campaign/first_letter_seal.gd")
+	seal_script.add_address(_envelope, seal_script.BODY, locale == "en")
 	_roll = TextureRect.new()
 	_roll.name = "RestoredScroll"
 	_roll.texture = preload("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
@@ -205,24 +219,25 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	var entrance := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	entrance.tween_property(self, "modulate:a", 1.0, 0.66)
 	entrance.tween_callback(_backdrop.show)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(_roll, "modulate:a", 0.98, 0.45)
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-	var lines:Array = EN_LINES if locale == "en" else ZH_LINES
+	# A macro view travels along the actual envelope to the handwritten address.
+	_video.paused = true
+	_opening_insert = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_opening_insert.tween_property(_envelope, "scale", Vector2.ONE * 1.76, 3.5)
+	_opening_insert.tween_property(_envelope, "position", Vector2(-390, -1250), 3.5)
+	await _wait_or_skip(.65)
+	if not _skip_requested:
+		await _read_page(OPENING_QUOTE[locale], true)
+	if not _skip_requested:
+		await _clear_paper()
+	# Under the outgoing paper the original film is already moving.
+	var lines: Array = EN_LINES if locale == "en" else ZH_LINES
 	for scene: int in range(LAST_SCENE):
 		if _skip_requested:
 			break
-		_frame_memory(scene,lines)
 		if scene == LOFT_SCENE_INDEX:
 			await _show_loft_interlude(lines[scene])
-			continue
-		for page: int in range(lines[scene].size()):
-			if _skip_requested:
-				break
-			var cue: Vector2 = FILM_CUES[scene][page]
-			await _read_page(scene, lines[scene][page], page == 0, cue.x)
-			while not _skip_requested and _video.is_playing() and _video.stream_position < cue.y:
-				await get_tree().process_frame
+		else:
+			await _show_film_memory(scene, lines[scene])
 	if not _skip_requested:
 		await _read_at_desk(lines[LAST_SCENE])
 	if is_instance_valid(_skip_button):
@@ -230,23 +245,79 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	await _reveal_and_finish(prepare_arrival)
 
 
-# A single slow camera move spans each memory, including the time spent reading.
-# The film still runs through every original cut. The writing hand stays at 1:1.
-func _frame_memory(scene:int,lines:Array)->void:
-	if scene not in [0, LOFT_SCENE_INDEX, LOFT_SCENE_INDEX+1]:return
-	var loft:=scene==LOFT_SCENE_INDEX
-	var target:Control=_loft_scene if loft else _video
-	var duration:=0.0
-	for i in range(scene,scene+(1 if loft else 2)):
-		for words:String in lines[i]:
-			duration+=_reading_seconds(words)+.4
-	if _camera:_camera.kill()
-	var pulling_back:=scene==LOFT_SCENE_INDEX+1
-	# The lookout starts behind the fully opaque loft, so the lens can reset here.
-	if pulling_back:target.scale=Vector2.ONE*1.022
-	var framing:=1.0 if pulling_back else (1.035 if loft else 1.022)
-	_camera=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_camera.tween_property(target,"scale",Vector2.ONE*framing,duration)
+func _page_budget(pages: Array) -> float:
+	var duration := 0.0
+	for words: String in pages:
+		duration += _reading_seconds(words) + .45
+	return duration
+
+
+func _frame_memory(scene: int, duration: float) -> void:
+	var image: Control = _loft_scene if scene == LOFT_SCENE_INDEX else _video
+	if scene not in [0, LOFT_SCENE_INDEX, 3, 4]:
+		return
+	if _camera:
+		_camera.kill()
+	_camera = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	match scene:
+		0:
+			# From the shelves toward the reader by the counter.
+			image.pivot_offset = Vector2(380, 370)
+			image.scale = Vector2.ONE
+			_camera.tween_property(image, "scale", Vector2.ONE * 1.105, duration)
+		LOFT_SCENE_INDEX:
+			# Follow her glance from the book in her hands to the high window.
+			image.pivot_offset = Vector2.ZERO
+			image.position = Vector2(-121, -99)
+			image.scale = Vector2.ONE * 1.16
+			_camera.tween_property(image, "position", Vector2(-38, -5), duration)
+			_camera.tween_property(image, "scale", Vector2.ONE * 1.055, duration)
+		3:
+			# Cut closer to the two faces under cover of the loft, then reveal the horizon.
+			image.pivot_offset = Vector2(860, 425)
+			image.scale = Vector2.ONE * 1.18
+			_camera.tween_property(image, "scale", Vector2.ONE * 1.045, duration)
+		4:
+			_camera.tween_property(image, "scale", Vector2.ONE, duration)
+
+
+func _run_to_source(seconds: float) -> void:
+	_source_limit = -1.0
+	_shot_rate = 1.0
+	_video.paused = false
+	while not _skip_requested and _video.is_playing() and _video.stream_position < seconds:
+		await get_tree().process_frame
+
+
+func _pace_source(until: float, duration: float) -> void:
+	_source_limit = until
+	_shot_rate = clampf((until - _video.stream_position) / maxf(duration, .1), .08, 1.0)
+	_video.speed_scale = _shot_rate
+	_video.paused = false
+
+
+func _show_film_memory(scene: int, pages: Array) -> void:
+	var shot: Vector2 = SOURCE_SHOTS[scene]
+	await _run_to_source(shot.x)
+	if _skip_requested:
+		return
+	var duration := _page_budget(pages)
+	_frame_memory(scene, duration + .55)
+	_pace_source(shot.y, duration + .55)
+	if scene == 0 or scene == LOFT_SCENE_INDEX + 1:
+		var outgoing := _envelope if scene == 0 else _loft_scene
+		_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_scene_cut.tween_property(outgoing, "modulate:a", 0.0, .55 if scene == 0 else LOFT_EXIT)
+		_scene_cut.tween_callback(outgoing.hide)
+		await _wait_for_motion(_scene_cut)
+	elif scene == 4:
+		await _wait_or_skip(.28)
+	for index in pages.size():
+		if _skip_requested:
+			return
+		await _read_page(pages[index], index == 0)
+	if not _skip_requested:
+		await _clear_paper()
 
 
 func _process(_delta: float) -> void:
@@ -263,7 +334,9 @@ func _process(_delta: float) -> void:
 	# Keep the original brush frames and cadence elsewhere. The score plays at
 	# its recorded pitch while the sunset wipe takes about a third longer.
 	var twilight := smoothstep(7.58, 7.83, position_seconds) * (1.0 - smoothstep(8.62, 8.87, position_seconds))
-	var speed := lerpf(1.0, 0.72, twilight)
+	var speed := lerpf(_shot_rate, 0.72, twilight)
+	if _source_limit >= 0.0 and position_seconds >= _source_limit:
+		_video.paused = true
 	if not is_equal_approx(_video.speed_scale, speed) or (speed == 1.0 and _video.speed_scale != 1.0):
 		_video.speed_scale = speed
 	_update_paper_light(DESK_HOLD_FROM if _desk_hold.visible else position_seconds)
@@ -271,6 +344,8 @@ func _process(_delta: float) -> void:
 	var visibility := 1.0
 	if position_seconds >= 11.0 and position_seconds < 11.85:
 		visibility = 1.0 - smoothstep(11.0, 11.33, position_seconds) + smoothstep(11.42, 11.85, position_seconds)
+	if position_seconds >= 11.33 and _video.scale != Vector2.ONE:
+		_video.scale = Vector2.ONE
 	_roll.self_modulate.a = visibility
 	_copy.self_modulate.a = visibility
 	# The last live frame is followed by black at frame 518. Keep its exact desk
@@ -286,11 +361,18 @@ func _start_reading_music()->void:
 	_reading_fade.tween_property(_reading_music,"volume_linear",0.40,1.65).set_trans(Tween.TRANS_SINE)
 
 func _show_loft_interlude(pages: Array) -> void:
+	_source_limit = -1.0
 	_video.paused = true
+	_frame_memory(LOFT_SCENE_INDEX, _page_budget(pages) + LOFT_ENTER)
+	_loft_scene.show()
+	_loft_blend = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_loft_blend.tween_property(_loft_scene, "modulate:a", 1.0, LOFT_ENTER)
+	await _wait_for_motion(_loft_blend)
 	for index in pages.size():
-		await _read_page(LOFT_SCENE_INDEX, pages[index], index == 0)
+		if _skip_requested: return
+		await _read_page(pages[index], index == 0)
 		if _skip_requested:return
-	_video.paused = false
+	await _clear_paper()
 
 
 func _reading_seconds(copy: String) -> float:
@@ -302,20 +384,16 @@ func _reading_seconds(copy: String) -> float:
 	return maxf(2.1, factor * units / (3.0 if locale == "en" else 7.2))
 
 
-func _read_page(scene: int, copy: String, new_scene: bool, hold_at := -1.0) -> void:
-	_turn_page(scene, copy, new_scene)
+func _read_page(copy: String, new_scene: bool) -> void:
+	_turn_page(copy, new_scene)
 	var remaining := _reading_seconds(copy)
 	var was_readable := false
 	while remaining > 0.0 and not _skip_requested:
 		await get_tree().process_frame
-		if hold_at >= 0.0 and not _video.paused and _video.stream_position >= hold_at:
-			_video.paused = true
 		var readable := _copy.text == copy and _copy.modulate.a * _copy.self_modulate.a * modulate.a >= 0.95
 		if was_readable and readable:
 			remaining -= minf(get_process_delta_time(), 0.10)
 		was_readable = readable
-	if hold_at >= 0.0 and not _skip_requested:
-		_video.paused = false
 
 
 func _update_paper_light(seconds: float) -> void:
@@ -329,13 +407,9 @@ func _update_paper_light(seconds: float) -> void:
 	_copy.self_modulate = Color(ink_light.r, ink_light.g, ink_light.b, _copy.self_modulate.a)
 
 
-func _turn_page(scene: int, copy: String, new_scene: bool) -> void:
+func _turn_page(copy: String, new_scene: bool) -> void:
 	if is_instance_valid(feedback):
-		feedback.play("paper", -5.0)
-	if new_scene and (scene == LOFT_SCENE_INDEX or scene == LOFT_SCENE_INDEX + 1):
-		_loft_blend = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		var entering := scene == LOFT_SCENE_INDEX
-		_loft_blend.tween_property(_loft_scene, "modulate:a", 1.0 if entering else 0.0, LOFT_ENTER if entering else LOFT_EXIT)
+		feedback.play("paper", -8.0 if new_scene else -12.0)
 	if _page_ink:
 		_page_ink.kill()
 	_page_ink = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -344,7 +418,19 @@ func _turn_page(scene: int, copy: String, new_scene: bool) -> void:
 	else:
 		_copy.modulate.a = 0.0
 	_page_ink.tween_callback(_set_caption.bind(copy))
-	_page_ink.tween_property(_copy, "modulate:a", 1.0, 0.30)
+	_page_ink.tween_property(_roll, "modulate:a", .98, .26)
+	_page_ink.parallel().tween_property(_copy, "modulate:a", 1.0, .32)
+
+
+func _clear_paper() -> void:
+	if _skip_requested: return
+	if _page_ink: _page_ink.kill()
+	_page_ink = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_page_ink.tween_property(_copy, "modulate:a", 0.0, .17)
+	_page_ink.tween_property(_roll, "modulate:a", 0.0, .23)
+	await _wait_for_motion(_page_ink)
+	if not _skip_requested:
+		_copy.text = ""
 
 
 func _set_caption(copy:String)->void:
@@ -360,25 +446,21 @@ func _set_caption(copy:String)->void:
 
 
 func _read_at_desk(pages: Array) -> void:
-	_video.paused = true
+	await _run_to_source(SOURCE_SHOTS[5].y)
+	if _skip_requested: return
+	_pace_source(RIGHT_ROOM_HOLD, _page_budget(pages.slice(0, -1)))
 	var last_page := pages.size() - 1
 	for index in range(last_page):
-		await _read_page(LAST_SCENE, pages[index], index == 0)
+		await _read_page(pages[index], index == 0)
 		if _skip_requested:return
 	# Clear the earlier words on their own side of the post office. Run the
 	# supplied wipe once, then bring up the final words over the writing hand.
-	if _page_ink:_page_ink.kill()
-	var clear_ink:=create_tween().set_trans(Tween.TRANS_SINE)
-	clear_ink.tween_property(_copy,"modulate:a",0.0,0.14)
-	await _wait_for_motion(clear_ink)
+	await _clear_paper()
+	if _skip_requested: return
+	_reading_at_desk = true
+	await _run_to_source(COUNTER_REVEALED)
 	if _skip_requested:return
-	_copy.text=""
-	_reading_at_desk=true
-	_video.paused=false
-	while _video.is_playing() and _video.stream_position<COUNTER_REVEALED and not _skip_requested:
-		await get_tree().process_frame
-	if _skip_requested:return
-	await _read_page(LAST_SCENE, pages[last_page], false)
+	await _read_page(pages[last_page], false)
 	if _skip_requested:return
 	_closing_title = true
 	# The last live desk is already covered by its exact held frame. Remove
@@ -411,7 +493,7 @@ func _request_skip() -> void:
 	if _skip_requested or _revealed:return
 	_skip_requested = true
 	_video.paused=true
-	for motion:Tween in [_page_ink,_loft_blend,_camera]:
+	for motion:Tween in [_page_ink,_loft_blend,_camera,_scene_cut,_opening_insert]:
 		if motion:motion.kill()
 
 
