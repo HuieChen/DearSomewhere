@@ -686,8 +686,8 @@ func _layout_roadside_card(close: Button) -> void:
     MailDesk.bare(close)
     close.position=Vector2(846,63)
     close.accessibility_name = _tr("放下贺卡", "Set the card down")
-    UI.apply_stationery_action(finish_button, false)
-    finish_button.position = Vector2(430, 608)
+    UI.apply_stationery_action(finish_button, true)
+    finish_button.position = Vector2(430, 624)
 
 func _music_card() -> void:
     var button := MailDesk.bare(Button.new())
@@ -700,6 +700,7 @@ func _music_card() -> void:
         card.opening=0.0
         card.set_open(true,true)
     var caption := _caption(area,"",Rect2(228,465,680,38),27,MailDesk.INK,true)
+    caption.add_theme_font_override("font",UI.ACTION_FONT)
     caption.add_theme_color_override("font_outline_color",Color("302828"))
     caption.add_theme_constant_override("outline_size",4)
     var update_label := func():
@@ -720,6 +721,7 @@ func _music_card() -> void:
         _refresh_card_evidence())
     _refresh_card_evidence()
     finish_button.text = controller.host._tr("收进邮袋","Put in mailbag")
+    UI.fit_action(finish_button,23)
     if card_player == null:_update_card_tune()
 
 func _update_card_tune() -> void:
@@ -784,10 +786,11 @@ func _refresh_card_evidence()->void:
     var listened:bool=answer.get("card_listened",false)==true
     if step.kind=="sound":
         finish_button.disabled=not listened
+        finish_button.visible=listened
         if listened:
             notice.text=_tr("怪兽吼了一声，歇了口气，又吼起来了。","The monster roars, takes a breath, then starts up again.")
         else:
-            notice.text=_tr("听听卡里在响什么。","Listen to what's playing inside.")
+            notice.text=""
     elif step.has("card_match"):
         var matched:bool=answer.get("card_match")==step.card_match
         for claim:Button in card_choices:claim.disabled=not listened or matched

@@ -129,6 +129,18 @@ static func place_music_card(parent: Control, opened: bool, box: Rect2) -> Contr
     card.set_meta("authored_role","music_open" if opened else "music_folded")
     UI.place(card,parent,box)
     card.set_open(opened)
+    if parent is Button:
+        # Only the printed silhouette should light up, including in the mailbag.
+        var button:=parent as Button
+        button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+        var highlight:=func():
+            card.modulate=Color(1.11,1.08,1.02) if button.has_focus() or button.is_hovered() else Color.WHITE
+        button.focus_entered.connect(highlight)
+        button.focus_exited.connect(highlight)
+        button.mouse_entered.connect(highlight)
+        button.mouse_exited.connect(highlight)
+        button.button_down.connect(func():card.modulate=Color(.93,.91,.88))
+        button.button_up.connect(highlight)
     return card
 
 static func envelope_size(role: String) -> Vector2:
