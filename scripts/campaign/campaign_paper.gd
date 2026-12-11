@@ -77,6 +77,8 @@ class PackingGuide extends Control:
                 draw_line(center-span,center+span,Color("834536"),2.0,true)
 var recording:Control
 var draft_save:Timer
+var draft_fade:Tween
+const DeskPhoto=preload("res://scripts/ui/letter_side_photo.gd")
 var editor:TextEdit
 var recipient:OptionButton
 var locked:=false
@@ -340,6 +342,15 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
+    # Only Anne's own correspondence shares the photograph. Never put a
+    # private print among a customer's papers, or on an unopened envelope.
+    if not has_node("BesideLetter"):
+        if expected_token=="somewhere:0":
+            DeskPhoto.put_down(self,controller.host,editor)
+        elif expected_token=="somewhere:1":
+            DeskPhoto.put_down(self,controller.host,null,true)
+        elif expected_token in ["grandmother:3","last_letter:1"] and is_instance_valid(reading_stack):
+            DeskPhoto.put_down(self,controller.host)
     # Later paper and loupe controls occupy the whole desk, including its margins.
     var back:=surface.get_node_or_null("CampaignClose") as Button
     if is_instance_valid(back):
@@ -1294,6 +1305,13 @@ func _sequence() -> void:
             var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(paper.size*Vector2(.36,.08),paper.size*Vector2(.28,.65)),22)
             excerpt.mouse_filter = MOUSE_FILTER_IGNORE
             excerpt.scroll_active = false
+            excerpt.selection_enabled=false
+            excerpt.focus_mode=FOCUS_NONE
+            excerpt.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+            excerpt.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+            excerpt.add_theme_font_override("normal_font",_anne_hand())
+            excerpt.add_theme_color_override("default_color",Color("534739"))
+            excerpt.add_theme_constant_override("line_separation",3)
             var cutout := str(draft.get("cutout",""))
             if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(paper.size*Vector2(.54,.69),Vector2(48,53)),cutout)
         elif count == 3 or count == total:
@@ -2115,6 +2133,9 @@ func _refresh_cutout(sidebar: Control) -> void:
     if attached:
         _draw_cutout(area,Rect2(editor.size.x-104,editor.position.y+editor.size.y-86,82,72),chosen)
 
+func _anne_hand()->Font:
+    return LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER
+
 func _writing()->void:
     if is_instance_valid(draft_save):
         draft_save.stop()
@@ -2146,7 +2167,7 @@ func _writing()->void:
     editor=TextEdit.new()
     editor.name="LetterText"
     editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-    editor.add_theme_font_override("font",LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER)
+    editor.add_theme_font_override("font",_anne_hand())
     editor.add_theme_font_size_override("font_size",26)
     editor.add_theme_color_override("font_color",Color("534739"))
     editor.add_theme_color_override("font_placeholder_color",Color("887863"))
@@ -2177,6 +2198,9 @@ func _writing()->void:
         _draft_changed())
     _refresh_draft_controls(not editor.text.is_empty())
     editor.grab_focus()
+    var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)
+    editor.set_caret_line(line)
+    editor.set_caret_column(clampi(int(answer.get("caret_column",editor.get_line(line).length())),0,editor.get_line(line).length()))
     if controller.journey.state.evidence.has("performance"):
         _caption(sidebar,controller.host._tr("Rae 的录音","Rae’s recording"),Rect2(18,161,sidebar_width-36,40),22,MailDesk.INK)
         _add_recording(Rect2(sidebar_x+16,211,sidebar_width-32,72))
@@ -2190,6 +2214,7 @@ func _refresh_draft_controls(saved:bool)->void:
     var too_long := editor.text.length()>2000
     finish_button.disabled=editor.text.strip_edges().is_empty() or too_long
     if too_long:
+        _stop_draft_fade()
         notice.text=_tr("这张信纸最多能写两千字。","This page can hold up to 2,000 characters.")
         notice.add_theme_color_override("font_color",Color("a34c48"))
     else:
@@ -2199,9 +2224,22 @@ func _save_draft()->void:
     if _persist() and editor.text.length()<=2000:
         _show_draft_status(true)
 
+func _stop_draft_fade()->void:
+    if draft_fade: draft_fade.kill()
+    notice.modulate.a=1.0
+
 func _show_draft_status(saved:bool)->void:
+    _stop_draft_fade()
+    if not last_save_notice.is_empty():
+        notice.text=last_save_notice
+        notice.add_theme_color_override("font_color",Color("a34c48"))
+        return
     notice.text=controller.host._tr("草稿已保存","Draft saved") if saved else ""
     notice.add_theme_color_override("font_color",MailDesk.INK if on_counter else Color("65725b"))
+    if saved:
+        draft_fade=create_tween()
+        draft_fade.tween_interval(1.1)
+        draft_fade.tween_property(notice,"modulate:a",0.0,.45)
 
 func _add_recording(rect:Rect2)->void:
     recording=StoryRecording.new()
@@ -2246,8 +2284,12 @@ func _show_repair_reaction()->void:
         _build.call_deferred())
 
 func _persist()->bool:
+    if expected_token=="somewhere:0" and is_instance_valid(editor):
+        answer.caret_line=editor.get_caret_line()
+        answer.caret_column=editor.get_caret_column()
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
+        if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
         notice.add_theme_color_override("font_color",Color("a34c48"))
@@ -2279,6 +2321,7 @@ func _submit()->void:
     if is_instance_valid(draft_save):draft_save.stop()
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
+        if expected_token=="somewhere:0":_stop_draft_fade()
         if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("签收还没有保存，请再试一次。","The acknowledgement wasn't saved. Please try again.")
         else:

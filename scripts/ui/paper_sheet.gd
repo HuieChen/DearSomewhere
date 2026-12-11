@@ -32,9 +32,9 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		shadow.name="PaperShadow"
 		shadow.self_modulate=Color(.23,.16,.12,.22)
 		UI.painted_stock(self).name="PaintedSheet"
-	_heading=UI.label(self,title,Rect2(INSET,35,_width-154,56),32,ink)
+	_heading=UI.paper_heading(self,title,Rect2(INSET,35,_width-154,56),32)
 	_heading.name="SheetHeading"
-	_heading.add_theme_font_override("font",UI.ACTION_FONT)
+	if cover_style:_heading.add_theme_color_override("font_color",ink)
 	_close_button=UI.paper_close(self,Rect2(_width-100,25,52,52),close_action)
 	_close_button.name="CloseSheet"
 	if cover_style:

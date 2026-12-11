@@ -174,6 +174,8 @@ func _build() -> void:
     else:
         area.scale=Vector2.ONE
         area.position=Vector2.ZERO
+        if letter_id in ["grandmother","last_letter","future_self"]:
+            preload("res://scripts/ui/letter_side_photo.gd").put_down(area,host)
         var well:=Rect2(486,44,628,812)
         var role:String=original.get("pull_sheet","jo_sheet")
         _prepare_manuscript(well)

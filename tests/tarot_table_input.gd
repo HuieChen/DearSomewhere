@@ -413,6 +413,7 @@ func run()->void:
 	for id in ["FortuneTitle","Reversals","Shuffle"]:
 		check(note.encloses(node(id).get_global_rect()),id+" fits on the fortune paper")
 	check(whole_pack_reads(host.modal),"78 upright and reversed cards each have distinct bilingual readings")
+	check(node("FortuneTitle").get_rect().end.y<=invitation.position.y,"title sits above the invitation")
 	await snap("daily-fortune")
 	await key(KEY_ESCAPE)
 	await show_table()
@@ -511,6 +512,25 @@ func run()->void:
 		var rev:bool=host.modal.session.orient[order[i]]=="reversed"
 		var expected:String=host.modal.Words.daily_page(i,int(order[i]),face.caption,rev,locale)
 		check(face.reversed==rev and host.modal.pages[i]==expected,"the text matches the print, position and orientation "+str(i))
+	var title=node("ReadingTitle")
+	var words=node("ReadingText") as RichTextLabel
+	check(title!=null and title.get_rect().end.y<=words.position.y,"reading title clears the handwritten line")
+	check(node("CloseReading").is_visible_in_tree() and not node("CloseTable").visible,"one close mark on the dialogue paper")
+	var fits:=true
+	var font:=words.get_theme_font("normal_font")
+	var points:=words.get_theme_font_size("normal_font_size")
+	for id in 78:
+		for reversed in [false,true]:
+			var line:String=host.modal.Words.DAILY[id][int(reversed)][int(locale=="en")]
+			var ink:=font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,words.size.x-8,points)
+			if ink.y+words.get_theme_constant("line_separation")>words.size.y:
+				fits=false
+				print("OVERFLOW ",id," ",line," ",ink)
+	check(fits,"all upright and reversed lines fit the reading area")
+	await click(node("ContinueReading"))
+	check(host.modal.session.page==1,"next reaches the second card")
+	await click(node("Previous"))
+	check(host.modal.session.page==0,"previous returns to the first card")
 	await click(node("Face2"))
 	check(host.modal.session.page==2,"selecting the last print opens its interpretation")
 	await snap("reading")
