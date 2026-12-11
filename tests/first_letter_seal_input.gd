@@ -85,6 +85,7 @@ func run()->void:
     verify(cord_cues==["cord_friction","cord_friction","cord_release"],"rubbing precedes a single release on every input route")
     if not verify(journey.token()=="grandmother:2" and node("FirstLetterSheet")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
         quit(1);return
+    await shot("open-envelope")
     var sheet=node("FirstLetterSheet")
     verify(sheet.has_focus(),"opening the seal transfers focus to the paper")
     verify(sheet.paper != null,"authored stationery loaded")
@@ -111,6 +112,7 @@ func run()->void:
     await settle(.65)
     if not verify(node("FirstLetterSheet")!=null and node("CampaignDocument")==null and journey.work("grandmother").answer.handling=="folded","drawing out leaves a closed fold"):
         quit(1);return
+    await shot("drawn-paper")
     verify_saved_handling(journey,"folded")
     await key(KEY_ESCAPE)
     host.campaign.open_current();await settle()

@@ -79,7 +79,7 @@ func run()->void:
     Input.parse_input_event(release)
     await settle(.7)
     if not verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"taking Anne’s letter leaves the cord and the glass within reach"):quit(1);return
-    verify(host.campaign._task_summary()==("Look at Grandma’s envelope." if english else "看看外婆的信封。") and not host.modal.title_label.visible,"the task slip names the next action while the envelope stays clear")
+    verify(host.campaign._task_summary()==("Unwind the cord around the top button." if english else "拿住绳头，绕开上面的纸扣。") and not host.modal.title_label.visible,"the task slip names the next action while the envelope stays clear")
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
     verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
     var dock:=node("LoupeDock")
