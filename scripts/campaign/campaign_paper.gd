@@ -48,6 +48,7 @@ var drag_item:=""
 var drag_origin:=Vector2.ZERO
 var keyboard_cell := Vector2i.ZERO
 var keyboard_packing := false
+var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
 var pieces:Dictionary={}
@@ -315,6 +316,7 @@ func refresh_language()->void:
         repair_dialogue.refresh_language.call()
         return
     if locked:return
+    _remember_writing_position()
     drag_item=""
     title_label.text=_localized(step,"title")
     if expected_token=="blank:0":
@@ -348,6 +350,8 @@ func _build()->void:
     if finish_button.visible and not finish_button.text.is_empty():UI.fit_action(finish_button,23)
     # Only Anne's own correspondence shares the photograph. Never put a
     # private print among a customer's papers, or on an unopened envelope.
+    if has_node("BesideLetter") and expected_token=="somewhere:0":
+        $BesideLetter.editor=editor
     if not has_node("BesideLetter"):
         if expected_token=="somewhere:0":
             DeskPhoto.put_down(self,controller.host,editor)
@@ -1313,20 +1317,12 @@ func _sequence() -> void:
         read_draft.name="ReviewCoverLetter"
     if last_letter:
         var draft: Dictionary = controller.journey.state.events.somewhere.choices.get("0",{})
-        if count == 0:
-            var paper: Control = hand.fold_art
-            var excerpt := UI.body(paper,str(draft.get("text","")),Rect2(paper.size*Vector2(.36,.08),paper.size*Vector2(.28,.65)),22)
-            excerpt.mouse_filter = MOUSE_FILTER_IGNORE
-            excerpt.scroll_active = false
-            excerpt.selection_enabled=false
-            excerpt.focus_mode=FOCUS_NONE
-            excerpt.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-            excerpt.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-            excerpt.add_theme_font_override("normal_font",_anne_hand())
-            excerpt.add_theme_color_override("default_color",Color("534739"))
-            excerpt.add_theme_constant_override("line_separation",3)
-            var cutout := str(draft.get("cutout",""))
-            if LETTER_CUTOUTS.has(cutout): _draw_cutout(paper,Rect2(paper.size*Vector2(.54,.69),Vector2(48,53)),cutout)
+        if count < 3:
+            var proof:=preload("res://scripts/campaign/letter_proof.gd").new()
+            proof.name="OwnLetterProof"
+            UI.place(proof,area,Rect2(Vector2.ZERO,area.size))
+            proof.configure(self,hand,draft,count)
+            notice.position.y=622
         elif count == 3 or count == total:
             var form: Dictionary = controller.journey.event("somewhere").steps[0]
             var i: int = form.recipients.find(str(draft.get("recipient","")))
@@ -1334,7 +1330,7 @@ func _sequence() -> void:
                 if count == total:
                     _caption(hand.moving_art,_recipient_label(form,i),Rect2(56,108,200,32),18,Color("583b28"),true)
                 else:
-                    var ink := _caption(hand,_recipient_label(form,i),Rect2(hand.DEST.position+Vector2(81,108),Vector2(200,32)),18,Color("583b28"),true)
+                    var ink := _caption(hand,_recipient_label(form,i),Rect2(hand.to_piece.position+Vector2(81,108),Vector2(200,32)),18,Color("583b28"),true)
                     ink.name="AddressInInk"
                     ink.visible_ratio=0
                     hand.writing_contact=ink
@@ -1354,6 +1350,16 @@ func _sequence() -> void:
             answer.actions = actions
         _build())
     if count > 0: hand.from_piece.grab_focus()
+
+func revise_letter(hand:LetterHandling)->void:
+    if locked or hand.committing or hand.tracking or controller.host.modal!=self:return
+    if not controller.journey.revise_unsealed_letter():
+        notice.text=controller.localized_error(controller.journey.last_error)
+        notice.add_theme_color_override("font_color",Color("fff0dd"))
+        return
+    locked=true
+    sound.play("letter_return")
+    controller._show_next_step(controller.journey.current_step())
 
 func _reconciliation() -> void:
     var job: String = step.desk_work
@@ -1470,7 +1476,8 @@ func _packing()->void:
     packing_guide.z_index = 5
     grid.add_child(packing_guide)
     packing_guide.hide()
-    grid.focus_entered.connect(func():_preview_placement(keyboard_cell))
+    grid.focus_entered.connect(func():
+        if keyboard_packing:_preview_placement(keyboard_cell))
     grid.focus_exited.connect(packing_guide.hide)
     grid.mouse_exited.connect(func():
         if not keyboard_packing and not moving_piece:packing_guide.hide())
@@ -1489,8 +1496,9 @@ func _packing()->void:
                 _place_piece(keyboard_cell)
         elif event is InputEventMouseMotion and not selected_item.is_empty():
             keyboard_packing=false
-            _preview_placement(Vector2i((event.position/cell_size).floor()))
-        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not selected_item.is_empty():
+            if pointer_placement:_preview_placement(Vector2i((event.position/cell_size).floor()))
+            else:packing_guide.hide()
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and pointer_placement and not selected_item.is_empty():
             keyboard_packing=false
             grid.accept_event()
             _place_piece(Vector2i((event.position / cell_size).floor()))
@@ -1743,6 +1751,7 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
 func _select_piece(id: String) -> void:
     if locked:return
     selected_item = id
+    pointer_placement = not keyboard_packing
     var rotate:=area.get_node_or_null("PackRotate") as Button
     if rotate:rotate.disabled=false
     for key: String in pieces:
@@ -1773,6 +1782,7 @@ func _cancel_packing_drag() -> void:
     var piece: Control = pieces.get(drag_item)
     drag_item = ""
     moving_piece = false
+    pointer_placement = false
     if not is_instance_valid(piece):return
     piece.position = piece.get_meta("resting_position")
     piece.scale = piece.get_meta("resting_scale")
@@ -1863,6 +1873,7 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             answer.positions[selected_item] = pos
             notice.text = ""
             if _persist():
+                if not on_tray:pointer_placement=false
                 var old:Array = previous.get(selected_item,[-1,-1,false])
                 if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
                     sound.play("letter_wood" if selected_item=="frame" else "snap")
@@ -2201,6 +2212,9 @@ func _letter_cutouts(sidebar: Control, width: float) -> void:
                 _show_draft_status(true)
                 sound.play("flip"),chosen == id)
         button.name = "Cutout_" + id
+        button.gui_input.connect(func(event:InputEvent):
+            if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+                editor.grab_focus.call_deferred())
         button.accessibility_name = _tr(name_pair[1],name_pair[2])
         button.accessibility_description = _tr("揭下","Lift off") if chosen == id else ""
         _draw_cutout(button,Rect2(8,4,66,58),id).name = "CutoutSample"
@@ -2373,10 +2387,14 @@ func _show_repair_reaction()->void:
         dialogue.queue_free()
         _build.call_deferred())
 
-func _persist()->bool:
+func _remember_writing_position()->void:
     if expected_token=="somewhere:0" and is_instance_valid(editor):
+        answer.text=editor.text
         answer.caret_line=editor.get_caret_line()
         answer.caret_column=editor.get_caret_column()
+
+func _persist()->bool:
+    _remember_writing_position()
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
         if expected_token=="somewhere:0":_stop_draft_fade()
@@ -2412,6 +2430,7 @@ func _submit()->void:
         await _steady_gift_box()
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()
+    _remember_writing_position()
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
