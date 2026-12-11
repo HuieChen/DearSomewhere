@@ -1375,16 +1375,17 @@ func _packing()->void:
     title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
     title_label.size = Vector2(surface.size.x-170,54)
     title_label.position = Vector2(49,27)
-    if not answer.has("positions"):answer.positions={}
+    answer.positions = State.recover_packing(step, answer.get("positions", {}))
     var pack_hint:=UI.label(area,"",Rect2(0,-6,860,60),21,MailDesk.INK)
     pack_hint.name="PackingHint"
-    pack_hint.text=_tr("把物件平放进盒子。摆不下的可以旋转。","Lay the items flat in the box. Rotate a piece if it won’t fit.")
+    pack_hint.text=_tr("把纸件平放进内衬留出的空位。","Fit the papers flat in the space left by the lining.")
     var application:=expected_token=="portfolio:1"
-    if application:answer.packing_columns=step.columns
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     grid.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
     var box_art:=preload("res://scripts/campaign/gift_parcel.gd")
     box_art.packing_tray(grid,true)
+    for slots: Rect2i in State.packing_inserts(step):
+        box_art.packing_insert(grid, Rect2(Vector2(slots.position) * cell_size, Vector2(slots.size) * cell_size))
     box_art.packing_front(grid)
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
@@ -1448,7 +1449,8 @@ func _packing()->void:
         if application:
             _application_document(piece,item,footprint,bool(pos[2]))
         else:
-            _piece_art(piece,item.id,footprint)
+            var leaf := _packing_piece_leaf(piece, footprint, bool(pos[2]))
+            _piece_art(leaf, item.id, leaf.size)
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -1478,20 +1480,22 @@ func _packing()->void:
         area.move_child(note,pack_hint.get_index())
         pack_hint.position=Vector2(35,4)
         pack_hint.size=Vector2(876,49)
-        pack_hint.text=_tr("骨头别碰玻璃。用胶球抵住框边。","Keep the bone off the glass. Brace the frame with the ball.")
+        pack_hint.text=_tr("骨头避开相框。用箱壁和胶球撑住它。","Keep the bone clear. Brace the frame with a wall and the ball.")
         pack_hint.add_theme_font_size_override("font_size",20)
         if not finish_button.disabled:finish_button.text=_tr("试晃后封箱","Test and close")
     elif not finish_button.disabled:
         pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")
 
 func _shake_gift_box() -> bool:
-    var issue := State.gift_test(step.items,answer.get("positions",{}))
+    var issue := State.gift_test(step,answer.get("positions",{}))
     if issue.is_empty():return true
     match issue:
         "scrape":
             notice.text=_tr("骨头蹭到玻璃了。","The bone’s scraping the glass.")
         "slide":
             notice.text=_tr("相框还在滑，胶球没抵住。","The frame still slides. The ball isn’t touching it.")
+        "pivot":
+            notice.text=_tr("相框还是会转。试着让另一边靠住箱壁。","The frame can still turn. Rest another edge against a box wall.")
         _:
             notice.text=_tr("还有物件没放进去。","Something is still outside the box.")
             return false
@@ -1502,17 +1506,27 @@ func _shake_gift_box() -> bool:
     var home:Vector2=piece.get_meta("resting_position")
     var motion := piece.create_tween().set_trans(Tween.TRANS_SINE)
     piece.set_meta("gift_box_tween",motion)
-    motion.tween_property(piece,"position",home + Vector2(7,3),.09)
-    motion.tween_property(piece,"position",home + Vector2(-4,-2),.10)
-    motion.tween_property(piece,"position",home,.14)
-    sound.play("paper")
+    piece.position = home
+    piece.rotation = 0.0
+    if issue == "pivot":
+        piece.pivot_offset = piece.size * .5
+        motion.tween_property(piece, "rotation", .055, .10)
+        motion.tween_property(piece, "rotation", -.028, .10)
+        motion.tween_property(piece, "rotation", 0.0, .14)
+    else:
+        var bone_at: Vector2 = pieces["bone"].get_meta("resting_position")
+        var nudge := home.direction_to(bone_at) * 6.0 if issue == "scrape" else Vector2(10, 3)
+        motion.tween_property(piece, "position", home + nudge, .09)
+        motion.tween_property(piece, "position", home - nudge * .4, .10)
+        motion.tween_property(piece, "position", home, .14)
+    sound.play("letter_wood" if issue == "scrape" else "paper")
     return false
 
 func _preview_placement(cell: Vector2i) -> void:
     if selected_item.is_empty():return
     var board := Rect2i(0,0,step.columns,step.rows)
     var selected:Dictionary = {}
-    var occupied:Array[Rect2i] = []
+    var occupied := State.packing_inserts(step)
     for item:Dictionary in step.items:
         if item.id == selected_item:
             selected = item
@@ -1537,7 +1551,7 @@ func _preview_placement(cell: Vector2i) -> void:
     packing_guide.get_parent().accessibility_description = _localized(selected,"label") + " · " + (_tr("放得下","Fits here") if error.is_empty() else controller.localized_error(error))
     packing_guide.queue_redraw()
 
-func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
+func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
     var art: Control
     var box := Rect2(Vector2.ZERO,dimensions)
     if id=="bone":
@@ -1557,13 +1571,18 @@ func _piece_art(piece: Button, id: String, dimensions: Vector2) -> void:
         caption.rotation=-.025
     art.mouse_filter=MOUSE_FILTER_IGNORE
 
+func _packing_piece_leaf(piece: Control, footprint: Vector2, rotated: bool) -> Control:
+    var extent := Vector2(footprint.y, footprint.x) if rotated else footprint
+    var leaf := Control.new()
+    leaf.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(leaf, piece, Rect2(Vector2(footprint.x, 0) if rotated else Vector2.ZERO, extent))
+    leaf.rotation = PI * .5 if rotated else 0.0
+    return leaf
+
 func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotated:bool) -> void:
-    var extent:=Vector2(footprint.y,footprint.x) if rotated else footprint
-    var leaf:=Control.new()
-    leaf.name="ApplicationDocument"
-    leaf.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(leaf,piece,Rect2(Vector2(footprint.x,0) if rotated else Vector2.ZERO,extent))
-    leaf.rotation=PI*.5 if rotated else 0.0
+    var leaf := _packing_piece_leaf(piece, footprint, rotated)
+    leaf.name = "ApplicationDocument"
+    var extent := leaf.size
     match str(item.id):
         "cv":
             UI.paper_leaf(leaf,Rect2(Vector2.ZERO,extent),Color("f5ebd9"))
@@ -1710,7 +1729,8 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             # A sheet that catches the lip settles back at its last valid place.
             _build()
             var hint:=area.get_node_or_null("PackingHint") as Label
-            if hint!=null:hint.text=_tr("这里放不下。换个空位，或先旋转手里的物件。","It won’t fit here. Try a clear space or rotate the piece.")
+            if hint!=null:hint.text=controller.localized_error(error)
+            if carried:sound.play("paper",-6.0)
             var returned:Control=pieces[selected_item]
             var rest:=returned.position
             returned.position=rest+rest.direction_to(attempted)*minf(24.0,rest.distance_to(attempted))

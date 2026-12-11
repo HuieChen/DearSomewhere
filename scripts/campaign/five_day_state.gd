@@ -190,11 +190,6 @@ func current_step(id:String="")->Dictionary:
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
-    if id == "portfolio" and current.kind == "pack":
-        var saved: Dictionary = work(id).get("answer", {})
-        var older_positions: Dictionary = saved.get("positions", {})
-        # Keep the width of applications players were already packing.
-        current.columns = int(saved.get("packing_columns", 6 if not older_positions.is_empty() else current.columns))
     return current
 
 func token(id:String="")->String:
@@ -334,11 +329,11 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         const ReconciliationRules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
         if not ReconciliationRules.return_discrepancy(answer).is_empty():
             return "归档签与签收记录对不上。"
-    if expected_token=="dog_gift:2" and not gift_test(step.items,answer.get("positions",{})).is_empty():
-        return "箱内相框还没固定好。"
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
+    if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
+        return "箱内相框还没固定好。"
     var before:=state.duplicate(true)
     if expected_token in ["maya_truth:letter","maya_truth:permission"]:
         var flag:="maya_letter_read" if expected_token=="maya_truth:letter" else "maya_letter_permission"
@@ -385,10 +380,29 @@ static func packing_rect(item: Dictionary, pos: Array) -> Rect2i:
         size = Vector2i(size.y, size.x)
     return Rect2i(Vector2i(int(pos[0]), int(pos[1])), size)
 
+static func packing_inserts(step: Dictionary) -> Array[Rect2i]:
+    var inserts: Array[Rect2i] = []
+    for dims: Array in step.get("packing_inserts", []):
+        inserts.append(Rect2i(int(dims[0]), int(dims[1]), int(dims[2]), int(dims[3])))
+    return inserts
+
+# Keep usable positions from an in-progress box when its lining changes.
+static func recover_packing(step: Dictionary, saved: Dictionary) -> Dictionary:
+    var positions: Dictionary = {}
+    for item: Dictionary in step.items:
+        var position: Array = saved.get(item.id, [])
+        if position.size() != 3:
+            continue
+        positions[item.id] = position if packing_error(step, item, position, positions).is_empty() else [-1, -1, bool(position[2])]
+    return positions
+
 static func packing_error(step: Dictionary, item: Dictionary, pos: Array, positions: Dictionary) -> String:
     var rect := packing_rect(item, pos)
     if not Rect2i(0, 0, int(step.columns), int(step.rows)).encloses(rect):
         return "物件要完整放进箱内。"
+    for insert: Rect2i in packing_inserts(step):
+        if insert.intersects(rect):
+            return "内衬占了这个位置。"
     for other: Dictionary in step.items:
         if other.id == item.id:
             continue
@@ -397,20 +411,31 @@ static func packing_error(step: Dictionary, item: Dictionary, pos: Array, positi
             return "物件重叠了，挪开一点再封装。"
     return ""
 
-static func _packing_edges_touch(a: Rect2i, b: Rect2i) -> bool:
-    var across := (a.end.x == b.position.x or b.end.x == a.position.x) and maxi(a.position.y,b.position.y)<mini(a.end.y,b.end.y)
-    var along := (a.end.y == b.position.y or b.end.y == a.position.y) and maxi(a.position.x,b.position.x)<mini(a.end.x,b.end.x)
-    return across or along
+static func _packing_side_contact(a: Rect2i, b: Rect2i) -> bool:
+    return (a.end.x == b.position.x or b.end.x == a.position.x) and maxi(a.position.y, b.position.y) < mini(a.end.y, b.end.y)
 
-static func gift_test(items: Array, positions: Dictionary) -> String:
+static func _packing_end_contact(a: Rect2i, b: Rect2i) -> bool:
+    return (a.end.y == b.position.y or b.end.y == a.position.y) and maxi(a.position.x, b.position.x) < mini(a.end.x, b.end.x)
+
+static func gift_test(step: Dictionary, positions: Dictionary) -> String:
     var layout: Dictionary = {}
-    for stock:Dictionary in items:
-        var location:Array=positions.get(stock.id,[])
-        if location.size()!=3 or int(location[0])<0:return "unpacked"
-        layout[stock.id]=packing_rect(stock,location)
-    if _packing_edges_touch(layout.frame,layout.bone):return "scrape"
-    if not _packing_edges_touch(layout.frame,layout.toy):return "slide"
-    return ""
+    for item: Dictionary in step.items:
+        var position: Array = positions.get(item.id, [])
+        if position.size() != 3 or int(position[0]) < 0:
+            return "unpacked"
+        layout[item.id] = packing_rect(item, position)
+    var frame: Rect2i = layout.frame
+    if _packing_side_contact(frame, layout.bone) or _packing_end_contact(frame, layout.bone):
+        return "scrape"
+    var ball_at_side := _packing_side_contact(frame, layout.toy)
+    var ball_at_end := _packing_end_contact(frame, layout.toy)
+    if not ball_at_side and not ball_at_end:
+        return "slide"
+    var wall_at_side := frame.position.x == 0 or frame.end.x == int(step.columns)
+    var wall_at_end := frame.position.y == 0 or frame.end.y == int(step.rows)
+    if (ball_at_side and wall_at_end) or (ball_at_end and wall_at_side):
+        return ""
+    return "pivot"
 
 func validate(step:Dictionary,answer:Dictionary)->String:
     if step.has("desk_work"):
