@@ -61,7 +61,10 @@ func _ready() -> void:
 	kitchen = Kitchen.instantiate()
 	kitchen.name = "RecoveredPhysicalKitchen"
 	var campaign=host.get("campaign")
-	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0,
+	var past := Archive.read(storage_folder+"/shifts.json", TYPE_DICTIONARY)
+	var shifts: Dictionary = past.value if past.value is Dictionary else {}
+	var first_dish := not shifts.values().any(func(shift: Variant):return shift is Dictionary and int(shift.get("served",0))>0)
+	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0, "first_dish":first_dish,
 		"repository_path":storage_folder+"/cookbook.json", "letters_path":storage_folder+"/letters.json",
 		"food_truck":true, "host_handles_escape":true, "locale":host.preferences.values.language,
 		"campaign_day":int(campaign.journey.state.day) if is_instance_valid(campaign) else 1,

@@ -103,6 +103,9 @@ var recipe_guide = RecipeMethod.new()
 var _guide_bar: PanelContainer
 var _guide_text: Label
 var _guide_timer := 0.0
+var _first_orders: Array[Dictionary] = []
+var _first_dish_hint := ""
+var _hover_caption := ""
 
 func configure(entry_context: Dictionary) -> void :
 	assert ( not is_inside_tree(), "Configure before adding the minigame to the scene tree.")
@@ -123,6 +126,8 @@ func _ready() -> void :
 	session.duration = clampf(float(context.get("shift_seconds", 720.0)), 30.0, 3600.0)
 	if context.has("npc_profiles"):
 		session.set_customers(context["npc_profiles"])
+	if context.get("food_truck",false) and context.get("first_dish",false):
+		_first_orders = GuestRequests.first_orders(session.customers, context.get("locale","zh")=="en")
 	repository = Repository.new(str(context.get("repository_path", "user://after_hours_kitchen/cookbook.json")))
 	achievements = preload("res://modules/restaurant/storage/kitchen_achievements.gd").new(repository.storage_path.get_base_dir()+"/achievements.json")
 	session.set_menu_recipes(repository.load_recipes())
@@ -146,7 +151,7 @@ func _ready() -> void :
 		if is_instance_valid(truck_room): truck_room.refresh()
 		if is_instance_valid(storage_display):
 			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
-		if not title.is_empty():
+		if not title.is_empty() and not session.first_dish_pending:
 			_notify("手中：" + title + "。松手或点击台面放下。")
 		elif is_instance_valid(toast_label) and (toast_label.text.begins_with("手中：") or toast_label.text.begins_with("Holding ")):
 			toast_time = 0
@@ -670,13 +675,35 @@ func _practise() -> void:
 	_started = true
 	_close_modal()
 
-func _start_shift() -> void :
+func _choose_first_order() -> void:
+	if session.phase != "prep" or _first_orders.is_empty() or modal.visible:
+		return
+	world.audio.play_effect("paper",.55)
+	_open_modal("first_dish", "第一道菜", 805)
+	_paper_modal()
+	_text("挑一份想做的，慢慢来。",24)
+	for order: Dictionary in _first_orders:
+		var hot := order.brief_kind == "comfort"
+		var title := "热汤或热菜" if hot else "清爽的一盘"
+		var button := _button(modal_body, "%s · %s" % [order.name, _word(title)], _start_shift.bind(order), 560)
+		button.name = "FirstWarmOrder" if hot else "FirstFreshOrder"
+		_text(str(order.quote),22)
+		_text("例如胡萝卜和蘑菇。" if hot else "例如甜椒和西葫芦。",20)
+	_button(modal_body, "回厨房", _close_modal, 156)
+
+func _start_shift(first_guest: Dictionary = {}) -> void :
 	_started = true
-	session.start_shift()
+	session.start_shift(first_guest)
 	_close_modal()
 	if is_instance_valid(truck_room):
 		truck_room.refresh()
-	_notify("来客了。")
+	if first_guest.is_empty():
+		_notify("来客了。")
+	else:
+		toast_time = 0.0
+		if is_instance_valid(truck_room):truck_room.fridge_entry.nudge()
+		_update_hud()
+		_sync_footer()
 
 func _show_pause() -> void :
 	_open_modal("pause", "歇一会儿", 640)
@@ -745,6 +772,7 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.position = bounds.position
 	note.size = bounds.size
 	parent.add_child(note)
+	note.opened.connect(_choose_first_order)
 	note.ask_guest.connect(func():
 		_interact("talk")
 		if _modal_kind == "guest_talk":
@@ -752,12 +780,13 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	return note
 
 func _focus(title: String, hint: String) -> void :
-	hint_label.text = _word(title) if not title.is_empty() else ""
+	_hover_caption = _word(title) if not title.is_empty() else ""
 	hint_label.accessibility_description = _word(hint) if not hint.is_empty() else ""
 
 func _sync_footer() -> void:
 	if not is_instance_valid(_guide_bar) or not is_instance_valid(modal): return
 	var available := not modal.visible
+	hint_label.text = _hover_caption if _first_dish_hint.is_empty() else _first_dish_hint
 	toast_label.visible = available and toast_time > 0 and not toast_label.text.is_empty()
 	_guide_bar.visible = available and not toast_label.visible and recipe_guide.active and session.phase != "closed"
 	hint_label.visible = available and not toast_label.visible and not _guide_bar.visible and not hint_label.text.is_empty()
@@ -846,6 +875,24 @@ func _food_removed(body: RigidBody2D) -> void :
 	if session.dish.is_empty() and not body.get_meta("poured", false):
 		session.set_heating(false)
 
+func _first_dish_step() -> String:
+	if not session.first_dish_pending or session.served > 0:
+		return ""
+	if world.plated:
+		return _word("菜装好后，拍照交给客人。")
+	if is_instance_valid(world._held):
+		return _word("把食材放到砧板上，再拿刀切。")
+	if not session.dish.is_empty():
+		if session.current_customer.get("brief_kind") == "fresh":
+			return _word("能生吃的菜可直接摆盘，少放酱。")
+		if not session.heating:
+			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
+		return _word("等食材熟了，关火，点右边的餐盘。")
+	for food: Node2D in world._foods.get_children():
+		if not food.is_queued_for_deletion() and world.cutting_board.rect().has_point(food.position):
+			return _word("把切好的菜带进锅，或再拿一种。") if food.get_meta("cut",false) else _word("握住刀柄压切，松手就放下。")
+	return _word("打开右边的冰箱，挑你想用的菜。")
+
 func _update_hud() -> void :
 	if not is_instance_valid(clock_label):
 		return
@@ -856,12 +903,15 @@ func _update_hud() -> void :
 	clock_label.text = "备菜" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
 	if str(context.get("locale","zh"))=="en":
 		clock_label.text="Prep" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
+	_first_dish_hint = _first_dish_step()
+	if session.first_dish_pending and session.served == 0:
+		clock_label.text = _word("第一道菜 · 不计时")
 	var npc: Dictionary = session.current_customer
 	var preference := _word(_preference_text(npc))
 	if not npc.has("brief_kind"): preference += "\n" + _word(str(npc.get("habit", "")))
 	if is_instance_valid(truck_room):
 		_order_paper.update_window_note(npc, preference)
-		truck_room.window_note.update_window_note(npc, preference)
+		truck_room.window_note.update_window_note(npc, preference, session.phase=="prep" and not _first_orders.is_empty())
 	else:
 		_order_paper.update_order(npc, session.customer_wait, preference)
 	var active_heat: String = session.heat_level if session.heating else "off"
@@ -1198,6 +1248,12 @@ func _show_serve_feedback() -> void:
 	_reading_line(feedback_title, _word(str(result.get("customer", "客人"))), 25, ACCENT)
 	var taste := _reading_section(content, "这一餐的感受")
 	_spoken_leaf(taste, _word(str(result.get("customer", "客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
+	if result.get("first_dish",false):
+		_pending_serve_letter = -1
+		var first_actions := _row(modal_body)
+		_button(first_actions, "继续招待下一位", _close_modal, 280)
+		_button(first_actions, "把这道菜写入菜谱", _show_recipe_editor, 320)
+		return
 	_review_bullets(taste, str(result.get("detail", "")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
 		_reading_bullets(taste, [("Asked for: %s" if context.get("locale", "zh") == "en" else "想吃的是：%s") % result.ordered_recipe_title])
