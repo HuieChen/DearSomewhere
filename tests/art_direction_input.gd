@@ -55,8 +55,11 @@ func run()->void:
     campaign.open_current()
     for count in 3:
         await settle(.35)
-        var box=node("GiftCarton")
-        if not verify(box!=null and box.packing_step==count,"carton shows saved stage "+str(count)):quit(1);return
+        if count==0:
+            verify(node("SealingCartonContents")!=null,"closing starts with the open packing tray")
+        else:
+            var box=node("GiftCarton")
+            if not verify(box!=null and box.packing_step==count,"carton shows saved stage "+str(count)):quit(1);return
         await shot(["open-carton","lid-on","band-on"][count])
         await click("SequenceAction")
         await click("SequenceTarget")

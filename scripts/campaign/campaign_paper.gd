@@ -1270,6 +1270,10 @@ func _handle_first_sheet(handling:String)->void:
 
 func _sequence() -> void:
     var actions: Array = answer.get("actions", [])
+    if expected_token == "portfolio:2":
+        # Older saves included a redundant fold and insertion before sealing.
+        actions = actions.filter(func(action: String): return action in step.actions)
+        answer.actions = actions
     if event_id=="cover_letter" and preview_cover:
         _cover_draft(false)
         return
@@ -1297,6 +1301,8 @@ func _sequence() -> void:
         var reply_id:String=controller.journey.state.flags.get("mayor_reply","")
         for option:Dictionary in controller.journey.event(event_id).steps[2].options:
             if option.id==reply_id:hand.public_signoff=_localized(option,"label")
+    if event_id in ["portfolio", "dog_gift"]:
+        hand.packed_contents = _packed_carton
     hand.configure(event_id,count,caption,_tr,sound)
     if event_id=="cover_letter" and count==0:
         var read_draft:=UI.paper_action(area,_tr("读确认稿","Read the approved draft"),Rect2(78,362,288,46),_toggle_cover)
@@ -1328,16 +1334,13 @@ func _sequence() -> void:
         var updated := actions.duplicate()
         updated.append(step.actions[count])
         answer.actions = updated
-        if not _persist():
-            answer.actions = actions
-            _build()
-            return
-        var is_last := updated.size() == total
-        if is_last and not last_letter:
+        if updated.size() == total and not last_letter:
             _submit()
-            if not locked:_build()
-        else:
-            _build())
+            if locked:return
+            answer.actions = actions
+        elif not _persist():
+            answer.actions = actions
+        _build())
     if count > 0: hand.from_piece.grab_focus()
 
 func revise_letter(hand:LetterHandling)->void:
@@ -1399,6 +1402,50 @@ func _check_work() -> bool:
     else:answer.choice="box"
     return true
 
+func _packed_carton(parent: Control) -> void:
+    var index := 1 if event_id == "portfolio" else 2
+    var layout: Dictionary = controller.journey.event(event_id).steps[index].duplicate()
+    var saved: Dictionary = controller.journey.state.events[event_id].choices.get(str(index), {})
+    var positions: Dictionary = saved.get("positions", {})
+    # Older completed cartons may have been packed before the inserts.
+    if not controller.journey.validate(layout, saved).is_empty() and not positions.is_empty():
+        layout.erase("packing_inserts")
+        layout.columns = int(saved.get("packing_columns", layout.columns))
+    var units := minf(parent.size.x / float(layout.columns), parent.size.y / float(layout.rows))
+    var bounds := Vector2(layout.columns, layout.rows) * units
+    var tray := Control.new()
+    tray.name = "SealingCartonContents"
+    tray.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(tray, parent, Rect2((parent.size - bounds) * .5, bounds))
+    _draw_packing_box(tray, layout, units, false)
+    for item: Dictionary in layout.items:
+        var saved_position: Array = positions.get(item.id, [])
+        if saved_position.size() != 3 or int(saved_position[0]) < 0:
+            continue
+        var cell := State.packing_rect(item, saved_position)
+        var footprint := Vector2(cell.size) * cell_size - Vector2.ONE * 6.0
+        var piece := Control.new()
+        piece.name = "Packed_" + str(item.id)
+        piece.mouse_filter = MOUSE_FILTER_IGNORE
+        piece.z_index = 2
+        UI.place(piece, tray, Rect2(Vector2(cell.position) * units, footprint))
+        piece.scale = Vector2.ONE * units / cell_size
+        _packing_piece_art(piece, item, footprint, bool(saved_position[2]))
+
+func _draw_packing_box(tray: Control, layout: Dictionary, units: float, open_lid: bool) -> void:
+    var art := preload("res://scripts/campaign/gift_parcel.gd")
+    art.packing_tray(tray, open_lid)
+    for insert: Rect2i in State.packing_inserts(layout):
+        art.packing_insert(tray, Rect2(Vector2(insert.position) * units, Vector2(insert.size) * units))
+    art.packing_front(tray)
+
+func _packing_piece_art(piece: Control, item: Dictionary, footprint: Vector2, rotated: bool) -> void:
+    if event_id == "portfolio":
+        _application_document(piece, item, footprint, rotated)
+    else:
+        var leaf := _packing_piece_leaf(piece, footprint, rotated)
+        _piece_art(leaf, item.id, leaf.size)
+
 func _packing()->void:
     pieces.clear()
     title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -1411,11 +1458,7 @@ func _packing()->void:
     var application:=expected_token=="portfolio:1"
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     grid.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-    var box_art:=preload("res://scripts/campaign/gift_parcel.gd")
-    box_art.packing_tray(grid,true)
-    for slots: Rect2i in State.packing_inserts(step):
-        box_art.packing_insert(grid, Rect2(Vector2(slots.position) * cell_size, Vector2(slots.size) * cell_size))
-    box_art.packing_front(grid)
+    _draw_packing_box(grid, step, cell_size, true)
     grid.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
     grid.focus_mode=FOCUS_ALL
     grid.accessibility_name=_tr("盒底，用方向键移动，回车放下","Box floor. Use the arrows to move and Enter to place.")
@@ -1475,11 +1518,7 @@ func _packing()->void:
         piece.accessibility_name = _localized(item,"label")
         for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
             piece.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-        if application:
-            _application_document(piece,item,footprint,bool(pos[2]))
-        else:
-            var leaf := _packing_piece_leaf(piece, footprint, bool(pos[2]))
-            _piece_art(leaf, item.id, leaf.size)
+        _packing_piece_art(piece, item, footprint, bool(pos[2]))
         piece.modulate = Color("ffe5b6") if selected_item==item.id else Color.WHITE
         piece.name="Pack_"+str(item.id);piece.z_index=2
         piece.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -1487,12 +1526,14 @@ func _packing()->void:
         piece.size = footprint
         piece.scale = shown_size / footprint
         piece.set_meta("resting_position",at)
+        piece.set_meta("resting_scale",piece.scale)
         piece.set_meta("footprint", footprint)
         pieces[item.id]=piece
         piece.gui_input.connect(func(input:InputEvent):_piece_input(input,item.id))
     var rotate:=_action(area,_tr("旋转 ↻","Rotate ↻"),Rect2(380,412,180,54),_rotate);rotate.name="PackRotate"
     rotate.disabled=selected_item.is_empty()
     var reset:=_action(area,_tr("取出重放","Unpack"),Rect2(620,412,210,54),func():
+        if locked:return
         var previous: Dictionary = answer.positions
         answer.positions={}
         notice.text=""
@@ -1506,7 +1547,7 @@ func _packing()->void:
     finish_button.disabled=packed<step.items.size()
     if expected_token=="dog_gift:2":
         pack_hint.text=_tr("骨头避开相框。用箱壁和胶球撑住它。","Keep the bone clear. Brace the frame with a wall and the ball.")
-        if not finish_button.disabled:finish_button.text=_tr("试晃后封箱","Test and close")
+        if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:
         pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")
 
@@ -1545,6 +1586,25 @@ func _shake_gift_box() -> bool:
         motion.tween_property(piece, "position", home, .14)
     sound.play("letter_wood" if issue == "scrape" else "paper")
     return false
+
+func _steady_gift_box() -> void:
+    var box := area.get_node("PackingBox") as Control
+    var objects: Array[Control] = [box]
+    for piece: Control in pieces.values():
+        objects.append(piece)
+    var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+    for object: Control in objects:
+        var home := object.position
+        tween.tween_property(object, "position", home + Vector2(5.0, -1.0), .075)
+    tween.chain()
+    for object: Control in objects:
+        var home := object.position
+        tween.tween_property(object, "position", home + Vector2(-3.0, 1.0), .08)
+    tween.chain()
+    for object: Control in objects:
+        tween.tween_property(object, "position", object.position, .095)
+    sound.play("letter_wood", -2.0)
+    await tween.finished
 
 func _preview_placement(cell: Vector2i) -> void:
     if selected_item.is_empty():return
@@ -1624,7 +1684,7 @@ func _packing_ink(parent: Control, text: String, rect: Rect2, max_size: int, ink
     label.size = rect.size
     return label
 
-func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotated:bool) -> void:
+func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotated:bool) -> void:
     var leaf := _packing_piece_leaf(piece, footprint, rotated)
     leaf.name = "ApplicationDocument"
     var extent := leaf.size
@@ -1679,6 +1739,7 @@ func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotate
         heading.rotation = -PI * .5
 
 func _select_piece(id: String) -> void:
+    if locked:return
     selected_item = id
     var rotate:=area.get_node_or_null("PackRotate") as Button
     if rotate:rotate.disabled=false
@@ -1686,6 +1747,7 @@ func _select_piece(id: String) -> void:
         pieces[key].modulate=Color("ffe5b6") if key==id else Color.WHITE
 
 func _piece_input(input: InputEvent, id: String) -> void:
+    if locked:return
     if input is InputEventKey and input.pressed and input.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
         keyboard_packing = true
     if input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and input.pressed:
@@ -1698,6 +1760,22 @@ func _piece_input(input: InputEvent, id: String) -> void:
         pieces[id].z_index = 4
         packing_guide.hide()
         pieces[id].accept_event()
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        _cancel_packing_drag()
+
+func _cancel_packing_drag() -> void:
+    if drag_item.is_empty():
+        return
+    var piece: Control = pieces.get(drag_item)
+    drag_item = ""
+    moving_piece = false
+    if not is_instance_valid(piece):return
+    piece.position = piece.get_meta("resting_position")
+    piece.scale = piece.get_meta("resting_scale")
+    piece.z_index = 2
+    packing_guide.hide()
 
 func _input(input: InputEvent) -> void:
     if is_instance_valid(repair_dialogue):return
@@ -1749,6 +1827,10 @@ func _input(input: InputEvent) -> void:
             _preview_placement(Vector2i(((piece.position-grid_origin)/cell_size).round()))
         get_viewport().set_input_as_handled()
     elif input is InputEventMouseButton and input.button_index == MOUSE_BUTTON_LEFT and not input.pressed:
+        if input.canceled:
+            _cancel_packing_drag()
+            get_viewport().set_input_as_handled()
+            return
         drag_item = ""
         piece.z_index = 2
         if moving_piece:
@@ -1765,6 +1847,7 @@ func _place_piece(cell: Vector2i) -> void:
     _set_piece([cell.x, cell.y, previous[2]])
 
 func _set_piece(pos: Array, on_tray := false) -> void:
+    if locked:return
     for item: Dictionary in step.items:
         if item.id != selected_item:continue
         var error := State.packing_error(step, item, pos, answer.positions)
@@ -2328,7 +2411,10 @@ func _submit()->void:
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return
     if expected_token=="dog_gift:2" and not _shake_gift_box():return
+    _cancel_packing_drag()
     locked=true
+    if expected_token=="dog_gift:2":
+        await _steady_gift_box()
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()
     _remember_writing_position()
