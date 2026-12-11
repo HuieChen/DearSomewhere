@@ -23,6 +23,16 @@ var resting:=Rect2(REST,PAGE)
 var folios:Array[Label]=[]
 var active_folio:StringName=&"PageNumber"
 var turn_motion:Tween
+var page_actions:Array[Control]=[]
+var lifted:=false
+
+# The folio is printed on the moving sheet. Don't leave its buttons on the wood.
+func _lift(active:bool)->void:
+    if lifted==active:return
+    lifted=active
+    for action in page_actions:
+        action.modulate.a=0.0 if active else 1.0
+        action.mouse_filter=MOUSE_FILTER_IGNORE if active else MOUSE_FILTER_STOP
 
 func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
@@ -84,7 +94,8 @@ func _arrange()->void:
         var leaf:=leaves[i]
         var depth:=i-current
         if depth<0:
-            leaf.position=resting.position+Vector2(-resting.size.x*.34+(depth+1)*step,14+(depth+1)*3)
+            # Leave a handhold without covering the photograph or competing with the current text.
+            leaf.position=resting.position+Vector2(-resting.size.x*.18+(depth+1)*step,14+(depth+1)*3)
             leaf.rotation=deg_to_rad(-3.0+(depth+1)*.45)
         else:
             leaf.position=resting.position+Vector2(step,-step*.19)*depth
@@ -118,6 +129,7 @@ func _finish_return()->void:
     if is_instance_valid(returning):
         returning.position=at_rest
         returning=null
+        _lift(false)
 
 func turn(step:int)->void:
     if turn_motion and turn_motion.is_running():return
@@ -133,6 +145,7 @@ func turn(step:int)->void:
     var landing:=moving.position
     var tilt:=moving.rotation
     move_child(moving,-1)
+    _lift(true)
     turn_motion=create_tween()
     var travel:=func(t:float):
         var lift:=sin(PI*t)
@@ -142,6 +155,7 @@ func turn(step:int)->void:
     travel.call(0.0)
     turn_motion.tween_method(travel,0.0,1.0,.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     turn_motion.tween_callback(_stack_in_order)
+    turn_motion.tween_callback(_lift.bind(false))
     changed.emit(current)
 
 func _handle(event:InputEvent,index:int)->void:
@@ -152,7 +166,6 @@ func _handle(event:InputEvent,index:int)->void:
                 return
             _finish_return()
             held=leaves[index]
-            move_child(held,-1)
             direction=1 if index==current else -1
             start=event.global_position
             at_rest=held.position
@@ -168,9 +181,16 @@ func _handle(event:InputEvent,index:int)->void:
                 returning=card
                 motion=create_tween()
                 motion.tween_property(card,"position",at_rest,.16)
+                motion.tween_callback(func():
+                    returning=null
+                    _lift(false))
             return
         accept_event()
     elif event is InputEventMouseMotion and held!=null:
+        if not lifted:
+            if event.global_position.distance_to(start)<4.0:return
+            _lift(true)
+            move_child(held,-1)
         held.position=at_rest+Vector2(clampf(event.global_position.x-start.x,-260,260),clampf(event.global_position.y-start.y,-38,38))
         accept_event()
     elif event.is_action_pressed("ui_accept"):
@@ -181,6 +201,7 @@ func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held!=null:
         held.position=at_rest
         held=null
+        _lift(false)
         _arrange()
 
 

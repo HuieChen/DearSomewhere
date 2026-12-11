@@ -57,30 +57,41 @@ func run()->void:
     await unwind_cord(node("FirstLetterSeal"));await settle(.6)
     verify(node("FirstLetterSheet")!=null and node("KeptLetterDocument")==null,"unwinding exposes the insert, not immediate text")
     var insert=node("FirstLetterSheet")
+    verify(insert.has_focus(),"the displayed insert owns keyboard focus")
     if english:
-        insert.grab_focus();await key(KEY_ENTER)
+        await key(KEY_ENTER)
     else:
         var edge:Vector2=insert.get_global_transform()*insert._visible_insert().get_center()
         await slide_on_desk(edge,edge-Vector2(0,180))
     await settle(.6)
     verify(node("FirstLetterSheet")!=null and node("FirstLetterSheet").phase==1,"drawing out the sheet leaves it folded")
     var folded=node("FirstLetterSheet")
+    var face:Rect2=folded.get_global_transform()*folded.OPEN
+    verify(folded.has_focus(),"the folded sheet owns keyboard focus")
     if english:
-        folded.grab_focus();await key(KEY_ENTER)
+        await key(KEY_ENTER)
     else:
         var crease:Vector2=folded.get_global_transform()*folded.FOLDED.get_center()
         await slide_on_desk(crease,crease+Vector2(0,180))
     await settle(.6)
     verify(node("KeptLetterDocument")!=null,"unfolding reveals the original letter")
+    var opened:Rect2=node("Leaf_0").get_global_rect()
+    verify(face.position.distance_to(opened.position)<1 and face.size.distance_to(opened.size)<1,"the ink and paper land without a scale or position jump")
     var first_text:String=node("KeptLetterDocument").text
     var grip:Vector2=node("Leaf_0").get_global_rect().get_center()
     await slide_on_desk(grip,grip-Vector2(205,5))
     verify(node("KeptLetterDocument").text!=first_text,"moving the top sheet reveals the next original page")
     var current_text:String=node("KeptLetterDocument").text
     var letter:Dictionary=journey.event("grandmother").steps[3]
+    await click("TurnDeskPhoto");await settle(.28)
+    var print_on_desk=node("BesideLetter")
+    var inscription:String=node("DeskPhotoNote").text
+    verify(print_on_desk.flipped and node("DeskPhotoNote").is_visible_in_tree(),"the second sheet leaves the print reachable")
     host.preferences.set_value("language","zh" if english else "en")
+    verify(node("BesideLetter")==print_on_desk and node("DeskPhotoNote").visible and node("DeskPhotoNote").text!=inscription,"the same turned print stays translated beside the page")
     verify(node("KeptLetterDocument").text==str((letter.pages if english else letter.pages_en)[1]),"second page changes language without resealing or turning back")
     host.preferences.set_value("language","en" if english else "zh")
+    verify(node("DeskPhotoNote").visible and node("DeskPhotoNote").text==inscription,"restoring language restores the handwritten note")
     verify(node("KeptLetterDocument").text==current_text,"returning to the original language restores its exact wording")
     await key(KEY_LEFT)
     verify(node("KeptLetterDocument").text==first_text,"Left returns to the first page")

@@ -3,23 +3,24 @@ extends Control
 signal completed
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const INK_WIDTH := 1090.0 # Leave both rolled ends and the crease clear at 1600 x 900.
 const EN_LINES: Array = [
-	["In Solmere, every street ended at the sea and I knew most of the faces I passed.", "There was a bookstore on the corner that smelled of rain and old paper,\nand I read the first pages of books I never bought."],
+	["In Solmere, every street ended at the sea\nand I knew most of the faces I passed.", "There was a bookstore on the corner that smelled of rain and old paper,\nand I read the first pages of books I never bought."],
 	["One by one, the lights went out until all I could hear was the sea.\nI walked home and that was the day done."],
-	["Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.", "I'd read a while, look at the water, read again, and the afternoon just went."],
-	["Up on the hill, we stood at the railing with the wind in our hair. Neither of us sat.", "She pointed past the water and said she'd get there someday while the sun took forever going down."],
+	["Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.", "I'd read a while, look at the water,\nread again, and the afternoon just went."],
+	["Up on the hill, we stood at the railing\nwith the wind in our hair. Neither of us sat.", "She pointed past the water and said she'd get there someday\nwhile the sun took forever going down."],
 	["When it got dark, we just stood there.\nNobody said go, so we listened to the sea."],
-	["I still see myself at that desk, pen scratching, envelopes pushed aside.", "I'd tuck in a flower if I had one or fold a corner if I didn't.\nI wrote to a lot of people without thinking much about it."],
-	["Years later, with my hands on the wood of that post office desk, I almost remembered something.", "I tried the window, the counter, the chair by the door.\nI put the paper down and picked it up again, but nothing came.", "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."]
+	["I still see myself at that desk,\npen scratching, envelopes pushed aside.", "I'd tuck in a flower if I had one or fold a corner if I didn't.\nI wrote to a lot of people without thinking much about it."],
+	["Years later, with my hands on the wood of that post office desk,\nI almost remembered something.", "I tried the window, the counter, the chair by the door.\nI put the paper down and picked it up again, but nothing came.", "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."]
 ]
 const ZH_LINES: Array = [
-	["在索尔梅尔，每条街的尽头都是海，路上的人我大多叫得出名字。", "街角有间书店，有雨和旧纸的气味，\n我只读那些没买走的书的第一页。"],
+	["在索尔梅尔，每条街的尽头都是海，\n路上的人我大多叫得出名字。", "街角有间书店，有雨和旧纸的气味，\n我只读那些没买走的书的第一页。"],
 	["灯一盏一盏灭掉，最后只剩海的声音。\n我走回家，一天就这么过去了。"],
 	["有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。", "我读一会儿，看看海，再读一会儿，下午就这么过去了。"],
 	["山坡上，我和她站在栏杆边，风吹着头发，谁也没坐。", "她指着海那边，说总有一天要去，太阳迟迟不落。"],
 	["天黑了，我们就那么站着，谁也没说走。\n海在响，我们听着。"],
-	["我还能看见自己坐在那张书桌前，信封推到一边，笔沙沙地写。", "手边有花就夹一朵，没有就折个纸角。\n我给很多人写过信，从没多想。"],
-	["多年后，我站在那张邮局桌前，手搁在木头上，差点想起什么。", "窗边、柜台、门旁的椅子，我都试过了。\n信纸放下又拿起，还是想不起来。", "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"]
+	["我还能看见自己坐在那张书桌前，\n信封推到一边，笔沙沙地写。", "手边有花就夹一朵，没有就折个纸角。\n我给很多人写过信，从没多想。"],
+	["多年后，我站在那张邮局桌前，\n手搁在木头上，差点想起什么。", "窗边、柜台、门旁的椅子，我都试过了。\n信纸放下又拿起，还是想不起来。", "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"]
 ]
 # Seconds on the authored 30 fps film, excluding the inserted loft memory.
 # Hold the actual right-hand writing room just before the original wipe.
@@ -63,6 +64,8 @@ var _loft_scene: TextureRect
 var _desk_hold: TextureRect
 var _end_title: TextureRect
 var _page_ink: Tween
+var _camera: Tween
+var _loft_blend: Tween
 var _paper_material: ShaderMaterial
 var _reading_at_desk := false
 var _closing_title := false
@@ -91,6 +94,8 @@ func _ready() -> void:
 	_video.bus = "SolmereAmbience"
 	_video.volume_db = -60.0
 	_video.expand = true
+	_video.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_video.pivot_offset = Vector2(800,390)
 	_video.loop = false
 	_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.place(_video, self, Rect2(0, 0, 1600, 900))
@@ -118,6 +123,7 @@ func _ready() -> void:
 	_loft_scene.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_loft_scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_loft_scene.modulate.a = 0.0
+	_loft_scene.pivot_offset = Vector2(716,367)
 	UI.place(_loft_scene, self, Rect2(0, 0, 1600, 900))
 	_desk_hold = TextureRect.new()
 	_desk_hold.name = "ClosingDeskStill"
@@ -148,14 +154,11 @@ func _ready() -> void:
 	_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_copy.add_theme_font_override("font", load("res://assets/fonts/DearRounded.tres"))
-	_copy.add_theme_font_size_override("font_size", 34 if locale == "en" else 33)
-	_copy.add_theme_color_override("font_color", Color("62452f"))
-	_copy.add_theme_color_override("font_shadow_color", Color(0.38, 0.27, 0.17, 0.16))
-	_copy.add_theme_constant_override("shadow_offset_x", 1)
-	_copy.add_theme_constant_override("shadow_offset_y", 1)
-	_copy.add_theme_constant_override("line_spacing", 4)
+	_copy.add_theme_font_size_override("font_size", 34 if locale == "en" else 38)
+	_copy.add_theme_color_override("font_color", Color("583c29"))
+	_copy.add_theme_constant_override("line_spacing", 10)
 	_copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(_copy, self, Rect2(175, 636, 1250, 220))
+	UI.place(_copy, self, Rect2((1600-INK_WIDTH)*.5, 636, INK_WIDTH, 220))
 	_end_title = TextureRect.new()
 	_end_title.name = "OpeningEndTitle"
 	_end_title.texture = TITLE_ART
@@ -209,6 +212,7 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	for scene: int in range(LAST_SCENE):
 		if _skip_requested:
 			break
+		_frame_memory(scene,lines)
 		if scene == LOFT_SCENE_INDEX:
 			await _show_loft_interlude(lines[scene])
 			continue
@@ -226,7 +230,27 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	await _reveal_and_finish(prepare_arrival)
 
 
+# A single slow camera move spans each memory, including the time spent reading.
+# The film still runs through every original cut. The writing hand stays at 1:1.
+func _frame_memory(scene:int,lines:Array)->void:
+	if scene not in [0, LOFT_SCENE_INDEX, LOFT_SCENE_INDEX+1]:return
+	var loft:=scene==LOFT_SCENE_INDEX
+	var target:Control=_loft_scene if loft else _video
+	var duration:=0.0
+	for i in range(scene,scene+(1 if loft else 2)):
+		for words:String in lines[i]:
+			duration+=_reading_seconds(words)+.4
+	if _camera:_camera.kill()
+	var pulling_back:=scene==LOFT_SCENE_INDEX+1
+	# The lookout starts behind the fully opaque loft, so the lens can reset here.
+	if pulling_back:target.scale=Vector2.ONE*1.022
+	var framing:=1.0 if pulling_back else (1.035 if loft else 1.022)
+	_camera=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_camera.tween_property(target,"scale",Vector2.ONE*framing,duration)
+
+
 func _process(_delta: float) -> void:
+	if _revealed:return
 	# The film pauses in the loft, but the original recording has its own clock.
 	if is_instance_valid(_music) and _music.playing and not _revealed:
 		var beat := _music.get_playback_position() + AudioServer.get_time_since_last_mix()
@@ -245,7 +269,7 @@ func _process(_delta: float) -> void:
 	_update_paper_light(DESK_HOLD_FROM if _desk_hold.visible else position_seconds)
 	# The source dips to black between the night lookout and the writing desk.
 	var visibility := 1.0
-	if not _video.paused and position_seconds >= 11.0 and position_seconds < 11.85:
+	if position_seconds >= 11.0 and position_seconds < 11.85:
 		visibility = 1.0 - smoothstep(11.0, 11.33, position_seconds) + smoothstep(11.42, 11.85, position_seconds)
 	_roll.self_modulate.a = visibility
 	_copy.self_modulate.a = visibility
@@ -290,7 +314,7 @@ func _read_page(scene: int, copy: String, new_scene: bool, hold_at := -1.0) -> v
 		if was_readable and readable:
 			remaining -= minf(get_process_delta_time(), 0.10)
 		was_readable = readable
-	if hold_at >= 0.0:
+	if hold_at >= 0.0 and not _skip_requested:
 		_video.paused = false
 
 
@@ -309,9 +333,9 @@ func _turn_page(scene: int, copy: String, new_scene: bool) -> void:
 	if is_instance_valid(feedback):
 		feedback.play("paper", -5.0)
 	if new_scene and (scene == LOFT_SCENE_INDEX or scene == LOFT_SCENE_INDEX + 1):
-		var loft := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_loft_blend = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		var entering := scene == LOFT_SCENE_INDEX
-		loft.tween_property(_loft_scene, "modulate:a", 1.0 if entering else 0.0, LOFT_ENTER if entering else LOFT_EXIT)
+		_loft_blend.tween_property(_loft_scene, "modulate:a", 1.0 if entering else 0.0, LOFT_ENTER if entering else LOFT_EXIT)
 	if _page_ink:
 		_page_ink.kill()
 	_page_ink = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -319,8 +343,20 @@ func _turn_page(scene: int, copy: String, new_scene: bool) -> void:
 		_page_ink.tween_property(_copy, "modulate:a", 0.0, 0.14)
 	else:
 		_copy.modulate.a = 0.0
-	_page_ink.tween_callback(_copy.set_text.bind(copy))
+	_page_ink.tween_callback(_set_caption.bind(copy))
 	_page_ink.tween_property(_copy, "modulate:a", 1.0, 0.30)
+
+
+func _set_caption(copy:String)->void:
+	# Measure the actual Settings font before the page appears. A long line
+	# should never spill onto a curl or push a lone word onto a third line.
+	var font:=_copy.get_theme_font("font")
+	var points:=34 if locale=="en" else 38
+	for line:String in copy.split("\n"):
+		while points>28 and font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>INK_WIDTH-4.0:
+			points-=1
+	_copy.add_theme_font_size_override("font_size",points)
+	_copy.text=copy
 
 
 func _read_at_desk(pages: Array) -> void:
@@ -374,6 +410,9 @@ func _wait_for_motion(motion:Tween)->void:
 func _request_skip() -> void:
 	if _skip_requested or _revealed:return
 	_skip_requested = true
+	_video.paused=true
+	for motion:Tween in [_page_ink,_loft_blend,_camera]:
+		if motion:motion.kill()
 
 
 func _reveal_and_finish(prepare_arrival: Callable) -> void:
