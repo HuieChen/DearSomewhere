@@ -121,11 +121,10 @@ func gift() -> void:
     if not await open_current():return
     verify(host.modal.answer.positions.toy==[2,1,false],"rearrangement survives leaving the desk")
     var frame := node("Pack_frame")
-    var photo := frame.get_child(0) as Control
-    var back := photo.get_child(0) as Control
-    for child: Node in back.get_children():
-        if child is Label:
-            verify_print(back, child)
+    var inscriptions := frame.find_children("*", "Label", true, false).filter(func(label: Label): return label.clip_contents)
+    if verify(inscriptions.size()==1, "the frame has one fitted caption"):
+        var caption := inscriptions[0] as Label
+        verify_print(caption.get_parent(), caption)
     await shot("gift-protected")
     await click("CampaignFinish")
     verify(j.token()=="dog_gift:3","a supported frame advances to the sealing sequence")
