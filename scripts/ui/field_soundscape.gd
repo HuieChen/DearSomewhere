@@ -1,6 +1,13 @@
 extends Node
 ## World-space sound sources. Same voices are heard, aimed at and recorded.
 const ROOT:="res://assets/audio/foley/"
+const KITCHEN:="res://modules/restaurant/assets/audio/recorded/"
+const SHOP_VOICES := {
+	"bookstore":[["book_pages","paper_unfold.wav",false,-23.0,470.0,1.0]],
+	"record_store":[["record_sleeve","paper_slide.wav",false,-23.0,460.0,.7],["record_needle","res://assets/audio/snap.wav",false,-30.0,340.0,3.8]],
+	"tarot_shop":[["tarot_cards","tarot/shuffle-stroke.wav",false,-24.0,440.0,1.3]],
+	"food_truck":[["food_truck",KITCHEN+"simmer_sauce_01.wav",true,-14.0,650.0,0.0],["truck_pan",KITCHEN+"lid_tick_01.wav",false,-25.0,470.0,2.0]],
+}
 const Sea := preload("res://scripts/ui/street_sea_recording.gd")
 var road:Control
 var sources:Array[Dictionary]=[]
@@ -30,21 +37,24 @@ func _ready()->void:
 	match road.family:
 		"postal":
 			_add("chess",Vector2(550,520)*1.5,"wood_piece.wav",false,-24.0,550.0,3.0)
-			_add("book_pages",Vector2(3860,510)*1.5,"paper_unfold.wav",false,-27.0,420.0,5.0)
+			_add("post_stamp",Vector2(road.world.size.x*.376,640),"stamp_1.wav",false,-25.0,500.0,1.4)
 		"community":
 			_add("market",Vector2(6400,520)*1.5,"town_bed.ogg",true,-22.0,1000.0,0)
 			_add("grocery_bell",Vector2(4350,500)*1.5,"bell.wav",false,-29.0,520.0,9.0)
-			_add("food_truck",Vector2(12100,700),"tool_metal.wav",false,-27.0,600.0,6.0)
 		"residential":
 			_add("lookout_wind",Vector2(4470,400)*1.5,"wind_bed.ogg",true,-21.0,1500.0,0)
 			_add("tram",Vector2(6500,520)*1.5,"tram_pass.wav",false,-24.0,1350.0,8.0)
 		"coastal":
 			_add("shore_wind",Vector2(road.world.size.x*.75,540),"wind_bed.ogg",true,-28.0,2400.0,0)
+func add_shop(place:String, entrance:Vector2, is_open:Callable)->void:
+	for voice:Array in SHOP_VOICES.get(place,[]):
+		_add(voice[0],entrance,voice[1],voice[2],voice[3],voice[4],voice[5],is_open)
+
 func enable_arthur_radio()->void:
 	if road.family!="postal" or sources.any(func(source:Dictionary)->bool:return source.id=="arthur_radio"):return
 	_add("arthur_radio",Vector2(755,663),"res://assets/audio/afternoon.wav",true,-27.0,390.0,0.0)
 
-func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay:float)->void:
+func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay:float,is_open:Callable=Callable())->void:
 	var path:=file if file.begins_with("res://") else ROOT+file
 	var sample_key:=path+"#loop" if loop else path
 	var stream:AudioStream=_samples.get(sample_key)
@@ -52,7 +62,11 @@ func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay
 		stream = Sea.recording()
 		if stream == null:return
 	elif stream==null:
-		if path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
+		if path.begins_with(KITCHEN):
+			# The restaurant ships imported audio resources in the Windows pack.
+			var imported:=load(path) as AudioStream
+			if imported!=null:stream=imported.duplicate() as AudioStream
+		elif path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
 		elif path.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(path)
 		else:stream=AudioStreamOggVorbis.load_from_file(path)
 		if stream==null:return
@@ -68,8 +82,8 @@ func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay
 	var filter:=AudioEffectLowPassFilter.new();filter.cutoff_hz=12000;filter.resonance=.5;AudioServer.add_bus_effect(index,filter)
 	_owned_buses.append(bus)
 	var player:=AudioStreamPlayer.new();player.bus=bus;player.stream=stream;player.volume_db=-80;add_child(player)
-	sources.append({"id":id,"at":at,"player":player,"pan":pan,"filter":filter,"base":db,"radius":radius,"loop":loop,"next":delay,"gain":0.0})
-	if loop:player.play(fmod(float(sources.size())*.73,maxf(.1,stream.get_length())))
+	sources.append({"id":id,"at":at,"player":player,"pan":pan,"filter":filter,"base":db,"radius":radius,"loop":loop,"next":delay,"gain":0.0,"is_open":is_open,"near":false,"wait":delay})
+	if loop and not is_open.is_valid():player.play(fmod(float(sources.size())*.73,maxf(.1,stream.get_length())))
 func set_focus(value:bool,target:Vector2=Vector2.ZERO)->void:
 	focused=value;aim=target
 func _process(delta:float)->void:
@@ -85,8 +99,16 @@ func _process(delta:float)->void:
 		var attenuation:=1.0/(1.0+pow(offset.length()/float(source.radius),2.5))
 		var alignment:=maxf(0.0,direction.dot(offset.normalized()))
 		var pickup:=lerpf(.20,1.0,pow(alignment,2)) if focused else .40
-		var desired:float=db_to_linear(float(source.base))*attenuation*pickup*_gain
-		if source.id in ["birds","market","grocery_bell","food_truck","chess"] and (road.display_minute>=1140 or road.display_minute<360):desired=0.0
+		var shop:Callable=source.is_open
+		var open_now:=not shop.is_valid() or bool(shop.call())
+		var near:=offset.length()<float(source.radius)*1.35 and open_now
+		if shop.is_valid():
+			if near and not source.near:source.next=_clock+float(source.wait)
+			source.near=near
+			# Smoothly roll off the sound through the wall as the player leaves.
+			attenuation*=1.0-smoothstep(float(source.radius)*.7,float(source.radius)*2.0,offset.length())
+		var desired:float=db_to_linear(float(source.base))*attenuation*pickup*_gain if open_now else 0.0
+		if source.id in ["birds","market","grocery_bell","chess","post_stamp"] and (road.display_minute>=1140 or road.display_minute<360):desired=0.0
 		if source.id in ["leaves","lookout_wind","shore_wind"]:
 			desired*=lerpf(.45,1.15,preload("res://scripts/rebuild/street_atmosphere.gd").wind_at(road.weather_time,source.at.x/1.5))
 		source.gain=lerpf(float(source.gain),desired,1.0-exp(-delta*7.0))
@@ -95,11 +117,15 @@ func _process(delta:float)->void:
 		source.pan.pan=clampf(offset.x/1100.0,-.78,.78)
 		source.filter.cutoff_hz=lerpf(1800.0,12000.0,alignment) if focused else 10000.0
 		if source.id=="arthur_radio":source.filter.cutoff_hz=minf(source.filter.cutoff_hz,2700.0)
-		if not source.loop and not player.playing and _clock>=source.next:
+		if shop.is_valid() and source.loop:
+			if not player.playing and desired>.0001:player.play()
+			elif player.playing and source.gain<.00002 and desired<.00002:player.stop()
+		if not source.loop and not player.playing and _clock>=source.next and (not shop.is_valid() or near):
 			if attenuation>.06 and desired>0.00001:
 				player.pitch_scale=_rng.randf_range(.96,1.04) if source.id in ["birds","chess","book_pages","food_truck"] else 1.0
 				player.play()
 			var gap:=_rng.randf_range(10.0,22.0) if source.id=="birds" else _rng.randf_range(16.0,34.0)
+			if shop.is_valid():gap=_rng.randf_range(8.0,16.0)
 			if source.id=="tram":gap=_rng.randf_range(30.0,48.0)
 			source.next=_clock+stream_length(player)+gap
 func stream_length(player:AudioStreamPlayer)->float:return player.stream.get_length() if player.stream else 0.0

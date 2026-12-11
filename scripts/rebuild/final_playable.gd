@@ -904,6 +904,8 @@ func _install_shop_doors(road: Control) -> void:
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
+		if is_instance_valid(road.field_sound):
+			road.field_sound.add_shop(place,Vector2(x,door_y+110.0),campaign.shop_open.bind(place))
 	_refresh_shop_fronts()
 
 func _approach_shop_door(place: String) -> void:
