@@ -35,6 +35,7 @@ func run()->void:
     check(mesh.vertices.size()/2==line.size(),"one strip follows each visible section of the cord")
     for index in range(0,mesh.vertices.size(),2):
         check(is_equal_approx(mesh.vertices[index].distance_to(mesh.vertices[index+1]),20.0),"cord never widens into a spike")
+    var journey:=preload("res://scripts/campaign/five_day_state.gd").new()
     for english in [false,true]:
         var letter:Dictionary=journey.event("grandmother").steps[3]
         var written:String=letter.pages_en[0] if english else letter.pages[0]

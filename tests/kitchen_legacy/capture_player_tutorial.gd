@@ -23,11 +23,14 @@ class CaptureRestaurant extends "res://modules/restaurant/restaurant.gd":
 	# Recording-only storage isolation. Gameplay and all renderers are inherited.
 	func _load_letters() -> void:
 		_letters.clear()
-	func _persist_letters() -> void:
+	func _persist_letters() -> bool:
 		var target: String=repository.storage_path.get_base_dir().path_join("letters.json")
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target.get_base_dir()))
 		var file:=FileAccess.open(target,FileAccess.WRITE)
-		if file: file.store_string(JSON.stringify(_letters,"  "))
+		if not file: return false
+		if not file.store_string(JSON.stringify(_letters,"  ")): return false
+		file.flush()
+		return file.get_error() == OK
 
 class DemoPointer extends Control:
 	var down := false

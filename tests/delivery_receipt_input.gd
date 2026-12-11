@@ -1,4 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
+const Solutions=preload("res://tests/five_day_state_smoke.gd")
 ## Actual production receipt, real routed keys/clicks and isolated checkpoint saves.
 ## Close routes must acknowledge once even before the arrival animation finishes.
 

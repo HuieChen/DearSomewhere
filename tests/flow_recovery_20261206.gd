@@ -1,4 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
+const Solutions=preload("res://tests/five_day_state_smoke.gd")
 ## Regression: real nested modal input, interrupted inspection, and bedtime recovery.
 const State=preload("res://scripts/campaign/five_day_state.gd")
 

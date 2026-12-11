@@ -1,4 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
+const Solutions=preload("res://tests/five_day_state_smoke.gd")
 const State=preload("res://scripts/campaign/five_day_state.gd")
 
 class InterruptedState extends "res://scripts/campaign/five_day_state.gd":

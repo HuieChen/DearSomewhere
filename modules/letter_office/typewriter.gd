@@ -84,7 +84,7 @@ func _draw()->void:
 		if feed>.99:Slugs.paint_mixed(self,letters,marks,Vector2(8,strike_y-sheet_pull),PITCH,top+2)
 	# Draw the machine once so its translucent roller edge composites over the sheet once.
 	draw_set_transform_matrix(ART_TO_DESK)
-	draw_texture(Desk.machine_art(),Vector2.ZERO)
+	draw_texture(Desk.Bitmap.texture(Desk.ART+"seated_machine.webp"),Vector2.ZERO)
 	for i in KEYS.length():
 		var c:=KEYS[i]
 		var p:Vector2=KEY_CENTRES[i]

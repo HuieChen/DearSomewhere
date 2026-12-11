@@ -30,13 +30,13 @@ func run()->void:
     if await travel("market"):
         host.campaign.open_current()
         await settle(.4)
-        for role:String in Kitchen.FOOD:
+        for role:String in Kitchen.STOCK:
             var item=node("StallItem_"+role)
             verify(is_instance_valid(item),"market displays "+role)
             var caption:=node("StallCaption_"+role) as Label
             verify(caption!=null and absf(item.get_global_rect().get_center().x-caption.get_global_rect().get_center().x)<2.0,"label under the correct object "+role)
-            for art:Texture2D in Kitchen.FOOD[role]:
-                verify(art!=null and art.get_width()>80 and art.get_image().detect_alpha()!=Image.ALPHA_NONE,"decoded cutout for "+role)
+            var art:Texture2D=Kitchen.FoodArt.food(role)
+            verify(art!=null and art.get_width()>80 and art.get_image().detect_alpha()!=Image.ALPHA_NONE,"decoded cutout for "+role)
         await shot("01-market")
         await inspect_detail()
         await click("CampaignFinish")
