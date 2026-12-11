@@ -23,6 +23,8 @@ var home_angle := 0.0
 var _offset: = Vector2.ZERO
 var _last_head: = Vector2.ZERO
 var _contacts: Dictionary = {}
+var blade = preload("res://modules/restaurant/world/blade_lift.gd").new()
+var _clock := 0.0
 var _bowl_body: RigidBody2D
 var _bowl_shapes: Array[CollisionShape2D] = []
 var _rim_visual: Node2D
@@ -221,6 +223,7 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 
 func release_tool(finish_motion := false) -> void :
 	if not active and not releasing: return
+	blade.release(self, finish_motion and world.controls_enabled)
 	active = false
 	if finish_motion and world.controls_enabled and cup_mouth().has_point(world.to_local(grip.target)):
 		_finish_release(true)
@@ -281,6 +284,7 @@ func _advance_storage(dt: float) -> void:
 		world.focus_changed.emit(title, "放好了。")
 
 func dock() -> void:
+	blade.clear(self)
 	releasing = false
 	storing = false
 	grip.release()
@@ -305,7 +309,7 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 	if not active or not world.controls_enabled or from.distance_to(to) < 0.2:
 		return 0
 	var count: = 0
-	var now: = Time.get_ticks_msec()
+	var now := _clock
 	for body in world._foods.get_children():
 		if not body is RigidBody2D or body.is_queued_for_deletion() or body.freeze:
 			continue
@@ -313,12 +317,12 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 			continue
 		var center: Vector2 = world.to_local(body.global_position)
 		if not world.pan.contains(center) and float(body.get_meta("stir_until", 0)) <= world._time: continue
-		if body.get_meta("overflow", false): continue
+		if body.get_meta("overflow", false) or blade.supports(body) or body.get("turning") == true: continue
 		var head_offset: = Vector2(-24 if kind == "spoon" else -14, 0).rotated(rotation)
 		var touch: Vector2 = Geometry2D.get_closest_point_to_segment(center, from + head_offset, to + head_offset)
 		if touch.distance_to(center) > 35: continue
 		var key: int = body.get_instance_id()
-		if now - int(_contacts.get(key, -1000)) < 160: continue
+		if now - float(_contacts.get(key,-1.0)) < .16: continue
 		_contacts[key] = now
 		# The painted pan has depth in the screen plane. Contact at the blade's
 		# swept face transfers a small bounded impulse, including between ticks.
@@ -332,7 +336,7 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 		count += 1
 		world.audio.play_food_stir(body, kind, from.distance_to(to))
 		_exchange_liquid(body, from.distance_to(to))
-		world.reactions.stir(body,from.distance_to(to),from.y-to.y>12.0)
+		world.reactions.stir(body,from.distance_to(to),false)
 	return count
 
 func _exchange_liquid(body: RigidBody2D, speed: float) -> void :
@@ -389,6 +393,8 @@ func _physics_process(_delta: float) -> void:
 	position = rigid.position
 	rotation = rigid.rotation
 	_spoon_velocity = rigid.linear_velocity
+	_clock += _delta
+	if kind != "spoon": blade.step(self, _delta)
 	stir_sweep(_last_head, position)
 	_last_head = position
 	if kind != "spoon": return

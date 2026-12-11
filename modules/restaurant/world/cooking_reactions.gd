@@ -88,7 +88,7 @@ func _step(dt: float) -> void:
 			for vertex in outline:
 				bottom = maxf(bottom, local.y + (local_pose.basis_xform(vertex)).y)
 		var touches_metal: bool = body.get_colliding_bodies().has(world.pan.rigid)
-		var contact: bool = in_pan and (touches_metal or bottom>=585.0) and not world.utensil_holds(body)
+		var contact: bool = in_pan and (touches_metal or bottom>=585.0) and not world.utensil_holds(body) and body.get("turning") != true
 		var env := pan_c if contact else 22.0
 		var before := float(state.evaporated_kg)
 		var film: Dictionary = body.get_meta("surface_sauce",{})

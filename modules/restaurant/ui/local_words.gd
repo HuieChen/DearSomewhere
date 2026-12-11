@@ -4,6 +4,7 @@ static var EXTRA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("
 static var _templates: Array = []
 static var _templates_ready := false
 const EN := {
+	"把铲子伸到煎蛋底下。想翻面，手腕往上一挑。想装盘，就慢慢端过去，到了盘子上方再松手。": "Slip the spatula under the egg. Flick up to flip it, or lift it gently and let go over the plate.",
 	"提前收班": "Finish this shift",
 	"已经收班了。": "The kitchen is closed.",
 	"提锅、轻颠 · 右键慢慢倾倒 · R 扶正回灶": "Lift or toss · Hold right mouse to pour · R to return to the stove",

@@ -486,7 +486,16 @@ func _physics_process(_delta: float) -> void :
 			_on_pan_entered(body)
 	for body in _foods.get_children():
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("plated", false): continue
-		if body.get_meta("poured", false) and not pan.contains(body.position) and plate.hits(body.position):
+		if body.has_meta("blade_drop"):
+			var over_plate: bool = absf(body.position.x-plate.center.x) <= 123 and not pan.contains(body.position)
+			var reached_surface: bool = body.position.y >= plate.center.y - 7.0 or body.get_colliding_bodies().has(plate.platform)
+			if over_plate and reached_surface and plate.hits(body.position):
+				body.remove_meta("blade_drop")
+				_land_on_plate(body)
+				continue
+			if over_plate and body.position.y < plate.center.y and _time < float(body.get_meta("blade_drop")): continue
+			body.remove_meta("blade_drop")
+		if body.get_meta("poured", false) and not utensil_holds(body) and not pan.contains(body.position) and plate.hits(body.position):
 			_land_on_plate(body)
 		elif body.get_meta("enrolled", false) and not pan.contains(body.position):
 			_on_pan_exited(body)
@@ -500,6 +509,7 @@ func _land_on_plate(body: RigidBody2D) -> void :
 		body.set_meta("pending", true)
 		food_entered_pan.emit(str(body.get_meta("id")), bool(body.get_meta("cut", false)), body)
 	if body.get_meta("enrolled", false):
+		body.set_meta("container_location","plate")
 		body.set_deferred("freeze", true)
 		_update_plated_flag()
 		interaction.emit("notice", "食物已经倒进盘中，可以继续倒菜或直接出餐。")
@@ -977,6 +987,7 @@ func _release_drag_group() -> void :
 func _pickup(body: RigidBody2D) -> void :
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active:
 		return
+	if body.has_meta("blade_drop"): body.remove_meta("blade_drop")
 	body.stop_board_settle()
 	_set_hand_support(body, true)
 	body.reset_motion_sample()
@@ -1160,6 +1171,9 @@ func _crack_egg(point: Vector2) -> void:
 	body.get_node("CollisionShape2D").set_deferred("shape", egg_shape)
 	body.set_meta("fragment_polygon", egg_outline)
 	body.set_meta("thermal_shape", Vector2.ONE)
+	# The unbroken inventory egg used the smaller shell scale. Once cracked,
+	# its hand-drawn white spans the same outline as the new support shape.
+	body.set_pickup_scale(Vector2.ONE)
 	body.z_index = 6
 	var art := body.get_node_or_null("FoodArt")
 	if art: art.visible = false
@@ -1216,7 +1230,7 @@ func _on_pan_exited(body: Node2D) -> void :
 	if pan.transporting() and not bool(body.get_meta("poured", false)): return
 	if pan.contains(body.position): return
 	if body is RigidBody2D and utensil_holds(body):
-		body.set_meta("container_location", "spoon")
+		body.set_meta("container_location", "spatula" if blade_supports(body) else "spoon")
 		return
 	if float(body.get_meta("stir_until", 0)) > _time and absf(body.position.x - pan.point(Vector2(809, 599)).x) < 135: return
 	if body is RigidBody2D and bool(body.get_meta("enrolled", false)) and not bool(body.get_meta("plated", false)):
@@ -1333,7 +1347,18 @@ func _apply_noodle_collision(body: RigidBody2D, softness: float) -> void :
 	collision.set_deferred("shape", shape)
 	body.set_meta("collision_softness", softness)
 
+func blade_beneath(body: RigidBody2D) -> bool:
+	for tool in utensils:
+		if tool.blade.beneath(body): return true
+	return false
+
+func blade_supports(body: RigidBody2D) -> bool:
+	for tool in utensils:
+		if tool.blade.supports(body): return true
+	return false
+
 func utensil_holds(body: RigidBody2D) -> bool:
+	if blade_supports(body): return true
 	for utensil in utensils:
 		if utensil.kind == "spoon" and utensil.bowl_contains(body): return true
 	return false
