@@ -99,7 +99,12 @@ static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,free:PackedVe
     tint.a*=1.0-slip
     # The remaining cord length sits underneath the solid paper cap. The
     # stock art already shows both fixed strands between the fastenings.
-    _ribbon(canvas,atlas,free,tint)
+    if free.is_empty():return
+    var painted:=free.duplicate()
+    # The cap is narrower vertically than the winding radius. Start the ink
+    # behind the cap so its edge always meets the strand as the exit rotates.
+    painted.insert(0,PIVOT+(free[0]-PIVOT).normalized()*48.0)
+    _ribbon(canvas,atlas,painted,tint)
 
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:

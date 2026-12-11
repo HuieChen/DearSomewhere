@@ -17,12 +17,25 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
         worst = maxf(worst, screen(target).distance_to(screen(fibre)))
         if sample == -1 and factor == 1.0 and i in [12, 36]:
             await shot("held-%d-%d" % [radius, i])
+            if i == 12 and DisplayServer.get_name() != "headless":
+                await check_upper_contact()
     measurements.append({"scale":factor, "sample":sample, "radius":radius, "max_error_px":worst})
     check(worst < 1.0, "held fibre drift in pixels: " + str(measurements.back()))
     check(seal.pulling and not seal.opening, "first turn stays held and sealed")
     await mouse(last_pointer, false)
     await create_timer(.22).timeout
     check(seal.BODY.has_point(seal.end_point), "tip rests on the paper after release")
+
+func check_upper_contact() -> void:
+    await RenderingServer.frame_post_draw
+    var painted_frame := root.get_texture().get_image()
+    var winding_start: Vector2 = seal.loose_grip_path()[0]
+    var direction := (winding_start - Seal.WINDING_CENTER).normalized()
+    var seam := Vector2i(screen(Seal.WINDING_CENTER + direction * 60.0).round())
+    var nearest_ink := 1.0
+    for x in range(seam.x - 2, seam.x + 3):
+        nearest_ink = minf(nearest_ink, painted_frame.get_pixel(x, seam.y).get_luminance())
+    check(nearest_ink < .39, "the turning loose cord touches the upper cap at %s" % seam)
 
 func regrip_folded_end(factor: float) -> void:
     await fresh(factor)
