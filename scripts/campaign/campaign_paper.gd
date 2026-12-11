@@ -911,6 +911,20 @@ func _inspection() -> void:
                 record.ink = [sections[1],sections[1]]
             else:
                 record.ink = [printed[page],printed[page]]
+        if record.has("rows"):
+            var saved_rows:Dictionary=answer.get("pencil_rows",{})
+            record.pencil_rows=saved_rows.get(str(page),[])
+            desk.pencil_changed.connect(func():
+                var prior:Dictionary=answer.get("pencil_rows",{}).duplicate(true)
+                var marked:Dictionary=prior.duplicate(true)
+                if desk.crossed_rows.is_empty():marked.erase(str(page))
+                else:marked[str(page)]=desk.crossed_rows.duplicate()
+                answer.pencil_rows=marked
+                if not _persist():
+                    answer.pencil_rows=prior
+                    desk.crossed_rows=Desk._row_indices(prior.get(str(page),[]),desk.ledger_hits.size())
+                    desk._pencil_state()
+                else:sound.play("paper",-6.0))
         desk.configure(record, page in seen, english)
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
