@@ -504,7 +504,7 @@ func _button(parent: Node, text: String, callback: Callable, min_width: float = 
 	button.text = _word(text)
 	button.custom_minimum_size = Vector2(min_width, 48)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.pressed.connect(callback)
+	if callback.is_valid():button.pressed.connect(callback)
 	parent.add_child(button)
 	preload("res://scripts/ui/navigation_mark.gd").caption(button,button.text)
 	return button
@@ -1111,14 +1111,25 @@ func _dispense_plating_sauce(id: String, requested_ml: float) -> float:
 		_plating_canvas.bottle_used.emit(id, remaining - accepted)
 	return accepted
 
-func _serve(status: Label = null) -> void:
+func _serve_problem() -> String:
 	if not world.plated:
-		_show_serve_problem("请先把实际做好的食物装进餐具，再交给客人。", status)
-		return
+		return "请先把实际做好的食物装进餐具，再交给客人。"
 	for body in world._foods.get_children():
 		if body.get_meta("enrolled", false) and not body.get_meta("plated", false) and not body.is_queued_for_deletion():
-			_show_serve_problem("还有食物没装盘。点击餐具，把本单料理装好后再出餐。", status)
-			return
+			return "还有食物没装盘。点击餐具，把本单料理装好后再出餐。"
+	if session.phase != "service":
+		return "开始营业后才可以给客人出餐。" if session.phase == "prep" else "已经收班了。"
+	if session.current_customer.is_empty():
+		return "现在还没有客人，稍等一会儿。"
+	if session.dish.is_empty():
+		return "空盘不能出餐，先加入食材吧。"
+	return ""
+
+func _serve(status: Label = null) -> void:
+	var problem := _serve_problem()
+	if not problem.is_empty():
+		_show_serve_problem(problem, status)
+		return
 	var snapshot: Dictionary = session.plate()
 	var result: Dictionary = session.serve()
 	if result.is_empty():
@@ -2074,11 +2085,23 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
 	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
 	var request_hint := "让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。" if session.current_customer.get("brief_kind", "") == "contrast" else ""
-	var status_label := _label(modal_body, request_hint, Vector2.ZERO, 19, MUTED)
+	var check_row := _row(modal_body)
+	var status_label := _label(check_row, request_hint, Vector2.ZERO, 19, MUTED)
 	status_label.custom_minimum_size.y = 32
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
-	var actions: = _row(modal_body)
-	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label), 280)
+	var return_to_stove := _button(check_row, "回锅再煮", func():
+		_close_modal()
+		_interact("cook"), 145)
+	var serve_anyway := _button(check_row, "照样端上去", Callable(), 150)
+	return_to_stove.hide()
+	serve_anyway.hide()
+	serve_anyway.pressed.connect(func():
+		var checked: int = serve_anyway.get_meta("checked_revision", -1)
+		await _photograph_and_serve(status_label, return_to_stove, serve_anyway, checked == _plating_revision))
+	var actions := _row(modal_body)
+	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
 	_button(actions, "完成摆盘，回厨房", _close_modal, 280)
 
@@ -2089,7 +2112,20 @@ func _plate_bodies(bodies: Array) -> void:
 		if is_instance_valid(body) and body.get_meta("enrolled", false):
 			_plating_canvas.add_to_plate(body)
 
-func _photograph_and_serve(status_label: Label) -> void:
+func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_anyway: Button, confirmed := false) -> void:
+	if _plating_photo_pending or _modal_kind != "plating": return
+	var problem := _serve_problem()
+	if problem.is_empty() and context.get("food_truck", false) and not confirmed and int(session.plate().raw_count) > 0:
+		_show_serve_problem("里面还没熟。回锅再煮一会儿。", status_label)
+		serve_anyway.set_meta("checked_revision", _plating_revision)
+		return_to_stove.show()
+		serve_anyway.show()
+		return
+	return_to_stove.hide()
+	serve_anyway.hide()
+	if not problem.is_empty():
+		_show_serve_problem(problem, status_label)
+		return
 	if not await _photograph_current_plating(status_label): return
 	_serve(status_label)
 
