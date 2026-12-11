@@ -158,6 +158,11 @@ func run() -> void:
     verify(street.finish_button.disabled and not street.unfolded_music_card and not host.campaign.music.playing,
         "pickup stops the street sound and the closed card waits for a hand")
     var mechanism:=node("Authored_music_folded")
+    var fold:=node("MusicCardFold") as Button
+    fold.grab_focus()
+    verify(fold.get_theme_stylebox("focus") is StyleBoxEmpty and mechanism.modulate.r>1.0,"focus follows card ink without a rectangle")
+    verify(not street.finish_button.visible,"no premature collection prompt")
+    await shot("roadside-focus")
     await click("MusicCardFold")
     verify(street.unfolded_music_card and street.card_player.playing and street.finish_button.disabled,
         "opening the card doesn't collect it before the roar")
@@ -170,7 +175,7 @@ func run() -> void:
     verify(street.finish_button.disabled and not street.answer.has("card_listened"),"closing early leaves the sound unrecorded")
     await click("MusicCardFold")
     await settle(2.45)
-    verify(not street.finish_button.disabled and street.answer.get("card_listened",false),"the heard roar unlocks the pickup")
+    verify(street.finish_button.visible and not street.finish_button.disabled and street.answer.get("card_listened",false),"the heard roar unlocks the pickup")
     verify(is_equal_approx(mechanism.opening,1.0),"first lift reaches its open pose")
     await shot("roadside-open")
     await click("MusicCardFold")

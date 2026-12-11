@@ -11,17 +11,17 @@ static func describe(campaign: Node, key: String) -> String:
         "attic":
             entry = journey.catalog.nights[int(bits[1])-1].objects[int(bits[2])]
         "briefing":
-            return host._tr("和 Mossner 交接了今天的邮件", "Checked in with Mossner")
+            return host._tr("跟 Mossner 交过班了", "Checked in with Mossner")
         "bone":
             return host._tr("南星收下了骨头", "Star South took the bone")
         "memory":
-            return host._tr("听完了 Rae 的一段回忆", "Heard one of Rae’s memories")
+            return host._tr("听 Rae 讲了件旧事", "Heard a story from Rae")
         "step":
             var id := bits[1]
             var index := bits[2]
-            if id=="grandmother" and index=="0":return host._tr("和 Mossner 交接了今天的邮件", "Checked in with Mossner")
-            if id=="grandmother" and index=="1":return host._tr("收好了写给 Anne 的信", "Collected Anne’s envelope")
-            if index=="permission":return host._tr("Maya 同意让 Anne 看信", "Maya gave Anne permission")
+            if id=="grandmother" and index=="0":return host._tr("跟 Mossner 交过班了", "Checked in with Mossner")
+            if id=="grandmother" and index=="1":return host._tr("收好了写给我的信", "Picked up my letter")
+            if index=="permission":return host._tr("Maya 说我可以拆信", "Maya said I could open it")
             if index=="letter":return host._tr("读完了 Jo 的信", "Read Jo’s letter")
             var event: Dictionary = journey.event(id)
             var record: Dictionary = journey.delivery_record(id+":"+index)

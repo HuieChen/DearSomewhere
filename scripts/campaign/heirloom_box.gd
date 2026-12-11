@@ -114,7 +114,7 @@ func render(focus_index:=-1)->void:
     var desk:=Control.new()
     UI.place(desk,page,Rect2(128,70,1344,760))
     if state.open and not at_lock:UI.painted_stock(desk)
-    var title:=UI.label(desk,tr2("外婆的遗物箱","Grandma’s keepsake box"),Rect2(68,41,790,64),43,INK)
+    var title:=UI.paper_heading(desk,tr2("外婆的遗物箱","Grandma’s keepsake box"),Rect2(68,41,716,64),34)
     if not state.open or at_lock:scene_text(title)
     title.mouse_filter=MOUSE_FILTER_IGNORE
     var close:=UI.paper_close(desk,Rect2(1246,33,52,52),close_view)
@@ -168,10 +168,10 @@ func render(focus_index:=-1)->void:
     var latch:=UI.paper_action(desk,tr2("拨开锁扣","Slide the latch"),Rect2(237,548,316,53),try_latch)
     latch.name="KeepsakeLatch"
     latch.visible=not state.open
-    message=UI.label(desk,tr2("锁扣上残留着「…HERE」。","“…HERE” remains on the latch."),Rect2(68,626,664,104),22,INK)
+    message=UI.label(desk,tr2("锁扣上还能看清「…HERE」。","I can still make out “…HERE” on the latch."),Rect2(68,626,664,104),22,INK)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(message)
-    var heading:=UI.label(desk,tr2("收集的磁条","Magnetic strips")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),29,INK)
+    var heading:=UI.paper_heading(desk,tr2("磁条","Word strips")+"    %d / 9"%state.words.size(),Rect2(810,40,392,55),28)
     scene_text(heading)
     for i in 9:
         var row:=Strip.new()
@@ -200,7 +200,7 @@ func render(focus_index:=-1)->void:
             row.accessibility_name=row.text+" · "+tr2("翻看","Turn over")
             row.pressed.connect(turn_slip.bind(row,info))
         if i==focus_index:row.grab_focus()
-    var guide:=UI.label(desk,(tr2("点纸角翻面","Click a strip to turn it over") if state.open else tr2("点按翻面 · 拖动换序（Shift + ↑ / ↓）","Click to flip · Drag to reorder (Shift + ↑ / ↓)")),Rect2(780,113+state.order.size()*60,476,83),21,INK)
+    var guide:=UI.label(desk,(tr2("点纸角翻面","Click a strip to turn it over") if state.open else tr2("点一下翻面，拖动换位（Shift + ↑ / ↓）","Click to flip · Drag to move (Shift + ↑ / ↓)")),Rect2(780,113+state.order.size()*60,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(guide)
     if focus_index<0:
@@ -242,7 +242,7 @@ func exterior()->void:
     var close:=UI.paper_close(page,Rect2(1415,80,52,52),close_view)
     close.name="CloseHeirloom"
     close.add_theme_color_override("font_color",Color("fff2d6"))
-    var slips:=UI.label(page,tr2("收集的磁条","Magnetic strips")+"  %d / %d"%[state.words.size(),Words.WORDS.size()],Rect2(590,100,420,46),24,INK)
+    var slips:=UI.label(page,tr2("磁条","Word strips")+"  %d / %d"%[state.words.size(),Words.WORDS.size()],Rect2(590,100,420,46),24,INK)
     slips.name="KeepsakeStripCount"
     slips.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     scene_text(slips)
@@ -251,7 +251,7 @@ func exterior()->void:
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(message)
     if int(host.campaign.journey.state.day)>=2 and "Observe" not in state.words:
-        var inspect:=UI.paper_action(page,tr2("拿起放大镜","Pick up the lens"),Rect2(1100,482,240,50),inspect_case)
+        var inspect:=UI.paper_action(page,tr2("拿起放大镜","Use lens"),Rect2(1100,482,240,50),inspect_case)
         inspect.name="InspectCaseMark"
 
 func lock_target(art:TextureRect,id:String)->void:
@@ -287,7 +287,7 @@ func close_view()->void:
 func move_strip(a:int,b:int)->void:
     if a==b:return
     if not Words.move(host.campaign.journey,a,b):
-        message.text=tr2("词条未能收好，请再试一次。","Couldn’t save the slips. Try again.")
+        message.text=tr2("磁条没放好，再试一次。","Couldn’t save the order. Try again.")
         return
     host.sound.play("paper")
     render(b)
@@ -316,7 +316,7 @@ func inspect_case()->void:
     lens=Glass.new()
     UI.place(lens,page,Rect2(570,250,190,190))
     lens.mouse_filter=MOUSE_FILTER_IGNORE
-    message.text=tr2("用镜片看看箱子左下的柠檬切片。","Look closely at the lemon slice near the bottom left.")
+    message.text=tr2("左下角那片柠檬上，好像有字。","Is that writing on the lemon slice at the bottom left?")
     set_process(true)
 
 func _input(e:InputEvent)->void:

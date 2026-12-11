@@ -1422,13 +1422,13 @@ func map_letter_note()->String:
         "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")
         "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:3":return host._tr("把找着的生日信带回唱片店，留给 Theo 自己拆。","Take the birthday letter back to Theo at the record shop. He can open it himself.")
-        "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊对一对。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")
+        "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊找找。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")
         "recipe:2":return host._tr("菜买齐了。回餐车，咸鱼看火，我来切。","Got the vegetables. Back at the truck, Xianyu will mind the heat while I chop.")
         "radio:3":return host._tr("Arthur 的收音机取到了。他还在树下的棋摊。","I have Arthur’s radio. He’s at the chess table under the tree.")
-        "dog_gift:4":return host._tr("把寄件号带回社区中心，cici 要替南星记下来。","Take the tracking number to the community centre so Cici can write it down for Star South.")
+        "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Xiaoliu has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
-        "offer:0":return host._tr("在邮局用放大镜看看红色广告单的右下角，再把它收进邮袋。","At the post office, look at the lower right of the red flyer with the magnifier, then put it in your bag.")
+        "offer:0":return host._tr("红色广告单右下角有小字。回邮局拿放大镜看看，再收进邮袋。","There’s fine print at the bottom right of the red flyer. Check it with the lens at the post office before packing it.")
         "portfolio:1":return host._tr("回邮局，把晓六的求职材料平放进同一个盒子。","Back at the post office, pack Xiaoliu’s application materials flat in the same box.")
         "maya_truth:1":return host._tr("Jo 的信读完了。Maya 说，回书店就把那两份稿子摊给我看。","I’ve read Jo’s letter. Maya said she’d lay out both copies when I came back to the bookshop.")
         "maya_truth:letter":
@@ -1439,7 +1439,7 @@ func map_letter_note()->String:
         "music_home:0":
             return host._tr("沿海边的小路去观景台。","Follow the seaside path to the lookout.")
         "music_home:1":
-            return host._tr("到邮局书桌，取出暂存的音乐贺卡。","Take the unclaimed musical card out at the post office desk.")
+            return host._tr("去邮局书桌拿那张会响的贺卡。","Pick up the musical card at the post office desk.")
         "last_letter:0":
             return host._tr("回邮局柜台找 Mossner。","Catch up with Mossner at the post office counter.")
         "food_application:2":
@@ -2011,12 +2011,17 @@ func show_mail_records(scroll_position:=0.0)->void:
         if not receipt.is_empty():
             text+=host._tr("投递回执 · %s\n%s\n\n","Delivered · %s\n%s\n\n")%[receipt.recipient_en if host.preferences.values.language=="en" else receipt.recipient,receipt.proof_en if host.preferences.values.language=="en" else receipt.proof]
     var english:bool=host.preferences.values.language=="en"
-    for entry:Dictionary in journey.state.journal:
+    # Keep the active letter first, then put the latest finished errand within reach.
+    var receipts:=text
+    text=""
+    for index in range(journey.state.journal.size()-1,-1,-1):
+        var entry:Dictionary=journey.state.journal[index]
         if entry.get("id","") in State.PERSONAL_LETTERS:continue
         var item:Dictionary=journey.event(str(entry.get("id","")))
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
-        var note:String=str(item.get("memory_en","")) if english else str(entry.text)
+        var note:String=journey.journal_note(str(entry.get("id","")),english,"" if english else str(entry.text))
         text+=host._tr("第 %d 天 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
+    text+=receipts
     var translated:Dictionary={}
     if english:
         for item:Dictionary in journey.catalog.events:
@@ -2063,12 +2068,14 @@ func show_mail_records(scroll_position:=0.0)->void:
         if not record.is_empty():text+="\n"+record+"\n"
     if text.is_empty():
         text=host._tr("这页还是空的。","This page is still blank.")
-    var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),28)
+    var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),26)
     body.name="CampaignJournalText"
+    body.add_theme_constant_override("line_separation",5)
     body.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
+    UI.page_edges(paper,body,Rect2(240,550,140,46),english)
     if scroll_position>0:
         body.get_v_scroll_bar().set_deferred("value",scroll_position)
     if host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]:
@@ -2162,7 +2169,7 @@ func replay_recording()->void:
     var root:Control=host._overlay()
     root.name="SavedRaeRecording"
     var sleeve:=UI.paper_leaf(root,Rect2(486,314,628,272))
-    UI.label(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(43,29,487,46),30,Color("59483a"))
+    UI.paper_heading(sleeve,host._tr("Rae 的录音","Rae’s recording"),Rect2(43,29,487,46))
     var close:=UI.paper_close(sleeve,Rect2(541,25,46,46),host._dismiss_modal.bind(true))
     close.name="CloseRaeRecording"
     var recording:=StoryRecording.new()
