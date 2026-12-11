@@ -98,6 +98,32 @@ var _source_label:Label
 var _source_button:Button
 var _source_title:String
 
+# Long passages use the same page turn as witness accounts. Measure the live
+# typeface and keep the full text available without reducing the reading size.
+static func source_pages(sources:Array[String],label:Label)->Array[String]:
+	var pages:Array[String]=[]
+	for source in sources:
+		var rest:=source
+		label.text=rest
+		while label.get_line_count()>2:
+			var low:=1
+			var high:=rest.length()
+			while low<high:
+				var pivot:=(low+high+1)>>1
+				label.text=rest.left(pivot)
+				if label.get_line_count()<=2:low=pivot
+				else:high=pivot-1
+			var cut:=low
+			for i in range(low-1,low/2,-1):
+				if rest[i] in "。！？；，.?!,; ":
+					cut=i+1
+					break
+			pages.append(rest.left(cut).strip_edges())
+			rest=rest.substr(cut).strip_edges()
+			label.text=rest
+		if not rest.is_empty():pages.append(rest)
+	return pages
+
 func bind_sources(sources:Array[String],caption:Label,button:Button,title:String)->void:
 	_sources=sources
 	_source_label=caption

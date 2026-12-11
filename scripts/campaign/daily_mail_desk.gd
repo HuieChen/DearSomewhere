@@ -128,11 +128,8 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
             tool.footprint.append(CounterProjection.project(offset,centre,0.0)-tool.position)
         tool.pressed.connect(controller.take_counter_loupe)
         return
-    var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
-    close.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    close.add_theme_color_override("font_focus_color",Color("ffdaa1"))
+    var close:=UI.tool_close(self,Vector2(1458,735),request_close)
     close.name="DeskClose"
-    close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
     # Let a newly mounted pile acquire focus without reusing a quick repeat
     # of the key that confirmed the preceding dialogue or opened the desk.

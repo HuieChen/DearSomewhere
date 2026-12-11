@@ -56,9 +56,7 @@ static func open_bag_surface(parent:Control)->Control:
 	return contents
 
 static func close_tab(lining:Control,action:Callable)->Button:
-	var tab:=UI.button(lining,"×",Rect2(940,226,70,64),action)
-	tab.add_theme_font_size_override("font_size",36)
-	return tab
+	return UI.tool_close(lining,Vector2(940,226),action)
 
 static func loft_key(parent:Control,bounds:Rect2)->Control:
 	var key:=UI.texture(parent,"",bounds)
