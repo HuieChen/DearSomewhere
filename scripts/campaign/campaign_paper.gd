@@ -1473,7 +1473,40 @@ func _packing()->void:
     for item:Dictionary in step.items:
         if int(answer.positions.get(item.id,[-1])[0])>=0:packed+=1
     finish_button.disabled=packed<step.items.size()
-    if not finish_button.disabled:pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")
+    if expected_token=="dog_gift:2":
+        var note := Reconciliation.sheet(area,Rect2(17,3,928,54),Color("efdbbe"),true)
+        area.move_child(note,pack_hint.get_index())
+        pack_hint.position=Vector2(35,4)
+        pack_hint.size=Vector2(876,49)
+        pack_hint.text=_tr("硬物避开相框，胶球可以抵住框边。","Keep hard things away from the frame. The rubber ball can brace an edge.")
+        pack_hint.add_theme_font_size_override("font_size",20)
+        if not finish_button.disabled:finish_button.text=_tr("试晃后封箱","Test and close")
+    elif not finish_button.disabled:
+        pack_hint.text=_tr("都放好了。可以收好。","Everything fits. You can finish packing.")
+
+func _shake_gift_box() -> bool:
+    var issue := State.gift_test(step.items,answer.get("positions",{}))
+    if issue.is_empty():return true
+    match issue:
+        "scrape":
+            notice.text=_tr("硬骨头在蹭相框。把它们隔开一点。","The bone scrapes the frame. Leave some room between them.")
+        "slide":
+            notice.text=_tr("相框还会滑。让胶球抵住它的一边。","The frame still slides. Brace one edge with the ball.")
+        _:
+            notice.text=_tr("还有物件没放进去。","Something is still outside the box.")
+            return false
+    var piece:Button=pieces["frame"]
+    if piece.has_meta("gift_box_tween"):
+        var previous:Tween = piece.get_meta("gift_box_tween")
+        if previous.is_running():previous.kill()
+    var home:Vector2=piece.get_meta("resting_position")
+    var motion := piece.create_tween().set_trans(Tween.TRANS_SINE)
+    piece.set_meta("gift_box_tween",motion)
+    motion.tween_property(piece,"position",home + Vector2(7,3),.09)
+    motion.tween_property(piece,"position",home + Vector2(-4,-2),.10)
+    motion.tween_property(piece,"position",home,.14)
+    sound.play("paper")
+    return false
 
 func _preview_placement(cell: Vector2i) -> void:
     if selected_item.is_empty():return
@@ -2184,6 +2217,7 @@ func _submit()->void:
     if kept_letter:request_close();return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return
+    if expected_token=="dog_gift:2" and not _shake_gift_box():return
     locked=true
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()

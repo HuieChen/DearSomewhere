@@ -727,6 +727,14 @@ func run()->void:
                     await process_frame
                     var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(up)
                     await settle()
+                if token=="dog_gift:2":
+                    await click("CampaignFinish")
+                    verify(journey.token()==token and not node("CampaignNotice").text.is_empty(),"an arrangement that fits can still scrape the photo frame")
+                    await settle(.38)
+                    var grid:=node("PackingBox")
+                    await click("Pack_bone")
+                    await click_at(grid.global_position+Vector2(3.5,3.5)*spacing)
+                    verify(int(host.modal.answer.positions.bone[0])==3 and int(host.modal.answer.positions.bone[1])==3,"putting the bone in a clear corner keeps the frame braced")
                 await shot("packed_"+journey.current_id())
                 await click("CampaignFinish")
             "strike":

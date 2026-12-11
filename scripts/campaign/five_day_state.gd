@@ -334,6 +334,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         const ReconciliationRules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
         if not ReconciliationRules.return_discrepancy(answer).is_empty():
             return "归档签与签收记录对不上。"
+    if expected_token=="dog_gift:2" and not gift_test(step.items,answer.get("positions",{})).is_empty():
+        return "箱内相框还没固定好。"
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
@@ -391,6 +393,21 @@ static func packing_error(step: Dictionary, item: Dictionary, pos: Array, positi
         var placed: Array = positions.get(other.id, [])
         if placed.size() == 3 and int(placed[0]) >= 0 and rect.intersects(packing_rect(other, placed)):
             return "物件重叠了，挪开一点再封装。"
+    return ""
+
+static func _packing_edges_touch(a: Rect2i, b: Rect2i) -> bool:
+    var across := (a.end.x == b.position.x or b.end.x == a.position.x) and maxi(a.position.y,b.position.y)<mini(a.end.y,b.end.y)
+    var along := (a.end.y == b.position.y or b.end.y == a.position.y) and maxi(a.position.x,b.position.x)<mini(a.end.x,b.end.x)
+    return across or along
+
+static func gift_test(items: Array, positions: Dictionary) -> String:
+    var layout: Dictionary = {}
+    for stock:Dictionary in items:
+        var location:Array=positions.get(stock.id,[])
+        if location.size()!=3 or int(location[0])<0:return "unpacked"
+        layout[stock.id]=packing_rect(stock,location)
+    if _packing_edges_touch(layout.frame,layout.bone):return "scrape"
+    if not _packing_edges_touch(layout.frame,layout.toy):return "slide"
     return ""
 
 func validate(step:Dictionary,answer:Dictionary)->String:
