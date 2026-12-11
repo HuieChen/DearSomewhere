@@ -818,6 +818,7 @@ func walk_round(day:int)->bool:
         if host.post_office_room_index==1:
             await click("ToCounter");await wait_ready()
         await click("PostOfficeExit");await wait_ready()
+    var capture_streets:bool="--qa-capture-all-stops" in OS.get_cmdline_user_args()
     for entry in host.PaperMap.hotspot_entries():
         var dest:String=entry[0]
         await key(KEY_M)
@@ -829,4 +830,5 @@ func walk_round(day:int)->bool:
         var neighbour:=preload("res://tests/five_day_map_arrivals.gd").nearest_resident(host)
         print("STREET ",day," ",dest," ",neighbour.name," gap=",neighbour.gap)
         if not verify((host.campaign.at(dest) or (dest=="post_office" and host._street_road.entry_ready)) and neighbour.gap>=270.0,"arrival distance "+dest):return false
+        if capture_streets:await shot("street-%d-%s"%[day,dest])
     return true

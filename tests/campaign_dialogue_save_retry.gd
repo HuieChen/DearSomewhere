@@ -43,9 +43,16 @@ func _attempt(language:String,briefing:bool)->void:
 	game._post_office_room();await process_frame;await process_frame
 	game._close()
 	if briefing:game.campaign._morning_handoff()
-	else:game.campaign._talk(journey.current_step())
+	else:
+		game.campaign._talk(journey.current_step())
+		var cue:=game.modal.get_node_or_null("TalkPrompt") as Control
+		if not _check(is_instance_valid(cue),label+" opens the resident’s speech cue"):return
+		await _click(cue)
 	await create_timer(.4).timeout
 	var dialogue:Control=game.modal
+	if not _check(is_instance_valid(dialogue) and dialogue.has_meta("campaign_page"),label+" opens the authored conversation"):return
+	var arrow:=dialogue.get_node_or_null(dialogue.advance_name) as Control
+	if not _check(is_instance_valid(arrow),label+" has a visible advance arrow"):return
 	var before:Dictionary=journey.state.duplicate(true)
 	var bytes_before:=FileAccess.get_file_as_bytes(good_path)
 	var blocker:=directory+"/blocked-"+language+str(briefing)
@@ -53,7 +60,7 @@ func _attempt(language:String,briefing:bool)->void:
 	file.store_string("owned fixture: parent is a file");file.close()
 	journey.path=blocker+"/journey.json"
 	for page:int in 30:
-		await _click(dialogue.get_node("AdvanceDialogue"))
+		await _click(arrow)
 		await create_timer(.2).timeout
 		if not journey.last_error.is_empty():break
 	_check(not journey.last_error.is_empty(),label+" reaches a real save failure")
@@ -63,12 +70,11 @@ func _attempt(language:String,briefing:bool)->void:
 	_check(notice!=null and not notice.text.is_empty(),label+" explains the failed save")
 	var page_before:int=dialogue.get_meta("campaign_page")
 	var ink_before:String=dialogue.get_node("SpokenLine").text
-	await _click(dialogue.get_node("AdvanceDialogue"))
+	await _click(arrow)
 	_check(journey.state==before and dialogue.get_meta("campaign_page")==page_before,label+" repeated failed retry leaves progress unchanged")
 	journey.path=good_path
 	# A player can retry using the same visible arrow. The second quick press
 	# must not deliver twice or eat a step belonging to the newly opened paper.
-	var arrow:Control=dialogue.get_node("AdvanceDialogue")
 	var point:=arrow.get_global_rect().get_center()
 	if language=="en":
 		arrow.grab_focus()
@@ -88,9 +94,12 @@ func _attempt(language:String,briefing:bool)->void:
 	_check(not is_instance_valid(dialogue) or (dialogue.get_meta("campaign_page")==page_before and dialogue.get_node("SpokenLine").text==ink_before),label+" does not invent or skip a dialogue page")
 	_check(game.get_node_or_null("SaveFailureNotice")==null,label+" clears the old failure notice after saving")
 	if is_instance_valid(game.modal) and game.modal.name=="DailyMailDesk":
-		var first:Control=game.modal.find_child("DeskLetter_*",true,false)
+		var first:Control=game.modal.get_node_or_null("DeskLetter_"+str(journey.current_id()))
 		if first!=null:
-			await _click(first)
+			if language=="en":
+				first.grab_focus()
+				await _key(KEY_ENTER)
+			else:await _click(first)
 			await create_timer(.3).timeout
 			_check(is_instance_valid(game.modal) and game.modal.name!="DailyMailDesk",label+" accepts deliberate collection after the handover")
 	if is_instance_valid(game.modal):game._close()
@@ -105,6 +114,7 @@ func _click_at(point:Vector2)->void:
 		var event:=InputEventMouseButton.new()
 		event.position=point;event.global_position=point;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=down
 		root.push_input(event,true);await process_frame
-func _check(ok:bool,label:String)->void:
+func _check(ok:bool,label:String)->bool:
 	checks+=1
 	if not ok:failures.append(label);push_error(label)
+	return ok

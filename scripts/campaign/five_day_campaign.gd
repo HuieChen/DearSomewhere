@@ -1457,7 +1457,7 @@ func map_letter_note()->String:
         if not at("post_office"):return host._tr("回邮局柜台，取今天余下的邮件。","Pick up the remaining mail at the post office counter.")
         return ""
     if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
-        return host._tr("带回邮局书桌 · %s","Back to the post office desk · %s") % host._tr(str(current.title),str(current.title_en))
+        return host._tr("带回邮局书桌 · %s","Post office desk · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
         "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Xiaoliu at the Sea Steps flats and ask which pages she wants to send.")
         "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")

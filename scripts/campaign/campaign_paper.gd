@@ -590,7 +590,8 @@ func _war_reader(pages: Array, seen: Array) -> void:
         turn_scan=reading_stack.turn
     else:
         var tray:=_new_page_leaf()
-        var box:=READING_WELL.grow_individual(0,0,0,-54)
+        var print_size:=Vector2(698,1037)
+        var box:=Rect2(READING_WELL.position+Vector2(30,0),Vector2(print_size.x+24,READING_WELL.size.y-54))
         var scans:Array[ScrollContainer]=[]
         for i in 7:
             var scroll:=ScrollContainer.new()
@@ -605,7 +606,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             AuthoredMail.filter_paper(page_art)
             page_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             page_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            page_art.custom_minimum_size=Vector2(698,1037)
+            page_art.custom_minimum_size=print_size
             page_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
             scroll.add_child(page_art)
             scans.append(scroll)
@@ -620,10 +621,12 @@ func _war_reader(pages: Array, seen: Array) -> void:
                 var sheet:=scans[i]
                 var depth:=i-index
                 sheet.position=box.position+(Vector2(depth*1.6,depth*.55) if depth>=0 else Vector2(-14+depth*1.1,2))
-                sheet.name="WarFacsimileScroll" if depth==0 else "StoredScroll"+str(i)
+                if depth!=0:sheet.name="StoredScroll"+str(i)
                 sheet.get_child(0).name="WarFacsimile" if depth==0 else "StoredScan"+str(i)
                 sheet.modulate=Color.WHITE.darkened(minf(.14,absf(depth)*.035))
                 sheet.mouse_filter=MOUSE_FILTER_STOP if depth==0 else MOUSE_FILTER_IGNORE
+                sheet.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO if depth==0 else ScrollContainer.SCROLL_MODE_SHOW_NEVER
+            scans[index].name="WarFacsimileScroll"
             for i in index:tray.move_child(scans[i],-1)
             for i in range(6,index-1,-1):tray.move_child(scans[i],-1)
             previous.disabled=index==0
@@ -1068,6 +1071,9 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.chain().tween_callback(func():turning_page=false)
 
 func _page(direction:int,animate:=true)->void:
+    if turn_scan.is_valid():
+        turn_scan.call(direction)
+        return
     if reading_stack:
         reading_stack.turn(direction)
         return
@@ -1649,10 +1655,22 @@ func _piece_input(input: InputEvent, id: String) -> void:
 
 func _input(input: InputEvent) -> void:
     if is_instance_valid(repair_dialogue):return
-    if turn_scan.is_valid() and (input.is_action_pressed("ui_left") or input.is_action_pressed("ui_right")):
-        turn_scan.call(-1 if input.is_action_pressed("ui_left") else 1)
-        get_viewport().set_input_as_handled()
-        return
+    if turn_scan.is_valid():
+        var turn := 0
+        if input.is_action_pressed("ui_left"):
+            turn = -1
+        elif input.is_action_pressed("ui_right"):
+            turn = 1
+        elif input is InputEventKey and input.pressed and not input.echo:
+            if input.keycode == KEY_PAGEUP:turn = -1
+            elif input.keycode == KEY_PAGEDOWN:turn = 1
+        if turn != 0:
+            turn_scan.call(turn)
+            get_viewport().set_input_as_handled()
+            return
+        # The original scans extend below their reading window. Let the active sheet scroll.
+        if not is_instance_valid(reading_stack) and input is InputEventMouseButton:
+            if input.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return
     if is_instance_valid(reading_stack) and (input.is_action_pressed("ui_left") or input.is_action_pressed("ui_right")):
         reading_stack.turn(-1 if input.is_action_pressed("ui_left") else 1)
         get_viewport().set_input_as_handled()

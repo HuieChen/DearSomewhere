@@ -10,9 +10,13 @@ var dirty:=false
 var loaded:=false
 func load_settings() -> bool:
 	values=DEFAULTS.duplicate(true);dirty=false;loaded=false;last_error=""
-	if not FileAccess.file_exists(path):return false
+	var source:=path
+	if not FileAccess.file_exists(source):
+		# An interruption between moving the old file and promoting the new one leaves this backup.
+		source=path+".bak"
+		if not FileAccess.file_exists(source):return false
 	var parser:=JSON.new()
-	var parse_error:=parser.parse(FileAccess.get_file_as_string(path))
+	var parse_error:=parser.parse(FileAccess.get_file_as_string(source))
 	var parsed:Variant=parser.data if parse_error==OK else null
 	if not parsed is Dictionary or parsed.get("version",0)!=1 or not parsed.get("values") is Dictionary:
 		last_error="Invalid preferences; defaults restored without changing the original file."
