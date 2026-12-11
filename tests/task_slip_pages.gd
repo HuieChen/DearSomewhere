@@ -139,6 +139,22 @@ func run()->void:
             verify(journey.collect_mail("offer",["offer"]),"another envelope can be collected first")
             verify(tick.visible and host.campaign.task_hud_checks.front()!=anne_task,"collecting the flyer does not check off Anne’s letter")
             await settle(1.15)
+    journey.state.day=3
+    journey.state.briefings["3"]=true
+    journey.state.selected="war_letter"
+    journey.state.events.war_letter.done=false
+    journey.state.events.war_letter.collected=true
+    journey.state.events.war_letter.step=1
+    host._shop_room("record_store")
+    await settle(.35)
+    hud=node("OpenTasks")
+    preview=hud.get_node("TaskPreview0") as Label
+    var written:=PackedStringArray()
+    for row:Label in hud.rows:
+        if not row.text.is_empty():written.append(row.text)
+    var expected:String=host.campaign._task_summary().replace(" ","")
+    verify(not expected.is_empty() and " ".join(written).replace(" ","").replace("\n","")==expected,"away from the post office, the clipped slip shows the destination and the full letter name")
+    await shot("remote-return-"+locale)
     for size in [Vector2i(960,540),Vector2i(1280,720),Vector2i(1920,1080)]:
         root.size=size
         await settle(.12)
