@@ -57,7 +57,7 @@ func _run() -> void:
 	await _text("Settings")
 	await _select("text_speed", 2)
 	await _named("CloseSettings")
-	await _text("Save and title")
+	await _text("Save & return to title")
 	await _named("NewShift")
 	await _text("Start new shift")
 	await _key(KEY_E)

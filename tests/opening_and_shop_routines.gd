@@ -129,6 +129,7 @@ func run()->void:
         var leave := node("LeaveShop") as Button
         var ink_width := leave.get_theme_font("font").get_string_size(leave.text, HORIZONTAL_ALIGNMENT_LEFT,
             -1, leave.get_theme_font_size("font_size")).x
+        if leave.icon!=null:ink_width+=leave.icon.get_width()+leave.get_theme_constant("h_separation")
         verify(ink_width + leave.get_theme_stylebox("normal").get_minimum_size().x <= leave.size.x,
             "the full return label fits on the shop exit tab "+shop)
         if shop=="record_store":

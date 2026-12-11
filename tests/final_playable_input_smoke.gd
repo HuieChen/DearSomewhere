@@ -203,11 +203,11 @@ func _run() -> void:
 	await _recover_pause()
 	var saved_minute: int=host.core.state.minute
 	await _key(KEY_ESCAPE)
-	await _text("保存并回到封面")
+	await _text("保存并回封面")
 	_check(host.view=="title","pause save returns to title")
 	var saved_bytes:=FileAccess.get_file_as_string(host.core.save_path)
 	await _named("NewShift")
-	_check(host.view=="title" and is_instance_valid(host.modal) and _visible_text(host.modal,"新班次会替换此版本的工作记录"),"new game over an existing save requires a visible explicit confirmation")
+	_check(host.view=="title" and is_instance_valid(host.modal) and _visible_text(host.modal,"会先备份这次的进度"),"new game over an existing save requires a visible explicit confirmation")
 	await _key(KEY_ESCAPE)
 	_check(not is_instance_valid(host.modal) and FileAccess.get_file_as_string(host.core.save_path)==saved_bytes,"dismissing new-game confirmation preserves saved bytes")
 	await _named("NewShift")
@@ -231,7 +231,7 @@ func _travel(id: String) -> void:
 func _recover_pause() -> void:
 	if not is_instance_valid(host.modal):return
 	for button: Control in _buttons(host.modal):
-		if button is Button and "回到场景" in button.text:
+		if button is Button and "继续游戏" in button.text:
 			_check(false,"Escape unexpectedly opened pause; visible recovery does not count as success")
 			print("VISIBLE RECOVERY: dismiss unintended pause to continue investigation")
 			await _click(button.get_global_rect().get_center());return
