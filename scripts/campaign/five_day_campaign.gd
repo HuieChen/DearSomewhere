@@ -149,6 +149,8 @@ func has_mail_to_present(id:String="")->bool:
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
+    if item.id == "cici_forward" and index == 2:
+        return not journey.state.events[item.id].choices.get("1",{}).is_empty()
     return item.steps[index].kind in ["talk","sort"] and item.steps[index].place!="post_office" and item.steps[index-1].kind in ["inspect","read"] and item.steps[index-1].place=="post_office"
 
 func remember_map_guess(destination:String)->bool:
