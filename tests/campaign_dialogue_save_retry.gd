@@ -94,9 +94,12 @@ func _attempt(language:String,briefing:bool)->void:
 	_check(not is_instance_valid(dialogue) or (dialogue.get_meta("campaign_page")==page_before and dialogue.get_node("SpokenLine").text==ink_before),label+" does not invent or skip a dialogue page")
 	_check(game.get_node_or_null("SaveFailureNotice")==null,label+" clears the old failure notice after saving")
 	if is_instance_valid(game.modal) and game.modal.name=="DailyMailDesk":
-		var first:Control=game.modal.find_child("DeskLetter_*",true,false)
+		var first:Control=game.modal.get_node_or_null("DeskLetter_"+str(journey.current_id()))
 		if first!=null:
-			await _click(first)
+			if language=="en":
+				first.grab_focus()
+				await _key(KEY_ENTER)
+			else:await _click(first)
 			await create_timer(.3).timeout
 			_check(is_instance_valid(game.modal) and game.modal.name!="DailyMailDesk",label+" accepts deliberate collection after the handover")
 	if is_instance_valid(game.modal):game._close()
