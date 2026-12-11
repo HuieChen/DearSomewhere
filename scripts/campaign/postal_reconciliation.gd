@@ -161,7 +161,7 @@ func _label_transfer(slip: Control) -> void:
 func forwarding_docket(title: String) -> void:
     var docket := sheet(self,Rect2(21,322,484,152),Color("ebd7bc"),true)
     ink(docket,title,Rect2(21,10,446,32),23)
-    ink(docket,tr2("同号新记录生效，旧记录即作废。\n圈出寄出时有效的一行和它的下一次变更。","A new entry replaces the last for the same reference.\nMark the valid entry and the next change."),Rect2(21,47,450,64),17,PENCIL)
+    ink(docket,tr2("同一凭号，看重投那天的地址。\n把下一次改址的日期也圈出来。","Use the entry in effect on the dispatch date.\nMark the next change for the same reference."),Rect2(21,47,450,64),17,PENCIL)
     rule(docket,[Vector2(21,114),Vector2(462,114)],Color("af8c6f62"))
 
 static func carry_forwarding_label(face:Control,offset:Vector2,native_size:Vector2,ratio:float,decision:Dictionary,english:bool)->void:

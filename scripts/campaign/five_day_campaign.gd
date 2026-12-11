@@ -1906,9 +1906,33 @@ func _observed_facts(id:String, english:bool)->Array:
             else:
                 var entry_text:String=record.get("field_note",record.note)[int(english)]
                 if not entry_text.is_empty() and entry_text not in records:records.append(entry_text)
+    var conclusion := _postal_conclusion(id,progress.choices)
+    if not conclusion.is_empty():records.append(conclusion)
     if journey.heard_mail_detail(id) and journey.mail_details.has(id):
         records.append(journey.mail_details[id].turn.field_note[int(english)])
     return records
+
+func _postal_conclusion(id:String,choices:Dictionary) -> String:
+    match id:
+        "returned_mayor":
+            if choices.get("0",{}).get("return_disposition")=="signed_return":
+                return host._tr("07 号签收后退回。爪印是昨天盖的。","No. 07 was signed for yesterday and came back today.")
+        "cici_forward":
+            const Rules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
+            var decision:Dictionary=choices.get("1",{})
+            var row:=int(decision.get("entry",-1))
+            var boundary:=int(decision.get("boundary",-1))
+            if row in range(Rules.REGISTER.size()) and boundary in range(Rules.REGISTER.size()):
+                return host._tr("47 号从 6 月 %d 日用这个门牌，%d 日才换。12 日寄的件还该走原来的入口。","Ref. 47 used this address from June %d until June %d. The letter went out on the 12th, before the next change.") % [Rules.REGISTER[row][0],Rules.REGISTER[boundary][0]]
+        "radio":
+            if choices.get("3",{}).get("radio_tuned",false):
+                return host._tr("Arthur 的收音机调好了，是棋摊常放的那首。","Arthur’s radio is set to the tune he plays at the chess table.")
+        "dog_gift":
+            var packing:Dictionary=choices.get("2",{})
+            if not packing.is_empty() and State.gift_test(journey.event(id).steps[2].items,packing.get("positions",{})).is_empty():
+                var garden:bool=journey.state.flags.get("dog_photo","garden")=="garden"
+                return host._tr("胶球抵着相框。框里是院子的那张合照。","The ball braces the frame. Inside it is the photograph from the garden.") if garden else host._tr("胶球抵着相框。框里是书桌旁的那张合照。","The ball braces the frame. Inside it is the photograph beside the desk.")
+    return ""
 
 func evening_lead(english:bool)->String:
     var index:int=journey.next_evening_object()

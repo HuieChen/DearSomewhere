@@ -7,9 +7,10 @@ signal redraw
 const UI := preload("res://scripts/ui/paper_ui.gd")
 const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
 const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
-const RADIO := Rect2(257,239,812,406)
-const SCALE := Rect2(348,374,635,49)
-const KNOB := Vector2(915,525)
+const RADIO := Rect2(285,294,714,357)
+const SCALE := Rect2(365,412,559,44)
+const KNOB := Vector2(865,546)
+const KNOB_RADIUS := 52.0
 const STATIONS := [.24,.48,.73]
 const SIGNALS := [
     "res://assets/audio/foley/wind_bed.ogg",
@@ -22,6 +23,7 @@ const HOLD_SECONDS := .62
 const INK := Color("62422e")
 
 var locale: bool
+var _keyboard:=false
 var frequency := .08
 var _held := -1
 var _last_angle := 0.0
@@ -46,7 +48,13 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     shade.color = Color(.065,.05,.042,.48)
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(shade,self,Rect2(0,0,1600,900))
-    _prop("tabletop.png",Rect2(139,400,1351,440))
+    _prop("tabletop.png",Rect2(-205,422,2010,720))
+    var contact := Control.new()
+    contact.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(contact,self,Rect2(0,0,1600,900))
+    contact.draw.connect(func():
+        contact.draw_set_transform(Vector2(645,623),0,Vector2(1,.10))
+        contact.draw_circle(Vector2.ZERO,314,Color(.17,.095,.057,.20),true,-1,true))
     _prop("radio.png",RADIO)
     var print := Control.new()
     print.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -55,16 +63,15 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     redraw.connect(print.queue_redraw)
     var scale_input := _input_surface("RadioScale",SCALE.grow(16),text("沿刻度找台","Search the tuning scale"))
     scale_input.gui_input.connect(_radio_input.bind(0))
-    var dial := _input_surface("TuneRadioDial",Rect2(KNOB-Vector2(62,61),Vector2(124,122)),text("转动调谐旋钮","Turn the tuning knob"))
+    var dial := _input_surface("TuneRadioDial",Rect2(KNOB-Vector2.ONE*KNOB_RADIUS,Vector2.ONE*KNOB_RADIUS*2.0),text("转动调谐旋钮","Turn the tuning knob"))
     dial.gui_input.connect(_radio_input.bind(1))
-    var note := Reconciliation.sheet(self,Rect2(1090,489,319,274),Color("f1ddba"),true)
-    Reconciliation.ink(note,text("维修店试音笺","Repair shop test slip"),Rect2(24,15,275,44),25)
-    var instruction := UI.label(note,text("请找晚间那段曲子。\n风声和报时钟也能收到。","Find the evening tune.\nThe wind and the time bell both come through."),Rect2(24,65,272,88),21,INK)
-    instruction.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    instruction.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    _status=Reconciliation.ink(note,"",Rect2(24,145,272,53),19,INK)
-    _status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    var confirm := UI.ink_action(note,text("留在这个台","Keep this station"),Rect2(24,206,264,50),_keep_station)
+    var note := UI.paper_leaf(self,Rect2(1074,552,270,182),Color("f5ebd6"))
+    note.pivot_offset=note.size*.5
+    note.rotation=-.035
+    Reconciliation.ink(note,text("试音单","Radio check"),Rect2(22,8,223,38),23)
+    Reconciliation.ink(note,text("给 Arthur，调到晚间曲。","For Arthur. Evening tune."),Rect2(22,48,228,49),16,INK)
+    _status=Reconciliation.ink(note,"",Rect2(22,87,229,37),17,INK)
+    var confirm := UI.ink_action(note,text("记下频率","Save frequency"),Rect2(22,127,222,41),_keep_station)
     confirm.name="ConfirmRadioStation"
     var close := UI.ink_action(self,"×",Rect2(1443,185,67,61),request_close)
     close.name="CloseRadioTuner"
@@ -99,7 +106,7 @@ func _draw_dial(face: Control) -> void:
     var at := SCALE.position.x+SCALE.size.x*frequency
     face.draw_line(Vector2(at,SCALE.position.y-13),Vector2(at,SCALE.end.y+2),Color("9b3b31"),3.6,true)
     var angle := lerpf(-.78,.78,frequency)*PI
-    var marker := KNOB+Vector2.UP.rotated(angle)*45
+    var marker := KNOB+Vector2.UP.rotated(angle)*39
     face.draw_circle(marker,4.4,INK,true,-1,true)
     var strength := _strength(_station)
     var gauge := SCALE.position+Vector2(0,44)
@@ -108,19 +115,22 @@ func _draw_dial(face: Control) -> void:
         var origin := gauge+Vector2(tick*12,0)
         face.draw_line(origin,origin+Vector2(0,5),INK,3,true)
     var focus := get_viewport().gui_get_focus_owner()
-    if focus==get_node_or_null("TuneRadioDial"):
-        face.draw_arc(KNOB,66,0,TAU,48,Color("e9c496"),2,true)
-    elif focus==get_node_or_null("RadioScale"):
+    if _keyboard and focus==get_node_or_null("TuneRadioDial"):
+        face.draw_arc(KNOB,KNOB_RADIUS+6,0,TAU,48,Color("e9c496"),2,true)
+    elif _keyboard and focus==get_node_or_null("RadioScale"):
         face.draw_rect(SCALE.grow(19),Color("e9c496"),false,2,true)
 
 func _radio_input(event: InputEvent, widget: int) -> void:
     if _completed:return
+    if event is InputEventKey:
+        _keyboard=true
     if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT]:
         _tune(frequency+(.018 if event.keycode==KEY_RIGHT else -.018))
         accept_event()
         return
     var source:=get_node("RadioScale" if widget==0 else "TuneRadioDial") as Control
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        _keyboard=false
         var point:Vector2 = source.get_transform()*event.position
         if event.pressed:
             source.grab_focus()
@@ -185,21 +195,21 @@ func _process(delta: float) -> void:
 func _describe_signal() -> void:
     if not is_instance_valid(_status):return
     if not _receiving:
-        _status.text=text("刻度间有沙沙声。","Static between stations.")
+        _status.text=text("杂音","Static")
         return
     var heard := [
-        text("听清了，是一阵风。","Clear now. That’s wind."),
-        text("钟响一声，又静了。","One bell, then silence."),
-        text("几声琴弦接成了曲子。","A tune comes through the speaker.")
+        text("风声","Wind"),
+        text("报时钟","Time bell"),
+        text("吉他","Guitar")
     ]
     _status.text=heard[_station]
 
 func _keep_station() -> void:
     if _completed:return
     if not _receiving:
-        _status.text=text("指针还没停稳。","Let the needle settle.")
+        _status.text=text("还没听清。","Not clear yet.")
     elif _station!=2:
-        _status.text=text("还听不出笺上说的曲子。","The tune on the slip isn’t here.")
+        _status.text=text("这台没有曲子。","No tune on this station.")
     else:
         tuned.emit()
 
@@ -207,7 +217,7 @@ func request_close() -> void:
     if _dismiss.is_valid():_dismiss.call()
 
 func recover_save() -> void:
-    _status.text=text("这次试音还没记好，可以再试。","This station hasn’t been saved. Try again.")
+    _status.text=text("频率没记上，再试一次。","Frequency not saved. Try again.")
 
 func finish() -> void:
     _completed=true

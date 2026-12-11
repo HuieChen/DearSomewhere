@@ -348,6 +348,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         return last_error
     var progress:Dictionary=state.events[id]
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
+    if expected_token=="radio:3" and work(id).get("radio_tuned",false):
+        progress.choices[str(int(progress.step))].radio_tuned = true
     if step.kind=="talk" and answer.has("heard_mail"):
         var news:Dictionary=state.get("heard_town_news",{}).duplicate()
         for detail:String in answer.heard_mail:news["mail/"+detail]=true

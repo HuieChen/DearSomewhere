@@ -1018,8 +1018,8 @@ func _check_return_disposition() -> bool:
     match issue:
         "compare":notice.text=_tr("把来件和昨日签收簿对上。","Match the returned letter against yesterday’s register.")
         "choose":notice.text=_tr("选一张能说明退件经过的归档签。","Choose a docket that accounts for what happened.")
-        "unclaimed":notice.text=_tr("如果无人签收，这枚爪印是从哪来的？","If no one signed for it, how did the paw print get there?")
-        "mailroom":notice.text=_tr("这条回执的爪印和收发室的笔签不同。","The receipt’s paw print differs from the mailroom’s written signature.")
+        "unclaimed":notice.text=_tr("07 号有爪印，已经签收过。","No. 07 has a paw signature.")
+        "mailroom":notice.text=_tr("代签的是 08 号。07 号留的是爪印。","The mailroom signed for No. 08. No. 07 has a paw print.")
     return issue.is_empty()
 
 func _flip_returning_card()->void:
@@ -1478,7 +1478,7 @@ func _packing()->void:
         area.move_child(note,pack_hint.get_index())
         pack_hint.position=Vector2(35,4)
         pack_hint.size=Vector2(876,49)
-        pack_hint.text=_tr("硬物避开相框，胶球可以抵住框边。","Keep hard things away from the frame. The rubber ball can brace an edge.")
+        pack_hint.text=_tr("骨头别碰玻璃。用胶球抵住框边。","Keep the bone off the glass. Brace the frame with the ball.")
         pack_hint.add_theme_font_size_override("font_size",20)
         if not finish_button.disabled:finish_button.text=_tr("试晃后封箱","Test and close")
     elif not finish_button.disabled:
@@ -1489,9 +1489,9 @@ func _shake_gift_box() -> bool:
     if issue.is_empty():return true
     match issue:
         "scrape":
-            notice.text=_tr("硬骨头在蹭相框。把它们隔开一点。","The bone scrapes the frame. Leave some room between them.")
+            notice.text=_tr("骨头蹭到玻璃了。","The bone’s scraping the glass.")
         "slide":
-            notice.text=_tr("相框还会滑。让胶球抵住它的一边。","The frame still slides. Brace one edge with the ball.")
+            notice.text=_tr("相框还在滑，胶球没抵住。","The frame still slides. The ball isn’t touching it.")
         _:
             notice.text=_tr("还有物件没放进去。","Something is still outside the box.")
             return false

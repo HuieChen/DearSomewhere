@@ -59,6 +59,9 @@ func run() -> void:
         if j.token()!="radio:3":break
         await key(KEY_SPACE)
     verify(j.state.events.radio.done,"the tuned radio remains part of the normal delivery")
+    verify(j.state.events.radio.choices["3"].get("radio_tuned",false),"the tuned broadcast survives the completed conversation")
+    var notes:Array=host.campaign._observed_facts("radio",english)
+    verify(notes.any(func(line:String):return "radio is set" in line or "收音机调好了" in line),"the local tune is in Anne’s field notes after delivery")
     print("RADIO_INPUT checks=",checks," failures=",errors)
     host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)

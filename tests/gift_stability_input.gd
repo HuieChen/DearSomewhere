@@ -51,6 +51,9 @@ func run() -> void:
     await shot("gift-protected")
     await click("CampaignFinish")
     verify(j.token()=="dog_gift:3","a supported, separated frame advances to the original sealing sequence")
+    var english:bool=host.preferences.values.language=="en"
+    var notes:Array=host.campaign._observed_facts("dog_gift",english)
+    verify(notes.any(func(line:String):return "ball braces the frame" in line or "胶球抵着相框" in line),"the chosen photograph and support are recorded after sealing is allowed")
     print("GIFT_STABILITY checks=",checks," failures=",errors)
     host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)
