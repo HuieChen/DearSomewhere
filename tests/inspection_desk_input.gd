@@ -158,6 +158,9 @@ func run() -> void:
                 if capture:
                     await shot(tag+"-after")
                     print("LENS_CENTER ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
+            if journey.token()=="returned_mayor:0":
+                verify(paper.finish_button.disabled,"reading both records leaves the filing decision to the player")
+                await click("ReturnDisposition_signed_return")
             verify(not paper.finish_button.disabled, "all examined "+str(story.id))
             paper.request_close()
     verify(count == Paper.InspectionPages.data.size(), "every catalog entry has exactly one material treatment")

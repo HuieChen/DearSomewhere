@@ -50,7 +50,7 @@ func run() -> void:
         await shot("02-map-pin")
         if DisplayServer.get_name()!="headless":
             var ink:=samples(building.get_global_rect().get_center()+Vector2(0,-14))
-            verify(absf(ink.r-Color("524638").r)<.12 and absf(ink.g-Color("524638").g)<.12,"ink pin is rendered at the selected building")
+            verify(ink.r>.88 and ink.g>.88 and ink.b>.88,"white pin is rendered at the selected building")
         await key(KEY_ESCAPE)
         verify(host.view=="post_office_room","cancelling the map keeps the desk")
     journey.state.selected="offer"
@@ -86,8 +86,8 @@ func run() -> void:
     verify(not destination.visible,"resident has no drop cue before taking the letter")
     await click("PresentEnvelope")
     verify(destination.visible and destination.has_focus(),"taking the envelope reveals the receiving spot for the keyboard")
-    var anchor:=person.get_global_transform()* (person.size*Vector2(.5,.37))
-    verify(destination.get_global_rect().has_point(anchor),"the active receiver is on Maya in the shop")
+    var anchor:=person.get_global_transform()* (person.size*Vector2(.5,.54))
+    verify(destination.get_global_rect().has_point(anchor),"the active receiver is at handover height on Maya in the shop")
     await shot("04-offer-to-resident")
     await key(KEY_ESCAPE)
     verify(journey.token()=="offer:1","putting the letter away leaves delivery uncommitted")

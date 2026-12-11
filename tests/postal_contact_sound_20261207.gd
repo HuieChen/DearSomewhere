@@ -30,11 +30,13 @@ func wait(seconds:float)->void:await create_timer(seconds).timeout
 func make_hand(id:String,index:int)->Control:
     var hand:Control=Hand.new();root.add_child(hand);hand.size=Vector2(1000,420)
     var spy:=ContactSpy.new();root.add_child(spy);spy.hand=hand
+    hand.packed_contents=func(carton:Control):Hand.GiftCarton.packing_tray(carton,false)
     hand.configure(id,index,"Place the item",func(zh:String,_en:String):return zh,spy)
     return hand
 func run()->void:
     root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900)
-    for task:Array in [["portfolio",0,"letter_fold"],["portfolio",3,"letter_postage"],["somewhere",4,"letter_slot"]]:
+    for task:Array in [["somewhere",0,"letter_fold"],["somewhere",2,"letter_seal"],
+        ["portfolio",0,"letter_wood"],["portfolio",1,"letter_postage"],["somewhere",4,"letter_slot"]]:
         var hand:=make_hand(task[0],task[1]);var spy:ContactSpy=hand.host_sound
         var completion:={"count":0,"at":0}
         hand.handled.connect(func():completion.count+=1;completion.at=Time.get_ticks_usec())
@@ -49,14 +51,14 @@ func run()->void:
         if not contacts.is_empty():
             var contact:Dictionary=contacts[0]
             check(int(contact.time)<=int(completion.at),"contact is audible before transaction callback "+task[2])
-            if task[2]=="letter_fold":check(float(contact.hinge)>.99,"fold sound meets the closed crease")
+            if hand.crease:check(float(contact.hinge)>.99,"paper sound meets the closed crease "+task[2])
             else:check((contact.position as Vector2).distance_to(contact.target)<.5,"placement sound meets the target "+task[2])
             if task[2]=="letter_postage":
-                check((contact.scale as Vector2).y<.95,"postage sound meets the visible press")
+                check((contact.scale as Vector2).is_equal_approx(Vector2.ONE),"the printed stamp keeps its size at contact")
                 check(int(completion.at)-int(contact.time)>40000,"postage release does not delay contact sound")
         observations.append({"task":task,"events":spy.events,"completion":completion})
         hand.queue_free();spy.queue_free();await process_frame
-    var hand:=make_hand("portfolio",1);var spy:ContactSpy=hand.host_sound
+    var hand:=make_hand("returned_mayor",0);var spy:ContactSpy=hand.host_sound
     hand.from_piece.pressed.emit();hand.from_piece.position+=Vector2(100,65);hand._return_piece()
     check(spy.events.filter(func(e:Dictionary):return e.kind=="letter_return").is_empty(),"return sound waits for the paper to land")
     await wait(.22)
@@ -68,7 +70,7 @@ func run()->void:
     spy.events.clear();hand._return_piece(false);await wait(.2)
     check(spy.events.is_empty(),"focus recovery stays silent")
     hand.queue_free();spy.queue_free();await process_frame
-    hand=make_hand("portfolio",3);spy=hand.host_sound
+    hand=make_hand("portfolio",1);spy=hand.host_sound
     hand._pick();hand._place();await wait(.025);hand.queue_free();await process_frame;await wait(.4)
     check(spy.events.filter(func(e:Dictionary):return e.kind=="letter_postage").is_empty(),"closing mid-flight leaves no ghost contact")
     spy.queue_free();await process_frame

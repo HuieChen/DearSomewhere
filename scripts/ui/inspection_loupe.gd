@@ -23,13 +23,29 @@ class FocusMarks extends Node2D:
     var progress := -1.0
     var radius := 0.0
 
+    var proximity := 0.0
+    var bearing := Vector2.RIGHT
+    var impression := 0.0
+
+    func stroke_arc(r:float,start:float,end:float,ink:Color,width:float)->void:
+        draw_arc(Vector2.ZERO,r,start,end,40,Color("fff3d9"),width+3.0,true)
+        draw_arc(Vector2.ZERO,r,start,end,40,ink,width,true)
+
     func _draw() -> void:
-        if progress < 0:return
-        # Two fine arcs close in at the sides of the measured aperture.
-        var r:=radius*lerpf(.86,.56,progress)
-        for angle:float in [0.0,PI]:
-            draw_arc(Vector2.ZERO,r,angle-.23,angle+.23,12,Color("705936"),3.2,true)
-            draw_arc(Vector2.ZERO,r,angle-.23,angle+.23,12,Color("fff1cf"),1.6,true)
+        if impression > 0.0:
+            # Keep the printed clue in the centre clear.
+            var margin:=Vector2(radius*.58,radius*.48)
+            var tick:=PackedVector2Array([margin+Vector2(-8,0),margin+Vector2(-2,6),margin+Vector2(10,-9)])
+            draw_polyline(tick,Color("fff3d9"),7.0,true)
+            draw_polyline(tick,Color("365b49"),3.5,true)
+        elif progress >= 0.0:
+            var r:=radius*.84
+            draw_arc(Vector2.ZERO,r,-PI*.5,PI*1.5,64,Color("634a3c"),3.0,true)
+            stroke_arc(r,-PI*.5,-PI*.5+TAU*maxf(progress,.04),Color("356b60"),4.0)
+        elif proximity > 0.0:
+            var half_width:=lerpf(.18,.68,proximity)
+            var at:=bearing.angle()
+            stroke_arc(radius*.87,at-half_width,at+half_width,Color("87532e"),lerpf(2.0,4.0,proximity))
 
 var focus_marks := FocusMarks.new()
 
@@ -38,7 +54,25 @@ func set_reading_progress(value: float) -> void:
     focus_marks.progress = value
     focus_marks.queue_redraw()
 
+func set_search_feedback(direction:Vector2,closeness:float)->void:
+    if is_equal_approx(focus_marks.proximity,closeness) and focus_marks.bearing.is_equal_approx(direction):return
+    focus_marks.proximity=closeness
+    focus_marks.bearing=direction
+    focus_marks.queue_redraw()
+
+func confirm_reading()->void:
+    focus_marks.impression=.62
+    focus_marks.queue_redraw()
+    set_process(true)
+
+func _process(delta:float)->void:
+    focus_marks.impression=maxf(0.0,focus_marks.impression-delta)
+    if focus_marks.impression<=0.0:
+        focus_marks.queue_redraw()
+        set_process(false)
+
 func _ready() -> void:
+    set_process(false)
     mouse_filter = MOUSE_FILTER_IGNORE
     var copy := BackBufferCopy.new()
     copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
