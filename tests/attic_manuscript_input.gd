@@ -46,14 +46,12 @@ func run()->void:
     await read_attic_sheets()
     if not errors.is_empty():quit(1);return
     verify(j.token()=="future_self:1","all three manuscripts read")
-    var seq_node:=node("CampaignPaper")
-    verify(seq_node!=null,"put the same sheets away in the loft")
-    if seq_node:
-        await key(KEY_ESCAPE)
-        await click("AtticSelfLetters")
-        for i in 3:
-            await click("SequenceAction");await click("SequenceTarget");await settle(.45)
-        if node("CampaignFinish")!=null:await click("CampaignFinish")
+    verify(node("CampaignPaper")==null,"reading leaves the envelope on the loft desk")
+    await click("AtticSelfLetters")
+    if not verify(node("CampaignPaper")!=null,"taking the envelope again lets Anne put the same sheets away"):quit(1);return
+    for i in 3:
+        await click("SequenceAction");await click("SequenceTarget");await settle(.45)
+    if node("CampaignFinish")!=null:await click("CampaignFinish")
     verify(j.state.events.future_self.done,"three folded sheets returned to the envelope")
     while not j.day_complete() and errors.is_empty():solve_current()
     if not errors.is_empty():quit(1);return
@@ -158,8 +156,11 @@ func solve_current()->void:
     if j.token()=="food_application:2" and not j.work("food_application").get("stash_recovered",false):
         if not verify(j.remember("food_application","stash_recovered",true),"prepare Arthur’s recovered bread bag"):return
     if step.get("handoff_item","")=="bone" and not j.bone_given():j.give_bone(j.token(),step.place)
-    var error:String=j.submit(j.token(),Solutions.solve(step),step.place)
-    verify(error.is_empty(),"prepare prior event "+error)
+    var token:String=j.token()
+    var answer:=Solutions.solve(step)
+    if token=="returned_mayor:0":answer.return_disposition="signed_return"
+    var error:String=j.submit(token,answer,step.place)
+    verify(error.is_empty(),"prepare prior event %s: %s"%[token,error])
 
 func advance_to(token:String)->void:
     var j=host.campaign.journey

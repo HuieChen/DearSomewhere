@@ -64,13 +64,14 @@ func drag_at(start:Vector2,end:Vector2)->void:
 			send_input(e)
 		await process_frame
 
-func drag_path(points:Array,frame:="",at_step:=-1)->void:
+func drag_path(points:Array,frame:="",at_step:=-1,release_at_endpoint:=false)->void:
 	for i in points.size():
 		var point:Vector2=root.get_final_transform()*points[i]
 		var e:=InputEventMouseMotion.new()
 		e.position=point;e.global_position=point;e.button_mask=MOUSE_BUTTON_MASK_LEFT if i>0 else 0
 		if i>0:e.relative=root.get_final_transform().basis_xform(points[i]-points[i-1])
-		send_input(e);await process_frame
+		if not (release_at_endpoint and i==points.size()-1):
+			send_input(e);await process_frame
 		if i==at_step:await shot(frame)
 		if i==0 or i==points.size()-1:
 			var b:=InputEventMouseButton.new()
@@ -318,7 +319,8 @@ func run() -> void:
 	await drag_path([w.letter_pos*fit,Vector2(470,340)*fit,Vector2(470,550)*fit,Vector2(720,550)*fit])
 	check(not w.inserted,"the face of the envelope cannot swallow the sheet")
 	check(w.letter_pos.y+w.HALF_PAPER.y<430,"retry leaves the bottom edge above the envelope mouth")
-	await drag_path([w.letter_pos*fit,Vector2(720,410)*fit,Vector2(965,462)*fit,Vector2(965,548)*fit],"03-half-inserted",2)
+	# The release can carry the final position before any matching motion event.
+	await drag_path([w.letter_pos*fit,Vector2(720,410)*fit,Vector2(965,462)*fit,Vector2(965,548)*fit],"03-half-inserted",2,true)
 	check(w.in_pocket and w.letter_pos.x+w.HALF_PAPER.x<=w.POCKET_RIGHT,"pushing sideways inside the mouth meets the paper sidewall")
 	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
 	await shot("03-open-pocket")
@@ -327,7 +329,7 @@ func run() -> void:
 	await drag_path([Vector2(720,300)*fit,Vector2(720,410)*fit])
 	await wait_for(.24)
 	check(w.flap==0 and packing.stage=="ENVELOPE","release above the crease settles open for a retry")
-	await drag_path([Vector2(720,270)*fit,Vector2(720,390)*fit,Vector2(720,525)*fit],"03-half-flap",1);await wait_for(.18)
+	await drag_path([Vector2(720,270)*fit,Vector2(720,390)*fit,Vector2(720,525)*fit],"03-half-flap",1,true);await wait_for(.18)
 	if not check(packing.stage=="WAX_SEAL" and w.flap==1,"closing by hand exposes the seam for wax"):finish();return
 	await drag_path([w.match_pos*fit,(w.BOX.position+Vector2(3,6))*fit,(w.BOX.end-Vector2(3,10))*fit,w.WICK*fit])
 	check(w.candle and w.phase=="PELLETS","strike on the side of the matchbox and light the wick")
