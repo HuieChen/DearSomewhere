@@ -52,5 +52,42 @@ func _initialize()->void:
 		model.set_customers([guest])
 		model.start_shift()
 		verify(model.current_customer.brief_kind=="free" and not model.current_customer.has("ordered_recipe"),"no remembered recipe before the player has written one")
+	for english: bool in [false, true]:
+		check_plated_contrast(model, english)
 	print("GUEST_REQUESTS checks=",checks," failures=",errors.size()," ",errors)
 	quit(0 if errors.is_empty() else 1)
+
+func check_plated_contrast(model, english: bool) -> void:
+	model.setup()
+	var guest := {"brief_kind": "contrast", "brief_en": english}
+	var near := [-0.56, -0.09]
+	var far := [0.56, -0.09]
+	model.dish = [
+		{"id": "carrot", "heat": 8.0, "cut": true, "plate_position": near},
+		{"id": "potato", "heat": 8.0, "cut": true, "plate_position": [-0.42, 0.17]},
+	]
+	var mixed: Dictionary = model._evaluate(model.plate(), guest)
+	model.dish[1].plate_position = far
+	var separated: Dictionary = model._evaluate(model.plate(), guest)
+	verify(separated.score == mixed.score + 8 and separated.feedback != mixed.feedback, "separating real ingredients changes the guest's response and score")
+	# Two kinds with positions missing in an earlier recipe still serve normally.
+	model.dish[1].erase("plate_position")
+	verify(model._evaluate(model.plate(), guest).score == mixed.score, "a legacy recipe still serves without fabricated placement credit")
+	model.dish[1].plate_position = far
+	model.dish[1].id = "carrot"
+	var plain: Dictionary = model._evaluate(model.plate(), guest)
+	model.presentation.strokes = [{"amount_ml": 3.0, "points": [near]}]
+	var dressed: Dictionary = model._evaluate(model.plate(), guest)
+	verify(dressed.score == plain.score + 8 and dressed.feedback != plain.feedback, "one-sided sauce creates two tastes even with one ingredient")
+	model.presentation.strokes[0].points = [near, far]
+	verify(model._evaluate(model.plate(), guest).feedback == plain.feedback, "sauce on both bites does not create plain versus dressed")
+	model.presentation.strokes[0].points = [[0.0, -0.7]]
+	verify(model._evaluate(model.plate(), guest).feedback == plain.feedback, "sauce away from the food does not create a dressed bite")
+	model.presentation.strokes[0].points = [near]
+	model.presentation.broth_ml = 100.0
+	verify(model._evaluate(model.plate(), guest).feedback == plain.feedback, "shared broth does not create a dry sauce side")
+	model.presentation.erase("broth_ml")
+	model.dish[1].id = "shrimp"
+	model.dish[1].heat = 9.0
+	model.dish[1].thermal = {"cooked": 0.5, "char": [0.0, 0.0]}
+	verify(model._evaluate(model.plate(), guest).reason == "raw", "a clever arrangement never hides an undercooked bite")

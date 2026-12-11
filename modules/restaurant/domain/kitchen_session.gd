@@ -541,7 +541,11 @@ func _evaluate(snapshot: Dictionary, customer: Dictionary) -> Dictionary:
 	var final_score: int = clampi(roundi(score), 0, 100)
 	var review: Dictionary = preload("res://modules/restaurant/domain/customer_review.gd").compose(snapshot, customer, _catalog, final_score)
 	if customer.has("brief_kind"):
-		preload("res://modules/restaurant/domain/guest_requests.gd").review(snapshot, customer, _catalog, review)
+		const GuestRequests = preload("res://modules/restaurant/domain/guest_requests.gd")
+		var contrast := GuestRequests.plate_contrast(snapshot, _catalog) if customer.brief_kind == "contrast" else ""
+		GuestRequests.review(snapshot, customer, _catalog, review, contrast)
+		if not contrast.is_empty() and review.reason == "guest_request":
+			final_score = mini(final_score + 8, 100)
 	review["score"] = final_score
 	var mood_before: = int(customer.get("mood_before", 50))
 	var requested_mood_delta: = clampi(roundi((final_score - 50) * 0.42), -24, 24)

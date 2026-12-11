@@ -358,6 +358,7 @@ const COOKING := {
 	"按同一次切出的整组装盘":"Pieces from the same ingredient",
 	"移动食物":"Arrange food",
 	"成品淋酱":"Drizzle sauce",
+	"让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。":"Let them taste two bites separately. Split up the food or drizzle just one side.",
 	"逆时针":"Turn left",
 	"顺时针":"Turn right",
 	"清除酱汁":"Wipe sauce",

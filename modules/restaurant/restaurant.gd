@@ -2073,7 +2073,8 @@ func _show_plating() -> void :
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
 	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
 	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
-	var status_label := _label(modal_body, "", Vector2.ZERO, 19, MUTED)
+	var request_hint := "让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。" if session.current_customer.get("brief_kind", "") == "contrast" else ""
+	var status_label := _label(modal_body, request_hint, Vector2.ZERO, 19, MUTED)
 	status_label.custom_minimum_size.y = 32
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
 	var actions: = _row(modal_body)

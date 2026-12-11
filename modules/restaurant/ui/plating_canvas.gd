@@ -29,7 +29,7 @@ func _ready() -> void :
 	clip_contents = true
 	var ink: = preload("res://modules/restaurant/world/plate_sauce.gd").new()
 	ink.canvas = self
-	ink.z_index = 0
+	ink.z_index = 2 # Finish the food surface, below the nozzle in hand.
 	add_child(ink)
 	# Container layout assigns the final size after _ready. Reproject existing
 	# food then, otherwise opening the workbench places it at the top-left.
