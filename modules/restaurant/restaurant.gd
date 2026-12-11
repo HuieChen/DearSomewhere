@@ -968,7 +968,11 @@ func _change_heat(level: String) -> void :
 	if setting != previous and can_preheat: world.audio.play_stove_detent(setting)
 	world.set_heat_level(session.heat_level)
 	world.set_cooking(session.heating)
-	_notify(session.last_notice)
+	if can_preheat:
+		last_model_notice = session.last_notice
+		toast_time = 0.0
+	else:
+		_notify(session.last_notice)
 	_update_hud()
 
 func _preference_text(npc: Dictionary) -> String:
