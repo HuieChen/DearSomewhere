@@ -53,6 +53,11 @@ var rubbed:=false
 var motion:Tween
 var unwound:=0.0
 var previous_hand:=Vector2.ZERO
+var grip_index:=0
+var grip_offset:=Vector2.ZERO
+var grip_limit:=0.0
+var picked_strand:=PackedVector2Array()
+var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
 var strand_turn:=-1.0
 var strand_bias:=0.0
@@ -61,7 +66,7 @@ var tail_bias:=0.0:
         tail_bias=value
         queue_redraw()
 var end_point:Vector2:
-    get:return Cord.tip_at(unwound,tail_bias)
+    get:return loose_grip_path()[-1]
 var armed:bool:
     get:return Cord.wound_angle(1,unwound)<=0.0
 
@@ -77,7 +82,7 @@ func _has_point(point:Vector2)->bool:
     # Ignore the fastened cord and the opaque paper faces. Any visible fibre
     # of the free end has the same grip, even at small window sizes.
     if ((pixel-WINDING_CENTER)/Vector2(65,58)).length_squared()<=1.0:return false
-    if ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
+    if moving_strand.is_empty() and ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
     var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
     var tolerance:=maxf(18.0,13.0/maxf(scale_factor,.1))
     if pixel.distance_to(end_point)<=tolerance:return true
@@ -88,6 +93,7 @@ func _has_point(point:Vector2)->bool:
     return false
 
 func loose_grip_path()->PackedVector2Array:
+    if not moving_strand.is_empty():return moving_strand
     if strand_turn!=unwound or strand_bias!=tail_bias:
         strand=Cord.loose_path(unwound,tail_bias)
         strand_turn=unwound
@@ -110,6 +116,8 @@ func _gui_input(event:InputEvent)->void:
     if opening:return
     if event.is_action_pressed("ui_left",true) or event.is_action_pressed("ui_right",true):
         _stop_motion()
+        pulling=false
+        moving_strand.clear()
         _turn(KEY_TURN if event.is_action_pressed("ui_left",true) else -KEY_TURN)
         accept_event()
     elif event.is_action_pressed("ui_accept"):
@@ -117,6 +125,17 @@ func _gui_input(event:InputEvent)->void:
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
         _stop_motion()
         previous_hand=BODY.position+event.position/size*BODY.size-WINDING_CENTER
+        picked_strand=loose_grip_path().duplicate()
+        var nearest:=INF
+        for i in range(1,picked_strand.size()):
+            var offset:=picked_strand[i]-WINDING_CENTER-previous_hand
+            if offset.length_squared()<nearest:
+                nearest=offset.length_squared()
+                grip_index=i
+                grip_offset=offset
+        # A tip folded back onto the paper still has its full reach when lifted.
+        grip_limit=maxf(picked_strand[grip_index].distance_to(WINDING_CENTER),
+            Cord.loose_path(0.0)[grip_index].distance_to(WINDING_CENTER))
         pulling=true
         accept_event()
 
@@ -126,6 +145,9 @@ func _track(point:Vector2)->void:
     previous_hand=hand
     if previous.is_equal_approx(hand):return
     if Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()<MIN_GRIP_RADIUS:return
+    # Even a radial move or a reversal at zero turns must move the drawn grip.
+    moving_strand=Cord.held_path(picked_strand,grip_index,hand+grip_offset,grip_limit)
+    queue_redraw()
     _turn(hand.angle_to(previous))
 
 func _turn(angle:float)->void:
@@ -141,12 +163,25 @@ func _turn(angle:float)->void:
 
 func _release_grip()->void:
     pulling=false
-    if opening:return
-    var resting:=Cord.resting_bias(unwound,tail_bias)
-    if is_equal_approx(resting,tail_bias):return
+    if opening or moving_strand.is_empty():return
     _stop_motion()
+    var lifted:=moving_strand.duplicate()
+    var resting:=Cord.loose_path(0.0) if is_zero_approx(unwound) else Cord.laid_down(lifted)
+    strand=resting
+    strand_turn=unwound
+    strand_bias=tail_bias
+    # Undo a backwards drag around the cap, never through its centre.
+    var turn:=(lifted[0]-WINDING_CENTER).angle_to(resting[0]-WINDING_CENTER)
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_property(self,"tail_bias",resting,.18)
+    motion.tween_method(func(amount:float):
+        for i in lifted.size():
+            var local:Vector2=(lifted[i]-WINDING_CENTER).rotated(turn*amount)
+            var end:Vector2=(resting[i]-WINDING_CENTER).rotated(turn*(amount-1.0))
+            moving_strand[i]=WINDING_CENTER+local.lerp(end,amount)
+        queue_redraw(),0.0,1.0,.16)
+    motion.tween_callback(func():
+        moving_strand.clear()
+        queue_redraw())
 
 
 func _notification(what:int)->void:
@@ -184,11 +219,12 @@ func _draw()->void:
     var opacity:=1.0-smoothstep(.04,.86,flap)
     draw_set_transform(-BODY.position*ratio,0.0,ratio)
     draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
-    var tied:=is_zero_approx(unwound) and is_zero_approx(tail_bias)
+    var tied:=moving_strand.is_empty() and is_zero_approx(unwound) and is_zero_approx(tail_bias)
     if cord_art and not tied:
         Cord.draw_on(self,cord_art,art,loose_grip_path(),slip,opacity)
         _button_face(WINDING_CENTER,Vector2(62,58),opacity)
-        _button_face(LOWER_BUTTON,Vector2(66,59),opacity)
+        if moving_strand.is_empty():
+            _button_face(LOWER_BUTTON,Vector2(66,59),opacity)
     draw_set_transform(Vector2.ZERO)
 
 
