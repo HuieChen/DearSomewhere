@@ -213,9 +213,11 @@ func run()->void:
 func verify_clipped_ink(part:Node,inscription:String)->void:
     if DisplayServer.get_name()=="headless":return
     var label:=part.find_child(inscription,true,false) as Label
+    if not verify(is_instance_valid(label),"inscription follows the fragment: "+inscription):return
     await RenderingServer.frame_post_draw
     var with_ink:=root.get_texture().get_image()
-    var crop:=Rect2i(root.get_final_transform()*label.get_global_rect()).intersection(Rect2i(Vector2i.ZERO,with_ink.get_size()))
+    var to_pixels:=root.get_final_transform()*label.get_global_transform_with_canvas()
+    var crop:=Rect2i(to_pixels*Rect2(Vector2.ZERO,label.size)).intersection(Rect2i(Vector2i.ZERO,with_ink.get_size()))
     label.hide()
     await RenderingServer.frame_post_draw
     var without_ink:=root.get_texture().get_image()
