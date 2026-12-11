@@ -18,6 +18,10 @@ var _turning := false
 var _turn_motion: Tween
 var _closing := false
 var _actions: Control
+var _pinned := false
+var _pin_changed := false
+var _pin: Button
+var _clip: Control
 
 static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
     var path := str(Photos.info(id).get("path", ""))
@@ -67,6 +71,7 @@ static func show_photo(game: Control, id: String, done: Callable = Callable(), c
 
 func configure(game: Control, id: String, done: Callable, commit: Callable = Callable()) -> void:
     host=game;photo_id=id;on_put_back=done;accepting=commit
+    _pinned=Photos.beside_letter(game.campaign.journey.state)==id
     name="KeptPhotoViewer"
     set_meta("photo_id",id)
     set_meta("bag_entry_id","campaign:"+id)
@@ -82,6 +87,12 @@ func _build_photo() -> void:
         print_art.queue_free()
     print_art=place(area,photo_id,Rect2(240,54,1120,704))
     (print_art.material as ShaderMaterial).set_shader_parameter("reverse",flipped)
+    print_art.mouse_filter=MOUSE_FILTER_STOP
+    print_art.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    print_art.gui_input.connect(func(event:InputEvent):
+        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+            print_art.accept_event()
+            _flip())
     var rect:=print_art.get_rect()
     if flipped:
         var inset:=minf(rect.size.x*.12,110.0)
@@ -102,6 +113,13 @@ func _build_photo() -> void:
         note.text="[hand]"+words.replace("[","[lb]")+"[/hand]"
         note.rotation=-.009
         note.mouse_filter=MOUSE_FILTER_IGNORE
+    _clip=paper_clip(print_art,flipped)
+    _pin=null
+    if flipped and (accepting.is_valid() or photo_id in Photos.owned(host.campaign.journey.state)):
+        _pin=UI.ink_action(print_art,"",Rect2(rect.size.x-304,rect.size.y-88,274,54),_pin_photo)
+        _pin.name="KeepBesideLetter"
+        _pin.add_theme_font_size_override("font_size",23)
+    _refresh_clip()
     print_art.pivot_offset=print_art.size*.5
     var turn_caption:String=host._tr("翻回正面","Front") if flipped else host._tr("翻看背面","Turn over")
     if is_instance_valid(_actions):
@@ -115,6 +133,47 @@ func _build_photo() -> void:
     turn.name="PhotoTurn"
     var put:=UI.paper_action(_actions,host._tr("放回照片","Put it away"),Rect2(810,787,238,52),_accept)
     put.name="SheetAction_0"
+
+# The same wire sits around the same physical corner on both sides of the print.
+static func paper_clip(art:Control,back:bool,ratio:=1.0)->Control:
+    var wire:=Control.new()
+    wire.name="LetterPhotoClip"
+    wire.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(wire,art,Rect2(art.size.x-63*ratio if back else 35*ratio,-8*ratio,28,70))
+    wire.scale=Vector2.ONE*ratio
+    wire.rotation=.075 if back else -.075
+    wire.draw.connect(func():
+        var points:=PackedVector2Array([Vector2(2,10),Vector2(2,48)])
+        for i in 17:points.append(Vector2(13,48)+Vector2.from_angle(PI-PI*i/16.0)*11)
+        points.append(Vector2(24,10))
+        for i in 17:points.append(Vector2(16,10)+Vector2.from_angle(-PI*i/16.0)*8)
+        points.append(Vector2(8,42))
+        for i in 17:points.append(Vector2(13,42)+Vector2.from_angle(PI-PI*i/16.0)*5)
+        points.append(Vector2(18,18))
+        wire.draw_polyline(points,Color("6b402d"),4.8,true)
+        wire.draw_polyline(points,Color("d99a4f"),2.5,true))
+    return wire
+
+func _refresh_clip()->void:
+    _clip.visible=_pinned
+    if is_instance_valid(_pin):
+        _pin.text=host._tr("取下回形针","Remove the clip") if _pinned else host._tr("写信时放在手边","Keep beside my letter")
+        _pin.accessibility_name=_pin.text
+
+func _pin_photo()->void:
+    if _closing or _turning:return
+    var journey=host.campaign.journey
+    if photo_id in Photos.owned(journey.state):
+        if not Photos.place_beside_letter(journey,"" if _pinned else photo_id):
+            host._show_save_problem(host.campaign.localized_error(journey.last_error))
+            return
+        host._clear_save_problem()
+    else:
+        # The attic print and Rae's offer are not owned until Put away succeeds.
+        _pin_changed=not _pin_changed
+    _pinned=not _pinned
+    _refresh_clip()
+    host.sound.play("paper",-8.0)
 
 func _flip() -> void:
     if _turning or _closing:return
@@ -131,8 +190,13 @@ func _flip() -> void:
 
 func _accept() -> void:
     if _closing or _turning:return
-    if accepting.is_valid() and not accepting.call():
-        host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error));return
+    if accepting.is_valid():
+        var journey=host.campaign.journey
+        var ok:bool=Photos.place_beside_letter(journey,photo_id,accepting) if _pin_changed else accepting.call()
+        if not ok:
+            host._show_save_problem(host.campaign.localized_error(journey.last_error))
+            return
+        host._clear_save_problem()
     request_close()
 
 func request_close() -> void:

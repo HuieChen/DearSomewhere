@@ -37,3 +37,25 @@ static func owned(state: Dictionary) -> Array[String]:
     for id: String in all():
         if state.get("evidence", {}).has(id): result.append(id)
     return result
+
+# The print stays with Anne. A missing preference means her childhood photograph,
+# whereas an explicit empty slot means the player chose to clear the desk.
+static func beside_letter(state: Dictionary) -> String:
+    var choice: Variant = state.get("flags", {}).get("writing_photo", "childhood_photo")
+    if choice is String and choice.is_empty(): return ""
+    var prints := owned(state)
+    if choice is String and choice in prints: return choice
+    return "childhood_photo" if "childhood_photo" in prints else ""
+
+static func place_beside_letter(journey, id: String, acquire := Callable()) -> bool:
+    if not id.is_empty() and (not has(id) or (not acquire.is_valid() and id not in owned(journey.state))):
+        return false
+    var was_set: bool = journey.state.flags.has("writing_photo")
+    var before: Variant = journey.state.flags.get("writing_photo")
+    journey.state.flags.writing_photo = id
+    # A new print and the player's choice belong to the same save. An acquisition
+    # callback can replace state on failure, so restore through journey.state.
+    if (acquire.call() if acquire.is_valid() else journey.save()): return true
+    if was_set: journey.state.flags.writing_photo = before
+    else: journey.state.flags.erase("writing_photo")
+    return false
