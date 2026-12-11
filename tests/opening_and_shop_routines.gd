@@ -126,6 +126,11 @@ func run()->void:
         await key(KEY_E)
         await wait_ready()
         if not verify(host.view==shop and node("ShopConversation")!=null and node("ShopResident").get_meta("scene_cast_id")==id,"enter and meet the correct keeper in "+shop):quit(1);return
+        var leave := node("LeaveShop") as Button
+        var ink_width := leave.get_theme_font("font").get_string_size(leave.text, HORIZONTAL_ALIGNMENT_LEFT,
+            -1, leave.get_theme_font_size("font_size")).x
+        verify(ink_width + leave.get_theme_stylebox("normal").get_minimum_size().x <= leave.size.x,
+            "the full return label fits on the shop exit tab "+shop)
         if shop=="record_store":
             var furniture:=host.stage.get_node("CounterForeground") as Polygon2D
             verify(Geometry2D.is_point_in_polygon(Vector2(1090,628),furniture.polygon),"the record-shop desk still covers the keeper's waist")
