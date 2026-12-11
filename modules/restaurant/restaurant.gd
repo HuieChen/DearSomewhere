@@ -683,7 +683,7 @@ func _choose_first_order() -> void:
 	_paper_modal()
 	_text("挑一份想做的，慢慢来。",24)
 	for order: Dictionary in _first_orders:
-		var hot := order.brief_kind == "comfort"
+		var hot: bool = order.brief_kind == "comfort"
 		var title := "热汤或热菜" if hot else "清爽的一盘"
 		var button := _button(modal_body, "%s · %s" % [order.name, _word(title)], _start_shift.bind(order), 560)
 		button.name = "FirstWarmOrder" if hot else "FirstFreshOrder"

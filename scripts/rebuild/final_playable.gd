@@ -905,7 +905,7 @@ func _install_shop_doors(road: Control) -> void:
 		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
 		if place=="food_truck":
-			var sign := UI.label(door,"",Rect2(-10,9,196,39),23,Color("573f2c"))
+			var sign := UI.label(door,"",Rect2(-10,-57,196,39),23,Color("573f2c"))
 			sign.name = "TruckDoorSign"
 			sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
