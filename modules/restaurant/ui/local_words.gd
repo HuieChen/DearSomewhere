@@ -5,6 +5,7 @@ static var _templates: Array = []
 static var _templates_ready := false
 const EN := {
 	"第一道菜": "First dish",
+	"回厨房": "Back to the kitchen",
 	"第一道菜 · 不计时": "First dish · No timer",
 	"挑一份想做的，慢慢来。": "Choose one. Take your time.",
 	"热汤或热菜": "Something warm",
