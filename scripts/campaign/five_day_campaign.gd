@@ -246,36 +246,15 @@ func _morning_handoff()->void:
     var turns:Array
     match day:
         2:
-            turns=[
-                {"speaker":"Mossner","zh":"这封怎么又回来了？昨天的回执还在，签名倒是叫人一眼就能认出来。还有，压坏的包裹先别拆。","en":"Back already? I still have yesterday’s receipt. I’d know that signature anywhere. Oh, and leave any dented parcels sealed."},
-                {"speaker":"Anne","zh":"等收件人来了，一起看？","en":"Wait till the person it’s for can look with me?"},
-                {"speaker":"Mossner","zh":"对，先问人家一声。照清单一件件摆，缺哪件，那格就空着。","en":"Yes. Ask them first. Lay the pieces out against the list. If something’s missing, leave that space empty."}]
+            turns=[{"speaker":"Mossner","zh":"昨天的信又回来了。回执搁在旁边。那件压坏的包裹，等收件人来一起拆。","en":"Yesterday’s letter came back. I’ve put the receipt beside it. Save the dented parcel for its owner to open with you."}]
         3:
-            turns=[
-                {"speaker":"Mossner","zh":"要转寄的这封，你看，旧签底下还压着存根。你外婆说，它跟迁址簿里的号码是一对，丢不得。","en":"See the stub under the old label on this one? Your grandma always saved those. She said every number had a twin in the change-of-address book."},
-                {"speaker":"Anne","zh":"要是同一个人搬过两回呢？","en":"What if they moved twice?"},
-                {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼重投的日子。","en":"Happened to me once. Both addresses were right, just a week apart. Good thing I checked the date it went back out."}]
+            turns=[{"speaker":"Mossner","zh":"这封转寄了好几回。把纸角迎着光抬一抬。楼上「给将来的我」那封，你外婆说你可以拆。","en":"This one’s been forwarded a few times. Lift a corner towards the light. Your grandma said you could open the envelope upstairs marked ‘For my future self’."}]
         4:
-            turns=[
-                {"speaker":"Mossner","zh":"你瞧这封退件，邮戳都快褪了。","en":"Look at the postmark on this old letter. It’s nearly faded away."},
-                {"speaker":"Anne","zh":"隔了这么久，写信的人还想寄吗？","en":"After all this time, do you think they still want it sent?"},
-                {"speaker":"Mossner","zh":"先搁我这儿吧。等你见着写信的人，问问他还想不想寄。","en":"Leave it here with me. When you see the person who wrote it, ask if they still want to send it."}]
+            turns=[{"speaker":"Mossner","zh":"你看，这张邮戳都褪了。见着写信的人，问问他还想不想寄。","en":"That postmark’s faded. If you see the writer, ask whether they still want it sent."}]
         5:
-            turns=[
-                {"speaker":"Mossner","zh":"待认领格里那张卡，一打开就有音乐。你还记得那段调子吗？","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
-                {"speaker":"Anne","zh":"要是有人认得那首曲子呢？","en":"What if I meet someone who knows the tune?"},
-                {"speaker":"Mossner","zh":"让人家哼两句，你回来听听像不像。要真是做卡的人，再问问这卡是送谁的。","en":"Ask them to hum a bit. You can listen to the card again here. If they made it, find out who it was for."}]
+            turns=[{"speaker":"Mossner","zh":"待认领格里还有一张贺卡。掀开听听？","en":"There’s a card left in the unclaimed tray. Open it and have a listen?"}]
         _:
             return
-    if day==3:
-        turns.push_front({"speaker":"Mossner","zh":"先瞧瞧艾琳这封。地址早不用了，信封上还留着一行小字。","en":"Look at Irene’s first. That address is long gone, but there’s still a line of writing on the envelope."})
-        turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
-        turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
-        turns.append({"speaker":"Mossner","zh":"把纸角迎着光抬一抬。墨会掉，笔尖压下去的印子还在。","en":"Lift a corner towards the light. The ink can go, but the marks the pen pressed into the paper stay."})
-    elif day==4:
-        turns.append({"speaker":"Anne","zh":"我先去趟书店吧。昨天 Maya 把节目单收起来的时候，我还有句话没问出口。","en":"I’ll stop by the bookshop first. There was something I didn’t get to ask Maya before she put the programme away yesterday."})
-    elif day==5:
-        turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Star South’s reply."})
     _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
 
 func _finish_briefing()->bool:
@@ -1578,6 +1557,20 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
+    if journey.token()=="grandmother:0" and not current.get("ambient",false) and current.speaker=="Mossner":
+        var handoff:=DailyDesk.new()
+        handoff.name="PersonalLetterHandoff"
+        UI.place(handoff,dialogue,Rect2(0,0,1600,900))
+        dialogue.move_child(handoff,1)
+        handoff.present_personal_letter(self,func():
+            if host.modal!=dialogue or journey.token()!="grandmother:0":return
+            var error:=complete("grandmother:0",{"heard":true},"post_office")
+            if error.is_empty():
+                pick_desk_letter("grandmother")
+            else:
+                host._show_save_problem(localized_error(error))
+                handoff.get_node("DeskLetter_grandmother").picked_up=false)
+        dialogue.set_line_immediately(first.speaker,first.text)
     dialogue.cue.connect(host.sound.play)
     if journey.token()=="music_home:2" and current.speaker=="小浣熊":
         var card_sound:=AudioStreamPlayer.new()

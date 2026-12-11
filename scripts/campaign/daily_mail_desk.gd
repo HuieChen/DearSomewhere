@@ -31,6 +31,7 @@ const LABELS := {
 var controller:Node
 var small:=false
 var lifting:=false
+var handoff_pickup:Callable
 var _keyboard_pickup_available_at:=0
 
 class DeskLetter extends Button:
@@ -142,6 +143,14 @@ func _input(event:InputEvent)->void:
         if event.is_echo() or Time.get_ticks_msec()<_keyboard_pickup_available_at:
             get_viewport().set_input_as_handled()
 
+func present_personal_letter(owner_node:Node,pickup:Callable)->void:
+    controller=owner_node
+    handoff_pickup=pickup
+    mouse_filter=MOUSE_FILTER_IGNORE
+    counter(self)
+    _letter("grandmother",0,1)
+    invite.call_deferred("grandmother")
+
 func _letter(id:String,index:int,total:int)->Button:
     var btn:=DeskLetter.new()
     btn.name="DeskLetter_"+id
@@ -222,7 +231,7 @@ func _letter(id:String,index:int,total:int)->Button:
         if small:
             if not is_instance_valid(controller.host.modal):controller.approach_sorting_counter(id)
             return
-        if not controller._morning_seen():
+        if not handoff_pickup.is_valid() and not controller._morning_seen():
             controller.open_desk()
             return
         lifting=true
@@ -235,7 +244,10 @@ func _letter(id:String,index:int,total:int)->Button:
         lift.tween_property(shadow,"position",Vector2(7,15),.16)
         await lift.finished
         lifting=false
-        controller.pick_desk_letter(id))
+        if handoff_pickup.is_valid():
+            handoff_pickup.call()
+        else:
+            controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
 

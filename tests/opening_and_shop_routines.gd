@@ -52,7 +52,8 @@ func run()->void:
     var heard:=PackedStringArray()
     for page in 35:
         if node("ReadDialogue")==null:break
-        heard.append(host.modal._spoken.get_parsed_text())
+        var spoken:String=host.modal._spoken.get_parsed_text()
+        if not spoken.is_empty() and not spoken in heard:heard.append(spoken)
         await click(host.modal.advance_name)
     verify(heard.size()==1 and ("grandma" if english else "外婆") in heard[0],"Mossner hands over the letter in a single spoken turn")
     await settle(.65)
