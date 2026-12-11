@@ -562,6 +562,8 @@ func run()->void:
             continue
         var token:String=journey.token()
         var current:Dictionary=journey.current_step()
+        if token in host.campaign.ROUND_VISITS:
+            verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
         if token=="somewhere:0" or token=="maya_truth:letter":
             verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
@@ -818,6 +820,11 @@ func run()->void:
         await settle(.4)
         if node("DeliveryContinue")!=null:
             verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
+            if token in host.campaign.ROUND_VISITS:
+                verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
+                if "--qa-round-saves" in OS.get_cmdline_user_args():
+                    var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"
+                    verify(DirAccess.copy_absolute(journey.path,archive)==OK,"keep the committed postal checkpoint")
             await click("DeliveryContinue")
         if node("LastPhotoInvitation")!=null:
             await click("LastPhotoOfferContinue");await click("Choice_keep")

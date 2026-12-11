@@ -96,6 +96,10 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	d.track_scene_actors(host.walker, figure)
 	var who:="Anne" if choosing or (dog_story and page==1) else guest_name()
 	var line:=_words("choose") if choosing else _words(guest)
+	if not choosing and not appointment() and guest=="resident" and not host.campaign.journey.delivery_record("radio:3").is_empty():
+		line=host._tr("收音机一报时就得落子。刚才那声？那是试播。来一盘？","You have to move when the radio chimes. That last one? Sound check. Fancy a game?")
+	if not choosing and guest=="community" and not host.campaign.journey.delivery_record("music_home:2").is_empty():
+		line=host._tr("刚才那两声，第一声是贺卡，第二声是我！小浣熊笑得棋子都掉了。换你来一盘？","First roar was the card. Second one was me! Raccoon laughed so hard he dropped a stone. Your turn?")
 	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
 	d.configure(who,line,options,"courier_source.jpg",PROFILES[guest][3])
 	if dog_story and page<2:

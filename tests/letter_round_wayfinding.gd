@@ -21,9 +21,15 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     var j=host.campaign.journey
     j.path=folder+"round.json"
+    for shortcut in [KEY_M,KEY_J,KEY_B,KEY_T]:
+        await key(shortcut)
+        verify(not is_instance_valid(host.modal),"cover cannot open a field tool with "+OS.get_keycode_string(shortcut))
     host.core.new_game()
     j.new_journey()
     j.state.intro_seen=true
+    host._post_office_room(0)
+    await wait_ready()
+    verify(host.view=="post_office_room" and is_instance_valid(node("PostOfficeInterior")),"map comparisons start in the post office")
     var fresh:Dictionary=j.state.duplicate(true)
     var routes:Array[String]=[]
     for event:Dictionary in j.catalog.events:
@@ -33,8 +39,33 @@ func run()->void:
         j.state.events[event.id].collected=true
         for i:int in event.steps.size():
             j.state.events[event.id].step=i
+            if event.id=="cici_forward" and i==2:
+                verify(not host.campaign.has_mail_to_present(),"no new address until the forwarding label is attached")
+                j.state.events[event.id].choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
             if not host.campaign.has_mail_to_present():continue
+            if j.token()=="cici_forward:2":
+                verify(("paw print" if english else "爪印") in host.campaign.round_question() and not ("community centre" if english else "社区中心") in host.campaign.round_question(),"the forwarding label recalls the first delivery rather than printing the destination")
+            if event.id in ["returned_mayor","cici_forward"]:
+                j.state.events[event.id].choices["0"]={"seen":[0,1],"return_disposition":"signed_return"}
+                host._map()
+                await settle(.35)
+                var slip:=node("MapObservationSlip")
+                var card:=node("MapObservedMarks") as Label
+                verify(slip!=null and slip.position.y>=195 and slip.get_rect().end.y<node("MapHunch").position.y,"full envelope and proof fit between the upper edge and actions: "+j.token())
+                verify(card!=null and card.get_line_count()==card.get_visible_line_count(),"all proof lines stay visible: "+j.token())
+                if event.id=="cici_forward":verify(node("FiledForwardingLabel")!=null,"the physical address travels with the dated record")
+                await shot("proof-"+str(event.id))
+                host._close()
+                await process_frame
             routes.append(j.token())
+            j.state.evidence.notebook="外婆的本子"
+            var last_page:int=host.campaign.FieldBook.COUNTS[int(event.day)-1]-1
+            verify(host.campaign.current_excerpt().is_empty(),"no passage carried in from another stop "+j.token())
+            verify(not host.campaign.toggle_excerpt(j.token(),last_page+1,0),"cannot copy a future entry "+j.token())
+            verify(host.campaign.toggle_excerpt(j.token(),last_page,0),"copy last unlocked entry "+j.token())
+            verify(host.campaign.current_excerpt().page==last_page and host.campaign.current_hunch().is_empty(),"the notebook cannot pick a destination "+j.token())
+            verify(host.campaign.toggle_excerpt(j.token(),last_page,0) and host.campaign.current_excerpt().is_empty(),"remove an excerpt without affecting the route "+j.token())
+            print("BOOK_ROUTE ",event.day," ",j.token())
             verify(host.campaign.ROUND_LEADS.has(j.token()),"authored lead for "+j.token())
             verify(not host.campaign.round_question().is_empty(),"readable before asking "+j.token())
             verify(host.campaign.current_hunch().is_empty(),"a new inquiry starts with a clean map "+j.token())
@@ -72,6 +103,7 @@ func run()->void:
     host._world("food_truck")
     await settle(.4)
     await key(KEY_M)
+    verify(node("BookFromMap")==null,"cannot consult an unreceived notebook")
     verify(node("MapObservedMarks")==null,"an older save without observations does not gain the missing stamp")
     await key(KEY_ESCAPE)
     j.state.events.mayor.choices["0"]={"seen":[0]}
@@ -227,10 +259,87 @@ func run()->void:
     record=node("CampaignJournalText") as RichTextLabel
     if not verify(record!=null and is_equal_approx(record.get_v_scroll_bar().value,offset),"folding the map restores the field notes at their reading position"):quit(1);return
     await key(KEY_ESCAPE)
+    await key(KEY_M)
+    await click("TurnMapTestimony")
+    await key(KEY_J)
+    if not verify(node("JournalClasp")!=null,"J from the map still respects the clasp"):quit(1);return
+    await click("JournalClasp")
+    await settle(.5)
+    await click("JournalCoverEdge")
+    await settle(.85)
+    await click("JournalNext")
+    await settle(.4)
+    if not verify(node("CopyJournalParagraph04")!=null,"the authored passage accepts pointer or focus"):quit(1);return
+    await click("CopyJournalParagraph04")
+    var picked:Dictionary=host.campaign.current_excerpt()
+    if not verify(picked.get("page")==1 and picked.get("paragraph")==4,"Anne actually chooses the paragraph about duck shoes"):quit(1);return
+    var quote:String=picked.text
+    verify(node("CopyJournalParagraph04").get_node("ExcerptMark").visible and not node("CopyJournalParagraph03").get_node("ExcerptMark").visible,"only the chosen margin is marked")
+    await shot("duck-shoes")
+    await click("CloseGrandmaNotebook")
+    await settle(.4)
+    if not verify(node("MapLetterLead")!=null and quote in node("MapLetterLead").text,"the quote returns to the original map"):quit(1);return
+    verify(node("MapLetterLead").get_line_count()<=3 and node("MapSourcePaper").get_global_rect().encloses(node("MapLetterLead").get_global_rect()),"full duck-shoe quote fits the paper")
+    verify(j.load_journey() and j.token()=="offer:1" and host.campaign.current_excerpt().text==quote and host.campaign.current_hunch()==chosen_stop,"passage survives reload without changing the guess or stage")
+    verify(host.campaign.current_excerpt("mayor").is_empty(),"no cross-letter quote")
+    verify("02" in host.campaign.mailbag_note() and pen in host.campaign.mailbag_note(),"mailbag carries the same page with the stamp")
+    var lang_before:String=host.preferences.values.language
+    host.preferences.values.language="zh" if english else "en"
+    var other:Dictionary=host.campaign.current_excerpt()
+    verify(other.text!=quote and other.page==1 and other.paragraph==4 and ("小黄鸭" if english else "duck shoes") in other.text,"switching languages keeps the same authored passage")
+    host.preferences.values.language=lang_before
+    await shot("compared")
+    var book_label:=node("MapLetterLead") as Label
+    var original_quote:=book_label.text
+    var pages_count:=0
+    for i in 12:
+        var entry:Dictionary=host.campaign.FieldBook.entry_at(i)
+        for line:String in entry[host.preferences.values.language]:
+            var full:String=host.campaign.excerpt_line({"page":i,"text":line})
+            var original:Array[String]=[full]
+            var parts:Array[String]=host.PaperMap.source_pages(original,book_label)
+            verify("".join(parts).replace(" ","")==full.replace(" ",""),"all printed words survive paging on leaf "+str(i+1))
+            for section:String in parts:
+                book_label.text=section
+                verify(book_label.get_line_count()<=2 and book_label.get_visible_line_count()==book_label.get_line_count(),"full source fits the live paper on leaf "+str(i+1))
+                pages_count+=1
+    print("EXCERPT_PAGES ",pages_count)
+    book_label.text=original_quote
+    await click("TurnMapTestimony")
+    var account:String=node("MapLetterLead").text
+    await click("BookFromMap")
+    await settle(.85)
+    verify(node("JournalLeafContent").get_meta("entry_id")=="p02","comparison reopens the chosen page")
+    await key(KEY_ESCAPE)
+    verify(node("MapLetterLead").text==account,"returning without an edit keeps the witness")
+    await key(KEY_ESCAPE)
+    await key(KEY_T)
+    await click("OpenMailRecords")
+    var notes:=node("CampaignJournalText") as RichTextLabel
+    verify(notes.text.count(quote)==1 and notes.text.find(pen)<notes.text.find(quote) and notes.text.find(quote)<notes.text.find("Maya"),"same-letter ink, excerpt and witnesses are grouped in reading order")
+    await shot("grouped")
+    for name in ["MapFromMailRecords","BookFromMailRecords","BackToTasks"]:
+        var tab:=node(name) as Button
+        verify(tab.get_theme_font("font").get_string_size(tab.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tab.get_theme_font_size("font_size")).x+tab.get_theme_stylebox("normal").get_minimum_size().x<=tab.size.x,"full caption fits "+name)
+    await click("BookFromMailRecords")
+    await settle(.85)
+    node("CopyJournalParagraph03").grab_focus()
+    await key(KEY_ENTER)
+    verify(host.campaign.current_excerpt().get("paragraph")==3,"keyboard can replace the quotation")
+    await key(KEY_ENTER)
+    verify(host.campaign.current_excerpt().is_empty(),"second activation unclips the passage")
+    await key(KEY_ESCAPE)
+    verify(node("CampaignJournalText")!=null and quote not in node("CampaignJournalText").text and "Maya" in node("CampaignJournalText").text,"removing an excerpt preserves the testimony")
+    await key(KEY_ESCAPE)
+    verify(host.campaign.toggle_excerpt("offer:1",1,4),"restore reference before the next delivery")
     j.state.day=4
     j.state.selected="solmere"
     for predecessor:String in j.event("solmere").get("after",[]):j.state.events[predecessor].done=true
     j.state.events.solmere.collected=true
+    j.state.events.solmere.step=1
+    verify(j.token()=="solmere:1" and host.campaign.current_excerpt().is_empty(),"a new letter does not inherit the old bookmark")
+    verify(not host.campaign.toggle_excerpt("offer:1",1,4),"a stale reader cannot mark the new envelope")
+    verify(host.campaign._letter_history(english).count(quote)==1,"the previous passage is still in the archive once")
     var relay:Array=j.event("solmere").steps
     for index in range(2,7):
         j.state.events.solmere.step=index

@@ -87,7 +87,7 @@ func _draw()->void:
 			contour.append(center+Vector2(cos(angle),sin(angle))*(r+softness))
 	contour.append(contour[0])
 	if nameplate_texture:
-		draw_texture_rect(nameplate_texture,paper,false,tint*Color("e5d5b6") if has_focus() else tint)
+		draw_texture_rect(nameplate_texture,paper,false,tint*Color("e5d5b6") if has_focus() else tint*preload("res://scripts/ui/paper_ui.gd").STOCK_TINT)
 	else:
 		var shadow:=PackedVector2Array()
 		for point in contour:shadow.append(point+Vector2(0,2))
