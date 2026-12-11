@@ -247,26 +247,28 @@ func open_seal()->void:
 
 func _draw()->void:
     var ratio:=size/BODY.size
+    # Composite the paper repairs and the original ink at full opacity.
+    # Fading these layers separately brings the printed cord back through the repair.
+    if art and flap<1.0:
+        draw_set_transform(-BODY.position*ratio,0.0,ratio)
+        draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE)
+        var tied:=moving_strand.is_empty() and is_zero_approx(unwound) and is_zero_approx(tail_bias) and grip_lift<=0.001
+        if cord_art and not tied:
+            var fastened:=Cord.fastened_path(unwound)
+            Cord.draw_fastening(self,cord_art,art,fastened,1.0)
+            _button_face(WINDING_CENTER,Vector2(62,58),1.0)
+            _button_face(LOWER_BUTTON,Vector2(66,59),1.0)
+            Cord.draw_loose(self,cord_art,_paid_strand(fastened),1.0-slip)
+        draw_set_transform(Vector2.ZERO)
     if flap>0.0 and open_art:
         var lip:=(MOUTH_Y-BODY.position.y)*ratio.y
         var top:=Rect2(OPEN_IMAGE.position,Vector2(OPEN_IMAGE.size.x,MOUTH_Y-OPEN_IMAGE.position.y))
         var bottom:=Rect2(top.position.x,MOUTH_Y,top.size.x,OPEN_IMAGE.end.y-MOUTH_Y)
         var left:=(top.position.x-BODY.position.x)*ratio.x
         var height:=top.size.y*ratio.y*smoothstep(0.0,1.0,flap)
-        draw_texture_rect_region(open_art,Rect2(left,lip,bottom.size.x*ratio.x,bottom.size.y*ratio.y),bottom)
-        if height>.1:draw_texture_rect_region(open_art,Rect2(left,lip-height,top.size.x*ratio.x,height),top)
-    if flap>=1.0 or not art:return
-    var opacity:=1.0-smoothstep(.04,.86,flap)
-    draw_set_transform(-BODY.position*ratio,0.0,ratio)
-    draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE,Color(1,1,1,opacity))
-    var tied:=moving_strand.is_empty() and is_zero_approx(unwound) and is_zero_approx(tail_bias) and grip_lift<=0.001
-    if cord_art and not tied:
-        var fastened:=Cord.fastened_path(unwound)
-        Cord.draw_fastening(self,cord_art,art,fastened,opacity)
-        _button_face(WINDING_CENTER,Vector2(62,58),opacity)
-        _button_face(LOWER_BUTTON,Vector2(66,59),opacity)
-        Cord.draw_loose(self,cord_art,_paid_strand(fastened),opacity*(1.0-slip))
-    draw_set_transform(Vector2.ZERO)
+        var reveal:=Color(1,1,1,smoothstep(0.0,.86,flap))
+        draw_texture_rect_region(open_art,Rect2(left,lip,bottom.size.x*ratio.x,bottom.size.y*ratio.y),bottom,reveal)
+        if height>.1:draw_texture_rect_region(open_art,Rect2(left,lip-height,top.size.x*ratio.x,height),top,reveal)
 
 
 func _button_face(center:Vector2,radius:Vector2,opacity:float)->void:
