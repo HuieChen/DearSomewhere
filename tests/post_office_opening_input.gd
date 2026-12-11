@@ -67,7 +67,7 @@ func _run() -> void:
 			await _wait(func(): return host.view == "post_office_room","exterior door walks back into left room")
 			_check(host.post_office_room_index == 0,"outside reentry uses supplied left interior")
 			await _key(KEY_ESCAPE)
-			await _text("Save and title" if locale == "en" else "保存并回到封面")
+			await _text("Save & return to title" if locale == "en" else "保存并回封面")
 			await _named("ContinueShift")
 			await _named("LegacyJourney" if _node("LegacyJourney")!=null else "ChapterDay1")
 			await _wait(func():return host.view!="title" and not host.busy,"chapter resumes the saved interior")
