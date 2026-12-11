@@ -31,10 +31,12 @@ func press(at:Vector2,down:bool)->void:
 func open_map()->Control:
 	game._map();await settle(.3)
 	return game.modal.find_child("Map_post_office",true,false).get_parent()
-func wait_arrival()->void:
-	var deadline:=Time.get_ticks_msec()+4000
+func wait_arrival()->bool:
+	# This check covers input ownership. The separate map-response suite measures latency.
+	var deadline:=Time.get_ticks_msec()+18000
 	while game.busy and Time.get_ticks_msec()<deadline:await process_frame
 	check(not game.busy,"Scene change completed")
+	return not game.busy
 func wait_dismissal()->void:
 	# Paper now leaves over 120 ms; the former 80 ms settle predates that motion.
 	var deadline:=Time.get_ticks_msec()+500
@@ -73,7 +75,8 @@ func run()->void:
 		await key(KEY_TAB,true);await key(KEY_TAB)
 		check(map._active_destination()==chess,locale+" repeat keyboard navigation restores correct marker")
 		await shot("keyboard_over_stationary_pointer_"+locale)
-		await key(KEY_ENTER);await wait_arrival()
+		await key(KEY_ENTER)
+		if not await wait_arrival():quit(1);return
 		check(game.core.state.location=="chess_stall",locale+" Enter travels to indicated focus rather than old hovered building")
 		map=await open_map();post=map.get_node("Map_post_office");community=map.get_node("Map_community_center");at=community.get_global_rect().get_center()
 		post.grab_focus();await move(at);await key(KEY_TAB)
@@ -83,7 +86,8 @@ func run()->void:
 		await move(Vector2(20,20));await press(Vector2(20,20),false)
 		check(not game.busy and is_instance_valid(game.modal),locale+" release outside cancels navigation")
 		check(map._hovered_destination==null and map._pressed_destination==null,locale+" empty space clears hover and pressed targets")
-		await move(at);await press(at,true);await press(at,false);await wait_arrival()
+		await move(at);await press(at,true);await press(at,false)
+		if not await wait_arrival():quit(1);return
 		check(game.core.state.location=="community_center",locale+" pointer click travels to its indicated building")
 		map=await open_map();post=map.get_node("Map_post_office");community=map.get_node("Map_community_center")
 		post.grab_focus();await move(community.get_global_rect().get_center());await key(KEY_TAB,true)
