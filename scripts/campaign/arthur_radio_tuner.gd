@@ -1,0 +1,256 @@
+extends Control
+
+signal tuned
+signal cue(kind: String)
+signal redraw
+
+const UI := preload("res://scripts/ui/paper_ui.gd")
+const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
+const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
+const RADIO := Rect2(257,239,812,406)
+const SCALE := Rect2(348,374,635,49)
+const KNOB := Vector2(915,525)
+const STATIONS := [.24,.48,.73]
+const SIGNALS := [
+    "res://assets/audio/foley/wind_bed.ogg",
+    "res://assets/audio/bell.wav",
+    "res://assets/audio/afternoon.wav",
+]
+const AUDIO_LEVELS := [-27.0,-30.0,-23.0]
+const WIDTH := .10
+const HOLD_SECONDS := .62
+const INK := Color("62422e")
+
+var locale: bool
+var frequency := .08
+var _held := -1
+var _last_angle := 0.0
+var _settled := 0.0
+var _station := -1
+var _receiving := false
+var _bell_wait := 0.0
+var _audio: Array[AudioStreamPlayer] = []
+var _noise: AudioStreamPlayer
+var _status: Label
+var _completed := false
+var _dismiss: Callable
+
+func text(zh: String, en: String) -> String:
+    return en if locale else zh
+
+func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
+    locale = in_english
+    _dismiss = dismiss
+    frequency = clampf(initial,0,1)
+    var shade := ColorRect.new()
+    shade.color = Color(.065,.05,.042,.48)
+    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(shade,self,Rect2(0,0,1600,900))
+    _prop("tabletop.png",Rect2(139,400,1351,440))
+    _prop("radio.png",RADIO)
+    var print := Control.new()
+    print.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(print,self,Rect2(0,0,1600,900))
+    print.draw.connect(_draw_dial.bind(print))
+    redraw.connect(print.queue_redraw)
+    var scale_input := _input_surface("RadioScale",SCALE.grow(16),text("沿刻度找台","Search the tuning scale"))
+    scale_input.gui_input.connect(_radio_input.bind(0))
+    var dial := _input_surface("TuneRadioDial",Rect2(KNOB-Vector2(62,61),Vector2(124,122)),text("转动调谐旋钮","Turn the tuning knob"))
+    dial.gui_input.connect(_radio_input.bind(1))
+    var note := Reconciliation.sheet(self,Rect2(1090,489,319,274),Color("f1ddba"),true)
+    Reconciliation.ink(note,text("维修店试音笺","Repair shop test slip"),Rect2(24,15,275,44),25)
+    var instruction := UI.label(note,text("请找晚间那段曲子。\n风声和报时钟也能收到。","Find the evening tune.\nThe wind and the time bell both come through."),Rect2(24,65,272,88),21,INK)
+    instruction.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    instruction.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    _status=Reconciliation.ink(note,"",Rect2(24,145,272,53),19,INK)
+    _status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var confirm := UI.ink_action(note,text("留在这个台","Keep this station"),Rect2(24,206,264,50),_keep_station)
+    confirm.name="ConfirmRadioStation"
+    var close := UI.ink_action(self,"×",Rect2(1443,185,67,61),request_close)
+    close.name="CloseRadioTuner"
+    close.accessibility_name=text("放下收音机","Put the radio down")
+    _install_audio()
+    _describe_signal()
+    dial.grab_focus()
+
+func _prop(file: String, bounds: Rect2) -> void:
+    var image := TextureRect.new()
+    image.texture = Bitmap.texture("res://assets/authoring/arthur_radio_20261211/"+file)
+    image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(image,self,bounds)
+
+func _input_surface(id: String, rect: Rect2, caption: String) -> Control:
+    var control := Control.new()
+    control.name = id
+    control.focus_mode = Control.FOCUS_ALL
+    control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    control.accessibility_name = caption
+    control.accessibility_description = text("拖动或用左右方向键调谐。","Drag or use the left and right arrows to tune.")
+    UI.place(control,self,rect)
+    return control
+
+func _draw_dial(face: Control) -> void:
+    var line := SCALE.position+Vector2(0,25)
+    face.draw_line(line,line+Vector2(SCALE.size.x,0),INK,2,true)
+    for tick in 25:
+        var x := SCALE.position.x + SCALE.size.x*tick/24.0
+        face.draw_line(Vector2(x,line.y),Vector2(x,line.y-(15 if tick%4==0 else 7)),INK,2,true)
+    var at := SCALE.position.x+SCALE.size.x*frequency
+    face.draw_line(Vector2(at,SCALE.position.y-13),Vector2(at,SCALE.end.y+2),Color("9b3b31"),3.6,true)
+    var angle := lerpf(-.78,.78,frequency)*PI
+    var marker := KNOB+Vector2.UP.rotated(angle)*45
+    face.draw_circle(marker,4.4,INK,true,-1,true)
+    var strength := _strength(_station)
+    var gauge := SCALE.position+Vector2(0,44)
+    for tick in 5:
+        if strength<.10+tick*.17:break
+        var origin := gauge+Vector2(tick*12,0)
+        face.draw_line(origin,origin+Vector2(0,5),INK,3,true)
+    var focus := get_viewport().gui_get_focus_owner()
+    if focus==get_node_or_null("TuneRadioDial"):
+        face.draw_arc(KNOB,66,0,TAU,48,Color("e9c496"),2,true)
+    elif focus==get_node_or_null("RadioScale"):
+        face.draw_rect(SCALE.grow(19),Color("e9c496"),false,2,true)
+
+func _radio_input(event: InputEvent, widget: int) -> void:
+    if _completed:return
+    if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+        _tune(frequency+(.018 if event.keycode==KEY_RIGHT else -.018))
+        accept_event()
+        return
+    var source:=get_node("RadioScale" if widget==0 else "TuneRadioDial") as Control
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        var point:Vector2 = source.get_transform()*event.position
+        if event.pressed:
+            source.grab_focus()
+            _held = widget
+            _last_angle = (point-KNOB).angle()
+            if widget==0:_tune(inverse_lerp(SCALE.position.x,SCALE.end.x,point.x))
+        elif _held==widget:
+            _held=-1
+        accept_event()
+    elif event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_LEFT and _held==widget:
+        var point:Vector2 = source.get_transform()*event.position
+        if widget==0:
+            _tune(inverse_lerp(SCALE.position.x,SCALE.end.x,point.x))
+        else:
+            var r:=point-KNOB
+            if r.length_squared()>81:
+                var angle := r.angle()
+                _tune(frequency+wrapf(angle-_last_angle,-PI,PI)/(PI*1.56))
+                _last_angle=angle
+        accept_event()
+
+func _tune(value: float) -> void:
+    var next := clampf(value,0,1)
+    if is_equal_approx(next,frequency):return
+    frequency = next
+    _settled = 0.0
+    _station = -1
+    _receiving = false
+    _describe_signal()
+    redraw.emit()
+
+func _strength(index: int) -> float:
+    if index < 0:return 0.0
+    return 1.0-smoothstep(.011,WIDTH,absf(STATIONS[index]-frequency))
+
+func _process(delta: float) -> void:
+    if _audio.is_empty() or _completed:return
+    var best := 0.0
+    var station := -1
+    for i in _audio.size():
+        var strength := _strength(i)
+        _audio[i].volume_db = lerpf(-58.0,AUDIO_LEVELS[i],strength*strength)
+        if strength>best:
+            best = strength
+            station = i
+    _noise.volume_db = lerpf(-39.0,-67.0,best)
+    _bell_wait-=delta
+    if station==1 and best>.38 and _bell_wait<=0.0:
+        _audio[1].play()
+        _bell_wait=2.15
+    _station=station
+    if best>.83 and _held<0:
+        _settled+=delta
+    else:
+        _settled=0.0
+    var receiving := _settled>=HOLD_SECONDS
+    if receiving!=_receiving:
+        _receiving=receiving
+        _describe_signal()
+    redraw.emit()
+
+func _describe_signal() -> void:
+    if not is_instance_valid(_status):return
+    if not _receiving:
+        _status.text=text("刻度间有沙沙声。","Static between stations.")
+        return
+    var heard := [
+        text("听清了，是一阵风。","Clear now. That’s wind."),
+        text("钟响一声，又静了。","One bell, then silence."),
+        text("几声琴弦接成了曲子。","A tune comes through the speaker.")
+    ]
+    _status.text=heard[_station]
+
+func _keep_station() -> void:
+    if _completed:return
+    if not _receiving:
+        _status.text=text("指针还没停稳。","Let the needle settle.")
+    elif _station!=2:
+        _status.text=text("还听不出笺上说的曲子。","The tune on the slip isn’t here.")
+    else:
+        tuned.emit()
+
+func request_close() -> void:
+    if _dismiss.is_valid():_dismiss.call()
+
+func recover_save() -> void:
+    _status.text=text("这次试音还没记好，可以再试。","This station hasn’t been saved. Try again.")
+
+func finish() -> void:
+    _completed=true
+    cue.emit("paper")
+
+func _install_audio() -> void:
+    for index in SIGNALS.size():
+        var path: String = SIGNALS[index]
+        var stream: AudioStream
+        if path.ends_with(".ogg"):
+            var wind := AudioStreamOggVorbis.load_from_file(path)
+            if wind != null:wind.loop=true
+            stream=wind
+        else:
+            var wav := AudioStreamWAV.load_from_file(path)
+            if wav != null and index != 1:
+                wav.loop_mode=AudioStreamWAV.LOOP_FORWARD
+                wav.loop_end=roundi(wav.get_length()*wav.mix_rate)
+            stream=wav
+        var player := _player(stream,AudioFeedback.AMBIENT_BUS)
+        _audio.append(player)
+        if index!=1 and stream!=null:player.play()
+    var stream := AudioStreamWAV.new()
+    stream.mix_rate=12000
+    stream.format=AudioStreamWAV.FORMAT_16_BITS
+    stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+    stream.loop_end=24000
+    var data:=PackedByteArray()
+    data.resize(stream.loop_end*2)
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=321
+    var average:=0.0
+    for sample in stream.loop_end:
+        average=lerpf(average,rng.randf_range(-1.0,1.0),.21)
+        data.encode_s16(sample*2,roundi(average*15000))
+    stream.data=data
+    _noise=_player(stream,AudioFeedback.AMBIENT_BUS)
+    _noise.play()
+
+func _player(stream: AudioStream, bus: String) -> AudioStreamPlayer:
+    var player := AudioStreamPlayer.new()
+    player.bus=bus
+    player.stream=stream
+    player.volume_db=-64
+    add_child(player)
+    return player

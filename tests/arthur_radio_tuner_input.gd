@@ -1,0 +1,64 @@
+extends "res://tests/five_day_playthrough.gd"
+
+func run() -> void:
+    if not OS.get_user_data_dir().contains("radio"):
+        quit(2)
+        return
+    var english := "--english" in OS.get_cmdline_user_args()
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    root.size=Vector2i(1024,768) if english else Vector2i(1280,720)
+    root.unfocusable=true
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.preferences.values.language="en" if english else "zh"
+    var j=host.campaign.journey
+    verify(j.new_journey(),"isolated delivery save opens")
+    j.state.day=4
+    j.state.intro_seen=true
+    j.state.selected="radio"
+    j.state.briefings={"4":true}
+    for dependency:String in j.event("radio").get("after",[]):
+        j.state.events[dependency].step=j.event(dependency).steps.size()
+        j.state.events[dependency].done=true
+    j.state.events.radio.step=3
+    j.state.events.radio.collected=true
+    host._post_office_room(0)
+    await wait_ready()
+    if not await open_current():quit(1);return
+    var board := node("ArthurRadioTuner")
+    if not verify(is_instance_valid(board),"Arthur offers the object before the end of his delivery dialogue"):quit(1);return
+    var cabinet := node("RadioScale")
+    var scale:Rect2 = board.get_global_transform()*board.SCALE
+    var knob:Vector2=board.get_global_transform()*board.KNOB
+    var before:float=board.frequency
+    await slide_on_desk(knob+Vector2(0,-35),knob+Vector2(35,0))
+    verify(board.frequency>before+.17,"a circular drag moves the same printed needle")
+    await click_at(scale.position+scale.size*Vector2(.48,.5))
+    await settle(.78)
+    verify(board._receiving and board._station==1 and board._audio[1].stream!=null,"the bell can be tuned and heard as a separate station")
+    await click("ConfirmRadioStation")
+    verify(j.token()=="radio:3" and not j.work("radio").get("radio_tuned",false),"choosing the time bell does not finish the radio")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(not is_instance_valid(node("ArthurRadioTuner")),"put the radio down without advancing the day")
+    if not await open_current():quit(1);return
+    board=node("ArthurRadioTuner")
+    if not verify(is_instance_valid(board) and absf(board.frequency-.48)<.02,"the original station is still dialed in on return"):quit(1);return
+    node("TuneRadioDial").grab_focus()
+    await key(KEY_RIGHT)
+    verify(board.frequency>.49,"keyboard uses the same dial position as the mouse")
+    await click_at(scale.position+scale.size*Vector2(.73,.5))
+    await settle(.81)
+    verify(board._receiving and board._station==2 and board._audio[2].playing,"the same afternoon tune used at the chess table is playing on the radio")
+    await shot("arthur-radio-verified")
+    await click("ConfirmRadioStation")
+    verify(j.work("radio").get("radio_tuned",false) and is_instance_valid(node("AdvanceDialogue")),"a verified tune is saved before Arthur’s original conversation continues")
+    for i in 45:
+        if j.token()!="radio:3":break
+        await key(KEY_SPACE)
+    verify(j.state.events.radio.done,"the tuned radio remains part of the normal delivery")
+    print("RADIO_INPUT checks=",checks," failures=",errors)
+    host.sound.shutdown()
+    quit(0 if errors.is_empty() else 1)

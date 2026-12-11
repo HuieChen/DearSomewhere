@@ -49,7 +49,8 @@ func run() -> void:
     await click("OpenTasks")
     var line:=node("CurrentTask") as Label
     if verify(line!=null,"the first assignment occupies the first printed row"):
-        verify(line.get_rect().size.y<=78 and absf(line.position.y-296)<1.0,"the assignment fits the supplied writing line")
+        var paper:=line.get_parent() as Control
+        verify(Rect2(Vector2.ZERO,paper.size).encloses(line.get_rect()) and line.get_line_height()*line.get_line_count()<=line.size.y,"the assignment fits on the supplied writing paper")
     await shot("tasks-open")
     verify(is_instance_valid(node("CurrentTask")) and not (node("CurrentTask") as Label).text.is_empty(), "task button opens a current, localized assignment")
     await key(KEY_ESCAPE)
@@ -86,6 +87,17 @@ func run() -> void:
         row.grab_focus()
         await key(KEY_ENTER)
         await shot("matched-register")
+        verify(node("CampaignFinish").disabled,"observing both sources leaves the choice of docket to the player")
+        await click("ReturnDisposition_unclaimed")
+        await click("CampaignFinish")
+        verify(journey.token()=="returned_mayor:0","an unclaimed docket cannot account for the signed receipt")
+        await click("ReturnDisposition_signed_return")
+        await shot("return-docket")
+        await key(KEY_ESCAPE)
+        await settle(.45)
+        host.campaign.open_current()
+        await settle(.5)
+        verify(host.modal.answer.get("return_disposition")=="signed_return","the handling decision survives closing the desk")
         await click("CampaignFinish")
         await wait_ready()
         if is_instance_valid(host.modal): await key(KEY_ESCAPE)

@@ -7,6 +7,20 @@ const DISPATCH_DAY := 12
 const FORWARDING_REFERENCE := 47
 const REGISTER := [[2,47,11,"lane"],[9,74,17,"lane"],[9,47,17,"river"],[16,47,11,"river"],[13,74,17,"river"]]
 const ENTRANCES := {"lane":1,"river":2}
+const RETURN_DISPOSITIONS := {
+    "unclaimed":["无人签收","Unclaimed"],
+    "mailroom":["收发室代签","Mailroom signed"],
+    "signed_return":["本人签收后退回","Signed, then returned"],
+}
+
+static func return_discrepancy(answer:Dictionary) -> String:
+    var seen:Array = answer.get("seen",[])
+    if not 0 in seen or not 1 in seen:return "compare"
+    var tag := str(answer.get("return_disposition",""))
+    if tag=="signed_return":return ""
+    if tag=="unclaimed" or tag=="mailroom":return tag
+    return "choose"
+
 
 static func next_change(row: int) -> int:
     var change := -1

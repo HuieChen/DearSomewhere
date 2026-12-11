@@ -906,6 +906,8 @@ func _inspection() -> void:
         if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
             preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe","tarot_carton" if expected_token=="tarot_damage:0" else "show_program")
         if step.has("card_match"):_refresh_card_evidence()
+        elif expected_token=="returned_mayor:0":
+            _return_work()
         else:finish_button.disabled = seen.size() < pages.size())
     var folding_card := expected_token=="music_found:1"
     if folding_card:
@@ -978,10 +980,47 @@ func _inspection() -> void:
     read_detail.call()
     desk.examined.connect(read_detail)
     desk.spread_examined.connect(func(_index:int):read_detail.call())
+    if expected_token=="returned_mayor:0":
+        _return_work()
     if step.has("card_match"):
         _card_match_actions()
         _refresh_card_evidence()
         if page in seen and answer.get("card_match","")!=step.card_match:read_detail.call()
+
+func _return_work() -> void:
+    var comparison: Array = answer.get("seen",[])
+    var choose := area.get_node_or_null("ReturnDocket")
+    if is_instance_valid(choose):
+        area.remove_child(choose)
+        choose.queue_free()
+    finish_button.disabled = not (0 in comparison and 1 in comparison) or not answer.has("return_disposition")
+    if page != 1 or not (0 in comparison and 1 in comparison):return
+    var docket := Reconciliation.new()
+    docket.name = "ReturnDocket"
+    docket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    UI.place(docket,area,Rect2(800,225,250,193))
+    docket.docket_return(answer,controller.host.preferences.values.language=="en")
+    docket.revised.connect(func(changes:Dictionary,cue:String,node_name:String):
+        var previous := answer.duplicate(true)
+        var had_focus := get_viewport().gui_get_focus_owner()!=null
+        answer.merge(changes,true)
+        if _persist():
+            notice.text=""
+            sound.play(cue)
+        else:
+            answer = previous
+        _return_work()
+        var target := area.find_child(node_name,true,false) as Control
+        if had_focus and target:target.grab_focus())
+
+func _check_return_disposition() -> bool:
+    var issue := Reconciliation.Rules.return_discrepancy(answer)
+    match issue:
+        "compare":notice.text=_tr("把来件和昨日签收簿对上。","Match the returned letter against yesterday’s register.")
+        "choose":notice.text=_tr("选一张能说明退件经过的归档签。","Choose a docket that accounts for what happened.")
+        "unclaimed":notice.text=_tr("如果无人签收，这枚爪印是从哪来的？","If no one signed for it, how did the paw print get there?")
+        "mailroom":notice.text=_tr("这条回执的爪印和收发室的笔签不同。","The receipt’s paw print differs from the mailroom’s written signature.")
+    return issue.is_empty()
 
 func _flip_returning_card()->void:
     var opened := not unfolded_music_card
@@ -2144,6 +2183,7 @@ func _submit()->void:
     if locked:return
     if kept_letter:request_close();return
     if step.has("desk_work") and not _check_work():return
+    if expected_token=="returned_mayor:0" and not _check_return_disposition():return
     locked=true
     if is_instance_valid(recording):await recording.silence()
     if is_instance_valid(draft_save):draft_save.stop()

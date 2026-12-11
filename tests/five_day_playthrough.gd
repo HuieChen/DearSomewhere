@@ -557,6 +557,18 @@ func run()->void:
         if not screenshot_events.has(kind):await shot("mode_"+kind);screenshot_events[kind]=true
         match kind:
             "talk":
+                if token=="radio:3" and node("ArthurRadioTuner")!=null:
+                    var radio := node("ArthurRadioTuner")
+                    var dial:Rect2=radio.get_global_transform()*radio.SCALE
+                    await click_at(dial.position+dial.size*Vector2(.48,.5))
+                    await settle(.75)
+                    await click("ConfirmRadioStation")
+                    verify(is_instance_valid(node("ArthurRadioTuner")),"the nearby bell is a real station and leaves Arthur’s radio on the table")
+                    await click_at(dial.position+dial.size*Vector2(.73,.5))
+                    await settle(.75)
+                    await shot("arthur-radio")
+                    await click("ConfirmRadioStation")
+                    verify(journey.work("radio").get("radio_tuned",false),"tuning the tune is saved before Arthur speaks")
                 var attempts:=0
                 while journey.token()==token and attempts<80:
                     attempts+=1
@@ -603,6 +615,12 @@ func run()->void:
                             Input.parse_input_event(wheel)
                             await settle(.45)
                             verify(host.modal.page==0,"rolling the wheel over the paper goes back to the first source")
+                if token=="returned_mayor:0":
+                    await click("ReturnDisposition_mailroom")
+                    await click("CampaignFinish")
+                    verify(journey.token()==token,"a written mailroom signature cannot explain the paw print")
+                    await click("ReturnDisposition_signed_return")
+                    await shot("return-mail-docket")
                 await click("CampaignFinish")
             "purchase":
                 await click("BoneIncrease")

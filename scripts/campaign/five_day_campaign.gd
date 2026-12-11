@@ -1360,6 +1360,7 @@ func _referral_words(token:String,person:String)->Array:
 
 func round_question()->String:
     var token:String=journey.token()
+    if token=="cici_forward:2":return host._tr("重投那天的门牌找到了。把信带去社区中心，给 cici 看一眼。","I found the door number for the day the letter went back out. Show it to Cici at the community centre.")
     var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
     var en:int=int(host.preferences.values.language=="en")
     if token=="anonymous:3" and journey.current_step().place=="community_center" and journey.work("anonymous").get("read_shop_note",false):
@@ -1423,7 +1424,6 @@ func map_letter_note()->String:
         "theo:3":return host._tr("把找着的生日信带回唱片店，留给 Theo 自己拆。","Take the birthday letter back to Theo at the record shop. He can open it himself.")
         "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊对一对。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")
         "recipe:2":return host._tr("菜买齐了。回餐车，咸鱼看火，我来切。","Got the vegetables. Back at the truck, Xianyu will mind the heat while I chop.")
-        "cici_forward:2":return host._tr("重投那天的门牌找到了。把信带去社区中心，给 cici 看一眼。","I found the door number for the day the letter went back out. Show it to Cici at the community centre.")
         "radio:3":return host._tr("Arthur 的收音机取到了。他还在树下的棋摊。","I have Arthur’s radio. He’s at the chess table under the tree.")
         "dog_gift:4":return host._tr("把寄件号带回社区中心，cici 要替南星记下来。","Take the tracking number to the community centre so Cici can write it down for Star South.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Xiaoliu has read this draft. Take the copy she chose to the post office and send it.")
@@ -1514,7 +1514,34 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dial
             host._close(true)
     host.offer_dialogue_cue(str(current.speaker),where,begin,str(EN_SPEAKERS.get(current.speaker,current.speaker)))
 
+func _test_arthur_radio(current: Dictionary, after_conversation: Callable) -> void:
+    host._close()
+    if is_instance_valid(host.walker):
+        host.walker.cancel()
+        host.walker.manual_enabled=false
+    var board := preload("res://scripts/campaign/arthur_radio_tuner.gd").new()
+    board.name="ArthurRadioTuner"
+    host.modal=board
+    UI.place(board,host,Rect2(0,0,1600,900))
+    var work:Dictionary=journey.work("radio")
+    board.configure(float(work.get("radio_dial",.08)),host.preferences.values.language=="en",func():
+        if journey.token()=="radio:3" and not journey.remember("radio","radio_dial",board.frequency):
+            board.recover_save()
+            return
+        host._close(true))
+    board.cue.connect(host.sound.play)
+    board.tuned.connect(func():
+        if journey.token()!="radio:3":return
+        if not journey.remember("radio","radio_tuned",true):
+            board.recover_save()
+            return
+        board.finish()
+        _start_conversation(current,after_conversation))
+
 func _start_conversation(current:Dictionary, after_conversation:Callable=Callable())->void:
+    if active() and journey.token()=="radio:3" and current.get("speaker")=="Arthur" and not current.get("ambient",false) and not journey.work("radio").get("radio_tuned",false):
+        _test_arthur_radio(current,after_conversation)
+        return
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns

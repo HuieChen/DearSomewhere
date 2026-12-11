@@ -177,6 +177,24 @@ static func carry_forwarding_label(face:Control,offset:Vector2,native_size:Vecto
     var address := "%d Hexi Rd, Unit %d" if english else "河西路 %d 号，%d 单元"
     ink(note,address % [Rules.REGISTER[entry][2],door],Rect2(9,23,187,29),17)
 
+func docket_return(state: Dictionary, english: bool) -> void:
+    en = english
+    draft = state
+    var header := sheet(self,Rect2(0,0,241,39),Color("ead7b8"),true)
+    ink(header,tr2("退件归档签","Return docket"),Rect2(19,3,203,29),19)
+    var selected := str(draft.get("return_disposition",""))
+    var i := 0
+    for key:String in Rules.RETURN_DISPOSITIONS:
+        var words:String=Rules.RETURN_DISPOSITIONS[key][int(en)]
+        var tag := sheet(self,Rect2(4+(i%2)*8,47+i*48,232,43),Color("f1ddb9"),true)
+        var id := "ReturnDisposition_"+key
+        tag.rotation = -.022 if i%2==0 else .017
+        ink(tag,words,Rect2(30,3,196,34),17)
+        if key==selected:
+            rule(tag,[Vector2(7,25),Vector2(13,30),Vector2(23,17)],PENCIL,2.0)
+        hit(tag,id,words,Rect2(Vector2.ZERO,tag.size),func():revised.emit({"return_disposition":key},"paper",id))
+        i += 1
+
 func _inventory() -> void:
     var art := TextureRect.new()
     art.texture = CASE_ART

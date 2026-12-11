@@ -330,6 +330,10 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if step.get("handoff_item","")=="bone" and not bone_given():return "先把骨头交给南星。"
     if expected_token=="food_application:2" and not work(id).get("stash_recovered",false):
         return "面包袋还在棋摊下。"
+    if expected_token=="returned_mayor:0":
+        const ReconciliationRules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
+        if not ReconciliationRules.return_discrepancy(answer).is_empty():
+            return "归档签与签收记录对不上。"
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
