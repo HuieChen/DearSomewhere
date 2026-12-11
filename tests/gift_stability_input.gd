@@ -45,9 +45,27 @@ func open_packing(day: int, id: String, index: int) -> bool:
     await wait_ready()
     return await open_current()
 
+func verify_print(leaf: Control, caption: Label) -> void:
+    var font := caption.get_theme_font("font")
+    var font_size := caption.get_theme_font_size("font_size")
+    var lines := caption.text.split("\n")
+    for line: String in lines:
+        verify(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x < caption.size.x, "the full line fits: "+line)
+    verify(font.get_height(font_size) * lines.size() <= caption.size.y, "printed lines fit vertically")
+    var printing: Rect2 = caption.get_transform() * Rect2(Vector2.ZERO, caption.size)
+    verify(Rect2(Vector2.ZERO, leaf.size).grow(.1).encloses(printing), "rotated printing stays on its paper")
+
+func verify_application_print() -> void:
+    for id: String in ["cv", "portfolio", "attachments", "process_template", "contact_slip"]:
+        var leaf := node("Pack_"+id).get_node("ApplicationDocument") as Control
+        for child: Node in leaf.get_children():
+            if child is Label:
+                verify_print(leaf, child)
+
 func application() -> void:
     var j = host.campaign.journey
     if not verify(await open_packing(1, "portfolio", 1), "application carton opens on day one"):return
+    verify_application_print()
     await shot("application-open")
     await put("cv",Vector2(0,0))
     verify(not host.modal.answer.positions.has("cv"),"the lining rejects a placement that used to fit")
@@ -71,6 +89,7 @@ func application() -> void:
     move.global_position = move.position
     Input.parse_input_event(move)
     await settle(.1)
+    verify_application_print()
     await shot("application-packed")
     await click("CampaignFinish")
     verify(j.token()=="portfolio:2","the application advances to sealing")
@@ -101,6 +120,12 @@ func gift() -> void:
     await wait_ready()
     if not await open_current():return
     verify(host.modal.answer.positions.toy==[2,1,false],"rearrangement survives leaving the desk")
+    var frame := node("Pack_frame")
+    var photo := frame.get_child(0) as Control
+    var back := photo.get_child(0) as Control
+    for child: Node in back.get_children():
+        if child is Label:
+            verify_print(back, child)
     await shot("gift-protected")
     await click("CampaignFinish")
     verify(j.token()=="dog_gift:3","a supported frame advances to the sealing sequence")

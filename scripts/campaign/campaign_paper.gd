@@ -1567,9 +1567,7 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
         # Show the caption on the back of the selected group photo in its frame.
         var garden:bool = controller.journey.state.flags.get("dog_photo","garden")=="garden"
         var where := _tr("在院子里","In the garden") if garden else _tr("在书桌旁","By the desk")
-        var caption := _caption(art,where,Rect2(dimensions*.10,dimensions*.8),16,Color("614e40"),true)
-        caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        caption.rotation=-.025
+        _packing_ink(art, where, Rect2(dimensions * .13, dimensions * .74), 16, Color("614e40"))
     art.mouse_filter=MOUSE_FILTER_IGNORE
 
 func _packing_piece_leaf(piece: Control, footprint: Vector2, rotated: bool) -> Control:
@@ -1580,6 +1578,29 @@ func _packing_piece_leaf(piece: Control, footprint: Vector2, rotated: bool) -> C
     leaf.rotation = PI * .5 if rotated else 0.0
     return leaf
 
+func _packing_ink(parent: Control, text: String, rect: Rect2, max_size: int, ink := Color("574432")) -> Label:
+    var label := UI.label(parent, "", rect, max_size, ink)
+    var font := label.get_theme_font("font")
+    var lines := text.split("\n")
+    var font_size := max_size
+    while font_size > 1:
+        var line_width := 0.0
+        for line: String in lines:
+            line_width = maxf(line_width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+        if line_width <= rect.size.x - 2.0 and font.get_height(font_size) * lines.size() <= rect.size.y - 2.0:
+            break
+        font_size -= 1
+    label.autowrap_mode = TextServer.AUTOWRAP_OFF
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.clip_text = true
+    label.clip_contents = true
+    label.add_theme_constant_override("line_spacing", 0)
+    label.add_theme_font_size_override("font_size", font_size)
+    label.text = text
+    label.size = rect.size
+    return label
+
 func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotated:bool) -> void:
     var leaf := _packing_piece_leaf(piece, footprint, rotated)
     leaf.name = "ApplicationDocument"
@@ -1587,7 +1608,7 @@ func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotate
     match str(item.id):
         "cv":
             UI.paper_leaf(leaf,Rect2(Vector2.ZERO,extent),Color("f5ebd9"))
-            _caption(leaf,_tr("周晓六","Zhou Xiaoliu"),Rect2(15,59,extent.x-30,36),18,Color("624c37"),true).mouse_filter=MOUSE_FILTER_IGNORE
+            _packing_ink(leaf, _tr("周晓六","Zhou Xiaoliu"), Rect2(12, 59, extent.x - 24, 36), 18, Color("624c37"))
             for row in 5:
                 var rule:=ColorRect.new()
                 rule.color=Color("ad9473")
@@ -1621,16 +1642,18 @@ func _application_document(piece:Button,item:Dictionary,footprint:Vector2,rotate
                 fold_line.width=1.0
                 fold_line.default_color=Color("8f6e49")
                 art.add_child(fold_line)
+            _packing_ink(leaf, _tr("纸样", "Paper\npattern"), Rect2(w * .30, 12, w * .35, h - 24), 15)
+            return
         "contact_slip":
             UI.paper_leaf(leaf,Rect2(4,3,extent.x-8,extent.y-7),Color("e4cfa9"))
-            _caption(leaf,_tr("晓六","Xiaoliu"),Rect2(7,35,extent.x-14,24),15,Color("624c37"),true).mouse_filter=MOUSE_FILTER_IGNORE
-    var slim:bool=item.id=="attachments"
-    var ink_bounds:=Rect2((extent.x-22)*.5,extent.y-6,extent.y-12,22) if slim else Rect2(6,20,extent.x-12,34)
-    if item.id in ["process_template","contact_slip"]:ink_bounds=Rect2(4,4,extent.x-8,25)
-    var heading:=UI.label(leaf,_localized(item,"label"),ink_bounds,16 if slim else 19,Color("574432"))
-    if slim:heading.rotation=-PI*.5
-    UI.contain_caption(heading)
-    heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            _packing_ink(leaf, _tr("联系卡", "Contact"), Rect2(10, 14, extent.x - 20, 18), 15)
+            _packing_ink(leaf, _tr("晓六", "Xiaoliu"), Rect2(10, 32, extent.x - 20, 18), 14, Color("624c37"))
+            return
+    var slim := str(item.id) == "attachments"
+    var ink_bounds := Rect2((extent.x - 22) * .5, extent.y - 10, extent.y - 20, 22) if slim else Rect2(14, 20, extent.x - 28, 34)
+    var heading := _packing_ink(leaf, _localized(item, "label"), ink_bounds, 16 if slim else 19)
+    if slim:
+        heading.rotation = -PI * .5
 
 func _select_piece(id: String) -> void:
     selected_item = id
