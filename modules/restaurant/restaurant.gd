@@ -1127,12 +1127,15 @@ func _serve_problem() -> String:
 		return "空盘不能出餐，先加入食材吧。"
 	return ""
 
-func _serve(status: Label = null) -> void:
+func _serve(status: Label = null, raw_confirmed := false) -> void:
 	var problem := _serve_problem()
 	if not problem.is_empty():
 		_show_serve_problem(problem, status)
 		return
 	var snapshot: Dictionary = session.plate()
+	if context.get("food_truck", false) and not raw_confirmed and int(snapshot.raw_count) > 0:
+		_show_plating(true)
+		return
 	var result: Dictionary = session.serve()
 	if result.is_empty():
 		_show_serve_problem(session.last_notice, status)
@@ -1990,7 +1993,7 @@ func _return_broth_action() -> void:
 	if _return_broth_to_pan() <= 0.0:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
-func _show_plating() -> void :
+func _show_plating(review_undercooked := false) -> void :
 	_open_modal("plating", "摆盘", 1330)
 	var counter := TextureRect.new()
 	counter.name = "PlatingCounter"
@@ -2110,6 +2113,14 @@ func _show_plating() -> void :
 	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
 	_button(actions, "完成摆盘，回厨房", _close_modal, 280)
+	if review_undercooked:
+		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
+
+func _offer_return_to_stove(status_label: Label, return_to_stove: Button, serve_anyway: Button) -> void:
+	_show_serve_problem("里面还没熟。回锅再煮一会儿。", status_label)
+	serve_anyway.set_meta("checked_revision", _plating_revision)
+	return_to_stove.show()
+	serve_anyway.show()
 
 func _plate_bodies(bodies: Array) -> void:
 	if not is_instance_valid(_plating_canvas): return
@@ -2122,10 +2133,7 @@ func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_a
 	if _plating_photo_pending or _modal_kind != "plating": return
 	var problem := _serve_problem()
 	if problem.is_empty() and context.get("food_truck", false) and not confirmed and int(session.plate().raw_count) > 0:
-		_show_serve_problem("里面还没熟。回锅再煮一会儿。", status_label)
-		serve_anyway.set_meta("checked_revision", _plating_revision)
-		return_to_stove.show()
-		serve_anyway.show()
+		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
 		return
 	return_to_stove.hide()
 	serve_anyway.hide()
@@ -2133,7 +2141,7 @@ func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_a
 		_show_serve_problem(problem, status_label)
 		return
 	if not await _photograph_current_plating(status_label): return
-	_serve(status_label)
+	_serve(status_label, confirmed)
 
 func _photograph_and_recipe(status_label: Label) -> void:
 	if not await _photograph_current_plating(status_label): return
