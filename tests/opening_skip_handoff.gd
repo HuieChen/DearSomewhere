@@ -1,0 +1,65 @@
+extends "res://tests/five_day_playthrough.gd"
+## Skip while the first caption is fading out, before the pending text swap.
+func run()->void:
+    var english:="--english" in OS.get_cmdline_user_args()
+    root.unfocusable=true
+    root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1600,900)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    host.preferences.set_value("language","en" if english else "zh")
+    host.preferences.set_value("text_speed","fast")
+    await settle(.65)
+    if not await click("NewShift"):quit(1);return
+    var deadline:=Time.get_ticks_msec()+22000
+    var film:Control
+    var first:=""
+    while Time.get_ticks_msec()<deadline:
+        await process_frame
+        film=node("OpeningCinematic")
+        if not is_instance_valid(film):continue
+        if film._copy.modulate.a>.98 and not film._copy.text.is_empty():first=film._copy.text
+        if first!="" and film._copy.text==first and film._copy.modulate.a<.99:break
+    if not verify(first!="" and Time.get_ticks_msec()<deadline,"first caption started to dissolve"):quit(1);return
+    var count:=[0]
+    film.completed.connect(func():count[0]+=1)
+    if english:
+        var at:Vector2=film._skip_button.get_global_rect().get_center()
+        for down in [true,false]:
+            var click_event:=InputEventMouseButton.new()
+            click_event.position=at
+            click_event.global_position=at
+            click_event.button_index=MOUSE_BUTTON_LEFT
+            click_event.pressed=down
+            root.push_input(click_event,true)
+    else:
+        var escape:=InputEventKey.new()
+        escape.keycode=KEY_ESCAPE
+        escape.pressed=true
+        root.push_input(escape,true)
+        escape=escape.duplicate()
+        escape.pressed=false
+        root.push_input(escape,true)
+    verify(film._skip_requested,"the real skip control accepted the input")
+    var stale:=false
+    var fading:=false
+    var overlap:=false
+    var start_volume:float=film._music.volume_linear
+    var initial_ink:float=film._copy.modulate.a
+    while is_instance_valid(film) and Time.get_ticks_msec()<deadline:
+        if film.visible:
+            stale=stale or film._copy.text!=first or film._copy.modulate.a>initial_ink+.01
+            overlap=overlap or host.sound.music.playing
+            fading=fading or (film._music.volume_linear<start_volume*.65 and film._music.volume_linear>start_volume*.1)
+        await process_frame
+    verify(not stale and count[0]==1,"no late words or second transition under the loading sheet")
+    verify(not overlap and fading and host.sound.music.playing,"recorded intro fades before the office guitar")
+    verify(is_instance_valid(node("OpeningMossnerBubble")) and not is_instance_valid(node("CampaignConversation")),"Mossner waits for a click after skipping")
+    print("OPENING_SKIP checks=%d failures=%d"%[checks,errors.size()])
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    await process_frame
+    quit(0 if errors.is_empty() else 1)

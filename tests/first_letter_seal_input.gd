@@ -66,7 +66,7 @@ func run()->void:
     seal=node("FirstLetterSeal")
     cord_cues.clear()
     if english:
-        seal.grab_focus()
+        verify(seal.has_focus(),"keyboard reaches the seal without selecting it in the test")
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
         for i in 48:await key(KEY_LEFT)
@@ -77,6 +77,7 @@ func run()->void:
     if not verify(journey.token()=="grandmother:2" and node("FirstLetterSheet")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
         quit(1);return
     var sheet=node("FirstLetterSheet")
+    verify(sheet.has_focus(),"opening the seal transfers focus to the paper")
     verify(sheet.paper != null,"authored stationery loaded")
     var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
     await gesture(tip,true)
@@ -90,7 +91,7 @@ func run()->void:
     host.campaign.open_current();await settle()
     verify(node("FirstLetterSheet")!=null and node("FirstLetterSeal")==null,"opened seal stays open on reentry")
     if english:
-        node("FirstLetterSheet").grab_focus()
+        verify(node("FirstLetterSheet").has_focus(),"the envelope insert keeps keyboard focus after reentry")
         await key(KEY_ENTER)
     elif tap:
         await click_at(tip)
@@ -107,13 +108,14 @@ func run()->void:
     sheet=node("FirstLetterSheet")
     var fold:Vector2=sheet.get_global_transform()*Vector2(518,135)
     await gesture(fold,true)
+    verify(sheet.dragging,"the restored folded leaf captures the press immediately")
     await move_held(fold+Vector2(0,38))
-    verify(sheet.progress>.15,"fold responds to downward drag")
+    verify(sheet.progress>.15,"fold responds to downward drag (held=%s, delta=%.2f, ready=%s)"%[sheet.dragging,sheet.max_travel,sheet.ink_ready])
     await gesture(fold+Vector2(0,38),false)
     await settle()
     verify(is_zero_approx(float(sheet.progress)) and node("CampaignDocument")==null,"unfinished fold closes without showing text")
     if english:
-        node("FirstLetterSheet").grab_focus()
+        verify(node("FirstLetterSheet").has_focus(),"keyboard reaches the folded sheet without help")
         await key(KEY_ENTER)
     elif tap:
         await click_at(fold)
@@ -161,7 +163,12 @@ func run()->void:
     await slide_on_desk(exposed,exposed+Vector2(205,0))
     await settle(.25)
     verify(host.modal.page==0 and node("CampaignDocument").text==pages[0],"the exposed first sheet can be pulled back by its own edge")
-    await click("PageNext")
+    var page_corner:Vector2=node("LetterCorner").get_global_rect().get_center()
+    for repeat in 2:
+        await gesture(page_corner,true)
+        await gesture(page_corner,false)
+    await settle(.42)
+    verify(journey.token()=="grandmother:3" and is_instance_valid(node("CampaignDocument")) and node("CampaignDocument").text==pages[1],"a rapid second click cannot put the letter away during a turn")
     await click("CampaignFinish")
     verify(journey.state.evidence.has("notebook"),"finished letter grants Grandma’s notebook")
     print("FIRST_LETTER_SEAL %s checks=%d failures=%d"%[host.preferences.values.language,checks,errors.size()])

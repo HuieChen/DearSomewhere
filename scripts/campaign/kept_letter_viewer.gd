@@ -3,6 +3,7 @@ extends Control
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Sheet = preload("res://scripts/campaign/first_letter_sheet.gd")
+const READING_WELL := Rect2(486,44,628,812)
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
 enum Phase { SEALED, INSIDE, FOLDED, READING }
 var host: Control
@@ -105,6 +106,7 @@ func _preference_changed(key:String, value:Variant)->void:
     if object is Seal:object.accessibility_name=host._tr("解开信绳","Unwind the envelope cord")
     elif object is Sheet:
         object.accessibility_name=host._tr("抽出信纸","Draw out the letter") if phase==Phase.INSIDE else host._tr("展开信纸","Unfold the letter")
+        _prepare_manuscript(READING_WELL)
         if not pages.is_empty():object.write_page(str(pages[0]),english and manuscripts.is_empty(),letter_id)
     else:object.set_language(english)
 
@@ -130,6 +132,12 @@ func _build() -> void:
         child.queue_free()
     area.scale=Vector2(.9,.9)
     area.position=Vector2(344,182)
+    # The last unfolded frame and the first readable sheet occupy the same desk space.
+    if letter_id=="grandmother" or phase==Phase.FOLDED:
+        area.scale=Vector2.ONE
+        area.position=READING_WELL.position-Sheet.OPEN.position
+    if has_node("BesideLetter"):
+        $BesideLetter.visible=phase==Phase.READING
     close_button.position=Vector2(1200,42)
     if phase == Phase.SEALED and not manuscripts.is_empty():
         var pocket:=preload("res://scripts/campaign/letter_pull.gd").new()
@@ -158,7 +166,7 @@ func _build() -> void:
         seal.opened.connect(_advance.bind(Phase.INSIDE))
         seal.grab_focus()
     elif phase in [Phase.INSIDE, Phase.FOLDED]:
-        _prepare_manuscript(Rect2(486,44,628,812))
+        _prepare_manuscript(READING_WELL)
         var sheet := Sheet.new()
         sheet.name = "FirstLetterSheet"
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
@@ -174,9 +182,10 @@ func _build() -> void:
     else:
         area.scale=Vector2.ONE
         area.position=Vector2.ZERO
-        if letter_id in ["grandmother","last_letter","future_self"]:
-            preload("res://scripts/ui/letter_side_photo.gd").put_down(area,host)
-        var well:=Rect2(486,44,628,812)
+        # The print stays on the desk when the pages are reflowed for another language.
+        if letter_id in ["grandmother","last_letter","future_self"] and not has_node("BesideLetter"):
+            preload("res://scripts/ui/letter_side_photo.gd").put_down(self,host)
+        var well:=READING_WELL
         var role:String=original.get("pull_sheet","jo_sheet")
         _prepare_manuscript(well)
         stack=preload("res://scripts/campaign/loose_letter_pages.gd").new()
@@ -191,6 +200,7 @@ func _build() -> void:
         previous.accessibility_name=host._tr("上一页","Previous page")
         var next:=UI.paper_action(area,"▶",Rect2(footer+Vector2(50,0),Vector2(60,42)),_turn.bind(1))
         next.name="KeptLetterNext"
+        stack.page_actions.assign([previous,next])
         next.accessibility_name=host._tr("下一页","Next page")
         for arrow in [previous,next]:
             arrow.add_theme_font_override("font",Sheet.EN_HAND)
@@ -202,6 +212,7 @@ func _build() -> void:
             var caption:String=host._tr("展开下一张","Unfold next sheet") if more else host._tr("收好信纸","Gather the pages")
             finish=UI.paper_action(area,caption,Rect2(footer+Vector2(112,0),Vector2(177,40)),_finish_sheet)
             finish.name="AtticFinishSheet"
+            stack.page_actions.append(finish)
         var refresh:=func(i:int):
             previous.disabled=i==0
             next.disabled=i==pages.size()-1
