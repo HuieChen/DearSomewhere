@@ -6,8 +6,9 @@ const INGREDIENT_PATH: = "res://modules/restaurant/data/ingredients.json"
 const CUSTOMER_PATH: = "res://modules/restaurant/data/customers.json"
 const CAPACITY: = 6
 const PHYSICAL_PIECE_CAPACITY := 48
-const COOKED_AT: = 6.0
-const BURNT_AFTER: = 14.0
+const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
+const COOKED_AT := Thermal.LEGACY_COOKED_AT
+const BURNT_AFTER := Thermal.LEGACY_BURNT_AFTER
 const DEFAULT_CUSTOMER_WAIT: = 120.0
 const MIN_CUSTOMER_WAIT: = 120.0
 const MAX_CUSTOMER_WAIT: = 120.0
@@ -257,8 +258,8 @@ func plate() -> Dictionary:
 		var cut: bool = bool(item.get("cut", false))
 		var ingredient_quality: float = 0.86
 		var thermal: Dictionary = item.get("thermal",{})
-		var underdone := heat < COOKED_AT if thermal.is_empty() else float(thermal.get("cooked",0.0)) < 0.99
-		var scorched := heat > BURNT_AFTER if thermal.is_empty() else maxf(float(thermal.get("char",[0,0])[0]),float(thermal.get("char",[0,0])[1])) > 0.15
+		var underdone := not Thermal.is_cooked(item)
+		var scorched := Thermal.is_scorched(item)
 		if needs_cook:
 			if underdone:
 				var internal_done := heat / COOKED_AT if thermal.is_empty() else float(thermal.get("cooked",0.0))
