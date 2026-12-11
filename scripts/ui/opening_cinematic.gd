@@ -135,17 +135,7 @@ func _ready() -> void:
 	_desk_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_desk_hold.hide()
 	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
-	# The recipient and the knot are the very same ones Anne finds at the counter.
-	_envelope = TextureRect.new()
-	_envelope.name = "LetterHeldForAnne"
-	_envelope.texture = preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
-	_envelope.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_envelope.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_envelope.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(_envelope, self, Rect2(-500, -1550, 1500, 1500))
-	_envelope.scale = Vector2.ONE * 2.18
-	var seal_script = preload("res://scripts/campaign/first_letter_seal.gd")
-	seal_script.add_address(_envelope, seal_script.BODY, locale == "en")
+	_build_letter_insert()
 	_roll = TextureRect.new()
 	_roll.name = "RestoredScroll"
 	_roll.texture = preload("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
@@ -189,6 +179,30 @@ func _ready() -> void:
 	grab_focus.call_deferred()
 
 
+func _build_letter_insert() -> void:
+	# Frame the real letter on the wood of the counter where Anne will collect it.
+	var wood := AtlasTexture.new()
+	wood.atlas = preload("res://assets/authoring/postal_sorting_20261208/sorting_counter_closeup.png")
+	wood.region = Rect2(210, 177, 1248, 702)
+	_envelope = TextureRect.new()
+	_envelope.name = "LetterHeldForAnne"
+	_envelope.texture = wood
+	_envelope.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_envelope.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(_envelope, self, Rect2(0, 0, 1600, 900))
+	var face := TextureRect.new()
+	face.name = "SealedLetter"
+	face.texture = preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(face, _envelope, Rect2(270, -242, 1500, 1500))
+	face.scale = Vector2.ONE * .71
+	var seal_script = preload("res://scripts/campaign/first_letter_seal.gd")
+	seal_script.add_address(face, seal_script.BODY, locale == "en")
+	_envelope.pivot_offset = Vector2(560, 460)
+	_envelope.scale = Vector2.ONE * 1.34
+
+
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree():return
 	if _revealed:
@@ -222,13 +236,16 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	# A macro view travels along the actual envelope to the handwritten address.
 	_video.paused = true
 	_opening_insert = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_opening_insert.tween_property(_envelope, "scale", Vector2.ONE * 1.76, 3.5)
-	_opening_insert.tween_property(_envelope, "position", Vector2(-390, -1250), 3.5)
+	_opening_insert.tween_property(_envelope, "scale", Vector2.ONE, 3.5)
+	_roll.pivot_offset = _roll.size * .5
+	_roll.scale = Vector2.ONE * .66
 	await _wait_or_skip(.65)
 	if not _skip_requested:
 		await _read_page(OPENING_QUOTE[locale], true)
 	if not _skip_requested:
 		await _clear_paper()
+	if not _skip_requested:
+		_roll.scale = Vector2.ONE
 	# Under the outgoing paper the original film is already moving.
 	var lines: Array = EN_LINES if locale == "en" else ZH_LINES
 	for scene: int in range(LAST_SCENE):
@@ -438,6 +455,8 @@ func _set_caption(copy:String)->void:
 	# should never spill onto a curl or push a lone word onto a third line.
 	var font:=_copy.get_theme_font("font")
 	var points:=34 if locale=="en" else 38
+	if copy == OPENING_QUOTE[locale]:
+		points = 40 if locale == "en" else 46
 	for line:String in copy.split("\n"):
 		while points>28 and font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>INK_WIDTH-4.0:
 			points-=1
