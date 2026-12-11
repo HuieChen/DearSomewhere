@@ -975,7 +975,7 @@ func _inspection() -> void:
     notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     notice.add_theme_font_size_override("font_size",22)
-    notice.add_theme_color_override("font_color",MailDesk.INK)
+    notice.add_theme_color_override("font_color",UI.INK)
     if not notice.has_node("FindingPaper"):
         var paper:=Panel.new()
         paper.name="FindingPaper"

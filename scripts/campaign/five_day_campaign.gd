@@ -1718,7 +1718,7 @@ func _after_committed_step(expected:String)->void:
     elif expected=="grandmother:0":
         host._close()
         mount()
-        _show_pile()
+        _show_pile(false,"grandmother")
     elif expected=="somewhere:2":
         host._close_last_shift()
     else:

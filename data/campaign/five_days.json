@@ -14,103 +14,13 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
-            "看起来尘封已久啊，外婆只给我写了这一封信么？",
-            "还有些事以后再说。我把你的信搁柜台上了，先拿写着 Anne 的那封。",
-            "是她的字。外婆去世以后，我一直想来收拾她的东西。真到了这儿，又不知道先碰哪样。",
-            "那就先坐会儿。东西都在楼上，钥匙在我这儿。",
-            "嗯，我今年休学，有的是时间。她以前天天给人送信，我也想走一趟，看看她一天都去哪儿。",
-            "她开这间邮局那会儿，还很年轻呢。后来她来不了，就叫我替她看店。人家一进门就问我：「她今天不在啊？」",
-            "那我今天就能去？这两封是要送的吗？这封连门牌号都没有。",
-            "嗯，这样的信我们常收。",
-            "怎么会有人地址都没写全就寄了？",
-            "有人忘了写。也有本来写得好好的，路上一场雨，墨就洇开了。",
-            "也有人故意不写吗？",
-            "有吧。有些话当面说不出口，写下来，往邮筒里一塞，心里能好受点。你真替他找着了人，他没准还要说，哎，别给。",
-            "那我带上这两封，照着信封去问问。",
-            "收件人是我没错，让我看看……",
-            "名字底下还有一行呢。你外婆看这种小字，手就往右边摸。那把放大镜还搁在老地方。"
+            "Anne，这封信是你外婆托我留给你的。"
           ],
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
-              "en": "You're here. This letter is from your grandmother. Don't worry; I haven't opened it. I'm giving it to you, just as we agreed."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "看起来尘封已久啊，外婆只给我写了这一封信么？",
-              "en": "It looks like it's been tucked away for ages. Is this the only letter she left me?"
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "还有些事以后再说。我把你的信搁柜台上了，先拿写着 Anne 的那封。",
-              "en": "The rest can wait. I’ve put your letter on the counter. Take the one marked Anne."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "是她的字。外婆去世以后，我一直想来收拾她的东西。真到了这儿，又不知道先碰哪样。",
-              "en": "That’s her writing. Ever since Grandma died I’ve been meaning to come and sort through her things. Now I’m here I can’t quite bring myself to start."
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "那就先坐会儿。东西都在楼上，钥匙在我这儿。",
-              "en": "Sit with me a minute. Her things are upstairs. I’ve got the key."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "嗯，我今年休学，有的是时间。她以前天天给人送信，我也想走一趟，看看她一天都去哪儿。",
-              "en": "I’ve got time. I’m taking a year off school. I’d like to do her round while I’m here. See where she went every day."
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "她开这间邮局那会儿，还很年轻呢。后来她来不了，就叫我替她看店。人家一进门就问我：「她今天不在啊？」",
-              "en": "She was young when she opened this place. Later on I’d mind it when she couldn’t come in. People would take one look at me and go, “Oh, is she not in today?”"
-            },
-            {
-              "speaker": "Anne",
-              "zh": "那我今天就能去？这两封是要送的吗？这封连门牌号都没有。",
-              "en": "Could I go today? Are these two going out? There’s no house number on this one."
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "嗯，这样的信我们常收。",
-              "en": "Mm. We get quite a few like that."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "怎么会有人地址都没写全就寄了？",
-              "en": "How come people send them with half the address missing?"
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "有人忘了写。也有本来写得好好的，路上一场雨，墨就洇开了。",
-              "en": "Sometimes they forget. Sometimes the address was there when they posted it, but the rain got to it before we did."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "也有人故意不写吗？",
-              "en": "Do you think anyone leaves it off on purpose?"
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "有吧。有些话当面说不出口，写下来，往邮筒里一塞，心里能好受点。你真替他找着了人，他没准还要说，哎，别给。",
-              "en": "I reckon so. Some things you can’t say to somebody’s face. You write it all down, put it in the post, and that helps. Find the person for them, though, and you might hear, “Oh, don’t give them that.”"
-            },
-            {
-              "speaker": "Anne",
-              "zh": "那我带上这两封，照着信封去问问。",
-              "en": "I’ll take those two, then. I can show people the envelopes."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "收件人是我没错，让我看看……",
-              "en": "It's addressed to me, all right. Let's see..."
-            },
-            {
-              "speaker": "Mossner",
-              "zh": "名字底下还有一行呢。你外婆看这种小字，手就往右边摸。那把放大镜还搁在老地方。",
-              "en": "Another line under your name. Your grandma always reached to her right for print that small. Her magnifier’s still there."
+              "zh": "Anne，这封信是你外婆托我留给你的。",
+              "en": "Anne, your grandma asked me to keep this letter for you."
             }
           ],
           "title_en": "Mossner"

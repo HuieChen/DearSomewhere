@@ -54,7 +54,7 @@ func run()->void:
         if node("ReadDialogue")==null:break
         heard.append(host.modal._spoken.get_parsed_text())
         await click(host.modal.advance_name)
-    verify(("magnifier" if english else "放大镜") in "\n".join(heard),"Mossner mentions the glass during the handover")
+    verify(heard.size()==1 and ("grandma" if english else "外婆") in heard[0],"Mossner hands over the letter in a single spoken turn")
     await settle(.65)
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control

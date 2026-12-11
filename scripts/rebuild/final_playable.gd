@@ -325,6 +325,11 @@ func _input(event:InputEvent)->void:
 			preferences.save_settings()
 			get_viewport().set_input_as_handled()
 			return
+	# While walking, arrows steer the courier. Tab still enters the toolbar.
+	if view=="world" and not busy and not is_instance_valid(modal) and is_instance_valid(walker) and walker.manual_enabled:
+		if event is InputEventKey and event.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT] and not event.is_command_or_control_pressed():
+			get_viewport().set_input_as_handled()
+			return
 	if view=="ending_still":
 		if not busy and event.is_action_pressed("ui_cancel"):
 			_change_scene(_title)
@@ -913,7 +918,7 @@ func _approach_shop_door(place: String) -> void:
 	if not campaign.can_enter_shop(place):
 		_show_closed_hours(place)
 	elif place=="food_truck" and _bone_order_due():
-		if campaign.at(place):campaign.open_current()
+		if campaign.at(place):_serve_bone_order()
 		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_bone_order)
 	elif _shop_door_ready(place):
 		var x: float = _shop_fronts[place].x
@@ -3202,10 +3207,14 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _bone_order_due()->bool:
-	return campaign.active() and campaign.journey.token()=="mayor:3"
+	return campaign.active() and campaign.journey.current_step("mayor").get("kind","")=="purchase" and campaign.journey.token("mayor")=="mayor:3"
 
 func _serve_bone_order()->void:
-	if not busy and _bone_order_due() and campaign.at("food_truck"):campaign.open_current()
+	if busy or not _bone_order_due() or not campaign.at("food_truck"):return
+	if campaign.journey.current_id()!="mayor" and not campaign.journey.select("mayor"):
+		_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+		return
+	campaign.open_current()
 
 func _food_truck_offer()->void:
 	if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
