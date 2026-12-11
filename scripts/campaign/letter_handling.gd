@@ -64,6 +64,7 @@ var envelope_mouth := Vector2.ZERO
 var envelope_bounds := Rect2()
 var envelope_face: Control
 var insert_cue: Control
+var stamp_guide: Control
 var reusable_envelope: LetterPocket
 var envelope_period := 1
 var contact_played := false
@@ -103,6 +104,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if closing_carton:
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
+    if postage:
+        source_rect = Rect2(SOURCE.get_center() - Vector2(35, 35), Vector2(70, 70))
     if event_id=="rae":
         source_rect=Mail.RAE_ENCLOSURE
         target_rect=Mail.RAE_ENVELOPE
@@ -154,6 +157,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
                 target_rect = postage_on_paper.grow(13)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
+    if postage:
+        _prepare_stamp_guide(target_rect.get_center())
     if inserting or boxing: from_piece.z_index = 1 # The piece is lifted over the lip.
     if closing_carton:
         from_piece.z_index = 4
@@ -272,6 +277,20 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     UI.place(button, self, rect)
     return button
 
+func _prepare_stamp_guide(center: Vector2) -> void:
+    stamp_guide = Control.new()
+    stamp_guide.name = "StampCorners"
+    stamp_guide.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(stamp_guide, self, Rect2(center - Vector2(28, 27), Vector2(56, 54)))
+    stamp_guide.draw.connect(func():
+        for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+            var point := stamp_guide.size * corner
+            var inward := Vector2.ONE - corner * 2.0
+            var marks := PackedVector2Array([point + Vector2(6 * inward.x, 0), point, point + Vector2(0, 6 * inward.y)])
+            stamp_guide.draw_polyline(marks, Color("6d5039"), 3.0, true)
+            stamp_guide.draw_polyline(marks, Color("f5dfb6"), 1.4, true))
+    stamp_guide.hide()
+
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
     if destination in ["application_box","parcel","packed_carton"] or source=="lid": return "letter_wood"
@@ -291,7 +310,8 @@ func _describe_handles() -> void:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
-        instruction = localized.call("把邮票贴在信封角上", "Place the stamp on the envelope corner")
+        stamp_guide.visible = held
+        instruction = localized.call("把邮票贴在预留的位置", "Set the stamp within the corner marks")
     elif held:
         instruction = caption
     else:
@@ -401,7 +421,10 @@ func _place() -> void:
             motion.chain().tween_property(moving_art,"self_modulate",tint,.10)
         elif not closing_carton:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
-    if not postage and not inserting: motion.chain().tween_callback(_contact)
+    if postage:
+        stamp_guide.hide()
+    elif not inserting:
+        motion.chain().tween_callback(_contact)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
         motion.chain().tween_interval(.12)

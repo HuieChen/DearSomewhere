@@ -149,12 +149,20 @@ func application() -> void:
     verify(host.modal.answer.actions==["封口"], "closing the lid saves the first step without refolding the material")
     await key(KEY_ESCAPE)
     await wait_ready()
+    var saved_work: Dictionary = j.work("portfolio").get("answer", {})
+    verify(saved_work.actions==["封口"], "leaving the desk preserves the closed box")
+    saved_work.actions = ["合上文件夹", "放进外封", "封口"]
+    verify(j.remember("portfolio", "answer", saved_work), "an older closed box is written to the isolated save")
     if not await open_current():return
-    verify(host.modal.answer.actions==["封口"] and node("SequenceAction")!=null, "resume with the stamp after closing the lid")
+    verify(host.modal.answer.actions==["封口"] and node("SequenceAction")!=null, "an older save also resumes with the stamp after closing the lid")
+    verify(not node("StampCorners").visible and node("SequenceAction").size.x < 100.0, "the stamp picks up at its own paper and leaves the desk free of an idle marker")
+    await click("SequenceAction")
+    verify(node("StampCorners").visible, "picking up the stamp reveals its corner marks on the closed box")
     var good_path: String = j.path
     var saved_bytes := FileAccess.get_file_as_bytes(good_path)
     j.path = good_path + "/blocked.json"
-    await do_sealing_action()
+    await click("SequenceTarget")
+    await settle(.28)
     verify(j.token()=="portfolio:2" and host.modal.answer.actions==["封口"] and node("SequenceAction")!=null, "failed final save leaves the stamp available for another try")
     verify(FileAccess.get_file_as_bytes(good_path)==saved_bytes, "the failed stamp attempt preserves saved progress")
     await shot("application-stamp-retry")
