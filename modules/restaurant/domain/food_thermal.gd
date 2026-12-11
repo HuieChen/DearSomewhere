@@ -2,6 +2,22 @@ extends RefCounted
 ## Reduced-order, time-compressed cooking. Temperatures are proxies, not safety guidance.
 ## Two exposed/contact faces exchange finite heat with a core. No mesh/CFD claim.
 const AMBIENT := 22.0
+const LEGACY_COOKED_AT := 6.0
+const LEGACY_BURNT_AFTER := 14.0
+
+static func is_cooked(item: Dictionary) -> bool:
+	var state: Dictionary = item.get("thermal", {})
+	if state.is_empty():
+		return float(item.get("heat", 0.0)) >= LEGACY_COOKED_AT
+	return float(state.get("cooked", 0.0)) >= 0.99
+
+static func is_scorched(item: Dictionary) -> bool:
+	var state: Dictionary = item.get("thermal", {})
+	if state.is_empty():
+		return float(item.get("heat", 0.0)) > LEGACY_BURNT_AFTER
+	var faces: Array = state.get("char", [0.0, 0.0])
+	return maxf(float(faces[0]), float(faces[1])) > 0.15
+
 static var _profiles: Dictionary = {}
 const INERT := ["sock","paper","soap","eraser","button","spring","confetti","toy_brick","candle","baseball_bat","computer_mouse","slipper","perfume","doll","lipstick","rubber_duck","rock","resignation_letter","alarm_clock","yarn_ball","tennis_ball","dentures","sponge","toilet_paper","soap_smooth","toothpaste"]
 static func profile(definition: Dictionary) -> Dictionary:

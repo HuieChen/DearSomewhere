@@ -1,4 +1,5 @@
 extends RefCounted
+const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
 
 
 const VOICES: = {
@@ -35,9 +36,8 @@ static func compose(snapshot: Dictionary, customer: Dictionary, catalog: Diction
 		var def: Dictionary = catalog.get(str(item.get("id", "")), {})
 		if def.is_empty(): continue
 		var title: = str(def.get("name", item.id))
-		var heat: = float(item.get("heat", 0))
-		if heat > 14.0 and not burnt.has(title): burnt.append(title)
-		if def.get("needs_cook", false) and heat < 6.0 and not raw.has(title): raw.append(title)
+		if Thermal.is_scorched(item) and not burnt.has(title): burnt.append(title)
+		if def.get("needs_cook", false) and not Thermal.is_cooked(item) and not raw.has(title): raw.append(title)
 		for tag in def.get("tags", []):
 			if customer.get("dislikes", []).has(tag) and not avoided.has(title): avoided.append(title)
 			if customer.get("likes", []).has(tag) and not liked.has(title): liked.append(title)
