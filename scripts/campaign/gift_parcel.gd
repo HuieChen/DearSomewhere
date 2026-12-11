@@ -40,6 +40,12 @@ static func swatch(parent:Control,rect:Rect2,pixels:PackedVector2Array)->void:
     var at:=rect.position
     painted_face(parent,[at,at+Vector2(rect.size.x,0),rect.end,at+Vector2(0,rect.size.y)],pixels)
 
+static func packing_lid(parent: Control) -> void:
+    var rect := Rect2(Vector2.ZERO, parent.size)
+    swatch(parent, rect, FRONT)
+    swatch(parent, rect.grow(-5.0), TOP)
+
+
 static func packing_tray(parent:Control,open_lid:=false)->void:
     var w:=parent.size.x
     var h:=parent.size.y

@@ -7,19 +7,21 @@ const LetterPocket = preload("res://scripts/campaign/letter_pull.gd")
 const WORK := {
     "rae":[["rae_folded","rae_closed"]],
     "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
-    "portfolio":[["portfolio_folder","fold"],["folded","application_box"],["lid","parcel"],["stamp","application_parcel"]],
+    "portfolio":[["carton_lid","packed_carton"],["stamp","application_parcel"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
     "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
     "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","ordinary_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","ordinary_closed"],["flap","ordinary_closed"]],
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
     "solmere":[["folded","unfold"],["pin","thanks_sheet"]],
-    "dog_gift":[["lid","parcel"],["band","parcel"],["tag","parcel"]],
+    "dog_gift":[["carton_lid","packed_carton"],["band","parcel"],["tag","parcel"]],
     "cover_letter":[["zhou_sheet","application_box"],["zhou_note","application_box"],["lid","parcel"],["stamp","application_parcel"]],
     "somewhere":[["personal_sheet","fold"],["folded","collage_empty"],["flap","collage_empty"],["pencil","collage_closed"],["collage_closed","outbox"]]
 }
 const SOURCE := Rect2(70, 72, 335, 260)
 const DEST := Rect2(454, 44, 520, 311)
+const PACKED_SOURCE := Rect2(52, 92, 366, 244)
+const PACKED_DEST := Rect2(482, 92, 366, 244)
 const CENTRE := Rect2(169, 0, 698, 400)
 const INSERT_SHEET := Rect2(36, 84, 414, 288)
 const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
@@ -38,6 +40,8 @@ var caption: String
 var localized: Callable
 var folded_stock: String
 var public_signoff := ""
+var packed_contents: Callable
+var closing_carton := false
 var writer:String
 var paper_tint := Color.WHITE
 var writing_contact: Label
@@ -93,8 +97,12 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     inserting = event_id=="rae" or (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
         and destination in ["ordinary_closed","cat_closed","cici_open","thanks_open","zhou_open","collage_empty"])
     boxing = destination=="application_box"
+    closing_carton = source=="carton_lid"
     var source_rect := INSERT_SHEET if inserting else SOURCE
     var target_rect := INSERT_ENVELOPE if inserting else DEST
+    if closing_carton:
+        source_rect = PACKED_SOURCE
+        target_rect = PACKED_DEST
     if event_id=="rae":
         source_rect=Mail.RAE_ENCLOSURE
         target_rect=Mail.RAE_ENVELOPE
@@ -147,6 +155,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
     if inserting or boxing: from_piece.z_index = 1 # The piece is lifted over the lip.
+    if closing_carton:
+        from_piece.z_index = 4
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
     if inserting:
@@ -264,7 +274,7 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
 
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
-    if destination in ["application_box","parcel"] or source=="lid": return "letter_wood"
+    if destination in ["application_box","parcel","packed_carton"] or source=="lid": return "letter_wood"
     if source == "stamp": return "letter_postage"
     if source == "flap": return "letter_seal"
     if destination in ["fold","unfold"]: return "letter_fold"
@@ -389,7 +399,7 @@ func _place() -> void:
             motion.chain().tween_callback(_contact)
             motion.chain().tween_property(moving_art,"self_modulate",tint*Color(.90,.85,.75),.055)
             motion.chain().tween_property(moving_art,"self_modulate",tint,.10)
-        else:
+        elif not closing_carton:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if not postage and not inserting: motion.chain().tween_callback(_contact)
     if is_instance_valid(writing_contact):
@@ -478,10 +488,11 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             if writer=="cover_letter" and packing_step==1:
                 Mail.place(floor,"zhou_sheet",Rect2(floor.size*.10,floor.size*Vector2(.64,.77)))
         "application_parcel":
-            GiftCarton.place(art,box,2)
-        "portfolio_folder":
-            var folder:=UI.paper_leaf(art,box.grow(-12),Color("bb895d"))
-            UI.paper_leaf(folder,Rect2(folder.size*Vector2(.12,.13),folder.size*Vector2(.74,.74)),Color("e8d4af"))
+            GiftCarton.place(art,box,1 if writer=="portfolio" else 2)
+        "carton_lid":
+            GiftCarton.packing_lid(art)
+        "packed_carton":
+            packed_contents.call(art)
         "rae_folded":
             Mail.place_rae_enclosure(art,box)
         "folded":

@@ -575,21 +575,15 @@
           "place": "post_office",
           "title": "寄出材料",
           "actions": [
-            "合上文件夹",
-            "放进外封",
             "封口",
             "贴邮票"
           ],
           "actions_zh": [
-            "合上文件夹",
-            "放进材料盒",
             "合上盒盖",
             "贴邮票"
           ],
           "title_en": "Mail the application",
           "actions_en": [
-            "Close the folder",
-            "Place it in the application box",
             "Close the lid",
             "Add a stamp"
           ]
