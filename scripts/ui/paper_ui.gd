@@ -151,9 +151,11 @@ static func draw_check(canvas:Control,center:Vector2,factor:float=1.0)->void:
 	canvas.draw_polyline(stroke,Color("396557"),maxf(1.25,2.7*factor),true)
 
 static func paper_heading(parent:Node,text:String,rect:Rect2,points:int=28)->Label:
-	var title:=label(parent,text,rect,points,Color("604838"))
+	var title:=label(parent,"",rect,points,Color("604838"))
 	title.add_theme_font_override("font",ACTION_FONT)
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	# Shape only after the paper width and final font are known.
+	title.text=text
 	return title
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:

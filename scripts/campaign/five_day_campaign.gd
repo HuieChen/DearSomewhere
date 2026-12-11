@@ -2065,6 +2065,7 @@ func show_mail_records(scroll_position:=0.0)->void:
         text=host._tr("这页还是空的。","This page is still blank.")
     var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),28)
     body.name="CampaignJournalText"
+    body.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
@@ -2078,7 +2079,7 @@ func show_mail_records(scroll_position:=0.0)->void:
         map_key.keycode=KEY_M
         open_map.shortcut=Shortcut.new()
         open_map.shortcut.events=[map_key]
-    var tasks:=UI.paper_action(paper,host._tr("回到任务单","Back to tasks"),Rect2(390,550,165,46),show_tasks)
+    var tasks:=UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(390,550,165,46),show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 

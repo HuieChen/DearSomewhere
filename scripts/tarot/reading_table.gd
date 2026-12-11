@@ -391,8 +391,8 @@ func _result()->void:
 		var id:String=session.order[i]
 		var rect:=_slot(i)
 		rect.position.y=88
+		rect.position.x=rect.get_center().x-152*CARD_RATIO
 		rect.size=Vector2(304*CARD_RATIO,304)
-		rect.position.x=800+(i-1)*216-rect.size.x*.5
 		laid.append(_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id)))
 	var paper:=Dialogue.paper_art(layer)
 	paper.name="SpokenPaper"
@@ -403,12 +403,13 @@ func _result()->void:
 	var name_at:=Dialogue.paper_point(bounds,Dialogue.SPEAKER_CENTER)
 	var tag:=_message(speaker,Rect2(name_at-Vector2(96,25),Vector2(192,50)),23,INK)
 	var close_at:=Dialogue.paper_point(bounds,Dialogue.CLOSE_CENTER)
-	var close:=UI.ink_action(layer,"",Rect2(close_at-Vector2(27,27),Vector2(54,54)),request_close)
+	var close:=UI.ink_action(layer,"×",Rect2(close_at-Vector2(27,27),Vector2(54,54)),request_close)
 	close.name="CloseReading"
 	close.accessibility_name=$CloseTable.accessibility_name
 	var text:=str(pages[page])
 	var start:=Dialogue.paper_point(bounds,Vector2(268,213))
 	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(896,38)),22)
+	UI.contain_caption(title)
 	title.name="ReadingTitle"
 	title.add_theme_color_override("font_color",UI.ACTION_INK)
 	var body:=UI.body(layer,"",Rect2(start+Vector2(0,43),Vector2(896,112)),28)
