@@ -910,6 +910,13 @@ func _install_shop_doors(road: Control) -> void:
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
+		if place=="food_truck":
+			var sign := UI.label(door,"",Rect2(-10,-57,196,39),23,Color("573f2c"))
+			sign.name = "TruckDoorSign"
+			sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			sign.add_theme_stylebox_override("normal",UI.label_stock(Color("efddbd"),Vector2(12,5)))
+			sign.hide()
 		if is_instance_valid(road.field_sound):
 			road.field_sound.add_shop(place,Vector2(x,door_y+110.0),campaign.shop_open.bind(place))
 	_refresh_shop_fronts()
@@ -938,8 +945,15 @@ func _refresh_shop_fronts()->void:
 		var door: Button = front.door
 		var available := not busy and not is_instance_valid(modal)
 		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _bone_order_due()))
+		if place=="food_truck":
+			var sign := door.get_node("TruckDoorSign") as Label
+			sign.visible = available and absf(walker.foot.x - float(front.x)) < 570.0
+			if not open:sign.text = _tr("休息中", "Closed")
+			elif _bone_order_due():sign.text = _tr("取骨头", "Pick up a bone")
+			elif campaign.active() and campaign.journey.token()=="recipe:2":sign.text = _tr("进来试菜", "Come cook")
+			else:sign.text = _tr("进餐车", "Enter kitchen")
 		if open:
-			door.accessibility_description = _tr("E 进店", "E Enter")
+			door.accessibility_description = _tr("点击或按 E 进店", "Click or press E")
 		else:
 			var rest := not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
 			var closed := _tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
@@ -995,7 +1009,7 @@ func _use_nearby_shop()->bool:
 
 func _shop_door_ready(place:String)->bool:
 	if not _shop_fronts.has(place) or _shop_fronts[place].admission=="escorting":return false
-	return place in SHOP_INTERIORS or _shop_invited(place)
+	return place=="food_truck" or place in SHOP_INTERIORS or _shop_invited(place)
 
 func _shop_invited(place: String) -> bool:
 	return _shop_fronts.has(place) and _shop_fronts[place].admission == "ready"
@@ -3246,7 +3260,7 @@ func _food_truck_offer()->void:
 
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
-	if not invited_after_service and (not _shop_invited("food_truck") or not campaign.can_enter_shop("food_truck")):return
+	if not invited_after_service and (not _shop_door_ready("food_truck") or not campaign.can_enter_shop("food_truck")):return
 	# Defer the physical room and its textures until the player enters the truck.
 	var cooking := load("res://scripts/campaign/food_truck_cooking.gd") as GDScript
 	if cooking==null or not cooking.can_instantiate():

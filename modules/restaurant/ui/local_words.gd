@@ -4,6 +4,23 @@ static var EXTRA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("
 static var _templates: Array = []
 static var _templates_ready := false
 const EN := {
+	"第一道菜": "First dish",
+	"回厨房": "Back to the kitchen",
+	"第一道菜 · 不计时": "First dish · No timer",
+	"挑一份想做的，慢慢来。": "Choose one. Take your time.",
+	"热汤或热菜": "Something warm",
+	"清爽的一盘": "Something fresh",
+	"例如胡萝卜和蘑菇。": "Try carrots and mushrooms.",
+	"例如甜椒和西葫芦。": "Try a pepper and a zucchini.",
+	"打开右边的冰箱，挑你想用的菜。": "Open the fridge on the right and choose your ingredients.",
+	"把食材放到砧板上，再拿刀切。": "Set it on the cutting board, then take the knife.",
+	"握住刀柄压切，松手就放下。": "Hold the handle to cut. Release to set it down.",
+	"把切好的菜带进锅，或再拿一种。": "Move the pieces into the pan, or get another ingredient.",
+	"把锅放稳在灶上，转到小火。也可以接水做汤。": "Seat the pan on the stove and turn to low, or add water for soup.",
+	"能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。": "Plate food that can be eaten raw, lightly dressed. Cook the rest first.",
+	"等食材熟了，关火，点左边的餐盘。": "Once cooked, turn off the heat and click the plate on the left.",
+	"炉火已关": "Stove off",
+	"菜装好后，拍照交给客人。": "Once plated, take a photo and serve it.",
 	"提前收班": "Finish this shift",
 	"已经收班了。": "The kitchen is closed.",
 	"提锅、轻颠 · 右键慢慢倾倒 · R 扶正回灶": "Lift or toss · Hold right mouse to pour · R to return to the stove",

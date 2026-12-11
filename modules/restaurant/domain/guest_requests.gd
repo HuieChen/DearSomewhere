@@ -66,6 +66,23 @@ static func apply(guest: Dictionary, day: int, english: bool) -> void:
 		guest.cut_preference = ""
 		guest.review_voice = "deadpan"
 
+static func first_orders(customers: Array, english: bool) -> Array[Dictionary]:
+	var orders: Array[Dictionary] = []
+	for id: String in ["chenyuan", "maya"]:
+		for customer: Dictionary in customers:
+			if customer.id != id:
+				continue
+			var guest := customer.duplicate(true)
+			var hot := id == "chenyuan"
+			guest.brief_kind = "comfort" if hot else "fresh"
+			guest.brief_en = english
+			guest.quote = ("Something hot, please. Soup would be lovely." if english else "想吃点热乎的，有汤更好。") if hot else ("Something fresh, with a light hand on the sauce." if english else "想吃点清爽的，酱放少一点。")
+			guest.today_story = guest.quote
+			guest.erase("ordered_recipe")
+			orders.append(guest)
+			break
+	return orders
+
 static func conversation(guest: Dictionary, turn: int) -> String:
 	if turn % 2 == 0: return str(guest.quote)
 	var en: bool = guest.get("brief_en", false)
