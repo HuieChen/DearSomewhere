@@ -4,6 +4,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
+const OPEN_BAG = preload("res://assets/authoring/backpack_20261205/mailbag_clear.png")
 const PHOTO_PATHS={
 	"xanni_photo":"res://assets/authoring/bag_keepsakes_20261206/xanni_photo.png",
 	"theo_photo":"res://assets/authoring/bag_keepsakes_20261206/theo_photo.png",
@@ -43,9 +44,9 @@ static func center_surface(surface: Control, bounds: Rect2, maximum_scale := 1.0
 static func open_bag_surface(parent:Control)->Control:
 	var contents:=Control.new();contents.name="BagContents";contents.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(contents);contents.size=Vector2(1600,900)
-	center_surface(contents,BAG_VISIBLE_ART,1.08)
+	center_surface(contents,BAG_VISIBLE_ART,1.16)
 	var bag:=TextureRect.new();bag.name="OpenedBackpackArtwork"
-	bag.texture=load("res://assets/authoring/backpack_20261205/mailbag_clear.png") as Texture2D
+	bag.texture=OPEN_BAG
 	bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	bag.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var feathers:=ShaderMaterial.new();feathers.shader=preload("res://scripts/ui/backpack_feathers.gdshader")
@@ -53,6 +54,11 @@ static func open_bag_surface(parent:Control)->Control:
 	bag.material=feathers
 	UI.place(bag,contents,BAG_ART)
 	return contents
+
+static func close_tab(lining:Control,action:Callable)->Button:
+	var tab:=UI.button(lining,"×",Rect2(940,226,70,64),action)
+	tab.add_theme_font_size_override("font_size",36)
+	return tab
 
 static func loft_key(parent:Control,bounds:Rect2)->Control:
 	var key:=UI.texture(parent,"",bounds)
@@ -102,7 +108,7 @@ func configure(owner_node:Control,item:Dictionary):
 	title.name="InspectedItemTitle"
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	UI.contain_caption(title)
-	var close:=UI.paper_close(lining,Rect2(1019,128,58,58),request_close)
+	var close:=close_tab(lining,request_close)
 	close.name="CloseBagItem";close.accessibility_name=host._tr("收回物件","Put the item away")
 	match key:
 		"sealed_mail":
@@ -128,7 +134,7 @@ func configure(owner_node:Control,item:Dictionary):
 			host._bag_place_entry_art(lining,entry,Rect2(531,384,252,165),false)
 			_recording=StoryRecording.new();UI.place(_recording,lining,Rect2(431,537,451,83))
 			_recording.configure(host.sound,host.preferences.values.language)
-	var note:=UI.body(lining,str(entry.get("description","")),Rect2(406,626 if key=="bone" else 645,506,60 if key=="bone" else 83),21)
+	var note:=UI.body(lining,str(entry.get("description","")),Rect2(406,626 if key=="bone" else 645,506,69 if key=="bone" else 87),25)
 	note.add_theme_color_override("default_color",UI.INK)
 	note.name="InspectedItemRecord";note.selection_enabled=false
 	if key=="ingredients":

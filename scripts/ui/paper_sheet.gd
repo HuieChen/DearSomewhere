@@ -44,7 +44,7 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		_close_button.add_theme_color_override("font_focus_color",COVER_INK)
 		_close_button.add_theme_color_override("font_hover_color",Color("398594"))
 	if not copy.is_empty():
-		_body=UI.body(self,copy,Rect2(INSET,98,_width-2*INSET,200),24)
+		_body=UI.body(self,copy,Rect2(INSET,98,_width-2*INSET,200),24 if cover_style else 27)
 		_body.name="SheetBody"
 		_body.add_theme_font_override("normal_font",UI.ACTION_FONT if cover_style else Handwriting.font_for("Anne"))
 		_body.add_theme_color_override("default_color",ink)
@@ -66,6 +66,7 @@ func configure(title:String,copy:String,actions:Array,close_action:Callable,focu
 		_actions.append(button)
 	_layout()
 	_layout.call_deferred()
+	if not cover_style:UI.reading_scale(self,1.14)
 	if focus_on_open:_focus_primary.call_deferred()
 	preload("res://scripts/ui/paper_presentation.gd").enter.call_deferred(self)
 

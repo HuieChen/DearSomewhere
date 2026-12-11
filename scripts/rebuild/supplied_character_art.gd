@@ -52,11 +52,8 @@ static func texture(key:String)->Texture2D:
 static func world_texture(path: String, region := Rect2i()) -> Texture2D:
 	var key := "%s|%s" % [path,region]
 	if cache.has(key):return cache[key]
-	var image := Image.load_from_file(path)
+	var image := preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path, true, region)
 	if image == null or image.is_empty():return null
-	if region.has_area():
-		image = image.get_region(region)
-	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(image)
 	var result := ImageTexture.create_from_image(image)
 	result.set_meta("source_region",region)
 	cache[key] = result

@@ -318,7 +318,7 @@ func _build_ui() -> void :
 		var shift_note:=PanelContainer.new()
 		shift_note.name="ShiftNote"
 		shift_note.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		shift_note.position=Vector2(366,22)
+		shift_note.position=Vector2(maxf(366,settings.position.x+settings.custom_minimum_size.x+20),22)
 		shift_note.add_theme_stylebox_override("panel",UI.label_stock(Color("efe1c7"),Vector2(15,5)))
 		hud.add_child(shift_note)
 		var figures:=HBoxContainer.new()
@@ -326,6 +326,7 @@ func _build_ui() -> void :
 		figures.add_theme_constant_override("separation",24)
 		shift_note.add_child(figures)
 		clock_label.reparent(figures,false)
+		clock_label.add_theme_font_size_override("font_size",23)
 		clock_label.add_theme_color_override("font_color", DARK)
 		settings.add_theme_color_override("font_color", DARK)
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
@@ -392,6 +393,7 @@ func _build_ui() -> void :
 		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(caption)
 		if context.get("food_truck",false):
+			caption.add_theme_font_size_override("font_size",23)
 			caption.position.x=240
 			caption.size.x=1110
 	_build_recipe_guide()
@@ -2230,10 +2232,11 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float) 
 	button.add_theme_font_size_override("font_size", 18)
 	if context.get("food_truck", false):
 		UI.apply_button_style(button)
+		button.add_theme_font_size_override("font_size",23)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.accessibility_name = button.text
 		var margin := button.get_theme_stylebox("normal").get_minimum_size().x
-		var caption_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+		var caption_width := button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,button.get_theme_font_size("font_size")).x
 		button.custom_minimum_size.x = maxf(width,ceilf(caption_width + margin))
 		return button
 	for state in ["normal", "hover", "pressed"]:

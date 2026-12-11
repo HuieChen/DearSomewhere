@@ -29,7 +29,7 @@
             "有吧。有些话当面说不出口，写下来，往邮筒里一塞，心里能好受点。你真替他找着了人，他没准还要说，哎，别给。",
             "那我带上这两封，照着信封去问问。",
             "收件人是我没错，让我看看……",
-            "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。"
+            "名字底下还有一行呢。你外婆看这种小字，手就往右边摸。那把放大镜还搁在老地方。"
           ],
           "turns": [
             {
@@ -109,8 +109,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "名字底下还有一行小字。凑近看不清的话，拿柜台右边的放大镜。",
-              "en": "There’s a little line under your name. The magnifier is on the right if you need it."
+              "zh": "名字底下还有一行呢。你外婆看这种小字，手就往右边摸。那把放大镜还搁在老地方。",
+              "en": "Another line under your name. Your grandma always reached to her right for print that small. Her magnifier’s still there."
             }
           ],
           "title_en": "Mossner"
@@ -258,12 +258,12 @@
             },
             {
               "speaker": "cici",
-              "zh": "晓六上回就坐在餐车边等。饭都递到手里了，她还在给菜单角上那支笔描边呢。",
-              "en": "Xiaoliu was sitting by the truck last time. Lunch in one hand, still tracing that little pen in the corner of the menu with the other.",
+              "zh": "上回等餐的时候，我旁边那个女孩子把笔掉了。低头一看，嘿，两只小黄鸭也在看我！是她鞋上的。",
+              "en": "A girl next to me dropped her pen while we waited for lunch. I looked down and two little yellow ducks were staring up at me! On her shoes.",
               "mentions_mail": "offer",
               "field_note": [
-                "cici 见过晓六在餐车的菜单角上画笔。",
-                "Cici saw Xiaoliu draw a pen in the corner of the food truck menu."
+                "cici 见过一个掉了笔的女孩，鞋上有两只小黄鸭。",
+                "Cici remembers a girl in yellow duck shoes dropping her pen by the truck."
               ]
             }
           ],

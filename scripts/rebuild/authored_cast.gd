@@ -32,6 +32,60 @@ const NEIGHBOUR_ART := {
 	"Siri": ["siri.png", Rect2i(308,367,1386,2033)],
 }
 
+# Start only the destination's cutouts while its panoramas are decoding.
+# Cropping and mipmaps run on workers. Main-thread uploads use the ordinary caches.
+static func queue_street_cast(family: String, chess_guest := "") -> Dictionary:
+	const Supplied = preload("res://scripts/rebuild/supplied_character_art.gd")
+	const Art = preload("res://scripts/rebuild/authored_dialogue_art.gd")
+	const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+	var jobs := {}
+	var extras: Array = {
+		"postal":["Naonao"], "community":["南星","BEETMAN","Siri","FoodTruckGuest","TarotGuest"],
+		"residential":["周晓六"], "coastal":["TarotGuest"]
+	}.get(family,[])
+	# Visiting residents can be far from their usual street. Consult the same
+	# schedule as the chess table so its _ready never has to decode a visitor.
+	if not chess_guest.is_empty() and not RESIDENTS.has(chess_guest) and not extras.has(chess_guest):
+		extras.append(chess_guest)
+	for id: String in extras:
+		var path: String
+		var area: Rect2i
+		if NEIGHBOUR_ART.has(id):
+			var source: Array = NEIGHBOUR_ART[id]
+			path = "res://assets/authoring/neighbours_20261109/" + str(source[0])
+			area = source[1]
+		else:
+			var entry := Supplied._asset(Supplied.CHIBIS[id])
+			if entry.is_empty():continue
+			var r: Array = entry.region
+			path = entry.path
+			area = Rect2i(r[0],r[1],r[2],r[3])
+		var key := "%s|%s" % [path,area]
+		if not Supplied.cache.has(key):
+			Bitmap.prepare_image(path,true,area)
+			jobs[id] = key
+	for id: String in RESIDENTS:
+		if RESIDENTS[id].family != family and id != chess_guest:continue
+		var file := "cast/" + id + "_chibi.png"
+		if Art.cache.has(file+str(true)):continue
+		var path := Art.CAST_BASE + str(Art.REPLACEMENTS.get(file,file.trim_prefix("cast/")))
+		Bitmap.prepare_image(path)
+		jobs[id] = path
+	return jobs
+
+static func finish_street_cast(tree: SceneTree, jobs: Dictionary) -> void:
+	const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+	while not jobs.is_empty():
+		for id: String in jobs.keys():
+			var key: String = jobs[id]
+			if not Bitmap.queued(key):
+				jobs.erase(id)
+			elif Bitmap.ready_to_upload(key):
+				scene_texture(id)
+				jobs.erase(id)
+				break
+		if not jobs.is_empty():await tree.process_frame
+
 static func scene_texture(id: String) -> Texture2D:
 	const Supplied = preload("res://scripts/rebuild/supplied_character_art.gd")
 	const DialogueArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")

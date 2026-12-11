@@ -1,5 +1,14 @@
 extends "res://tests/five_day_playthrough.gd"
 
+func chess_reply(answer:String)->bool:
+    for turn in 10:
+        await settle(.18)
+        var reply:=node("Choice_"+answer) as Button
+        if reply!=null and reply.is_visible_in_tree() and not reply.disabled:
+            return await click("Choice_"+answer)
+        await key(KEY_SPACE)
+    return verify(false,"available chess reply "+answer)
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -12,6 +21,7 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
+    host.preferences.values.text_speed="instant"
     host.preferences.values.language="en" if en else "zh"
     host.preferences.values.text_speed="instant"
     var j=host.campaign.journey
@@ -33,13 +43,14 @@ func run()->void:
         verify(actor.size.y>=520 and absf(actor.size.aspect()-actor.texture.get_size().aspect())<.002,"original undistorted, door-height resident in "+shop)
         verify(bubble.position.x>=actor.get_rect().end.x and bubble.position.y<actor.get_rect().get_center().y,"bubble sits beside the head in "+shop)
         await shot(shop)
-        await click("ShopConversation")
+        var cue_visible:=bubble.visible
+        await click("ShopConversation" if cue_visible else ("TalkToMaya" if shop=="bookstore" else "TalkToShopKeeper"))
         if node("PresentEnvelope")!=null:await key(KEY_ESCAPE)
         if is_instance_valid(host.modal) and (node("ReadDialogue")!=null or node("ResidentInvitation")!=null):
             await settle(.3)
             verify((actor.visible and actor.self_modulate.a>.98)==host.modal._right_art.is_empty() and not bubble.visible,"a single speaker remains in "+shop)
             await key(KEY_ESCAPE)
-            verify(actor.visible and bubble.visible,"keeper and speech bubble return to the room")
+            verify(actor.visible and bubble.visible==cue_visible,"keeper and speech bubble return to the room")
         if is_instance_valid(host.modal):host._close()
     for e:Dictionary in j.catalog.events:
         if e.day<2 or e.id in ["returned_mayor","cat_letter","food_application","theo"]:
@@ -49,13 +60,18 @@ func run()->void:
     j.state.evidence.merge(j.event("recipe").steps[1].gives,true)
     j.state.events.recipe.step=2
     j.state.selected="recipe"
+    j.state.day=2
+    j.state.events.recipe.collected=true
     host.core.state.location="food_truck"
     host._world("food_truck")
-    j.state.day=2
     j.state.minute=780
     host.core.state.minute=780
     await settle(.4)
-    host._enter_shop("food_truck")
+    await click("TalkToChef")
+    for frame in 240:
+        if node("ResidentInvitation")!=null or node("ChefCatBubble")!=null and node("ChefCatBubble").is_visible_in_tree():break
+        await process_frame
+    if node("ResidentInvitation")==null:await click("ChefCatBubble")
     if not verify(node("ResidentInvitation")!=null,"returning the market vegetables starts with Xianyu"):quit(1);return
     await shot("chef-and-ingredients")
     await answer_invitation("later")
@@ -85,21 +101,26 @@ func run()->void:
     host._world("chess_stall")
     j.state.minute=720
     host.core.state.minute=720
-    host.campaign.open_chess()
-    await answer_invitation("later")
-    verify(j.state.get("chess",[]).is_empty() and not j.state.flags.get("arthur_explained_chess",false),"Arthur leaves the empty seat available")
-    host.campaign.open_chess()
-    await answer_invitation("accept")
-    for i in 6:
-        if node("Chess_4_4")!=null:break
-        await key(KEY_SPACE)
-    if verify(node("Chess_4_4")!=null,"accepted game opens Arthur’s real board"):
-        await click("Chess_4_4")
-        verify(not j.state.chess.is_empty(),"the played position is saved")
+    for accept in [false,true]:
+        await click("ChessConversation")
+        for frame in 180:
+            if node("ChessInvitation")!=null:break
+            await process_frame
+        if not await chess_reply("yes" if accept else "no"):quit(1);return
+        if not accept:
+            await settle(.35)
+            verify(j.state.get("chess_corner",{}).is_empty(),"declining does not open a game")
+    if not await chess_reply("gomoku"):quit(1);return
+    var board=node("PlayingBoard")
+    if not verify(board!=null,"the guest opens the physical board"):quit(1);return
+    await click_at(board.get_global_transform()*board.center(112))
+    await settle(1.2)
+    verify(board.model.moves.size()==2 and not j.state.get("chess_corner",{}).is_empty(),"player and opponent both moved, and the game is saved")
     host._close()
     j.state.day=2
     j.state.minute=780
     host.core.state.minute=780
+    j.state.events.tarot_damage.collected=true
     j.state.events.tarot_damage.step=2
     j.state.selected="tarot_damage"
     host._shop_room("tarot_shop")
@@ -117,23 +138,24 @@ func run()->void:
     if not verify(node("ResidentInvitation")!=null and j.state.events.tarot_damage.done,"return is saved before Xia offers her own cards"):quit(1);return
     await answer_invitation("later")
     verify(not is_instance_valid(host.modal),"Anne can leave the reading for later")
+    # The last return can run past closing time. Revisit on the next
+    # regular opening day, after the Wednesday market.
+    j.state.day=4
+    j.state.minute=780
+    host.core.state.minute=780
     host._shop_room("tarot_shop")
     await settle(.3)
-    await click("ShopConversation")
-    await answer_invitation("accept")
-    if not verify(node("YourQuestion")!=null,"returning to Xia opens a three-card reading"):quit(1);return
-    var question:=node("YourQuestion") as LineEdit
-    question.grab_focus()
-    question.insert_text_at_caret("What could I try?" if en else "我可以试试什么？")
-    await key(KEY_ENTER)
+    if not await click("ShopConversation") or not await answer_invitation("accept"):quit(1);return
+    if not verify(node("FortuneTitle")!=null and node("YourQuestion")==null,"returning to Xia offers today's fortune"):quit(1);return
+    await click("Shuffle")
+    await settle(.85)
     while host.modal.busy:await process_frame
-    await click("Fan0")
+    await click("Fan77")
     await settle(.45)
     var picked:Array=host.modal.session.order.duplicate()
     verify(picked.size()==1,"player draws one real card from Xia’s deck")
     await key(KEY_ESCAPE)
-    await click("ShopConversation")
-    await answer_invitation("accept")
+    if not await click("ShopConversation") or not await answer_invitation("accept"):quit(1);return
     verify(host.modal.session.order==picked,"returning to the table preserves the drawn card")
     host._close()
     var receipt:=FileAccess.open(evidence+"resident-round.json",FileAccess.WRITE)

@@ -37,13 +37,13 @@ func _setup_window_ink() -> void:
 	oil_warning.text = "Keep oil off\nthe flame." if english else "不要往火上浇油。"
 	oil_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	oil_warning.add_theme_color_override("font_color",Color("81452f"))
-	body = _label(Vector2(0, 85), Vector2(size.x, size.y - 113), 19)
+	body = _label(Vector2(0, 85), Vector2(size.x, size.y - 116), 23)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	body.add_theme_constant_override("line_spacing", 4)
 	window_page_limit = page_lines
 	body.clip_text = true
-	footer = _label(Vector2(0, size.y - 22), Vector2(size.x, 22), 16)
+	footer = _label(Vector2(0, size.y - 26), Vector2(size.x, 26), 19)
 	footer.clip_text = true
 	footer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	for line: Label in [heading, body, footer]:
@@ -115,7 +115,7 @@ func _setup_standalone_paper() -> void:
 	heading = _label(Vector2(19,29),Vector2(size.x-87,34),24)
 	heading.clip_text = true
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	body = _label(Vector2(19,79),Vector2(size.x-38,size.y-125),20)
+	body = _label(Vector2(19,79),Vector2(size.x-38,size.y-125),23)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.clip_text = true
 	body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

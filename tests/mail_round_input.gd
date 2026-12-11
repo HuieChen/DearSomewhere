@@ -218,9 +218,9 @@ func run()->void:
     host._close()
     j.state.day=2;j.state.selected="";j.state.minute=540
     host._post_office_room(0)
-    host.campaign.open_desk();await settle()
-    verify(node("TalkPrompt")!=null and node("ReadDialogue")==null,"the morning briefing waits for a separate indoor bubble click")
-    await click("TalkPrompt")
+    await settle()
+    verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"the morning briefing waits for a separate indoor bubble click")
+    await click("OpeningMossnerBubble")
     verify(node("ReadDialogue")!=null,"Mossner hands out the next morning's pile")
     for i in 12:
         if node("ReadDialogue")==null:break

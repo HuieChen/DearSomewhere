@@ -66,8 +66,7 @@ static func show_book(host: Control, on_dismiss := Callable()) -> void:
 	var reader = (load("res://scripts/campaign/grandma_notebook.gd") as GDScript).new()
 	reader.name = "GrandmaNotebookReader"
 	UI.place(reader, root, Rect2(0, 0, 1600, 900))
-	reader.pivot_offset = Vector2(800, 450)
-	reader.scale = Vector2.ONE * .93
+	UI.reading_scale(reader,1.10,.93)
 	reader._configure(host)
 	host.sound.play("paper", -6.0)
 
@@ -392,7 +391,8 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 	if insert == end - start: art_index = blocks.size()
 	var target: Vector2 = MOUNTS[_page]
 	var preferred_height := target.x if feature else 0.0
-	var minimum_height := minf(target.x, 352.0) if feature else 0.0
+	# Keep space for the writing beside long clippings, especially the map.
+	var minimum_height := minf(target.x, 206.0 if _page == 1 else 302.0) if feature else 0.0
 	var font_size := 29 if english else 31
 	var gap := 11.0 if english else 14.0
 	var intervals := maxi(1, blocks.size() if feature else blocks.size() - 1)

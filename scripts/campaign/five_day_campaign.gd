@@ -21,14 +21,18 @@ const ShopHours = preload("res://scripts/campaign/shop_hours.gd")
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹","grocer":"冥冥","guitarist":"Theo","resident":"Arthur","BEETMAN":"BEETMAN"}
 const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici","吉他手":"Guitarist","小浣熊":"Raccoon","海鸥":"Gull"}
 const LETTER_REFERRALS := {
+    "blank:1": {
+        "Maya":["那趟车周三总晚几分钟。有人每回还书都捧着一杯奶茶，杯子一搁下我就得拿抹布。","That Wednesday bus is always late. One regular brings milk tea when she returns her books. I keep a cloth handy."],
+    },
     "mayor:1": {
         "咸鱼":["社区值班？我办餐车的手续时，社区中心的柜台就盖这个圆戳。","Community duty? The desk at the community center stamped my food truck papers with that round seal."],
-        "Maya":["我见过这个戳。给书店送来的社区通知上也有，你拿去社区中心问问？","I’ve seen that stamp on the notices they send the bookshop. Have you tried the community center?"]
+        "Maya":["上回社区中心寄还的借书单，也盖了这个戳。爪子刚好印在还书日期上。","The community center sent a loan slip back with that stamp. The paw landed right on the due date."]
     },
     "food_application:1": {
-        "咸鱼":["这角是我家的菜单。你去集市看看，有只猫老从摊子底下往我这儿跑。","That corner’s from my menu. Try the market. A cat’s always running over here from under the stalls."]
+        "咸鱼":["我还纳闷菜单怎么缺了个角。早上来送菜的空筐里，有只爪子扒着筐沿不肯走。","I did wonder what happened to my menu. When the vegetables came this morning, a paw was clinging to the rim of a crate."]
     },
     "cat_letter:1": {
+        "咸鱼":["浅色的？送午饭到海阶那边，隔壁两家门口都摆着碗。有一只吃完这家就去那家。","Pale fur? I deliver lunch to two neighbours at Sea Steps. Each puts out a bowl. One cat eats at both."],
         "冥冥":["粘在蜡上的？我家菜筐里可没这颜色的毛。海阶居民楼那几个孩子，哪只猫都认得。","Caught in the wax? The fur in my vegetable crates is a different colour. The kids at the seaside residences know every cat."]
     },
     "anonymous:1": {
@@ -44,10 +48,11 @@ const LETTER_REFERRALS := {
         "咸鱼":["爪子签的？昨天你不是为了那张回执，特地来我这儿拿骨头么？","A paw signature? You came to my truck for a bone for that receipt yesterday, remember?"]
     },
     "war_letter:2": {
-        "cici":["这旧地址连门牌都换过了。树下摆棋的那位在镇上住得久，你把外封拿给他看看？","Even the house numbers have changed. The man who sets out the chess pieces has lived here a long time. Try showing him the envelope."]
+        "cici":["咦，这门牌比我还老！上回换号码，树下下棋的那位把整条街背了一遍。我还偷偷对了表，全对耶。","That house number’s older than me! The man who plays chess under the tree knew the whole street by heart. I checked. Every single one!"]
     },
     "old_quarrel:1": {
-        "Xanni":["二十年前的演出？你先去树下棋摊问问吧。那边还有个当年一起上过台的。","A concert twenty years ago? Try the chess corner. Someone who played that night still goes there."]
+        "Maya":["我那份节目单上，出场顺序也改了。铅笔写的，擦过两回，斜着看还看得见。","The running order changed on my copy too. Pencil, rubbed out twice. You can still see it at an angle."],
+        "Xanni":["X. 是我。那场演出，另一个人非要跟我换顺序。昨天在棋摊碰上，她还坚持说是我先提的。","I’m X. The other one insisted we swap places on the bill. At the chess corner yesterday she still swore it was my idea."]
     },
     "visible:1": {
         "Xanni":["节目我倒是能帮你瞧。要报镇上的音乐交流，收申请的桌子在社区中心。","I can look at a set list. For the town music exchange, though, they take applications at the community center."]
@@ -56,17 +61,16 @@ const LETTER_REFERRALS := {
         "咸鱼":["全镇的人都能读？我这儿只来吃饭的。要是放到社区中心，来办事的人也能看见。","Everyone in town can read it? I only see the lunch crowd. At the community center, anyone coming in on an errand would see it."]
     },
     "rae:1": {
+        "Maya":["那晚风大得很。有人把节目单塞在录音机下面，我走了老远，还听见她喊我回来拿。","It was terribly windy. Someone pinned my programme under a recorder. I was halfway down the hill when she called me back for it."],
         "Xanni":["节目单我收过一份。你想问那晚听起来是什么样，去观景台吧。那边有人比我记得清楚。","I kept a programme. If you want to know what it sounded like, try the lookout. Someone there remembers it better than I do."]
     },
     "music_home:2": {
+        "cici":["昨天我学怪兽叫，南星都没理我。倒是树下的小家伙，连面包袋都扔了，跑来听第二声。","I did my monster roar yesterday. Star South ignored me. The little fellow under the tree dropped his bag of bread and came running for an encore."],
         "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
-        "Maya":["这张我没见过。你问问餐车老板？午饭那会儿，她能见到半个镇的人。","I haven’t seen that flyer. Ask at the food truck. Half the town comes by at lunch."],
-        "咸鱼": [
-            "这支笔？晓六画过一支这样的。她住海阶居民楼。你把广告单拿给她瞧瞧？",
-            "That pen? Xiaoliu drew one just like it while she waited for her sandwich. She lives at the Sea Steps flats. Why don’t you show her the flyer?"
-        ]
+        "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pen. Someone tried one here and left a whole row of ducklings on the scrap paper."],
+        "咸鱼":["海阶居民楼有个姑娘，等三明治的时候老爱画我的餐车。上回给我画了四个轮子，我说这下可跑得快了。","A girl from the Sea Steps flats sketches my truck while she waits for lunch. Gave it four wheels last time. I told her I’d fly."]
     }
 }
 # First line is Anne's question before choosing a place. The second is a
@@ -241,14 +245,14 @@ func _morning_handoff()->void:
     match day:
         2:
             turns=[
-                {"speaker":"Mossner","zh":"退回来的那封，跟昨天的回执对一对。还有，路上遇见压坏的包裹，别急着拆。","en":"Check the returned letter against yesterday’s receipt. One more thing. If a parcel turns up dented, hold off on opening it."},
+                {"speaker":"Mossner","zh":"这封怎么又回来了？昨天的回执还在，签名倒是叫人一眼就能认出来。还有，压坏的包裹先别拆。","en":"Back already? I still have yesterday’s receipt. I’d know that signature anywhere. Oh, and leave any dented parcels sealed."},
                 {"speaker":"Anne","zh":"等收件人来了，一起看？","en":"Wait till the person it’s for can look with me?"},
                 {"speaker":"Mossner","zh":"对，先问人家一声。照清单一件件摆，缺哪件，那格就空着。","en":"Yes. Ask them first. Lay the pieces out against the list. If something’s missing, leave that space empty."}]
         3:
             turns=[
-                {"speaker":"Mossner","zh":"这封要转寄。旧签底下压着一张存根，拿上面的号去查迁址簿。","en":"This one needs forwarding. There’s a stub under the old label. Look up its number in the change-of-address book."},
+                {"speaker":"Mossner","zh":"要转寄的这封，你看，旧签底下还压着存根。你外婆说，它跟迁址簿里的号码是一对，丢不得。","en":"See the stub under the old label on this one? Your grandma always saved those. She said every number had a twin in the change-of-address book."},
                 {"speaker":"Anne","zh":"要是同一个人搬过两回呢？","en":"What if they moved twice?"},
-                {"speaker":"Mossner","zh":"看看重投是哪天。那天人住在哪儿，就往哪儿送。","en":"Check the date it went back out. You want the address they were living at that day."}]
+                {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼重投的日子。","en":"Happened to me once. Both addresses were right, just a week apart. Good thing I checked the date it went back out."}]
         4:
             turns=[
                 {"speaker":"Mossner","zh":"你瞧这封退件，邮戳都快褪了。","en":"Look at the postmark on this old letter. It’s nearly faded away."},
@@ -353,7 +357,7 @@ func refresh_conversation_cues()->void:
         var cue:=host.stage.get_node_or_null("ShopConversation") as BaseButton
         if cue!=null:
             var kind:=resident_cue(host._shop_actor(host.view))
-            cue.visible=kind!=""
+            cue.visible=kind!="" and not (host.modal is Dialogue)
             var mark:=cue.get_node_or_null("SpeechMark") as Label
             if mark!=null:mark.text="!" if kind=="delivery" else "…"
 
@@ -1940,6 +1944,7 @@ func show_mail_records(scroll_position:=0.0)->void:
     var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
+    UI.reading_scale(paper,1.24)
     UI.label(paper,host._tr("Anne 的随信手记","Anne’s field notes"),Rect2(65,41,449,47),29,UI.INK).name="MailRecordsHeading"
     UI.ink_action(paper,"×",Rect2(530,34,48,48),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var text:=""
@@ -2000,7 +2005,7 @@ func show_mail_records(scroll_position:=0.0)->void:
         if not record.is_empty():text+="\n"+record+"\n"
     if text.is_empty():
         text=host._tr("今天还没记下什么。","Nothing written here yet.")
-    var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),25)
+    var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),28)
     body.name="CampaignJournalText"
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
@@ -2077,8 +2082,8 @@ func _sleep()->void:
         host.core.state.minute=540
         host.core.state.location="post_office"
         host._post_office_room(0)
-        if persist():
-            _morning_handoff(),true)
+        # Leave the counter and Mossner visible. His bubble starts the new day’s briefing.
+        persist(),true)
 
 func offer_tarot_return()->bool:
     if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false

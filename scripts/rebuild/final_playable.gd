@@ -735,12 +735,14 @@ func _mount_morning_mossner()->void:
 	cue.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(cue,bubble,Rect2(12,11,122,60))
-	bubble.mouse_entered.connect(func():
+	var shift := func(raised:bool):
+		var old:Tween=bubble.get_meta(&"lift") if bubble.has_meta(&"lift") else null
+		if old:old.kill()
 		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		motion.tween_property(bubble,"position:y",bubble.position.y-4.0,0.14))
-	bubble.mouse_exited.connect(func():
-		var motion:=bubble.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		motion.tween_property(bubble,"position:y",bubble_position.y,0.16))
+		bubble.set_meta("lift",motion)
+		motion.tween_property(bubble,"position:y",bubble_position.y-(4.0 if raised else 0.0),0.14)
+	bubble.mouse_entered.connect(shift.bind(true))
+	bubble.mouse_exited.connect(shift.bind(false))
 	bubble.pressed.connect(_open_mossner_guide)
 	# The painted door is a sibling above the panorama. Match only the visible
 	# pixels of Mossner on that same input layer, leaving the doorway reachable.
@@ -1023,6 +1025,11 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		if is_instance_valid(actor): resident = actor.portrait
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
+		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
+			var scenery:=stage.get_node_or_null(id) as Control
+			if scenery!=null and scenery.visible:
+				_closeup_hidden_residents.append(weakref(scenery))
+				scenery.hide()
 	dialogue.track_scene_actors(courier, resident)
 
 func _after_shop_conversation(dialogue: SceneDialogue, action: Callable) -> void:
@@ -1232,11 +1239,6 @@ func _open_tarot_table()->void:
 func _hide_shop_speaker(dialogue:SceneDialogue)->void:
 	if view not in SHOP_INTERIORS:return
 	_track_conversation_actors(dialogue, "")
-	for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
-		var scenery:=stage.get_node_or_null(id) as Control
-		if scenery!=null and scenery.visible:
-			_closeup_hidden_residents.append(weakref(scenery))
-			scenery.hide()
 
 func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> TextureRect:
 	var scale_to_fit:=minf(art.size.x/art.texture.get_width(),art.size.y/art.texture.get_height())
@@ -2088,7 +2090,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_entries=_collect_bag_entries()
 	_bag_slots.clear()
 
-	UI.paper_close(contents,Rect2(1019,128,58,58),_dismiss_modal.bind(true)).name="CloseBag"
+	preload("res://scripts/ui/bag_item_view.gd").close_tab(contents,_dismiss_modal.bind(true)).name="CloseBag"
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
@@ -2099,19 +2101,22 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		var thumb:=StyleBoxFlat.new();thumb.bg_color=Color("a17d4d",.42 if state=="grabber" else .7)
 		thumb.set_corner_radius_all(3);thumb.content_margin_left=3;thumb.content_margin_right=3
 		rail.add_theme_stylebox_override(state,thumb)
-	UI.place(scroll,contents,Rect2(399,414,510,214))
-	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	center.custom_minimum_size=Vector2(0,214);scroll.add_child(center)
 	var count:=_bag_entries.size()
+	var list_height:=216 if count<3 else 190
+	UI.place(scroll,contents,Rect2(399,571-list_height,510,list_height))
+	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	center.custom_minimum_size=Vector2(0,list_height);scroll.add_child(center)
 	var grid:=GridContainer.new();grid.name="BagItemSlots";grid.columns=mini(3,maxi(1,count))
-	grid.add_theme_constant_override("h_separation",14);grid.add_theme_constant_override("v_separation",14)
+	grid.add_theme_constant_override("h_separation",14)
+	# The next row starts below the clip when the first row is at rest.
+	grid.add_theme_constant_override("v_separation",28)
 	center.add_child(grid)
 	var named_campaign_letter:=false
 	var named_campaign_photo:=false
 	var named_campaign_recording:=false
 	for index:int in count:
 		var slot:=preload("res://scripts/ui/bag_object_item.gd").new();slot.name="BagSlot_%02d"%index
-		slot.custom_minimum_size=Vector2(300,214) if count==1 else (Vector2(220,214) if count==2 else Vector2(151,132))
+		slot.custom_minimum_size=Vector2(300,214) if count==1 else (Vector2(220,214) if count==2 else Vector2(151,162))
 		slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		slot.focus_mode=Control.FOCUS_ALL;slot.flat=true
 		var entry:Dictionary=_bag_entries[index] if index<_bag_entries.size() else {}
@@ -2134,30 +2139,35 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		grid.add_child(slot);_bag_slots.append(slot)
 		if entry.is_empty():slot.disabled=true;continue
 		var item_size:=slot.custom_minimum_size
-		var bounds:=Rect2(12,12,item_size.x-24,item_size.y-45)
+		var bounds:=Rect2(12,12,item_size.x-24,item_size.y-(76 if count>1 else 45))
 		var art:=Control.new();art.name="ItemIcon";art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		UI.place(art,slot,bounds)
 		_bag_place_entry_art(art,entry,Rect2(Vector2.ZERO,bounds.size),count>2)
 		slot.attach_art(art)
-		var caption:=Label.new();caption.text=str(entry.get("label",""));caption.clip_text=true
-		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var caption:=Label.new();caption.text=str(entry.get("label",""))
+		UI.contain_caption(caption,2)
+		caption.add_theme_constant_override("line_spacing",-3)
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		caption.add_theme_font_override("font",UI.ACTION_FONT);caption.add_theme_font_size_override("font_size",15)
+		caption.add_theme_font_override("font",UI.ACTION_FONT);caption.add_theme_font_size_override("font_size",19)
 		caption.add_theme_color_override("font_color",Color("624c37"));caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		caption.visible=count>1
-		UI.place(caption,slot,Rect2(5,item_size.y-29,item_size.x-10,26))
+		UI.place(caption,slot,Rect2(4,item_size.y-62,item_size.x-8,62))
 		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
-	_bag_title_label=UI.label(contents,"",Rect2(413,623,478,36),22,Color("624c37"));_bag_title_label.name="BagItemTitle"
+	_bag_title_label=UI.label(contents,"",Rect2(392,575,520,38),27,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT)
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	UI.contain_caption(_bag_title_label)
-	_bag_note_label=UI.label(contents,"",Rect2(423,659,458,48),18,Color("6b5742"));_bag_note_label.name="BagItemDescription"
+	var note_scroll:=ScrollContainer.new();note_scroll.name="BagNoteScroll"
+	note_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	UI.place(note_scroll,contents,Rect2(402,616,500,92))
+	_bag_note_label=UI.label(note_scroll,"",Rect2(0,0,500,92),24,Color("4c392b"));_bag_note_label.name="BagItemDescription"
 	_bag_note_label.add_theme_font_override("font",UI.ACTION_FONT)
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	UI.contain_caption(_bag_note_label,2)
+	_bag_note_label.add_theme_constant_override("line_spacing",-3)
+	_bag_note_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if not _bag_entries.is_empty():
 		var focus_index:=0
 		if not focus_letter.is_empty():
@@ -2171,7 +2181,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.find_child("CloseBag",true,false).get_instance_id())
-		_bag_title_label.position.y=499
+		_bag_title_label.position.y=516-_bag_title_label.size.y*.5
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=""
 	if feedback:sound.play("paper")
@@ -2374,6 +2384,7 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	_bag_note_label.text=str(entry.get("description",""))
 	if _bag_note_label.text==_bag_title_label.text:_bag_note_label.text=""
 	_bag_note_label.visible=not _bag_note_label.text.is_empty()
+	(_bag_note_label.get_parent() as ScrollContainer).scroll_vertical=0
 	var slot:Button=_bag_slots[index]
 	for item:Button in _bag_slots:
 		var item_index:=int(item.get_meta("bag_index",-1))
@@ -2799,12 +2810,13 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	if investigating:
 		var hunch_caption:=func()->String:
 			return _tr("记下猜测","Mark a hunch") if campaign.current_hunch().is_empty() else _tr("改猜测","Revise hunch")
-		hunch_button=UI.ink_action(root,hunch_caption.call(),Rect2(105,728,252,62),func():
+		hunch_button=UI.paper_action(root,hunch_caption.call(),Rect2(72,728,320,62),func():
 			var selecting:bool=not root.get_meta("pinning_hunch",false)
 			root.set_meta("pinning_hunch",selecting)
 			var pin:=root.get_node("MapHunch") as Button
-			pin.text=_tr("点地图上的地点","Pick a spot on the map") if selecting else hunch_caption.call())
+			pin.text=_tr("标在哪里？","Where on the map?") if selecting else hunch_caption.call())
 		hunch_button.name="MapHunch"
+		hunch_button.add_theme_font_size_override("font_size",25)
 	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
@@ -2836,7 +2848,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	if not field_notes.is_empty():
 		var note_bounds:=Rect2(185,817,1230,76)
 		if field_notes.size()>1:note_bounds=Rect2(100,810,1145,82)
-		var thought:=UI.label(root,"",note_bounds,24,Color("fff2d8"))
+		var thought:=UI.label(root,"",note_bounds,27,Color("fff2d8"))
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2861,7 +2873,7 @@ func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(slip,root,Rect2(45,428,388,160))
 	slip.name="MapObservationSlip"
-	var ink:=UI.label(slip,"",Rect2(29,23,330,38),25,UI.INK)
+	var ink:=UI.label(slip,"",Rect2(29,23,330,38),28,UI.INK)
 	ink.name="MapObservedMarks"
 	ink.add_theme_font_override("font",hand)
 	ink.text="\n".join(facts)
@@ -2904,7 +2916,12 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	fade.blackout=overnight
 	if not arrival_family.is_empty():
 		var loading_street:=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
+		if arrival_family=="postal":preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
+		var visiting: String = campaign.chess_guest() if arrival_family=="postal" else ""
+		var cast_jobs := AuthoredCast.queue_street_cast(arrival_family,visiting)
 		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
+		if not is_inside_tree():return
+		await AuthoredCast.finish_street_cast(get_tree(),cast_jobs)
 		if loading_street:
 			while ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				await get_tree().process_frame

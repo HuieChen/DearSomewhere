@@ -239,8 +239,13 @@ func _run_route(locale:String)->void:
     if not await open_current():
         return
     for i in 3:
+        var previous_hand:=node("LetterHandling")
         await click("SequenceAction")
         await click("SequenceTarget")
+        # A receipt is recorded on contact, after the paper finishes moving.
+        for frame in 160:
+            if not is_instance_valid(previous_hand) or not previous_hand.is_inside_tree():break
+            await process_frame
         var archive:=node("CampaignPaper")
         if i < 2:verify(archive!=null and archive.expected_token=="mayor:5" and archive.answer.get("actions",[]).size()==i+1,"filing action records "+str(i+1)+" in "+locale)
         if not errors.is_empty():await shot(locale+"_archive_failure")

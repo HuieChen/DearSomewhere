@@ -88,12 +88,20 @@ static func artwork(id:String,padding:float=0.0)->Texture2D:
 # of the original mip levels at the sizes used for the paper signs.
 # Keep the full 1080 rows: its odd lower mip heights affect the tiniest signs.
 const SIGN_TILE := Rect2i(512,0,896,1080)
+const ENTRY_SIGN := "res://assets/authoring/quickbar_20261105/nameplate.png"
+static func queue_entry_sign()->void:
+	if _entry_nameplate==null:Bitmap.prepare_image(ENTRY_SIGN,true,SIGN_TILE)
+
 static func _paper_sign(path:String,region:Rect2i)->AtlasTexture:
-	var original:=Bitmap.take_image(path,false)
-	if original==null or original.is_empty():return null
-	var tile:=original.get_region(SIGN_TILE)
-	original=null
-	Bitmap.prepare_mipmaps(tile)
+	var tile:Image
+	if path==ENTRY_SIGN:
+		tile=Bitmap.take_image(path,true,SIGN_TILE)
+	else:
+		var original:=Bitmap.take_image(path,false)
+		if original==null or original.is_empty():return null
+		tile=original.get_region(SIGN_TILE)
+		Bitmap.prepare_mipmaps(tile)
+	if tile==null or tile.is_empty():return null
 	var atlas:=AtlasTexture.new()
 	atlas.atlas=ImageTexture.create_from_image(tile)
 	atlas.region=Rect2(region.position-SIGN_TILE.position,region.size)
@@ -106,7 +114,7 @@ static func nameplate_texture()->Texture2D:
 	return _nameplate
 static func entry_nameplate_texture()->Texture2D:
 	if _entry_nameplate==null:
-		_entry_nameplate=_paper_sign("res://assets/authoring/quickbar_20261105/nameplate.png",Rect2i(548,344,824,393))
+		_entry_nameplate=_paper_sign(ENTRY_SIGN,Rect2i(548,344,824,393))
 	return _entry_nameplate
 func _ready()->void:
 	name="AuthoredQuickbar"

@@ -53,6 +53,16 @@ static func queue_walk()->void:
 		for pose:Dictionary in sheet.get("frames",[]):
 			var path:=str(pose.path)
 			if not _prepared_textures.has(path):job.paths.append(path)
+	# The portrait shader also binds the legacy eye sources on the first street.
+	# Prepare those same files now so _ready never decodes them on the input frame.
+	var extras := ["res://assets/authoring/cast_20261105/courier_idle.png"]
+	if FileAccess.file_exists(WALK_GEOMETRY):
+		var legacy: Variant = JSON.parse_string(FileAccess.get_file_as_string(WALK_GEOMETRY))
+		if legacy is Dictionary:
+			for index in legacy.get("frames",[]).size():
+				extras.append("res://assets/authoring/courier_20261030/clean_edges/walk_%d.png" % index)
+	for path: String in extras:
+		if not _prepared_textures.has(path) and FileAccess.file_exists(path):job.paths.append(path)
 	if job.paths.is_empty():return
 	job.images.resize(job.paths.size())
 	_preparing=job

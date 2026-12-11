@@ -35,6 +35,9 @@ func run()->void:
     var page_bounds:=node("TaskSlip").get_global_rect()
     var footer:=node("TasksToBag").get_global_rect()
     verify(node("TaskSlip").texture==artwork and node("TaskSlip").material==null,"single-row page uses the untextured source artwork")
+    var field_notes := node("OpenMailRecords") as Button
+    var ink_width:=field_notes.get_theme_font("font").get_string_size(field_notes.text,HORIZONTAL_ALIGNMENT_LEFT,-1,field_notes.get_theme_font_size("font_size")).x
+    verify(ink_width+field_notes.get_theme_stylebox("normal").get_minimum_size().x<=field_notes.size.x,"field note label fits between the paper margins")
     await shot("single-"+locale)
     await key(KEY_ESCAPE)
     var ids:Array[String]=[]

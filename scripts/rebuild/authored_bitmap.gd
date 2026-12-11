@@ -14,30 +14,39 @@ static func prepare_mipmaps(pixels: Image) -> void:
 class PreparedImage:
 	var pixels: Image
 	var task: int
-	func decode(path: String, prepare: Callable) -> void:
+	func decode(path: String, prepare: Callable, region: Rect2i) -> void:
 		pixels = Image.load_from_file(path)
+		if pixels != null and region.has_area():
+			pixels = pixels.get_region(region)
 		if prepare.is_valid(): prepare.call(pixels)
 
 static var _pending: Dictionary = {}
 
-static func prepare_image(path: String, mipmaps := true) -> void:
-	if _pending.has(path): return
+static func prepare_image(path: String, mipmaps := true, region := Rect2i()) -> void:
+	var key := "%s|%s" % [path,region] if region.has_area() else path
+	if _pending.has(key): return
 	var job := PreparedImage.new()
-	_pending[path] = job
-	job.task = WorkerThreadPool.add_task(job.decode.bind(path, prepare_mipmaps if mipmaps else Callable()))
+	_pending[key] = job
+	job.task = WorkerThreadPool.add_task(job.decode.bind(path, prepare_mipmaps if mipmaps else Callable(), region))
+
+static func queued(key: String) -> bool:
+	return _pending.has(key)
 
 static func ready_to_upload(path: String) -> bool:
 	if not _pending.has(path): return false
 	var job: PreparedImage = _pending[path]
 	return WorkerThreadPool.is_task_completed(job.task)
 
-static func take_image(path: String, mipmaps := true) -> Image:
-	if _pending.has(path):
-		var job: PreparedImage = _pending[path]
+static func take_image(path: String, mipmaps := true, region := Rect2i()) -> Image:
+	var key := "%s|%s" % [path,region] if region.has_area() else path
+	if _pending.has(key):
+		var job: PreparedImage = _pending[key]
 		WorkerThreadPool.wait_for_task_completion(job.task)
-		_pending.erase(path)
+		_pending.erase(key)
 		return job.pixels
 	var pixels := Image.load_from_file(path)
+	if pixels != null and region.has_area():
+		pixels = pixels.get_region(region)
 	if mipmaps: prepare_mipmaps(pixels)
 	return pixels
 

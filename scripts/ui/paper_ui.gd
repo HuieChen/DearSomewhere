@@ -155,6 +155,20 @@ static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, 
 	place(l, parent, rect)
 	return l
 
+# Zoom the complete paper in smaller windows so hit areas stay on the ink.
+# Use physical window size even when a fixed internal resolution is selected.
+static func reading_scale(paper:Control, compact:float, normal:=1.0)->void:
+	var window:=paper.get_window()
+	paper.pivot_offset=paper.size*.5
+	var layout:=func():
+		var fit:=minf(window.size.x/1600.0,window.size.y/900.0)
+		paper.scale=Vector2.ONE*lerpf(normal,compact,clampf((1.0-fit)/.32,0.0,1.0))
+	layout.call()
+	window.size_changed.connect(layout)
+	paper.tree_exiting.connect(func():
+		if is_instance_valid(window) and window.size_changed.is_connected(layout):
+			window.size_changed.disconnect(layout),CONNECT_ONE_SHOT)
+
 static func contain_caption(caption:Label, lines:int=1)->void:
 	caption.clip_text=true
 	caption.max_lines_visible=lines

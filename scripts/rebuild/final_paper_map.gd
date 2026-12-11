@@ -173,7 +173,7 @@ func _ready()->void:
 	_caption=Label.new();_caption.name="MapDestinationCaption"
 	_caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
-	_caption.add_theme_font_size_override("font_size",25);_caption.add_theme_color_override("font_color",Color("554531"))
+	_caption.add_theme_font_size_override("font_size",28);_caption.add_theme_color_override("font_color",Color("554531"))
 	_caption.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	add_child(_caption);_caption.size=Vector2(168,40)
 	resized.connect(_layout_caption);_layout_caption()

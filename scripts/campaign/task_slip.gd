@@ -12,11 +12,12 @@ const ROW_CHECK_Y := [431.0,559.0,685.0]
 const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
 const HUD_SCALE := .372
-const HUD_INK := 17
-const HUD_PREFERRED_MIN_INK := 14
-const HUD_MIN_INK := 12
+const HUD_INK := 18
+const HUD_PREFERRED_MIN_INK := 17
+const HUD_MIN_INK := 16
 const HUD_HEADING := 18
-const HUD_ROW_HEIGHT := 68.0
+const HUD_ROW_HEIGHT := 74.0
+const HUD_ROW_CENTERS := [433.0,557.0,689.0]
 const COMPLETION_INK := Color("396557")
 const CHECKLIST_INK := 22
 const ROW_LABEL_WIDTH := 335.0
@@ -162,7 +163,7 @@ static func mount(bar:Control,campaign:Node)->void:
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     caption.add_theme_font_override("font",UI.ACTION_FONT)
     for i in ROW_CHECK_Y.size():
-        var box:=Rect2(795,ROW_CHECK_Y[i]-HUD_ROW_HEIGHT*.5,ROW_LABEL_WIDTH,HUD_ROW_HEIGHT)
+        var box:=Rect2(795,HUD_ROW_CENTERS[i]-HUD_ROW_HEIGHT*.5,ROW_LABEL_WIDTH,HUD_ROW_HEIGHT)
         var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),HUD_INK,Color("604838"))
         line.name="TaskPreview%d"%i
         line.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -276,6 +277,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     paper.position=region.position+Vector2(800,456)-FRONT.get_center()
     paper.size=region.size
+    UI.reading_scale(paper,1.22)
     for i in visible_rows:
         var slot:=slots[first+i]
         var entry:int=slot.entry
@@ -321,7 +323,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
-    close.add_theme_font_size_override("font_size", 26)
+    close.add_theme_font_size_override("font_size", 34)
     var current:Dictionary=journey.current_step()
     var away:bool=not current.is_empty() and not campaign.at(str(current.place))
     var next_action:Callable=campaign.satchel
@@ -331,9 +333,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         next_action=host._map.bind(campaign.show_tasks,false)
     var bag:=UI.paper_action(paper,caption_text,Rect2(Vector2(884,735)-region.position,Vector2(152,42)),next_action)
     bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
-    var notes:=UI.paper_action(paper,host._tr("手记","Field notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
+    var notes:=UI.paper_action(paper,host._tr("手记","Notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
-    notes.add_theme_font_size_override("font_size",20)
+    notes.accessibility_name=host._tr("随信手记","Field notes")
+    notes.add_theme_font_size_override("font_size",22)
     if page_count>1:
         var nav:=Vector2(997,344)-region.position
         var prev:=UI.ink_action(paper,"◀",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))

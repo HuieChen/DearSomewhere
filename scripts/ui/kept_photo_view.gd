@@ -2,6 +2,8 @@ extends Control
 ## The actual print stays above the current room; no postal counter backdrop.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
+# This one print is carried from the start. Keep its texture between bag visits.
+const Childhood = preload("res://assets/authoring/grandma_photos_20261206/childhood_photo.png")
 const Treatment = preload("res://scripts/ui/photo_paper.gdshader")
 const Hand = preload("res://scripts/campaign/first_letter_sheet.gd")
 const Handwriting = preload("res://scripts/rebuild/handwriting_effect.gd")
@@ -18,7 +20,9 @@ var _closing := false
 var _actions: Control
 
 static func place(parent: Control, id: String, bounds: Rect2) -> TextureRect:
-    var art := UI.texture(parent, str(Photos.info(id).get("path", "")), bounds)
+    var path := str(Photos.info(id).get("path", ""))
+    var art := UI.texture(parent, "" if path == Childhood.resource_path else path, bounds)
+    if path == Childhood.resource_path: art.texture = Childhood
     art.name = "KeptPhoto_" + id
     if art.texture != null:
         var dims := art.texture.get_size()

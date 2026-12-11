@@ -3,6 +3,9 @@ extends "res://tests/five_day_playthrough.gd"
 func run()->void:
     var english:bool="--english" in OS.get_cmdline_user_args()
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
+    if "--small" in OS.get_cmdline_user_args():
+        root.mode = Window.MODE_WINDOWED
+        root.size = Vector2i(960, 540)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     DirAccess.make_dir_recursive_absolute(evidence)
@@ -84,8 +87,14 @@ func run()->void:
     var marks:String="paw print" if english else "爪印"
     var pen:String="pen printed" if english else "一支笔"
     if not verify(node("BagItemDescription")!=null and marks in node("BagItemDescription").text,"the held stamp can be seen in the mailbag"):quit(1);return
+    var note_panel:=node("BagNoteScroll") as ScrollContainer
+    verify(note_panel!=null and not note_panel.get_global_rect().intersects(node("BagItemTitle").get_global_rect()),"the bag has separate title and description space")
+    verify(node("BagItemDescription").get_theme_font_size("font_size")>=24,"the description keeps its readable type size")
     for slot:Button in host._bag_slots:
         var entry:Dictionary=host._bag_entries[slot.get_meta("bag_index")]
+        if entry.id in ["mayor","offer","campaign:childhood_photo"]:
+            var label:=slot.find_children("*","Label",false,false)[0] as Label
+            verify(label.get_line_count()==label.get_visible_line_count(),"bag caption fits: "+str(entry.id))
         if entry.id!="offer":continue
         var hover:=InputEventMouseMotion.new()
         hover.position=root.get_final_transform()*slot.get_global_rect().get_center()
@@ -205,9 +214,12 @@ func run()->void:
     var flyer_note:=node("MapLetterLead") as Label
     var pager:=node("TurnMapTestimony") as Button
     if not verify(pager!=null and flyer_note!=null and ("Xianyu" if english else "咸鱼") in flyer_note.text,"the map opens at the latest source"):quit(1);return
+    verify(not ("Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the witness describes the sketch without naming the recipient")
+    verify(("sketches" if english else "画我的餐车") in flyer_note.text,"the testimony connects the neighbourhood to a habit")
     await shot("flyer-two-sources")
     await click("TurnMapTestimony")
     verify("Maya" in flyer_note.text and "2 / 2" in pager.text,"the earlier witness can be reread on the map")
+    verify(("ducklings" if english else "小鸭子") in flyer_note.text and not ("Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the bookshop supplies a different observation, not the answer")
     await shot("flyer-first-witness")
     await key(KEY_PAGEUP)
     verify("1 / 2" in pager.text and j.token()=="offer:1" and host.campaign.current_hunch()==chosen_stop,"paging returns to the latest source without changing the chosen destination")

@@ -3,7 +3,6 @@ extends RefCounted
 ## paintings deliberately have different birds at different times of day.
 const MAX_BIRDS := 12
 const MASK_ROOT := "res://assets/authoring/street_motion_masks_20261103/"
-static var _night_clearance:Dictionary = {}
 
 static func _bird(box:Vector4,body:Vector2,seed:float)->Dictionary:
  return {"box":box,"anchor":Vector4(body.x,body.y,seed,clampf((box.z-box.x)*.035+.65,1.5,4.2))}
@@ -58,7 +57,6 @@ static func apply(material:ShaderMaterial,family:String,period_a:int,period_b:in
   material.set_shader_parameter("bird_boxes"+suffix,boxes)
   material.set_shader_parameter("bird_anchors"+suffix,anchors)
   material.set_shader_parameter("bird_night"+suffix,period==3)
- if not _night_clearance.has(family):
-  var path:=MASK_ROOT+family+"_cloud_star_clearance.png"
-  if FileAccess.file_exists(path):_night_clearance[family]=ImageTexture.create_from_image(Image.load_from_file(path))
- if _night_clearance.has(family):material.set_shader_parameter("bird_night_clearance",_night_clearance[family])
+ var path:=MASK_ROOT+family+"_cloud_star_clearance.png"
+ if FileAccess.file_exists(path):
+  material.set_shader_parameter("bird_night_clearance",preload("res://scripts/rebuild/street_texture_cache.gd").auxiliary(family,path))

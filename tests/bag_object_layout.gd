@@ -172,7 +172,13 @@ func run():
 	var last:Button=game._bag_slots.back();last.grab_focus()
 	await create_timer(.3).timeout
 	var scroll:ScrollContainer=game.modal.find_child("BagItemScroll",true,false)
-	check(scroll.scroll_vertical>0 and scroll.get_global_rect().encloses(last.get_global_rect()),"keyboard reaches the final row without clipping")
+	# Compare the actual screen edges: a scaled, scrolled grid can accumulate
+	# subpixel transform error even when its last row sits exactly on the clip.
+	var visible_area:=root.get_final_transform()*scroll.get_global_rect()
+	var final_item:=root.get_final_transform()*last.get_global_rect()
+	var clip_pixels:=Rect2(visible_area.position.round(),Vector2.ZERO).expand(visible_area.end.round())
+	var item_pixels:=Rect2(final_item.position.round(),Vector2.ZERO).expand(final_item.end.round())
+	check(scroll.scroll_vertical>0 and clip_pixels.encloses(item_pixels),"keyboard reaches the final row without clipping")
 	check(game._bag_selected_index==22,"focus selects the actual final object")
 	await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out.path_join("many_scrolled.png"))
 	await key(KEY_ENTER);await create_timer(.3).timeout

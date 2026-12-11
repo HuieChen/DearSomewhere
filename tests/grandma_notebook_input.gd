@@ -123,6 +123,9 @@ func run() -> void:
 	root.content_scale_size = Vector2i(1600, 900)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.size = Vector2i(1280, 720)
+	if "--small" in OS.get_cmdline_user_args():
+		root.mode = Window.MODE_WINDOWED
+		root.size = Vector2i(960, 540)
 	host = Host.new()
 	host.allow_display_changes = false
 	root.add_child(host)
