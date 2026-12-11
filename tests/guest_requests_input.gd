@@ -11,8 +11,10 @@ func _initialize()->void:
 	model.setup()
 	var source:Array=model.customers.duplicate(true)
 	for english in [false,true]:
+		check_thermal_guest_review(model, english)
 		for day in range(1,6):
 			var guests=Guests.profiles(source,day,english)
+			check_first_orders(model, guests, english)
 			verify(guests.size()==11,"all eleven neighbours on day %d"%day)
 			for guest:Dictionary in guests:
 				model.setup()
@@ -57,6 +59,42 @@ func _initialize()->void:
 		check_temperature_and_seasoning(model, english)
 	print("GUEST_REQUESTS checks=",checks," failures=",errors.size()," ",errors)
 	quit(0 if errors.is_empty() else 1)
+
+func check_first_orders(model, guests: Array, english: bool) -> void:
+	var requests = preload("res://modules/restaurant/domain/guest_requests.gd")
+	var options: Array = requests.first_orders(guests, english)
+	verify(options.size()==2 and options[0].id!=options[1].id,"there are two distinct first customers")
+	for guest: Dictionary in options:
+		model.setup()
+		model.set_customers(guests)
+		model.start_shift(guest)
+		verify(model.current_customer.id==guest.id and model.current_customer.preferences_known,"the selected guest appears with a readable order")
+		var heat := 0.0
+		model.dish = [{"id":"carrot","heat":heat,"cut":true}]
+		model.set_heating(true)
+		model.tick(140.0)
+		verify(model.elapsed==0.0 and model.missed==0 and model.dish[0].heat>heat,"cooking advances without either countdown")
+		model.dish = [{"id":"carrot","heat":8.0,"cut":true}]
+		verify(model.serve().first_dish,"the first serving records the guided order")
+		verify(model.serve().is_empty(),"the same plate cannot be served twice")
+		model.tick(1.0)
+		verify(model.elapsed>0.0 and not model.first_dish_pending,"the normal shift clock starts after the first dish")
+
+func check_thermal_guest_review(model, english: bool) -> void:
+	var cases := [
+		{"heat": 5.9, "cooked": 1.0, "char": [0.0, 0.0], "reason": "guest_request"},
+		{"heat": 14.1, "cooked": 1.0, "char": [0.05, 0.0], "reason": "guest_request"},
+		{"heat": 6.5, "cooked": .97, "char": [0.0, 0.0], "reason": "raw"},
+		{"heat": 8.0, "cooked": 1.0, "char": [0.2, 0.0], "reason": "burnt"},
+	]
+	for test: Dictionary in cases:
+		model.setup()
+		model.start_shift({"id": "first", "brief_kind": "comfort", "brief_en": english})
+		model.dish = [{"id": "mushroom", "heat": test.heat, "thermal": {
+			"core_c": 62.0, "cooked": test.cooked, "char": test.char,
+		}}]
+		var result: Dictionary = model.serve()
+		verify(result.get("reason") == test.reason, "a guest uses the same simulated doneness as the plate: " + test.reason)
 
 func check_plated_contrast(model, english: bool) -> void:
 	model.setup()

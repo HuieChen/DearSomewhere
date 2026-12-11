@@ -102,7 +102,7 @@ func accept_invitation(shop: String) -> bool:
 		keeper.set_daily_stop(original, keeper.conversation_kind)
 		await wait_s(.6)
 		check(keeper.foot == original and gesture.position.is_equal_approx(initial_hit), "a changed stop returns the resident and cue together")
-		check(front.door.disabled, "the working kitchen awaits its invitation")
+		check(not front.door.disabled, "the open truck also admits a walk-in before the invitation")
 	host.walker.foot.x = keeper.foot.x - 160.0
 	await get_tree().process_frame
 	var bubble: Control = keeper.get_node("ChefCatBubble")
@@ -256,7 +256,7 @@ func run()->void:
 	check(host.view == "world" and is_instance_valid(host.modal) and host.modal.name != "FoodTruckKitchen", "late E reads the hours without opening the truck")
 	host._close()
 	await place_at_door("food_truck", 780)
-	check(host._shop_fronts.food_truck.door.disabled, "the truck has no entry affordance before the invitation")
+	check(not host._shop_fronts.food_truck.door.disabled and host._shop_fronts.food_truck.door.get_node("TruckDoorSign").visible, "the open door is marked before any invitation")
 	await snap("truck-entrance")
 	if not await accept_invitation("food_truck"):
 		get_tree().quit(1)
