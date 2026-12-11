@@ -457,8 +457,10 @@ func verify_pan_transfer(view: Control, locale: String) -> void:
 	await create_timer(.4).timeout
 	check(world.audio._last_effect.get("drop_water", -1) > last_splash, "lowering the held pieces back into water produces a fresh splash")
 	await pointer(view, target, "up")
-	var deadline := Time.get_ticks_msec() + 3500
-	while Time.get_ticks_msec() < deadline and (not pieces[0].get_meta("enrolled", false) or not pieces[1].get_meta("enrolled", false)):
+	# Both pieces have already reached the wet pan floor before the release.
+	# SubViewport input and contact bookkeeping may settle on adjacent ticks.
+	for tick in 12:
+		if pieces[0].get_meta("enrolled", false) and pieces[1].get_meta("enrolled", false): break
 		await physics_frame
 	check(not is_instance_valid(world._held) and pieces[0].get_meta("enrolled", false) and pieces[1].get_meta("enrolled", false), "releasing the handful transfers both original pieces into the dish")
 	check(is_equal_approx(kg, pieces[0].mass + pieces[1].mass), "the transfer preserves the original portion mass")

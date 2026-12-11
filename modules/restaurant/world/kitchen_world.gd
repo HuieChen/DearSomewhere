@@ -474,7 +474,7 @@ func _physics_process(_delta: float) -> void :
 		var settled := grip_point.distance_to(held_grip.target) < 14.0 and _held.linear_velocity.length() < 90
 		for member in _drag_group:
 			if is_instance_valid(member.body) and (member.body.global_position.distance_to(member.grip.target) > 18 or member.body.linear_velocity.length() > 90): settled = false
-		if settled or _pending_drop_elapsed > 2.2:
+		if settled or _pending_drop_elapsed > 2.2 or _handful_reached_pan():
 			_pending_drop = false
 			_finish_food_drag(_pending_drop_elapsed > 2.2)
 	if not simulation_running or not is_instance_valid(_pan_area):
@@ -914,6 +914,26 @@ func _move_dragged_food(pointer: Vector2) -> void :
 	held_grip.target = _reachable_grip(to_global(pointer))
 	_sync_held_foreground()
 
+func _piece_reached_pan(body: RigidBody2D, grip: RefCounted) -> bool:
+	if not is_instance_valid(body) or not pan.contains(body.position):
+		return false
+	var target := to_local(grip.target)
+	if not pan.contains(target) or not body.get_colliding_bodies().has(pan.rigid):
+		return false
+	# The pan floor can stop a slice short of a target below its surface.
+	# It can already be released if its grip has reached the intended column.
+	var at: Vector2 = pan.local_point(to_local(body.to_global(grip.local_anchor)))
+	var aim: Vector2 = pan.local_point(target)
+	return absf(aim.x - at.x) <= 24.0 and aim.y >= at.y - 4.0 and body.linear_velocity.length() < 90.0
+
+func _handful_reached_pan() -> bool:
+	if _drag_group.is_empty() or lid.covered or not _piece_reached_pan(_held, held_grip):
+		return false
+	for member in _drag_group:
+		if not _piece_reached_pan(member.body, member.grip):
+			return false
+	return true
+
 func _finish_food_drag(force: = false) -> void :
 	var keep_carried: = _food_drag_from_storage and not _food_drag_moved and not force
 	_dragging = false
@@ -933,7 +953,7 @@ func _finish_food_drag(force: = false) -> void :
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.global_position.distance_to(member.grip.target) > 18.0 or part.linear_velocity.length() > 90.0):
 			hand_unsettled = true
-	if not force and hand_unsettled:
+	if not force and hand_unsettled and not _handful_reached_pan():
 		# A fast queued drag may reach its end before the heavy body catches up.
 		# Finish the bounded physical hand motion, never teleport or drop halfway.
 		_pending_drop = true
