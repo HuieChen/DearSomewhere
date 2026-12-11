@@ -643,8 +643,8 @@ func run()->void:
                                 await key(KEY_ENTER)
                             else:await click("AskResident")
                             await settle(.36)
-                            var first_extra:Dictionary=current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))[0]
-                            verify(journey.token()==token and not ask.visible and str(first_extra[language]).begins_with(str(node("SpokenLine").get_parsed_text())),"asking changes the answer without advancing or signing "+token)
+                            var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
+                            verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
                             if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("heard-"+token.get_slice(":",0))
                     await key(KEY_SPACE)
                     await settle(.3)

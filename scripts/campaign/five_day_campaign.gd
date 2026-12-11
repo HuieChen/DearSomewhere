@@ -1751,6 +1751,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var update_question:=func(index:int):
         if not is_instance_valid(ask) or ask.disabled:return
         ask.text=question[int(dialogue.locale=="en")]
+        UI.fit_action(ask,31,24)
         ask.visible=index==pages[dialogue.locale].size()-1
         if ask.visible:
             var next_button:Button=dialogue.get_node(dialogue.advance_name)

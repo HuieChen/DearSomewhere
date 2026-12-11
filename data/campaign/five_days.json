@@ -395,7 +395,7 @@
             "是我的，谢谢。……哦，是软件打折。",
             "先垫在桌脚下吧。作品集还差最后一页。你明天经过时也可以来看看。"
           ],
-          "optional_question": ["刚才以为是什么？", "What did you hope for?"],
+          "optional_question": ["你最盼的是什么？", "What were you hoping for?"],
           "turns": [
             {
               "speaker": "周晓六",
@@ -467,7 +467,6 @@
             },
             {
               "speaker": "周晓六",
-              "asked_line": true,
               "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等录用通知的美术狗下手。",
               "en": "And it's a software ad. They know exactly how to get us art students waiting for an offer.",
               "speaker_en": "Xiaoliu"
