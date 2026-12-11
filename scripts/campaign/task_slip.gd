@@ -196,7 +196,7 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     if campaign.task_hud_day!=day:
         campaign.task_hud_checks.clear()
         campaign.task_hud_day=day
-    campaign.task_hud_text=task
+    campaign.task_hud_text=campaign._short_task(task) if campaign.active() else ""
     campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
     button.show_current(day)
 
@@ -327,8 +327,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if away and host.view!="postal_loft":
         caption_text=host._tr("摊开地图","Open map")
         next_action=host._map.bind(campaign.show_tasks,false)
+    elif campaign.can_inspect_here():
+        caption_text=host._tr("到柜台查看","Inspect mail")
+        next_action=campaign.open_current
     var bag:=UI.paper_action(paper,caption_text,Rect2(Vector2(884,735)-region.position,Vector2(152,42)),next_action)
     bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
+    if campaign.can_inspect_here():bag.name="TasksToInspect"
     var notes:=UI.paper_action(paper,host._tr("手记","Notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")

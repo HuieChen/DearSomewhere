@@ -1941,6 +1941,52 @@ func evening_lead(english:bool)->String:
         return str(object.room_hint_en if english else object.room_hint)
     return "Turn in for the night." if english else "去床边休息。"
 
+func can_inspect_here()->bool:
+    var step:Dictionary=journey.current_step()
+    return (step.get("kind")=="inspect" and step.get("place")=="post_office"
+        and host.view=="post_office_room" and host.post_office_room_index==0
+        and _morning_seen() and not _awaiting_pickup())
+
+# On the clipped three-line slip lead with the place, person or object.
+# Its opened sheet and accessible description retain the complete instruction.
+func _short_task(full:String)->String:
+    var token:String=journey.token()
+    if not _morning_seen() and not full.is_empty():
+        return host._tr("邮局柜台找 Mossner","Meet Mossner at the counter")
+    if token=="grandmother:1" and _awaiting_pickup():
+        return host._tr("拿起 Anne 的绳扣信","Pick up Anne’s envelope")
+    if token=="grandmother:2":
+        match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
+            "inside":return host._tr("捏住纸边抽信","Pull out the letter")
+            "folded":return host._tr("展开信纸","Unfold the letter")
+        return host._tr("绕开上方纸扣","Unwind the top button")
+    if can_inspect_here():
+        var work:Dictionary=journey.work(journey.current_id()).get("answer",{})
+        var exterior:=preload("res://scripts/campaign/sealed_address_work.gd")
+        if token in exterior.KINDS and not work.get("exterior_restored",false) and work.get("seen",[]).is_empty():
+            match exterior.KINDS[token]:
+                "dust":return host._tr("刷净信封地址","Brush the address")
+                "letters":return host._tr("翻看车票两面","Turn the ticket over")
+                "mask":return host._tr("对齐孔纸圆点","Align the paper dots")
+                "flap":return host._tr("沿折痕翻回外角","Fold the corner back")
+                "pieces":return host._tr("按断边拼合信封","Match the torn edges")
+        return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
+    if full.is_empty() or full!=map_letter_note():return full
+    match token:
+        "dog_gift:0":return host._tr("社区中心看南星","Community centre\nSee Star South")
+        "recipe:0":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
+        "recipe:1":return host._tr("到菜摊找食材","Market stall\nFind ingredients")
+        "recipe:2":return host._tr("回餐车切菜","Food truck\nChop vegetables")
+        "mayor:3":return host._tr("餐车窗口买骨头","Food truck\nBuy a bone")
+        "mayor:4":return host._tr("带骨头回社区中心","Community centre\nBring the bone")
+        "theo:0","theo:3":return host._tr("唱片店找 Theo","Record shop\nMeet Theo")
+        "radio:0","radio:3":return host._tr("去树下的棋摊","Visit the chess table")
+        "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Xiaoliu")
+        "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
+        "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
+        "performance:0":return host._tr("观景台找 Rae","Lookout\nMeet Rae")
+    return full
+
 func _task_summary()->String:
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("最后一封信寄出去了。","Your letter has been posted.")
@@ -1957,12 +2003,14 @@ func _task_summary()->String:
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住纸边，抽出外婆的信。","Pull Grandma’s letter out by the edge.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
-        return host._tr("看看外婆的信封。","Look at Grandma’s envelope.")
+        return host._tr("拿住绳头，绕开上面的纸扣。","Unwind the cord around the top button.")
     if not _morning_seen():
-        return host._tr("找 Mossner 交班。","Meet Mossner.")
+        if host.view=="post_office_room" and host.post_office_room_index==0:
+            return host._tr("点柜台后面的 Mossner，接今天的信。","Talk to Mossner behind the counter for today's mail.")
+        return host._tr("回邮局柜台，找 Mossner 接信。","Meet Mossner at the post office counter.")
     if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
-        if journey.token()=="grandmother:1":return host._tr("拿 Anne 的信。","Take Anne’s letter.")
+        if journey.token()=="grandmother:1":return host._tr("拿起柜台上写着 Anne 的绳扣信。","Pick up the string envelope marked Anne.")
         if not at("post_office"):return map_letter_note()
         return host._tr("拿上柜台的信。","Pick up the mail at the counter.")
     var id:String=journey.current_id()
@@ -1979,6 +2027,16 @@ func _task_summary()->String:
         return round_question()
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
+    if can_inspect_here():
+        var work:Dictionary=journey.work(id).get("answer",{})
+        var token:String=journey.token()
+        var exterior:=preload("res://scripts/campaign/sealed_address_work.gd")
+        if token in exterior.KINDS and not work.get("exterior_restored",false) and work.get("seen",[]).is_empty():
+            var directions:Array=exterior.CUES[exterior.KINDS[token]]
+            return host._tr(directions[0],directions[1])
+        if current.get("folio","")=="comparison":
+            return host._tr("对照两份文字，分别用镜片细看。","Compare both passages under the lens.")
+        return host._tr("拿起放大镜，沿纸面找痕迹。","Move the magnifier over the paper to find a detail.")
     if at(place) and current.kind=="talk":
         if host.view=="world" and place in host.SHOP_INTERIORS:
             return host._tr("去店门口看看。","Try the shop door.")

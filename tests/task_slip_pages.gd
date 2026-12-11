@@ -7,6 +7,7 @@ class LongAssignment extends "res://scripts/campaign/five_day_campaign.gd":
 
 func run()->void:
     var locale:="en" if OS.get_cmdline_user_args().has("--english") else "zh"
+    root.unfocusable=true
     root.content_scale_size=Vector2i(1600,900)
     root.size=Vector2i(960,540) if locale=="en" else Vector2i(1280,720)
     host=Host.new()
@@ -40,6 +41,8 @@ func run()->void:
     verify(ink_width+field_notes.get_theme_stylebox("normal").get_minimum_size().x<=field_notes.size.x,"field note label fits between the paper margins")
     await shot("single-"+locale)
     await key(KEY_ESCAPE)
+    await wait_ready()
+    if not verify(node("TaskSlip")==null and node("OpenTasks")!=null,"closing the original sheet returns to the job slip"):quit(1);return
     var ids:Array[String]=[]
     for item:Dictionary in journey.catalog.events:
         if item.id==journey.current_id() or item.id in host.campaign.State.PERSONAL_LETTERS:continue

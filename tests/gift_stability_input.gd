@@ -137,8 +137,9 @@ func application() -> void:
     await put("process_template",Vector2(4,3))
     verify(host.modal.answer.positions.attachments==[2,3,true],"the turned papers fit in the narrow strip")
     verify(is_equal_approx(node("Pack_attachments").get_node("ApplicationDocument").rotation,PI*.5),"the print rotates with the paper")
+    var packed_box := node("PackingBox")
     var move := InputEventMouseMotion.new()
-    move.position = root.get_final_transform() * Vector2(534, 698)
+    move.position = root.get_final_transform() * (packed_box.get_global_transform() * (Vector2(.5,1.5) * host.modal.cell_size))
     move.global_position = move.position
     Input.parse_input_event(move)
     await settle(.1)
