@@ -284,6 +284,27 @@ func remember(id:String,key:String,value:Variant)->bool:
     if save():return true
     state=before;return false
 
+# Anne can still take her own sheet out of an open envelope. Only rewind
+# this letter, and restore the submitted copy even if autosave never fired.
+func revise_unsealed_letter() -> bool:
+    if token()!="somewhere:1" or state.finished:return false
+    var progress:Dictionary=state.events.somewhere
+    var actions:Array=work("somewhere").get("answer",{}).get("actions",[])
+    var sequence:Array=current_step().actions
+    if actions.size()>2 or actions!=sequence.slice(0,actions.size()):return false
+    var draft:Dictionary=progress.choices.get("0",{})
+    if draft.is_empty():return false
+    var before:=progress.duplicate(true)
+    var writing:Dictionary=progress.work.get("0",{})
+    writing.answer=draft.duplicate(true)
+    progress.work["0"]=writing
+    progress.work.erase("1")
+    progress.choices.erase("0")
+    progress.step=0
+    if save():return true
+    state.events.somewhere=before
+    return false
+
 func finish_rae_memory(index: int) -> bool:
     if not active() or not state.events.rae.done:
         return false
