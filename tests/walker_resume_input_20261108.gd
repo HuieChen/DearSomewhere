@@ -36,7 +36,7 @@ func release_keys()->void:
 	for code:Key in DIRECTIONS:key(code,false)
 	key(KEY_SHIFT,false)
 
-# Allow the authored 0.24-second standing turn, then acceleration and travel.
+# Include the short planted start turn, then acceleration and travel.
 # Keep displacement thresholds: merely accepting a key is not a successful walk.
 func advance(seconds:float=.50)->void:
 	for index:int in ceili(seconds*120.0):walker._process(1.0/120.0)
@@ -77,7 +77,7 @@ func _run()->void:
 func _test_keys_and_resume()->void:
 	fresh();var start:Vector2=walker.foot
 	key(KEY_D,true);advance(.12)
-	check(walker._manual_active and walker.foot==start,"fresh input starts the standing turn without sliding")
+	check(walker._manual_active and walker.foot.x>start.x,"fresh input starts travel within 120ms after the planted turn")
 	advance(.38)
 	check(walker.foot.x>start.x+10 and walker.velocity.x>0,"fresh D moves with normal acceleration")
 	key(KEY_D,false);advance(.4);start=walker.foot;advance(.50)
@@ -93,7 +93,7 @@ func _test_keys_and_resume()->void:
 		check((walker.foot-start).dot(DIRECTIONS[code])>5,"same-frame release/repress restores direction: "+OS.get_keycode_string(code))
 	fresh();walker.manual_enabled=false;key(KEY_A,true);key(KEY_S,true);walker.manual_enabled=true
 	start=walker.foot;key(KEY_D,true);advance(.12)
-	check(walker._manual_active and walker.foot==start,"fresh input starts the standing turn without sliding")
+	check(walker._manual_active and walker.foot.x>start.x,"fresh input starts travel within 120ms after the planted turn")
 	advance(.38)
 	check(walker.foot.x>start.x+10 and walker.foot.y==start.y,"fresh D works while held A and S remain individually blocked")
 	key(KEY_D,false);walker.cancel();start=walker.foot;key(KEY_A,false);key(KEY_A,true);advance()
