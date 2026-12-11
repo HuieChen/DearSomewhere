@@ -42,7 +42,7 @@ func on_step(foot:Vector2)->void:
     walked+=distance
     if walked>=200:
         walked=0
-        if Words.earn(host.campaign,"Wander"):
+        if Words.earn(host.campaign,"Wander","walk"):
             host.walker.foot_position_changed.disconnect(on_step)
 
 func spot(road,id:String,caption:String,bounds:Rect2,x:float,use:Callable)->void:
@@ -111,7 +111,7 @@ func show_lunch_word()->void:
     lunch_ticket(true)
 
 func take_lunch_word()->void:
-    if not Words.earn(host.campaign,"Eat"):return
+    if not Words.earn(host.campaign,"Eat","ticket"):return
     var board:=host.stage.find_child("BuySandwich",true,false) as Control
     if board:board.hide()
     host._dismiss_modal()
@@ -171,7 +171,7 @@ func breathe_out()->void:
 
 func finish_pause()->void:
     var seated:=activity=="Sit"
-    if not Words.earn(host.campaign,activity):
+    if not Words.earn(host.campaign,activity,"bench" if seated else "tide"):
         if seated:activity=""
         else:elapsed=0.0
         return
@@ -326,7 +326,7 @@ func _process(delta:float)->void:
         if not audio.wants_playback and not audio.at_end:retry_listening=false
         if activity=="Hear" and not retry_listening and (audio.at_end or (audio.wants_playback and elapsed>=2.0)):
             retry_listening=true
-            if Words.earn(host.campaign,"Hear"):activity="PersonalRecord"
+            if Words.earn(host.campaign,"Hear","old_disc"):activity="PersonalRecord"
     elif activity=="Sit" or activity=="Exhale":
         if activity=="Sit" or holding:elapsed+=delta
         if activity=="Sit" and elapsed>=2.3:finish_pause()

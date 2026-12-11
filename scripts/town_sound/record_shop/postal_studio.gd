@@ -1,5 +1,5 @@
 extends Control
-signal keepsake_action(word:String)
+signal keepsake_action(word:String, source:String)
 
 const Arrangement = preload("res://scripts/town_sound/studio/Arrangement.gd")
 const Timeline = preload("res://scripts/town_sound/studio/Timeline.gd")

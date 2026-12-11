@@ -134,7 +134,7 @@ func configure(value: Node) -> void:
         UI.place(corner,self,Rect2(769,390,58,18))
         corner.rotation=-.12
         corner.pressed.connect(func():
-            if not corner.disabled and KeepsakeWords.earn(controller,"Rest"):
+            if not corner.disabled and KeepsakeWords.earn(controller,"Rest","pillow"):
                 corner.disabled=true
                 corner.queue_free())
     # The childhood print travelled with Anne. It is already in the bag,

@@ -249,7 +249,7 @@ func complete_action() -> void:
 			return
 		balance_after_shelving = library.money()
 		if room.studio.has_signal("keepsake_action"):
-			room.studio.emit_signal("keepsake_action","Make")
+			room.studio.emit_signal("keepsake_action","Make","pressed_record")
 		instructions.text = ""
 		var tween := create_tween()
 		tween.tween_property(self, "progress", 1.0, 3.5).set_trans(Tween.TRANS_CUBIC)

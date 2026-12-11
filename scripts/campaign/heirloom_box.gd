@@ -25,8 +25,26 @@ var at_lock:=false
 class Strip extends Button:
     var box
     var index:int
+    var reverse:Control
+    var plate_tween:Tween
+    func _draw()->void:
+        # A bent paper corner hints at turning the strip, without a new target.
+        if disabled or (is_instance_valid(reverse) and reverse.visible):return
+        var v:=Vector2(size.x-9,7)
+        draw_colored_polygon(PackedVector2Array([v,v+Vector2(-12,0),v+Vector2(0,12)]),Color("c5ab80"))
+        draw_line(v+Vector2(-12,0),v+Vector2(0,12),Color("8d7551"),1.4,true)
+    func flip(to_back:bool)->void:
+        if not is_instance_valid(reverse):return
+        if plate_tween:plate_tween.kill()
+        reverse.visible=to_back
+        if to_back:
+            reverse.pivot_offset=Vector2(size.x*.5,size.y*.5)
+            reverse.scale.y=.12
+            plate_tween=create_tween()
+            plate_tween.tween_property(reverse,"scale:y",1.0,.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        queue_redraw()
     func _get_drag_data(grip:Vector2)->Variant:
-        if disabled:return null
+        if disabled or box.state.open:return null
         var ghost:=Control.new()
         var preview:=Label.new()
         preview.text=text
@@ -45,11 +63,11 @@ class Strip extends Button:
     func _notification(what:int)->void:
         if what==NOTIFICATION_DRAG_END:self_modulate.a=1.0
     func _can_drop_data(_p:Vector2,data:Variant)->bool:
-        return not disabled and data is Dictionary and data.get("box_id")==box.get_instance_id()
+        return not disabled and not box.state.open and data is Dictionary and data.get("box_id")==box.get_instance_id()
     func _drop_data(_p:Vector2,data:Variant)->void:
         box.move_strip(int(data.heirloom_strip),index)
     func _gui_input(e:InputEvent)->void:
-        if e is InputEventKey and e.pressed and e.shift_pressed and e.keycode in [KEY_UP,KEY_DOWN]:
+        if not box.state.open and e is InputEventKey and e.pressed and e.shift_pressed and e.keycode in [KEY_UP,KEY_DOWN]:
             accept_event()
             box.move_strip(index,clampi(index+(-1 if e.keycode==KEY_UP else 1),0,box.state.order.size()-1))
 
@@ -95,17 +113,38 @@ func render(focus_index:=-1)->void:
         return
     var desk:=Control.new()
     UI.place(desk,page,Rect2(128,70,1344,760))
-    if state.open:UI.painted_stock(desk)
+    if state.open and not at_lock:UI.painted_stock(desk)
     var title:=UI.label(desk,tr2("外婆的遗物箱","Grandma’s keepsake box"),Rect2(68,41,790,64),43,INK)
-    if not state.open:scene_text(title)
+    if not state.open or at_lock:scene_text(title)
     title.mouse_filter=MOUSE_FILTER_IGNORE
     var close:=UI.paper_close(desk,Rect2(1246,33,52,52),close_view)
     close.name="CloseHeirloom"
-    if not state.open:close.add_theme_color_override("font_color",Color("fff2d6"))
-    if state.open:
+    if not state.open or at_lock:close.add_theme_color_override("font_color",Color("fff2d6"))
+    if state.open and not at_lock:
         contents(desk)
         close.grab_focus()
         return
+    if state.get("tag_read",false):
+        # Keep the inspected tag tied to the rim, with the cord behind the paper.
+        var cord:=Line2D.new()
+        cord.points=PackedVector2Array([Vector2(118,299),Vector2(124,278),Vector2(141,263),Vector2(171,250),Vector2(185,222)])
+        cord.width=3.5
+        cord.default_color=Color("80633e")
+        cord.antialiased=true
+        cord.joint_mode=Line2D.LINE_JOINT_ROUND
+        desk.add_child(cord)
+        var tag_stock:=UI.paper_leaf(desk,Rect2(169,190,252,71),Color("f2dfb7"))
+        tag_stock.name="LockLuggageTag"
+        tag_stock.rotation=-.04
+        var eyelet:=Control.new()
+        eyelet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        UI.place(eyelet,tag_stock,Rect2(9,26,12,12))
+        eyelet.draw.connect(func():
+            eyelet.draw_circle(Vector2(6,6),5,Color("98794b"),true,-1,true)
+            eyelet.draw_circle(Vector2(6,6),2.5,Color("4c4233"),true,-1,true))
+        var to:=UI.label(tag_stock,tr2("寄往","To"),Rect2(33,4,193,24),17,INK)
+        var ink:=UI.label(tag_stock,"SOME…",Rect2(33,25,206,39),29,INK)
+        for label in [to,ink]:label.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var art:=TextureRect.new()
     art.name="KeepsakeLockFace"
     var crop:=AtlasTexture.new()
@@ -128,6 +167,7 @@ func render(focus_index:=-1)->void:
         wheel.accessibility_name=tr2("第 %d 个首字母","Initial %d")%(i+1)+" "+wheel.text
     var latch:=UI.paper_action(desk,tr2("拨开锁扣","Slide the latch"),Rect2(237,548,316,53),try_latch)
     latch.name="KeepsakeLatch"
+    latch.visible=not state.open
     message=UI.label(desk,tr2("锁扣上残留着「…HERE」。","“…HERE” remains on the latch."),Rect2(68,626,664,104),22,INK)
     message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(message)
@@ -141,7 +181,7 @@ func render(focus_index:=-1)->void:
         var have:bool=i<state.order.size()
         row.text=state.order[i] if have else "·   ·   ·"
         row.visible=have
-        row.mouse_default_cursor_shape=CURSOR_DRAG
+        row.mouse_default_cursor_shape=CURSOR_POINTING_HAND if state.open else CURSOR_DRAG
         row.disabled=not have
         UI.apply_button_style(row,true)
         UI.apply_stationery_action(row,false)
@@ -149,11 +189,34 @@ func render(focus_index:=-1)->void:
             row.add_theme_stylebox_override(look,UI.label_stock(Color("fff4dc") if look=="hover" else Color("efe0c4"),Vector2(10,2)))
         row.add_theme_font_size_override("font_size",26)
         UI.place(row,desk,Rect2(789,108+i*60,424,49))
+        if have:
+            var info:=Words.back_of(state,row.text,host.preferences.values.language=="en")
+            row.reverse=UI.paper_leaf(row,Rect2(Vector2.ZERO,row.size),Color("fff0ce"))
+            row.reverse.name="WordBack"
+            var stamp:=UI.label(row.reverse,info[0]+"  ·  "+row.text if not info[0].is_empty() else row.text,Rect2(16,1,393,22),16,Color("825744"))
+            var imprint:=UI.label(row.reverse,info[1],Rect2(16,21,393,26),20,INK)
+            for label in [stamp,imprint]:label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+            row.reverse.hide()
+            row.accessibility_name=row.text+" · "+tr2("翻看","Turn over")
+            row.pressed.connect(turn_slip.bind(row,info))
         if i==focus_index:row.grab_focus()
-    var guide:=UI.label(desk,tr2("拖动换序 · 键盘 Shift + ↑ / ↓","Drag to reorder · Shift + ↑ / ↓"),Rect2(780,113+state.order.size()*60,476,83),21,INK)
+    var guide:=UI.label(desk,(tr2("点纸角翻面","Click a strip to turn it over") if state.open else tr2("点按翻面 · 拖动换序（Shift + ↑ / ↓）","Click to flip · Drag to reorder (Shift + ↑ / ↓)")),Rect2(780,113+state.order.size()*60,476,83),21,INK)
     guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     scene_text(guide)
-    if focus_index<0:latch.grab_focus()
+    if focus_index<0:
+        if state.open:close.grab_focus()
+        else:latch.grab_focus()
+
+func turn_slip(row:Strip,info:PackedStringArray)->void:
+    var turning:bool=not row.reverse.visible
+    for other in page.find_children("WordStrip*","Button",true,false):
+        if other!=row and other is Strip and is_instance_valid(other.reverse) and other.reverse.visible:
+            other.flip(false)
+            other.accessibility_name=other.text+" · "+tr2("翻看","Turn over")
+    row.flip(turning)
+    row.accessibility_name=(row.text+" · "+(" ".join(info)).strip_edges()) if turning else row.text+" · "+tr2("翻看","Turn over")
+    host.sound.play("flip",-8.0)
+
 
 func exterior()->void:
     var art:=TextureRect.new()
@@ -163,20 +226,16 @@ func exterior()->void:
     art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     UI.place(art,page,CASE_RECT)
-    var lock:=Button.new()
-    lock.name="LookAtKeepsakeLock"
-    lock.flat=true
-    lock.tooltip_text=tr2("查看箱顶的密码锁","Examine the combination lock")
-    lock.accessibility_name=lock.tooltip_text
-    lock.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-    for style in ["normal","hover","pressed","hover_pressed"]:
-        lock.add_theme_stylebox_override(style,StyleBoxEmpty.new())
-    UI.place(lock,art,Rect2(Vector2(116,48)*CASE_RECT.size/CLOSED.get_size(),Vector2(132,50)*CASE_RECT.size/CLOSED.get_size()))
-    lock.pressed.connect(func():
-        at_lock=true
-        host.sound.play("paper",-7.0)
-        render())
+    lock_target(art,"LookAtKeepsakeLock")
     var tag:=UI.paper_action(page,tr2("翻看行李签","Turn luggage tag"),Rect2(962,375,245,55),func():
+        if not state.get("tag_read",false):
+            var updated:=Words.read(host.campaign.journey)
+            updated.tag_read=true
+            if not Words.write(host.campaign.journey,updated):
+                host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error))
+                return
+            state=updated
+            host._clear_save_problem()
         message.text=tr2("行李签上写着「寄往 SOME…」。后半截磨掉了。","The tag reads “To SOME…”. The rest has rubbed away.")
         host.sound.play("flip"))
     tag.name="ReadCaseTag"
@@ -195,6 +254,22 @@ func exterior()->void:
         var inspect:=UI.paper_action(page,tr2("拿起放大镜","Pick up the lens"),Rect2(1100,482,240,50),inspect_case)
         inspect.name="InspectCaseMark"
 
+func lock_target(art:TextureRect,id:String)->void:
+    var lock:=Button.new()
+    lock.name=id
+    lock.flat=true
+    lock.tooltip_text=tr2("翻看锁上的词条","Revisit the word strips") if state.open else tr2("查看箱顶的密码锁","Examine the combination lock")
+    lock.accessibility_name=lock.tooltip_text
+    lock.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    for style in ["normal","hover","pressed","hover_pressed"]:
+        lock.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+    lock.add_theme_stylebox_override("focus",UI.ink_focus())
+    UI.place(lock,art,Rect2(Vector2(116,48)*art.size/CLOSED.get_size(),Vector2(132,50)*art.size/CLOSED.get_size()))
+    lock.pressed.connect(func():
+        at_lock=true
+        host.sound.play("paper",-7.0)
+        render())
+
 func scene_text(label:Label)->void:
     label.add_theme_color_override("font_color",Color("fff2d6"))
     label.add_theme_color_override("font_shadow_color",Color("30281fe0"))
@@ -202,10 +277,10 @@ func scene_text(label:Label)->void:
     label.add_theme_constant_override("shadow_outline_size",3)
 
 func close_view()->void:
-    if at_lock and not state.open:
+    if at_lock:
         at_lock=false
         render()
-        page.find_child("LookAtKeepsakeLock",true,false).grab_focus()
+        page.find_child("RevisitKeepsakeLock" if state.open else "LookAtKeepsakeLock",true,false).grab_focus()
     else:
         host._dismiss_modal(true)
 
@@ -229,6 +304,7 @@ func try_latch()->void:
     if not Words.unlock(host.campaign.journey):
         message.text=tr2("没能保存开锁进度。","Couldn’t save the open lock.")
         return
+    at_lock=false
     host.sound.play("snap")
     render()
     var case_art:=page.find_child("OpenCase",true,false) as Control
@@ -244,7 +320,7 @@ func inspect_case()->void:
     set_process(true)
 
 func _input(e:InputEvent)->void:
-    if at_lock and not state.open and e.is_action_pressed("ui_cancel"):
+    if at_lock and e.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
         close_view()
         return
@@ -263,7 +339,7 @@ func _process(dt:float)->void:
     look_time=look_time+dt if center.distance_to(target)<37 else 0.0
     lens.set_reading_progress(look_time/.52 if look_time>0 else -1.0)
     if look_time>=.52:
-        Words.earn(host.campaign,"Observe")
+        Words.earn(host.campaign,"Observe","case_mark")
         render()
 
 func contents(desk:Control)->void:
@@ -274,6 +350,7 @@ func contents(desk:Control)->void:
     art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     UI.place(art,desk,Rect2(64,173,450,448))
+    lock_target(art,"RevisitKeepsakeLock")
     for i in 4:
         var card:=Button.new()
         card.flat=true
