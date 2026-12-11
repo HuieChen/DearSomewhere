@@ -126,10 +126,12 @@ func picture(parent: Control, art: Texture2D, rect: Rect2) -> TextureRect:
 
 func object_caption(parent: Control, text: String, rect: Rect2) -> Label:
 	var label := UI.label(parent, text, rect, 26, Color("382e25"))
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	label.add_theme_stylebox_override("normal", UI.label_stock(Color("f5e8ce"), Vector2(9, 4)))
+	label.size = rect.size
 	return label
 
 func show_stock_name(slot: PartButton) -> void:
