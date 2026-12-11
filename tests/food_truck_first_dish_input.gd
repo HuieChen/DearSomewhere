@@ -1,0 +1,280 @@
+extends "res://tests/food_truck_cooking_input.gd"
+
+func run() -> void:
+	var en := "--english" in OS.get_cmdline_user_args()
+	var hot := "--hot" in OS.get_cmdline_user_args()
+	DirAccess.make_dir_recursive_absolute(out)
+	root.size = Vector2i(960,540) if "--small" in OS.get_cmdline_user_args() else Vector2i(1280,720)
+	root.content_scale_size = Vector2i(1600,900)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	host = Host.new()
+	host.allow_display_changes = false
+	root.add_child(host)
+	host.size = Vector2(1600,900)
+	host.preferences.values.language = "en" if en else "zh"
+	host.core.save_path = out.path_join("first-dish.json")
+	host.core.new_game()
+	host.campaign.journey.new_journey()
+	host.campaign.journey.state.intro_seen = true
+	host.campaign.journey.state.minute = 780
+	host.core.state.minute = 780
+	host.core.state.location = "food_truck"
+	host._world("food_truck")
+	await create_timer(.8).timeout
+	var front: Dictionary = host._shop_fronts.food_truck
+	host.walker.foot = Vector2(front.x,872)
+	host._refresh_shop_fronts()
+	await create_timer(.28).timeout
+	var door := front.door as Button
+	check(not door.disabled and door.get_node("TruckDoorSign").visible and not host._shop_invited("food_truck"),"the painted door marks an available walk-in")
+	await capture_pan("street-door")
+	if en:
+		for pressed: bool in [true,false]:
+			var action := InputEventKey.new()
+			action.keycode = KEY_E
+			action.physical_keycode = KEY_E
+			action.pressed = pressed
+			root.push_input(action,true)
+			await process_frame
+	else:
+		await click_root_control(door)
+	var ceiling := Time.get_ticks_msec()+6000
+	while not is_instance_valid(host.modal) and Time.get_ticks_msec()<ceiling:
+		await process_frame
+	var view = host.modal
+	if not check_entry_view(view): finish();return
+	await create_timer(.45).timeout
+	var game = view.kitchen
+	var note: Control = game.truck_room.window_note
+	check(note.first_dish_offer,"the existing clipped paper offers a first order")
+	await capture_pan("counter-note")
+	var previous_paper_cue: int = game.world.audio._last_effect.get("paper", -1)
+	await press_control(view,note)
+	check(game._modal_kind=="first_dish","the original window paper opens the two offers")
+	check(game.world.audio._last_effect.get("paper", -1) > previous_paper_cue,"opening the order plays the paper cue")
+	await capture_pan("first-orders")
+	if en:
+		var has_localized_return := false
+		for action: Button in game.modal_body.find_children("*","Button",true,false):
+			if action.text == "Back to the kitchen":
+				has_localized_return = true
+				break
+		check(has_localized_return,"the English order paper localizes the return action")
+	var button := game.modal_body.get_node_or_null("FirstWarmOrder" if hot else "FirstFreshOrder") as Button
+	if button==null: finish();return
+	await press_control(view,button)
+	check(game.session.first_dish_pending and game.session.current_customer.brief_kind==("comfort" if hot else "fresh"),"the chosen guest and request reach the physical kitchen")
+	await create_timer(1).timeout
+	check(is_zero_approx(game.session.elapsed) and is_equal_approx(game.session.customer_wait,120.0),"the first order has no service or customer countdown")
+	check(not game._first_dish_hint.is_empty(),"there is one next action in the existing footer")
+	check(game.hint_label.is_visible_in_tree(), "an arrival toast does not cover the first prep instruction")
+	check(game._stove_caption.text == ("Stove off" if en else "炉火已关"), "the dial starts with a readable local heat setting")
+	await capture_pan("before-prep")
+	if not await put_stock(view,"carrot",Vector2(.62,.60),true): finish();return
+	if not await chop_and_transfer(view):finish();return
+	if not await put_stock(view,"mushroom" if hot else "zucchini",Vector2(.53,.57),false): finish();return
+	check(game.session.plate().unique_count == 2,"the real ingredients are registered in the dish")
+
+	if hot:
+		if not await plate_dish(view):finish();return
+		var ids: Array = game.session.dish.map(func(item:Dictionary):return item.physics_id)
+		if not await hit_action(view,"拍照并交给顾客"):finish();return
+		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
+		await capture_pan("raw-recovery")
+		if not await hit_action(view,"回锅再煮"):finish();return
+		await create_timer(.9).timeout
+		check(game.session.dish.map(func(item:Dictionary):return item.physics_id)==ids,"returning to the stove keeps the same food bodies")
+		var knob: Control = game._stove_knob
+		var point: Vector2 = knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[2])*32.0)
+		for gesture in ["move","down","up"]: await pointer(view,point,gesture)
+		await create_timer(.35).timeout
+		check(game.session.heating and game.session.heat_level=="medium","the painted dial applies real heat")
+		check(game._stove_caption.text == ("Medium" if en else "中火"), "turning the real dial immediately updates the setting label")
+		await capture_pan("stove")
+		var cook_deadline := Time.get_ticks_msec()+47000
+		while int(game.session.plate().raw_count)>0 and Time.get_ticks_msec()<cook_deadline:
+			await create_timer(.3).timeout
+		check(int(game.session.plate().raw_count)==0,"the actual pan heat cooks the mushroom")
+		if int(game.session.plate().raw_count)!=0:finish();return
+
+	if not await plate_dish(view):finish();return
+	await capture_pan("plating")
+	if not await hit_action(view,"拍照并交给顾客"):finish();return
+	await create_timer(.85).timeout
+	check(game.session.served==1 and game._modal_kind=="dish_showcase","the exact finished dish is served once")
+	var foley = game.world.audio
+	if foley._last_effect.has("serve") or foley.focused:
+		check(foley._last_effect.has("serve"),"serving the real dish plays the serving cue while the window has focus")
+	else:
+		print("FIRST_DISH_AUDIO the window lost focus before the serving cue")
+	if game._pending_serve_result.is_empty():finish();return
+	var food_result: String = game._pending_serve_result.feedback
+	print("FIRST_DISH_RESULT ",str(en)," ",str(hot)," ",game._pending_serve_result.score," ",food_result)
+	check(("热" in food_result or "warm" in food_result or "hot" in food_result) if hot else ("清" in food_result or "light" in food_result),"the review responds to heat or the ingredient mix")
+	await capture_pan("served")
+	if not await hit_action(view,"看看客人的反馈  ▶"):finish();return
+	var dialogue := game.modal.get_node_or_null("GuestConversation") as Control
+	check(is_instance_valid(dialogue) and not game.modal_panel.visible,"the guest speaks in the original dialogue frame alone")
+	if not is_instance_valid(dialogue):finish();return
+	await create_timer(.58).timeout
+	await capture_pan("feedback")
+	var choice: Button
+	var choice_name := "Choice_recipe" if hot else "Choice_next"
+	for attempt in 4:
+		choice = dialogue.get_node_or_null(choice_name) as Button
+		if is_instance_valid(choice):break
+		var advance := dialogue.get_node_or_null("AdvanceDialogue") as Button
+		if not is_instance_valid(advance):break
+		await press_control(view,advance)
+	check(is_instance_valid(choice),"the dialogue offers the next guest and the recipe")
+	if not is_instance_valid(choice):finish();return
+	await press_control(view,choice)
+	if hot:
+		check(game._modal_kind=="recipe_editor" and game._recipe_dish.unique_count==2,"the recipe keeps this actual plated dish")
+		await send_escape()
+	await create_timer(.5).timeout
+	check(game.session.elapsed>0.0,"the ordinary shift starts timing after the first service")
+	await send_escape()
+	if not await hit_action(view,"提前收班"):finish();return
+	await create_timer(.35).timeout
+	await click_exit(view)
+	await create_timer(.5).timeout
+	check(not is_instance_valid(host.modal),"leaving the kitchen returns to the same street")
+	await click_root_control(door)
+	await create_timer(.75).timeout
+	view=host.modal
+	if check_entry_view(view):
+		check(view.kitchen._first_orders.is_empty(),"a served meal prevents repeat guidance on reentry")
+	finish()
+
+func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
+	if board:
+		await pick_first_stock(view,id,grip)
+	else:
+		await pick_painted_ingredient(view,id,grip)
+	var world = view.kitchen.world
+	if not is_instance_valid(world._held) or world._held.get_meta("id","")!=id:
+		check(false,"the painted fridge supplies "+id)
+		return false
+	var dest: Vector2 = world.cutting_board.rect().get_center() if board else world.pan.point(Vector2(825,575))
+	await pointer(view,dest-Vector2(0,55),"move")
+	await create_timer(.25).timeout
+	await pointer(view,dest,"move")
+	await create_timer(.30).timeout
+	await pointer(view,dest,"down")
+	await pointer(view,dest,"up")
+	await create_timer(.9).timeout
+	var deposited: bool = not is_instance_valid(world._held) and (board or not view.kitchen.session.dish.is_empty())
+	check(deposited,"drop "+id+" onto the physical work surface")
+	return deposited
+
+func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
+	var room = view.kitchen.truck_room
+	check(room.fridge_name.is_visible_in_tree(), "the painted door has its name next to the handle")
+	var door: Button = room.fridge_entry
+	var press: Vector2 = door.get_global_transform_with_canvas() * (door.size * Vector2(.62,.45))
+	await pointer(view,press,"move")
+	await pointer(view,press,"down")
+	var started := Time.get_ticks_msec()
+	await pointer(view,press,"up")
+	check(room.station=="fridge" and room.fridge.is_visible_in_tree(), "the fridge starts opening on release")
+	while room.moving and Time.get_ticks_msec()-started<2000:
+		await process_frame
+	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
+	var slot: Control = room.buttons[id]
+	await pointer(view,slot.get_global_transform_with_canvas() * (slot.size * grip),"move")
+	await create_timer(.1).timeout
+	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the ingredient name is visible while pointing at the original cutout")
+	await capture_pan("fridge")
+	await press_control(view,slot,grip)
+
+func chop_and_transfer(view: Control) -> bool:
+	var w = view.kitchen.world
+	var food := w._foods.get_child(0) as RigidBody2D
+	var middle := food.position
+	var blade := w._knife_visual as Node2D
+	var grip: Vector2 = blade.to_global(blade.GRIP)
+	await pointer(view,grip,"move")
+	await pointer(view,grip,"down")
+	await create_timer(.16).timeout
+	var offset: Vector2 = grip-blade.to_global(blade.BLADE_MID)
+	var stroke := Vector2(0,79).rotated(blade.rotation)
+	for step: Vector2 in [middle+offset-stroke,middle+offset,middle+offset+stroke]:
+		await pointer(view,step,"move")
+	await pointer(view,middle+offset+stroke,"up")
+	await create_timer(.3).timeout
+	check(w.audio._last_effect.has("knife_lift") and w.audio._last_effect.has("chop_hard"),"lifting and cutting play the original separate kitchen cues")
+	var pieces: Array[RigidBody2D] = []
+	for part: RigidBody2D in w._foods.get_children():
+		if part.get_meta("cut",false) and not part.is_queued_for_deletion():pieces.append(part)
+	check(pieces.size()==2,"the original knife produces two mass-conserving cut pieces")
+	if pieces.size()!=2:return false
+	var pickup := Vector2.INF
+	var pickup_distance := INF
+	for piece in pieces:
+		for dy in range(-18,19,3):
+			for dx in range(-24,25,3):
+				var point := piece.position + Vector2(dx,dy)
+				var distance := Vector2(dx,dy).length_squared()
+				if distance < pickup_distance and w.food_hit(piece,point) and w._food_at(point)==piece and w._food_at(point+Vector2(0,2))==piece:
+					pickup=point
+					pickup_distance=distance
+	if not pickup.is_finite():return false
+	await pointer(view,pickup,"move")
+	await pointer(view,pickup,"down")
+	check(pieces.has(w._held) and w._drag_group.size()==1,"the visible cut piece picks up the batch")
+	if not pieces.has(w._held):return false
+	var raised: Vector2 = w.pan.point(Vector2(810,498))
+	var opening: Vector2 = w.pan.point(Vector2(810,597))
+	await pointer(view,pickup-Vector2(0,160),"move")
+	await create_timer(.4).timeout
+	await pointer(view,raised,"move")
+	await create_timer(.75).timeout
+	for i in range(1,22):
+		await pointer(view,raised.lerp(opening,i/21.0),"move")
+		await create_timer(.07).timeout
+	await create_timer(.43).timeout
+	var local_positions := []
+	for part in pieces: local_positions.append(w.pan.local_point(part.position))
+	print("FIRST_DISH_PAN_BEFORE_RELEASE ", local_positions)
+	await pointer(view,opening,"up")
+	var deadline := Time.get_ticks_msec()+3500
+	while view.kitchen.session.dish.size()!=2 and Time.get_ticks_msec()<deadline:
+		await physics_frame
+	if view.kitchen.session.dish.size()!=2:
+		for part in pieces:
+			print("FIRST_DISH_PAN ",part.position," ",part.get_meta("enrolled",false))
+	check(view.kitchen.session.dish.size()==2,"both original pieces settle in the pan")
+	return view.kitchen.session.dish.size()==2
+
+func hit_action(view: Control, text: String) -> bool:
+	var game = view.kitchen
+	var caption: String = game._word(text).trim_suffix("▶").strip_edges()
+	for button: Button in game.modal_body.find_children("*","Button",true,false):
+		if button.text == caption and button.is_visible_in_tree():
+			await press_control(view,button)
+			return true
+	check(false,"expected an available action: "+text)
+	return false
+
+func plate_dish(view: Control) -> bool:
+	var game = view.kitchen
+	var world = game.world
+	for attempt in 2:
+		var point: Vector2 = world.plate.center
+		await pointer(view,point,"move")
+		await create_timer(.16).timeout
+		await pointer(view,point,"down")
+		await create_timer(.12).timeout
+		await pointer(view,point,"up")
+		await create_timer(.55).timeout
+		if game._modal_kind=="plating":break
+		print("FIRST_DISH_PLATE_RETRY ", world.controls_enabled, " ", world.plate.active, " ", world.pan.active, " ", world._knife_held)
+	check(game._modal_kind=="plating","clicking the painted plate opens plating")
+	if game._modal_kind!="plating":return false
+	return await hit_action(view,"全部装盘（%d 块）"%game.session.dish.size())
+
+func finish() -> void:
+	print("FIRST_DISH_INPUT checks=",checks," failures=",failures)
+	if is_instance_valid(host):host.sound.shutdown()
+	quit(0 if failures.is_empty() else 1)
