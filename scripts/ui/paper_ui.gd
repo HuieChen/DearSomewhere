@@ -137,13 +137,24 @@ static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
 		var tint:=Color("d5e4d7") if primary else Color("f0e4cd")
 		if state == "hover":
-			tint = Color("e2ecdf")
+			tint = Color("e2ecdf") if primary else Color("fff2db")
 		elif state in ["pressed","hover_pressed"]:
-			tint = Color("c4d7c6")
+			tint = Color("c4d7c6") if primary else Color("e0ccae")
 		elif state == "disabled":
 			tint = Color(0.90,0.87,0.80,0.55)
 		action.add_theme_stylebox_override(state,label_stock(tint,ACTION_INSET))
-	action.add_theme_stylebox_override("focus",ink_focus())
+	# Follow the painted edge of the label, including on keyboard focus.
+	action.add_theme_stylebox_override("focus",label_stock(Color("406c622b"),Vector2.ZERO))
+
+static func draw_check(canvas:Control,center:Vector2,factor:float=1.0)->void:
+	var stroke:=PackedVector2Array([center+Vector2(-6.5,0)*factor,center+Vector2(-2,4.5)*factor,center+Vector2(6.5,-4.5)*factor])
+	canvas.draw_polyline(stroke,Color("396557"),maxf(1.25,2.7*factor),true)
+
+static func paper_heading(parent:Node,text:String,rect:Rect2,points:int=28)->Label:
+	var title:=label(parent,text,rect,points,Color("604838"))
+	title.add_theme_font_override("font",ACTION_FONT)
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	return title
 
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()

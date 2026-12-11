@@ -156,12 +156,10 @@ static func mount(bar:Control,campaign:Node)->void:
     button.texture_click_mask=clipped_mask
     UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
     var row:=Rect2((Vector2(759,321)-REGIONS.clipped.position)*HUD_SCALE,Vector2(372,70)*HUD_SCALE)
-    var caption:=UI.label(button,"",row,HUD_HEADING,Color("604838"))
+    var caption:=UI.paper_heading(button,"",row,HUD_HEADING)
     caption.name="TaskCaption"
     UI.contain_caption(caption)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    caption.add_theme_font_override("font",UI.ACTION_FONT)
     for i in ROW_CHECK_Y.size():
         var box:=Rect2(795,HUD_ROW_CENTERS[i]-HUD_ROW_HEIGHT*.5,ROW_LABEL_WIDTH,HUD_ROW_HEIGHT)
         var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),HUD_INK,Color("604838"))
@@ -209,9 +207,7 @@ static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Co
     var center:=(Vector2(ROW_CHECK_X,ROW_CHECK_Y[row])-REGIONS.clipped.position)*scale
     var extent:=Vector2(26,26)*scale
     UI.place(tick,parent,Rect2(center-extent*.5,extent))
-    tick.draw.connect(func():
-        var stroke:=PackedVector2Array([Vector2(6.5,13)*scale,Vector2(11,17.5)*scale,Vector2(19.5,8.5)*scale])
-        tick.draw_polyline(stroke,COMPLETION_INK,maxf(1.25,2.7*scale),true))
+    tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale))
     return tick
 
 static func open(campaign:Node)->void:
@@ -241,7 +237,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if not active_id.is_empty() and active_id not in campaign.State.PERSONAL_LETTERS:
         var facts:Array=campaign._observed_facts(active_id,host.preferences.values.language=="en")
         if not facts.is_empty():
-            rows.append(host._tr("我看见的：","I noticed: ")+str(facts.back()))
+            rows.append(str(facts.back()))
             mail_ids.append("")
     var box_clue:String=preload("res://scripts/campaign/heirloom_words.gd").trail(journey,host.preferences.values.language=="en")
     if not box_clue.is_empty():
@@ -255,7 +251,6 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var slots:Array[Dictionary]=[]
     for entry in rows.size():
         var text:=rows[entry]
-        if entry==last_mark_row:text=host._tr("办妥 · ", "Done · ")+text
         var pieces:=_row_text(text,str(host.preferences.values.language))
         for part in pieces.size():
             slots.append({"entry":entry,"text":pieces[part],"first":part==0})
@@ -307,7 +302,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
             pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
             pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
-    var title:=UI.label(paper,"",Rect2(Vector2(777 if page_count>1 else 808,344)-region.position,Vector2(222 if page_count>1 else 293,43)),28)
+    var title:=UI.paper_heading(paper,"",Rect2(Vector2(777 if page_count>1 else 808,344)-region.position,Vector2(222 if page_count>1 else 293,43)),28)
     title.name="TaskSlipHeading"
     UI.contain_caption(title)
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
@@ -315,9 +310,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var tally_pos:=Vector2(739,741)
         var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(143,34)),17,Color("396557"))
         tally.name="DailyTaskMarks"
+        tally.add_theme_font_override("font",UI.ACTION_FONT)
         tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         UI.contain_caption(tally)
-        tally.text=host._tr("今日办妥 %d 项","%d done today")%marks.size()
+        tally.text=host._tr("已办 %d 件","%d done")%marks.size()
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
@@ -336,7 +332,6 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var notes:=UI.paper_action(paper,host._tr("手记","Notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
-    notes.add_theme_font_size_override("font_size",22)
     if page_count>1:
         var nav:=Vector2(997,344)-region.position
         var prev:=UI.ink_action(paper,"◀",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
@@ -345,6 +340,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         prev.disabled=page_index==0
         _page_shortcut(prev,KEY_PAGEUP)
         var count:=UI.label(paper,"",Rect2(nav+Vector2(42,0),Vector2(58,42)),18)
+        count.add_theme_font_override("font",UI.ACTION_FONT)
         UI.contain_caption(count)
         count.text="%d / %d"%[page_index+1,page_count]
         count.name="TaskPageNumber"

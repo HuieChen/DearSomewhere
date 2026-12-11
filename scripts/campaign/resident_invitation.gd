@@ -28,8 +28,8 @@ const TALKS := {
 }
 const ACCEPT := {
     "answer_book":["让我翻翻。","Let me try."],"trial":["锅铲给我吧。","Pass me the spatula."],"kitchen":["我来掌勺。","I’ll take the pan."],
-    "after_trial":["那我再炒一盘。","I’ll make another plate."],"cards":["看看我今天的运势吧。","Let’s read my fortune for today."],
-    "cards_return":["看看我今天的运势吧。","Let’s read my fortune for today."],"board":["我陪你下一盘。","I’ll play."]}
+    "after_trial":["那我再炒一盘。","I’ll make another plate."],"cards":["帮我看看今天吧。","What’s in the cards for me today?"],
+    "cards_return":["那我来挑。看看今天怎么样。","My pick, then. Let’s see how today looks."],"board":["我陪你下一盘。","I’ll play."]}
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
     var previous_portrait := ""

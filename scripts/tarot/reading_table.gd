@@ -6,7 +6,7 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const Card = preload("res://scripts/tarot/printed_card.gd")
 const Motion = preload("res://scripts/tarot/deck_motion.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
-const Art = preload("res://scripts/rebuild/authored_dialogue_art.gd")
+const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
 const CARD_RATIO := 65.0 / 111.0
@@ -166,6 +166,7 @@ func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label
 	return label
 
 func _render()->void:
+	$CloseTable.visible=session.phase!="result"
 	for child in layer.get_children():
 		layer.remove_child(child)
 		child.queue_free()
@@ -199,21 +200,24 @@ func _name_for(id:String)->String:
 
 func _daily_fortune()->void:
 	UI.paper_leaf(layer,Rect2(356,225,888,440)).name="FortunePaper"
-	var heading:=_message(words("今日运势","Today's Fortune"),Rect2(451,278,700,72),34,INK)
+	var heading:=UI.paper_heading(layer,words("今日运势","Today’s Fortune"),Rect2(451,278,698,72),34)
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	heading.name="FortuneTitle"
-	prompt=_message(words("洗洗牌，看看今天有什么值得留意的。","Shuffle the cards. Let’s see what today brings."),Rect2(418,368,764,96),25,INK)
-	var reverse:=CheckBox.new()
+	prompt=_message(words("洗好牌，挑三张顺眼的。","Shuffle, then pick three cards that catch your eye."),Rect2(418,368,764,96),25,INK)
+	var reverse:=UI.ink_action(layer,words("也看逆位","Read reversals"),Rect2(489,502,272,62),_toggle_reversals)
 	reverse.name="Reversals"
-	reverse.text=words("加入逆位牌","Include reversed cards")
-	UI.apply_button_style(reverse,true)
-	reverse.add_theme_font_size_override("font_size",20)
-	reverse.add_theme_constant_override("h_separation",12)
+	reverse.toggle_mode=true
 	reverse.button_pressed=session.reversals
-	UI.place(reverse,layer,Rect2(451,500,299,60))
-	reverse.toggled.connect(func(on:bool):session.reversals=on)
-	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(891,502,255,62),_begin_draw,true)
+	reverse.draw.connect(func():
+		var center:=Vector2(27,reverse.size.y*.5)
+		reverse.draw_arc(center,11,0,TAU,40,UI.ACTION_INK,1.8,true)
+		if reverse.button_pressed:UI.draw_check(reverse,center))
+	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(839,502,272,62),_begin_draw,true)
 	deal.name="Shuffle"
 	deal.grab_focus()
+
+func _toggle_reversals()->void:
+	session.reversals=layer.get_node("Reversals").button_pressed
 
 func _begin_draw()->void:
 	if busy or session.phase != "ready": return
@@ -387,32 +391,41 @@ func _result()->void:
 		var id:String=session.order[i]
 		var rect:=_slot(i)
 		rect.position.y=88
-		rect.size.y=304
+		rect.size=Vector2(304*CARD_RATIO,304)
+		rect.position.x=800+(i-1)*216-rect.size.x*.5
 		laid.append(_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id)))
-	var paper:=TextureRect.new()
+	var paper:=Dialogue.paper_art(layer)
 	paper.name="SpokenPaper"
-	paper.texture=Art.texture("paper_dialogue.png")
-	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	UI.place(paper,layer,Rect2(224,434,1152,339))
-	_message(words("夏透明","Xia Touming"),Rect2(332,442,172,60),23,INK)
-	var body:=UI.body(layer,str(pages[page]),Rect2(360,530,840,153),25)
+	paper.position=Vector2(224,424)
+	paper.size=Dialogue.PAPER_SOURCE_SIZE*(1152.0/Dialogue.PAPER_SOURCE_SIZE.x)
+	var bounds:=paper.get_rect()
+	var speaker:=words("夏透明","Xia Touming")
+	var name_at:=Dialogue.paper_point(bounds,Dialogue.SPEAKER_CENTER)
+	var tag:=_message(speaker,Rect2(name_at-Vector2(96,25),Vector2(192,50)),23,INK)
+	var close_at:=Dialogue.paper_point(bounds,Dialogue.CLOSE_CENTER)
+	var close:=UI.ink_action(layer,"",Rect2(close_at-Vector2(27,27),Vector2(54,54)),request_close)
+	close.name="CloseReading"
+	close.accessibility_name=$CloseTable.accessibility_name
+	var text:=str(pages[page])
+	var start:=Dialogue.paper_point(bounds,Vector2(268,213))
+	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(896,38)),22)
+	title.name="ReadingTitle"
+	title.add_theme_color_override("font_color",UI.ACTION_INK)
+	var body:=UI.body(layer,"",Rect2(start+Vector2(0,43),Vector2(896,112)),28)
 	body.name="ReadingText"
-	body.add_theme_font_override("normal_font",UI.ACTION_FONT)
-	body.add_theme_color_override("default_color",INK)
-	body.add_theme_constant_override("line_separation",4)
-	_message("%d / %d"%[page+1,pages.size()],Rect2(720,770,160,43),19)
+	Dialogue.Handwriting.apply(body,tag,speaker,text.get_slice("\n",1),locale)
+	_message("%d / %d"%[page+1,pages.size()],Rect2(720,766,160,56),21)
 	if page>0:
-		UI.paper_action(layer,words("上一段","Previous"),Rect2(318,766,174,56),_page.bind(-1)).name="Previous"
+		UI.paper_action(layer,words("◀ 上一张","◀ Previous"),Rect2(332,766,248,56),_page.bind(-1)).name="Previous"
 	var next:Button
 	if page+1<pages.size():
-		next=UI.paper_action(layer,words("接着听","Continue"),Rect2(1050,766,218,56),_page.bind(1))
+		next=UI.paper_action(layer,words("下一张 ▶","Next ▶"),Rect2(1020,766,248,56),_page.bind(1))
 		next.name="ContinueReading"
 	else:
-		next=UI.paper_action(layer,words("收起这副牌","Gather the cards"),Rect2(963,766,302,56),_gather)
+		next=UI.paper_action(layer,words("收牌","Gather cards"),Rect2(1020,766,248,56),_gather)
 		next.name="Gather"
-	var arrow:=UI.ink_action(layer,"",Rect2(748,674,104,56),next.pressed.emit)
+	var advance:=Dialogue.paper_point(bounds,Dialogue.CONTINUE_CENTER)
+	var arrow:=UI.ink_action(layer,"",Rect2(advance-Vector2(44,22),Vector2(88,44)),next.pressed.emit)
 	arrow.accessibility_name=next.text
 	arrow.focus_mode=Control.FOCUS_NONE
 	next.grab_focus()
