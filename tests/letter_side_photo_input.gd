@@ -16,6 +16,7 @@ func desk(id:String,index:int,day:int)->void:
 
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
+    root.unfocusable=true
     root.mode=Window.MODE_WINDOWED
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -37,6 +38,12 @@ func run()->void:
     await click("TurnDeskPhoto")
     await settle(.18)
     verify(node("DeskPhotoNote").visible and node("DeskPhotoNote").text==Photos.text("childhood_photo","note",en),"first print turns without losing the text")
+    var on_desk=node("BesideLetter")
+    for other in [not en,en]:
+        host.preferences.set_value("language","en" if other else "zh")
+        await settle(.1)
+        var expected:=Photos.text("childhood_photo","note",other)
+        verify(node("BesideLetter")==on_desk and on_desk.flipped and node("DeskPhotoNote").text==expected and node("TurnDeskPhoto").accessibility_name==expected,"turned print and accessible label follow the selected language")
     await click("PageNext")
     verify(node("BesideLetter").flipped and host.modal.page==1,"turning the page leaves the print where it was")
     host._close()
@@ -72,6 +79,7 @@ func run()->void:
     viewer=Print.show_photo(host,"last_photo",Callable(),pending)
     await settle(.3)
     await click("PhotoTurn");await settle(.2);await click("KeepBesideLetter")
+    verify(viewer._pin_changed and viewer._clip.visible,"clip is actually on Rae's print before the failed save")
     var disk_path:String=j.path
     j.path=disk_path.path_join("blocked.json")
     await click("SheetAction_0")

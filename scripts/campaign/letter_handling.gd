@@ -51,6 +51,7 @@ var unfolding := false
 var moving_art: Control
 var fold_art: Control
 var fold_clip: Control
+var lifted_ink: Control
 var motion: Tween
 var committing := false
 var packing_step := 0
@@ -101,6 +102,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     closing_carton = source=="carton_lid"
     var source_rect := INSERT_SHEET if inserting else SOURCE
     var target_rect := INSERT_ENVELOPE if inserting else DEST
+    if event_id=="somewhere" and source=="pencil":
+        target_rect.position.x-=112 # Leave the loupe on its usual patch of wood.
     if closing_carton:
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
@@ -197,8 +200,13 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
 func _focus_art(button:Button, art:CanvasItem)->void:
     button.set_meta("owns_interaction_feedback",true)
     button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    button.focus_entered.connect(func():art.modulate=Color(1.12,1.09,1.03))
-    button.focus_exited.connect(func():art.modulate=Color.WHITE)
+    button.focus_entered.connect(_shade_art.bind(art,Color(1.12,1.09,1.03)))
+    button.focus_exited.connect(_shade_art.bind(art,Color.WHITE))
+
+func _shade_art(art:CanvasItem,tint:Color)->void:
+    art.modulate=tint
+    if art==fold_art and is_instance_valid(fold_clip):
+        fold_clip.get_child(0).modulate=tint
 
 func _mail_outline(receiver: Control) -> Rect2:
     var mail := receiver.get_child(0) as Control
@@ -329,6 +337,7 @@ func _prepare_fold() -> void:
     var fixed_height:=fold_line if unfolding else original.size.y-fold_line
     var lifted := fold_art.duplicate() as Control
     lifted.name = "LiftedStock"
+    lifted_ink = lifted.get_node_or_null("OwnLetterFace")
     var stationary := Control.new()
     stationary.name = "FixedStock"
     stationary.clip_contents = true
@@ -347,6 +356,7 @@ func _prepare_fold() -> void:
 func _pose_fold(amount: float) -> void:
     hinge_amount = amount
     var edge := cos(amount * PI)
+    if is_instance_valid(lifted_ink): lifted_ink.visible = edge >= 0.0
     fold_clip.scale.y = lerpf(1.0,1.75,amount) if unfolding else signf(edge)*maxf(absf(edge),.035)
     fold_clip.modulate = Color.WHITE.lerp(Color("e1d6c7"),sin(amount*PI)*.6+amount*.4)
 
@@ -397,7 +407,8 @@ func _place() -> void:
         var lip := Vector2(above.x,envelope_mouth.y-paper.end.y)
         motion.chain().tween_property(from_piece,"position",lip,.10)
         motion.chain().tween_callback(_contact)
-        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+6.0),.36 if writer=="rae" else .13)
+        var depth:float=-18.0 if writer=="somewhere" else 6.0
+        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+depth),.36 if writer=="rae" else .13)
         if writer=="rae":
             motion.chain().tween_callback(from_piece.hide)
             motion.chain().tween_interval(.16)
@@ -569,13 +580,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
             _strip(art,mid-Vector2(10,13),Vector2(20,17),Color("9d5448"))
-        "pencil":
-            var shaft := _strip(art,mid-Vector2(65,6),Vector2(130,12),Color("c19152"))
-            shaft.rotation = -.24
-            var nib := Polygon2D.new()
-            nib.polygon=PackedVector2Array([Vector2(-14,6),Vector2(0,0),Vector2(0,12)])
-            nib.color=Color("554636")
-            shaft.add_child(nib)
+        "pencil": place_pencil(art,mid)
         "ordinary_closed":
             var envelope := Mail.place(art, role, box)
             var material := ShaderMaterial.new()
@@ -628,6 +633,31 @@ func _postage_texture(parent: Control, bounds: Rect2, region: Rect2) -> void:
     ink.mouse_filter = MOUSE_FILTER_IGNORE
     Mail.filter_paper(ink)
     UI.place(ink,parent,bounds)
+
+# The pencil put down next to Anne's draft is the one used for the address.
+func place_pencil(parent:Control,centre:Vector2)->Control:
+    var body:=Control.new()
+    body.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(body,parent,Rect2(centre-Vector2(73,8),Vector2(146,16)))
+    body.pivot_offset=body.size*.5
+    body.rotation=-.21
+    _strip(body,Vector2(19,4),Vector2(129,15),Color("381d1666"))
+    _strip(body,Vector2(17,0),Vector2(129,16),Color("663e2a"))
+    _strip(body,Vector2(17,2),Vector2(109,12),Color("d79040"))
+    _strip(body,Vector2(17,2),Vector2(109,4),Color("efbc60"))
+    _strip(body,Vector2(17,11),Vector2(109,3),Color("bc6936"))
+    _strip(body,Vector2(125,2),Vector2(10,12),Color("afbcac"))
+    _strip(body,Vector2(125,2),Vector2(10,4),Color("e5ddb8"))
+    _strip(body,Vector2(136,2),Vector2(8,12),Color("d57b64"))
+    var nib:=Polygon2D.new()
+    nib.polygon=PackedVector2Array([Vector2(-2,8),Vector2(18,0),Vector2(18,16)])
+    nib.color=Color("ebc895")
+    body.add_child(nib)
+    var tip:=Polygon2D.new()
+    tip.polygon=PackedVector2Array([Vector2(-3,8),Vector2(6,4.5),Vector2(6,11.5)])
+    tip.color=Color("3d3430")
+    body.add_child(tip)
+    return body
 
 func _strip(parent: Control, pos: Vector2, dimensions: Vector2, shade: Color) -> ColorRect:
     var strip := ColorRect.new()
