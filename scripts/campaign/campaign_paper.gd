@@ -531,6 +531,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
     next.visible=pages.size()>1
     var corner:=MailDesk.bare(Button.new())
     corner.name="LetterCorner"
+    pile.page_actions.assign([prev,next,corner])
     corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(corner,area,Rect2(paper.end-Vector2(65,65),Vector2(65,65)))
     var first_letter:=expected_token=="grandmother:3"
@@ -541,6 +542,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
         corner.accessibility_name=_tr("把信收好","Put the letter away") if next.disabled else _tr("翻到下一页","Turn to the next page")
     sync.call(index)
     corner.pressed.connect(func():
+        if pile.turn_motion and pile.turn_motion.is_running():return
         if first_letter and next.disabled:_submit()
         else:pile.turn(1))
     pile.changed.connect(func(i:int):

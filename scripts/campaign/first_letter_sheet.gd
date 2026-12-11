@@ -25,6 +25,7 @@ var rest := 0.0
 var dragging := false
 var completing := false
 var origin := Vector2.ZERO
+var grip_progress := 0.0
 var max_travel := 0.0
 var motion: Tween
 var ink_view:SubViewport
@@ -109,19 +110,22 @@ func _insert_rect() -> Rect2:
     rect.position.y = lerpf(lerpf(116.0, 15.0, progress), FOLDED.position.y, rest)
     return rect
 
-func _visible_insert() -> Rect2:
+func _visible_insert(index := 0) -> Rect2:
     var rect := _insert_rect()
+    rect.position += Vector2(9,-5) * index
     var lip := envelope.position.y + (Seal.MOUTH_Y - Seal.BODY.position.y) * ENVELOPE.size.y / Seal.BODY.size.y
     rect.size.y = clampf(lip - rect.position.y, 0.0, rect.size.y)
     return rect
 
 func _has_point(point: Vector2) -> bool:
     if phase == Phase.INSIDE and is_instance_valid(envelope):
-        return _visible_insert().has_point(point)
+        for i in leaf_count:
+            if _visible_insert(i).has_point(point):return true
+        return false
     return phase == Phase.FOLDED and FOLDED.has_point(point)
 
 func _gui_input(event: InputEvent) -> void:
-    if completing or phase == Phase.READING:
+    if completing or queued_open or phase == Phase.READING:
         return
     if event.is_action_pressed("ui_accept"):
         advance();accept_event();return
@@ -130,11 +134,12 @@ func _gui_input(event: InputEvent) -> void:
             _stop_motion()
             dragging = true
             origin = event.position
+            grip_progress = progress
             max_travel = 0.0
         elif dragging:
             _track(event.position)
             dragging = false
-            if not event.canceled and (progress >= .58 or (max_travel < 6.0 and _has_point(event.position))):
+            if not event.canceled and (progress >= .58 or max_travel < 6.0):
                 advance()
             else:
                 _return_to_rest()
@@ -145,9 +150,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _track(point: Vector2) -> void:
     max_travel = maxf(max_travel, point.distance_to(origin))
-    if is_instance_valid(ink_view) and not ink_ready:return
     var dy := point.y - origin.y
-    _pose(clampf(-dy / 140.0 if phase == Phase.INSIDE else dy / 155.0, 0.0, 1.0))
+    var delta := -dy / 140.0 if phase == Phase.INSIDE else dy / 155.0
+    _pose(clampf(grip_progress + delta, 0.0, 1.0))
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and dragging:
@@ -187,17 +192,15 @@ func _draw() -> void:
         return
     if phase == Phase.INSIDE:
         if is_instance_valid(envelope):
-            var visible_part := _visible_insert()
-            var sample := BACK
-            sample.size.y *= visible_part.size.y / FOLDED.size.y
-            sample.position.y = BACK.end.y - sample.size.y
-            for i in range(leaf_count-1,0,-1):
-                var behind:=Rect2(visible_part.position+Vector2(9,-5)*i,visible_part.size)
-                behind.size.y+=5*i
-                _draw_folded_face(behind,sample)
-            _draw_folded_face(visible_part, sample)
+            for i in range(leaf_count-1,-1,-1):
+                var visible_part := _visible_insert(i)
+                var sample := BACK
+                sample.size.y *= visible_part.size.y / FOLDED.size.y
+                sample.position.y = BACK.end.y - sample.size.y
+                _draw_folded_face(visible_part, sample)
         return
-    var t := progress
+    # Keep the input from the first frame, but never display an unprinted face.
+    var t := 0.0 if is_instance_valid(ink_view) and not ink_ready else progress
     var width := lerpf(FOLDED.size.x, OPEN.size.x, smoothstep(0, 1, t))
     var half_height := lerpf(FOLDED.size.y, OPEN.size.y * .5, t)
     var hinge := lerpf(FOLDED.end.y, OPEN.get_center().y, t)

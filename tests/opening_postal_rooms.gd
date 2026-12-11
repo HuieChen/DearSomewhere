@@ -23,6 +23,8 @@ func run()->void:
 	if not verify(is_instance_valid(node("OpeningCinematic")),"Start reaches the film after the tag animation"):quit(1);return
 	var observed:Dictionary={}
 	var exposure:Dictionary={}
+	var layout:Dictionary={}
+	var lens:Dictionary={}
 	var previous_text:=""
 	var previous_stamp:=Time.get_ticks_usec()
 	var expected:Array=[]
@@ -44,6 +46,21 @@ func run()->void:
 		var pages:Array=film.EN_LINES[-1] if english else film.ZH_LINES[-1]
 		var page:=pages.find(film._copy.text)
 		var seconds:float=film._video.stream_position
+		if not clear_text.is_empty() and not layout.has(clear_text):
+			var copy:=film._copy as Label
+			var font:=copy.get_theme_font("font")
+			var widths:Array[float]=[]
+			for line:String in clear_text.split("\n"):
+				widths.append(font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,copy.get_theme_font_size("font_size")).x)
+			layout[clear_text]=widths
+			verify(copy.get_line_count()==widths.size() and widths.size()<=2 and copy.get_visible_line_count()==widths.size(),"no extra wrapped line: "+clear_text)
+			verify(widths.min()>=widths.max()*.40 and widths.max()<=copy.size.x,"readable line balance: "+clear_text)
+			if layout.size() in [1,2,4,5,6,7,8,9]:
+				root.get_texture().get_image().save_png(evidence+"caption-%02d.png"%layout.size())
+		if film._loft_scene.modulate.a>.99:
+			lens["loft_from"]=lens.get("loft_from",film._loft_scene.scale.x)
+			lens["loft_to"]=film._loft_scene.scale.x
+		if seconds>12.0 and not film._video.scale.is_equal_approx(Vector2.ONE):misplaced=true
 		var ink:float=film._copy.modulate.a
 		var label:=""
 		if page>=0 and page<2 and ink>.01:
@@ -70,7 +87,8 @@ func run()->void:
 		var minimum:=maxf(2.1, units/(3.0 if english else 7.2))
 		verify(float(exposure.get(words,0.0))+.22>=minimum,"full-contrast reading time: "+words)
 	verify(exposure.size()==expected.size(),"every page belongs to the selected language")
-	var receipt={"readable_seconds":exposure,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
+	verify(layout.size()==expected.size() and float(lens.get("loft_to",0))-float(lens.get("loft_from",0))>.024,"one continuous loft shot across both captions")
+	var receipt={"readable_seconds":exposure,"line_widths":layout,"camera":lens,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
 	FileAccess.open(evidence+"postal-rooms.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))
 	print("OPENING_POSTAL_ROOMS checks=%d failures=%d"%[checks,errors.size()])
 	quit(1 if errors.size() else 0)
