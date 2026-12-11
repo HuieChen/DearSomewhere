@@ -149,6 +149,8 @@ func has_mail_to_present(id:String="")->bool:
     var index:int=int(journey.state.events[item.id].step)
     if index<1 or index>=item.steps.size():return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
+    if item.id == "cici_forward" and index == 2:
+        return not journey.state.events[item.id].choices.get("1",{}).is_empty()
     return item.steps[index].kind in ["talk","sort"] and item.steps[index].place!="post_office" and item.steps[index-1].kind in ["inspect","read"] and item.steps[index-1].place=="post_office"
 
 func remember_map_guess(destination:String)->bool:
@@ -525,6 +527,11 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
     var offset:=(box.size-native_size*ratio)*.5
+    if id=="cici_forward":
+        var routing:Dictionary=journey.state.events[id].choices.get("1",{})
+        if not routing.is_empty():
+            const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd")
+            Reconciliation.carry_forwarding_label(face,offset,native_size,ratio,routing,host.preferences.values.language=="en")
     if id=="anonymous":
         var address:Array=journey.current_step(id).get("outside",[])
         if address.size()==2:

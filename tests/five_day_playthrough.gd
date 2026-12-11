@@ -668,6 +668,7 @@ func run()->void:
             "order":
                 await click("PeelStub")
                 await click("Register_2")
+                await click("Boundary_3")
                 await click("Door_2")
                 await click("CampaignFinish")
             "cook":

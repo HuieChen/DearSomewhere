@@ -5,12 +5,21 @@ const Journey = preload("res://scripts/campaign/five_day_state.gd")
 func open_job(id: String) -> void:
     var j = host.campaign.journey
     j.state.day = j.event(id).day
+    for dependency:String in j.event(id).get("after",[]):
+        j.state.events[dependency].step = j.event(dependency).steps.size()
+        j.state.events[dependency].done = true
+    var briefings:Dictionary = j.state.get("briefings",{})
+    briefings[str(j.state.day)] = true
+    j.state.briefings = briefings
     j.state.selected = id
     j.state.events[id].collected = true
     j.state.events[id].step = 1
     if not await travel(j.current_step().place):return
     host.campaign.open_current()
-    await settle(.3)
+    await wait_ready()
+    if not is_instance_valid(node("Reconciliation")) and host.campaign.at(j.current_step().place):
+        host.campaign.open_current()
+        await settle(.4)
 
 func run() -> void:
     var en := "--english" in OS.get_cmdline_user_args()
@@ -33,9 +42,18 @@ func run() -> void:
     host._post_office_room(1)
     await settle(.4)
     await open_job("cici_forward")
+    if not verify(is_instance_valid(node("Reconciliation")),"forwarding board opens after the earlier delivery"):
+        quit(1)
+        return
     verify(node("CampaignFinish").disabled,"empty forwarding label cannot file")
     await click("PeelStub")
     await click("Door_2")
+    await click("Register_2")
+    verify(node("CampaignFinish").disabled,"an address and entrance alone cannot file a forwarding case")
+    await click("Boundary_4")
+    await click("CampaignFinish")
+    verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"a later entry for another reference cannot supply the boundary")
+    await click("Boundary_3")
     for row in [0,1,3]:
         await click("Register_"+str(row))
         await click("CampaignFinish")
@@ -48,12 +66,22 @@ func run() -> void:
     await settle(.4)
     host.campaign.open_current()
     await settle(.3)
-    verify(host.modal.answer.entry==2 and host.modal.answer.door==1 and host.modal.answer.peeled,"reopening preserves the marked record, corner and door")
+    verify(host.modal.answer.entry==2 and host.modal.answer.boundary==3 and host.modal.answer.door==1 and host.modal.answer.peeled,"reopening preserves the marked record, corner and door")
     node("Door_2").grab_focus()
     await key(KEY_ENTER)
     await shot("forward")
-    await click("CampaignFinish")
+    if not verify(is_instance_valid(node("ForwardingLabel")),"the completed slip can be carried"):quit(1);return
+    var stamp_from:=node("ForwardingLabel").get_global_rect().get_center()
+    var stamp_to:=node("ForwardingLabelSeat").get_global_rect().get_center()
+    await slide_on_desk(stamp_from,stamp_from+Vector2(0,62))
+    verify(j.token()=="cici_forward:1" and is_instance_valid(node("ForwardingLabel")),"letting go off the envelope leaves the routing proof editable")
+    await slide_on_desk(stamp_from,stamp_to)
     verify(j.token()=="cici_forward:2","forwarded to the authored address")
+    var preview := Control.new()
+    root.add_child(preview)
+    host.campaign.place_carried_exterior(preview,"cici_forward",Rect2(40,70,445,242))
+    verify(preview.find_child("FiledForwardingLabel",true,false)!=null,"the revised address travels on the carried envelope")
+    preview.queue_free()
     await settle(.6)
     if is_instance_valid(host.modal):host._close()
     await open_job("tarot_damage")
@@ -80,9 +108,10 @@ func run() -> void:
     verify(j.token()=="tarot_damage:2","report filed without changing the parcel’s owner")
     var restored = Journey.new()
     restored.path = j.path
-    restored.load_journey()
+    if not verify(restored.load_journey(),"journey reopens from disk"):quit(1);return
     verify(restored.state.events.tarot_damage.choices["1"].gap == 1,"missing rank restored from disk")
     verify(restored.state.events.cici_forward.choices["1"].door == 2,"forwarded entrance restored from disk")
+    verify(restored.state.events.cici_forward.choices["1"].boundary == 3,"the next change remains attached to the submitted reasoning")
     var forward: Dictionary = j.event("cici_forward").steps[1]
     verify(Work.discrepancy("forward",Work.initial("forward",{"actions":forward.actions},forward))=="","completed old labels survive migration")
     verify(Work.initial("forward",{"actions":[forward.actions[0]]},forward).peeled,"old in-progress labels preserve handled state")

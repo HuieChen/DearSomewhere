@@ -3,16 +3,33 @@ extends RefCounted
 const INITIAL := ["c4","m6","c6","c7","m4","m5","m7",""]
 const FILED := ["c4","","c6","c7","m4","m5","m6","m7"]
 # Effective day, forwarding number, house, entrance note. The envelope is dispatched on June 12.
-const REGISTER := [[2,47,11,"lane"],[9,74,17,"lane"],[9,47,17,"river"],[16,47,11,"river"]]
+const DISPATCH_DAY := 12
+const FORWARDING_REFERENCE := 47
+const REGISTER := [[2,47,11,"lane"],[9,74,17,"lane"],[9,47,17,"river"],[16,47,11,"river"],[13,74,17,"river"]]
+const ENTRANCES := {"lane":1,"river":2}
+
+static func next_change(row: int) -> int:
+    var change := -1
+    for i in REGISTER.size():
+        if REGISTER[i][1] != REGISTER[row][1] or REGISTER[i][0] <= REGISTER[row][0]:
+            continue
+        if change < 0 or REGISTER[i][0] < REGISTER[change][0]:
+            change = i
+    return change
 static func discrepancy(job: String, data: Dictionary) -> String:
     if job == "forward":
+        if not bool(data.get("stub_seen", false)):return "unread_stub"
         var row := int(data.get("entry",-1))
         if row < 0 or row >= REGISTER.size():return "entry"
-        if REGISTER[row][1] != 47:return "stub"
-        if REGISTER[row][0] > 12:return "early"
-        for other: Array in REGISTER:
-            if other[1] == 47 and other[0] <= 12 and other[0] > REGISTER[row][0]:return "expired"
-        if int(data.get("door",-1)) != (2 if REGISTER[row][3] == "river" else 1):return "door"
+        if REGISTER[row][1] != FORWARDING_REFERENCE:return "stub"
+        if REGISTER[row][0] > DISPATCH_DAY:return "early"
+        var change := next_change(row)
+        if change >= 0 and REGISTER[change][0] <= DISPATCH_DAY:return "expired"
+        var boundary := int(data.get("boundary",-1))
+        if boundary < 0 or boundary >= REGISTER.size():return "date_pair"
+        if REGISTER[boundary][1] != REGISTER[row][1]:return "other_route"
+        if boundary != change:return "date_pair"
+        if int(data.get("door",-1)) != ENTRANCES[REGISTER[row][3]]:return "door"
     elif job == "inventory":
         if data.get("cards",INITIAL) != FILED:return "sort"
         if int(data.get("gap",-1)) != FILED.find(""):return "gap"
@@ -20,11 +37,17 @@ static func discrepancy(job: String, data: Dictionary) -> String:
 
 static func initial(job: String, saved: Dictionary, step: Dictionary) -> Dictionary:
     var result := saved.duplicate(true)
-    if job == "forward" and not result.has("peeled"):
+    if job == "forward":
         var labels: Array = saved.get("actions",[])
-        result.peeled = not labels.is_empty()
-        if labels == step.actions:
-            result.merge({"entry":2,"door":2},true)
+        if not result.has("peeled"):
+            result.peeled = not labels.is_empty()
+        if not result.has("stub_seen"):
+            result.stub_seen = bool(result.peeled) or not labels.is_empty()
+        # Only a filed legacy decision already proved successful. Pending work needs the second date.
+        if labels == step.actions and not labels.is_empty() and not result.has("boundary"):
+            var entry := int(result.get("entry",2))
+            if entry >= 0 and entry < REGISTER.size():
+                result.merge({"entry":entry,"boundary":next_change(entry),"door":int(result.get("door",2))},true)
     if job == "inventory":
         var cards: Array = result.get("cards",[]).duplicate()
         cards.sort()
