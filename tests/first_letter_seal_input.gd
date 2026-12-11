@@ -29,16 +29,25 @@ func run()->void:
     if is_instance_valid(film):film._request_skip()
     await wait_ready()
     await click("TalkToOpeningMossner")
-    for turn in range(50):
-        if journey.token()!="grandmother:0":break
-        if not await click(host.modal.advance_name):break
-    if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
-        quit(1);return
-    verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
-    verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
-    await settle(.8)
-    var personal:=host.modal.get_node("DeskLetter_grandmother") as Control
-    await click_at(personal.get_global_transform()*Vector2(190,120))
+    if "--qa-direct-letter" in OS.get_cmdline_user_args():
+        var offered:=node("PersonalLetterHandoff")
+        if not verify(offered!=null,"the real letter is within reach while Mossner is speaking"):
+            quit(1);return
+        await shot("one-line-handoff")
+        var front:Control=offered.get_node("DeskLetter_grandmother")
+        await click_at(front.get_global_rect().get_center())
+        await settle(.35)
+    else:
+        for turn in range(50):
+            if journey.token()!="grandmother:0":break
+            if not await click(host.modal.advance_name):break
+        if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
+            quit(1);return
+        verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
+        verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
+        await settle(.8)
+        var personal:=host.modal.get_node("DeskLetter_grandmother") as Control
+        await click_at(personal.get_global_transform()*Vector2(190,120))
     verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.collected,"taking my own letter exposes the cord")
     verify(not is_instance_valid(host.modal.get_node_or_null("CampaignStationery/PaperStock")),"there is no card underneath the object")
     await key(KEY_ESCAPE)
@@ -51,7 +60,7 @@ func run()->void:
     var fastener:Vector2=seal.get_global_transform()*((seal.STRING_END-seal.BODY.position)/seal.BODY.size*seal.size)
     await click_at(fastener)
     verify(not seal.opening and journey.token()=="grandmother:2","a click cannot unwind the cord")
-    var direction:="counterclockwise" if english else "逆时针"
+    var direction:="either direction" if english else "同一个方向"
     verify(host.modal.notice.text.is_empty() and direction in seal.accessibility_name,"a loose grip settles the cord; direction remains available to assistive input")
     verify(seal.get_tooltip().is_empty(),"the pointer leaves the cord visible")
     verify(("Left arrow" if english else "左方向键") in seal.accessibility_name,"keyboard hint names the control that actually unwinds the cord")
@@ -73,9 +82,10 @@ func run()->void:
     else:
         await unwind_cord(seal)
     await settle(.65)
-    verify(cord_cues==["cord_friction","cord_release"],"rubbing precedes a single release on every input route")
+    verify(cord_cues==["cord_friction","cord_friction","cord_release"],"rubbing precedes a single release on every input route")
     if not verify(journey.token()=="grandmother:2" and node("FirstLetterSheet")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
         quit(1);return
+    await shot("open-envelope")
     var sheet=node("FirstLetterSheet")
     verify(sheet.has_focus(),"opening the seal transfers focus to the paper")
     verify(sheet.paper != null,"authored stationery loaded")
@@ -102,6 +112,7 @@ func run()->void:
     await settle(.65)
     if not verify(node("FirstLetterSheet")!=null and node("CampaignDocument")==null and journey.work("grandmother").answer.handling=="folded","drawing out leaves a closed fold"):
         quit(1);return
+    await shot("drawn-paper")
     verify_saved_handling(journey,"folded")
     await key(KEY_ESCAPE)
     host.campaign.open_current();await settle()
@@ -191,3 +202,27 @@ func move_held(point:Vector2)->void:
     input.position=root.get_final_transform()*point;input.global_position=input.position
     input.button_mask=MOUSE_BUTTON_MASK_LEFT
     Input.parse_input_event(input);await process_frame;await process_frame
+
+func unwind_cord(seal:Control)->void:
+    if not "--qa-direct-letter" in OS.get_cmdline_user_args():
+        await super(seal)
+        return
+    var vector:Vector2=seal.end_point-seal.WINDING_CENTER
+    var basis:=vector.normalized()
+    var start:Vector2=seal.get_global_transform()*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
+    await gesture(start,true)
+    var pos:Vector2=start
+    for i in range(1,73):
+        var theta:float=-TAU*i/36.0
+        # A normal mouse grip with an uneven radius and an off-centre wrist.
+        var x:float=46+(vector.length()-46)*cos(theta)
+        var y:float=(142+17*cos(3*theta))*sin(theta)
+        var pixel:Vector2=seal.WINDING_CENTER+basis*x+basis.orthogonal()*y
+        pos=seal.get_global_transform()*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
+        await move_held(pos)
+        if i in [18,36,54,71]:
+            verify(not seal.opening and seal.flap==0.0 and seal.Cord.fastened_path(seal.unwound).size()>1,"a visible fastening holds the flap at sample "+str(i))
+            await shot("winding-"+str(i))
+    verify(seal.opening and seal.Cord.fastened_path(seal.unwound).size()==1,"second lap clears the actual fastening before mouse release")
+    await shot("cord-clear")
+    await gesture(pos,false)

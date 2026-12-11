@@ -44,6 +44,9 @@ const LETTER_REFERRALS := {
     "anonymous:3": {
         "cici":["周三她在我们社区中心铺蓝布，平时在塔罗店。我值班还得绕开那张桌子。","On Wednesdays she lays it out here at the community center. Other days she’s at the tarot shop. I have to squeeze past her table on duty."]
     },
+    "cici_forward:2": {
+        "咸鱼":["河西路？我倒是常往那儿送午饭。值班台旁边有只小狗，一听见纸袋响就抬头。","Hexi Road? I take lunch over there. There’s a dog by the duty desk who looks up every time my paper bag rustles."]
+    },
     "returned_mayor:1": {
         "咸鱼":["爪子签的？昨天你不是为了那张回执，特地来我这儿拿骨头么？","A paw signature? You came to my truck for a bone for that receipt yesterday, remember?"]
     },
@@ -76,6 +79,8 @@ const LETTER_REFERRALS := {
 # First line is Anne's question before choosing a place. The second is a
 # concrete next stop she can write down after showing the outside to someone.
 const ROUND_LEADS := {
+    "cici_forward:2": ["新门牌贴好了。上次见她，是在等南星按爪印的时候。","The new address is on. I last saw her while I was waiting for Star South’s paw print.",
+        "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South perks up at the rustle of a paper bag by the community center duty desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "戳上写着「社区值班」。我去社区中心找值班的人认一认。","The stamp says “community duty.” I’ll try the desk at the community center."],
     "offer:1": ["广告单右下角画了支笔。镇上谁认得？","There’s a pen drawn in the bottom corner. Who might recognise it?",
@@ -242,7 +247,25 @@ func has_current_bag_item()->bool:
     return not _awaiting_pickup()
 
 func _morning_handoff()->void:
-    var day:=int(journey.state.day)
+    _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":_counter_exchange(int(journey.state.day))})
+
+# The first object is already on the counter. Save the longer recollection for
+# the notes, without changing a letter, a choice, or the handoff checkpoint.
+func _counter_exchange(day:int)->Array:
+    match day:
+        1:
+            return journey.event("grandmother").steps[0].turns
+        2:
+            return [{"speaker":"Mossner","zh":"昨天的信又回来了。回执搁在旁边。那件压坏的包裹，等收件人来一起拆。","en":"Yesterday’s letter came back. I’ve put the receipt beside it. Save the dented parcel for its owner to open with you."}]
+        3:
+            return [{"speaker":"Mossner","zh":"这封转寄了好几回。把纸角迎着光抬一抬。楼上「给将来的我」那封，你外婆说你可以拆。","en":"This one’s been forwarded a few times. Lift a corner towards the light. Your grandma said you could open the envelope upstairs marked ‘For my future self’."}]
+        4:
+            return [{"speaker":"Mossner","zh":"你看，这张邮戳都褪了。见着写信的人，问问他还想不想寄。","en":"That postmark’s faded. If you see the writer, ask whether they still want it sent."}]
+        5:
+            return [{"speaker":"Mossner","zh":"待认领格里还有一张贺卡。掀开听听？","en":"There’s a card left in the unclaimed tray. Open it and have a listen?"}]
+    return []
+
+func _morning_words(day:int)->Array:
     var turns:Array
     match day:
         2:
@@ -265,8 +288,10 @@ func _morning_handoff()->void:
                 {"speaker":"Mossner","zh":"待认领格里那张卡，一打开就有音乐。你还记得那段调子吗？","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
                 {"speaker":"Anne","zh":"要是有人认得那首曲子呢？","en":"What if I meet someone who knows the tune?"},
                 {"speaker":"Mossner","zh":"让人家哼两句，你回来听听像不像。要真是做卡的人，再问问这卡是送谁的。","en":"Ask them to hum a bit. You can listen to the card again here. If they made it, find out who it was for."}]
+        1:
+            return journey.event("grandmother").steps[0].turns
         _:
-            return
+            return []
     if day==3:
         turns.push_front({"speaker":"Mossner","zh":"先瞧瞧艾琳这封。地址早不用了，信封上还留着一行小字。","en":"Look at Irene’s first. That address is long gone, but there’s still a line of writing on the envelope."})
         turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
@@ -276,7 +301,16 @@ func _morning_handoff()->void:
         turns.append({"speaker":"Anne","zh":"我先去趟书店吧。昨天 Maya 把节目单收起来的时候，我还有句话没问出口。","en":"I’ll stop by the bookshop first. There was something I didn’t get to ask Maya before she put the programme away yesterday."})
     elif day==5:
         turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Star South’s reply."})
-    _start_conversation({"speaker":"Mossner","briefing":true,"ambient":true,"turns":turns})
+    return turns
+
+func _morning_transcript(english:bool)->String:
+    var lines:Array[String]=[]
+    for day in range(int(journey.state.day),0,-1):
+        if not journey.state.get("briefings",{}).get(str(day),false) and not (day==1 and int(journey.state.events.grandmother.step)>0):continue
+        lines.append(host._tr("第 %d 天","Day %d")%day)
+        for turn:Dictionary in _morning_words(day):
+            lines.append(str(turn.speaker)+"\n"+str(turn.en if english else turn.zh))
+    return "\n\n".join(lines)
 
 func _finish_briefing()->bool:
     var had_briefings:bool=journey.state.has("briefings")
@@ -502,6 +536,49 @@ func setup(value:Control)->void:
 
 func active()->bool:return journey.active()
 
+const FieldBook = preload("res://scripts/campaign/grandma_notebook.gd")
+
+# Only store a reference to an unlocked, authored paragraph. A change of
+# language re-reads the same passage, and never changes the mail or its address.
+func can_excerpt()->bool:
+    return active() and journey.state.evidence.has("notebook") and has_mail_to_present()
+
+func _excerpt(saved:Dictionary)->Dictionary:
+    if not journey.state.evidence.has("notebook"):return {}
+    var mark:Variant=saved.get("journal_excerpt")
+    if not mark is Dictionary:return {}
+    var page:=int(mark.get("page",-1))
+    var paragraph:=int(mark.get("paragraph",-1))
+    var day:=clampi(int(journey.state.day),1,FieldBook.COUNTS.size())
+    if page<0 or page>=FieldBook.COUNTS[day-1] or paragraph<0:return {}
+    var entry:Dictionary=FieldBook.entry_at(page)
+    var lines:Array=entry.get(host.preferences.values.language,[])
+    if paragraph>=lines.size():return {}
+    return {"page":page,"paragraph":paragraph,"text":str(lines[paragraph])}
+
+func current_excerpt(id:String="")->Dictionary:
+    if id.is_empty():id=journey.current_id()
+    if not has_mail_to_present(id):return {}
+    return _excerpt(journey.work(id))
+
+func toggle_excerpt(token:String,page:int,paragraph:int)->bool:
+    if not can_excerpt() or journey.token()!=token:return false
+    var ref:Dictionary={"page":page,"paragraph":paragraph}
+    if _excerpt({"journal_excerpt":ref}).is_empty():return false
+    var previous:=current_excerpt()
+    if previous.get("page",-1)==page and previous.get("paragraph",-1)==paragraph:ref={}
+    if journey.remember(journey.current_id(),"journal_excerpt",ref):return true
+    host._show_save_problem(localized_error(journey.last_error))
+    return false
+
+func book_caption()->String:
+    var mark:=current_excerpt()
+    if mark.is_empty():return host._tr("外婆的本子","Notebook")
+    return host._tr("本子 · %02d","Book · %02d") % (int(mark.page)+1)
+
+func excerpt_line(mark:Dictionary)->String:
+    return host._tr("外婆 · %02d「%s」","Grandma · %02d “%s”") % [int(mark.page)+1,mark.text]
+
 func current_hunch(id:String="")->String:
     if id.is_empty():id=journey.current_id()
     if not has_mail_to_present(id):return ""
@@ -557,7 +634,9 @@ func mailbag_note(id:String="")->String:
     if not has_mail_to_present(id):return ""
     var notes:=PackedStringArray()
     var facts:=carried_observations(id)
-    if not facts.is_empty():notes.append(facts.back())
+    if not facts.is_empty():notes.append(facts.front())
+    var mark:=current_excerpt(id)
+    if not mark.is_empty():notes.append(host._tr("外婆的本子 · 第 %02d 页","Grandma’s notebook · p. %02d") % (int(mark.page)+1))
     var guess:=current_hunch(id)
     var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[])
     if not names.is_empty():notes.append(host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1]))
@@ -1059,7 +1138,59 @@ func _habit_words(id:String)->Array:
             if minute>=720 and minute<780:return ["我的那份先搁着，它还冒气呢。我每天都忍不住先咬一口，每天都烫。","Mine can sit a minute. Still steaming. Every day I bite too soon and burn my tongue."]
     return []
 
+# Neighbours talk about something Anne actually delivered. Let the player
+# leave mid-conversation and pick it up later, like any other town news.
+const ROUND_VISITS := {
+    "mayor:4": ["community", [
+        ["cici","这张给你。南星签完名，又往我的便签上踩了一脚。","This one’s yours. Star South signed, then stepped right on my notepad."],
+        ["Anne","一式两份？","One for the files and one for me?"],
+        ["cici","嗯！本来还有第三份，在我袖子上。","Mm-hm! There’s a third one, too. On my sleeve."]
+    ]],
+    "theo:3": ["record_clerk", [
+        ["Xanni","你送来生日卡以后，Theo 问我，店里下一个过生日的是谁。","After you brought that card, Theo asked whose birthday was next here."],
+        ["Anne","轮到谁了？","Whose is it?"],
+        ["Xanni","这台唱机。星期六满二十岁。他说那也得弹一首。","The record player turns twenty on Saturday. He says that counts. He’s playing it a song."]
+    ]],
+    "blank:2": ["chef", [
+        ["咸鱼","尘缘的柠檬水，照旧，两片柠檬，两个杯子。","Chenyuan’s usual. Two slices of lemon, two glasses."],
+        ["Anne","另一杯给谁？","Who’s the other one for?"],
+        ["咸鱼","谁问就给谁。喏。","First person to ask. Here you go."]
+    ]],
+    "radio:3": ["record_clerk", [
+        ["Xanni","Arthur 打电话来，问店里有没有刚才广播里那张唱片。","Arthur rang to ask if I had the record they’d just played on the radio."],
+        ["Anne","他说曲名了吗？","Did he give you a title?"],
+        ["Xanni","他哼了两句。后面半首，是跟他下棋的人接着哼完的。","He hummed a few bars. The fellow across the chessboard finished the tune for him."]
+    ]],
+    "music_home:2": ["community", [
+        ["cici","小浣熊把贺卡举到南星耳朵边上了。","Raccoon held the card right up to Star South’s ear."],
+        ["Anne","吓着它了？","Did it startle him?"],
+        ["cici","没呀。每回一合上，它就拿鼻子拱开。","Nope. Every time it shut, he nudged it open with his nose."]
+    ]]
+}
+
+func round_postmarks()->Array[String]:
+    var signed_mail:Array[String]=[]
+    for token:String in ROUND_VISITS:
+        if not journey.delivery_record(token).is_empty():signed_mail.append(token)
+    return signed_mail
+
+func _round_conversation(id:String)->Array:
+    var day:int=int(journey.state.day)
+    for token:String in ROUND_VISITS:
+        var visit:Array=ROUND_VISITS[token]
+        if visit[0]!=id:continue
+        var on_day:=int(journey.event(token.get_slice(":",0)).day)
+        if day<on_day or day>on_day+1 or journey.delivery_record(token).is_empty():continue
+        if journey.state.get("heard_town_news",{}).has(_news_key(id,visit[1][0][1])):continue
+        var turns:Array=[]
+        for line:Array in visit[1]:
+            turns.append({"speaker":line[0],"zh":line[1],"en":line[2]})
+        return turns
+    return []
+
 func _resident_after_work(id: String) -> Array:
+    var local_news:=_round_conversation(id)
+    if not local_news.is_empty():return local_news
     var events: Dictionary = journey.state.events
     match id:
         "chef":
@@ -1125,6 +1256,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
         _present_letter(current)
         return
     if current.kind=="talk":
+        if journey.token()=="grandmother:0":
+            current=current.duplicate()
+            current.turns=_counter_exchange(1)
         if from_dialogue_cue: _start_conversation(current)
         else: _talk(current)
         return
@@ -1329,9 +1463,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.received.connect(func(source):
         face.position=item.get_local_mouse_position()-source.grip
         offer.call_deferred())
-    var close:=DailyDesk.bare(UI.button(root,"×",Rect2(item_rect.end.x+12,item_rect.position.y-8,52,52),host._dismiss_modal.bind(true)))
+    var close:=UI.tool_close(root,Vector2(minf(1518,item_rect.end.x+12),maxf(12,item_rect.position.y-8)),host._dismiss_modal.bind(true))
     close.name="ClosePresentEnvelope"
-    close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=host._tr("收回信封","Put the envelope away")
 
 func _recognizes_letter(token:String,person:String)->bool:
@@ -1360,7 +1493,6 @@ func _referral_words(token:String,person:String)->Array:
 
 func round_question()->String:
     var token:String=journey.token()
-    if token=="cici_forward:2":return host._tr("重投那天的门牌找到了。把信带去社区中心，给 cici 看一眼。","I found the door number for the day the letter went back out. Show it to Cici at the community centre.")
     var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
     var en:int=int(host.preferences.values.language=="en")
     if token=="anonymous:3" and journey.current_step().place=="community_center" and journey.work("anonymous").get("read_shop_note",false):
@@ -1371,7 +1503,7 @@ func round_question()->String:
         var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
         if 0 not in inspection.get("trace_marks",[0,1]):
             return host._tr("周三的终点站，谁常在那里下车？","Who gets off at the last stop on Wednesdays?")
-    return ROUND_LEADS.get(token,["翻看随信笔记，再找人认认信封。","Check the field notes and show someone the envelope."])[en]
+    return ROUND_LEADS.get(token,["翻看随信手记，再找人认认信封。","Check the field notes and show someone the envelope."])[en]
 
 func _map_quote(speaker:String,words:String)->String:
     if speaker.is_empty() or speaker=="Anne":return words
@@ -1548,6 +1680,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
+    var question:Array=current.get("optional_question",[])
+    var extra:Array=[]
+    if not question.is_empty():
+        extra=turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))
+        turns=turns.filter(func(turn:Dictionary):return turn.get("round_line",false))
     var new_details:Array[String]=[]
     if active():
         turns=journey.mail_turns(turns,new_details,str(current.speaker) if current.get("casual",false) else "")
@@ -1578,6 +1715,20 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
+    if journey.token()=="grandmother:0" and not current.get("ambient",false) and current.speaker=="Mossner":
+        var handoff:=DailyDesk.new()
+        handoff.name="PersonalLetterHandoff"
+        UI.place(handoff,dialogue,Rect2(0,0,1600,900))
+        dialogue.move_child(handoff,1)
+        handoff.present_personal_letter(self,func():
+            if host.modal!=dialogue or journey.token()!="grandmother:0":return
+            var error:=complete("grandmother:0",{"heard":true},"post_office")
+            if error.is_empty():
+                pick_desk_letter("grandmother")
+            else:
+                host._show_save_problem(localized_error(error))
+                handoff.get_node("DeskLetter_grandmother").picked_up=false)
+        dialogue.set_line_immediately(first.speaker,first.text)
     dialogue.cue.connect(host.sound.play)
     if journey.token()=="music_home:2" and current.speaker=="小浣熊":
         var card_sound:=AudioStreamPlayer.new()
@@ -1589,6 +1740,38 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         host.sound.focus_story_recording(card_sound)
     dialogue.set_meta("campaign_page",0)
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0}
+    var ask:Button
+    if not extra.is_empty():
+        # The existing advance arrow always continues the delivery. Asking is
+        # an optional line of conversation and never acknowledges the letter.
+        ask=UI.tool_action(dialogue,"",Rect2(350,838,363,48),func():
+            var button:Button=dialogue.get_node("AskResident")
+            if dialogue._locked or dialogue._closing or button.disabled:return
+            button.disabled=true
+            button.hide()
+            for language:String in ["zh","en"]:
+                pages[language]=_dialogue_pages(extra,language)
+            var first_extra:Dictionary=pages[dialogue.locale][0]
+            cursor.group=first_extra.group
+            cursor.part=first_extra.part
+            dialogue.set_meta("campaign_page",0)
+            dialogue.set_line(first_extra.speaker,first_extra.text)
+            dialogue.get_node(dialogue.advance_name).grab_focus())
+        ask.name="AskResident"
+        ask.hide()
+    var update_question:=func(index:int):
+        if not is_instance_valid(ask) or ask.disabled:return
+        ask.text=question[int(dialogue.locale=="en")]
+        UI.fit_action(ask,31,24)
+        ask.visible=index==pages[dialogue.locale].size()-1
+        if ask.visible:
+            var next_button:Button=dialogue.get_node(dialogue.advance_name)
+            var back_button:Button=dialogue.get_node("CloseDialogue")
+            next_button.focus_next=next_button.get_path_to(ask)
+            ask.focus_previous=ask.get_path_to(next_button)
+            ask.focus_next=ask.get_path_to(back_button)
+            back_button.focus_previous=back_button.get_path_to(ask)
+    update_question.call(0)
     dialogue.refresh_language=func():
         var localized:Array=pages[dialogue.locale]
         var index:int=0
@@ -1597,6 +1780,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 index=i
                 if localized[i].part>=cursor.part:break
         cursor.language=dialogue.locale
+        update_question.call(index)
         dialogue.set_meta("campaign_page",index)
         dialogue.set_line_immediately(localized[index].speaker,localized[index].text)
     var expected:=""
@@ -1664,6 +1848,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             host._show_save_problem(localized_error(error))
             return
         var next:Dictionary=localized[index]
+        update_question.call(index)
         cursor.group=next.group
         cursor.part=next.part
         dialogue.set_meta("campaign_page",index)
@@ -1718,7 +1903,7 @@ func _after_committed_step(expected:String)->void:
     elif expected=="grandmother:0":
         host._close()
         mount()
-        _show_pile()
+        _show_pile(false,"grandmother")
     elif expected=="somewhere:2":
         host._close_last_shift()
     else:
@@ -2056,64 +2241,77 @@ func _task_summary()->String:
 func show_tasks()->void:
     preload("res://scripts/campaign/task_slip.gd").open(self)
 
+# Rebuild the notebook from committed play, grouping each observation,
+# conversation and receipt with its own piece of mail. No new diary save.
+func _letter_history(english:bool)->String:
+    var selected:String=journey.current_id()
+    var sections:Dictionary={}
+    var places:Dictionary=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES
+    for id:String in journey.state.events:
+        if id in State.PERSONAL_LETTERS:continue
+        var facts:=_observed_facts(id,english)
+        if not facts.is_empty():sections[id]=["\n".join(facts)]
+    for token:String in ROUND_LEADS:
+        var id:=token.get_slice(":",0)
+        if id in State.PERSONAL_LETTERS:continue
+        var progress:Dictionary=journey.state.events[id]
+        var saved:Dictionary=progress.work.get(token.get_slice(":",1),{})
+        if saved.is_empty():continue
+        var lines:Array[String]=[]
+        var mark:=_excerpt(saved)
+        if not mark.is_empty():lines.append(excerpt_line(mark))
+        if token=="anonymous:3" and saved.get("read_shop_note",false):
+            lines.append(host._tr("塔罗店桌上的便条","Note on the tarot shop table")+"\n"+WEDNESDAY_NOTICE[int(english)])
+        var heard:=_heard_referrals(token,saved)
+        heard.reverse()
+        for person:String in heard:
+            var words:=_referral_words(token,person)
+            lines.append("%s\n%s" %[EN_SPEAKERS.get(person,person) if english else person,words[int(english)]])
+        var guess:String=saved.get("hypothesis","")
+        if places.has(guess):
+            lines.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
+        if lines.is_empty():continue
+        if not sections.has(id):sections[id]=[]
+        sections[id].append_array(lines)
+    for token:String in State.DELIVERY_MILESTONES:
+        var receipt:Dictionary=journey.delivery_record(token)
+        if receipt.is_empty():continue
+        var id:=token.get_slice(":",0)
+        if id in State.PERSONAL_LETTERS:continue
+        if not sections.has(id):sections[id]=[]
+        sections[id].append(host._tr("投递回执 · %s\n%s","Delivered · %s\n%s")%[receipt.recipient_en if english else receipt.recipient,receipt.proof_en if english else receipt.proof])
+    var text:=""
+    if sections.has(selected):
+        text=host._tr("手上这封信","The letter in hand")+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"+"\n\n".join(sections[selected])+"\n\n"
+        sections.erase(selected)
+    for index in range(journey.state.journal.size()-1,-1,-1):
+        var entry:Dictionary=journey.state.journal[index]
+        var id:=str(entry.get("id",""))
+        if id in State.PERSONAL_LETTERS:continue
+        var item:Dictionary=journey.event(id)
+        var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
+        var note:String=journey.journal_note(id,english,"" if english else str(entry.text))
+        text+=host._tr("第 %d 日 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
+        if sections.has(id):
+            text+="\n\n".join(sections[id])+"\n\n"
+            sections.erase(id)
+    for id:String in sections:
+        text+=host._bag_mail_label(id,journey.event(id))+"\n"+"\n\n".join(sections[id])+"\n\n"
+    return text
+
 func show_mail_records(scroll_position:=0.0)->void:
     var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
     UI.reading_scale(paper,1.24)
     UI.paper_heading(paper,host._tr("随信手记","Field notes"),Rect2(65,41,449,47)).name="MailRecordsHeading"
-    UI.ink_action(paper,"×",Rect2(530,34,48,48),host._dismiss_modal.bind(true)).name="CloseMailRecords"
-    var text:=""
-    for completed:String in State.DELIVERY_MILESTONES:
-        var receipt:Dictionary=journey.delivery_record(completed)
-        if not receipt.is_empty():
-            text+=host._tr("投递回执 · %s\n%s\n\n","Delivered · %s\n%s\n\n")%[receipt.recipient_en if host.preferences.values.language=="en" else receipt.recipient,receipt.proof_en if host.preferences.values.language=="en" else receipt.proof]
+    UI.tool_close(paper,Vector2(530,22),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var english:bool=host.preferences.values.language=="en"
-    # Keep the active letter first, then put the latest finished errand within reach.
-    var receipts:=text
-    text=""
-    for index in range(journey.state.journal.size()-1,-1,-1):
-        var entry:Dictionary=journey.state.journal[index]
-        if entry.get("id","") in State.PERSONAL_LETTERS:continue
-        var item:Dictionary=journey.event(str(entry.get("id","")))
-        var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
-        var note:String=journey.journal_note(str(entry.get("id","")),english,"" if english else str(entry.text))
-        text+=host._tr("第 %d 天 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
-    text+=receipts
+    var text:=_letter_history(english)
     var translated:Dictionary={}
     if english:
         for item:Dictionary in journey.catalog.events:
             for step:Dictionary in item.steps:translated.merge(step.get("gives_en",{}),true)
-    var selected:String=journey.current_id()
-    var current_notes:Array[String]=[]
-    var guess:=current_hunch()
-    var places:Dictionary=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES
-    if places.has(guess):
-        current_notes.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
-    for token:String in ROUND_LEADS:
-        var progress: Dictionary = journey.state.events[token.get_slice(":",0)]
-        var saved: Dictionary = progress.work.get(token.get_slice(":",1),{})
-        var testimonies:Array[String]=[]
-        if token=="anonymous:3" and saved.get("read_shop_note",false):
-            testimonies.append(host._tr("塔罗店桌上的便条","Note on the tarot shop table")+"\n"+WEDNESDAY_NOTICE[int(english)])
-        for person:String in _heard_referrals(token,saved):
-            var words := _referral_words(token,person)
-            testimonies.append("%s\n%s" %[EN_SPEAKERS.get(person,person) if english else person,words[int(english)]])
-        if token==journey.token():
-            testimonies.reverse()
-            current_notes=testimonies + current_notes
-        elif not testimonies.is_empty():
-            text+="\n\n".join(testimonies)+"\n\n"
-    for id:String in journey.state.events:
-        if id in State.PERSONAL_LETTERS:continue
-        var records := _observed_facts(id,english)
-        if records.is_empty():continue
-        if id==selected:
-            current_notes.append("\n".join(records))
-        else:
-            text=text.strip_edges()+"\n\n"+"\n".join(records)+"\n"
-    if not current_notes.is_empty():
-        text=host._tr("手上这封信","The letter in hand")+"\n"+"\n\n".join(current_notes)+"\n\n"+text
     for night in range(1,mini(4,int(journey.state.day))+1):
         var objects:Array=journey.catalog.nights[night-1].objects
         for index:int in journey.state.attic.get(str(night),[]):
@@ -2128,23 +2326,41 @@ func show_mail_records(scroll_position:=0.0)->void:
         text=host._tr("这页还是空的。","This page is still blank.")
     var body:=UI.body(paper,text.strip_edges(),Rect2(65,112,490,424),26)
     body.name="CampaignJournalText"
+    body.add_theme_stylebox_override("focus",UI.ink_focus(Color("9470480a")))
     body.add_theme_constant_override("line_separation",5)
-    body.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     body.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
-    UI.page_edges(paper,body,Rect2(240,550,140,46),english)
+    UI.page_edges(paper,body,Rect2(20,550,580,54),english)
+    var transcript:=_morning_transcript(english)
+    if not transcript.is_empty():
+        var swap:=UI.tool_action(paper,host._tr("交班对话","Morning chat"),Rect2(308,31,203,52),func():
+            var tab:=paper.get_node("MorningChat") as Button
+            var reading:=not bool(tab.get_meta("reading",false))
+            if reading:tab.set_meta("notes_offset",body.get_v_scroll_bar().value)
+            tab.set_meta("reading",reading)
+            body.text=transcript if reading else text.strip_edges()
+            tab.text=host._tr("回到手记","Field notes") if reading else host._tr("交班对话","Morning chat")
+            paper.get_node("MailRecordsHeading").text=host._tr("交班对话","Morning chat") if reading else host._tr("随信手记","Field notes")
+            body.get_v_scroll_bar().set_deferred("value",0.0 if reading else float(tab.get_meta("notes_offset",0.0)))
+            body.grab_focus())
+        swap.name="MorningChat"
+        paper.get_node("MailRecordsHeading").size.x=228
     if scroll_position>0:
         body.get_v_scroll_bar().set_deferred("value",scroll_position)
     if host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]:
-        var open_map:=UI.paper_action(paper,host._tr("摊开地图","Open map"),Rect2(65,550,165,46),func():
+        var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,124,54),func():
             host._map(show_mail_records.bind(body.get_v_scroll_bar().value),false))
         open_map.name="MapFromMailRecords"
         var map_key:=InputEventKey.new()
         map_key.keycode=KEY_M
         open_map.shortcut=Shortcut.new()
         open_map.shortcut.events=[map_key]
-    var tasks:=UI.paper_action(paper,host._tr("任务单","Tasks"),Rect2(390,550,165,46),show_tasks)
+    if can_excerpt():
+        var book:=UI.tool_action(paper,book_caption(),Rect2(214,550,188,54),func():
+            FieldBook.show_book(host,show_mail_records.bind(body.get_v_scroll_bar().value),true))
+        book.name="BookFromMailRecords"
+    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),Rect2(409,550,128,54),show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 

@@ -562,6 +562,8 @@ func run()->void:
             continue
         var token:String=journey.token()
         var current:Dictionary=journey.current_step()
+        if token in host.campaign.ROUND_VISITS:
+            verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
         if token=="somewhere:0" or token=="maya_truth:letter":
             verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
@@ -616,11 +618,40 @@ func run()->void:
                     await click("ConfirmRadioStation")
                     verify(journey.work("radio").get("radio_tuned",false),"tuning the tune is saved before Arthur speaks")
                 var attempts:=0
+                var offered_topic:=false
+                var window_before:Vector2i=root.size
+                var has_topic:bool=current.has("optional_question")
+                if has_topic and "--qa-small-talk" in OS.get_cmdline_user_args():
+                    root.size=Vector2i(960,540)
+                    await settle(.25)
                 while journey.token()==token and attempts<80:
                     attempts+=1
                     if not verify(is_instance_valid(node("AdvanceDialogue")), "dialogue opened for "+token+" (surface "+str(host.modal.name if is_instance_valid(host.modal) else "none")+")"):break
+                    var ask:=node("AskResident") as Button
+                    if has_topic and not offered_topic and is_instance_valid(ask) and ask.is_visible_in_tree():
+                        offered_topic=true
+                        await settle(.25)
+                        verify(ask.text==current.optional_question[int(language=="en")],"question belongs to this letter "+token)
+                        var spoken:=node("SpokenLine")
+                        verify(not ask.get_global_rect().intersects(node("AdvanceDialogue").get_global_rect()) and not ask.get_global_rect().intersects(spoken.get_global_rect()),"question leaves the letter and continue readable "+token)
+                        if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("ask-"+token.get_slice(":",0))
+                        if "--qa-ask-residents" in OS.get_cmdline_user_args():
+                            if token=="war_letter:2":
+                                node("AdvanceDialogue").grab_focus()
+                                await key(KEY_TAB)
+                                verify(root.gui_get_focus_owner()==ask,"Tab reaches Irene's question")
+                                await key(KEY_ENTER)
+                            else:await click("AskResident")
+                            await settle(.36)
+                            var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
+                            verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
+                            if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("heard-"+token.get_slice(":",0))
                     await key(KEY_SPACE)
                     await settle(.3)
+                if has_topic:
+                    verify(offered_topic,"the optional question is available "+token)
+                    print("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args())
+                    root.size=window_before
             "manuscript":await read_attic_sheets()
             "read","inspect":
                 if follow_print and token=="last_letter:1":
@@ -818,6 +849,11 @@ func run()->void:
         await settle(.4)
         if node("DeliveryContinue")!=null:
             verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
+            if token in host.campaign.ROUND_VISITS:
+                verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
+                if "--qa-round-saves" in OS.get_cmdline_user_args():
+                    var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"
+                    verify(DirAccess.copy_absolute(journey.path,archive)==OK,"keep the committed postal checkpoint")
             await click("DeliveryContinue")
         if node("LastPhotoInvitation")!=null:
             await click("LastPhotoOfferContinue");await click("Choice_keep")

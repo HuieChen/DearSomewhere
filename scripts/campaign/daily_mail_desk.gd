@@ -31,6 +31,7 @@ const LABELS := {
 var controller:Node
 var small:=false
 var lifting:=false
+var handoff_pickup:Callable
 var _keyboard_pickup_available_at:=0
 
 class DeskLetter extends Button:
@@ -127,11 +128,8 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
             tool.footprint.append(CounterProjection.project(offset,centre,0.0)-tool.position)
         tool.pressed.connect(controller.take_counter_loupe)
         return
-    var close:=bare(UI.button(self,"×",Rect2(1460,745,74,62),request_close))
-    close.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    close.add_theme_color_override("font_focus_color",Color("ffdaa1"))
+    var close:=UI.tool_close(self,Vector2(1458,735),request_close)
     close.name="DeskClose"
-    close.add_theme_font_size_override("font_size",30)
     close.accessibility_name=controller.host._tr("离开柜台","Leave the counter")
     # Let a newly mounted pile acquire focus without reusing a quick repeat
     # of the key that confirmed the preceding dialogue or opened the desk.
@@ -141,6 +139,14 @@ func _input(event:InputEvent)->void:
     if not small and is_visible_in_tree() and event.is_action_pressed("ui_accept",true):
         if event.is_echo() or Time.get_ticks_msec()<_keyboard_pickup_available_at:
             get_viewport().set_input_as_handled()
+
+func present_personal_letter(owner_node:Node,pickup:Callable)->void:
+    controller=owner_node
+    handoff_pickup=pickup
+    mouse_filter=MOUSE_FILTER_IGNORE
+    counter(self)
+    _letter("grandmother",0,1)
+    invite.call_deferred("grandmother")
 
 func _letter(id:String,index:int,total:int)->Button:
     var btn:=DeskLetter.new()
@@ -222,7 +228,7 @@ func _letter(id:String,index:int,total:int)->Button:
         if small:
             if not is_instance_valid(controller.host.modal):controller.approach_sorting_counter(id)
             return
-        if not controller._morning_seen():
+        if not handoff_pickup.is_valid() and not controller._morning_seen():
             controller.open_desk()
             return
         lifting=true
@@ -235,7 +241,10 @@ func _letter(id:String,index:int,total:int)->Button:
         lift.tween_property(shadow,"position",Vector2(7,15),.16)
         await lift.finished
         lifting=false
-        controller.pick_desk_letter(id))
+        if handoff_pickup.is_valid():
+            handoff_pickup.call()
+        else:
+            controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
 

@@ -55,7 +55,7 @@ func inspect_locale(locale:String)->void:
         return
     verify(task.position.x<50 and task.get_global_rect().position.y>node("OpenMap").get_global_rect().end.y-9 and is_equal_approx(task.size.aspect(),task.texture_normal.get_size().aspect()),"the task slip sits under the tools in the top left without changing the art ratio")
     verify(not task.get_global_rect().has_point(node("PostOfficeExit").get_global_rect().get_center()),"the center of the painted door stays clickable")
-    verify(node("TaskCaption").text==host._tr("任务单","Task slip") and node("TaskCaption1")==null,"closed paper shows its name without printing the next instruction")
+    verify(node("TaskCaption").text==host._tr("第 1 天 · 任务","Day 1 · Tasks") and node("TaskCaption1")==null and not node("TaskCaption").text.contains(host.campaign._task_summary()),"closed paper shows its name without printing the next instruction")
     var door:=node("PostOfficeExit") as Button
     var cue:=door.get_node_or_null("InteractionAccent") as Control
     verify(cue!=null and door.get_theme_stylebox("focus") is StyleBoxEmpty,"painted door uses the shared light instead of a focus border")

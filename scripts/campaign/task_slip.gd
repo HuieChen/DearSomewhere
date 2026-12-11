@@ -295,7 +295,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             var pick := Button.new()
             preload("res://scripts/campaign/daily_mail_desk.gd").bare(pick)
             pick.name = "FindMail_" + mail_ids[entry]
-            pick.accessibility_name = host._tr("在邮袋里看%s","Find %s in the mailbag") % label_text
+            pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
             pick.tooltip_text = rows[entry] + "\n" + pick.accessibility_name
             pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
             UI.place(pick,paper,caption.get_rect())
@@ -307,8 +307,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     UI.contain_caption(title)
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     if not marks.is_empty():
-        var tally_pos:=Vector2(739,741)
-        var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(143,34)),17,Color("396557"))
+        var tally_pos:=Vector2(728,738)
+        var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(137,36)),20,Color("396557"))
         tally.name="DailyTaskMarks"
         tally.add_theme_font_override("font",UI.ACTION_FONT)
         tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -316,24 +316,23 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         tally.text=host._tr("已办 %d 件","%d done")%marks.size()
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    var close:=UI.ink_action(paper,"×",Rect2(Vector2(1151,342)-region.position,Vector2(44,45)),host._dismiss_modal.bind(true))
+    var close:=UI.tool_close(paper,Vector2(1144,319)-region.position,host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
-    close.add_theme_font_size_override("font_size", 34)
     var current:Dictionary=journey.current_step()
     var away:bool=not current.is_empty() and not campaign.at(str(current.place))
     var next_action:Callable=campaign.satchel
-    var caption_text:String=host._tr("邮袋","Mailbag")
+    var caption_text:String=host._tr("背包","Bag")
     if away and host.view!="postal_loft":
-        caption_text=host._tr("摊开地图","Open map")
+        caption_text=host._tr("地图","Map")
         next_action=host._map.bind(campaign.show_tasks,false)
     elif campaign.can_inspect_here():
         caption_text=host._tr("到柜台查看","Inspect mail")
         next_action=campaign.open_current
-    var bag:=UI.paper_action(paper,caption_text,Rect2(Vector2(884,735)-region.position,Vector2(152,42)),next_action)
+    var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729)-region.position,Vector2(159,52)),next_action)
     bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
     if campaign.can_inspect_here():bag.name="TasksToInspect"
-    var notes:=UI.paper_action(paper,host._tr("手记","Notes"),Rect2(Vector2(1055,735)-region.position,Vector2(145,42)),campaign.show_mail_records)
+    var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
     if page_count>1:

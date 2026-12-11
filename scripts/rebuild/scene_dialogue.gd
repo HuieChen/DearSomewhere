@@ -67,12 +67,26 @@ func _sync_scene_light()->void:
 	light.a=1.0
 	for portrait in [_left_portrait,_right_portrait]:
 		if is_instance_valid(portrait):portrait.modulate=light
+func _ready()->void:
+	get_viewport().size_changed.connect(_fit_counter_ink)
+
+func _fit_counter_ink()->void:
+	if not is_instance_valid(_spoken) or not _spoken.is_inside_tree():return
+	var fit:=get_viewport().get_final_transform().get_scale().abs().x
+	var base:=Handwriting.dialogue_points(_speaker)
+	# Preserve the character's pen but keep it near 20 physical pixels in
+	# compact windows. Longer passages retain the paper's normal page scroll.
+	var points:=maxi(base,ceili(20.0/clampf(fit,.57,1.0)))
+	_spoken.add_theme_font_size_override("normal_font_size",points)
+	if _spoken.visible_characters<0:_sync_spoken_input.call_deferred(_spoken)
+
 func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_speaker=Cast.speaker_name(speaker,locale)
 	_speaker_label.text=_speaker
 	_authored_text=line
 	_sync_supplied_portrait()
 	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT,locale)
+	_fit_counter_ink()
 	_begin_reveal(instant)
 	_sync_spoken_input.call_deferred(_spoken)
 	_speaker_emphasis()
@@ -248,6 +262,7 @@ func _render() -> void:
 	var ink_rect:=Rect2(_paper_point(Vector2(250,225)),Vector2(2070,345)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
 	UI.place(_spoken,self,ink_rect)
 	Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT,locale)
+	_fit_counter_ink()
 	# The supplied paper already contains its drawn down arrow.
 	var next:=_text_button("",Rect2(744,835,112,42));next.name=advance_name
 	next.add_theme_font_size_override("font_size",20);next.pressed.connect(_advance)
