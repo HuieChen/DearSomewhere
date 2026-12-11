@@ -178,13 +178,12 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	var started := Time.get_ticks_msec()
 	await pointer(view,press,"up")
 	check(room.station=="fridge" and room.fridge.is_visible_in_tree(), "the fridge starts opening on release")
-	while room.moving and Time.get_ticks_msec()-started<2000:
-		await process_frame
-	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	var slot: Control = room.buttons[id]
 	await pointer(view,slot.get_global_transform_with_canvas() * (slot.size * grip),"move")
-	await create_timer(.1).timeout
-	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the ingredient name is visible while pointing at the original cutout")
+	if room.moving:
+		await room.motion.finished
+	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
+	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
 	await press_control(view,slot,grip)
 
