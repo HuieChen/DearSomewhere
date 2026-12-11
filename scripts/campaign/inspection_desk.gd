@@ -512,9 +512,10 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var lookup: bool = record.get("direct_lookup", false)
         if lookup:
             box = Rect2(298,100 + index * 65,409,60)
-        var line := UI.label(sheet, row[1 if english else 0], box, 22 if lookup else 24, INK)
-        if lookup:
-            line.add_theme_font_override("font", Trace.HAND)
+        var line := UI.label(sheet, row[1 if english else 0], box, 22 if lookup else 25, INK)
+        # Open counters on a, e and o keep similar names distinct on a small desk.
+        line.add_theme_font_override("font", Trace.HAND)
+        line.name="LedgerInk%d"%index
         line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         var hit := _printed_area(line)
         if record.get("direct_lookup", false):
