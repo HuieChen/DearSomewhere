@@ -57,6 +57,17 @@ func run()->void:
         await mouse(Seal.STRING_END,true);await mouse(Seal.STRING_END,false)
         check(not seal.opening and is_zero_approx(seal.unwound),"click keeps knot tied "+str(factor))
         await mouse(Seal.STRING_END,true)
+        var packet:=InputEventMouseMotion.new()
+        var first_arc:=Seal.WINDING_CENTER+(Seal.STRING_END-Seal.WINDING_CENTER).rotated(.3)
+        packet.position=screen(first_arc)
+        packet.global_position=packet.position
+        root.push_input(packet,true)
+        await process_frame
+        check(seal.pulling and absf(seal.unwound-.3)<.01,"a motion packet without a mask keeps the captured grip")
+        await mouse(first_arc,false)
+        check(not seal.pulling,"explicit release ends the captured grip")
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true)
         var straight:=Seal.WINDING_CENTER+(Seal.STRING_END-Seal.WINDING_CENTER)*2.5
         await move(straight)
         check(seal.end_point.distance_to(Seal.WINDING_CENTER)<=Seal.STRING_END.distance_to(Seal.WINDING_CENTER)+1,"rope keeps its reach during a long pull "+str(factor))

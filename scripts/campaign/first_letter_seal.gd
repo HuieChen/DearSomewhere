@@ -134,9 +134,9 @@ func loose_grip_path()->PackedVector2Array:
 func _input(event:InputEvent)->void:
     if not pulling or opening:return
     if event is InputEventMouseMotion:
-        if event.button_mask&MOUSE_BUTTON_MASK_LEFT:
-            _track(get_global_transform_with_canvas().affine_inverse()*event.position)
-        else:_release_grip()
+        # Motion packets may omit the button mask between press and release.
+        # The captured grip ends on button-up, cancellation, or window focus loss.
+        _track(get_global_transform_with_canvas().affine_inverse()*event.position)
         get_viewport().set_input_as_handled()
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
         if not event.canceled:_track(get_global_transform_with_canvas().affine_inverse()*event.position)
