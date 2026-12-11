@@ -88,13 +88,17 @@ func _layout()->void:
     shadow.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(shadow,paper,Rect2(Vector2(2,4),paper.size))
     paper.move_child(shadow,0)
-    note=UI.label(paper,Photos.text(photo_id,"note",host.preferences.values.language=="en"),Rect2(Vector2(16,15),paper.size-Vector2(32,30)),19,Color("5b4937"))
+    # Set the final font and wrapping width before shaping the inscription.
+    var ink_size:=paper.size-Vector2(32,30)
+    note=UI.label(paper,"",Rect2(Vector2(16,15),ink_size),19,Color("5b4937"))
     note.name="DeskPhotoNote"
     note.add_theme_font_override("font",Hand.EN_HAND if host.preferences.values.language=="en" else Hand.ZH_HAND)
     note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     note.mouse_filter=MOUSE_FILTER_IGNORE
+    note.text=Photos.text(photo_id,"note",host.preferences.values.language=="en")
+    note.size=ink_size
     _show_side()
 
 func _show_side()->void:

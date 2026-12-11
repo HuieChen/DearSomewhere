@@ -659,7 +659,7 @@ func run()->void:
                     var seal:=node("FirstLetterSeal")
                     await unwind_cord(seal)
                     await settle(.65)
-                    verify(("draw out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
+                    verify(("Pull Grandma’s letter out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
                     var sheet:=node("FirstLetterSheet")
                     if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):break
                     var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
