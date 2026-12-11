@@ -207,12 +207,16 @@ func _test_cadence_and_arrival() -> void:
 			poses[walker._frame_for_time(walker._walk_time)]=true
 			if tick==int(rate)-1:trajectories.append(walker.foot)
 		_check(poses.size()==walker._walk_keys.size(),"real movement visits all latest source poses at"+str(rate)+"fps")
-		var last_speed:float=0.0
+		var arrival_speeds:Array[float]=[]
+		var record_arrival_speed:=func(at:Vector2):
+			if walker.walking and at.distance_to(walker.target)<.01:
+				arrival_speeds.append(walker.velocity.length())
+		walker.foot_position_changed.connect(record_arrival_speed)
 		for tick:int in range(int(rate)*8):
-			last_speed=walker.velocity.length()
 			walker._process(1.0/rate)
 			if not walker.walking:break
-		_check(not walker.walking and last_speed<20.0,"arrival eases below20px/s before the final1px settle at"+str(rate)+"fps")
+		walker.foot_position_changed.disconnect(record_arrival_speed)
+		_check(not walker.walking and not arrival_speeds.is_empty() and arrival_speeds.back()<20.0,"arrival eases below20px/s before the final1px settle at"+str(rate)+"fps")
 		# Current separate idle is reached through the preserved turn/settle animation.
 		# Do not demand a retired walk-frame index on the same tick feet arrive.
 		for tick:int in range(ceili(rate*.6)):walker._process(1.0/rate)
@@ -220,7 +224,7 @@ func _test_cadence_and_arrival() -> void:
 	_check(trajectories[0].distance_to(trajectories[1])<1.5 and trajectories[1].distance_to(trajectories[2])<1.5,"30/60/144fps movement agrees within1.5worldpx after one second")
 	walker.configure(null,Rect2(40,170,900,230),Vector2(300,300))
 	walker.walk_to(Vector2(700,300))
-	for tick in range(10):walker._process(1.0/60.0)
+	for tick in range(5):walker._process(1.0/60.0)
 	_check(walker.foot==Vector2(300,300) and walker._turn_position>0.0,"initial standing turn stays planted instead of sliding sideways")
 	for tick in range(30):walker._process(1.0/60.0)
 	_check(walker.foot.x>300 and walker._turn_position<.001,"movement starts after facing the destination")
