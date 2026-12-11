@@ -47,12 +47,18 @@ func run() -> void:
 	var game = view.kitchen
 	var note: Control = game.truck_room.window_note
 	check(note.first_dish_offer,"the existing clipped paper offers a first order")
+	check(not game._serve_action.visible and not game._clear_action.visible and not game._recipe_action.visible,
+		"the empty first-visit counter leaves only relevant shortcuts")
 	await capture_pan("counter-note")
 	var previous_paper_cue: int = game.world.audio._last_effect.get("paper", -1)
 	await press_control(view,note)
 	check(game._modal_kind=="first_dish","the original window paper opens the two offers")
 	check(game.world.audio._last_effect.get("paper", -1) > previous_paper_cue,"opening the order plays the paper cue")
 	await capture_pan("first-orders")
+	if not await hit_action(view,"回厨房"):finish();return
+	check(not game.modal.visible and game.session.phase=="prep",
+		"back returns to the quiet counter without accepting an order")
+	await press_control(view,note)
 	if en:
 		var has_localized_return := false
 		for action: Button in game.modal_body.find_children("*","Button",true,false):
@@ -69,8 +75,14 @@ func run() -> void:
 	check(not game._first_dish_hint.is_empty(),"there is one next action in the existing footer")
 	check(game.hint_label.is_visible_in_tree(), "an arrival toast does not cover the first prep instruction")
 	check(game._stove_caption.text == ("Stove off" if en else "炉火已关"), "the dial starts with a readable local heat setting")
+	check(not game._serve_action.visible and not game._clear_action.visible and not game._recipe_action.visible,
+		"accepting a first order does not show actions for an empty worktop")
+	check(note.body.text.begins_with("After use,\nturn heat off.") if en else note.body.text.begins_with("用完关火。"),
+		"the window paper labels the heat instruction as an after-use instruction")
 	await capture_pan("before-prep")
 	if not await put_stock(view,"carrot",Vector2(.62,.60),true): finish();return
+	check(game._clear_action.visible and game._recipe_action.visible and not game._serve_action.visible,
+		"the borrowed ingredient restores cleanup and recipes, while serving waits for the plate")
 	if not await chop_and_transfer(view):finish();return
 	if not await put_stock(view,"mushroom" if hot else "zucchini",Vector2(.53,.57),false): finish();return
 	check(game.session.plate().unique_count == 2,"the real ingredients are registered in the dish")
@@ -98,6 +110,7 @@ func run() -> void:
 		if int(game.session.plate().raw_count)!=0:finish();return
 
 	if not await plate_dish(view):finish();return
+	check(game._serve_action.visible,"plating the actual food restores the serving shortcut")
 	await capture_pan("plating")
 	if not await hit_action(view,"拍照并交给顾客"):finish();return
 	await create_timer(.85).timeout
@@ -134,6 +147,8 @@ func run() -> void:
 		await send_escape()
 	await create_timer(.5).timeout
 	check(game.session.elapsed>0.0,"the ordinary shift starts timing after the first service")
+	check(game._serve_action.visible and game._clear_action.visible and game._recipe_action.visible,
+		"ordinary service retains its full set of shortcuts")
 	await send_escape()
 	if not await hit_action(view,"提前收班"):finish();return
 	await create_timer(.35).timeout

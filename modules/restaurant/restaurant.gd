@@ -48,6 +48,9 @@ var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
 var _stove_caption: Label
+var _clear_action: Button
+var _recipe_action: Button
+var _serve_action: Button
 var _order_paper: Control
 var _guest_note: Control
 var customer_label: Label
@@ -346,6 +349,7 @@ func _build_ui() -> void :
 		else: _interact("trash"), 208)
 	trash.position = Vector2(1352, 832)
 	trash.position.x = minf(trash.position.x,1572.0-trash.custom_minimum_size.x)
+	_clear_action = trash
 	if context.get("food_truck", false):
 		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
 	else:
@@ -395,8 +399,10 @@ func _build_ui() -> void :
 	dock.add_theme_constant_override("separation", 12)
 	hud.add_child(dock)
 	_dock_button(dock, "食材柜", _show_pantry, 141)
-	_dock_button(dock, "菜谱", _show_cookbook, 107)
-	_dock_button(dock, "出餐", func(): _interact("serve"), 90)
+	_recipe_action = _dock_button(dock, "菜谱", _show_cookbook, 107)
+	_serve_action = _dock_button(dock, "出餐", func():
+		if session.first_dish_pending: _interact("plate")
+		else: _interact("serve"), 90)
 	_dock_button(dock, "手记", _show_notes, 115)
 	hint_label = _label(hud, "", Vector2(204, 901), 17, DARK)
 	toast_label = _label(hud, "", Vector2(204, 901), 17, Color("784b34"))
@@ -924,6 +930,7 @@ func _update_hud() -> void :
 	if is_instance_valid(truck_room):
 		_order_paper.update_window_note(npc, preference)
 		truck_room.window_note.update_window_note(npc, preference, session.phase=="prep" and not _first_orders.is_empty())
+		_update_first_dish_actions()
 	else:
 		_order_paper.update_order(npc, session.customer_wait, preference)
 	var active_heat: String = session.heat_level if session.heating else "off"
@@ -941,6 +948,20 @@ func _update_hud() -> void :
 			"fire":world.material_play.fire,"oil_ml":world.material_play.hot_oil,"power_out":world.material_play.power_out}
 		var feedback := preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish, session.ingredients, vessel, recipe_guide.record if recipe_guide.active else {})
 		heat_guide.present(feedback)
+
+func _update_first_dish_actions() -> void:
+	var guided := session.first_dish_pending or (session.phase == "prep" and not _first_orders.is_empty())
+	if not guided:
+		_recipe_action.show()
+		_serve_action.show()
+		_clear_action.show()
+		return
+	var runoff = world.pan.runoff
+	var has_water: bool = world.pan.water_ml > 0.001 or runoff.received_ml - runoff.drained_ml - runoff.wiped_ml > 0.001
+	var has_work: bool = world._foods.get_child_count() > 0 or world._egg_shells.get_child_count() > 0 or has_water
+	_recipe_action.visible = has_work
+	_clear_action.visible = has_work or world.truck_burner.charred
+	_serve_action.visible = session.first_dish_pending and world.plated and not session.dish.is_empty()
 
 func _change_heat(level: String) -> void :
 	if modal.visible or session.phase == "closed": return
