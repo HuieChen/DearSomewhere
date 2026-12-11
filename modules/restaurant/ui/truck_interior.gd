@@ -14,7 +14,7 @@ const BURNER_DIAL_RADII_UV := Vector2(36.0 / 470.0, 37.0 / 273.0)
 const PAN_BOWL_X := 1223.0
 const PAN_WIDTH := 248.0
 const OPEN_FRIDGE_X := 575.0
-const STORAGE_FOOTER_Y := 882.0
+const STORAGE_FOOTER_Y := 872.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control

@@ -240,12 +240,22 @@ func pick_small_stock(view: Control, id: String) -> bool:
 func chop_and_transfer(view: Control) -> bool:
 	var w = view.kitchen.world
 	var food := w._foods.get_child(0) as RigidBody2D
+	var settled_by := Time.get_ticks_msec() + 2000
+	while not food.get_meta("on_board", false) and Time.get_ticks_msec() < settled_by:
+		await physics_frame
+	check(food.get_meta("on_board", false), "the ingredient settles on the board before cutting")
+	if not food.get_meta("on_board", false): return false
 	var middle := food.position
 	var blade := w._knife_visual as Node2D
 	var grip: Vector2 = blade.to_global(blade.GRIP)
 	await pointer(view,grip,"move")
+	await create_timer(.08).timeout
 	await pointer(view,grip,"down")
 	await create_timer(.16).timeout
+	check(w._knife_held, "the knife grip catches the actual press")
+	if not w._knife_held:
+		await pointer(view,grip,"up")
+		return false
 	var offset: Vector2 = grip-blade.to_global(blade.BLADE_MID)
 	var stroke := Vector2(0,79).rotated(blade.rotation)
 	for step: Vector2 in [middle+offset-stroke,middle+offset,middle+offset+stroke]:
