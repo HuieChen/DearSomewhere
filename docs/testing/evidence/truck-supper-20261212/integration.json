@@ -1,0 +1,929 @@
+{
+  "release": {
+    "base_runtime": "08759ecfe98cb1be849a3fcd7638481020e5e4de",
+    "runtime_source_commit": "818928d22788458517e9681479050974345e3dd5",
+    "dirty": false,
+    "pck_sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+    "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "verified_patch_entries": 14
+  },
+  "pck_entries": 4040,
+  "runtime_sha256": {
+    "data/campaign/five_days.json": "840a5048f11ac39af4e2a997ad0cede961b8644e5d40b5187630834c98bbca50",
+    "modules/letter_office/postal_desk.gd": "b70bb66f4a91ab4a37a1ac4411e78ece69a621fa4f0fe6a380bd13cf7eecb3bc",
+    "modules/letter_office/workshop_host.gd": "0163eacbe251455e962d53595b325ec243da8ca77cf504b5b87592bce7bfa186",
+    "modules/restaurant/assets/food_art.gd": "1b5b1f26072ae25feb1d3ebb4077f0d3481d41ca2ee3dc75790f37e63a873efb",
+    "modules/restaurant/domain/customer_review.gd": "5a28ac9d5b698027b3d3cea7764b46a511f9e3dd6ce60cd739ebedfd1269ef7b",
+    "modules/restaurant/domain/food_thermal.gd": "fd082496b03b166526ec39f3029d96e81fcab8908ef7df11f8fd06578a74bba1",
+    "modules/restaurant/domain/guest_requests.gd": "806b2e1db5e025765b10afd253f1759991723df4c9f514b33f7d0a697469ce8f",
+    "modules/restaurant/domain/kitchen_session.gd": "ab78577addf8eda6917d8b100207797e6051d0cd517ade2a6f94bd336e3cb4e4",
+    "modules/restaurant/restaurant.gd": "a24ee9e88efd4cd0b55b2e55b39856eb427d249e344b7166f2a18f1da13219e1",
+    "modules/restaurant/ui/customer_order_paper.gd": "f9ea354de88af9f3fff9ef8b3817092c33dd6ef40d206396c583d175f0b9a559",
+    "modules/restaurant/ui/local_words.gd": "8323434a8f85cc8faf5226f8b31f27879b2f80e979eaa78a2840695754d8c306",
+    "modules/restaurant/ui/truck_interior.gd": "5a1bb120d0974852e529cc5ba01b75a11dd252e4120c2caa4839c595603e3578",
+    "modules/restaurant/world/blade_lift.gd": "158811b975a114bc013fe9f682fa2283fa0accc8da3d34d4bb8dc77cdfc35b9f",
+    "modules/restaurant/world/cooking_reactions.gd": "633967a9d74234ae826e2eaa7029fac9cf22502612c2cd6c044fa495fb1268c3",
+    "modules/restaurant/world/floating_tools.gd": "f6065e3f49fc56d76138897c43719b534b87d1fb104da727c94e9b1cabc3ad03",
+    "modules/restaurant/world/food_body.gd": "326a2ac74e244da2f09569604b89436f8a6bfe4134c42198ad47ebf464fb7ee7",
+    "modules/restaurant/world/kitchen_world.gd": "dc56044367f2c5280a9ad37b81edf1aafccf4b991857046f171a4370bf2fcf7e",
+    "modules/restaurant/world/pan_controller.gd": "dbc92e8430573de566fba20689bb16b4e9f0e4760f8fd41164eeb228debcad23",
+    "modules/restaurant/world/spatula_tool.gd": "a6a7b80094553b92df7247a427f6b98db9abddb7bf0ca441fc959b1913760f36",
+    "scripts/campaign/authored_mail.gd": "08bf956f6a72ced681ee077b65d2272f7950ab5d5ad1c92500090ed53102803b",
+    "scripts/campaign/campaign_paper.gd": "7cb65ce0dd81a1bcea978cc6d5bf5e425a3243bcda3ff2f9525dea58491c4083",
+    "scripts/campaign/daily_mail_desk.gd": "3f2b226cb54c0cc4cd1dca5e4e078953a1aec51ec01459ea88de86df38060596",
+    "scripts/campaign/delivery_receipt.gd": "2bcdd627f8dd87f4171d0a0f923d62b2953de57b97cafc9ccbda42c38e75ac6c",
+    "scripts/campaign/first_letter_cord.gd": "ce2d460fbe73d321d51ffee93861bf42aed6b281874e6d2a70ac10e1467cdde0",
+    "scripts/campaign/first_letter_seal.gd": "92f1c545ab230421b143e9600ad3126b4043d24ea85473f373199a6b71bbcf38",
+    "scripts/campaign/first_letter_sheet.gd": "97710e9ed181d35d7614cffcf6451b999e9de8dc0488584e31953749482cd690",
+    "scripts/campaign/five_day_campaign.gd": "1fff3eaca2276835ba633321ad21d350bab03c83bb03d79ea2ec20d4b8229b60",
+    "scripts/campaign/food_truck_cooking.gd": "f9ce71c9707cc71c08c8cb51b256eda34f9f29ada1b152f35d642d32b40951f1",
+    "scripts/campaign/grandma_notebook.gd": "0e2bec7fc238b837d42f93cdda4837202b9da09ef46b71199b2204a7926e5f14",
+    "scripts/campaign/inspection_desk.gd": "7b4f746a3007fc6e2683ed641c17655969f86e067a31dd6df06032459288c696",
+    "scripts/campaign/kept_letter_viewer.gd": "c123788502da93c55a183e44ee4776a608ffb2e2c8a02c818a185f57a6236b2c",
+    "scripts/campaign/loose_letter_pages.gd": "1d9d0698db476677d810dff42e67969adf30330d735d1e2b07834fac8c72cf98",
+    "scripts/campaign/task_slip.gd": "d2f97d6925a61798c62f6d0c60f680c063d84e7c550db3886267ef6c5a4f5c63",
+    "scripts/chess_corner/visitor.gd": "58c1f6ec775622d8d66c3564afb96137d67bdab019797e9084032c6681d727b8",
+    "scripts/rebuild/final_paper_map.gd": "2852685b0dce5dfdbb29899ce0f72d405c6e814bbd3487e09ee205a423e567de",
+    "scripts/rebuild/final_playable.gd": "fb8dc453a1c168c9d5a95da74e3b90a81c5f73abb1d1ca4264bed2673fc92121",
+    "scripts/rebuild/final_walker.gd": "5fa7fe3b34bbb75749095115c5020c5c26867874be902794b20552b623204ce4",
+    "scripts/rebuild/scene_dialogue.gd": "42bde6b8b5078e59e46965528e3a12c35a8d75549855325496cfbb9a2ef2c16d",
+    "scripts/ui/audio_feedback.gd": "db1f356c1f93c73df1493936cec6fd468b02a920086666ce2b6624720bfea209",
+    "scripts/ui/bag_item_view.gd": "a271ab278f60478bb1664325bf9dd42021b1fa3fe08154670898a6635b7d0bc5",
+    "scripts/ui/hand_paper_button.gd": "835b9301cd2fcff271d965a7fdcd686d857fa334fa040a97dc65a2db6d25c86b",
+    "scripts/ui/inspection_loupe.gd": "37a6b8e99d54092256966ce5a45e3a141544acb6720d48666f22643333afbca7",
+    "scripts/ui/letter_side_photo.gd": "7e4b728a6f6e60dfde7f858b5ece4c8526a09b67b86cb369eadaeb81264dac4c",
+    "scripts/ui/mail_record_index.gd": "9fe74507bb3cfe041fdd24f940749409a21b82e06deefd8f88d3f1b70012aad8",
+    "scripts/ui/opening_cinematic.gd": "68c2e9b4865808cb73b0afeca11f1651d142c74f5f0b8c8cbc3b6c895fed23d4",
+    "scripts/ui/opening_tool_guide.gd": "74c06af222b87cfcd8e50fc914302721f7db837166820c181ee04a8779f5ab9f",
+    "scripts/ui/paper_ui.gd": "27877ad814d220fe676f0092e64729d40fa9ac5b445922e1f10faaba8f6d3f6e"
+  },
+  "boot": {
+    "code": 0,
+    "elapsed": 8.345624208450317,
+    "source": "818928d22788458517e9681479050974345e3dd5"
+  },
+  "quick_play": {
+    "code": 0,
+    "errors": [],
+    "ready": [
+      "DS_TRUCK_PREVIEW_READY true prep"
+    ],
+    "image": true,
+    "source": "818928d22788458517e9681479050974345e3dd5"
+  },
+  "notes": {
+    "code": 0,
+    "errors": [],
+    "source": "818928d22788458517e9681479050974345e3dd5",
+    "sha": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+    "driver": "e83828a5365f14238717bbfa7224dc03344ae195e3149c2d941ea92471433e89",
+    "checks": 1536,
+    "dates": [
+      {
+        "day": 1,
+        "locale": "zh",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 2,
+        "locale": "zh",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 3,
+        "locale": "zh",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 4,
+        "locale": "zh",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 5,
+        "locale": "zh",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 1,
+        "locale": "en",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 2,
+        "locale": "en",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 3,
+        "locale": "en",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 4,
+        "locale": "en",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      },
+      {
+        "day": 5,
+        "locale": "en",
+        "profiles": [
+          "beetman",
+          "mossner",
+          "xanni",
+          "chenyuan",
+          "maya",
+          "mingming",
+          "zhou_xiaoliu",
+          "xia_touming",
+          "yuxingqing",
+          "naonao",
+          "wu_wu"
+        ]
+      }
+    ],
+    "failures": []
+  },
+  "first_ledger_test": {
+    "initial_run": "rules/ledger/engine.log",
+    "status": "failed",
+    "reason": "SCRIPT ERROR: Invalid call. Nonexistent function '_persist_achievements' in base 'Node (KitchenNotes)'.",
+    "corrected_driver_commit": "39b8d8a1"
+  },
+  "rules": {
+    "requests": {
+      "driver": "341e08f49e65d361864feda0198fd2174d835945bc776c5e0fc74c634f4c0213",
+      "name": "requests",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 0.97,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "GUEST_REQUESTS checks=1588 failures=0 []"
+      ],
+      "warnings": 0
+    },
+    "shift": {
+      "driver": "29593204a2dbc25996eca63b5a16a69db0ce0aca4b6f97bb04c549c68947adb9",
+      "name": "shift",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 3.93,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: stocking, pause, heat and water, 14 checks"
+      ],
+      "warnings": 14
+    },
+    "capacity": {
+      "driver": "83dbbd06656518effae2e7eaaa88ac02b9979f3a6436aa7534bec2ecf6467ba8",
+      "name": "capacity",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 3.85,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: stock, pan volume and shared recipe, 26 checks"
+      ],
+      "warnings": 6
+    },
+    "ledger": {
+      "driver": "1f1dfed4aeb64e3846334ea09725c7b40bfd5fcdf6caffa0e5d8b857a41fdaf7",
+      "name": "ledger",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 6.81,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "TRUCK_LEDGER 31 passed, []"
+      ],
+      "warnings": 0
+    }
+  },
+  "window": {
+    "zh": {
+      "driver": "80c2f51615299a3c636e1913ab98f882c351ce7f7824a52d2ee24ea5911a36e4",
+      "name": "zh",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 18.09,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "WINDOW_NOTE checks=30 failures=0"
+      ],
+      "warnings": 69
+    },
+    "en": {
+      "driver": "80c2f51615299a3c636e1913ab98f882c351ce7f7824a52d2ee24ea5911a36e4",
+      "name": "en",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 18.3,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "WINDOW_NOTE checks=30 failures=0"
+      ],
+      "warnings": 68
+    }
+  },
+  "first-meal": {
+    "zh": {
+      "driver": "17d5b12ef11cdfbe370c875fc199f6aa1cb4cdea66b34c8f6f0b30c582bc9262",
+      "name": "zh",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 35.46,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "FIRST_DISH_INPUT checks=71 failures=[]"
+      ],
+      "warnings": 70
+    },
+    "en": {
+      "driver": "17d5b12ef11cdfbe370c875fc199f6aa1cb4cdea66b34c8f6f0b30c582bc9262",
+      "name": "en",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 63.58,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "FIRST_DISH_INPUT checks=87 failures=[]"
+      ],
+      "warnings": 68
+    }
+  },
+  "tools": {
+    "release60": {
+      "driver": "d5a46e3bcd5802aee1161b7a8cef2b97e7c8e116bf1058c325b723625f6270c6",
+      "name": "release60",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 30.33,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "BLADE hz=60 completed=100 checks=209 failures=[]"
+      ],
+      "warnings": 15
+    },
+    "release120": {
+      "driver": "d5a46e3bcd5802aee1161b7a8cef2b97e7c8e116bf1058c325b723625f6270c6",
+      "name": "release120",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 22.36,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "BLADE hz=120 completed=100 checks=209 failures=[]"
+      ],
+      "warnings": 15
+    },
+    "rack": {
+      "driver": "efffb4478b5209981c34e677e816ebba926b82276bfec7e66db0adefb25d7845",
+      "name": "rack",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 8.43,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "SPATULA_CYCLES {\"completed\":100,\"elapsed_seconds\":5.418056,\"failures\":[],\"physics_hz\":60,\"target\":100}"
+      ],
+      "warnings": 15
+    },
+    "pause": {
+      "driver": "d5a46e3bcd5802aee1161b7a8cef2b97e7c8e116bf1058c325b723625f6270c6",
+      "name": "pause",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 4.44,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "BLADE hz=120 completed=0 checks=9 failures=[]"
+      ],
+      "warnings": 14
+    },
+    "egg": {
+      "driver": "3d319a59b0199f9691148b14ef6d76c9ae42b940075f0d6f0417983138edde20",
+      "name": "egg",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 4.74,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: egg cracking (19 checks)"
+      ],
+      "warnings": 6
+    },
+    "spatula": {
+      "driver": "45e6eb273eb5f1395bdb8d5e73d0a75abf6e05f47ca38081f415aec78cba0504",
+      "name": "spatula",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 4.52,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: spatula input and physics, 34 checks"
+      ],
+      "warnings": 6
+    }
+  },
+  "visits": {
+    "plating": {
+      "driver": "165cba8a6479555ca1334ea1a858d62c2d5b939ddf4379323dfd982d5e528c3b",
+      "name": "plating",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 5.47,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: plating control fit, 84 checks / 0 failures"
+      ],
+      "warnings": 14
+    },
+    "interrupt-zh": {
+      "driver": "b63f7edd1f264e5d504b89d27b1b73b43a5db5f06aea176e329815c100d576fd",
+      "name": "interrupt-zh",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 4.7,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: truck interruptions, 42 checks"
+      ],
+      "warnings": 15
+    },
+    "interrupt-en": {
+      "driver": "b63f7edd1f264e5d504b89d27b1b73b43a5db5f06aea176e329815c100d576fd",
+      "name": "interrupt-en",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 4.87,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "PASS: truck interruptions, 42 checks"
+      ],
+      "warnings": 15
+    },
+    "day-1": {
+      "driver": "f4b15d63afbd04d70a005191563aac29b8e2a90da30724f057de1c7540c7b62d",
+      "name": "day-1",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 13.89,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "KITCHEN_ENTRY {\"checks\":5,\"failures\":[]}"
+      ],
+      "warnings": 68
+    },
+    "day-2": {
+      "driver": "f4b15d63afbd04d70a005191563aac29b8e2a90da30724f057de1c7540c7b62d",
+      "name": "day-2",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 13.82,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "KITCHEN_ENTRY {\"checks\":5,\"failures\":[]}"
+      ],
+      "warnings": 68
+    },
+    "day-3": {
+      "driver": "f4b15d63afbd04d70a005191563aac29b8e2a90da30724f057de1c7540c7b62d",
+      "name": "day-3",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 22.45,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "KITCHEN_ENTRY {\"checks\":5,\"failures\":[]}"
+      ],
+      "warnings": 68
+    },
+    "day-4": {
+      "driver": "f4b15d63afbd04d70a005191563aac29b8e2a90da30724f057de1c7540c7b62d",
+      "name": "day-4",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 14.7,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "KITCHEN_ENTRY {\"checks\":5,\"failures\":[]}"
+      ],
+      "warnings": 68
+    },
+    "day-5": {
+      "driver": "f4b15d63afbd04d70a005191563aac29b8e2a90da30724f057de1c7540c7b62d",
+      "name": "day-5",
+      "source": "818928d22788458517e9681479050974345e3dd5",
+      "sha256": "9d3d821f36781fb95e5795fb24f2add5b86f50d31441c7f5e8c3adcd53e373d3",
+      "code": 0,
+      "seconds": 13.69,
+      "ok": true,
+      "errors": [],
+      "result": [
+        "KITCHEN_ENTRY {\"checks\":5,\"failures\":[]}"
+      ],
+      "warnings": 68
+    }
+  },
+  "town": {
+    "base_runtime": "f7d4131b0e38432fecfd654ceca551c7b07f03bc",
+    "runtime_source_commit": "8339d2fcbd5cda110d3ab8b87027909be8f57b0a",
+    "dirty": false,
+    "pck_sha256": "2c783e5d3e215555e301c0220c8e7f8d2ae840b4502436bdc73fca4bf274d40e",
+    "exe_sha256": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "verified_patch_entries": 4
+  },
+  "map_boot": {
+    "map-before": {
+      "exit": 0,
+      "errors": [
+        "SCRIPT ERROR: Cannot call method 'is_inside_tree' on a previously freed instance."
+      ],
+      "result": [
+        "MAP_WARMUP_RETURN 6 checks []"
+      ],
+      "source": "f7d4131b0e38432fecfd654ceca551c7b07f03bc",
+      "pck": "9221fdefa710abb65bddc98524fa6a2f9a55d42d0557f595d298545d1874208b",
+      "driver": "43d8442a833e2f52a4e92d6186256a0e8eb0302f1c2992851b06d55084ad9151"
+    },
+    "map-after": {
+      "exit": 0,
+      "errors": [],
+      "result": [
+        "MAP_WARMUP_RETURN 6 checks []"
+      ],
+      "source": "8339d2fcbd5cda110d3ab8b87027909be8f57b0a",
+      "pck": "2c783e5d3e215555e301c0220c8e7f8d2ae840b4502436bdc73fca4bf274d40e",
+      "driver": "43d8442a833e2f52a4e92d6186256a0e8eb0302f1c2992851b06d55084ad9151"
+    },
+    "map-render": {
+      "exit": 0,
+      "errors": [],
+      "result": [
+        "MAP_WARMUP_RETURN 6 checks []"
+      ],
+      "source": "8339d2fcbd5cda110d3ab8b87027909be8f57b0a",
+      "pck": "2c783e5d3e215555e301c0220c8e7f8d2ae840b4502436bdc73fca4bf274d40e",
+      "driver": "43d8442a833e2f52a4e92d6186256a0e8eb0302f1c2992851b06d55084ad9151"
+    },
+    "preview-test": {
+      "code": 0,
+      "errors": [],
+      "ready": [
+        "DS_TRUCK_PREVIEW_READY true prep"
+      ],
+      "image": true,
+      "source": "8339d2fcbd5cda110d3ab8b87027909be8f57b0a"
+    },
+    "release-window": {
+      "code": 0,
+      "elapsed": 8.42161226272583,
+      "source": "8339d2fcbd5cda110d3ab8b87027909be8f57b0a"
+    }
+  },
+  "full-route": {
+    "zh": {
+      "checks": 1405,
+      "failures": 0,
+      "route_steps": 107,
+      "day": 5,
+      "completed": true,
+      "anonymous": true,
+      "questions": 0,
+      "checkpoints": 5,
+      "warnings": 368,
+      "fixture": "five_day_playthrough-zh-1797060083422965800",
+      "result": [
+        "FIVE_DAY_INPUT checks=1405 failures=0"
+      ],
+      "source": "f7d4131b0e38432fecfd654ceca551c7b07f03bc",
+      "sha256": "9221fdefa710abb65bddc98524fa6a2f9a55d42d0557f595d298545d1874208b",
+      "steps_by_day": {
+        "1": 20,
+        "2": 25,
+        "3": 13,
+        "4": 29,
+        "5": 20
+      }
+    },
+    "en": {
+      "checks": 1441,
+      "failures": 0,
+      "route_steps": 107,
+      "day": 5,
+      "completed": true,
+      "anonymous": true,
+      "questions": 9,
+      "checkpoints": 5,
+      "warnings": 368,
+      "fixture": "five_day_playthrough-en-1797060147933267000",
+      "result": [
+        "FIVE_DAY_INPUT checks=1441 failures=0"
+      ],
+      "source": "f7d4131b0e38432fecfd654ceca551c7b07f03bc",
+      "sha256": "9221fdefa710abb65bddc98524fa6a2f9a55d42d0557f595d298545d1874208b",
+      "steps_by_day": {
+        "1": 20,
+        "2": 25,
+        "3": 13,
+        "4": 29,
+        "5": 20
+      }
+    }
+  },
+  "route_method": "Godot 4.7.2 --main-pack with isolated saves, headless engine inputs, opening skipped, Chinese direct route and English resident questions. Dummy audio. Independent boot check for Windows EXE.",
+  "comparison": {
+    "entry": "D:/CodexDeliveries/DearSomewhere-Playtest-f7d4131b/QA/new-game.json",
+    "prior_to_map_fix": true
+  },
+  "stock": {
+    "stock": 108,
+    "mode": {
+      "solid": 87,
+      "pour": 9,
+      "powder": 7,
+      "squeeze": 5
+    },
+    "slots": {
+      "fridge": 16,
+      "shelf": 7
+    },
+    "matched_entries": 533,
+    "art_and_slot_files": 43,
+    "archive_differences": 25
+  },
+  "first_load_f7d4131b": {
+    "pck": "9221fdefa710abb65bddc98524fa6a2f9a55d42d0557f595d298545d1874208b",
+    "readback": "D:/CodexDeliveries/QA-FrameRoot-1212/soak-f7d4131b-100s",
+    "entry": {
+      "count": 55,
+      "max_ms": 3085.364,
+      "over_100ms": 1,
+      "over_33ms": 1,
+      "total_ms": 3960.026
+    },
+    "fridge": {
+      "count": 116,
+      "max_ms": 591.77,
+      "over_100ms": 1,
+      "over_33ms": 1,
+      "total_ms": 2491.396
+    }
+  },
+  "dock-zh": {
+    "mode": "dock-zh",
+    "locale": "zh",
+    "code": 0,
+    "result": {
+      "checks": 21,
+      "failures": []
+    },
+    "source": "818928d22788458517e9681479050974345e3dd5",
+    "errors": []
+  },
+  "dock-anyway-en": {
+    "mode": "dock-anyway-en",
+    "locale": "en",
+    "code": 0,
+    "result": {
+      "checks": 11,
+      "failures": []
+    },
+    "source": "818928d22788458517e9681479050974345e3dd5",
+    "errors": []
+  },
+  "sound": {
+    "source": "818928d22788458517e9681479050974345e3dd5",
+    "code": 0,
+    "checks": 17,
+    "failures": [],
+    "engine_errors": [],
+    "clip": {
+      "channels": 2,
+      "sample_rate": 48000,
+      "seconds": 5.515,
+      "rms_dbfs": -42.8,
+      "peak_dbfs": -24.26,
+      "peak_pcm": 2007,
+      "nonzero_samples": 527449
+    }
+  },
+  "large": {
+    "source": "818928d22788458517e9681479050974345e3dd5",
+    "expected": [
+      2560,
+      1440
+    ],
+    "size": [
+      "DISPLAY 00-in-pan window=(2560, 1440) visible_rect=(1600.0, 900.0) gpu=NVIDIA GeForce RTX 4050 Laptop GPU"
+    ],
+    "code": 0,
+    "checks": 14,
+    "failures": [],
+    "errors": []
+  },
+  "stress": {
+    "source": "676ed03f2c8e0d972739e1fa0a10bcb393a73762",
+    "pck": "566e9541715e770e9e29b6c5ed29c3f94994516128ce5fe983a36b14d2d36fe3",
+    "prior_build_only": true,
+    "hardware": {
+      "adapter_vendor": "NVIDIA",
+      "audio_driver": "WASAPI",
+      "audio_players": 54,
+      "audio_rate": 48000.0,
+      "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+      "driver_api": "3.3.0 NVIDIA 566.24",
+      "emitters": 0,
+      "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "max_fps": 0,
+      "method": "gl_compatibility",
+      "os": "Windows",
+      "os_version": "10.0.26300",
+      "physics_hz": 120,
+      "ram": 16961822720,
+      "renderer": "opengl3",
+      "root_size": [
+        1920,
+        1080
+      ],
+      "viewport_logical": [
+        1600,
+        946
+      ],
+      "viewport_physical": [
+        1827,
+        1080
+      ],
+      "vsync_mode": 1,
+      "window_pos": [
+        -6100,
+        20
+      ]
+    },
+    "busy": {
+      "frames": 720,
+      "frames_over_16.67ms": 4,
+      "max_ms": 227.558,
+      "mean_fps": 148.854687227358,
+      "mean_ms": 6.7179611111111,
+      "min_ms": 3.316,
+      "p50_ms": 6.067,
+      "p95_ms": 9.625,
+      "p99_ms": 13.94,
+      "peak_boiling_surface_bubbles": 12,
+      "peak_contact_rings": 1,
+      "peak_draw_calls_in_kitchen_viewport": 0,
+      "peak_draw_objects_in_kitchen_viewport": 0,
+      "peak_physical_food": 4,
+      "peak_playing_kitchen_players": 7,
+      "peak_renderer_draw_calls": 329,
+      "physics_monitor_mean_ms": 2.77444444444446,
+      "process_monitor_mean_ms": 161.825693055555,
+      "span_s": 4.836932,
+      "water_temperature_max": 99.9606002166573,
+      "water_temperature_min": 99.9328142929514
+    }
+  },
+  "pictures": {
+    "before-ask.png": {
+      "original": "D:/CodexDeliveries/DearSomewhere-Supper-08759ecf/QA/window/zh/window-note.png",
+      "sha256": "53091c87f6c89d5df09c074d9c311bc8b64e249ac5d0183546bd9828079212c9"
+    },
+    "after-ask.png": {
+      "original": "D:/CodexDeliveries/DearSomewhere-Supper-818928d2/QA/window/zh/window-note.png",
+      "sha256": "c0d8a6d1db73ce65a1f9401cc051056ca030d12b1bfc05616e8c2fa3a33063bf"
+    },
+    "before-raw.png": {
+      "original": "D:/CodexDeliveries/DearSomewhere-First-Supper-500c6484/QA/first-meal/en/raw-recovery.png",
+      "sha256": "a1268089a9ff9280b8f228a2cf9ea3630b2b7706b8c86a927a14f2139f72cdf8"
+    },
+    "after-raw.png": {
+      "original": "D:/CodexDeliveries/DearSomewhere-Supper-818928d2/QA/first-meal/en/raw-recovery.png",
+      "sha256": "07c11b698eb3c9aa85df8d71a28fb024d7a7a5f600ced6a7abe908982294d69a"
+    },
+    "first-heat.png": {
+      "original": "D:/CodexDeliveries/DearSomewhere-Supper-818928d2/QA/first-meal/en/stove.png",
+      "sha256": "6d6a4e8c0298437acaf6a4e9cf68ebca10bb3fb12cad3310488e932fb818bb91"
+    }
+  },
+  "changes": {
+    "e76c3abbe8fb8f3e8e4c3fec77258a47a396dd65": [
+      "modules/restaurant/assets/food_art.gd",
+      "modules/restaurant/restaurant.gd",
+      "modules/restaurant/ui/local_words.gd",
+      "modules/restaurant/world/blade_lift.gd",
+      "modules/restaurant/world/cooking_reactions.gd",
+      "modules/restaurant/world/floating_tools.gd",
+      "modules/restaurant/world/food_body.gd",
+      "modules/restaurant/world/kitchen_world.gd",
+      "modules/restaurant/world/pan_controller.gd",
+      "modules/restaurant/world/spatula_tool.gd",
+      "tests/kitchen_legacy/test_blade_input.gd",
+      "tests/kitchen_legacy/test_truck_endurance.gd"
+    ],
+    "ff1c3dd70e4c68e65cbe7d8937c094428bf7e065": [
+      "modules/restaurant/restaurant.gd",
+      "tests/truck_served_recipe_input.gd"
+    ],
+    "2aafb4cb3b1aa5da58c136a64d7eaccb5796fa59": [
+      "modules/restaurant/world/kitchen_world.gd",
+      "tests/food_truck_cooking_input.gd"
+    ],
+    "8d66971236e954fedee1150980280b287cfb44e7": [
+      "design/ux/food_truck/reference_matrix.md",
+      "modules/restaurant/world/spatula_tool.gd",
+      "tests/kitchen_legacy/test_blade_input.gd",
+      "tests/kitchen_legacy/test_spatula_pickup_cycles.gd",
+      "tests/kitchen_legacy/truck_test_teardown.gd"
+    ],
+    "01f5b3d880436eb07e0c57f510fdba60aa11123f": [
+      "tests/kitchen_legacy/test_blade_input.gd",
+      "tests/kitchen_legacy/test_egg_cracking.gd",
+      "tests/kitchen_legacy/test_spatula.gd"
+    ],
+    "500c6484865cb1b53ee8b8ee68d6920b1fa3d2fe": [
+      "modules/restaurant/ui/truck_interior.gd",
+      "tests/food_truck_first_dish_input.gd"
+    ],
+    "18acf3b169d13963181ab85b8f88fd43d0d2a54b": [
+      "design/ux/food_truck/reference_matrix.md"
+    ],
+    "210ecaea4ecdc20c847373ba5ca24365039cba0e": [
+      "modules/restaurant/restaurant.gd",
+      "tests/food_truck_first_dish_input.gd"
+    ],
+    "bfff9d0c26e45d4d4b055753d88b331aed2501e9": [
+      "modules/restaurant/restaurant.gd",
+      "modules/restaurant/ui/customer_order_paper.gd"
+    ],
+    "a1126bc451ce4c486974826432523b17b9836219": [
+      "tests/truck_ticket_days.gd"
+    ],
+    "818928d22788458517e9681479050974345e3dd5": [
+      "modules/restaurant/restaurant.gd",
+      "modules/restaurant/ui/customer_order_paper.gd",
+      "modules/restaurant/ui/local_words.gd",
+      "tests/food_truck_first_dish_input.gd",
+      "tests/truck_ticket_days.gd",
+      "tests/truck_window_note_input.gd"
+    ],
+    "39b8d8a11652a04b87cb501c9afcf53e341f8766": [
+      "tests/food_truck_ledger_recovery.gd"
+    ],
+    "8339d2fcbd5cda110d3ab8b87027909be8f57b0a": [
+      "scripts/rebuild/final_paper_map.gd",
+      "tests/map_warmup_return.gd"
+    ]
+  }
+}
