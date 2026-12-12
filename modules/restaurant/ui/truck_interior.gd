@@ -261,9 +261,18 @@ func _ready()->void:
 		var slot := Rect2(pos, Vector2(r[2], r[3]) * .625)
 		if id == "confetti":
 			slot = Rect2(37, 703, 72, 58)
-		b.size = Sprites.fit(b.art, Vector2.ZERO, Vector2(78, 78)).size * Sprites.physical_art_scale(id)
-		if inside and minf(b.size.x, b.size.y) < 58.0: b.hit_slop = 7.0
 		b.rotation_degrees = float(part.get("shelf_rotation_degrees", 0))
+		var paint_size := b.art.get_size()
+		var horizontal := absf(cos(b.rotation))
+		var vertical := absf(sin(b.rotation))
+		var rotated_size := Vector2(
+			horizontal*paint_size.x+vertical*paint_size.y,
+			vertical*paint_size.x+horizontal*paint_size.y)
+		# Fit the actual painting into its authored shelf slot, preserving its
+		# proportions, angle and foot. Each slot already includes its own space.
+		var available := slot.size*Vector2(.94,.92)
+		b.size = paint_size*minf(available.x/rotated_size.x,available.y/rotated_size.y)
+		if minf(b.size.x,b.size.y) < 84.0:b.hit_slop = 7.0
 		b.pivot_offset = b.size * .5
 		var anchor := slot.get_center()
 		if id != "confetti":

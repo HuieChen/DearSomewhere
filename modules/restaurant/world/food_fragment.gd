@@ -56,7 +56,7 @@ func _update_face() -> void:
 	for key in appearance:
 		if appearance[key] != _last_appearance.get(key): _skin.material.set_shader_parameter(key, appearance[key])
 	_last_appearance = appearance
-	_flesh = preload("res://modules/restaurant/assets/cooking_appearance.gd").edge_color(definition, heat)
+	_flesh = preload("res://modules/restaurant/assets/cooking_appearance.gd").edge_color(definition, appearance)
 	queue_redraw()
 
 func _build_cut_edges(library: Script, scale_factor: Vector2) -> void:

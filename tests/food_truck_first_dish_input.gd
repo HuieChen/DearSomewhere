@@ -107,6 +107,7 @@ func run() -> void:
 
 	if hot:
 		if not await plate_dish(view):finish();return
+		await capture_pan("raw-plating")
 		var ids: Array = dish_body_ids(game)
 		if not await hit_action(view,"拍照并交给顾客"):finish();return
 		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
@@ -131,6 +132,14 @@ func run() -> void:
 		if int(game.session.plate().raw_count)!=0:finish();return
 
 	if not await plate_dish(view):finish();return
+	if hot:
+		await capture_pan("cooked-plating")
+		var cooked_mushroom := false
+		for record: Dictionary in game._plating_canvas._visuals.values():
+			if record.body.get_meta("id","")!="mushroom":continue
+			var state: Dictionary = record.body.get_meta("thermal",{})
+			cooked_mushroom = float(state.get("cooked",0.0))>=.99 and state==record.art.thermal
+		check(cooked_mushroom,"the mushroom on the finished plate uses the same cooked state as the one lifted from the pan")
 	check(game._serve_action.visible,"plating the actual food restores the serving shortcut")
 	if not await hit_action(view,"完成摆盘，回厨房"):finish();return
 	await press_control(view,game._serve_action)
@@ -256,6 +265,18 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
+	var shelf_art := load("res://modules/restaurant/assets/truck_art.gd") as GDScript
+	var shelf_parts: Dictionary = shelf_art.parts()
+	for stock_id in ["carrot","mushroom","zucchini","potato","onion"]:
+		var part_size: Array = shelf_parts[stock_id].rect
+		var margin := Vector2(part_size[2],part_size[3])*.625
+		var stock: Control = room.buttons[stock_id]
+		var cosine := absf(cos(stock.rotation))
+		var sine := absf(sin(stock.rotation))
+		var painted := Vector2(cosine*stock.size.x+sine*stock.size.y,sine*stock.size.x+cosine*stock.size.y)
+		var fill := painted/margin
+		check(maxf(fill.x,fill.y)>=.90 and maxf(fill.x,fill.y)<=.95,
+			"the original "+stock_id+" painting fits its authored slot with a small gap")
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
 			"storage footer text is larger and stays above the bottom edge")

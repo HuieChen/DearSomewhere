@@ -9,20 +9,32 @@ static func state(definition: Dictionary, heat: float) -> Dictionary:
 		profile = 1
 	elif id in ["lettuce", "spinach", "cabbage", "broccoli", "seaweed"]:
 		profile = 2
+	elif id == "mushroom":
+		profile = 3
+	elif id in ["zucchini","cucumber","eggplant","pumpkin"]:
+		profile = 4
+	elif id in ["carrot","potato","lotus_root"]:
+		profile = 5
 	return {"cooked": clampf(heat / 6.0, 0, 1), "browned": clampf((heat - 7.0) / 7.0, 0, 1), "charred": clampf((heat - 14.0) / 16.0, 0, 1), "food_profile": profile}
 
-static func edge_color(definition: Dictionary, heat: float) -> Color:
+static func edge_color(definition: Dictionary, appearance: Dictionary) -> Color:
 	var result := Color(str(definition.get("color", "d9b18c"))).lightened(0.28)
-	var appearance := state(definition, heat)
-	if appearance.food_profile == 1:
-		result = result.lerp(Color("d3b28a"), appearance.cooked)
-	return result.lerp(Color("9e6335"), appearance.browned * 0.65).lerp(Color("30251c"), appearance.charred)
+	match int(appearance.food_profile):
+		1: result = result.lerp(Color("d3b28a"),appearance.cooked)
+		3: result = result.lerp(Color("a77c51"),appearance.cooked*.72)
+		4: result = result.lerp(Color("a09960"),appearance.cooked*.55)
+		5: result = result.lerp(Color("d4a55e"),appearance.cooked*.46)
+	return result.lerp(Color("9e6335"),appearance.browned*.65).lerp(Color("30251c"),appearance.charred)
 
 static func surface(definition: Dictionary,heat: float,thermal: Dictionary,coating: Dictionary) -> Dictionary:
 	var result := state(definition,heat)
+	result.softened = 0.0
+	result.retained_moisture = 0.0
 	if not thermal.is_empty():
 		var face := 1-int(thermal.get("contact_face",0))
 		result.cooked=float(thermal.get("cooked",0.0))
+		result.softened = clampf(float(thermal.get("softness",0.0)),0.0,1.0)
+		result.retained_moisture = clampf(float(thermal.get("water_kg",0.0))/maxf(.0001,float(thermal.get("initial_kg",0.0))),0.0,1.0)
 		result.browned=float(thermal.get("brown",[0.0,0.0])[face])
 		result.charred=float(thermal.get("char",[0.0,0.0])[face])
 		# A low-angle view also catches a little of the contact edge.
