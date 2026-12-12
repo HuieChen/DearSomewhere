@@ -402,9 +402,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
             return "归档签与签收记录对不上。"
     # Compare a real piece with its slip and put it in the bag on the same
     # counter. A legacy save already standing at the shelf still uses :2.
-    var joint_pickup:bool=expected_token in ["theo:1","radio:1"] and answer.has("claim_piece")
+    var joint_pickup:bool=expected_token in ["theo:1","radio:1"]
     if joint_pickup:
-        if not preload("res://scripts/campaign/claim_book.gd").complete(id,answer.get("ties",[])):
+        if not answer.has("claim_piece") or not preload("res://scripts/campaign/claim_book.gd").complete(id,answer.get("ties",[])):
             return "记录还对不上，再看看信封上的信息。"
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch

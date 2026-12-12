@@ -3,12 +3,12 @@ extends Control
 # Fragmentary outside inscriptions. Witnesses and the Wednesday notice add
 # the precise habits only after Anne has actually asked or looked.
 const ADDRESS=[
-    ["给总替她空出一截的人","For the one who leaves a space for her"],
+    ["上回挤不下。这次给我留半条长凳？","Save me half the bench this time?"],
     ["我又要晚了。还给我留一份吗？","I’ll be late again. Save me some?"],
     ["换桌子那天，一张也别落下。","When you change tables, don’t leave a single one behind."]]
 const SLIPS=[
-    ["两个人都用布。一块缠着铁栏杆，省得录音时碰响。另一块要摊开了用。",
-     "Two use cloth. One wraps a railing to keep it quiet during recordings. The other lays it flat."],
+    ["两个人都带块布。一个裹住栏杆，免得镜筒磕掉漆。一个摊在桌上。",
+     "Two bring cloth. One pads a railing to protect a lens barrel. The other spreads it on a table."],
     ["收摊时，一位把东西收进蓝布，另一位却把那一份留在柜台下面。",
      "At closing time one packs things in blue cloth. Another leaves a portion under the counter."],
     ["铺蓝布的那位，周三下午会换个地方。平常坐的那张桌上，兴许留了话。",

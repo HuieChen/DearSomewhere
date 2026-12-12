@@ -2865,7 +2865,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var can_spread:bool=unsigned_mail and investigating and campaign.journey.unsigned_remaining().size()>1
 	var sorted_here:bool=can_spread and at_counter and campaign.journey.state.events.anonymous.choices.get("0",{}).has("first")
 	var sorting:bool=planning or (can_spread and (spread==1 or (spread==-1 and sorted_here)))
-	var mail=preload("res://scripts/campaign/map_mail.gd").new()
+	var mail=preload("res://scripts/campaign/map_mail.gd").new() if sorting else null
 	if sorting:
 		bounds=Rect2(458,80,1090,740)
 		if not investigating:field_notes.clear()
@@ -2936,7 +2936,6 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if sorting:
 		root.add_child(mail)
 		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
-	else:mail.free()
 	if investigating and map_letter!=null:
 		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
 	if not field_notes.is_empty():
