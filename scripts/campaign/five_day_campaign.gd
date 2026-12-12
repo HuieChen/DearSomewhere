@@ -346,6 +346,14 @@ func keeper_location(place:String)->String:
     if host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
+    # At 12:30 Maya normally airs books outside. Her appointment still stands
+    # if Anne picks up the music application on her way back to the shop.
+    if place=="bookstore" and active() and int(journey.state.day)==4:
+        if not _pending_maya_visit().is_empty():return "inside"
+        # Keep the same room until Anne walks out. Once she is on the street,
+        # Maya is free to resume her errand instead of vanishing on the last line.
+        if host.view==place and host.stage.get_meta("keeper_location","")=="inside" and journey.token()=="maya_private:1":
+            return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
     match place:
@@ -376,12 +384,15 @@ func resident_foot(id:String)->Vector2:
 func _news_key(id:String,words:String)->String:
     return id+"/"+words.sha256_text().left(16)
 
-func _can_resume_maya_interview()->bool:
-    return int(journey.state.day)==4 and _morning_seen() and journey.current_id()=="visible" and journey.current_step("maya_truth").get("place")=="bookstore"
+func _pending_maya_visit()->String:
+    if int(journey.state.day)!=4 or not _morning_seen() or journey.current_id()!="visible":return ""
+    for event_id:String in ["maya_truth","maya_private"]:
+        if journey.current_step(event_id).get("place")=="bookstore":return event_id
+    return ""
 
 func resident_cue(id:String)->String:
     if not active():return ""
-    if id=="bookseller" and _can_resume_maya_interview():return "news"
+    if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
     if has_mail_to_present() and not speaker.is_empty():
@@ -1065,10 +1076,12 @@ func interact_here()->bool:
 
 func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if active() and not resident_present(id):return true
-    if active() and from_dialogue_cue and id=="bookseller" and at("bookstore") and _can_resume_maya_interview():
-        if journey.select("maya_truth"):open_current(false,true)
-        else:host._show_save_problem(localized_error(journey.last_error))
-        return true
+    if active() and from_dialogue_cue and id=="bookseller" and at("bookstore"):
+        var visit:=_pending_maya_visit()
+        if not visit.is_empty():
+            if journey.select(visit):open_current(false,true)
+            else:host._show_save_problem(localized_error(journey.last_error))
+            return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
         if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("food_truck"):
@@ -2149,8 +2162,7 @@ func _bag_letters(bag:Control)->void:
         if progress.get("collected",false) and not progress.done:held.append(id)
     for i in held.size():
         var id:String=held[i]
-        var words:Array=DailyDesk.LABELS[id]
-        var label:String=words[1 if host.preferences.values.language=="en" else 0]
+        var label:String=host._bag_mail_label(id,journey.event(id))
         var letter:=Button.new();letter.name="BagLetter_"+id
         letter.flat=true;DailyDesk.bare(letter)
         letter.accessibility_name=label if not label.is_empty() else host._tr("无名信封","Unmarked envelope")

@@ -36,7 +36,53 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
                 positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
             return {"positions":positions}
     return {}
+# Exercise both orders from a new journey, including a handoff just before
+# switching letters. No completion flags or permissions are injected here.
+func alternate_round(state:State,variant:int)->void:
+    var events:Dictionary=state.state.events
+    match state.token():
+        "war_letter:0":
+            if not events.cici_forward.get("collected",false):
+                check(state.collect_mail("cici_forward",["war_letter","cici_forward","blank"]),"take forwarding first")
+            elif not events.war_letter.get("collected",false):
+                check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"take Arthur's letter next")
+        "cici_forward:1":
+            if variant>=2 and not events.war_letter.get("collected",false):
+                check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"put down the forwarding slip to check the old address")
+        "maya_truth:0":
+            if variant<2 and not events.visible.get("collected",false):
+                check(state.collect_mail("visible",["old_quarrel","visible","solmere"]),"take Visible before the bookshop")
+        "maya_private:0":
+            check(not events.maya_private.get("collected",false),"no private mail before accepting it from Maya")
+        "maya_private:1":
+            check(events.maya_private.get("collected",false),"carrying the sealed letter after Maya's request")
+            if not events.visible.get("collected",false):
+                check(state.collect_mail("visible",["old_quarrel","visible","solmere"]),"switch to Visible after accepting Maya's envelope")
+                # Old versions only stored the completed conversation.
+                events.maya_private.erase("collected")
+                if variant==2:
+                    check(state.save() and state.load_journey(),"load old handoff save")
+                else:
+                    check(state.select_chapter(1) and state.select_chapter(4),"restore old chapter slot with an entrusted letter")
+                check(state.token()=="visible:0" and state.state.events.maya_private.get("collected",false),"old handoff restores only the missing envelope")
+                check(not state.may_extract("maya_private:1"),"switching mail grants no reading permission")
+    if int(state.state.day)==3:
+        check(state.available("future_self")==bool(events.war_letter.done and events.cici_forward.done),"loft waits for both real deliveries")
+    if int(state.state.day)==4:
+        check(state.available("solmere")==bool(events.visible.done and events.maya_private.done),"circulation waits for both real deliveries")
+
+func check_round_order(state:State,variant:int)->void:
+    var ids:Array=[]
+    for row:Dictionary in state.state.journal:ids.append(row.id)
+    for id:String in ["cici_forward","war_letter","future_self","maya_truth","maya_private","visible","solmere"]:
+        check(ids.count(id)==1,"one completed record for "+id)
+    check((ids.find("cici_forward")<ids.find("war_letter"))==(variant<2),"third day visited in chosen order")
+    check((ids.find("visible")<ids.find("maya_truth"))==(variant<2),"music application can go before the interview or after it")
+    check(ids.find("visible")<ids.find("maya_private") and ids.find("maya_private")<ids.find("solmere"),"application, private letter, then public letter")
+    print("POSTAL_ORDER ",variant," ",ids)
+
 func run()->void:
+    var alternate_post:bool="--qa-alternate-post" in OS.get_cmdline_user_args()
     var stamp:=str(Time.get_ticks_usec())
     for variant in 4:
         var state=State.new();state.path="user://qa/five-day-state/"+stamp+"-"+str(variant)+".json"
@@ -51,6 +97,7 @@ func run()->void:
                 check(state.sleep(),"advance only from bed")
                 check(int(state.state.minute)==540,"the next morning resets the narrative clock")
                 continue
+            if alternate_post:alternate_round(state,variant)
             var current:Dictionary=state.current_step()
             check(not current.is_empty(),"reachable next step")
             if current.is_empty():break
@@ -104,6 +151,12 @@ func run()->void:
                 check(not resumed.give_bone(expected,"food_truck"),"handoff rejects wrong location")
                 check(resumed.give_bone(expected,current.place),"give one bone")
                 check(not resumed.give_bone(expected,current.place) and resumed.bone_count()==1,"double handoff does not consume a second bone")
+            if alternate_post and expected=="maya_private:0":
+                var real_path:String=resumed.path
+                resumed.path=real_path.path_join("not-a-directory/handoff.json")
+                check(not resumed.submit(expected,answer,current.place).is_empty(),"failed handoff write is rejected")
+                check(resumed.token()==expected and not resumed.state.events.maya_private.get("collected",false),"failed write leaves the envelope with Maya")
+                resumed.path=real_path
             if expected=="food_application:2":
                 check(not resumed.submit(expected,answer,current.place).is_empty(),"the bag must be found before speaking with Arthur")
                 check(resumed.remember("food_application","stash_recovered",true),"remember the recovered bag")
@@ -127,6 +180,7 @@ func run()->void:
             state=resumed
         check(state.state.finished and int(state.state.day)==5,"all five days reach ending")
         check(state.state.events.maya_private.done and state.state.events.rae.done,"private letters stay completable")
+        if alternate_post:check_round_order(state,variant)
         check(not state.sleep(),"ending does not create sixth day")
         check(state.select("anonymous"),"optional delivery remains available after ending")
         for i in 4:
