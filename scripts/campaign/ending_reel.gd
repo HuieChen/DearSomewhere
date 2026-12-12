@@ -56,6 +56,7 @@ var breezes:Dictionary={}
 var credits_prints:Array[Texture2D]=[]
 var pending_prints:Array[String]=[]
 var pending_masks:Dictionary={}
+var pending_stills:Dictionary={}
 var done_masks:Dictionary={}
 const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 
@@ -78,11 +79,30 @@ var opening_stills:Array[String]=[]
 
 # Keep the two opening images with this sheet. Queue them one at a time,
 # never block typing and hand the same node to the player on confirmation.
-func prepare_at_desk(state:Dictionary)->void:
+func prepare_at_desk(state:Dictionary,audio)->void:
+    _warm_score(audio.emotional_music,audio.EMOTIONAL_TRACK)
     mouse_filter=MOUSE_FILTER_IGNORE
     opening_stills=[LOFT,PRINTS+"childhood_photo.png" if "childhood_photo" in state.evidence else SLEEP]
     _queue(LOFT)
     set_process(true)
+
+# Read the original WAV while the desk is open. Do not play or change a
+# bus here. The usual location change still owns the start and fade-in.
+# The player outlives the desk if the writer changes language or cancels.
+static func _warm_score(player:AudioStreamPlayer,path:String)->void:
+    if player.stream!=null or player.has_meta("loading_final_score"):return
+    player.set_meta("loading_final_score",true)
+    var tree:=player.get_tree()
+    var result:Array[AudioStreamWAV]=[null]
+    var read:=func():result[0]=AudioStreamWAV.load_from_file(path)
+    var job:=WorkerThreadPool.add_task(read,false,"Last letter score")
+    while not WorkerThreadPool.is_task_completed(job):
+        await tree.process_frame
+    WorkerThreadPool.wait_for_task_completion(job)
+    if not is_instance_valid(player):return
+    player.remove_meta("loading_final_score")
+    if player.stream==null and result[0]!=null:
+        player.stream=result[0]
 
 func _process(_delta:float)->void:
     if opening_stills.is_empty():
@@ -104,6 +124,9 @@ func _exit_tree()->void:
         if Bitmap.queued(path):Bitmap.take_image(path,false)
     for path in pending_masks:
         if Bitmap.queued(path):Bitmap.take_image(path,false)
+    for path in pending_stills:
+        if Bitmap.queued(path):Bitmap.take_image(path)
+    pending_stills.clear()
     for key in loading.keys():
         if ResourceLoader.load_threaded_get_status(key)!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
             ResourceLoader.load_threaded_get(key)
@@ -187,6 +210,21 @@ func _prepare(i:int)->void:
     for column in [1,5]:
         var file:String=plan[i][column]
         if file.is_empty() or prepared.has(file):continue
+        # Windows updates contain the artist's original WebPs without
+        # import metadata. Decode them off-thread before each cut, with
+        # the same bounded lookahead used for imported textures.
+        if file.begins_with(FILM) and file.ends_with(".webp") and FileAccess.file_exists(file):
+            if not pending_stills.has(file):
+                Bitmap.prepare_image(file)
+                pending_stills[file]=true
+            elif Bitmap.ready_to_upload(file):
+                var pixels:=Bitmap.take_image(file)
+                pending_stills.erase(file)
+                if pixels!=null and not pixels.is_empty():
+                    prepared[file]=ImageTexture.create_from_image(pixels)
+                else:
+                    push_error("Cannot read closing still "+file)
+            continue
         _queue(file)
         _collect(file)
 
@@ -295,6 +333,9 @@ func _pan(item:Control,i:int,t:float)->void:
 func _image(t:float)->void:
     if index+1<plan.size() and t>=plan[index+1][0]:
         _prepare(index+1)
+        if pending_stills.has(plan[index+1][1]):
+            _pan(current,index,t)
+            return
         _change(index+1)
     if index+1<plan.size() and t>=plan[index+1][0]-5.0:_prepare(index+1)
     if index+1<plan.size():
@@ -441,12 +482,16 @@ func _launch()->void:
         field.placeholder_text=""
     var tools:Array=[desk.title_label,desk.notice,desk.finish_button,desk.surface.get_node("CampaignClose"),desk.area.get_node("WritingTools")]
     if is_instance_valid(desk.recording):tools.append(desk.recording)
+    var private_draft:=desk.surface.get_node_or_null("UsePrivateSheet") as Control
+    if private_draft:tools.append(private_draft)
     if desk.has_node("BesideLetter"):
         for button in desk.get_node("BesideLetter").find_children("*","Button",true,false):
             if button.name!="TurnDeskPhoto":tools.append(button)
     marks=[[.77,"letter_lift"],[1.48,"letter_fold"],[2.20,"sheet_turn"],[3.07,"letter_fold"],[4.42,"letter_slide"]]
     var captured:=false
-    while clock<7.5 and not skipped:
+    # A late room may postpone the dissolve, never the aircraft.
+    var memory_entry:=5.67
+    while clock<memory_entry+1.83 and not skipped:
         await get_tree().process_frame
         clock+=_dt()
         _prepare(0)
@@ -456,6 +501,7 @@ func _launch()->void:
                 if is_instance_valid(tool):tool.modulate.a=1-smoothstep(0.0,.58,clock)
             if clock>=.62 and not paused and not away:
                 if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+                if paused or away or skipped:continue
                 flight.take_paper(desk)
                 desk.surface.hide()
                 flight.show()
@@ -466,16 +512,23 @@ func _launch()->void:
             sound_mark+=1
         if clock>3.8:
             game.sound.score_beds(-24,-55,-37,-70)
-            game.stage.set_meta("score_gain",.28*smoothstep(3.9,7.5,clock))
-        if clock>=5.75:
-            cover.modulate.a=smoothstep(5.75,6.56,clock)*(1-smoothstep(6.62,7.5,clock))
-            if clock>=6.57:
-                if LOFT in loading:
-                    clock=6.57
-                    continue
-                if index<0:_image(0.0)
-                flight.hide()
+            game.stage.set_meta("score_gain",.66*smoothstep(-3.6,3.0,minf(0.0,clock-memory_entry-1.83)))
+        # Follow the nose towards the window. Bring up the actual first
+        # memory beneath it, without an intermediate blank paper flash.
+        if clock>=memory_entry:
+            if LOFT in loading:
+                memory_entry=clock
+                continue
+            if index<0:
+                _image(0.0)
+                scenery.pivot_offset=Vector2(1200,90)
                 scenery.show()
+            var dissolve:=smoothstep(memory_entry,memory_entry+1.66,clock)
+            scenery.modulate.a=dissolve
+            fade.modulate.a=smoothstep(.14,1.0,dissolve)
+            scenery.scale=Vector2.ONE*(1.0+.038*(1.0-dissolve))
+            if dissolve>=1.0:
+                flight.hide()
                 desk.hide()
     if skipped:return
     desk.queue_free()

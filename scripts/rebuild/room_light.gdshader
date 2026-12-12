@@ -10,6 +10,16 @@ uniform vec4 room_tint : source_color = vec4(1.0);
 uniform vec4 sky_tint : source_color = vec4(1.0);
 uniform float lamps : hint_range(0, 1);
 uniform float painted_bulb : hint_range(0, 1);
+uniform float counter_y = -1.0;
+uniform bool candle_at_right = false;
+uniform bool window_backlight = false;
+uniform vec2 figure_size = vec2(1.0);
+varying vec2 figure_uv;
+
+void vertex() {
+    // Atlas crops and whole textures have different UVs at the same chair.
+    figure_uv = VERTEX / figure_size;
+}
 
 // Soft locality prevents matching the same colours elsewhere in the room.
 // The falloff crosses opaque wood or plaster, not the edge of the glass.
@@ -81,5 +91,21 @@ void fragment() {
     lit = mix(lit,ink*vec3(1.05,0.88,0.66),lamps*pool*(1.0-glass)*0.58);
     lit += lamps*source*vec3(0.28,0.19,0.065);
     lit = mix(lit, min(ink*vec3(1.08,1.08,1.08)+vec3(.04,.036,.008),vec3(1.0)),star*lamps);
+    if (counter_y >= 0.0) {
+        // Shade only the last few centimetres of the figure behind the lip.
+        // Keep the original ink, silhouette and dialogue visibility intact.
+        float contact = smoothstep(counter_y-.135, counter_y+.012, figure_uv.y);
+        lit *= mix(vec3(1.0), vec3(.84,.80,.78), contact);
+        if (candle_at_right) {
+            vec2 from_wick = (figure_uv-vec2(1.12,counter_y-.08))*vec2(.91,1.64);
+            float bounce = 1.0-smoothstep(.12,.94,length(from_wick));
+            lit = mix(lit,ink*vec3(1.08,.86,.62),bounce*(.12+.49*lamps));
+        }
+        if (window_backlight) {
+            float skylight = (1.0-smoothstep(.04,.44,figure_uv.y))*(1.0-lamps);
+            lit = mix(lit, vec3(.72,.84,.87),.065*skylight);
+            lit *= mix(vec3(.99,.96,.92),vec3(1.0),skylight);
+        }
+    }
     COLOR.rgb = min(lit,vec3(1.0));
 }
