@@ -99,6 +99,8 @@ func run() -> void:
     var outside := local_on_counter(Vector2(1040,47))
     await slide_on_desk(spoon,outside)
     verify(action_count()==2,"a stroke outside the pan puts the spoon back")
+    await test_empty_rim_sweep()
+    verify(action_count()==2,"a long stroke through the empty corner of the pan rectangle does not stir")
     await test_stir(true)
     verify(action_count()==2,"a cancelled stir does not advance")
     await test_stir(false)
@@ -179,6 +181,21 @@ func center(id: String) -> Vector2:
 func local_on_counter(point: Vector2) -> Vector2:
     return host.modal.area.get_global_transform_with_canvas()*point
 
+func test_empty_rim_sweep() -> void:
+    var stir := node("StirSpoon")
+    var origin := center("StirSpoon")
+    var opening: Rect2 = stir.pan_mouth
+    var offset: Vector2 = stir.size*.5-stir.spoon.spoon_bowl()
+    var pointer := stir.get_global_transform_with_canvas()
+    var edge: Vector2 = pointer*(opening.position+opening.size*Vector2(.83,.02)+offset)
+    var end: Vector2 = pointer*(opening.position+opening.size*Vector2(.67,.02)+offset)
+    await motion(origin,0)
+    await mouse(origin,MOUSE_BUTTON_LEFT,true)
+    await motion(edge,MOUSE_BUTTON_MASK_LEFT)
+    await motion(end,MOUSE_BUTTON_MASK_LEFT)
+    await mouse(end,MOUSE_BUTTON_LEFT,false)
+    await settle(.2)
+
 func test_stir(cancel: bool) -> void:
     var start := center("StirSpoon")
     var tool := node("CookAction") as Button
@@ -200,7 +217,7 @@ func test_stir(cancel: bool) -> void:
         "the cut portions move beneath the spoon during contact")
     verify(movement.size()==3 and not movement[0].is_equal_approx(movement[1]),
         "the firm root and the porous mushroom move by different amounts")
-    var last := pointer*(mouth.position+mouth.size*points[-1]+anchor)
+    var last: Vector2 = pointer*(mouth.position+mouth.size*points[-1]+anchor)
     if cancel:
         await mouse(last,MOUSE_BUTTON_RIGHT,true)
         await mouse(last,MOUSE_BUTTON_RIGHT,false)
