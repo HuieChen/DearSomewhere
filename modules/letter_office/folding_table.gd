@@ -54,16 +54,30 @@ func say(_hint:String)->void:
 	var english:=Text.locale=="en"
 	var cues:Dictionary={
 		"FOLDING":["从下沿向上对折信纸。","Lift the bottom edge to fold the sheet."],
-		"ENVELOPE":["纸张从袋口插入，合上翻盖。","Slide the sheet through the mouth, then close the flap."],
+		"ENVELOPE":["把折好的信送进信封。","Slide the folded letter into the envelope."],
+		"FLAP":["捏住三角翻盖，往下合。","Pull the triangular flap down."],
+		"POURING":["等蜡流到封口。","Let the wax settle."],
 		"MATCH":["在火柴盒边划火柴，把火移到烛芯。","Strike a match and touch it to the wick."],
 		"PELLETS":["把蜡粒放进勺里。","Place the wax beads in the spoon."],
 		"MELT":["把勺底停在火尖上方。","Hold the bowl above the flame."],
 		"POUR":["对准封口，倾勺倒蜡。","Pour at the flap seam."],
-		"STAMP":["将印章压在蜡面上，停一下再松手。","Press the stamp into the pool and hold it."],
+		"STAMP":["把印章压在蜡上，数一秒再松手。","Hold the stamp on the wax for one second."],
 		"COOL":["等封蜡冷却。","Let the seal cool."]}
 	var phase:String=working.phase if stage=="WAX_SEAL" else stage
+	if phase=="ENVELOPE" and working.inserted:phase="FLAP"
 	var row:Array=cues.get(phase,["",""])
 	accessibility_description=row[int(english)]
+	var line:=get_node_or_null("FoldingCue") as Label
+	if not line:
+		var paper:=preload("res://scripts/ui/paper_ui.gd")
+		line=paper.label(self,"",Rect2(386,21,668,52),25,Color("533c30"))
+		line.name="FoldingCue"
+		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_theme_stylebox_override("normal",paper.label_stock(Color("f5e6c9"),Vector2(14,5)))
+	line.text=accessibility_description
+	line.visible=not line.text.is_empty()
 
 func changed()->void:
 	queue_redraw()

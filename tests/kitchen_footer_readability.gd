@@ -34,14 +34,14 @@ func run() -> void:
 			if not button.visible: continue
 			var bounds := button.get_global_rect()
 			check(not previous.intersects(bounds),"neighbouring actions stay separate "+button.text)
-			check(bounds.end.y <= game.instruction_bar.position.y and bounds.end.x<1352,"action clears instructions and cleaning")
+			check(bounds.position.y >= game.instruction_bar.get_rect().end.y and bounds.end.x<1352,"action clears instructions and cleaning")
 			check(button.tooltip_text.is_empty(),"visible action has no duplicate popup")
 			check(button.get_theme_stylebox("normal") is StyleBoxTexture,"action uses the shared stationery")
 			previous=bounds
 		game._focus("","")
 		game.toast_time=0
 		game._sync_footer()
-		check(not game.instruction_bar.visible,"empty instructions leave the counter clear")
+		check(game.instruction_bar.visible and game.hint_label.text.contains("practise" if locale=="en" else "随便做"),"practice and orders are explained before the first click")
 		game.recipe_guide.active=true
 		game._sync_footer()
 		check(game._guide_bar.visible and not game.hint_label.visible,"guide owns the line")

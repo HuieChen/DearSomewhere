@@ -1,6 +1,8 @@
 extends Control
 ## A station is a view into the running kitchen. Stock, temperatures and rigid bodies belong to that kitchen.
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
+const Table = preload("res://modules/restaurant/ui/worktop_view.gd")
+var table: Control
 const DESIGN := Vector2(1600,900)
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -252,15 +254,18 @@ func _ready()->void:
 	cleared.uv=uv
 	cleared.material=window.material
 	canvas.add_child(cleared)
-	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 197, 159, 208), 5)
+	table = Table.new()
+	table.room = self
+	canvas.add_child(table)
+	window_note = kitchen.make_truck_note(canvas, Rect2(1110, 99, 202, 222), 5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
 	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
 	fridge_entry.set_hint(room, FRIDGE_DOOR, Rect2(1564,419,12,120))
 	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(32, 119, 101, 40))
 	fridge_name.name = "FridgeName"
-	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
-	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
+	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Table.VIEW * Rect2(68,585,106,76),prep.bind("spatula"))
+	var burner := picture(canvas, Art.texture("burner"), Table.VIEW * BURNER_RECT)
 	burner.name="GasRange"
 	var burner_controller := preload("res://modules/restaurant/world/truck_burner.gd").new()
 	burner_controller.world = kitchen.world
@@ -313,6 +318,8 @@ func _ready()->void:
 			b.pivot_offset += Vector2(0, half_height).rotated(-b.rotation)
 			anchor.y = slot.end.y
 		b.position = anchor - b.pivot_offset
+		if id in ["soap_smooth","confetti"]:
+			b.position.y=(Table.VIEW*anchor).y-b.pivot_offset.y
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else kitchen.ingredient_label(id)
@@ -326,6 +333,7 @@ func _ready()->void:
 		b.pressed.connect(select.bind(id))
 		(fridge if inside else canvas).add_child(b)
 		buttons[id]=b
+	table.set_up_slots()
 	fridge.hide()
 	back=kitchen._dock_button(self,words("回到餐车","Back to truck"),func():zoom("room"),178,30)
 	back.custom_minimum_size.y = 46.0
@@ -369,7 +377,7 @@ func refresh()->void:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
 		var b:PartButton=buttons[id]
-		b.visible=stocked or held
+		b.visible=(stocked or held) and not (station=="room" and b.get_parent()==canvas and b.position.y>246 and b.position.y<480 and id!="soap_smooth")
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
@@ -377,6 +385,8 @@ func refresh()->void:
 		b.moving_art.visible = stocked
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 		b.accessibility_name = b.tooltip_text
+
+	table.sync()
 
 func refresh_guest() -> void:
 	if not is_instance_valid(window_guest): return
@@ -392,8 +402,8 @@ func refresh_guest() -> void:
 	window_guest.texture = texture
 	window_guest.visible = texture != null
 	if texture == null: return
-	window_guest.size = Vector2(610.0*texture.get_size().aspect(),610.0)
-	window_guest.position = Vector2(908.0-window_guest.size.x*.5,188.0)
+	window_guest.size = Vector2(280.0*texture.get_size().aspect(),280.0)
+	window_guest.position = Vector2(803.0-window_guest.size.x*.5,179.0)
 	window_guest.set_meta("guest_id",id)
 
 func _notification(what: int) -> void:
@@ -432,6 +442,7 @@ func zoom(next:String)->void:
 	kitchen.world.audio.play_effect(cue)
 	moving=true
 	station=next
+	refresh()
 	fridge_name.visible = not opening
 	stock_name.hide()
 	var k:=1.65 if next=="shelf" else 1.0
@@ -468,7 +479,7 @@ func _set_room_zoom(zoom_level: float) -> void:
 		if button.get_parent() == canvas:
 			button.scale = Vector2.ONE / zoom_level
 
-func select(id:String, press_position:Vector2 = Vector2.INF)->void:
+func select(id:String, press_position:Vector2 = Vector2.INF, source:PartButton = null)->void:
 	if moving:return
 	if not kitchen._stock.get(id,true):
 		var held: RigidBody2D = kitchen.world._held
@@ -484,7 +495,7 @@ func select(id:String, press_position:Vector2 = Vector2.INF)->void:
 		prep("counter")
 		return
 	# The same sprite leaves the painted slot and becomes the physical ingredient.
-	var button: PartButton = buttons[id]
+	var button: PartButton = source if is_instance_valid(source) else buttons[id]
 	var from_slot := button.moving_art.get_global_transform_with_canvas()
 	var art_size := preload("res://modules/restaurant/assets/sprite_library.gd").fit(button.art, Vector2.ZERO, Vector2(78, 78)).size
 	var pose := from_slot.scaled_local(button.moving_art.size / art_size)
@@ -533,12 +544,13 @@ func _input(event: InputEvent) -> void:
 		pending_slot = null
 		return
 	if event is InputEventMouseMotion and is_instance_valid(pending_slot):
-		var id := str(pending_slot.name).trim_prefix("Pick_")
+		var id := str(pending_slot.name).trim_prefix("Pick_").trim_prefix("Rail_")
 		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			pending_slot = null
 		elif kitchen.world.is_food_drag(event.position - slot_press_position) and kitchen._stock.get(id, true):
+			var source := pending_slot
 			pending_slot = null
-			select(id, slot_press_position)
+			select(id, slot_press_position,source)
 		return
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -550,12 +562,12 @@ func _input(event: InputEvent) -> void:
 		if not is_instance_valid(pending_slot): return
 		var slot := pending_slot
 		pending_slot = null
-		var id := str(slot.name).trim_prefix("Pick_")
-		if slot.is_visible_in_tree() and slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position):
-			select(id)
+		var id := str(slot.name).trim_prefix("Pick_").trim_prefix("Rail_")
+		if slot.is_visible_in_tree() and (slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position) or (slot.name.begins_with("Rail_") and table.cell(Table.TRAY.find(id)).has_point(event.position))):
+			select(id,Vector2.INF,slot)
 		elif kitchen.world.is_food_drag(event.position - slot_press_position) and kitchen._stock.get(id, true):
 			# Some devices deliver only press and release for a very quick drag.
-			select(id, slot_press_position)
+			select(id, slot_press_position,slot)
 			var world = kitchen.world
 			if world._dragging and is_instance_valid(world._held) and world._held.get_meta("id", "") == id:
 				world._move_dragged_food(world.get_global_transform_with_canvas().affine_inverse() * event.position)
@@ -565,6 +577,15 @@ func _input(event: InputEvent) -> void:
 	var slot := get_viewport().gui_get_hovered_control() as PartButton
 	if station != "room":
 		slot = _storage_slot_at(fridge if station == "fridge" else canvas, event.position)
+	if station == "room" and not is_instance_valid(slot):
+		for i in Table.TRAY.size():
+			if table.cell(i).has_point(event.position):
+				var candidate:PartButton=table.slots[Table.TRAY[i]]
+				if candidate.visible and candidate.mouse_filter==Control.MOUSE_FILTER_STOP:
+					pending_slot=candidate
+					slot_press_position=event.position
+					get_viewport().set_input_as_handled()
+				return
 	if station == "room" and not is_instance_valid(slot):
 		# The front rim overlaps the ribbon and the return outline on the counter.
 		var held: RigidBody2D = kitchen.world._held

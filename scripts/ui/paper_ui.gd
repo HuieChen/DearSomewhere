@@ -99,8 +99,8 @@ static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,pr
 # The same cut paper, type and hit target on carried tools. Positions follow
 # each object's top right corner, including when its reading scale changes.
 static func tool_close(parent:Control,at:Vector2,callback:Callable)->Button:
-	var tab:=paper_action(parent,"×",Rect2(at,Vector2(68,64)),callback)
-	tab.add_theme_font_size_override("font_size",38)
+	var tab:=paper_action(parent,"×",Rect2(at-Vector2(4,4),Vector2(76,72)),callback)
+	tab.add_theme_font_size_override("font_size",44)
 	return tab
 
 static func tool_action(parent:Control,text:String,rect:Rect2,callback:Callable)->Button:
@@ -109,7 +109,7 @@ static func tool_action(parent:Control,text:String,rect:Rect2,callback:Callable)
 	return tab
 
 static func paper_close(parent:Node,rect:Rect2,callback:Callable)->Button:
-	var action:=button(parent,"×",rect,callback)
+	var action:=button(parent,"×",rect.grow(5),callback)
 	apply_button_style(action,true)
 	action.add_theme_stylebox_override("focus",ink_focus())
 	return action
@@ -322,14 +322,18 @@ static func apply_button_style(button:BaseButton, embedded:bool=false, primary:b
 		menu.add_theme_stylebox_override("panel",label_stock(Color("fff1dc"),Vector2(17,12)))
 		menu.add_theme_stylebox_override("hover",style(ACTION_HOVER,Color.TRANSPARENT,8))
 
+class CloseTab extends Button:
+	func _has_point(point:Vector2)->bool:
+		return Rect2(Vector2.ZERO,size).grow(6.0).has_point(point)
+
 static func button(parent: Node, text: String, rect: Rect2, callback: Callable, primary: bool = false) -> Button:
-	var b = Button.new()
+	var b:Button = CloseTab.new() if text=="×" else Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", 21)
 	apply_button_style(b,false,primary)
 	NavigationMark.caption(b,text)
 	if text=="×":
-		b.add_theme_font_size_override("font_size",32)
+		b.add_theme_font_size_override("font_size",36)
 		b.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	place(b, parent, rect)

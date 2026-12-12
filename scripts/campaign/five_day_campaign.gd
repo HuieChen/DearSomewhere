@@ -1603,6 +1603,17 @@ func _referral_words(token:String,person:String)->Array:
         return SECOND_LOOK[token]
     return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
 
+# An optional next stop, never filed as something Anne has witnessed.
+func route_suggestion()->String:
+    var token:String=journey.token()
+    if not ROUND_LEADS.has(token) or not has_mail_to_present() or _awaiting_pickup():return ""
+    var work:Dictionary=journey.work(journey.current_id())
+    var heard:=_heard_referrals(token,work)
+    if work.get("read_shop_note",false) or not _last_informed_witness(token,heard).is_empty():
+        return host._tr("按刚才听到的地点去找人，给对方看信封。","Try the place you just heard about. Show the envelope there.")
+    if token=="blank:1":return host._tr("带上信封，去餐车问问常客。","Ask about the regulars at the food truck.")
+    return ROUND_LEADS[token][2+int(host.preferences.values.language=="en")]
+
 func round_question()->String:
     var token:String=journey.token()
     var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
@@ -2365,6 +2376,10 @@ func _short_task(full:String)->String:
         var next:=_resume_inspection(token,work,true)
         if not next.is_empty():return next
         return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
+    if token in ROUND_LEADS and has_mail_to_present() and full==round_question():
+        var work:Dictionary=journey.work(journey.current_id())
+        if _heard_referrals(token,work).is_empty() and not work.get("read_shop_note",false):
+            return host._tr("拿信问街坊\n点任务单问路","Show the envelope\nTap for a hint")
     if full.is_empty() or full!=map_letter_note():return full
     match token:
         # Only the small preview needs a two-line form. The expanded
