@@ -2284,7 +2284,7 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         sections[id].append(host._tr("投递回执 · %s\n%s","Delivered · %s\n%s")%[receipt.recipient_en if english else receipt.recipient,receipt.proof_en if english else receipt.proof])
     var text:=""
     if sections.has(selected):
-        marks["current"]=0
+        marks[0]=0
         text=host._tr("手上这封信","The letter in hand")+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"+"\n\n".join(sections[selected])+"\n\n"
         sections.erase(selected)
     for index in range(journey.state.journal.size()-1,-1,-1):
@@ -2323,7 +2323,7 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
             if index<0 or index>=objects.size():continue
             var keepsake:Dictionary=objects[index]
             if keepsake.has("photo") or keepsake.has("manuscript"):continue
-            if not marks.has("attic"):marks["attic"]=0 if text.is_empty() else text.count("\n")+1
+            if not marks.has(-1):marks[-1]=0 if text.is_empty() else text.count("\n")+1
             text+="\n"+host._tr("第 %d 晚 · %s","Night %d · %s")%[night,host._tr(keepsake.title,keepsake.title_en)]+"\n"+host._tr(keepsake.text,keepsake.text_en)+"\n"
     for key:String in journey.state.evidence:
         var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))

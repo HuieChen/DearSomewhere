@@ -38,6 +38,7 @@ func run()->void:
         var note:String=j.journal_note(pair[0],english)
         verify(not generic.is_empty() and note!=generic and note.contains(pair[3+int(english)]),"recorded choice "+pair[2])
     j.state.day=5
+    j.state.briefings={"1":true,"2":true,"4":true,"5":true}
     for item:Dictionary in j.catalog.events:
         j.state.journal.append({"id":item.id,"day":item.day,"title":item.title,"text":"stale"})
     host.campaign.show_mail_records()
@@ -64,6 +65,35 @@ func run()->void:
         bar.value=bar.max_value
         verify(node("NotesDown").disabled,"stop on last page")
         await shot("notes-last")
+        var marked:Dictionary={}
+        host.campaign._letter_history(english,marked)
+        for day in [2,5,1,4,3]:
+            var tab:=node("RecordTab_"+str(day)) as Button
+            if not verify(is_instance_valid(tab) and tab.is_visible_in_tree(),"written tab "+str(day)):continue
+            verify(not tab.get_global_rect().intersects(body.get_global_rect()),"tab clear of writing")
+            await click(tab.name)
+            var target:=minf(bar.max_value-bar.page,body.get_paragraph_offset(marked[day]))
+            verify(absf(bar.value-target)<3,"jumps to day "+str(day))
+            verify(bar.get_global_rect().end.x<tab.get_global_rect().position.x,"scroll bar stays free")
+        var note_y:=bar.value
+        await shot("day-three")
+        if await click("MorningChat"):
+            verify(node("RecordTab_3")==null,"no tab for unheard briefing")
+            if await click("RecordTab_2"):
+                var chat_y:=bar.value
+                var actual:=body.text
+                verify(chat_y>0,"second morning located")
+                await shot("morning-two")
+                await click("MapFromMailRecords")
+                await key(KEY_ESCAPE)
+                await settle(.5)
+                body=node("CampaignJournalText") as RichTextLabel
+                bar=body.get_v_scroll_bar()
+                verify(body.text==actual and absf(bar.value-chat_y)<2,"map returns to the same morning")
+                await click("MorningChat")
+                verify(absf(bar.value-note_y)<2,"the notes kept a separate place")
+                await click("MorningChat")
+                verify(absf(bar.value-chat_y)<2,"morning position retained on swap")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(node("MailRecords")),"escape puts away paper")
     print("JOURNAL checks=%d failures=%d"%[checks,errors.size()])
