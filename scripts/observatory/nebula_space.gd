@@ -8,6 +8,7 @@ var vertices:=0
 var bounds:=AABB()
 var panorama:ShaderMaterial
 var loaded_id:=""
+var phase:=0.0
 var target_frame:=Basis.IDENTITY
 var dust_view:SubViewport
 var dust_ink:ShaderMaterial
@@ -18,6 +19,8 @@ var structure_materials:Array[ShaderMaterial]=[]
 var structure_source:=""
 var scientific_density:ImageTexture3D
 static var grain:ImageTexture3D
+const LIVE_DUST:=Vector2i(640,360)
+const PHOTO_DUST:=Vector2i(960,540)
 const FIELD_PERIOD:=512.0
 const RETREAT:=-18.0
 const STRUCTURE_START:=126.0
@@ -49,13 +52,62 @@ func closest_station(offset:Vector3)->float:
 const MIN_FOV:=26.0
 const MAX_FOV:=85.0
 const SKY_ROTATION:=Vector3(.45,.4,.2)
+const SKY_FILE:="res://assets/observatory_20261207/starmap_8k.jpg"
+
+# File decoding and mipmaps can overlap Anne's walk or a chart hover.
+# Only the main thread creates textures. Bound speculation to one chart.
+class Decode:
+	var path:String
+	var image:Image
+	var job:int
+	func _init(file:String)->void:
+		path=file
+		job=WorkerThreadPool.add_task(read_image)
+	func read_image()->void:
+		image=Image.load_from_file(path)
+		image.generate_mipmaps()
+	func finish()->Image:
+		WorkerThreadPool.wait_for_task_completion(job)
+		return image
+
+static var incoming_sky:Decode
+static var sky_cache:ImageTexture
+var incoming_chart:Decode
+
+static func prepare_sky()->void:
+	if not incoming_sky and not sky_cache:
+		incoming_sky=Decode.new(SKY_FILE)
+
+static func release_sky()->void:
+	if incoming_sky:incoming_sky.finish()
+	incoming_sky=null
+	sky_cache=null
+
+func chart_file(entry:Dictionary)->String:
+	return "res://assets/observatory_20261207/"+str(entry.get("image",str(entry.id)+".jpg"))
+
+func anticipate(entry:Dictionary)->void:
+	if loaded_id==str(entry.id):return
+	var path:=chart_file(entry)
+	if incoming_chart:
+		if incoming_chart.path==path or not WorkerThreadPool.is_task_completed(incoming_chart.job):return
+		incoming_chart.finish()
+	incoming_chart=Decode.new(path)
+
+func _exit_tree()->void:
+	if incoming_chart:
+		incoming_chart.finish()
+		incoming_chart=null
+
 func _ready()->void:
 	camera=Camera3D.new();camera.near=.1;camera.far=1500;camera.fov=50;add_child(camera)
 	var environment:=WorldEnvironment.new();var env:=Environment.new()
-	var sky_image:=Image.load_from_file("res://assets/observatory_20261207/starmap_8k.jpg")
-	sky_image.generate_mipmaps()
+	if not sky_cache:
+		prepare_sky()
+		sky_cache=ImageTexture.create_from_image(incoming_sky.finish())
+		incoming_sky=null
 	panorama=ShaderMaterial.new();panorama.shader=preload("res://scripts/observatory/panoramic_sky.gdshader")
-	panorama.set_shader_parameter("star_map",ImageTexture.create_from_image(sky_image))
+	panorama.set_shader_parameter("star_map",sky_cache)
 	var sky:=Sky.new();sky.sky_material=panorama;sky.radiance_size=Sky.RADIANCE_SIZE_32
 	env.background_mode=Environment.BG_SKY;env.sky=sky
 	env.sky_rotation=SKY_ROTATION
@@ -78,8 +130,14 @@ func build(entry:Dictionary)->void:
 	var entries=preload("res://scripts/observatory/telescope_catalog.gd").entries()
 	for i in entries.size():
 		if entries[i].id!=entry.id:continue
-		var image:=Image.load_from_file("res://assets/observatory_20261207/"+str(entries[i].get("image",str(entries[i].id)+".jpg")))
-		image.generate_mipmaps()
+		var path:=chart_file(entry)
+		var image:Image
+		if incoming_chart and incoming_chart.path==path:
+			image=incoming_chart.finish()
+			incoming_chart=null
+		else:
+			image=Image.load_from_file(path)
+			image.generate_mipmaps()
 		var texture:=ImageTexture.create_from_image(image)
 		var aim:=heading(i)
 		var rotation:=Basis.from_euler(Vector3(aim.y,-aim.x,0))
@@ -97,9 +155,9 @@ func build(entry:Dictionary)->void:
 			for x in 8:hue+=palette.get_pixel(x,y)
 		var peak:=maxf(.001,maxf(hue.r,maxf(hue.g,hue.b)))
 		var pigment:=Vector3(hue.r,hue.g,hue.b)/peak
-		dust_ink.set_shader_parameter("cool_ink",Vector3(.15,.32,.53).lerp(pigment*.29,.22))
-		dust_ink.set_shader_parameter("warm_ink",Vector3(.61,.31,.17).lerp(pigment*.54,.44))
-		dust_ink.set_shader_parameter("phase",.19+float(i)*.371)
+		dust_ink.set_shader_parameter("cool_ink",Vector3(.17,.45,.84).lerp(pigment*.52,.24))
+		dust_ink.set_shader_parameter("warm_ink",Vector3(.98,.51,.22).lerp(pigment*.79,.38))
+		phase=.19+float(i)*.371
 		_make_stars(i)
 		var sheet:=MeshInstance3D.new();var grid:=PlaneMesh.new()
 		grid.orientation=PlaneMesh.FACE_Z
@@ -228,7 +286,7 @@ func _make_volume()->void:
 		grain.create(slices[0].get_format(),64,64,64,false,slices)
 	dust_view=SubViewport.new()
 	dust_view.name="DustRadiance"
-	dust_view.size=Vector2i(960,540)
+	dust_view.size=LIVE_DUST
 	dust_view.disable_3d=true
 	dust_view.transparent_bg=true
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -267,16 +325,17 @@ func _make_stars(index:int)->void:
 	var dot:=QuadMesh.new()
 	dot.size=Vector2.ONE
 	stars.mesh=dot
-	stars.instance_count=2100
+	stars.instance_count=5600
 	for i in stars.instance_count:
 		var z:=random.randf_range(0,FIELD_PERIOD)
 		var theta:=random.randf_range(0.0,TAU)
-		var radius:=random.randf_range(6.2,33.0)
+		var near_lane:=i%5==0
+		var radius:=random.randf_range(1.8,11.0) if near_lane else random.randf_range(8.0,56.0)
 		var spot:=route_local(z)+Vector3(cos(theta)*radius,sin(theta)*radius*.82,0)
-		var width:=random.randf_range(.034,.139)
+		var width:=random.randf_range(.018,.069) if near_lane else random.randf_range(.036,.18)
 		stars.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*width),target_frame*spot))
-		var tone:=Color("c5d9ee").lerp(Color("ffe0bd"),random.randf())
-		tone.a=random.randf_range(.42,.90)
+		var tone:=Color("99c8ff").lerp(Color("ffce9b"),random.randf())
+		tone.a=random.randf_range(.46,.97)
 		stars.set_instance_color(i,tone)
 	var ink:=ShaderMaterial.new()
 	ink.shader=preload("res://scripts/observatory/passage_stars.gdshader")
@@ -288,6 +347,16 @@ func _make_stars(index:int)->void:
 	starfield.multimesh=stars
 	starfield.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.add_child(starfield)
+
+func exposure_quality(full:bool)->void:
+	dust_view.size=PHOTO_DUST if full else LIVE_DUST
+	dust_view.get_child(0).size=Vector2(dust_view.size)
+	dust_ink.set_shader_parameter("samples",48 if full else 26)
+	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func expose_motion(tangent:Vector3,speed:float)->void:
+	var shutter:=lerpf(.006,.036,smoothstep(9.0,48.0,absf(speed)))
+	starfield.material_override.set_shader_parameter("exposure_path",tangent*clampf(speed,-60,60)*shutter)
 
 func flow(seconds:float)->void:
 	dust_ink.set_shader_parameter("flow_angle",TAU*fposmod(seconds,180.0)/180.0)
@@ -308,10 +377,16 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 			paint.set_shader_parameter("approach_alpha",reveal)
 	# Atmosphere is secondary to the real survey and, where available, its
 	# reconstructed structure. Never obscure the approach with the old tunnel.
-	var measured:=scientific_density!=null and reveal>0.0 and station<360.0
-	dust_ink.set_shader_parameter("measured_gain",reveal if measured else 0.0)
-	dust_screen.material_override.set_shader_parameter("veil",1.0 if measured else lerpf(.055,.20,reveal))
+	var measured:=reveal*(1.0-smoothstep(271,342,station)) if scientific_density else 0.0
+	dust_ink.set_shader_parameter("measured_gain",measured)
+	var veil:=.06+.16*smoothstep(0,108,station)+.68*reveal
+	if structure:veil*=1.0-.62*reveal*(1.0-smoothstep(221,286,station))
+	dust_screen.material_override.set_shader_parameter("veil",lerpf(veil,1.0,measured))
 	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
+	# The local origin wraps, but the colour and spacing of distant banks
+	# continue to change. Retracing the route restores the same folds.
+	var drift:=maxf(station-260.0,0.0)
+	dust_ink.set_shader_parameter("phase",phase+.004*drift*smoothstep(0.0,140.0,drift))
 
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
 	camera.look_at(camera.position+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)),Vector3.UP)

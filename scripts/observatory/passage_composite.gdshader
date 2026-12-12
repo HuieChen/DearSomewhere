@@ -6,7 +6,10 @@ void vertex() {
     POSITION=vec4(VERTEX.xy,1.0,1.0);
 }
 void fragment(){
-    vec4 light=texture(clouds,SCREEN_UV);
+    // Resolve the interleaved fog samples before adding the sharp stars.
+    vec2 h=.65/vec2(textureSize(clouds,0));
+    vec4 light=.25*(texture(clouds,SCREEN_UV+h)+texture(clouds,SCREEN_UV-h)
+        +texture(clouds,SCREEN_UV+vec2(h.x,-h.y))+texture(clouds,SCREEN_UV+vec2(-h.x,h.y)));
     ALBEDO=light.rgb;
     ALPHA=light.a*veil;
 }
