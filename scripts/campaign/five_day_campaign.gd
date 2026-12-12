@@ -632,6 +632,9 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
         if address.size()==2:
             var ink:=UI.label(face,"",Rect2(offset+Vector2(60,145)*ratio,Vector2(296,82)),19,Color("302017"))
             ink.name="OutsideAddress"
+            ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+            ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
             ink.scale=Vector2.ONE*ratio
             ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
             ink.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
@@ -1594,12 +1597,23 @@ func map_letter_notes()->Array[String]:
     return notes
 
 # Map prompts are questions. Only something Anne heard or read belongs on the letter.
+func _cook_memory(english:bool)->String:
+    # A real line from the completed food-truck visit. Turning the
+    # envelope over or marking the truck on the map isn't enough.
+    var progress:Dictionary=journey.state.events.anonymous
+    if not progress.choices.has("2") or not progress.choices.get("0",{}).has("first"):return ""
+    var turn:Dictionary=journey.event("anonymous").steps[2].turns.back()
+    return _map_quote(turn.speaker,turn.en if english else turn.zh)
+
 func _heard_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var token:String=journey.token()
     var work:Dictionary=journey.work(journey.current_id())
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
+    if token=="anonymous:3":
+        var memory:=_cook_memory(host.preferences.values.language=="en")
+        if not memory.is_empty():notes.append(memory)
     var heard:=_heard_referrals(token,work)
     for i in range(heard.size()-1,-1,-1):
         var person:String=heard[i]
@@ -2396,8 +2410,10 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if id in State.PERSONAL_LETTERS:continue
         var progress:Dictionary=journey.state.events[id]
         var saved:Dictionary=progress.work.get(token.get_slice(":",1),{})
-        if saved.is_empty():continue
+        var memory:=_cook_memory(english) if token=="anonymous:3" else ""
+        if saved.is_empty() and memory.is_empty():continue
         var lines:Array[String]=[]
+        if not memory.is_empty():lines.append(memory)
         var mark:=_excerpt(saved)
         if not mark.is_empty():lines.append(excerpt_line(mark))
         if token=="anonymous:3" and saved.get("read_shop_note",false):
@@ -2412,6 +2428,9 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if places.has(guess):
             lines.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
         if lines.is_empty():continue
+        if id=="anonymous" and progress.choices.get("0",{}).has("first"):
+            var index:=int(token.get_slice(":",1))-1
+            lines.push_front(preload("res://scripts/campaign/map_mail.gd").ADDRESS[index][int(english)])
         if not sections.has(id):sections[id]=[]
         sections[id].append_array(lines)
     for token:String in State.DELIVERY_MILESTONES:

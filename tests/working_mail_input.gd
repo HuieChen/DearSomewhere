@@ -194,6 +194,14 @@ func _map_check()->void:
         var fresh:Dictionary=j.state.duplicate(true)
         for number:int in route:
             verify(j.sort_unsigned(number),"select order "+str(route))
+            if number==1:
+                var last:bool=j.unsigned_remaining().size()==1
+                verify(str(j.current_step().turns).contains("剩下的请继续核对")!=last,"only mention other letters if still carried")
+            if number==3:
+                var remembered:String=host.campaign._cook_memory(english)
+                verify(remembered.is_empty()==(route.find(2)>route.find(3)),"recall the cook only after the visit")
+                if not remembered.is_empty():
+                    verify(remembered in host.campaign._heard_letter_notes() and remembered in host.campaign._letter_history(english),"the same words on map and in records")
             verify(j.submit(j.token(),{"heard":true},j.current_step().place)=="" and j.load_journey(),"resume order "+str(route))
         verify(j.state.events.anonymous.done,"three and only three signed letters")
         j.state=fresh
@@ -216,6 +224,9 @@ func _map_check()->void:
     await shot("three-hunches")
     await click("MapSpread")
     verify(node("TraceLetter")!=null and node("MapEnvelope1")==null,"compare one")
+    var carried:=node("OutsideAddress") as Label
+    verify(carried!=null and carried.get_line_count()*carried.get_line_height()<=carried.size.y and carried.size.x<299,"ink stays on the selected envelope")
+    await shot("trace-one")
     await click("MapSpread")
     verify(node("MapEnvelope1")!=null and node("TraceLetter")==null,"lay the three back out")
     verify(j.load_journey() and j.token()=="anonymous:2" and j.work("anonymous").hypothesis=="food_truck","second chosen before first")

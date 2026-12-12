@@ -1,6 +1,6 @@
 extends RefCounted
 ## Keys index the authored sorting options, never their position on screen.
-## The hints describe relations among those same three unclaimed pieces.
+## The hints link the three letters and, later, four parcels on the counter.
 const NAMES:={
     "theo":[["商号","Shop"],["家书","Family"],["退件","Return"]],
     "radio":[["衣物","Clothes"],["工具","Tools"],["返修","Repair"],["唱片","Records"]]}

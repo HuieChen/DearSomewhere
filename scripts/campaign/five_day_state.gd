@@ -212,6 +212,12 @@ func current_step(id:String="")->Dictionary:
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
+    if id=="anonymous" and index==1 and state.events[id].choices.has("2") and state.events[id].choices.has("3"):
+        # Last stop. Do not ask Anne to check letters that have already been received.
+        var turns:Array=current.turns
+        turns=turns.filter(func(turn:Dictionary):return not str(turn.zh).contains("剩下的请继续核对") and turn.get("source_id","")!="c16_0462")
+        turns.insert(2,{"speaker":"宇星晴","zh":"给我呀？那天我在旁边笑，Rae 说回头能剪掉。","en":"For me? I was laughing right next to the mic. Rae said she could cut it out."})
+        current.turns=turns
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
     return current
