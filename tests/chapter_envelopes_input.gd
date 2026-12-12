@@ -37,7 +37,16 @@ func run()->void:
 			var ink := node("ChapterFlapInk%d"%day) as Label
 			verify(ink==null if english else ink!=null and ink.text=="章节" and ink.is_visible_in_tree(),
 				"chapter flap uses the selected locale %d"%day)
+		var status:=node("ChapterStatus") as Label
+		verify(status!=null and ("Start the morning" if english else "从早晨开始") in status.text,"fresh first morning is not labelled as a save")
 		await shot("chapters-first")
+		# The top edge of envelope two overlaps the bottom corner of one.
+		await click_at(Vector2(456,558)*Vector2(1600,900)/Vector2(1920,1080))
+		if not verify(node("ChapterDay1")!=null and not journey.has_save(),"the foreground locked envelope shields the letter behind it"):
+			quit(1)
+			return
+		verify(("Not reached" if english else "还没到") in status.text and status.get_line_count()==1,"the locked day explains itself on one line")
+		await shot("chapters-locked")
 		await key(KEY_ESCAPE)
 		verify(host.view=="title" and node("ChapterDay1")==null and not journey.has_save(),"cancel preserves empty slot")
 		verify(root.gui_get_focus_owner()==node("ContinueShift"),"Esc restores keyboard focus to Chapter")
@@ -68,6 +77,9 @@ func run()->void:
 			if not verify(node("ChapterDay%d"%day)!=null,"chapter menu reopens on day %d; scene=%s busy=%s modal=%s disk=%s"%[day,host.view,host.busy,host.modal,journey.last_error]):
 				await shot("unexpected-cover")
 				break
+			var current:=int(journey.state.day)
+			verify(("Continue" if english else "继续上次进度") in node("ChapterDay%d"%current).accessibility_name,"current progress is distinct from an older day")
+			verify(("Load save" if english else "读取存档") in node("ChapterDay%d"%day).accessibility_name,"saved day %d has a load action"%day)
 			if day==4:await shot("chapters-unlocked")
 			if english:
 				node("ChapterDay%d"%day).grab_focus()
@@ -91,12 +103,16 @@ func run()->void:
 		journey.save()
 		await click("ContinueShift")
 		if await wait_for_board():
+			verify(("Start the morning" if english else "从早晨开始") in node("ChapterDay1").accessibility_name,"legacy day one describes its actual starting point")
 			verify(not node("ChapterDay1").disabled and node("ChapterDay2").disabled and not node("ChapterDay5").disabled,"old day-five save exposes its actual day and first morning")
 			await click("ChapterDay1")
 			await arrive()
 			verify(journey.chapter_available(5) and int(journey.state.day)==1,"old journey survives opening day one")
 	print("CHAPTER_ENVELOPES checks=",checks," failures=",errors.size())
 	host.sound.shutdown()
+	var until:=Time.get_ticks_msec()+1500
+	while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<until:await process_frame
+	verify(not host.sound.has_pending_playbacks(),"retire chapter audio before teardown")
 	host.queue_free()
 	await process_frame
 	quit(0 if errors.is_empty() else 1)

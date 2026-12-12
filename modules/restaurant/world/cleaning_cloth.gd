@@ -11,11 +11,11 @@ const HOME := Vector2(455, 742)
 const CAPACITY_KG := 0.01
 
 func resting_position() -> Vector2:
-	return Vector2(555, 744) if world.backdrop_context.get("food_truck", false) else HOME
+	return Vector2(566, 693) if world.backdrop_context.get("food_truck", false) else HOME
 
 func _ready() -> void:
 	position = resting_position()
-	z_index = 42
+	_sync_counter_depth()
 
 func _draw() -> void:
 	paint(self)
@@ -65,6 +65,15 @@ func wipe_segment(from: Vector2, to: Vector2) -> float:
 		queue_redraw()
 	return moved
 
+# The narrow strip behind the sink is usable even with a pan in the basin.
+# Parked tools stay below the vessel. Only a held tool passes over its rim.
+func _sync_counter_depth() -> void:
+	var at_sink: bool = world.backdrop_context.get("food_truck",false) and world.pan.faucet_art.BASIN_RECT.grow(45).has_point(position)
+	z_index = 3 if at_sink and not active else 42
+
+func _behind_pan(point: Vector2) -> bool:
+	return z_index == 3 and preload("res://modules/restaurant/world/pan_geometry.gd").painted_at(world.pan.local_point(point))
+
 func _input(event: InputEvent) -> void:
 	if not world.controls_enabled: return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -73,8 +82,9 @@ func _input(event: InputEvent) -> void:
 			_drag_to(point)
 			release_tool(world.backdrop_script != null)
 			get_viewport().set_input_as_handled()
-		elif event.pressed and Rect2(position-Vector2(50,26), Vector2(100,52)).has_point(point) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
+		elif event.pressed and Rect2(position-Vector2(50,26), Vector2(100,52)).has_point(point) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active and not _behind_pan(point):
 			active = true
+			_sync_counter_depth()
 			grab_offset = position - point
 			if world.audio.truck_mix: world.audio.play_effect("wipe", .23)
 			world.held_changed.emit("抹布")
@@ -108,6 +118,8 @@ func release_tool(leave_on_counter := false) -> void:
 	if not active: return
 	active = false
 	if not leave_on_counter: position = resting_position()
+	_sync_counter_depth()
+	if _behind_pan(position): position = resting_position()
 	world.held_changed.emit("")
 
 func _notification(what: int) -> void:

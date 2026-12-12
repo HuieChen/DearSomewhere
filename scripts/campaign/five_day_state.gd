@@ -19,6 +19,7 @@ const DELIVERY_MILESTONES := {
     "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
     "music_home:2":{"recipient":"小浣熊","recipient_en":"Raccoon","item":"音乐贺卡","item_en":"Musical card","proof":"小浣熊听见怪兽吼，认出了朋友寄来的贺卡。","proof_en":"Raccoon heard the roar and recognised the card from their friend."}
 }
+const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
 const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
 
 signal task_marked(key: String)
@@ -115,6 +116,8 @@ func _valid_chapter(day:int)->bool:
 func _snapshot()->Dictionary:
     var snapshot:=state.duplicate()
     snapshot.erase("chapter_saves")
+    # One sheet belongs to the journey. Chapter replay must not revive erased drafts.
+    snapshot.erase("private_sheet")
     return snapshot.duplicate(true)
 
 func select_chapter(day:int)->bool:
@@ -126,7 +129,10 @@ func select_chapter(day:int)->bool:
     slots[str(state.day)]=_snapshot()
     # Old saves have no earlier chapters. Day one is always reconstructible.
     state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
+    _restore_last_draft()
     state["chapter_saves"]=slots
+    if previous.has("private_sheet"):state.private_sheet=previous.private_sheet
+    else:state.erase("private_sheet")
     _restore_entrusted_mail()
     if save():return true
     state=previous
@@ -140,10 +146,15 @@ func event(id:String)->Dictionary:
 # These are Anne’s printed notes. Resolve them from the committed choice so an
 # older save and a language change describe the same journey, without rewriting it.
 func journal_note(id:String,english:bool,fallback:String="")->String:
+    if id=="somewhere" and state.events.somewhere.choices.get("0",{}).get("paper_flight",false):
+        return "My last sheet of paper." if english else "我的最后一张信纸。"
     var item:=event(id)
     var flags:Dictionary=state.get("flags",{})
     var line:Array=[]
     match id:
+        "war_letter":
+            if flags.get("war_sealed",false):
+                line=["门牌换了，旧职务还在。Arthur 收到信时，封口是好的。","The number had changed, but the old job title was still there. I gave Arthur the letter unopened."]
         "returned_mayor":
             match flags.get("mayor_reply",""):
                 "ask":line=["替南星问了一句，狗也能报名吗？","I asked if dogs could sign up too."]
@@ -211,6 +222,14 @@ func current_step(id:String="")->Dictionary:
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
     var current: Dictionary = item.steps[index].duplicate(true)
+    if id=="war_letter" and index==2 and state.flags.get("war_sealed",false):
+        for turn:Dictionary in current.turns:
+            var row:Array=PublicRoute.CHANGES.get(turn.get("source_id",""),[])
+            if row.size()==2:
+                turn.zh=row[0]
+                turn.en=row[1]
+    if current.get("kind")=="talk" and current.has("turns"):
+        preload("res://scripts/campaign/conversation_direction.gd").prepare(current,id+":"+str(index))
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
@@ -316,11 +335,15 @@ func work(id:String)->Dictionary:
     return state.events[id].work.get(str(int(state.events[id].step)),{}).duplicate(true)
 
 func remember(id:String,key:String,value:Variant)->bool:
+    return remember_fields(id,{key:value})
+
+# Commit related work (e.g. a board and its undo history) in one save.
+func remember_fields(id:String,fields:Dictionary)->bool:
     if not available(id) or state.events[id].done:return false
     var before:=state.duplicate(true)
     var index:=str(int(state.events[id].step))
     if not state.events[id].work.has(index):state.events[id].work[index]={}
-    state.events[id].work[index][key]=value.duplicate(true) if value is Dictionary or value is Array else value
+    state.events[id].work[index].merge(fields.duplicate(true),true)
     if save():return true
     state=before;return false
 
@@ -423,7 +446,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
-    var error:="" if personal_pickup else validate(step,answer)
+    var sealed_check:bool=expected_token=="war_letter:1" and PublicRoute.proven(answer) and PublicRoute.proven(work(id).get("answer",{})) and state.events[id].choices.get("0",{}).get("seen",[]).any(func(n):return int(n)==0)
+    var error:="" if personal_pickup or sealed_check else validate(step,answer)
     if not error.is_empty():return error
     if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
         return "箱内相框还没固定好。"
@@ -442,6 +466,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         progress.choices["2"]={"choice":answer.claim_piece}
         progress.step=2
     if expected_token=="maya_private:0":progress.collected=true
+    if step.kind=="talk" and progress.work.has(str(int(progress.step))):
+        progress.work[str(int(progress.step))].erase("bookmark")
     if expected_token=="radio:3" and work(id).get("radio_tuned",false):
         progress.choices[str(int(progress.step))].radio_tuned = true
     if step.kind=="talk" and answer.has("heard_mail"):
@@ -449,9 +475,21 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         for detail:String in answer.heard_mail:news["mail/"+detail]=true
         state.heard_town_news=news
     for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
+    if expected_token=="war_letter:1" and not sealed_check:
+        state.flags.war_opened=true
+    if sealed_check:
+        state.flags.war_sealed=true
+        state.evidence.war_identity=PublicRoute.NOTE[0]
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
+    # v1 encodes the old envelope and farewell as two extra steps. Retain
+    # that slot count so old completed chapters and their backups still load.
+    if expected_token=="somewhere:0":
+        progress.choices["0"]["paper_flight"]=true
+        progress.step=item.steps.size()
+        progress.work.erase("0")
+        state["flight_pending"]=true
     if id=="anonymous":
         var pending:=unsigned_remaining()
         progress.step=item.steps.size() if pending.is_empty() else pending[0]
@@ -589,9 +627,11 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             for index:Variant in answer.get("strikes",[]):
                 if not (index is int or index is float) or float(index)!=float(int(index)) or int(index)<0 or int(index)>=step.sentences.size():return "划改位置无效。"
         "write":
-            if str(answer.get("text","")).strip_edges().is_empty():return "写下一句话就好。"
-            if str(answer.text).length()>2000:return "这张纸最多容纳两千字。"
-            if str(answer.get("recipient","")).strip_edges().is_empty():return "先写上收件人。"
+            if step.get("kind")=="write" and token()!="somewhere:0":
+                if str(answer.get("text","")).strip_edges().is_empty():return "写下一句话就好。"
+                if str(answer.get("recipient","")).strip_edges().is_empty():return "先写上收件人。"
+            if str(answer.get("text","")).length()>2000:return "这张纸最多容纳两千字。"
+            if str(answer.get("address","")).length()>80:return "称呼最多八十字。"
         "sound":
             if not answer.get("found",false):return "走近声音的来源，再拿起贺卡。"
         _:
@@ -679,6 +719,14 @@ func _valid_save(parsed:Variant)->bool:
     if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:return false
     return true
 
+func _restore_last_draft()->void:
+    var progress:Dictionary=state.events.somewhere
+    if progress.done or int(progress.step) not in [1,2]:return
+    var work_page:Dictionary=progress.work.get("0",{})
+    work_page.answer=progress.choices.get("0",work_page.get("answer",{})).duplicate(true)
+    progress.work["0"]=work_page
+    progress.step=0
+
 func load_journey()->bool:
     last_error=""
     for candidate:String in [path,path+".bak"]:
@@ -720,6 +768,7 @@ func load_journey()->bool:
                     if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
         if state.evidence.has("ingredients"):
             state.evidence.ingredients=event("recipe").steps[1].gives.ingredients
+        _restore_last_draft()
         _restore_mail_decisions()
         _restore_entrusted_mail()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))

@@ -82,9 +82,12 @@ func _rinse(point:Vector2,water:float,dt:float)->float:
 	world.pan.runoff.drained_ml+=drained
 	return drained
 
+func resting_position() -> Vector2:
+	return Vector2(320, 691) if world.backdrop_context.get("food_truck",false) else Vector2(372, 750)
+
 func _ready() -> void:
-	position = Vector2(372, 750)
-	z_index = 43
+	position = resting_position()
+	_sync_counter_depth()
 	painted = Art.food("sponge")
 	if painted:
 		footprint = Art.fit(painted, Vector2(0, -1), Vector2(56, 32))
@@ -102,6 +105,15 @@ func paint(target: Node2D) -> void:
 			var phase:=fmod(rinse_phase+i*.37,1.0)
 			target.draw_circle(Vector2(-16+i*15,12+phase*4),1.0+minf(absorbed_ml/50.0,1.4),Color("91bdc9"))
 
+# The narrow strip behind the sink is usable even with a pan in the basin.
+# Parked tools stay below the vessel. Only a held tool passes over its rim.
+func _sync_counter_depth() -> void:
+	var at_sink: bool = world.backdrop_context.get("food_truck",false) and world.pan.faucet_art.BASIN_RECT.grow(45).has_point(position)
+	z_index = 3 if at_sink and not active else 43
+
+func _behind_pan(point: Vector2) -> bool:
+	return z_index == 3 and preload("res://modules/restaurant/world/pan_geometry.gd").painted_at(world.pan.local_point(point))
+
 func _input(event: InputEvent) -> void:
 	if not world.controls_enabled: return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -110,8 +122,9 @@ func _input(event: InputEvent) -> void:
 			_move_over_surface(point)
 			release_tool()
 			get_viewport().set_input_as_handled()
-		elif event.pressed and footprint.grow(3).has_point(point - position) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active:
+		elif event.pressed and footprint.grow(3).has_point(point - position) and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil() and not world.pan.active and not _behind_pan(point):
 			active = true
+			_sync_counter_depth()
 			grab_offset = position-point
 			world.audio.play_effect("wipe",.24)
 			world.held_changed.emit("清洁海绵")
@@ -155,6 +168,8 @@ func _wipe_water(before:Vector2,after:Vector2,capacity:float)->float:
 func release_tool() -> void:
 	if not active: return
 	active = false
+	_sync_counter_depth()
+	if _behind_pan(position): position = resting_position()
 	world.held_changed.emit("")
 
 func _notification(what: int) -> void:

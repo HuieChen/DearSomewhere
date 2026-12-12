@@ -75,6 +75,19 @@ func _place_feet(at: Vector2, lift: float) -> void:
 	foot = at
 	_foot_lift = lift
 
+# Mingming has a single standing pose. A change of errand is not a walk
+# through the market. Wait for both stops to clear the frame, even if the
+# camera is between them. Keep the hit area and the speech cue with her.
+func _try_change_grocer_stop() -> void:
+	var canvas := get_global_transform_with_canvas()
+	var frame := get_viewport_rect().grow(32.0)
+	var bounds := portrait.get_rect().merge(bubble.get_rect().grow(6.0))
+	if frame.intersects(canvas * bounds): return
+	bounds.position += _daily_stop - foot
+	if frame.intersects(canvas * bounds): return
+	conversation_requested = false
+	_place_feet(_daily_stop, 0.0)
+
 func _walk_to_daily_stop(delta: float) -> void:
 	var screen := get_viewport_rect()
 	var inverse := get_global_transform_with_canvas().affine_inverse()
@@ -102,7 +115,10 @@ func _process(delta:float)->void:
 	var can_interact: bool = not allowed.is_valid() or allowed.call()
 	var present := is_visible_in_tree() and not entering_shop
 	if present and can_interact and _has_daily_stop and foot != _daily_stop:
-		_walk_to_daily_stop(delta)
+		if character_id == "grocer":
+			_try_change_grocer_stop()
+		else:
+			_walk_to_daily_stop(delta)
 	ready_to_talk=present and can_interact and absf(courier.foot.x-foot.x)<290.0
 	# An open shop still needs its invitation after the resident's news is read.
 	bubble.visible = ready_to_talk and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())

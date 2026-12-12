@@ -73,7 +73,7 @@ func _ready() -> void:
 	kitchen.shift_completed.connect(func(value: Dictionary):result = value.duplicate(true))
 	kitchen.exit_requested.connect(_leave)
 	viewport.add_child(kitchen)
-	var close := UI.paper_close(self, Rect2(1524,12,64,60), _press_close_button)
+	var close := UI.paper_close(self, Rect2(1516,17,69,64), _press_close_button)
 	close.name = "CloseCooking"
 	UI.apply_button_style(close)
 	close.clip_text = false

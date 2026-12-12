@@ -5,9 +5,11 @@ class Source extends Button:
     signal returned
     var station:Control
     var grip:Vector2
+    var in_transit:=false
 
     func _get_drag_data(at:Vector2)->Variant:
         grip=at
+        in_transit=true
         var preview:=Control.new()
         preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
         var face:=get_node("Face").duplicate(0) as Control
@@ -20,10 +22,23 @@ class Source extends Button:
         return self
 
     func _notification(what:int)->void:
-        if what==NOTIFICATION_DRAG_END and is_instance_valid(get_node_or_null("Face")):
+        # Viewport broadcasts DRAG_END even to other mail left on this counter.
+        if what==NOTIFICATION_DRAG_END and in_transit:
+            in_transit=false
+            if not is_instance_valid(get_node_or_null("Face")):return
             self_modulate.a=1.0
             get_node("Face").modulate.a=1.0
             if not is_drag_successful():returned.emit()
+
+# A delivery carries its own action slip. Keep it off the dragged artwork
+# without changing pickup, sorting or map drags that share Source.
+class OfferedLetter extends Source:
+    var lift_motion:Tween
+
+    func _get_drag_data(at:Vector2)->Variant:
+        if station.get_meta("offering",false):return null
+        get_node("Face/LetterAction").hide()
+        return super._get_drag_data(at)
 
 class Destination extends Button:
     signal received(item:Source)
@@ -37,7 +52,7 @@ class Destination extends Button:
 
     func _draw_receiving_mark() -> void:
         var engaged:=has_focus() or is_hovered()
-        var center:=size*Vector2(.5,.75)
+        var center:=Vector2(size.x*.5,74)
         var ink:=Color("574734")
         var stock:=Color("fff0cf")
         var paper:=Rect2(center-Vector2(12,20 if engaged else 25),Vector2(24,15))
@@ -66,44 +81,65 @@ class FieldNotes extends Control:
     var tab:Button
     var title:String
 
-    func setup(sources:Array[String],envelope:Rect2,english:bool)->void:
+    func setup(sources:Array[String],envelope:Rect2,english:bool,inside_shop:bool)->void:
         name="FieldNotes"
         mouse_filter=Control.MOUSE_FILTER_IGNORE
         set_process_input(false)
+        sources=sources.filter(func(line:String)->bool:return not line.strip_edges().is_empty())
         if sources.is_empty():return
         title="Field notes" if english else "随信手记"
         tab=UI.tool_action(self,title,Rect2(envelope.get_center().x-132,envelope.end.y+6,264,58),_toggle)
         tab.name="ReadCarriedObservations"
         tab.add_theme_font_size_override("font_size",28)
-        slip=UI.stationery(self,Rect2(104,574,1392,306))
+        # Compare beside the envelope, above the street. Size once for the
+        # tallest page so that turning back and forth never shifts the arrows.
+        var paper_x:=640 if envelope.position.x<800 else 38
+        slip=UI.stationery(self,Rect2(paper_x,40,922,444))
         slip.name="CarriedObservationSlip"
         slip.hide()
-        var first:=_row("FieldObservation",16,UI.ACTION_INK)
-        pages=MapPaper.source_pages(sources,first,3)
-        if pages.is_empty():
-            tab.hide()
-            return
+        var first:=_row("FieldObservation",26,UI.ACTION_INK)
+        var first_source:Array[String]=[sources[0]]
+        pages=MapPaper.source_pages(first_source,first,3)
         first.text=pages.pop_front()
         first.size.y=first.get_line_count()*44+4
-        first.position.y=18
-        var compare_at:=first.position.y+first.size.y+8
-        slip.size.y=compare_at+(158 if not pages.is_empty() else 16)
-        slip.position.y=882-slip.size.y
-        slip.get_node("PaperStock").size=slip.size
-        if not pages.is_empty():
-            comparison=_row("FieldComparison",compare_at,Color("365c55"))
+        var bottom:=first.position.y+first.size.y
+        var rest:Array[String]=sources.slice(1)
+        if not pages.is_empty() or not rest.is_empty():
+            comparison=_row("FieldComparison",bottom+18,Color("365c55"))
+            pages.append_array(MapPaper.source_pages(rest,comparison,4))
+            var lines:=1
+            for words in pages:
+                comparison.text=words
+                lines=maxi(lines,comparison.get_line_count())
+            comparison.size.y=lines*44+4
+            bottom=comparison.position.y+comparison.size.y
             _turn(0)
         if pages.size()>1:
-            var back:=UI.tool_action(slip,"◀",Rect2(26,compare_at+34,76,68),_turn.bind(-1))
+            var back:=UI.tool_action(slip,"◀",Rect2(361,bottom+10,82,64),_turn.bind(-1))
             back.name="PreviousFieldSource"
             back.accessibility_name="Previous note" if english else "上一条"
-            var forward:=UI.tool_action(slip,"▶",Rect2(1290,compare_at+34,76,68),_turn.bind(1))
+            var forward:=UI.tool_action(slip,"▶",Rect2(479,bottom+10,82,64),_turn.bind(1))
             forward.name="NextFieldSource"
             forward.accessibility_name="Next note" if english else "下一条"
+            bottom+=74
             set_process_input(true)
+        slip.size.y=bottom+26
+        # Portraits stand higher behind an indoor shop counter.
+        slip.position.y=872-slip.size.y if inside_shop else roundf(266-slip.size.y*.5)
+        var stock:=slip.get_node("PaperStock") as NinePatchRect
+        stock.size=slip.size
+        # Carry the existing fibre at its native density within the cut edges.
+        stock.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
+        var grain:=TextureRect.new()
+        grain.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        grain.self_modulate.a=.55
+        grain.texture=preload("res://scripts/ui/paper_fibre.gd").MASK
+        grain.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        grain.stretch_mode=TextureRect.STRETCH_TILE
+        UI.place(grain,stock,Rect2(Vector2.ZERO,slip.size))
 
     func _row(id:String,y:float,ink:Color)->Label:
-        var row:=UI.label(slip,"",Rect2(118,y,1156,138),31,ink)
+        var row:=UI.label(slip,"",Rect2(36,y,850,180),30,ink)
         row.name=id
         row.add_theme_font_override("font",UI.ACTION_FONT)
         row.add_theme_constant_override("line_spacing",-2)

@@ -275,7 +275,7 @@ func run()->void:
 	await wait_s(.3)
 	check(room.greeted and room.fridge_entry.taps > 0 and room.cupboard_entry.taps == 0, "first entry indicates one door without moving both")
 	var notice_heading := "Kitchen" if lang == "en" else "厨房须知"
-	var notice_body := "Heat off.\nTools away." if lang == "en" else "用完关火。\n刀具放回原处。"
+	var notice_body := "After use,\nturn heat off.\nStow tools." if lang == "en" else "用完关火。\n刀具放回原处。"
 	check(room.window_note.on_window and room.window_note.mood == null and room.window_note.heading.text == notice_heading and room.window_note.body.text.begins_with(notice_body), "the window carries kitchen notices")
 	check(not room.window_note.full_text.contains("Xianyu") and not room.window_note.full_text.contains("咸鱼") and not room.window_note.full_text.contains("Anne"), "the window notice has no spoken greeting or signature")
 	check(room.window_note.body.get_theme_font_size("font_size") >= 19 and room.window_note.body.get_line_count() <= room.window_note.page_lines, "intro note is readable without paging")

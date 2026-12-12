@@ -212,24 +212,61 @@ func surface_tools()->void:
 	var next:=button(ui,"▶",Rect2(520,637,54,37),func():_turn_folio(1))
 	next.name="NextMaterial"
 	next.accessibility_name=t("下一页素材","Next material page")
-	var random:=button(ui,t("随机换页","Random page"),Rect2(242,631,162,48),_random_material)
+	var random:=button(ui,t("随机换页","Shuffle"),Rect2(242,631,162,48),_random_material)
 	random.name="RandomMaterial"
 	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
 	stored.name="SavedScraps"
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
-	var requests:=button(ui,t("看代写来信","Read requests"),Desk.LETTERS,open_requests)
+	var requests:=button(ui,t("看代写来信","Requests"),Desk.LETTERS,open_requests)
 	requests.name="ResidentLetters"
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit:=button(ui,"",Tools.AREAS[tool[0]],tool[3],true)
 		hit.name=tool[1]
 		hit.accessibility_name=tool[2]
-	var pull:=button(ui,t("换信纸 / 信封","Change paper / envelope"),Desk.DRAWER_PULL,open_stationery)
+	var pull:=button(ui,t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery)
 	pull.name="StationeryDrawer"
+	pull.accessibility_name=t("换信纸 / 信封","Change paper or envelope")
+	_build_desk_guide()
 	status=label(ui,"",Rect2(720,125,668,35),20)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	ui.accessibility_description=t("从左侧素材夹剪下纸片，贴到中间的信纸上。","Cut from the folio and arrange the pieces on the letter.")
+
+func _build_desk_guide()->void:
+	var paper:=preload("res://scripts/ui/paper_ui.gd")
+	var strip:=Panel.new()
+	strip.name="CollageGuide"
+	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	strip.position=Vector2(66,27)
+	strip.size=Vector2(1110,83)
+	strip.add_theme_stylebox_override("panel",paper.label_stock(Color("f5e6c9"),Vector2(18,9)))
+	ui.add_child(strip)
+	var commissioning:=Source.CASES.has(active_letter())
+	var steps:=[
+		[t("1   挑一片","1   Pick a scrap"),t("点左边的图案，或沿虚线裁","Click a motif or trace its edge")],
+		[t("2   自由拼贴","2   Arrange it"),t("按来信选素材，位置随你","Follow their wishes, lay it out freely") if commissioning else t("在信纸上拖动，贴几片都行","Drag on the page. One or many.")],
+		[t("3   折信、封口","3   Fold and seal"),t("拼好后点右上方的火漆章","Click the wax stamp at top right")]]
+	for i in 3:
+		var heading:=label(strip,steps[i][0],Rect2(30+365*i,8,345,34),25,Color("964933"))
+		heading.name="Step"+str(i)
+		label(strip,steps[i][1],Rect2(30+365*i,43,354,34),20)
+	var toggle:=button(ui,"",Rect2(1194,42,121,48),func():
+		state.guide_hidden=not state.get("guide_hidden",false)
+		_sync_desk_guide()
+		defer_save())
+	toggle.name="ToggleGuide"
+	_sync_desk_guide()
+
+func _sync_desk_guide()->void:
+	if not is_instance_valid(ui):return
+	var strip:=ui.get_node_or_null("CollageGuide") as Panel
+	if not strip:return
+	strip.visible=not state.get("guide_hidden",false)
+	ui.get_node("ToggleGuide").text=t("收起","Hide") if strip.visible else t("怎么拼","How to")
+	var started:bool=not composer.fragments.is_empty()
+	for i in 3:
+		strip.get_node("Step"+str(i)).add_theme_color_override("font_color",Color("37665d") if i==int(started) else Color("805137"))
 
 func _show_stock(page:int)->void:
 	var printed:=ui.get_node_or_null("PrintedStock") as CutSheet
@@ -580,6 +617,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 
 func _edited_sheet()->void:
+	_sync_desk_guide()
 	draft().erase("folding")
 	defer_save()
 

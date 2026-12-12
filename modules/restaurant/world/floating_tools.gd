@@ -39,7 +39,12 @@ func _process(_delta: float) -> void :
 			if body.get("turning") == true or world.blade_beneath(body) or body.get_meta("batch_carried", false) or (body.position.y < 620.0 and not world.pan.contains(body.position)):
 				var art: Node2D = body.get_node_or_null("FoodArt")
 				if art: wanted.append(art)
-		if world.pan.active or world.pan.falling:
+		# At the sink the spout must remain in front of the back rim, even
+		# before button-up. Keep the physical pan, food and lid in one layer.
+		var lifted: bool = world.pan.active or world.pan.falling
+		if lifted and world.backdrop_context.get("food_truck", false) and world.pan.tap_impact().is_finite():
+			lifted = false
+		if lifted:
 			wanted.append(world.pan.pan_back)
 			wanted.append(world.pan.pan_front)
 			wanted.append(world.pan.pan_surface)
@@ -59,7 +64,7 @@ func _process(_delta: float) -> void :
 					if is_instance_valid(tool._rim_visual): wanted.append(tool._rim_visual)
 		var lid_in_front: bool = world.lid.z_index > world.pan.pan_back.z_index
 		var lid_moving: bool = world.lid.active or world.lid.returning or world.lid.seating or world.lid._flight or world.lid._settling > 0.0
-		if lid_in_front and (lid_moving or (world.lid.covered and (world.pan.active or world.pan.falling))):
+		if lid_in_front and (lid_moving or (world.lid.covered and lifted)):
 			wanted.append(world.lid)
 		if world._knife_held: wanted.append(world._knife_visual)
 		if world.sponge.active: wanted.append(world.sponge)

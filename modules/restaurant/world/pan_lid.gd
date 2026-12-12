@@ -4,7 +4,7 @@ const Tuning=preload("res://modules/restaurant/domain/physical_tuning.gd")
 ## 2D proxies; motion, contacts, angular inertia and gravity use native bodies.
 const Geometry = preload("res://modules/restaurant/world/pan_geometry.gd")
 var HOME := Vector2(1216,554)
-const REST_ANGLE := -1.12
+var REST_ANGLE := -1.12
 const REST_SCALE := Vector2(0.74,0.9)
 const RIM := Geometry.PROJECTED_RADIUS
 var world: Node2D
@@ -69,9 +69,10 @@ func release_near_pan(pointer: Vector2) -> void:
 
 func _ready() -> void:
 	if world.backdrop_context.get("food_truck", false):
-		HOME = Vector2(1430,677)
+		HOME = Vector2(422,532)
+		REST_ANGLE = -.09
 	_stand = Node2D.new()
-	_stand.position = HOME + Vector2(0,115)
+	_stand.position = HOME + Vector2(0,49 if world.backdrop_context.get("food_truck",false) else 115)
 	# The base, parked lid and near prongs all sit behind the skillet.
 	_stand.z_index = 0
 	world.add_child(_stand)

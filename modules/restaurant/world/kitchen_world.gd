@@ -93,6 +93,11 @@ var _food_drag_offset: = Vector2.ZERO
 var _food_drag_origin: = Vector2.ZERO
 var _food_drag_moved: = false
 var _food_drag_from_storage: = false
+# Touching food must not yet unplate it, take a whole batch or stop the heat.
+var _pressed_food: RigidBody2D
+var _pressed_anchor := Vector2.ZERO
+var _pressed_color := Color.WHITE
+var _pressed_single := false
 var _drag_group: Array[Dictionary] = []
 var _food_art: Script
 var _held_foreground: Node2D
@@ -441,8 +446,56 @@ func _process(delta: float) -> void :
 	audio.update_kitchen(self)
 	queue_redraw()
 
-func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float) -> void:
+# The hand aims at the painted opening, not the bottom collider. Move a
+# handful together so two pieces never get steered to the same rim point.
+func _pan_release_center() -> Vector2:
+	if not backdrop_context.get("food_truck", false) or not is_instance_valid(_held):
+		return Vector2.INF
+	if lid.covered or pan.active or pan.falling or absf(pan.angle) > .2 or _held.get_meta("is_container", false) or _is_whole_egg(_held):
+		return Vector2.INF
+	var aim: Vector2 = pan.local_point(to_local(held_grip.target))
+	const mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+	var within_rim: bool = ((aim - mouth.CENTER) / (mouth.RADIUS + Vector2(5, 4))).length_squared() <= 1.0
+	var above_rim := aim.y >= 494.0 and aim.y < 582.0 and absf(aim.x - 810.0) <= 107.0
+	if not (within_rim or above_rim): return Vector2.INF
+	var left := 0.0
+	var right := 0.0
+	var below := 0.0
+	for part in _drag_group:
+		var shift: Vector2 = part.offset.rotated(-pan.angle) / mouth.ART_SCALE
+		left = minf(left, shift.x)
+		right = maxf(right, shift.x)
+		below = maxf(below, shift.y)
+	var center: Vector2 = pan.local_point(to_local(held_grip.target - held_grip.local_anchor.rotated(_held.rotation)))
+	center.x = clampf(center.x, 750.0 - left, 870.0 - right)
+	center.y = minf(aim.y, 543.0 - below)
+	return pan.point(center)
+
+func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: Vector2 = Vector2.INF) -> void:
 	var requested: Vector2 = hand.target
+	if landing.is_finite():
+		# Clear the side before moving inward. A release below the visible rim
+		# must not keep pressing either the pan floor or the previous portion.
+		var here: Vector2 = pan.local_point(body.position)
+		if absf(here.x - 810.0) > 94.0 or here.y > 601.0:
+			var goal: Vector2 = pan.local_point(landing)
+			goal.y = minf(goal.y, 488.0)
+			if here.y > 516.0:
+				var side := -1.0 if here.x <= 810.0 else 1.0
+				# A diagonal approach can arrive below the sloped outer wall.
+				# First back the wrist clear, then lift, then cross the lip.
+				goal.x = 810.0 + side * maxf(170.0, absf(here.x - 810.0))
+				if here.y > 601.0 and absf(here.x - 810.0) < 145.0:
+					# A short diagonal can bring a slice underneath the vessel.
+					# Draw it clear sideways before lifting, with collisions on.
+					goal.y = maxf(here.y, 630.0)
+				elif here.y > 563.0 and absf(here.x - 810.0) < 152.0:
+					goal.y = here.y - 18.0
+			landing = pan.point(goal)
+		hand.target = to_global(landing) + hand.local_anchor.rotated(body.rotation)
+		hand.apply(body, dt)
+		hand.target = requested
+		return
 	# Lift a handful over the near wall before crossing it horizontally. The
 	# user still chooses the destination; collisions remain enabled throughout.
 	if not body.get_meta("is_container",false):
@@ -451,7 +504,7 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float) -> void:
 		# The visible near half of the bowl is a valid drop target too. First
 		# lift above the wall, then cross at that height, then lower the food.
 		# A diagonal chase toward the near rim used to shove the whole pan.
-		if target_local.x > 700 and target_local.x < 920 and target_local.y < 620 and (body_local.x < 745 or body_local.x > 875):
+		if target_local.x > 700 and target_local.x < 920 and target_local.y < 631 and (body_local.x < 745 or body_local.x > 875):
 			var crossing_x := body_local.x if body_local.y > 520 else clampf(target_local.x,755,865)
 			hand.target = to_global(pan.point(Vector2(crossing_x,480)))
 	hand.apply(body, dt)
@@ -464,19 +517,25 @@ func _physics_process(_delta: float) -> void :
 		else:
 			squeeze_pressure = move_toward(squeeze_pressure, 0.0, _delta * 5.0)
 		_update_held_motion(_delta, hand_pointer())
-	if controls_enabled and is_instance_valid(_held): _apply_carry_grip(held_grip, _held, _delta)
+	var landing := Vector2.INF
 	if controls_enabled and is_instance_valid(_held):
+		landing = _pan_release_center()
+		_apply_carry_grip(held_grip, _held, _delta, landing)
 		for member in _drag_group:
 			if not is_instance_valid(member.body): continue
 			member.grip.target = held_grip.target - held_grip.local_anchor.rotated(_held.rotation) + member.offset
-			_apply_carry_grip(member.grip, member.body, _delta)
+			_apply_carry_grip(member.grip, member.body, _delta, landing + member.offset)
 	if _pending_drop and controls_enabled and is_instance_valid(_held):
 		_pending_drop_elapsed += _delta
 		var grip_point := _held.to_global(held_grip.local_anchor)
 		var settled := grip_point.distance_to(held_grip.target) < 14.0 and _held.linear_velocity.length() < 90
 		for member in _drag_group:
 			if is_instance_valid(member.body) and (member.body.global_position.distance_to(member.grip.target) > 18 or member.body.linear_velocity.length() > 90): settled = false
-		if settled or _pending_drop_elapsed > 2.2 or _handful_reached_pan():
+		if landing.is_finite():
+			settled = _ready_above_pan(landing)
+		elif not settled:
+			settled = _handful_reached_pan()
+		if settled or _pending_drop_elapsed > 2.2:
 			_pending_drop = false
 			_finish_food_drag(_pending_drop_elapsed > 2.2)
 	if not simulation_running or not is_instance_valid(_pan_area):
@@ -488,6 +547,8 @@ func _physics_process(_delta: float) -> void :
 			_on_pan_entered(body)
 	for body in _foods.get_children():
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("plated", false): continue
+		if backdrop_context.get("food_truck", false) and not body.get_meta("enrolled", false) and _on_top_of_pan_food(body):
+			_on_pan_entered(body)
 		if body.has_meta("blade_drop"):
 			var over_plate: bool = absf(body.position.x-plate.center.x) <= 123 and not pan.contains(body.position)
 			var reached_surface: bool = body.position.y >= plate.center.y - 7.0 or body.get_colliding_bodies().has(plate.platform)
@@ -499,8 +560,26 @@ func _physics_process(_delta: float) -> void :
 			body.remove_meta("blade_drop")
 		if body.get_meta("poured", false) and not utensil_holds(body) and not pan.contains(body.position) and plate.hits(body.position):
 			_land_on_plate(body)
-		elif body.get_meta("enrolled", false) and not pan.contains(body.position):
-			_on_pan_exited(body)
+		elif body.get_meta("enrolled", false):
+			if not pan.contains(body.position):
+				_on_pan_exited(body)
+			elif body.has_meta("rim_departure"):
+				body.remove_meta("rim_departure")
+
+# The low interior sensor sees the first layer. A whole mushroom can come
+# to rest on cut pieces above it. Require actual support inside this pan, so
+# passing over the pile, carrying a spoonful and serving remain distinct.
+func _on_top_of_pan_food(body: RigidBody2D) -> bool:
+	if body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
+	if not pan.contains(body.position) or utensil_holds(body): return false
+	if body.get_meta("batch_carried", false) or body.get_meta("is_container", false): return false
+	var here: Vector2 = pan.local_point(body.position)
+	for lower in body.get_colliding_bodies():
+		if not is_instance_valid(lower) or lower.get_parent() != _foods or lower.is_queued_for_deletion(): continue
+		if not lower.get_meta("enrolled", false) or lower.get_meta("container_location", "") != "pan": continue
+		if pan.contains(lower.position) and pan.local_point(lower.position).y > here.y + 2.0:
+			return true
+	return false
 
 func _land_on_plate(body: RigidBody2D) -> void :
 	leave_pan_residue(body)
@@ -538,6 +617,39 @@ func cancel_active_gesture() -> bool:
 	# physical plate and faucet. Keep this entry for tools and existing callers.
 	return release_pointer_gesture()
 
+func _cancel_food_press() -> void:
+	if is_instance_valid(_pressed_food):
+		_pressed_food.modulate = _pressed_color
+	_pressed_food = null
+
+func _press_food(food: RigidBody2D, pointer: Vector2, single: bool) -> void:
+	_pressed_food = food
+	_food_drag_origin = pointer
+	_pressed_anchor = food.to_local(to_global(pointer))
+	_pressed_single = single or not food.get_meta("on_board", false)
+	_pressed_color = food.modulate
+	food.modulate = _pressed_color * Color("ffebce")
+
+func is_food_drag(travel: Vector2) -> bool:
+	# Stock, board and pan share one threshold. Allow for roundoff when
+	# projecting a seven-unit movement through the scaled kitchen viewport.
+	if not backdrop_context.get("food_truck", false): return travel.length() > 6.0
+	return travel.length() > 7.001 and get_viewport().get_final_transform().basis_xform(travel).length() > 5.001
+
+func _try_lift_food(pointer: Vector2) -> void:
+	if not is_food_drag(pointer - _food_drag_origin): return
+	var food := _pressed_food
+	_cancel_food_press()
+	if not controls_enabled or food.is_queued_for_deletion() or food.get_parent() != _foods: return
+	# The pan keeps simulating while pressed. Never reach across it after a
+	# rolling piece, or substitute a neighbour that slid under the cursor.
+	var anchor := to_local(food.to_global(_pressed_anchor))
+	if anchor.distance_to(_food_drag_origin) > 14.0 or lid.blocks(anchor): return
+	_pickup(food)
+	if _held == food:
+		begin_food_drag(anchor, false, _pressed_single)
+		_food_drag_moved = true
+
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		if key_is(event,KEY_P) and _held_is_sauce_bottle():
@@ -555,6 +667,20 @@ func _input(event: InputEvent) -> void :
 			return
 	if event is InputEventMouse:
 		_event_pointer = get_canvas_transform().affine_inverse() * event.position
+		if is_instance_valid(_pressed_food):
+			if event is InputEventMouseMotion:
+				if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+					_try_lift_food(to_local(_event_pointer))
+				else:
+					_cancel_food_press()
+			elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+				# The release may be the only event after a fast press.
+				if not event.pressed and not event.canceled:
+					_try_lift_food(to_local(_event_pointer))
+				_cancel_food_press()
+				if not event.pressed and not _dragging:
+					get_viewport().set_input_as_handled()
+					return
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if _knife_held:
@@ -646,8 +772,11 @@ func _unhandled_input(event: InputEvent) -> void :
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
 				elif food:
-					_pickup(food)
-					begin_food_drag(pointer)
+					if backdrop_context.get("food_truck", false) and not food.get_meta("is_container", false):
+						_press_food(food, pointer, event.shift_pressed)
+					else:
+						_pickup(food)
+						begin_food_drag(pointer)
 					get_viewport().set_input_as_handled()
 				elif knife_visible and _knife_visual.hits(_knife_visual.to_local(to_global(pointer))):
 					pickup_knife(pointer)
@@ -693,7 +822,9 @@ func set_poster(_data: Dictionary) -> void :
 # A cancelled gesture stops at the current pose. Completed cuts, wipes and heat settings stay.
 func release_pointer_gesture(keep_placement := false) -> bool:
 	if not controls_enabled: return false
-	if _squeezing:
+	if is_instance_valid(_pressed_food):
+		_cancel_food_press()
+	elif _squeezing:
 		_stop_squeezing()
 	elif _dragging or (_pending_drop and not keep_placement):
 		_finish_food_drag(true)
@@ -718,6 +849,7 @@ func release_pointer_gesture(keep_placement := false) -> bool:
 	return true
 
 func set_controls_enabled(value: bool, browsing_stock := false) -> void :
+	if not value: _cancel_food_press()
 	if not value and is_instance_valid(lid): lid.suspend()
 	if not value and is_instance_valid(pan): pan.suspend(false)
 	if not value and is_instance_valid(plate): plate.finish(false)
@@ -880,7 +1012,7 @@ func _update_food_depth() -> void:
 		elif pan.contains(body.position): body.z_index = 0 if body.has_meta("liquid_state") else 1
 		else: body.z_index = 6 if body.position.y > pan.point(Vector2(810, 617)).y else 1
 
-func begin_food_drag(pointer: Vector2, from_storage: = false) -> void :
+func begin_food_drag(pointer: Vector2, from_storage: = false, single_slice: bool = Input.is_key_pressed(KEY_SHIFT)) -> void :
 	_pending_drop = false
 	if not controls_enabled or not is_instance_valid(_held): return
 	_drag_group.clear()
@@ -894,7 +1026,7 @@ func begin_food_drag(pointer: Vector2, from_storage: = false) -> void :
 		_held.reset_physics_interpolation()
 	# Carry the cut portion as a handful, retaining every fragment's own mass,
 	# coating and collider. Shift deliberately selects a single slice.
-	if not from_storage and bool(_held.get_meta("cut", false)) and _stations.chop.grow(12).has_point(_held.position) and not Input.is_key_pressed(KEY_SHIFT):
+	if not from_storage and bool(_held.get_meta("cut", false)) and _stations.chop.grow(12).has_point(_held.position) and not single_slice:
 		var batch: String = str(_held.get_meta("batch_uid", ""))
 		for part in _foods.get_children():
 			if part == _held or part.is_queued_for_deletion() or not part.get_meta("on_board", false): continue
@@ -924,7 +1056,7 @@ func _reachable_grip(point: Vector2) -> Vector2:
 
 func _move_dragged_food(pointer: Vector2) -> void :
 	if not _dragging or not is_instance_valid(_held): return
-	if pointer.distance_to(_food_drag_origin) > 6: _food_drag_moved = true
+	if not _food_drag_moved and is_food_drag(pointer - _food_drag_origin): _food_drag_moved = true
 	held_grip.target = _reachable_grip(to_global(pointer))
 	_sync_held_foreground()
 
@@ -948,6 +1080,21 @@ func _handful_reached_pan() -> bool:
 			return false
 	return true
 
+func _ready_above_pan(center: Vector2) -> bool:
+	if _held.position.distance_to(center) > 22.0 or _held.linear_velocity.length() > 155.0: return false
+	for member in _drag_group:
+		var part: RigidBody2D = member.body
+		if is_instance_valid(part) and (part.position.distance_to(center + member.offset) > 22.0 or part.linear_velocity.length() > 155.0):
+			return false
+	return true
+
+func _soften_pan_release(body: RigidBody2D) -> void:
+	# Keep contact, gravity and the existing spin. Only brake the last wrist
+	# movement on an intended set-down, never an open-air throw or a pan toss.
+	var v: Vector2 = body.linear_velocity - pan.rigid.linear_velocity
+	body.linear_velocity = pan.rigid.linear_velocity + Vector2(clampf(v.x, -38, 38), clampf(v.y, 0, 72))
+	body.angular_velocity = clampf(body.angular_velocity, -1.25, 1.25)
+
 func _finish_food_drag(force: = false) -> void :
 	var keep_carried: = _food_drag_from_storage and not _food_drag_moved and not force
 	_dragging = false
@@ -967,7 +1114,9 @@ func _finish_food_drag(force: = false) -> void :
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.global_position.distance_to(member.grip.target) > 18.0 or part.linear_velocity.length() > 90.0):
 			hand_unsettled = true
-	if not force and hand_unsettled and not _handful_reached_pan():
+	var landing := _pan_release_center()
+	var wait_for_hand := not _ready_above_pan(landing) if landing.is_finite() else hand_unsettled and not _handful_reached_pan()
+	if not force and wait_for_hand:
 		# A fast queued drag may reach its end before the heavy body catches up.
 		# Finish the bounded physical hand motion, never teleport or drop halfway.
 		_pending_drop = true
@@ -995,9 +1144,11 @@ func _finish_food_drag(force: = false) -> void :
 		_drag_group.clear()
 		return
 
-	# Release the touched fragment at its contact pose and velocity.
+	if landing.is_finite():
+		_soften_pan_release(_held)
+		for member in _drag_group:
+			if is_instance_valid(member.body): _soften_pan_release(member.body)
 	drop_held(false, false)
-	_release_drag_group()
 
 func _release_drag_group() -> void :
 	for member in _drag_group:
@@ -1025,6 +1176,7 @@ func _release_drag_group() -> void :
 	_drag_group.clear()
 
 func _pickup(body: RigidBody2D) -> void :
+	_cancel_food_press()
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active:
 		return
 	if body.has_meta("blade_drop"): body.remove_meta("blade_drop")
@@ -1118,6 +1270,8 @@ func drop_into_pan() -> void :
 		_finish_food_drag()
 		return
 	_held.global_position = pan.point(Vector2(drop_x, 521))
+	if backdrop_context.get("food_truck", false) and not _held.get_meta("is_container", false) and not _is_whole_egg(_held):
+		_soften_pan_release(_held)
 	drop_held(false)
 
 func _is_whole_egg(body: RigidBody2D) -> bool:
@@ -1249,6 +1403,9 @@ func chop_held() -> void :
 
 func _on_pan_entered(body: Node2D) -> void :
 	if body.is_queued_for_deletion(): return
+	# The leading edge of a falling slice may brush the sensor a tick before
+	# its centre crosses the rim. The overlap loop admits it once inside.
+	if backdrop_context.get("food_truck", false) and not pan.contains(body.position): return
 	if body.get_meta("batch_carried", false) or body.get_meta("egg_cracking", false): return
 	if body.get_meta("overflow", false): return
 	if body is RigidBody2D and body != _held and bool(body.get_meta("is_container", false)):
@@ -1272,6 +1429,28 @@ func _on_pan_exited(body: Node2D) -> void :
 	if body is RigidBody2D and utensil_holds(body):
 		body.set_meta("container_location", "spatula" if blade_supports(body) else "spoon")
 		return
+	# Entry is by centre, but a slice rotating during a stir may straddle
+	# the rim. Let its actual lower edge clear the bowl before removing it.
+	if (backdrop_context.get("food_truck", false) and absf(pan.angle) < .2
+			and body != _held and body.get_meta("enrolled", false)
+			and not body.get_meta("poured", false) and not body.get_meta("plated", false)):
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+		var local: Vector2 = pan.local_point(body.position)
+		var lip := Mouth.CENTER.y - Mouth.RADIUS.y
+		if absf(local.x - Mouth.CENTER.x) < 116.0 and local.y < 546.0:
+			if local.y >= lip: return
+			var outline: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+			var deform: Vector2 = body.get_meta("thermal_shape", Vector2.ONE)
+			var pose: Transform2D = pan.transform_pan().affine_inverse() * body.transform
+			for vertex in outline:
+				var edge := pose * (vertex * deform)
+				if edge.y >= lip and absf(edge.x - Mouth.CENTER.x) < 116.0: return
+			# A neighbouring piece can be nudged up by a stir without being
+			# hit by the blade itself. Allow one short arc above the opening.
+			# Crossing the side wall or being picked up still ends it immediately.
+			if local.y >= lip - Mouth.RADIUS.y and body.get_meta("container_location", "") == "pan":
+				if not body.has_meta("rim_departure"): body.set_meta("rim_departure", _time)
+				if _time - float(body.get_meta("rim_departure")) < .24: return
 	if float(body.get_meta("stir_until", 0)) > _time and absf(body.position.x - pan.point(Vector2(809, 599)).x) < 135: return
 	if body is RigidBody2D and bool(body.get_meta("enrolled", false)) and not bool(body.get_meta("plated", false)):
 		body.set_meta("enrolled", false)
@@ -1484,6 +1663,7 @@ func clear_food() -> void :
 	plated = false
 
 func clear_workspace() -> void:
+	_cancel_food_press()
 	_pending_drop = false
 	_dragging = false
 	held_grip.release()
@@ -2196,6 +2376,7 @@ func _knife_handle_rect() -> Rect2:
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_cancel_food_press()
 		_event_pointer = Vector2.INF
 		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()
@@ -2216,8 +2397,11 @@ func _board_cut_candidate(body: RigidBody2D) -> bool:
 # enters the piece, grazes a vertex or passes through empty board has no chord.
 func _knife_chord(body: RigidBody2D, start: Vector2, end: Vector2) -> PackedVector2Array:
 	var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
-	var local_start := body.to_local(start)
-	var local_end := body.to_local(end)
+	# The stored outline is the source artwork. Cooked food meets the
+	# blade in the resized collision shape, so trace in that same frame.
+	var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+	var local_start := body.to_local(start) / deform
+	var local_end := body.to_local(end) / deform
 	var near := Vector2.INF
 	var far := Vector2.INF
 	var min_distance := INF
@@ -2234,7 +2418,7 @@ func _knife_chord(body: RigidBody2D, start: Vector2, end: Vector2) -> PackedVect
 			max_distance = distance
 	if not near.is_finite() or near.distance_squared_to(far) <= 4.0:
 		return PackedVector2Array()
-	return PackedVector2Array([body.to_global(near), body.to_global(far)])
+	return PackedVector2Array([body.to_global(near*deform), body.to_global(far*deform)])
 
 func _update_knife_guide() -> void:
 	var edge := _knife_visual.to_global(KNIFE_BLADE_MID)
@@ -2249,8 +2433,9 @@ func _update_knife_guide() -> void:
 			var approach := (chord[0]-edge).dot(forward)
 			if approach > 36.0 or (chord[1]-edge).dot(forward) < 0.0 or maxf(approach,0.0) >= nearest: continue
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon")
-			var normal := forward.orthogonal().rotated(-body.rotation)
-			var offset: float = body.to_local(edge).dot(normal)
+			var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+			var normal := (forward.orthogonal().rotated(-body.rotation)*deform).normalized()
+			var offset := (body.to_local(edge)/deform).dot(normal)
 			if _polygon_area(_clip_half(polygon,normal,offset)) < 20 or _polygon_area(_clip_half(polygon,-normal,-offset)) < 20: continue
 			nearest = maxf(approach,0.0)
 			marks = PackedVector2Array([_knife_visual.to_local(chord[0]), _knife_visual.to_local(chord[1])])
@@ -2287,8 +2472,9 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	if polygon.is_empty():
 		for i in range(32):
 			polygon.append(Vector2.from_angle(i * TAU / 32.0) * 24.0)
-	var local_normal: = normal.normalized().rotated( - body.rotation)
-	var cut_origin: = _polygon_centroid(polygon) if world_cut == Vector2.INF else body.to_local(world_cut)
+	var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+	var local_normal := (normal.normalized().rotated(-body.rotation)*deform).normalized()
+	var cut_origin := _polygon_centroid(polygon) if world_cut == Vector2.INF else body.to_local(world_cut)/deform
 	var first: = _clip_half(polygon, local_normal, cut_origin.dot(local_normal))
 	var second: = _clip_half(polygon, - local_normal, - cut_origin.dot(local_normal))
 	if first.size() < 3 or second.size() < 3 or _polygon_area(first) < 20 or _polygon_area(second) < 20:
@@ -2367,8 +2553,10 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		# can otherwise be rejected by the native convex-shape validator.
 		var support := Geometry2D.convex_hull(centered)
 		if support.size()>1 and support[0].is_equal_approx(support[-1]): support.remove_at(support.size()-1)
+		for vertex in support.size():support[vertex] *= deform
 		shape.points = support
 		collision.shape = shape
+		fragment.set_meta("thermal_shape",deform)
 		fragment.add_child(collision)
 		var visual: = preload("res://modules/restaurant/world/food_fragment.gd").new()
 		visual.name = "FoodArt"
@@ -2387,7 +2575,7 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		_foods.add_child(fragment)
 		# Keep the source silhouette continuous at the instant of the cut. The
 		# two pieces separate through motion, rather than a seven-pixel jump.
-		fragment.global_position = body.global_position + center.rotated(body.rotation)
+		fragment.global_position = body.to_global(center*deform)
 		fragment.rotation = body.rotation
 		fragment.linear_velocity = body.linear_velocity + normal.normalized() * (12.0 if index == 0 else -12.0)
 		if body.get_meta("on_board", false):

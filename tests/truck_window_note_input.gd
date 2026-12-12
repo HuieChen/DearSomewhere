@@ -14,7 +14,8 @@ func run() -> void:
         await scene_changed
     host = current_scene
     host.allow_display_changes = false
-    host.size = Vector2(1600, 900)
+    # The full-rect host already follows the logical viewport set above.
+    await process_frame
     host.core.new_game()
     host.campaign.journey.new_journey()
     host.campaign.journey.state.intro_seen = true
@@ -40,7 +41,12 @@ func run() -> void:
     var away: Vector2 = note.get_global_transform_with_canvas() * Vector2(-35, note.size.y * .5)
     var guest: Dictionary = game.session.current_customer
     var arrived := str(game.toast_label.text)
-    check(arrived.contains("is here.") if lang == "en" else arrived.contains("来了"), "the arrival notice uses the current language")
+    # A short greeting replaces the named greeting in the projected kitchen.
+    # Match the full localized line so the other language cannot pass.
+    var short_arrival := "Someone’s here." if lang == "en" else "来客了。"
+    var named_arrival: String = game._word(str(guest.name) + " 来了，聊聊再决定今晚的主厨推荐。")
+    print("TRUCK_ARRIVAL ", lang, " ", arrived)
+    check(arrived == short_arrival or arrived == named_arrival, "the arrival notice uses the current language")
     var font: Font = note.heading.get_theme_font("font")
     var width := font.get_string_size(note.heading.text, HORIZONTAL_ALIGNMENT_LEFT, -1, note.heading.get_theme_font_size("font_size")).x
     check(width <= note.size.x, "the complete heading fits on the painted paper")
@@ -73,9 +79,35 @@ func run() -> void:
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
         root.get_texture().get_image().save_png(out.path_join("window-note.png"))
+    var turns := [0]
+    note.page_turned.connect(func(): turns[0] += 1)
+    var before_sound: int = game.world.audio._last_effect.get("paper", -1)
     await press_control(view, note)
     var second: int = note.body.lines_skipped
     check(second > 0 and not game.modal.visible, "clicking the first page turns to the next lines")
+    check(turns[0] == 1 and game.world.audio._last_effect.get("paper", -1) > before_sound, "one actual page turn reaches the shared kitchen paper sound")
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out.path_join("window-detail.png"))
+    var top: Vector2 = note.get_global_transform_with_canvas() * Vector2(11, 16)
+    await pointer(view, top, "move")
+    await pointer(view, top, "down")
+    await pointer(view, center, "move")
+    await pointer(view, center, "up")
+    check(turns[0] == 1 and note.body.lines_skipped == second, "a press on the name released over the page cancels")
+    await pointer(view, center, "down")
+    note.get_window().focus_exited.emit()
+    note.get_window().focus_entered.emit()
+    await pointer(view, center, "up")
+    check(turns[0] == 1 and note.body.lines_skipped == second, "window focus loss cancels an unfinished turn")
+    await press_control(view, note, Vector2(.45,.075))
+    check(turns[0] == 2 and note.body.lines_skipped == 0 and not game.modal.visible, "click the guest name to return to the order immediately")
+    await send_key(KEY_LEFT)
+    check(turns[0] == 2, "no audio cue when the page did not move")
+    await send_key(KEY_RIGHT)
+    await send_key(KEY_HOME)
+    check(turns[0] == 4 and note.body.lines_skipped == 0, "home goes directly to the order")
+    await send_key(KEY_RIGHT)
     await send_key(KEY_LEFT)
     check(note.body.lines_skipped == 0 and not game.modal.visible, "go back to reread without asking the guest again")
     await send_key(KEY_LEFT)
@@ -98,6 +130,9 @@ func run() -> void:
     for page in pages:
         await send_key(KEY_RIGHT)
     check(note.body.lines_skipped == (pages - 1) * note.page_lines and not game.modal.visible, "turning forward at the end keeps the last page open")
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out.path_join("window-care.png"))
     await press_control(view, note)
     check(not game.modal.visible and note.body.lines_skipped==0,"after hearing the guest once the last page returns to the front")
     await press_control(view, game._stove_knob, Vector2(.36,.26))

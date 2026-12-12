@@ -93,6 +93,12 @@ func run() -> void:
 	check(note.heading.text == game._word(str(game.session.current_customer.name)), "the paper belongs to the chosen guest")
 	await capture_pan("before-prep")
 	if not await put_stock(view,"carrot",Vector2(.62,.60),true): finish();return
+	var board_audio = game.world.audio
+	if board_audio.focused and not board_audio.muted:
+		var contact: AudioStreamPlayer = board_audio.effects.board_contact
+		check(contact.stream != null and contact.stream.resource_path.ends_with("/wood_piece.wav"),
+			"carrot landing on the actual board plays a wood contact")
+		check(not board_audio._last_effect.has("drop_dry"), "a board landing does not also play a ceramic bowl impact")
 	check(game._clear_action.visible and game._recipe_action.visible and not game._serve_action.visible,
 		"the borrowed ingredient restores cleanup and recipes, while serving waits for the plate")
 	if not await chop_and_transfer(view):finish();return
@@ -101,6 +107,7 @@ func run() -> void:
 
 	if hot:
 		if not await plate_dish(view):finish();return
+		await capture_pan("raw-plating")
 		var ids: Array = dish_body_ids(game)
 		if not await hit_action(view,"拍照并交给顾客"):finish();return
 		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
@@ -125,6 +132,14 @@ func run() -> void:
 		if int(game.session.plate().raw_count)!=0:finish();return
 
 	if not await plate_dish(view):finish();return
+	if hot:
+		await capture_pan("cooked-plating")
+		var cooked_mushroom := false
+		for record: Dictionary in game._plating_canvas._visuals.values():
+			if record.body.get_meta("id","")!="mushroom":continue
+			var state: Dictionary = record.body.get_meta("thermal",{})
+			cooked_mushroom = float(state.get("cooked",0.0))>=.99 and state==record.art.thermal
+		check(cooked_mushroom,"the mushroom on the finished plate uses the same cooked state as the one lifted from the pan")
 	check(game._serve_action.visible,"plating the actual food restores the serving shortcut")
 	if not await hit_action(view,"完成摆盘，回厨房"):finish();return
 	await press_control(view,game._serve_action)
@@ -222,12 +237,12 @@ func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if board:
 		check(view.kitchen._first_dish_step() == view.kitchen._word("把食材放到砧板上，再拿刀切。"), "a whole carrot can go on the board")
 	var dest: Vector2 = world.cutting_board.rect().get_center() if board else world.pan.point(Vector2(825,575))
-	await pointer(view,dest-Vector2(0,55),"move")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest-Vector2(0,55)),"move")
 	await create_timer(.25).timeout
-	await pointer(view,dest,"move")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest),"move")
 	await create_timer(.30).timeout
-	await pointer(view,dest,"down")
-	await pointer(view,dest,"up")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest),"down")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest),"up")
 	await create_timer(.9).timeout
 	var deposited: bool = not is_instance_valid(world._held) and (board or not view.kitchen.session.dish.is_empty())
 	check(deposited,"drop "+id+" onto the physical work surface")
@@ -250,6 +265,18 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
+	var shelf_art := load("res://modules/restaurant/assets/truck_art.gd") as GDScript
+	var shelf_parts: Dictionary = shelf_art.parts()
+	for stock_id in ["carrot","mushroom","zucchini","potato","onion"]:
+		var part_size: Array = shelf_parts[stock_id].rect
+		var margin := Vector2(part_size[2],part_size[3])*.625
+		var stock: Control = room.buttons[stock_id]
+		var cosine := absf(cos(stock.rotation))
+		var sine := absf(sin(stock.rotation))
+		var painted := Vector2(cosine*stock.size.x+sine*stock.size.y,sine*stock.size.x+cosine*stock.size.y)
+		var fill := painted/margin
+		check(maxf(fill.x,fill.y)>=.90 and maxf(fill.x,fill.y)<=.95,
+			"the original "+stock_id+" painting fits its authored slot with a small gap")
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
 			"storage footer text is larger and stays above the bottom edge")
@@ -264,8 +291,13 @@ func pick_small_stock(view: Control, id: String) -> bool:
 	for y in range(2, int(slot.size.y)-2):
 		for x in range(2, int(slot.size.x)-2):
 			var point := Vector2(x,y)
-			if not slot.hits_ink(point) and slot._has_point(point) and room._storage_slot_at(room.fridge,transform*point)==slot:
-				pickup = transform * point
+			if slot.hits_ink(point) or not slot._has_point(point) or room._storage_slot_at(room.fridge,transform*point)!=slot:
+				continue
+			# Probe the usable margin after Windows rounds to a client pixel,
+			# rather than selecting the very first mathematical boundary point.
+			var around := [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,2)]
+			if around.all(func(shift: Vector2):return slot._has_point(point+shift)):
+				pickup = transform*point
 				break
 		if pickup.is_finite(): break
 	check(pickup.is_finite(),"the small mushroom has a reachable margin beyond its painted outline")
@@ -291,19 +323,19 @@ func chop_and_transfer(view: Control) -> bool:
 	var middle := food.position
 	var blade := w._knife_visual as Node2D
 	var grip: Vector2 = blade.to_global(blade.GRIP)
-	await pointer(view,grip,"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(grip),"move")
 	await create_timer(.08).timeout
-	await pointer(view,grip,"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(grip),"down")
 	await create_timer(.16).timeout
 	check(w._knife_held, "the knife grip catches the actual press")
 	if not w._knife_held:
-		await pointer(view,grip,"up")
+		await pointer(view,w.get_global_transform_with_canvas()*(grip),"up")
 		return false
 	var offset: Vector2 = grip-blade.to_global(blade.BLADE_MID)
 	var stroke := Vector2(0,79).rotated(blade.rotation)
 	for step: Vector2 in [middle+offset-stroke,middle+offset,middle+offset+stroke]:
-		await pointer(view,step,"move")
-	await pointer(view,middle+offset+stroke,"up")
+		await pointer(view,w.get_global_transform_with_canvas()*(step),"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(middle+offset+stroke),"up")
 	await create_timer(.3).timeout
 	check(w.audio._last_effect.has("knife_lift") and w.audio._last_effect.has("chop_hard"),"lifting and cutting play the original separate kitchen cues")
 	var pieces: Array[RigidBody2D] = []
@@ -322,26 +354,29 @@ func chop_and_transfer(view: Control) -> bool:
 					pickup=point
 					pickup_distance=distance
 	if not pickup.is_finite():return false
-	await pointer(view,pickup,"move")
-	await pointer(view,pickup,"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup),"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup),"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup+Vector2(3,-3)),"up")
+	check(w._held == null and w._drag_group.is_empty() and pieces.all(func(p): return p.get_meta("on_board",false) and not p.get_meta("batch_carried",false)), "a tap leaves both slices on the board")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup),"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup-Vector2(0,160)),"move")
 	check(pieces.has(w._held) and w._drag_group.size()==1,"the visible cut piece picks up the batch")
 	if not pieces.has(w._held):return false
 	check(view.kitchen._first_dish_step() == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"picked-up slices prompt a transfer rather than another cut")
 	var raised: Vector2 = w.pan.point(Vector2(810,498))
 	var opening: Vector2 = w.pan.point(Vector2(810,597))
-	await pointer(view,pickup-Vector2(0,160),"move")
 	await create_timer(.4).timeout
-	await pointer(view,raised,"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(raised),"move")
 	check(view.kitchen._first_dish_hint == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"the updated footer follows the cut food in transit")
 	await create_timer(.75).timeout
 	for i in range(1,22):
-		await pointer(view,raised.lerp(opening,i/21.0),"move")
+		await pointer(view,w.get_global_transform_with_canvas()*(raised.lerp(opening,i/21.0)),"move")
 		await create_timer(.07).timeout
 	await create_timer(.43).timeout
 	var local_positions := []
 	for part in pieces: local_positions.append(w.pan.local_point(part.position))
 	print("FIRST_DISH_PAN_BEFORE_RELEASE ", local_positions)
-	await pointer(view,opening,"up")
+	await pointer(view,w.get_global_transform_with_canvas()*(opening),"up")
 	var deadline := Time.get_ticks_msec()+3500
 	while view.kitchen.session.dish.size()!=2 and Time.get_ticks_msec()<deadline:
 		await physics_frame
@@ -384,11 +419,11 @@ func plate_dish(view: Control) -> bool:
 	var world = game.world
 	for attempt in 2:
 		var point: Vector2 = world.plate.center
-		await pointer(view,point,"move")
+		await pointer(view,world.get_global_transform_with_canvas()*(point),"move")
 		await create_timer(.16).timeout
-		await pointer(view,point,"down")
+		await pointer(view,world.get_global_transform_with_canvas()*(point),"down")
 		await create_timer(.12).timeout
-		await pointer(view,point,"up")
+		await pointer(view,world.get_global_transform_with_canvas()*(point),"up")
 		await create_timer(.55).timeout
 		if game._modal_kind=="plating":break
 		print("FIRST_DISH_PLATE_RETRY ", world.controls_enabled, " ", world.plate.active, " ", world.pan.active, " ", world._knife_held)
@@ -398,5 +433,8 @@ func plate_dish(view: Control) -> bool:
 
 func finish() -> void:
 	print("FIRST_DISH_INPUT checks=",checks," failures=",failures)
-	if is_instance_valid(host):host.sound.shutdown()
-	quit(0 if failures.is_empty() else 1)
+	if failures.is_empty() and is_instance_valid(host):
+		host._close_window_after_save.call_deferred()
+	else:
+		if is_instance_valid(host):host.sound.shutdown()
+		quit(1)

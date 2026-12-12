@@ -4,6 +4,8 @@ uniform float cooked : hint_range(0.0, 1.0) = 0.0;
 uniform float browned : hint_range(0.0, 1.0) = 0.0;
 uniform float charred : hint_range(0.0, 1.0) = 0.0;
 uniform int food_profile = 0;
+uniform float softened = 0.0;
+uniform float retained_moisture = 0.0;
 uniform vec4 film_color : source_color = vec4(0.7,0.2,0.1,1.0);
 uniform float film_amount = 0.0;
 uniform float film_spread = 0.0;
@@ -35,13 +37,27 @@ void fragment() {
 		done = vec3(0.88, 0.72, 0.53) * (0.40 + luminance * 0.74);
 	} else if (food_profile == 2) {
 		done = source.rgb * vec3(0.73, 0.85, 0.61);
+	} else if (food_profile == 3) {
+		// Mushroom flesh softens from ivory to warm umber. A dry contact
+		// face may darken separately, while the moist cut stays lighter.
+		done = mix(source.rgb, vec3(0.67, 0.46, 0.28) * (0.38 + luminance * 0.84), 0.76);
+	} else if (food_profile == 4) {
+		// The watery flesh goes gold-green, leaving the printed skin intact.
+		done = source.rgb * vec3(0.77, 0.83, 0.51) + luminance * vec3(0.11, 0.065, 0.027);
+	} else if (food_profile == 5) {
+		// Roots keep their pigment. Cooked faces lose the bright raw grain.
+		done = mix(source.rgb * vec3(0.94, 0.78, 0.61), vec3(luminance * 1.23, luminance * 0.87, luminance * 0.48), 0.24);
 	} else {
 		done = source.rgb * vec3(1.02, 0.89, 0.70);
 	}
-	vec3 pigment = mix(source.rgb, done, cooked * 0.82);
+	vec3 pigment = mix(source.rgb, done, cooked * (food_profile >= 3 ? 0.91 : 0.82));
 	// Stable uneven contact browning. UV follows each original ingredient,
 	// including the same surface clipped into independently simulated slices.
 	float toast = smoothstep(0.2, 0.8, contact_patch(UV * 12.0));
+	if (food_profile >= 3) {
+		float glaze = smoothstep(0.45, 0.85, contact_patch(UV * vec2(16.0, 29.0)));
+		pigment += vec3(0.13, 0.105, 0.06) * cooked * softened * retained_moisture * glaze;
+	}
 	pigment = mix(pigment, pigment * vec3(0.57, 0.34, 0.16), browned * (0.3 + 0.5 * toast));
 	pigment = mix(pigment, vec3(0.12, 0.09, 0.065) * (0.65 + luminance * 0.4), charred * (0.6 + 0.4 * toast));
 	float radius = mix(0.10,0.34,film_amount)+film_spread*0.65;

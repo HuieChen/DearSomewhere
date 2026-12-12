@@ -168,6 +168,7 @@ func _run_route(locale:String)->void:
     var begin := node("BoneInSlot").get_global_rect().get_center()
     await _drag_bone(begin,Vector2(790,230))
     verify(not journey.bone_given() and journey.bone_count()==2 and node("CarriedBone")==null,"dropping outside Nanxing puts the bone back")
+    verify(node("Nanxing").texture==DialogueArt.texture("supplied/nanxing_neutral"),"a missed bone restores the listening pose")
     var trade = node("Nanxing").get_parent().get_parent()
     var dog_rect:Rect2 = trade._dog_art_rect()
     var muzzle := dog_rect.position+dog_rect.size*Vector2(.36,.243)
@@ -268,6 +269,8 @@ func _drag_bone(start:Vector2,end:Vector2)->void:
     Input.parse_input_event(move)
     await settle(.12)
     verify(node("CarriedBone")!=null,"the painted bone follows the pointer")
+    verify(node("Nanxing").texture==DialogueArt.texture("supplied/nanxing_smile"),"the raised bone gets a smile before the gift")
+    await shot(str(host.preferences.values.language)+"_listening")
     var release := InputEventMouseButton.new()
     release.position=last;release.global_position=last;release.button_index=MOUSE_BUTTON_LEFT
     Input.parse_input_event(release)
