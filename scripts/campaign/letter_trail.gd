@@ -49,6 +49,8 @@ var origin:Vector2
 var aim:Vector2
 var tween:Tween
 var dwell:=0.0
+var voice:AudioStreamPlayer
+var fade:Tween
 var played:=""
 var latched:=false
 var strip:Control
@@ -67,6 +69,9 @@ func install(owner_map:Map,mail:Control)->void:
         queue_free()
         return
     name="LetterTrail"
+    voice=AudioStreamPlayer.new()
+    add_child(voice)
+    voice.bus=host.sound.SFX_BUS
     mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(self,map.get_parent(),Rect2(0,0,1600,900))
     home=letter.position
@@ -164,6 +169,7 @@ func _move(viewport_point:Vector2)->void:
     queue_redraw()
 
 func _return_home(depart:=false)->void:
+    _quiet()
     held=false
     moving=false
     latched=false
@@ -179,6 +185,7 @@ func _return_home(depart:=false)->void:
 func _preview(target:Button)->void:
     var key:=str(target.name).trim_prefix("Map_") if is_instance_valid(target) else ""
     if key==place:return
+    _quiet()
     place=key if PLACES.has(key) else ""
     dwell=0.0
     _caption()
@@ -192,7 +199,23 @@ func _process(delta:float)->void:
     dwell+=delta
     if moving and not place.is_empty() and place!=played and dwell>.18:
         played=place
-        host.sound.play(SOUNDS[place],-5.0)
+        # Keep a single local preview voice. Sweeping across the town must
+        # never fill the shared pool or cut off a letter being handled.
+        if host.sound.muted or host.sound.get_volumes().effects<=0:return
+        var cue:String=SOUNDS[place]
+        var file:String=host.sound.POOLS[cue][0]
+        voice.stream=host.sound._stream(file)
+        if voice.stream==null:return
+        voice.volume_db=-23.0
+        voice.play()
+        host.sound.cue_played.emit(cue,file)
+
+func _quiet()->void:
+    if not voice.playing:return
+    if fade:fade.kill()
+    fade=voice.create_tween()
+    fade.tween_property(voice,"volume_db",-65.0,.06)
+    fade.tween_callback(voice.stop)
 
 func _draw()->void:
     if not moving:

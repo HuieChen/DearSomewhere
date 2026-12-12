@@ -90,7 +90,7 @@ func run()->void:
             verify(trail.caption.get_minimum_size().x<=380,"short caption "+key)
             verify(c.current_hunch().is_empty() and j.token()==route,"preview never chooses "+key)
             if id=="mayor":
-                verify(Trail.SOUNDS[key] in cues,"sound "+key)
+                verify(Trail.SOUNDS[key] in cues and trail.voice.stream!=null,"sound "+key)
                 if key in ["community_center","residential"]:await shot(key)
             elif step==1 or id=="music_home":await shot("day-%s-%s"%[event.day,id])
         if count%2==0:
@@ -116,6 +116,8 @@ func run()->void:
         await settle(.2)
     verify(count==16,"all 16 map inquiries exercised")
     print("TRAILS ",checks," failures=",errors.size())
+    host._close()
+    await settle(.3)
     host.sound.shutdown()
     host.queue_free()
     await process_frame
