@@ -78,6 +78,7 @@ func run() -> void:
     var local := door.get_global_transform_with_canvas().affine_inverse()*pt
     print("SIGN_CENTER ",center," input=",pt," local=",local," rect=",face," arrival=",host.walker.foot)
     check(sign.is_visible_in_tree() and not door.disabled,"label visible and door enabled")
+    check(face.size.x>=240 and face.size.y>=54,"entry text and pointer have the larger paper tab")
     check(face.has_point(local),"event lands on the rendered sign")
     check(not Rect2(Vector2.ZERO,door.size).has_point(local),"test misses the old door rectangle")
     check(sign.text==("Enter kitchen" if en else "进餐车"),"initial label")
@@ -97,7 +98,7 @@ func run() -> void:
     door.pressed.connect(func(): hits[0]+=1)
     await button_at(pt,true)
     await create_timer(.09).timeout
-    check(door.button_pressed and sign.position.y>-57,"pressed feedback")
+    check(door.button_pressed and is_equal_approx(sign.position.y,face.position.y+3.0),"pressed feedback moves the sign down by three pixels")
     await button_at(pt,false)
     check(hits[0]==1,"one activation")
     var until:=Time.get_ticks_msec()+8500

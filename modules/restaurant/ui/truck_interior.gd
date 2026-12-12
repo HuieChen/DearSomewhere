@@ -1,6 +1,9 @@
 extends Control
 ## A station is a view into the running kitchen. Stock, temperatures and rigid bodies belong to that kitchen.
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
+const Table = preload("res://modules/restaurant/ui/worktop_view.gd")
+var table: Control
+var counter_only: Array[Control] = []
 const DESIGN := Vector2(1600,900)
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -226,7 +229,7 @@ func _ready()->void:
 	add_child(canvas)
 	var minute:=int(kitchen.context.get("minute",540))
 	var sky:=Art.sky_layers(minute)
-	var view:=Rect2(310,104,995,557)
+	var view:=Rect2(310,0,995,661)
 	picture(canvas,sky[0],view)
 	var sky_overlay:=picture(canvas,sky[1],view)
 	sky_overlay.self_modulate.a=float(sky[2])
@@ -252,16 +255,20 @@ func _ready()->void:
 	cleared.uv=uv
 	cleared.material=window.material
 	canvas.add_child(cleared)
-	window_note = kitchen.make_truck_note(canvas, Rect2(1138, 197, 159, 208), 5)
+	table = Table.new()
+	table.room = self
+	canvas.add_child(table)
+	window_note = kitchen.make_truck_note(canvas, Rect2(1138,197-Table.WINDOW_LIFT,159,208),5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
 	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
 	fridge_entry.set_hint(room, FRIDGE_DOOR, Rect2(1564,419,12,120))
-	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(32, 119, 101, 40))
+	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(24, 174, 132, 46))
 	fridge_name.name = "FridgeName"
-	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
-	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
+	var cup:=area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Table.VIEW * Rect2(68,585,106,76),prep.bind("spatula"))
+	var burner := picture(canvas, Art.texture("burner"), Table.VIEW * BURNER_RECT)
 	burner.name="GasRange"
+	counter_only.assign([window_note,cup,burner])
 	var burner_controller := preload("res://modules/restaurant/world/truck_burner.gd").new()
 	burner_controller.world = kitchen.world
 	kitchen.world.truck_burner = burner_controller
@@ -313,6 +320,8 @@ func _ready()->void:
 			b.pivot_offset += Vector2(0, half_height).rotated(-b.rotation)
 			anchor.y = slot.end.y
 		b.position = anchor - b.pivot_offset
+		if id in ["soap_smooth","confetti"]:
+			b.position.y=(Table.VIEW*anchor).y-b.pivot_offset.y
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else kitchen.ingredient_label(id)
@@ -369,7 +378,7 @@ func refresh()->void:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
 		var b:PartButton=buttons[id]
-		b.visible=stocked or held
+		b.visible=(stocked or held) and (station!="room" or b.get_parent()!=canvas or b.position.y<240 or id in ["soap_smooth","confetti"])
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
@@ -377,6 +386,12 @@ func refresh()->void:
 		b.moving_art.visible = stocked
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 		b.accessibility_name = b.tooltip_text
+
+	cupboard_entry.size.y=240 if station=="room" else 478
+	table.visible=station=="room" and not moving
+	canvas.get_node("TruckWindowPainting").position.y=-Table.WINDOW_LIFT if table.visible else 0
+	window_guest.position.y=60 if table.visible else 188
+	for item in counter_only:item.visible=table.visible
 
 func refresh_guest() -> void:
 	if not is_instance_valid(window_guest): return
@@ -393,7 +408,7 @@ func refresh_guest() -> void:
 	window_guest.visible = texture != null
 	if texture == null: return
 	window_guest.size = Vector2(610.0*texture.get_size().aspect(),610.0)
-	window_guest.position = Vector2(908.0-window_guest.size.x*.5,188.0)
+	window_guest.position = Vector2(908.0-window_guest.size.x*.5,60.0 if table.visible else 188.0)
 	window_guest.set_meta("guest_id",id)
 
 func _notification(what: int) -> void:
@@ -432,6 +447,7 @@ func zoom(next:String)->void:
 	kitchen.world.audio.play_effect(cue)
 	moving=true
 	station=next
+	refresh()
 	fridge_name.visible = not opening
 	stock_name.hide()
 	var k:=1.65 if next=="shelf" else 1.0

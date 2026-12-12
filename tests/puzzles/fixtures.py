@@ -18,6 +18,8 @@ def test():
     assert origin_blob("data/campaign/five_days.json") in {
         "232eca77e1ad042f682554e531ffae9498e69ef8",
         "4783e6f4c8f5fb28f1e93e60b1f55523fd07728f",
+        # Four bedside reflections and Maya, Anne and Rae dialogue only.
+        "dc510e581a8c312bd58a9c2e1640eebe680c4a69",
     }
     assert origin_blob("scripts/campaign/heirloom_words.gd") == "12ab06e59cc40ff7adc93f546dacdca3d5d77157"
     assert origin_blob("assets/authoring/heirloom/lock_top.png") == "8192b1cdc74d2dd10e79bc01720efef3c8a0eb84"

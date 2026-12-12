@@ -2877,14 +2877,14 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "等会儿，我还没看完。……好了。咸鱼看过没？你到餐车的时候给他瞧瞧。"
+            "等一下。这一行……我想再读一遍。好了，拿去餐车给咸鱼看看吧。"
           ],
           "turns": [
             {
               "speaker": "Maya",
               "relay": true,
-              "zh": "等会儿，我还没看完。……好了。咸鱼看过没？你到餐车的时候给他瞧瞧。",
-              "en": "Hang on, I’m still reading. … There. Has Xianyu seen it? Let him have a look when you get to the truck."
+              "zh": "等一下。这一行……我想再读一遍。好了，拿去餐车给咸鱼看看吧。",
+              "en": "Wait. I want to read that line again. … All right. Take it over to Xianyu at the food truck."
             }
           ],
           "title_en": "Maya"
@@ -4027,8 +4027,8 @@
             {
               "speaker": "Anne",
               "round_line": true,
-              "zh": "我可以带回去再听吗？",
-              "en": "Can I take it with me and listen again?"
+              "zh": "这段我能带回去吗？写信的时候，我想再听一遍。",
+              "en": "Can I take this home? I’d like to hear it again while I write."
             },
             {
               "speaker": "Rae",
@@ -4038,8 +4038,8 @@
             },
             {
               "speaker": "Rae",
-              "zh": "想再听，随时放。写信写到一半也行。",
-              "en": "Play it whenever you like. Even halfway through writing a letter."
+              "zh": "我每次听到这儿，都要倒回去一点。",
+              "en": "I always wind it back a little when I get to that part."
             },
             {
               "speaker": "Rae",
@@ -4161,8 +4161,8 @@
           "title_en": "The Thursday note",
           "room_hint": "右边墙上钉着一张写了「周四」的纸。",
           "room_hint_en": "There’s a note marked “Thursday” pinned to the wall on the right.",
-          "text": "「周四」……外婆，这后头写的什么呀？都糊了。",
-          "text_en": "“Thursday”… What did you write after that, Grandma? It’s all smudged."
+          "text": "「周四」……外婆，后面写的什么呀？我都转过身了，还等着你答我。",
+          "text_en": "Thursday… What comes after that, Grandma? I turned round and waited for you to tell me."
         }
       ]
     },
@@ -4183,8 +4183,8 @@
           "title_en": "Crossed-out dates",
           "room_hint": "右边墙上那张纸，有几个日期划掉了。",
           "room_hint_en": "Some dates are crossed out on the paper on the right-hand wall.",
-          "text": "这几个日子都划掉了。Arthur 今天说，周四他一般在棋摊。外婆，你那天是想去找他吗？",
-          "text_en": "These dates are all crossed out. Arthur said he’s usually at the chess stall on Thursdays. Were you going to see him, Grandma?"
+          "text": "这几天都划掉了，偏偏留了个周四。Arthur 说他周四在棋摊。我忘了问他，外婆下棋爱不爱悔棋。",
+          "text_en": "You crossed out all these dates but left Thursday. Arthur plays chess then. I forgot to ask him if you ever took a move back."
         }
       ]
     },
@@ -4203,8 +4203,8 @@
           "title_en": "The programme",
           "room_hint": "那张节目单还钉在右边的墙上。",
           "room_hint_en": "The programme is still pinned to the wall on the right.",
-          "text": "以前翻到这样的节目单，我总先找外婆的名字。今天翻到 Maya 那一行，我停了一会儿。",
-          "text_en": "I used to look for Grandma’s name first on programmes like this. Today I stopped at the line with Maya’s name."
+          "text": "手指又停在外婆的名字上。这回我顺着名单找下去，把 Maya 的名字也念了一遍。",
+          "text_en": "My finger went straight to Grandma’s name again. This time I found Maya’s too and read it aloud."
         }
       ]
     },
@@ -4225,8 +4225,8 @@
           "title_en": "A space on the desk",
           "room_hint": "照片旁边，书桌上还空着一小块。",
           "room_hint_en": "There’s a little space beside the photo on the writing desk.",
-          "text": "我把照片往旁边挪，好给 Maya 的节目单留块地方。刚才在楼下，我还在替外婆想，她当时为什么要删那句话。想到一半，水烧开了。我给自己倒了一杯。",
-          "text_en": "I moved the photo over to make room for Maya’s programme. Downstairs I’d been trying to think of a reason Grandma might have cut that line. The kettle boiled before I got very far. I poured myself a cup."
+          "text": "我给 Maya 的节目单腾了个地方。水都烧开了，我还在替外婆想，她为什么要删那句话。",
+          "text_en": "I made room for Maya’s programme beside the photo. By the time the kettle boiled I was still trying to find an excuse for Grandma cutting that line."
         }
       ]
     },

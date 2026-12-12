@@ -270,6 +270,15 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var rows:Array[String]=[campaign._task_summary()]
     var active_id:String = journey.current_id()
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
+    var suggestion:String=campaign.route_suggestion()
+    var ask_row:=-1
+    if not suggestion.is_empty():
+        if root.get_meta("asked_route",false):
+            rows.append(suggestion)
+        else:
+            ask_row=rows.size()
+            rows.append(host._tr("去哪儿问问？","Where could I ask?"))
+        mail_ids.append("")
     var investigation:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(journey.token(),{})
     if not investigation.is_empty() and not campaign._awaiting_pickup():
         rows.append(investigation.question[int(host.preferences.values.language=="en")])
@@ -331,6 +340,13 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.add_theme_constant_override("line_spacing",3)
         caption.clip_text=true
         caption.text=slot.text
+        if entry==ask_row:
+            caption.hide()
+            var ask:=UI.tool_action(paper,slot.text,Rect2(caption.position+Vector2(0,5),Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT-10)),func():
+                root.set_meta("asked_route",true)
+                _show_page(campaign,root,page_index))
+            ask.name="AskForDirection"
+            continue
         if entry==last_mark_row:
             caption.add_theme_color_override("font_color",Color("396557"))
         if entry==last_mark_row and slot.first:
