@@ -17,7 +17,6 @@ const MAX_PREPARED_TEXTURES := 23
 # travels ~193 source pixels per pose at a reference height of 1830 pixels.
 const WALK_STRIDE_PER_HEIGHT := 0.42
 const WALK_POSES_PER_STRIDE := 4
-const START_TURN_SECONDS := 0.10
 const RETURN_TURN_SECONDS := 0.24
 static var _prepared_textures: Dictionary = {}
 static var _registration: Dictionary = {}
@@ -43,6 +42,8 @@ static func _prepare_pose(index:int,job:WalkPreparation)->void:
 
 static var _preparing:WalkPreparation
 static var _walk_ready:=false
+static var _materials_ready:=false
+static var _materials_warming:=false
 
 static func queue_walk()->void:
 	if _walk_ready or _preparing!=null:return
@@ -73,7 +74,9 @@ static func queue_walk()->void:
 static func prepare_street(tree:SceneTree)->void:
 	queue_walk()
 	var job:=_preparing
-	if job==null:return
+	if job==null:
+		await _prepare_materials(tree)
+		return
 	if job.uploading:
 		while _preparing==job:await tree.process_frame
 		return
@@ -90,8 +93,41 @@ static func prepare_street(tree:SceneTree)->void:
 		job.images[i]=null
 		await tree.process_frame
 		if _preparing!=job:return
+	await _prepare_materials(tree)
+	if _preparing!=job:return
 	_walk_ready=true
 	_preparing=null
+
+static func _prepare_materials(tree:SceneTree)->void:
+	if _materials_ready or DisplayServer.get_name()=="headless":return
+	if _materials_warming:
+		while _materials_warming:await tree.process_frame
+		return
+	_materials_warming=true
+	# Compatibility compiles a canvas shader when it is first drawn. Texture
+	# uploads alone leave that work on the player's first direction input.
+	var viewport:=SubViewport.new()
+	viewport.name="CourierMaterialPreparation"
+	viewport.size=Vector2i(96,128)
+	viewport.disable_3d=true
+	viewport.gui_disable_input=true
+	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	tree.root.add_child(viewport)
+	var figure:Control=load("res://scripts/rebuild/final_walker.gd").new()
+	figure.actor_height=96.0
+	figure.process_mode=Node.PROCESS_MODE_DISABLED
+	viewport.add_child(figure)
+	figure.configure(null,Rect2(0,112,96,0),Vector2(48,112))
+	figure.set_process(false)
+	figure.queue_redraw()
+	await RenderingServer.frame_post_draw
+	figure._turn_position=0.0
+	figure._pose_mix=1.0
+	figure.queue_redraw()
+	await RenderingServer.frame_post_draw
+	_materials_ready=true
+	_materials_warming=false
+	viewport.queue_free()
 
 static func finish_preparation()->void:
 	if _preparing!=null and _preparing.task>=0:
@@ -174,6 +210,7 @@ var _fast_held: bool = false
 var _window_focused: bool = true
 const MOVEMENT_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
 var _blocked_movement_keys: Dictionary = {}
+var _fresh_movement_keys: Dictionary = {}
 var _tool_movement_keys: Dictionary = {}
 var _breathing: float = 0.0
 var _blink_wait: float = 4.6
@@ -350,6 +387,7 @@ func cancel() -> void:
 	walking = false
 	_motion_blend = 0.0
 	_manual_active = false
+	_fresh_movement_keys.clear()
 	_step_distance = 0.0
 	_shift_blend = 0.0
 	_walk_time = _idle_time
@@ -395,12 +433,13 @@ func _block_held_movement_keys() -> void:
 	# A direction held on a paper or in another window is not a new walk.
 	# Each key resumes independently, so a fresh direction remains responsive.
 	_blocked_movement_keys.clear()
+	_fresh_movement_keys.clear()
 	for code: Key in MOVEMENT_KEYS:
 		if _movement_key_pressed(code): _blocked_movement_keys[code] = true
 
 
 func _movement_key_active(code: Key) -> bool:
-	return (_movement_key_pressed(code) or _tool_movement_keys.has(code)) and not _blocked_movement_keys.has(code)
+	return (_movement_key_pressed(code) or _tool_movement_keys.has(code) or _fresh_movement_keys.has(code)) and not _blocked_movement_keys.has(code)
 
 func set_tool_movement(code: Key, pressed: bool) -> void:
 	# Field tools can receive a key event before the normal Input singleton sees
@@ -521,17 +560,8 @@ func _process(delta: float) -> void:
 	var remaining: float = clampf(delta, 0.0, 0.25)
 	while remaining > 0.00001:
 		var step: float = minf(remaining, 1.0 / 120.0)
-		# Turn and travel share the same clock. A slow frame must not finish
-		# the turn, then incorrectly spend that entire frame moving as well.
 		_update_idle_transition(step)
-		if not _turn_keys.is_empty() and _turn_position>0.001:
-			# Keep the painted turn planted. An already reached object can answer
-			# on this frame without waiting for a standing animation to finish.
-			if walking and foot.distance_squared_to(target)<=1.0:
-				_reach_target()
-			else:
-				velocity=Vector2.ZERO
-		elif _manual_active:
+		if _manual_active:
 			_advance_manual(manual,step)
 		elif walking:
 			_advance(step)
@@ -540,6 +570,7 @@ func _process(delta: float) -> void:
 		if _motion_blend < 0.02 and not walking:
 			_motion_blend = 0.0
 		remaining -= step
+	_fresh_movement_keys.clear()
 	queue_redraw()
 	if not walking and _motion_blend == 0.0 and not manual_enabled and _texture != null and _gesture_name.is_empty() and _pose_mix <= 0.001:
 		set_process(false)
@@ -567,8 +598,10 @@ func _update_idle_transition(delta:float)->void:
 		_settle_time=0.0
 		_was_in_motion=true
 		if not _turn_keys.is_empty():
-			_turn_position = move_toward(_turn_position, 0.0, delta / START_TURN_SECONDS)
-			_pose_mix = 1.0 - _turn_position
+			# A direction takes the existing side pose on the input frame. Keep
+			# the supplied turn sequence for settling back to the front idle.
+			_turn_position = 0.0
+			_pose_mix = 1.0
 		else:
 			_pose_mix=move_toward(_pose_mix,1.0,delta/0.22)
 		return
@@ -595,6 +628,13 @@ func _update_idle_transition(delta:float)->void:
 
 func _input(event:InputEvent)->void:
 	if not event is InputEventKey:return
+	var code: Key = event.physical_keycode
+	if code not in [KEY_W,KEY_A,KEY_S,KEY_D]:
+		code = event.keycode if event.keycode in [KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT] else KEY_NONE
+	if event.pressed and not event.echo and code in MOVEMENT_KEYS and manual_enabled and _window_focused and not _blocked_movement_keys.has(code) and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+		# Polling alone loses a tap which begins and ends between two frames.
+		# Consume each fresh direction once, using the ordinary movement solver.
+		_fresh_movement_keys[code] = true
 	if not event.pressed:
 		# Catch release/repress between frames as well as the polling fallback.
 		if event.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D]:
