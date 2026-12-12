@@ -394,6 +394,7 @@ func _build_contents()->void:
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
             pull.mark_sheet(event_id)
+            if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             pull.unsealed.connect(func():
@@ -2427,7 +2428,10 @@ func _persist()->bool:
 func checkpoint_for_quit()->bool:
     if kept_letter:return true
     var work:=find_child("SealedAddressWork",true,false)
-    if is_instance_valid(work) and work.mode=="dust":answer.exterior=work.progress.duplicate(true)
+    if is_instance_valid(work):
+        if work.mode=="dust" or work.finished:answer.exterior=work.progress.duplicate(true)
+        # The player may put the letter away during the brief reveal.
+        if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
     if locked:return

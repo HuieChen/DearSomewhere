@@ -1072,7 +1072,7 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		if is_instance_valid(actor): resident = actor.portrait
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
-		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
+		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper","LeaveShop"]:
 			var scenery:=stage.get_node_or_null(id) as Control
 			if scenery!=null and scenery.visible:
 				_closeup_hidden_residents.append(weakref(scenery))

@@ -26,8 +26,9 @@ var outer_words:Array=[]
 func mark_cover(words:Array)->void:
     if words.is_empty():return
     outer_words=words
-    outer_note=preload("res://scripts/ui/paper_ui.gd").label(face,str(words[int(english)]),Rect2(face.size*Vector2(.1,.65),face.size*Vector2(.8,.25)),21,Color("514235"))
+    outer_note=preload("res://scripts/ui/paper_ui.gd").label(self,str(words[int(english)]),Rect2(bounds.position+bounds.size*Vector2(.04,.66),bounds.size*Vector2(.92,.28)),25,Color("392e23"))
     outer_note.name="SenderInstruction"
+    outer_note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     outer_note.mouse_filter=MOUSE_FILTER_IGNORE
     outer_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     outer_note.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
