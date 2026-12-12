@@ -1246,6 +1246,10 @@ func _first_envelope()->void:
     seal.cue.connect(sound.play)
     var fine_print:Label=seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
     var loupe:=_letter_loupe(FirstSheet.ENVELOPE.grow(22))
+    # The address is optional. Leave the glass available on hover, focus and L,
+    # but give the one idle movement to the loose end while the seal is tied.
+    loupe.loupe_hint.kill()
+    seal.invite_grip(loupe)
     var read_ink:=Button.new()
     read_ink.name="ReadEnvelopeAddress"
     read_ink.accessibility_name=_tr("细看信封上的字","Look closer at the address")
