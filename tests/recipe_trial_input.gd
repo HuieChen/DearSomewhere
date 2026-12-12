@@ -175,8 +175,12 @@ func local_on_counter(point: Vector2) -> Vector2:
 
 func test_stir(cancel: bool) -> void:
     var start := center("StirSpoon")
+    var tool := node("CookAction") as Button
+    tool.grab_focus()
     await motion(start,0)
     await mouse(start,MOUSE_BUTTON_LEFT,true)
+    verify(not tool.has_focus() and tool.get_theme_stylebox("hover") is StyleBoxEmpty,
+        "the held spoon leaves no rectangular focus or hover tint behind")
     var points := [Vector2(707,248),Vector2(676,225),Vector2(642,238),Vector2(631,267),Vector2(682,281)]
     var pan := node("StirSpoon").pan as KitchenPiece
     for point: Vector2 in points:

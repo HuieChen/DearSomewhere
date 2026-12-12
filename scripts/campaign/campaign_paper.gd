@@ -2040,7 +2040,7 @@ class TrialStir extends Control:
                 distance = 0.0
                 start = event.position
                 spoon_bowl = spoon.spoon_bowl()
-                get_parent().grab_focus()
+                get_parent().release_focus()
                 accept_event()
             elif held:
                 _follow(event.position)
@@ -2187,6 +2187,9 @@ func _cooking() -> void:
             match count:
                 1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
                 2:
+                    # Hovering or lifting the painted spoon needs no rectangular
+                    # backing. Its normal focus style remains available to Tab.
+                    tool.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
                     var stir := TrialStir.new()
                     stir.name = "StirSpoon"
                     stir.pan = pan
