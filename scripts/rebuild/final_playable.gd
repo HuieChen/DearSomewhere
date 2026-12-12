@@ -409,10 +409,18 @@ func _tool_shortcut(code:Key)->bool:
 		if in_bag and (action=="map" or (action=="book" and campaign.active())):
 			var held_id:=""
 			if not _bag_photos_visible and _bag_selected_index>=0 and _bag_selected_index<_bag_entries.size():
-				held_id=str(_bag_entries[_bag_selected_index].get("id",""))
+				var selected:Dictionary=_bag_entries[_bag_selected_index]
+				held_id=str(selected.get("id",""))
+				# Preview stays passive. M/J commits only a ready, independent delivery.
+				if (selected.get("kind")=="campaign_letter" and campaign.active()
+						and campaign.journey.available(held_id) and campaign.has_mail_to_present(held_id)):
+					if not campaign.journey.select(held_id):
+						_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+						return true
+					campaign.mount()
 			var return_to_bag := _bag.bind(held_id,false,campaign.active())
 			if action=="map":_map(return_to_bag)
-			else:preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,return_to_bag)
+			else:preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,return_to_bag,held_id==campaign.journey.current_id())
 			return true
 		_close()
 	_remember_tool_opener(action)
