@@ -872,7 +872,7 @@ func _interact(action: String, payload: String = "") -> void :
 				for body: RigidBody2D in world._foods.get_children():
 					if _can_put_away(body):
 						_store_body(body)
-						storage_display.set_available(str(body.get_meta("id")), true)
+						if is_instance_valid(storage_display): storage_display.set_available(str(body.get_meta("id")), true)
 				if session.heating: _change_heat("off")
 				world.pan.faucet_on = false
 				world.audio.play_effect("wipe", .75)
@@ -1192,12 +1192,13 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 			_notify("先把手里的物品放到台面。台面最多保留 64 个实体。")
 
 func _can_restock(body: RigidBody2D) -> bool:
+	if body.has_meta("confetti_piece") or body.get_meta("overflow", false): return false
 	if body.get_meta("egg_opening", false) or body.get_meta("thermal", {}).get("egg_opened", false): return false
 	return not (body.get_meta("cut", false) or body.get_meta("dispensed", false) or float(body.get_meta("saved_heat", 0.0)) > 0.0 or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 0.0)
 
 func _can_put_away(body: RigidBody2D) -> bool:
 	if body.is_queued_for_deletion() or body.get_meta("enrolled", false) or body.get_meta("plated", false): return false
-	if body.get_meta("overflow", false) or body.get_meta("container_location", "worktop") != "worktop": return false
+	if body.get_meta("container_location", "worktop") != "worktop": return false
 	return not bool(_stock.get(str(body.get_meta("id", "")), true)) and _can_restock(body)
 
 func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
@@ -1219,7 +1220,7 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 		world._held = null
 	world._sync_held_foreground()
 	_store_body(body)
-	storage_display.settle_item(id, seating_view)
+	if is_instance_valid(storage_display): storage_display.settle_item(id, seating_view)
 	world.held_changed.emit("")
 	_notify("已放回%s，保留原来的物品和余量。" % body.get_meta("title", "物品"))
 	return true
