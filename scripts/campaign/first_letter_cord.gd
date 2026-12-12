@@ -145,15 +145,26 @@ static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Ar
         best.append(start.lerp(end,float(i)/SAMPLES))
     if length<=start.distance_to(end)+.01:return best
     var samples:=best.duplicate()
-    # Measure the same vertices that are painted, including when the bend doubles back.
+    # Keep the original direction of the slack on the table. When the
+    # two sides nearly overlap, round just the returning part of the bend.
+    var sag:=Vector2(.86,.51).normalized()
+    var side:=sag.orthogonal()
+    var span:=end-start
+    if span.dot(side)<0.0:side=-side
+    var spread:=maxf(0.0,.16-.56*span.dot(side)/length)
     for iteration in 14:
         var amount:=(low+high)*.5
-        var bend:=Vector2(.86,.51)*amount
-        var first:=start.lerp(end,.33)+bend
-        var second:=end.lerp(start,.33)+bend
+        # At this point the projected curve turns back toward the hand.
+        var peak:=clampf(.5+span.dot(sag)/(6.0*amount),0.0,1.0)
+        var entry:=peak-.22
+        var exit:=peak+.22
+        var a:=smoothstep(entry,exit,0.0)
+        var b:=smoothstep(entry,exit,1.0)
         for i in range(SAMPLES+1):
             var t:=float(i)/SAMPLES
-            samples[i]=start.bezier_interpolate(first,second,end,t)
+            # Subtract the endpoint interpolation so neither attachment moves.
+            var arc:=smoothstep(entry,exit,t)-lerpf(a,b,t)
+            samples[i]=start.lerp(end,t)+amount*(sag*(3.0*t*(1.0-t))+side*(spread*arc))
         if path_length(samples)<=length:
             low=amount
             best=samples.duplicate()

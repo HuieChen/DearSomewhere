@@ -132,6 +132,17 @@ func enter_story_shop(place: String) -> bool:
         print("SHOP_ENTRY ",place," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO," anchor=",host.campaign._anchor(place)," view=",host.view," surface=",host.modal.name if is_instance_valid(host.modal) else "none")
     return verify(host.view == place, "entered the open shop " + place)
 
+# Subclasses can operate on a visible insert, before its host letter is opened.
+# Do not grant access, set flags or manufacture a journey in the continuous route.
+func before_extract()->bool:
+    return false
+
+func inspect_insert(_token:String)->bool:
+    return true
+
+func check_inserts()->void:
+    pass
+
 func open_current()->bool:
     if node("DeliveryContinue")!=null:
         await click("DeliveryContinue")
@@ -202,6 +213,7 @@ func open_current()->bool:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
+    if before_extract():return true
     var pocket:=node("DrawOutLetter")
     if pocket!=null:
         var handling:=node("LetterHandling")
@@ -467,6 +479,7 @@ func run()->void:
     host.preferences.set_value("language",language)
     host._title()
     await settle(.5)
+    await shot("cover")
     if not await click("NewShift"):quit(1);return
     var opening_deadline:=Time.get_ticks_msec()+10000
     while node("SkipOpening")==null and Time.get_ticks_msec()<opening_deadline:
@@ -476,13 +489,20 @@ func run()->void:
         await settle(.65)
         await click("SkipOpening")
     var dialogue_deadline:=Time.get_ticks_msec()+(240000 if watch_opening else 12000)
-    while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:await process_frame
+    var before:=Time.get_ticks_msec()
+    var snap:=before+6500
+    while node("TalkToOpeningMossner")==null and node("ReadDialogue")==null and Time.get_ticks_msec()<dialogue_deadline:
+        await process_frame
+        if watch_opening and Time.get_ticks_msec()>=snap:
+            await shot("opening-%03d"%int((snap-before)/1000.0))
+            snap+=13700
     if watch_opening:
         # Mossner is mounted under the opaque transition before the film releases input.
         while node("OpeningCinematic")!=null and Time.get_ticks_msec()<dialogue_deadline:
             await process_frame
         verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
     if node("TalkToOpeningMossner")!=null:
+        await shot("opening-handoff")
         await click("TalkToOpeningMossner")
     await wait_ready()
     await shot("arrival")
@@ -500,6 +520,10 @@ func run()->void:
         rounds+=1
         var journey=host.campaign.journey
         var day_now:int=journey.state.day
+        if not screenshot_events.has(day_now):
+            await shot("day-%d-start"%day_now)
+            screenshot_events[day_now]=true
+            print("ARRIVED_DAY ",day_now," ",journey.token())
         if check_map and day_now not in toured and (journey.day_complete() or journey.token()=="somewhere:0"):
             if not await walk_round(day_now):break
             toured.append(day_now)
@@ -570,6 +594,8 @@ func run()->void:
         if token=="somewhere:0":
             verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
             await shot("last-writing-table")
+        if token in ["portfolio:2","dog_gift:1","radio:1","theo:1","solmere:1","food_application:2","maya_truth:letter"]:
+            await shot("post-"+token.replace(":","-"))
         if token=="offer:0":
             # Leave the paper after spotting the first mark, then use the same
             # desk a returning player sees. The collected letter and mark must persist.
@@ -589,265 +615,14 @@ func run()->void:
             elif not await open_current():break
             if not verify(is_instance_valid(node("CampaignFinish")) and 0 in journey.work("offer").get("answer",{}).get("seen",[]),"return to the marked private envelope"):break
         if journey.token()!=token:continue
-        var kind:String=current.kind
-        if not screenshot_events.has(kind):await shot("mode_"+kind);screenshot_events[kind]=true
-        match kind:
-            "talk":
-                if token=="war_letter:2" and "--qa-sealed" in OS.get_cmdline_user_args():
-                    verify(not JSON.stringify(current.turns).contains("拆开确认"),"Anne never confesses to an unopened letter")
-                if token=="radio:3" and node("ArthurRadioTuner")!=null:
-                    var radio := node("ArthurRadioTuner")
-                    var dial:Rect2=radio.get_global_transform()*radio.SCALE
-                    await click_at(dial.position+dial.size*Vector2(.48,.5))
-                    await settle(.75)
-                    await click("ConfirmRadioStation")
-                    verify(is_instance_valid(node("ArthurRadioTuner")),"the nearby bell is a real station and leaves Arthur’s radio on the table")
-                    await click_at(dial.position+dial.size*Vector2(.73,.5))
-                    await settle(.75)
-                    await shot("arthur-radio")
-                    await click("ConfirmRadioStation")
-                    verify(journey.work("radio").get("radio_tuned",false),"tuning the tune is saved before Arthur speaks")
-                var attempts:=0
-                var offered_topic:=false
-                var window_before:Vector2i=root.size
-                var has_topic:bool=current.has("optional_question")
-                if has_topic and "--qa-small-talk" in OS.get_cmdline_user_args():
-                    root.size=Vector2i(960,540)
-                    await settle(.25)
-                while journey.token()==token and attempts<80:
-                    attempts+=1
-                    if not verify(is_instance_valid(node("AdvanceDialogue")), "dialogue opened for "+token+" (surface "+str(host.modal.name if is_instance_valid(host.modal) else "none")+")"):break
-                    var ask:=node("AskResident") as Button
-                    if has_topic and not offered_topic and is_instance_valid(ask) and ask.is_visible_in_tree():
-                        offered_topic=true
-                        await settle(.25)
-                        verify(ask.text==current.optional_question[int(language=="en")],"question belongs to this letter "+token)
-                        var spoken:=node("SpokenLine")
-                        verify(not ask.get_global_rect().intersects(node("AdvanceDialogue").get_global_rect()) and not ask.get_global_rect().intersects(spoken.get_global_rect()),"question leaves the letter and continue readable "+token)
-                        if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("ask-"+token.get_slice(":",0))
-                        if "--qa-ask-residents" in OS.get_cmdline_user_args():
-                            if token=="war_letter:2":
-                                node("AdvanceDialogue").grab_focus()
-                                await key(KEY_TAB)
-                                verify(root.gui_get_focus_owner()==ask,"Tab reaches Irene's question")
-                                await key(KEY_ENTER)
-                            else:await click("AskResident")
-                            await settle(.36)
-                            var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
-                            verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
-                            if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("heard-"+token.get_slice(":",0))
-                    await key(KEY_SPACE)
-                    await settle(.3)
-                if has_topic:
-                    verify(offered_topic,"the optional question is available "+token)
-                    print("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args())
-                    root.size=window_before
-            "manuscript":await read_attic_sheets()
-            "read","inspect":
-                if token in ["theo:1","radio:1"]:
-                    if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
-                    var letters:=token=="theo:1"
-                    if not letters:
-                        await click("Choice_eb17")
-                        await settle(.45)
-                    var matches:=["Choice_c","Choice_a"] if letters else ["Choice_eb17","Choice_wa17","Choice_ea17"]
-                    for row_index in matches.size():
-                        await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(3 if row_index==2 else row_index)).get_global_rect().get_center())
-                    await click("Choice_a" if letters else "Choice_wb17")
-                    await click("PickupBag")
-                    await settle(.45)
-                    if not verify(journey.token()==token.get_slice(":",0)+":3","one deposit settles the index and physical pickup"):return
-                elif follow_print and token=="last_letter:1":
-                    check_print(token,"departure_photo")
-                    await shot("letter-to-anne")
-                if token=="music_home:1":
-                    if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await wait_for_card_cue("EchoHole0")
-                    await click("EchoHole0")
-                    await click("EchoHole3")
-                if token in ["theo:1","radio:1"]:pass
-                elif current.get("folio","") == "comparison":
-                    for index in 2:
-                        await click("LoupeDock")
-                        await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
-                else:
-                    for index in current.pages.size():
-                        if index > 0:
-                            await click("PageNext")
-                            if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
-                        if token=="war_letter:1":
-                            verify(current.pages.size()==7 and host.modal.page==index,"Irene original sheet "+str(index+1))
-                            verify(host.modal.finish_button.disabled==(index<6),"read all seven sheets before filing")
-                            var words:=node("CampaignDocument") as RichTextLabel
-                            if words:verify(words.get_content_height()<=words.size.y,"full letter fits page "+str(index+1))
-                            await shot("irene-"+str(index+1))
-                        if kind == "inspect": await inspect_detail()
-                        if token=="returned_mayor:0" and index==0:
-                            var recorded:Array=host.modal.answer.get("seen",[]).duplicate()
-                            var source_tab:=node("PageNext") as Button
-                            verify(source_tab!=null and source_tab.text.length()>1,"the edge of the first source names the facing document")
-                            await key(KEY_PAGEDOWN)
-                            verify(host.modal.page==1 and node("InspectionLoupe").visible,"turning the source leaves the magnifier over the paper")
-                            verify(host.modal.answer.get("seen",[])==recorded,"turning a sheet cannot record an unseen clue")
-                            await shot("return-mail-sources")
-                            var paper:=node("InspectMark")
-                            var point:Vector2=root.get_final_transform()*paper.get_global_rect().get_center()
-                            var wheel:=InputEventMouseButton.new()
-                            wheel.position=point
-                            wheel.global_position=point
-                            wheel.button_index=MOUSE_BUTTON_WHEEL_UP
-                            wheel.pressed=true
-                            Input.parse_input_event(wheel)
-                            await settle(.45)
-                            verify(host.modal.page==0,"rolling the wheel over the paper goes back to the first source")
-                if token=="returned_mayor:0":
-                    await click("ReturnDisposition_mailroom")
-                    await click("CampaignFinish")
-                    verify(journey.token()==token,"a written mailroom signature cannot explain the paw print")
-                    await click("ReturnDisposition_signed_return")
-                    await shot("return-mail-docket")
-                if token not in ["theo:1","radio:1"]:await click("CampaignFinish")
-            "purchase":
-                await click("BoneIncrease")
-                await click("BuyBones")
-            "choice","sort":
-                if current.get("handoff_item","")=="bone" and not journey.bone_given():
-                    await click("GiveBone")
-                    await click("BoneHandoffContinue")
-                    await wait_ready()
-                var chosen:String=current.get("correct",current.options[0].id)
-                if token=="old_quarrel:2":chosen=quarrel_choice
-                if token=="grandmother:2":
-                    verify(not host.modal.title_label.is_visible_in_tree(),"the cord presents its own grip without a caption")
-                    await shot("grandma-cord")
-                    var seal:=node("FirstLetterSeal")
-                    await unwind_cord(seal)
-                    await settle(.65)
-                    verify(("Pull Grandma’s letter out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
-                    var sheet:=node("FirstLetterSheet")
-                    if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):break
-                    var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
-                    await slide_on_desk(tip,tip+Vector2(0,-115))
-                    await settle(.65)
-                    verify(("Unfold" if language=="en" else "展开") in host.modal.title_label.text,"the loose folded sheet cues unfolding")
-                    var fold:Vector2=node("FirstLetterSheet").get_global_transform()*Vector2(518,135)
-                    await click_at(fold)
-                    await settle(.5)
-                elif current.get("desk_work","") == "inventory":
-                    for slot in [1,6,1,7,1]:await click("CardSlot_"+str(slot))
-                    await click("CampaignFinish")
-                elif token=="blank:1":
-                    verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
-                elif token=="cat_letter:2" or (token=="old_quarrel:2" and chosen=="edit"):
-                    verify(node("Choice_open")==null and node("Choice_edit")==null and node("Choice_outside")==null,"opening comes from the flap")
-                    await extract_sheet()
-                else:
-                    await click("Choice_"+chosen)
-                    if token in ["theo:2","radio:2"]:await click("PickupBag")
-            "sequence":
-                var first_action:int=host.modal.answer.get("actions",[]).size()
-                for index in range(first_action,current.actions.size()):
-                    var previous_hand:=node("LetterHandling")
-                    await click("SequenceTarget")
-                    verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
-                    await click("SequenceAction")
-                    await click("SequenceTarget")
-                    for frame in 160:
-                        if not is_instance_valid(previous_hand) or not previous_hand.is_inside_tree():break
-                        await process_frame
-                    if token=="solmere:6" and index==0:
-                        var signoff:=node("PublicLetterSignoff") as Label
-                        verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")
-                        if signoff!=null:
-                            var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
-                            verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
-                        await shot("town-letter")
-            "order":
-                await click("PeelStub")
-                await click("Register_2")
-                await click("Boundary_3")
-                await click("Door_2")
-                await click("CampaignFinish")
-            "cook":
-                for i in 3:await click("Ingredient_"+str(i))
-                for action in current.actions:await click("CookAction")
-                await click("CampaignFinish")
-            "pack":
-                var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0]}
-                var spacing: float=host.modal.cell_size*host.modal.area.scale.x
-                for item:Dictionary in current.items:
-                    if item.id in ["attachments", "frame"]:
-                        await click("Pack_"+str(item.id))
-                        await click("PackRotate")
-                    var piece:=node("Pack_"+str(item.id))
-                    if item.id == "cv":
-                        await click("Pack_cv")
-                        var corner := node("PackingBox").global_position
-                        await click_at(corner + Vector2(current.columns-1,3)*spacing + Vector2.ONE*spacing*.5)
-                        verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
-                        verify(node("CampaignNotice").text.is_empty() and node("Pack_cv").position.is_equal_approx(node("Pack_cv").get_meta("resting_position")), "the sheet settles back onto the tray after catching the edge")
-                        await click_at(corner + Vector2(1.5,.5)*spacing)
-                        verify(host.modal.answer.positions.get("cv", []) == [1,0,false], "two clicks place the résumé alongside the lining")
-                        continue
-                    if item.id == "frame":
-                        # The keepsake has its own tag shape. Pick it up at the centre and put it in the open cell.
-                        await click("Pack_frame")
-                        var free_cell:=node("PackingBox").global_position+Vector2(4.5,.5)*spacing
-                        await click_at(free_cell)
-                        verify(host.modal.answer.positions.has("frame"), "the photo frame goes into the gift box")
-                        continue
-                    # Select via press near the uncovered top edge, never through overlapping tray pieces.
-                    var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))
-                    var down:=InputEventMouseButton.new();down.position=start;down.global_position=start;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
-                    await process_frame
-                    var destination:Vector2=root.get_final_transform()*(node("PackingBox").global_position+Vector2(positions[item.id][0],positions[item.id][1])*spacing+Vector2(20,15))
-                    var move:=InputEventMouseMotion.new();move.position=destination;move.global_position=destination;move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
-                    await process_frame
-                    var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(up)
-                    await settle()
-                verify(not host.modal.finish_button.disabled, "every item fits before closing the box")
-                await shot("packed_"+journey.current_id())
-                await click("CampaignFinish")
-            "strike":
-                var sentence:=node("Sentence_0")
-                var span:Vector2=sentence.text_span()
-                var position:Vector2=sentence.global_position+Vector2(0,sentence.size.y*.5)
-                await slide_on_desk(position+Vector2(span.x,0),position+Vector2((span.x+span.y)*.5,0))
-                verify(0 not in host.modal.answer.get("strikes",[]),"lifting halfway leaves the original words intact")
-                await slide_on_desk(position+Vector2(span.x,0),position+Vector2(span.y,0))
-                verify(0 in host.modal.answer.get("strikes",[]),"the submitted stroke crosses the words on the original sheet")
-                await slide_on_desk(position+Vector2(span.y,0),position+Vector2(span.x,0))
-                verify(0 not in host.modal.answer.get("strikes",[]),"stroking back restores the same words")
-                sentence.grab_focus();await key(KEY_ENTER)
-                verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
-                await click("CampaignFinish")
-            "sound":
-                if not host.modal.unfolded_music_card:await click("MusicCardFold")
-                await wait_for_card_cue("CampaignFinish")
-                await click("CampaignFinish")
-            "listen":
-                await click("ListenToggle")
-                await settle(float(current.seconds)+.4)
-                await click("CampaignFinish")
-                var fade_deadline:=Time.get_ticks_msec()+5000
-                while journey.token()==token and Time.get_ticks_msec()<fade_deadline:
-                    await process_frame
-            "write":
-                await click("Cutout_leaf")
-                verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
-                await click_at(node("LetterText").get_global_rect().get_center())
-                for character:String in "Dear Somewhere, I will keep walking.":
-                    var event:=InputEventKey.new();event.pressed=true;event.unicode=character.unicode_at(0);Input.parse_input_event(event)
-                    await process_frame
-                if "--qa-revise-letter" in OS.get_cmdline_user_args():
-                    await click("ForSomeone")
-                    await click("ForMyself")
-                    var final_sheet:=node("LetterText") as TextEdit
-                    final_sheet.set_caret_column(final_sheet.text.length())
-                    final_sheet.backspace()
-                    final_sheet.insert_text_at_caret("!")
-                    verify(final_sheet.text=="Dear Somewhere, I will keep walking!","revise on the writing desk")
-                await click("CampaignFinish")
+        var inspected_ok:bool=await inspect_insert(token)
+        if not verify(inspected_ok,"inspect insert if present "+token):break
+        if journey.token()==token:
+            await operate(journey,current,token,language,quarrel_choice)
+        else:
+            # Filing the old-address comparison itself completes the sealed route.
+            verify(token=="war_letter:1" and journey.token()=="war_letter:2" and journey.state.flags.get("war_sealed",false),"sealed comparison moves to the correct conversation")
+        if not errors.is_empty():break
         await settle(.4)
         if node("DeliveryContinue")!=null:
             verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
@@ -871,6 +646,10 @@ func run()->void:
         # Inspect the stored step after every interaction, without changing live state.
         var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
         verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
+    print("ROUTE_END rounds=",rounds," errors=",errors," current=",host.campaign.journey.token())
+    await check_finish()
+
+func check_finish()->void:
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
     if host.campaign.journey.state.finished:
         var filed:Dictionary=host.campaign.journey.state.events.somewhere.choices["0"]
@@ -879,20 +658,292 @@ func run()->void:
         verify(filed.cutout=="leaf" and filed.paper_flight and bool(filed.get("self_addressed",false))==changed,"personal choice and keepsake persisted")
         verify(host.campaign.journey.state.task_marks["5"].count("step:somewhere:0")==1,"one personal completion")
     await wait_ready()
+    check_inserts()
     verify(host.view=="ending_still" and host.stage.get_child_count()==1 and host.stage.has_node("ClosingBlack") and host.stage.get_meta("closing_finished",false),"the studio credit fades to black without menu controls")
     await shot("ending")
+    if host.campaign.journey.state.finished and not errors.size():
+        verify(DirAccess.copy_absolute(host.campaign.journey.path,evidence+"after-credits.json")==OK,"save readable before returning to the loft")
     if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
-    verify(not FileAccess.file_exists(host.core.save_path),"campaign did not overwrite legacy exploration save")
+    var isolated:bool=not FileAccess.file_exists(host.core.save_path)
+    verify(isolated,"campaign did not overwrite legacy exploration save")
     print("FIVE_DAY_INPUT checks=%d failures=%d"%[checks,errors.size()])
     if errors.is_empty():
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:
         quit(1)
 
+func operate(journey,current:Dictionary,token:String,language:String,quarrel_choice:String)->void:
+    var kind:String=current.kind
+    if not screenshot_events.has(kind):
+        await shot("mode_"+kind)
+        screenshot_events[kind]=true
+    match kind:
+        "talk":
+            if token=="war_letter:2" and journey.state.flags.get("war_sealed",false):
+                verify(not JSON.stringify(current.turns).contains("拆开确认"),"Anne never confesses to an unopened letter")
+            if token=="radio:3" and node("ArthurRadioTuner")!=null:
+                var radio := node("ArthurRadioTuner")
+                var dial:Rect2=radio.get_global_transform()*radio.SCALE
+                await click_at(dial.position+dial.size*Vector2(.48,.5))
+                await settle(.75)
+                await click("ConfirmRadioStation")
+                verify(is_instance_valid(node("ArthurRadioTuner")),"the nearby bell is a real station and leaves Arthur’s radio on the table")
+                await click_at(dial.position+dial.size*Vector2(.73,.5))
+                await settle(.75)
+                await shot("arthur-radio")
+                await click("ConfirmRadioStation")
+                verify(journey.work("radio").get("radio_tuned",false),"tuning the tune is saved before Arthur speaks")
+            var attempts:=0
+            var offered_topic:=false
+            var window_before:Vector2i=root.size
+            var has_topic:bool=current.has("optional_question")
+            if has_topic and "--qa-small-talk" in OS.get_cmdline_user_args():
+                root.size=Vector2i(960,540)
+                await settle(.25)
+            while journey.token()==token and attempts<80:
+                attempts+=1
+                if not verify(is_instance_valid(node("AdvanceDialogue")), "dialogue opened for "+token+" (surface "+str(host.modal.name if is_instance_valid(host.modal) else "none")+")"):break
+                var ask:=node("AskResident") as Button
+                if has_topic and not offered_topic and is_instance_valid(ask) and ask.is_visible_in_tree():
+                    offered_topic=true
+                    await settle(.25)
+                    verify(ask.text==current.optional_question[int(language=="en")],"question belongs to this letter "+token)
+                    var spoken:=node("SpokenLine")
+                    verify(not ask.get_global_rect().intersects(node("AdvanceDialogue").get_global_rect()) and not ask.get_global_rect().intersects(spoken.get_global_rect()),"question leaves the letter and continue readable "+token)
+                    if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("ask-"+token.get_slice(":",0))
+                    if "--qa-ask-residents" in OS.get_cmdline_user_args():
+                        if token=="war_letter:2":
+                            node("AdvanceDialogue").grab_focus()
+                            await key(KEY_TAB)
+                            verify(root.gui_get_focus_owner()==ask,"Tab reaches Irene's question")
+                            await key(KEY_ENTER)
+                        else:await click("AskResident")
+                        await settle(.36)
+                        var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
+                        verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
+                        if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("heard-"+token.get_slice(":",0))
+                await key(KEY_SPACE)
+                await settle(.3)
+            if has_topic:
+                verify(offered_topic,"the optional question is available "+token)
+                print("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args())
+                root.size=window_before
+        "manuscript":await read_attic_sheets()
+        "read","inspect":
+            if token in ["theo:1","radio:1"]:
+                if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
+                var letters:=token=="theo:1"
+                if not letters:
+                    await click("Choice_eb17")
+                    await settle(.45)
+                var matches:=["Choice_c","Choice_a"] if letters else ["Choice_eb17","Choice_wa17","Choice_ea17"]
+                for row_index in matches.size():
+                    await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(3 if row_index==2 else row_index)).get_global_rect().get_center())
+                await click("Choice_a" if letters else "Choice_wb17")
+                await click("PickupBag")
+                await settle(.45)
+                if not verify(journey.token()==token.get_slice(":",0)+":3","one deposit settles the index and physical pickup"):return
+            elif follow_print and token=="last_letter:1":
+                check_print(token,"departure_photo")
+                await shot("letter-to-anne")
+            if token=="music_home:1":
+                if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
+                await wait_for_card_cue("EchoHole0")
+                await click("EchoHole0")
+                await click("EchoHole3")
+            if token in ["theo:1","radio:1"]:pass
+            elif current.get("folio","") == "comparison":
+                for index in 2:
+                    await click("LoupeDock")
+                    await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
+            else:
+                for index in current.pages.size():
+                    if index > 0:
+                        await click("PageNext")
+                        if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
+                    if token=="war_letter:1":
+                        verify(current.pages.size()==7 and host.modal.page==index,"Irene original sheet "+str(index+1))
+                        verify(host.modal.finish_button.disabled==(index<6),"read all seven sheets before filing")
+                        var words:=node("CampaignDocument") as RichTextLabel
+                        if words:verify(words.get_content_height()<=words.size.y,"full letter fits page "+str(index+1))
+                        await shot("irene-"+str(index+1))
+                    if kind == "inspect": await inspect_detail()
+                    if token=="returned_mayor:0" and index==0:
+                        var recorded:Array=host.modal.answer.get("seen",[]).duplicate()
+                        var source_tab:=node("PageNext") as Button
+                        verify(source_tab!=null and source_tab.text.length()>1,"the edge of the first source names the facing document")
+                        await key(KEY_PAGEDOWN)
+                        verify(host.modal.page==1 and node("InspectionLoupe").visible,"turning the source leaves the magnifier over the paper")
+                        verify(host.modal.answer.get("seen",[])==recorded,"turning a sheet cannot record an unseen clue")
+                        await shot("return-mail-sources")
+                        var paper:=node("InspectMark")
+                        var point:Vector2=root.get_final_transform()*paper.get_global_rect().get_center()
+                        var wheel:=InputEventMouseButton.new()
+                        wheel.position=point
+                        wheel.global_position=point
+                        wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+                        wheel.pressed=true
+                        Input.parse_input_event(wheel)
+                        await settle(.45)
+                        verify(host.modal.page==0,"rolling the wheel over the paper goes back to the first source")
+            if token=="returned_mayor:0":
+                await click("ReturnDisposition_mailroom")
+                await click("CampaignFinish")
+                verify(journey.token()==token,"a written mailroom signature cannot explain the paw print")
+                await click("ReturnDisposition_signed_return")
+                await shot("return-mail-docket")
+            if token not in ["theo:1","radio:1"]:await click("CampaignFinish")
+        "purchase":
+            await click("BoneIncrease")
+            await click("BuyBones")
+        "choice","sort":
+            if current.get("handoff_item","")=="bone" and not journey.bone_given():
+                await click("GiveBone")
+                await click("BoneHandoffContinue")
+                await wait_ready()
+            var chosen:String=current.get("correct",current.options[0].id)
+            if token=="old_quarrel:2":chosen=quarrel_choice
+            if token=="grandmother:2":
+                verify(not host.modal.title_label.is_visible_in_tree(),"the cord presents its own grip without a caption")
+                await shot("grandma-cord")
+                var seal:=node("FirstLetterSeal")
+                await unwind_cord(seal)
+                await settle(.65)
+                verify(("Pull Grandma’s letter out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
+                var sheet:=node("FirstLetterSheet")
+                if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):return
+                var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
+                await slide_on_desk(tip,tip+Vector2(0,-115))
+                await settle(.65)
+                verify(("Unfold" if language=="en" else "展开") in host.modal.title_label.text,"the loose folded sheet cues unfolding")
+                var fold:Vector2=node("FirstLetterSheet").get_global_transform()*Vector2(518,135)
+                await click_at(fold)
+                await settle(.5)
+            elif current.get("desk_work","") == "inventory":
+                for slot in [1,6,1,7,1]:await click("CardSlot_"+str(slot))
+                await click("CampaignFinish")
+            elif token=="blank:1":
+                verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
+            elif token=="cat_letter:2" or (token=="old_quarrel:2" and chosen=="edit"):
+                verify(node("Choice_open")==null and node("Choice_edit")==null and node("Choice_outside")==null,"opening comes from the flap")
+                await extract_sheet()
+            else:
+                await click("Choice_"+chosen)
+                if token in ["theo:2","radio:2"]:await click("PickupBag")
+        "sequence":
+            var first_action:int=host.modal.answer.get("actions",[]).size()
+            for index in range(first_action,current.actions.size()):
+                var previous_hand:=node("LetterHandling")
+                await click("SequenceTarget")
+                verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
+                await click("SequenceAction")
+                await click("SequenceTarget")
+                for frame in 160:
+                    if not is_instance_valid(previous_hand) or not previous_hand.is_inside_tree():break
+                    await process_frame
+                if token=="solmere:6" and index==0:
+                    var signoff:=node("PublicLetterSignoff") as Label
+                    verify(signoff!=null and not signoff.text.is_empty(),"the posted town letter carries its original words")
+                    if signoff!=null:
+                        var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
+                        verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
+                    await shot("town-letter")
+        "order":
+            await click("PeelStub")
+            await click("Register_2")
+            await click("Boundary_3")
+            await click("Door_2")
+            await click("CampaignFinish")
+        "cook":
+            for i in 3:await click("Ingredient_"+str(i))
+            await shot("trial-prep")
+            for action in current.actions:await click("CookAction")
+            await shot("trial-ready")
+            await click("CampaignFinish")
+        "pack":
+            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0]}
+            var spacing: float=host.modal.cell_size*host.modal.area.scale.x
+            for item:Dictionary in current.items:
+                if item.id in ["attachments", "frame"]:
+                    await click("Pack_"+str(item.id))
+                    await click("PackRotate")
+                var piece:=node("Pack_"+str(item.id))
+                if item.id == "cv":
+                    await click("Pack_cv")
+                    var corner := node("PackingBox").global_position
+                    await click_at(corner + Vector2(current.columns-1,3)*spacing + Vector2.ONE*spacing*.5)
+                    verify(not host.modal.answer.positions.has("cv"), "edge refusal leaves résumé on the tray")
+                    verify(node("CampaignNotice").text.is_empty() and node("Pack_cv").position.is_equal_approx(node("Pack_cv").get_meta("resting_position")), "the sheet settles back onto the tray after catching the edge")
+                    await click_at(corner + Vector2(1.5,.5)*spacing)
+                    verify(host.modal.answer.positions.get("cv", []) == [1,0,false], "two clicks place the résumé alongside the lining")
+                    continue
+                if item.id == "frame":
+                    # The keepsake has its own tag shape. Pick it up at the centre and put it in the open cell.
+                    await click("Pack_frame")
+                    var free_cell:=node("PackingBox").global_position+Vector2(4.5,.5)*spacing
+                    await click_at(free_cell)
+                    verify(host.modal.answer.positions.has("frame"), "the photo frame goes into the gift box")
+                    continue
+                # Select via press near the uncovered top edge, never through overlapping tray pieces.
+                var start:Vector2=root.get_final_transform()*(piece.global_position+Vector2(20,15))
+                var down:=InputEventMouseButton.new();down.position=start;down.global_position=start;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
+                await process_frame
+                var destination:Vector2=root.get_final_transform()*(node("PackingBox").global_position+Vector2(positions[item.id][0],positions[item.id][1])*spacing+Vector2(20,15))
+                var move:=InputEventMouseMotion.new();move.position=destination;move.global_position=destination;move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
+                await process_frame
+                var up:=InputEventMouseButton.new();up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;Input.parse_input_event(up)
+                await settle()
+            verify(not host.modal.finish_button.disabled, "every item fits before closing the box")
+            await shot("packed_"+journey.current_id())
+            await click("CampaignFinish")
+        "strike":
+            var sentence:=node("Sentence_0")
+            var span:Vector2=sentence.text_span()
+            var position:Vector2=sentence.global_position+Vector2(0,sentence.size.y*.5)
+            await slide_on_desk(position+Vector2(span.x,0),position+Vector2((span.x+span.y)*.5,0))
+            verify(0 not in host.modal.answer.get("strikes",[]),"lifting halfway leaves the original words intact")
+            await slide_on_desk(position+Vector2(span.x,0),position+Vector2(span.y,0))
+            verify(0 in host.modal.answer.get("strikes",[]),"the submitted stroke crosses the words on the original sheet")
+            await slide_on_desk(position+Vector2(span.y,0),position+Vector2(span.x,0))
+            verify(0 not in host.modal.answer.get("strikes",[]),"stroking back restores the same words")
+            sentence.grab_focus();await key(KEY_ENTER)
+            verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
+            await click("CampaignFinish")
+        "sound":
+            if not host.modal.unfolded_music_card:await click("MusicCardFold")
+            await wait_for_card_cue("CampaignFinish")
+            await click("CampaignFinish")
+        "listen":
+            await click("ListenToggle")
+            await settle(float(current.seconds)+.4)
+            await click("CampaignFinish")
+            var fade_deadline:=Time.get_ticks_msec()+5000
+            while journey.token()==token and Time.get_ticks_msec()<fade_deadline:
+                await process_frame
+        "write":
+            await click("Cutout_leaf")
+            verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
+            await click_at(node("LetterText").get_global_rect().get_center())
+            for character:String in "Dear Somewhere, I will keep walking.":
+                var event:=InputEventKey.new();event.pressed=true;event.unicode=character.unicode_at(0);Input.parse_input_event(event)
+                await process_frame
+            if "--qa-revise-letter" in OS.get_cmdline_user_args():
+                await click("ForSomeone")
+                await click("ForMyself")
+                var final_sheet:=node("LetterText") as TextEdit
+                final_sheet.set_caret_column(final_sheet.text.length())
+                final_sheet.backspace()
+                final_sheet.insert_text_at_caret("!")
+                verify(final_sheet.text=="Dear Somewhere, I will keep walking!","revise on the writing desk")
+            await shot("final-letter-written")
+            await click("CampaignFinish")
+            if "--qa-watch-opening" in OS.get_cmdline_user_args():observe_end()
+
 func unwind_cord(seal:Control)->void:
     var pivot:Vector2=seal.WINDING_CENTER
     var radial:Vector2=seal.end_point-pivot
     var start:Vector2=seal.get_global_transform()*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
+    if "--qa-v5" in OS.get_cmdline_user_args():await shot("cord-start")
     var down:=InputEventMouseButton.new()
     down.position=root.get_final_transform()*start;down.global_position=down.position
     down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;Input.parse_input_event(down)
@@ -905,6 +956,8 @@ func unwind_cord(seal:Control)->void:
         move.position=root.get_final_transform()*point;move.global_position=move.position
         move.button_mask=MOUSE_BUTTON_MASK_LEFT;Input.parse_input_event(move)
         await process_frame
+        if i in [21,41] and "--qa-v5" in OS.get_cmdline_user_args():
+            await shot("cord-%d"%i)
     var up:=InputEventMouseButton.new()
     up.position=root.get_final_transform()*point;up.global_position=up.position
     up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
@@ -930,3 +983,54 @@ func walk_round(day:int)->bool:
         if not verify((host.campaign.at(dest) or (dest=="post_office" and host._street_road.entry_ready)) and neighbour.gap>=270.0,"arrival distance "+dest):return false
         if capture_streets:await shot("street-%d-%s"%[day,dest])
     return true
+
+func observe_end()->void:
+    var seen:={}
+    var captions:={}
+    var images:={}
+    var complete:=false
+    var limit:=Time.get_ticks_msec()+400000
+    while Time.get_ticks_msec()<limit and is_instance_valid(host) and not host.stage.get_meta("closing_finished",false):
+        await process_frame
+        var film:=node("EndingReel")
+        if film==null:continue
+        if film.away and root.unfocusable:
+            print("QA_RETURN_TO_UNFOCUSABLE_WINDOW ",film.phase," ",film.clock)
+            film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+        var mark:=""
+        match film.phase:
+            "lift":
+                if film.clock>4:mark="paper-flight"
+            "memories":
+                if film.index>=0 and not images.has(film.index):
+                    images[film.index]=true
+                    verify(film.current.get_meta("planned_texture",false),"rendered memory "+str(film.index))
+                    var painted:=film.current.get_child(0) as TextureRect
+                    verify(painted!=null and painted.texture!=null and painted.texture==film.prepared.get(film.plan[film.index][1]),"memory uses its own artwork "+str(film.index))
+                    print("REEL_ART ",film.index," ",film.plan[film.index][1])
+                if film.index>=0 and film.clock-float(film.plan[film.index][0])>1.85:
+                    var view:="scene-%02d"%int(film.index)
+                    if not seen.has(view):mark=view
+                if film.line>=0 and film.caption.modulate.a>.95 and not captions.has(film.line):
+                    var cue:Array=film.words[film.line]
+                    verify(film.caption.is_visible_in_tree() and film.caption.text==cue[3],"legible cue "+str(film.line))
+                    verify(film.line==captions.size(),"caption order "+str(film.line))
+                    verify(film.caption.get_line_count()*film.caption.get_line_height()<=film.caption.size.y,"caption height "+str(film.line))
+                    captions[film.line]=true
+                if film.clock>film.duration-1.1 and not complete:
+                    verify(captions.size()==film.words.size() and captions.size()>=20,"complete monologue")
+                    verify(images.size()==film.plan.size(),"complete memory sequence")
+                    verify(film.caption.modulate.a==0 and host.stage.get_meta("score_gain",1)==0,"quiet sky after the last line")
+                    print("END_OBSERVED captions=",captions.size()," shots=",images.size()," duration=",film.duration)
+                    complete=true
+                    mark="last-sky"
+                elif film.clock>5 and mark=="":mark="story-%02d"%int(film.clock/15)
+            "title":
+                if film.clock>3:mark="title"
+            "credits":
+                if node("StudioCredit")!=null and node("StudioCredit").modulate.a>.99:mark="studio"
+                elif node("ClosingCredits")!=null and node("ClosingCredits").position.y<320:mark="walk"
+        if mark!="" and not seen.has(mark):
+            seen[mark]=true
+            print("WATCH_END ",mark," ",film.clock)
+            await shot("reel-"+mark)
