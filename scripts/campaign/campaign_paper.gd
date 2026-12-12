@@ -232,8 +232,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             close.size = Vector2(68,64)
             close.pivot_offset = close.size*.5
             close.add_theme_font_size_override("font_size",38)
-            notice.position = Vector2(120,610)
-            notice.size = Vector2(900,78)
+            notice.position = Vector2(266,610)
+            notice.size = Vector2(608,78)
             notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
             notice.add_theme_font_size_override("font_size",25)
             notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
@@ -1826,6 +1826,13 @@ func _cancel_packing_drag() -> void:
 
 func _input(input: InputEvent) -> void:
     if is_instance_valid(repair_dialogue):return
+    if step.get("kind")=="cook":
+        var keys := trial_keys
+        if input is InputEventMouse:keys = false
+        elif input is InputEventKey or input is InputEventJoypadButton:keys = true
+        if keys != trial_keys:
+            trial_keys = keys
+            _trial_names()
     if turn_scan.is_valid():
         var turn := 0
         if input.is_action_pressed("ui_left"):
@@ -2026,6 +2033,16 @@ class TrialStir extends Control:
 # Keep the clues from the market on the counter. A tick records a match
 # in a batch Anne actually tasted, never a guess from hovering over food.
 var tasted_batch: Array = []
+var trial_keys := false
+
+func _trial_names() -> void:
+    for item in area.get_children():
+        if item is Button:
+            var tag := item.get_node_or_null("StockName") as Label
+            if tag:
+                tag.visible = item.has_focus() if trial_keys else item.is_hovered()
+                if item.has_focus():
+                    item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
 
 func _trial_note(selected: Array) -> void:
     var slip := UI.paper_leaf(area,Rect2(865,26,268,170))
@@ -2093,10 +2110,11 @@ func _cooking() -> void:
             var label := _caption(item,label_text,Rect2(-13,rect.size.y-1,rect.size.x+26,41),24,KitchenPiece.COUNTER_INK,true)
             label.add_theme_font_override("font",UI.ACTION_FONT)
             label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(4,2)))
-            var show_name:=func(): label.visible=item.is_hovered() or item.has_focus()
+            label.name = "StockName"
+            label.hide()
             for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
-                event.connect(show_name)
-            show_name.call()
+                event.connect(_trial_names)
+    _trial_names()
     if count < step.actions.size():
         var bounds: Array[Rect2] = [Rect2(339,278,153,94),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],_advance_cooking.bind(count,true))

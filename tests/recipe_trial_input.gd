@@ -48,7 +48,14 @@ func run() -> void:
     verify(not note.intersects(node("CampaignClose").get_global_rect()) and not note.intersects(node("Ingredient_4").get_global_rect()),"the recipe leaves the close tab and all food clear")
     await motion(center("Ingredient_1"),0)
     await settle(.14)
+    verify(node("Ingredient_1").get_node("StockName").visible and not node("Ingredient_0").get_node("StockName").visible,"only the hovered food carries a name")
     await shot("pick-three")
+    node("Ingredient_0").grab_focus()
+    await key(KEY_SHIFT)
+    verify(node("Ingredient_0").get_node("StockName").visible and not node("Ingredient_1").get_node("StockName").visible,"keyboard focus replaces the hover name")
+    await motion(local_on_counter(Vector2(520,410)),0)
+    await settle(.14)
+    verify(not node("Ingredient_0").get_node("StockName").visible,"returning to the pointer clears the stale keyboard name")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(191,290)))
     await click("Ingredient_1")
     await click("Ingredient_2")
@@ -57,6 +64,7 @@ func run() -> void:
     verify(action_count()==1,"the original knife action chops the chosen food")
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
+    await shot("cut-on-board")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(443,135)))
     verify(action_count()==1 and slices.visible,"dropping outside the pan restores the same pieces")
     var live_path: String = journey.path
