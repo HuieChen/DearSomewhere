@@ -60,28 +60,43 @@ func _setup_window_ink() -> void:
 func _cancel_press() -> void:
 	press_on_note = false
 
-func update_window_note(npc: Dictionary, preference: String, offer_first := false) -> void:
+func update_window_note(npc: Dictionary, preference: String, offer_first := false, guest_name := "") -> void:
 	var title := "Kitchen" if english else "厨房须知"
 	var words := "Heat off.\nTools away." if english else "用完关火。\n刀具放回原处。"
+	var known := bool(npc.get("preferences_known", false))
+	var has_guest := not offer_first and not npc.is_empty()
+	var show_order := has_guest and known and npc.has("brief_kind")
 	if offer_first:
 		title = "First dish" if english else "第一道菜"
 		words = "Choose an order.\nNo rush." if english else "挑一份订单。\n慢慢做。"
-	if npc.has("ordered_recipe"):
+	elif has_guest:
+		title = guest_name if not guest_name.is_empty() else str(npc.get("name", title))
+		# Use what the resident actually said. Until Anne asks, leave their request
+		# off the paper, including any remembered recipe the kitchen has selected.
+		words = str(npc.get("quote", "")) if show_order else ""
+	if known and npc.has("ordered_recipe"):
 		var dish := str(npc.ordered_recipe.get("title", ""))
-		words += ("\n\nOrder: %s" if english else "\n\n本单：《%s》") % dish
-	if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
-		words += "\n\n" + preference.strip_edges()
-	var can_ask: bool = not npc.is_empty() and not npc.get("preferences_known",false)
+		words += ("\nOrder: %s" if english else "\n本单：《%s》") % dish
+	if known and not preference.strip_edges().is_empty() and preference.strip_edges() != words:
+		words += "\n" + preference.strip_edges()
+	if show_order:
+		words += "\n" + oil_warning.text
+	words = words.strip_edges()
+	var can_ask := has_guest and not known
 	if full_text == title + "\n\n" + words and can_ask_guest == can_ask and first_dish_offer == offer_first:
 		return
 	_cancel_press()
 	can_ask_guest = can_ask
 	first_dish_offer = offer_first
-	oil_warning.visible = not offer_first
-	body.position.y = 43 if offer_first else 85
+	oil_warning.visible = not (offer_first or show_order)
+	body.position.y = 39 if offer_first or show_order else 85
+	body.add_theme_font_size_override("font_size", 20 if show_order else 23)
 	body.size.y = footer.position.y - body.position.y - 8.0
 	full_text = title + "\n\n" + words
 	heading.text = title
+	var title_font := heading.get_theme_font("font")
+	var title_width := title_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+	heading.add_theme_font_size_override("font_size", clampi(floori(23.0 * heading.size.x / maxf(1.0, title_width)), 15, 23))
 	body.text = words
 	body.lines_skipped = 0
 	_fit_window_lines()
@@ -113,9 +128,12 @@ func _update_window_footer() -> void:
 		if body.lines_skipped + page_lines >= body.get_line_count():
 			footer.text = "Back to first page" if english else "翻回第一页"
 			accessibility_description = footer.text
-			return
-		footer.text = ("%d/%d · next" if english else "%d/%d · 续页") % [page, pages]
-		accessibility_description = "Read the next lines" if english else "接着往下读"
+		else:
+			footer.text = ("%d/%d · next" if english else "%d/%d · 续页") % [page, pages]
+			accessibility_description = "Read the next lines" if english else "接着往下读"
+	if not footer.text.is_empty():
+		var width := footer.get_theme_font("font").get_string_size(footer.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		footer.add_theme_font_size_override("font_size", clampi(floori(19.0 * footer.size.x / maxf(1.0, width)), 15, 19))
 
 
 func _setup_standalone_paper() -> void:

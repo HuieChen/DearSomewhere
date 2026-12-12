@@ -923,8 +923,9 @@ func _update_hud() -> void :
 	var preference := _word(_preference_text(npc))
 	if not npc.has("brief_kind"): preference += "\n" + _word(str(npc.get("habit", "")))
 	if is_instance_valid(truck_room):
-		_order_paper.update_window_note(npc, preference)
-		truck_room.window_note.update_window_note(npc, preference, session.phase=="prep" and not _first_orders.is_empty())
+		var guest_name := _word(str(npc.get("name", "")))
+		_order_paper.update_window_note(npc, preference, false, guest_name)
+		truck_room.window_note.update_window_note(npc, preference, session.phase=="prep" and not _first_orders.is_empty(), guest_name)
 	else:
 		_order_paper.update_order(npc, session.customer_wait, preference)
 	var active_heat: String = session.heat_level if session.heating else "off"
