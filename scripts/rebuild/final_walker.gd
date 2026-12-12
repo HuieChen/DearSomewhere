@@ -558,7 +558,9 @@ func _process(delta: float) -> void:
 		_gesture_name = ""
 		if velocity.length()<3.0 and absf(manual.x)>0.01:_facing=signf(manual.x)
 	var remaining: float = clampf(delta, 0.0, 0.25)
+	var integrated := false
 	while remaining > 0.00001:
+		integrated = true
 		var step: float = minf(remaining, 1.0 / 120.0)
 		_update_idle_transition(step)
 		if _manual_active:
@@ -570,7 +572,10 @@ func _process(delta: float) -> void:
 		if _motion_blend < 0.02 and not walking:
 			_motion_blend = 0.0
 		remaining -= step
-	_fresh_movement_keys.clear()
+	# A render-only / zero-time process call has not consumed an input edge.
+	# Keep it for the next solver step; cancel, disable and focus guards still
+	# clear it through their existing ownership boundaries.
+	if integrated:_fresh_movement_keys.clear()
 	queue_redraw()
 	if not walking and _motion_blend == 0.0 and not manual_enabled and _texture != null and _gesture_name.is_empty() and _pose_mix <= 0.001:
 		set_process(false)

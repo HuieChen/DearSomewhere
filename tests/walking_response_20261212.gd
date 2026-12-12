@@ -68,6 +68,35 @@ func run()->void:
         check(calls.size()==1 and not walker.walking,"nearby interaction answers in one frame "+str(distance))
         walker._process(.3)
         check(calls.size()==1,"nearby callback never repeats "+str(distance))
+    for empty_delta:float in [0.0,0.000001]:
+        for code:Key in [KEY_D,KEY_RIGHT,KEY_A,KEY_LEFT,KEY_W,KEY_UP,KEY_S,KEY_DOWN]:
+            reset()
+            var queued_origin:Vector2=walker.foot
+            key(code,true);key(code,false)
+            walker._process(empty_delta)
+            check(walker.foot.distance_to(queued_origin)<.0001,"a zero-step update does not invent travel "+str(code))
+            walker._process(1.0/60.0)
+            check(walker.foot.distance_to(queued_origin)>.01,"queued input survives a zero-step update "+str(code))
+        for boundary:String in ["cancel","disabled","focus","new-click"]:
+            reset()
+            var queued_origin:Vector2=walker.foot
+            key(KEY_D,true);key(KEY_D,false)
+            walker._process(empty_delta)
+            match boundary:
+                "cancel":walker.cancel()
+                "disabled":walker.manual_enabled=false;walker.manual_enabled=true
+                "focus":
+                    walker._notification(Control.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+                    walker._notification(Control.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+                "new-click":walker.walk_to(queued_origin-Vector2(300,0));walker.set_process(false)
+            walker._process(1.0/60.0)
+            check(walker.foot.x<queued_origin.x if boundary=="new-click" else walker.foot.distance_to(queued_origin)<.0001,"zero-step input obeys the next ownership boundary: "+boundary)
+        reset()
+        var opposed_origin:Vector2=walker.foot
+        key(KEY_A,true);key(KEY_D,true);key(KEY_A,false);key(KEY_D,false)
+        walker._process(empty_delta);walker._process(1.0/60.0)
+        key(KEY_D,true);key(KEY_D,false);walker._process(1.0/60.0)
+        check(walker.foot.x>opposed_origin.x+.01,"opposing queued inputs leave no stale block")
     for code:Key in [KEY_D,KEY_RIGHT,KEY_A,KEY_LEFT,KEY_W,KEY_UP,KEY_S,KEY_DOWN]:
         reset()
         var tap_origin:Vector2=walker.foot
