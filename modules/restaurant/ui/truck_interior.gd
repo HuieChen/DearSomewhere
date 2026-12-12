@@ -302,6 +302,10 @@ func introduce_storage() -> void:
 	if greeted or not visible or station != "room":
 		return
 	greeted = true
+	if window_note.first_dish_offer:
+		# The invitation comes first. The handle responds after accepting it.
+		window_note.mark_first_order()
+		return
 	var cue := create_tween()
 	cue.tween_interval(.25)
 	cue.tween_callback(func():
