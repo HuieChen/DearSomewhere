@@ -64,6 +64,30 @@ func run()->void:
             verify(not host.campaign.toggle_excerpt(j.token(),last_page+1,0),"cannot copy a future entry "+j.token())
             verify(host.campaign.toggle_excerpt(j.token(),last_page,0),"copy last unlocked entry "+j.token())
             verify(host.campaign.current_excerpt().page==last_page and host.campaign.current_hunch().is_empty(),"the notebook cannot pick a destination "+j.token())
+            var field_sources:Array=host.campaign._presentation_sources()
+            var excerpt:String=host.campaign.excerpt_line(host.campaign.current_excerpt())
+            verify(excerpt in field_sources and host.campaign.round_question() not in field_sources,"only a real passage, never a suggested route "+j.token())
+            var before_read:=FileAccess.get_file_as_bytes(j.path)
+            host.campaign._present_letter(j.current_step(),"Theo")
+            await settle(.25)
+            verify(not node("CarriedObservationSlip").visible,"no automatic reading on approach "+j.token())
+            await click("ReadCarriedObservations")
+            var first_line:=node("FieldObservation") as Label
+            var second_line:=node("FieldComparison") as Label
+            var field_paper:=node("CarriedObservationSlip")
+            verify(field_paper.is_visible_in_tree() and Rect2(0,0,1600,900).encloses(field_paper.get_global_rect()),"field paper is on screen "+j.token())
+            verify(first_line.get_line_count()<=3 and first_line.get_line_count()==first_line.get_visible_line_count() and field_paper.get_global_rect().encloses(first_line.get_global_rect()),"field observation fits "+j.token())
+            var read_text:=first_line.text
+            if second_line!=null:
+                var count:int=node("FieldNotes").pages.size()
+                for page_index in count:
+                    verify(second_line.get_line_count()<=3 and second_line.get_line_count()==second_line.get_visible_line_count() and field_paper.get_global_rect().encloses(second_line.get_global_rect()),"each field source fits "+j.token())
+                    read_text+=second_line.text
+                    if page_index+1<count:await key(KEY_PAGEDOWN)
+            verify(read_text.replace(" ","")=="".join(field_sources).replace(" ",""),"every word can be recovered "+j.token())
+            await click("ClosePresentEnvelope")
+            await settle(.25)
+            verify(not is_instance_valid(host.modal) and FileAccess.get_file_as_bytes(j.path)==before_read,"close without asking or signing "+j.token())
             verify(host.campaign.toggle_excerpt(j.token(),last_page,0) and host.campaign.current_excerpt().is_empty(),"remove an excerpt without affecting the route "+j.token())
             print("BOOK_ROUTE ",event.day," ",j.token())
             verify(host.campaign.ROUND_LEADS.has(j.token()),"authored lead for "+j.token())
@@ -75,6 +99,7 @@ func run()->void:
             verify(not host.campaign._recognizes_letter(j.token(),"Theo"),"a suggestion is not testimony "+j.token())
             var original:Array=host.campaign.map_letter_notes()
             verify(j.remember(event.id,"heard_referrals",["Theo"]) and host.campaign.map_letter_notes()==original,"no invented testimony on old saves "+j.token())
+            verify(host.campaign._presentation_sources()==host.campaign.carried_observations(event.id),"no discarded excerpt or unconfirmed tip "+j.token())
             verify(host.campaign._referral_words(j.token(),"Maya")!=hint,"second stop does not repeat the first "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
     j.state=fresh.duplicate(true)
@@ -365,6 +390,32 @@ func run()->void:
     verify(node("CampaignJournalText")!=null and quote not in node("CampaignJournalText").text and "Maya" in node("CampaignJournalText").text,"removing an excerpt preserves the testimony")
     await key(KEY_ESCAPE)
     verify(host.campaign.toggle_excerpt("offer:1",1,4),"restore reference before the next delivery")
+    var street_sources:Array=host.campaign._presentation_sources()
+    verify(street_sources[0].contains(pen) and quote in street_sources[1] and street_sources.slice(2,2+host.campaign.map_letter_notes().size())==host.campaign.map_letter_notes(),"same inspection, chosen passage and ordered witnesses as the map")
+    if not await travel("residential"):quit(1);return
+    await key(KEY_E)
+    await settle()
+    if not await click("ReadCarriedObservations"):quit(1);return
+    var original_ink:=node("FieldObservation") as Label
+    var source_row:=node("FieldComparison") as Label
+    var proof_before:=FileAccess.get_file_as_bytes(j.path)
+    verify(pen in original_ink.text and quote in source_row.text,"the flyer can be checked against Grandma's own words at the house")
+    await shot("house-quote")
+    var compared:=source_row.text
+    var source_count:int=node("FieldNotes").pages.size()
+    for tab_index in range(1,source_count):
+        if tab_index==1:await click("NextFieldSource")
+        else:await key(KEY_PAGEDOWN)
+        verify(pen in original_ink.text and source_row.get_line_count()==source_row.get_visible_line_count(),"keep the pen and a full witness page visible")
+        compared+=source_row.text
+        if ("Xianyu" if english else "咸鱼") in source_row.text:await shot("house-chef")
+        if "Maya" in source_row.text:await shot("house-bookseller")
+    verify(compared.replace(" ","")=="".join(street_sources.slice(1)).replace(" ",""),"complete witness accounts in reading order")
+    await click("PreviousFieldSource")
+    for back in range(2,source_count):await key(KEY_PAGEUP)
+    verify(quote in source_row.text,"go back to Grandma without changing the delivery")
+    await key(KEY_ESCAPE)
+    verify(host.modal==null and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==proof_before,"leaving with the flyer signs nothing")
     j.state.day=4
     j.state.selected="solmere"
     for predecessor:String in j.event("solmere").get("after",[]):j.state.events[predecessor].done=true

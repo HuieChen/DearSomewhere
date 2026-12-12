@@ -2834,6 +2834,11 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
+func _hunch_caption(selecting:bool)->String:
+	if campaign.current_hunch().is_empty():
+		return _tr("标在哪里？","Where?") if selecting else _tr("圈个地方","Circle a place")
+	return _tr("移动或擦掉","Move / erase") if selecting else _tr("改动标记","Edit circle")
+
 func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="") -> void:
 	if busy:return
 	var root:=_overlay()
@@ -2873,13 +2878,11 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 					_map(return_to_paper,from_bag,before if campaign.current_excerpt()==excerpt else "")
 				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,resume,true))
 			book.name="BookFromMap"
-		var hunch_caption:=func()->String:
-			return _tr("圈个地方","Circle a place") if campaign.current_hunch().is_empty() else _tr("换个地方","Move circle")
-		hunch_button=UI.tool_action(root,hunch_caption.call(),pin_rect,func():
+		hunch_button=UI.tool_action(root,_hunch_caption(false),pin_rect,func():
 			var selecting:bool=not root.get_meta("pinning_hunch",false)
 			root.set_meta("pinning_hunch",selecting)
 			var pin:=root.get_node("MapHunch") as Button
-			pin.text=_tr("标在哪里？","Where?") if selecting else hunch_caption.call())
+			pin.text=_hunch_caption(selecting))
 		hunch_button.name="MapHunch"
 	var close:=UI.tool_close(root,Vector2(1484,30),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
@@ -2893,10 +2896,12 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		var area:Rect2=entry[1]
 		var button:=UI.button(map,"",Rect2(origin+area.position*scale_factor,area.size*scale_factor),func():
 			if root.get_meta("pinning_hunch",false):
-				if campaign.journey.current_id()!=held_id or not campaign.remember_map_guess(destination):return
-				map.mark_letter_destination(destination)
+				# In pencil mode a second stroke over the same place rubs it out.
+				var next_mark:String="" if campaign.current_hunch()==destination else destination
+				if campaign.journey.current_id()!=held_id or not campaign.remember_map_guess(next_mark):return
+				map.mark_letter_destination(next_mark)
 				root.set_meta("pinning_hunch",false)
-				hunch_button.text=_tr("换个地方","Move circle")
+				hunch_button.text=_hunch_caption(false)
 				sound.play("paper")
 				return
 			_visit_map_destination(destination))
