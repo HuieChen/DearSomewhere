@@ -439,6 +439,8 @@ func _build_contents()->void:
             if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
+            elif expected_token=="war_letter:1" and not answer.get("flap_open",false):
+                pull.mark_cover(["收件人亲启","For the recipient only"])
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -2744,6 +2746,10 @@ func _anne_hand()->Font:
     return LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER
 
 func _writing()->void:
+    var prior:=surface.get_node_or_null("UsePrivateSheet")
+    if prior!=null:
+        surface.remove_child(prior)
+        prior.queue_free()
     if not has_node("ReadyToFold"):
         var reel:=preload("res://scripts/campaign/ending_reel.gd").new()
         reel.name="ReadyToFold"
@@ -2862,6 +2868,18 @@ func _writing()->void:
     close.position=area.position+Vector2(sidebar_x+sidebar_width-67,-64)
     close.pivot_offset=close.size*.5
     close.add_theme_font_size_override("font_size",30)
+    var private_words:String=controller.journey.state.get("private_sheet","")
+    if not private_words.strip_edges().is_empty() and private_words.length()<=2000:
+        var insert:=UI.paper_action(surface,_tr("带入阁楼草稿","Use loft draft"),Rect2(edge,Vector2(227,54)),func():
+            if locked or editor.has_ime_text() or not editor.text.is_empty():return
+            editor.insert_text_at_caret(private_words)
+            editor.grab_focus())
+        insert.name="UsePrivateSheet"
+        UI.fit_action(insert,23)
+        insert.visible=editor.text.is_empty()
+        editor.text_changed.connect(func():insert.visible=editor.text.is_empty())
+        notice.position.x+=233
+        notice.size.x=maxf(185,letter_bounds.size.x-465)
     _refresh_draft_controls(false)
     editor.grab_focus()
     var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)

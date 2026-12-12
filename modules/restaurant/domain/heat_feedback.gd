@@ -12,6 +12,7 @@ static func evaluate(items: Array, catalog: Array, vessel: Dictionary, recipe: D
 	var melting := false
 	var needs_heat := false
 	var burned := false
+	var charring := false
 	var changing := false
 	var noodles := false
 	var egg_white := -1.0
@@ -40,6 +41,11 @@ static func evaluate(items: Array, catalog: Array, vessel: Dictionary, recipe: D
 		var heat := float(item.get("heat",0))
 		var charred := maxf(float(state.get("char",[0,0])[0]),float(state.get("char",[0,0])[1]))
 		burned = burned or charred > 0.03 or heat > 14
+		# A lightly browned face stays brown after flipping. Only its hot
+		# contact with the pan is a reason to keep asking for a flip.
+		var face := clampi(int(state.get("contact_face", 0)), 0, 1)
+		if float(state.get("char",[0,0])[face]) > 0.03 and float(state.get("faces_c",[22,22])[face]) > 165.0:
+			charring = true
 		if float(profile.melt_c)>0:
 			melting = true
 			var fraction := float(state.get("converted_kg",0))/maxf(0.000001,float(state.get("initial_kg",1)))
@@ -80,7 +86,9 @@ static func evaluate(items: Array, catalog: Array, vessel: Dictionary, recipe: D
 		elif needs_heat: state_name = "里面还没熟"
 		elif float(vessel.get("pan_c",22)) > 60: state_name = "熟了，先关火"
 		result.title = "、".join(names.slice(0,2)) + ("等" if names.size()>2 else "") + " · " + state_name
-		result.ready = edible_count > 0 and ready_count == edible_count and not needs_heat and not burned
+		result["charring"] = charring
+		result["cooked"] = edible_count > 0 and ready_count == edible_count and not needs_heat
+		result.ready = result.cooked and not burned
 		if result.ready and melting: result.advice = "已经化开，关火后装盘；再烧容易粘底。"
 		if egg_white >= 0 and not wet: result.advice = "中火煎，蛋白变白后减小火；留意边缘，别煎焦。"
 	elif float(vessel.get("water_ml",0)) > 0.5:

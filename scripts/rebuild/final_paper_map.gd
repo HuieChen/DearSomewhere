@@ -87,6 +87,7 @@ var _hovered_destination:Button
 var _pressed_destination:Button
 var _keyboard_navigation:=false
 var _last_pointer_position:=Vector2.INF
+var spread_mail:=false
 var _caption:Label
 var _name_hit:Button
 var _postal_hit:Button
@@ -225,6 +226,12 @@ func _layout_caption()->void:
 	var selected:=_caption_target
 	if is_instance_valid(selected):
 		_caption.position=Vector2(clampf(selected.position.x+selected.size.x*.5-_caption.size.x*.5,10,size.x-_caption.size.x-10),clampf(selected.position.y-_caption.size.y-12+2.0*_press_amount,8,size.y-_caption.size.y-8))
+		# The fountain's tall hit region extends above the dog. The usual
+		# margin would put its name directly on the community centre.
+		# Straddle that upper edge. The strip stays between the neighbouring
+		# clock tower and the dog's eyes, with the same rect for the drop.
+		if spread_mail and selected.name==&"Map_statue":
+			_caption.position.y=selected.position.y-_caption.size.y*.6
 	else:_caption.position=Vector2((size.x-_caption.size.x)*.5,42)
 
 func _focus_destination()->void:
