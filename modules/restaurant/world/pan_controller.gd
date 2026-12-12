@@ -238,7 +238,9 @@ func _input(event: InputEvent) -> void :
 			faucet_amount = 0.0 if _faucet_drag_start_amount > 0.005 else FAUCET_TAP_OPENING
 		faucet_dragging = false
 		world.audio.play_effect("tap")
-		world.interaction.emit("notice", "水龙头已转开，把锅放在水流下接水。" if faucet_on else "水龙头已回转关闭。")
+		# While filling, let the live turn-off cue stay visible.
+		if not (world.backdrop_context.get("food_truck", false) and faucet_on and under_tap()):
+			world.interaction.emit("notice", "水龙头已转开，把锅放在水流下接水。" if faucet_on else "水龙头已回转关闭。")
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion and faucet_dragging:
@@ -339,7 +341,7 @@ func grab(p: Vector2) -> void:
 	_follow_center = rigid.position
 	_carry_speed = rigid.linear_velocity.x
 	_lift_speed = rigid.linear_velocity.y
-	_loaded = not is_empty_for_cleaning() or water_ml > 5.0
+	_loaded = world.backdrop_context.get("food_truck", false) and (not is_empty_for_cleaning() or water_ml > 5.0)
 	_grab_point = local_point(p)
 	grip.begin(rigid, world.to_global(p))
 	world.held_changed.emit("平底锅")
@@ -539,6 +541,8 @@ func _physics_process(delta: float) -> void:
 	advance_water(delta)
 	_toss_sound_left = maxf(0.0, _toss_sound_left - delta)
 	for food in world._foods.get_children():
+		if _loaded and (placing or active) and absf(angle) < .12 and absf(grip.target_angle) < .12:
+			_carry_contact(food)
 		if not active and absf(angle)<.12 and food.get_meta("enrolled",false):
 			_rest_on_curved_side(food)
 		# A sound follows a real airborne relative velocity; it never launches food.
@@ -546,6 +550,20 @@ func _physics_process(delta: float) -> void:
 			world.audio.play_effect("toss", clampf(absf(food.linear_velocity.y-rigid.linear_velocity.y)/280.0, 0.2, 0.8))
 			_toss_sound_left = 0.4
 		if food.get_meta("enrolled",false) and not contains(food.position) and absf(angle)>0.3: food.set_meta("poured",true)
+
+func _carry_contact(food: RigidBody2D) -> void:
+	if food.freeze or food == world._held or not food.get_meta("enrolled", false): return
+	if not contains(food.position) or world.utensil_holds(food) or food.get("turning") == true: return
+	if food.get_contact_count() == 0: return
+	# The ingredient's material drag models resistance inside the vessel.
+	# Godot applies it against the room, so a light mushroom used to slow
+	# down even while at rest relative to the moving stack. Subtract only
+	# the support's horizontal motion from that drag; keep relative slip.
+	var floor_speed := rigid.linear_velocity.x
+	var slip := floor_speed - food.linear_velocity.x
+	var drag_correction := food.linear_damp * floor_speed
+	var friction := clampf(slip * 22.0, -820.0, 820.0)
+	food.apply_central_force(Vector2((drag_correction + friction) * food.mass, 0.0))
 
 func _rest_on_curved_side(food: RigidBody2D) -> void:
 	if food.freeze or food==world._held or food.get_meta("plated",false) or food.get_meta("container_location","") in ["spoon","spatula"] or food.get("turning") == true: return

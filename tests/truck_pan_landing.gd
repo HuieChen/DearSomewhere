@@ -127,10 +127,16 @@ func carry(label: String, target: Vector2, in_sink: bool, parts: Array) -> void:
 	check(pan.active, label + " grab painted handle")
 	mouse(handle + target - start, false)
 	check(not pan.active and pan.rigid.position.distance_to(start) < 5.0, label + " let go without snapping")
-	await tick(3 * Engine.physics_ticks_per_second)
+	var trace := []
+	for step in (3 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if step % 6 != 0: continue
+		for part in parts:
+			if not is_instance_valid(part) or part.get_meta("id", "") != "mushroom": continue
+			trace.append([step, str(pan.rigid.position), str(pan.local_point(part.position)), str(part.linear_velocity - pan.rigid.linear_velocity), part.get_contact_count()])
 	var arrived := count_inside(parts)
-	var record := {"label":label, "target":str(target), "center":str(pan.rigid.position), "angle":pan.angle, "landed":arrived}
-	print(JSON.stringify(record))
+	var record := {"trace":trace, "label":label, "target":str(target), "center":str(pan.rigid.position), "angle":pan.angle, "landed":arrived}
+	print(label, " on support ", pan.rigid.position, " parts ", arrived)
 	observations.append(record)
 	check(pan.under_tap() if in_sink else pan.on_stove(), label + " seats on support")
 	check(arrived == parts.size(), label + " level transport keeps ingredients")
@@ -150,6 +156,9 @@ func check_stream() -> void:
 	var impact: Vector2 = pan.tap_impact()
 	check(impact.is_finite() and pan.contains(impact) and pan.water_ml > 5.0, "visible stream lands inside the bowl and fills it")
 	await capture("running")
+	if "--check-towels" in OS.get_cmdline_user_args():
+		for tool in [kitchen.sponge, kitchen.cloth]:
+			check(tool.z_index < pan.pan_back.z_index or not pan.contains(tool.position), "parked cleaning tools do not float over food")
 	var handle: Vector2 = pan.point(Vector2(1000,580))
 	mouse(handle,true)
 	await tick(6)
@@ -166,12 +175,13 @@ func check_stream() -> void:
 	check(absf(pan.water_ml-level) < .5, "no phantom stream after closing")
 
 func run() -> void:
+	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(960,540) if "--small" in OS.get_cmdline_user_args() else Vector2i(1280,720)
 	root.content_scale_size = Vector2i(1600,900)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.unfocusable = true
 	game = preload("res://modules/restaurant/restaurant.tscn").instantiate()
-	game.configure({"food_truck":true, "repository_path":"user://pan-landing/book.json", "shift_seconds":600.0, "language":"en" if "--english" in OS.get_cmdline_user_args() else "zh"})
+	game.configure({"food_truck":true, "repository_path":"user://pan-landing/book.json", "shift_seconds":600.0, "locale":"en" if "--english" in OS.get_cmdline_user_args() else "zh"})
 	root.add_child(game)
 	await process_frame
 	game._start_shift()
@@ -181,6 +191,7 @@ func run() -> void:
 	pan = kitchen.pan
 	pan.move_to(pan.home_offset())
 	await tick(20)
+	print("VIEWPORT ", root.get_texture().get_size(), " ", game.context.get("locale"))
 	check(pan.on_stove(), "initial level stove")
 	if "--overhead" in OS.get_cmdline_user_args():
 		check(kitchen.cutting_board.rect().size.y > 105.0, "the extended worktop uses the matching deep cutting surface")
@@ -211,7 +222,10 @@ func run() -> void:
 	await load_pan("batch","carrot",true,Vector2(707,565),0)
 	await load_pan("add","mushroom",false,Vector2(780,596),22,false)
 	check(count_inside(kitchen._foods.get_children()) == kitchen._foods.get_child_count(), "second addition preserves previous slices")
-	await load_pan("center","carrot",false,Vector2(810,582),6)
+	if not "--full-pan" in OS.get_cmdline_user_args():
+		await load_pan("center","carrot",false,Vector2(810,582),6)
+	else:
+		check(kitchen._foods.get_child_count() == 5, "all five pieces still present before carrying two portions")
 	var parts: Array = kitchen._foods.get_children()
 	check(not parts.is_empty() and count_inside(parts) > 0, "loaded pan before transfer")
 	await carry("sink",pan.PIVOT + pan.sink_offset() + Vector2(45,-58),true,parts)
@@ -219,7 +233,7 @@ func run() -> void:
 	await carry("stove",pan.PIVOT + pan.home_offset() + Vector2(-55,18),false,parts)
 	if not out_dir.is_empty():
 		var receipt := FileAccess.open(out_dir.path_join("pan.json"),FileAccess.WRITE)
-		receipt.store_string(JSON.stringify({"checks":checks,"failures":failures,"physics_hz":Engine.physics_ticks_per_second,"samples":observations}, "  "))
+		receipt.store_string(JSON.stringify({"checks":checks,"failures":failures,"physics_hz":Engine.physics_ticks_per_second,"size":str(root.get_texture().get_size()),"locale":game.context.get("locale"),"samples":observations}, "  "))
 		receipt.close()
 	game.queue_free()
 	await process_frame
