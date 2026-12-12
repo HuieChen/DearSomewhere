@@ -41,7 +41,12 @@ func run() -> void:
     var away: Vector2 = note.get_global_transform_with_canvas() * Vector2(-35, note.size.y * .5)
     var guest: Dictionary = game.session.current_customer
     var arrived := str(game.toast_label.text)
-    check(arrived.contains("is here.") if lang == "en" else arrived.contains("来了"), "the arrival notice uses the current language")
+    # A short greeting replaces the named greeting in the projected kitchen.
+    # Match the full localized line so the other language cannot pass.
+    var short_arrival := "Someone’s here." if lang == "en" else "来客了。"
+    var named_arrival: String = game._word(str(guest.name) + " 来了，聊聊再决定今晚的主厨推荐。")
+    print("TRUCK_ARRIVAL ", lang, " ", arrived)
+    check(arrived == short_arrival or arrived == named_arrival, "the arrival notice uses the current language")
     var font: Font = note.heading.get_theme_font("font")
     var width := font.get_string_size(note.heading.text, HORIZONTAL_ALIGNMENT_LEFT, -1, note.heading.get_theme_font_size("font_size")).x
     check(width <= note.size.x, "the complete heading fits on the painted paper")
