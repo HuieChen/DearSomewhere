@@ -167,6 +167,10 @@ func _map_check()->void:
     if not await _drop_mail(1,"lookout"):return
     if not await _drop_mail(2,"food_truck"):return
     await shot("three-hunches")
+    await click("MapSpread")
+    verify(node("TraceLetter")!=null and node("MapEnvelope1")==null,"compare one")
+    await click("MapSpread")
+    verify(node("MapEnvelope1")!=null and node("TraceLetter")==null,"lay the three back out")
     verify(j.load_journey() and j.token()=="anonymous:2" and j.work("anonymous").hypothesis=="food_truck","second chosen before first")
     var file:String=j.path
     j.path=file+"/fail"
@@ -199,9 +203,14 @@ func _ordinary()->void:
     j.state.events.offer.choices["0"]={"seen":[0]}
     host._map()
     await settle(.4)
-    if not await _drop_mail(0,"bookstore"):return
+    if not verify(node("TraceLetter")!=null,"one envelope to trace"):return
+    await slide_on_desk(node("TraceLetter").get_global_rect().get_center(),node("Map_bookstore").get_global_rect().get_center())
+    await wait_ready()
+    verify(host.campaign.at("bookstore"),"follow the single working letter")
+    host._map()
+    await settle(.5)
     verify(j.token()=="offer:1" and j.load_journey() and host.campaign.current_hunch()=="bookstore","ordinary mail can be marked without writing a delivery")
     await shot("single-hunch")
-    await click("MapEnvelope0")
+    await click("MapHunch")
     await click("Map_bookstore")
     verify(host.campaign.current_hunch().is_empty(),"same place erases the pencil mark")

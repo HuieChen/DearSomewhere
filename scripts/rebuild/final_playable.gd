@@ -2839,7 +2839,7 @@ func _hunch_caption(selecting:bool)->String:
 		return _tr("标在哪里？","Where?") if selecting else _tr("圈个地方","Circle a place")
 	return _tr("移动或擦掉","Move / erase") if selecting else _tr("改动标记","Edit circle")
 
-func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false) -> void:
+func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false,spread:int=-1) -> void:
 	if busy:return
 	var root:=_overlay(not replacing)
 	root.name="MapInspection"
@@ -2851,6 +2851,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
 	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
+	var map_letter:Control
 	var bounds:=Rect2(175,80,1250,740)
 	var field_notes:Array[String]=[]
 	var excerpt:Dictionary={}
@@ -2858,7 +2859,12 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		field_notes=campaign.map_letter_notes()
 		if investigating:excerpt=campaign.current_excerpt()
 		if not excerpt.is_empty():field_notes.push_front(campaign.excerpt_line(excerpt))
-	var sorting:bool=held_id=="anonymous" and (investigating or (campaign.journey.token()=="anonymous:0" and campaign.at("post_office")))
+	var unsigned_mail:=held_id=="anonymous"
+	var at_counter:bool=unsigned_mail and campaign.at("post_office")
+	var planning:bool=at_counter and campaign.journey.token()=="anonymous:0"
+	var can_spread:bool=unsigned_mail and investigating and campaign.journey.unsigned_remaining().size()>1
+	var sorted_here:bool=can_spread and at_counter and campaign.journey.state.events.anonymous.choices.get("0",{}).has("first")
+	var sorting:bool=planning or (can_spread and (spread==1 or (spread==-1 and sorted_here)))
 	var mail=preload("res://scripts/campaign/map_mail.gd").new()
 	if sorting:
 		bounds=Rect2(458,80,1090,740)
@@ -2868,16 +2874,21 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 			if clue not in field_notes:field_notes.append(clue)
 	elif not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
-		_place_map_letter(root,held_id,facts)
+		map_letter=_place_map_letter(root,held_id,facts)
 	elif investigating:
 		bounds=Rect2(458,80,1090,740)
-		campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184)).set_meta("map_mail",true)
+		map_letter=campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
 	if not field_notes.is_empty():bounds.position.y=39
 	UI.place(map,root,bounds)
 	var hunch_button:Button
 	if investigating:
 		var pin_rect:=Rect2(46,704,386,62)
-		if campaign.can_excerpt():
+		if can_spread:
+			pin_rect=Rect2(242,704,190,62)
+			var toggle:=UI.tool_action(root,_tr("单封比对","Trace one") if sorting else _tr("摊开信","Spread mail"),Rect2(46,704,184,62),
+				_map.bind(return_to_paper,from_bag,"",true,0 if sorting else 1))
+			toggle.name="MapSpread"
+		elif campaign.can_excerpt():
 			pin_rect=Rect2(242,704,190,62)
 			var book:=UI.tool_action(root,campaign.book_caption(),Rect2(46,704,184,62),func():
 				var source:=root.get_node_or_null("MapSourcePaper/MapLetterLead") as Label
@@ -2922,10 +2933,12 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
-	if investigating or sorting:
+	if sorting:
 		root.add_child(mail)
-		mail.configure(self,map,root,sorting,_map.bind(return_to_paper,from_bag,"",true))
+		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
 	else:mail.free()
+	if investigating and map_letter!=null:
+		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
 	if not field_notes.is_empty():
 		var paper:=UI.stationery(root,Rect2(46,782,1508,108))
 		paper.name="MapSourcePaper"
@@ -2955,7 +2968,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	# A quick selection joins this same courier job on arrival.
 	Walker.prepare_street(get_tree())
 
-func _place_map_letter(root:Control,id:String,facts:Array)->void:
+func _place_map_letter(root:Control,id:String,facts:Array)->Control:
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
 	var slip:=Control.new()
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -2972,9 +2985,9 @@ func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	# Keep the ink and the sealed piece together on the margin of the map.
 	slip.position.y=minf(clampf(475-slip.size.y*.35,298,440),684-slip.size.y)
 	var letter:Control=campaign.place_carried_exterior(root,id,Rect2(72,slip.position.y-178,325,184))
-	letter.set_meta("map_mail",true)
 	letter.pivot_offset=letter.size*.5
 	letter.rotation=-.055
+	return letter
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return

@@ -26,9 +26,8 @@ var page:Control
 var token:String
 var rebuild:Callable
 var switching:=false
-var sorting:=false
 
-func configure(game,chart:Control,surface:Control,multiple:bool,refresh:Callable)->void:
+func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
     name="WorkingMail"
     mouse_filter=MOUSE_FILTER_IGNORE
     host=game
@@ -36,20 +35,9 @@ func configure(game,chart:Control,surface:Control,multiple:bool,refresh:Callable
     page=surface
     token=host.campaign.journey.token()
     rebuild=refresh
-    sorting=multiple
-    if multiple:
-        var remaining:Array=host.campaign.journey.unsigned_remaining()
-        for slot in remaining.size():
-            _habit(remaining[slot],slot,remaining.size())
-    else:
-        for child in page.get_children():
-            if not child.has_meta("map_mail"):continue
-            var source:=_source(0,child.get_rect())
-            source.accessibility_name=host._tr("在地图上试放这封信","Place this letter on the map")
-            child.reparent(source.get_node("Face"),false)
-            child.position=Vector2.ZERO
-            source.pressed.connect(func():page.get_node("MapHunch").pressed.emit())
-            break
+    var remaining:Array=host.campaign.journey.unsigned_remaining()
+    for slot in remaining.size():
+        _habit(remaining[slot],slot,remaining.size())
     for item in map.get_children():
         if item is Button and String(item.name).begins_with("Map_"):
             item.set_drag_forwarding(Callable(),_accept,_drop.bind(String(item.name).trim_prefix("Map_")))
@@ -147,13 +135,7 @@ func _on_caption(point:Vector2,data:Variant)->void:
 
 func _drop(point:Vector2,data:Variant,place:String)->void:
     if not _accept(point,data) or not map.DESTINATION_NAMES.has(place):return
-    if sorting:
-        _choose(int(data.get_meta("number")),place)
-    elif host.campaign.remember_map_guess(place):
-        page.set_meta("pinning_hunch",false)
-        page.get_node("MapHunch").text=host._hunch_caption(false)
-        map.mark_letter_destination(place)
-        host.sound.play("paper")
+    _choose(int(data.get_meta("number")),place)
 
 func _choose(index:int,place:String)->void:
     if not _live():return
