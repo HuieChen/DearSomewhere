@@ -20,6 +20,7 @@ var _flesh: Color
 var _edge_runs: Array[PackedVector2Array] = []
 var source_rect := Rect2()
 var _last_appearance: Dictionary = {}
+var _cut_view_angle := 0.0
 
 func _ready() -> void:
 	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -31,6 +32,7 @@ func _ready() -> void:
 	# used to allocate a separate clipping surface containing a full food image.
 	_skin = _textured_face(source)
 	_build_cut_edges(library, source_scale)
+	_cut_view_angle = global_rotation
 	_update_face()
 	queue_redraw()
 
@@ -49,6 +51,9 @@ func _textured_face(texture: Texture2D) -> Polygon2D:
 
 func _process(_delta: float) -> void:
 	_update_face()
+	if not _edge_runs.is_empty() and absf(angle_difference(_cut_view_angle,global_rotation))>.008:
+		_cut_view_angle = global_rotation
+		queue_redraw()
 
 func _update_face() -> void:
 	var appearance := preload("res://modules/restaurant/assets/cooking_appearance.gd").surface(definition, heat, thermal, coating)
@@ -78,12 +83,15 @@ func _build_cut_edges(library: Script, scale_factor: Vector2) -> void:
 				run_start = -1
 
 func _draw() -> void:
-	# Show a shallow face below the original skin, without bridging a hole between two stalks.
-	var depth := clampf(sqrt(maxf(source_fraction,.001))*4.8, .8, 3.5)
-	var down := Vector2(0,depth).rotated(-global_rotation)
+	# The cut surface softens independently of the printed skin. Only paint
+	# uninterrupted cut runs, so a slit between stems remains transparent.
+	var soft := float(_last_appearance.get("softened",0.0))
+	var depth := clampf(sqrt(maxf(source_fraction,.001))*7.4,1.0,5.5)*lerpf(1.0,.63,soft)
+	var down := Vector2(0,depth).rotated(-_cut_view_angle)
 	for edge in _edge_runs:
 		var a := edge[0]
 		var b := edge[1]
 		if absf((b-a).cross(down)) > .05:
-			draw_colored_polygon(PackedVector2Array([a,b,b+down,a+down]), _flesh.darkened(.08))
-		draw_line(a,b,_flesh,.9,true)
+			draw_colored_polygon(PackedVector2Array([a,b,b+down,a+down]),_flesh.darkened(.16))
+			draw_colored_polygon(PackedVector2Array([a,b,b+down*.58,a+down*.58]),_flesh)
+		draw_line(a,b,_flesh,.72,true)
