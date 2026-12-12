@@ -14,6 +14,23 @@ const BURNER_DIAL_RADII_UV := Vector2(36.0 / 470.0, 37.0 / 273.0)
 const PAN_BOWL_X := 1223.0
 const PAN_WIDTH := 248.0
 const OPEN_FRIDGE_X := 575.0
+const FOOD_SHELVES := [
+	{
+		"bounds": Rect2(688,114,447,154),
+		"stock": ["zucchini","onion","bell_pepper_yellow","potato"],
+		"widths": [1.52,.73,.94,1.02]
+	},
+	{
+		"bounds": Rect2(678,290,459,174),
+		"stock": ["bell_pepper_purple","bell_pepper_gold","mushroom","bell_pepper_white","bell_pepper_brown","bell_pepper_green"],
+		"widths": [.93,.96,1.26,.95,.96,.98]
+	},
+	{
+		"bounds": Rect2(679,484,463,145),
+		"stock": ["bell_pepper_lavender","carrot","eggplant"],
+		"widths": [1.00,1.46,1.03]
+	}
+]
 const STORAGE_FOOTER_Y := 872.0
 var kitchen: Node
 var canvas: Control
@@ -178,6 +195,20 @@ func area(parent: Control,id: String,title: String,rect: Rect2,action: Callable)
 	b.pressed.connect(action)
 	return b
 
+static func _fridge_slots() -> Dictionary:
+	var slots := {}
+	for shelf: Dictionary in FOOD_SHELVES:
+		var bounds: Rect2 = shelf.bounds
+		var total := 0.0
+		for width: float in shelf.widths:
+			total += width
+		var left := bounds.position.x
+		for i in shelf.stock.size():
+			var width := bounds.size.x*float(shelf.widths[i])/total
+			slots[shelf.stock[i]] = Rect2(left+4.0,bounds.position.y,width-8.0,bounds.size.y)
+			left += width
+	return slots
+
 func _ready()->void:
 	mouse_filter=MOUSE_FILTER_IGNORE
 	name="TruckInterior"
@@ -242,6 +273,7 @@ func _ready()->void:
 	fridge.mouse_filter=MOUSE_FILTER_STOP
 	add_child(fridge)
 	picture(fridge,Art.texture("fridge_open"),Rect2(OPEN_FRIDGE_X,0,1025,900))
+	var fridge_slots := _fridge_slots()
 	var stacking:=Art.parts().keys()
 	stacking.reverse()
 	for id: String in stacking:
@@ -258,7 +290,7 @@ func _ready()->void:
 		b.ignore_texture_size=true
 		b.stretch_mode=TextureButton.STRETCH_SCALE
 		b.name="Pick_"+id
-		var slot := Rect2(pos, Vector2(r[2], r[3]) * .625)
+		var slot: Rect2 = fridge_slots.get(id,Rect2(pos,Vector2(r[2],r[3])*.625))
 		if id == "confetti":
 			slot = Rect2(37, 703, 72, 58)
 		b.rotation_degrees = float(part.get("shelf_rotation_degrees", 0))
@@ -268,8 +300,8 @@ func _ready()->void:
 		var rotated_size := Vector2(
 			horizontal*paint_size.x+vertical*paint_size.y,
 			vertical*paint_size.x+horizontal*paint_size.y)
-		# Fit the actual painting into its authored shelf slot, preserving its
-		# proportions, angle and foot. Each slot already includes its own space.
+		# Fit the painting with its original angle. The shelf surface sets the
+		# foot position, and its usable width determines the space between items.
 		var available := slot.size*Vector2(.94,.92)
 		b.size = paint_size*minf(available.x/rotated_size.x,available.y/rotated_size.y)
 		if minf(b.size.x,b.size.y) < 84.0:b.hit_slop = 7.0
