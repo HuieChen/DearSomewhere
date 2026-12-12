@@ -139,11 +139,13 @@ func run()->void:
 		cancel.button_index=MOUSE_BUTTON_RIGHT
 		cancel.pressed=true
 		root.push_input(press)
-		for i in 150:view._glide(1.0/60)
+		# Reach the same 30-unit brake marker after the gentler launch.
+		for i in 162:view._glide(1.0/60)
 		root.push_input(cancel)
 		root.push_input(release)
 		var stopped:float=view.station
 		for i in 60:view._glide(1.0/60)
+		report.hard_stop=[stopped,view.station]
 		if stopped<30 or view.station!=stopped:failures.append("right-click brake")
 		view.reset_view()
 		for action in [view.hide_interface,view.toggle_selector,view.toggle_explanation]:

@@ -184,8 +184,14 @@ func toggle_mount()->void:
 	plane.grab_focus()
 
 func _enabled()->bool:return not snapshot_busy and (not available.is_valid() or available.call())
+# Match the apparent motion at the optical centre to the pointer in canvas
+# pixels. A narrow lens needs a smaller angle for the same framing change.
+func radians_per_pixel()->float:
+	return 2.0*tan(deg_to_rad(distance)*.5)/maxf(1.0,plane.size.y)
+
 func pan(delta:Vector2)->void:
-	yaw=wrapf(yaw-delta.x*.003,-PI,PI);pitch=clampf(pitch+delta.y*.003,-1.48,1.48)
+	var angle:=delta*radians_per_pixel()
+	yaw=wrapf(yaw-angle.x,-PI,PI);pitch=clampf(pitch+angle.y,-1.48,1.48)
 	dirty=true;view_changed_at=Time.get_ticks_msec();_camera()
 # The field camera has its own optical lens. Travelling through the telescope
 # always moves the observer; only turning the camera lens changes its FOV.

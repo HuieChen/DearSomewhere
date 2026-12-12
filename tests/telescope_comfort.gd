@@ -33,6 +33,23 @@ func shot(label:String)->void:
 	var frame:Image=root.get_texture().get_image()
 	frame.save_jpg(out.path_join(label+".jpg"),.95)
 
+# Read two neighbouring renders around each landmark. The mean absolute
+# RGB difference in sampled display codes is a comparison, not a comfort score.
+const MARKS=[24,87,112,140,155,166,190,204,235,285,355,384,405]
+func sample_sky()->PackedByteArray:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var image:Image=view.render.get_texture().get_image()
+	image.resize(160,90,Image.INTERPOLATE_BILINEAR)
+	image.convert(Image.FORMAT_RGB8)
+	return image.get_data()
+
+func frame_change(a:PackedByteArray,b:PackedByteArray)->float:
+	var change:=0
+	for k in a.size():
+		change+=absi(a[k]-b[k])
+	return float(change)/a.size()
+
 func run()->void:
 	root.unfocusable=true
 	root.size=Vector2i(1280,720)
@@ -55,6 +72,9 @@ func run()->void:
 		var near_speed:=0.0
 		var at_subject:=0.0
 		var fov:float=view.space.camera.fov
+		var last_frame:=PackedByteArray()
+		var differences:Dictionary={}
+		var mark:=0
 		key(KEY_W,true)
 		var step:=0
 		while view.station<419 and step<2400:
@@ -66,6 +86,13 @@ func run()->void:
 			if start<150 and view.station>=150:
 				near_speed=view.station_velocity
 				at_subject=step/60.0
+			if not last_frame.is_empty():
+				var next_frame:=await sample_sky()
+				differences[str(MARKS[mark])]=frame_change(last_frame,next_frame)
+				last_frame=PackedByteArray()
+				mark+=1
+			elif mark<MARKS.size() and view.station+view.station_velocity/60.0>=MARKS[mark]:
+				last_frame=await sample_sky()
 			if updated:
 				if view.space.camera.fov!=fov or not view.space.camera.basis.is_equal_approx(aim):
 					failures.append(name+" involuntary rotation or zoom")
@@ -78,9 +105,28 @@ func run()->void:
 		var end:float=view.station
 		for j in 60:view._glide(1.0/60)
 		var coast:float=view.station-end
-		report[name]={"max_deg":angle,"top_speed":cap,"at_150_s":at_subject,"near_speed":near_speed,"coast":coast}
+		if mark!=MARKS.size():failures.append(name+" incomplete sampled route")
+		if updated and float(differences.get("384",100.0))>4.0:failures.append(name+" sky discontinuity at origin wrap")
+		report[name]={"frame_difference":differences,"max_deg":angle,"top_speed":cap,"at_150_s":at_subject,"near_speed":near_speed,"coast":coast}
 		if updated and (step>=2400 or cap>21.05 or near_speed<8 or near_speed>9 or coast>1.6 or coast<0 or view.gliding):
 			failures.append(name+" speed profile or coast")
+	# Move the same distance through three lenses. Compare the projected
+	# position of a point near the centre with the actual pointer distance.
+	report.drag_degrees={}
+	view.select_target(0)
+	for lens:float in [26.0,49.0,85.0]:
+		view.reset_view()
+		view.distance=lens
+		view._camera()
+		var initial:float=view.yaw
+		view.pan(Vector2(100,0))
+		var angle:=angle_difference(view.yaw,initial)
+		report.drag_degrees[str(int(lens))]=rad_to_deg(angle)
+		var displacement:=tan(angle)*450.0/tan(deg_to_rad(lens)*.5)
+		if updated and absf(displacement-100.0)>2.0:failures.append("pan projection at "+str(lens))
+		view.pan(Vector2(-100,0))
+		if absf(angle_difference(view.yaw,initial))>.0001:failures.append("return to aim")
+	view.select_target(4)
 	if updated:
 		view.reset_view()
 		for j in 45:mouse(MOUSE_BUTTON_WHEEL_UP,true);mouse(MOUSE_BUTTON_WHEEL_UP,false)
