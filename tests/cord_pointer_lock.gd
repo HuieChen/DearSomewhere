@@ -128,7 +128,31 @@ func regrip_folded_end(factor: float) -> void:
     check(seal.opening, "the same grip finishes the remaining turns")
     await mouse(last_pointer,false)
 
+func check_bends() -> void:
+    # The free tip and the button can lie on the same diagonal. The fold
+    # between them must still have width, in either direction of travel.
+    var original: Vector2 = Seal.STRING_END - Seal.WINDING_CENTER
+    for radius: float in [72.0, 105.0, 225.0, original.length()]:
+        for direction: float in [-1.0, 1.0]:
+            var sharpest := 0.0
+            var worst_length := 0.0
+            for step in range(1, 145):
+                var angle := Seal.UNWIND_ANGLE * step / 144.0
+                var left := Seal.Cord.fastened_path(angle)
+                var budget := Seal.Cord.wrapped_length + Seal.Cord.free_length - Seal.Cord.path_length(left)
+                var tip := Seal.WINDING_CENTER + original.normalized().rotated(angle * direction) * radius
+                var grip: Vector2 = left[-1] + (tip - left[-1]).limit_length(budget)
+                var path := Seal.Cord._loose_bend(left[-1], grip, budget)
+                worst_length = maxf(worst_length, absf(Seal.Cord.path_length(path) - budget))
+                for i in range(1, path.size() - 1):
+                    var change := (path[i] - path[i - 1]).angle_to(path[i + 1] - path[i])
+                    sharpest = maxf(sharpest, absf(rad_to_deg(change)))
+            print("BEND radius=", radius, " direction=", direction, " peak_degrees=", sharpest, " length_error=", worst_length)
+            check(sharpest < 45.0, "no hairpin spike in 144 positions for radius %s, direction %s" % [radius, direction])
+            check(worst_length <= .2, "the rounded bend uses the same strand")
+
 func run() -> void:
+    check_bends()
     root.focus_exited.connect(func():print("FOCUS_EXIT checks=",checks))
     root.unfocusable = true
     root.size = Vector2i(1280,720)
