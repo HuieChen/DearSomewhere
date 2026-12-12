@@ -95,9 +95,12 @@ void fragment() {
     vec3 sum = vec3(0.0);
     float transmit = 1.0;
     if (disc > 0.0 && far_t > near_t) {
+        // Interleave neighbouring rays rather than exposing evenly spaced
+        // slices at grazing angles. Keep the pattern fixed between frames.
+        float offset = fract(52.982 * fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
         float stride = (far_t-near_t)/float(samples);
         for (int i=0; i<samples; i++) {
-            vec3 p = eye + ray * (near_t + (float(i)+0.5)*stride);
+            vec3 p = eye + ray * (near_t + (float(i)+offset)*stride);
             float entry=entrance_z+(p.z-eye.z);
             float cycle=p.z/512.;
             vec2 cross_section = p.xy - center(p.z,entry);
@@ -112,18 +115,19 @@ void fragment() {
             float open_end = .5-.5*cos(cycle*TAU*4.);
             float inner = 10.9 + 2.8*ridge_angle + 2.4*cos(cycle*TAU*7.+phase) + 9.5*open_end;
             float coarse = noise_at(vec3(p.xy*.013,cycle*7.)+vec3(0.27,0.41,phase)+wind*.48);
-            float bank = radius-inner-(coarse-.5)*11.0;
+            float knot = noise_at(vec3(p.xy*.006,cycle*3.)+vec3(phase,.18,.73));
+            float bank = radius-inner-(coarse-.5)*16.0-(knot-.5)*18.;
             float envelope = smoothstep(-7.0,1.0,bank)*(1.0-smoothstep(3.0,11.0,bank))
                 *smoothstep(-12.0,10.0,entry);
             if (envelope>0.001) {
                 vec3 grain_pos=vec3(p.x*.050+cycle*5.,p.y*.057,cycle*18.);
                 float filament=noise_at(grain_pos+vec3(coarse*.31,phase,coarse*.16)+wind);
                 float detail=noise_at(grain_pos*3.+vec3(phase,.24,.81)-wind*1.4);
-                float density=envelope*smoothstep(.27,.75,filament*.70+coarse*.30)
+                float density=envelope*smoothstep(.28,.76,filament*.62+coarse*.38)*smoothstep(.26,.67,knot+.08*ridges)
                     *(.50+.82*detail);
-                float ribbon=noise_at(vec3((radius+coarse*4.9+cross_section.x*.25-cross_section.y*.20)*.112+cycle*6., cycle*10., coarse*.63+phase)+wind*.56);
+                float ribbon=noise_at(vec3(.027*p.x+.014*p.y+cycle*3.,.028*p.y+coarse*.24,cycle*8.+phase)+wind*.56);
                 float thread=smoothstep(.25,.88,ribbon)*(1.-smoothstep(.12,.31,abs(filament-.52)));
-                float opacity=1.0-exp(-density*stride*(.044+.155*ridges)*(.46+thread));
+                float opacity=1.0-exp(-density*stride*(.021+.129*ridges)*(.46+thread));
                 float edge=exp(-abs(bank+1.8)*.24);
                 float lit=clamp(.40+cross_section.x*.022+cross_section.y*.013+.32*coarse,0.0,1.0);
                 vec3 tint=mix(cool_ink,warm_ink,smoothstep(-.72,.8,ridge_angle+.9*(coarse-.5)));
