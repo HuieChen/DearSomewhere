@@ -2295,7 +2295,7 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
         var note:String=journey.journal_note(id,english,"" if english else str(entry.text))
         if not marks.has(int(entry.day)):marks[int(entry.day)]=text.count("\n")
-        text+=host._tr("第 %d 日 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
+        text+=host._tr("第 %d 天 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
         if sections.has(id):
             text+="\n\n".join(sections[id])+"\n\n"
             sections.erase(id)
@@ -2342,19 +2342,25 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     var transcript:=_morning_transcript(english,chat_marks)
     var index:=preload("res://scripts/ui/mail_record_index.gd").new()
     index.mount(paper,body,marks,transcript,chat_marks,english,scroll_position,reading_chat,chat_position)
-    if host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]:
-        var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,124,54),func():
+    var has_map:bool=host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]
+    var has_book:=can_excerpt()
+    var two_actions:=has_map!=has_book
+    if has_map:
+        var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,222 if two_actions else 124,54),func():
             host._map(index.return_to(show_mail_records),false))
         open_map.name="MapFromMailRecords"
         var map_key:=InputEventKey.new()
         map_key.keycode=KEY_M
         open_map.shortcut=Shortcut.new()
         open_map.shortcut.events=[map_key]
-    if can_excerpt():
-        var book:=UI.tool_action(paper,book_caption(),Rect2(214,550,188,54),func():
+    if has_book:
+        var book:=UI.tool_action(paper,book_caption(),Rect2(83,550,222,54) if two_actions else Rect2(214,550,188,54),func():
             FieldBook.show_book(host,index.return_to(show_mail_records),true))
         book.name="BookFromMailRecords"
-    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),Rect2(409,550,128,54),show_tasks)
+    var task_box:=Rect2(409,550,128,54)
+    if two_actions:task_box=Rect2(315,550,222,54)
+    elif not has_map:task_box=Rect2(199,550,222,54)
+    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 

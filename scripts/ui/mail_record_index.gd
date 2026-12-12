@@ -10,6 +10,7 @@ var texts:Array[String]
 var sections:Array[Dictionary]
 var offsets:Array[float]
 var tabs:Array[Button]=[]
+var selected:=-1
 
 func mount(paper:Control,ink:RichTextLabel,marks:Dictionary,chat:String,chat_marks:Dictionary,en:bool,notes_y:float,in_chat:bool,chat_y:float)->void:
     name="MailRecordTabs"
@@ -49,6 +50,7 @@ func _show_leaf()->void:
         remove_child(tab)
         tab.queue_free()
     tabs.clear()
+    selected=-1
     var leaf:=int(reading)
     if toggle:
         var titles:=["Field notes","Morning chat"] if english else ["随信手记","交班对话"]
@@ -60,7 +62,7 @@ func _show_leaf()->void:
     if marks.size()>1:
         for key in marks:
             var words:=("Day %s" if english else "第%s天")%key
-            if key==0:words="In hand" if english else "手上"
+            if key==0:words="In hand" if english else "这封信"
             if key==-1:words="Attic" if english else "阁楼"
             var tab:=UI.paper_action(self,words,Rect2(600,103+tabs.size()*62,130,53),_jump.bind(marks[key]))
             tab.name="RecordTab_"+str(key)
@@ -96,10 +98,18 @@ func _update_tabs(_value:=0.0)->void:
         if paragraph<body.get_paragraph_count() and body.get_paragraph_offset(paragraph)<=bar.value+2.0:
             current=i
     if bar.value>=bar.max_value-bar.page-.5:current=tabs.size()-1
+    if current==selected:return
+    selected=current
     for i in tabs.size():
         var tab:=tabs[i]
         var active:=i==current
-        tab.position.x=600 if active else 591
+        var target:=600.0 if active else 591.0
+        if tab.has_meta("slide"):
+            var previous:Tween=tab.get_meta("slide")
+            previous.kill()
+        var slide:=tab.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        slide.tween_property(tab,"position:x",target,.11)
+        tab.set_meta("slide",slide)
         var stock:=tab.get_theme_stylebox("normal") as StyleBoxTexture
         stock.modulate_color=Color("bed8c7") if active else Color("eddaaf")
         tab.queue_redraw()

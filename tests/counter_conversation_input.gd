@@ -52,7 +52,7 @@ func run()->void:
         var normal:String=node("CampaignJournalText").text
         if not await click("MorningChat"):break
         var body=node("CampaignJournalText")
-        for line:Dictionary in campaign._counter_exchange(day):verify(line[lang] in body.text,"every archived turn is present")
+        for line:Dictionary in campaign._morning_words(day):verify(line[lang] in body.text,"every archived turn is present")
         verify(heading in body.text,"the latest public discussion is present")
         if day<5:
             verify(("Day %d"%(day+1) if en else "第 %d 天"%(day+1)) not in body.text,"tomorrow remains private")
