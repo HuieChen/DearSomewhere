@@ -3,6 +3,7 @@ extends Control
 const Book=preload("res://scripts/campaign/claim_book.gd")
 const Carton=preload("res://scripts/campaign/claim_carton.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const Held=preload("res://scripts/campaign/held_post.gd")
 const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const OpenBag=preload("res://assets/authoring/backpack_20261205/mailbag_clear.png")
@@ -48,7 +49,10 @@ class Piece extends Transfer.Source:
             if tag.visible and grip_area.has_point(get_global_transform()*at):
                 var row:int=station.pair.find(get_meta("claim"))
                 if row>=0:return station._lift_tag(station.tabs[row],at,self)
-        return super._get_drag_data(at)
+        grip=at
+        Held.lift(self,at,true)
+        picked.emit()
+        return self
 
 # On a small window a held ticket must stay legible without hiding the address.
 # Its paper, ink, punch and contact shadow are children so the preview keeps them.
@@ -547,7 +551,7 @@ func _look(i:int)->void:
     looking=i
     for tab in tabs:tab.queue_redraw()
 
-func _lift_tag(row:TagRow,_at:Vector2,from_piece:Control=null)->Variant:
+func _lift_tag(row:TagRow,at:Vector2,from_piece:Control=null)->Variant:
     if paper.locked or register.pencilling or register.lens.visible:return null
     active_tag=-1
     chosen=null
@@ -555,14 +559,13 @@ func _lift_tag(row:TagRow,_at:Vector2,from_piece:Control=null)->Variant:
     _look(dragging_tag)
     _reveal(-1)
     _idle_caption()
-    var preview:=Control.new()
-    preview.mouse_filter=MOUSE_FILTER_IGNORE
     var ticket:=Ticket.new()
-    UI.place(ticket,preview,Rect2(-54,-31,110,39))
+    var source:Control=from_piece if is_instance_valid(from_piece) else row
+    Held.place(self,ticket,source.get_global_transform()*at)
+    ticket.size=Vector2(110,39)
+    ticket.position=Vector2(-54,-31)
     ticket.rotation=-.055
     ticket.text=loose[dragging_tag].text
-    if is_instance_valid(from_piece):from_piece.set_drag_preview(preview)
-    else:row.set_drag_preview(preview)
     paper.sound.play("paper",-5.0)
     _refresh()
     return row

@@ -14,6 +14,7 @@ const SLIPS=[
     ["铺蓝布的那位，周三下午会换个地方。平常坐的那张桌上，兴许留了话。",
      "The one with the blue cloth moves on Wednesdays. There might be word on the usual table."]]
 
+const Held=preload("res://scripts/campaign/held_post.gd")
 const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
@@ -24,18 +25,7 @@ class MapLetter extends Transfer.Source:
     func _get_drag_data(at:Vector2)->Variant:
         if not station._live():return null
         grip=at
-        var preview:=Control.new()
-        preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        var paper:=get_node("Face").duplicate(0) as Control
-        preview.add_child(paper)
-        paper.position-=at
-        # Keep the building and the tip of the pencil in view even when
-        # the player grabbed the middle of an envelope at a small scale.
-        set_drag_preview(preview)
-        var lift:=preview.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-        lift.tween_property(paper,"scale",Vector2.ONE*.52,.12)
-        lift.tween_property(paper,"position",Vector2(-paper.size.x*.52+8,-paper.size.y*.52-9),.12)
-        get_node("Face").modulate.a=.32
+        Held.lift(self,at,true)
         picked.emit()
         return self
 

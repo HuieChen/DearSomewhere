@@ -60,6 +60,15 @@ func _hold(a:Vector2,b:Vector2)->void:
     for tick in 7:await _motion(a+delta*(tick+1),delta)
     await settle(.19)
 
+func _check_grip(point:Vector2)->void:
+    if baseline:return
+    var ink:=node("HeldPost")
+    if not verify(ink!=null and ink.is_visible_in_tree(),"paper remains visible in hand"):return
+    var gap:=point.distance_to(ink.global_position)
+    print("GRIP_DISTANCE ",gap)
+    verify(gap<2.5,"the held art follows the routed pointer")
+    verify(ink.mouse_filter==Control.MOUSE_FILTER_IGNORE and ink.get_child_count()==1,"one copy which cannot cover the drop target")
+
 func _right(at:Vector2)->void:
     await _motion(at)
     await _mouse(at,true,MOUSE_BUTTON_RIGHT)
@@ -114,6 +123,7 @@ func _trial(id:String)->void:
     if not baseline:verify(desk.active_tag==0 and desk.highlighted<0,"only my chosen blank row is indicated")
     await click(row)
     await _hold(row_point,a)
+    _check_grip(a)
     await shot(id+"-tag-in-hand")
     await _mouse(a,false)
     await settle(.28)
@@ -123,6 +133,7 @@ func _trial(id:String)->void:
         verify(desk.highlighted<0 or desk.pair[0]=="","record the previous row behaviour")
         return
     if not verify(desk.pair[0]==keys[0],"tag landed on the actual piece "+id):return
+    verify(node("HeldPost")==null,"no duplicate after release")
     var label:=node(first).get_node("Face/ClaimTag") as Label
     verify(label.is_visible_in_tree() and label.text==Claims.NAMES[id][0][int(english)],"assigned name travels with the item")
     verify(label.size.x>=label.get_minimum_size().x and label.get_line_count()==1,"printed name fits")
@@ -219,6 +230,7 @@ func _map_trial()->void:
     var a:=_mid("MapEnvelope1")
     var b:=_mid("Map_bookstore")
     await _hold(a,b)
+    _check_grip(b)
     await shot("preview-wrong-shop")
     var trace:=node("WorkingMail").get("trial") as Line2D if not baseline else null
     if not baseline:verify(is_instance_valid(trace) and trace.visible,"possible destination is readable even for wrong guess")
@@ -230,6 +242,7 @@ func _map_trial()->void:
     await _mouse(b,false)
     await settle(.25)
     if not verify(node("MapEnvelope1")!=null and old==FileAccess.get_file_as_bytes(j.path),"cancel a map drag"):return
+    verify(node("HeldPost")==null,"no letter left on the map after cancel")
     await slide_on_desk(a,b)
     await settle(.4)
     verify(host.campaign.current_hunch()=="bookstore" and host.view=="post_office_room","no teleport or auto-correction")
@@ -237,6 +250,7 @@ func _map_trial()->void:
     await key(KEY_ESCAPE)
     if not verify(node("MapEnvelope1")!=null and not host.modal.get_meta("pinning_hunch",false),"cancel only the pending pencil stroke"):return
     await _hold(_mid("MapEnvelope1"),_mid("Map_lookout"))
+    _check_grip(_mid("Map_lookout"))
     await shot("preview-lookout")
     await _mouse(_mid("Map_lookout"),false)
     await settle(.5)
