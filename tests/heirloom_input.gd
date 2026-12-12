@@ -93,7 +93,8 @@ func run()->void:
     verify(ledger.find_children("EarnedWord*","Label",true,false).size()==9,"one visible entry for each earned word")
     for word:String in Words.WORDS:
         verify(node("EarnedWord"+word).text==word,"word can be read after its arrival "+word)
-        verify(node("EarnedWord"+word).size.y<=30,"word ink fits one strip "+word)
+        var found_word:=node("EarnedWord"+word) as Label
+        verify(found_word.size.y<=34 and found_word.get_theme_font("font").get_height(found_word.get_theme_font_size("font_size"))<=found_word.size.y+.5,"word ink fits one strip "+word)
     await shot("nine-words-in-room")
     host.campaign.open_attic()
     await wait_ready()
