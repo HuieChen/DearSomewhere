@@ -99,6 +99,14 @@ func run()->void:
         verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","")==message,"local draft reload")
         await click("ForMyself")
         await click("ForSomeone")
+        var old_address:=address.text
+        for language in (["zh","en"] if en else ["en","zh"]):
+            host.preferences.values.language=language
+            host.modal.refresh_language()
+            await settle(.16)
+            editor=node("LetterText") as TextEdit
+            address=node("LetterAddressee") as LineEdit
+            verify(editor.text==message and address.text==old_address and node("CampaignFinish").text==("写好了" if language=="zh" else "Finish writing"),"live language change preserves the draft")
         verify(not address.text.is_empty() and editor.text==message,"recipient change does not erase writing")
     await settle(.3)
     if "--myself" in OS.get_cmdline_user_args():await click("ForMyself")
@@ -157,6 +165,10 @@ func run()->void:
     var final_line:=false
     var silent:=false
     var last_stage:=""
+    var title_at:=-1.0
+    var comma_at:=-1.0
+    var complete_at:=-1.0
+    var title_end:=-1.0
     while is_instance_valid(film) and host.busy and Time.get_ticks_msec()-before<370000:
         await process_frame
         if not is_instance_valid(film) or not film.is_inside_tree():break
@@ -190,6 +202,11 @@ func run()->void:
             if film.clock>film.duration-6 and film.clock<film.duration-4 and not silent:
                 silent=true
                 snap="last"
+        if film.phase=="title":
+            if film.title.modulate.a>=.5 and title_at<0:title_at=film.clock
+            if film.comma.modulate.a>=.5 and comma_at<0:comma_at=film.clock
+            if film.comma.modulate.a>=.999 and complete_at<0:complete_at=film.clock
+            title_end=film.clock
         if film.phase=="credits":
             closing_age+=minf(film.get_process_delta_time(),.1)
             if closing_age>=next_credit:
@@ -216,7 +233,7 @@ func run()->void:
             if film.line>=0 and film.caption.modulate.a>.96 and not seen.has(film.line):
                 seen[film.line]=true
                 verify(film.caption.get_line_count()<=2 and film.caption.size.x<=1344 and film.caption.get_global_rect().end.y<=837,"caption safe "+str(film.line))
-                if not quick or film.line in [0,1,15,17,19,30,31,36]:snap="line-%02d"%film.line
+                snap="line-%02d"%film.line
                 if film.line==0:print("Rect ",film.caption.get_global_rect())
         elif film.phase=="title" and film.clock>3 and not seen.has("title"):
             verify(film.title.text+film.comma.text=="Dear Somewhere," and film.comma.modulate.a==1.0,"complete salutation")
@@ -243,6 +260,10 @@ func run()->void:
     trace.close()
     verify(not host.busy and host.stage.get_meta("closing_finished",false),"single return from credits")
     verify(saved.load_journey() and saved.state.finished and not saved.state.has("flight_pending"),"completion saved")
+    if normal:
+        verify(title_at>0 and comma_at-title_at>=.30 and comma_at-title_at<=.50,"comma follows the salutation")
+        verify(complete_at>0 and title_end-complete_at>=3.0 and title_end-complete_at<=4.0,"complete title holds for a breath")
+        print("SALUTATION delay=",comma_at-title_at," hold=",title_end-complete_at)
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
     var filed:Dictionary=saved.state.events.somewhere.choices["0"]
     verify(filed.get("text","@")==("" if skip else message),"exact body on disk")
