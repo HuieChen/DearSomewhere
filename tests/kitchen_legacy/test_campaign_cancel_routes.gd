@@ -29,7 +29,7 @@ func run():
 	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.5).timeout
-	host._open_food_truck_kitchen(true)
+	await host._open_food_truck_kitchen(true)
 	await create_timer(.7).timeout
 	view=host.modal
 	var game=view.kitchen

@@ -123,7 +123,7 @@ func run() -> void:
 	host._world("food_truck")
 	await create_timer(.45).timeout
 	check_guitar(-12, "street")
-	host._open_food_truck_kitchen(true)
+	await host._open_food_truck_kitchen(true)
 	await process_frame
 	check_guitar(-18, "working kitchen")
 	if is_instance_valid(host.modal) and host.modal.name == "FoodTruckKitchen":

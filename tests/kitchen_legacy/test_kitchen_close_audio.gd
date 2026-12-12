@@ -15,7 +15,7 @@ func run():
 	host.campaign.journey.state.intro_seen=true
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
-	host._open_food_truck_kitchen(true)
+	await host._open_food_truck_kitchen(true)
 	await create_timer(.6).timeout
 	var view=host.modal
 	var audio=view.kitchen.world.audio

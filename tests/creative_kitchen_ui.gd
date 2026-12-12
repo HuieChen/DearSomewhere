@@ -28,7 +28,7 @@ func run()->void:
     await wait_ready()
     for day in range(1,6):
         host.campaign.journey.state.day=day
-        host._open_food_truck_kitchen(true)
+        await host._open_food_truck_kitchen(true)
         await settle(.4)
         var view=host.modal
         if not verify(is_instance_valid(view),"production kitchen mounts"):quit(1);return

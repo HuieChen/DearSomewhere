@@ -163,7 +163,7 @@ func run()->void:
         if host._shop_invited("food_truck"):break
         await process_frame
     if not check(host._shop_invited("food_truck"),"cook has admitted Anne"):return
-    host._open_food_truck_kitchen()
+    await host._open_food_truck_kitchen()
     await settle(.7)
     if not check(is_instance_valid(host.modal) and host.modal.name=="FoodTruckKitchen","enter truck"):return
     var kitchen=host.modal.kitchen

@@ -41,8 +41,11 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	banks = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/data/audio_bank.json"))
-	for variants in banks.values():
-		for path in variants: _samples[path] = load(path)
+	# Only the selected take is needed on contact. Avoid loading every
+	# possible ingredient and water sound when walking through the door.
+	if not truck_mix:
+		for variants in banks.values():
+			for path in variants: _samples[path] = load(path)
 	EFFECT_BANKS_RUNTIME.merge({"oil_contact": "oil_contact", "wet_drop": "stir_water"})
 	for id in LOOPS:
 		var player := AudioStreamPlayer.new()
@@ -84,7 +87,9 @@ func _stream(group: String, looping: bool = false) -> AudioStreamWAV:
 	var index := _rng.randi_range(0, variants.size() - 1)
 	if variants.size() > 1 and index == previous: index = (index + 1) % variants.size()
 	_last_variant[group] = index
-	var sample := _samples[variants[index]] as AudioStreamWAV
+	var path: String = variants[index]
+	if not _samples.has(path): _samples[path] = load(path)
+	var sample := _samples[path] as AudioStreamWAV
 	if looping:
 		sample = sample.duplicate() as AudioStreamWAV
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
