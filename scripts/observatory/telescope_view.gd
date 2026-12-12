@@ -27,8 +27,12 @@ var dragging:=false
 var yaw:=0.0
 var pitch:=.12
 var distance:=49.0
-const TRAVEL_SPEED:=17.5
-const CRUISE_SPEED:=52.0
+const TRAVEL_SPEED:=15.0
+const CRUISE_SPEED:=21.0
+const CLOSE_SPEED:=8.5
+const WHEEL_STEP:=2.25
+var fixed_mount:=false
+var mount_action:Button
 const EXPOSURE_SIZE:=Vector2i(3840,2160)
 var powered_time:=0.0
 var drive_direction:=0
@@ -59,6 +63,7 @@ func t(zh:String,en:String)->String:return en if locale=="en" else zh
 func _ready()->void:
 	name="TelescopeObservation";mouse_filter=MOUSE_FILTER_IGNORE
 	state=state.duplicate(true)
+	fixed_mount=state.get("fixed_mount",false)==true
 	if not state.get("orbits",{}) is Dictionary:state.orbits={}
 	state.get_or_add("orbits",{})
 	selected=clampi(int(state.get("selected",0)),0,entries.size()-1)
@@ -73,6 +78,8 @@ func _ready()->void:
 	plane.set_meta("owns_interaction_feedback",true)
 	chrome=Control.new();chrome.name="ObservationInterface";chrome.mouse_filter=MOUSE_FILTER_IGNORE
 	UI.place(chrome,self,Rect2(0,0,1600,900))
+	mount_action=UI.paper_action(chrome,"",Rect2(1250,600,280,52),toggle_mount)
+	mount_action.name="TrackSky"
 	var hide_ui:=UI.paper_action(chrome,t("隐藏界面","Hide interface"),Rect2(1250,665,280,52),hide_interface)
 	hide_ui.name="HideObservationUI"
 	var explain:=UI.paper_action(chrome,t("讲解与图源","Notes & credits"),Rect2(1250,730,280,52),toggle_explanation)
@@ -106,6 +113,11 @@ func _ready()->void:
 	restore_hint.name="RestoreObservationHint";restore_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	restore_hint.add_theme_color_override("font_shadow_color",Color.BLACK);restore_hint.add_theme_constant_override("shadow_offset_y",2)
 	restore_hint.hide()
+	# Host camera composition hides the existing HideObservationUI action.
+	# Keep all of the local caption and mount controls out of its finder.
+	hide_ui.visibility_changed.connect(func():
+		for item:Control in [mount_action,shade,status,object_title,travel_hint]:
+			item.visible=hide_ui.visible)
 	_load_target();plane.grab_focus()
 
 # Use the actual display density while steering. Allocate full resolution
@@ -132,7 +144,7 @@ func _load_target()->void:
 		if not is_finite(station):station=0.0
 		route_offset=previous-space.route_position(station)
 		var saved_offset:Variant=orbit.get("route_offset")
-		if saved_offset is Array and saved_offset.size()==3 and saved_offset.all(func(v):return (v is int or v is float) and is_finite(v)):
+		if orbit.get("route_version",1)==2 and saved_offset is Array and saved_offset.size()==3 and saved_offset.all(func(v):return (v is int or v is float) and is_finite(v)):
 			route_offset=Vector3(saved_offset[0],saved_offset[1],saved_offset[2])
 	station_goal=station
 	station_velocity=0.0
@@ -146,22 +158,31 @@ func _camera()->void:
 	travel=space.route_position(station)+route_offset
 	var local_station:=wrapf(station,Space.FIELD_PERIOD,Space.FIELD_PERIOD*2) if station>Space.FIELD_PERIOD*2 else station
 	var tangent:Vector3=(space.route_local(local_station+0.4)-space.route_local(local_station-0.4)).normalized()
-	var lean:=smoothstep(0,14,station)*.55
-	# The cliff route bends down into the same continuous ridge. Manual
-	# pitch still changes the angle on either side of that bend.
-	var tilt:=.28*smoothstep(151.0,182.0,station)*(1.0-smoothstep(232.0,282.0,station)) if space.loaded_id=="eta_carinae" else 0.0
-	var local_pitch:=clampf(pitch-tilt,-1.48,1.48)
-	var local_gaze:=Vector3(sin(yaw)*cos(local_pitch),sin(local_pitch),-cos(yaw)*cos(local_pitch))
-	var steer:=Basis(space.target_frame.y,-atan2(tangent.x,tangent.z)*lean)*Basis(space.target_frame.x,atan2(tangent.y,tangent.z)*lean)
-	var gaze:=steer*local_gaze
-	space.pose(atan2(gaze.x,-gaze.z),asin(clampf(gaze.y,-1,1)),distance,station,route_offset)
+	# The mount tracks the player's chosen sky direction, independent
+	# of the flight path. Parallax comes solely from translation.
+	space.pose(yaw,pitch,distance,station,route_offset)
 	space.expose_motion(space.target_frame*tangent,station_velocity)
 	_request_render()
 func _request_render()->void:
 	render.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _update_title()->void:
 	object_title.text=str(entries[selected]["en" if locale=="en" else "zh"])
-	travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to fly · Wheel or W / S to move")
+	mount_action.text=t("恢复穿行","Resume travel") if fixed_mount else t("定点观测","Hold position")
+	if fixed_mount:
+		travel_hint.text=t("位置已固定 · 拖动环顾","Position held · Drag to look around")
+	else:
+		travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to fly · Wheel or W / S to move")
+
+func toggle_mount()->void:
+	if not _enabled() or ui_hidden or is_instance_valid(selector) or is_instance_valid(explanation):return
+	_stop_travel()
+	fixed_mount=not fixed_mount
+	state.fixed_mount=fixed_mount
+	dirty=true
+	_update_title()
+	persist()
+	plane.grab_focus()
+
 func _enabled()->bool:return not snapshot_busy and (not available.is_valid() or available.call())
 func pan(delta:Vector2)->void:
 	yaw=wrapf(yaw-delta.x*.003,-PI,PI);pitch=clampf(pitch+delta.y*.003,-1.48,1.48)
@@ -194,7 +215,7 @@ func _input(event:InputEvent)->void:
 	# retain physical-key access for players using a different keyboard layout.
 	var code:Key=event.keycode if event.keycode in [KEY_W,KEY_S] else event.physical_keycode
 	if code not in [KEY_W,KEY_S]:return
-	if not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):return
+	if fixed_mount or not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):return
 	if event.pressed and (event.alt_pressed or event.ctrl_pressed or event.meta_pressed):return
 	get_viewport().set_input_as_handled()
 	if event.echo:return
@@ -214,29 +235,38 @@ func _advance_goal(step:float)->void:
 	gliding=true
 
 func _glide(delta:float)->void:
+	if fixed_mount:return
 	if dragging and drag_span<5.0:
 		press_seconds+=delta
 		pointer_travel=press_seconds>=.32
 	var axis:=int(forward_held or pointer_travel)-int(back_held)
 	if axis==0 and not gliding:return
 	if drive_direction!=axis:
-		if drive_direction!=0 and absf(station_velocity)>19.0:
-			station_goal=station+clampf(station_goal-station,-2.85,2.85)
+		if drive_direction!=0 and absf(station_velocity)>1.0:
+			# Bring the target within a short coast. The initial braking
+			# velocity still equals the incoming velocity, even on reversal.
+			station_goal=maxf(Space.RETREAT,station+station_velocity*.075)
 		drive_direction=axis
 		powered_time=0.0
-	var elapsed:=minf(delta,.12)
+	# Do not pay back a long frame with a visible jump.
+	var elapsed:=minf(delta,.05)
 	var steps:=maxi(1,ceili(elapsed*120.0))
 	var dt:=elapsed/steps
 	# Smooth acceleration on a sustained press. A stronger brake preserves
 	# precision after cruising, without jumping the camera on a release.
-	var response:=TRAVEL_RESPONSE if axis!=0 else 20.0
+	var response:=TRAVEL_RESPONSE if axis!=0 else 16.0
 	var decay:=exp(-response*dt)
 	var before:=station
 	for i in steps:
 		if axis!=0:
-			var throttle:=smoothstep(.38,1.85,powered_time+dt*.5)
+			var t:=powered_time+dt*.5
 			powered_time+=dt
-			_advance_goal(lerpf(TRAVEL_SPEED,CRUISE_SPEED,throttle)*axis*dt)
+			var pace:=lerpf(TRAVEL_SPEED,CRUISE_SPEED,smoothstep(.6,2.6,t))
+			# Give the enlarged photograph and its transition into the
+			# structure more viewing time, in both directions.
+			var near_subject:=smoothstep(68,148,station)*(1.0-smoothstep(164,244,station))
+			var speed:=lerpf(pace,minf(pace,CLOSE_SPEED),near_subject)
+			_advance_goal(speed*smoothstep(0,.44,t)*axis*dt)
 		var offset:=station-station_goal
 		var slope:=station_velocity+response*offset
 		station=station_goal+(offset+slope*dt)*decay
@@ -274,8 +304,13 @@ func _sky_input(event:InputEvent)->void:
 			if dragging:plane.grab_focus()
 			elif not gliding:persist()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			var amount:float=event.factor if event.factor>0 else 1.0
-			_advance_goal(amount*(4.0 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -4.0))
+			if not fixed_mount:
+				var amount:float=event.factor if event.factor>0 else 1.0
+				var direction:=1.0 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.0
+				# A trackpad burst should not leave seconds of queued travel.
+				var pending:=maxf(0.0,(station_goal-station)*direction)
+				var step:=minf(amount*WHEEL_STEP,maxf(0.0,3.0-pending))
+				if step>0.0:_advance_goal(direction*step)
 		accept_event()
 	elif event is InputEventMouseMotion and dragging:
 		if not event.button_mask&MOUSE_BUTTON_MASK_LEFT:dragging=false;pointer_travel=false;return
@@ -296,7 +331,7 @@ func _process(delta:float)->void:
 		if is_instance_valid(explanation):_fold_explanation()
 	else:
 		_glide(delta)
-		if is_visible_in_tree() and not is_instance_valid(explanation) and not is_instance_valid(selector):
+		if not fixed_mount and is_visible_in_tree() and not is_instance_valid(explanation) and not is_instance_valid(selector):
 			flow_seconds+=delta
 			since_flow_frame+=delta
 			if since_flow_frame>=1.0/24.0:
@@ -309,7 +344,7 @@ func _process(delta:float)->void:
 func persist()->bool:
 	if not dirty:return true
 	state.selected=selected
-	state.orbits[str(entries[selected].id)]={"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"route_offset":[route_offset.x,route_offset.y,route_offset.z]}
+	state.orbits[str(entries[selected].id)]={"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"route_version":2,"route_offset":[route_offset.x,route_offset.y,route_offset.z]}
 	if save_state.is_valid() and not save_state.call(state.duplicate(true)):
 		status.text=t("观测还没存好，请再试一次。","Could not save this view. Please try again.");return false
 	dirty=false;status.text="";return true
