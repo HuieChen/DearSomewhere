@@ -479,7 +479,17 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 		var here: Vector2 = pan.local_point(body.position)
 		if absf(here.x - 810.0) > 94.0:
 			var goal: Vector2 = pan.local_point(landing)
-			if here.y > 516.0: goal.x = here.x
+			if here.y > 516.0:
+				var side := signf(here.x - 810.0)
+				# A diagonal approach can arrive below the sloped outer wall.
+				# First back the wrist clear, then lift, then cross the lip.
+				goal.x = 810.0 + side * maxf(170.0, absf(here.x - 810.0))
+				if here.y > 563.0 and absf(here.x - 810.0) < 152.0:
+					goal.y = here.y - 18.0
+					hand.target = to_global(pan.point(goal)) + hand.local_anchor.rotated(body.rotation)
+					hand.apply(body, dt)
+					hand.target = requested
+					return
 			goal.y = minf(goal.y, 488.0)
 			landing = pan.point(goal)
 		hand.target = to_global(landing) + hand.local_anchor.rotated(body.rotation)

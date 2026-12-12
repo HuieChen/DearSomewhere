@@ -182,6 +182,10 @@ func run() -> void:
 	pan.move_to(pan.home_offset())
 	await tick(20)
 	check(pan.on_stove(), "initial level stove")
+	if "--overhead" in OS.get_cmdline_user_args():
+		check(kitchen.cutting_board.rect().size.y > 105.0, "the extended worktop uses the matching deep cutting surface")
+		check(kitchen.get_global_transform_with_canvas().y.y > 1.3, "overhead physics-to-window projection is active")
+		check(pan.faucet_art.TRUCK_TAP.size.x >= 64.0, "real enlarged tap is loaded")
 	var handle: Vector2 = pan.point(Vector2(1046,580))
 	var start: Vector2 = pan.rigid.position
 	mouse(handle,true)

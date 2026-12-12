@@ -59,6 +59,8 @@ var _hand_start := Vector2.ZERO
 var _hand_moved := false
 var _follow_center := Vector2.ZERO
 var _carry_speed := 0.0
+var _lift_speed := 0.0
+var _loaded := false
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
@@ -336,6 +338,8 @@ func grab(p: Vector2) -> void:
 	_hand_moved = false
 	_follow_center = rigid.position
 	_carry_speed = rigid.linear_velocity.x
+	_lift_speed = rigid.linear_velocity.y
+	_loaded = not is_empty_for_cleaning() or water_ml > 5.0
 	_grab_point = local_point(p)
 	grip.begin(rigid, world.to_global(p))
 	world.held_changed.emit("平底锅")
@@ -447,10 +451,19 @@ func _follow_hand(delta: float) -> void:
 	# Accelerate and brake the horizontal carry, allowing the actual floor
 	# contacts to move the load. Vertical flicks remain under the player's hand.
 	var dx := aim.x - _follow_center.x
-	var brake := minf(760.0, sqrt(2.0 * 1350.0 * absf(dx)))
-	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, 1500.0 * delta)
+	var accel := 695.0 if _loaded else 1500.0
+	var brake := minf(600.0 if _loaded else 760.0, sqrt(1.85 * accel * absf(dx)))
+	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, accel * delta)
 	_follow_center.x += _carry_speed * delta
-	_follow_center.y = move_toward(_follow_center.y, aim.y, (340.0 if placing else 840.0) * delta)
+	if _loaded and (placing or moving_out or leaving_sink or crossing_grate):
+		# Keep downward acceleration below gravity on an ordinary transfer.
+		var dy := aim.y - _follow_center.y
+		var wanted := signf(dy) * minf(270.0, sqrt(1380.0 * absf(dy)))
+		_lift_speed = move_toward(_lift_speed, wanted, 780.0 * delta)
+		_follow_center.y += _lift_speed * delta
+	else:
+		_lift_speed = rigid.linear_velocity.y
+		_follow_center.y = move_toward(_follow_center.y, aim.y, (340.0 if placing else 840.0) * delta)
 	grip.target = world.to_global(_follow_center + arm)
 	grip.apply(rigid, delta)
 	grip.target = requested
@@ -495,7 +508,7 @@ func _physics_process(delta: float) -> void:
 		_placing_time += delta
 		_follow_hand(delta)
 		var anchor: Vector2 = rigid.to_global(grip.local_anchor)
-		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 35.0) or _placing_time > 2.2:
+		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 35.0) or _placing_time > (3.15 if _loaded else 2.2):
 			placing = false
 			grip.release()
 	if active:
