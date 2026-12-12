@@ -164,6 +164,7 @@ func run()->void:
     var open_book:=false
     var final_line:=false
     var silent:=false
+    var heartbeat:=0
     var last_stage:=""
     var title_at:=-1.0
     var comma_at:=-1.0
@@ -172,6 +173,12 @@ func run()->void:
     while is_instance_valid(film) and host.busy and Time.get_ticks_msec()-before<370000:
         await process_frame
         if not is_instance_valid(film) or not film.is_inside_tree():break
+        if film.away:
+            print("QA_RETURN_TO_UNFOCUSABLE_WINDOW ",film.phase," ",film.clock)
+            film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+        if Time.get_ticks_msec()>=heartbeat:
+            print("OBSERVE ",film.phase," ",film.clock," ",film.paused," ",film.away)
+            heartbeat=Time.get_ticks_msec()+4000
         var now:=Time.get_ticks_usec()
         frames.append([film.phase,snappedf(film.clock,.01),float(now-last)*.001,since_readback])
         last=now
@@ -276,6 +283,7 @@ func run()->void:
         await key(KEY_ESCAPE)
         await wait_ready()
         await click("ContinueShift")
+        await settle(.61)
         await shot("chapter-menu")
         await click("ReplayEnding")
         await settle(.61)
