@@ -170,7 +170,9 @@ func _leave() -> void:
 
 func _finish_leave() -> void:
 	if not is_inside_tree() or not is_instance_valid(host):return
-	if host.modal==self:host._close(true)
+	# Reuse the host transition after the receipt has actually been saved.
+	# Closing this viewport restores the same street, with no second walk.
+	if host.modal==self:host._change_scene(host._refresh_shop_fronts)
 
 func _save_receipt() -> String:
 	if not kitchen._persist_achievements():return "achievements"

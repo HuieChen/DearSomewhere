@@ -191,8 +191,12 @@ func run() -> void:
 			expect(part.get_meta("plated", false) and game._plating_canvas._visuals[part.get_instance_id()].art.definition.id == "mushroom", "plate inherits the real hand-drawn fragments")
 		await capture("plated")
 		await process_frame
-		for record in game._plating_canvas._visuals.values():
-			expect(((record.art.position - game._plating_canvas.center()) / game._plating_canvas.radius()).length() < 0.9, "opening/resizing plate keeps food on the plate, not clipped offscreen")
+		var canvas: Control = game._plating_canvas
+		var ceramic: Rect2 = canvas._ceramic_rect()
+		expect(is_equal_approx(ceramic.size.aspect(),Art.gear(1).get_size().aspect()),"the plate keeps the original art proportions")
+		for record in canvas._visuals.values():
+			expect(((record.art.position - canvas.center()) / canvas.radius()).length() < 0.9, "opening/resizing plate keeps food on the plate, not clipped offscreen")
+		await check_plate_lip(canvas,parts[0])
 		if not capture_prefix.is_empty():
 			await game._photograph_plating()
 			expect(not game._photo.is_empty(), "GPU photography captures actual hand-drawn plate")
@@ -205,6 +209,26 @@ func run() -> void:
 	for failure in failures: push_error(failure)
 	print("%s: hand-drawn assets, %d checks" % ["PASS" if failures.is_empty() else "FAIL", checks])
 	quit(0 if failures.is_empty() else 1)
+
+func check_plate_lip(canvas: Control, piece: RigidBody2D) -> void:
+	var record: Dictionary = canvas._visuals[piece.get_instance_id()]
+	# Send the same motion as a captured drag once the picker has that piece.
+	canvas.selected = piece
+	canvas.dragging = true
+	var target: Vector2 = canvas.center()+canvas.radius()*Vector2(.98,-.82)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.position = canvas.get_global_transform_with_canvas()*target
+	canvas._input(drag)
+	canvas.stop_gesture()
+	canvas.rotate_selected(PI*.37)
+	var within := true
+	var projected: Transform2D = record.art.transform
+	for point: Vector2 in record.outline:
+		within = within and ((projected*point-canvas.center())/canvas.radius()).length() < .97
+	expect(within,"dragging and turning a plated slice keep its whole footprint inside the lip")
+	expect(not record.art.position.is_equal_approx(target),"the rim stops the piece before the cursor")
+	await capture("plated-at-rim")
 
 func gallery(manifest: Dictionary) -> void:
 	var page := 0

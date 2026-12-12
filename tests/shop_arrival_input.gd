@@ -1,0 +1,234 @@
+extends SceneTree
+## Real doors and buttons with a controlled street arrival on an isolated save.
+## SHOP_QA_DIR, SHOP_QA_LANG, optional SHOP_QA_PATCH, --final-save=user://qa/shops.json.
+var host
+var out := OS.get_environment("SHOP_QA_DIR")
+var lang := OS.get_environment("SHOP_QA_LANG")
+var issues:Array[String] = []
+var cues:Array[String] = []
+var count := 0
+var tag := ""
+var capture := AudioEffectCapture.new()
+
+func _initialize()->void:
+	if out.is_empty() or lang not in ["zh","en"] or "--final-save=user://qa/shops.json" not in OS.get_cmdline_user_args():
+		quit(2)
+		return
+	var patch := OS.get_environment("SHOP_QA_PATCH")
+	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
+		quit(3)
+		return
+	create_timer(70.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	run.call_deferred()
+
+func verify(ok:bool,label:String)->bool:
+	count+=1
+	if not ok:
+		issues.append(tag+" "+label)
+		printerr("MISS ",issues.back())
+	return ok
+
+func key(code:Key)->void:
+	for down:bool in [true,false]:
+		var event:=InputEventKey.new()
+		event.physical_keycode=code
+		event.keycode=code
+		event.pressed=down
+		root.push_input(event,true)
+
+func click(button:Control,inside:Control=null)->void:
+	var p:=button.get_global_transform_with_canvas()*(button.size*.5)
+	if inside!=null:
+		p=inside.container.get_global_transform_with_canvas()*inside.viewport.get_final_transform()*p
+	for action:String in ["motion","press","release"]:
+		var event:InputEventMouse
+		if action=="motion":
+			event=InputEventMouseMotion.new()
+		else:
+			var b:=InputEventMouseButton.new()
+			b.button_index=MOUSE_BUTTON_LEFT
+			b.pressed=action=="press"
+			b.button_mask=MOUSE_BUTTON_MASK_LEFT if b.pressed else 0
+			event=b
+		event.position=p
+		event.global_position=p
+		root.push_input(event,true)
+		await process_frame
+
+func snap(which:String)->void:
+	await RenderingServer.frame_post_draw
+	var im:=root.get_texture().get_image()
+	verify(im.save_png(out+"/"+tag+"-"+which+".png")==OK,"capture "+which)
+
+func settle()->void:
+	var until:=Time.get_ticks_msec()+12000
+	await process_frame
+	while (host.busy or host.has_node("SceneTransition")) and Time.get_ticks_msec()<until:
+		await process_frame
+	await create_timer(.12).timeout
+	verify(not host.busy and not host.has_node("SceneTransition"),"no remaining input guard")
+
+func read_foley(direction:String)->void:
+	var peak:=0.0
+	var frames:=capture.get_buffer(capture.get_frames_available())
+	for v:Vector2 in frames:
+		peak=maxf(peak,maxf(absf(v.x),absf(v.y)))
+	print("FOLEY ",tag," ",direction," ",peak)
+	verify(peak>.0001,"audible "+direction+" on the foley bus")
+	if tag.begins_with("1-food") and not frames.is_empty():
+		var samples:=PackedByteArray()
+		samples.resize(frames.size()*2)
+		for i in frames.size():
+			samples.encode_s16(i*2,clampi(roundi((frames[i].x+frames[i].y)*16383),-32768,32767))
+		var clip:=AudioStreamWAV.new()
+		clip.format=AudioStreamWAV.FORMAT_16_BITS
+		clip.mix_rate=int(AudioServer.get_mix_rate())
+		clip.data=samples
+		verify(clip.save_to_wav(out+"/"+direction+".wav")==OK,"capture "+direction)
+
+func visit(day:int,place:String,minute:int)->void:
+	tag="%d-%s-%d"%[day,place,minute]
+	print("AT ",tag)
+	host.campaign.journey.state.day=day
+	host.campaign.journey.state.minute=minute
+	host.core.state.minute=minute
+	host.core.state.location=host.campaign._district(place)
+	host._world(place)
+	await create_timer(.30).timeout
+	host.walker.foot=Vector2(float(host._shop_fronts[place].x),872)
+	host._refresh_shop_fronts()
+	var street=host._street_road
+	var before:=Engine.physics_ticks_per_second
+	var truck:=place=="food_truck"
+	var local:Control=street.world.get_node("Resident_"+host.SHOP_KEEPERS[place])
+	var contact:=local.portrait.get_node_or_null("KeeperContact") as Node2D
+	if verify(contact!=null and contact.show_behind_parent,"shadow sits behind the original figure"):
+		verify((local.portrait.position+contact.position).distance_to(local.foot)<.1,"shadow uses actual foot anchor")
+		verify(contact.is_visible_in_tree()==local.portrait.is_visible_in_tree(),"no orphaned shadow outside")
+	if truck:await snap("street")
+	if day==1 and truck:
+		cues.clear()
+		key(KEY_E)
+		verify(host._truck_opening,"cold entry requests the kitchen")
+		key(KEY_ESCAPE)
+		verify(not host.busy and not is_instance_valid(host.modal) and "door" not in cues,"cancel remains on street, no opening cue")
+		await snap("cancel")
+	cues.clear()
+	capture.clear_buffer()
+	if day==4:
+		await click(host._shop_fronts[place].door)
+		var arrival_deadline:=Time.get_ticks_msec()+3000
+		while not host.busy and host.view=="world" and not is_instance_valid(host.modal) and Time.get_ticks_msec()<arrival_deadline:
+			await process_frame
+	else:
+		key(KEY_E)
+	if day<=2:
+		var deadline:=Time.get_ticks_msec()+9000
+		while host.busy and not is_instance_valid(host.modal) and host.view=="world" and Time.get_ticks_msec()<deadline:
+			await process_frame
+		for frame in 2:await process_frame
+		if host.has_node("SceneTransition"):await snap("crossfade")
+	await settle()
+	print("ENTRY ",tag," ",cues)
+	verify(cues.count("door")==1 and "flip" not in cues,"single opening cue without page flip")
+	read_foley("enter")
+	if truck:
+		var view:Control=host.modal
+		if not verify(is_instance_valid(view) and view.name=="FoodTruckKitchen","kitchen mounted"):return
+		var room:Control=view.kitchen.truck_room
+		var guest:TextureRect=room.window_guest
+		var painting:TextureRect=room.canvas.get_node("TruckWindowPainting")
+		var offset:=guest.position.y-painting.position.y
+		verify(guest.is_visible_in_tree() and guest.material.get_shader_parameter("window_backlight"),"guest visible under window light")
+		verify(guest.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"guest and window use the same hour")
+		await snap("counter")
+		if day==1:
+			var soap:Control=room.buttons.soap_smooth
+			var ribbon:Control=room.buttons.confetti
+			var worktop_soap:=soap.position
+			var worktop_ribbon:=ribbon.position
+			await click(room.fridge_entry,view)
+			await create_timer(.65).timeout
+			verify(room.station=="fridge" and is_equal_approx(guest.position.y-painting.position.y,offset),"guest stays at the sill when the fridge opens")
+			verify(is_equal_approx(soap.position.y+soap.pivot_offset.y,1181.0*.625),"soap rests at the original basin in storage")
+			verify(is_equal_approx(ribbon.position.y+ribbon.pivot_offset.y,732.0),"ribbon rests in the tray in storage")
+			await snap("storage")
+			key(KEY_ESCAPE)
+			await create_timer(.65).timeout
+			verify(room.station=="room" and is_equal_approx(guest.position.y-painting.position.y,offset),"back from storage at the same window")
+			verify(soap.position.is_equal_approx(worktop_soap) and ribbon.position.is_equal_approx(worktop_ribbon),"both targets return to worktop coordinates")
+			await click(soap,view)
+			var held:RigidBody2D=view.kitchen.world._held
+			if verify(is_instance_valid(held) and held.get_meta("id","")=="soap_smooth","pick the visible soap after a camera change"):
+				await click(soap,view)
+				verify(not is_instance_valid(view.kitchen.world._held) and view.kitchen._stock.soap_smooth,"one click returns soap to the same spot")
+		if not view.kitchen.modal.visible:await click(view.get_node("CloseCooking"))
+		await create_timer(.32).timeout
+		var exit_button:Button
+		for button:Button in view.kitchen.modal_body.find_children("*","Button",true,false):
+			if button.text in ["收起围裙","Return to the truck"]:exit_button=button
+		if not verify(exit_button!=null,"pause offers exit"):
+			await snap("pause")
+			return
+		cues.clear()
+		capture.clear_buffer()
+		await click(exit_button,view)
+	else:
+		if not verify(host.view==place,"inside painted room"):return
+		var person:=host.stage.get_node_or_null("ShopResident") as TextureRect
+		if not verify(person!=null and person.visible,"keeper present"):return
+		var painting:TextureRect=host.stage.get_node("AuthoredShopInterior")
+		verify(person.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"resident palette matches the shop")
+		verify(person.material.get_shader_parameter("counter_y")>0.0,"contact shading at furniture")
+		await snap("counter")
+		if place=="tarot_shop" and day==2:
+			await click(host.stage.get_node("ShopConversation"))
+			await create_timer(.43).timeout
+			if not verify(is_instance_valid(host.modal) and person.self_modulate.a<.02,"speaker replaces seated figure"):return
+			var light:Color=host.modal.ambient_light
+			verify(light.b<.90 and light.r<.75 and host.modal._right_portrait.modulate.is_equal_approx(light) and host.modal._left_portrait.modulate.is_equal_approx(light),"both speakers retain the shop light at night")
+			await snap("conversation")
+			key(KEY_ESCAPE)
+			await create_timer(.48).timeout
+			if not verify(not is_instance_valid(host.modal) and person.self_modulate.a>.98,"cancel restores one resident"):return
+		cues.clear()
+		capture.clear_buffer()
+		await click(host.stage.get_node("LeaveShop"))
+	await settle()
+	read_foley("leave")
+	print("EXIT ",tag," ",cues)
+	verify(cues.count("door_close")==1 and "flip" not in cues,"single closing cue without page flip")
+	verify(host.view=="world" and not is_instance_valid(host.modal) and host.walker.manual_enabled,"street control restored")
+	if truck:verify(host._street_road==street and host.stage.visible and Engine.physics_ticks_per_second==before,"restore original street and physics")
+	if day==1:await snap("home")
+
+func run()->void:
+	change_scene_to_file("res://scenes/final_slice.tscn")
+	await scene_changed
+	host=current_scene
+	host.allow_display_changes=false
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(960,540)
+	host.preferences.values.language=lang
+	host.core.new_game()
+	host.campaign.journey.new_journey()
+	host.campaign.journey.state.intro_seen=true
+	host.sound.cue_played.connect(func(kind,file):
+		if kind in ["door","door_close","flip"]:
+			# The first cold load can outlast the capture ring.
+			if kind!="flip":capture.clear_buffer()
+			cues.append(kind)
+			print("CUE ",kind," ",file))
+	capture.buffer_length=1.0
+	var bus:=AudioServer.get_bus_index(host.sound.SFX_BUS)
+	AudioServer.add_bus_effect(bus,capture)
+	for day in range(1,6):
+		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
+		await visit(day,"food_truck",[0,780,860,1080,690,990][day])
+		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
+		if day in [2,4,5]:await visit(day,"tarot_shop",{2:1150,4:780,5:1070}[day])
+		if day==1:await visit(day,"bookstore",780)
+		if day==3:await visit(day,"record_store",950)
+	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	print("ARRIVAL_RESULT ",lang," checks=",count," failures=",JSON.stringify(issues))
+	quit(0 if issues.is_empty() else 1)
