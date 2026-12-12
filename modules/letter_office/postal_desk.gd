@@ -212,21 +212,22 @@ func surface_tools()->void:
 	var next:=button(ui,"▶",Rect2(520,637,54,37),func():_turn_folio(1))
 	next.name="NextMaterial"
 	next.accessibility_name=t("下一页素材","Next material page")
-	var random:=button(ui,t("随机换页","Random page"),Rect2(242,631,162,48),_random_material)
+	var random:=button(ui,t("随机换页","Shuffle"),Rect2(242,631,162,48),_random_material)
 	random.name="RandomMaterial"
 	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
 	stored.name="SavedScraps"
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
-	var requests:=button(ui,t("看代写来信","Read requests"),Desk.LETTERS,open_requests)
+	var requests:=button(ui,t("看代写来信","Requests"),Desk.LETTERS,open_requests)
 	requests.name="ResidentLetters"
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit:=button(ui,"",Tools.AREAS[tool[0]],tool[3],true)
 		hit.name=tool[1]
 		hit.accessibility_name=tool[2]
-	var pull:=button(ui,t("换信纸 / 信封","Change paper / envelope"),Desk.DRAWER_PULL,open_stationery)
+	var pull:=button(ui,t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery)
 	pull.name="StationeryDrawer"
+	pull.accessibility_name=t("换信纸 / 信封","Change paper or envelope")
 	_build_desk_guide()
 	status=label(ui,"",Rect2(720,125,668,35),20)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT

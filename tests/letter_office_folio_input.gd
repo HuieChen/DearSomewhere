@@ -70,6 +70,10 @@ func run()->void:
 			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
 			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
 			check(desk.status.text.is_empty(),key+" glue instructions stay hidden before touching the tape")
+			for id_name:String in ["ResidentLetters","RandomMaterial","StationeryDrawer"]:
+				var action:Button=desk.ui.get_node(id_name)
+				var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
+				check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,key+" complete label on "+id_name)
 			var guide:Control=desk.ui.get_node("CollageGuide")
 			var toggle:Button=desk.ui.get_node("ToggleGuide")
 			check(guide.visible and guide.get_rect().end.y<folio_bounds.position.y,key+" steps before crafting with folio unobstructed")
