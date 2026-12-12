@@ -107,6 +107,9 @@ func reset_motion_sample() -> void:
 	feedback_angle = 0.0
 
 func impact(speed: float, on_wood := false) -> void:
+	# The board plane owns this landing. A solver contact deferred from
+	# the frame before release must not play a second, unrelated impact.
+	if board_settling and not on_wood: return
 	if _impact_cooldown > 0.0 or speed < 18.0: return
 	_impact_cooldown = 0.12
 	impact_speed = speed
@@ -114,7 +117,8 @@ func impact(speed: float, on_wood := false) -> void:
 	var world = get_parent().get_parent() if get_parent() else null
 	if not is_instance_valid(world) or world.get("_held") != self:
 		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
-	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled:
+	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled \
+			and world.get("_held") != self and not get_meta("batch_carried",false):
 		world.audio.play_food_drop(self, on_wood)
 		world.material_play.food_contact(self)
 

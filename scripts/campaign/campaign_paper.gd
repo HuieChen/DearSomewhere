@@ -2161,9 +2161,12 @@ func _cooking() -> void:
 
     if not served:
         var bounds: Rect2 = TRIAL_KNIFE
-        if count == 1: bounds = opening
+        if count == 1:
+            bounds = Rect2(opening.position+opening.size*.15,opening.size*.70)
         elif count == 2: bounds = _trial_spoon_rest(opening)
-        elif count == 3: bounds = Rect2(bowl.position+bowl.plate_surface().position,bowl.plate_surface().size)
+        elif count == 3:
+            var rim := bowl.plate_surface()
+            bounds = Rect2(bowl.position+rim.position+rim.size*.15,rim.size*.70)
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds,_advance_cooking.bind(count))
         tool.name = "CookAction"
         tool.disabled = selected.is_empty()
@@ -2293,8 +2296,7 @@ func _advance_cooking(count: int) -> void:
     KitchenPiece.play_action(self,count)
 
 func _trial_cooking_target(tool: Button, payload: StringName, count: int) -> void:
-    tool.set_drag_forwarding(Callable(),func(at: Vector2, item: Variant):
-        return item == payload and KitchenPiece.touches_round_surface(Rect2(Vector2.ZERO,tool.size),at),
+    tool.set_drag_forwarding(Callable(),func(_at: Vector2, item: Variant):return item == payload,
         func(_at: Vector2, _item: Variant):_advance_cooking(count))
 
 func _lift_trial_ingredients(source: Control, at: Vector2) -> StringName:
