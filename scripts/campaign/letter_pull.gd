@@ -26,12 +26,25 @@ var outer_words:Array=[]
 func mark_cover(words:Array)->void:
     if words.is_empty():return
     outer_words=words
-    outer_note=preload("res://scripts/ui/paper_ui.gd").label(self,str(words[int(english)]),Rect2(bounds.position+bounds.size*Vector2(.04,.66),bounds.size*Vector2(.92,.28)),25,Color("392e23"))
+    # Write on the fixed pocket, which remains in view as the flap rises.
+    # Set the writing area before assigning text so a zero-width label never
+    # grows to the height of a column of individual letters.
+    outer_note=Label.new()
     outer_note.name="SenderInstruction"
-    outer_note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     outer_note.mouse_filter=MOUSE_FILTER_IGNORE
     outer_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    outer_note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     outer_note.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
+    outer_note.add_theme_font_size_override("font_size",27)
+    outer_note.add_theme_color_override("font_color",Color("44362b"))
+    var stock:=StyleBoxFlat.new()
+    stock.bg_color=Color("efdebc")
+    stock.set_corner_radius_all(2)
+    stock.shadow_size=2
+    stock.shadow_offset=Vector2(0,2)
+    stock.shadow_color=Color("543a2738")
+    outer_note.add_theme_stylebox_override("normal",stock)
+    add_child(outer_note)
     _update_grip()
 
 func mark_sheet(writer:String)->void:
@@ -141,7 +154,15 @@ func _update_grip() -> void:
     if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
     else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
     if is_instance_valid(outer_note):
-        outer_note.text=str(outer_words[int(english)])
+        var words:=str(outer_words[int(english)])
+        var font:=outer_note.get_theme_font("font")
+        var point_size:=27
+        while point_size>18 and font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x+28>bounds.size.x*.88:
+            point_size-=1
+        outer_note.add_theme_font_size_override("font_size",point_size)
+        outer_note.text=words
+        outer_note.size=Vector2(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x+28,font.get_height(point_size)+9)
+        outer_note.position=(bounds.position+bounds.size*Vector2(.5,.79)-outer_note.size*.5).round()
         if not opened:
             accessibility_name=outer_note.text+" · "+accessibility_name
 
