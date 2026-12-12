@@ -78,7 +78,11 @@ func run()->void:
         verify(seal.has_focus(),"keyboard reaches the seal without selecting it in the test")
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
-        for i in 48:await key(KEY_LEFT)
+        for i in 6:await key(KEY_LEFT)
+        verify(not seal.opening and is_equal_approx(seal.unwound,TAU),"one turn remains after six taps")
+        for i in 5:await key(KEY_LEFT)
+        verify(not seal.opening,"the final part of the second turn still holds the sheet")
+        await key(KEY_LEFT)
     else:
         await unwind_cord(seal)
     await settle(.65)
