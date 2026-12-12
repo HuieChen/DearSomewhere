@@ -1426,11 +1426,20 @@ func _on_pan_exited(body: Node2D) -> void :
 	if body is RigidBody2D and utensil_holds(body):
 		body.set_meta("container_location", "spatula" if blade_supports(body) else "spoon")
 		return
-	# A slice riding on another slice can bob above the entry line. Only
-	# clear the serving once its centre clears the inner lip, not on each stir.
+	# Entry is by centre, but a slice rotating during a stir may straddle
+	# the rim. Let its actual lower edge clear the bowl before removing it.
 	if backdrop_context.get("food_truck", false) and body.get_meta("enrolled", false) and absf(pan.angle) < .2:
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
 		var local: Vector2 = pan.local_point(body.position)
-		if absf(local.x - 810.0) < 116.0 and local.y >= 538.0 and local.y < 546.0: return
+		var lip := Mouth.CENTER.y - Mouth.RADIUS.y
+		if absf(local.x - Mouth.CENTER.x) < 116.0 and local.y < 546.0:
+			if local.y >= lip: return
+			var outline: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+			var deform: Vector2 = body.get_meta("thermal_shape", Vector2.ONE)
+			var pose: Transform2D = pan.transform_pan().affine_inverse() * body.transform
+			for vertex in outline:
+				var edge := pose * (vertex * deform)
+				if edge.y >= lip and absf(edge.x - Mouth.CENTER.x) < 116.0: return
 	if float(body.get_meta("stir_until", 0)) > _time and absf(body.position.x - pan.point(Vector2(809, 599)).x) < 135: return
 	if body is RigidBody2D and bool(body.get_meta("enrolled", false)) and not bool(body.get_meta("plated", false)):
 		body.set_meta("enrolled", false)
