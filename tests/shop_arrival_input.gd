@@ -99,6 +99,12 @@ func visit(day:int,place:String,minute:int)->void:
 	var street=host._street_road
 	var before:=Engine.physics_ticks_per_second
 	var truck:=place=="food_truck"
+	var local:Control=street.world.get_node("Resident_"+host.SHOP_KEEPERS[place])
+	var contact:=local.portrait.get_node_or_null("KeeperContact") as Node2D
+	if verify(contact!=null and contact.show_behind_parent,"shadow sits behind the original figure"):
+		verify((local.portrait.position+contact.position).distance_to(local.foot)<.1,"shadow uses actual foot anchor")
+		verify(contact.is_visible_in_tree()==local.portrait.is_visible_in_tree(),"no orphaned shadow outside")
+	if truck:await snap("street")
 	if day==1 and truck:
 		cues.clear()
 		key(KEY_E)
