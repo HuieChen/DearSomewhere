@@ -227,6 +227,7 @@ func complete_by_click(board)->void:
     verify(node("ReadDialogue")!=null and journey.work("food_application").get("stash_recovered",false),"rapid Escape at the exit still reaches Arthur once")
     await shot("arthur")
     if "--other-choice" in OS.get_cmdline_user_args():
+        await settle(.35)
         if await finish_speech():check_conversation()
 
 # The operator supplies all input from here. Do not infer human play from a trace.
