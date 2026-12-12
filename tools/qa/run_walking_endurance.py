@@ -1,14 +1,15 @@
 from pathlib import Path
 import argparse,ctypes,hashlib,json,os,subprocess,time
 from ctypes import wintypes
-from export_harness import stage
+from export_harness import stage,qa_root
 p=argparse.ArgumentParser()
 p.add_argument('--pack',required=True);p.add_argument('--name',required=True)
-p.add_argument('--seconds',type=float,default=3600);p.add_argument('--overlay')
+p.add_argument('--output-root');p.add_argument('--seconds',type=float,default=3600);p.add_argument('--overlay')
 p.add_argument('--script',default='tests/walking_endurance_20261212.gd')
 p.add_argument('--engine-host',action='store_true')
+p.add_argument('--pointer-only',action='store_true',help='Background pointer movement; foreground keyboard is accepted separately')
 args=p.parse_args();repo=Path.cwd();pack=Path(args.pack).resolve()
-q=Path('D:/CodexDeliveries/QA-FrameRoot-1212')/args.name
+q=qa_root('walking-endurance',args.output_root)/args.name
 q.mkdir(parents=True,exist_ok=False)
 env=os.environ.copy()
 for key in ['APPDATA','LOCALAPPDATA']:
@@ -22,11 +23,12 @@ if not executable.is_file():raise SystemExit('The matching delivered EXE is requ
 staged_executable=Path('D:/Godot_v4.7.2-stable_win64.exe') if args.engine_host else stage(pack,q)
 bootstrap=['--main-pack',str(pack),'--script','D:/Codex-build-cache/Dear-Locale-1208/dispatch.gd'] if args.engine_host else []
 cmd=[str(staged_executable),*bootstrap,'--windowed','--position','-12000,-12000','--resolution','1920x1080','--rendering-method','gl_compatibility','--max-fps','60','--log-file',str(q/'engine.log'),'--','--qa-out='+str(q),'--qa-duration='+str(args.seconds),'--final-save=user://qa/endurance.json']
+if args.pointer_only:cmd.append('--qa-pointer-only')
 with pack.open('rb') as stream:sha=hashlib.file_digest(stream,'sha256').hexdigest()
 with executable.open('rb') as stream:exe_sha=hashlib.file_digest(stream,'sha256').hexdigest()
 fixture=Path(env['DEAR_TEST_SCRIPT']).read_bytes();(q/'fixture.gd').write_bytes(fixture)
 env['DEAR_TEST_SCRIPT']=str(q/'fixture.gd')
-(q/'source.json').write_text(json.dumps({'pack':str(pack),'sha256':sha,'delivered_exe_sha256':exe_sha,'execution_mode':'Godot 4.7.2 same-PCK host' if args.engine_host else 'unchanged export EXE/PCK with QA autoload','fixture':env['DEAR_TEST_SCRIPT'],'fixture_sha256':hashlib.sha256(fixture).hexdigest(),'overlay':args.overlay,'cmd':cmd,'requested_real_seconds':args.seconds},indent=2),encoding='utf8')
+(q/'source.json').write_text(json.dumps({'pack':str(pack),'sha256':sha,'delivered_exe_sha256':exe_sha,'execution_mode':'Godot 4.7.2 same-PCK host' if args.engine_host else 'unchanged export EXE/PCK with QA autoload','fixture':env['DEAR_TEST_SCRIPT'],'fixture_sha256':hashlib.sha256(fixture).hexdigest(),'overlay':args.overlay,'cmd':cmd,'requested_real_seconds':args.seconds,'pointer_only':args.pointer_only},indent=2),encoding='utf8')
 class MemoryStatus(ctypes.Structure):
  _fields_=[('length',wintypes.DWORD),('load',wintypes.DWORD)]+[(n,ctypes.c_ulonglong) for n in ['total_physical','available_physical','total_page_file','available_page_file','total_virtual','available_virtual','available_extended_virtual']]
 class ProcessMemory(ctypes.Structure):
@@ -93,5 +95,5 @@ with (q/'console.txt').open('wb') as output,(q/'system-memory.jsonl').open('w',e
  receipt=json.loads((q/'receipt.json').read_text(encoding='utf-8-sig'))
  with pack.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==sha,'PCK changed during the run'
  with executable.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==exe_sha,'EXE changed during the run'
- print(json.dumps(receipt,ensure_ascii=True),flush=True)
+ print(json.dumps({k:receipt[k] for k in ['checks','failures','elapsed_seconds','visits','kitchen_visits','trail_visits','days','movement_input']},ensure_ascii=True),flush=True)
  if receipt['failures'] or receipt['elapsed_seconds']<args.seconds:raise SystemExit(1)

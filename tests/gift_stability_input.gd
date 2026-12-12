@@ -1,6 +1,6 @@
 extends "res://tests/five_day_playthrough.gd"
 
-func put(id: String, cell: Vector2, rotated := false) -> void:
+func put(id: String, cell: Vector2, rotated := false, regrab := false) -> void:
     var previous: Array = host.modal.answer.positions.get(id, [-1,-1,false])
     if bool(previous[2]) != rotated:
         await click("Pack_"+id)
@@ -28,6 +28,29 @@ func put(id: String, cell: Vector2, rotated := false) -> void:
     release.position = target
     release.global_position = target
     Input.parse_input_event(release)
+    if regrab:
+        await settle(.04)
+        var bouncing:=node("Pack_"+id)
+        var catch_point:=root.get_final_transform()*bouncing.get_global_rect().get_center()
+        var retry:=press.duplicate() as InputEventMouseButton
+        retry.global_position=catch_point
+        retry.position=catch_point
+        Input.parse_input_event(retry)
+        await process_frame
+        var drag:=move.duplicate() as InputEventMouseMotion
+        drag.position=catch_point+Vector2(40,22)
+        drag.global_position=drag.position
+        Input.parse_input_event(drag)
+        await settle(.22)
+        verify(host.modal.drag_item==id,"the settling sheet can be picked up immediately")
+        # The sheet is moving between the click and the input frame.
+        # Check the point that was grabbed, not the centre in the previous frame.
+        var held_point:Vector2=root.get_final_transform()*(bouncing.get_global_transform()*host.modal.drag_origin)
+        verify(held_point.distance_to(drag.position)<1.0,"the old return animation does not pull the sheet out of the hand")
+        host.modal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+        retry=retry.duplicate() as InputEventMouseButton
+        retry.pressed=false
+        Input.parse_input_event(retry)
     await settle(.32)
 
 func open_packing(day: int, id: String, index: int) -> bool:
@@ -45,7 +68,7 @@ func open_packing(day: int, id: String, index: int) -> bool:
     await wait_ready()
     return await open_current()
 
-func focus_lost_during_pickup(id: String) -> void:
+func interrupted_pickup(id: String, right_click := false) -> void:
     var carried := node("Pack_"+id)
     var start := root.get_final_transform() * carried.get_global_rect().get_center()
     var press := InputEventMouseButton.new()
@@ -62,14 +85,26 @@ func focus_lost_during_pickup(id: String) -> void:
     Input.parse_input_event(move)
     await process_frame
     verify(host.modal.moving_piece, "the held paper follows the pointer before the focus changes")
-    host.modal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-    verify(host.modal.drag_item.is_empty() and carried.position == carried.get_meta("resting_position"), "losing focus returns the paper home")
+    if right_click:
+        var cancel := press.duplicate() as InputEventMouseButton
+        cancel.button_index=MOUSE_BUTTON_RIGHT
+        cancel.position=move.position
+        cancel.global_position=move.position
+        Input.parse_input_event(cancel)
+        await process_frame
+        cancel=cancel.duplicate() as InputEventMouseButton
+        cancel.pressed=false
+        Input.parse_input_event(cancel)
+        await process_frame
+    else:
+        host.modal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    verify(host.modal.drag_item.is_empty() and carried.position == carried.get_meta("resting_position"), "cancel returns the paper home, right click = "+str(right_click))
     press.pressed = false
     press.position = move.position
     press.global_position = move.position
     Input.parse_input_event(press)
     await settle()
-    verify(not host.modal.answer.positions.has(id), "a release after focus loss does not change the save")
+    verify(not host.modal.answer.positions.has(id) and not node("PackUndo").visible, "a release after interruption changes neither the save nor history")
 
 func do_sealing_action() -> void:
     await click("SequenceAction")
@@ -82,6 +117,9 @@ func verify_carton() -> void:
     if not verify(carton != null, "the lid is beside the box that was just packed"):
         return
     var j = host.campaign.journey
+    if paper.event_id=="portfolio":
+        var print_view:=carton.find_child("PortfolioPrint",true,false) as TextureRect
+        verify(print_view!=null and print_view.texture!=null,"the same print stays on the folder before the lid closes")
     var prior := "1" if paper.event_id == "portfolio" else "2"
     var layout: Dictionary = j.event(paper.event_id).steps[int(prior)]
     var saved: Dictionary = j.state.events[paper.event_id].choices[prior].positions
@@ -111,13 +149,87 @@ func verify_application_print() -> void:
             if child is Label:
                 verify_print(leaf, child)
 
+func check_counter() -> void:
+    var paper = host.modal
+    var controls: Array[Control]=[node("CampaignClose"),node("PackingBox")]
+    for id: String in ["CampaignNotice","PackingHint","PackRotate","PackReset","PackUndo","CampaignFinish"]:
+        if node(id).visible:controls.append(node(id))
+    verify(node("PackingHint").visible!=node("CampaignNotice").visible,"only one desk note is ever shown")
+    for piece: Control in paper.pieces.values():
+        verify(piece.scale.is_equal_approx(Vector2.ONE),piece.name+" has a single scale on and off the tray")
+        if int(paper.answer.positions.get(piece.name.trim_prefix("Pack_"),[-1])[0])<0:
+            controls.append(piece)
+    for i: int in controls.size():
+        var a:=controls[i]
+        verify(Rect2(0,0,1600,900).encloses(a.get_global_rect()),a.name+" inside the canvas")
+        for k: int in i:
+            var b:=controls[k]
+            verify(not a.get_global_rect().intersects(b.get_global_rect()),a.name+" clear of "+b.name)
+
+func try_turns(ids: Array, photo: String) -> void:
+    var j=host.campaign.journey
+    var starts: Dictionary = host.modal.answer.positions.duplicate(true)
+    var centres: Dictionary = {}
+    for id: String in ids:
+        var paper:=node("Pack_"+id)
+        centres[id]=paper.get_global_rect().get_center()
+        await click("Pack_"+id)
+        await click("PackRotate")
+        var centre:Vector2=centres[id]
+        verify(centre.is_equal_approx(node("Pack_"+id).get_global_rect().get_center()),"turn in place: "+id)
+        check_counter()
+    if photo=="application-rotated":
+        var mounted:=node("PortfolioPrint")
+        verify(mounted!=null and is_equal_approx(mounted.get_parent().rotation,PI*.5),"printed study turns with the folder")
+    await shot(photo)
+    var before_undo: Dictionary=host.modal.answer.positions.duplicate(true)
+    var valid_path:String=j.path
+    var saved:=FileAccess.get_file_as_bytes(valid_path)
+    j.path=valid_path+"/unwritable.json"
+    await click("PackUndo")
+    verify(node("CampaignNotice").visible and not node("PackingHint").visible,"failed undo gives an unobscured reason")
+    verify(host.modal.answer.positions==before_undo and FileAccess.get_file_as_bytes(valid_path)==saved,"failed undo preserves both the view and the saved arrangement")
+    j.path=valid_path
+    for i: int in ids.size():
+        if i==0:
+            var undo:=InputEventKey.new()
+            undo.keycode=KEY_Z
+            undo.pressed=true
+            undo.ctrl_pressed=true
+            Input.parse_input_event(undo)
+            await process_frame
+            undo=undo.duplicate() as InputEventKey
+            undo.pressed=false
+            Input.parse_input_event(undo)
+            await settle()
+        else:await click("PackUndo")
+        verify(host.modal.packing_history.size()==ids.size()-i-1,"undo backs out one turn per input")
+    verify(not node("PackUndo").visible and not node("PackReset").visible and host.modal.answer.positions==starts,"undo returns to the untouched tray")
+    verify(j.work(host.modal.event_id).answer.positions==starts,"undo persists the restored arrangement")
+
 func application() -> void:
     var j = host.campaign.journey
     if not verify(await open_packing(1, "portfolio", 1), "application carton opens on day one"):return
     verify_application_print()
+    var sample:=node("PortfolioPrint") as TextureRect
+    verify(sample!=null and sample.texture!=null,"the portfolio holds a mounted town print")
     await shot("application-open")
-    await focus_lost_during_pickup("cv")
-    await put("cv",Vector2(0,0))
+    check_counter()
+    await interrupted_pickup("cv")
+    await interrupted_pickup("cv",true)
+    await try_turns(["cv","attachments","process_template","portfolio"],"application-rotated")
+    await click("Pack_cv")
+    var box:=node("PackingBox")
+    var edge:=InputEventMouseMotion.new()
+    edge.position=root.get_final_transform()*(box.get_global_rect().end-Vector2(10,10))
+    edge.global_position=edge.position
+    Input.parse_input_event(edge)
+    await settle(.15)
+    var guide:=node("PackingFootprint")
+    verify(guide.visible and box.get_global_rect().grow(.1).encloses(guide.get_global_rect()),"a placement over the lip never puts a mark on a button")
+    verify(not guide.get("blocked").is_empty(),"the catching edge is marked before dropping")
+    await shot("application-edge")
+    await put("cv",Vector2(0,0),false,true)
     verify(not host.modal.answer.positions.has("cv"),"the lining rejects a placement that used to fit")
     verify("内衬" in node("PackingHint").text or "lining" in node("PackingHint").text,"the failed fit identifies the cardboard")
     await click("Pack_cv")
@@ -145,6 +257,7 @@ func application() -> void:
     await settle(.1)
     verify(not node("PackingFootprint").visible,"a successful drop clears the guide while the pointer passes over the packed box")
     verify_application_print()
+    check_counter()
     await shot("application-packed")
     await click("CampaignFinish")
     verify(j.token()=="portfolio:2","the application advances straight to closing its lid")
@@ -179,6 +292,9 @@ func application() -> void:
 func gift() -> void:
     var j = host.campaign.journey
     if not verify(await open_packing(5,"dog_gift",2),"the gift carton opens on day five"):return
+    check_counter()
+    await shot("gift-open")
+    await try_turns(["bone","frame"],"gift-rotated")
     await put("bone",Vector2(1,3))
     await put("toy",Vector2(1,1))
     await put("frame",Vector2(3,1))
@@ -189,7 +305,13 @@ func gift() -> void:
     await put("bone",Vector2(0,3))
     await click("CampaignFinish")
     verify(j.token()=="dog_gift:2" and ("转" in node("CampaignNotice").text or "turn" in node("CampaignNotice").text),"the ball by itself can leave the frame free to turn")
+    check_counter()
     await shot("gift-turns")
+    var pivot: Dictionary=host.modal.answer.positions.duplicate(true)
+    await click("PackReset")
+    verify(host.modal.answer.positions.is_empty() and not node("CampaignFinish").visible,"emptying a box clears its closing action")
+    await click("PackUndo")
+    verify(host.modal.answer.positions==pivot and node("CampaignFinish").visible,"undo restores every placement after accidental unpack")
     await click("PackReset")
     await put("bone",Vector2(0,3))
     await put("toy",Vector2(1,1))
@@ -206,6 +328,8 @@ func gift() -> void:
     if verify(inscriptions.size()==1, "the frame has one fitted caption"):
         var caption := inscriptions[0] as Label
         verify_print(caption.get_parent(), caption)
+    verify(not node("PackUndo").visible,"reopening never undoes an earlier session")
+    check_counter()
     await shot("gift-protected")
     await click("CampaignFinish")
     await settle(.25)
@@ -224,13 +348,19 @@ func run() -> void:
     if not OS.get_user_data_dir().contains("gift"):
         quit(2)
         return
+    root.mode=Window.MODE_WINDOWED
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     root.size=Vector2i(1024,768) if "--english" in OS.get_cmdline_user_args() else Vector2i(1280,720)
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--proof-width="):
+            var width:=arg.trim_prefix("--proof-width=").to_int()
+            root.size=Vector2i(width,roundi(width*9.0/16.0))
     root.unfocusable=true
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
+    host.campaign.journey.path="user://qa/gift-carton.json"
     host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
     verify(host.campaign.journey.new_journey(),"isolated packing save opens")
     await application()

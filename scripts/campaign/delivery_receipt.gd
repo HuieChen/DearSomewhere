@@ -32,6 +32,7 @@ func configure(value: Control, record: Dictionary) -> void:
     paper = Control.new()
     paper.name = "DeliveryReceiptPaper"
     UI.place(paper, self, CARD)
+    UI.reading_scale(paper, 1.18)
     _receipt_stock(paper, CARD.size)
     var title := UI.paper_heading(paper,_tr("已签收", "Delivered"), Rect2(115, 20, 493, 56), 34)
     title.name = "DeliveryHeading"
@@ -63,7 +64,14 @@ func configure(value: Control, record: Dictionary) -> void:
         recipient.add_theme_font_override("font",pen)
         recipient.add_theme_color_override("font_color",Color(str(writing.profile(signer)[2])))
         UI.contain_caption(recipient)
-    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 198, 348, 76), 22)
+    # The handwritten faces have different ascenders. Reserve a clear line
+    # below even the tallest signature before laying out the receipt text.
+    var points := recipient.get_theme_font_size("font_size")
+    while points > 24 and recipient.get_line_height() > 54:
+        points -= 1
+        recipient.add_theme_font_size_override("font_size", points)
+    recipient.size.y = 47
+    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 204, 376, 76), 22)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false
     proof.selection_enabled = false

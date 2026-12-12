@@ -28,11 +28,11 @@ func run()->void:
 		verify(pixels.get_size()==Vector2i(3840,2160),"native 4K "+str(i))
 		pixels.resize(384,216,Image.INTERPOLATE_LANCZOS)
 		pixels.save_jpg(out.path_join("nebula-%s-front.jpg"%i),.92)
-		view.pan(Vector2(PI/.003,0));await create_timer(.15).timeout
+		view.pan(Vector2(PI/view.radians_per_pixel(),0));await create_timer(.15).timeout
 		var back:Image=await view.capture_image()
 		back.resize(384,216,Image.INTERPOLATE_LANCZOS)
 		verify(pixels.get_data()!=back.get_data(),"half-turn reveals a different part of the sky "+str(i))
-		view.pan(Vector2(PI/.003,0));verify(absf(angle_difference(view.yaw,view.space.heading(i).x))<.001,"full circle returns without edge lock")
+		view.pan(Vector2(PI/view.radians_per_pixel(),0));verify(absf(angle_difference(view.yaw,view.space.heading(i).x))<.001,"full circle returns without edge lock")
 		verify(view.photo_metadata().object==view.entries[i].id,"selected source retained in every direction "+str(i))
 		for language in ["zh","en"]:
 			view.refresh_language(language);view.toggle_explanation();await process_frame;await process_frame
