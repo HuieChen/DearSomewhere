@@ -138,20 +138,25 @@ static func fastened_path(unwound:float)->PackedVector2Array:
     return path
 
 static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
-    var normal:=Vector2(.86,.51)
-    var middle:=(start+end)*.5
-    var arc:=Curve2D.new()
-    arc.add_point(start)
-    arc.add_point(end)
     var low:=0.0
     var high:=length
-    for iteration in 10:
-        var bend:=normal*(low+high)*.5
-        arc.set_point_out(0,(middle-start)*.66+bend)
-        arc.set_point_in(1,(middle-end)*.66+bend)
-        if arc.get_baked_length()<length:low=(low+high)*.5
-        else:high=(low+high)*.5
-    return arc.get_baked_points()
+    var best:=PackedVector2Array([start,end])
+    var samples:=PackedVector2Array()
+    samples.resize(SAMPLES+1)
+    # Measure the same vertices that are painted, including when the bend doubles back.
+    for iteration in 14:
+        var amount:=(low+high)*.5
+        var bend:=Vector2(.86,.51)*amount
+        var first:=start.lerp(end,.33)+bend
+        var second:=end.lerp(start,.33)+bend
+        for i in range(SAMPLES+1):
+            var t:=float(i)/SAMPLES
+            samples[i]=start.bezier_interpolate(first,second,end,t)
+        if path_length(samples)<=length:
+            low=amount
+            best=samples.duplicate()
+        else:high=amount
+    return best
 
 static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
     var tint:=Color(1,1,1,opacity)

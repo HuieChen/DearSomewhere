@@ -102,12 +102,20 @@ func regrip_folded_end(factor: float) -> void:
     await mouse(tip, true)
     check(seal.pulling, "pick up the tip laid back on the envelope")
     var drift := 0.0
+    var reaches_pointer := false
+    var taut := false
+    var remaining := Seal.Cord.fastened_path(paid)
+    var attachment: Vector2 = remaining[-1]
+    var available: float = Seal.Cord.wrapped_length + Seal.Cord.free_length - Seal.Cord.path_length(remaining)
     for radius in [220.0, 283.0, 106.0, 253.0]:
         var target: Vector2 = Seal.WINDING_CENTER + ray * radius
+        var budgeted := attachment + (target - attachment).limit_length(available)
         await move(target)
-        drift = maxf(drift,screen(target).distance_to(screen(seal.end_point)))
+        reaches_pointer = reaches_pointer or budgeted.is_equal_approx(target)
+        taut = taut or budgeted.distance_to(target)>2.0
+        drift = maxf(drift,screen(budgeted).distance_to(screen(seal.end_point)))
     measurements.append({"scale":factor, "gesture":"re-grip and extend", "rest_radius":tip.distance_to(Seal.WINDING_CENTER), "angle":paid, "max_error_px":drift})
-    check(drift < 1.0, "settling cannot shorten a later grip " + str(measurements.back()))
+    check(reaches_pointer and taut and drift < 1.0, "a later grip follows the pointer within the available cord " + str(measurements.back()))
     check(absf(seal.unwound-paid)<.001, "moving radially cannot pay out a turn")
     var placed: Vector2 = Seal.WINDING_CENTER + ray * 134.0
     await move(placed)
