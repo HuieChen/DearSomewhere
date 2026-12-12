@@ -4,6 +4,17 @@ extends "res://tests/truck_supper_rounds.gd"
 # --round=1 returns the cold plate to low heat. --round=2 accepts it cold.
 const Requests = preload("res://modules/restaurant/domain/guest_requests.gd")
 
+# This route includes both passive cooling and a second cook. Leave the
+# first-order driver's shorter watchdog unchanged for ordinary meals.
+func _initialize():
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="): out = arg.trim_prefix("--qa-out=")
+	if out.is_empty() or not str(OS.get_cmdline_user_args()).contains("--final-save=user://qa/"):
+		quit(2)
+		return
+	create_timer(345.0).timeout.connect(func(): printerr("Reheat route timed out"); quit(2))
+	run.call_deferred()
+
 func capture_pan(filename: String) -> void:
 	if filename == "03-board":
 		var cue: String = game.hint_label.text

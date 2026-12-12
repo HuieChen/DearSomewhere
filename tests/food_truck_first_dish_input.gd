@@ -119,6 +119,10 @@ func run() -> void:
 			await physics_frame
 		check(dish_body_ids(game)==ids,"returning to the stove keeps the same food bodies")
 		var knob: Control = game._stove_knob
+		if "--scorch" in OS.get_cmdline_user_args():
+			await test_overcook(view, knob, en)
+			finish()
+			return
 		var point: Vector2 = knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[2])*32.0)
 		for gesture in ["move","down","up"]: await pointer(view,point,gesture)
 		await create_timer(.35).timeout
@@ -209,6 +213,28 @@ func run() -> void:
 	if check_entry_view(view):
 		check(view.kitchen._first_orders.is_empty(),"a served meal prevents repeat guidance on reentry")
 	finish()
+
+# A slow first order can pass both the earlier cooked point and the first
+# browning cue. Check the real knob and footer at both ends of that mistake.
+func test_overcook(view: Control, knob: Control, en: bool) -> void:
+	var kitchen = view.kitchen
+	for detent in [3,0]:
+		var point: Vector2 = knob.get_global_transform_with_canvas() * (knob.CENTER + Vector2.UP.rotated(knob.DETENTS[detent]) * 32.0)
+		for gesture in ["move","down","up"]: await pointer(view,point,gesture)
+		await create_timer(.35).timeout
+		if detent == 3:
+			check(kitchen.session.heating and kitchen.session.heat_level=="high","high flame reproduces an overcooked pan")
+			for step in 320:
+				if kitchen.session.plate().burnt: break
+				await create_timer(.25).timeout
+			await create_timer(.15).timeout
+			check(kitchen.session.plate().burnt, "the real char threshold was crossed")
+			check(kitchen.hint_label.is_visible_in_tree() and ("charring" in kitchen.hint_label.text if en else "先关火" in kitchen.hint_label.text), "the active burner gets a stop cue, not plating advice")
+			await capture_pan("charred-on")
+		else:
+			check(not kitchen.session.heating and ("Burnt" in kitchen.hint_label.text if en else "已经焦了" in kitchen.hint_label.text),"never recommend reheating burnt food")
+			check(kitchen.session.served==0 and not kitchen.session.dish.is_empty(),"the player keeps the order and decides whether to start over")
+			await capture_pan("charred-off")
 
 func check_prep_steps(game: Node2D, en: bool) -> void:
 	var sample := RigidBody2D.new()

@@ -1026,10 +1026,19 @@ func _first_dish_step() -> String:
 	if is_instance_valid(world._held):
 		return _prep_step(world._held, true)
 	if not session.dish.is_empty():
+		var feedback: Dictionary = {}
+		if truck:
+			feedback = preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(
+				session.dish, session.ingredients, {"water_ml":world.pan.water_ml})
+			if feedback.severity >= 2:
+				if session.heating: return _word(feedback.risk)
+				if session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched):
+					return _word("已经焦了。想重做，按住清空台面。")
+				return _word("边缘上色了，翻面看看。")
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
-		if truck and session.dish.all(func(item):return float(item.get("heat",0))>=1.0) and bool(preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish,session.ingredients,{"water_ml":world.pan.water_ml}).ready):
-			if _cool_order() and not session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched):
+		if truck and feedback.ready and session.dish.all(func(item):return float(item.get("heat",0))>=1.0):
+			if _cool_order():
 				if not world.pan.on_stove():
 					return "Put the pan back on the burner." if english else "把锅放回炉架。"
 				return _word("正在回温，热了再关火。" if session.heating else "菜凉了，开小火热一热。")
