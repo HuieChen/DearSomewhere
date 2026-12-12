@@ -62,6 +62,7 @@ var _carry_speed := 0.0
 var _lift_speed := 0.0
 var _loaded := false
 var _light_carry := 0.0
+const LOADED_ACCEL := 3100.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
@@ -461,8 +462,8 @@ func _follow_hand(delta: float) -> void:
 	var dx := aim.x - _follow_center.x
 	# A level, lightly filled pan can track a sweep across the full counter.
 	# Keep the same contact solver and the slower limits when food can roll.
-	var accel := lerpf(695.0, 8300.0, _light_carry)
-	var top_speed := lerpf(600.0, 1680.0, _light_carry)
+	var accel := lerpf(LOADED_ACCEL, 8300.0, _light_carry)
+	var top_speed := lerpf(1240.0, 1680.0, _light_carry)
 	var brake := minf(top_speed, sqrt(1.85 * accel * absf(dx)))
 	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, accel * delta)
 	_follow_center.x += _carry_speed * delta
@@ -581,7 +582,11 @@ func _carry_contact(food: RigidBody2D) -> void:
 	var floor_speed := rigid.linear_velocity.x
 	var slip := floor_speed - food.linear_velocity.x
 	var drag_correction := food.linear_damp * floor_speed
-	var friction := clampf(slip * 22.0, -820.0, 820.0)
+	# Model static friction before the floor starts sliding away. Pass only
+	# the bounded horizontal acceleration through an existing contact. The
+	# food remains a free body as soon as it loses support, lifts or tips.
+	var drive := clampf(grip.last_force.x / rigid.mass, -LOADED_ACCEL, LOADED_ACCEL)
+	var friction := clampf(drive + slip * 28.0, -LOADED_ACCEL * 1.2, LOADED_ACCEL * 1.2)
 	food.apply_central_force(Vector2((drag_correction + friction) * food.mass, 0.0))
 
 func _rest_on_curved_side(food: RigidBody2D) -> void:
