@@ -319,11 +319,15 @@ func work(id:String)->Dictionary:
     return state.events[id].work.get(str(int(state.events[id].step)),{}).duplicate(true)
 
 func remember(id:String,key:String,value:Variant)->bool:
+    return remember_fields(id,{key:value})
+
+# Commit related work (e.g. a board and its undo history) in one save.
+func remember_fields(id:String,fields:Dictionary)->bool:
     if not available(id) or state.events[id].done:return false
     var before:=state.duplicate(true)
     var index:=str(int(state.events[id].step))
     if not state.events[id].work.has(index):state.events[id].work[index]={}
-    state.events[id].work[index][key]=value.duplicate(true) if value is Dictionary or value is Array else value
+    state.events[id].work[index].merge(fields.duplicate(true),true)
     if save():return true
     state=before;return false
 
