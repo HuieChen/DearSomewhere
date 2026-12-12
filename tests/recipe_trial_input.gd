@@ -71,8 +71,10 @@ func run() -> void:
     await click("Ingredient_1")
     await click("Ingredient_2")
     verify(host.modal.answer.ingredients.size()==3,"the real board accepts food and the original selection still works by click")
-    await click("CookAction")
-    verify(action_count()==1,"the original knife action chops the chosen food")
+    await chop_trial(false)
+    verify(action_count()==0,"moving the blade across empty counter does not cut")
+    await chop_trial(true)
+    verify(action_count()==1,"passing the held blade through the food makes the cut")
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
     await shot("cut-on-board")
@@ -181,11 +183,26 @@ func center(id: String) -> Vector2:
 func local_on_counter(point: Vector2) -> Vector2:
     return host.modal.area.get_global_transform_with_canvas()*point
 
+func chop_trial(over_food: bool) -> void:
+    var knife := node("TrialKnife")
+    var pointer := knife.get_global_transform_with_canvas()
+    var origin := center("TrialKnife")
+    var footprint: Rect2 = knife.cut_targets[0]
+    var grip_offset: Vector2 = knife.size*.5-knife.utensil.knife_tip()
+    var center_of_cut: Vector2 = footprint.get_center() if over_food else footprint.get_center()+Vector2(0,140)
+    await motion(origin,0)
+    await mouse(origin,MOUSE_BUTTON_LEFT,true)
+    for y in [-45.0,-23.0,0.0,23.0,45.0]:
+        var position: Vector2 = pointer*(center_of_cut+Vector2(0,y)+grip_offset)
+        await motion(position,MOUSE_BUTTON_MASK_LEFT)
+    await mouse(pointer*(center_of_cut+Vector2(0,45)+grip_offset),MOUSE_BUTTON_LEFT,false)
+    await settle(.25)
+
 func test_empty_rim_sweep() -> void:
     var stir := node("StirSpoon")
     var origin := center("StirSpoon")
     var opening: Rect2 = stir.pan_mouth
-    var offset: Vector2 = stir.size*.5-stir.spoon.spoon_bowl()
+    var offset: Vector2 = stir.size*.5-stir.utensil.spoon_bowl()
     var pointer := stir.get_global_transform_with_canvas()
     var edge: Vector2 = pointer*(opening.position+opening.size*Vector2(.83,.02)+offset)
     var end: Vector2 = pointer*(opening.position+opening.size*Vector2(.67,.02)+offset)
@@ -208,7 +225,7 @@ func test_stir(cancel: bool) -> void:
     var stir := node("StirSpoon")
     var mouth: Rect2 = stir.pan_mouth
     var pan := stir.pan as KitchenPiece
-    var anchor: Vector2 = stir.size*.5-stir.spoon.spoon_bowl()
+    var anchor: Vector2 = stir.size*.5-stir.utensil.spoon_bowl()
     var pointer := stir.get_global_transform_with_canvas()
     var points := [Vector2(.60,.49),Vector2(.52,.34),Vector2(.40,.50),Vector2(.42,.68),Vector2(.55,.64)]
     for point: Vector2 in points:

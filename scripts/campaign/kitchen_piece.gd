@@ -47,6 +47,14 @@ func plate_surface() -> Rect2:
     fitted.position.y = (size.y-fitted.size.y)*.5
     return fitted
 
+func knife_tip() -> Vector2:
+    var fitted := FoodArt.fit(TruckArt.texture("knife"),size*.5,size)
+    return fitted.position+fitted.size*Vector2(.94,.12)
+
+func food_surface() -> Rect2:
+    var fitted := FoodArt.fit(FoodArt.food(role),size*.5,size)
+    return Rect2(fitted.get_center()-fitted.size*.43,fitted.size*.86)
+
 func spoon_bowl() -> Vector2:
     var fitted := FoodArt.fit(FoodArt.gear(5),size*.5,size)
     return fitted.position + fitted.size * Vector2(.17,.51)
@@ -78,12 +86,11 @@ func _draw() -> void:
     if role in STOCK:
         var texture := FoodArt.food(role)
         if texture == null:return
-        var image_size := texture.get_size()
-        var drawn := image_size * minf(size.x / image_size.x, size.y / image_size.y) * .86
         if not chopped:
-            var footprint := (size-drawn)*.5 + drawn * Vector2(.49,.93)
-            if resting:_contact_shadow(footprint,Vector2(drawn.x*.29,maxf(2.0,drawn.y*.058)))
-            draw_texture_rect(texture,Rect2((size-drawn)*.5,drawn),false)
+            var fitted := food_surface()
+            var footprint := fitted.position+fitted.size*Vector2(.49,.93)
+            if resting:_contact_shadow(footprint,Vector2(fitted.size.x*.29,maxf(2.0,fitted.size.y*.058)))
+            draw_texture_rect(texture,fitted,false)
         else:
             # Use the same cut faces as the full kitchen, on the board,
             # in the player's hand and in the final serving.
