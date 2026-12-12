@@ -18,6 +18,16 @@
 python tools/qa/run_walking_endurance.py --pack "<统一包目录>/DearSomewhere.pck" --name unified-wall-3600 --seconds 3600
 ```
 
+## 12 月 12 日 17:00：带信地图与厨房短测
+
+实际交付 EXE/PCK 在隔离 APPDATA、单实例、Compatibility GPU 和 WASAPI 下运行 110.294 秒，138 项无失败。候选是 `D:/CodexDeliveries/DearSomewhere-Serving-7c558176`，PCK `79bb7a2f05df7a484389a6419dcb0c764c9b51a5185ddaf729cbd0ca18b06ffe`。外部 QA autoload 未改 EXE/PCK，运行前后散列一致。
+
+新增夹具让第 1–5 天各自携带已检视的信，交替中英文，实际拖信到地图目的地预览、Esc 还回信件，再正常点目的地。9 次预览取消均保持原任务和推断。1 次实际开厨房、冰箱取胡萝卜、落案台、开暂停并退出。每轮打开关闭背包、短按恢复、保存都完成。章节由夹具明确布置，不算新档剧情通关。
+
+2,376 个同阶段走路帧 p95 16.749ms、p99 16.927ms、最大 26.013ms，无超过 100ms 的走路帧。餐车调用返回 1.082ms，门牌首绘反馈 2.338ms，可操作首绘 644.484ms，入口阶段最大帧 68.470ms。启动和章节布置分别仍有 351.084/349.439ms 的帧，保留在原始记录；没有把它们归入稳定走路。未截图读回、未加速时间；12 次系统采样没有其他游戏进程，可用内存最低 5,389MB。
+
+证据：`D:/CodexDeliveries/QA-FrameRoot-1212/soak-serving7c55-mailtrail-100s` 的 `receipt.json`、`frames.csv`、`summary.json`、`system-memory.jsonl`、`source.json` 与原夹具。该短测不代替最终统一包的原生键鼠、试听、真实 3600 秒及双语新档五天。
+
 ## 12 月 12 日后续：取消启步等待并预热实际材质
 
 最新修复移除了起步前的 100ms 固定转身等待。方向输入到来时采用原侧身步行姿态，移动立即进入原加减速求解。停步仍保留五张转身原图和 240ms 回正。补充按下、松开都发生在两帧之间的短按缓冲，点击新目标、取消、打开纸件或失焦时清掉旧缓冲，避免后续误走。

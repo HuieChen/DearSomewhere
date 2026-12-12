@@ -17,6 +17,8 @@ var kitchen_entry_samples:Array=[]
 var monitor:FrameMonitor
 var capture_frames:=false
 var kitchen_pressed:=false
+var pointer_pressed:=false
+var trail_visits:=0
 func _initialize()->void:
     for argument:String in OS.get_cmdline_user_args():
         if argument.begins_with("--qa-out="):output=argument.trim_prefix("--qa-out=")
@@ -48,6 +50,16 @@ func click(point:Vector2)->void:
         event.button_index=MOUSE_BUTTON_LEFT;event.pressed=pressed
         event.position=point;event.global_position=point
         Input.parse_input_event(event);await process_frame
+func pointer(point:Vector2,kind:String)->void:
+    point=root.get_final_transform()*point
+    var event:InputEventMouse
+    if kind=="move":event=InputEventMouseMotion.new()
+    else:
+        pointer_pressed=kind=="down"
+        var button:=InputEventMouseButton.new();button.button_index=MOUSE_BUTTON_LEFT;button.pressed=pointer_pressed;event=button
+    event.position=point;event.global_position=point
+    event.button_mask=MOUSE_BUTTON_MASK_LEFT if pointer_pressed else 0
+    Input.parse_input_event(event);await process_frame
 func screenshot(label:String)->void:
     if not capture_frames:return
     var previous:=phase;phase="evidence-capture"
@@ -68,6 +80,22 @@ func seed_day(day:int)->void:
     journey.state.briefings={str(day):true}
     journey.state.minute=journey.progress_minute()
     journey.state.location="post_office";host.core.state.location="post_office"
+    # The map must carry a real, previously inspected mail item so its new
+    # preview voice and cancellation lifecycle participate in the soak.
+    for route:String in host.campaign.ROUND_LEADS:
+        var id:=route.get_slice(":",0)
+        var event:Dictionary=journey.event(id)
+        if int(event.day)!=day:continue
+        for dependency:String in event.get("after",[]):
+            journey.state.events[dependency].done=true
+            journey.state.events[dependency].step=journey.event(dependency).steps.size()
+        journey.state.selected=id
+        var mail:Dictionary=journey.state.events[id]
+        mail.collected=true;mail.step=int(route.get_slice(":",1))
+        mail.choices["0"]={"seen":[0,1],"return_disposition":"signed_return"}
+        if id=="cici_forward":mail.choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
+        break
+    check(host.campaign.has_mail_to_present(),"the staged day carries an inspected letter")
     host._world("post_office");await ready();await settle(.5)
     days.append(day)
     await screenshot("staged-day-"+str(day))
@@ -77,6 +105,21 @@ func visit(destination:String)->bool:
     var pin:=root.find_child("Map_"+destination,true,false) as Control
     check(is_instance_valid(pin) and pin.is_visible_in_tree(),"visible map destination "+destination)
     if not is_instance_valid(pin):return false
+    phase="letter-trail-preview-cancel"
+    var letter:=root.find_child("TraceLetter",true,false) as Control
+    var trail:=root.find_child("LetterTrail",true,false) as Control
+    check(is_instance_valid(letter) and is_instance_valid(trail),"map mounts the current physical letter")
+    if not is_instance_valid(letter) or not is_instance_valid(trail):return false
+    var token:String=host.campaign.journey.token()
+    var hunch:String=host.campaign.current_hunch()
+    var home:Vector2=letter.get_global_rect().get_center()
+    await pointer(home,"down")
+    await pointer(pin.get_global_rect().get_center(),"move");await settle(.3)
+    check(trail.held and trail.place==destination,"held letter previews the destination")
+    await tap(KEY_ESCAPE);await pointer(home,"up");await settle(.2)
+    check(is_instance_valid(trail) and not trail.held and is_instance_valid(host.modal),"Escape returns the letter while keeping the map")
+    check(host.campaign.journey.token()==token and host.campaign.current_hunch()==hunch,"preview cancellation changes no delivery or inference")
+    trail_visits+=1
     phase="map-travel"
     await click(pin.get_global_rect().get_center());await ready();await settle(.5)
     check(host.view=="world" and not is_instance_valid(host.modal),"map arrives outside "+destination)
@@ -116,7 +159,7 @@ func exercise()->void:
     check(walker.foot.distance_to(before)>.01,"short input resumes after paper closes")
     phase="save"
     host._save()
-    check(host.campaign.journey.has_save(),"isolated campaign persists")
+    check(host.campaign.journey.has_save() and host.campaign.journey.last_error.is_empty(),"isolated campaign persists without a save error")
     visits+=1
     phase="idle"
     await settle(3)
@@ -232,7 +275,7 @@ func run()->void:
     monitor.finish()
     FileAccess.open(output+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({
         "checks":checks,"failures":failures,"elapsed_seconds":elapsed,"requested_seconds":seconds,
-        "visits":visits,"kitchen_visits":kitchen_visits,"days":days,"day_languages":day_languages,"time_scale":Engine.time_scale,"renderer":RenderingServer.get_video_adapter_name(),
+        "visits":visits,"kitchen_visits":kitchen_visits,"trail_visits":trail_visits,"days":days,"day_languages":day_languages,"time_scale":Engine.time_scale,"renderer":RenderingServer.get_video_adapter_name(),
         "method":"Real wall-time GPU soak, staged chapters, routed engine inputs; separate from native input and new-save story replay",
         "framebuffer_readbacks_enabled":capture_frames,
         "window_size":str(root.size),"render_target_size":str(root.get_texture().get_size()),
