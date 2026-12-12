@@ -267,8 +267,9 @@ func _map_trial()->void:
             print("LANDMARK_MISS ",target," point=",next_point," hover=",root.gui_get_hovered_control()," preview=",preview)
         verify(preview==expected,"preview the stop under "+target)
         if target=="Map_statue":
-            var plate:=node("DestinationNameHit").get_global_rect().grow(10)
-            verify(not plate.has_point(_mid("Map_community_center")),"fountain strip leaves the community roof exposed")
+            var plate:=node("DestinationNameHit").get_global_rect()
+            verify(not plate.grow(12).has_point(_mid("Map_community_center")),"fountain strip leaves the community roof exposed")
+            verify(plate.end.y<=_mid("Pet_FountainDog").y-22,"fountain name above the eyes on the original drawing")
         _check_grip(next_point)
         if target in ["Map_community_center","Pet_FountainDog","PostalBadgeHit"]:await shot("held-"+target)
         last_point=next_point
