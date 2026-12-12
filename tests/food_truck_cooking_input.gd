@@ -16,6 +16,7 @@ func check(ok:bool,label:String):
 	if not ok:failures.append(label);printerr(label)
 func run():
 	root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if "--compact-truck" in OS.get_cmdline_user_args(): root.size = Vector2i(960,540)
 	if current_scene == null:
 		change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 		await scene_changed
@@ -87,6 +88,7 @@ func run():
 		check(is_instance_valid(view) and game._modal_kind == "pause", "the corner close mark opens a safe pause from the counter")
 		await click_root_control(view.get_node("CloseCooking"))
 		check(is_instance_valid(view) and not game.modal.visible, "closing Pause returns to the same kitchen")
+		await verify_counter_cleanup(view, locale)
 		await verify_rack_and_hob(view,locale)
 		if day_focus>0:
 			check(host.campaign.journey.state.day == day_focus, "kitchen stayed on campaign day "+str(day_focus))
@@ -400,6 +402,66 @@ func verify_release_outside_counter(view: Control) -> void:
 	check(not plate.active and plate.center == last_pose and not view.kitchen.modal.visible,
 		"releasing in the window margin clears the grip without dragging the plate or opening plating")
 	plate.move_to(original)
+
+func verify_counter_cleanup(view: Control, locale: String) -> void:
+	var game = view.kitchen
+	var world = game.world
+	var tab: Button = game._clear_action
+	var point := tab.get_global_rect().get_center()
+	check(not tab.visible and world._station_at(Vector2(1505, 855)).is_empty(), "no invisible trash hotspot on the empty counter")
+	await pick_painted_ingredient(view, "carrot", Vector2(.62, .60))
+	var carrot: RigidBody2D = world._held
+	check(is_instance_valid(carrot) and tab.is_visible_in_tree() and tab.text == game._word("放回去"), "a fresh carrot offers a return, not a discard")
+	check(tab.position.x >= game._stove_caption.get_global_rect().end.x + 12.0 and tab.position.y == game._stove_caption.position.y and tab.get_global_rect().end.x <= 1580, "the tab has a gap from the stove caption and stays on the bottom rail")
+	if not is_instance_valid(carrot): return
+	var return_time := Time.get_ticks_msec()
+	await press_control(view, tab)
+	check(world._held == null and game._stock_bodies.get("carrot") == carrot and not tab.visible, "one click returns the actual carrot and clears the tab")
+	check(int(world.audio._last_effect.get("paper", -1)) >= return_time, "the returned portion has a paper cue")
+	if world._held != null: return
+	await pick_painted_ingredient(view, "carrot", Vector2(.62, .60))
+	check(world._held == carrot, "taking the carrot again preserves the original object")
+	var board: Vector2 = world.cutting_board.rect().get_center()
+	await pointer(view, board, "move")
+	await create_timer(.35).timeout
+	await pointer(view, board, "down")
+	await pointer(view, board, "up")
+	var until := Time.get_ticks_msec() + 2800
+	while world._held != null and Time.get_ticks_msec() < until: await physics_frame
+	await create_timer(.15).timeout
+	check(is_instance_valid(carrot) and carrot.get_meta("on_board", false) and tab.text == game._word("按住清空台面"), "the board keeps the food and offers a deliberate clear")
+	if not is_instance_valid(carrot): return
+	for i in 2:
+		await pointer(view, point, "down")
+		await pointer(view, point, "up")
+	check(is_instance_valid(carrot) and carrot.get_parent() == world._foods, "double click leaves the board intact")
+	await pointer(view, point, "move")
+	await pointer(view, point, "down")
+	await create_timer(.25).timeout
+	check(game._truck_cleanup.held_seconds > .05, "a continuous hold starts the paper progress line")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(out.path_join(locale + "-clear-progress.png"))
+	await send_escape()
+	await pointer(view, point, "up")
+	check(not game.modal.visible and game._truck_cleanup.held_seconds == 0 and carrot.get_parent() == world._foods, "Escape cancels cleanup without opening Pause")
+	var hold_time := Time.get_ticks_msec()
+	await pointer(view, point, "down")
+	await create_timer(.82).timeout
+	check(int(world.audio._last_effect.get("tap", -1)) >= hold_time, "the full progress line has a distinct cue")
+	check(tab.text == game._word("松开清空") and carrot.get_parent() == world._foods, "hold alone never destroys the dish")
+	check(tab.get_global_rect().end.x <= 1580, "the release text still fits on the paper")
+	await pointer(view, point + Vector2(0,-70), "move")
+	await pointer(view, point, "move")
+	await pointer(view, point, "up")
+	check(carrot.get_parent() == world._foods, "moving off and back cancels a completed hold")
+	if carrot.get_parent() != world._foods: return
+	await pointer(view, carrot.position, "move")
+	await pointer(view, carrot.position, "down")
+	check(world._dragging and world._held == carrot, "board carrot can be carried to the return tab")
+	await pointer(view, tab.get_global_rect().position + Vector2(16, 12), "up")
+	check(world._held == null and game._stock_bodies.get("carrot") == carrot, "a fast release near the left edge uses the visible paper tab")
+	await create_timer(.1).timeout
 
 func verify_pan_transfer(view: Control, locale: String) -> void:
 	var world = view.kitchen.world
