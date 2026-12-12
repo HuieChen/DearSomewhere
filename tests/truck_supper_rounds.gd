@@ -272,9 +272,14 @@ func transfer_pan(to_sink: bool) -> bool:
 	var drop := Time.get_ticks_msec()
 	await act(aim,"up")
 	var ticks := 0
-	while ticks < 300 and not (pan.under_tap() and not pan.placing and not pan.falling if to_sink else pan.on_stove()):
+	var steady := 0
+	while ticks < 400 and steady < 8:
 		await physics_frame
 		ticks += 1
+		var seated: bool = pan.under_tap() and not pan.placing and not pan.falling if to_sink else pan.on_stove()
+		steady = steady+1 if seated else 0
+	if not require(steady==8,"pan stays on support across successive frames"): return false
+	ticks -= 8
 	print("SETDOWN ",to_sink," ",pan.offset," ",pan.angle," ticks=",ticks," at=",aim," active=",pan.active)
 	report[stage_name+"-setdown"] = {"ticks":ticks, "grip_ticks":path_ticks,"peak_lag":max_grip_lag, "game_ms":1000.0*ticks/Engine.physics_ticks_per_second,"gap_at_release":gap_at_up, "wall_ms":Time.get_ticks_msec()-drop,"offset":str(pan.offset),"angle":pan.angle}
 	if stage_name in ["stove","faucet"]:

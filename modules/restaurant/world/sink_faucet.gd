@@ -72,21 +72,43 @@ func can_rinse(center: Vector2, half_size: Vector2) -> bool:
 	var spout := outlet()
 	return absf(center.x - spout.x) <= half_size.x and center.y + half_size.y >= spout.y and center.y - half_size.y <= sink_surface_y()
 
+# The controls sit on the back strip, behind the rim of a docked pan.
+# Keep the old side targets as well, so a player reaching behind the pan can
+# still shut the water off. A click on the central stream is not a handle.
+const TAP_LEFT := Vector2(407, 685)
+const TAP_RIGHT := Vector2(470, 685)
+
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
-	return Rect2(385,705,46,48).has_point(p) or Rect2(440,705,46,48).has_point(p)
+	if Rect2(385, 670, 46, 35).has_point(p) or Rect2(440, 670, 49, 35).has_point(p): return true
+	if not (Rect2(385, 705, 46, 48).has_point(p) or Rect2(440, 705, 46, 48).has_point(p)): return false
+	return controller.world._food_at(p) == null
 
 func _draw_truck_tap() -> void:
 	var tex := preload("res://modules/restaurant/assets/truck_art.gd").texture("tap")
 	const Contours = preload("res://modules/restaurant/assets/vector_tap.gd")
-	draw_set_transform(TRUCK_TAP.position, 0, TRUCK_TAP.size / tex.get_size())
-	Contours.paint(self, tex, Rect2i(0,0,64,50))
-	Contours.paint(self, tex, Rect2i(15,50,35,16))
-	for knob: Rect2 in [Rect2(0, 50, 15, 16), Rect2(50, 50, 14, 16)]:
-		var pivot := Vector2(knob.get_center().x, 63)
-		# Trace coordinates remain in the original image's space.
-		draw_set_transform_matrix(Transform2D(controller.faucet_amount * 0.44, TRUCK_TAP.size / tex.get_size(), 0.0, TRUCK_TAP.position + pivot * TRUCK_TAP.size / tex.get_size()) * Transform2D(0.0,-pivot))
-		Contours.paint(self, tex, Rect2i(knob))
+	# Reuse the original outlines. In the overhead view the riser is foreshortened
+	# but the bent outlet still extends over the pan to the actual water source.
+	var base := Vector2(TAP_LEFT.x, TAP_LEFT.y + 4.0)
+	var end := Vector2(TAP_RIGHT.x, base.y)
+	draw_line(base + Vector2(0, 1.5), end + Vector2(0, 1.5), Color("70533774"), 13, true)
+	draw_line(base, end, Color("988a7a"), 12, true)
+	draw_line(base, end, Color("c4b7a7"), 9, true)
+	for side in 2:
+		var anchor := TAP_LEFT if side == 0 else TAP_RIGHT
+		var region := Rect2i(0,50,15,16) if side == 0 else Rect2i(50,50,14,16)
+		var pivot := Vector2(float(region.get_center().x), 62.0)
+		draw_circle(anchor+Vector2(0,3), 8.5, Color("847967"), true, -1, true)
+		draw_set_transform_matrix(Transform2D(controller.faucet_amount * 0.44, Vector2(1.32,0.94), 0.0, anchor) * Transform2D(0.0,-pivot))
+		Contours.paint(self, tex, region)
+		draw_set_transform(Vector2.ZERO)
+	var origin := TRUCK_OUTLET - Vector2(51,52)
+	draw_set_transform(origin,0,Vector2(1,.6))
+	Contours.paint(self, tex, Rect2i(0,0,64,21))
+	draw_set_transform(origin + Vector2(0,9),0,Vector2(1,.22))
+	Contours.paint(self, tex, Rect2i(20,19,21,47))
+	draw_set_transform(origin - Vector2(0,21),0,Vector2(1,1.74))
+	Contours.paint(self, tex, Rect2i(42,19,20,28))
 	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void :

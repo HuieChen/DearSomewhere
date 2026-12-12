@@ -61,6 +61,7 @@ var _follow_center := Vector2.ZERO
 var _carry_speed := 0.0
 var _lift_speed := 0.0
 var _loaded := false
+var _light_carry := 0.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
@@ -341,7 +342,12 @@ func grab(p: Vector2) -> void:
 	_follow_center = rigid.position
 	_carry_speed = rigid.linear_velocity.x
 	_lift_speed = rigid.linear_velocity.y
-	_loaded = world.backdrop_context.get("food_truck", false) and (not is_empty_for_cleaning() or water_ml > 5.0)
+	# The extra braking for loose pieces matters on the return journey too.
+	# Plain water adds weight progressively, without a sudden lag at 5 ml.
+	var truck: bool = world.backdrop_context.get("food_truck", false)
+	var has_food := truck and not is_empty_for_cleaning()
+	_loaded = has_food or (truck and water_ml > 5.0)
+	_light_carry = 0.0 if has_food else 1.0 - smoothstep(0.0, 750.0, water_ml)
 	_grab_point = local_point(p)
 	grip.begin(rigid, world.to_global(p))
 	world.held_changed.emit("平底锅")
@@ -453,15 +459,19 @@ func _follow_hand(delta: float) -> void:
 	# Accelerate and brake the horizontal carry, allowing the actual floor
 	# contacts to move the load. Vertical flicks remain under the player's hand.
 	var dx := aim.x - _follow_center.x
-	var accel := 695.0 if _loaded else 1500.0
-	var brake := minf(600.0 if _loaded else 760.0, sqrt(1.85 * accel * absf(dx)))
+	# A level, lightly filled pan can track a sweep across the full counter.
+	# Keep the same contact solver and the slower limits when food can roll.
+	var accel := lerpf(695.0, 8300.0, _light_carry)
+	var top_speed := lerpf(600.0, 1680.0, _light_carry)
+	var brake := minf(top_speed, sqrt(1.85 * accel * absf(dx)))
 	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, accel * delta)
 	_follow_center.x += _carry_speed * delta
 	if _loaded and (placing or moving_out or leaving_sink or crossing_grate):
 		# Keep downward acceleration below gravity on an ordinary transfer.
 		var dy := aim.y - _follow_center.y
-		var wanted := signf(dy) * minf(270.0, sqrt(1380.0 * absf(dy)))
-		_lift_speed = move_toward(_lift_speed, wanted, 780.0 * delta)
+		var lift := lerpf(780.0, 4200.0, _light_carry)
+		var wanted := signf(dy) * minf(lerpf(270.0, 750.0, _light_carry), sqrt(1.77 * lift * absf(dy)))
+		_lift_speed = move_toward(_lift_speed, wanted, lift * delta)
 		_follow_center.y += _lift_speed * delta
 	else:
 		_lift_speed = rigid.linear_velocity.y
@@ -469,6 +479,15 @@ func _follow_hand(delta: float) -> void:
 	grip.target = world.to_global(_follow_center + arm)
 	grip.apply(rigid, delta)
 	grip.target = requested
+	if absf(rigid.rotation) < .12 and rigid.linear_velocity.y > 0:
+		# At the last step, limit descent against the nearest end of the bottom
+		# edge. The physics solver handles contact, rotation and resting friction.
+		var floor_y := PIVOT.y + support_height(rigid.position.x)
+		var corners := absf(sin(rigid.rotation)) * 101.0
+		var clearance := maxf(0.0, floor_y - rigid.position.y - corners)
+		if clearance < 16.0:
+			var allowed := maxf(0.0, clearance * .48 / delta)
+			rigid.linear_velocity.y = minf(rigid.linear_velocity.y, allowed)
 
 func _physics_process(delta: float) -> void:
 	if not world.simulation_running:
@@ -510,7 +529,7 @@ func _physics_process(delta: float) -> void:
 		_placing_time += delta
 		_follow_hand(delta)
 		var anchor: Vector2 = rigid.to_global(grip.local_anchor)
-		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 35.0) or _placing_time > (3.15 if _loaded else 2.2):
+		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 12.0 and absf(rigid.angular_velocity) < .12) or _placing_time > (3.15 if _loaded else 2.2):
 			placing = false
 			grip.release()
 	if active:
