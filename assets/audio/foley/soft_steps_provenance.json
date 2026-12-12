@@ -4,7 +4,7 @@
   "license": "CC0-1.0",
   "source_url": "https://kenney.nl/assets/impact-sounds",
   "license_file": "KENNEY_CC0.txt",
-  "processing": "highpass 100 Hz; lowpass 2800 Hz; 6 ms fade-in; 25 ms silent tail; mono PCM16 32000 Hz; runtime -20 dB, pitch 0.98 to 1.02",
+  "processing": "highpass 100 Hz; lowpass 2800 Hz; 6 ms fade-in; 25 ms silent tail; mono PCM16 32000 Hz; runtime -16 dB after 2026-12-12 street-mix listening review (previously -20 dB), pitch 0.98 to 1.02",
   "files": [
     {
       "file": "soft_step_concrete_1.wav",

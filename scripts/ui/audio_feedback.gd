@@ -341,7 +341,9 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		index = (index + 1) % variants.size()
 	_last_variant[feedback_key] = index
 	var gain: float = -13.0
-	if kind == "step": gain = -20.0
+	# Actual street-mix review found the original soft contacts masked by
+	# guitar and birds. Preserve their cadence/takes; lift only the contact.
+	if kind == "step": gain = -16.0
 	elif kind == "bell": gain = -23.0
 	elif kind in ["snap", "tool", "repair"]: gain = -18.0
 	elif kind == "journal_clasp": gain = -19.0
