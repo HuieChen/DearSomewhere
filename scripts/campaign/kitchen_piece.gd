@@ -7,6 +7,9 @@ const MaterialResponse := preload("res://modules/restaurant/domain/material_resp
 const FoodThermal := preload("res://modules/restaurant/domain/food_thermal.gd")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 const COUNTER_INK := Color("533e30")
+const PLATE_PORTIONS: Array[Vector2] = [Vector2(-1.25,-.55),Vector2(.05,-.65),Vector2(1.15,-.35),
+    Vector2(.65,.10),Vector2(-.85,.20),Vector2(-.25,-.05),
+    Vector2(-.10,.65),Vector2(1.0,.65),Vector2(-1.0,.85)]
 const SOUNDS := [
     preload("res://modules/restaurant/assets/audio/recorded/chop_02.wav"),
     preload("res://modules/restaurant/assets/audio/recorded/hot_drop_01.wav"),
@@ -181,6 +184,10 @@ func _portion_rect(vessel: Rect2, index: int, layer: int) -> Rect2:
     var row := float(layer)-1.0
     var lane := (index-(dish_ingredients.size()-1)*.5)*.82
     var offset := Vector2(lane+row*.32+sin(index+layer)*.13,row*.31+sin(index*2.1+layer)*.15)
+    if role == "bowl" and dish_ingredients.size() == 3:
+        # Spoon the same nine slices across the wider serving well, retaining
+        # their cut size and cooked shape instead of sorting into columns.
+        offset = PLATE_PORTIONS[layer*dish_ingredients.size()+index] * 1.15
     var id := dish_ingredients[index]
     var ingredient := Cuts.texture(id,"slice",posmod(index+layer,3))
     var cut_size := .96+float(posmod(layer+index*2,4))*.05
