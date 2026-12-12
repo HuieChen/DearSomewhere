@@ -49,6 +49,10 @@ var status: Label
 var _street_road:Control
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
+const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
+var _truck_script:GDScript
+var _truck_opening := false
+var _truck_cancelled := false
 const ChessVisitor:=preload("res://scripts/chess_corner/visitor.gd")
 var corner_practice:Dictionary={}
 var _shop_fronts:Dictionary={}
@@ -326,6 +330,11 @@ func _input(event:InputEvent)->void:
 			preferences.save_settings()
 			get_viewport().set_input_as_handled()
 			return
+	if _truck_opening:
+		if event.is_action_pressed("ui_cancel"):
+			_truck_cancelled=true
+		get_viewport().set_input_as_handled()
+		return
 	# While walking, arrows steer the courier. Tab still enters the toolbar.
 	if view=="world" and not busy and not is_instance_valid(modal) and is_instance_valid(walker) and walker.manual_enabled:
 		if event is InputEventKey and event.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT] and not event.is_command_or_control_pressed():
@@ -950,8 +959,12 @@ func _refresh_shop_fronts()->void:
 		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _bone_order_due()))
 		if place=="food_truck":
 			var sign := door.get_node("TruckDoorSign") as Label
-			sign.visible = available and absf(walker.foot.x - float(front.x)) < 570.0
-			if not open:sign.text = _tr("休息中", "Closed")
+			sign.visible = (_truck_opening or available) and absf(walker.foot.x - float(front.x)) < 570.0
+			sign.position.y = -54.0 if door.button_pressed else -57.0
+			if _truck_opening:
+				sign.text = _tr("推门…", "Opening…")
+				sign.position.y -= 4.0 + 3.0 * sin(Time.get_ticks_msec() * .012)
+			elif not open:sign.text = _tr("休息中", "Closed")
 			elif _bone_order_due():sign.text = _tr("取骨头", "Pick up a bone")
 			elif campaign.active() and campaign.journey.token()=="recipe:2":sign.text = _tr("进来试菜", "Come cook")
 			else:sign.text = _tr("进餐车", "Enter kitchen")
@@ -3280,15 +3293,34 @@ func _food_truck_offer()->void:
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
 	if not invited_after_service and (not _shop_door_ready("food_truck") or not campaign.can_enter_shop("food_truck")):return
-	# Defer the physical room and its textures until the player enters the truck.
-	var cooking := load("res://scripts/campaign/food_truck_cooking.gd") as GDScript
-	if cooking==null or not cooking.can_instantiate():
+	_close()
+	sound.play("tool")
+	busy=true
+	_truck_opening=true
+	_truck_cancelled=false
+	_refresh_shop_fronts()
+	# Start only on a valid entrance. Keep the street live for feedback and
+	# cancellation while the scene and painted layers load in parallel.
+	var loading := _truck_script==null and ResourceLoader.load_threaded_request(TRUCK_SCRIPT,"Script")==OK
+	await preload("res://modules/restaurant/assets/truck_art.gd").prepare_entry(get_tree(),int(core.state.minute))
+	if loading:
+		while ResourceLoader.load_threaded_get_status(TRUCK_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		_truck_script=ResourceLoader.load_threaded_get(TRUCK_SCRIPT) as GDScript
+	if not is_inside_tree():return
+	_truck_opening=false
+	busy=false
+	_refresh_shop_fronts()
+	if _window_close_deferred:
+		_close_window_after_save.call_deferred()
+		return
+	if _truck_cancelled or view!="world" or is_instance_valid(modal):return
+	if _truck_script==null or not _truck_script.can_instantiate():
+		_truck_script=null
 		_sheet(_tr("餐车", "Food truck"),_tr("备菜间还没打开，等一下再试。", "The kitchen hasn’t opened. Try again in a moment."),[])
 		return
-	_close()
 	_hide_courier_for_closeup()
-	var kitchen_view:Control=cooking.new()
+	var kitchen_view:Control=_truck_script.new()
 	kitchen_view.host=self
 	modal=kitchen_view
 	UI.place(kitchen_view,self,Rect2(0,0,1600,900))
-	sound.play("tool")

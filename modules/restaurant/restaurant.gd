@@ -175,7 +175,6 @@ func _ready() -> void :
 		room_layer.add_child(truck_room)
 		world._backdrop.hide()
 		_order_paper.hide()
-		storage_display.hide()
 		_started = true
 		truck_room.reveal()
 		truck_room.introduce_storage()
@@ -315,11 +314,14 @@ func _build_ui() -> void :
 	instruction_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	instruction_bar.hide()
 	hud.add_child(instruction_bar)
-	storage_display = StorageDisplay.new()
-	hud.add_child(storage_display)
-	storage_display.setup(session.active_ingredients())
-	storage_display.ingredient_chosen.connect(_take_ingredient)
-	storage_display.browse_requested.connect(_show_pantry)
+	# The truck has its own painted shelves and return slots. Constructing
+	# the hidden legacy cabinet also decodes all of its unused ingredients.
+	if not context.get("food_truck", false):
+		storage_display = StorageDisplay.new()
+		hud.add_child(storage_display)
+		storage_display.setup(session.active_ingredients())
+		storage_display.ingredient_chosen.connect(_take_ingredient)
+		storage_display.browse_requested.connect(_show_pantry)
 	world.storage_return_handler = _return_to_storage
 	clock_label = _label(hud, "准备营业", Vector2(366, 36), 20, Color("fff0b8"))
 	var settings: = _dock_button(hud, "暂停 / 帮助", _show_pause, 130)
@@ -1147,8 +1149,9 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 			hud.show()
 			world.set_controls_enabled(true)
 		_stock[id] = false
-		storage_display.reveal_ingredient(id)
-		storage_display.set_available(id, false)
+		if is_instance_valid(storage_display):
+			storage_display.reveal_ingredient(id)
+			storage_display.set_available(id, false)
 		_close_modal()
 		if not source_view.is_empty():
 			world.set_controls_enabled(true)
@@ -1158,7 +1161,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 			world.begin_food_drag(world.get_local_mouse_position(), true)
 		if not source_view.is_empty():
 			world.start_storage_lift(source_view)
-		elif press_position != Vector2.INF:
+		elif press_position != Vector2.INF and is_instance_valid(storage_display):
 			world.start_storage_lift(storage_display.pickup_view(id))
 		if not world.get_dispense_mode(entry).is_empty():
 			_notify(world.ingredient_operation_hint(entry))
@@ -1178,8 +1181,10 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 	var id := str(body.get_meta("id", ""))
 	if bool(_stock.get(id, true)): return false
 	# Only deliberate hand targets return a lagging body to its shelf.
-	if not selected_slot and not storage_display.slot_at(id, world.held_grip.target): return false
-	if not selected_slot and not storage_display.slot_at(id, body.global_position): return false
+	if not selected_slot:
+		if not is_instance_valid(storage_display): return false
+		if not storage_display.slot_at(id, world.held_grip.target): return false
+		if not storage_display.slot_at(id, body.global_position): return false
 	if not _can_restock(body):
 		_notify("加工过的食材请留在菜板、锅或盘子里，不能放回原料格。")
 		return false
@@ -1199,7 +1204,7 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 	body.reparent(self)
 	_stock_bodies[id] = body
 	_stock[id] = true
-	storage_display.settle_item(id, seating_view)
+	if is_instance_valid(storage_display): storage_display.settle_item(id, seating_view)
 	world.held_changed.emit("")
 	_notify("已放回%s，保留原来的物品和余量。" % body.get_meta("title", "物品"))
 	return true

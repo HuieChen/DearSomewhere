@@ -17,6 +17,33 @@ static func parts() -> Dictionary:
 		items = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY + "parts.json"))
 	return items
 
+# Decode only the paintings used on entry, alongside the scene load.
+# Keep textures and the cache on the main thread, just like the town.
+static func prepare_entry(tree: SceneTree, minute: int) -> void:
+	var blend := Atmosphere.time_pair(minute)
+	var ids := ["room", "fridge_open", "skillet", "burner", "spatula",
+		"window_" + Atmosphere.PERIODS[int(blend.x)], "window_" + Atmosphere.PERIODS[int(blend.y)]]
+	var pending: Array[String] = []
+	for id: String in ids:
+		var path := DIRECTORY + id + ".webp"
+		if Bitmap.textures.has(path) or path in pending: continue
+		Bitmap.prepare_image(path)
+		pending.append(path)
+	while not pending.is_empty():
+		await tree.process_frame
+		var started := Time.get_ticks_usec()
+		for i in range(pending.size() - 1, -1, -1):
+			var path := pending[i]
+			if not Bitmap.queued(path):
+				pending.remove_at(i)
+				continue
+			if not Bitmap.ready_to_upload(path): continue
+			var image := Bitmap.take_image(path)
+			pending.remove_at(i)
+			if image != null and not image.is_empty():
+				Bitmap.textures[path] = ImageTexture.create_from_image(image)
+			if Time.get_ticks_usec() - started >= 3000: break
+
 static func texture(id: String) -> Texture2D:
 	var path := DIRECTORY + id + ".webp"
 	if not EDGE_FLECKS.has(id): return Bitmap.texture(path)
