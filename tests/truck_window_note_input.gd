@@ -14,7 +14,8 @@ func run() -> void:
         await scene_changed
     host = current_scene
     host.allow_display_changes = false
-    host.size = Vector2(1600, 900)
+    # The full-rect host already follows the logical viewport set above.
+    await process_frame
     host.core.new_game()
     host.campaign.journey.new_journey()
     host.campaign.journey.state.intro_seen = true
@@ -73,9 +74,35 @@ func run() -> void:
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
         root.get_texture().get_image().save_png(out.path_join("window-note.png"))
+    var turns := [0]
+    note.page_turned.connect(func(): turns[0] += 1)
+    var before_sound: int = game.world.audio._last_effect.get("paper", -1)
     await press_control(view, note)
     var second: int = note.body.lines_skipped
     check(second > 0 and not game.modal.visible, "clicking the first page turns to the next lines")
+    check(turns[0] == 1 and game.world.audio._last_effect.get("paper", -1) > before_sound, "one actual page turn reaches the shared kitchen paper sound")
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out.path_join("window-detail.png"))
+    var top: Vector2 = note.get_global_transform_with_canvas() * Vector2(11, 16)
+    await pointer(view, top, "move")
+    await pointer(view, top, "down")
+    await pointer(view, center, "move")
+    await pointer(view, center, "up")
+    check(turns[0] == 1 and note.body.lines_skipped == second, "a press on the name released over the page cancels")
+    await pointer(view, center, "down")
+    note.get_window().focus_exited.emit()
+    note.get_window().focus_entered.emit()
+    await pointer(view, center, "up")
+    check(turns[0] == 1 and note.body.lines_skipped == second, "window focus loss cancels an unfinished turn")
+    await press_control(view, note, Vector2(.45,.075))
+    check(turns[0] == 2 and note.body.lines_skipped == 0 and not game.modal.visible, "click the guest name to return to the order immediately")
+    await send_key(KEY_LEFT)
+    check(turns[0] == 2, "no audio cue when the page did not move")
+    await send_key(KEY_RIGHT)
+    await send_key(KEY_HOME)
+    check(turns[0] == 4 and note.body.lines_skipped == 0, "home goes directly to the order")
+    await send_key(KEY_RIGHT)
     await send_key(KEY_LEFT)
     check(note.body.lines_skipped == 0 and not game.modal.visible, "go back to reread without asking the guest again")
     await send_key(KEY_LEFT)
@@ -98,6 +125,9 @@ func run() -> void:
     for page in pages:
         await send_key(KEY_RIGHT)
     check(note.body.lines_skipped == (pages - 1) * note.page_lines and not game.modal.visible, "turning forward at the end keeps the last page open")
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(out.path_join("window-care.png"))
     await press_control(view, note)
     check(not game.modal.visible and note.body.lines_skipped==0,"after hearing the guest once the last page returns to the front")
     await press_control(view, game._stove_knob, Vector2(.36,.26))

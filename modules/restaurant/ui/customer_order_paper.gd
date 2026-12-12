@@ -1,6 +1,7 @@
 extends Control
 signal opened
 signal ask_guest
+signal page_turned
 const Ink = preload("res://modules/restaurant/ui/paper_ink.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 var heading: Label
@@ -15,6 +16,9 @@ var page_lines := 6
 var can_ask_guest := false
 var first_dish_offer := false
 var press_on_note := false
+var _pressed_return := false
+var _taste_line := -1
+var _care_line := -1
 var window_page_limit := 0
 var oil_warning: Label
 var _order_stroke := 0.0
@@ -61,6 +65,7 @@ func _setup_window_ink() -> void:
 
 func _cancel_press() -> void:
 	press_on_note = false
+	_pressed_return = false
 	queue_redraw()
 
 func mark_first_order() -> void:
@@ -75,7 +80,7 @@ func mark_first_order() -> void:
 func update_window_note(npc: Dictionary, preference: String, offer_first := false, guest_name := "") -> void:
 	var title := "Kitchen" if english else "厨房须知"
 	var closing := "After use,\nturn heat off.\nStow tools." if english else "用完关火。\n刀具放回原处。"
-	var words := "Heat off.\nTools away." if english else closing
+	var words := closing
 	var known := bool(npc.get("preferences_known", false))
 	var has_guest := not offer_first and not npc.is_empty()
 	var show_order := has_guest and known and npc.has("brief_kind")
@@ -98,8 +103,9 @@ func update_window_note(npc: Dictionary, preference: String, offer_first := fals
 			words += ("\nOrder: %s" if english else "\n本单：《%s》") % dish
 	if has_guest and known and not preference.strip_edges().is_empty() and preference.strip_edges() != words:
 		words += "\n" + preference.strip_edges()
+	var care := oil_warning.text + "\n" + closing
 	if show_order:
-		words += "\n" + oil_warning.text + "\n" + closing
+		words += "\n" + care
 	words = words.strip_edges()
 	var can_ask := has_guest and not known
 	if full_text == title + "\n\n" + words and can_ask_guest == can_ask and first_dish_offer == offer_first:
@@ -112,20 +118,68 @@ func update_window_note(npc: Dictionary, preference: String, offer_first := fals
 		_order_stroke = 0.0
 	oil_warning.visible = not (offer_first or show_order)
 	body.position.y = 39 if offer_first or show_order else 85
-	body.add_theme_font_size_override("font_size", 20 if show_order else 23)
+	var english_notice := english and not has_guest and not offer_first
+	body.add_theme_constant_override("line_spacing", 1 if english_notice else 4)
+	body.add_theme_font_size_override("font_size", 19 if english_notice else 23)
 	body.size.y = footer.position.y - body.position.y - 8.0
 	full_text = title + "\n\n" + words
 	heading.text = title
-	var title_font := heading.get_theme_font("font")
-	var title_width := title_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
-	heading.add_theme_font_size_override("font_size", clampi(floori(23.0 * heading.size.x / maxf(1.0, title_width)), 15, 23))
-	body.text = words
 	body.lines_skipped = 0
-	_fit_window_lines()
-	if first_dish_offer:
-		_update_window_footer()
+	_taste_line = -1
+	_care_line = -1
+	var request := str(npc.get("quote", "")).strip_edges() if show_order else ""
+	if not request.is_empty():
+		var details := words.trim_prefix(request).trim_suffix(care).strip_edges()
+		_layout_request(request, details, care)
 	else:
-		_update_window_footer.call_deferred()
+		body.text = words
+		_fit_window_lines()
+	_update_window_footer()
+
+# Keep the guest's handwritten request on its own face. Use the Label's
+# shaped lines so the Chinese fallback font and long dish names wrap normally.
+func _layout_request(request: String, details: String, care: String) -> void:
+	body.position.y = 35
+	body.size.y = footer.position.y - body.position.y - 8.0
+	body.add_theme_constant_override("line_spacing", 2)
+	body.text = request
+	for px in [20, 19, 18]:
+		body.add_theme_font_size_override("font_size", px)
+		_fit_window_lines()
+		if body.get_line_count() <= page_lines and (not english or page_lines >= 5):
+			break
+	# A few longer English requests need one extra line on the narrow slip.
+	# Use the font's spare vertical leading before shrinking or splitting a word.
+	var rows := body.get_line_count()
+	if english and rows > page_lines and rows <= 6:
+		var line_height := body.get_line_height()
+		var available := footer.position.y - body.position.y - 8.0
+		var spacing := floori((available - rows * line_height) / float(rows - 1))
+		if line_height + spacing >= 21:
+			body.add_theme_constant_override("line_spacing", spacing)
+			page_lines = rows
+			body.max_lines_visible = rows
+	if not details.is_empty():
+		_taste_line = _append_face(details)
+	_care_line = _append_face(care)
+
+func _append_face(section: String) -> int:
+	var used := body.get_line_count()
+	var blank := posmod(-used, page_lines)
+	body.text += "\n".repeat(blank + 1) + section
+	return used + blank
+
+func _return_hit(point: Vector2) -> bool:
+	return _care_line >= 0 and body.lines_skipped > 0 and point.y < body.position.y
+
+func _place_name() -> void:
+	var inset := 21.0 if _care_line >= 0 and body.lines_skipped > 0 else 0.0
+	heading.position.x = inset
+	heading.size.x = size.x - inset
+	var font := heading.get_theme_font("font")
+	var width := font.get_string_size(heading.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+	heading.add_theme_font_size_override("font_size", clampi(floori(23.0 * heading.size.x / maxf(1.0, width)), 15, 23))
+	queue_redraw()
 
 func _fit_window_lines() -> void:
 	var available := footer.position.y - body.position.y - 8.0
@@ -136,6 +190,7 @@ func _fit_window_lines() -> void:
 	body.max_lines_visible = page_lines
 
 func _update_window_footer() -> void:
+	_place_name()
 	var pages := maxi(1, ceili(float(body.get_line_count()) / page_lines))
 	var active := first_dish_offer or pages > 1 or can_ask_guest
 	focus_mode = Control.FOCUS_ALL if active else Control.FOCUS_NONE
@@ -149,13 +204,19 @@ func _update_window_footer() -> void:
 		footer.text = "Ask about tastes" if english else "问问客人的口味"
 		accessibility_description = footer.text
 	elif pages > 1:
-		var page := floori(float(body.lines_skipped) / page_lines) + 1
-		if body.lines_skipped + page_lines >= body.get_line_count():
+		var next := body.lines_skipped + page_lines
+		if next >= body.get_line_count():
 			footer.text = "Back to first page" if english else "翻回第一页"
-			accessibility_description = footer.text
+			if _care_line >= 0: footer.text = "Back to order" if english else "回到订单"
+		elif next == _taste_line:
+			footer.text = "More details  ›" if english else "口味细节  ›"
+		elif next == _care_line:
+			footer.text = "Kitchen care  ›" if english else "厨房须知  ›"
 		else:
-			footer.text = ("%d/%d · next" if english else "%d/%d · 续页") % [page, pages]
-			accessibility_description = "Read the next lines" if english else "接着往下读"
+			footer.text = "Read on  ›" if english else "接着读  ›"
+		accessibility_description = footer.text
+		if _care_line >= 0 and body.lines_skipped > 0:
+			accessibility_description += ". Select the name to return to the order." if english else "。点名字回到订单。"
 	if not footer.text.is_empty():
 		var width := footer.get_theme_font("font").get_string_size(footer.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
 		footer.add_theme_font_size_override("font_size", clampi(floori(19.0 * footer.size.x / maxf(1.0, width)), 15, 19))
@@ -222,6 +283,10 @@ func update_order(npc: Dictionary, wait: float, preference: String) -> void:
 
 func _draw() -> void:
 	if on_window:
+		if _care_line >= 0 and body.lines_skipped > 0:
+			var ink := Color("914936")
+			var nudge := Vector2(-2, 0) if _pressed_return else Vector2.ZERO
+			draw_polyline(PackedVector2Array([Vector2(12, 8) + nudge, Vector2(5, 15) + nudge, Vector2(12, 22) + nudge]), ink, 2.5, true)
 		if first_dish_offer and not footer.text.is_empty():
 			var font := footer.get_theme_font("font")
 			var width := minf(footer.size.x - 3.0, font.get_string_size(footer.text, HORIZONTAL_ALIGNMENT_LEFT, -1, footer.get_theme_font_size("font_size")).x)
@@ -229,9 +294,11 @@ func _draw() -> void:
 			var tip := Vector2(1.5, size.y - 2.0)
 			if amount > .01:
 				draw_line(tip, tip + Vector2(width, -1.5) * amount, Color("914936"), 3.0 if press_on_note else 1.8, true)
-		if focus_mode!=Control.FOCUS_NONE and (has_focus() or Rect2(Vector2.ZERO,size).has_point(get_local_mouse_position())):
-			var tint:=Color("91744b25")
-			draw_style_box(UI.ink_focus(tint),Rect2(0,0,size.x,33))
+		if focus_mode != Control.FOCUS_NONE and (has_focus() or Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())):
+			var tint := Color("91744b42") if press_on_note else Color("91744b25")
+			var hover_name := _return_hit(get_local_mouse_position()) and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())
+			var target := Rect2(0, 0, size.x, 33) if hover_name or _care_line < 0 else footer.get_rect()
+			draw_style_box(UI.ink_focus(tint), target)
 		return
 	# The original room has an empty clipped sheet. This replacement sheet covers
 	# its top edge; two visible clips now connect the note to that board.
@@ -247,23 +314,36 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			opened.emit()
 		return
+	if event is InputEventMouseMotion and _care_line >= 0 and body.lines_skipped > 0:
+		if _return_hit(event.position) != _return_hit(event.position - event.relative):
+			queue_redraw()
+		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
 			var inside := Rect2(Vector2.ZERO, size).has_point(event.position)
 			if event.pressed:
 				press_on_note = inside and not event.canceled
+				_pressed_return = press_on_note and _return_hit(event.position)
 				queue_redraw()
 			else:
-				var activate: bool = press_on_note and inside and not event.canceled
+				var back := _pressed_return
+				var activate: bool = press_on_note and inside and not event.canceled and back == _return_hit(event.position)
 				_cancel_press()
 				if activate:
-					_activate_window_note()
+					if back: _show_line(0)
+					else: _activate_window_note()
+		elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and press_on_note:
+			_cancel_press()
+			accept_event()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			accept_event()
 			_turn_page(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		return
-	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+	if event is InputEventKey and event.pressed and event.keycode == KEY_HOME and _care_line >= 0:
+		accept_event()
+		_show_line(0)
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		accept_event()
 		_turn_page(-1 if event.is_action_pressed("ui_left") else 1)
 	elif event.is_action_pressed("ui_accept"):
@@ -272,8 +352,14 @@ func _gui_input(event: InputEvent) -> void:
 
 func _turn_page(direction: int) -> void:
 	var last := floori(float(maxi(0, body.get_line_count() - 1)) / page_lines) * page_lines
-	body.lines_skipped = clampi(body.lines_skipped + direction * page_lines, 0, last)
+	_show_line(clampi(body.lines_skipped + direction * page_lines, 0, last))
+
+func _show_line(line: int) -> void:
+	_cancel_press()
+	if body.lines_skipped == line: return
+	body.lines_skipped = line
 	_update_window_footer()
+	page_turned.emit()
 
 func _activate_window_note() -> void:
 	if first_dish_offer:
@@ -282,7 +368,6 @@ func _activate_window_note() -> void:
 	if body.lines_skipped + page_lines < body.get_line_count():
 		_turn_page(1)
 		return
-	body.lines_skipped = 0
-	_update_window_footer()
+	_show_line(0)
 	if can_ask_guest:
 		ask_guest.emit()
