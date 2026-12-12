@@ -19,6 +19,7 @@ const DELIVERY_MILESTONES := {
     "radio:3":{"recipient":"Arthur","recipient_en":"Arthur","item":"修好的收音机","item_en":"Repaired radio","proof":"Arthur 试了试收音机。今晚下棋时有东西听了。","proof_en":"Arthur tried the radio. There’ll be music at the chess table tonight."},
     "music_home:2":{"recipient":"小浣熊","recipient_en":"Raccoon","item":"音乐贺卡","item_en":"Musical card","proof":"小浣熊听见怪兽吼，认出了朋友寄来的贺卡。","proof_en":"Raccoon heard the roar and recognised the card from their friend."}
 }
+const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
 const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
 
 signal task_marked(key: String)
@@ -214,6 +215,12 @@ func current_step(id:String="")->Dictionary:
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
     var current: Dictionary = item.steps[index].duplicate(true)
+    if id=="war_letter" and index==2 and state.flags.get("war_sealed",false):
+        for turn:Dictionary in current.turns:
+            var row:Array=PublicRoute.CHANGES.get(turn.get("source_id",""),[])
+            if row.size()==2:
+                turn.zh=row[0]
+                turn.en=row[1]
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
@@ -430,7 +437,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
-    var error:="" if personal_pickup else validate(step,answer)
+    var sealed_check:bool=expected_token=="war_letter:1" and PublicRoute.proven(answer) and PublicRoute.proven(work(id).get("answer",{})) and state.events[id].choices.get("0",{}).get("seen",[]).any(func(n):return int(n)==0)
+    var error:="" if personal_pickup or sealed_check else validate(step,answer)
     if not error.is_empty():return error
     if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
         return "箱内相框还没固定好。"
@@ -456,6 +464,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         for detail:String in answer.heard_mail:news["mail/"+detail]=true
         state.heard_town_news=news
     for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
+    if sealed_check:
+        state.flags.war_sealed=true
+        state.evidence.war_identity=PublicRoute.NOTE[0]
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)

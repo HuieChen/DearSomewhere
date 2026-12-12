@@ -2242,11 +2242,13 @@ func _observed_facts(id:String, english:bool)->Array:
     var current:=str(int(progress.step))
     if not progress.done and not examined.has(current):
         var draft:Dictionary=progress.work.get(current,{}).get("answer",{})
-        if draft.has("seen"):examined[current]=draft
+        if draft.has("seen") or draft.get("case_verified",false):examined[current]=draft
     for saved_index:String in examined:
         var observation:Dictionary=observed.get(id+":"+saved_index,{})
         var pages:Array=observation.get("pages",[])
         var answer:Dictionary=examined[saved_index]
+        var observation_note:=preload("res://scripts/puzzles/folio.gd").finding(id+":"+saved_index,answer,english)
+        if not observation_note.is_empty():records.append(observation_note)
         for seen_page in answer.get("seen",[]):
             var index:=int(seen_page)
             if index<0 or index>=pages.size():continue
@@ -2537,6 +2539,7 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     if english:
         for item:Dictionary in journey.catalog.events:
             for step:Dictionary in item.steps:translated.merge(step.get("gives_en",{}),true)
+        if journey.state.flags.get("war_sealed",false):translated.war_identity=journey.PublicRoute.NOTE[1]
     for night in range(1,mini(4,int(journey.state.day))+1):
         var objects:Array=journey.catalog.nights[night-1].objects
         for index:int in journey.state.attic.get(str(night),[]):

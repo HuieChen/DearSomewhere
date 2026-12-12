@@ -44,6 +44,9 @@ var lifted_once:=false
 var lift_preview:=0.0:
     set(value):
         lift_preview=value
+        if is_instance_valid(dock):
+            dock.pivot_offset=dock.size*Vector2(.89,.89)
+            dock.rotation=.025*value
         queue_redraw()
 var mark := Rect2()
 var finding := ""
@@ -532,7 +535,25 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     # Coordinates are on the fitted original article, including its transparent padding.
     var clue:=Rect2(.40,.36,.23,.28)
     match role:
-        "zhou_ad":clue=Rect2(.62,.44,.34,.32)
+        "zhou_ad":
+            clue=Rect2(.62,.44,.34,.32)
+            # A matched tear is visible before going to the repair board.
+            # Keep it on the same fitted print when returning to the loupe.
+            var seam:=Node2D.new()
+            seam.position=image_bounds.position
+            seam.scale=image_bounds.size/Vector2(508,336)
+            art.add_child(seam)
+            var repaired:bool=record.get("repaired",false)
+            seam.draw.connect(func():
+                var edge:=PackedVector2Array(preload("res://scripts/puzzles/repair.gd").TEAR)
+                seam.draw_polyline(edge,Color("754e36aa"),2.4,true)
+                seam.draw_polyline(Transform2D(0,Vector2(2,0))*edge,Color("ffe8bead"),2.1,true)
+                if repaired:
+                    for strip:Vector2 in [Vector2(362,236),Vector2(410,141)]:
+                        seam.draw_set_transform(strip,-.42)
+                        seam.draw_rect(Rect2(-41,-10,82,20),Color("eed89384"))
+                        seam.draw_rect(Rect2(-41,-10,82,20),Color("fff6e5bf"),false,1,true)
+                    seam.draw_set_transform(Vector2.ZERO))
         "food_closed":clue=Rect2(.73,.79,.24,.19)
         "cloth_closed":clue=Rect2(.04,.52,.32,.42)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
@@ -660,22 +681,10 @@ func _draw() -> void:
     if not is_instance_valid(dock) or not is_instance_valid(lens) or lens.visible:return
     var tex:Texture2D=Loupe.FRAME
     var frame:=tex.get_size()*minf(tray_rect.size.x/tex.get_width(),tray_rect.size.y/tex.get_height())
-    draw_texture_rect(tex,Rect2(tray_rect.get_center()-frame*.5+Vector2(3,5),frame),false,Color(.12,.07,.03,.42))
-
-    if lift_preview>.001:
-        # An ink gesture beside the handle shows how to carry the glass.
-        # Its direction depends only on the paper area, never on an unobserved mark.
-        var from:=tray_rect.position+tray_rect.size*Vector2(.42,.89)
-        var direction:=(inspect_rect.get_center()-from).normalized()
-        var travel:=clampf(tray_rect.size.x*.25,28.0,54.0)
-        var tip:=from+direction*travel*lift_preview
-        var tail:=tip-direction*8.0
-        var ink:=Color("fff0cf")
-        ink.a=lift_preview
-        draw_line(from,tip,ink,2.5,true)
-        draw_polyline(PackedVector2Array([tail+direction.orthogonal()*5.0,tip,tail-direction.orthogonal()*5.0]),ink,2.5,true)
+    draw_texture_rect(tex,Rect2(tray_rect.get_center()-frame*.5+Vector2(3,5+4*lift_preview),frame),false,Color(.12,.07,.03,.42))
 
 func _invite_loupe()->void:
+    # Give the handle a slight lift. Keep its drawn outline and hit area together.
     if lifted_once or not is_instance_valid(lens) or lens.visible:return
     if loupe_hint:loupe_hint.kill()
     loupe_hint=create_tween().set_trans(Tween.TRANS_SINE)

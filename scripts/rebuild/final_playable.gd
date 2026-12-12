@@ -2333,7 +2333,7 @@ const BAG_NOTE_TITLES := {
 	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的合照","Xanni’s photograph"],
 	"music_card":["音乐贺卡","Musical card"], "attic_key":["阁楼钥匙","Loft key"],
 	"arthur_thursday":["星期四的棋摊","The Thursday chess table"], "theo_photo":["Theo 的照片","Theo’s photograph"],
-	"ingredients":["食材清单","Ingredients"], "war_identity":["信里的旧称呼","A name in an old letter"],
+	"ingredients":["食材清单","Ingredients"], "war_identity":["旧址核对","Old address check"],
 	"rae_photo":["Rae 和外婆的合影","Rae and Grandma’s photograph"], "recording_promised":["Rae 的约定","Rae’s promise"],
 	"radio_repaired":["收音机修理记录","Radio repair record"], "music_delivered":["音乐贺卡送达记录","Music card delivery record"],
 	"performance":["演出录音","The concert recording"]
@@ -2375,6 +2375,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 		if preferences.values.language=="en":
 			for event:Dictionary in campaign.journey.catalog.events:
 				for step:Dictionary in event.steps:english_notes.merge(step.get("gives_en",{}),true)
+			if campaign.journey.state.flags.get("war_sealed",false):english_notes.war_identity=campaign.journey.PublicRoute.NOTE[1]
 		for key:Variant in campaign.journey.state.get("evidence",{}):
 			var id:=str(key)
 			if id=="bone" or (id=="music_card" and campaign.journey.state.events.music_home.done):continue

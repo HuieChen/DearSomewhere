@@ -340,6 +340,9 @@ func _selected_labels(key:String,selected:Array)->String:
     return " → ".join(shown)
 
 func refresh_language()->void:
+    if is_instance_valid(case_page):
+        case_page.localize()
+        return
     if is_instance_valid(repair_dialogue):
         repair_dialogue.locale=controller.host.preferences.values.language
         repair_dialogue.refresh_language.call()
@@ -373,9 +376,17 @@ func _clear_area()->void:
     page_leaf = null
     for child in area.get_children():area.remove_child(child);child.queue_free()
 
+const CaseLeaf=preload("res://scripts/puzzles/folio.gd")
+var case_page:Control
+var case_tab:Button
+
 func _build()->void:
     _clear_area()
     _build_contents()
+    if is_instance_valid(case_tab):
+        case_tab.get_parent().remove_child(case_tab)
+        case_tab.queue_free()
+    case_tab=CaseLeaf.attach(self)
     if finish_button.visible and not finish_button.text.is_empty():
         UI.fit_action(finish_button,26 if step.kind=="cook" else 23)
     # Only Anne's own correspondence shares the photograph. Never put a
@@ -432,6 +443,7 @@ func _build_contents()->void:
                     answer.erase("flap_open")
                     _build()
                     return
+                if expected_token=="war_letter:1" and is_instance_valid(case_tab):case_tab.hide()
                 sound.play("letter_fold"))
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
@@ -928,6 +940,7 @@ func _inspection() -> void:
         var record: Dictionary = pages[page].duplicate(true)
         var prepared_pages: Array = answer.get("prepared_pages", [])
         record.prepared = page in prepared_pages
+        if expected_token=="offer:0":record.repaired=answer.get("leaf",{}).get("fixed",false)
         desk.trace_prepared.connect(func():
             if page not in prepared_pages:
                 prepared_pages.append(page)
@@ -1933,6 +1946,7 @@ func _cancel_packing_drag() -> void:
     packing_guide.hide()
 
 func _input(input: InputEvent) -> void:
+    if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
     if step.get("kind")=="cook":
         var keys := trial_keys
@@ -2881,6 +2895,9 @@ func checkpoint_for_quit()->bool:
         if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
+    if is_instance_valid(case_page):
+        case_page.put_back()
+        return
     if locked:return
     if not checkpoint_for_quit():return
     locked=true
