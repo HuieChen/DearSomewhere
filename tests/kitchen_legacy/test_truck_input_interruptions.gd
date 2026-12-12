@@ -47,6 +47,17 @@ func run() -> void:
 	world.put_knife_back()
 	await physics_frame
 
+	var tap := Vector2(417,730)
+	mouse(tap, true)
+	mouse(tap, false)
+	check(world.pan.faucet_on and not world.pan.faucet_dragging, "clicking the painted tap opens the water")
+	mouse(tap, true)
+	mouse(tap, false)
+	check(not world.pan.faucet_on, "clicking the same tap closes the water")
+	mouse(tap, true)
+	mouse(tap + Vector2(140, 0), false)
+	check(not world.pan.faucet_on, "releasing away from the handle does not count as a tap")
+
 	mouse(Vector2(417,730), true)
 	mouse(Vector2(417,792), false)
 	check(world.pan.faucet_amount > .80 and not world.pan.faucet_dragging, "a quick downward turn opens the faucet at the release position")
@@ -76,6 +87,30 @@ func run() -> void:
 	mouse(destination, false)
 	check(plate.center.distance_to(destination) < 2 and not game.modal.visible, "a quick plate drag moves the plate and does not open the editor")
 	if game.modal.visible: game._close_modal()
+	game._take_ingredient(game._definition("carrot"))
+	var moving_food: RigidBody2D = world._held
+	world.begin_food_drag(moving_food.position, true)
+	var target := Vector2(766, 571)
+	mouse(target, false)
+	check(world._pending_drop, "releasing far from the food leaves a committed placement")
+	var committed_target: Vector2 = world.held_grip.target
+	mouse(Vector2(680, 510), true)
+	mouse(Vector2(680, 510), false)
+	check(world._held == moving_food and world._pending_drop and world.held_grip.target == committed_target,
+		"clicking elsewhere on the counter keeps the original destination")
+	mouse(world.get_station_position("trash"), true)
+	mouse(world.get_station_position("trash"), false)
+	check(world._held == moving_food and world._pending_drop and world.held_grip.target == committed_target,
+		"the cleanup button cannot discard food still travelling to its drop point")
+	game._show_pause()
+	check(moving_food.freeze and world._pending_drop, "Pause suspends the committed placement")
+	game._close_modal()
+	check(not moving_food.freeze and world._pending_drop and world.held_grip.target == committed_target,
+		"resuming keeps the original placement and restores the moving food")
+	mouse(moving_food.position, true)
+	check(world._dragging and not world._pending_drop, "clicking the moving food itself can take it back")
+	world.discard_held()
+
 	plate.move_to(destination)
 	mouse(start, true)
 	mouse(start, false)
@@ -168,6 +203,15 @@ func run() -> void:
 	check(tool.storing and not tool.releasing, "a fast release into the cup starts lifting the utensil clear of the rim")
 	for tick in 3 * Engine.physics_ticks_per_second: await physics_frame
 	check(tool.docked and world.pan.rigid.position.distance_to(pan_origin)<8, "the full spatula seats in the cup without dragging the pan")
+	var handle: Vector2 = world.pan.point(Vector2(1010, 580))
+	mouse(handle, true)
+	mouse(handle + Vector2(-260, 0), false)
+	check(world.pan.placing, "a quick pan slide retains its landing destination")
+	var pan_target: Vector2 = world.pan.grip.target
+	game._show_pause()
+	check(world.pan.placing and world.pan.grip.target == pan_target, "Pause preserves an already released pan")
+	game._close_modal()
+	check(world.pan.placing and world.pan.grip.target == pan_target, "the pan resumes travelling to the same place")
 	game.queue_free()
 	await process_frame
 	for failure in failures: push_error(failure)
