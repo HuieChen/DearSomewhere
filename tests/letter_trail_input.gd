@@ -50,7 +50,9 @@ func run()->void:
         j.state.day=int(event.day)
         j.state.briefings={str(event.day):true}
         j.state.selected=id
-        for p:String in event.get("after",[]):j.state.events[p].done=true
+        for p:String in event.get("after",[]):
+            j.state.events[p].done=true
+            j.state.events[p].step=j.event(p).steps.size()
         var mail:Dictionary=j.state.events[id]
         mail.collected=true
         mail.step=step
@@ -75,6 +77,7 @@ func run()->void:
         verify(matches>=2 and trail.motif in Trail.PLACES[event.steps[step].place],"multiple plausible stops "+route)
         verify(not trail.strip.get_global_rect().intersects(node("TraceLetter").get_global_rect()),"ink clear of letter "+route)
         if id=="mayor":await shot("ready")
+        if id in ["cici_forward","returned_mayor"]:await shot("ready-"+id)
         await pointer(start,"down")
         verify(trail.held,"pick up "+route)
         for key:String in Trail.PLACES:
@@ -106,6 +109,7 @@ func run()->void:
             await pointer(destination,"up")
             await wait_ready()
             verify(host.view=="world" and c.at("bookstore"),"visit another place without forced correction")
+            await settle(.8)
             verify(j.load_journey() and c.current_hunch()=="bookstore" and j.token()==route,"only a pencil mark survives")
             break
         host._close()

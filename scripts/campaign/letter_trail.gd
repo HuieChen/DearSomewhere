@@ -81,7 +81,8 @@ func install(owner_map:Map,mail:Control)->void:
     UI.place(lift,self,Rect2(home,letter.size))
     lift.gui_input.connect(_start)
     lift.focus_mode=FOCUS_NONE
-    var stock:=UI.paper_leaf(self,Rect2(45,44,388,132))
+    var top:=clampf(home.y-142,8,44)
+    var stock:=UI.paper_leaf(self,Rect2(45,top,388,132))
     strip=UI.place(Control.new(),stock,Rect2(Vector2.ZERO,stock.size))
     strip.mouse_filter=MOUSE_FILTER_IGNORE
     # The pencil marks sit on the same stock as the evidence below.
@@ -132,7 +133,7 @@ func _input(event:InputEvent)->void:
         _move(event.position)
         if not moving and not latched:
             latched=true
-            letter.position.y=home.y-12
+            letter.position.y=home.y-5
             _caption()
             return
         var chosen:=place
@@ -151,7 +152,10 @@ func _move(viewport_point:Vector2)->void:
     aim=get_global_transform_with_canvas().affine_inverse()*viewport_point
     if not moving and aim.distance_to(origin)<7.0:return
     moving=true
+    # A floating name can cover a neighbouring roof. Dragging always aims at the ink beneath it.
+    map._name_hit.hide()
     var hit:=map._hotspot_at(viewport_point)
+    map._sync_pointer_hover(viewport_point)
     _preview(hit)
     letter.scale=Vector2.ONE*.34
     letter.rotation=-.13
